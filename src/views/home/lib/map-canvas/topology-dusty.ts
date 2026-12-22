@@ -11,12 +11,14 @@ export const DUSTY_MIN_AGE_MS = 30 * 24 * 60 * 60 * 1000;
  * n) for the median sort.
  */
 export function deriveDustySlugs(
-  nodes: readonly Pick<KnowledgeGraphNode, "id" | "evidenceIds">[],
+  nodes: readonly Pick<KnowledgeGraphNode, "id" | "evidenceIds" | "hasOwnDocument">[],
   freshnessIndex: ReadonlyMap<string, string>,
   nowMs: number,
 ): ReadonlySet<string> {
   const mtimeById = new Map<string, number>();
   for (const node of nodes) {
+    // A concept another document only names has no date of its own.
+    if (node.hasOwnDocument === false) continue;
     const sourceSlug = node.evidenceIds[0];
     if (!sourceSlug) continue;
     const raw = freshnessIndex.get(sourceSlug);

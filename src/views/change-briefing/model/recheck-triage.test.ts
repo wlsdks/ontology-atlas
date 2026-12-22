@@ -74,6 +74,19 @@ describe("Recheck's tiers", () => {
     expect(triage.total).toBe(1);
   });
 
+  it('moves no group while its rows are settled, and keeps the place of one with none left', () => {
+    const causes = new Map([[sha(1), cause('style: format', 10)], [sha(2), cause('style: sort', 12)], [sha(3), cause('fix: save', 14)]]);
+    const rows = [...['a', 'b', 'c'].map((name) => stale(name, sha(1))), ...['d', 'e'].map((name) => stale(name, sha(2))), stale('f', sha(3))];
+    const groupsAfter = (settled: string[], commit: string, listed = rows) => {
+      const { first, tidy } = triageRecheck(recheckOf(listed), causes, 'en', new Set(settled.map((name) => `capability:${name}`)), new Map([[commit, settled.length]]));
+      return [first, tidy].map(({ groups }) => groups.map((group) => [group.title, group.rows.length]));
+    };
+    expect(groupsAfter(['a', 'b'], sha(1))).toEqual([[['save', 1]], [['format', 1], ['sort', 2]]]);
+    expect(groupsAfter(['a', 'b', 'c'], sha(1))).toEqual([[['save', 1]], [['format', 0], ['sort', 2]]]);
+    expect(groupsAfter(['a', 'b', 'c'], sha(1), rows.slice(3)), 'once the list was read again').toEqual([[['save', 1]], [['format', 0], ['sort', 2]]]);
+    expect(groupsAfter(['f'], sha(3))).toEqual([[['save', 0]], [['format', 3], ['sort', 2]]]);
+  });
+
   it('reads a tidy-up only from a type that says so, never from a breaking mark or a revert', () => {
     expect(isTidyCause(cause('style: format'), sha(1))).toBe(true);
     expect(isTidyCause(cause('Merge #1: Refactor(map): split'), sha(1))).toBe(true);

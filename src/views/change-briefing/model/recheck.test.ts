@@ -38,6 +38,21 @@ describe('the folder recheck list', () => {
     expect(loose).toMatchObject({ nodeId: null, docSlug: 'notes/loose', name: 'Loose note' });
   });
 
+  it('counts a review only when it came after the code moved or was deleted', () => {
+    const checked = (stale: { gone: boolean; changedAt?: string }, day: string, reviewedNow?: ReadonlySet<string>) =>
+      buildRecheck({
+        locale: 'en', nodes, reviewRows: [], reviewedOn: new Map([['capabilities/checkout', day]]), reviewedNow,
+        stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', ...stale }]]),
+      }).groups[0].rows[0].checkedOn;
+    const noon = '2026-12-10T12:00:00';
+    expect(checked({ gone: true, changedAt: noon }, '2026-12-09')).toBeUndefined();
+    expect(checked({ gone: true, changedAt: noon }, '2026-12-10')).toBe('2026-12-10');
+    expect(checked({ gone: true }, '2026-12-01')).toBe('2026-12-01');
+    expect(checked({ gone: false, changedAt: noon }, '2026-12-10')).toBeUndefined();
+    expect(checked({ gone: false, changedAt: noon }, '2026-12-10', new Set(['capabilities/checkout']))).toBe('2026-12-10');
+    expect(checked({ gone: false, changedAt: noon }, '2026-12-11')).toBe('2026-12-11');
+  });
+
   it('has no groups when nothing waits', () => {
     expect(buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() })).toEqual({ groups: [], total: 0 });
   });

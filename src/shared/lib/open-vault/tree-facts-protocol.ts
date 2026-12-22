@@ -97,13 +97,18 @@ export type ProjectFacts = { domains: number, capabilities: number, elements: nu
  */
 documents: number,
 /**
- * Relations with both ends in the project.
+ * Relations with both ends in the project, the project's own among them, as the map counts them.
  */
 relations: number,
 /**
  * The project's domains, the fullest first.
  */
-composition: Array<DomainFacts>, };
+composition: Array<DomainFacts>,
+/**
+ * Domains, capabilities and elements that no project holds, by name: the map draws them, and
+ * no project's counts have them.
+ */
+unheld: Array<number>, };
 
 export type DomainFacts = { concept: number,
 /**
@@ -185,6 +190,11 @@ edges: string, tree: number,
  */
 labels: Array<[number, string]>,
 /**
+ * The same names in each language the map writes them in (`display_<locale>`), only where one
+ * differs from the name in `labels`.
+ */
+localized?: { [key in string]: Array<[number, string]> },
+/**
  * How many concepts each of them holds in the folder, drawn or not.
  */
 held: Array<[number, number]>, };
@@ -192,3 +202,18 @@ held: Array<[number, number]>, };
 export type MapKindCounts = { project: number, domain: number, capability: number, element: number, };
 
 export type ListedFolder = { "outcome": "read", contents: FolderContents, mapSummary: VaultMapSummary, } | { "outcome": "over-cap" };
+
+export type PickedFolder = {
+/**
+ * Where the map stands below the folder: empty for the folder itself, `null` when no note
+ * anywhere it is looked for says it is one.
+ */
+map: string | null,
+/**
+ * Holds a build file, or more source files than notes.
+ */
+isCode: boolean,
+/**
+ * Something else stands where the map would be made, or what stands there cannot be read.
+ */
+atlasTaken: boolean, };

@@ -1,12 +1,9 @@
 import { verifyHandlePermission, type LocalFsHandleRecord } from '@/entities/local-fs-handle';
-import {
-  listTauriDirectoryNames,
-  listTauriEntryNames,
-  tauriVaultPathExists,
-} from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
+import { readPickedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
+import { tauriVaultPathExists } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
-import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { isCodeProjectWithoutMap, resolvePickedVaultFolder } from './resolve-picked-vault-folder';
+import { folderNameOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { noteCodeFolder, projectAroundMap } from '@/shared/lib/vault-folder/project-vault-dir';
 
 /**
  * Does the stored absolute path still resolve to a directory? `missing` means the folder moved or
@@ -31,46 +28,52 @@ export async function tauriVaultRecordResolves(
 }
 
 interface ResolvedVaultHandle {
+  /**
+   * The folder to open. A map carries its project's name: its own folder is called `atlas` or
+   * `ontology` in every project, so two projects could not be told apart.
+   */
   handle: FileSystemDirectoryHandle;
+  /** The picked folder, when the map inside it opens instead: the screen says so. */
   redirectedFrom: string | null;
   /** Set instead of opening: the picked folder is code with no map, so its map goes in `atlas/`. */
   codeProjectRoot: string | null;
 }
 
-/**
- * The name a folder is kept under. A map found inside a picked project takes the project's name:
- * its own folder is called `atlas` in every project, so two projects could not be told apart.
- */
-export function savedNameOf({ redirectedFrom }: ResolvedVaultHandle, name: string): string {
-  return redirectedFrom?.split(/[\\/]+/).filter(Boolean).at(-1) ?? name;
+const lastSegment = (path: string) => path.split(/[\\/]+/).filter(Boolean).at(-1);
+
+/** The name a folder is kept under: the opened folder's, unless its record holds one that is not a folder's own. */
+export function savedNameOf({ handle, redirectedFrom }: ResolvedVaultHandle, name: string): string {
+  return redirectedFrom !== null || name === folderNameOnDisk(handle) ? handle.name : name;
 }
 
-/** `detectCodeProject`: only the folder picker asks, since a recent or restored folder was already chosen as a map. */
+/**
+ * Opens the map a picked project holds, by what Rust read in it (`picked_folder.rs`).
+ * `detectCodeProject`: only the folder picker asks, since a recent or restored folder was already chosen as a map.
+ * `followHeldMap`: a door that writes something else than a map (a wiki, an organization) writes in the folder picked.
+ */
 export async function resolveVaultHandle(
   handle: FileSystemDirectoryHandle,
-  { detectCodeProject = false }: { detectCodeProject?: boolean } = {},
+  { detectCodeProject = false, followHeldMap = true }: { detectCodeProject?: boolean; followHeldMap?: boolean } = {},
 ): Promise<ResolvedVaultHandle> {
+  const asPicked: ResolvedVaultHandle = { handle, redirectedFrom: null, codeProjectRoot: null };
   const pickedPath = getTauriVaultRootPath(handle);
-  if (!pickedPath) return { handle, redirectedFrom: null, codeProjectRoot: null };
-
-  const resolved = await resolvePickedVaultFolder(pickedPath, async (candidate) => {
-    try {
-      return await listTauriDirectoryNames(candidate);
-    } catch {
-      return null;
-    }
-  });
-  if (resolved.redirected) {
-    return { handle: createTauriVaultHandle(resolved.rootPath), redirectedFrom: pickedPath, codeProjectRoot: null };
+  if (!pickedPath) return asPicked;
+  // eslint-disable-next-line no-restricted-syntax -- a folder that cannot be read opens as picked, which reports its own access problem
+  const folder = await readPickedFolder(pickedPath).catch(() => null);
+  if (!folder) return asPicked;
+  if (folder.map && followHeldMap) {
+    const root = pickedPath.replace(/[/\\]+$/, '');
+    const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/';
+    const mapPath = [root, ...folder.map.split('/')].join(separator);
+    return { ...asPicked, handle: createTauriVaultHandle(mapPath, lastSegment(root)), redirectedFrom: pickedPath };
   }
-  if (!detectCodeProject) return { handle, redirectedFrom: null, codeProjectRoot: null };
-  let rootNames: readonly string[] = [];
-  try {
-    rootNames = await listTauriEntryNames(pickedPath);
-  } catch {
-    // An unreadable listing opens the folder as picked, which reports its own access problem.
+  if (folder.isCode) {
+    if (detectCodeProject && folder.map === null) return { ...asPicked, codeProjectRoot: pickedPath };
+    noteCodeFolder(pickedPath);
+    return asPicked;
   }
-  return { handle, redirectedFrom: null, codeProjectRoot: isCodeProjectWithoutMap(rootNames) ? pickedPath : null };
+  const project = folder.map === '' ? projectAroundMap(pickedPath) : null;
+  return project ? { ...asPicked, handle: createTauriVaultHandle(pickedPath, lastSegment(project)) } : asPicked;
 }
 
 export function verifyRead(

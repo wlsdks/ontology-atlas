@@ -11,6 +11,8 @@ export interface ManualFileWrite {
  */
 export interface ManualWrite {
   id: number;
+  /** The concept changed, for the notice that says it was undone. */
+  name: string;
   /** The folder the write was made in; Undo never writes into another one. */
   folder: string | null;
   files: ManualFileWrite[];

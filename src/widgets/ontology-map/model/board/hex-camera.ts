@@ -44,6 +44,13 @@ export function cameraOfKept(kept: KeptHexCamera, rest: Camera, centre: { x: num
   return { R, ox: centre.x - kept.bx * R, oy: centre.y - kept.by * R };
 }
 
+/**
+ * What a selection did to the board: where it moved it from and to. The board goes back to `before`
+ * when the selection clears, or to the rest it is by then when it stood at rest; a board the reader
+ * moved since is theirs and has none of this.
+ */
+export interface BoardSelectionMove { before: Camera; atRest: boolean }
+
 /** What `cameraOfKept` reads back: the board point at `centre` and the zoom against `rest`. O(1). */
 export function keptOfCamera(cam: Camera, rest: Camera, centre: { x: number; y: number }): KeptHexCamera {
   return { bx: (centre.x - cam.ox) / cam.R, by: (centre.y - cam.oy) / cam.R, zoom: cam.R / rest.R };

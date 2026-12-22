@@ -9,8 +9,8 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { useOpenWhereWaiting } from "@/features/agent-attention";
 import { buildBusinessFlowRequest, nodeIntent, screenIntentFor, sentenceForIntent, type FirstWordsLabels, type MovedEvidence, type ScreenContextSnapshot } from "@/features/vault-agent";
-import { projectRootForVault } from "@/features/acp-session";
 import { buildFromCodePrompt, isBuildFromCodePrompt } from "@/features/first-run-starter";
+import { isNotedCodeFolder, projectAroundMap } from "@/shared/lib/vault-folder/project-vault-dir";
 import { consumeQueuedAgentChatIntent, subscribeAgentChatIntent, type AgentChatIntentMode } from "@/shared/lib/agent-chat/agent-chat-intent";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { RIGHT_DOCK_WIDTH_VAR } from "@/shared/lib/overlays/right-dock-reserve";
@@ -343,10 +343,10 @@ export function useTopologyAgentOrchestration({
   }, [agentDockOpen, closeVaultAgent, handleIndexTabExpand]);
 
   const locale = useLocale();
-  /** The first-run door's turn, pointed at the code: the project above `<project>/atlas`, else the folder itself. */
+  /** The first-run door's turn, pointed at the code: the project the map stands in, else the folder itself. */
   const analyzePrompt = useMemo(() => {
     const vaultPath = vaultHandle ? getTauriVaultRootPath(vaultHandle) ?? null : null;
-    const codeRoot = vaultPath ? projectRootForVault(vaultPath) ?? vaultPath : null;
+    const codeRoot = vaultPath ? (isNotedCodeFolder(vaultPath) ? null : projectAroundMap(vaultPath)) ?? vaultPath : null;
     return buildFromCodePrompt(codeRoot, vaultHandle?.name ?? null, vaultPath, locale);
   }, [vaultHandle, locale]);
 

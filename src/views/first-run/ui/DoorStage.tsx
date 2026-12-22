@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
-import { displayFolderPath, recentVaultRowKey } from '@/features/vault-switch';
+import { countsOfFolder, folderCountsLabel, FolderPathLine, recentVaultRowKey } from '@/features/vault-switch';
 import { computeEditAge } from '@/shared/lib/edit-provenance/edit-age';
 import { MAP_SUMMARY_KINDS, readVaultMapSummary, type MapSummaryKind } from '@/shared/lib/vault-folder/map-summary';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
@@ -144,6 +144,7 @@ function StageFrame({
 export function DoorStage({ firstRun, record, unreached = false, preview }: { firstRun: boolean; record: LocalFsHandleRecord | null; unreached?: boolean; preview: DoorPreview | null }) {
   const t = useTranslations('firstRun');
   const tSwitch = useTranslations('vaultSwitch');
+  const locale = useLocale();
   const [nowMs] = useState(() => Date.now());
 
   const [exampleId] = useState(launchExample);
@@ -163,7 +164,7 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
   const composePreview = useMemo(() => previewComposer(starter, previewRows, previewNamesKey), [starter, previewRows, previewNamesKey]);
 
   const summary = record?.mapSummary;
-  const picture = useMemo(() => (summary ? readVaultMapSummary(summary) : null), [summary]);
+  const picture = useMemo(() => (summary ? readVaultMapSummary(summary, locale) : null), [summary, locale]);
   const conceptCount = record?.conceptCount ?? null;
   const folderPath = record ? record.desktopRootPath ?? recentVaultRowKey(record) : null;
   /* A folder holding no concepts, or only its project, draws its hub and the places its domains will take. */
@@ -240,13 +241,13 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
   const key = recentVaultRowKey(record);
   /* Dated only when there is a map: a record without a picture, or with an empty one, has none to date. */
   const counted = !unreached && drawnConcepts && !vacant && typeof record.countedAt === 'number' ? computeEditAge(record.countedAt, nowMs) : null;
-  const facts = [
-    record.desktopRootPath ? displayFolderPath(record.desktopRootPath) : null,
-    counted ? t('stage.lastMap', { when: tSwitch(`age.${counted.key}`, { count: counted.count }) }) : null,
-  ].filter(Boolean).join(' · ');
+  const lastMap = counted ? t('stage.lastMap', { when: tSwitch(`age.${counted.key}`, { count: counted.count }) }) : null;
   const state = unreached ? 'unreached' : vacant ? 'empty' : picture ? 'map' : 'placeholder';
+  /* A customer folder without a concept map says what it does hold; one with a map keeps the map's legend. */
+  const organizationNote = !unreached && state !== 'map' && record.folderKind === 'fde' ? folderCountsLabel(countsOfFolder(record), tSwitch) : null;
   const footnote =
-    state === 'empty'
+    organizationNote ??
+    (state === 'empty'
       ? t('stage.noConcepts')
       : state === 'placeholder'
         ? conceptCount !== null
@@ -254,7 +255,7 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
           : t('stage.noPicture')
         : state === 'map' && drawnConcepts !== null && totalConcepts !== null && drawnConcepts < totalConcepts
           ? t('stage.drawn', { drawn: drawnConcepts, total: totalConcepts })
-          : null;
+          : null);
   return (
     <StageFrame
       state={state}
@@ -273,14 +274,19 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
               <span className="shrink-0 rounded-micro border border-[color:var(--color-border-strong)] px-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{tSwitch(`kind.${record.folderKind}`)}</span>
             ) : null}
           </div>
-          {facts ? <p className="truncate font-mono text-label text-[color:var(--color-text-tertiary)]">{facts}</p> : null}
+          {record.desktopRootPath || lastMap ? (
+            <p className="flex min-w-0 whitespace-pre font-mono text-label text-[color:var(--color-text-tertiary)]">
+              {record.desktopRootPath ? <FolderPathLine path={record.desktopRootPath} /> : null}
+              {lastMap ? <span className="shrink-0">{record.desktopRootPath ? ` · ${lastMap}` : lastMap}</span> : null}
+            </p>
+          ) : null}
         </div>
       }
       footer={
         <>
           <div key={key} className="door-stage-facts grid gap-1">
             {footnote ? <p data-testid="door-stage-footnote" className="text-label tabular-nums text-[color:var(--color-text-tertiary)]">{footnote}</p> : null}
-            <KindLegend counts={unreached ? null : (picture?.counts ?? null)} />
+            {organizationNote ? null : <KindLegend counts={unreached ? null : (picture?.counts ?? null)} />}
           </div>
           <p className="text-label text-[color:var(--color-text-tertiary)]">{t('stage.tip')}</p>
         </>

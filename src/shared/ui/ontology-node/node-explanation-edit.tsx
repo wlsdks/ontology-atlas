@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, PencilLine, X } from "lucide-react";
+import { PencilLine } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -7,13 +7,15 @@ import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { closeKeepingUnsavedText, useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { MARKDOWN_PROSE_CLASS } from "@/shared/ui/tokens/markdown-prose";
-import { controlClass } from '@/shared/ui/control-class';
+import { Button } from '@/shared/ui/controls/button';
 import { Textarea } from '@/shared/ui/fields/input';
 
 /**
  * Read, edit and save for a node's prose body. Saving belongs to the caller, which keeps the
  * frontmatter; labels are props. In `shared/ui` because a widget cannot import from a view.
  * Cmd/Ctrl+Enter saves; Escape cancels, asking first when the text changed; Enter inserts a newline.
+ * `value` changing under the editor is the file changing elsewhere: untouched text follows it, typed
+ * text stays and is saved over it only by the button that says so.
  */
 export interface NodeExplanationEditLabels {
   heading: string;
@@ -23,6 +25,10 @@ export interface NodeExplanationEditLabels {
   placeholder: string;
   empty: string;
   saving: string;
+  /** Which keys save. */
+  keysHint: string;
+  /** The file changed elsewhere while text was being typed, and the two texts to choose from. */
+  conflict: { says: string; takeFile: string; keepMine: string; fileShown: string; backToMine: string };
 }
 
 export function NodeExplanationEdit({
@@ -36,11 +42,22 @@ export function NodeExplanationEdit({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  /** The file's text the draft was made from, or was last held against. */
+  const [startedFrom, setStartedFrom] = useState(value);
+  /** The person's text, put aside while they read the file's. */
+  const [heldMine, setHeldMine] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const headingId = useId();
-  useUnsavedText(editing && draft !== value);
+  const dirty = draft !== value || heldMine !== null;
+  useUnsavedText(editing && dirty);
+  const changedElsewhere = editing && !saving && value !== startedFrom;
+  if (changedElsewhere && (draft === startedFrom || draft === value)) {
+    setStartedFrom(value);
+    setDraft(value);
+  }
+  const conflict = changedElsewhere && draft !== startedFrom && draft !== value;
   useEffect(() => {
     if (!editing && restoreFocus.current) {
       restoreFocus.current = false;
@@ -50,12 +67,24 @@ export function NodeExplanationEdit({
 
   const beginEdit = () => {
     setDraft(value);
+    setStartedFrom(value);
+    setHeldMine(null);
     setEditing(true);
   };
   const cancel = () => {
     restoreFocus.current = true;
     setEditing(false);
     setDraft(value);
+    setHeldMine(null);
+  };
+  const showFileText = () => {
+    setHeldMine(draft);
+    setDraft(value);
+    setStartedFrom(value);
+  };
+  const backToMine = () => {
+    setDraft(heldMine ?? value);
+    setHeldMine(null);
   };
   /*
    * A refused save keeps the editor open with the draft; the caller says why, since this
@@ -65,6 +94,7 @@ export function NodeExplanationEdit({
     setSaving(true);
     try {
       await onSave(draft);
+      restoreFocus.current = true;
       setEditing(false);
     } catch {
       // The draft is still the person's, and the caller has reported the refusal.
@@ -77,19 +107,13 @@ export function NodeExplanationEdit({
     return (
       <div data-testid="node-explanation-read">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
+          <span className="text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
             {labels.heading}
           </span>
-          <button
-            ref={editButton}
-            type="button"
-            onClick={beginEdit}
-            aria-label={labels.edit}
-            data-testid="node-explanation-edit-button"
-            className={controlClass({ hoverInk: 'strong', hoverSurface: 'lift', shape: "icon", size: "xs", tone: "muted", className: "h-6 w-6 rounded-full" })}
-          >
+          <Button ref={editButton} variant="ghost" size="sm" className="-mr-2" onClick={beginEdit} data-testid="node-explanation-edit-button">
             <PencilLine size={ICON_SIZE.sm} aria-hidden />
-          </button>
+            {labels.edit}
+          </Button>
         </div>
         {/* Rendered, not transcribed: node bodies are Markdown. The textarea edits the source. */}
         {value ? (
@@ -113,33 +137,9 @@ export function NodeExplanationEdit({
 
   return (
     <div data-testid="node-explanation-edit">
-      <div className="flex items-center justify-between gap-2">
-        <span id={headingId} className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
-          {labels.heading}
-        </span>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => void commit()}
-            disabled={saving}
-            aria-label={labels.save}
-            data-testid="node-explanation-save"
-            className={controlClass({ shape: "icon", size: "xs", tone: "accent", className: "h-6 w-6 rounded-full border border-[color:var(--color-indigo-a46)] bg-[color:var(--color-indigo-a16)] hover:bg-[color:var(--color-indigo-a24)]" })}
-          >
-            <Check size={ICON_SIZE.sm} aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={cancel}
-            disabled={saving}
-            aria-label={labels.cancel}
-            data-testid="node-explanation-cancel"
-            className={controlClass({ hoverInk: 'strong', shape: "icon", tone: "muted", className: "h-6 w-6 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset" })}
-          >
-            <X size={ICON_SIZE.sm} aria-hidden />
-          </button>
-        </div>
-      </div>
+      <span id={headingId} className="flex min-h-8 items-center text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
+        {labels.heading}
+      </span>
       <Textarea
         labelledBy={headingId}
         className="mt-2 w-full"
@@ -154,15 +154,34 @@ export function NodeExplanationEdit({
         onKeyDown={(e) => {
           if (e.key === "Escape") e.stopPropagation();
           if (isImeComposing(e)) return;
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void commit();
-          else if (e.key === "Escape") {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            if (draft !== value && !conflict) void commit();
+          } else if (e.key === "Escape") {
             e.preventDefault();
-            if (draft === value) cancel();
+            if (!dirty) cancel();
             else closeKeepingUnsavedText(cancel);
           }
         }}
         data-testid="node-explanation-input"
       />
+      {/* Under the text and in view while a long one is written, away from the window's own close button. */}
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 bg-[color:var(--color-panel)] py-2">
+        {conflict || heldMine !== null ? (
+          <div data-testid="node-explanation-conflict" className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 break-keep text-label leading-label text-[color:var(--color-text-secondary)]">
+            <p role="status">{conflict ? labels.conflict.says : labels.conflict.fileShown}</p>
+            <Button variant="outline" size="sm" onClick={conflict ? showFileText : backToMine}>
+              {conflict ? labels.conflict.takeFile : labels.conflict.backToMine}
+            </Button>
+          </div>
+        ) : null}
+        <span className="mr-auto min-w-0 text-label text-[color:var(--color-text-tertiary)]">{conflict ? null : labels.keysHint}</span>
+        <Button variant="ghost" size="sm" onClick={cancel} disabled={saving} data-testid="node-explanation-cancel">
+          {labels.cancel}
+        </Button>
+        <Button variant="primary" size="sm" onClick={() => void commit()} disabled={saving || draft === value} data-testid="node-explanation-save">
+          {saving ? labels.saving : conflict ? labels.conflict.keepMine : labels.save}
+        </Button>
+      </div>
     </div>
   );
 }

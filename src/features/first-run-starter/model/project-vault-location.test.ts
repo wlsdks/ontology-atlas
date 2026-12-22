@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  projectAlreadyHasVault,
-  projectVaultLocation,
-} from './project-vault-location';
+import { projectVaultLocation } from './project-vault-location';
 
 /** The path shown before anything is created must be the path that is created. */
 describe('project vault location shown equals the path created', () => {
@@ -32,11 +29,8 @@ describe('project vault location shown equals the path created', () => {
     }
   });
 
-
-  it('recognises an existing folder as continue rather than create', () => {
-    expect(projectAlreadyHasVault(['src', 'atlas', 'package.json'])).toBe(true);
-    expect(projectAlreadyHasVault(['src', 'package.json'])).toBe(false);
-    // Not a prefix match: a project of its own named `atlas-viewer` has no map in it.
-    expect(projectAlreadyHasVault(['atlas-viewer', 'atlasrc'])).toBe(false);
+  it('names the map a project already keeps elsewhere, and the folder itself when it is the map', () => {
+    expect(projectVaultLocation('/Users/dana/shop', 'docs/ontology')?.vaultRoot).toBe('/Users/dana/shop/docs/ontology');
+    expect(projectVaultLocation('/Users/dana/shop', '')?.vaultRoot).toBe('/Users/dana/shop');
   });
 });

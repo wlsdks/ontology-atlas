@@ -150,3 +150,24 @@ impl Scratch {
         )
     }
 }
+
+/// Records `folders` as the code folders connected for the projects of `vault`, as the app's own
+/// record writes them.
+pub(crate) fn connect(vault: &std::path::Path, folders: &[(&str, &std::path::Path)]) {
+    let bindings: Vec<serde_json::Value> = folders
+        .iter()
+        .map(|(project, root)| {
+            serde_json::json!({
+                "projectSlug": project,
+                "sourceId": "made-up",
+                "rootPath": root,
+                "kind": "git",
+                "boundAt": "2026-09-01T00:00:00.000Z",
+            })
+        })
+        .collect();
+    let record = vault.join(project_source::SOURCE_STATE_RELATIVE_PATH);
+    std::fs::create_dir_all(record.parent().unwrap()).unwrap();
+    let text = serde_json::json!({ "contractVersion": 1, "bindings": bindings });
+    std::fs::write(record, text.to_string()).unwrap();
+}

@@ -333,7 +333,7 @@ file's sha256 differs from the one the page recorded, and who wrote it when; the
 the Wiki home and in Check results, one Close away. A link reads as its target's title from
 the listing already in memory (no other page is read): a concept carries its kind glyph and
 opens in the map's Documents view, a page opens in place and Back returns to the scroll it was left
-at, a page's link to itself is plain text, and a link to nothing keeps its written path in
+at, as does the rail after a visit to another screen, a page's link to itself is plain text, and a link to nothing keeps its written path in
 danger ink and says, on hover, focus and to a screen reader, that nothing in the folder has
 that name. A citation is a quiet chip after its sentence; pressing it reads that one file
 exactly as opening the source would and opens a popover beside the chip (above it when there
@@ -957,7 +957,8 @@ canvas takes from the picture arrives after the first measurement and used to ki
 arrival 0.85 of the way in.
 
 **What left `/docs` on 2026-09-06**: Sources, Wiki, the doors, and the agent dock.
-What stayed: the review queue, recently changed, the tree, and the editor.
+What stayed: the review queue, recently changed (documents of the open list, dated by their last commit, and by
+the file only where Git has none, as the day beside an open document is), the tree, and the editor.
 
 **The wiki index uses readable horizontal rows** (2026-09-09). Titles get up to two lines, with a short freshness caption below. The selected page has an indigo edge; changed or unmeasured source evidence and invalid page format keep distinct amber markers and accessible explanations. Search remains a ranked list. Compile marks the list busy without suggesting per-page progress.
 

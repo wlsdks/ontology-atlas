@@ -8,7 +8,7 @@
     reason = "every index is a position in `Drawable::concepts`, and each list is made that long"
 )]
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 use answer_format::whitespace::trim;
@@ -54,6 +54,14 @@ pub struct VaultMapSummary {
     pub tree: u32,
     /// The name of each domain of the first ring, by its place in `nodes`.
     pub labels: Vec<(u32, String)>,
+    /// The same names in each language the map writes them in (`display_<locale>`), only where one
+    /// differs from the name in `labels`.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(
+        feature = "typescript",
+        ts(optional, as = "Option<BTreeMap<String, Vec<(u32, String)>>>")
+    )]
+    pub localized: BTreeMap<String, Vec<(u32, String)>>,
     /// How many concepts each of them holds in the folder, drawn or not.
     pub held: Vec<(u32, u32)>,
 }
@@ -115,9 +123,9 @@ pub(crate) fn map_summary(folder: &FolderRows) -> VaultMapSummary {
     for &(from, to) in lines {
         edges.add(Some(from), to, &place);
     }
-    let names: Vec<(u32, &str)> = holders
+    let names: Vec<(u32, &ConceptRow)> = holders
         .iter()
-        .map(|index| (u32::from(place[index]), &*concepts[*index].title))
+        .map(|index| (u32::from(place[index]), concepts[*index]))
         .collect();
     fitted(Picture {
         counts: counts(concepts),
@@ -366,12 +374,12 @@ struct Picture<'a> {
     nodes: Vec<u8>,
     edges: Vec<(u8, u8)>,
     tree: usize,
-    names: Vec<(u32, &'a str)>,
+    names: Vec<(u32, &'a ConceptRow)>,
     held: Vec<(u32, u32)>,
 }
 
 /// The stored value inside `MAX_BYTES`: names shorten first, then relations go from the end, then
-/// the names go. The tree and the totals always stay.
+/// the names in other languages, then every name. The tree and the totals always stay.
 fn fitted(picture: Picture<'_>) -> VaultMapSummary {
     let Picture {
         counts,
@@ -384,9 +392,10 @@ fn fitted(picture: Picture<'_>) -> VaultMapSummary {
     let labels = |most| {
         names
             .iter()
-            .map(|&(place, name)| (place, short_label(name, most)))
+            .map(|&(place, concept)| (place, short_label(&concept.title, most)))
             .collect()
     };
+    let localized = |most| localized_labels(&names, most);
     let packed = |lines: usize| base64(edges.iter().take(lines).flat_map(|&(from, to)| [from, to]));
     let mut summary = VaultMapSummary {
         format: FORMAT,
@@ -395,6 +404,7 @@ fn fitted(picture: Picture<'_>) -> VaultMapSummary {
         edges: packed(edges.len()),
         tree: u32::try_from(tree).unwrap_or_default(),
         labels: labels(LABEL_CHARS),
+        localized: localized(LABEL_CHARS),
         held,
     };
     for most in SHORTER_LABELS {
@@ -402,6 +412,7 @@ fn fitted(picture: Picture<'_>) -> VaultMapSummary {
             return summary;
         }
         summary.labels = labels(most);
+        summary.localized = localized(most);
     }
     let mut lines = edges.len();
     while !is_small_enough(&summary) && lines > tree {
@@ -409,9 +420,32 @@ fn fitted(picture: Picture<'_>) -> VaultMapSummary {
         summary.edges = packed(lines);
     }
     if !is_small_enough(&summary) {
+        summary.localized = BTreeMap::new();
+    }
+    if !is_small_enough(&summary) {
         summary.labels = Vec::new();
     }
     summary
+}
+
+fn localized_labels(
+    names: &[(u32, &ConceptRow)],
+    most: usize,
+) -> BTreeMap<String, Vec<(u32, String)>> {
+    let mut localized: BTreeMap<String, Vec<(u32, String)>> = BTreeMap::new();
+    for &(place, concept) in names {
+        let title = short_label(&concept.title, most);
+        for (locale, name) in concept.display_locales.iter().flatten() {
+            let name = short_label(name, most);
+            if !name.is_empty() && name != title {
+                localized
+                    .entry(locale.clone())
+                    .or_default()
+                    .push((place, name));
+            }
+        }
+    }
+    localized
 }
 
 fn is_small_enough(summary: &VaultMapSummary) -> bool {

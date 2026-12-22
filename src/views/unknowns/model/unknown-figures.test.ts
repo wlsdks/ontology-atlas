@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 
-import { arrivalFigure, figureCounts, figureGroups, listBlocks } from './unknown-figures';
+import { figureCounts, figureGroups, listBlocks } from './unknown-figures';
 
 const row = (slug: string, line: number | null, state: RecordedUnknown['state'], statement = `${slug} ${line}`): RecordedUnknown =>
   ({ slug, line, state, statement, paths: [] });
@@ -32,14 +32,6 @@ describe('figureGroups', () => {
     expect(figureGroups(ROWS, 'forYou').map((group) => [group.slug, group.rows.map((r) => r.state)])).toEqual([
       ['capabilities/a', ['raised', 'question']],
     ]);
-  });
-});
-
-describe('arrivalFigure', () => {
-  it('opens on For you when a person has a row, otherwise on Not read yet', () => {
-    expect(arrivalFigure(ROWS)).toBe('forYou');
-    expect(arrivalFigure(ROWS.filter((r) => r.state !== 'question' && r.state !== 'raised'))).toBe('unread');
-    expect(arrivalFigure([])).toBe('unread');
   });
 });
 

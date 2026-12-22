@@ -1,0 +1,182 @@
+//! Drives the app's own window for a usability walk, with no pointer, keyboard, screen or focus of
+//! the person's. It lives only in a walk build (`scripts/walk/`), never in the product.
+//!
+//! One file at a time asks for one act: `cmd.json` in `WALK_DIR`, answered by `out-<id>.json`.
+#![allow(unsafe_code, unused_imports, dead_code, clippy::all, clippy::pedantic)]
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::{LazyLock, Mutex};
+use std::time::Duration;
+
+use objc2::runtime::{AnyObject, Bool};
+use objc2::{class, msg_send};
+use objc2_foundation::{NSPoint, NSRange, NSRect, NSString};
+use tauri::Manager;
+
+static DIR: LazyLock<String> =
+    LazyLock::new(|| std::env::var("WALK_DIR").expect("a walk build runs only under pnpm walk"));
+
+/// Stands in for macOS's `open`: a script that writes down what would have opened.
+pub fn open_program() -> String {
+    format!("{}/open", *DIR)
+}
+
+/// Writes down what the app would have shown outside its window.
+pub fn note(line: &str) {
+    let path = format!("{}/native.log", *DIR);
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{line}");
+    }
+}
+
+/// The path the walk answers a file panel with; no answer is a cancel.
+pub fn picked(panel: &str) -> Option<PathBuf> {
+    picked_many(panel)?.into_iter().next()
+}
+
+pub fn picked_many(panel: &str) -> Option<Vec<PathBuf>> {
+    let answer = std::fs::read_to_string(format!("{}/pick", *DIR)).unwrap_or_default();
+    note(&format!("panel {panel} -> {answer:?}"));
+    let paths: Vec<PathBuf> =
+        answer.lines().map(str::trim).filter(|line| !line.is_empty()).map(PathBuf::from).collect();
+    (!paths.is_empty()).then_some(paths)
+}
+
+/// `NSEventType` values this driver sends.
+const LEFT_DOWN: usize = 1;
+const LEFT_UP: usize = 2;
+const RIGHT_DOWN: usize = 3;
+const RIGHT_UP: usize = 4;
+const MOVED: usize = 5;
+const DRAGGED: usize = 6;
+const COMMAND: usize = 1 << 20;
+
+unsafe fn mouse(view: &AnyObject, kind: usize, x: f64, y: f64, clicks: isize) {
+    unsafe {
+        let window: *mut AnyObject = msg_send![view, window];
+        let number: isize = msg_send![&*window, windowNumber];
+        let bounds: NSRect = msg_send![view, bounds];
+        let flipped: Bool = msg_send![view, isFlipped];
+        let local = NSPoint::new(x, if flipped.as_bool() { y } else { bounds.size.height - y });
+        let nil: *const AnyObject = std::ptr::null();
+        let at: NSPoint = msg_send![view, convertPoint: local, toView: nil];
+        let info: *mut AnyObject = msg_send![class!(NSProcessInfo), processInfo];
+        let time: f64 = msg_send![&*info, systemUptime];
+        let pressure: f32 = if kind == LEFT_UP || kind == MOVED { 0.0 } else { 1.0 };
+        let event: *mut AnyObject = msg_send![class!(NSEvent), mouseEventWithType: kind, location: at, modifierFlags: 0usize, timestamp: time, windowNumber: number, context: nil, eventNumber: 0isize, clickCount: clicks, pressure: pressure];
+        match kind {
+            LEFT_DOWN => { let _: () = msg_send![view, mouseDown: &*event]; }
+            LEFT_UP => { let _: () = msg_send![view, mouseUp: &*event]; }
+            RIGHT_DOWN => { let _: () = msg_send![view, rightMouseDown: &*event]; }
+            RIGHT_UP => { let _: () = msg_send![view, rightMouseUp: &*event]; }
+            DRAGGED => { let _: () = msg_send![view, mouseDragged: &*event]; }
+            _ => { let _: () = msg_send![view, mouseMoved: &*event]; }
+        }
+    }
+}
+
+unsafe fn key(view: &AnyObject, chars: &str, code: u16, flags: usize) {
+    unsafe {
+        let window: *mut AnyObject = msg_send![view, window];
+        let number: isize = msg_send![&*window, windowNumber];
+        let nil: *const AnyObject = std::ptr::null();
+        let info: *mut AnyObject = msg_send![class!(NSProcessInfo), processInfo];
+        let time: f64 = msg_send![&*info, systemUptime];
+        let text = NSString::from_str(chars);
+        for (kind, down) in [(10usize, true), (11usize, false)] {
+            let event: *mut AnyObject = msg_send![class!(NSEvent), keyEventWithType: kind, location: NSPoint::new(0.0, 0.0), modifierFlags: flags, timestamp: time, windowNumber: number, context: nil, characters: &*text, charactersIgnoringModifiers: &*text, isARepeat: Bool::NO, keyCode: code];
+            if !down {
+                let _: () = msg_send![view, keyUp: &*event];
+                continue;
+            }
+            if flags & COMMAND != 0 {
+                let handled: Bool = msg_send![view, performKeyEquivalent: &*event];
+                if handled.as_bool() {
+                    continue;
+                }
+            }
+            let _: () = msg_send![view, keyDown: &*event];
+        }
+    }
+}
+
+/// Writes the page as WebKit draws it, so no screen is captured.
+unsafe fn shot(view: &AnyObject, path: String, done: impl FnOnce(String) + Send + 'static) {
+    let done = Mutex::new(Some(done));
+    let block = block2::RcBlock::new(move |image: *mut AnyObject, _error: *mut AnyObject| {
+        let written = !image.is_null()
+            && unsafe {
+                let data: *mut AnyObject = msg_send![&*image, TIFFRepresentation];
+                !data.is_null() && {
+                    let target = NSString::from_str(&path);
+                    let ok: Bool = msg_send![&*data, writeToFile: &*target, atomically: Bool::YES];
+                    ok.as_bool()
+                }
+            };
+        if let Some(done) = done.lock().unwrap().take() {
+            done(written.to_string());
+        }
+    });
+    let nil: *const AnyObject = std::ptr::null();
+    unsafe {
+        let _: () = msg_send![view, takeSnapshotWithConfiguration: nil, completionHandler: &*block];
+    }
+}
+
+/// Reads one act at a time until the app ends.
+pub fn start(app: &tauri::AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_millis(15));
+            let asked = format!("{}/cmd.json", *DIR);
+            let Ok(text) = std::fs::read_to_string(&asked) else { continue };
+            let _ = std::fs::remove_file(&asked);
+            if let Ok(act) = serde_json::from_str::<serde_json::Value>(&text) {
+                answer(&app, act);
+            }
+        }
+    });
+}
+
+fn answer(app: &tauri::AppHandle, act: serde_json::Value) {
+    let out = format!("{}/out-{}.json", *DIR, act["id"].as_str().unwrap_or("0"));
+    let done = move |body: String| {
+        let part = format!("{out}.part");
+        let _ = std::fs::write(&part, body);
+        let _ = std::fs::rename(&part, &out);
+    };
+    let Some(window) = app.get_webview_window(crate::MAIN_WINDOW_LABEL) else {
+        return done("\"no window\"".into());
+    };
+    let text = |name: &str| act[name].as_str().unwrap_or_default().to_string();
+    let number = |name: &str| act[name].as_f64().unwrap_or_default();
+    let op = text("op");
+    if op == "eval" {
+        let _ = window.eval_with_callback(text("js"), done);
+        return;
+    }
+    if op == "size" {
+        let _ = window.set_size(tauri::LogicalSize::new(number("x"), number("y")));
+        return done("1".into());
+    }
+    let (x, y) = (number("x"), number("y"));
+    let (kind, clicks) = (number("kind") as usize, number("clicks").max(1.0) as isize);
+    let (chars, code, flags) = (text("chars"), number("code") as u16, number("flags") as usize);
+    let path = text("path");
+    let _ = window.with_webview(move |webview| unsafe {
+        let view = &*webview.inner().cast::<AnyObject>();
+        match op.as_str() {
+            "mouse" => mouse(view, kind, x, y, clicks),
+            "key" => key(view, &chars, code, flags),
+            "text" => {
+                let typed = NSString::from_str(&chars);
+                let at = NSRange { location: isize::MAX as usize, length: 0 };
+                let _: () = msg_send![view, insertText: &*typed, replacementRange: at];
+            }
+            "shot" => return shot(view, path, done),
+            _ => return done("\"unknown op\"".into()),
+        }
+        done("1".into());
+    });
+}

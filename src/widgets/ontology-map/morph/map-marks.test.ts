@@ -17,7 +17,7 @@ const mapTokens = {
   layoutRingDomain: 250, layoutRingCapability: 145, layoutRingElement: 90,
   edgeBowContains: 70, edgeBowDepends: 92, edgeBlendContains: 0.46, starCount: 2,
   cameraScaleMax: 4, cameraScaleMin: 0.05, cameraSmallGraphScaleMax: 2, overviewEntryRatio: 0.95,
-  safeInsetTop: 0, safeInsetBottom: 0, safeInsetLeft: 0, safeInsetRight: 0,
+  safeInsetTop: 0, safeInsetBottom: 0, safeInsetLeft: 0, safeInsetRight: 0, canvasBgNear: "#0a0a0c",
 } as unknown as OntologyMapTokens;
 
 /** The app's `open_vault_layout`, answered by its own Rust code through `site-data layout`; the model a layout is asked about comes of itself. */
@@ -90,6 +90,12 @@ describe("predicted Flat marks under the domain graph", () => {
         }
       }
     }
+  });
+
+  it("looks like Flat's own discs, round and one ink whatever the kind", async () => {
+    const predicted = await predictor();
+    const looks = new Set((await predicted())!.marks.map((m) => `${m.shape} ${m.fill} ${m.stroke}`));
+    expect([...looks]).toEqual([expect.stringMatching(/^disc #/)]);
   });
 
   it("has no marks while the layout's reply is pending, and the reply's once it comes", async () => {

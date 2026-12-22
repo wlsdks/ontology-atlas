@@ -242,7 +242,7 @@ describe('controlClass — the eighth shape and the three axes', () => {
      */
     for (const size of SIZES) {
       const cls = controlClass({ shape: 'segment', size });
-      // ⚠️ Variant prefixes (`disabled:hover:border-inherit`) must be filtered out —
+      // ⚠️ Variant prefixes (`hover:border-[…]`) must be filtered out —
       // without that this test turns red **for every shape**. The first run did exactly
       // that.
       const base = cls.split(' ').filter((c) => !c.includes(':') || c.startsWith('border-[color:'));

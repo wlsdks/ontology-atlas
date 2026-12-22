@@ -31,6 +31,8 @@ export interface RecheckRow {
   commit?: string | null;
   /** When `path` last changed. */
   changedAt?: string | null;
+  /** The day a person's standing review of the document was made, when it came after `path` moved or was deleted. */
+  checkedOn?: string;
   /** Files its text names that are gone. */
   goneFiles?: NamesGoneRow['files'];
   /** How long after its description its list of concepts changed; `null` when Git does not say. */
@@ -56,9 +58,29 @@ export interface RecheckInput {
   reviewRows: readonly ReviewQueueRow[];
   /** Only a measured Git walk passes stale paths; any other availability passes an empty map. */
   stalePaths: ReadonlyMap<string, { path: string; gone: boolean; commit?: string | null; changedAt?: string | null }>;
+  /** The day of each standing review: confirmed, and the document unchanged since. */
+  reviewedOn?: ReadonlyMap<string, string>;
+  /** Documents whose review was written in this run of the app, so after everything listed here. */
+  reviewedNow?: ReadonlySet<string>;
   /** What the last finished map check found; null where no check belongs, as in the example folder. */
   mapCheck?: MapCheckRecheck | null;
   locale: string;
+}
+
+/** A day as `reviewed_at` writes it, in the reader's own time zone. */
+const localDay = (iso: string) => new Date(iso).toLocaleDateString('sv-SE');
+
+/**
+ * The day `docSlug` was checked, or null when that review came before its code moved. A review holds
+ * only its day: on the day of the move, a deleted file counts as seen and a changed one does not,
+ * unless the review was written here.
+ */
+function checkedAfter(input: RecheckInput, docSlug: string | null, stale: { gone: boolean; changedAt?: string | null }): string | null {
+  const day = docSlug === null ? undefined : input.reviewedOn?.get(docSlug);
+  if (day === undefined || docSlug === null) return null;
+  if (input.reviewedNow?.has(docSlug) || !stale.changedAt) return day;
+  const moved = localDay(stale.changedAt);
+  return day > moved || (stale.gone && day === moved) ? day : null;
 }
 
 const newFirst = (a: { isNew?: boolean }, b: { isNew?: boolean }) => Number(b.isNew ?? false) - Number(a.isNew ?? false);
@@ -89,6 +111,7 @@ export function buildRecheck(input: RecheckInput): Recheck {
     const stale = input.stalePaths.get(node.id);
     if (!stale) continue;
     const docSlug = node.hasOwnDocument === false ? null : (node.evidenceIds[0] ?? null);
+    const checkedOn = checkedAfter(input, docSlug, stale);
     byReason.get('stale')!.push({
       reason: 'stale',
       nodeId: node.id,
@@ -99,6 +122,7 @@ export function buildRecheck(input: RecheckInput): Recheck {
       pathGone: stale.gone,
       commit: stale.commit ?? null,
       changedAt: stale.changedAt ?? null,
+      ...(checkedOn !== null ? { checkedOn } : {}),
       ...(docSlug !== null && check?.newlyStale.has(docSlug) ? { isNew: true } : {}),
     });
   }

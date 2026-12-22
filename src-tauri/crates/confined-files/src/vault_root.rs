@@ -21,7 +21,7 @@ use crate::slug_rules::{
 };
 use crate::source_probes::SourceProbes;
 use crate::stable_read::{FileHash, FileSnapshot, FileStamp, StableReadError};
-use crate::vault_walk::{WalkNotice, WalkOutcome, WalkedFile};
+use crate::vault_walk::{ListedName, WalkNotice, WalkOutcome, WalkedFile};
 
 /// The most bytes of a top-level declarative file that is read: a few hundred lines of patterns.
 pub const TOP_FILE_MAX_BYTES: u64 = 64 * 1024;
@@ -241,6 +241,16 @@ impl VaultRoot {
         assert_real_path_inside(&candidate, &self.root, "")
             .ok()
             .map(|()| ConfinedPath::new(candidate))
+    }
+
+    /// The names of the one folder at `relative` (`/` separated, empty for the vault itself), at most
+    /// `most` of them, hidden ones too. A folder that is missing or whose real path leaves the vault
+    /// is an error.
+    pub fn list_names(&self, relative: &str, most: usize) -> io::Result<Vec<ListedName>> {
+        if !relative.is_empty() && self.confined_file(Path::new(relative)).is_none() {
+            return Err(io::Error::from(io::ErrorKind::NotFound));
+        }
+        crate::vault_walk::list_names(&self.root, relative, most)
     }
 
     /// The text of a declarative file that lives at the top of the vault, such as

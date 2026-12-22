@@ -36,7 +36,7 @@ const DOC = [
 const reply = (answers: unknown) => `Checked.\n\n\`\`\`json\n${JSON.stringify({ answers })}\n\`\`\`\n`;
 
 function concept(slug: string, overrides: Partial<TakenConcept> = {}): TakenConcept {
-  return { slug, path: `${slug}.md`, text: DOC, files: [{ path: 'src/pay.ts', cut: false }], basis: `c1 src/pay.ts@c2`, ...overrides };
+  return { slug, path: `${slug}.md`, text: DOC, files: [{ path: 'src/pay.ts', cut: false }], basis: `c1 src/pay.ts@c2`, read: new Set(), ...overrides };
 }
 
 describe('reading the reply', () => {
@@ -68,7 +68,6 @@ describe('settling a run from the reply', () => {
         { slug: 'domains/billing', verdict: 'accurate' },
         { slug: 'capabilities/pay', verdict: 'accurate' },
       ]),
-      sourceReads: new Set(),
       commit: HEAD,
     }))!;
     expect(applied.marks.map((mark) => mark.path)).toEqual(['capabilities/pay.md']);
@@ -91,7 +90,6 @@ describe('settling a run from the reply', () => {
         { slug: 'capabilities/pay', verdict: 'accurate' },
         { slug: 'capabilities/pay', verdict: 'outdated', reason: 'Pays twice' },
       ]),
-      sourceReads: new Set(),
       commit: HEAD,
     }))!;
     expect(applied.marks).toEqual([]);
@@ -99,24 +97,24 @@ describe('settling a run from the reply', () => {
   });
 
   it('takes "accurate" on a cut diff only when the agent read that file', async () => {
-    const taken = [concept('capabilities/pay', { files: [{ path: 'src/pay.ts', cut: true }] })];
+    const takenWith = (...read: string[]) => [concept('capabilities/pay', { files: [{ path: 'src/pay.ts', cut: true }], read: new Set(read) })];
     const answer = reply([{ slug: 'capabilities/pay', verdict: 'accurate' }]);
-    const unread = (await applyRecheckReply({ taken, reply: answer, sourceReads: new Set(['src/other.ts']), commit: HEAD }))!;
+    const unread = (await applyRecheckReply({ taken: takenWith('src/other.ts'), reply: answer, commit: HEAD }))!;
     expect(unread.marks).toEqual([]);
     expect(unread.concepts[0]).toMatchObject({ outcome: 'left', leftReason: 'cut-unread', leftPath: 'src/pay.ts' });
-    const read = (await applyRecheckReply({ taken, reply: answer, sourceReads: new Set(['src/pay.ts']), commit: HEAD }))!;
+    const read = (await applyRecheckReply({ taken: takenWith('src/pay.ts'), reply: answer, commit: HEAD }))!;
     expect(read.concepts[0]!.outcome).toBe('accurate');
   });
 
   it('leaves an "accurate" concept with its reason when the mark cannot be written', async () => {
     const taken = [concept('capabilities/pay')];
     const answer = reply([{ slug: 'capabilities/pay', verdict: 'accurate' }]);
-    const applied = (await applyRecheckReply({ taken, reply: answer, sourceReads: new Set(), commit: REFUSED }))!;
+    const applied = (await applyRecheckReply({ taken, reply: answer, commit: REFUSED }))!;
     expect(applied.marks).toEqual([]);
     expect(applied.concepts[0]).toMatchObject({ outcome: 'left', leftReason: 'mark-failed' });
   });
 
   it('changes nothing when the reply cannot be read', async () => {
-    expect(await applyRecheckReply({ taken: [concept('capabilities/pay')], reply: 'Looks fine to me.', sourceReads: new Set(), commit: HEAD })).toBeNull();
+    expect(await applyRecheckReply({ taken: [concept('capabilities/pay')], reply: 'Looks fine to me.', commit: HEAD })).toBeNull();
   });
 });

@@ -24,11 +24,7 @@
                                 ? mapDocumentsPanel.querySelectorAll("h1").length
                                 : 0;
                               const mapDocumentsReader = mapDocumentsPanel?.querySelector('[data-docs-viewer]');
-                              const mapDocumentsStarter = mapDocumentsPanel
-                                ? Array.from(mapDocumentsPanel.querySelectorAll('main section[aria-label]')).find(
-                                    (section) => section.querySelector("h2") && section.querySelectorAll("button").length >= 4
-                                  ) || null
-                                : null;
+                              const mapDocumentsStarter = mapDocumentsPanel?.querySelector('[data-testid="docs-empty-folder"]');
                               const mapDocumentsReaderVisible = aiSettingsVisible(mapDocumentsReader);
                               const mapDocumentsStarterVisible = aiSettingsVisible(mapDocumentsStarter);
                               const mapDocumentsContentState = mapDocumentsReaderVisible

@@ -140,7 +140,11 @@
     "closeUnsavedTooltip": "変更を破棄して閉じる(Esc)",
     "closeTooltip": "閉じる(Esc)",
     "saveFailed": "保存に失敗しました",
-    "saveConflict": "保存が完了する前に、このファイルがディスク上で変更されました。編集内容は保持されています。内容をコピーして更新し、最新のファイルに反映してください。",
+    "saveConflict": "このファイルは先に外部で変更されました。編集中の文章はそのまま残っていて、まだ保存していません。",
+    "conflictTakeFile": "ファイルの新しい文章を見る",
+    "conflictKeepMine": "編集中の文章で保存",
+    "conflictFileShown": "表示しているのは、ファイルの新しい文章です。",
+    "conflictBackToMine": "編集中の文章に戻る",
     "saveIdentityUid": "この行(uid)は、名前を変えても文書を同じものと認識するための永続的なIDなので、削除も変更もできません。uidの行を元に戻すと保存できます。",
     "saveIdentityHistory": "この行(merged_uids)は、この文書に統合された文書の記録なので、ここでは編集できません。その行を元に戻すと保存できます。",
     "discardConfirm": "未保存の変更を破棄してエディタを閉じますか？",
@@ -218,10 +222,13 @@
       "topologyLinkTitle": "この概念をマップで開く",
       "notOnMapAria": "マップにありません",
       "notOnMapLabel": "マップにありません",
-      "notOnMapBody": "この文書はまだマップに描かれていません。上の診断で足りないとされた内容を埋めると、マップに表示されます。",
+      "noKindBody": "この文書には種類がないため、マップに表示されません。",
+      "noKindChoose": "この文書には種類がないため、マップに表示されません。種類を選ぶと表示されます。",
+      "chooseKind": "種類を選ぶ",
+      "notOnMapKindBody": "マップはこの種類の文書を描きません。",
       "notOnMapWikiBody": "これは資料をまとめたWikiページなので、マップには表示されません。想定どおりです。マップには概念が載り、このようなページはWikiで資料と並べて読みます。",
       "notOnMapOrganizationBody": "組織ドキュメントです。コードのマップには描かれません。",
-      "recordTimeTitle": "最終書き込み：{at}。これはファイルが変わった時刻で、誰かが確認した時刻とは別です。",
+      "recordTimeTitle": "最終変更：{at}。これは文書が変わった時刻で、誰かが確認した時刻とは別です。",
       "revisionLabel": "リビジョン{count}",
       "revisionTitle": "この文書を変更したコミットは{count}件です。件数はGitが保持しており、手では編集できません。"
     },
@@ -257,7 +264,7 @@
         },
         "ontology": {
           "label": "マップの文書",
-          "tooltip": "マップの文書：マップに現れる概念だけ({count})"
+          "tooltip": "マップの文書：マップの概念と、それを説明する文書({count})"
         }
       },
       "pinnedHeader": "固定 · {count}",

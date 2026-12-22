@@ -13,6 +13,15 @@ const SMALLEST_WINDOW = { width: 1040, height: 720 } as const;
 const PROJECT = "---\nkind: project\nslug: shop\ntitle: Shop\n---\n";
 const FOUND_DOCUMENT = "# Architecture overview\n\nOne decision and the figure behind it, long enough to be a real file.\n";
 
+const MOVED_FROM = "/Users/probe/Documents/customer-projects/online-stores/todo-shop";
+const MOVED = {
+  "project.md": PROJECT,
+  ".ontology-atlas/project-sources.json": JSON.stringify({
+    contractVersion: 1,
+    bindings: [{ projectSlug: "shop", sourceId: "todo-shop", rootPath: MOVED_FROM, kind: "git", boundAt: "2026-12-01T00:00:00.000Z" }],
+  }),
+};
+
 const STAGES = [
   {
     name: "the empty Wiki with a document found in the folder",
@@ -31,6 +40,8 @@ const STAGES = [
   { name: "Harness with no repository", route: "architecture", files: { "project.md": PROJECT }, stage: "[data-testid='harness-unread-stage']", actions: [] },
   { name: "Automations with none yet", route: "automations", files: { "project.md": PROJECT }, stage: "[data-testid='automations-empty-workbench']", actions: [] },
   { name: "Workshop with no repository", route: "work-status", files: { "project.md": PROJECT }, stage: "[data-testid='work-status-stage']", actions: [] },
+  { name: "Harness whose code folder was moved", route: "architecture", files: MOVED, stage: "[data-testid='harness-unread-stage']", actions: [], says: MOVED_FROM },
+  { name: "Running whose code folder was moved", route: "work-status", files: MOVED, stage: "[data-testid='work-status-stage']", actions: [], says: MOVED_FROM },
 ] as const;
 
 /** How far the nearest scrolling ancestor of the stage can scroll; 0 when the stage fits its pane. */
@@ -54,11 +65,12 @@ test.describe("stages fit the smallest window", () => {
   for (const entry of STAGES) {
     test(`${entry.name} fits 1040x720 with its action in view`, async ({ page }) => {
       await page.setViewportSize(SMALLEST_WINDOW);
-      await installDesktopRailRuntime(page, entry.files, undefined, { replaceFixture: true, writable: true, proposeSources: true });
+      await installDesktopRailRuntime(page, entry.files, undefined, { replaceFixture: true, writable: true, proposeSources: true, goneCodeFolders: [MOVED_FROM] });
       await mountDesktopVault(page, "en");
       await page.goto(`/en/${entry.route}/?guides=off`);
       const stage = page.locator(entry.stage);
       await expect(stage).toBeVisible();
+      if ("says" in entry) await expect(stage).toContainText(entry.says);
       const actions = entry.actions.length > 0
         ? entry.actions.map((id) => ({ label: id, locator: stage.getByTestId(id) }))
         : [{ label: "the stage's action", locator: stage.locator("[data-feature-stage-action]") }];

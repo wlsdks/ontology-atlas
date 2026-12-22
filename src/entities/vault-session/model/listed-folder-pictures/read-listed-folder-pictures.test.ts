@@ -60,6 +60,16 @@ describe('readListedFolderPictures', () => {
     expect(most).toBe(1);
   });
 
+  it('reads again a pictured customer folder whose own documents were never counted', async () => {
+    const mapSummary = await mapSummaryOf([{ slug: 'p', frontmatter: { kind: 'project' } }]);
+    const counted = folder('/counted', 1, { mapSummary, folderKind: 'fde', organizationDocumentCount: 0, sourceCount: 0 });
+    const { run, read } = runOver([folder('/older', 2, { mapSummary, folderKind: 'fde' }), counted]);
+
+    await readListedFolderPictures(run);
+
+    expect(read).toEqual(['/older']);
+  });
+
   it('skips a folder that already has a picture and one whose row is not readable', async () => {
     const pictured = folder('/pictured', 3, { mapSummary: await mapSummaryOf([{ slug: 'p', frontmatter: { kind: 'project' } }]) });
     const { run, read } = runOver([pictured, folder('/ungranted', 2), folder('/plain', 1)], {

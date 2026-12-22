@@ -291,11 +291,11 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ desktop zero-ontology workspace surfaces the ontology starter and opens the exact README in Document context after creation/,
+    /✓ desktop empty folder offers the starter documents and opens the exact README in Document context after creation/,
   );
   assert.match(
     result.stdout,
-    /✓ desktop ontology starter passes the selected Tauri vault path to the agent verification prompt/,
+    /✓ the Documents command passes the open folder's path to the agent verification prompt/,
   );
   assert.match(
     result.stdout,

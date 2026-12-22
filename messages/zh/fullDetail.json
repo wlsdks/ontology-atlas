@@ -12,14 +12,17 @@
     "directLinks": "直接关系 {count, number}",
     "domainCount": "{count, number} 个领域",
     "domainLinks": "与此领域的关系 {count, number} 条",
-    "caption": "入向和出向关系不一定都是依赖。"
+    "caption": "入向和出向关系不一定都是依赖。",
+    "showAll": "全部显示（{count, number}）",
+    "showFewer": "收起"
   },
   "reach": {
-    "summary": "{depth} 步内的概念 {count} 个 · 共 {total} 个",
+    "summary": "沿出向关系 {depth} 步内的概念 {count} 个 · 共 {total} 个",
     "stepsAria": "与此概念相隔的步数",
     "selfDomainLabel": "本领域",
     "noDomainLabel": "无领域",
-    "domainsHidden": "还有 {count} 个领域未在这些条中显示"
+    "domainsHidden": "还有 {count} 个领域未在这些条中显示",
+    "direct": "出向关系 {out, number} 条 · 入向关系 {in, number} 条"
   },
   "handoff": {
     "label": "给智能体的提示词",
@@ -42,6 +45,7 @@
     "save": "保存",
     "cancel": "取消",
     "placeholder": "描述这个概念…",
-    "saving": "正在保存…"
+    "saving": "正在保存…",
+    "keysHint": "按 {key}Enter 保存"
   }
 }

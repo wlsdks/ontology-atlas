@@ -25,7 +25,7 @@
   "errorPathMissing": "That folder is gone. It looks like it was moved or deleted. Pick another one.",
   "errorGrantNeeded": "After this update, choose your folder once to confirm access. Your documents are still there.",
   "buildFromCodeWillCreate": "Create the atlas folder inside this code folder?",
-  "buildFromCodeReuse": "Continue in this code folder's atlas folder?",
+  "buildFromCodeReuse": "Continue with the map this code folder already has?",
   "buildFromCodeCreateGo": "Create",
   "buildFromCodeReuseGo": "Continue",
   "buildFromCodeCreating": "Creating…",
@@ -35,7 +35,8 @@
   "errorPermissionDenied": "macOS is protecting the folder “{folder}”. Allow Ontology Atlas in System Settings under Privacy & Security, then Files and Folders, and open it again.",
   "errorPermissionDeniedThisFolder": "this one",
   "buildFromCodeSteppedUp": "That folder holds a map's files, so Atlas used the code folder that contains it.",
-  "buildFromCodeAtlasHoldsCode": "This code folder already has an atlas folder holding code, so a map cannot go there. Open the folder as it is, or rename that folder first.",
+  "buildFromCodeTakenTitle": "A map cannot be created in this code folder",
+  "buildFromCodeAtlasTaken": "Its atlas folder already holds other files, and a map goes in a folder of that name. Open the folder as it is, or rename that folder first.",
   "buildFromCodeSafety": "Your code is left alone; only this folder is new.",
   "buildFromCodeSafetyReuse": "Nothing new is created; the existing folder is used as it is.",
   "codeExplainTitle": "Make a map from your code",
@@ -46,5 +47,5 @@
   "codeExplainDraft": "Agent drafts concepts",
   "codeExplainReview": "You review them",
   "codeExplainTrust": "Files stay on this computer; the agent's provider sees what it reads.",
-  "codeExplainContinue": "Continue"
+  "codeExplainContinue": "Choose code folder"
 }

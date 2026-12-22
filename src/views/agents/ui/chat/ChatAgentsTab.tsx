@@ -1,8 +1,9 @@
-import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { InfoHint } from '@/shared/ui';
 import { TermHint } from '@/shared/ui/hints/term-hint';
 import { PAGE_LEDE } from '@/shared/ui/tokens/page-frame';
@@ -32,9 +33,10 @@ export function ChatAgentsTab({
 }) {
   const t = useTranslations('agents');
   const tRuntimes = useTranslations('nav.settingsMenu.runtimes');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useArrivalMemory<string | null>('agents:selected', null);
   const list = chatAgentListOf(runtimes.runtimes ?? [], AGENT_CLIENTS, runtimes.loginChecked);
   const selected = selectedEntryOf(list, selectedId);
+  const detailScroll = useKeptScroll(selected && `agents:detail:${selected.id}`);
   /*
    * Starting a chat links the person's credential files into the app's data folder
    * (`link_credentials`, `src-tauri/src/acp/isolation.rs`); said where a chat can start
@@ -60,7 +62,7 @@ export function ChatAgentsTab({
         className="grid min-h-0 flex-1 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] grid-cols-[minmax(17.5rem,22.5rem)_minmax(0,1fr)]"
       >
         <ChatAgentList list={list} detecting={runtimes.runtimes === null} selectedId={selected?.id ?? null} onSelect={setSelectedId} />
-        <div className="atlas-scroll-quiet min-h-0 min-w-0 overflow-y-auto">
+        <div ref={detailScroll} className="atlas-scroll-quiet min-h-0 min-w-0 overflow-y-auto">
           {selected ? (
             <ChatAgentDetail
               key={selected.id}

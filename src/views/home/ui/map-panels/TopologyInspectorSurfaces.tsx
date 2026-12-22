@@ -19,15 +19,16 @@ import { MeaningEditorPanel } from "@/features/ontology-meaning-editor";
 import { useMapEvidenceStates } from "@/features/vault-ontology";
 import { Dialog, Surface, controlClass } from "@/shared/ui";
 import { morphName, runMorph } from "@/shared/motion/shared-element";
-import { OntologyMapClusterHoverCard, OntologyMapContextMenu, OntologyMapDetailPanel, OntologyMapEdgeHoverCard, OntologyMapEdgePanel } from "@/widgets/ontology-map";
+import { type ConceptEditMode, OntologyMapClusterHoverCard, OntologyMapContextMenu, OntologyMapDetailPanel, OntologyMapEdgeHoverCard, OntologyMapEdgePanel, holderOf } from "@/widgets/ontology-map";
 import { ProjectDrawer } from "@/widgets/project-drawer";
 import { CreateNodeForm } from "../create/CreateNodeForm";
+import { conceptMenuGroups } from "./concept-menu-groups";
 import { useTranslations } from "use-intl";
 import { normalizeKindLabelKey } from "../../lib/inspector/topology-node-significance";
 import { returnFocusIfDropped } from "../../lib/keyboard/topology-focus-return";
 import { resolveNodeVaultRef } from "../../lib/authoring/topology-node-edit";
 import { type ConceptReviewTarget, useConceptReview } from "../../model/inspector/use-node-datasheet-model";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { closeKeepingUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { CodeReader } from "@/widgets/code-reader";
@@ -71,6 +72,7 @@ interface TopologyInspectorSurfacesProps {
     | "selectedOntologyNode"
     | "gitVaultPath"
     | "ontologyInsight"
+    | "placeRoot"
   >;
   topologyCanvasFocus: Pick<
     ReturnType<typeof useTopologyCanvasFocus>,
@@ -114,7 +116,6 @@ interface TopologyInspectorSurfacesProps {
     | "applyMeaningEditor"
     | "closeMeaningEditor"
     | "meaningEditorRelations"
-    | "removeIncomingRelation"
     | "hoverEdgeCardModel"
     | "selectedEdge"
     | "clusterHoverCardModel"
@@ -123,7 +124,7 @@ interface TopologyInspectorSurfacesProps {
     | "setSelectedEdge"
     | "createNode"
     | "closeCreateNode"
-    | "createNodeDomainOptions"
+    | "createNodePlaces"
     | "renameConcept"
     | "saveConceptDescription"
     | "conceptUnwritten"
@@ -131,7 +132,7 @@ interface TopologyInspectorSurfacesProps {
     | "deleteConcept"
   >;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "tKinds" | "audiencePlain" | "activeLocale">;
-  topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "createNodeDefaults" | "openCreateNode">;
+  topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "createNodeDefaults" | "openCreateNode" | "openSearch">;
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "drawerProject">;
   codeReaderRoom: CodeReaderRoom;
 }
@@ -146,18 +147,30 @@ export function TopologyInspectorSurfaces({
   codeReaderRoom
 }: TopologyInspectorSurfacesProps) {
   const { drawerProject } = topologyExplorationLenses;
-  const { createNodeDefaults, openCreateNode } = topologyCreateIntent;
+  const { createNodeDefaults, openCreateNode, openSearch } = topologyCreateIntent;
 
   const { t, tKinds, audiencePlain, activeLocale } = topologyPreferences;
   const {
     createNodeOpen, nodeEditTarget, setMeaningEditorState, meaningEditorSource, openMeaningEditor, canCreateNode,
     heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview, applyMeaningEditor,
-    closeMeaningEditor, meaningEditorRelations, removeIncomingRelation, hoverEdgeCardModel, selectedEdge, clusterHoverCardModel, heldEdgePanelModel,
-    edgePanelOpen, setSelectedEdge, createNode, closeCreateNode, createNodeDomainOptions,
+    closeMeaningEditor, meaningEditorRelations, hoverEdgeCardModel, selectedEdge, clusterHoverCardModel, heldEdgePanelModel,
+    edgePanelOpen, setSelectedEdge, createNode, closeCreateNode, createNodePlaces,
     renameConcept, saveConceptDescription, conceptUnwritten, deleteReferrers, deleteConcept
   } = topologyAuthoring;
   const conceptWritable = canCreateNode && nodeEditTarget !== null;
   // A description being written there asks before the sheet closes over it.
+  const tConceptEdit = useTranslations("conceptPanel.edit");
+  const tReach = useTranslations("conceptReach");
+  // Asked from the map's menu, taken by the concept's panel once it is the one open.
+  const [askedEdit, setAskedEdit] = useState<{ nodeId: string; mode: ConceptEditMode } | null>(null);
+  const [askedAgent, setAskedAgent] = useState<{ nodeId: string } | null>(null);
+  const answeredAgentAsk = useRef(askedAgent);
+  /** A domain takes a capability and a capability a component; on the sample both lead to connecting a folder. */
+  const createInside = (concept: { kind: string; ref: string } | null) => {
+    const kind = concept?.kind === "domain" ? "capability" as const : concept?.kind === "capability" ? "element" as const : null;
+    if (!concept || !kind) return undefined;
+    return canCreateNode ? () => openCreateNode({ kind, parent: concept.ref }) : () => setNeedsVaultReason("createNeedsVault");
+  };
   const closeFullDetail = () => closeKeepingUnsavedText(() => setFullDetailSlug(null));
   const { handleSelectImpactMode } = topologyKeyboard;
   const { handleClose, handleSelect, handleDatasheetClose } = topologyNavigationActions;
@@ -170,7 +183,7 @@ export function TopologyInspectorSurfaces({
     handleDatasheetHoverEvidence, setFullDetailSlug, contextMenuNode, closeContextMenu, FullDetailCard,
     fullDetailOpen
   } = topologyCanvasFocus;
-  const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, ontologyInsight } = topologyVaultReadModel;
+  const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, ontologyInsight, placeRoot } = topologyVaultReadModel;
   const { projectSource } = topologySourceReadiness;
   const {
     projectSourceLabels, copyNodeHandoff, projectSourceErrorLabel,
@@ -181,6 +194,7 @@ export function TopologyInspectorSurfaces({
   const { askAgentAboutSelectedNode } = topologyAgentOrchestration;
   const { acpPresentationVisible } = acpRuntimeController;
   const { handleEnterRealm } = topologyRouteControls;
+  const editorHolder = panelDatasheetModel && panelDatasheetModel.nodeId === meaningEditorSource?.id ? holderOf(panelDatasheetModel.groups) : null;
   const panelShown = Boolean(!grayAreaOpen && nodePanelMounted && panelDatasheetModel);
   const reviewTarget = useMemo<ConceptReviewTarget | null>(
     () => panelShown && nodeEditTarget
@@ -201,6 +215,11 @@ export function TopologyInspectorSurfaces({
   const changedEvidenceOf = (nodeId: string | undefined) =>
     nodeId && mapEvidence.availability === "measured" ? mapEvidence.stalePaths.get(nodeId) ?? null : null;
   const changedEvidence = changedEvidenceOf(panelDatasheetModel?.nodeId);
+  useEffect(() => {
+    if (askedAgent === null || answeredAgentAsk.current === askedAgent || askedAgent.nodeId !== selectedOntologyNode?.id) return;
+    answeredAgentAsk.current = askedAgent;
+    askAgentAboutSelectedNode(changedEvidence);
+  });
   const measurePanelWidth = useCallback(
     () => nodePopoverPositionerRef.current?.querySelector<HTMLElement>('[data-testid="map-detail-panel"]')?.offsetWidth ?? 0,
     [nodePopoverPositionerRef],
@@ -221,6 +240,7 @@ export function TopologyInspectorSurfaces({
     closeConceptCode();
     intent.focus(() => nodePopoverPositionerRef.current?.querySelector<HTMLElement>(CODE_ROW_SELECTOR), { preventScroll: true });
   }, [closeConceptCode, intent, nodePopoverPositionerRef]);
+  const letGoOfAskedEdit = useCallback(() => setAskedEdit(null), []);
   const askToFindPath = conceptCode.target?.path ?? null;
   const onlyProjectSlug = renderProjects.length === 1 ? renderProjects[0]!.slug : null;
   const codeReaderSurface = conceptCode.target && readerPlacement && panelDatasheetModel ? (
@@ -309,6 +329,7 @@ export function TopologyInspectorSurfaces({
       open={canCreateNode && createNodeOpen}
       motion="overlay"
       data-testid="topology-create-node-panel"
+      data-toast-wall={createNodeOpen ? "right" : undefined}
       data-placement-contract="selected-inspector-aligns-to-right-inset"
       data-topology-camera-obstacle="side-panel"
       className="topology-ui-scale pointer-events-auto fixed z-30 justify-center inset-x-auto bottom-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] block"
@@ -316,9 +337,10 @@ export function TopologyInspectorSurfaces({
       <div className="w-[var(--map-panel-width)]">
         <CreateNodeForm
           key={createNodeDefaults.opening}
+          folder={placeRoot}
           defaultKind={createNodeDefaults.kind}
           defaultParent={createNodeDefaults.parent}
-          parentOptions={createNodeDomainOptions}
+          places={createNodePlaces}
           primaryLocale={activeLocale}
           secondaryLocale={activeLocale === "en" ? "ko" : "en"}
           onCreate={createNode}
@@ -336,6 +358,7 @@ export function TopologyInspectorSurfaces({
       <div
         ref={nodePopoverPositionerRef}
         data-testid="topology-node-popover-positioner"
+        data-toast-wall={panelOpen || meaningEditorOpen ? "right" : undefined}
         data-topology-camera-obstacle={panelOpen ? "side-panel" : "none"}
         data-position-contract="selected-inspector-aligns-to-right-inset"
         data-fixed-surface-role="selected-node-inspector"
@@ -413,7 +436,6 @@ export function TopologyInspectorSurfaces({
                     count: summaryFreshness.get(panelDatasheetModel.slug)!.daysBehind,
                   })
                   : undefined,
-                summaryFreshnessAction: tSummaryFreshness("action"),
                 summaryHistoryUnavailable: tSummaryFreshness("unavailable"),
                 editConflictMessage: tEditProvenance("conflictMessage"),
                 close: t("controls.close"),
@@ -463,16 +485,11 @@ export function TopologyInspectorSurfaces({
                   }
                 }
               }
-              // Only on a domain node: a capability inside it is one `domain:` key on the new file.
-              // It shows on the sample too and leads to connecting a folder, since a locked feature
-              // that vanishes reads as never having existed.
-              onCreateLinked={
-                canvasSelectedGraphNode?.kind === "domain" && !canCreateNode
-                  ? () => setNeedsVaultReason("createNeedsVault")
-                  : canCreateNode && canvasSelectedGraphNode?.kind === "domain"
-                    ? () => openCreateNode({ kind: "capability", parent: resolveNodeVaultRef(canvasSelectedGraphNode) })
-                    : undefined
-              }
+              onCreateLinked={createInside(
+                canvasSelectedGraphNode && { kind: canvasSelectedGraphNode.kind, ref: resolveNodeVaultRef(canvasSelectedGraphNode) },
+              )}
+              askedEdit={askedEdit?.nodeId === panelDatasheetModel.nodeId ? askedEdit.mode : null}
+              onAskedEditTaken={letGoOfAskedEdit}
               onRename={conceptWritable ? renameConcept : undefined}
               onSaveDescription={(conceptWritable && !panelDatasheetModel.definitionUnread) || (canCreateNode && conceptUnwritten) ? saveConceptDescription : undefined}
               undocumented={panelDatasheetModel.undocumented}
@@ -522,6 +539,7 @@ export function TopologyInspectorSurfaces({
               key={`meaning:${meaningEditorSource.id}`}
               open={meaningEditorOpen}
               source={meaningEditorSource}
+              inside={editorHolder ? tReach(`inside.${editorHolder.kind}`, { name: editorHolder.title }) : null}
               candidates={meaningEditorCandidates}
               relations={meaningEditorRelations}
               initialRelation={heldMeaningEditorState.initialRelation}
@@ -529,10 +547,7 @@ export function TopologyInspectorSurfaces({
               initialWhy={heldMeaningEditorState.initialWhy}
               onPreview={setMeaningPreview}
               onApply={applyMeaningEditor}
-              onEditIncoming={(row) =>
-                openMeaningEditor({ sourceId: row.otherId, relation: row.relation, targetId: meaningEditorSource.id })
-              }
-              onRemoveIncoming={removeIncomingRelation}
+              onSearch={openSearch}
               onClose={closeMeaningEditor}
               onExited={() => {
                 if (!panelOpen) setNodePanelMounted(false);
@@ -580,6 +595,7 @@ export function TopologyInspectorSurfaces({
       <Surface
         open={edgePanelOpen}
         data-testid="topology-edge-popover-positioner"
+        data-toast-wall={edgePanelOpen ? "right" : undefined}
         // With the dock open, globals.css moves this card left by the dock width, like the node
         // inspector.
         data-fixed-surface-role="selected-node-inspector"
@@ -640,31 +656,28 @@ export function TopologyInspectorSurfaces({
       <OntologyMapContextMenu
         open={Boolean(contextMenuNode && contextMenuModel)}
         position={heldContextMenu.anchor}
-        documentAddress={heldContextMenu.model.documentAddress}
-        mentionDocumentAddress={heldContextMenu.model.mentionDocumentAddress}
-        meaningEditAddress={heldContextMenu.model.meaningEditAddress}
-        labels={{
-          actionDocument: t("nodeDatasheet.actionDocument"),
-          actionMentionDocument: t("nodeDatasheet.actionMentionDocument"),
-          actionMentionDocumentTip: t("nodeDatasheet.actionMentionDocumentTip"),
-          actionEditRelations: t("nodeDatasheet.actionEditRelations"),
-          actionCopyHandoff: t("nodeDatasheet.actionCopyHandoff"),
-          actionPath: t("nodeDatasheet.actionPath"),
-          openFullDetail: t("nodeDatasheet.openFullDetail"),
-        }}
-        onCopyHandoff={() => {
-          copyNodeHandoff(heldContextMenu.model.handoffText);
-          closeContextMenu();
-        }}
-        onSetPathSource={() => {
-          handleSetPathSource(heldContextMenu.model.nodeId);
-          closeContextMenu();
-        }}
-        onOpenFullDetail={() => {
-          handleSelect(heldContextMenu.model.nodeId);
-          setFullDetailSlug(heldContextMenu.model.nodeId);
-          closeContextMenu();
-        }}
+        groups={conceptMenuGroups(heldContextMenu.model, {
+          openFullDetail: () => {
+            handleSelect(heldContextMenu.model.nodeId);
+            setFullDetailSlug(heldContextMenu.model.nodeId);
+          },
+          enterRealm: resolvedRealmSlug === null && heldContextMenu.model.holdsConcepts
+            ? () => handleEnterRealm(heldContextMenu.model.nodeId)
+            : null,
+          createLinked: createInside(heldContextMenu.model) ?? null,
+          edit: canCreateNode && heldContextMenu.model.documentAddress && heldContextMenu.model.kind !== "document"
+            ? (mode) => {
+              handleSelect(heldContextMenu.model.nodeId);
+              setAskedEdit({ nodeId: heldContextMenu.model.nodeId, mode });
+            }
+            : null,
+          askAgent: () => {
+            handleSelect(heldContextMenu.model.nodeId);
+            setAskedAgent({ nodeId: heldContextMenu.model.nodeId });
+          },
+          copyHandoff: audiencePlain ? null : () => copyNodeHandoff(heldContextMenu.model.handoffText),
+          findPath: () => handleSetPathSource(heldContextMenu.model.nodeId),
+        }, t, tConceptEdit)}
         onClose={closeContextMenu}
         ariaLabel={t("nodeDatasheet.contextMenuAriaLabel", { name: heldContextMenu.model.title })}
         onExited={() => returnFocusIfDropped("ontology-map-canvas")}

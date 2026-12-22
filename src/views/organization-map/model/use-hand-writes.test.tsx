@@ -1,8 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { openAppDisk } from '@/tests/helpers/app-disk';
 import enMessages from '../../../../messages/en.json';
 
 const native = vi.hoisted(() => ({
@@ -25,8 +26,13 @@ vi.mock('@/shared/ui', () => ({
   }),
 }));
 // The ledger as the folder's change toasts read it: marked once, removed by an unmark.
-vi.mock('@/entities/vault-session', () => ({
+const vault = vi.hoisted(() => ({ handle: null as FileSystemDirectoryHandle | null, updateFrontmatter: vi.fn() }));
+vi.mock('@/entities/vault-session', async (original) => ({
+  fileAt: (await original<typeof import('@/entities/vault-session')>()).fileAt,
+  useLocalVaultState: () => ({ handle: vault.handle }),
   useLocalVaultActions: () => ({
+    refresh: async () => undefined,
+    updateFrontmatter: vault.updateFrontmatter,
     markSelfWrite: (slug: string) => marked.push(slug),
     unmarkSelfWrite: (slug: string) => {
       const at = marked.indexOf(slug);
@@ -148,5 +154,45 @@ describe('a node made by hand', () => {
     expect(reread).not.toHaveBeenCalled();
     expect(view.result.current.last).toBeNull();
     expect(shown).toHaveLength(0);
+  });
+});
+
+describe('a description written by hand', () => {
+  const SLUG = 'organization/units/claims';
+  const BEFORE = '---\ntype: unit\ntitle: Claims\nsummary: Claims\nclaims: []\n---\n';
+  const describeOnce = async (text: string) => {
+    const disk = openAppDisk({ [`${SLUG}.md`]: BEFORE });
+    vault.handle = disk.folder;
+    vault.updateFrontmatter.mockImplementation(async (slug: string, updates: { summary: string }) => {
+      disk.write(`${slug}.md`, BEFORE.replace('summary: Claims', `summary: ${updates.summary}`));
+      return true;
+    });
+    const { view } = hands();
+    await act(async () => view.result.current.describe(SLUG, 'Claims', text));
+    return disk;
+  };
+  afterEach(() => {
+    vault.handle = null;
+    vi.unstubAllGlobals();
+  });
+
+  it('is one line of the file, and an emptied one is the title again', async () => {
+    await describeOnce('Settles refunds.\nAnswers the phone.');
+    expect(vault.updateFrontmatter).toHaveBeenLastCalledWith(SLUG, { summary: 'Settles refunds. Answers the phone.' }, { expectedMtime: expect.any(Number) });
+    await describeOnce('  ');
+    expect(vault.updateFrontmatter).toHaveBeenLastCalledWith(SLUG, { summary: 'Claims' }, { expectedMtime: expect.any(Number) });
+  });
+
+  it('goes back with Undo, unless the file changed since', async () => {
+    const undone = await describeOnce('Settles refunds.');
+    await act(async () => shown.at(-1)!.action!.onClick());
+    await vi.waitFor(() => expect(undone.text(`${SLUG}.md`)).toBe(BEFORE));
+
+    const changed = await describeOnce('Settles refunds.');
+    const undo = shown.at(-1)!.action!;
+    changed.write(`${SLUG}.md`, 'written by an agent');
+    await act(async () => undo.onClick());
+    await vi.waitFor(() => expect(shown.at(-1)!.tone).toBe('error'));
+    expect(changed.text(`${SLUG}.md`)).toBe('written by an agent');
   });
 });

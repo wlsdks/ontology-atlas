@@ -7,7 +7,8 @@ import { ChromeDivider, ChromeGroup, ChromeSegment } from '@/shared/ui/controls/
 interface MapCameraGroupProps {
   /** What the camera frames (the whole map, or a scope of it), as ink before the controls. */
   scope?: ReactNode;
-  onFitView: () => void;
+  /** Absent while the map holds no concept: there is nothing to fit. */
+  onFitView?: () => void;
   onOpenShortcuts: () => void;
   className?: string;
   inert?: boolean;
@@ -36,16 +37,20 @@ export function MapCameraGroup({ scope, onFitView, onOpenShortcuts, className, i
           <ChromeDivider className="ml-2.5" />
         </span>
       ) : null}
-      <ChromeSegment
-        icon={<Scan aria-hidden />}
-        kbd="0"
-        onClick={onFitView}
-        title={t('fitViewTooltip')}
-        data-testid="topology-fit-control"
-      >
-        {t('fitLabel')}
-      </ChromeSegment>
-      <ChromeDivider />
+      {onFitView ? (
+        <>
+          <ChromeSegment
+            icon={<Scan aria-hidden />}
+            kbd="0"
+            onClick={onFitView}
+            title={t('fitViewTooltip')}
+            data-testid="topology-fit-control"
+          >
+            {t('fitLabel')}
+          </ChromeSegment>
+          <ChromeDivider />
+        </>
+      ) : null}
       <ChromeSegment
         icon={<CircleHelp aria-hidden />}
         kbd="?"

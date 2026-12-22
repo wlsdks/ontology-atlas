@@ -1,5 +1,6 @@
 import type { IndexPanelState } from "@/widgets/topology-index-panel";
-export const FLAT_SELECTION_KEEPS_INDEX_FROM_PX = 1280;
+/** The narrowest window whose map keeps room between the list and a concept's panel, so choosing one leaves the list open. */
+export const SELECTION_KEEPS_INDEX_FROM_PX = 1280;
 
 export interface ContextualIndexStateInputs {
   baseState: IndexPanelState;

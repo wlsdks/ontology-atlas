@@ -1,4 +1,3 @@
-import { VaultConflictError } from "@/entities/vault-session";
 import { readStoredText, writeStoredText } from "@/shared/lib/preferences/preference-storage/browser-storage";
 
 export const DOCS_VAULT_LIST_COLLAPSED_KEY = "demo:docs-vault:list-collapsed";
@@ -67,28 +66,4 @@ export function escapeHtml(s: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
-
-/**
- * Persists the editor buffer through `saveDoc` and always rethrows, a `VaultConflictError`
- * included: a swallowed conflict marks the buffer clean, releases the poll guard, and the next
- * poll overwrites the unsaved edit.
- */
-export async function persistEditorSave(
-  saveDoc: (
-    slug: string,
-    content: string,
-    seen: { expectedText: string },
-  ) => Promise<unknown>,
-  args: { slug: string; content: string; expectedText: string },
-  onConflict?: (error: VaultConflictError) => void,
-): Promise<void> {
-  try {
-    await saveDoc(args.slug, args.content, { expectedText: args.expectedText });
-  } catch (error) {
-    if (error instanceof VaultConflictError) {
-      onConflict?.(error);
-    }
-    throw error; // never swallow — the editor needs the throw to keep the buffer dirty
-  }
 }

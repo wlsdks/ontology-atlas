@@ -6,8 +6,7 @@ use folder_views::ConceptKind;
 use open_folder::DocumentRow;
 
 use super::{
-    DatedNotes, DocDatesQuestion, DocDatesReply, EvidenceRows, GitFacts, RecentConcept, kind_of,
-    position,
+    DatedNotes, DocDatesQuestion, DocDatesReply, EvidenceRows, GitFacts, RecentConcept, position,
 };
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -22,13 +21,13 @@ pub fn doc_dates(
     git: Option<&GitFacts>,
     question: &DocDatesQuestion,
 ) -> DocDatesReply {
-    let committed = committed_at(rows, git.filter(|_| question.asks_git()));
+    let committed = committed_at(rows, git);
     match *question {
         DocDatesQuestion::Dates => DocDatesReply::Dates {
             commits: by_commit(&committed),
         },
         DocDatesQuestion::Recent { now_ms, days } => recent(rows, &committed, now_ms, days),
-        DocDatesQuestion::RecentNotes { now_ms, .. } => recent_notes(rows, &committed, now_ms),
+        DocDatesQuestion::RecentNotes { now_ms } => recent_notes(rows, &committed, now_ms),
     }
 }
 
@@ -40,7 +39,6 @@ fn committed_at<'a>(rows: &EvidenceRows, git: Option<&'a GitFacts>) -> Vec<Optio
         .iter()
         .map(|note| {
             let (git, uncommitted) = dated?;
-            kind_of(note)?;
             if uncommitted.contains(&*note.path) {
                 return None;
             }

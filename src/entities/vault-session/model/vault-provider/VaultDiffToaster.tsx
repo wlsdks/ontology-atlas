@@ -1,5 +1,7 @@
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
+import { docsVaultAddress } from '@/entities/docs-vault';
 import { useOntologyKindLabel } from '@/entities/ontology-class';
 import { useToast } from '@/shared/ui/toast/toast';
 import {
@@ -20,7 +22,8 @@ import { activityEntriesOf } from '@/shared/lib/agent-activity/agent-activity-lo
 const APP_BOOKKEEPING_SLUGS: ReadonlySet<string> = new Set(['wiki/_log', 'organization/_log', 'organization/_template']);
 
 /**
- * Toasts surface polling changes; the first load of each folder records a baseline only, so a switch
+ * Toasts surface changes this app did not write, in a neutral tone and in words that say so, so none
+ * reads as the person's own success; one that names a document opens it. The first load of each folder records a baseline only, so a switch
  * never reports the next folder's files as added. Kind is never invented:
  * when unknown, text uses the plain event and the digest counts it as other.
  * Deletions are not detected here; `delete_concept` raises its own toast.
@@ -32,6 +35,7 @@ export function VaultDiffToaster() {
   const t = useTranslations('featuresMisc.vaultDiffToaster');
   const kindLabel = useOntologyKindLabel();
   const locale = useLocale();
+  const navigate = useNavigate({ from: '/$locale' });
   const prevMapRef = useRef<Map<string, number | null> | null>(null);
   const prevHandleRef = useRef<typeof handle>(null);
   /** Only `delete_concept` entries inside the window since the previous diff belong to this burst; filled inside the effect because `Date.now()` during render is impure (`react-hooks/purity`). */
@@ -94,9 +98,14 @@ export function VaultDiffToaster() {
       modified: externalModified.map(toNode),
       removed,
     })) {
-      toast.show(formatVaultDiffToastMessage(planned, t, kindLabel), planned.variant);
+      const { node } = planned;
+      toast.show(
+        formatVaultDiffToastMessage(planned, t, kindLabel),
+        'info',
+        node && { label: t('open'), onClick: () => void navigate(docsVaultAddress({ slug: node.slug })) },
+      );
     }
-  }, [status, manifest, handle, toast, t, kindLabel, locale, consumeSelfWrittenSlugs, consumeReportedConflicts, agentActivityLog]);
+  }, [status, manifest, handle, toast, t, kindLabel, locale, navigate, consumeSelfWrittenSlugs, consumeReportedConflicts, agentActivityLog]);
 
   return null;
 }
@@ -149,7 +158,7 @@ function formatVaultDiffToastMessage(
         parts.push(t('digestModified', { breakdown: formatBreakdown(c.modified, t, kindLabel) }));
       }
       if (c.removed > 0) parts.push(t('digestRemoved', { count: c.removed }));
-      return parts.join(t('digestJoin'));
+      return t('outside', { changes: parts.join(t('digestJoin')) });
     }
     default:
       return '';

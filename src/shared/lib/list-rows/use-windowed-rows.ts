@@ -1,3 +1,4 @@
+import { readArrivalMemory, writeArrivalMemory } from "../navigation/route-arrival-memory-store";
 import { RowHeightIndex } from "./row-height-index";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -42,16 +43,23 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
   estimate,
   overscan = 8,
   initialRows,
+  heightsKey = null,
 }: {
   count: number;
   estimate: number;
   overscan?: number;
   initialRows?: number;
+  /**
+   * Names the list for the app's run, for a list whose scroller keeps its place (`useKeptScroll`): the
+   * heights measured before the screen was left are used on return, so the place holds the same rows.
+   */
+  heightsKey?: string | null;
 }): [WindowedRows, RefObject<E | null>, (index: number) => void] {
   const listRef = useRef<E | null>(null);
   /** The list the scroll listener is on: a caller may draw its list only later, or swap it for another. */
   const [attachedList, setAttachedList] = useState<E | null>(null);
-  const heightsRef = useRef<number[]>([]);
+  const [rememberedHeights] = useState(() => (heightsKey === null ? null : readArrivalMemory<number[]>(`rows:${heightsKey}`)));
+  const heightsRef = useRef<number[]>(rememberedHeights ?? []);
   const heightIndexRef = useRef<RowHeightIndex | null>(null);
   const appliedBeforeRef = useRef(0);
   /**
@@ -165,6 +173,11 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
     // A new row count recomputes before paint, or the old pads show for a frame.
     if (changed || heightsRef.current.length !== count) compute();
   });
+
+  useEffect(() => {
+    if (heightsKey === null) return undefined;
+    return () => writeArrivalMemory(`rows:${heightsKey}`, heightsRef.current);
+  }, [heightsKey]);
 
   // After every render, as a ref's change starts none; before paint, so a late list never shows unwindowed.
   // eslint-disable-next-line react-hooks/exhaustive-deps

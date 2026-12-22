@@ -15,8 +15,10 @@ export interface RecheckCandidate {
   slug: string;
   /** Vault-relative document. */
   path: string;
-  /** The commit that dates the document, where its moved files are diffed from. */
-  docCommit: string;
+  /** The connected code folder its files are in; `null` for the repository around the folder. */
+  source: string | null;
+  /** The commit there its moved files are diffed from; `null` when that repository has none so old. */
+  comparedFrom: string | null;
   docChangedAt: string;
   /** Cited files that moved after the document. */
   moved: readonly string[];
@@ -57,20 +59,20 @@ export function leftBefore(entries: readonly RoundPassEntry[], roundId: string):
 
 export function chooseRecheckCandidates({
   candidates,
-  uncommitted,
+  isUncommitted,
   raised,
   left,
 }: {
   candidates: readonly RecheckCandidate[];
-  /** Vault documents and cited files with uncommitted changes. */
-  uncommitted: ReadonlySet<string>;
+  /** Whether the document or a moved file of it has uncommitted changes. */
+  isUncommitted: (candidate: RecheckCandidate) => boolean;
   /** Slugs carrying `review_state: human_decides`. */
   raised: ReadonlySet<string>;
   left: ReadonlyMap<string, string>;
 }): { ordered: RecheckCandidate[]; skippedUncommitted: number } {
   let skippedUncommitted = 0;
   const ordered = candidates.filter((candidate) => {
-    if (uncommitted.has(candidate.path) || candidate.moved.some((path) => uncommitted.has(path))) {
+    if (isUncommitted(candidate)) {
       skippedUncommitted += 1;
       return false;
     }

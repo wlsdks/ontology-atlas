@@ -83,11 +83,11 @@ class TauriDirectoryHandle implements PlacedHandle {
   private readonly relativePath: string;
   private readonly invoke: TauriInvoke;
 
-  constructor(rootPath: string, relativePath: string, invoke: TauriInvoke) {
+  constructor(rootPath: string, relativePath: string, invoke: TauriInvoke, name = basename(relativePath || rootPath)) {
     this.rootPath = rootPath;
     this.relativePath = relativePath;
     this.invoke = invoke;
-    this.name = relativePath ? basename(relativePath) : basename(rootPath);
+    this.name = name;
   }
 
   async *entries(): AsyncIterableIterator<
@@ -180,12 +180,13 @@ class TauriDirectoryHandle implements PlacedHandle {
   }
 }
 
-export function createTauriVaultHandle(rootPath: string): FileSystemDirectoryHandle {
+/** `name`: what every screen calls the folder, when its own name (`atlas`) would not say which project it is. */
+export function createTauriVaultHandle(rootPath: string, name?: string): FileSystemDirectoryHandle {
   const invoke = getTauriInvoke();
   if (!invoke) {
     throw new Error('Tauri vault runtime is not available.');
   }
-  return new TauriDirectoryHandle(rootPath, '', invoke) as unknown as FileSystemDirectoryHandle;
+  return new TauriDirectoryHandle(rootPath, '', invoke, name) as unknown as FileSystemDirectoryHandle;
 }
 
 /**

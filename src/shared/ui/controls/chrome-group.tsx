@@ -72,7 +72,7 @@ const FIELD_CLASS =
   'bg-[color:var(--color-overlay-1)] shadow-[inset_0_0_0_1px_var(--color-border-soft)]';
 
 export const ChromeSegment = forwardRef<HTMLButtonElement, ChromeSegmentProps>(
-  ({ icon, badge, kbd, active, tone = 'tertiary', field, children, className, title, ...rest }, ref) => {
+  ({ icon, badge, kbd, active, tone = 'tertiary', field, children, className, title, 'aria-label': ariaLabel, ...rest }, ref) => {
     const segment = (
       <button
         ref={ref}
@@ -86,6 +86,8 @@ export const ChromeSegment = forwardRef<HTMLButtonElement, ChromeSegmentProps>(
           active && ACTIVE_CLASS,
           className,
         )}
+        // A spoken name holds every word the segment shows, its shortcut included (WCAG 2.5.3).
+        aria-label={ariaLabel && kbd ? `${ariaLabel} ${kbd}` : ariaLabel}
         {...rest}
       >
         {icon}
@@ -95,6 +97,8 @@ export const ChromeSegment = forwardRef<HTMLButtonElement, ChromeSegmentProps>(
           </span>
         ) : null}
         {badge}
+        {/* A flex row draws no space; it keeps the label and the shortcut two words when read. */}
+        {kbd ? ' ' : null}
         {kbd ? <ChromeKbd>{kbd}</ChromeKbd> : null}
       </button>
     );

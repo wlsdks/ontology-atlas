@@ -352,11 +352,14 @@ export function noteLitNames(list: readonly PlacedName[], chrome: readonly Box[]
 /** Each fallback side drawn on its plate, made once per side: its plate covers the grown dots it stands on. */
 const backedSides = new WeakMap<PlacedName, PlacedName>();
 
+/** Whether `n` is a capability's or an element's name, not a title or a caption row. */
+const isOwnName = (n: PlacedName) => n.role === "capability" || n.role === "element";
+
 /** Whether this frame already draws a name for `id` that is clear where it stands. O(names drawn). */
 function namedNow(id: string): boolean {
   for (let i = 0; i < L.names.size; i += 1) {
     const m = L.names.items[i]!;
-    if (m.name.id === id && m.name.role === "capability" && !m.fading && m.room === 1) return true;
+    if (m.name.id === id && isOwnName(m.name) && !m.fading && m.room === 1) return true;
   }
   return false;
 }
@@ -383,7 +386,7 @@ export function planNameFallbacks(fallbacks: ReadonlyMap<string, readonly Placed
   for (let i = 0; i < ids.length; i += 1) {
     const id = ids[i]!;
     const at = screenAt(id);
-    const asks = underChrome.has(id) || (starId !== null && F.model.domainOf.get(id) === starId);
+    const asks = underChrome.has(id) || (F.attention.selected && F.attention.named.has(id)) || (starId !== null && F.model.domainOf.get(id) === starId);
     if (!asks || !at || alphas.get(id) === 0 || namedNow(id)) {
       fallbackStates[i] = FALLBACK_DONE;
       continue;
@@ -422,7 +425,7 @@ const fallbackIds = new WeakMap<ReadonlyMap<string, readonly PlacedName[]>, read
 
 /** Whether `row` is a member's capability name the frame before drew with ink. */
 function drewLastFrame(row: DrawnName): boolean {
-  return row.name.role === "capability" && !row.wasFocus && row.frame === F.frame - 1 && row.alpha > DRAWN_INK;
+  return isOwnName(row.name) && !row.wasFocus && row.frame === F.frame - 1 && row.alpha > DRAWN_INK;
 }
 
 /**
@@ -473,7 +476,7 @@ function steppedNow(n: PlacedName): boolean {
 function planFallback(sides: readonly PlacedName[], k: number, at: Point, alphas: ReadonlyMap<string, number>, chrome: readonly Box[]): boolean {
   if (steppedNow(sides[k]!) || !memberBlockShows(sides, k, k + 1, chrome)) return false;
   let side = sides[k]!;
-  if (onGrownDot(side, at.x, at.y)) {
+  if (onGrownDot(side, at.x, at.y) || (F.attention.selected && F.attention.named.has(side.id))) {
     let plated = backedSides.get(side);
     if (!plated) backedSides.set(side, (plated = { ...side, backed: true }));
     side = plated;

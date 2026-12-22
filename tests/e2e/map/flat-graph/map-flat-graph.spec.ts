@@ -284,13 +284,18 @@ for (const [vault, files] of [["the repository's own folder", atlasSampleFiles],
       expect(Math.hypot(line.bx - to.x, line.by - to.y), `${pair.key} points at the domain it depends on`).toBeLessThan(Math.hypot(line.bx - from.x, line.by - from.y));
       for (const other of drawn) if (other.count < pair.count) expect(line.widthPx, `${pair.key} is wider than a line of fewer relations`).toBeGreaterThan(lines[drawn.indexOf(other)]!.widthPx);
       expect(contrast(line.ink, ground), `${pair.key}'s ink clears 3:1 on the ground`).toBeGreaterThanOrEqual(3);
-      const mid = { x: 0.25 * line.ax + 0.5 * line.cx + 0.25 * line.bx, y: 0.25 * line.ay + 0.5 * line.cy + 0.25 * line.by };
-      // A name the line passes under cuts it there, so only a midpoint clear of every name is read.
-      if (dial.texts.some((t) => mid.x > t.box.minX - 4 && mid.x < t.box.maxX + 4 && mid.y > t.box.minY - 4 && mid.y < t.box.maxY + 4)) continue;
-      const pixel = await brightestNear(page, mid, 2);
-      expect(contrast(pixel, ground), `${pair.key}'s midpoint draws at 3:1 on the ground (${pixel})`).toBeGreaterThanOrEqual(3);
+      // One point can fall between two pixel rows, where a hairline splits its ink; the middle of three is what the eye gets.
+      const read: number[] = [];
+      for (const t of [0.4, 0.5, 0.6]) {
+        const at = { x: (1 - t) ** 2 * line.ax + 2 * t * (1 - t) * line.cx + t * t * line.bx, y: (1 - t) ** 2 * line.ay + 2 * t * (1 - t) * line.cy + t * t * line.by };
+        // A name the line passes under cuts it there, so only a point clear of every name is read.
+        if (dial.texts.some(({ box }) => at.x > box.minX - 4 && at.x < box.maxX + 4 && at.y > box.minY - 4 && at.y < box.maxY + 4)) continue;
+        read.push(contrast(await brightestNear(page, at, 2), ground));
+      }
+      if (read.length < 3) continue;
+      expect(read.sort((p, q) => p - q)[1], `${pair.key}'s middle draws at 3:1 on the ground`).toBeGreaterThanOrEqual(3);
       probed += 1;
     }
-    expect(probed, "some resting line's midpoint is clear of names to read").toBeGreaterThan(0);
+    expect(probed, "some resting line's middle is clear of names to read").toBeGreaterThan(0);
   });
 }

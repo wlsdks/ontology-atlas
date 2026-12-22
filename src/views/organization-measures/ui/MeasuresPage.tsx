@@ -14,11 +14,11 @@ import type { MeasureReading, OrganizationMeasures } from '@/shared/lib/vault-fo
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
-import { Button, buttonVariants, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
-import { Link } from '@/shared/ui/routing/link';
+import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
+import { StartStage } from '@/widgets/organization-claim';
 import { amountText, cautionLines, useMeasureFormat, verdictSentence, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
 
 import { findMeasuresPlace } from '../model/find-arrival';
@@ -140,11 +140,6 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
         : !read.value
           ? 'reading'
           : listed.length > 0 ? 'rows' : read.value.goalsWithout.length > 0 ? 'no-measure' : 'no-goal';
-  const toOrganization = (
-    <Link to="/$locale/organization/" data-testid="measures-to-organization" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-      {t('map.goToOrganization')}
-    </Link>
-  );
   const place = findMeasuresPlace(state);
   // The header's action has no room for what leaves the computer: the line stands under the action,
   // at the page's right edge beside the lede, opens with the action's own name, and the action names
@@ -200,12 +195,13 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
               action={<OpenVaultCta testId="measures-open-vault" />}
             />
           ) : state === 'no-goal' ? (
-            <FeatureStage
-              data-testid="measures-no-goal"
+            <StartStage
+              testId="measures-no-goal"
               art={() => <MeasuresArtwork />}
               title={t('measures.noGoalTitle')}
-              body={t('measures.noGoalBody')}
-              action={toOrganization}
+              rootPath={rootPath}
+              agentMissing={find.agent.route === 'unavailable'}
+              kind="goal"
             />
           ) : state === 'no-measure' && read.value ? (
             <FeatureStage

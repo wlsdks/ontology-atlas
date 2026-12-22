@@ -17,6 +17,8 @@ export interface TakenConcept {
   text: string;
   files: readonly { path: string; cut: boolean }[];
   basis: string;
+  /** The files of its own repository the agent read. */
+  read: ReadonlySet<string>;
 }
 
 export type RecheckVerdict = 'accurate' | 'outdated' | 'unsure';
@@ -67,17 +69,15 @@ export interface RecheckApplied {
 
 /**
  * Settles each concept the run sent from the agent's answers. "Still accurate" on a cut diff counts
- * only when `sourceReads` shows the agent read that file. `null` when the reply cannot be read.
+ * only when the agent read that file. `null` when the reply cannot be read.
  */
 export async function applyRecheckReply({
   taken,
   reply,
-  sourceReads,
   commit,
 }: {
   taken: readonly TakenConcept[];
   reply: string | null;
-  sourceReads: ReadonlySet<string>;
   /** `HEAD` when the run started: the commit the code was read at. */
   commit: string;
 }): Promise<RecheckApplied | null> {
@@ -105,7 +105,7 @@ export async function applyRecheckReply({
     if (!answer) return { ...base, outcome: 'left', leftReason: 'no-answer' };
     if (answer.verdict === 'outdated') return withText({ ...base, outcome: 'outdated' }, answer);
     if (answer.verdict === 'unsure') return withText({ ...base, outcome: 'left', leftReason: 'cannot-tell' }, answer);
-    const unread = concept.files.find((file) => file.cut && !sourceReads.has(file.path));
+    const unread = concept.files.find((file) => file.cut && !concept.read.has(file.path));
     if (unread) return { ...base, outcome: 'left', leftReason: 'cut-unread', leftPath: unread.path };
     const marked = await markEvidenceChecked(concept.text, commit).then(
       (after) => ({ after }),

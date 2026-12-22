@@ -9,6 +9,7 @@ import {
   togglePinnedDoc,
 } from '@/widgets/docs-vault';
 import type { VaultRecentKey } from '@/widgets/docs-vault';
+import { folderNameOnDisk } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
 interface LocalVaultLike {
   handle: FileSystemDirectoryHandle | null;
@@ -39,7 +40,7 @@ export function useDocsVaultPersistence({
   stored,
 }: UseDocsVaultPersistenceArgs): UseDocsVaultPersistenceResult {
   const recentKey = useMemo<VaultRecentKey>(
-    () => (localVault.handle ? `local:${localVault.handle.name}` : 'local:'),
+    () => (localVault.handle ? `local:${folderNameOnDisk(localVault.handle)}` : 'local:'),
     [localVault.handle],
   );
 

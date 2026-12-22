@@ -99,6 +99,58 @@ mod tests {
         assert_eq!(contents.folder_kind, Some(FolderKind::Code));
         assert_eq!(map_summary.labels, [(1, "Pay".to_string())]);
         assert_eq!(map_summary.held, [(1, 1)]);
+        assert!(map_summary.localized.is_empty());
+    }
+
+    #[test]
+    fn a_picture_keeps_the_names_in_the_languages_the_map_has() {
+        let shop = folder(&[
+            ("shop.md", "---\nkind: project\ntitle: Shop\n---\n"),
+            (
+                "domains/pay.md",
+                "---\nkind: domain\ntitle: Payments\ndisplay_ko: 결제\ndisplay_en: Payments\n---\n",
+            ),
+            (
+                "domains/ship.md",
+                "---\nkind: domain\ntitle: Shipping\n---\n",
+            ),
+        ]);
+        let Ok(ListedFolder::Read { map_summary, .. }) = read_listed_folder(shop.root().clone())
+        else {
+            panic!("read")
+        };
+        assert_eq!(map_summary.localized.keys().collect::<Vec<_>>(), ["ko"]);
+        assert_eq!(map_summary.localized["ko"], [(1, "결제".to_string())]);
+    }
+
+    #[test]
+    fn names_in_many_languages_keep_the_picture_inside_its_size() {
+        let mut files = vec![(
+            "shop.md".to_string(),
+            "---\nkind: project\n---\n".to_string(),
+        )];
+        for domain in 0..24 {
+            let name = format!("{domain} 아주 길게 적은 도메인 이름 하나 더 길게");
+            files.push((
+                format!("domains/d{domain}.md"),
+                format!(
+                    "---\nkind: domain\ntitle: Domain number {domain} with a long name\ndisplay_ko: {name}\ndisplay_ja: {name} ja\ndisplay_zh: {name} zh\n---\n"
+                ),
+            ));
+        }
+        let files: Vec<(&str, &str)> = files
+            .iter()
+            .map(|(path, text)| (&**path, &**text))
+            .collect();
+        let shop = folder(&files);
+        let Ok(ListedFolder::Read { map_summary, .. }) = read_listed_folder(shop.root().clone())
+        else {
+            panic!("read")
+        };
+        let stored = answer_format::json::to_string(&map_summary).expect("json");
+        assert!(stored.len() <= 4096, "{}", stored.len());
+        assert_eq!((map_summary.labels.len(), map_summary.held.len()), (24, 24));
+        assert_eq!(map_summary.localized.len(), 3);
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, MoreHorizontal } from "lucide-react";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -13,6 +13,8 @@ export interface DetailActionItem {
   label: string;
   icon: ReactNode;
   testId: string;
+  /** What a hover says where the label alone would leave a question. */
+  title?: string;
   address?: AppAddress;
   onSelect?: () => void;
 }
@@ -20,12 +22,13 @@ export interface DetailActionItem {
 const TRIGGER_SKIN =
   "border-[color:var(--map-panel-action-border)] bg-[color:var(--map-panel-action-surface)] hover:border-[color:var(--map-panel-domain-border-hover)] hover:bg-[color:var(--map-panel-row-hover)]";
 
-/** The panel's own side padding, kept between an open menu and the panel's left edge. */
-function panelLeftLimit(anchor: HTMLElement): number {
+/** The panel's box inside its own side padding, which an open menu never leaves. */
+function panelLimits(anchor: HTMLElement): { left: number; right: number } | null {
   const panel = anchor.closest<HTMLElement>('[data-testid="map-detail-panel"]');
-  if (!panel) return 0;
+  if (!panel) return null;
   const pad = Number.parseFloat(getComputedStyle(panel).getPropertyValue("--map-panel-pad")) || 0;
-  return panel.getBoundingClientRect().left + pad;
+  const box = panel.getBoundingClientRect();
+  return { left: box.left + pad, right: box.right - pad };
 }
 
 /** One action stands as itself, labelled with its own name; two or more open a menu above the trigger. */
@@ -49,7 +52,7 @@ export function DetailActionMenu({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLElement | null>(null);
-  const [maxWidthPx, setMaxWidthPx] = useState<number | null>(null);
+  const [placement, setPlacement] = useState<{ maxWidth: number; right: number } | null>(null);
 
   useEscapeLayer({
     open,
@@ -67,12 +70,17 @@ export function DetailActionMenu({
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [open, onOpenChange]);
 
-  // The menu keeps its right edge on the trigger's, so its width stops at the panel's left padding.
-  useLayoutEffect(() => {
+  // The menu's right edge stands on the trigger's and moves past it by what its left edge would lose:
+  // the panel clips what leaves it, and enlarged labels are wider than the room beside the trigger.
+  const placeOnMount = useCallback((menu: HTMLElement | null) => {
+    menuRef.current = menu;
     const container = containerRef.current;
-    if (!open || !container) return;
-    setMaxWidthPx(container.getBoundingClientRect().right - panelLeftLimit(container));
-  }, [open]);
+    const limits = menu && container ? panelLimits(container) : null;
+    if (!menu || !container || !limits) return;
+    const maxWidth = limits.right - limits.left;
+    const left = container.getBoundingClientRect().right - Math.min(menu.offsetWidth, maxWidth);
+    setPlacement({ maxWidth, right: Math.min(0, left - limits.left) });
+  }, []);
 
   // The menu mounts a frame after `open` turns true, so its first item takes focus as it mounts.
   const focusOnMount = useCallback((item: HTMLElement | null) => item?.focus({ preventScroll: true }), []);
@@ -141,14 +149,14 @@ export function DetailActionMenu({
       </button>
       {/* A layer above the panel: the app's menu surface, the popover elevation and a line-ramp edge. */}
       <Surface
-        ref={menuRef}
+        ref={placeOnMount}
         open={open}
         origin="bottom right"
         role="menu"
         aria-label={label}
         data-testid={menuTestId}
         {...transientSurface("menu")}
-        style={maxWidthPx === null ? undefined : { maxWidth: maxWidthPx }}
+        style={placement ?? undefined}
         className="absolute bottom-full right-0 z-30 mb-1.5 flex w-max min-w-44 flex-col gap-0.5 rounded-card border border-[color:var(--color-indigo-line-a90)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-2)]"
       >
         {items.map((item, index) =>

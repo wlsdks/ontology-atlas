@@ -28,10 +28,6 @@ export function useHexBoard(): boolean {
   return useSyncExternalStore(subscribeToPreferenceChange, getSnapshot, getServerSnapshot);
 }
 
-export function useFlatMapView(): boolean {
-  return useMapView() === "flat";
-}
-
 /** The view with nothing stored: the ordinary flat map. */
 export const DEFAULT_MAP_VIEW: MapLayoutView = "flat";
 

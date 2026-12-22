@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { foldFor, TOOLBAR_FOLDS } from "./use-toolbar-fold";
+
+/** Each fold gives back 50 px of a row that needs 1000. */
+const needed = (step: number) => 1000 - step * 50;
+
+describe("how many pieces the map's toolbar folds", () => {
+  it("folds no more than the room asks for, whichever step it starts from", () => {
+    for (const from of [0, 3, TOOLBAR_FOLDS.length]) {
+      expect(foldFor(from, needed, 1000)).toBe(0);
+      expect(foldFor(from, needed, 860)).toBe(3);
+      expect(foldFor(from, needed, 850)).toBe(3);
+    }
+  });
+
+  it("stops at the last fold when nothing is left to give", () => {
+    expect(foldFor(0, needed, 10)).toBe(TOOLBAR_FOLDS.length);
+  });
+
+  it("lets where you have been go first and what you count before how you look", () => {
+    expect(TOOLBAR_FOLDS[0]).toBe("history-word");
+    expect(TOOLBAR_FOLDS.indexOf("recheck-word")).toBeLessThan(TOOLBAR_FOLDS.indexOf("search-word"));
+    expect(TOOLBAR_FOLDS.at(-1)).toBe("menu-mark");
+  });
+});

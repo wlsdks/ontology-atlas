@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { useLocalVault, useVaultIdentityScope, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { isWikiPage } from "@/entities/docs-vault";
@@ -23,6 +23,7 @@ import {
   writeWikiWriteMode,
   type LibraryIndexSegment,
 } from "@/shared/lib/preferences/library-preferences";
+import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
@@ -47,7 +48,6 @@ import { AnswerRevisionComparison } from "./questions/AnswerRevisionComparison";
 import { LibraryHomeStrip } from "./home/LibraryHomeStrip";
 import { useLibraryReader } from "../model/reader/use-library-reader";
 import { WikiReaderTopRow } from "./wiki/WikiReaderTopRow";
-import type { ReaderLanding } from "../model/reader/reader-landing";
 import { useLibrarySources } from "../model/sources/use-library-sources";
 import { useLibraryWorkActivity } from "../model/turns/use-library-work-activity";
 import { useLibraryHome } from "../model/home/use-library-home";
@@ -71,8 +71,10 @@ import { AfterFirstFrame } from "./library-page/AfterFirstFrame";
 import { overviewNextBatch } from "../model/sources/overview-next-batch";
 import { useLibraryToastOffsets } from "../model/home/library-toast-offsets";
 import { useReaderTrail } from "../model/reader/reader-trail";
+import { useReaderLanding } from "../model/reader/reading-place";
 import { useLibraryImportFlow } from "../model/sources/use-library-import-flow";
 import { useCompileSender } from "../model/sources/use-compile-sender";
+import type { LibrarySelection } from "../model/library-selection";
 import { useSourcePick } from "../model/sources/use-source-pick";
 import { useConversationWorkReports } from "../model/turns/use-conversation-work-reports";
 import { useWorkRunDoors } from "../model/turns/use-work-run-doors";
@@ -104,13 +106,15 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const hasFolder = handle !== null && manifest !== null;
   const nativeVaultRootPath = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
 
-  const [selected, setSelected] = useState<
-    { kind: "wiki"; slug: string } | { kind: "source"; path: string } | { kind: "report" } | null
-  >(null);
-  const latestSelectedRef = useRef<typeof selected>(null);
+  // What is open waits for the person's return from another screen, per folder.
+  const [selected, keepSelected] = useArrivalMemory<LibrarySelection>(nativeVaultRootPath && `${nativeVaultRootPath}:library-open`, null);
+  const latestSelectedRef = useRef<LibrarySelection>(null);
   useEffect(() => {
     latestSelectedRef.current = selected;
   }, [selected]);
+  const setSelected = useCallback((next: SetStateAction<LibrarySelection>) => {
+    keepSelected(typeof next === "function" ? next(latestSelectedRef.current) : next);
+  }, [keepSelected]);
   const [homeSurface, setHomeSurface] = useState<"guide" | "questions" | "compile" | "overflow" | null>(null);
   const [searchHost, setSearchHost] = useState<HTMLDivElement | null>(null);
   const [sourceCitation, setSourceCitation] = useState<{ path: string; anchor?: string } | null>(null);
@@ -137,14 +141,14 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const reportUnseen = checkRun?.unseen ?? false;
   const choose = useCallback((next: typeof selected) => {
     setSourceCitation(null);
-    setSelected(next);
+    keepSelected(next);
     if (next?.kind === "report") workRuns.markSeen(workVaultScope);
     if (next && next.kind !== "report") {
       const nextSegment = next.kind === "wiki" ? "wiki" : "sources";
       writeLibraryIndexSegment(nextSegment);
       onSegmentChange?.(nextSegment);
     }
-  }, [onSegmentChange, workVaultScope]);
+  }, [keepSelected, onSegmentChange, workVaultScope]);
   const changeSegment = useCallback((next: LibraryIndexSegment) => {
     placeSwitchFocusRef.current = document.activeElement;
     writeLibraryIndexSegment(next);
@@ -183,8 +187,8 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const reader = useLibraryReader({
     reducedMotion, localVault, nativeVaultRootPath, manifest, hasFolder, selected, sourceCitation, docs, model, locale,
   });
-  // Where the next page body lands once painted: a desk row's claim, or the scroll a Back returns to.
-  const landingRef = useRef<ReaderLanding | null>(null);
+  // Where the next page body lands once painted: a desk row's claim, or the place a return goes back to.
+  const landingRef = useReaderLanding(nativeVaultRootPath, selected);
   const { activeTrail, openLinkedPage, backAlongTrail } = useReaderTrail({
     selected, openPage: reader.selectedWikiDoc, articleScrollRef: reader.articleScrollRef, landingRef, choose,
   });

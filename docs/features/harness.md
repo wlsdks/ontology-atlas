@@ -57,7 +57,11 @@ draws no tab row, only the stage below (decision `8e69bcb5`).
 
 **The arrival is Improve** when it is drawn and has read something (it holds a proposal or its
 last check read a session or a note), and Context when it read nothing or Improve is not drawn
-(decision `5172ef7d`).
+(decision `5172ef7d`). That is judged once per repository, on Improve's first answer: a check that
+ends while the person is on Improve shows its result there. A return within the app's run lands on
+the tab the person left, with the row they had chosen in it, proposals waiting or not: Needs you
+counts those. Connecting a repository here opens
+Context, the first tab with something to read.
 Almost the whole harness lives in dot directories, which only the installed app's read-only harness
 commands can read. A pressed tab writes `?view=`, and an address that names a view always wins.
 
@@ -66,16 +70,23 @@ Without a reading, the page is one centred stage (`HarnessUnreadStage` over the 
 walk returns them, then sorts them into the three sections (Context, Guardrails, Checks), then
 the reason in one sentence and the one way forward. A folder with no connected
 repository gets the stage, which connects it in place (`HarnessConnectSource`): it
-names the Git repository that holds the opened folder and connects it in one press, with "Choose
-another folder" beside it; with no such repository the one button opens the folder picker. The
+shows the shared offer (`useCodeFolderOffer` in `src/features/project-source-binding`, also on Review's
+Merged and Running), which names the Git repository that holds the opened folder and connects it with
+"Use this folder", with "Choose another folder" beside it; with no such repository the one button,
+"Connect code folder", opens the folder picker. The
 binding is written to `.ontology-atlas/project-sources.json` and the tabs fill in without leaving
-the page. A failed measurement or write says so on the stage and keeps both buttons. Only a folder that
+the page. A failed measurement or write says so on the stage and keeps both buttons. A connected
+folder that is not on the disk any more gets this stage too, its note naming the old path
+([the rule](map/node-datasheet.md)). Only a folder that
 records no project, or a binding this stage cannot make, links to Projects. A recorded code
 folder the app may not read yet (`source-root-not-granted`, as after copying or moving the
 ontology folder) gets the same stage (`HarnessGrantSource`, `data-harness-unread="not-granted"`):
 it names the folder and its path above the title and offers choosing that folder, whose picker
 grants the read, then reads again;
-a pick of another folder names the one this ontology folder reads, with Projects beside it. A
+a pick of another folder names the one this ontology folder reads and offers to connect the picked
+one instead, and "Choose another folder" connects any other in place. The failed stage, for a folder
+whose files could not be read, offers that beside Read again, and so does Improve when its own read
+fails. A
 connection record the app refuses before reading a file (`harness-binding-invalid`, `-changed`,
 `-ambiguous`: one Atlas did not write, such as one without its receipt, or one whose folder is no
 longer the folder recorded) gets the same stage (`HarnessRebindSource`,
@@ -120,6 +131,8 @@ no logos two letters stand in), and the size or the warning. Only Context names 
 (`harness.table.*`), and there a group whose rows all have the same readers draws their marks
 once on its heading line. A lone permission-rule file's row names deny, ask and allow, zeros
 too.
+Context with no agent file says so and offers the next step: a draft that asks an agent to write the
+first one, or Set up an agent when none can take it.
 Context lists each group's largest file first. On arrival a section tab selects its first problem,
 else the top row of its first group (on Context, that group's largest file), without moving the
 page. Context's per-tool load sits under the visible caption `harness.sessionRead`; Claude Code

@@ -27,12 +27,16 @@ export function FolderServerBand({
   handle,
   connectedCount,
   lastReadAt,
+  onCheck,
+  checking,
   server,
 }: {
   handle: FileSystemDirectoryHandle | null;
   /** Null when no count can be read back, and only the time of the read is shown. */
   connectedCount: number | null;
   lastReadAt: number | null;
+  onCheck: () => void;
+  checking: boolean;
   server: ServerFacts;
 }) {
   const t = useTranslations('agents.board.server');
@@ -40,6 +44,8 @@ export function FolderServerBand({
   const tConnect = useTranslations('agentConnect');
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
+  // The clock ticks once a minute, so a read it has not caught up with is "just now", never ahead of it.
+  const when = lastReadAt === null ? null : now.getTime() - lastReadAt < 60_000 ? t('justNow') : format.relativeTime(lastReadAt, now);
   const { state: copyState, copy } = useCopyFeedback();
   const vaultPath = (handle ? getTauriVaultRootPath(handle) : null) ?? null;
   return (
@@ -75,8 +81,8 @@ export function FolderServerBand({
             {server.state === 'pending' ? null : (
               <Fact label={t('server')}>{server.state === 'ready' ? t('serverReady') : t('serverMissing')}</Fact>
             )}
-            {lastReadAt ? (
-              <Fact label={t('checked')}>{connectedCount === null ? format.relativeTime(lastReadAt, now) : t('checkedValue', { when: format.relativeTime(lastReadAt, now), count: connectedCount })}</Fact>
+            {when ? (
+              <Fact label={t('checked')}>{connectedCount === null ? when : t('checkedValue', { when, count: connectedCount })}</Fact>
             ) : null}
           </dl>
         ) : (
@@ -92,7 +98,14 @@ export function FolderServerBand({
         {handle ? (
           <>
             {/* It reads the connection files, which an agent connected by a command never opens. */}
-            {connectedCount === null ? null : <AgentSetupSection openerLabel={t('checkAgain')} />}
+            {connectedCount === null ? null : (
+              <>
+                <Chip size="md" tone="secondary" hoverInk="strong" hoverSurface="lift" className="border-transparent" data-testid="agents-mcp-check" disabled={checking} onClick={onCheck}>
+                  {checking ? t('checking') : t('checkAgain')}
+                </Chip>
+                <AgentSetupSection openerLabel={t('howToCheck')} />
+              </>
+            )}
             <Chip
               size="md"
               tone="secondary"

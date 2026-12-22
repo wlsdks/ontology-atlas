@@ -1,6 +1,5 @@
 {
-  "prefix": "Description is behind what this holds",
+  "prefix": "The description is behind what this holds now",
   "lag": "{count}d",
-  "action": "Update this description",
   "unavailable": "Couldn't compare this description with its history. Open Git to inspect the original changes."
 }

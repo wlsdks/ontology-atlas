@@ -2,12 +2,12 @@ import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { askRustForFlatLayout, type FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
 import type { ExpandStructure } from "@/shared/lib/preferences/expand-preferences";
-import type { MapLayoutMark, MapLayoutMarkShape, MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
+import type { MapLayoutMark, MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { lastDialFrame } from "../dial/frame/frame";
 import { createMeasureText } from "../dial/fit";
 import { readDialTokens } from "../dial/tokens";
 import type { DialLabels, DialTokens, DialWorld } from "../dial/dial-shapes";
-import { capabilityDiscRadiusPx, graphDiscRadiusPx } from "../flat-graph/marks";
+import { capabilityDiscRadiusPx, graphDiscRadiusPx, sunk } from "../flat-graph/marks";
 import { readFlatGraphTokens } from "../flat-graph/tokens";
 import type { FlatGraphTokens } from "../flat-graph/flat-graph-shapes";
 import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
@@ -31,17 +31,16 @@ import { radiusForKind } from "../ui/world/geometry/node-radius";
 import { predictHexMarks } from "./hex-marks";
 import type { MapLayoutTarget } from "./MapLayoutMorphOverlay";
 
-const FLAT_SHAPE: Readonly<Record<WorldNodeKind, MapLayoutMarkShape>> = {
-  project: "hex",
-  domain: "square",
-  capability: "disc",
-  element: "square",
-};
+/** A concept as Flat draws it at rest: round whatever its kind, in the achromatic ink its rim and its core take. */
+function flatMarkStyle({ inks, paint }: FlatGraphTokens, ground: string) {
+  const ink = (share: number) => sunk(inks.name, ground, paint.restHue * share);
+  return { shape: "disc" as const, fill: ink(paint.coreAlpha), stroke: ink(1) };
+}
 
 function markStyle(kind: WorldNodeKind, tokens: OntologyMapTokens) {
     const fill = { project: tokens.nodeFillProject, domain: tokens.nodeFillDomain, capability: tokens.nodeFillCapability, element: tokens.nodeFillElement }[kind];
   const stroke = { project: tokens.amberHub, domain: tokens.nodeStrokeDomain, capability: tokens.nodeStrokeCapability, element: tokens.nodeStrokeElement }[kind];
-  return { shape: FLAT_SHAPE[kind], fill, stroke };
+  return { shape: "disc" as const, fill, stroke };
 }
 
 function ontologyMapMarks({
@@ -104,13 +103,14 @@ export function readOntologyMapMarks({
   const { width, height } = viewportRef.current;
   if (!world || !tokens || width <= 0) return [];
   const dial = lastDialFrame();
-  if (dial !== null && world.dial) {
+  const graphTokens = readFlatGraphTokensOrNull();
+  if (dial !== null && world.dial && graphTokens) {
+    const style = flatMarkStyle(graphTokens, tokens.canvasBgNear);
     const marks: MapLayoutMark[] = [];
     for (const pick of dial.picks) {
-      const node = world.nodeById.get(pick.id);
       const alpha = dial.alphas.get(pick.id) ?? 1;
-      if (!node || alpha <= HITTABLE_MIN_TIER_ALPHA) continue;
-      marks.push({ id: pick.id, x: pick.x, y: pick.y, size: pick.r, ...markStyle(node.kind, tokens), alpha });
+      if (!world.nodeById.has(pick.id) || alpha <= HITTABLE_MIN_TIER_ALPHA) continue;
+      marks.push({ id: pick.id, x: pick.x, y: pick.y, size: pick.r, ...style, alpha });
     }
     return marks;
   }
@@ -149,11 +149,11 @@ function flatGraphMarks(world: TopologyWorld, dial: DialWorld, graphTokens: Flat
   const s = camera.scale.value;
   const screen = (p: { x: number; y: number;
     }) => ({ x: (p.x - camera.x.value) * s + width / 2, y: (p.y - camera.y.value) * s + height / 2 });
+  const style = flatMarkStyle(graphTokens, tokens.canvasBgNear);
   const marks: MapLayoutMark[] = [];
   const push = (id: string, at: { x: number; y: number;
     }, size: number) => {
-    const node = world.nodeById.get(id);
-    if (node) marks.push({ id, ...screen(at), size, ...markStyle(node.kind, tokens), alpha: 1 });
+    if (world.nodeById.has(id)) marks.push({ id, ...screen(at), size, ...style, alpha: 1 });
   };
   const P = graphTokens.paint;
   if (model.projectId) push(model.projectId, scene.positions.get(model.projectId) ?? { x: 0, y: 0 }, graphDiscRadiusPx("project", 0, P, 1));

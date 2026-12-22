@@ -3,7 +3,6 @@ import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { ChevronDown } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useTranslations } from 'use-intl';
-import { DETAIL_TOGGLE_CHIP } from '../settings-primitives';
 import type { VaultManifest } from '@/entities/docs-vault';
 import { controlClass } from '@/shared/ui/control-class';
 import { Chip } from '@/shared/ui/controls/controls';
@@ -152,15 +151,17 @@ export function VaultAgentSetupPanel({
 
   const verifyOpener = (
     <Chip
-      size="sm"
+      size="md"
       tone="secondary"
+      hoverInk="strong"
+      hoverSurface="lift"
       data-testid="agent-setup-verify-open"
       onClick={(event) => {
         // WebKit pointer activation need not focus a button; capture this exact opener.
         event.currentTarget.focus({ preventScroll: true });
         setVerifyOpen(true);
       }}
-      className={`${DETAIL_TOGGLE_CHIP} shrink-0 whitespace-nowrap`}
+      className="shrink-0 whitespace-nowrap border-transparent"
     >
       {openerLabel}
     </Chip>

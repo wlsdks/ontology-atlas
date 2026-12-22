@@ -32,7 +32,7 @@ export type ProjectSourceStatus = "not_measured" | "needs_evidence" | "review_re
 
 export type ProjectSourceCurrentness = "current" | "stale" | "unavailable";
 
-export type ProjectSourceGapId = "source_unbound" | "multiple_active_sources" | "receipt_missing" | "receipt_malformed" | "source_role_evidence_missing" | "declared_source_path_missing" | "source_inventory_truncated" | "ontology_changed" | "source_changed";
+export type ProjectSourceGapId = "source_unbound" | "source_gone" | "source_unreadable" | "multiple_active_sources" | "receipt_missing" | "receipt_malformed" | "source_role_evidence_missing" | "declared_source_path_missing" | "source_inventory_truncated" | "ontology_changed" | "source_changed";
 
 export type ProjectSourceActionId = "connect_source" | "repair_source_binding" | "measure_source" | "record_source_role" | "repair_source_path" | "review_inventory_limit" | "remeasure_source" | "use_current_evidence";
 
@@ -62,7 +62,12 @@ export type ProjectSourceReading = { readStatus: ProjectSourceReadStatus, view: 
  * The receipt asks for a path to be repaired, and no one concept on the map can be opened for
  * it, so it is said to need measuring again.
  */
-repairUnavailable: boolean, };
+repairUnavailable: boolean,
+/**
+ * The recorded folder while it is gone or cannot be read, so a person can recognize it. It is
+ * kept out of the view, whose words an agent may be handed.
+ */
+unreadFolder: string | null, };
 
 /**
  * One project's binding, as the screens read it.
@@ -73,9 +78,18 @@ export type ProjectSourceBinding = { projectSlug: string, sourceId: string,
  */
 rootPath: string, kind: SourceKind, boundAt: string, };
 
-export type ProjectSourceBindings = { status: ProjectSourceReadStatus, bindings: Array<ProjectSourceBinding>, };
+/**
+ * A recorded folder that is not on the disk. The record is kept, and counts again once it is back.
+ */
+export type GoneProjectSource = { projectSlug: string, rootPath: string, };
 
-export type ProposalConfidence = "high" | "medium";
+export type ProjectSourceBindings = { status: ProjectSourceReadStatus, bindings: Array<ProjectSourceBinding>,
+/**
+ * Never in `bindings`, so a screen that reads only those treats the project as not connected.
+ */
+gone: Array<GoneProjectSource>, };
+
+export type ProposalConfidence = "high" | "medium" | "low";
 
 export type ProposalSupport = { total: number, supported: number, missing: number, };
 
@@ -97,4 +111,9 @@ export type ProjectSourceFailure = "sidecar_malformed" | "sidecar_newer" | "side
 /**
  * What a press of connect, measure or measure again did.
  */
-export type ProjectSourceMeasurement = { "kind": "measured", reading: ProjectSourceReading, } | { "kind": "failed", failure: ProjectSourceFailure, };
+export type ProjectSourceMeasurement = { "kind": "measured", reading: ProjectSourceReading, } | { "kind": "failed", failure: ProjectSourceFailure,
+/**
+ * What the screen now says, where the recorded folder itself could not be measured: the
+ * press found out what the screen did not know.
+ */
+reading?: ProjectSourceReading, };

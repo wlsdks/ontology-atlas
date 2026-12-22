@@ -228,6 +228,17 @@ describe("GlobalSearch filters on the map", () => {
     await waitFor(() => expect(onSelectNode).toHaveBeenCalledWith(expect.objectContaining({ id: "domain:payments" })));
   });
 
+  it("opens the first result when Enter comes before the answer", async () => {
+    const onSelectNode = vi.fn();
+    renderSearch({ onSelectNode });
+    await settled();
+    fireEvent.change(field(), { target: { value: "payments" } });
+    fireEvent.keyDown(field(), { key: "Enter" });
+    expect(onSelectNode).not.toHaveBeenCalled();
+    await waitFor(() => expect(onSelectNode).toHaveBeenCalledWith(expect.objectContaining({ id: "domain:payments" })));
+    expect(onSelectNode).toHaveBeenCalledTimes(1);
+  });
+
   it("removes the last pill with Backspace in an empty field and a focused pill with Delete", async () => {
     renderSearch();
     await settled();

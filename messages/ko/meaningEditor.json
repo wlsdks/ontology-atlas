@@ -1,6 +1,5 @@
 {
   "ariaLabel": "{name} 관계 편집",
-  "editBody": "이 개념이 적어 둔 관계와, 다른 개념이 이 개념을 향해 적어 둔 관계예요.",
   "relation": "관계 종류",
   "relationHelp": "마크다운에 한 줄로 저장돼요. 대상이 사라지면 폴더 검사가 알려 주고, 저장은 막지 않아요.",
   "target": "이어질 개념",
@@ -26,7 +25,6 @@
   "close": "관계 편집 닫기",
   "saveError": "쓰지 못했어요. 파일이 바뀌었는지 확인하고 다시 시도하세요.",
   "noChanges": "변경할 내용이 없어요. 관계나 이유를 고쳐 주세요.",
-  "listHeading": "관계",
   "listEmpty": "아직 관계가 없어요.",
   "outgoing": {
     "dependsOn": "의존: {name}",
@@ -40,7 +38,6 @@
     "contains": "이 개념을 포함: {name}",
     "isA": "이 개념의 하위 개념: {name}"
   },
-  "edit": "편집",
   "add": "관계 추가",
   "searchPlaceholder": "이름으로 찾기",
   "targetNoMatch": "이 관계를 맺을 수 있는 개념 중에 그 이름은 없어요.",
@@ -56,10 +53,16 @@
   "thatOne": "연결할 개념",
   "nextTarget": "이어질 개념을 골라 주세요.",
   "nextWhy": "이유를 적으면 저장할 수 있어요.",
-  "keysHint": "Enter로 저장해요.",
   "written": {
     "added": "관계를 추가했어요: {source} → {target}",
     "changed": "관계를 바꿨어요: {source} → {target}",
     "removed": "관계를 끊었어요: {source} → {target}"
-  }
+  },
+  "back": "관계 목록",
+  "editOne": "관계 고치기",
+  "count": "관계 {count}개",
+  "writtenHere": "이 개념에 적힌 관계 {count}개",
+  "writtenElsewhere": "다른 개념에 적힌 관계 {count}개",
+  "writtenIn": "{name}에 적혀 있어요",
+  "unsaved": "저장 전"
 }

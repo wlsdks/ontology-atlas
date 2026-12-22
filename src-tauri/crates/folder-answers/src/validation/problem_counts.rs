@@ -5,6 +5,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use answer_format::whitespace::trim;
 use open_folder::DocumentRow;
 use serde::Serialize;
 use vault_document::frontmatter::Frontmatter;
@@ -23,7 +24,22 @@ const CONCEPT_KEYS: [&str; 6] = [
     "dependencies",
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// How many of the documents with an error are named; the count beside them says the whole.
+pub const DOCUMENTS_WITH_ERRORS_MAX: usize = 20;
+
+/// A document to open, by the address and the name a person knows it by.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentWithError {
+    pub slug: Arc<str>,
+    /// Absent when the document writes no title of its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ProblemCounts {
@@ -31,6 +47,8 @@ pub struct ProblemCounts {
     pub warnings: u32,
     /// The documents with at least one error.
     pub documents_with_errors: u32,
+    /// The first of them, in the folder's order.
+    pub with_errors: Vec<DocumentWithError>,
 }
 
 /// Whether a document says it is a concept: it states a kind, even an empty one, or carries a key
@@ -128,5 +146,36 @@ pub(super) fn problem_counts(notes: &[Arc<DocumentRow>]) -> ProblemCounts {
         errors: whole(counted.errors),
         warnings: whole(counted.warnings.saturating_sub(forgiven.count())),
         documents_with_errors: whole(counted.slugs_with_errors),
+        with_errors: if counted.slugs_with_errors == 0 {
+            Vec::new()
+        } else {
+            documents_with_errors(&judged, &index)
+        },
     }
+}
+
+/// What each document says wrong of itself, and the claims two of them share. The exceptions the
+/// count makes are warnings, so none of them bears on this.
+fn documents_with_errors(
+    judged: &[JudgedRow<'_>],
+    index: &ReferenceIndex<'_>,
+) -> Vec<DocumentWithError> {
+    let shared = VaultIssues::find(judged, index, false);
+    judged
+        .iter()
+        .filter(|note| {
+            let own = note.issues().iter();
+            own.chain(shared.for_slug(note.slug()))
+                .any(|issue| issue.severity == Severity::Error)
+        })
+        .take(DOCUMENTS_WITH_ERRORS_MAX)
+        .map(|note| DocumentWithError {
+            slug: note.row.slug.clone(),
+            title: note
+                .frontmatter()
+                .text("title")
+                .map(|title| trim(title).to_string())
+                .filter(|title| !title.is_empty()),
+        })
+        .collect()
 }

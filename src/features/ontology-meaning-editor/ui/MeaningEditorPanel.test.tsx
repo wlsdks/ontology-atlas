@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { answerAskedClose, askedClose } from '@/shared/lib/navigation/unsaved-text';
 
 import enMessages from '../../../../messages/en.json';
 import koMessages from '../../../../messages/ko.json';
@@ -12,6 +14,13 @@ const CANDIDATES = [
   { id: 'capability:mcp-server', slug: 'capabilities/mcp-server', title: 'MCP Server', kind: 'capability', names: ['MCP Server', 'MCP 서버'], domainTitle: 'Agent access' },
   { id: 'element:token-signer', slug: 'elements/token-signer', title: 'Token signer', kind: 'element', names: ['Token signer', '토큰 서명기'], domainTitle: 'Agent access' },
   { id: 'domain:billing', slug: 'domains/billing', title: 'Billing', kind: 'domain', names: ['Billing'] },
+  { id: 'capability:contextual-editing', slug: 'capabilities/contextual-editing', title: 'Contextual editing', kind: 'capability' },
+];
+
+const WRITTEN: ComponentProps<typeof MeaningEditorPanel>['relations'] = [
+  { relation: 'relates', direction: 'out', otherId: 'capability:mcp-server', otherTitle: 'MCP Server', why: 'Both write notes.' },
+  { relation: 'dependsOn', direction: 'out', otherId: 'element:token-signer', otherTitle: 'Token signer', why: 'Signs each write.' },
+  { relation: 'contains', direction: 'in', otherId: 'domain:billing', otherTitle: 'Billing', why: null },
 ];
 
 function renderPanel(overrides: Partial<ComponentProps<typeof MeaningEditorPanel>> = {}, locale: 'en' | 'ko' = 'en') {
@@ -28,8 +37,6 @@ function renderPanel(overrides: Partial<ComponentProps<typeof MeaningEditorPanel
     relations: [],
     onPreview: vi.fn(),
     onApply: vi.fn().mockResolvedValue(true),
-    onEditIncoming: vi.fn(),
-    onRemoveIncoming: vi.fn().mockResolvedValue(undefined),
     onClose: vi.fn(),
     ...overrides,
   };
@@ -75,16 +82,97 @@ describe('MeaningEditorPanel', () => {
   });
 });
 
-describe('removing a relation', () => {
-  it('asks for the relation it shows to be taken away', async () => {
-    const props = renderPanel({
-      relations: [{ relation: 'relates', direction: 'out', otherId: 'capability:mcp-server', otherTitle: 'MCP Server', why: null }],
-    });
+describe('picking the connected concept', () => {
+  it('shows the concepts at once and keeps them open until one is picked, also while the relation changes', () => {
+    renderPanel();
+    expect(screen.getAllByTestId('meaning-editor-target-option')).not.toHaveLength(0);
+    fireEvent.blur(screen.getByTestId('meaning-editor-target'));
+    fireEvent.click(screen.getByTestId('meaning-editor-relation-relates'));
+    expect(screen.getAllByTestId('meaning-editor-target-option')).not.toHaveLength(0);
+
+    fireEvent.click(screen.getAllByTestId('meaning-editor-target-option')[0]!);
+    expect(screen.queryByTestId('meaning-editor-target-matches')).toBeNull();
+    expect(screen.getByTestId('meaning-editor-why')).toHaveFocus();
+  });
+
+  it('opens the search on Command K from inside a field', () => {
+    const onSearch = vi.fn();
+    renderPanel({ onSearch });
+    fireEvent.keyDown(screen.getByTestId('meaning-editor-target'), { key: 'k', code: 'KeyK', metaKey: true });
+    expect(onSearch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the list and one relation', () => {
+  const rows = () => screen.getAllByTestId('meaning-editor-relation-row');
+  const escape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+  it('opens on the list, by which document holds each relation, with no form in it', () => {
+    renderPanel({ relations: WRITTEN });
+    expect(screen.queryByTestId('meaning-editor-form')).toBeNull();
+    expect(screen.getByText('Written in this concept · 2')).toBeInTheDocument();
+    expect(screen.getByText('Written in other concepts · 1')).toBeInTheDocument();
+    expect(rows()[0]).toHaveAccessibleDescription('Signs each write.');
+  });
+
+  it('keeps an unsaved reason through Escape back to the list, and one more Escape asks to leave', async () => {
+    const props = renderPanel({ relations: WRITTEN });
+    fireEvent.click(rows()[0]!);
+    fireEvent.change(screen.getByTestId('meaning-editor-why'), { target: { value: 'Signs and dates each write.' } });
+    escape();
+    expect(screen.queryByTestId('meaning-editor-form')).toBeNull();
+    expect(props.onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(rows()[0]).toHaveFocus());
+
+    fireEvent.click(rows()[0]!);
+    expect(screen.getByTestId('meaning-editor-why')).toHaveValue('Signs and dates each write.');
+
+    escape();
+    escape();
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(askedClose()).toBe(props.onClose);
+    act(() => answerAskedClose(true));
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the list on one Escape with nothing unsaved', () => {
+    const props = renderPanel({ relations: WRITTEN });
+    escape();
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes on one Escape when it was opened for one relation', () => {
+    const props = renderPanel({ relations: WRITTEN, initialRelation: 'relates', initialTargetId: 'capability:mcp-server', initialWhy: 'Both write notes.' });
+    expect(screen.queryByTestId('meaning-editor-back')).toBeNull();
+    escape();
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a relation away and goes back to the list', async () => {
+    const props = renderPanel({ relations: WRITTEN });
+    fireEvent.click(rows()[1]!);
     fireEvent.click(screen.getByTestId('meaning-editor-remove'));
-    await waitFor(() => expect(props.onApply).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(props.onApply).mock.calls[0]!.slice(0, 2)).toEqual([
+    await waitFor(() => expect(screen.getByTestId('meaning-editor-relations')).toBeInTheDocument());
+    expect(vi.mocked(props.onApply).mock.calls[0]).toEqual([
       { from: { relation: 'relates', target: 'capabilities/mcp-server', targetKind: 'capability' } },
       'removed',
+      'MCP Server',
+      null,
+    ]);
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it("changes a relation another concept wrote in that concept's document, and stays with this concept", async () => {
+    const props = renderPanel({ relations: WRITTEN });
+    fireEvent.click(rows()[2]!);
+    expect(screen.getByText('Written in Billing')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('meaning-editor-remove'));
+    await waitFor(() => expect(screen.getByTestId('meaning-editor-relations')).toBeInTheDocument());
+    expect(vi.mocked(props.onApply).mock.calls[0]).toEqual([
+      { from: { relation: 'contains', target: 'capabilities/contextual-editing', targetKind: 'capability' } },
+      'removed',
+      'Contextual editing',
+      'domain:billing',
     ]);
   });
 });

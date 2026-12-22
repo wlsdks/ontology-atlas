@@ -54,14 +54,20 @@ start over for another repository.
 
 ## Which repository
 
-Monitor reads the repository the open folder lives in. Without an open
-folder, or to read another repository, **Choose repository folder** grants a
-read of the chosen folder for this launch, the same grant Changes uses. Nothing
-in the repository is written. Before a folder is chosen, and when the recorded
-one is not granted, the page is the shared preview stage (`PreviewStage`,
-`specimen="workshop"`): a plate labelled Sample shows three worktrees, their
-state and the files each agent is changing, then the one action; for an
-ungranted folder it names that folder and choosing it reads again at once.
+Monitor reads the code folder connected to the open folder's project, the one
+the map, Harness and Review read (`useBoundCodeFolder`); with none connected it
+reads the repository the open folder lives in. When the connected folder is not
+on the disk any more, that repository is offered instead of read
+([the rule](map/node-datasheet.md)). **Choose another folder** in the
+header grants a read of another repository for this launch and records nothing.
+Nothing in the repository is written. With no code folder connected and no
+repository around the open folder, and when the recorded one is not granted, the
+page is the shared preview stage (`PreviewStage`, `specimen="workshop"`): a plate
+labelled Sample shows three worktrees, their state and the files each agent is
+changing, then the way forward. Without a connection that is the shared
+**Connect code folder** offer (`useCodeFolderOffer`), whose answer every screen
+reads; for an ungranted folder it names that folder, and choosing it reads again
+at once.
 
 ## What it reads
 
@@ -478,12 +484,13 @@ took 1.6 s on this Mac. Spec:
 
 | State | What shows |
 |---|---|
-| No repository | Choose the Git repository your agents work in; no toolbar |
-| Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose repository folder |
+| No repository, or the open folder is in none and no code folder is connected | the preview stage with the Connect code folder offer; no toolbar |
+| Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose another folder; only for a folder a person picked or connected |
 | Git refuses the repository (damaged, or owned by another user) | the shared failure stage: `workStatus.gitRefused` naming the repository, `workStatus.gitRefusedBody`, which names `git status`, and Read again |
 | Git missing | `atlasGit.install.*` |
-| Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose repository folder; no native error text |
+| Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose another folder; no native error text |
 | Reading | the tabs and labels without a figure, rows without words, and **Listing file names** on the field |
+| No coding agent on this computer (Claude Code's record is absent and no chat agent is found) | `workStatus.noAgentHere.title` in the list's place and Set up an agent, which opens Agents; never a failed read |
 | No agent at work | `workStatus.start.none.title` and `workStatus.empty.body`; the field in grey; this computer alone on Timeline and Resources |
 | One session | its row stands open |
 | A load sample failed | **CPU not read** in the toolbar; Resources keeps the last figures dim; Timeline breaks its line; the return is spoken |

@@ -61,19 +61,24 @@ export async function gitRecheckState(vaultPath: string): Promise<RecheckGitStat
 
 export async function gitRecheckDiffs(
   vaultPath: string,
-  requests: readonly { commit: string; path: string }[],
+  requests: readonly { commit: string; path: string; source: string | null }[],
   maxLines: number,
 ): Promise<RecheckDiff[] | null> {
   return (await invoke<RecheckDiff[]>('git_recheck_diffs', { vaultPath, requests: [...requests], maxLines })) ?? null;
 }
 
-/** `unchecked`: paths past Git's request cap, which were not asked about. */
+/**
+ * `codePaths` are looked for in `source`, a connected code folder, or with `null` in the repository
+ * around the folder. `unchecked`: paths past Git's request cap or in a code folder that cannot be
+ * read, which were not asked about.
+ */
 export async function gitUncommittedPaths(
   vaultPath: string,
   vaultPaths: readonly string[],
-  repoPaths: readonly string[],
+  codePaths: readonly string[],
+  source: string | null,
 ): Promise<{ changed: string[]; unchecked: string[] } | null> {
-  return (await invoke<{ changed: string[]; unchecked: string[] }>('git_uncommitted_paths', { vaultPath, vaultPaths: [...vaultPaths], repoPaths: [...repoPaths] })) ?? null;
+  return (await invoke<{ changed: string[]; unchecked: string[] }>('git_uncommitted_paths', { vaultPath, vaultPaths: [...vaultPaths], codePaths: [...codePaths], source })) ?? null;
 }
 
 /** The documents whose `evidence_checked` mark still stands; see `git_recheck_marks_hold`. */
@@ -111,7 +116,7 @@ export async function gitRecheckUndo(input: {
   return (await invoke<RecheckUndoResult>('git_recheck_undo', { ...input, paths: [...input.paths] })) ?? null;
 }
 
-/** The change behind a stale concept: a commit of the vault's repository, as `git_recheck_causes` reads it. */
+/** The change behind a stale concept: a commit of the repository its code is in, as `git_recheck_causes` reads it. */
 export interface RecheckCause {
   commit: string;
   subject: string;

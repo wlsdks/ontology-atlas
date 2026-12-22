@@ -122,6 +122,7 @@ const hoistedMocks = vi.hoisted(() => ({
     stalePaths: new Map<string, { path: string; gone: boolean; changedAt: string | null; documentChangedAt: string | null }>(),
   },
   recent: { reading: false, windowDays: 7, rows: [] as { id: string; agoDays: number }[], recentNodeIds: new Set<string>() },
+  docDates: { reading: false, index: new Map<string, string>() },
   reviewRows: [] as ReviewQueueRow[],
   conceptGaps: { documents: new Set<string>(), definition: new Set<string>(), domain: new Set<string>() },
   canEdit: false,
@@ -172,6 +173,7 @@ vi.mock("@/features/vault-ontology", async () => {
   },
   useAdaptiveRecentChanges: () => hoistedMocks.recent,
   useVaultConceptGaps: () => hoistedMocks.conceptGaps,
+  useVaultDocDates: () => hoistedMocks.docDates,
   useReviewRows: () => ({ rows: hoistedMocks.reviewRows, reading: false }),
   };
 });
@@ -274,6 +276,7 @@ export function resetProjectDetailMocks() {
   hoistedMocks.evidence = { availability: "app-only", states: new Map(), movedPaths: new Map(), stalePaths: new Map() };
   hoistedMocks.recent = { reading: false, windowDays: 7, rows: [], recentNodeIds: new Set() };
   hoistedMocks.conceptGaps = { documents: new Set(), definition: new Set(), domain: new Set() };
+  hoistedMocks.docDates = { reading: false, index: new Map() };
   hoistedMocks.reviewRows = [];
   hoistedMocks.vaultBody = null;
   hoistedMocks.projects = [];

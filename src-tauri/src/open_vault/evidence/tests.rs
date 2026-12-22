@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use confined_files::VaultRoot;
-use folder_answers::evidence::{DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply};
+use folder_answers::evidence::{DocDatesQuestion, DocDatesReply, EvidenceReply};
 use open_folder::{Cancellation, FolderMessage, OpenFolder};
 
 use super::*;
@@ -40,10 +40,14 @@ fn commit(root: &Path, minute: u32, files: &[(&str, &str)]) {
 const PAY: &str = "---\nkind: capability\ntitle: Pay\npath: src/pay.ts\n---\n";
 const SHIP: &str = "---\nkind: capability\ntitle: Ship\npath: src/ship.ts\n---\n";
 
-fn read(kept: &KeptDates, vault: &Path) -> GitRead {
+fn rows(vault: &Path) -> EvidenceRows {
     let mut folder = OpenFolder::new(VaultRoot::open(vault).unwrap(), 1);
     folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
-    GitRead::of(kept, vault, EvidenceRows::of(&folder)).expect("history stood still")
+    EvidenceRows::of(&folder)
+}
+
+fn read(kept: &KeptDates, vault: &Path) -> GitRead {
+    GitRead::of(kept, vault, &rows(vault)).expect("history stood still")
 }
 
 #[test]
@@ -59,9 +63,12 @@ fn a_screen_learns_which_notes_fell_behind_their_code() {
     let kept = KeptDates::default();
     let vault = root.join("docs");
 
-    let states = |read: &GitRead| evidence(&kept, read, &EvidenceQuestion::States);
+    let states = |read: &GitRead| evidence(&kept, read, &GitEvidence::States);
     let fresh = read(&kept, &vault);
-    let EvidenceReply::Measured { current, changed } = states(&fresh) else {
+    let EvidenceReply::Measured {
+        current, changed, ..
+    } = states(&fresh)
+    else {
         panic!("a measured answer");
     };
     assert_eq!((current.len(), changed.len()), (2, 0));
@@ -75,23 +82,214 @@ fn a_screen_learns_which_notes_fell_behind_their_code() {
         ],
     );
     let moved = read(&kept, &vault);
-    let EvidenceReply::Measured { current, changed } = states(&moved) else {
+    let EvidenceReply::Measured {
+        current, changed, ..
+    } = states(&moved)
+    else {
         panic!("a measured answer");
     };
     assert_eq!(current.len(), 1);
     assert_eq!(changed[0].path, "src/pay.ts");
-    let EvidenceReply::StaleNotes { notes } =
-        evidence(&kept, &moved, &EvidenceQuestion::StaleNotes)
+    let EvidenceReply::StaleNotes { notes } = evidence(&kept, &moved, &GitEvidence::StaleNotes)
     else {
         panic!("stale notes");
     };
     assert_eq!(notes[0].path, "pay.md");
+}
 
-    let dates = doc_dates(&moved.rows, moved.facts(), &DocDatesQuestion::Dates);
-    let DocDatesReply::Dates { commits } = dates else {
+/// A folder of thousands of plain notes must not hold back what the map says of its few concepts.
+#[test]
+fn the_answer_about_cited_code_does_not_date_the_notes_that_cite_none() {
+    let root = crate::test_folder::TestFolder::canonical("evidence-plain-notes");
+    git(&root, 0, &["init", "-q", "-b", "main"]);
+    let plain = "---\ntitle: Plain\n---\n";
+    commit(
+        &root,
+        1,
+        &[
+            ("src/pay.ts", "pay(1)\n"),
+            ("docs/a.md", plain),
+            ("docs/pay.md", PAY),
+        ],
+    );
+    let kept = KeptDates::default();
+    let vault = root.join("docs");
+    let dated = |facts: &GitFacts| {
+        let mut paths: Vec<String> = facts.documents.keys().cloned().collect();
+        paths.sort();
+        paths
+    };
+    assert_eq!(
+        dated(&read(&kept, &vault).history.unwrap().facts),
+        ["pay.md"]
+    );
+    let dates = DatesRead::of(&kept, &vault, rows(&vault)).expect("history stood still");
+    assert_eq!(dated(dates.facts.as_ref().unwrap()), ["a.md", "pay.md"]);
+    let answer = doc_dates(&dates.rows, dates.facts.as_ref(), &DocDatesQuestion::Dates);
+    let DocDatesReply::Dates { commits } = answer else {
         panic!("dates");
     };
     assert_eq!(commits[0].notes, [0, 1]);
+}
+
+/// A map in one repository and its code in another. After the map: Pay changed, Ship changed in a
+/// comment, Old was deleted, Still stayed and Never was never there.
+fn plant_map_beside_code(map: &Path, code: &Path) {
+    git(map, 0, &["init", "-q", "-b", "main"]);
+    git(code, 0, &["init", "-q", "-b", "main"]);
+    commit(
+        code,
+        1,
+        &[
+            ("src/pay.ts", "pay(1)\n"),
+            ("src/ship.ts", "ship(1)\n"),
+            ("src/old.ts", "old(1)\n"),
+            ("src/still.ts", "still(1)\n"),
+        ],
+    );
+    let cites = |title: &str, path: &str| {
+        format!("---\nkind: capability\ntitle: {title}\npath: {path}\n---\n")
+    };
+    let (still, old, never) = (
+        cites("Still", "src/still.ts"),
+        cites("Old", "src/old.ts"),
+        cites("Never", "src/never.ts"),
+    );
+    commit(
+        map,
+        2,
+        &[
+            ("docs/shop.md", "---\nkind: project\ntitle: Shop\n---\n"),
+            ("docs/pay.md", PAY),
+            ("docs/ship.md", SHIP),
+            ("docs/still.md", &still),
+            ("docs/old.md", &old),
+            ("docs/never.md", &never),
+        ],
+    );
+    commit(
+        code,
+        3,
+        &[
+            ("src/pay.ts", "pay(2)\n"),
+            ("src/ship.ts", "// Ships.\nship(1)\n"),
+        ],
+    );
+    git(code, 4, &["rm", "-q", "src/old.ts"]);
+    git(code, 4, &["commit", "-qm", "delete"]);
+}
+
+fn git_says(root: &Path, args: &[&str]) -> Option<String> {
+    let mut asked = std::process::Command::new("git");
+    let said = asked.args(args).current_dir(root).output().unwrap();
+    let text = String::from_utf8(said.stdout).unwrap().trim().to_string();
+    said.status.success().then_some(text)
+}
+
+/// The code is connected for the project. The map's own repository holds none of the cited files,
+/// and must not be searched for them.
+#[test]
+fn cited_code_is_looked_for_in_the_connected_folder_s_repository() {
+    let map = crate::test_folder::TestFolder::canonical("evidence-map");
+    let code = crate::test_folder::TestFolder::canonical("evidence-code");
+    plant_map_beside_code(&map, &code);
+    let vault = map.join("docs");
+    let kept = KeptDates::default();
+    let mut folder = OpenFolder::new(VaultRoot::open(&vault).unwrap(), 1);
+    folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
+    let title_at = |at: u32| folder.concepts()[at as usize].title.to_string();
+    let measured = || {
+        let read = read(&kept, &vault);
+        let EvidenceReply::Measured {
+            current,
+            changed,
+            sources,
+        } = evidence(&kept, &read, &GitEvidence::States)
+        else {
+            panic!("a measured answer");
+        };
+        let current: Vec<String> = current.into_iter().map(title_at).collect();
+        (current, changed, sources)
+    };
+
+    let (current, changed, sources) = measured();
+    assert!(current.is_empty() && changed.iter().all(|changed| changed.gone));
+    assert_eq!(
+        sources.len(),
+        1,
+        "with none connected, the map's own repository"
+    );
+
+    crate::git::test_support::connect(&vault, &[("shop", &code)]);
+    let (mut current, changed, sources) = measured();
+    current.sort();
+    assert_eq!(current, ["Ship", "Still"], "only a comment changed in Ship");
+    let of = |title: &str| {
+        let mut found = changed.iter();
+        let found = found.find(|changed| title_at(changed.concept) == title);
+        found.expect("a changed concept")
+    };
+    assert_eq!(changed.len(), 3);
+    assert!(!of("Pay").gone);
+    let moved_by = git_says(&code, &["rev-parse", "HEAD~1"]);
+    assert_eq!(of("Pay").commit, moved_by);
+    assert!(of("Old").gone);
+    let deleted_at = of("Old").changed_at.as_deref().unwrap();
+    assert!(
+        deleted_at.starts_with("2026-09-01T00:04:00"),
+        "{deleted_at}"
+    );
+    assert!(of("Never").gone && of("Never").changed_at.is_none());
+    let searched = &sources[of("Never").source as usize];
+    assert_eq!(Path::new(&searched.root), &**code);
+    assert!(searched.connected && searched.cited && !sources[0].cited);
+
+    let EvidenceReply::StaleNotes { notes } =
+        evidence(&kept, &read(&kept, &vault), &GitEvidence::StaleNotes)
+    else {
+        panic!("stale notes");
+    };
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0].source.as_deref(), Some(&*searched.root));
+    let compared_from = notes[0].compared_from.as_deref().unwrap();
+    let first = git_says(&code, &["rev-parse", "HEAD~2"]);
+    assert_eq!(
+        Some(compared_from),
+        first.as_deref(),
+        "as the code stood then"
+    );
+}
+
+/// Files of a connected folder that cannot be read are not looked for around the map instead.
+#[test]
+fn a_connected_folder_out_of_reach_leaves_its_concepts_unknown() {
+    let map = crate::test_folder::TestFolder::canonical("evidence-unreached");
+    git(&map, 0, &["init", "-q", "-b", "main"]);
+    let shop = "---\nkind: project\ntitle: Shop\n---\n";
+    commit(&map, 1, &[("docs/shop.md", shop), ("docs/pay.md", PAY)]);
+    let vault = map.join("docs");
+    let kept = KeptDates::default();
+    let sources = || {
+        let answer = evidence(&kept, &read(&kept, &vault), &GitEvidence::States);
+        let EvidenceReply::Measured {
+            current,
+            changed,
+            sources,
+        } = answer
+        else {
+            panic!("a measured answer");
+        };
+        assert!(current.is_empty() && changed.is_empty());
+        let cited = sources.into_iter().filter(|source| source.cited);
+        cited
+            .map(|source| (source.root, source.reached))
+            .collect::<Vec<_>>()
+    };
+    crate::git::test_support::connect(&vault, &[("shop", Path::new("/no/such/folder"))]);
+    assert_eq!(sources(), [("/no/such/folder".to_string(), false)]);
+    let record = vault.join(project_source::SOURCE_STATE_RELATIVE_PATH);
+    std::fs::write(record, "{").unwrap();
+    assert_eq!(sources(), [(String::new(), false)]);
 }
 
 #[test]
@@ -104,13 +302,10 @@ fn a_folder_in_no_repository_is_unreadable_unless_no_note_cites_code() {
     .unwrap();
     let kept = KeptDates::default();
     let answer = |question| evidence(&kept, &read(&kept, &root), &question);
-    assert_eq!(answer(EvidenceQuestion::States), EvidenceReply::NoPaths);
+    assert_eq!(answer(GitEvidence::States), EvidenceReply::NoPaths);
     std::fs::write(root.join("pay.md"), PAY).unwrap();
-    assert_eq!(answer(EvidenceQuestion::States), EvidenceReply::Unreadable);
-    assert_eq!(
-        answer(EvidenceQuestion::StaleNotes),
-        EvidenceReply::Unreadable
-    );
+    assert_eq!(answer(GitEvidence::States), EvidenceReply::Unreadable);
+    assert_eq!(answer(GitEvidence::StaleNotes), EvidenceReply::Unreadable);
 }
 
 /// The palette's Code changed asks the read the screens share the recheck line's own question and
@@ -137,9 +332,9 @@ fn code_changed_marks_what_the_recheck_line_lists_from_the_same_read() {
         .map(|concept| concept.has_own_document.then(|| concept.source.clone()))
         .collect();
     let titles: Vec<&str> = folder.concepts().iter().map(|c| &*c.title).collect();
-    let read = GitRead::of(&kept, &vault, EvidenceRows::of(&folder)).expect("history stood still");
+    let read = GitRead::of(&kept, &vault, &EvidenceRows::of(&folder)).expect("history stood still");
 
-    let EvidenceReply::StaleNotes { notes } = evidence(&kept, &read, &EvidenceQuestion::StaleNotes)
+    let EvidenceReply::StaleNotes { notes } = evidence(&kept, &read, &GitEvidence::StaleNotes)
     else {
         panic!("stale notes");
     };

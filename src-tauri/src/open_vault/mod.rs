@@ -19,6 +19,7 @@ pub(crate) mod layout;
 pub(crate) mod library;
 pub(crate) mod listed_folder;
 pub(crate) mod parts_in_flight;
+pub(crate) mod picked_folder;
 pub(crate) mod pool;
 pub(crate) mod protocol;
 mod requests;

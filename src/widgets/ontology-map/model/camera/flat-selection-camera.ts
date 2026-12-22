@@ -3,6 +3,9 @@ import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 /** A selection made on the canvas: a click, a double-click or an arrow key. A selection from outside the canvas has no source. */
 export type SelectionSource = "canvas-click" | "canvas-dblclick" | "arrow";
 
+/** A selection made on the canvas and the camera the map stood at when it was made. */
+export interface MapSelection { slug: string; source: SelectionSource; from: CameraTarget }
+
 /**
  * The camera a flat selection moved from (`restore`) and settled on (`landed`), with the reader's
  * gesture count at that moment. A deselect returns to `restore` only while the view still sits at
@@ -29,7 +32,7 @@ export function sameCameraTarget(a: CameraTarget, b: CameraTarget): boolean {
   return Math.abs(a.tx - b.tx) < 0.01 && Math.abs(a.ty - b.ty) < 0.01 && Math.abs(a.tscale - b.tscale) < 1e-4;
 }
 
-function untouched(memory: SelectionCamera, current: CameraTarget, gesture: number): boolean {
+export function untouched(memory: SelectionCamera, current: CameraTarget, gesture: number): boolean {
   return memory.gesture === gesture && sameCameraTarget(current, memory.landed);
 }
 
@@ -251,7 +254,11 @@ export function selectionFrameTarget(
   const lastAt = (s: number) => (fitsAt(last, s, width, height) || !zoom || !fitsThere(s) ? last : zoom.marksAt(s));
   const fitsLast = (s: number) => fitsAt(lastAt(s), s, width, height);
   // The zoom's marks rank right after the most wanted set: what the zoom keeps framed is never traded for less.
-  const framesAt = (s: number) => (zoom ? [usable[0]!, zoom.marksAt(s), ...usable.slice(1)] : usable).find((set) => fitsAt(set, s, width, height));
+  // The most wanted set reserves every side a name may take, but a crowded name stands off its mark, past them all.
+  const framesAt = (s: number) => {
+    const drawn = zoom?.marksAt(s);
+    return (drawn ? [[...usable[0]!, ...drawn], drawn, ...usable.slice(1)] : usable).find((set) => fitsAt(set, s, width, height));
+  };
   let marks = framesAt(now) ?? (fitsLast(now) ? lastAt(now) : undefined);
   let scale = now;
   if (!marks) {

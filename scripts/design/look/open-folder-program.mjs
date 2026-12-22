@@ -136,6 +136,17 @@ export async function readListedFolder(files) {
   return answered.ok;
 }
 
+/**
+ * What a picked folder made of `files` is, as `read_picked_folder` answers.
+ * @param {FolderFile[]} files
+ * @returns {Promise<import("../../../src/shared/lib/open-vault/tree-facts-protocol").PickedFolder>}
+ */
+export async function readPickedFolder(files) {
+  const answered = await asked({ command: "read_picked_folder", files: files.map(sent) }, askServeProgram);
+  if ("error" in answered) throw new Error(String(answered.error));
+  return answered.ok;
+}
+
 /** Where a map request says its graph is (`src-tauri/crates/map-model/src/wire/mod.rs`): 0 for the folder held. */
 const GRAPH_SOURCE_AT = 5;
 const HELD_GRAPH = 0;

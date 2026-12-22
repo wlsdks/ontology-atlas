@@ -39,7 +39,7 @@ describe("resolveContextualIndexState", () => {
     ).toBe("collapsed");
   });
 
-  it("folds for a selection outside wide Flat, and keeps INDEX for a selection on wide Flat", () => {
+  it("folds for a selection in a narrow window, and keeps INDEX for one in a wide window", () => {
     expect(resolveContextualIndexState({ ...resting, selectionActive: true })).toBe("collapsed");
     expect(
       resolveContextualIndexState({ ...resting, selectionActive: true, selectionManualExpand: true }),

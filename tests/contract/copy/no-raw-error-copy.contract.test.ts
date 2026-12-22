@@ -381,7 +381,7 @@ const REPAIRED = [
   'src/widgets/docs-vault/ui/DocsVaultEditor.tsx',
   'src/widgets/new-folder/model/use-named-home-start.ts',
   'src/entities/vault-session/model/vault-opening/use-vault-create-flow.ts',
-  'src/features/docs-vault-local/ui/OntologyStarterCta.tsx',
+  'src/views/docs-vault/ui/welcome/EmptyDocuments.tsx',
   'src/features/first-run-starter/model/use-build-from-code.ts',
   'src/features/first-run-starter/model/use-first-run-starter.ts',
   'src/features/first-run-starter/ui/BuildFromCodeConfirmDialog.tsx',
