@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { heldVaultThroughRust, type HeldVaultThroughRust } from '@/tests/helpers/held-vault-through-rust';
 
 import { useReviewMark } from './use-review-mark';
@@ -56,9 +57,11 @@ describe('useReviewMark', () => {
     expect(result.current.undoable(doc())).toBe(true);
     const [message, tone, action, about] = api.show.mock.calls[0];
     expect([message, tone, about]).toEqual(['Marked as checked.', 'success', { description: 'Refund' }]);
-    await act(async () => { action.onClick(); await vi.waitFor(() => expect(writes).toHaveLength(2)); });
+    act(() => action.onClick());
+    // The mark goes once the save has ended, not when it begins.
+    await waitFor(() => expect(result.current.marks).toEqual({}));
     expect(writes[1]).toMatchObject({ review_state: 'human_decides', review_note: 'Who decides?', reviewed_digest: null });
-    expect(result.current.marks).toEqual({});
+    expect(writes).toHaveLength(2);
   });
 
   it('names the concept as the pressed row does', async () => {
