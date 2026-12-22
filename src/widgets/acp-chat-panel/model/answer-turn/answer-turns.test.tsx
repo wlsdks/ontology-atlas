@@ -173,6 +173,20 @@ describe('sending an answer', () => {
     expect(conversationRequests.read(ROOT)).toBeNull();
   });
 
+  it('holds its own folder until its result is told, and no longer', async () => {
+    const seen: string[] = [];
+    const watch = turns.subscribe(() => seen.push(`${turnNow()?.phase ?? 'none'} ${turns.underWay(ROOT)}`));
+    expect(turns.underWay(ROOT)).toBe(false);
+    await turns.send(answer());
+    const ends = await agentStarts();
+    expect(turns.underWay('/other')).toBe(false);
+    await ends();
+    await turns.send(answer());
+    turns.cancel(KEY);
+    watch();
+    expect([...new Set(seen)]).toEqual(['connecting true', 'writing true', 'reading true', 'settled false', 'none false']);
+  });
+
   it('looks at the folder again once the document was read', async () => {
     read.mockImplementationOnce(async () => {
       chatWaits.open('w', { agent: 'Claude', folderName: 'vault', folderRoot: ROOT, since: 1 });
