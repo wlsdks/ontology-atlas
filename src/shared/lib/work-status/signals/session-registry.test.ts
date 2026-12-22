@@ -89,4 +89,10 @@ describe('registerSessions', () => {
     expect(JSON.stringify(kept)).not.toMatch(/PLANTED|NAMED/);
     expect(marks(registerSessions(kept, [busy], AT + 2000))).toEqual(marks(working));
   });
+
+  it('stands still with names off while an Atlas conversation waits', () => {
+    const agents = [agent(1, { tool: 'atlas', name: 'Claude Code' })];
+    const registry = withoutSessionNames(registerSessions(EMPTY_SESSION_REGISTRY, agents, AT));
+    expect(registerSessions(withoutSessionNames(registry), agents, AT)).toBe(registry);
+  });
 });

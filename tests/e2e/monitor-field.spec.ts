@@ -107,6 +107,8 @@ test.describe("Monitor's field of files", () => {
 
   test("says who read and who changed a lit file, and Escape closes that before anything else", async ({ page }) => {
     const laid = await openField(page, LISTED, () => [{ path: NEAR, opened: [[503, 90]], uncommitted: [[WALK, 200], [SPEC, 400]] }]);
+    // A pointer that comes before the lights finds a grey dot, and says nothing until it moves again.
+    await expect(lights(page)).toHaveAttribute("data-lit", "1");
     await pointAt(page, laid, NEAR);
     await expect(card(page)).toContainText("walk-part-2.ts");
     await expect(card(page).getByRole("listitem")).toHaveText([/^3.*Read/, /^1.*Not committed/, /^2.*Not committed/]);
@@ -128,6 +130,7 @@ test.describe("Monitor's field of files", () => {
 
   test("opens the session of a pressed light with its file marked, and rings the dot of a listed file in focus", async ({ page }) => {
     const laid = await openField(page, LISTED, () => [{ path: NEAR, uncommitted: [[WALK, 200]] }, { path: FAR, uncommitted: [[WALK, 300]] }]);
+    await expect(lights(page)).toHaveAttribute("data-lit", "2");
     const { x, y } = await placeOf(page, laid, FAR);
     await page.mouse.click(x, y);
     const file = (path: string) => page.locator(`[data-testid=monitor-opened-file][data-file="${path}"] button`);

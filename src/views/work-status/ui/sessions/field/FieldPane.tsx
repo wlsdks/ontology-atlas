@@ -12,6 +12,8 @@ import { Surface } from '@/shared/ui/surfaces/surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import type { Monitor } from '../../../model/monitor-view';
+import { withoutSteps } from '@/shared/lib/work-status/signals/session-registry';
+
 import { useField, type FieldState } from '../../../model/use-field';
 import { fitPath } from '../fit-words';
 import { PROBE, useCodeAdvance } from '../use-code-advance';
@@ -94,8 +96,8 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
   const marked = pointed.marked?.session === selected?.key ? (pointed.marked?.path ?? null) : null;
 
   // Held while the same sessions work in the same places, so a board read paints no light again.
-  const [heldWho, setHeldWho] = useState(sessions);
-  const who = lightAlike(heldWho, sessions) ? heldWho : sessions;
+  const [heldWho, setHeldWho] = useState(() => sessions.map(withoutSteps));
+  const who = lightAlike(heldWho, sessions) ? heldWho : sessions.map(withoutSteps);
   if (who !== heldWho) setHeldWho(who);
   const marks = useMemo(() => marksOf(byPath.values(), who, steps === 'read'), [byPath, who, steps]);
   const shown = useMemo(() => onlyOf(marks, only), [marks, only]);

@@ -44,10 +44,13 @@ const withoutWords = (agent: RunningAgent, line: RunningAgent['line']): RunningA
   recent: [],
 });
 
-const NO_STEP: RunningAgent['line'] = { kind: 'noStep', sinceMs: null };
+/** The session with no step, question or task: its number, colour, name, places and times. */
+export const withoutSteps = (session: RegisteredSession): RegisteredSession => ({ ...session, agent: withoutWords(session.agent, { kind: 'noStep', sinceMs: null }) });
 
-const withoutName = (session: RegisteredSession): RegisteredSession => {
-  if (session.agent.name === null) return session;
+/** The session called by its branch or folder. */
+export const withoutName = (session: RegisteredSession): RegisteredSession => {
+  // An Atlas conversation is called by its program, which every read says again.
+  if (session.agent.name === null || session.agent.tool === 'atlas') return session;
   const agent = { ...session.agent, name: null };
   return { ...session, agent, name: nameOf(agent) };
 };
@@ -61,7 +64,7 @@ export function withoutSessionNames(registry: SessionRegistry): SessionRegistry 
 /** What outlives the page: each session's number, colour, key and times. */
 export const numbersOnly = (registry: SessionRegistry): SessionRegistry => ({
   next: registry.next,
-  sessions: registry.sessions.map(session => withoutName({ ...session, agent: withoutWords(session.agent, NO_STEP) })),
+  sessions: registry.sessions.map(session => withoutName(withoutSteps(session))),
 });
 
 const nameOf = (agent: RunningAgent): string => agent.name ?? agent.branch ?? agent.folder ?? agent.key;

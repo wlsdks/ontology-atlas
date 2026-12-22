@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { LiveAnnouncer } from '@/shared/ui';
 
 import type { Monitor } from '../../model/monitor-view';
-import { askedAbout, nextSpeech, SILENT } from './speech';
+import { nextSpeech, SILENT } from './speech';
 
 /** Says once, on whatever tab is open, that a session waits, that a load read failed or that it is back. */
 export function MonitorSpeech({ monitor: { waits, load } }: { monitor: Pick<Monitor, 'waits' | 'load'> }) {
@@ -18,6 +18,6 @@ export function MonitorSpeech({ monitor: { waits, load } }: { monitor: Pick<Moni
     ? ''
     : now.kind !== 'waits'
       ? t(now.kind === 'loadFailed' ? 'tower.failed' : 'say.loadBack')
-      : now.sessions.map(({ name, agent }) => t('say.waits', { session: name, question: askedAbout(agent.ask) ?? card('unknownTarget') })).join(' ');
+      : now.requests.map(({ name, about }) => t('say.waits', { session: name, question: about ?? card('unknownTarget') })).join(' ');
   return <LiveAnnouncer message={message} />;
 }

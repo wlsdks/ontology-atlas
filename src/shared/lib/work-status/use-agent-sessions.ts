@@ -93,6 +93,7 @@ export function useAgentSessions(
     let heldSerial: number | null = null;
     let forgetting: CancelDelay | undefined;
     let hiddenAtMs: number | null = null;
+    const isForgotten = () => hiddenAtMs !== null && Date.now() - hiddenAtMs >= HIDDEN_KEEP_MS;
     const ask = async () => {
       timer = undefined;
       if (document.visibilityState === 'visible') {
@@ -110,8 +111,10 @@ export function useAgentSessions(
           watch?.noteAnswer(atMs);
           const { rows } = answer;
           if (rows && answer.readSerial !== heldSerial) {
-            heldSerial = answer.readSerial;
-            setRead({ root, rows, status: answer.status, readAtMs: atMs });
+            // Asked before the page hid and answered long after: its steps would stay for the rest of the hide.
+            const isLate = isForgotten();
+            heldSerial = isLate ? null : answer.readSerial;
+            setRead({ root, rows: isLate ? rows.map(withoutSteps) : rows, status: answer.status, readAtMs: atMs });
           }
         }
       }
@@ -129,7 +132,7 @@ export function useAgentSessions(
         return;
       }
       // A hidden page's timers may not have run.
-      if (hiddenAtMs !== null && Date.now() - hiddenAtMs >= HIDDEN_KEEP_MS) forgetSteps();
+      if (isForgotten()) forgetSteps();
       hiddenAtMs = null;
       // With no timer an ask is on its way already.
       if (timer === undefined) return;

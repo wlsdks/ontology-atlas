@@ -12,14 +12,37 @@ const waiting = (number: number, sinceMs: number | null) => sessionOf(number, { 
 describe('nextSpeech', () => {
   it('says a request once, and again only when the session asks anew', () => {
     const first = nextSpeech(SILENT, [waiting(1, 100)], 'read');
-    expect(first.now).toMatchObject({ kind: 'waits', sessions: [{ key: 'k1' }] });
+    expect(first.now).toMatchObject({ kind: 'waits', requests: [{ key: 'k1' }] });
     expect(nextSpeech(first, [waiting(1, 100)], 'read')).toBe(first);
 
     const second = nextSpeech(first, [waiting(1, 100), waiting(2, 200)], 'read');
-    expect(second.now).toMatchObject({ kind: 'waits', sessions: [{ key: 'k2' }] });
+    expect(second.now).toMatchObject({ kind: 'waits', requests: [{ key: 'k2' }] });
     const answered = nextSpeech(second, [waiting(2, 200)], 'read');
     expect(answered.now).toBe(second.now);
-    expect(nextSpeech(answered, [waiting(1, 300), waiting(2, 200)], 'read').now).toMatchObject({ sessions: [{ key: 'k1' }] });
+    expect(nextSpeech(answered, [waiting(1, 300), waiting(2, 200)], 'read').now).toMatchObject({ requests: [{ key: 'k1' }] });
+  });
+
+  it('leaves nothing of a request in the region once it is over or its words are no longer read, and says it once across a hide', () => {
+    const asks = (question: string | null, sinceMs: number | null) => sessionOf(1, { group: 'needsYou', ask: outside(sinceMs, question) });
+    const spoken = nextSpeech(SILENT, [asks('PLANTED', 100)], 'read');
+    expect(JSON.stringify(spoken.now)).toContain('PLANTED');
+    expect(nextSpeech(spoken, [], 'read').now).toBeNull();
+
+    const hidden = nextSpeech(spoken, [asks(null, null)], 'read');
+    expect(hidden.now).toBeNull();
+    const shown = nextSpeech(hidden, [asks('PLANTED', 100)], 'read');
+    expect(shown.now).toBeNull();
+    expect(nextSpeech(shown, [asks('Another', 200)], 'read').now).toMatchObject({ requests: [{ key: 'k1', about: 'Another' }] });
+  });
+
+  it('says what a request asks about once that is read, if it came later than the request', () => {
+    const asks = (question: string | null) => sessionOf(1, { group: 'needsYou', ask: outside(100, question) });
+    const early = nextSpeech(SILENT, [asks(null)], 'read');
+    expect(early.now).toMatchObject({ requests: [{ key: 'k1', about: null }] });
+    const read = nextSpeech(early, [asks('git push')], 'read');
+    expect(read.now).toMatchObject({ requests: [{ key: 'k1', about: 'git push' }] });
+    expect(nextSpeech(read, [asks('git push')], 'read')).toBe(read);
+    expect(nextSpeech(read, [], 'read').now).toBeNull();
   });
 
   it('says a failed load read once, and once that it is read again', () => {

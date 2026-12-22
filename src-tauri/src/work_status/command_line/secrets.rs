@@ -610,24 +610,18 @@ fn secret_value(bytes: &[u8], name_end: usize, name: &str, quotes: &mut Quotes) 
         _ => return None,
     }
     // In JSON, YAML and prose a `,` ends a value; in a shell word it does not.
-    let is_program_text = opened_quote(bytes, at).is_some_and(|(length, _)| length == 2 || spaced);
+    let quoted = quoted_value(bytes, at);
+    let is_program_text = quoted.is_some() && spaced;
     if separator != Some(b':') && !is_header_name(name) && !is_program_text {
-        let around = quotes.around(bytes, at);
-        return secret_part(bytes, at, around, Part::Whole);
+        let word = secret_part(bytes, at, quotes.around(bytes, at), Part::Whole)?;
+        // `TOKEN=\"a b\"c`: the shell that reads the inner string takes both.
+        return match quoted {
+            Some((start, end)) if start == at + 2 && end > word.to => span(start, end),
+            _ => Some(word),
+        };
     }
-    if let Some((length, quote)) = opened_quote(bytes, at) {
-        let start = at + length;
-        let mut end = start;
-        while end < bytes.len() && byte_at(bytes, end) != b'\n' {
-            if length == 2 && opened_quote(bytes, end) == Some((2, quote)) {
-                break;
-            }
-            if length == 1 && byte_at(bytes, end) == quote {
-                break;
-            }
-            end += if byte_at(bytes, end) == b'\\' { 2 } else { 1 };
-        }
-        return span(start, end.min(bytes.len()));
+    if let Some((start, end)) = quoted {
+        return span(start, end);
     }
     let start = at;
     let mut end = start;
@@ -641,6 +635,25 @@ fn secret_value(bytes: &[u8], name_end: usize, name: &str, quotes: &mut Quotes) 
         }
     }
     span(start, end)
+}
+
+/// Where the value between the quotes that open at `at` starts and ends, plain or behind backslashes.
+fn quoted_value(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
+    let (length, quote) = opened_quote(bytes, at)?;
+    let start = at + length;
+    let mut end = start;
+    while end < bytes.len() && byte_at(bytes, end) != b'\n' {
+        if opened_quote(bytes, end) == Some((length, quote)) {
+            break;
+        }
+        end += match byte_at(bytes, end) {
+            // `\\\"` inside `\"…\"`: what the inner string escapes, itself escaped.
+            b'\\' if length == 2 && bytes.get(end + 1..end + 3) == Some(br"\\") => 4,
+            b'\\' => 2,
+            _ => 1,
+        };
+    }
+    Some((start, end.min(bytes.len())))
 }
 
 /// The quote at `at`, plain or behind a backslash: its length in bytes and its character.
