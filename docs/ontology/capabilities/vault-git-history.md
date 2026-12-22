@@ -11,17 +11,19 @@ path: src/widgets/atlas-git-panel/ui/AtlasGitPanel.tsx
 created_by: "agent:claude-code"
 ---
 
-Shows the open vault folder's own Git status and history, and takes snapshot commits of it, so a change to recorded meaning stays inspectable as an ordinary diff.
+Reads the open folder's part of the repository's Git history by concept and document, and restores one document to an earlier version, so a change to recorded meaning stays inspectable as an ordinary diff.
+
+A restore is refused when the older version has another `uid` or `slug`, because other documents link to the present one (`src-tauri/src/git/document.rs:L493-L504`).
 
 ## Includes
-- Status and history for the vault folder, and snapshot commits scoped to it.
-- Reading a past version of a meaning file as it stood at a commit.
+- Uncommitted changes and past commits, each by the concepts and documents it changed.
+- One document's own history.
+- Restoring one document, or discarding its uncommitted change.
 
 ## Excludes
-- The analyzed product repository's own history; this is the meaning record's history, not the code's.
-- Branching, merging, pushing, or any remote operation.
+- Committing, fetching, pulling and pushing: `capabilities/repository-source-control`.
+- Files outside the open folder.
 
 ## Uncertainty
-- Read from `src/views/git/`, `src/widgets/atlas-git-panel/` and `src-tauri/src/git.rs` with its `src-tauri/src/git/` modules by name. Git runs only in the installed app, through the native bridge. No commit or snapshot was taken during this scan.
-- The MCP server no longer offers Git: `git_status`, `git_history` and `git_snapshot` answer `tool_retired` since the server moved to Rust (`src-tauri/crates/mcp-server/src/surface.rs`), so this capability is the app's alone.
-- Re-read 2026-12-12 where `AtlasGitPanel.tsx` took the shared page frame, so its body edges match the page title's; what it shows and writes is unchanged.
+- Read from `src/views/git/`, `src/widgets/atlas-git-panel/` and `src-tauri/src/git/document.rs`. Git runs only in the installed app.
+- The MCP server offers no Git: `git_status`, `git_history` and `git_snapshot` answer `tool_retired` (`src-tauri/crates/mcp-server/src/surface.rs`).
