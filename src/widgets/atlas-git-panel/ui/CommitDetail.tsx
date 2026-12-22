@@ -17,7 +17,7 @@ import { CommitFileList } from "./commit-detail/CommitFileList";
 import { CommitLensTabs } from "./commit-detail/CommitLensTabs";
 import { DetailSection } from "./commit-detail/DetailSection";
 import { DocumentHistory } from "./commit-detail/DocumentHistory";
-import { RestoreDock } from "./commit-detail/RestoreDock";
+import { RestoreDock, type UncommittedLines } from "./commit-detail/RestoreDock";
 import { ConceptFacts } from "./ConceptFacts";
 import { LineDelta } from "./LineDelta";
 import { DocumentChangeReader, documentStatusKey, type ChangedDocument } from "./PendingDocumentPane";
@@ -35,7 +35,7 @@ export function CommitDetail({
   headline = null,
   concepts,
   files,
-  pendingDelta,
+  uncommitted,
   onRestore,
   restoreBusy,
   onJumpToCommit,
@@ -61,7 +61,7 @@ export function CommitDetail({
   headline?: string | null;
   concepts: readonly CommitConcept[];
   files: readonly GitChangeEntry[];
-  pendingDelta: ReadonlyMap<string, { added: number; removed: number }>;
+  uncommitted: ReadonlyMap<string, UncommittedLines>;
   onRestore: (path: string, others: number) => Promise<boolean>;
   restoreBusy: boolean;
   /**
@@ -188,7 +188,7 @@ export function CommitDetail({
         t={t}
         path={file.path}
         when={relativeTime}
-        pending={pendingDelta.get(file.path) ?? null}
+        pending={uncommitted.get(file.path) ?? null}
         others={Math.max(0, files.length - 1)}
         busy={restoreBusy}
         onRestore={onRestore}
