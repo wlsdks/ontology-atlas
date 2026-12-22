@@ -6,6 +6,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -146,28 +147,15 @@ fn git_hold(repo_root: &Path, has_head: bool, detached: bool) -> Option<String> 
     if detached {
         return Some("detached HEAD".into());
     }
-    operation_in_progress(repo_root).map(|operation| format!("{operation} in progress"))
-}
-
-/// Every operation Git can be stopped in, where `repo::operation_in_progress` names the two the
-/// Git screen words.
-pub(super) fn operation_in_progress(repo_root: &Path) -> Option<&'static str> {
-    let out = run_git(repo_root, &["rev-parse", "--absolute-git-dir"]).ok()?;
-    if !out.success {
-        return None;
-    }
-    let git_dir = PathBuf::from(out.stdout.trim());
-    [
-        ("MERGE_HEAD", "merge"),
-        ("CHERRY_PICK_HEAD", "cherry-pick"),
-        ("REVERT_HEAD", "revert"),
-        ("rebase-merge", "rebase"),
-        ("rebase-apply", "rebase"),
-        ("BISECT_LOG", "bisect"),
-    ]
-    .into_iter()
-    .find(|(marker, _)| git_dir.join(marker).exists())
-    .map(|(_, operation)| operation)
+    let operation = hardened_repository(repo_root)
+        .operation_in_progress()
+        .ok()??;
+    let named = match operation {
+        // The page words an unfinished `git am` as the rebase it is ended like.
+        OperationInProgress::Patches => OperationInProgress::Rebase,
+        named => named,
+    };
+    Some(format!("{} in progress", named.name()))
 }
 
 /// The branch `refs/remotes/origin/HEAD` names, as `base_line::remote_default` reads it.

@@ -222,11 +222,11 @@ pub struct GitSnapshotResult {
     push: Option<PushOutcome>,
 }
 
-/// Refuses when a file below `pathspec` was taken out of Git and is still on this computer
+/// The files below `pathspec` that were taken out of Git and are still on this computer
 /// (`git rm --cached`). `git commit -- <pathspec>` reads each file of the last commit from the disk
 /// again, ignored or not, so it would record the text the person just took out. Only a commit of the
 /// index alone records such a removal, and that is a terminal's.
-fn refuse_removed_but_kept(repo_root: &Path, pathspec: &str) -> Result<(), String> {
+pub(super) fn removed_but_kept(repo_root: &Path, pathspec: &str) -> Result<Vec<Vec<u8>>, String> {
     let removed = file_names(
         repo_root,
         &[
@@ -253,13 +253,20 @@ fn refuse_removed_but_kept(repo_root: &Path, pathspec: &str) -> Result<(), Strin
         });
         // On a disk that folds letter case the old name still finds a file that was only renamed.
         if stands && !held.holds(&name)? {
-            kept.push(readable(&name));
+            kept.push(name);
         }
     }
+    Ok(kept)
+}
+
+/// Refuses when there are any [`removed_but_kept`].
+fn refuse_removed_but_kept(repo_root: &Path, pathspec: &str) -> Result<(), String> {
+    let kept = removed_but_kept(repo_root, pathspec)?;
     if kept.is_empty() {
         return Ok(());
     }
-    Err(coded("commit-removed-kept", named_in_refusal(&kept)))
+    let names: Vec<_> = kept.iter().map(|name| readable(name)).collect();
+    Err(coded("commit-removed-kept", named_in_refusal(&names)))
 }
 
 /// Refuses when a file below `pathspec` has an edit Git was told not to show. The commit reads every

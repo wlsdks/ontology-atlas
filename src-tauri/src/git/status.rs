@@ -4,14 +4,15 @@
 )]
 use std::path::Path;
 
+use hardened_git::OperationInProgress;
 use serde::Serialize;
 
 use super::changes::{find_staged_outside_vault, get_folder_changes, get_full_porcelain_status};
 use super::repo::{
     divergence_counts, find_repo_root, get_current_branch, get_head_hash, get_head_short_hash,
-    get_remote_url, get_upstream_ref, is_head_detached, operation_in_progress, vault_pathspec,
+    get_remote_url, get_upstream_ref, is_head_detached, vault_pathspec,
 };
-use super::runner::{run_git, validate_vault_dir};
+use super::runner::{hardened_repository, run_git, validate_vault_dir};
 
 #[cfg(test)]
 mod tests;
@@ -122,9 +123,22 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             detached: is_head_detached(&repo_root),
             head_short_hash: get_head_short_hash(&repo_root),
             head_hash: get_head_hash(&repo_root),
-            operation: operation_in_progress(&repo_root),
+            operation: held_by(&repo_root),
         })
     })
+}
+
+/// The two operations today's page words. An unfinished `git am` holds Commit and Pull as a rebase
+/// does, and always was answered as one.
+fn held_by(repo_root: &Path) -> Option<&'static str> {
+    match hardened_repository(repo_root)
+        .operation_in_progress()
+        .ok()??
+    {
+        OperationInProgress::Merge => Some("merge"),
+        OperationInProgress::Rebase | OperationInProgress::Patches => Some("rebase"),
+        _ => None,
+    }
 }
 
 /// How many commit ids `ahead_hashes` sends; the counts beside them stay exact.
