@@ -63,7 +63,7 @@ The default is one agent; at most five run at once.
 | Task class | Writer | Verifies |
 |---|---|---|
 | Any change not named below | one `implementer`, or the lead for a small one | its own checks, required CI, the owner's review; a `qa-tester` when the lead asks, or when the screen holds something a person can lose (a choice, typed text, a result, Undo): #4900 passed review and #4908 repaired both two hours later |
-| One-way change | `product-planner` for the spec, then one `implementer` | the [review by places](../../.agents/skills/merge/guides/review-by-places.md) on the decision and the diff: three `code-reviewer` contexts, each in one place, then a fresh one that decides (71 of 100 known points against 46 for one, 2026-12-22); a `qa-tester` when the change has a rendered surface |
+| One-way change | `product-planner`, [led through three places](#lead-the-planner-through-three-places), for the plan and then the spec; then one `implementer` | the [review by places](../../.agents/skills/merge/guides/review-by-places.md) on the decision and the diff: three `code-reviewer` contexts, each in one place, then a fresh one that decides (71 of 100 known points against 46 for one, 2026-12-22); a `qa-tester` when the change has a rendered surface |
 | UI or flow; a page that introduces Atlas | the design trio (`/ui-build` §0-P), after the `marketer`'s brief for an introducing page: each drafts alone before reading the others, and each question is settled by its owner (planner: need and truth; content-designer: words; designer: picture), never averaged; then one `implementer` | the `product-designer` and `product-planner` judge the built captures; a fresh `product-designer` that did not draw it tries to refuse the running screen |
 | Authorized parallel work | `work-splitter`, then one `implementer` per slice, each in its own worktree | a `code-reviewer` per slice when `/merge` §1 says one is due |
 | Algorithmic, structural, dependency or type design | `principal-engineer`'s design note, then one `implementer` | the `principal-engineer` against its note; a `code-reviewer` when the algorithm or its complexity changes |
@@ -77,6 +77,37 @@ of 4 both ways at 2.4 times; one run each, 2026-12-19).
 `principal-engineer`, `product-designer`, `usability-inspector` and
 `work-splitter` are on probation: a role is removed at its third debrief when
 its work shows no catch a single agent misses.
+
+## Lead the planner through three places
+
+The planner's plan gets better when the lead asks again from another place, one
+message at a time. Written into the brief or into one message the same words did
+nothing. Send the first message to a fresh `product-planner`, then each next one
+to the same agent when it has answered:
+
+1. The request, what the working folder holds, and: "Hand in one plan, at most
+   350 words, plain paragraphs: what the person is really stuck on and how you
+   know; what to make first and why that; what you leave out; the cheapest check,
+   before anything is built, that could prove you wrong, and what you would do
+   then."
+2. "Now look at the same request from another place. Stand in the person's own
+   week: yesterday, today, the tenth time. Read more of the code if you need it.
+   Say in at most 100 words what the problem is from there."
+3. "Now look at the same request from another place. Stand six months later and
+   look back: what turned out to be the real matter, and what became false? Read
+   more of the code if you need it. Say in at most 100 words what the problem is
+   from there."
+4. "One more place. Stand with someone who says there is no problem here: what
+   does the person already have, and what one thing would prove you wrong? Then
+   weigh all you have seen: choose the problem that matters most, or the one under
+   all of them, and let the rest go." and the form of message 1 again.
+
+Measured on three requests nobody here had planned with, three runs each, by
+judges who did not know which plan was which: 18 to 0 against the brief on `main`
+that morning, 18 to 0 against the same places written into the brief, 11 to 3
+against the same number of messages that name no place. It costs about $7 where
+one answer costs $2. Asking why five times instead drew level (3 pairs to 4, 2
+equal), and a separate problem analyst lost 0 to 14.
 
 ## Bars
 
