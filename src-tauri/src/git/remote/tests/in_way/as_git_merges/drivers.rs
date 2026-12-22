@@ -16,14 +16,7 @@ impl Pair {
         ] {
             git_in(self.here(), &["config", "--file", &file, key, value]);
         }
-        let folder = self.here().with_file_name("own-git");
-        fs::create_dir(&folder).unwrap();
-        let real_path = std::env::var("PATH").unwrap();
-        crate::test_program::write_stand_in(
-            &folder.join("git"),
-            &format!("GIT_CONFIG_GLOBAL='{file}' PATH='{real_path}' exec git \"$@\""),
-        );
-        crate::git::stand_in::install(&folder, std::time::Duration::from_secs(60))
+        self.with_git(&format!("export GIT_CONFIG_GLOBAL='{file}'"))
     }
 
     /// How often the driver ran since this was last asked.

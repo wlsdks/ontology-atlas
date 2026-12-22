@@ -42,7 +42,7 @@ pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec
         _ => return Err(not_foreseeable("branch.<name>.merge")),
     };
     let terms = MergeTerms::read(repo_root)?;
-    let forwards = !has_own_commits && terms.may_forward && terms.known().is_ok();
+    let forwards = !has_own_commits && terms.may_forward();
     let mut coming = if forwards {
         changes(repo_root, &["HEAD", head])?
     } else {

@@ -111,20 +111,23 @@ impl Pair {
         assert_eq!(answer["upstream"], "origin/main", "{answer}");
     }
 
-    /// From here on Atlas runs a Git before 2.38, which has no `merge-tree --write-tree`.
+    /// From here on Atlas runs a program that does `first` and is then the real Git.
     #[cfg(unix)]
-    fn with_old_git(&self) -> crate::git::stand_in::Guard {
-        let folder = self.here().with_file_name("old-git");
-        fs::create_dir(&folder).unwrap();
+    fn with_git(&self, first: &str) -> crate::git::stand_in::Guard {
+        let folder = self.here().with_file_name("stand-in-git");
+        fs::create_dir_all(&folder).unwrap();
         let real_path = std::env::var("PATH").unwrap();
         crate::test_program::write_stand_in(
             &folder.join("git"),
-            &format!(
-                "for argument in \"$@\"; do [ \"$argument\" = merge-tree ] && exit 129; done\n\
-                 PATH='{real_path}' exec git \"$@\""
-            ),
+            &format!("{first}\nPATH='{real_path}' exec git \"$@\""),
         );
         crate::git::stand_in::install(&folder, std::time::Duration::from_secs(60))
+    }
+
+    /// Git before 2.38, which has no `merge-tree --write-tree`.
+    #[cfg(unix)]
+    fn with_old_git(&self) -> crate::git::stand_in::Guard {
+        self.with_git("for argument in \"$@\"; do [ \"$argument\" = merge-tree ] && exit 129; done")
     }
 
     /// The commit, the index, and every file with its bytes.

@@ -47,6 +47,13 @@ impl Pair {
         taken
     }
 
+    #[track_caller]
+    fn is_not_foreseen(&self, setting: &str) {
+        let before = self.state();
+        assert_eq!(self.pull(), Err(format!("pull-not-foreseeable: {setting}")));
+        assert_eq!(before, self.state());
+    }
+
     /// Git would take exactly `taken` of `names`, and Atlas stops and names them.
     #[track_caller]
     fn stops_where_git_takes(&self, names: &[&str], taken: &[&str]) {
@@ -71,6 +78,7 @@ impl Pair {
     }
 }
 
+const MERGE_OPTIONS: &str = "branch.main.mergeOptions";
 /// The person's own config, beside the folder.
 const OWN_CONFIG: &str = "own.cfg";
 
@@ -187,17 +195,18 @@ fn a_shifted_merge_is_looked_at_where_it_lands() {
     }
 }
 
-/// Another strategy decides for itself what it writes, so nothing is merged with one. With nothing to
-/// merge there is nothing to tell.
+/// Another strategy decides for itself what it writes, so nothing is merged with one, nor with
+/// several, which Git tries in turn. With nothing to merge there is nothing to tell.
 #[test]
 fn a_merge_the_look_cannot_repeat_is_not_started() {
-    let options = "branch.main.mergeOptions";
     for (at, (key, value)) in [
-        (options, "-s ours"),
-        (options, "--strategy=subtree"),
-        (options, "--strategy ort"),
-        (options, "-X 'subtree=a b'"),
+        (MERGE_OPTIONS, "-s ours"),
+        (MERGE_OPTIONS, "--strategy=subtree"),
+        (MERGE_OPTIONS, "--strategy resolve"),
+        (MERGE_OPTIONS, "-s ort -s recursive"),
+        (MERGE_OPTIONS, "-X 'subtree=a b'"),
         ("pull.twohead", "resolve"),
+        ("pull.twohead", "ort resolve"),
     ]
     .into_iter()
     .enumerate()
@@ -207,10 +216,83 @@ fn a_merge_the_look_cannot_repeat_is_not_started() {
         pair.brings(0);
         pair.arrives(|other| write(other, "new.md", "theirs\n"));
         pair.diverge();
-        let before = pair.state();
-        let refusal = format!("pull-not-foreseeable: {key} = {value}");
-        assert_eq!(pair.pull(), Err(refusal));
-        assert_eq!(before, pair.state());
+        pair.is_not_foreseen(&format!("{key} = {value}"));
+    }
+}
+
+/// A fast-forward merges nothing, so the strategy named for merges says nothing about it. Two of them
+/// keep Git from making one: it merges instead.
+#[test]
+fn a_strategy_stops_no_fast_forward_git_makes() {
+    let same = [
+        (MERGE_OPTIONS, "-s ort"),
+        (MERGE_OPTIONS, "-srecursive"),
+        (MERGE_OPTIONS, "--strategy=resolve"),
+        (
+            MERGE_OPTIONS,
+            "--strategy resolve -s ort --no-overwrite-ignore",
+        ),
+        ("pull.twohead", "recursive"),
+        ("pull.twohead", "resolve"),
+        ("pull.twohead", "ort resolve"),
+    ];
+    let merges = [
+        (MERGE_OPTIONS, "-s ours"),
+        (MERGE_OPTIONS, "--ff -s subtree"),
+        ("pull.twohead", "ours"),
+    ];
+    let all = same.map(|it| (it, true)).into_iter();
+    let all = all.chain(merges.map(|it| (it, false)));
+    for (at, ((key, value), forwards)) in all.enumerate() {
+        let pair = Pair::new(&format!("in-way-forward-with-{at}"), &[]);
+        pair.config(key, value);
+        pair.arrives(|other| write(other, "new.md", "theirs\n"));
+        let copy = pair.pulled_by_git();
+        let theirs = pair.scratch.git(&["ls-remote", "origin", "main"]);
+        let at_theirs = theirs.starts_with(&git_in(&copy, &["rev-parse", "HEAD"]));
+        assert_eq!(at_theirs, forwards, "Git's own pull with {key} = {value}");
+        if forwards {
+            pair.brings(1);
+            let here = pair.scratch.git(&["rev-parse", "HEAD"]);
+            assert!(theirs.starts_with(&here), "{key} = {value}");
+        } else {
+            pair.is_not_foreseen(&format!("{key} = {value}"));
+        }
+    }
+}
+
+/// `ort` is Git's own choice, and `recursive` its other name since Git 2.50. Before that it was a
+/// merge of its own.
+#[test]
+fn the_names_of_gits_own_strategy_stop_no_merge() {
+    for (at, (key, value)) in [
+        (MERGE_OPTIONS, "-s ort"),
+        (MERGE_OPTIONS, "--strategy=recursive"),
+        ("pull.twohead", "ort"),
+        ("pull.twohead", "recursive"),
+        // The option goes over the setting.
+        (MERGE_OPTIONS, "-s ort --no-edit"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let pair = Pair::new(&format!("in-way-default-{at}"), &[]);
+        if value.contains("--no-edit") {
+            pair.config("pull.twohead", "resolve");
+        }
+        pair.config(key, value);
+        pair.diverge();
+        pair.ignore(".env\n");
+        write(pair.here(), ".env", "mine\n");
+        pair.arrives(|other| write(other, ".env", "theirs\n"));
+        pair.stops_where_git_takes(&[".env"], &[".env"]);
+        fs::remove_file(pair.here().join(".env")).unwrap();
+        let _older = pair.with_git("[ \"$1\" = --version ] && echo 'git version 2.49.1' && exit");
+        if value.contains("recursive") {
+            pair.is_not_foreseen(&format!("{key} = {value}"));
+        } else {
+            pair.brings(1);
+        }
     }
 }
 
