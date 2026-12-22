@@ -75,7 +75,10 @@ export interface UseAcpSessionOptions {
   onToolSettled?: (toolCallId: string, status: string) => void;
   systemPromptAppendix?: string | null;
   resumeLatest?: boolean;
-  /** With `resumeLatest`: this conversation instead of the latest, while the agent still lists it. */
+  /**
+   * With `resumeLatest`: the conversation the first start opens instead of the latest. One the agent
+   * no longer lists gives way to the latest; one it lists and cannot load, to a blank one.
+   */
   resumeFirst?: string | null;
   putAway?: boolean;
   /** An unattended caller leaves it off: none of its writes applies without a card, and it keeps the adapter's own model. */
@@ -378,7 +381,8 @@ export function useAcpSession({
   }), [approvalSettleMs, writesWithoutCardNow, emitWorkReceipt, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
 
   const start = useCallback(async () => {
-    if (!vaultRoot) return;
+    // A switch can end after its panel is gone, and nothing would stop an agent started then.
+    if (!vaultRoot || disposedRef.current) return;
     // Take the lock before the first await: `clientRef` fills only after spawn, so a second `start()`
     // (dev double invocation, a new `mcpServers` array each render) would start two adapters.
     if (clientRef.current || startingRef.current) return;
@@ -609,6 +613,8 @@ export function useAcpSession({
   /** Ends the process, with `sessionId`, or a blank conversation, for the next start to open. */
   const leaveFor = useCallback(
     async (sessionId: string | null) => {
+      // At once: until the old agent has ended, a request pressed now must wait for the next one.
+      setStatusTracked('starting');
       await stopRef.current?.();
       updateEvents(() => []);
       shownSessionIdRef.current = null;
@@ -621,7 +627,7 @@ export function useAcpSession({
       freshRequestedRef.current = sessionId === null;
       setChoices(EMPTY_CHOICES);
     },
-    [setApprovedOntologyWriteTracked, setChoices, updateEvents],
+    [setApprovedOntologyWriteTracked, setChoices, setStatusTracked, updateEvents],
   );
 
   /** Ends the process and starts it again: swapping only the session splits "what is alive" across two places. */

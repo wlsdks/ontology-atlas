@@ -198,6 +198,61 @@ describe('the one conversation of Needs you and Unverified', () => {
       expect(prompts()).toHaveLength(0);
     });
 
+    /** Review is open and the panel is on its way to the first answer: its old agent has not ended yet. */
+    const moveBegins = async () => {
+      const view = await parkSecond();
+      await agentEnds();
+      await waitFor(() => expect(turnOf(ASKED[1]!)?.phase).toBe('settled'));
+      bridge.sent = [];
+      let stopped = () => {};
+      bridge.stopping = new Promise((resolve) => {
+        stopped = resolve;
+      });
+      showFirst();
+      view.rerender(<App><Review /></App>);
+      const starts = bridge.starts;
+      return { view, starts, stopped: () => act(async () => stopped()) };
+    };
+    const firstOpens = async () => {
+      await waitFor(() => expect(bridge.sent.some((message) => message.method === 'initialize')).toBe(true));
+      act(() => replyTo('initialize', { protocolVersion: 1 }));
+      await waitFor(() => expect(loads()).toEqual(['s-1']));
+      act(() => replyTo('session/load', {}));
+    };
+
+    it('holds a request sent during the move, and sends it there', async () => {
+      const { stopped } = await moveBegins();
+      fireEvent.keyDown(composer(), { key: 'Enter', code: 'Enter' });
+      expect(composer()).toHaveValue('');
+      await stopped();
+      await firstOpens();
+      await waitFor(() => expect(prompts()).toHaveLength(1));
+      expect(prompts()[0]).toContain('Half a thought');
+      expect(prompts()[0]).toContain('s-1');
+      await agentEnds();
+    });
+
+    it('starts no agent for a dock left during the move', async () => {
+      const { view, starts, stopped } = await moveBegins();
+      view.rerender(<App><NeedsYou /></App>);
+      expect(keptPanels.read()).toHaveLength(0);
+      await stopped();
+      expect(bridge.starts).toBe(starts);
+    });
+
+    it('finishes the move with no screen while an answer waits on it', async () => {
+      const { view, starts, stopped } = await moveBegins();
+      expect(await send(ASKED[1]!)).toBe('sent');
+      view.rerender(<App><NeedsYou /></App>);
+      expect(keptPanels.read()).toHaveLength(1);
+      await stopped();
+      expect(bridge.starts).toBe(starts + 1);
+      await firstOpens();
+      await waitFor(() => expect(prompts()).toHaveLength(1));
+      await agentEnds();
+      await waitFor(() => expect(turnOf(ASKED[1]!)?.phase).toBe('settled'));
+    });
+
     it('never moves one whose turn still runs', async () => {
       const view = await parkSecond();
       showFirst();

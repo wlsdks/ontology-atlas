@@ -25,7 +25,7 @@ export interface SessionOpening {
   isStale: () => boolean;
   resumeIdRef: RefObject<string | null>;
   resumeLatestRef: RefObject<boolean>;
-  /** The conversation to reopen before the latest, while the agent still lists it. */
+  /** Opened instead of the latest while the agent lists it; one it then cannot load leaves a blank one. */
   resumeFirstRef: RefObject<string | null>;
   freshRequestedRef: RefObject<boolean>;
   disposedRef: RefObject<boolean>;
