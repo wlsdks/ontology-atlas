@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useOpenFolderManifest } from '@/entities/vault-session';
@@ -8,6 +8,7 @@ import { RUN_CLOCK_SPAN_S, stepAgeOf } from '@/shared/lib/work-status/signals/st
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MapOfRepository, StepTrailState } from '../../model/monitor-view';
+import type { FieldPointing } from './field/field-pointing';
 import { fitPath } from './fit-words';
 import { UNOWNED_COLOUR, type ListRow } from './list-layout';
 import { firstFiles, heldInPlace, openedFiles, openedSteps, type OpenedFile, type OpenedStep } from './opened-facts';
@@ -61,6 +62,7 @@ export interface OpenedSessionProps {
   scrolled: boolean;
   activity: WorktreeActivity | null;
   trail: StepTrailState;
+  pointing: FieldPointing;
   map: MapOfRepository;
   /** The names of the sessions whose folder this one shares. */
   sharedWith: readonly string[];
@@ -69,7 +71,7 @@ export interface OpenedSessionProps {
 }
 
 /** An opened session under its row: its newest steps and files, each list opening to all 15 minutes, its commits, and what else is known. */
-export function OpenedSession({ row, form, nowMs, alone, held, scrolled, activity, trail, map, sharedWith, commitsAsked }: OpenedSessionProps) {
+export function OpenedSession({ row, form, nowMs, alone, held, scrolled, activity, trail, pointing, map, sharedWith, commitsAsked }: OpenedSessionProps) {
   const t = useTranslations('workStatus');
   const { agent, hue } = row;
   const width = form.list.width - TEXT_INSET_PX;
@@ -89,7 +91,7 @@ export function OpenedSession({ row, form, nowMs, alone, held, scrolled, activit
   return (
     <div data-testid="monitor-opened" className="motion-swap-in pb-3 pl-9.5 pr-3 text-label leading-label">
       <Steps key={`steps:${trail.status}`} row={row} room={Math.floor((width - STEP_SIDES_PX) / form.advance.label)} shown={alone ? STEPS_SHOWN.alone : STEPS_SHOWN.among} nowMs={nowMs} held={held} scrolled={scrolled} trail={trail} />
-      <Files key={`files:${trail.status}:${activity !== null}`} row={row} room={Math.floor((width - FILE_SIDES_PX) / form.advance.label)} shown={alone ? FILES_SHOWN.alone : FILES_SHOWN.among} nowMs={nowMs} held={held} activity={activity} trail={trail} colour={colour} map={map} />
+      <Files key={`files:${trail.status}:${activity !== null}`} row={row} room={Math.floor((width - FILE_SIDES_PX) / form.advance.label)} shown={alone ? FILES_SHOWN.alone : FILES_SHOWN.among} nowMs={nowMs} held={held} activity={activity} trail={trail} pointing={pointing} colour={colour} map={map} />
       {agent.background.length > 0 ? (
         <Part title={t('side.jobs')}>
           {agent.background.map(({ step }, index) => (
@@ -162,12 +164,18 @@ function Steps({ row, room, shown, nowMs, held, scrolled, trail }: { row: ListRo
   );
 }
 
-function Files({ row, room, shown, nowMs, held, activity, trail, colour, map }: { row: ListRow; room: number; shown: number; nowMs: number; held: boolean; activity: WorktreeActivity | null; trail: StepTrailState; colour: string; map: MapOfRepository }) {
+function Files({ row, room, shown, nowMs, held, activity, trail, pointing, colour, map }: { row: ListRow; room: number; shown: number; nowMs: number; held: boolean; activity: WorktreeActivity | null; trail: StepTrailState; pointing: FieldPointing; colour: string; map: MapOfRepository }) {
   const t = useTranslations('workStatus');
   const words = useAgeWords();
   const [all, setAll] = useState(false);
   const latest = openedFiles(row.agent, activity, trail);
-  const now = all ? [...latest.uncommitted, ...latest.read] : firstFiles(latest, shown);
+  const pointed = useSyncExternalStore(pointing.subscribe, pointing.read);
+  const marked = pointed.marked?.session === row.key ? pointed.marked.path : null;
+  const first = firstFiles(latest, shown);
+  // A file pressed in the field is shown in the list, however far down it stands.
+  const isBeyond = marked !== null && !first.some(file => file.path === marked) && [...latest.uncommitted, ...latest.read].some(file => file.path === marked);
+  if (isBeyond && !all) setAll(true);
+  const now = all ? [...latest.uncommitted, ...latest.read] : first;
   const [kept] = useFrozen(now, held);
   const files = heldInPlace<OpenedFile>(kept, [...latest.uncommitted, ...latest.read]);
   const uncommittedCount = latest.uncommittedCount ?? latest.uncommitted.length;
@@ -181,10 +189,12 @@ function Files({ row, room, shown, nowMs, held, activity, trail, colour, map }: 
       </div>
       <ul>
         {files.map(file => (
-          <li key={file.key} data-testid="monitor-opened-file" data-file={file.path} className={cn(LINE_CLASS, 'gap-2')} title={file.path}>
-            <FileMark uncommitted={file.uncommitted} colour={file.uncommitted ? colour : sessionColour(row.hue)} />
-            <code className="min-w-0 flex-1 truncate font-mono text-[color:var(--color-text-secondary)]">{fitPath(file.path, room)}</code>
-            {file.atMs !== null ? <span className={TIME_CLASS}>{t('age.ago', { age: words(stepAgeOf(file.atMs, nowMs, 'active').text) })}</span> : null}
+          <li key={file.key} data-testid="monitor-opened-file" data-file={file.path}>
+            <FileButton file={file} isMarked={file.path === marked} session={row.key} pointing={pointing}>
+              <FileMark uncommitted={file.uncommitted} colour={file.uncommitted ? colour : sessionColour(row.hue)} />
+              <code className="min-w-0 flex-1 truncate font-mono text-[color:var(--color-text-secondary)]">{fitPath(file.path, room)}</code>
+              {file.atMs !== null ? <span className={TIME_CLASS}>{t('age.ago', { age: words(stepAgeOf(file.atMs, nowMs, 'active').text) })}</span> : null}
+            </FileButton>
           </li>
         ))}
       </ul>
@@ -194,6 +204,32 @@ function Files({ row, room, shown, nowMs, held, activity, trail, colour, map }: 
       ) : null}
       {map === 'same' ? <ConceptsOf files={latest.uncommitted} /> : null}
     </section>
+  );
+}
+
+/** A listed file: a press marks it here and rings its dot in the field, and again lets it go. */
+function FileButton({ file, isMarked, session, pointing, children }: { file: OpenedFile; isMarked: boolean; session: string; pointing: FieldPointing; children: ReactNode }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isMarked) button.current?.scrollIntoView({ block: 'nearest' });
+  }, [isMarked]);
+  return (
+    <button
+      ref={button}
+      type="button"
+      aria-pressed={isMarked}
+      title={file.path}
+      onClick={() => pointing.mark(isMarked ? null : { session, path: file.path })}
+      onFocus={() => pointing.focus(file.path)}
+      onBlur={() => pointing.focus(null)}
+      className={cn(
+        LINE_CLASS,
+        '-mx-1.5 w-[calc(100%+12px)] gap-2 rounded-chip px-1.5 text-left hover:bg-[color:var(--color-overlay-2)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
+        isMarked && 'bg-[color:var(--color-overlay-3)]',
+      )}
+    >
+      {children}
+    </button>
   );
 }
 

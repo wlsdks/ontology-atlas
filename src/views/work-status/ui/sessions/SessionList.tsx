@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { useSurfaceSwap } from '@/shared/lib/render-timing/use-presence';
 
 import type { Monitor } from '../../model/monitor-view';
+import type { FieldPointing } from './field/field-pointing';
 import { inOrderOf, isDense, LIST_FORM, listRowsOf, type ListRow, type ListSize } from './list-layout';
 import { ListHead } from './ListHead';
 import { OpenedSession } from './OpenedSession';
@@ -14,10 +15,12 @@ import { useFrozen } from './use-frozen';
 import { useListHold } from './use-list-hold';
 import { useRowGlide } from './use-row-glide';
 
+/** The lines above and below the row under the pointer give way to its rounded ground; a group's hidden name may stand between. */
+const NO_LINE_BY_HOVER = '[&>li:hover>span]:invisible [&>li:hover+li>span]:invisible [&>li:hover+.sr-only+li>span]:invisible';
 const PROBE_CLASS = 'pointer-events-none invisible absolute left-0 top-0 whitespace-pre font-mono';
 
 /** Every session of the repository in one list that never moves under the person's hand. */
-export function SessionList({ monitor, size }: { monitor: Monitor; size: ListSize }) {
+export function SessionList({ monitor, size, pointing }: { monitor: Monitor; size: ListSize; pointing: FieldPointing }) {
   const t = useTranslations('workStatus');
   const { nowMs, board, sessions, waits, activity, actions, go, selected, trail, reading, platform } = monitor;
   const list = LIST_FORM[size];
@@ -73,6 +76,7 @@ export function SessionList({ monitor, size }: { monitor: Monitor; size: ListSiz
         scrolled={scrolled}
         activity={activityOf(row)}
         trail={trail}
+        pointing={pointing}
         map={monitor.map}
         sharedWith={row.agent.sharesWith.map(key => names.get(key) ?? key)}
         commitsAsked={commitsAsked.session === row.key ? commitsAsked.times : 0}
@@ -101,6 +105,12 @@ export function SessionList({ monitor, size }: { monitor: Monitor; size: ListSiz
       <div
         ref={pane}
         data-testid="monitor-session-scroll"
+        onPointerOver={event => pointing.pointAt(sessionAt(event.target))}
+        onPointerLeave={() => pointing.pointAt(null)}
+        onFocus={event => {
+          if (event.target.matches(':focus-visible')) pointing.pointAt(sessionAt(event.target));
+        }}
+        onBlur={() => pointing.pointAt(null)}
         onScroll={event => setScrolled(event.currentTarget.scrollTop > 0)}
         className="relative h-full overflow-y-auto overscroll-contain pb-5.5 pt-2 [mask-image:linear-gradient(to_bottom,black_calc(100%-22px),transparent)] [scrollbar-width:none]"
       >
@@ -115,7 +125,7 @@ export function SessionList({ monitor, size }: { monitor: Monitor; size: ListSiz
                 }} />
               </div>
             )}
-            <ul>
+            <ul className={NO_LINE_BY_HOVER}>
               {rows.map((row, index) => {
                 const before = rows[index - 1];
                 const open = row.key === openKey;
@@ -148,6 +158,9 @@ export function SessionList({ monitor, size }: { monitor: Monitor; size: ListSiz
     </section>
   );
 }
+
+/** The session whose row holds `target`. */
+const sessionAt = (target: EventTarget): string | null => (target instanceof Element ? (target.closest<HTMLElement>('[data-session]')?.dataset.session ?? null) : null);
 
 function NoRows({ reading, repository }: { reading: boolean; repository: string }) {
   const t = useTranslations('workStatus');
