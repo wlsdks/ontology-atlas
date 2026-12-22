@@ -9,7 +9,7 @@ A node drag and a background pan look the same from outside: both show a
 dismissed six times because the measurement was panning.
 
 ```bash
-pnpm build && npx serve out -l 4173
+pnpm build && node scripts/web/serve-built-folder.mjs --port=4173 &
 node scripts/perf/perf-node-drag.mjs
 ```
 
@@ -22,7 +22,8 @@ node scripts/perf/perf-node-drag.mjs
    the device measured 7. Only the cost of our own work transfers.
 4. Report `work`, not the frame `gap`, which holds the refresh rate and about
    24 ms of protocol. A gain below 8 ms may show only in `work`.
-5. Measure a small map (`synth=31`) beside the large one (`synth=3000`).
+5. Read the small map beside the large one: the script measures 31 and 3,000
+   files in one run, and only the difference shows a cost that grows.
 6. Add `guides=off`, since an overlay takes the input, and never reuse a Chrome
    profile folder.
 
@@ -32,5 +33,5 @@ a test file you do not commit.
 
 Chrome is measured here and the installed app draws in WKWebView: when the
 change ships in the app, measure once more there
-(`.claude/rules/surfaces.md`). Settings › Map background › Frame meter shows the
-worst frame, which matters more than the average.
+(`.claude/rules/surfaces.md`). Settings › Advanced › FPS meter shows the worst
+frame, which matters more than the average.

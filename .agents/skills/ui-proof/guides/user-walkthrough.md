@@ -2,7 +2,8 @@
 
 Pictures of screens do not prove a journey. Walk the scope the `/ui-proof` row
 names: the changed path, the agent handoff, or the whole path of a new surface.
-For the whole app before a release use the `usability-inspector` instead.
+For the whole app before a release use `pnpm walk` (in Claude Code, the
+`usability-inspector`) instead.
 
 **The walker** is a fresh agent that has read nothing of this repository. Give
 it a profile of what it knows and cares about, one task sentence and a starting

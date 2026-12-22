@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,confined-files,hardened-git,mcp-server,open-folder,project-source,source-reads,source-scan,vault-index}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,confined-files,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,vault-index,vault-validation,worktree-conflicts}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -150,7 +150,8 @@ logins. Scope and gate: record `e0c8ea7b`.
 
 ## Harness › Conflicts: lines two worktrees both changed
 
-The eighteenth (`docs/specs/2026-12-12-harness-conflicts.md`):
+The eighteenth (`docs/specs/2026-12-12-harness-conflicts.md`), in
+`src-tauri/crates/worktree-conflicts/`:
 
 | | |
 |---|---|
