@@ -173,8 +173,8 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src/widgets/ontology-map/flat-graph/` | The full Flat map as an attention-lit force graph: the layout request built from Rust's model and its reply read back (`flat-layout-request.ts`; the Rust `map-layout` crate places every concept), in-session memory settled once per read, whose pins travel in the next request (`scene.ts`), attention and its crossfade (`attention.ts`), name admission per zoom step (`names.ts`, its parts in `names/`: the sides a name may take, title blocks, lit-line and zoom-step geometry, candidate order and the admission itself), and the frame painter with pooled marks (`frame.ts`, its parts in `frame/`: shared frame state, star placement and pushes, name planning, the plan, paint and probes). The dial's world, picking and probes host it through `DialScene.graph`; scoped realms still use `dial/branches/`. |
 | `src/widgets/organization-map/` | The second canvas-2D painter, for an organization folder's documents only; it imports nothing from `ontology-map/` and lays out nothing. `model/` holds the node outline shared by paint and hit test (`node-shape.ts`, `hit-test.ts`), the basis stroke, placement that never moves a shown node, drag and tug offsets on the shared springs (`node-motion.ts`), focus easing and stub angles, the camera's geometry, title admission and a frame loop that sleeps at rest; `ui/` paints from `--organization-map-*` and wires pointer, wheel, pinch and keys from `shared/lib/map-canvas/`. |
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
-| `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. |
-| `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file and process access. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file whatever its `cfg`, so neither an `allow` nor a platform hides one. |
+| `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. On Windows every write of a vault or library file (a save, a new note, an imported source, an analysis record) holds its folder open (`HeldFolder`): the handle's final path must be the real path that was checked, and the file is created and renamed relative to that handle, so a junction swapped in after the check cannot carry the write out. |
+| `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file and process access. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate, among them the Windows job object a Git run or an agent is held in and the resume of its suspended start: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file whatever its `cfg`, so neither an `allow` nor a platform hides one. |
 | `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. `ready_made.rs` holds the organization folder's six ready-made automations in English and in Korean, built in from `templates/organization/automations/` and `templates/organization/ko/automations/`. The app's commands in `src-tauri/src/automations.rs` list the opened folder's files, list the ready-made ones and add one by name; an organization folder's Automations screen (`src/views/automations/ui/organization/`) draws them through `src/shared/lib/automations/`. Nothing runs an automation yet. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
@@ -394,8 +394,12 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 ### Derived index (installed app)
 
 `src-tauri/crates/vault-index` keeps one SQLite file per vault, `search.sqlite`,
-under `<OS cache dir>/dev.jinan.ontology-atlas/vault-index/<hash of the
-canonical vault path>/`, opened only by the app. It is a full-text index of
+under `<OS cache dir>/dev.jinan.ontology-atlas/vault-index/<index format>/<hash
+of the canonical vault path>/`, opened only by the app. The index format
+(`INDEX_FORMAT`, `location.rs`) is its files' versions joined by `-` (`1001-1-2-4`), so it changes with any of them and a build
+of another format keeps its own folder beside this one and neither discards the
+other's index; an index a build from before format folders left at
+`vault-index/<hash>/`, of this build's versions, is moved in rather than rebuilt. It is a full-text index of
 every Markdown file: paths, stamps, and each document's words with their
 positions, so a document's text can be pieced back together from it. Anyone
 who can read the user account's cache folder can read those words; Settings
@@ -421,12 +425,16 @@ folder Rust holds with the crates the MCP server runs (`folder-answers`,
 
 The crate decides what it reads: only `.md` files under the canonical vault
 root, reached through real folders, never through a symlink or a component
-that starts with a dot. It deletes only folders that carry its marker file and
-hold nothing but index file names, and a release build ignores
+that starts with a dot. It deletes only real folders, never through a link, that
+carry its marker file and hold nothing but index file names, each under its
+writer lock, and a release build ignores
 `OATLAS_INDEX_DIR`. A query is read up to 512 bytes and 16 terms. A folder's
 index is deleted when the folder is taken off the app's folder list, when the
-folder is gone, or after fourteen days unopened; Delete in Settings removes the
-open folder's index, or every folder's when none is open.
+folder is gone, or after fourteen days unopened; another format's folder goes
+once its `last-opened` stamp is 30 days old (Q53). Delete in Settings, turning
+the index off and taking a folder off the list remove that folder's index from
+every format's folder and the shared path, or every folder's when none is open;
+the sizes Settings shows count them all.
 
 The folder watcher, the slow poll and vault open each start a stamp pass on a
 background thread. A schema version that differs in either direction
@@ -505,7 +513,9 @@ lists and never records them as the agent's, as anyone may have written them
 while the app was closed. The audit and activity logs are
 never tracked. One turn is open per vault at a time; a conversation is kept 14
 days after its last change, the copies within 1 GiB, and copies only dropped
-records named are swept. Taking the folder off the app's list deletes the
+records named are swept. A record of a larger `format` was written by a newer
+Atlas: it is never read, pruned or written over, and every copy name it holds
+is kept when the copies are swept. Taking the folder off the app's list deletes the
 store. On 20,000 notes (31 MB, release build) the first snapshot took 669 ms
 and later ones 56 ms. Tests stop an undo, a snapshot, a sweep and every write
 tool at each file operation in turn
@@ -593,7 +603,16 @@ view read the same state: the Improve tab's count, the rail's Harness item, whic
 count and opens Improve while it is above zero
 (`src/widgets/app-nav-rail/model/use-harness-improve-count.ts`), and Settings › Privacy · data ›
 Stored on this computer, which holds the history's size, Delete, the background switch and the
-retention (`StoredHereSettingsHarness`).
+retention (`StoredHereSettingsHarness`). The stored switch is off until someone chooses: the
+first-check notice rendering is the consent that writes it on, unless the person already turned
+it; until then it shows on, as the notice will turn it on, and `settings.json` holds `notAsked`
+beside an `enabled` that builds before it read as their default. A notice a build before that
+showed, with no settings written, counts as the consent. A consent that could not be written
+shows checks off with that reason, and the next notice writes it. A store file of a larger
+`schema` was written by a newer Atlas: no write replaces it, and settings of one keep Improve
+off. Settings that do not parse are set aside (`confined_files::set_aside`, removed after 30
+days) and checks stay off with that reason until the person turns them on, since what they chose
+is not known; keys this build does not know are kept on rewrite.
 
 ### Workarounds lens and fix worktrees (installed app)
 
@@ -799,8 +818,10 @@ Four things are deliberately **not** shared. The "last opened vault" record:
 the app keeps it in its own IndexedDB (carrying the folder's absolute path, the counts from its
 last read and a small picture of its last map for the first screen, both recomputed from the files
 on every read and dropped when the folder leaves the list). The map's last place per folder:
-Rust keeps it in `last-places.json` in the app's data folder beside the grants
-(`src-tauri/src/vault/last_place.rs`), keyed by a SHA-256 of the folder's real path, holding the
+Rust keeps it in `last-places/<format>/last-places.json` in the app's data folder beside the
+grants (`src-tauri/src/vault/last_place.rs`), so a build of another format keeps its own; the
+`last-places.json` builds before format folders kept is read until this build writes and never
+written, and another format's folder goes after 30 days unopened. It is keyed by a SHA-256 of the folder's real path, holding the
 map's place keys on the address (`src/shared/lib/navigation/last-place.ts`) and one free camera per
 view, at most eight folders. The page sends it 150 ms after a camera gesture, at once on a place
 change, and puts it back on the bare map address before the first frame of the next run
@@ -865,6 +886,24 @@ agent process exits; when the person cancels or stops the turn it is answered
 request that arrives afterwards. A queued request whose turn has ended is
 refused and never applied without a card.
 
+A reload leaves no card to answer, and no page reattaches to a session, so
+Rust ends what would wait or idle forever. `acp_start` records the label of
+the window that started each session. The agent's stdout pump records every
+request the agent sends before the page sees it, and `acp_send` clears one
+once the line answering it is written; `acp_send` also records each
+`session/prompt` the page sends before writing it, and the pump clears it when
+the agent answers that id. When a window's page starts loading,
+`acp::session::page_gone` (`src-tauri/src/acp/session/ending.rs`) marks that
+window's sessions, a fix's included, orphaned on the loading thread, then ends
+by process key, off that thread, each one with an unanswered request or no
+prompt in flight. An orphaned agent still mid-prompt runs on until it next
+asks or answers its last prompt, and either ends it. Each window counts its
+page loads: `acp_start` reads the count when it begins, and a session whose
+page went while it started is registered orphaned and ended at once. A closed
+window has no page to return, so every session it started ends, waiting or
+working.
+Request ids compare as written: a number never matches a string.
+
 The internal `task-meaning-review` model binds the exact proposal and keeps
 historical comparison evidence separate from current decision reuse. Complete
 trusted reads distinguish absent values from unavailable ones; shape changes and
@@ -888,6 +927,7 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 |---|---|
 | `src-tauri/src/acp/` (root `acp.rs` declares the submodules, grouped by job: `registry`; `detection` with `command_lookup`, `login_probe`, `search_path`; `launch` with `npx_cache`, `runtime_environment`; `isolation` with `credential_mirror`; `install` with `node`, `cli`; `session` with `agent_process`, `permission_verdict`, `fix_scope`; `runtime`; `bounded_command`; `doctor`) | Registry snapshot parsing, runtime detection (`ready` · `cli-missing` · `node-missing` · `uvx-missing` · `binary-missing`), launch resolution, isolated config + credential symlink, permission verdict, process-group termination, connection doctor, app-owned Node runtime |
 | `src-tauri/src/acp/session.rs`, `acp/runtime.rs` | The six Tauri commands (`acp_detect_runtimes`, `acp_start`, `acp_send`, `acp_stop`, `acp_permission_verdict`, `acp_command_verdict`, whose rule is `acp/session/shell_lookup.rs`) and the four `acp://*` events; `vault/scope.rs` holds the vault-root rejection that also guards a session's working directory |
+| `src-tauri/src/acp/session/agent_process.rs`, `src-tauri/src/child_process/process_key.rs` | One process key per session: the agent program's pid with the start time its kernel gives, read from the child when it starts (on macOS also once it has exited and before it is waited for). Stop, the end of a fix and the app's exit end its process group through that key: the start time is read again and nothing is signalled when the number now names another process. On Windows the agent, an agent install and an adapter fetch each start suspended through `agent_process::start` and run only once they are in a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` (`child_process/job.rs`), kept beside the key in `agent_process.rs`: Stop ends the job and every program in it, a grandchild whose parent has already exited included, and the app's exit closes it; no number is acted on, and ending a key no job was kept for is an error. A Git run with a deadline is held the same way (`git/runner.rs`, through `hardened-git`'s spawn hook), and only a timeout or a stop ends its job. On macOS and Linux the group is then signalled by its number; a group's number passes to no new process while the group has a member, so the one window left is the instructions between the compare and the signal, in which the leader would have to be waited for, every member end and a new process take the number as a group leader. Only the fallback that signals the leader alone goes through a `pidfd` on Linux. Work status lists every session whose folder lies in a worktree (`acpPids`), and a request shows on the card of the session whose pid it carries |
 | `src-tauri/src/acp/session/fix_scope.rs` | A session `acp_start` opened with a `fixId`: `fix_scope` finds that fix's folders again on every question (its worktree and the check worktree beside it; none once discarded or moved) and judges an edit path inside the one the session started in `allow-inside-fix-worktree`. `agent_start` says how the agent starts so its commands run in its own sandbox, writing only that folder: Claude's sandbox settings, with no settings file read, sent with `session/new` and `session/load` and the `default` mode; `acp_fix_agent_start` hands the screen its part. Codex's `workspace-write` start with `CODEX_CONFIG` in its launch is off (`CODEX_RUNS_WITHOUT_ASKING`) until a run proves its approvals, so Codex, like any other agent, asks for each command. `AcpSessions::end_fix` ends a fix's conversations, process groups included, before its check is prepared or judged and before Discard or Remove. A session started for no fix has no fix scope. Decisions ba95a928 and 4b41d75f |
 | `src-tauri/src/acp-registry.json` | The committed registry snapshot, generated by `scripts/registry-snapshots/build-acp-registry.mjs` (`pnpm acp:registry`); icons are fetched at build time into `public/acp-icons/` |
 | `src/shared/lib/agent-chat/tauri-acp.ts` | The capability bridge. It never re-implements the permission policy |
@@ -987,7 +1027,11 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   read `atlas-vault` and source evidence, records a bounded review summary, and refuses every
   ontology/file write and `finalize_project_meaning`. The same lane registers
   `kind: "mapCheck"`, which runs Rust's `run_map_check` with no agent; Changes › To recheck
-  (`src/views/change-briefing/`) lists what it found. Its Documents lane opens the existing
+  (`src/views/change-briefing/`) lists what it found. A recheck run's commit keeps a journal in
+  the app data folder (`recheck-pending/`, `src-tauri/src/git/recheck.rs`) until Git holds it; a
+  journal a newer Atlas wrote is left for it and refuses a run here, as does a run that did not
+  finish until its rounds put it back, and one that cannot be read is set aside, never deleted
+  (removed after 30 days). Its Documents lane opens the existing
   Library round registration and draws the pass ledger (`src/widgets/round-ledger/`). The Automations destination opens on the
   Ontology lane (the map no longer repeats it as a toolbar chip, 2026-09-24); the retired
   `/library/?tab=rounds` address replaces itself with the Documents lane. No scheduler runs while no folder

@@ -268,7 +268,7 @@ exception needs a decision record. *Held by.* A table test over the `settings` l
 | **R-CFG-5** | A setting that changes meaning gets a **new key**. The old key is read once into the new one by a line in one `renames` table, which names the slice that deletes the line | a value read under two meanings is the fault to avoid. Rejected: a format number raised per change (with about two releases a day, M9, the number would move weekly) |
 | **R-CFG-6** | Unknown keys are kept on rewrite | a person who runs an older build after a newer one must not lose the newer one's settings |
 | **R-CFG-7** | `format` rises only when the file's frame changes. A build that meets a higher number reads nothing, uses defaults, and does not write the file | the frame should never change; this is the stated behaviour if it does |
-| **R-CFG-8** | A file that does not parse is renamed `settings.damaged-<time>.json` and defaults apply | today's rule for the grants files (`vault/grants.rs:224-242`), kept: nothing the person may want is deleted |
+| **R-CFG-8** | A file that does not parse is set aside beside itself as `<name>.damaged-<time>-<pid>-<n>` and defaults apply; a damaged settings file is no consent. A set-aside copy goes after 30 days, except a grants record, which is consent evidence and is kept | today's rule for the grants files (`vault/grants.rs:224-242`), kept: nothing the person may want is deleted while it can still matter |
 
 *Held by.* A table test over committed old files (`fixtures/settings/*.json`): each must load to
 the stated values and write back with its unknown keys: "[R-CFG-6] `kept.someNewerKey` was lost on

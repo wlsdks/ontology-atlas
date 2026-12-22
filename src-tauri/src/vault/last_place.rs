@@ -1,8 +1,12 @@
 //! Where the map was last looked at, one small record per folder, so a relaunch opens there.
 //!
-//! The records live in `<app data>/last-places.json`, beside the folder grants, because the page's
-//! web storage may not reach the disk before Cmd+Q, which runs no page code. A write goes through
-//! the blocking pool and a temporary file plus rename, so the exit drain finishes one in flight.
+//! The records live in `<app data>/last-places/<format>/last-places.json`, beside the folder
+//! grants, because the page's web storage may not reach the disk before Cmd+Q, which runs no page
+//! code. A build of another format keeps its own folder beside this one, so neither replaces the
+//! other's places; `<app data>/last-places.json`, where builds before format folders kept them, is
+//! read while this build has none and never written. A folder no build opened for 30 days goes
+//! (Q53). A write goes through the blocking pool and a temporary file plus rename, so the exit
+//! drain finishes one in flight.
 //!
 //! A record holds only what the page sent back from its own address and cameras: map address
 //! values and camera numbers. It is keyed by a hash of the folder's path, so the file names no
@@ -12,7 +16,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -20,8 +24,12 @@ use sha2::{Digest, Sha256};
 use crate::blocking::run_blocking;
 use crate::vault::scope::canonical_root;
 
-/// The record format; another value reads as no record.
+/// The record format, and the name of this build's folder; another value reads as no record.
 const VERSION: u32 = 1;
+const FILE_NAME: &str = "last-places.json";
+const FORMATS_FOLDER: &str = "last-places";
+/// Another build's places go once no build opened them for this long (Q53).
+const OTHER_FORMAT_UNOPENED_AFTER: Duration = Duration::from_hours(720);
 /// A record above this many bytes drops its expanded parents (`open`) first, and is refused if it
 /// is still above it.
 const RECORD_MAX_BYTES: usize = 8_000;
@@ -154,17 +162,24 @@ fn now_ms() -> u64 {
         })
 }
 
-/// The records file at one path. Every read-modify-write holds `LOCK`, so two writes queue and the
-/// last one wins.
+/// The records file of this build's format. Every read-modify-write holds `LOCK`, so two writes
+/// queue and the last one wins.
 pub(crate) struct PlacesStore {
     path: PathBuf,
+    /// Where builds before format folders kept the records; read until this build writes its own.
+    earlier: Option<PathBuf>,
 }
 
 static LOCK: Mutex<()> = Mutex::new(());
 static STORE: OnceLock<PathBuf> = OnceLock::new();
 
-/// Where the records persist: `<app data>/last-places.json`. Set once at launch.
+/// Where builds before format folders kept the records, `<app data>/last-places.json`; this
+/// build's own file is beside it. Set once at launch, which counts as opening this build's places
+/// and removes what other builds left unopened.
 pub(crate) fn initialize(path: PathBuf) {
+    let store = PlacesStore::at(path.clone());
+    store.mark_opened();
+    store.prune_other_formats(SystemTime::now());
     let _ = STORE.set(path);
 }
 
@@ -176,14 +191,84 @@ fn store() -> Result<PlacesStore, String> {
 }
 
 impl PlacesStore {
-    pub(crate) fn at(path: PathBuf) -> Self {
-        Self { path }
+    /// The store beside `earlier`, the file builds before format folders kept.
+    pub(crate) fn at(earlier: PathBuf) -> Self {
+        let path = earlier
+            .with_file_name(FORMATS_FOLDER)
+            .join(VERSION.to_string())
+            .join(FILE_NAME);
+        Self {
+            path,
+            earlier: Some(earlier),
+        }
     }
 
-    /// A file that is missing, damaged or of another format reads as no records.
+    /// The store as builds before format folders kept it, at the shared path itself.
+    #[cfg(test)]
+    pub(crate) fn earlier_build(path: PathBuf) -> Self {
+        Self {
+            path,
+            earlier: None,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+
+    fn formats_folder(&self) -> Option<&Path> {
+        self.path.parent()?.parent()
+    }
+
+    fn mark_opened(&self) {
+        if let Ok(file) = std::fs::File::options().write(true).open(&self.path) {
+            let _ = file.set_modified(SystemTime::now());
+        }
+    }
+
+    /// Removes each other format's folder, and the file builds before format folders kept, that no
+    /// build opened for `OTHER_FORMAT_UNOPENED_AFTER`. A folder holding anything but its records
+    /// file is left as it is.
+    pub(crate) fn prune_other_formats(&self, now: SystemTime) {
+        let unopened = |file: &Path| {
+            std::fs::symlink_metadata(file)
+                .and_then(|meta| meta.modified())
+                .ok()
+                .and_then(|opened| now.duration_since(opened).ok())
+                .is_some_and(|age| age > OTHER_FORMAT_UNOPENED_AFTER)
+        };
+        if let Some(earlier) = &self.earlier
+            && unopened(earlier)
+        {
+            let _ = std::fs::remove_file(earlier);
+        }
+        let own = self.path.parent();
+        let Some(Ok(entries)) = self.formats_folder().map(std::fs::read_dir) else {
+            return;
+        };
+        for folder in entries.flatten().map(|entry| entry.path()) {
+            if Some(folder.as_path()) == own {
+                continue;
+            }
+            let holds_only_records = std::fs::read_dir(&folder)
+                .is_ok_and(|inside| inside.flatten().all(|entry| entry.file_name() == FILE_NAME));
+            if holds_only_records && unopened(&folder.join(FILE_NAME)) {
+                let _ = std::fs::remove_file(folder.join(FILE_NAME));
+                let _ = std::fs::remove_dir(&folder);
+            }
+        }
+    }
+
+    /// A file that is missing, damaged or of another format reads as no records. While this build
+    /// has written none, the places an earlier build kept at the shared path are read.
     fn load(&self) -> PlacesFile {
-        let Ok(bytes) = std::fs::read(&self.path) else {
-            return PlacesFile::default();
+        let bytes = match std::fs::read(&self.path) {
+            Ok(bytes) => bytes,
+            Err(_) => match self.earlier.as_deref().map(std::fs::read) {
+                Some(Ok(bytes)) => bytes,
+                _ => return PlacesFile::default(),
+            },
         };
         match serde_json::from_slice::<PlacesFile>(&bytes) {
             Ok(file) if file.v == VERSION => file,
