@@ -7,8 +7,9 @@ import type { AnalysisCaptureContext, AnalysisSaveState } from '@/features/acp-s
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { useSaveTextFile } from '@/features/save-text-file';
-import { Chip, Disclosure, useToast } from '@/shared/ui';
+import { Chip, useToast } from '@/shared/ui';
 import { ConversationHeader, subjectKindMessageKey } from '@/shared/ui/agent-dock/conversation-header';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
 
 /**
  * Module-level on purpose: the workbench unmounts when its dock closes, and a saved record must not
@@ -123,13 +124,13 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
     />
     {error ? <div data-testid="analysis-workbench-error" className="flex flex-col gap-1">
       <InlineAlert>{error.sentence}</InlineAlert>
-      {error.detail ? <FailureDetail summary={t('errorDetails')} detail={error.detail} /> : null}
+      <FailureDetails raw={error.detail} />
     </div> : null}
     {conversation ? <div className="flex min-h-0 flex-1 flex-col">{conversation}</div> : null}
     {saved && saved.status !== 'saved' ? <div role="status" data-testid="analysis-workbench-save" className="flex shrink-0 flex-wrap items-center gap-2 text-caption text-[color:var(--color-text-secondary)]">
       <span className="min-w-0 break-keep">{t(`save.${saved.status}`)}</span>
       {saved.status === 'error' ? <>
-        {saved.error ? <FailureDetail summary={t('errorDetails')} detail={saved.error} /> : null}
+        <FailureDetails raw={saved.error} />
         {saved.record ? <>
           {writable && !saved.record.qualification.reasons.includes('turn_origin_mismatch') ? <Chip size="lg" onClick={() => retrySave({ ...saved, record: saved.record! })}>{t('retrySave')}</Chip> : null}
           <Chip size="lg" onClick={() => exportMarkdown(serializeAnalysisRecord(saved.record!), saved.record!.id)}>{t('export')}</Chip>
@@ -139,8 +140,3 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   </section>;
 }
 
-function FailureDetail({ summary, detail }: { summary: string; detail: string }) {
-  return <Disclosure summary={summary} className="min-w-0 text-[color:var(--color-text-tertiary)]">
-    <pre className="mt-1 whitespace-pre-wrap break-all font-mono text-caption leading-caption">{detail}</pre>
-  </Disclosure>;
-}
