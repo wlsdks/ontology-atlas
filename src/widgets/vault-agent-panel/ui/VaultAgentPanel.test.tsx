@@ -100,12 +100,12 @@ vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
 }));
 
 /** The maps whose code the app's server reads, each with the project the person opened. */
-const codeReach = vi.hoisted(() => ({ connected: new Map<string, string>(), otherwise: 'none' }));
+const codeReach = vi.hoisted(() => ({ connected: new Map<string, string>(), otherwise: 'none', finalizedAt: null as string | null }));
 vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/open-vault/tauri-open-vault-tree-facts')>()),
   readCodeReach: async (vaultPath: string) => {
     const projectRoot = codeReach.connected.get(vaultPath) ?? null;
-    return { projectRoot, code: projectRoot ? 'connected' : codeReach.otherwise };
+    return { projectRoot, code: projectRoot ? 'connected' : codeReach.otherwise, finalizedAt: codeReach.finalizedAt };
   },
 }));
 
@@ -132,6 +132,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (impor
 
 import { applyHeldWrite } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
+import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { useDirectConnections } from '@/shared/lib/llm-connection/use-direct-connections';
 import { VaultAgentPanel } from './VaultAgentPanel';
 
@@ -155,6 +156,7 @@ beforeEach(() => {
   native.on = false;
   native.setupPlan = null;
   logFile.exists = true;
+  codeReach.finalizedAt = null;
 });
 
 function renderPanel(overrides: Partial<PanelProps> = {}) {
@@ -268,6 +270,8 @@ describe('VaultAgentPanel', () => {
   });
 
   describe('a build that ended before the map was finished', () => {
+    /** What the server's finalize leaves on disk, for the look after it. */
+    const leavesItsTime = () => { codeReach.finalizedAt = '2999-01-01T00:00:00.000Z'; };
     /** Each turn's last call, in order: a finalize that went through, one left on a card, or none. */
     async function playing(...endings: ('finalized' | 'finalize held' | 'nothing')[]) {
       native.on = true;
@@ -276,6 +280,7 @@ describe('VaultAgentPanel', () => {
       vi.mocked(runAgentTurn).mockReset().mockImplementation(async (args) => {
         const ending = endings.shift();
         if (ending === 'finalized') {
+          leavesItsTime();
           await args.onEvent({ seq: 1, kind: 'toolResult', callId: 'c1', ...call, target: 'projects/p', sentChars: 10, outcome: 'ok', summary: call.name, applied: true });
         }
         if (ending === 'finalize held') await args.onEvent({ seq: 1, kind: 'writeHeld', heldId: 'h1', callId: 'c1', ...call, shown: '{}', shownKind: 'arguments' });
@@ -320,8 +325,26 @@ describe('VaultAgentPanel', () => {
       await waitFor(() => expect(unfinished()).toBeNull());
     });
 
+    it('goes by the finalize on disk: one from before says nothing, another agent\'s ends it, and an undo of that one brings it back', async () => {
+      codeReach.finalizedAt = '2020-01-01T00:00:00.000Z';
+      await playing('nothing');
+      const lookAgain = async (finalizedAt: string | null) => {
+        codeReach.finalizedAt = finalizedAt;
+        await act(async () => { lookAtGitAgain(); });
+      };
+      expect(await screen.findByTestId('agent-build-unfinished')).toBeInTheDocument();
+      await lookAgain('2999-01-01T00:00:00.000Z');
+      expect(unfinished()).toBeNull();
+      expect(screen.queryByTestId('construction-action')).toBeNull();
+      await lookAgain(null);
+      expect(unfinished()).toBeInTheDocument();
+    });
+
     it('waits while its writes are on a card, and is over once the finalize there was applied', async () => {
-      vi.mocked(applyHeldWrite).mockResolvedValueOnce({ isError: false, text: '{}' } as never);
+      vi.mocked(applyHeldWrite).mockImplementationOnce(async () => {
+        leavesItsTime();
+        return { isError: false, text: '{}' } as never;
+      });
       await playing('finalize held');
       expect(unfinished()).toBeNull();
       fireEvent.click(await screen.findByTestId('agent-tool-approval-apply'));

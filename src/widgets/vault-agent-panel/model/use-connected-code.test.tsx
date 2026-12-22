@@ -33,24 +33,24 @@ beforeEach(() => {
 
 it('says what the app answers and claims nothing without an answer', async () => {
   for (const code of ['connected', 'out-of-reach', 'none', 'unknown'] as const) {
-    says(MAP, { projectRoot: null, code });
+    says(MAP, { projectRoot: null, code, finalizedAt: null });
     expect((await codeOf(MAP)).result.current).toBe(code);
   }
   expect((await codeOf('/unread')).result.current).toBe('unknown');
 });
 
 it('asks again when code is connected, and notes the project the person opened by it', async () => {
-  says(MAP, { projectRoot: null, code: 'none' });
+  says(MAP, { projectRoot: null, code: 'none', finalizedAt: null });
   const { result } = await codeOf(MAP);
   expect([result.current, openedProjectOf(MAP)]).toEqual(['none', null]);
 
-  says(MAP, { projectRoot: '/code/shop', code: 'connected' });
+  says(MAP, { projectRoot: '/code/shop', code: 'connected', finalizedAt: null });
   await act(async () => { lookAtGitAgain(); });
   expect([result.current, openedProjectOf(MAP)]).toEqual(['connected', '/code/shop']);
 });
 
 it('never shows one folder the answer of another', async () => {
-  says(MAP, { projectRoot: '/code/shop', code: 'connected' });
+  says(MAP, { projectRoot: '/code/shop', code: 'connected', finalizedAt: null });
   const { result, rerender } = await codeOf(MAP);
   rerender({ path: '/notes' });
   expect(result.current).toBe('unknown');

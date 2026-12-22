@@ -26,7 +26,7 @@ import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secre
 import { applyHeldWrite, closeVaultAgentTools } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 
 import { endsTurn, foldTurnEvent, redrawsAfter, type VaultAgentNotices } from './turn-events';
-import { FINALIZE_TOOL, noteBuildUnfinished } from './build-unfinished';
+import { FINALIZE_TOOL, noteBuildStarted, noteFinalized } from './build-unfinished';
 import { decideGate } from './write-gate';
 import { conversationResourceKey } from './conversation-resource';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
@@ -150,7 +150,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       if (!provider || !vaultPath || abortRef.current || applyLockRef.current) return;
       const capturedResource = resourceKey;
       const generation = generationRef.current;
-      if (construction) noteBuildUnfinished(vaultPath, true);
+      if (construction) noteBuildStarted(vaultPath);
 
       // A card from the last turn that was never answered is answered now: nothing.
       setApproval((current) => (current && current.status === 'pending' ? { ...current, status: 'cancelled' } : current));
@@ -216,7 +216,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
               closeUndoGroup(conversationId);
               if (event.applied && event.outcome !== 'error') addToSummary(countWrite(event.name, event.args as Record<string, unknown>));
             }
-            if (event.kind === 'toolResult' && event.name === FINALIZE_TOOL && event.outcome === 'ok') noteBuildUnfinished(vaultPath, false);
+            if (event.kind === 'toolResult' && event.name === FINALIZE_TOOL && event.outcome === 'ok') noteFinalized(vaultPath);
             if (event.kind === 'writeHeld') held.push(waitingCall(event));
             // A turn's words and totals are drawn with the tool row that follows them, as they always were.
             if (redrawsAfter(event) && (endsTurn(event) || active())) publish(folded);
@@ -303,7 +303,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         else {
           addToSummary(countWrite(call.name, call.args));
         }
-        if (call.name === FINALIZE_TOOL && reply && isFinished(reply)) noteBuildUnfinished(vaultPath, false);
+        if (call.name === FINALIZE_TOOL && reply && isFinished(reply)) noteFinalized(vaultPath);
       }
     } finally {
       if (undoTurnId !== null) await endUndoTurn(conversationId, undoTurnId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));

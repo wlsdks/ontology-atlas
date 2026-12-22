@@ -74,8 +74,9 @@ connected code the row reads **Connect the code folder first** and opens the
 project's data sheet, as on the coding-agent dock; for code kept where the
 server does not look, a line says so and there is no row. A build that ended
 before its map was finalized offers the row again, with a line saying so, under
-the last turn or on the empty conversation, until any turn or Apply in that
-folder finalizes the map. The app remembers this until it quits.
+the last turn or on the empty conversation, until the map is finalized, here or
+by any other agent; an Undo that takes the finalize back brings the line back.
+The app remembers the build until it quits.
 A call naming a folder outside the opened ones waits on the card with its
 arguments and is never previewed; such a read is not sent. A
 `connect_project_source` that names no folder is given one before it is judged:

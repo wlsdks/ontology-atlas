@@ -1114,6 +1114,41 @@ fn a_project_connected_after_its_map_was_opened_is_readable_at_once() {
 }
 
 #[test]
+fn the_reach_says_when_the_map_was_last_finalized_and_nothing_of_a_damaged_record() {
+    let map = temp_dir("finalized-at");
+    let _scope = EnforcedScope::granting(&[map.to_path_buf()]);
+    let finalized = || {
+        code_reach::code_reach(&map.to_string_lossy())
+            .unwrap()
+            .finalized_at
+    };
+    assert_eq!(finalized(), None);
+    let receipt = |project: &str, at: &str| {
+        json!({
+            "version": project_meaning::RECEIPT_VERSION,
+            "evaluator": project_meaning::COMPETENCY_EVALUATOR,
+            "markdownContract": "projectCompetencyMarkdown:v1",
+            "projectSlug": project,
+            "bodyDigest": project_meaning::body_digest("# P"),
+            "graphHash": "project-graph-v1:0badf00d",
+            "sourceFingerprint": "sha256:abc",
+            "measuredAt": at,
+        })
+    };
+    std::fs::create_dir_all(map.join(".ontology-atlas")).unwrap();
+    let record = map.join(".ontology-atlas/project-meaning.json");
+    let receipts = [
+        receipt("projects/a", "2026-12-23T01:00:00.000Z"),
+        receipt("projects/b", "2026-12-22T09:00:00.000Z"),
+    ];
+    let state = json!({"version": project_meaning::RECEIPT_VERSION, "receipts": receipts});
+    std::fs::write(&record, state.to_string()).unwrap();
+    assert_eq!(finalized().as_deref(), Some("2026-12-23T01:00:00.000Z"));
+    std::fs::write(&record, "{").unwrap();
+    assert_eq!(finalized(), None);
+}
+
+#[test]
 fn a_vault_path_that_does_not_resolve_is_coded_before_a_child_starts() {
     let vault = temp_dir("unresolvable");
     let missing = vault.join("gone");

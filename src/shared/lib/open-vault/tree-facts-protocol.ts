@@ -244,7 +244,11 @@ export type CodeReach = {
 /**
  * The project this map stands in, when the person opened that project too.
  */
-projectRoot: string | null, code: ConnectedCode, };
+projectRoot: string | null, code: ConnectedCode,
+/**
+ * When any agent last finalized the map; `null` when none did, or the record does not read.
+ */
+finalizedAt: string | null, };
 
 /**
  * Which files make a folder worth naming.

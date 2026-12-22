@@ -31,6 +31,8 @@ pub(crate) struct CodeReach {
     /// The project this map stands in, when the person opened that project too.
     project_root: Option<String>,
     pub(super) code: ConnectedCode,
+    /// When any agent last finalized the map; `null` when none did, or the record does not read.
+    pub(super) finalized_at: Option<String>,
 }
 
 /// Fails with `vault-root-not-granted` for a folder the person gave no access to, or
@@ -48,7 +50,11 @@ pub(super) fn code_reach(vault_path: &str) -> Result<CodeReach, String> {
     } else {
         reach_of_bindings(&vault)
     };
-    Ok(CodeReach { project_root, code })
+    Ok(CodeReach {
+        project_root,
+        code,
+        finalized_at: project_meaning::last_finalized_at(&vault),
+    })
 }
 
 fn reach_of_bindings(vault: &Path) -> ConnectedCode {
