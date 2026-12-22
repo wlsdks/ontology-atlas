@@ -33,6 +33,8 @@ export const QUIET_AFTER_MS = 10 * 60_000;
 export const PROGRAMS_GONE_QUIET_MS = 2 * 60_000;
 /** A step's programs using at least this many cores is a sign of work. */
 export const CPU_SIGN_CORES = 0.1;
+/** A failed step nothing followed for this long makes its session failed. */
+export const FAILED_AFTER_MS = 60_000;
 /** The Rust compiler using this many cores turns a build or test step into compiling. */
 export const COMPILING_CORES = 0.5;
 /** Subagent lines a row shows before the rest fold into one line. */
@@ -174,7 +176,7 @@ export interface RunningAgent {
   worktreeIds: string[];
   group: RunningGroupKey;
   state: RunningAgentState;
-  /** A subagent that waits, failed or is quiet lifted it into its group: `row.subagentWaits`. */
+  /** The subagent whose request makes its session wait: `row.subagentWaits`. */
   liftedBy: RunningSubagent | null;
   activity: AgentActivity;
   /** The last sign of work by it or a subagent, for `row.trail`. */
@@ -468,6 +470,27 @@ function subagentOf(run: SubagentRun, nowMs: number, leadBusy: boolean, waiting:
   };
 }
 
+/** The newest step of several hands: the one running that began last, else the one that ended last. */
+function newestOf<T extends { step: AgentStep }>(steps: readonly T[]): T | null {
+  const running = steps.filter(each => each.step.endedAtMs === null);
+  const time = (each: T) => each.step.endedAtMs ?? each.step.startedAtMs;
+  return (running.length > 0 ? running : steps).reduce<T | null>((best, each) => (best === null || time(each) > time(best) ? each : best), null);
+}
+
+/** Whether the lead's step only starts subagents, so theirs are the work. */
+const startsSubagents = (step: AgentStep, subagents: number) => subagents > 0 && step.endedAtMs === null && SUBAGENT_TOOLS.has(step.tool);
+
+/**
+ * The step an agent's row takes its time from: the lead's own while it runs, else the newest of the
+ * lead and its subagents. `null` with no step read. O(subagents).
+ */
+export function newestStepOf(agent: Pick<RunningAgent, 'recent' | 'allSubagents'>): RunningStep | null {
+  const last = agent.recent.at(-1);
+  const lead = last && !startsSubagents(last, agent.allSubagents.length) ? [{ step: last, kind: last.line.kind, running: last.endedAtMs === null }] : [];
+  if (lead[0]?.running) return lead[0];
+  return newestOf([...lead, ...agent.allSubagents.flatMap(subagent => (subagent.step ? [subagent.step] : []))]);
+}
+
 /**
  * Which subagent waits for its person, when the session list says the session waits: the lead's
  * own step only starts subagents, so the request is a subagent's; the one whose open step began
@@ -617,30 +640,26 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   if ((steps?.background.length ?? 0) > 0 && hand?.programsNow !== false && !programsGone) activity = atMost(activity, 'noSign');
 
   const lifted = allSubagents.filter(subagent => subagent.lifted);
-  const liftedWait = lifted.find(subagent => subagent.state === 'waiting') ?? null;
-  const liftedTrouble = lifted.find(subagent => subagent.state === 'quiet' || subagent.state === 'failed') ?? null;
   const background = (steps?.background ?? []).map(step => runningStep(step, hand));
+
+  // A step left open that gave no sign for ten minutes, or whose programs are gone, is not running.
+  const leadWorks = open !== null && !programsGone && !startsSubagents(open, runs.length) && activityOfAge(ownSign, nowMs) !== 'quiet';
+  const subagentWorks = allSubagents.some(subagent => subagent.step?.running && subagent.activity !== 'quiet');
+  const newestStep = newestStepOf({ recent, allSubagents })?.step ?? null;
+  const failedAndLeft = newestStep !== null && newestStep.failed && newestStep.endedAtMs !== null && nowMs - newestStep.endedAtMs >= FAILED_AFTER_MS;
 
   let state: RunningAgentState;
   let liftedBy: RunningSubagent | null = null;
   if (candidate.wait) state = 'asks';
   else if (session?.state === 'waitingApproval' || session?.state === 'waitingAnswer') {
     state = session.state;
-    liftedBy = liftedWait;
+    liftedBy = lifted.find(subagent => subagent.state === 'waiting') ?? null;
   } else if (session?.state === 'failed') state = 'failed';
-  else if (session?.state === 'replied' && background.length === 0) {
-    if (liftedTrouble) {
-      state = liftedTrouble.state === 'quiet' ? 'quiet' : 'failed';
-      liftedBy = liftedTrouble;
-    } else {
-      const endedAtMs = last?.endedAtMs ?? null;
-      state = input.seen.has(finishSeenKey(candidate.key, endedAtMs)) ? 'idle' : 'finished';
-    }
-  } else if (activity === 'quiet') state = 'quiet';
-  else if (liftedTrouble) {
-    state = liftedTrouble.state === 'quiet' ? 'quiet' : 'failed';
-    liftedBy = liftedTrouble;
-  } else state = 'working';
+  else if (session?.state === 'replied' && background.length === 0 && !subagentWorks) {
+    state = input.seen.has(finishSeenKey(candidate.key, last?.endedAtMs ?? null)) ? 'idle' : 'finished';
+  } else if (leadWorks || subagentWorks) state = 'working';
+  else if (failedAndLeft) state = 'failed';
+  else state = activity === 'quiet' ? 'quiet' : 'working';
 
   const activityFiles = input.activity.get(home.id);
   const files = creditedFilesOf(activityFiles, sharesWith.length + 1);
