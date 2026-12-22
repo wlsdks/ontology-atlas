@@ -326,7 +326,6 @@
   },
   "cluster": {
     "hint": "子の多いグループは+Nボタンに折りたたまれています。クリックで展開し、もう一度クリックで折りたたみます。",
-    "expandAria": "非表示の概念{count}件を展開",
     "barExpand": "展開",
     "barExpandCount": "{count}件を展開",
     "barCollapse": "折りたたむ",
