@@ -20,6 +20,7 @@ fn a_merge_names_its_branch_its_conflicts_and_how_many_files_came_with_it() {
     assert_eq!(answer["operation"], "merge");
     assert_eq!(answer["from"], "side");
     assert_eq!(answer["clean"], 2);
+    assert_eq!(answer["cleanPaths"], json!(["added.txt", "brought.txt"]));
     assert_eq!(answer["ready"], false);
     assert_eq!(answer["commands"], json!([]));
     assert_eq!(answer["abort"], "offered");
@@ -262,6 +263,21 @@ fn a_file_the_merge_itself_settled_is_no_conflict() {
     assert_eq!(stopped(&planted)["ready"], true);
 }
 
+#[test]
+fn of_very_many_files_that_came_with_a_merge_some_are_named_and_all_counted() {
+    let names: Vec<String> = (0..5_001).map(|at| format!("many/{at:04}.txt")).collect();
+    let mut theirs = vec![Write("a.txt", THEIRS)];
+    theirs.extend(names.iter().map(|name| Write(name, b"new\n")));
+    let sides = Sides {
+        before: &[("a.txt", COMMON)],
+        ours: &[Write("a.txt", OURS)],
+        theirs: &theirs,
+    };
+    let answer = stopped(&sides.stop("merge-very-many"));
+    assert_eq!(answer["clean"], 5_001);
+    assert_eq!(answer["cleanPaths"], json!(names[..5_000]));
+}
+
 #[cfg(unix)]
 #[test]
 fn before_git_2_38_a_settled_file_stays_listed_until_atlas_closes() {
@@ -271,6 +287,7 @@ fn before_git_2_38_a_settled_file_stays_listed_until_atlas_closes() {
     assert_eq!(answer["abort"], "gitTooOld");
     assert_eq!(answer["files"][0]["shape"], "marks");
     assert_eq!(answer["clean"], 2);
+    assert_eq!(answer["cleanPaths"], json!(["added.txt", "brought.txt"]));
     assert_eq!(
         choose(&planted, "a.txt", Choice::Theirs)["state"],
         "settled"

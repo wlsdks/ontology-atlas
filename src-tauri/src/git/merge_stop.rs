@@ -44,6 +44,8 @@ use stopped::{Made, Stopped};
 
 /// What a terminal does in place of Atlas where Atlas cannot say what would go.
 const ABORT_COMMAND: &str = "git merge --abort";
+/// Names sent of the files that came without a conflict.
+const CLEAN_NAMED: usize = 5_000;
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -55,6 +57,8 @@ pub struct GitStopped {
     files: Vec<GitConflict>,
     /// The other files the act changed.
     clean: usize,
+    /// Their names, [`CLEAN_NAMED`] at most.
+    clean_paths: Vec<String>,
     /// Every conflict of a merge is settled, so it can be finished.
     ready: bool,
     /// To copy, for all but a merge.
@@ -117,10 +121,12 @@ fn describe(repo_root: &Path, stopped: &Stopped) -> Result<GitStopped, String> {
         OperationInProgress::CherryPick | OperationInProgress::Revert
     );
     let only_list = is_one_at_a_time && sides.is_none();
+    let brought = brought(repo_root, stopped)?;
     Ok(GitStopped {
         operation: stopped.operation.name(),
         from,
-        clean: brought(repo_root, stopped)?,
+        clean: brought.len(),
+        clean_paths: brought.into_iter().take(CLEAN_NAMED).collect(),
         ready: is_merge && files.iter().all(|file| file.settled.is_some()),
         files,
         commands: other_side::commands(stopped.operation, only_list),
@@ -131,9 +137,9 @@ fn describe(repo_root: &Path, stopped: &Stopped) -> Result<GitStopped, String> {
     })
 }
 
-/// How many files the act changed without a conflict: what the merge itself made, or, where that is
+/// The files the act changed without a conflict: what the merge itself made, or, where that is
 /// not known, what is staged.
-fn brought(repo_root: &Path, stopped: &Stopped) -> Result<usize, String> {
+fn brought(repo_root: &Path, stopped: &Stopped) -> Result<BTreeSet<String>, String> {
     let (command, how) = match stopped.merged() {
         Some(_) => ("diff-tree", "-r"),
         None => ("diff-index", "--cached"),
@@ -144,9 +150,8 @@ fn brought(repo_root: &Path, stopped: &Stopped) -> Result<usize, String> {
     let names = names
         .split(|byte| *byte == 0)
         .filter(|name| !name.is_empty());
-    let names: BTreeSet<String> = names.map(readable).collect();
-    let is_other = |name: &&String| !stopped.conflicts.contains_key(*name);
-    Ok(names.iter().filter(is_other).count())
+    let is_other = |name: &String| !stopped.conflicts.contains_key(name);
+    Ok(names.map(readable).filter(is_other).collect())
 }
 
 /// The two sides of a file in conflict, each apart. `None` when the file is in no conflict.

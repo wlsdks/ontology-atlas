@@ -94,6 +94,10 @@ fn steady(value: &mut Value) {
                     }
                     "file" => *field = json!("/work/shop/.git/index.lock"),
                     "question" => *field = json!("question"),
+                    "reason" if field.as_str().is_some_and(|it| it.contains("index.lock")) => {
+                        let lock = "/work/shop/.git/index.lock";
+                        *field = json!(format!("fatal: Unable to create '{lock}': File exists."));
+                    }
                     "putBack" if field.is_u64() => *field = json!(1),
                     _ => steady(field),
                 }
@@ -196,6 +200,7 @@ fn refused(recorder: &mut Recorder) {
         let _refusing = with_git(&planted, "2.54.0", refuses);
         recorder.aborts(&planted, "Git refuses");
     }
+    not_back(recorder);
     planted.write(".git/index.lock", "");
     let state = "another Git holds the lock";
     recorder.settles(&planted, state, "a.txt", ("ours", Choice::Ours));
@@ -212,6 +217,28 @@ fn refused(recorder: &mut Recorder) {
     recorder.asks(&planted, "no room to hold it");
     let _old = with_git(&planted, "2.37.7", ":");
     recorder.reads(&planted, "a Git before 2.38");
+}
+
+/// Another Git takes the lock once a press has changed the index.
+fn not_back(recorder: &mut Recorder) {
+    let state = "the index cannot be put back";
+    let planted = || {
+        let planted = usual("recorded-not-back");
+        planted.write("mine.txt", "mine\n");
+        planted.git(&["add", "mine.txt"]);
+        let locks = format!(
+            "case \" $* \" in *' --index-info '*) git \"$@\"; said=$?\n\
+             : > '{}'; exit $said;; esac",
+            planted.work.join(".git/index.lock").display()
+        );
+        let locking = with_git(&planted, "2.54.0", &locks);
+        (planted, locking)
+    };
+    let (settled, locking) = planted();
+    recorder.settles(&settled, state, "a.txt", ("theirs", Choice::Theirs));
+    drop(locking);
+    let (aborted, _locking) = planted();
+    recorder.aborts(&aborted, state);
 }
 
 /// `side` and `main` changed one line, and Git was stopped by `act`.
