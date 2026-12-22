@@ -36,12 +36,11 @@ pub(crate) fn contents_of(
             !kind_absent_by_contract(&note.slug) && kind.is_some_and(|kind| kind != README_KIND);
     }
     shape.organization_documents = organization_documents > 0;
-    let folder_kind = if notes.is_empty() {
-        None
-    } else if shape.organization && !shape.map {
-        Some(FolderKind::Fde)
-    } else {
+    // Plain notes are neither: nothing in them says code.
+    let folder_kind = if shape.map {
         Some(FolderKind::Code)
+    } else {
+        shape.organization.then_some(FolderKind::Fde)
     };
     FolderContents {
         doc_count: position(notes.len()),
@@ -132,6 +131,7 @@ mod tests {
         assert_eq!(held.folder_kind, Some(FolderKind::Code));
         let organization = contents(&[("organization/_template.md", "title: T")]);
         assert_eq!(organization.folder_kind, Some(FolderKind::Fde));
+        assert_eq!(contents(&[("notes.md", "title: Notes")]).folder_kind, None);
         assert_eq!(contents(&[]).folder_kind, None);
     }
 
