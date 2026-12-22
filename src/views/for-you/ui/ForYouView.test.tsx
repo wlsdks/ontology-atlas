@@ -89,7 +89,7 @@ const waiting: ForYouSourceReads = {
 /** No answer under way, and an agent free to write one. */
 const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
   agent: 'Claude Code', folder: 'free', turnOf: () => null, draftOf: () => '', onDraft: vi.fn(), onSend: vi.fn(), onMoveOn: vi.fn(), onCancel: vi.fn(), onStop: vi.fn(),
-  onUndo: vi.fn(), onOpenDocument: vi.fn(), onOpenConversation: vi.fn(), onConnect: vi.fn(), ...next,
+  onUndo: vi.fn(), onOpenDocument: vi.fn(), conversationDoorOf: () => vi.fn(), onConnect: vi.fn(), ...next,
 });
 
 function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions; answers?: ForYouAnswers } = {}) {
@@ -749,7 +749,7 @@ describe('Answering a question', () => {
   const other = { ...question, slug: 'capabilities/queue', statement: 'Is the queue ordered?', document: { ...cacheDocument, slug: 'capabilities/queue' } };
   const reads = (...rows: ForYouQuestionRow[]): ForYouSourceReads => ({ ...calm, vault: { status: 'ready', rows } });
   const turnOn = (next: Partial<AnswerTurn>): AnswerTurn => ({
-    key: 'k', rootPath: '/v', slug: asked.slug, statement: asked.statement, typed, agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: NOW - 12_000,
+    key: 'k', rootPath: '/v', slug: asked.slug, statement: asked.statement, keepKey: 'dock', sessionId: 's-1', typed, agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: NOW - 12_000,
     endedAt: null, waitKey: null, undoable: true, steps: [], outcome: null, passage: null, said: null, undo: 'none', undoFiles: [], ...next,
   });
   const withTurn = (next: Partial<AnswerTurn>, more: Partial<ForYouAnswers> = {}) => {
@@ -932,6 +932,19 @@ describe('Answering a question', () => {
     }
     renderView(reads(holding({ excludes: [line] })), { answers: withTurn({ outcome: 'partly', passage }) });
     expect(within(stage()).getByTestId('for-you-agent')).toHaveTextContent(`${heading.excludes}${line}`);
+  });
+
+  it('draws no link to a conversation that cannot be opened, in any state', () => {
+    for (const next of [{ phase: 'writing' }, { phase: 'asking' }, { outcome: 'written' }, { outcome: 'partly' }, { outcome: 'unchanged' }, { phase: 'undone' }] as const) {
+      for (const door of [null, vi.fn()]) {
+        renderView(reads(asked), { answers: withTurn(next, { conversationDoorOf: () => door }) });
+        const link = within(stage()).queryByTestId('for-you-see-conversation');
+        expect(link !== null).toBe(door !== null);
+        if (link) fireEvent.click(link);
+        if (door) expect(door).toHaveBeenCalledTimes(1);
+        cleanup();
+      }
+    }
   });
 
   it('offers Undo in words only where there is one', () => {

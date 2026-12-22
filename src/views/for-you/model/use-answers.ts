@@ -3,6 +3,7 @@ import { useLocale } from 'use-intl';
 
 import { docsVaultAddress } from '@/entities/docs-vault';
 import { useAnswerDrafts } from '@/features/question-answer';
+import { useWorkRunSnapshot, workRuns } from '@/features/work-run';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { headingAnchorSlug } from '@/shared/lib/vault-document/heading-anchor';
@@ -12,6 +13,7 @@ import type { ForYouAnswers, SendRefusal } from '../ui/question/QuestionStage';
 import { followDraft } from './answer-draft-return';
 import { answerSectionOf, folderForAnswers, isUnderWay } from './answer-turn';
 import { asksQuestion, type ForYouQuestionRow } from './for-you-row';
+import { conversationDoorOf } from './conversation-door';
 import { forYouRowAddress } from './for-you-row-address';
 import { forgetAnswer, keepSentRow } from './sent-answers';
 
@@ -29,6 +31,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
 }): ForYouAnswers {
   const locale = useLocale();
   const conversation = useUnverifiedConversation(rootPath);
+  const { runs } = useWorkRunSnapshot();
   const folder = folderForAnswers(useFolderAgents(rootPath), turns);
   const [drafts, changeDrafts] = useAnswerDrafts();
   /** Why the last press sent nothing, by its question. */
@@ -86,8 +89,18 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
       const section = answerSectionOf(row.document, turns.get(keyOf(row))?.passage ?? null);
       open(docsVaultAddress({ slug: row.slug, hash: section && headingAnchorSlug(section) }));
     },
-    // A question gone from its document has no line for Unverified to stand on.
-    onOpenConversation: (row) => open(row.left ? DESTINATION_ADDRESS.unverified : forYouRowAddress(row)),
+    conversationDoorOf: (row) => {
+      const turn = turns.get(keyOf(row));
+      // Until Atlas has looked for its agents, the tool is taken to be the turn's own.
+      const door = turn ? conversationDoorOf(runs, turn, conversation.route === 'checking' ? turn.keepKey : conversation.dockProps.keepKey) : null;
+      if (!turn || door === null) return null;
+      return () => {
+        answerTurns.showConversation(turn.key);
+        workRuns.openTurnDoor(door);
+        // A question gone from its document has no line for Unverified to stand on.
+        open(row.left ? DESTINATION_ADDRESS.unverified : forYouRowAddress(row));
+      };
+    },
     onConnect: () => open(AGENTS_CHAT_ADDRESS),
   };
 }

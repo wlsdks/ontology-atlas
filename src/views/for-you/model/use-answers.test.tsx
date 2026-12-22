@@ -25,7 +25,7 @@ afterEach(() => {
 const row: ForYouQuestionRow = { kind: 'question', slug: 'q', line: 4, statement: 'Shared?', name: null, domain: null, document: null };
 const other: ForYouQuestionRow = { ...row, slug: 'r' };
 const turnOf = (next: Partial<AnswerTurn>): AnswerTurn => ({
-  key: 'q:Shared?', rootPath: '/v', slug: 'q', statement: 'Shared?', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 10, endedAt: 20,
+  key: 'q:Shared?', rootPath: '/v', slug: 'q', statement: 'Shared?', keepKey: 'dock', sessionId: 's-1', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 10, endedAt: 20,
   waitKey: null, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...next,
 });
 

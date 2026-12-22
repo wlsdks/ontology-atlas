@@ -60,14 +60,14 @@ Needs input), and the waiting count stays on its tile.
   when the question has left its document, or when the document cannot be read first; the page says
   which, and the words stay.
 - A sent answer runs in the conversation Review › Unverified docks, with no chat on this page. See the
-  conversation goes to that screen, which opens the dock by itself only while something in it waits for
-  the person. The item
+  conversation opens that dock on the answer's own conversation, though the folder has a later one; the
+  link is absent before the agent starts, and once Atlas talks to another tool in this folder. The item
   shows the agent's last four steps and the time, with Cancel until the agent starts and Stop after;
   the person may move on or leave. The question leaves the title bar's and the rail's counts at once.
   While that question, or the request its agent waits on, is open here, the page is that run's notice
   and the run card stays away; beside another item, or on another screen, the card stands.
-- The answer and the agent's part keep one height while an answer is typed and written, so the document
-  below them stays still.
+- Side by side, the answer and the agent's part keep one height through every stage and scroll inside
+  it, so the document below them stays still.
 - What became of the answer is read from the document, never from what the agent says: written, naming
   the document's list the line went into (Covers, Leaves out, unverified lines) when it is in one, with
   the passage beside the words as typed and marked in the document below; still open, with the answer
@@ -223,7 +223,7 @@ Needs input), and the waiting count stays on its tile.
 - `tests/e2e/for-you-answers.spec.ts`: a stand-in agent that always says it is done while the
   document takes, loses or refuses the answer; an undo of the second of two answers; no send while
   another agent is stopped; a result that waits for a person who left, with its Undo, and goes once
-  they moved on; the document opened at the line written, and still while an answer is typed.
+  they moved on; the document opened at the line written, and still while an answer is typed; the conversation opened from its link.
 - `src/views/for-you/model/improve-offers-keep.test.ts`: Keep offered only
   as Improve offers it.
 - `src-tauri/src/harness_improve/memory/tests.rs`

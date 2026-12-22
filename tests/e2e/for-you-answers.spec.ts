@@ -249,11 +249,42 @@ test.describe('a question answered where it is read', () => {
       expect(await heightOf(plan), 'the planned line never wrapped, so this proved nothing').toBeGreaterThan(oneLine);
       // A card grows by the buttons of the turn it started; a sheet has their place.
       if (trial === SHORT) return;
+      // Far more than the band holds: each half scrolls inside it, and the line being typed is in view.
+      await field(page).fill(`${trial.typed} `.repeat(5));
+      await field(page).press('ControlOrMeta+ArrowDown');
+      await field(page).pressSequentially('And one last line.');
+      expect(await top()).toBe(start);
+      const typing = await field(page).evaluate((box: HTMLTextAreaElement) => {
+        const style = getComputedStyle(box);
+        const end = box.scrollHeight - parseFloat(style.paddingBottom);
+        const shown = box.scrollTop + box.clientHeight;
+        return { cut: end - shown, line: parseFloat(style.lineHeight), scrolled: box.scrollTop };
+      });
+      expect(typing.scrolled).toBeGreaterThan(0);
+      expect(typing.cut, 'the caret stands below the field').toBeLessThan(typing.line / 4);
+      const agentPane = stageOf(page).getByTestId('for-you-agent').locator('[data-pane-scroll]');
+      expect(await agentPane.evaluate((pane) => pane.scrollHeight > pane.clientHeight)).toBe(true);
       await send(page, opened, trial);
+      await waitForAnimationsDone(page.locator('body'));
+      expect(await top()).toBe(start);
+      await finish(page, opened, trial);
+      await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
       await waitForAnimationsDone(page.locator('body'));
       expect(await top()).toBe(start);
     });
   }
+
+  test('shows a planned answer of two lines with both its notes, unscrolled', async ({ page }) => {
+    await openNeedsYou(page, [LONG], {}, 'ko');
+    await field(page).fill('셸 명령에는 따로 판정기를 두지 않고, 폴더를 읽을 때 한 번에 걸러내면 충분해요. 다른 길은 없어요.');
+    const pane = stageOf(page).getByTestId('for-you-agent').locator('[data-pane-scroll]');
+    const { lines, over } = await pane.evaluate((box) => ({
+      lines: new Set([...box.querySelector('ins')!.getClientRects()].map((rect) => Math.round(rect.top))).size,
+      over: box.scrollHeight - box.clientHeight,
+    }));
+    expect(lines).toBe(2);
+    expect(over).toBe(0);
+  });
 
   test('says which list a line went into, whose heading is what makes it a no', async ({ page }) => {
     const opened = await openNeedsYou(page, [INTO_THE_EXCLUDES_LIST], {}, 'ko');
@@ -447,6 +478,50 @@ test.describe('a question answered where it is read', () => {
     await expect(page.getByTestId('acp-chat-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
   });
 
+  test('See the conversation opens it while it is written, once it is, and after an undo', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG], { listsConversations: true });
+    const chat = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
+    const seeIt = async (says: string) => {
+      await stageOf(page).getByTestId('for-you-see-conversation').click();
+      await expect(chat).toContainText(says);
+      await expect(chat).toBeInViewport();
+      await page.getByTestId('app-nav-rail-item-forYou').click();
+      await expect(turnLine(page)).toBeVisible();
+    };
+    await send(page, opened, LONG);
+    await seeIt("Record a person's answer");
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await seeIt(`Edit a concept · ${LONG.slug}`);
+    await stageOf(page).getByTestId('for-you-undo').click();
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'undone');
+    await seeIt(`Edit a concept · ${LONG.slug}`);
+  });
+
+  test("See the conversation opens the answer's own, though a later one was begun on the map", async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG], { listsConversations: true });
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await leave(page);
+    await page.getByTestId('topology-vault-agent-toggle').click();
+    const chat = page.getByTestId('acp-chat-panel').filter({ visible: true });
+    await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+    await chat.getByTestId('acp-chat-new').click();
+    await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+    await chat.getByRole('textbox').fill('What is a launch?');
+    await page.getByTestId('acp-chat-send').click();
+    await expect.poll(() => prompts(opened.harness, page)).toBe(2);
+    await opened.harness.answer(page, 'A day.');
+    await expect(chat).toContainText('A day.');
+
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await stageOf(page).getByTestId('for-you-see-conversation').click();
+    const dock = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
+    await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
+    await expect(dock).not.toContainText('What is a launch?');
+  });
+
   test('the request the answer waits on is a row here, answered on its card', async ({ page }) => {
     const opened = await openNeedsYou(page, [LONG, SHORT], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
     await send(page, opened, LONG);
@@ -489,6 +564,20 @@ test.describe('an answer, captured', () => {
     { name: 'lost', trial: INTO_THE_COVERS_LIST, change: dropQuestion(INTO_THE_COVERS_LIST), stage: 'lost' },
     { name: 'notWritten', trial: INTO_THE_COVERS_LIST, change: null, stage: 'notWritten' },
   ] as const;
+  test('a long answer typed, and the conversation opened from its link, in ko at 1440', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const opened = await openNeedsYou(page, [LONG], { listsConversations: true }, 'ko');
+    await field(page).fill(`${LONG.typed} `.repeat(5));
+    await field(page).pressSequentially('마지막 줄이에요.');
+    await waitForAnimationsDone(page.locator('body'));
+    await page.screenshot({ path: `${SHOTS}/ko_typing-long@1440.png` });
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    await stageOf(page).getByTestId('for-you-see-conversation').click();
+    await expect(page.getByTestId('unknowns-agent-dock')).toContainText('organization-folder');
+    await waitForAnimationsDone(page.locator('body'));
+    await page.screenshot({ path: `${SHOTS}/ko_conversation@1440.png` });
+  });
   for (const { locale, width, height } of [
     { locale: 'ko', width: 1040, height: 720 },
     { locale: 'ko', width: 1440, height: 900 },

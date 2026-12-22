@@ -17,11 +17,14 @@ export function ChangeLine({ sign, where, under, children }: { sign: '+' | '-'; 
       <span className={cn('text-label leading-body whitespace-nowrap', TERTIARY)}>{where}</span>
       <div className="min-w-0">
         <p className="break-keep [overflow-wrap:anywhere]">{children}</p>
-        {under ? <div className={cn('mt-1 break-keep [overflow-wrap:anywhere]', TERTIARY)}>{under}</div> : null}
+        {under ? <div className={cn('mt-0.5 break-keep [overflow-wrap:anywhere]', TERTIARY)}>{under}</div> : null}
       </div>
     </div>
   );
 }
+
+/** Under a line of the plan, a step smaller, so a two-line answer and both notes fit the band unscrolled. */
+const Note = ({ children }: { children: ReactNode }) => <span className="block text-label leading-label">{children}</span>;
 
 /**
  * What the agent is asked to do to the document: the answer goes into its text, and the question's
@@ -32,8 +35,8 @@ export function PlannedChange({ row, answer, conditions = true }: { row: ForYouQ
   const tAnswer = useTranslations('unknowns');
   const diff = answerDiff({ slug: row.slug, statement: row.statement, answer, subject: 'question', today: todayStamp(), lastOpen: row.lastOpen ?? false });
   return (
-    <div data-testid="for-you-planned" className="grid gap-2.5">
-      <ChangeLine sign="+" where={t('answer.body')} under={conditions ? t('answer.language') : null}>
+    <div data-testid="for-you-planned" className="grid gap-1.5">
+      <ChangeLine sign="+" where={t('answer.body')} under={conditions ? <Note>{t('answer.language')}</Note> : null}>
         <ins className={cn('whitespace-pre-wrap no-underline', diff.answer ? PRIMARY : 'text-[color:var(--color-text-quaternary)]')}>{diff.answer || tAnswer('answerEmpty')}</ins>{' '}
         <span className={STAMP}>{diff.stamp}</span>
       </ChangeLine>
@@ -42,7 +45,7 @@ export function PlannedChange({ row, answer, conditions = true }: { row: ForYouQ
           <ins className={cn('no-underline', TERTIARY)}>{diff.done}</ins>
         </ChangeLine>
       ) : null}
-      <ChangeLine sign="-" where={row.line === null ? '' : t('questionLine', { line: row.line })} under={conditions ? tAnswer('diffContradiction', { subject: 'question' }) : null}>
+      <ChangeLine sign="-" where={row.line === null ? '' : t('questionLine', { line: row.line })} under={conditions ? <Note>{tAnswer('diffContradiction', { subject: 'question' })}</Note> : null}>
         <del className={cn('decoration-[color:var(--color-text-quaternary)]', TERTIARY)}>{diff.removed}</del>
       </ChangeLine>
     </div>

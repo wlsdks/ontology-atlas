@@ -191,7 +191,8 @@ export interface AgentActions {
   /** Selects the request the turn stands on; `null` when its row is not in the queue. */
   onSeeRequest: (() => void) | null;
   onOpenDocument: () => void;
-  onOpenConversation: () => void;
+  /** `null` when the turn's conversation cannot be opened. */
+  onOpenConversation: (() => void) | null;
 }
 
 /** What can be done to the agent's part: stop it, answer it, take it back, or look at what it did. */
@@ -216,7 +217,7 @@ export function AgentActs({ row, stage, turn, className, ...on }: AgentActions &
       {stage === 'writing' ? quiet('for-you-stop', t('turn.stop'), on.onStop, { disabled: turn.phase !== 'writing' }) : null}
       {canUndo ? quiet('for-you-undo', tUndo(turn.undo === 'running' ? 'undoing' : 'undo'), on.onUndo, { disabled: turn.undo === 'running', title: t('turn.undoDoes'), 'aria-describedby': undoSays }) : null}
       {settled && turn.outcome !== 'unchanged' && turn.outcome !== 'notWritten' ? link('for-you-open-document', t('action.document'), on.onOpenDocument) : null}
-      {stage !== 'connecting' ? link('for-you-see-conversation', t('turn.conversation'), on.onOpenConversation) : null}
+      {on.onOpenConversation ? link('for-you-see-conversation', t('turn.conversation'), on.onOpenConversation) : null}
       {canUndo ? <UndoSays id={undoSays} row={row} turn={turn} /> : null}
     </div>
   );

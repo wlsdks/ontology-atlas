@@ -37,7 +37,8 @@ export interface ForYouAnswers {
   onStop: (turn: AnswerTurn) => void;
   onUndo: (turn: AnswerTurn) => void;
   onOpenDocument: (row: ForYouQuestionRow) => void;
-  onOpenConversation: (row: ForYouQuestionRow) => void;
+  /** Opens the conversation the row's answer went through; `null` when it cannot be opened. */
+  conversationDoorOf: (row: ForYouQuestionRow) => (() => void) | null;
   onConnect: () => void;
 }
 
@@ -62,15 +63,15 @@ function useSwapped(key: string): string | undefined {
 }
 
 const ACTS = 'flex min-h-8 items-center self-start gap-4 text-body leading-body';
-const RULE = 'border-t border-[color:var(--color-border-strong)] pt-3';
+const RULE = 'border-t border-[color:var(--color-border-strong)] pt-2';
 /** Halves share three rows: captions, bodies, actions, each level with the other's. */
 const HALF = 'row-span-3 grid min-w-0 grid-rows-subgrid';
 /**
- * The bodies' row is as tall as the field ever grows and the actions' row holds two lines, whatever is
- * typed and once it goes: a planned line that wraps, or a turn that starts, must not move the
- * document under the reader's eyes.
+ * The bodies' row keeps one height and the actions' row holds two lines, whatever is typed and through
+ * every stage: a planned line that wraps, or a turn that starts, must not move the document under the
+ * reader's eyes. What is longer scrolls inside its half.
  */
-const HALVES = 'grid grid-cols-2 grid-rows-[auto_12rem_minmax(3.375rem,auto)]';
+const HALVES = 'grid grid-cols-2 grid-rows-[auto_9.5rem_minmax(3.375rem,auto)]';
 /** Over the document the agent's half holds room for a planned answer of three lines, for the same reason. */
 const OVER_FLOOR = 'min-h-43';
 
@@ -190,7 +191,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
     onUndo: () => turn && answers.onUndo(turn),
     onSeeRequest: turn ? onSeeRequest(turn) : null,
     onOpenDocument: () => answers.onOpenDocument(row),
-    onOpenConversation: () => answers.onOpenConversation(row),
+    onOpenConversation: answers.conversationDoorOf(row),
   };
   const agentCaption = <AgentCaption row={row} stage={stage} turn={turn} swap={swap} />;
   const agentBody = <div key={`body-${bodyKey}`} id={`${id}-agent`} className={swap}><AgentBody row={row} stage={stage} turn={turn} answer={draft} /></div>;

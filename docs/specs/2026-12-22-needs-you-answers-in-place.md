@@ -310,5 +310,6 @@ in this slice; both faults under Today are fixed with it.
 - 2026-12-22: used by hand with a real agent, two rules were wrong. A seen result left with the page, so a person who
   opened the document to check it came back to no result and no Undo: now leaving forgets nothing, and a result goes
   only after Next item and then leaving, or when the app closes. The passage stood without its list, so "no judge of
-  its own" written under Excludes read as a yes: the result now names the list. Undo is no longer promised in the
-  conversation, which Review › Unverified gives no way to open once nothing in it waits.
+  its own" written under Excludes read as a yes: the result now names the list.
+- 2026-12-22: See the conversation led to a screen with its dock closed. It now goes through the run card's door and
+  reopens the answer's own conversation, and is absent where that cannot be done.
