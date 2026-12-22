@@ -169,6 +169,22 @@ export interface GitCommitInfo {
   files: GitChangeEntry[];
   /** More than one parent: a row whose files name no concept reads "brought in". Absent on older bridges. */
   isMerge?: boolean;
+  /** The message below its subject, without its trailers. Absent on older bridges, as all below. */
+  body?: string;
+  /** The body was longer than one row sends. */
+  bodyCut?: boolean;
+  author?: string;
+  /** `Co-authored-by` names, without their addresses and without the author's. */
+  coAuthors?: string[];
+  /** `null` for a first commit, and for one whose parent a shallow clone left out. */
+  firstParent?: string | null;
+  /** Over the folder's documents; `null` when one of them could not be compared. */
+  words?: GitWordCounts | null;
+}
+
+interface GitWordCounts {
+  added: number;
+  removed: number;
 }
 
 /** Rust `GitFetchResult` — fetch only; the working tree is not touched. */

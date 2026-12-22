@@ -17,6 +17,7 @@ use withheld::{FileOnDisk, Withheld, is_secret_name, read_without_links, withhel
 
 #[cfg(test)]
 mod tests;
+pub(crate) mod text_before;
 pub(super) mod withheld;
 
 #[derive(Debug, Serialize)]
@@ -309,7 +310,7 @@ pub(super) fn vault_document_path(relative_path: &str, vault_spec: &str) -> Resu
 }
 
 /// Refs, ranges and options never reach git.
-fn validate_restore_source(source: &str) -> Result<String, String> {
+pub(super) fn validate_restore_source(source: &str) -> Result<String, String> {
     let trimmed = source.trim();
     if trimmed == "HEAD" {
         return Ok(trimmed.into());
@@ -344,7 +345,7 @@ fn is_unmerged(row: &PorcelainRow) -> bool {
 }
 
 /// Staged, then changed again: the index holds a text that is neither the committed nor the file's.
-fn staged_text_differs(row: &PorcelainRow) -> bool {
+pub(super) fn staged_text_differs(row: &PorcelainRow) -> bool {
     let changed = |state: char| !matches!(state, ' ' | '?' | '!');
     changed(row.index) && changed(row.worktree)
 }

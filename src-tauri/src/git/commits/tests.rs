@@ -37,13 +37,22 @@ fn log_records_reads_fields_by_count_and_entries_by_pair() {
     let first = "a".repeat(40);
     let second = "b".repeat(40);
     let out = format!(
-        "\0{first}\0aaaaaaa\0\0now\0iso\0p\0\nA\0docs/a.md\0M\0docs/b c.md\0\0{second}\0bbbbbbb\0subject\0now\0iso\0p q\0"
+        "\0{first}\0aaaaaaa\0\0now\0iso\0p\0Mina\0one\n\ntwo\0\nA\0docs/a.md\0M\0docs/b c.md\0\0{second}\0bbbbbbb\0subject\0now\0iso\0p q\0Jun\0\0"
     );
     let records = log_records(&out, HISTORY_FIELDS);
     assert_eq!(records.len(), 2);
     assert_eq!(
         records[0].fields,
-        vec![first.as_str(), "aaaaaaa", "", "now", "iso", "p"]
+        vec![
+            first.as_str(),
+            "aaaaaaa",
+            "",
+            "now",
+            "iso",
+            "p",
+            "Mina",
+            "one\n\ntwo"
+        ]
     );
     assert_eq!(
         records[0].entries,
@@ -358,5 +367,46 @@ fn the_merge_read_refuses_an_option_shaped_hash() {
     assert!(
         fs::read_to_string(&marker).is_err(),
         "the merge read wrote the marker"
+    );
+}
+
+/// The reason stays whole, blank lines and all; the trailers are read, not shown, and no address
+/// leaves with a name.
+#[test]
+fn a_history_row_carries_the_reason_and_who_wrote_it() {
+    let scratch = Scratch::new("history-body");
+    let vault = docs_vault(&scratch);
+    let body = "The card came first.\n\nNot-tested: refunds abroad\n\nFixes: #12";
+    let message = format!(
+        "Pay by card\n\n{body}\n\nCo-Authored-By: Claude Opus <noreply@example.invalid>\nco-authored-by: 김민아 <mina@example.invalid>\nCo-authored-by: atlas test <test@example.invalid>\nCo-authored-by: <only@example.invalid>\nSigned-off-by: Jun <jun@example.invalid>\nClaude-Session: https://example.invalid/s"
+    );
+    fs::write(scratch.work.join("docs/base.md"), "base by card").unwrap();
+    scratch.git(&["commit", "-qam", &message]);
+
+    let rows = git_history(vault, Some(10), None).unwrap();
+    assert_eq!(rows[0].body, body);
+    assert!(!rows[0].body_cut);
+    assert_eq!(rows[0].author, "atlas test");
+    assert_eq!(rows[0].co_authors, ["Claude Opus", "김민아"]);
+    assert_eq!(rows[0].first_parent.as_deref(), Some(rows[1].hash.as_str()));
+    let words = rows[0].words.unwrap();
+    assert_eq!((words.added, words.removed), (2, 0));
+    let sent = serde_json::to_string(&rows).unwrap();
+    assert!(!sent.contains("example.invalid>"), "{sent}");
+}
+
+#[test]
+fn a_long_body_is_cut_and_says_so() {
+    let long = "가".repeat(10_000);
+    let read = MessageBody::read(&long, "Mina");
+    assert!(read.cut);
+    assert!(long.starts_with(&read.text) && read.text.len() > 16_000);
+    assert_eq!(
+        MessageBody::read("\n\nCo-authored-by: Jun <j@x>\n", "Mina"),
+        MessageBody {
+            text: String::new(),
+            cut: false,
+            co_authors: vec!["Jun".to_string()],
+        }
     );
 }
