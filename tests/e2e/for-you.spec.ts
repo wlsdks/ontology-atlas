@@ -315,6 +315,8 @@ const inMinutes = (kind: HarnessImproveProposal['kind'], problem: Partial<Harnes
 });
 const THREE = [WIDE_SUBAGENT, inMinutes('longCall', { count: 980, sessions: 121, minutes: 4_100, longestMinutes: 54 }, 54), inMinutes('overlap', { sessions: 9, minutes: 41, peak: 17 }, 12)];
 const asked = (...rows: AskedQuestion[]) => ({ questions: rows.map((row) => row.question), documents: rows.map((row) => row.document) });
+/** The question's one primary act: send the answer, or connect the agent that would. */
+const SEND = '[data-testid="for-you-record"], [data-testid="for-you-connect"]';
 const ROW = (kind: string) => `[data-testid="for-you-row"][data-row-kind="${kind}"]`;
 
 type SceneName = 'question' | 'short' | 'proposal' | 'session' | 'busy' | 'calm';
@@ -489,7 +491,9 @@ test.describe('the two panes fill the window', () => {
       const [group, head] = [await baseline(page, '[data-testid="for-you-group-questions"] h2'), await baseline(page, '[data-testid="for-you-who"] b')];
       expect(Math.abs(group - head)).toBeLessThanOrEqual(1);
       await expect(page.getByTestId('for-you-sheet')).toBeVisible();
-      await expect(page.getByTestId('for-you-action')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(SEND)).toBeInViewport({ ratio: 1 });
+      // The answer is typed with the document in view: its first lines at every supported width.
+      await expect(page.getByTestId('for-you-definition')).toBeInViewport();
       expect(await overflowing(page)).toEqual([]);
 
       await page.locator(ROW('harness')).first().click();
@@ -509,7 +513,7 @@ test.describe('the two panes fill the window', () => {
       const [above, below] = [card.y - stage.y, stage.y + stage.height - card.y - card.height];
       expect(above).toBeGreaterThanOrEqual(16);
       if (above > 40) expect(below / above).toBeCloseTo(1.5, 0);
-      await expect(page.getByTestId('for-you-action')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(SEND)).toBeInViewport({ ratio: 1 });
       expect(await overflowing(page)).toEqual([]);
     });
   }
@@ -559,7 +563,9 @@ test.describe('the Undo toast', () => {
         const box = (await toast.boundingBox())!;
         const sheet = (await page.getByTestId('for-you-stage').boundingBox())!;
         expect(Math.abs(box.x + box.width / 2 - (sheet.x + sheet.width / 2))).toBeLessThanOrEqual(2);
-        for (const button of await stage.getByTestId('for-you-foot').getByRole('button').all()) {
+        const buttons = await stage.getByRole('button').all();
+        expect(buttons.length).toBeGreaterThan(0);
+        for (const button of buttons) {
           const at = (await button.boundingBox())!;
           const apart = at.y + at.height <= box.y || box.y + box.height <= at.y || at.x + at.width <= box.x || box.x + box.width <= at.x;
           expect(apart, `${await button.textContent()} under the toast`).toBe(true);
