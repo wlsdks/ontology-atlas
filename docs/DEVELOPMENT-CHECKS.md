@@ -196,8 +196,10 @@ within a minute while the other jobs go on. The test jobs run `cargo nextest run
 (`src-tauri/.config/nextest.toml`): each test in a process of its own and the
 test binaries side by side, where `cargo test` ran one binary after another
 (279 s against 91 s for the whole workspace on an M-series laptop at six at a
-time). No job runs doc-tests: every library says `doctest = false`, and
-`rust-doc-tests.contract.test.ts` refuses a doc code block that would be one.
+time). Only the libraries in `DOC_TESTED` of `rust-doc-tests.contract.test.ts`
+build doc-tests, which nextest does not run (`cargo test --doc -p <crate>`
+does); every other library says `doctest = false`, and that test refuses a doc
+code block that would be one.
 Locally `pnpm rust:test`
 runs the same nextest with the default profile, which retries a failed test once
 and reports a pass on the retry as `FLAKY`; the `ci` profile does not retry. A debug build keeps the lines a

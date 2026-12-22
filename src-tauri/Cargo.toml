@@ -51,6 +51,8 @@ members = [
   "crates/folder-answers",
   "crates/folder-views",
   "crates/workaround-count",
+  "crates/atlas-contract",
+  "crates/act-door",
 ]
 
 [workspace.package]
@@ -112,7 +114,7 @@ workspace = true
 
 [lib]
 name = "ontology_atlas_lib"
-# No library here builds doc-tests; `tests/contract/ci-gates/rust-doc-tests.contract.test.ts` says why.
+# This library builds no doc-tests; `tests/contract/ci-gates/rust-doc-tests.contract.test.ts` says why.
 doctest = false
 # The desktop program and the tests link this alone. A static and a dynamic library, which only a
 # phone app loads, would triple what every build writes; there is no phone app.

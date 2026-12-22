@@ -1,0 +1,24 @@
+[package]
+name = "act-door"
+version = "0.1.0"
+description = "The catalogue of operations and the one dispatcher that answers every caller from it"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[lib]
+doctest = false
+
+[dependencies]
+atlas-contract = { path = "../atlas-contract" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2"
+
+[lints]
+workspace = true

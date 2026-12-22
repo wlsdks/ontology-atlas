@@ -8,13 +8,16 @@ import { describe, expect, it } from "vitest";
 import { workspaceMembers } from "../../../scripts/ci/rust-test-crates.mjs";
 
 /**
- * No Rust library here builds doc-tests (`doctest = false`), and no CI step runs them: rustdoc
- * compiled every crate for a minute per job to run nothing. A code example in a doc comment would
+ * Only the libraries in DOC_TESTED build doc-tests; every other one says `doctest = false`, since
+ * rustdoc compiled every crate for a minute per job to run nothing. A code example in a doc comment would
  * then look tested and never be compiled, so a doc code block names what it holds (```text). To
  * have doc-tests, remove `doctest = false` from that crate and add `cargo test --doc -p <crate>` to
  * the jobs of `windows-beta-check.yml`, then list the crate in DOC_TESTED.
  */
-const DOC_TESTED: string[] = [];
+const DOC_TESTED: string[] = [
+  // Its doc-tests are the additions that must not compile (`src/wrong_additions.rs`).
+  "atlas-contract",
+];
 
 const WORKSPACE = path.join(process.cwd(), "src-tauri");
 
@@ -90,7 +93,7 @@ const libraries = [WORKSPACE, ...workspaceMembers(manifestOf(WORKSPACE)).map((me
   .filter((directory) => !DOC_TESTED.includes(path.basename(directory)));
 
 describe("Rust doc-tests", () => {
-  it("are off in every library, so no test run compiles the workspace again to run none", () => {
+  it("are off in every library not in DOC_TESTED, so no test run compiles the workspace again to run none", () => {
     expect(libraries.length, "no library found").toBeGreaterThan(30);
     const on = libraries.filter((directory) => !/^doctest\s*=\s*false\s*$/m.test(libSection(manifestOf(directory))));
     expect(

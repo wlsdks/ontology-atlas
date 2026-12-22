@@ -314,8 +314,10 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 
 | Crate | Kind | Domain | Folder |
 |---|---|---|---|
+| `act-door` | foundation | shared | `src-tauri/crates/act-door` |
 | `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
 | `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |
+| `atlas-contract` | foundation | shared | `src-tauri/crates/atlas-contract` |
 | `confined-files` | foundation | vault | `src-tauri/crates/confined-files` |
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
