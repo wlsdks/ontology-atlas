@@ -253,6 +253,23 @@ fn the_log_keeps_its_last_thousand_lines() {
     );
 }
 
+/// A build that writes more on a line, or a kind this one does not know, loses nothing to a stop
+/// made by this one.
+#[test]
+fn a_newer_server_stop_log_is_kept_as_it_is() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let newer = concat!(
+        r#"{"format":2,"at":1,"port":5173,"kind":"notYetKnown","result":"notYetKnown","why":{"a":1}}"#,
+        "\n{\"at\": 2, \"later\": true}\n",
+    );
+    std::fs::write(folder.path().join("server-stop.log"), newer).expect("a newer log");
+
+    let stopped = stop(folder.path(), |_, _| ());
+
+    let ours = stopped.log.strip_prefix(newer).expect("the newer lines");
+    assert_eq!(ours.lines().count(), 1, "{ours}");
+}
+
 /// The kernel, the signal and the log at once, with stand-ins this test started itself.
 #[cfg(target_os = "macos")]
 mod on_this_mac {

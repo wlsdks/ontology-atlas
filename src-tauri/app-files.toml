@@ -176,6 +176,15 @@ cap = "1,000 lines, cut once past 256 KiB"
 
 [[file]]
 place = "app-data"
+path = "server-stop.log"
+owner = "ontology_atlas::work_status::dev_server_stop::stop_log"
+written_by = ["StopLog::write"]
+kind = "log"
+cap = "1,000 lines"
+newer_case = "a_newer_server_stop_log_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 base = "app_local_data_dir"
 path = "public-pr-copies/copies.json"
 owner = "ontology_atlas::git::briefing::prs::cache::confined"
