@@ -175,6 +175,45 @@ fn an_edited_document_git_is_told_to_assume_unchanged_refuses_the_commit() {
     planted.refuses("plan.secret.md", || planted.snapshot(false));
 }
 
+/// Atlas looks at a file Git was told to assume unchanged by itself. A document elsewhere that the
+/// repository filters is not in that look, touched or edited.
+#[test]
+fn a_file_assumed_unchanged_brings_no_document_elsewhere_into_the_commit() {
+    let planted = Encrypted::new("filter-assumed-elsewhere");
+    fs::create_dir(planted.scratch.work.join("docs")).unwrap();
+    planted.scratch.commit("docs/.env", "TOKEN=\n");
+    planted.settle();
+    let assume = ["update-index", "--assume-unchanged", "docs/.env"];
+    planted.scratch.git(&assume);
+    let commits = |text: &str| {
+        planted.write("docs/note.md", text);
+        let docs = planted.scratch.work.join("docs");
+        git_snapshot(docs.to_string_lossy().into_owned(), None, None, None)
+            .map(|done| serde_json::to_value(done).unwrap()["committed"] == true)
+    };
+
+    planted.touch("plan.secret.md");
+    planted.touch("docs/.env");
+    assert_eq!(commits("one\n"), Ok(true));
+    planted.write("plan.secret.md", &PLAIN.replace("plan", "spot"));
+    assert_eq!(commits("two\n"), Ok(true));
+    // As new as the index, so that Git compares its content whenever it writes the index.
+    planted.write("plan.secret.md", PLAIN);
+    planted.settle();
+    planted.scratch.git(&assume);
+    let long_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(600);
+    planted.set_time(".git/index", long_ago);
+    assert_eq!(commits("three\n"), Ok(true));
+    // Git takes the mark off a file it commits.
+    planted.scratch.git(&assume);
+    planted.write("docs/.env", "TOKEN=mine\n");
+    assert_eq!(
+        commits("four\n"),
+        Err("commit-unseen-edits: docs/.env".to_string())
+    );
+    assert!(!planted.ran.exists(), "the repository's program ran");
+}
+
 /// The untracked document beside it is not added either, which a check at the commit alone would
 /// come too late for.
 #[test]
@@ -443,6 +482,26 @@ fn a_pull_that_would_keep_an_unsaved_edit_unfiltered_is_refused_and_stores_nothi
         "--batch-check=%(objectname)",
     ]);
     assert!(!objects.contains(&plain), "the edit is in no object");
+}
+
+/// The look at files assumed unchanged comes first, and has nothing to say of the document.
+#[test]
+fn a_pull_beside_a_file_assumed_unchanged_says_what_stops_it() {
+    let planted = Encrypted::new("filter-pull-assumed");
+    changed_elsewhere(&planted, &[("open.md", "open two\n")]);
+    planted.scratch.commit(".env", "TOKEN=\n");
+    planted.settle();
+    let assume = ["update-index", "--assume-unchanged", ".env"];
+    planted.scratch.git(&assume);
+    // Of the same size, so that Git compares the content.
+    planted.write("plan.secret.md", &PLAIN.replace("plan", "spot"));
+    planted.refuses("plan.secret.md", || git_pull(planted.scratch.vault()));
+
+    planted.write("plan.secret.md", PLAIN);
+    planted.settle();
+    git_pull(planted.scratch.vault()).expect("the pull merges");
+    assert_eq!(planted.text("open.md"), "open two\n");
+    assert_eq!(line_of(&planted), 3, "a merge");
 }
 
 /// Git merges no two histories without a common commit, and the look at the files in the way comes

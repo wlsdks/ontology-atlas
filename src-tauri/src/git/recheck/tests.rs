@@ -1105,3 +1105,44 @@ fn an_unfinished_run_is_put_back_in_a_document_git_assumes_unchanged() {
     assert_eq!(recovered.restored, vec!["capabilities/pay.md".to_string()]);
     assert_eq!(read(&scratch, "docs/capabilities/pay.md"), pay.before);
 }
+
+/// A document outside the folder that the repository filters was only touched, and one of the folder
+/// is assumed unchanged and is so.
+#[test]
+fn a_run_beside_a_filtered_file_goes_on_past_a_document_git_assumes_unchanged() {
+    let (scratch, vault) = vault_in_repository("recheck-unseen-filter");
+    scratch.git(&["config", "filter.shift.clean", "tr a-z b-za"]);
+    scratch.git(&["config", "filter.shift.smudge", "tr b-za a-z"]);
+    fs::write(
+        scratch.work.join(".git/info/attributes"),
+        "plan.key filter=shift\n",
+    )
+    .unwrap();
+    scratch.commit("plan.key", "the plan\n");
+    assert_eq!(
+        scratch.git(&["cat-file", "blob", "HEAD:plan.key"]),
+        "uif qmbo"
+    );
+    fs::File::options()
+        .append(true)
+        .open(scratch.work.join("plan.key"))
+        .and_then(|file| file.set_modified(std::time::SystemTime::now() - Duration::from_secs(60)))
+        .unwrap();
+    assume_unchanged(&scratch, "docs/capabilities/pay.md");
+
+    let named = git_uncommitted_paths(
+        vault.clone(),
+        vec!["capabilities/pay.md".into()],
+        Vec::new(),
+    )
+    .unwrap();
+    assert!(named.changed.is_empty());
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let result = commit(
+        &journaled(&scratch, &vault),
+        "pass-1",
+        &head,
+        vec![document("capabilities/pay.md", "pay")],
+    );
+    assert_eq!(result.outcome, "committed", "{result:?}");
+}
