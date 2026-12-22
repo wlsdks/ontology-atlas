@@ -62,6 +62,18 @@ const h = vi.hoisted(() => ({
   connectors: { connectors: [], allowedHere: () => false, isOnHere: () => false },
   files: {} as Record<string, string>,
   onRead: null as null | ((path: string) => void),
+  /** Folders an answer is on its way into. */
+  answers: { folders: new Set<string>(), listeners: new Set<() => void>() },
+}));
+
+vi.mock('@/widgets/acp-chat-panel', () => ({
+  answerTurns: {
+    underWay: (rootPath: string) => h.answers.folders.has(rootPath),
+    subscribe: (listener: () => void) => {
+      h.answers.listeners.add(listener);
+      return () => h.answers.listeners.delete(listener);
+    },
+  },
 }));
 
 vi.mock('@/entities/vault-session', () => ({
@@ -690,6 +702,79 @@ describe('the clock, the lock and the folder', () => {
     rerender();
     await advance(60_000);
     expect(lines().map((line) => [line.roundId, line.outcome, line.trigger])).toEqual([['check', 'held', 'catch-up']]);
+  });
+
+  describe('while an answer is on its way into a document', () => {
+    const answerIn = (folders: string[]) => {
+      h.answers.folders = new Set(folders);
+      h.answers.listeners.forEach((listener) => listener());
+    };
+    const setAnswering = (folders: string[]) => act(async () => answerIn(folders));
+    const check = (id: string, nextDueAt: string) => at(id, { kind: 'consistency', onStale: 'mark', nextDueAt });
+    const show = async (...rounds: RoundRecord[]) => {
+      h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds }));
+      rounds.forEach(allowHere);
+      const view = renderHook(() => useRoundsRunner(), { wrapper });
+      await flush();
+      return view;
+    };
+    const runsOf = () => lines().map((line) => [line.roundId, line.outcome, line.trigger]);
+    afterEach(() => {
+      h.answers.folders.clear();
+    });
+
+    it('holds a due round, still due and unrecorded, and runs it at the end of the answer as a run on time', async () => {
+      vi.setSystemTime(onThisClock(9, 58));
+      const due = onThisClock(10).toISOString();
+      const { result } = await show(check('check', due));
+      await setAnswering(['/vault']);
+      await advance(5 * 60_000);
+      expect(result.current.running).toBeNull();
+      expect(runsOf()).toEqual([]);
+      expect(result.current.rounds[0]!.nextDueAt).toBe(due);
+
+      await setAnswering([]);
+      await settle();
+      expect(runsOf()).toEqual([['check', 'held', 'clock']]);
+    });
+
+    it('still names a run that was late before the answer began as made up', async () => {
+      await setAnswering(['/vault']);
+      await show(check('check', '2026-09-28T02:00:00.000Z'));
+      await advance(2_100);
+      expect(runsOf()).toEqual([]);
+      await setAnswering([]);
+      await settle();
+      expect(runsOf()).toEqual([['check', 'held', 'catch-up']]);
+    });
+
+    it('starts no second round after an answer that began during the first', async () => {
+      const { result } = await show(check('a', '2026-09-28T08:00:00.000Z'), check('b', '2026-09-28T09:00:00.000Z'));
+      const asked = vi.mocked(askRoundLibrary);
+      asked.mockImplementationOnce(async (...args) => {
+        answerIn(['/vault']);
+        return asked.getMockImplementation()!(...args);
+      });
+      await advance(2_100);
+      await settle();
+      expect(runsOf().map(([id]) => id)).toEqual(['a']);
+      expect(result.current.running).toBeNull();
+      await setAnswering([]);
+      await settle();
+      expect(runsOf().map(([id]) => id).sort()).toEqual(['a', 'b']);
+    });
+
+    it('is not held by an answer in another folder, and a person\'s own Run now is not held at all', async () => {
+      await setAnswering(['/other']);
+      const { result } = await show(check('check', '2026-09-28T09:09:30.000Z'), check('mine', '2099-01-01T00:00:00.000Z'));
+      await advance(2_100);
+      await settle();
+      expect(runsOf().map(([id]) => id)).toEqual(['check']);
+      await setAnswering(['/vault']);
+      await act(async () => result.current.runNow('mine'));
+      await settle();
+      expect(lines().find((line) => line.roundId === 'mine')?.trigger).toBe('manual');
+    });
   });
 
   it('does not run a round that was paused while it waited behind another pass', async () => {

@@ -39,6 +39,11 @@ async function answerVaultRows(page: Page, answer: ForYouVaultRows = VAULT_ROWS)
   }, answer);
 }
 
+/** An item that came up by itself takes no answer for 400 ms (`use-press-guard.ts`); call it once the item is shown. */
+async function afterItsPause(page: Page) {
+  await page.waitForFunction((from) => Date.now() - from > 400, await page.evaluate(() => Date.now()));
+}
+
 test('admits a question and a kept concept, its questions in its detail, and writes nothing', async ({ page }) => {
   await installDesktopRailRuntime(page);
   await answerVaultRows(page);
@@ -264,6 +269,7 @@ test.describe('a Claude Code memory proposal', () => {
   test("Enter presses Improve's Keep with the kind and locale alone; the toast names the file and Undo brings it back", async ({ page }) => {
     const rows = page.getByTestId('for-you-row');
     await expect(page.getByTestId('for-you-detail').getByTestId('for-you-action')).toHaveText(/^Keep/);
+    await afterItsPause(page);
     await rows.first().focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText('New task, new session: kept in atlas-longSession.md.')).toBeVisible();
@@ -284,6 +290,8 @@ test.describe('a Keep Rust refuses', () => {
     await mountHarnessVault(page);
     await page.goto('/en/for-you/');
     const stage = page.getByTestId('for-you-detail');
+    await expect(stage.getByTestId('for-you-action')).toHaveText(/^Keep/);
+    await afterItsPause(page);
     await stage.getByTestId('for-you-action').click();
     await expect(stage.getByTestId('for-you-refused')).toContainText('atlas-longSession.md changed after the check');
     await expect(page.getByTestId('for-you-row')).toHaveCount(2);
@@ -315,6 +323,8 @@ const inMinutes = (kind: HarnessImproveProposal['kind'], problem: Partial<Harnes
 });
 const THREE = [WIDE_SUBAGENT, inMinutes('longCall', { count: 980, sessions: 121, minutes: 4_100, longestMinutes: 54 }, 54), inMinutes('overlap', { sessions: 9, minutes: 41, peak: 17 }, 12)];
 const asked = (...rows: AskedQuestion[]) => ({ questions: rows.map((row) => row.question), documents: rows.map((row) => row.document) });
+/** The question's one primary act: send the answer, or connect the agent that would. */
+const SEND = '[data-testid="for-you-record"], [data-testid="for-you-connect"]';
 const ROW = (kind: string) => `[data-testid="for-you-row"][data-row-kind="${kind}"]`;
 
 type SceneName = 'question' | 'short' | 'proposal' | 'session' | 'busy' | 'calm';
@@ -369,10 +379,26 @@ async function openScene(page: Page, name: SceneName, locale: 'ko' | 'en') {
   await waitForAnimationsDone(page.locator('body'));
 }
 
+/** Rust's reading of every waiting command: shown whole, or cut. */
+async function answerCommandRead(page: Page, whole: boolean) {
+  await page.addInitScript((whole) => {
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> } }).__TAURI_INTERNALS__;
+    const inner = internals.invoke.bind(internals);
+    internals.invoke = (command, args = {}) =>
+      command === 'work_status_command_line'
+        ? Promise.resolve({ line: { words: whole ? [String(args.command)] : ['pnpm', 'build'], full: String(args.command), description: null, scriptLines: null, kind: 'test' }, push: null, whole })
+        : inner(command, args);
+  }, whole);
+}
+
+/** A chain and a loop: more than one command, so Rust shows only its first and never calls it whole. */
+const CHAINED_COMMAND = 'pnpm build && for width in 1040 1440 1728; do\n  node scripts/design/ui-look.mjs --route=/ko/for-you/ --widths=$width --out=shots/$width\ndone';
+
 /** An Atlas agent stopped on a command, over the conversation that raised it. */
-async function openStoppedAgent(page: Page, locale: 'ko' | 'en') {
-  const harness = await installLibraryWorkHarness(page, { runtimeId: 'codex-acp', permissionCommand: 'pnpm vitest run src/views/for-you' });
+async function openStoppedAgent(page: Page, locale: 'ko' | 'en', whole = true) {
+  const harness = await installLibraryWorkHarness(page, { runtimeId: 'codex-acp', permissionCommand: whole ? 'pnpm vitest run src/views/for-you' : CHAINED_COMMAND });
   await answerVaultRows(page, { kept: [], ...asked(longQuestion(locale)) });
+  await answerCommandRead(page, whole);
   await openFolderFromFirstRun(page, 'en');
   await page.goto(`/${locale}/topology/?guides=off`);
   await page.getByTestId('topology-vault-agent-toggle').click();
@@ -385,9 +411,48 @@ async function openStoppedAgent(page: Page, locale: 'ko' | 'en') {
   await expect(page.getByTestId('acp-permission-card')).toBeVisible();
   await page.getByTestId('app-nav-rail-item-forYou').click();
   await expect(page.getByTestId('for-you-detail')).toHaveAttribute('data-row-kind', 'ask');
+  await expect(page.getByTestId(whole ? 'for-you-deny' : 'for-you-action')).toBeVisible();
   await page.mouse.move(0, 0);
   await waitForAnimationsDone(page.locator('body'));
+  return harness;
 }
+
+test.describe("an Atlas agent's command answered on its card", () => {
+  test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
+  const answersOf = async (harness: Awaited<ReturnType<typeof installLibraryWorkHarness>>, page: Page) =>
+    (await harness.snapshot(page)).calls
+      .filter((call) => call.method === 'response')
+      .map((call) => (call.params as { result?: { outcome?: { optionId?: string } } }).result?.outcome?.optionId);
+
+  test('Enter only focuses Deny, held or not; one press sends its one answer and focus stands on the next row', async ({ page }) => {
+    const harness = await openStoppedAgent(page, 'en');
+    await page.getByTestId('for-you-row').first().focus();
+    await page.keyboard.down('Enter');
+    // A second down without an up is what a held key sends.
+    await page.keyboard.down('Enter');
+    await expect(page.getByTestId('for-you-deny')).toBeFocused();
+    await page.keyboard.up('Enter');
+    expect(await answersOf(harness, page)).toEqual([]);
+
+    await page.keyboard.press('Enter');
+    await expect.poll(() => answersOf(harness, page)).toEqual(['reject']);
+    const next = page.locator(ROW('question'));
+    await expect(next).toBeFocused();
+    await expect(next).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator(ROW('ask'))).toHaveCount(0);
+    await expect(page.getByText('Denied. The agent does not do this.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  });
+
+  test('a command Rust cut offers no Allow, only its conversation', async ({ page }) => {
+    await openStoppedAgent(page, 'en', false);
+    await expect(page.getByTestId('for-you-allow')).toHaveCount(0);
+    await expect(page.getByTestId('for-you-detail').getByRole('button')).toHaveCount(1);
+    await expect(page.getByTestId('for-you-foot')).toContainText('Only one short, plain command can be allowed here');
+    await page.getByTestId('for-you-action').click();
+    await expect(page).toHaveURL(/\/topology\//);
+  });
+});
 
 /** The narrowest window the app supports, then the ones the design was drawn at. */
 const WINDOWS = [{ width: 1040, height: 720 }, { width: 1440, height: 900 }, { width: 1728, height: 1084 }, { width: 2400, height: 1350 }];
@@ -434,7 +499,9 @@ test.describe('the two panes fill the window', () => {
       const [group, head] = [await baseline(page, '[data-testid="for-you-group-questions"] h2'), await baseline(page, '[data-testid="for-you-who"] b')];
       expect(Math.abs(group - head)).toBeLessThanOrEqual(1);
       await expect(page.getByTestId('for-you-sheet')).toBeVisible();
-      await expect(page.getByTestId('for-you-action')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(SEND)).toBeInViewport({ ratio: 1 });
+      // The answer is typed with the document in view: its first lines at every supported width.
+      await expect(page.getByTestId('for-you-definition')).toBeInViewport();
       expect(await overflowing(page)).toEqual([]);
 
       await page.locator(ROW('harness')).first().click();
@@ -454,7 +521,7 @@ test.describe('the two panes fill the window', () => {
       const [above, below] = [card.y - stage.y, stage.y + stage.height - card.y - card.height];
       expect(above).toBeGreaterThanOrEqual(16);
       if (above > 40) expect(below / above).toBeCloseTo(1.5, 0);
-      await expect(page.getByTestId('for-you-action')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(SEND)).toBeInViewport({ ratio: 1 });
       expect(await overflowing(page)).toEqual([]);
     });
   }
@@ -504,7 +571,9 @@ test.describe('the Undo toast', () => {
         const box = (await toast.boundingBox())!;
         const sheet = (await page.getByTestId('for-you-stage').boundingBox())!;
         expect(Math.abs(box.x + box.width / 2 - (sheet.x + sheet.width / 2))).toBeLessThanOrEqual(2);
-        for (const button of await stage.getByTestId('for-you-foot').getByRole('button').all()) {
+        const buttons = await stage.getByRole('button').all();
+        expect(buttons.length).toBeGreaterThan(0);
+        for (const button of buttons) {
           const at = (await button.boundingBox())!;
           const apart = at.y + at.height <= box.y || box.y + box.height <= at.y || at.x + at.width <= box.x || box.x + box.width <= at.x;
           expect(apart, `${await button.textContent()} under the toast`).toBe(true);
@@ -532,6 +601,11 @@ test.describe('every form, captured', () => {
         await page.setViewportSize(size);
         await openStoppedAgent(page, locale);
         await page.screenshot({ path: `${SHOTS}/${locale}_stopped@${size.width}.png` });
+      });
+      test(`a cut command in ${locale} at ${size.width}`, async ({ page }) => {
+        await page.setViewportSize(size);
+        await openStoppedAgent(page, locale, false);
+        await page.screenshot({ path: `${SHOTS}/${locale}_stopped-cut@${size.width}.png` });
       });
     }
     test(`a Keep's toast in ${locale} at 1440`, async ({ page }) => {

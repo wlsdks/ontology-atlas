@@ -4,9 +4,10 @@ import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-
 
 import { CARD_READING_MAX, forYouGroups, forYouHead, forYouRowKey, opensAsSheet, sharedSince, waitAge, type ForYouAskRow, type ForYouQuestionRow, type ForYouSessionRow } from './for-you-row';
 import { askRowsOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
+import { withCommandReads } from './use-whole-commands';
 
 const ask = (key: string, since: number): ForYouAskRow => ({
-  kind: 'ask', key, agent: 'Claude', action: 'execute', target: null, command: null, cwd: null, request: null, since, door: { to: '/$locale/topology/' },
+  kind: 'ask', key, agent: 'Claude', action: 'execute', target: null, command: null, cwd: null, path: null, answer: 'there', request: null, since, door: { to: '/$locale/topology/' },
 });
 const session = (worktreeId: string, firstSeenMs: number): ForYouSessionRow => ({
   kind: 'session', worktreeId, worktree: worktreeId, branch: null, path: null, state: 'approval', firstSeenMs,
@@ -29,9 +30,9 @@ describe('For you rows', () => {
     expect(groups.stopped.map(forYouRowKey)).toEqual(['ask:b', 'session:w', 'ask:a']);
     expect(groups.questions.map(forYouRowKey)).toEqual([
       'kept:b/kept',
-      'question:a/one:3:First?',
-      'question:c/two:2:Earlier?',
-      'question:c/two:9:Later?',
+      'question:a/one:First?',
+      'question:c/two:Earlier?',
+      'question:c/two:Later?',
     ]);
     expect(groups.harness.map(forYouRowKey)).toEqual(['harness:longSession']);
   });
@@ -50,8 +51,26 @@ describe('For you rows', () => {
       questions: [...rows.flatMap((row) => (row.kind === 'question' ? [row] : [])), { kind: 'question', slug: 'k', line: 4, statement: 'Which owner?', name: null, domain: null, document: null }],
       proposals: [],
     });
-    expect(groups.questions.map(forYouRowKey)).toEqual(['kept:k', 'question:q:2:Is it cached?']);
+    expect(groups.questions.map(forYouRowKey)).toEqual(['kept:k', 'question:q:Is it cached?']);
     expect(groups.questions[0]).toMatchObject({ questions: [{ line: 4, statement: 'Which owner?' }, { line: 7, statement: 'Which date?' }] });
+  });
+
+  it('keeps a question the same row when its line moves, and two of the same words apart', () => {
+    const read = (...lines: number[]) => vaultRowsOf({
+      kept: [], questions: lines.map((line) => ({ slug: 'q', line, statement: 'Is it cached?', name: null, domain: null })), documents: [],
+    }).map(forYouRowKey);
+    expect(read(9)).toEqual(read(2));
+    expect(new Set(read(2, 9)).size).toBe(2);
+  });
+
+  it('says a question is the last open line of its document only when nothing else stays open there', () => {
+    const document = (unverified: { line: number; statement: string }[]) => ({ slug: 'q', definition: null, excludes: [], includes: [], unverified, path: null, readingChars: 0 });
+    const asked = (line: number) => ({ slug: 'q', line, statement: `Question ${line}?`, name: null, domain: null });
+    const lastOpen = (questions: number[], unverified: { line: number; statement: string }[] = []) =>
+      vaultRowsOf({ kept: [], questions: questions.map(asked), documents: [document(unverified)] }).map((row) => row.kind === 'question' && row.lastOpen);
+    expect(lastOpen([2])).toEqual([true]);
+    expect(lastOpen([2, 3])).toEqual([false, false]);
+    expect(lastOpen([2], [{ line: 5, statement: 'Not run.' }])).toEqual([false]);
   });
 
   it('gives each row its document, and none to a row whose document the read no longer holds', () => {
@@ -102,10 +121,22 @@ describe('For you rows', () => {
       ['elsewhere', { agent: 'Codex', folderName: 'g', since: 5, folderRoot: '/g', ask: { action: 'edit' as const, target: 'a.md' }, request: null, door }],
       ['unsaid', { agent: 'Codex', folderName: 'f', since: 5 }],
     ]);
-    expect(askRowsOf(waits, '/f')).toEqual([{ kind: 'ask', key: 'here', agent: 'Codex', action: 'edit', target: 'a.md', command: null, cwd: null, request: 'Tidy', since: 5, door }]);
+    expect(askRowsOf(waits, '/f')).toEqual([{ kind: 'ask', key: 'here', agent: 'Codex', action: 'edit', target: 'a.md', command: null, cwd: null, path: null, answer: 'there', request: 'Tidy', since: 5, door }]);
     const command = { ...waits.get('here')!, answer: { kind: 'command' as const, command: 'pnpm build', cwd: '/f/app' } };
-    expect(askRowsOf(new Map([['run', command as never]]), '/f')[0]).toMatchObject({ command: 'pnpm build', cwd: '/f/app' });
+    expect(askRowsOf(new Map([['run', command as never]]), '/f')[0]).toMatchObject({ command: 'pnpm build', cwd: '/f/app', answer: 'reading' });
+    const outside = { ...waits.get('here')!, answer: { kind: 'outsideAccess' as const, path: '/etc/hosts' } };
+    expect(askRowsOf(new Map([['read', outside as never]]), '/f')[0]).toMatchObject({ path: '/etc/hosts', answer: 'here' });
     expect(askRowsOf(waits, null)).toEqual([]);
+  });
+
+  it('answers a command here only once Rust read it whole, and never one its conversation must answer', () => {
+    const rows = [
+      { ...ask('unread', 1), command: 'a', answer: 'reading' as const },
+      { ...ask('whole', 1), command: 'b', answer: 'reading' as const },
+      { ...ask('cut', 1), command: 'c', answer: 'reading' as const },
+      ask('write', 1),
+    ];
+    expect(withCommandReads(rows, new Map([['b', true], ['c', false]])).map((row) => row.answer)).toEqual(['reading', 'here', 'there', 'there']);
   });
 
   it('keeps when a session was first seen waiting, and forgets it once it stops', () => {

@@ -62,17 +62,25 @@ export interface RowDocument {
 export interface ForYouVaultRows {
   kept: KeptRow[];
   questions: QuestionRow[];
-  /** One entry for each document with a row, by slug; none for one that could not be read again. */
+  /** One entry for each document with a row or named as answered, by slug; none for one that could not be read again. */
   documents: RowDocument[];
 }
 
 /**
  * What the folder's concept documents hold for a person to decide, each concept named in `locale`;
- * `null` outside the installed app. `invoke` is the app's own unless a test hands in another.
+ * `null` outside the installed app. `answered` names documents whose question a person just
+ * answered: each comes back in `documents` as it now reads, though it has no row any more; the rows
+ * do not change, and Rust reads the first 64 names and leaves out one the folder does not list.
+ * `invoke` is the app's own unless a test hands in another.
  */
-export async function readForYouRows(rootPath: string, locale: string, invoke: TauriInvoke | null = getTauriInvoke()): Promise<ForYouVaultRows | null> {
+export async function readForYouRows(
+  rootPath: string,
+  locale: string,
+  answered: readonly string[] = [],
+  invoke: TauriInvoke | null = getTauriInvoke(),
+): Promise<ForYouVaultRows | null> {
   if (!invoke) return null;
-  return invoke<ForYouVaultRows>('for_you_rows', { rootPath, locale });
+  return invoke<ForYouVaultRows>('for_you_rows', { rootPath, locale, answered: [...answered] });
 }
 
 /** How many rows `readForYouRows` lists, a reserved document counting once; `null` outside the installed app. */

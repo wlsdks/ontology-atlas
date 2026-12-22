@@ -21,6 +21,8 @@
   "watch": "Claude Code {running}개가 일하는 중 · 멈춘 것은 없어요",
   "groupStopped": "멈춰서 기다리는 에이전트",
   "groupQuestions": "답을 기다리는 질문",
+  "groupAnswered": "답한 질문",
+  "groupCheck": "확인할 질문",
   "groupHarness": "Claude Code 메모리 제안",
   "groupAgeAll": "모두 {age} 전 점검에서",
   "groupAgeStopped": "멈춘 지",
@@ -51,6 +53,53 @@
     "note": "에이전트 메모: {note}"
   },
   "questionLine": "{line}행",
+  "answer": {
+    "does": "{agent}가 문서에 적어요. 되돌릴 수 있어요.",
+    "language": "문서에 쓰인 언어로 적혀요.",
+    "body": "본문",
+    "yours": "내가 쓴 답",
+    "again": "다시 답하려면 여기에 적어 주세요"
+  },
+  "turn": {
+    "connecting": "{agent}에 연결하는 중",
+    "cancel": "취소",
+    "writing": "{agent}가 문서에 적는 중",
+    "stop": "멈추기",
+    "meanwhile": "적는 동안 다른 항목을 봐도 돼요.",
+    "asking": "{agent}가 허락을 기다려요",
+    "seeRequest": "요청 보기",
+    "written": "문서에 기록했어요",
+    "keptOpen": "질문이 아직 열려 있어요. 답은 질문 아래에 적혔어요.",
+    "said": "{agent}의 말",
+    "notWritten": "답이 문서에 적히지 않았어요. 다시 보내 주세요.",
+    "lost": "질문은 지워졌는데 적힌 답을 찾지 못했어요. 문서를 확인해 주세요.",
+    "unchanged": "{agent}가 끝내지 못했어요. 문서는 그대로예요.",
+    "partly": "일이 다 끝나지 않았어요. 문서가 일부 바뀌었어요.",
+    "unread": "{agent}가 끝냈지만 문서를 읽지 못했어요. 문서를 확인해 주세요.",
+    "noUndo": "이번에는 되돌릴 수 없어요. 문서를 바꿀 때마다 먼저 물어요.",
+    "undoDoes": "되돌리면 질문이 다시 열려요.",
+    "undoAlso": "이 문서 말고 {count, plural, =1 {{first}} =2 {{first}, {second}} other {{first}, {second} 외 {more, number}개}}도 함께 되돌려요.",
+    "undoPartly": "일부만 되돌렸어요.",
+    "undoFailed": "되돌리기를 끝내지 못했어요. 문서를 확인해 주세요.",
+    "undone": "되돌렸어요. 질문이 다시 열렸어요.",
+    "next": "다음 항목",
+    "leaves": "질문은 문서에서 지워졌어요. 나중에도 대화에서 되돌릴 수 있어요.",
+    "conversation": "대화 보기"
+  },
+  "blocked": {
+    "working": "에이전트가 끝나면 보낼 수 있어요. 쓴 답은 남아 있어요.",
+    "stopped": "멈춘 에이전트에 먼저 답해 주세요. 쓴 답은 남아 있어요.",
+    "noAgent": "답을 적을 에이전트가 없어요. 쓴 답은 연결하고 돌아와도 남아 있어요.",
+    "unread": "문서를 읽지 못해 보내지 않았어요. 쓴 답은 남아 있어요."
+  },
+  "connectAgent": "에이전트 연결",
+  "mark": {
+    "draft": "쓰던 답",
+    "writing": "기록하는 중",
+    "asking": "허락 기다림",
+    "written": "기록했어요",
+    "keptOpen": "아직 열려 있음"
+  },
   "decide": {
     "harness": "{title}: 이\u00a0메모를 Claude Code 메모리에 넣을까요?",
     "kept": "{concept} 문서에서 정할 것이 남아 있어요. 문서를 열어 정해 주세요.",
@@ -69,14 +118,15 @@
     "keep": "다음 세션부터 Claude Code가 시작할 때 이 메모의 한 줄 요약을 읽고, 필요하면 메모를 열어요. 되돌릴 수 있어요.",
     "improve": "개선에서 적용하면 다음 세션부터 Claude Code가 시작할 때 이 메모의 한 줄 요약을 읽어요.",
     "notNow": "이 비중이 지금보다 1.5배 이상 커질 때만 다시 보여 줘요.",
-    "answer": "리뷰에서 답을 쓰면 에이전트가 문서에 적고 이 질문을 지워요.",
     "allow": {
       "when": "허락하면",
-      "then": "{agent}가 이 일을 한 번 하고 하던 일을 이어 가요."
+      "then": "{agent}가 이 일을 한 번 하고 하던 일을 이어 가요.",
+      "command": "{agent}가 이 명령을 한 번 실행하고 하던 일을 이어 가요. 실행한 명령은 되돌릴 수 없어요."
     },
     "reject": {
       "when": "거절하면",
-      "then": "{agent}가 이 일을 하지 않아요."
+      "then": "{agent}가 이 일을 하지 않아요.",
+      "command": "{agent}가 이 명령을 실행하지 않아요."
     },
     "workshop": "작업 현황 화면이 열려요. 답은 이 세션이 열린 터미널이나 앱에서 해요."
   },
@@ -103,11 +153,11 @@
     "subagents": "하위 에이전트 {total}개 중 {count}개"
   },
   "askInCard": "대화의 허락 카드에서 허락하거나 거절해요",
+  "askNotWhole": "짧고 단순한 명령 하나만 여기서 허용할 수 있어요. 이 명령은 대화에서 답해 주세요.",
   "action": {
     "conversation": "대화 열기",
     "workshop": "작업 현황 화면에서 보기",
     "document": "문서 열기",
-    "unknowns": "답하러 가기",
     "keep": "적용",
     "improve": "개선에서 열기",
     "notNow": "지금은 말고",
@@ -162,10 +212,11 @@
     "wideSubagent": "도구를 80번 넘게 부른 하위 에이전트가 {count}개예요",
     "longCall": "세션을 3분 넘게 붙잡은 명령이 {count}개예요"
   },
-  "privacy": "이 화면은 아무것도 이 Mac 밖으로 보내지 않아요.",
+  "privacy": "답을 보내면 답과 에이전트가 읽은 파일이 에이전트 회사로 전송돼요. 그 밖에는 아무것도 보내지 않아요.",
   "noFolder": "폴더를 열면 내 차례가 보여요",
   "more": "{count}개 더 보기",
   "gone": "다른 곳에서 이미 정해져서 아무것도 열지 않았어요.",
+  "answeredThere": "대화에서 이미 답했어요. 보낸 것은 없어요.",
   "notRead": {
     "sessions": "지금은 Claude Code 세션을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
     "harness": "지금은 하네스 제안을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
