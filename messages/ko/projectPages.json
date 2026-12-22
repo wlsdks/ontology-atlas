@@ -87,6 +87,8 @@
     "toCheckMarkNoDefinition": "정의 없음",
     "toCheckActionOpenDocument": "문서 열기",
     "moreDomains": "도메인 {count}개 더: {names}",
+    "unheld": "어느 프로젝트에도 연결되지 않은 개념 {count}개와 그 관계는 위 수에서 뺐어요:",
+    "unheldMore": "외 {count}개",
     "legendDomains": "도메인",
     "legendCapabilities": "기능",
     "legendElements": "컴포넌트",

@@ -229,6 +229,22 @@ describe("ProjectDetailPage", () => {
     expect(screen.getByTestId("project-detail-legend")).not.toHaveTextContent("Changed in 7 days");
   });
 
+  it("says which concepts of the map no project holds, so its counts and the map's add up", () => {
+    mocks.insightNodes = [...BASE_NODES, ontologyNode("domain:elsewhere", "domain", ["other"], "Elsewhere")];
+    mocks.insightEdges = BASE_EDGES;
+    const { unmount } = renderPage();
+    expect(screen.queryByTestId("project-detail-unheld")).not.toBeInTheDocument();
+    unmount();
+
+    const adrift = Array.from({ length: 5 }, (_, at) => ontologyNode(`capability:adrift-${at}`, "capability", [], `Adrift ${at}`));
+    mocks.insightNodes = [...BASE_NODES, ...adrift];
+    renderPage();
+    expect(screen.getByTestId("project-detail-legend-capabilities")).toHaveTextContent("Capabilities1");
+    const line = screen.getByTestId("project-detail-unheld");
+    expect(line).toHaveTextContent("These counts leave out 5 concepts linked to no project, and their relations: Adrift 0, Adrift 1, Adrift 2 and 2 more");
+    expect(within(line).getByRole("link", { name: "Adrift 0" }).getAttribute("href")).toContain("capability%3Aadrift-0");
+  });
+
   it("has one door to the project's own node on the map", () => {
     mocks.insightNodes = BASE_NODES;
     mocks.insightEdges = BASE_EDGES;

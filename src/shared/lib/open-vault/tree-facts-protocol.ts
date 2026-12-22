@@ -103,7 +103,12 @@ relations: number,
 /**
  * The project's domains, the fullest first.
  */
-composition: Array<DomainFacts>, };
+composition: Array<DomainFacts>,
+/**
+ * Domains, capabilities and elements that no project holds, by name: the map draws them, and
+ * no project's counts have them.
+ */
+unheld: Array<number>, };
 
 export type DomainFacts = { concept: number,
 /**
