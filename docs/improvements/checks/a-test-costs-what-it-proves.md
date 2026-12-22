@@ -42,8 +42,8 @@ were measured differently.
 ## What we compared it with
 
 Skipping `target` by name, which also hid a source folder of that name. Testing fewer Rust crates
-again after a commit: of 619 summed test seconds in the ten crates that count every file as input,
-only 16 are in crates that could safely count fewer.
+again after a commit became its own change
+([a crate reruns for the files it reads](a-crate-reruns-for-the-files-it-reads.md)).
 
 ## What it can miss, and when to go back
 
