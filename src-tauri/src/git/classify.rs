@@ -100,6 +100,16 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
         };
     }
 
+    // `ssh` lists the ways it tried, `(publickey)`, and Git then adds that it could not read from the
+    // remote. The remote was reached and refused the key.
+    if text.contains("permission denied (") {
+        return GitErrorInfo {
+            code: "remote-auth",
+            note: first_line,
+            guidance: None,
+        };
+    }
+
     if text.contains("repository not found")
         || text.contains("could not read from remote")
         || text.contains("does not appear to be a git repository")

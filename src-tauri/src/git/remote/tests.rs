@@ -387,3 +387,43 @@ fn a_pull_keeps_this_side_where_the_repository_asks_for_that() {
         "1\n2\n3\n4\n5 ours\n"
     );
 }
+
+/// `ssh` refuses the key, and Git adds that it could not read from the remote. The remote was
+/// reached, so the person is sent to their credentials and not to the address.
+#[cfg(unix)]
+#[test]
+fn a_refused_ssh_key_reads_as_a_refused_sign_in() {
+    let scratch = Scratch::new("ssh-key-refused");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    let address = "git@git.example.invalid:me/notes.git";
+    scratch.git(&["remote", "set-url", "origin", address]);
+    let folder = scratch.work.with_file_name("programs");
+    std::fs::create_dir(&folder).unwrap();
+    let _programs = crate::git::stand_in::install(&folder, std::time::Duration::from_secs(60));
+    let ssh_says = |line: &str| {
+        crate::test_program::write_stand_in(
+            &folder.join("ssh"),
+            &format!("echo '{line}' >&2\nexit 255"),
+        );
+        [
+            git_fetch(scratch.vault()).map(|_| ()).unwrap_err(),
+            git_pull(scratch.vault()).map(|_| ()).unwrap_err(),
+        ]
+    };
+
+    let refused = "git@git.example.invalid: Permission denied (publickey).";
+    for error in ssh_says(refused) {
+        assert_eq!(error, format!("remote-auth: {refused}"));
+    }
+    // Not a sign-in: nothing answered at that address, or nothing is kept there.
+    for line in [
+        "ssh: connect to host git.example.invalid port 22: Permission denied",
+        "ssh: Could not resolve hostname git.example.invalid",
+        "ERROR: Repository not found.",
+    ] {
+        for error in ssh_says(line) {
+            assert_eq!(error, format!("remote-unreachable: {line}"));
+        }
+    }
+}
