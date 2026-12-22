@@ -1,6 +1,6 @@
 {
-  "title": "Needs input",
-  "lede": "What waits on you: stopped agents, open questions and Claude Code memory proposals, one decision at a time.",
+  "title": "Needs you",
+  "lede": "What needs you: stopped agents, open questions and Claude Code memory proposals.",
   "head": {
     "stopped": "{count, plural, one {# agent is stopped} other {# agents are stopped}}",
     "waiting": "{parts} waiting",
@@ -31,26 +31,25 @@
     "edit": "{agent} wants to change {target}",
     "delete": "{agent} wants to delete {target}",
     "read": "{agent} wants to read outside this folder",
-    "other": "{agent} asks before it goes on"
+    "other": "{agent} asks before it goes on",
+    "where": "Atlas conversation"
   },
   "session": {
     "approval": "Claude Code waits for your approval in {worktree}",
     "answer": "Claude Code waits for your answer in {worktree}",
     "unread": "Atlas does not read what the session asks. Answer it in the terminal or app it runs in.",
-    "state": {
-      "approval": "Waiting for approval",
-      "answer": "Waiting for an answer"
+    "waits": {
+      "approval": "Waiting for approval in {worktree}",
+      "answer": "Waiting for an answer in {worktree}"
     }
   },
   "kept": {
     "title": "{concept} is kept for your decision",
-    "note": "The agent's note: {note}",
-    "noNote": "No note was left with it."
+    "note": "The agent's note: {note}"
   },
   "questionLine": "Line {line}",
   "decide": {
     "harness": "{title}: add this note to Claude Code's memory?",
-    "question": "The {concept} document has not settled this yet. Answer it.",
     "kept": "Something in the {concept} document is left for you. Open it and decide.",
     "execute": "May it run this command?",
     "edit": "May it change this file?",
@@ -59,33 +58,15 @@
     "other": "May it go on?"
   },
   "artifact": {
-    "harness": "Claude Code reads this at every session start",
-    "question": "As the agent left it in the document",
-    "kept": "The note and questions the agent left in the document",
-    "execute": "The command {agent} wants to run",
-    "edit": "The file {agent} wants to change",
-    "delete": "What {agent} wants to delete",
-    "read": "Where {agent} wants to read",
-    "other": "What {agent} asks about",
+    "question": "The question in the document",
+    "kept": "The note and questions in the document",
     "newFile": "New file in Claude Code's memory folder"
   },
   "consequence": {
-    "keep": {
-      "when": "Keep it",
-      "then": "From the next session, Claude Code reads this note when it starts. You can undo it here or in Improve."
-    },
-    "notNow": {
-      "when": "Not now",
-      "then": "Shown again only if it grows to 1.5 times what it is now."
-    },
-    "answer": {
-      "when": "Answer it",
-      "then": "The agent writes it into the document and removes the question."
-    },
-    "leave": {
-      "when": "Leave it",
-      "then": "The question stays in the document and keeps waiting here."
-    },
+    "keep": "From the next session, Claude Code reads this note when it starts. You can undo it.",
+    "improve": "Keep it in Improve and Claude Code reads this note from the next session.",
+    "notNow": "Shown again only if this share grows to 1.5 times what it is now.",
+    "answer": "Write the answer in Review; your agent puts it in the document and removes this question.",
     "allow": {
       "when": "Allow it",
       "then": "{agent} does this once and goes on with its work."
@@ -94,43 +75,36 @@
       "when": "Reject it",
       "then": "{agent} looks for another way or asks again."
     },
-    "workshop": {
-      "when": "Open in Running",
-      "then": "Allow or refuse it in this session's terminal"
-    },
-    "wait": {
-      "when": "Leave it",
-      "then": "Claude Code keeps waiting"
-    }
+    "workshop": "Allow or reject it in this session's terminal"
+  },
+  "document": {
+    "includes": "Covers",
+    "excludes": "Leaves out",
+    "unverified": "Unverified lines here",
+    "code": "Code"
+  },
+  "fact": {
+    "task": "The task",
+    "branch": "Branch",
+    "folder": "Folder",
+    "asks": "What it asks",
+    "also": "Also changes",
+    "bytes": "every session start reads {bytes} more"
+  },
+  "cost": {
+    "context": "{share} of all context tokens",
+    "turnTime": "{share} of all turn time"
+  },
+  "evidence": {
+    "sessions": "{count} of {total, plural, one {# session} other {# sessions}}",
+    "subagents": "{count} of {total, plural, one {# subagent} other {# subagents}}"
   },
   "askInCard": "Allow or reject it on the conversation's permission card",
-  "why": {
-    "evidence": "Evidence",
-    "concept": "Document",
-    "request": "The task",
-    "open": "Show",
-    "close": "Hide",
-    "bytes": "Each session start reads {bytes} more with this note",
-    "line": {
-      "longSession": "{count} of {total, plural, one {# session} other {# sessions}} grew long · {name}: {trigger}",
-      "waitTurns": "In {sessions, plural, one {# session} other {# sessions}}, {turns, plural, one {# turn} other {# turns}} only waited or checked",
-      "overlap": "Commands over 30 seconds overlapped another session's for {minutes}; at most {peak} ran at once",
-      "bigOutput": "{count, plural, one {# result} other {# results}} over 15,000 characters were read whole in {sessions, plural, one {# session} other {# sessions}}",
-      "repeatCommand": "{sessions, plural, one {# session} other {# sessions}} ran one command three times or more; the reruns took {minutes}",
-      "wideSubagent": "{count, plural, one {# subagent} other {# subagents}} called tools over 80 times; the most made {calls} calls",
-      "longCall": "{count, plural, one {# command} other {# commands}} held a session over 3 minutes, {minutes} in all"
-    }
-  },
-  "tally": {
-    "longSession": "Long sessions",
-    "rest": "The rest",
-    "caption": "One cell is one session · {name}: {trigger}"
-  },
   "action": {
     "conversation": "Open the conversation",
     "workshop": "Show in Running",
     "document": "Open the document",
-    "unknowns": "Answer in Review",
+    "unknowns": "Go and answer",
     "keep": "Keep",
     "improve": "Open in Improve",
     "notNow": "Not now",
@@ -142,9 +116,10 @@
   "notNowDone": "{title}: set to Not now. Shown again only if it grows to 1.5 times what it is now.",
   "undo": "Undo",
   "harnessFailed": "The Harness proposal could not be changed. Try again in Harness.",
-  "calm": "Nothing is waiting on you",
+  "calm": "Nothing needs you now",
   "calmBody": "When an agent leaves something for you to decide, it appears here.",
   "calmFacts": {
+    "title": "What Atlas is watching",
     "working": "<b>{running}</b> Claude Code {running, plural, one {session is} other {sessions are}} working, and none is stopped",
     "questions": "This folder's {read} documents hold <b>{open, plural, one {# open question} other {# open questions}}</b>",
     "checked": "Claude Code sessions were last checked <b>{when}</b>",
@@ -184,8 +159,8 @@
     "wideSubagent": "{count, plural, one {# subagent} other {# subagents}} called tools over 80 times",
     "longCall": "{count, plural, one {# command} other {# commands}} held a session over 3 minutes"
   },
-  "privacy": "This page sends nothing off this Mac. Files change only when you press a button.",
-  "noFolder": "Open a folder to see what waits on you",
+  "privacy": "This screen sends nothing off this Mac.",
+  "noFolder": "Open a folder to see what needs you",
   "more": "Show {count} more",
   "gone": "This was settled elsewhere, so nothing opened.",
   "notRead": {
@@ -198,5 +173,5 @@
     "harness": "Harness",
     "vault": "Unverified"
   },
-  "organizationRedirect": "In an organization folder, what waits on you is on Today, so this opened Today."
+  "organizationRedirect": "In an organization folder, what needs you is on Today, so this opened Today."
 }

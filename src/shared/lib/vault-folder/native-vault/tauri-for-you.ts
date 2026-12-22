@@ -34,10 +34,28 @@ export interface QuestionRow extends ConceptLabel {
   statement: string;
 }
 
+/** What a row's document says about its concept, for the person deciding it. */
+export interface RowDocument {
+  slug: string;
+  /** The body's first paragraph; `null` when it opens with none. */
+  definition: string | null;
+  /** The items under `## Excludes` and `## Includes`, in the document's order. */
+  excludes: string[];
+  includes: string[];
+  /** The uncertainty lines that ask the person nothing. */
+  unverified: { line: number; statement: string }[];
+  /** The code file the concept starts in, as the frontmatter's `path` says it. */
+  path: string | null;
+  /** Characters across the definition and the three lists, which decide how the row opens. */
+  readingChars: number;
+}
+
 /** The folder's rows for For you: reserved documents by slug, then questions by slug and line. */
 export interface ForYouVaultRows {
   kept: KeptRow[];
   questions: QuestionRow[];
+  /** Each row's document once, by slug; a row may outlive its entry. */
+  documents: RowDocument[];
 }
 
 /**

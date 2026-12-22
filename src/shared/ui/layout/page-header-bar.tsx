@@ -19,6 +19,11 @@ export const HARNESS_GUTTER_X =
 export const PAGE_HEADER_FRAMES = {
   harness: HARNESS_GUTTER_X,
   page: 'px-5 md:px-[max(2.5rem,calc((100%_-_var(--page-max))/2_+_2.5rem))]',
+  /**
+   * For a body of panes that start at the rail and meet every edge (Needs you): `page`'s gutter,
+   * stopped at 4.5rem, so on a wide window the title keeps to the text edge of the first pane.
+   */
+  panes: 'px-5 md:px-[max(2.5rem,min(4.5rem,calc((100%_-_var(--page-max))/2_+_2.5rem)))]',
 } as const;
 
 export type PageHeaderFrame = keyof typeof PAGE_HEADER_FRAMES;

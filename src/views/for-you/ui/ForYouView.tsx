@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
@@ -7,6 +7,8 @@ import { cn } from '@/shared/lib/cn';
 import { blockingSurfaceOpen } from '@/shared/lib/keyboard/use-destination-shortcuts';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
+import { MOTION } from '@/shared/motion/tokens';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
@@ -16,9 +18,11 @@ import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, t
 import type { ForYouHarnessActions, ForYouSourceReads, SourceRead } from '../model/use-for-you-sources';
 import { ForYouCalm } from './ForYouCalm';
 import { GROUP_PAGE, QUESTIONS_FIRST, QueueGroupSection, type QueueGroup } from './ForYouQueue';
-import { ForYouStage, type ForYouKeepState } from './ForYouStage';
+import { ForYouStage } from './ForYouStage';
 import { kindTitle, type ForYouT } from './harness-text';
-
+import { type ForYouKeepState } from './ProposalStage';
+import { PaneScroll } from './stage-parts';
+import { useStageSwap } from './use-stage-swap';
 
 /** The screen that shows why each source could not be read. */
 const NOT_READ_DOOR = {
@@ -29,12 +33,6 @@ const NOT_READ_DOOR = {
 
 /** How long after a Keep ends the next one waits, past a double click or a second Enter. */
 const KEEP_SETTLE_MS = 400;
-
-/** From this width of the page the stage stands beside the queue; below it opens under its row. */
-const SIDE_STAGE_MIN_PX = 1100;
-
-/** The page's body inset and its widest frame (1520px inside the page's padding). */
-const BODY = PAGE_FRAME;
 
 export type ForYouState = 'no-folder' | 'reading' | 'ready';
 
@@ -87,27 +85,6 @@ export function groupsOfReads(reads: ForYouSourceReads, setAside: ReadonlySet<Ha
     questions: vault.flatMap((row) => (row.kind === 'question' ? [row] : [])),
     proposals: rowsOf(reads.harness).filter((proposal) => !setAside.has(proposal.kind)),
   });
-}
-
-/** Whether the element is at least `minPx` wide, measured as it resizes. */
-function useWiderThan(minPx: number): [(element: HTMLElement | null) => void, boolean] {
-  const [element, setElement] = useState<HTMLElement | null>(null);
-  const [wide, setWide] = useState(false);
-  // Measured as the element arrives, so the first paint already stands in its place.
-  const measure = useCallback(
-    (next: HTMLElement | null) => {
-      setElement(next);
-      if (next) setWide(next.getBoundingClientRect().width >= minPx);
-    },
-    [minPx],
-  );
-  useLayoutEffect(() => {
-    if (!element || typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(([entry]) => setWide((entry?.contentRect.width ?? 0) >= minPx));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [element, minPx]);
-  return [measure, wide];
 }
 
 /**
@@ -255,7 +232,6 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
   const head = forYouHead(groups, nowMs);
   const notReadSources = (['sessions', 'harness', 'vault'] as const).filter((source) => reads[source].status === 'failed');
   const calm = head.count === 0;
-  const working = state === 'ready' && !calm;
 
   // A source that could not be read may hold rows, so its line stands alone instead of the calm sentence.
   const notRead = notReadSources.length ? (
@@ -274,23 +250,18 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
       ))}
     </ul>
   ) : null;
-  const privacy = (
-    <p data-testid="for-you-privacy" className="px-3 text-body leading-body text-[color:var(--color-text-tertiary)]">
-      {t('privacy')}
-    </p>
-  );
 
   return (
-    <div className={cn('atlas-scroll-quiet relative flex min-h-0 flex-1 break-keep bg-[color:var(--color-canvas)]', working ? 'overflow-hidden' : 'overflow-y-auto')}>
+    <div className="relative flex min-h-0 flex-1 overflow-hidden break-keep bg-[color:var(--color-canvas)]">
       <main
         id="main"
         tabIndex={-1}
         data-testid="for-you"
         data-for-you-state={state === 'ready' ? (calm ? 'calm' : 'rows') : state}
-        className={cn('flex min-w-0 flex-1 flex-col text-[color:var(--color-text-primary)]', working ? 'min-h-0' : 'min-h-full self-start')}
+        className="flex min-h-0 min-w-0 flex-1 flex-col text-[color:var(--color-text-primary)]"
       >
         <PageHeaderBar
-          frame="page"
+          frame="panes"
           title={t('title')}
           meta={state === 'ready' ? (
             <span data-testid="for-you-head" className="flex items-center gap-2 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
@@ -299,74 +270,68 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
             </span>
           ) : null}
         />
-        {state === 'reading' ? (
-          <div className={cn(BODY, PAGE_STAGE_FILL)}>
-            <WaitStage
-              mark="reading"
-              delayed
-              data-testid="for-you-loading"
-              className={PAGE_WAIT_LIFT}
-              title={folderName ? tSwitch('openingNamed', { name: folderName }) : tSwitch('openingUnnamed')}
-            />
-          </div>
-        ) : state === 'no-folder' ? (
-          <div className={cn(BODY, PAGE_STAGE_FILL)}>
-            <FeatureStage
-              data-testid="for-you-no-folder"
-              art={() => (
-                <div className="flex aspect-[2/1] items-center justify-center text-[color:var(--color-text-tertiary)]">
-                  <AtlasIcon name="today" className="size-24" />
-                </div>
-              )}
-              title={t('noFolder')}
-              action={openFolder}
-            />
-          </div>
-        ) : calm ? (
-          <div className={cn(BODY, 'flex flex-col gap-14')}>
-            <ForYouCalm nowMs={nowMs} working={reads.working} documents={reads.vault.status === 'ready' ? reads.documents : null} ledger={reads.ledger} notRead={notRead} />
-            <div className="mx-auto w-full max-w-[70rem] [&>p]:px-0">{privacy}</div>
-          </div>
-        ) : (
-          <ForYouWork
+        {state === 'ready' ? (
+          <ForYouPanes
             groups={groups}
+            reads={reads}
             nowMs={nowMs}
-            running={reads.working}
             onOpen={onOpen}
             onNotNow={notNow}
             onKeep={keepOffered ? keep : undefined}
             keepState={keepState}
-            memoryPath={reads.ledger?.memoryPath ?? null}
             initialKey={initialKey}
             onSelect={onSelect}
             notRead={notRead}
-            privacy={privacy}
           />
+        ) : (
+          <div className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <div className={cn(PAGE_FRAME, PAGE_STAGE_FILL)}>
+              {state === 'reading' ? (
+                <WaitStage
+                  mark="reading"
+                  delayed
+                  data-testid="for-you-loading"
+                  className={PAGE_WAIT_LIFT}
+                  title={folderName ? tSwitch('openingNamed', { name: folderName }) : tSwitch('openingUnnamed')}
+                />
+              ) : (
+                <FeatureStage
+                  data-testid="for-you-no-folder"
+                  art={() => (
+                    <div className="flex aspect-[2/1] items-center justify-center text-[color:var(--color-text-tertiary)]">
+                      <AtlasIcon name="today" className="size-24" />
+                    </div>
+                  )}
+                  title={t('noFolder')}
+                  action={openFolder}
+                />
+              )}
+            </div>
+          </div>
         )}
       </main>
     </div>
   );
 }
 
-interface WorkProps {
+interface PanesProps {
   groups: ForYouGroups;
+  reads: ForYouSourceReads;
   nowMs: number;
-  /** Worktrees with a session working now; the watch line counts them when no agent is stopped. */
-  running: readonly string[] | null;
   onOpen: (row: ForYouRow) => void;
   onNotNow?: (proposal: HarnessImproveProposal) => void;
   /** Improve's Keep, present only where Improve itself would offer it; else Enter opens Improve. */
   onKeep?: (proposal: HarnessImproveProposal) => void;
   keepState: ForYouKeepState;
-  /** Claude Code's memory folder, which a proposal's new file would go into; `null` when unknown. */
-  memoryPath: string | null;
   initialKey: { key: string; index: number } | null;
   onSelect?: (selected: { key: string; index: number }) => void;
   notRead: ReactNode;
-  privacy: ReactNode;
 }
 
 const KEYBOARD_OWNING = 'input, textarea, select, [contenteditable="true"], [role="textbox"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="combobox"]';
+
+/** The open item's own scroll area, which holds focus only so the keyboard can scroll it. */
+const TEXT_SCROLL = '[data-pane-scroll="text"]';
 
 /**
  * The verb a key press asks for, by the physical key so a Korean input source still moves; none
@@ -382,16 +347,34 @@ function verbOf(event: KeyboardEvent): 'next' | 'previous' | 'open' | 'notNow' |
   return null;
 }
 
-/** The queue and the selected row's stage, beside the queue or under the row by the page's width. */
-function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, onKeep, keepState, memoryPath, initialKey, onSelect, notRead, privacy }: WorkProps) {
+/**
+ * The panes' sizes by the width they share (`@container/for-you`, the window less the rail): the
+ * gutter is the title bar's `panes` frame, so the queue's text starts under the folder's name.
+ */
+const PANE_SIZES = cn(
+  '[--for-you-gutter:max(2.5rem,min(4.5rem,calc((100cqw_-_var(--page-max))/2_+_2.5rem)))]',
+  '[--for-you-queue:18.75rem] [--for-you-pad:2rem]',
+  '@min-[1101px]/for-you:[--for-you-queue:21.25rem] @min-[1101px]/for-you:[--for-you-pad:2.5rem]',
+  '@min-[1421px]/for-you:[--for-you-queue:25rem] @min-[1421px]/for-you:[--for-you-pad:3rem]',
+  '@min-[2000px]/for-you:[--for-you-queue:30rem] @min-[2000px]/for-you:[--for-you-pad:3.5rem]',
+);
+
+/** The queue leaves for as long as its column closes: `--motion-base`, which the panes name. */
+const QUEUE_LEAVE_MS = MOTION.base.duration * 1000;
+
+/**
+ * The queue on the canvas and the open item on one sheet that fills the rest of the window, both
+ * full height. With nothing waiting the queue gives its width to the sheet, which says so.
+ */
+function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState, initialKey, onSelect, notRead }: PanesProps) {
   const t = useTranslations('forYou');
-  const [measure, wide] = useWiderThan(SIDE_STAGE_MIN_PX);
   const [shown, setShown] = useState({ stopped: GROUP_PAGE, questions: QUESTIONS_FIRST, harness: GROUP_PAGE });
   const drawn: QueueGroup[] = useMemo(
     () => FOR_YOU_GROUP_ORDER.map((id) => ({ id, rows: groups[id].slice(0, shown[id]), rest: Math.max(0, groups[id].length - shown[id]) })),
     [groups, shown],
   );
   const order = useMemo(() => drawn.flatMap((group) => group.rows), [drawn]);
+  const calm = order.length === 0;
   const keys = useMemo(() => order.map(forYouRowKey), [order]);
   const [selected, setSelected] = useState<{ key: string; index: number } | null>(initialKey);
   // A selection whose row went moves to the row now at its place, so the next row is selected.
@@ -425,10 +408,11 @@ function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, onKeep, keepStat
       if (blockingSurfaceOpen()) return;
       const onPage = target === null || target === document.body || (rootRef.current?.contains(target) ?? false);
       const onRow = target?.closest('[data-row-key]') !== null && target !== null;
+      const onText = target?.matches(TEXT_SCROLL) ?? false;
       const { keys: rowKeys, selectedIndex: index, selectedRow: row, onOpen: open, onNotNow: setAside, onKeep: keep } = latest.current;
       if (verb === 'open') {
         // A button's own Enter stays its own; Enter acts from a row or from nowhere in particular.
-        if (!row || !(onRow || target === null || target === document.body)) return;
+        if (!row || !(onRow || onText || target === null || target === document.body)) return;
         event.preventDefault();
         if (row.kind === 'harness' && keep) {
           focusOnSelect.current = true;
@@ -443,8 +427,9 @@ function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, onKeep, keepStat
         setAside(row.proposal);
         return;
       }
-      // J and K move from anywhere outside a field; the arrows only from the page, where they are its own.
-      if ((!onPage && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) || rowKeys.length === 0) return;
+      // J and K move from anywhere outside a field; the arrows only from the page, where they are its
+      // own, and never from the open item's text, which they scroll.
+      if (((!onPage || onText) && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) || rowKeys.length === 0) return;
       event.preventDefault();
       const next = Math.max(0, Math.min(rowKeys.length - 1, index + (verb === 'next' ? 1 : -1)));
       focusOnSelect.current = true;
@@ -455,45 +440,85 @@ function ForYouWork({ groups, nowMs, running, onOpen, onNotNow, onKeep, keepStat
   }, []);
 
   const select = (key: string) => setSelected({ key, index: keys.indexOf(key) });
-  const stage = selectedRow ? (
-    <ForYouStage key={selectedKey} row={selectedRow} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} memoryPath={memoryPath} />
-  ) : null;
-  const watch = groups.stopped.length === 0 && running && running.length > 0 ? (
-    <p data-testid="for-you-watch" className="flex items-center gap-2 px-3 text-body leading-body text-[color:var(--color-text-tertiary)]">
-      <AtlasIcon name="agents" className="size-5 flex-none" />
-      {t('watch', { running: running.length })}
+  const { mounted: queueShown } = usePanelPresence(!calm, QUEUE_LEAVE_MS);
+  const items = useStageSwap(selectedKey ?? 'calm', selectedRow);
+  const running = reads.working?.length ?? 0;
+  const privacy = (
+    <p data-testid="for-you-privacy" className="text-body leading-body text-[color:var(--color-text-tertiary)]">
+      {t('privacy')}
     </p>
-  ) : null;
+  );
 
   return (
-    <div
-      ref={(element) => {
-        rootRef.current = element;
-        measure(element);
-      }}
-      data-testid="for-you-work"
-      data-detail-place={wide ? 'side' : 'under'}
-      className={cn(BODY, 'grid min-h-0 flex-1 gap-14', wide ? 'grid-cols-[27rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]' : 'atlas-scroll-quiet overflow-y-auto')}
-    >
-      <div className={cn('flex min-w-0 flex-col gap-7 pb-7', wide && 'atlas-scroll-quiet min-h-0 overflow-y-auto [scrollbar-width:none]')}>
-        {watch}
-        {notRead ? <div className="px-3">{notRead}</div> : null}
-        {drawn.map((group) =>
-          group.rows.length || group.rest ? (
-            <QueueGroupSection
-              key={group.id}
-              group={group}
-              selectedKey={selectedKey}
-              nowMs={nowMs}
-              onSelect={select}
-              onMore={() => setShown((was) => ({ ...was, [group.id]: was[group.id] + GROUP_PAGE }))}
-              detailUnder={wide ? null : stage}
-            />
-          ) : null,
+    <div className="@container/for-you flex min-h-0 flex-1 flex-col">
+      <div
+        ref={rootRef}
+        data-testid="for-you-work"
+        className={cn(
+          PANE_SIZES,
+          'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] transition-[grid-template-columns] duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none',
+          calm ? 'grid-cols-[0px_minmax(0,1fr)]' : 'grid-cols-[calc(var(--for-you-gutter)_+_var(--for-you-queue))_minmax(0,1fr)]',
         )}
-        {privacy}
+      >
+        {queueShown || !calm ? (
+          <div
+            data-testid="for-you-queue"
+            inert={calm || undefined}
+            className={cn('min-w-0 overflow-hidden transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none', calm && 'opacity-0')}
+          >
+            {/* The queue keeps its width while its column closes over it, so no line rewraps on the way out. */}
+            <div className="flex h-full w-[calc(var(--for-you-gutter)_+_var(--for-you-queue))] flex-col">
+              <PaneScroll className="flex flex-1 scroll-py-8 flex-col pt-5 pl-[calc(var(--for-you-gutter)_-_0.75rem)] *:flex-none">
+                {notRead ? <div className="pr-8 pb-7 pl-3">{notRead}</div> : null}
+                {drawn.map((group) => (
+                  <QueueGroupSection
+                    key={group.id}
+                    group={group}
+                    selectedKey={selectedKey}
+                    nowMs={nowMs}
+                    onSelect={select}
+                    onMore={() => setShown((was) => ({ ...was, [group.id]: was[group.id] + GROUP_PAGE }))}
+                  />
+                ))}
+              </PaneScroll>
+              <div className="flex flex-none flex-col gap-2.5 pt-4 pr-8 pb-4.5 pl-[var(--for-you-gutter)]">
+                {groups.stopped.length === 0 && running > 0 ? (
+                  <p data-testid="for-you-watch" className="flex items-center gap-2.5 text-body leading-body text-[color:var(--color-text-tertiary)]">
+                    <AtlasIcon name="agents" className="size-5 flex-none" />
+                    {t('watch', { running })}
+                  </p>
+                ) : null}
+                {calm ? null : privacy}
+              </div>
+            </div>
+          </div>
+        ) : null}
+        <div data-testid="for-you-stage" className="relative col-start-2 min-w-0 overflow-hidden bg-[color:var(--color-elevated)]">
+          {items.map((item) => {
+            const leaving = item.phase === 'leave';
+            return (
+              <div
+                key={item.key}
+                data-stage-phase={item.phase}
+                inert={leaving || undefined}
+                className={cn(
+                  'absolute inset-0',
+                  leaving && 'motion-swap-out pointer-events-none',
+                  item.phase === 'enter' && 'motion-swap-in',
+                  // The calm page arrives with the queue's own leave.
+                  item.phase === 'enter' && item.value === null && '[animation-duration:var(--motion-base)]',
+                )}
+              >
+                {item.value ? (
+                  <ForYouStage row={item.value} leaving={leaving} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} memoryPath={reads.ledger?.memoryPath ?? null} />
+                ) : (
+                  <ForYouCalm nowMs={nowMs} working={reads.working} documents={reads.vault.status === 'ready' ? reads.documents : null} ledger={reads.ledger} notRead={notRead} privacy={leaving ? null : privacy} />
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
-      {wide && stage ? <div className="atlas-scroll-quiet min-h-0 min-w-0 overflow-y-auto pb-8 [scrollbar-width:none]">{stage}</div> : null}
     </div>
   );
 }
