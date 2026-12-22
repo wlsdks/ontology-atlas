@@ -34,6 +34,9 @@ Commands and steps: `pnpm walk` alone prints them.
   menu, and prints what was lost. Set the screen up first: a filter, a chosen
   row, half a sentence.
 - `outside` lists what the app would have shown outside its window.
+- A pressed button takes no focus on macOS, so closing a layer opened by pointer
+  leaves the focus on the screen. Judge the return of focus only for a layer
+  opened by key.
 - Several steps go in one call; look at the picture after every change of screen.
 - Never use the person's pointer, keyboard, screen, browser or installed app,
   never `--kill-existing`, and never sign in or copy their settings or keys.
