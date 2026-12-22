@@ -123,10 +123,11 @@ tick, name, folder, what happened, and lines added and removed. The heading carr
 many go in, and the press beside the heading how many do not.
 
 **The lines stand beside the list, not in it.** The left column holds the form, the list and the past commits, with their search; the right pane is one
-continuous read of every changed file in the list's order. A press on a row brings its file to the top, and the list follows the reading. The pane asks only for
-the files near what is on screen. Each file's heading carries the same tick as its row, with the same warning, and *Discard*. A file of over 1,000 changed lines
-starts folded, with its count, and a press shows 3,000 at most, then *Open the file in your editor*. Folded, it is still ticked and committed. *Wrong if* someone
-commits a folded file they did not mean to.
+continuous read of every changed file in the list's order. A press on a row brings its file to the top, and the list follows the reading. The pane asks only
+for the files near what is on screen. Each file's heading carries the same tick as its row, with the same warning, and *Discard*. A file of over 1,000 changed
+lines starts folded, with its count, and a press shows 3,000 at most, then *Open the file in your editor*. **Every changed place of a document is drawn too**,
+and it folds only as code does; the short form of a document's changes belongs to the Ontology tab. Whatever is folded or cut says how much is not shown.
+Folded, it is still ticked and committed. *Wrong if* someone commits a folded file they did not mean to.
 
 **"Your editor" is the system's text editor** (`open -t` on macOS; elsewhere the press shows the file in its folder). Never a plain open, which could run a
 script. Rust refuses a link, and any path Git does not list as changed or in conflict.
@@ -404,7 +405,7 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 |---|---|---|
 | `tabs.repository`, `tabs.ontology`, `tabs.documents` | tabs | Repository · Ontology · Documents |
 | `files.tickAll`, `files.showLeftOut`, `files.showAll` | over the list | Select all · Show {count} {file/files} not included · Show all |
-| `files.showLines`, `files.showFirst` | a folded file | Show {count} changed lines · Show the first {shown} of {total} changed lines |
+| `files.showLines`, `files.showFirst`; `files.capped` | a folded file; after the press, when it holds more | Show {count} changed lines · Show the first {shown} of {total} changed lines · Only the first {shown} of {total} changed lines are shown. |
 | `agent.working`, `agent.waiting`, `agent.open`, `agent.several` | beside the branch | {agent} is working in this folder · {agent} is waiting for you in this folder · {agent} is open in this folder · {count} agent sessions in this folder |
 | `agent.hint` | its hint | Atlas sees Claude Code sessions started in this folder. Others may be working here too. |
 | `workStatus.sessions.status` | Settings, corrected; its first and last sentences stay | While Running, Needs you or Git is open it runs {command} every 10 seconds, … |
@@ -416,7 +417,7 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | `files.secretLeftOut`, `files.secretTicked` | secret name, unticked; ticked | Left out · may hold secrets · Once pushed, everyone who can read this repository can read it. |
 | `files.filter`, `files.removedKept`, `files.ownRepositoryBody`, `files.gitRefuses` | heading of a file without a tick | A Git filter changes this file on commit. Commit it in a terminal. · Removed from Git, still on this computer. Commit it in a terminal. · This is a repository of its own. Open that folder to commit in it. · Git cannot commit this file on its own. Commit it in a terminal. |
 | `files.terminalShort`, `files.removedKeptShort`, `files.ownRepository`, `files.tooLarge` | their rows; a file over 50 MB | Commit in a terminal · Removed from Git only · A repository of its own · Left out · over {size} |
-| `commit.others`, `commit.includeOthers` | form, from Ontology | {count} other uncommitted {file/files} · Add them in Repository |
+| `commit.others`, `commit.includeOthers` | form, from Ontology | {count} other uncommitted {file/files} · Choose more files in Repository |
 | `commit.addBody`, `commit.hooks`, `commit.stopped`, `commit.stoppedAfter` | form | Add description · Running commit hooks · {time} · Stopped. Nothing was committed. · Stopped, but the commit was already made. |
 | `commit.done`, `commit.donePushed`, `commit.view`, `commit.alsoHeld`, `commit.seeLines` | result | Committed {count} {file/files}. · … and pushed. · View commit · {count} of them {was/were} changed or added while committing: {names} · See the lines |
 | `commit.willRunHooks` | form, once (1c only) | Committing runs this repository's hooks. |
@@ -465,7 +466,8 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 Rust tests run on planted repositories, against the built commands, never the page's promise; e2e specs in `tests/e2e/git/` prove what is drawn and pressed.
 Paths are under `src-tauri/src/git/`.
 
-1. **What was chosen, or what else went in (1a).** Checked: `repository_commit/tests.rs`, `commit-form.spec.ts`.
+1. **What was chosen, or what else went in (1a).** Checked: `repository_commit/tests.rs`, `repository_changes/tests.rs`, `commit-form.spec.ts`,
+   `repository-list.spec.ts`.
 
    | Given | Then |
    |---|---|
@@ -473,6 +475,7 @@ Paths are under `src-tauri/src/git/`.
    | `git rm --cached .env`, new text on disk | one row, no tick; the command refuses the path; `HEAD` and the index are unchanged |
    | a file written after it was shown: other size; same size with the old time put back; only its mode; a submodule on another commit | no new commit; the file is named |
    | the branch switched in a terminal after the page was drawn; `HEAD` detached likewise | no new commit; message and ticks stay; the sentence names the branch now here and the next press commits there; detached, Commit waits |
+   | a document changed in 7 places; a document and a code file, each of 1,001 changed lines, then of 3,001 | all 7 places are in the answer and drawn with no press; the others start folded with their count; a press shows all 1,001, and 3,000 of 3,001 with what is not shown |
    | two files unticked by hand, the rest committed | the two are still unticked |
    | a ticked file changed after its lines were shown; after only its row was | Commit waits and names it, and the old lines stay until *Read again*; the row renews itself, and Commit does not wait |
    | a `pre-commit` that edits and stages the ticked file; one that adds a file and updates another; a write during a sleeping hook | the commit exists; the result names exactly those files; the next status shows no file of the commit as staged, and a plain commit of one other file changes only that one; the same when the ticked file was staged before |
@@ -587,3 +590,4 @@ None.
 - 2026-12-22, approved by the lead after the freeze: a held text keeps the act that took it and when, and the list shows both. With names alone, none of the
   designer's three simulated readers knew why a file was there or until when. Put back also writes where no file stands, and a withheld file that changed
   since has its own sentence. Slices 5, 6 and 9. The files stand grouped under the act: slice 9 only.
+- 2026-12-22, approved by the lead after the freeze: Repository draws every changed place of a document, since the whole file is committed. Slices 3 and 8.

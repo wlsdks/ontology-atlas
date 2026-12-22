@@ -86,17 +86,18 @@ email or key offers those the same way. The list is a preference on this compute
 ### Choose for a project
 
 The commit form's line of landing 1a stands always once one account is saved beside this computer's default, and then says which account commits and pushes
-here: label and email, since with the label alone beside a name none of three simulated readers could tell who pushes. Where the sign-in stays as it is,
-landing 1a's line stands instead, which speaks of the commit only. *Change* opens the short list, this computer's default first. **One press chooses.** So
-what will be true stands **above the rows**, where a long list cannot push it out of sight: the chosen email goes on commits here, Push, Pull and Fetch try
-that account first, and terminals and agents here do the same; and unpushed commits, counted, keep the email they have. *Try first* and not *sign in as*,
-since a key set for the host may sign in after it. Each row holds only its own facts: label, email, how it signs in, the default's too, and that the remote's
-address changes when it does. Where the sign-in stays as it is whichever row is pressed (an address with a password, a `pushurl`), the sentence says that
-instead, with the reason.
+here: label and email, since with the label alone beside a name none of three simulated readers could tell who pushes. It stands only while the next commit
+carries that account's name and email and the account signs in here. Otherwise landing 1a's line stands, with the name, the email and the setting that wins.
+*Change* opens the short list, this computer's default first. **One press chooses.** So what will be true stands **above the rows**, where a long list cannot
+push it out of sight: the chosen email goes on commits here, Push, Pull and Fetch try that account first, and terminals and agents here do the same; and
+unpushed commits, counted, keep the email they have. *Try first* and not *sign in as*, since a key set for the host may sign in after it. Each row holds only
+its own facts: label, email, how it signs in, the default's too, and that the remote's address changes when it does. Where the sign-in stays as it is
+whichever row is pressed (an address with a password, a `pushurl`), the sentence says that instead, with the reason.
 
 The add form and the proposal speak of one account, so they carry its full sentence (`account.effect`, `effectKey` or `effectNameOnly`), **and the changed
 address and the unpushed commits whenever those are true**. In the form these lines stand with the press and never scroll away from it; the fields scroll.
-*Show what changes* holds the exact lines. Undo (*Use the earlier account*) stands beside the result and restores every value.
+*Show what changes* holds the exact lines. Undo (*Use the earlier account here*) stands beside the result, restores every value and deletes no file: the key
+stays, and the result says so.
 
 **A new repository.** Atlas remembers which account was chosen for a remote's host and owner. In another repository of that owner the line reads *You use Work
 for github.com/acme* · *Use it here*. Another owner at that host is proposed only while every choice at the host was one account. Nothing is written unasked,
@@ -192,14 +193,15 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
 
 | Key | Where | English |
 |---|---|---|
-| `account.line`, `account.defaultShort` | the commit form's line; its {label} for this computer's default | Commit and push account: {label} · {email} · Default |
+| `account.line`, `account.defaultShort` | the commit form's line; its {label} for this computer's default | Commit/push: {label} · {email} · Default |
 | `account.effectList`, `account.effectListNameOnly` | above the rows of *Change*; where the sign-in stays, with its reason | Choose an account and commits here will carry its email. Push, Pull and Fetch will try that account first. Terminals and agents here do the same. · Choose an account and commits here will carry its email. Terminals and agents here do the same. |
 | `account.effect`, `account.effectKey`, `account.effectNameOnly` | add form and proposal: a saved sign-in; a key; an account that signs in as this computer does | With {label}, commits here will carry {email}, and Push, Pull and Fetch will sign in as this account. Terminals and agents here do the same. · With {label}, commits here will carry {email}, and Push, Pull and Fetch will try this account's key first. Terminals and agents here do the same. · With {label}, commits here will carry {email}, and Push, Pull and Fetch will sign in the way this computer does by default. Terminals and agents here do the same. |
 | `account.addressChanges`, `account.unpushed` | with either, only when true | The remote's address changes from {from} to {to}. · {count} {unpushed commit keeps its email/unpushed commits keep their email}. |
 | `account.wayKey`, `account.waySaved`, `account.wayDefault` | every row of *Change* | SSH key · Saved sign-in · Default sign-in |
 | `account.showLines`, `account.hideLines` | under the rows | Show what changes · Hide what changes |
 | `account.saveHere`, `account.keyWarning` | add form; under *Make a new key* | Save and use here · This key has no passphrase. Any person or program that can open your files on this computer can use it. |
-| `account.done`, `account.doneDefault`, `account.undo` | after choosing; its Undo | This repository now uses {label}. · This repository now uses this computer's default. · Use the earlier account |
+| `account.undone`, `account.keyKept` | after Undo; with a key whose file is there | This repository is back on the earlier account. · The key for {label} is still there. |
+| `account.done`, `account.doneDefault`, `account.undo` | after choosing; its Undo | This repository now uses {label}. · This repository now uses this computer's default. · Use the earlier account here |
 | `account.proposed`, `account.useHere`, `account.notHere` | commit form | You use {label} for {owner}. · Use it here · Not here |
 | `account.addKeyThere`, `account.copyAndOpen`, `account.keyCopied` | after Save; its press; after that press | Sign in to {host} as {label} ({email}) and add the public key. · Copy key and open {host} · Public key copied. Paste it at {host}, then check. |
 | `account.copyKey`, `account.keyCopiedNoHost` | Settings, and a host whose page is not known | Copy public key · Public key copied. Add it to your account at the site that hosts the repository. |
