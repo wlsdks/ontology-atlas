@@ -279,7 +279,8 @@ fn a_call_reaches_the_child_with_only_the_vault_and_the_profile_in_its_environme
     let echoed: Value = serde_json::from_str(&reply.text).unwrap();
     assert_eq!(echoed["name"], "list_concepts");
     assert_eq!(echoed["arguments"]["limit"], 3);
-    assert_eq!(echoed["vault"], vault.to_string_lossy().as_ref());
+    let spelled = confined_files::real_path(&vault).unwrap();
+    assert_eq!(echoed["vault"], spelled.to_string_lossy().as_ref());
     assert_eq!(echoed["profile"], "construction");
     assert_eq!(
         echoed["home"], false,
