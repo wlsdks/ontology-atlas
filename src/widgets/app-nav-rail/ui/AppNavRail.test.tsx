@@ -53,3 +53,15 @@ describe("the board of running sessions on a codebase rail", () => {
     expect(screen.queryByTestId("app-nav-rail-badge-workStatus")).toBeNull();
   });
 });
+
+describe("the count of changed files on Git's tile", () => {
+  it.each([
+    [30, "30"],
+    [99, "99"],
+    [1043, "99+"],
+  ])("draws %i as %s and speaks the whole number", (count, drawn) => {
+    renderRail({ gitDirtyCount: count });
+    expect(screen.getByTestId("app-nav-rail-badge-git").textContent).toBe(drawn);
+    expect(tile("git")).toHaveAccessibleName(`Git, ${count}`);
+  });
+});
