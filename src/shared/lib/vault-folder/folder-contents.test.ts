@@ -6,6 +6,8 @@ import { plainDocumentCount } from './folder-contents';
 const NOTES: FolderContents = {
   docCount: 3,
   conceptCount: 0,
+  organizationDocumentCount: 0,
+  sourceCount: 0,
   folderKind: null,
   shape: { map: false, wiki: false, organization: false, organizationDocuments: false },
 };

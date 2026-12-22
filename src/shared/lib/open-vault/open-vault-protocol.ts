@@ -508,6 +508,14 @@ docCount: number,
  */
 conceptCount: number,
 /**
+ * The organization documents with one of the seven types.
+ */
+organizationDocumentCount: number,
+/**
+ * The files under `sources/`.
+ */
+sourceCount: number,
+/**
  * `None` for an empty folder.
  */
 folderKind: FolderKind | null, shape: FolderShape, };

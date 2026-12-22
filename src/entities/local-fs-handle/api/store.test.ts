@@ -125,8 +125,8 @@ describe('local-fs-handle store', () => {
     expect((await getLocalFsHandle('archive'))?.name).toBe('B');
   });
 
-  it('dedupes recent vaults by lastAccessedAt and keeps five', async () => {
-    for (let i = 0; i < 6; i += 1) {
+  it('dedupes recent vaults by lastAccessedAt and keeps twenty', async () => {
+    for (let i = 0; i < 21; i += 1) {
       await putLocalFsHandle({
         id: `vault-${i}`,
         handle: fakeHandle(`Vault ${i}`),
@@ -140,16 +140,32 @@ describe('local-fs-handle store', () => {
       handle: fakeHandle('Vault 2'),
       name: 'Vault 2',
       createdAt: 2,
-      lastAccessedAt: 20,
+      lastAccessedAt: 40,
     });
 
-    expect((await listRecentLocalFsHandles()).map((record) => record.name)).toEqual([
-      'Vault 2',
-      'Vault 5',
-      'Vault 4',
-      'Vault 3',
-      'Vault 1',
-    ]);
+    const names = (await listRecentLocalFsHandles()).map((record) => record.name);
+    expect(names).toHaveLength(20);
+    expect(names.slice(0, 3)).toEqual(['Vault 2', 'Vault 20', 'Vault 19']);
+    expect(names.at(-1)).toBe('Vault 1');
+  });
+
+  it('gives a missing folder no place among the twenty, and never drops it', async () => {
+    tauriApiMock.runtimeAvailable = true;
+    tauriApiMock.invoke.mockImplementation(async (_command: string, args: { rootPath: string }) => {
+      if (args.rootPath === '/gone/1') return false;
+      if (args.rootPath === '/gone/2') throw new Error('No such file or directory');
+      if (args.rootPath === '/work/3') throw new Error('vault-root-not-granted');
+      return true;
+    });
+    const paths = ['/gone/1', '/gone/2', ...Array.from({ length: 21 }, (_, at) => `/work/${at + 1}`)];
+    for (const [at, path] of paths.entries()) {
+      await putLocalFsHandle({ id: CURRENT_LOCAL_FS_HANDLE_ID, handle: fakeHandle(path), desktopRootPath: path, name: path, createdAt: at, lastAccessedAt: at });
+    }
+
+    const kept = (await listRecentLocalFsHandles()).map((record) => record.desktopRootPath);
+    expect(kept).toHaveLength(22);
+    expect(kept).toEqual(expect.arrayContaining(['/gone/1', '/gone/2', '/work/3']));
+    expect(kept).not.toContain('/work/1');
   });
 
   it('removes a recent vault by identity', async () => {

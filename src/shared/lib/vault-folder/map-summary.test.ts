@@ -23,6 +23,15 @@ describe("readVaultMapSummary", () => {
     expect(readVaultMapSummary({ ...SUMMARY, counts: { project: -1 } })).toBeNull();
   });
 
+  it("names the domains in the reader's language where the map has it, else by their titles", () => {
+    const names = (summary: object, locale?: string) => [...readVaultMapSummary(summary, locale)!.labels.values()];
+    const korean = { ...SUMMARY, localized: { ko: [[2, "\uACB0\uC81C"]] } };
+    expect(names(korean, "ko")).toEqual(["Orders", "\uACB0\uC81C"]);
+    expect(names(korean, "ja")).toEqual(["Orders", "Payments"]);
+    expect(names(SUMMARY, "ko")).toEqual(["Orders", "Payments"]);
+    expect(names({ ...SUMMARY, localized: "damaged" }, "ko")).toEqual(["Orders", "Payments"]);
+  });
+
   it("still reads a format 1 record: its kinds beside their old places, and no totals", () => {
     const v1 = {
       format: 1,
