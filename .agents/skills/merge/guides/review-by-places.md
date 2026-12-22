@@ -1,11 +1,18 @@
 # Review by places
 
-For a one-way change. Three `code-reviewer` contexts read the same change, each
-from one place, and a fourth finishes. On a change none of them had seen, with
-the key, the full mark and the pass rule fixed first and three runs an arm, this
-found 71 of 100 points (70 to 73); one reviewer found 46 (44 to 49), and one
-reviewer going through the three places in turn 57 (47 to 63). It cost about
-$13 against $3.40 and $5. No arm made a false claim.
+For every review that is due. Three `code-reviewer` contexts read the same
+change, each from one place, and a fourth finishes. Tried on one change none of
+them had seen, at `xhigh`, three runs a way, against a key fixed first:
+
+| Way | Points of 100 | Cost | Minutes |
+|---|---|---|---|
+| one reviewer | 46 (44 to 49) | $3.40 | 5 to 6 |
+| one reviewer, all three places in one message | 57 (47 to 63) | $5 | 9 to 10 |
+| one reviewer, one message for each place | 63 (61 to 66) | $10 | 22 |
+| three places and a finisher | 71 (70 to 73) | $12.50 | 14 |
+
+The one led by messages is not worth its small saving: it is slower, finds less,
+and both judges put its reports among the hardest to act on.
 
 Keep these conditions; they are what was measured:
 

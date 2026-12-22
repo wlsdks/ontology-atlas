@@ -9,17 +9,16 @@ A single branch with its own draft starts its CI first, so the run is done or
 nearly done when you merge: `pnpm pr:ci <number>`. A slice of parallel work has
 no pull request and runs no CI until the integration pull request.
 
-Read a returned slice yourself against its brief. One `code-reviewer` is due, even
+Read a returned slice yourself against its brief. A review is due, even
 for a change you wrote, when the change is one-way (the `AGENTS.md` workflow
 table), adds or removes a primary surface or changes navigation or grouping,
 or touches a path `pnpm checks:changed` calls a security surface. Token and
 primitive changes get the rendered inventory (`/ui-proof`), not a `code-reviewer`.
 
-A one-way change is reviewed by places: three `code-reviewer` contexts that never
-see each other, then a fresh one that decides
-([how, and what it was worth](guides/review-by-places.md)). Any other due
-review goes to one agent that did not write the change. Use the current host's
-`code-reviewer` brief. The brief carries:
+A review is done by places: three `code-reviewer` contexts that never see each
+other, then a fresh one that decides
+([how, and what it was worth](guides/review-by-places.md)). None of the four
+wrote the change. Use the current host's `code-reviewer` brief. The brief carries:
 
 - **Kind**: returned slice, with its branch, its head SHA
   (`git rev-parse <branch>`), worktree path (read-only), the pull request
