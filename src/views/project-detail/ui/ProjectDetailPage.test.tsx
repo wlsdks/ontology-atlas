@@ -526,7 +526,7 @@ describe("ProjectDetailPage", () => {
     const { unmount } = renderPage();
     const empty = screen.getByTestId("project-detail-composition-empty");
     expect(empty).toHaveTextContent(detail.domainEmptyTitle);
-    expect(within(empty).getByTestId("project-detail-composition-empty-action")).toHaveAttribute("href", "/topology/?workbench=create");
+    expect(within(empty).getByTestId("project-detail-composition-empty-action")).toHaveAttribute("href", "/topology/?p=project%3Aontology-atlas&workbench=create");
     expect(within(empty).getByTestId("project-detail-empty-copy-prompt")).toHaveTextContent(detail.emptyCopyPrompt);
     expect(screen.queryByTestId("project-detail-stale-legend")).not.toBeInTheDocument();
     expect(screen.queryByTestId("project-detail-drift")).not.toBeInTheDocument();
