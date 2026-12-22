@@ -9,6 +9,7 @@ import {
   installHarnessRuntime,
   mountHarnessVault,
 } from "../harness-tab-fixture";
+import { setTextSize, SMALLEST_WINDOW, TEXT_SIZES, wordsBrokenInside } from "../page-fit";
 import { waitForAnimationsDone } from "../settle";
 import en from "../../../messages/en/harnessImprove.json" with { type: "json" };
 import ko from "../../../messages/ko/harnessImprove.json" with { type: "json" };
@@ -356,5 +357,29 @@ test.describe("harness improve", () => {
         expect(clipped, `${name} clips text`).toEqual([]);
       }
     });
+  }
+
+  for (const locale of ["en", "ko"] as const) {
+    for (const size of TEXT_SIZES) {
+      test(`the board's names read whole at the smallest window, ${locale} at ${size} text`, async ({ page }) => {
+        await page.setViewportSize(SMALLEST_WINDOW);
+        await setTextSize(page, size);
+        await installHarnessRuntime(page);
+        await openImprove(page, { state: STATES[0]![1] }, locale);
+        const board = page.getByTestId("harness-improve-board");
+        for (const [name, state] of STATES) {
+          await changed(page, state);
+          await expect(board).toBeVisible();
+          if (name === "applied") await expect(page.locator('[data-group="kept"]')).toBeVisible();
+          expect(await wordsBrokenInside(board), `${name} breaks words`).toEqual([]);
+          const over = await board.evaluate((element) => {
+            const right = element.getBoundingClientRect().right;
+            return [...element.querySelectorAll("li, h3, li span, h3 + span")].filter((each) => each.getBoundingClientRect().right > right + 1).map((each) => each.textContent);
+          });
+          expect(over, `${name} runs past the board`).toEqual([]);
+          await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+        }
+      });
+    }
   }
 });

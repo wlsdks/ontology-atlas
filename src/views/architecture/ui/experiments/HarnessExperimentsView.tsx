@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { declaresAny, heldList, type HarnessExperiments } from '@/features/harness-report';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { cn } from '@/shared/lib/cn';
 import { isExternalHttpUrl } from '@/shared/lib/desktop-shell/tauri-external-link';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
@@ -334,6 +335,8 @@ function textFailureReason(code: string, th: ReturnType<typeof useTranslations<'
 }
 
 export interface HarnessExperimentsViewProps {
+  /** The open folder's path: the chosen record waits there for the person's return. */
+  vaultRoot: string | null;
   experiments: HarnessExperiments;
   /** The Tested filter, as `?subject=` holds it. */
   subject: string | undefined;
@@ -349,7 +352,7 @@ export interface HarnessExperimentsViewProps {
  * selected one in the inspector. Atlas reads the files and changes none; numbers and verdicts are
  * shown as written, never summed or judged. A failed read keeps the last list under a line saying so.
  */
-export function HarnessExperimentsView({ experiments, subject, onSubject, contextFiles, onOpenInContext, onRetry }: HarnessExperimentsViewProps) {
+export function HarnessExperimentsView({ vaultRoot, experiments, subject, onSubject, contextFiles, onOpenInContext, onRetry }: HarnessExperimentsViewProps) {
   const t = useTranslations('harnessExperiments');
   const th = useTranslations('harness');
   const format = useFormatter();
@@ -357,7 +360,7 @@ export function HarnessExperimentsView({ experiments, subject, onSubject, contex
   const { state, readText } = experiments;
   const held = heldList(state);
   const reading = useRevealed(state.status === 'reading' && held === null);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useArrivalMemory<string | null>(vaultRoot && `${vaultRoot}:harness-experiment`, null);
   const titleId = `${idPrefix}-title`;
   const detailTitleId = `${idPrefix}-record`;
 

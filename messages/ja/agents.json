@@ -39,7 +39,7 @@
       "noServer": "MCPサーバが見つかりません",
       "checking": "確認中",
       "notOffered": "Atlasが書く設定ファイルなし",
-      "written": "書き込み済み・エージェントを再起動",
+      "written": "記入済み · {agent}をインストールすると接続されます",
       "byHand": "手動で貼り付け",
       "byCommand": "コマンドで接続"
     },
@@ -71,6 +71,9 @@
       "checked": "最終確認",
       "checkedValue": "{when}・{count}件接続",
       "checkAgain": "接続を再確認",
+      "checking": "確認中…",
+      "howToCheck": "確認方法を見る",
+      "justNow": "たった今",
       "copyProof": "接続を確かめる質問をコピー",
       "proofCopied": "コピーしました",
       "noFolder": "フォルダを開くと、エージェントをこのフォルダに接続できます。"
@@ -203,9 +206,10 @@
   },
   "chat": {
     "lede": "マップの横で会話するエージェントを選び、準備します。",
-    "listLabel": "アプリで会話できるエージェント",
+    "listLabel": "コーディングエージェント",
     "here": "このコンピューターにある",
     "available": "インストールすると使える",
+    "notHere": "このアプリではまだ会話できません",
     "hereEmpty": "このコンピューターで見つかったエージェントはまだありません",
     "detecting": "このコンピューターでエージェントを探しています…",
     "empty": {

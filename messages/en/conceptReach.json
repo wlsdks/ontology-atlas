@@ -6,5 +6,11 @@
   "domains": "Domains {count, number}",
   "describes": "Describes",
   "showMore": "Show {count, number} more",
-  "showFewer": "Show fewer"
+  "showFewer": "Show fewer",
+  "inside": {
+    "domain": "Inside the {name} domain",
+    "capability": "Inside the {name} capability",
+    "project": "Inside the {name} project"
+  },
+  "noOthers": "No relations to other concepts yet"
 }

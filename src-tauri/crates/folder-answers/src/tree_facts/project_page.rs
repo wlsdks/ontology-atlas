@@ -1,5 +1,5 @@
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use folder_views::{
     ConceptGraph, ConceptKind, NameOrder, capabilities_under, degrees, domain_census,
@@ -22,10 +22,13 @@ pub struct ProjectFacts {
     pub elements: u32,
     /// Documents in the project, or one relation away from a concept in it.
     pub documents: u32,
-    /// Relations with both ends in the project.
+    /// Relations with both ends in the project, the project's own among them, as the map counts them.
     pub relations: u32,
     /// The project's domains, the fullest first.
     pub composition: Vec<DomainFacts>,
+    /// Domains, capabilities and elements that no project holds, by name: the map draws them, and
+    /// no project's counts have them.
+    pub unheld: Vec<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -71,9 +74,47 @@ pub(super) fn project_page(
         capabilities: metrics.capabilities,
         elements: metrics.elements,
         documents: metrics.documents,
-        relations: metrics.relations,
+        relations: metrics.relations + own_relations(folder, project),
         composition: composition(folder, language, &graph, project),
+        unheld: held_by_no_project(folder, language),
     }
+}
+
+/// O(concepts), and the order of the ones found.
+fn held_by_no_project(folder: &FolderRows, language: ReaderLanguage) -> Vec<u32> {
+    let counted = |kind: &str| {
+        let kind = ConceptKind::of(kind);
+        matches!(
+            kind,
+            ConceptKind::Domain | ConceptKind::Capability | ConceptKind::Element
+        )
+    };
+    let mut found: Vec<(u32, &str)> = (0..)
+        .zip(folder.concepts())
+        .filter(|(_, row)| row.project_ids.is_empty() && counted(&row.kind))
+        .map(|(at, row)| (at, language.concept_name(row)))
+        .collect();
+    let names = language.names();
+    found.sort_by(|(_, left), (_, right)| names.compare(left, right));
+    found.into_iter().map(|(at, _)| at).collect()
+}
+
+/// The relations between the project itself and what is in it. O(concepts + relations).
+fn own_relations(folder: &FolderRows, project: &str) -> u32 {
+    let own = format!("project:{project}");
+    let inside: HashSet<&str> = folder
+        .concepts()
+        .iter()
+        .filter(|row| row.project_ids.iter().any(|id| **id == *project))
+        .map(|row| &*row.id)
+        .collect();
+    let mut count = 0;
+    for relation in folder.relations() {
+        let (from, to) = (&*relation.from, &*relation.to);
+        let joins = (from == own && inside.contains(to)) || (to == own && inside.contains(from));
+        count += u32::from(joins);
+    }
+    count
 }
 
 fn composition(

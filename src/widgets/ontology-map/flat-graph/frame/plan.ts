@@ -8,10 +8,12 @@ import { labelFontFamily } from "../../render/labels";
 import { AGENT_FOCUS_RING_OFFSET } from "../../render/node-shapes";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import { FLAT_LINE_BITS, type GraphAttention } from "../attention";
+import type { HubBlock } from "../line-bow";
 import { graphDiscRadiusPx, restArcs, smoothstep, zoomGrowth } from "../marks";
 import { MOTION_SHARE, type GraphMotion } from "../motion";
 import { admittedNames, boxUnderAny, nameBlockEnd, selectedDiscRadius } from "../names";
 import { type PlacedName } from "../names/placed-name";
+import { hubBlockOf } from "../names/titles";
 import { stepScale, zoomStep } from "../names/zoom-step";
 import { openedElements } from "../open";
 import { openRadiusPx } from "../open-star";
@@ -52,8 +54,30 @@ function withLensTags(boxes: readonly Box[], lensTags: readonly Box[] | undefine
   return withLensTagBoxes;
 }
 
+/** The frame's hub block, kept per model and written in place, so a still frame allocates nothing. */
+const hubByModel = new WeakMap<DialModel, { family: string; block: HubBlock | null }>();
+
+function hubBlockNow(model: DialModel, measureText: MeasureText, fontFamily: string): HubBlock | null {
+  let held = hubByModel.get(model);
+  if (!held || held.family !== fontFamily) {
+    held = { family: fontFamily, block: hubBlockOf({ model, layout: F.layout, tokens: F.P, measureText, fontFamily, discRadius }) };
+    if (held.block) held.block.at = { x: 0, y: 0 };
+    hubByModel.set(model, held);
+  }
+  const { block } = held;
+  const at = block && screenAt(model.projectId!);
+  if (!block || !at) return null;
+  const r = discRadius(model.projectId!);
+  block.upPx += r - block.downPx;
+  block.downPx = r;
+  block.at.x = at.x;
+  block.at.y = at.y;
+  return block;
+}
+
 export function forgetMeasuredNames(model: DialModel): void {
   measureByModel.delete(model);
+  hubByModel.delete(model);
 }
 
 const selectionRing: Ring = { x: 0, y: 0, r: 0, alpha: 0, ink: "" };
@@ -306,6 +330,8 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   const presence = dialChordPresence(input.dialTokens, input.domainAppear);
   const restAlpha = (1 - focusness) * presence * (input.lensDim ?? 1);
   drawnFlowKeys.restart();
+  const fontFamily = labelFontFamily();
+  F.hub = hubBlockNow(model, measureText, fontFamily);
   if (!contextMode && restAlpha > DRAWN_INK) {
     const rest = restArcs(model, P.restBudget);
     for (let arcIndex = 0; arcIndex < rest.length; arcIndex += 1) {
@@ -340,7 +366,6 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     plan.agentRing = ring(agentRing, agentAt.x, agentAt.y, radiusAt(agentId, growth) + AGENT_FOCUS_RING_OFFSET, 1, input.mapTokens.amberHub);
   }
 
-  const fontFamily = labelFontFamily();
   // The Flat camera's zoom-out floor is its overview entry, where the zoom ratio is 1; a camera below
   // it (the floor rose past it) only climbs, so names need hold no lower than where it stands. Read
   // back from the zoom it carries noise, so it is rounded down to 1/4096 octave: names cached per floor keep it.

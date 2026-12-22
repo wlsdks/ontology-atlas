@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { nativeOrganizationMapWays, type OrganizationWays } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { ofOpenFolder } from './map-selection';
+import { ofOpenFolder } from './of-open-folder';
 import { todayStamp } from './use-organization-map-read';
 
 /** An answered way, held for the folder it was asked in. */

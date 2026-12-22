@@ -15,11 +15,6 @@ interface Props {
   allExpanded?: boolean;
   density?: 'default' | 'compact-focus';
   /**
-   * In selected-node focus the popover takes input priority; below xl this lane
-   * hides, or the toolbar overlaps the 352px detail panel.
-   */
-  phoneFocusSuppressed?: boolean;
-  /**
    * Below `md` the expanded INDEX is a full-bleed sheet; with it open this lane
    * withdraws, as the utility lane does, or its top edge pokes out above the sheet.
    */
@@ -57,8 +52,8 @@ const ARRANGE_FEEDBACK_MS = 950;
 
 /**
  * The map's command bar, one surface for one job (identity, find, draw): the folder, Search,
- * View and Recent changes, then the context chips of a mode you are in. Every segment keeps its
- * word at every width from `lg`; below 1200px Recent changes folds into the View menu.
+ * View and what is to review, then the context chips of a mode you are in. A segment gives up its
+ * word when the toolbar it stands in names it in `data-toolbar-folded`.
  */
 export function SearchHint({
   onOpenSearch,
@@ -66,7 +61,6 @@ export function SearchHint({
   onToggleExpandAll,
   allExpanded = false,
   density = 'default',
-  phoneFocusSuppressed = false,
   phoneSheetSuppressed = false,
   className,
   folderSegment,
@@ -112,40 +106,34 @@ export function SearchHint({
        * group makes this lane yield instead of drawing over it.
        */
       className={cn(
-        'pointer-events-none max-w-full min-w-min shrink grow basis-0',
-        phoneFocusSuppressed && !realmChip
-          ? 'hidden xl:block'
-          : phoneSheetSuppressed
-            ? 'block'
-            : undefined,
+        'pointer-events-none max-w-full min-w-0 shrink grow basis-0',
+        phoneSheetSuppressed && 'block',
         className,
       )}
       data-testid="topology-search-action-lane"
       data-search-lane-density={density}
-      data-phone-focus-utility-contract={
-        phoneFocusSuppressed ? (realmChip ? 'scope-return-remains-visible' : 'hidden-below-xl-while-node-popover-owns-focus') : undefined
-      }
       data-phone-sheet-utility-contract={
         phoneSheetSuppressed ? 'hidden-below-md-while-index-sheet-owns-surface' : undefined
       }
     >
-      <div className="flex min-w-0 items-center gap-[var(--topology-chrome-gap)] justify-start">
+      <div data-toolbar-lane="" className="flex min-w-0 items-center gap-[var(--topology-chrome-gap)] justify-start">
         <ChromeGroup
           aria-label={tControls('commandBarAriaLabel')}
           data-testid="map-command-bar"
           data-chrome-group="identity-find-draw"
-          className={cn('pointer-events-auto', phoneFocusSuppressed && realmChip && 'hidden xl:inline-flex')}
+          // Only the folder's name shrinks, once everything beside it has folded.
+          className="pointer-events-auto min-w-0 shrink"
         >
           {folderSegment ? (
             // Below `lg` no chrome names the folder, as in a page's title bar.
-            <div className="flex items-center" data-testid="topology-folder-chip">
+            <div className="flex min-w-0 items-center group-data-[toolbar-folded~=folder-word]/map-toolbar:shrink-0 [&_[data-chrome-segment]]:shrink group-data-[toolbar-folded~=folder-word]/map-toolbar:[&_[data-chip-label]]:hidden group-data-[toolbar-folded~=menu-mark]/map-toolbar:[&_.lucide-chevron-down]:hidden [&>div]:min-w-0 [&>div]:shrink" data-testid="topology-folder-chip">
               {folderSegment}
-              <ChromeDivider />
+              {tools ? <ChromeDivider /> : null}
             </div>
           ) : openFolderSegment ? (
             <>
               {openFolderSegment}
-              <ChromeDivider />
+              {tools ? <ChromeDivider /> : null}
             </>
           ) : null}
           {tools ? (
@@ -156,8 +144,12 @@ export function SearchHint({
                 data-testid="topology-concept-search"
                 icon={<Search aria-hidden />}
                 kbd={isMac ? '⌘K' : 'CtrlK'}
-                // The cap stands at the field's end; the field widens with the window from `xl` unless a panel crowds the bar.
-                className={cn('[&>[data-chip-kbd]]:ml-auto', !compact && 'xl:min-w-[168px] 2xl:min-w-[216px]')}
+                // The cap stands at the field's end; the field widens with the window from `xl` while the toolbar
+                // folds nothing, unless a panel crowds the bar.
+                className={cn(
+                  '[&>[data-chip-kbd]]:ml-auto group-data-[toolbar-folded~=search-word]/map-toolbar:[&>[data-chip-label]]:hidden group-data-[toolbar-folded~=search-key]/map-toolbar:[&>[data-chip-kbd]]:hidden',
+                  !compact && 'xl:group-data-[toolbar-fold=0]/map-toolbar:min-w-[168px] 2xl:group-data-[toolbar-fold=0]/map-toolbar:min-w-[216px]',
+                )}
                 aria-label={t('searchAriaLabel')}
                 title={t('searchTitle')}
               >
@@ -191,16 +183,16 @@ export function SearchHint({
                           className="size-1.5 shrink-0 rounded-full bg-[color:var(--color-text-secondary)]"
                         />
                       ) : null}
-                      <ChevronDown aria-hidden className="-ml-0.5 size-3 shrink-0 text-[color:var(--color-text-quaternary)]" />
+                      <ChevronDown aria-hidden className="-ml-0.5 size-3 shrink-0 text-[color:var(--color-text-quaternary)] group-data-[toolbar-folded~=menu-mark]/map-toolbar:hidden" />
                     </>
                   }
                   aria-label={`${t('mapViewAriaLabel')}: ${viewName}`}
                   title={t('view3dPickerHelp', { view: viewName })}
                 >
-                  {t('viewLabel')}{' '}
+                  <span className="group-data-[toolbar-folded~=view-word]/map-toolbar:hidden">{t('viewLabel')}{' '}</span>
                   <span
                     className={cn(
-                      'font-[var(--font-weight-signature)]',
+                      'font-[var(--font-weight-signature)] group-data-[toolbar-folded~=view-name]/map-toolbar:hidden',
                       viewMenuOpen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]',
                     )}
                   >
@@ -244,14 +236,15 @@ export function SearchHint({
         </ChromeGroup>
         {tools ? lensChip : null}
         {contextChips ? (
-          // The context chips are modes you are in, each with its own exit; past `max-w-md`
-          // each truncates its label (full text in hover and accessible name).
+          // The modes you are in, each with its own exit, then where you have been; a mode's label
+          // truncates last (full text in hover and accessible name).
           <div
-            className="pointer-events-auto flex min-w-0 items-center gap-[var(--topology-chrome-gap)] xl:max-w-md"
+            className="flex min-w-0 items-center gap-[var(--topology-chrome-gap)]"
             data-testid="topology-status-chip-group"
           >
             {realmChip}
-            {phoneFocusSuppressed && realmChip ? <div className="hidden xl:contents">{pathChip}{trailChip}</div> : <>{pathChip}{trailChip}</>}
+            {pathChip}
+            {trailChip}
           </div>
         ) : null}
         {conceptSetChip}

@@ -16,12 +16,9 @@ const NOT_COMPARED = {
   "no-paths": "toCheckEvidenceNoPaths",
 } as const satisfies Record<MapEvidenceAvailability, string | null>;
 
-/** The reasons Changes lists; a missing definition is a gap in the document, not a recheck. */
-const HUB_REASONS = new Set(["raised", "changed-since-review", "stale", "unverifiable"]);
-
 /**
- * What to recheck in this project, as one row to Changes, where every row is listed with its
- * document and its place on the map; the count is the project's own concepts.
+ * What to review in this project, as one row to Review, where every row is listed with its document
+ * and its place on the map. Review lists the whole folder, so a project that is a part of it says both.
  */
 export function ToCheckList({ toCheck, availability, busy }: {
   toCheck: ProjectToCheck;
@@ -30,7 +27,8 @@ export function ToCheckList({ toCheck, availability, busy }: {
   busy: boolean;
 }) {
   const t = useTranslations("projectPages.detail");
-  const count = new Set(toCheck.rows.filter((row) => HUB_REASONS.has(row.reason)).map((row) => row.nodeId)).size;
+  const count = toCheck.reviewIds.size;
+  const total = toCheck.folderReviewCount;
   const notCompared = NOT_COMPARED[availability];
 
   return (
@@ -56,7 +54,7 @@ export function ToCheckList({ toCheck, availability, busy }: {
           className={`${ROW_CLASS} text-body leading-body tabular-nums text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-2)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]`}
         >
           <ListChecks size={ICON_SIZE.sm} aria-hidden className="shrink-0 text-[color:var(--color-text-tertiary)]" />
-          <span className="min-w-0 truncate">{t("toCheckLink", { count })}</span>
+          <span className="min-w-0 truncate">{total > count ? t("toCheckLinkPart", { count, total }) : t("toCheckLink", { count })}</span>
         </Link>
       )}
     </section>

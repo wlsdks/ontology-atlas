@@ -124,6 +124,9 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * keeps the walk reading until `stop_note_vault_scan`, which rejects it `note-vault-scan-stopped`.
  * `dropNoteVaultOnApp(page, vault)` reports a dropped folder holding note-vault settings.
  *
+ * Quitting: `emitNativeEvent(page, "quit-asked", null)` is Command Q while the page holds words, and
+ * `window.__quitMessages` is what the page told Rust. The app itself never ends here.
+ *
  * What it does not do: it has no Git beyond the canned `commits` and `gitDiffSummary`, so
  * `summary_freshness` answers unchecked, as a folder outside a repository does; no agent beyond
  * `runtimeResponses`; `library-work-harness.ts` is the fake for the agent protocol, the Library's
@@ -305,7 +308,8 @@ export interface DesktopRuntimeOptions {
   defaultVaultParent?: string;
   /**
    * Vault-relative paths whose text reads stay pending until `releaseDesktopReads`, so a folder arrives
-   * in parts and a spec sees the screen between them. `holdDesktopReads` sets another list later.
+   * in parts and a spec sees the screen between them; a folder's root holds the read of that folder
+   * as one row of the start screen's list. `holdDesktopReads` sets another list later.
    */
   holdReadsUntilReleased?: readonly string[];
   /**
@@ -322,6 +326,8 @@ export interface DesktopRuntimeOptions {
    * a relaunch would; every write is logged in `window.__lastPlaceWrites` (`lastPlaceWrites`).
    */
   lastPlaces?: Record<string, unknown>;
+  /** Code folders a `project-sources.json` names that are not on this disk, as after a project was moved. */
+  goneCodeFolders?: string[];
 }
 
 export interface ModelsStubOptions {
@@ -701,6 +707,9 @@ export async function installDesktopRailRuntime(
       const keyStatus = (provider: string) => ({ provider, stored: provider in keys, last4: keys[provider] ?? null });
       const callbacks = new Map<number, (event: { event: string; payload: unknown }) => void>();
       let nextCallback = 1;
+      /** A `Channel` of `@tauri-apps/api`, by the key it is serialized under. */
+      const isChannel = (value: unknown): value is { id: number } =>
+        typeof value === "object" && value !== null && "__TAURI_TO_IPC_KEY__" in value;
       /** The handlers the app registered through `listen`, by event name. */
       const listeners = new Map<string, Set<number>>();
       const emitEvent = (event: string, payload: unknown) => {
@@ -786,6 +795,10 @@ export async function installDesktopRailRuntime(
       /** Counts what the arriving screen asked the native side for, per command. */
       const calls: { command: string; at: number; view?: number; asks?: string; args?: { relativePath?: string } }[] = [];
       (window as unknown as { __nativeCalls: typeof calls }).__nativeCalls = calls;
+
+      /** What the page told Rust about quitting: whether words are held, and each answer. */
+      const quitMessages: unknown[] = [];
+      (window as unknown as { __quitMessages: unknown[] }).__quitMessages = quitMessages;
 
       const relative = (value: unknown): string =>
         String(value ?? "").replace(/^\/+/, "").replace(/\/+$/, "");
@@ -1012,6 +1025,8 @@ export async function installDesktopRailRuntime(
         if (openFolder.answersUnopened(command)) {
           return openFolder
             .invoke(command, args, async (rootPath) => {
+              // A held folder root holds the start screen's own read of a listed folder.
+              if (held.has(rootPath)) await heldReads.promise;
               const folder = servedAt(rootPath);
               if (!folder) throw enoent(rootPath);
               return folderFilesOf(folder);
@@ -1301,6 +1316,7 @@ export async function installDesktopRailRuntime(
           }
           case "plugin:event|unlisten":
             for (const handlers of listeners.values()) handlers.delete(Number(args.eventId));
+            callbacks.delete(Number(args.eventId));
             return Promise.resolve(null);
           case "acp_prepare_adapter":
             return Promise.resolve("ready");
@@ -1493,6 +1509,10 @@ export async function installDesktopRailRuntime(
             }
             return slow(null);
           }
+          case "quit_words_held":
+          case "quit_question_answered":
+            quitMessages.push(args.held ?? args.answer);
+            return slow(null);
           default:
             return null;
         }
@@ -1524,7 +1544,15 @@ export async function installDesktopRailRuntime(
             // indistinguishable from a slow machine and would make every measurement below a lie.
             return handled ?? Promise.reject(new Error(`unstubbed native command: ${command}`));
           };
-          return synthServed ? synthServed.then(handle) : handle();
+          const answered = synthServed ? synthServed.then(handle) : handle();
+          // Rust drops a command's channel when the command ends and the page then forgets its handler, so
+          // nothing the handler closes over outlives it. The fake sends to the channel itself, never here.
+          const channels = ArrayBuffer.isView(args) ? [] : Object.values(args).filter(isChannel);
+          if (channels.length > 0) {
+            const forget = () => channels.forEach(({ id }) => callbacks.delete(id));
+            void answered.then(forget, forget);
+          }
+          return answered;
         },
       };
       (
@@ -1560,7 +1588,7 @@ export async function installDesktopRailRuntime(
       layoutHold: FLAT_LAYOUTS,
     },
   );
-  await serveProjectSource(page);
+  await serveProjectSource(page, options.goneCodeFolders);
 }
 
 interface ProposedDocument {
@@ -1849,7 +1877,7 @@ export interface KnownDesktopFolder {
   /** Hours since the folder was last opened; default 0. */
   hoursAgo?: number;
   /** Document and concept counts the row shows; omit for a folder never counted. */
-  counts?: { documents: number; concepts: number };
+  counts?: { documents: number; concepts: number; organizationDocuments?: number; sources?: number };
   /** What the last read called the folder. */
   kind?: "code" | "fde";
   /** The door's map picture from the last read (`summarizeVaultMap`); omit for an older record. */
@@ -1873,7 +1901,7 @@ export async function seedKnownDesktopFolders(page: Page, known: readonly KnownD
         name,
         createdAt: now - 90 * 24 * 3600_000,
         lastAccessedAt: now - (folder.hoursAgo ?? 0) * 3600_000,
-        ...(folder.counts ? { docCount: folder.counts.documents, conceptCount: folder.counts.concepts, countedAt: now - (folder.hoursAgo ?? 0) * 3600_000 } : {}),
+        ...(folder.counts ? { docCount: folder.counts.documents, conceptCount: folder.counts.concepts, organizationDocumentCount: folder.counts.organizationDocuments, sourceCount: folder.counts.sources, countedAt: now - (folder.hoursAgo ?? 0) * 3600_000 } : {}),
         ...(folder.kind ? { folderKind: folder.kind } : {}),
         ...(folder.mapSummary ? { mapSummary: folder.mapSummary } : {}),
       };

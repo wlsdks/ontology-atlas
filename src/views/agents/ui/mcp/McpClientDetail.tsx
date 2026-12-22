@@ -56,20 +56,23 @@ export function McpClientDetail({
       className="grid w-full min-w-0 content-start gap-6 px-6 py-8 xl:px-10"
     >
       <header className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3">
-        <span className={cn('flex shrink-0', LARGE_MARK)}>
-          <VendorMark src={mark.icon} ink={mark.ink} />
-        </span>
-        <div className="grid min-w-0 flex-1 gap-1.5">
-          <h3
-            id="agents-mcp-detail-name"
-            className="truncate text-display leading-display font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]"
-          >
-            {row.label}
-          </h3>
-          <p className="flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
-            <PathMark state={lane.state} />
-            <span className="truncate">{lane.reason === 'missing' ? t('mcp.notConnected') : t(`board.mcp.${lane.reason}`)}</span>
-          </p>
+        {/* The name takes the width it needs, so the presses drop under it before it is cut. */}
+        <div className="flex min-w-0 grow items-center gap-x-5">
+          <span className={cn('flex shrink-0', LARGE_MARK)}>
+            <VendorMark src={mark.icon} ink={mark.ink} />
+          </span>
+          <div className="grid min-w-0 flex-1 gap-1.5">
+            <h3
+              id="agents-mcp-detail-name"
+              className="break-keep [overflow-wrap:anywhere] text-display leading-display font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]"
+            >
+              {row.label}
+            </h3>
+            <p className="flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
+              <PathMark state={lane.state} />
+              <span className="min-w-0 break-keep">{lane.reason === 'missing' ? t('mcp.notConnected') : t(`board.mcp.${lane.reason}`, { agent: row.label })}</span>
+            </p>
+          </div>
         </div>
         <ExternalLink href={client.docsUrl}>{t('mcp.docs')}</ExternalLink>
       </header>

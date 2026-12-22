@@ -61,7 +61,7 @@
     "consentPromise": "에이전트가 고친 내용은 바로 저장되고, 하나씩 되돌릴 수 있어요. 고칠 때마다 먼저 확인하려면 '쓰기 전에 매번 묻기'를 켜세요."
   },
   "firstWords": {
-    "missingDefinition": "「{title}」의 뜻이 아직 안 적혀 있어요. 초안을 제안해 줘",
+    "missingDefinition": "「{title}」의 뜻을 한두 문장으로 더 분명하게 적고 싶어요. 초안을 제안해 줘",
     "missingDomain": "「{title}」의 소속이 아직 안 적혀 있어요. 어울리는 묶음을 찾아 줘",
     "missingRelations": "「{title}」에 빠진 연결이 있는지 봐 줘",
     "codeChanged": "{path} 파일이 바뀐 뒤에도 「{title}」의 설명이 맞는지 확인해 줘",

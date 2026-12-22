@@ -26,6 +26,8 @@ folder-views = { path = "../folder-views" }
 meaning-findings = { path = "../meaning-findings" }
 ontology-graph = { path = "../ontology-graph" }
 open-folder = { path = "../open-folder" }
+# The types an organization document may name, so `type: page` of a website is not one.
+organization-documents = { path = "../organization-documents" }
 vault-document = { path = "../vault-document" }
 vault-validation = { path = "../vault-validation" }
 wiki-pages = { path = "../wiki-pages" }
@@ -36,6 +38,9 @@ base64 = "0.23"
 icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # MIT; the copy the app's own test build links.
 ts-rs = { version = "12.0.1", optional = true }
+
+[dev-dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true

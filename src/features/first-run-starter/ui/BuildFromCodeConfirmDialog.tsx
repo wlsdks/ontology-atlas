@@ -35,11 +35,15 @@ export function BuildFromCodeConfirmDialog({
         id="build-from-code-confirm-title"
         className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
       >
-        {build.reusesExisting ? t('buildFromCodeReuse') : t('buildFromCodeWillCreate')}
+        {build.atlasTaken
+          ? t('buildFromCodeTakenTitle')
+          : build.reusesExisting ? t('buildFromCodeReuse') : t('buildFromCodeWillCreate')}
       </p>
-      <p className="mt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
-        {build.reusesExisting ? t('buildFromCodeSafetyReuse') : t('buildFromCodeSafety')}
-      </p>
+      {build.atlasTaken ? null : (
+        <p className="mt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
+          {build.reusesExisting ? t('buildFromCodeSafetyReuse') : t('buildFromCodeSafety')}
+        </p>
+      )}
 
       {build.pickedMapFolder ? (
         <p
@@ -50,12 +54,12 @@ export function BuildFromCodeConfirmDialog({
         </p>
       ) : null}
 
-      {build.atlasHoldsCode ? (
+      {build.atlasTaken ? (
         <p
-          data-testid="build-from-code-atlas-holds-code"
+          data-testid="build-from-code-atlas-taken"
           className="mt-1 text-label leading-label text-[color:var(--color-status-warning)]"
         >
-          {t('buildFromCodeAtlasHoldsCode')}
+          {t('buildFromCodeAtlasTaken')}
         </p>
       ) : null}
 
@@ -115,7 +119,7 @@ export function BuildFromCodeConfirmDialog({
         >
           {t('buildFromCodeCancel')}
         </button>
-        {build.atlasHoldsCode ? null : (
+        {build.atlasTaken ? null : (
           <button
             type="button"
             data-testid="build-from-code-go"

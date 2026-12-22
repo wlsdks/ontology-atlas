@@ -10,7 +10,35 @@ export type EvidenceQuestion = { "ask": "states" } | { "ask": "stale-notes" } | 
  */
 project: string | null, };
 
-export type EvidenceReply = { "answer": "measured", current: Array<number>, changed: Array<ChangedConcept>, } | { "answer": "no-paths" } | { "answer": "unreadable" } | { "answer": "history-moving" } | { "answer": "stale-notes", notes: Array<StaleNote>, } | { "answer": "cited-by", capabilities: Array<Array<number>>, };
+export type EvidenceReply = { "answer": "measured", current: Array<number>, changed: Array<ChangedConcept>,
+/**
+ * Where the cited code was looked for. The first is the repository around the folder.
+ */
+sources: Array<CodeSource>, } | { "answer": "no-paths" } | { "answer": "unreadable" } | { "answer": "history-moving" } | { "answer": "stale-notes", notes: Array<StaleNote>, } | { "answer": "cited-by", capabilities: Array<Array<number>>, };
+
+/**
+ * A repository the code a concept cites is looked for in: the folder connected for its project, or
+ * the repository around the map when none is. Whether a file is gone, when it was deleted, what
+ * moved and from which commit all come from this one place.
+ */
+export type CodeSource = {
+/**
+ * The top folder on this computer; empty when the record that names it cannot be read.
+ */
+root: string,
+/**
+ * Whether it is a connected code folder.
+ */
+connected: boolean,
+/**
+ * `false` for a connected folder that cannot be read now: nothing is said of its files, and no
+ * other place is searched instead.
+ */
+reached: boolean,
+/**
+ * Whether any concept cites code in it.
+ */
+cited: boolean, };
 
 /**
  * A concept whose cited code moved after its note, or is gone.
@@ -21,11 +49,15 @@ export type ChangedConcept = { concept: number,
  */
 path: string, gone: boolean,
 /**
+ * Its place in `sources`.
+ */
+source: number,
+/**
  * The first cited file that moved, in the order the note cites them; `null` when it is `path`.
  */
 firstPath: string | null,
 /**
- * When `path` moved; `null` for one gone.
+ * When `path` moved or was deleted; `null` for one Git never held.
  */
 changedAt: string | null,
 /**
@@ -42,9 +74,18 @@ documentChangedAt: string | null, };
  */
 export type StaleNote = { slug: string, path: string,
 /**
- * The commit that dates the note, where its cited files are compared from.
+ * The commit that dates the note.
  */
-commit: string, changedAt: string, moved: Array<MovedCode>, };
+commit: string, changedAt: string,
+/**
+ * The connected code folder its files are in; `null` for the repository around the map.
+ */
+source: string | null,
+/**
+ * The commit of that repository its files are compared from: `commit` itself around the map,
+ * else the one the code stood at when the note was written. `null` when there is none so old.
+ */
+comparedFrom: string | null, moved: Array<MovedCode>, };
 
 export type MovedCode = { path: string, commit: string | null, };
 
@@ -63,9 +104,7 @@ days: number | null, } | { "ask": "recent-notes",
 /**
  * The reader's clock, in milliseconds since 1970.
  */
-nowMs: number, datedBy: DatedBy, };
-
-export type DatedBy = "commit" | "file";
+nowMs: number, };
 
 export type DocDatesReply = { "answer": "dates", commits: Array<DatedNotes>, } | { "answer": "recent", windowDays: number, concepts: Array<RecentConcept>, } | { "answer": "recent-notes", notes: Array<number>, } | { "answer": "history-moving" };
 

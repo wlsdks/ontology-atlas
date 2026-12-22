@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
-import type { DatedBy, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply } from './evidence-protocol';
+import type { DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply } from './evidence-protocol';
 import type { OpenVaultIdentity } from './open-vault-protocol';
 
 /** An answer, or why Git gave none: `history-moving` as in a rebase, `unreadable` outside a repository. */
@@ -58,12 +58,11 @@ export function recentConceptsOfOpenVault(
   return askDocDates(at, look, { ask: 'recent', nowMs, days });
 }
 
-/** The notes changed within the last week, the newest first. Dated by file, this asks no Git. */
+/** The notes changed within the last week, the newest first. */
 export function recentNotesOfOpenVault(
   at: OpenVaultIdentity,
   look: number,
   nowMs: number,
-  datedBy: DatedBy,
 ): Promise<Extract<DocDatesReply, { answer: 'recent-notes' | 'history-moving' }>> {
-  return askDocDates(at, look, { ask: 'recent-notes', nowMs, datedBy });
+  return askDocDates(at, look, { ask: 'recent-notes', nowMs });
 }

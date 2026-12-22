@@ -6,8 +6,10 @@ import {
   compositionMetrics,
   hiddenConcepts,
   layoutComposition,
+  namingHeight,
   slotOf,
   tilesOf,
+  unnamedDomains,
   type BlockLayout,
   type CompositionLayout,
   type DomainLayout,
@@ -236,5 +238,32 @@ describe("slotOf", () => {
     expect(slotOf(layout, hidden.id)).toEqual({ slotId: folded.id, domainId: "domain:crowded" });
     expect(slotOf(layout, "capability:domain:crowded/Giant")).toEqual({ slotId: "capability:domain:crowded/Giant", domainId: "domain:crowded" });
     expect(slotOf(layout, "capability:gone")).toBeNull();
+  });
+});
+
+describe("namingHeight", () => {
+  /** The atlas-code copy's four domains, the case whose cards named one concept at 1040x720. */
+  const four = [
+    domain("map", Array.from({ length: 9 }, (_, index) => ({ title: `Map ${index}`, elements: 2 })), 3),
+    domain("agents", Array.from({ length: 8 }, (_, index) => ({ title: `Agent ${index}`, elements: 1 }))),
+    domain("documents", Array.from({ length: 9 }, (_, index) => ({ title: `Doc ${index}`, elements: 1 }))),
+    domain("harness", [{ title: "Checks", elements: 1 }, { title: "Rules", elements: 1 }]),
+  ];
+  const named = (layout: CompositionLayout) => domainBlocks(layout).map((block) => groupsOf(block).flatMap((slot) => slot.tiles).length);
+
+  it.each([[640, 1], [640, 1.2], [900, 1], [420, 1]])("is a height at which every domain names six, or all it holds, %ipx wide at %fx text", (width, scale) => {
+    const metrics = compositionMetrics(scale);
+    const height = namingHeight(four, width, "No capability", metrics);
+    const layout = layoutComposition(four, { width, height }, "No capability", metrics);
+    expect(unnamedDomains(layout)).toBe(0);
+    expect(named(layout).sort((a, b) => a - b)[0], "Harness holds four").toBe(4);
+    expect(named(layout).filter((count) => count < 6)).toHaveLength(1);
+    expect(unnamedDomains(layoutComposition(four, { width, height: height - metrics.tileHeight.chips }, "No capability", metrics)), "and no more than that").toBeGreaterThan(0);
+  });
+
+  it("gives every domain its six before any domain more when the window has room for them", () => {
+    const width = 640;
+    const height = namingHeight(four, width, "No capability") + 60;
+    expect(unnamedDomains(layoutComposition(four, { width, height }, "No capability"))).toBe(0);
   });
 });

@@ -113,9 +113,6 @@ export const ACCEPTED = {
   },
   ko: {
     residue: {
-      'docsVault.frontmatterBlock.editKindLabel': 'the label names the frontmatter field as written',
-      'docsVault.frontmatterBlock.editDomainLabel': 'the label names the frontmatter field as written',
-      'docsVault.frontmatterBlock.editTitleLabel': 'the label names the frontmatter field as written',
       'footer.license': 'a licence line kept in English in the Korean footer',
       'footer.stack': 'a technology list kept in English in the Korean footer',
       'library.rounds.sheet.wherePlaceholder': 'an example of chat channels and database names',

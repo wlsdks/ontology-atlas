@@ -20,13 +20,13 @@ function setup() {
   const toast = { show: vi.fn(), dismiss: vi.fn() };
   const hook = renderHook(
     ({ folder }: { folder: string }) =>
-      useManualWriteUndo({ vault: vault as never, folder, toast, t: (key) => key }),
+      useManualWriteUndo({ vault: vault as never, folder, expectRemoval: () => () => undefined, toast, t: (key) => key }),
     { initialProps: { folder: "local:a" } },
   );
   const edit = () =>
     act(() =>
       hook.result.current.runManualWrite({
-        slug: "domains/a",
+        slug: "domains/a", name: "Refund",
         write: () => vault.saveDoc("domains/a", "new"),
         message: "saved",
       }),
@@ -56,7 +56,7 @@ describe("undo of a manual write from the keyboard", () => {
     files.set("project", "before");
     await act(() =>
       hook.result.current.runManualWrite({
-        slug: "domains/b",
+        slug: "domains/b", name: "Refund",
         write: async () => {
           await vault.createDoc("domains/b", "made");
           await vault.saveDoc("project", "linked");
@@ -78,7 +78,7 @@ describe("undo of a manual write from the keyboard", () => {
     files.set("project", "before");
     await act(() =>
       hook.result.current.runManualWrite({
-        slug: "domains/b",
+        slug: "domains/b", name: "Refund",
         write: async () => {
           await vault.createDoc("domains/b", "made");
           await vault.saveDoc("project", "linked");
@@ -147,7 +147,7 @@ describe("the Undo a notice offers", () => {
     let dismissedWhenWritten = false;
     await act(() =>
       hook.result.current.runManualWrite({
-        slug: "domains/a",
+        slug: "domains/a", name: "Refund",
         write: async () => {
           dismissedWhenWritten = toast.dismiss.mock.calls.some(([id]) => id === "notice:first");
           await vault.saveDoc("domains/a", "newer");

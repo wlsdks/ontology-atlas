@@ -33,7 +33,7 @@ type SetsStore = NonNullable<ComponentProps<typeof SavedConstellationsControl>["
 const noSetsYet = { status: "ready", constellations: [], error: null, reload: vi.fn(), saveConstellation: vi.fn(), deleteConstellation: vi.fn() } as unknown as SetsStore;
 
 /** What the map's own Escape did: the surfaces in front of it are real, and so is its listener. */
-const map = { deselect: vi.fn(), leaveRealm: vi.fn(), closeNodePopover: vi.fn() };
+const map = { deselect: vi.fn(), leaveRealm: vi.fn() };
 
 type KeyboardOptions = Parameters<typeof useTopologyKeyboard>[0];
 
@@ -46,10 +46,9 @@ function TheMap({ realm = null, children }: { realm?: string | null; children: R
     homeWorkbenchController: { acpDockFrameOpenRef: ref },
     topologyExplorationLenses: { routedConstellation: null, setActiveConstellation: vi.fn() },
     topologyRouteControls: { handleExitRealm: map.leaveRealm },
-    topologyInspectorState: { nodePopoverVisible: false },
     topologyCanvasFocus: {
       contextMenuNode: null, fullDetailOpen: false, selectedRelationActive: false, closeContextMenu: vi.fn(), setFullDetailSlug: vi.fn(),
-      setSelectedRelationActive: vi.fn(), setNodePopoverDismissed: map.closeNodePopover,
+      setSelectedRelationActive: vi.fn(),
     },
     topologyAuthoring: {
       setSelectedEdge: vi.fn(), closeCreateNode: vi.fn(), selectedEdge: null, createNodeOpen: false, acpTurnActivityFrame: null,
@@ -89,7 +88,6 @@ const pressEscape = () => fireEvent.keyDown(document.activeElement ?? document.b
 const untouchedMap = () => {
   expect(map.deselect).not.toHaveBeenCalled();
   expect(map.leaveRealm).not.toHaveBeenCalled();
-  expect(map.closeNodePopover).not.toHaveBeenCalled();
 };
 
 beforeEach(() => {

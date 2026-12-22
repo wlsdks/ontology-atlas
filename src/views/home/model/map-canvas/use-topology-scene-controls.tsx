@@ -13,7 +13,7 @@ import { useToast } from "@/shared/ui";
 import type { DialLabels } from "@/widgets/ontology-map";
 import { useTranslations } from "use-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { countProjectRelationsWithinGraph, resolveTopologyOverlayState, resolveTopologyRenderState } from "../../lib/map-canvas/topology-render-state";
+import { resolveTopologyOverlayState, resolveTopologyRenderState } from "../../lib/map-canvas/topology-render-state";
 import { selectTopologyNodeRouteState } from "../route-state/url-state";
 import type { ConceptIndexView } from "../../lib/index-panel/concept-index-view";
 import { useTopologyIndexReadModel } from "../index-panel/use-topology-index-read-model";
@@ -200,10 +200,6 @@ export function useTopologySceneControls({
   }, [mapEntryTicket]);
   const visibleTopologyNodeCount =
     localGraphRoot === null ? conceptIndex?.conceptCount ?? 0 : localGraphProjects.length;
-  const visibleTopologyRelationCount =
-    localGraphRoot === null
-      ? conceptIndex?.relationCount ?? 0
-      : countProjectRelationsWithinGraph(localGraphProjects);
   const visibleTopologyStatsKey = useMemo(
     () =>
       [
@@ -236,7 +232,6 @@ export function useTopologySceneControls({
   const topologyRenderState = resolveTopologyRenderState({
     dataReady: countsKnown,
     totalNodes: currentTopologyGraphStats?.nodes ?? visibleTopologyNodeCount,
-    totalRelations: currentTopologyGraphStats?.relations ?? visibleTopologyRelationCount,
   });
   useEffect(() => {
     // This committed start screen has no canvas to report a drawn frame.
@@ -248,7 +243,6 @@ export function useTopologySceneControls({
   const topologyOverlayState = resolveTopologyOverlayState({
     dataReady: countsKnown,
     totalNodes: currentTopologyGraphStats?.nodes ?? visibleTopologyNodeCount,
-    totalRelations: currentTopologyGraphStats?.relations ?? visibleTopologyRelationCount,
     visibleNodes: topologyVisibleCount,
     filtersActive: topologyFiltersActive,
   });

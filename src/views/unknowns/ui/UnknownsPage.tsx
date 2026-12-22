@@ -7,6 +7,7 @@ import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-s
 import { ontologyOfManifest, useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { OpenVaultCta } from '@/features/docs-vault-local';
+import { answerDraftKey, useAnswerDrafts } from '@/features/question-answer';
 import {
   turnScreen,
   useActiveTurn,
@@ -16,9 +17,10 @@ import {
   type TurnToolEvent,
   type TurnWorkReport,
 } from '@/features/work-run';
-import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { ReviewSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
@@ -29,13 +31,11 @@ import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Link } from '@/shared/ui/routing/link';
-import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
 
 import { buildAnswerRequest, type AnswerSubject } from '../lib/answer-request';
 import { buildSettleRequest } from '../lib/settle-request';
-import { answerDraftKey, hasUnsentAnswer, type AnswerDrafts } from '../model/answer-drafts';
-import { binFirstRows, type BinFirstRow } from '../model/bin-first-rows';
 import { conceptDomains, type DomainEntry } from '../model/concept-domains';
 import { conceptLabels, labelOf } from '../model/concept-labels';
 import { conceptSiblings } from '../model/concept-summary';
@@ -43,24 +43,27 @@ import { questionsChecklist } from '../model/questions-checklist';
 import { rowsSetAside, setRowsAside } from '../model/set-aside-rows';
 import { reservedDocuments, settleBatch, statementKey } from '../model/settle-batch';
 import { settleProgress } from '../model/settle-progress';
-import { sentRowsUnchanged, turnDifference, type TurnDifference } from '../model/turn-difference';
-import { arrivalFigure, figureCounts, figureOf, listBlocks, unknownKey, type UnknownFigure } from '../model/unknown-figures';
-import { unknownsField } from '../model/unknowns-field';
+import { sentRowsUnchanged, turnDifference } from '../model/turn-difference';
+import { figureCounts, figureOf, listBlocks, unknownKey, type UnknownFigure } from '../model/unknown-figures';
 import { unknownsListIndex } from '../model/unknowns-list-index';
+import { unreadDomains, type UnreadDomain } from '../model/unread-domains';
 import { useExampleUnknowns } from '../model/example/use-example-unknowns';
 import { useLineArrival } from '../model/use-line-arrival';
 import { useRecordedUnknowns } from '../model/use-recorded-unknowns';
 import { useUnknownsAgent, type UnknownsRequestKind } from '../model/use-unknowns-agent';
 import { UnknownDetail, type UnreadPlace } from './UnknownDetail';
 import { UnknownsAgentDock } from './UnknownsAgentDock';
-import { dotCounts, type FieldDots } from '../model/field-dots';
 import { sectionHeadingId, UnknownsList } from './UnknownsList';
-import type { BinItem } from './OutcomeBin';
-import { UnknownsPipeline } from './UnknownsPipeline';
-import styles from './unknowns-pipeline.module.css';
-
+import { UnknownsStrip } from './UnknownsStrip';
+import styles from './unknowns-page.module.css';
 
 const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;
+
+/** What the person chose here: a row, or a figure that holds none, over the row it left. */
+interface Choice {
+  key: string | null;
+  empty: UnknownFigure | null;
+}
 
 /** The destination's mark on the open-a-folder and empty stages. */
 function UnknownsArtwork() {
@@ -152,26 +155,29 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
   const labels = useMemo(() => conceptLabels(vault.manifest?.docs ?? [], locale), [vault.manifest, locale]);
   const counts = useMemo(() => figureCounts(rows), [rows]);
 
-  const blocks = useMemo(() => listBlocks(rows), [rows]);
-  const listIndex = useMemo(() => unknownsListIndex(blocks), [blocks]);
-  // The selection follows the arrival rule until the person picks a row: For you's first, else Not read yet's.
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const arrival = arrivalFigure(rows);
-  const arrivalKey = useMemo(() => {
-    const first = blocks.find((block) => block.figure === arrival);
-    return first ? unknownKey(first.rows[0]!) : null;
-  }, [arrival, blocks]);
-  const currentKey = selectedKey !== null && listIndex.position.has(selectedKey) ? selectedKey : arrivalKey ?? listIndex.keys[0] ?? null;
-  const selected = useMemo(() => rows.find((row) => unknownKey(row) === currentKey) ?? null, [rows, currentKey]);
-  // A step with no rows can still be picked, to read why it is empty; picking a row ends it.
-  const [emptyPick, setEmptyPick] = useState<{ rootPath: string | null; figure: UnknownFigure } | null>(null);
-  const shownEmptyPick = emptyPick && emptyPick.rootPath === rootPath && counts[emptyPick.figure] === 0 ? emptyPick.figure : null;
-  const figure: UnknownFigure = shownEmptyPick ?? (selected ? figureOf(selected.state) : arrival);
   const domains = useMemo(
     () => conceptDomains(vault.manifest ? ontologyOfManifest(vault.manifest) : { nodes: [], edges: [] }),
     [vault.manifest],
   );
-  const field = useMemo(() => unknownsField(rows, domains), [rows, domains]);
+  const unread = useMemo(() => unreadDomains(rows, domains), [rows, domains]);
+  // The list's order, which the next check reads too: what no one has checked stands by domain, as in the menu.
+  const ordered = useMemo(
+    () => [...rows.filter((row) => row.state !== 'unread'), ...unread.flatMap((group) => group.rows)],
+    [rows, unread],
+  );
+  const blocks = useMemo(() => listBlocks(ordered), [ordered]);
+  const listIndex = useMemo(() => unknownsListIndex(blocks), [blocks]);
+  // Kept while the app runs, so leaving for the map or a document comes back to the same question;
+  // the list's first row stands until the person picks, and again once the row they picked is gone.
+  const [choice, setChoice] = useArrivalMemory<Choice | null>(folder && `${folder}:unknowns:choice`, null);
+  // The row Needs input sent the person to answer, until they pick another.
+  const [arrivedKey, setArrivedKey] = useState<string | null>(null);
+  const held = (key: string | null | undefined) => (key && listIndex.position.has(key) ? key : null);
+  const currentKey = held(arrivedKey) ?? held(choice?.key) ?? listIndex.keys[0] ?? null;
+  const selected = useMemo(() => rows.find((row) => unknownKey(row) === currentKey) ?? null, [rows, currentKey]);
+  // A figure with no rows can still be picked, to read why it is empty; picking a row ends it.
+  const shownEmptyPick = choice?.empty && counts[choice.empty] === 0 ? choice.empty : null;
+  const figure: UnknownFigure = shownEmptyPick ?? (selected ? figureOf(selected.state) : 'unread');
   const domainTitle = useCallback(
     (domain: DomainEntry) => (domain.slug ? labelOf(labels, domain.slug).title : domain.title),
     [labels],
@@ -180,47 +186,44 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     const domain = domains.domainOf.get(slug);
     return domain ? domainTitle(domain) : null;
   }, [domains, domainTitle]);
-  const conceptTitle = useCallback((slug: string) => labelOf(labels, slug).title, [labels]);
-  // Each step's last selected row, so going back to a step returns to where the person was.
+  // Each figure's last selected row, so going back to a figure returns to where the person was.
   const lastKeyRef = useRef(new Map<UnknownFigure, string>());
   useEffect(() => {
     if (selected && currentKey) lastKeyRef.current.set(figureOf(selected.state), currentKey);
   }, [currentKey, selected]);
-  const selectKey = (key: string) => {
-    setEmptyPick(null);
-    setSelectedKey(key);
+  /** What the last check or answer left, said until the person moves on. */
+  const [outcome, setOutcome] = useState<{ rootPath: string | null; text: string } | null>(null);
+  /** The first row of the domain picked last, shown at the list's top. */
+  const [topKey, setTopKey] = useState<string | null>(null);
+  const choose = (next: Choice) => {
+    setTopKey(null);
+    setArrivedKey(null);
+    setOutcome(null);
+    setChoice(next);
   };
-  const pickFigure = useCallback((next: UnknownFigure) => {
-    const remembered = lastKeyRef.current.get(next);
+  const selectKey = (key: string) => choose({ key, empty: null });
+  const pickFigure = (next: UnknownFigure) => {
     const first = blocks.find((block) => block.figure === next);
-    const key = remembered && listIndex.position.has(remembered) ? remembered : first ? unknownKey(first.rows[0]!) : null;
+    const key = held(lastKeyRef.current.get(next)) ?? (first ? unknownKey(first.rows[0]!) : null);
     if (key === null) {
-      setEmptyPick({ rootPath, figure: next });
+      choose({ key: currentKey, empty: next });
       return;
     }
-    setEmptyPick(null);
-    setSelectedKey(key);
+    selectKey(key);
     document.getElementById(sectionHeadingId(next))?.scrollIntoView({ block: 'nearest' });
-  }, [blocks, listIndex, rootPath]);
-  const pickConcept = useCallback((slug: string) => {
-    const first = rows.find((row) => row.slug === slug && row.state === 'unread');
-    if (!first) return;
-    setEmptyPick(null);
-    setSelectedKey(unknownKey(first));
-  }, [rows]);
+  };
   const replaceSearch = useReplaceSearch<ReviewSearch>();
   const holdsLine = useCallback((key: string) => listIndex.position.has(key), [listIndex]);
-  const selectArrivingLine = useCallback((key: string) => {
-    setEmptyPick(null);
-    setSelectedKey(key);
-  }, []);
-  const dropLine = useCallback(() => replaceSearch((previous) => ({ ...previous, line: undefined })), [replaceSearch]);
+  const dropLine = useCallback(() => {
+    if (search.line && holdsLine(search.line)) setChoice({ key: search.line, empty: null });
+    replaceSearch((previous) => ({ ...previous, line: undefined }));
+  }, [holdsLine, replaceSearch, search.line, setChoice]);
   useLineArrival({
     line: search.line,
     read: answer !== null || failed,
     folder: rootPath ?? '',
     holds: holdsLine,
-    select: selectArrivingLine,
+    select: setArrivedKey,
     drop: dropLine,
   });
   const reserved = useMemo(() => reservedDocuments(rows), [rows]);
@@ -228,8 +231,8 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
   const [, noteRowsSetAside] = useReducer((count: number) => count + 1, 0);
   const setAside = rowsSetAside(rootPath);
   const batch = useMemo(
-    () => settleBatch(rows, selected?.state === 'unread' ? selected.slug : null, setAside),
-    [rows, selected, setAside],
+    () => settleBatch(ordered, selected?.state === 'unread' ? selected.slug : null, setAside),
+    [ordered, selected, setAside],
   );
 
   const agent = useUnknownsAgent(rootPath);
@@ -256,19 +259,19 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     setDockOpen(true);
   }, [folder, setDockOpen, snapshot]);
 
-  const [difference, setDifference] = useState<{ rootPath: string | null; value: TurnDifference } | null>(null);
-  const shownDifference = difference && difference.rootPath === rootPath ? difference.value : null;
-  // What the last answer or result turn left of its line, said in the For you step.
-  const [answerOutcome, setAnswerOutcome] = useState<{ rootPath: string | null; slug: string; recorded: boolean } | null>(null);
-  const shownAnswerOutcome = answerOutcome && answerOutcome.rootPath === rootPath
-    ? t(answerOutcome.recorded ? 'recorded' : 'recordedOpen', { concept: labelOf(labels, answerOutcome.slug).title })
-    : null;
+  // What the last check of this visit settled, and the rows it wrote.
+  const [lastCheck, setLastCheck] = useState<{ rootPath: string | null; settled: number; fresh: ReadonlySet<string> } | null>(null);
+  const shownCheck = lastCheck && lastCheck.rootPath === rootPath ? lastCheck : null;
+  const shownOutcome = outcome && outcome.rootPath === rootPath ? outcome.text : null;
   const [sentKeys, setSentKeys] = useState<readonly string[]>([]);
-  // The lines of the settle turn this page started, until it ends: the node counts them as reached.
+  // The lines of the settle turn this page started, until it ends: the strip counts them as reached.
   const [inFlight, setInFlight] = useState<{ rootPath: string; rows: readonly RecordedUnknown[] } | null>(null);
   // Each question keeps its own half-written answer, so starting a second one loses nothing of the first.
-  const [answerDrafts, setAnswerDrafts] = useState<AnswerDrafts>({});
-  useUnsavedText(hasUnsentAnswer(answerDrafts, rootPath, rows));
+  // They stay when the person leaves this screen and comes back, so leaving never asks about them.
+  const [answerDrafts, setAnswerDrafts] = useAnswerDrafts();
+  const listScroll = useKeptScroll(rootPath && `${rootPath}:unknowns:list`);
+  const detailScroll = useKeptScroll(rootPath && currentKey && `${rootPath}:unknowns:detail:${currentKey}`);
+  const pageScroll = useKeptScroll(rootPath && `${rootPath}:unknowns`);
   const startingRef = useRef(starting);
   const rowsRef = useRef(rows);
   const openRootRef = useRef(rootPath);
@@ -324,8 +327,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     const before = rowsRef.current;
     const startedIn = start.vaultRoot;
     setTurnRootPath(startedIn);
-    setDifference(null);
-    setAnswerOutcome(null);
+    setOutcome(null);
     const turnId = pending && startedIn
       ? workRuns.beginTurn({
           folder,
@@ -351,14 +353,16 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
       if (pending.answered) {
         const asked = statementKey(pending.answered);
         const recorded = !after.rows.some((row) => statementKey(row) === asked);
-        setAnswerOutcome({ rootPath: startedIn, slug: pending.answered.slug, recorded });
+        setOutcome({ rootPath: startedIn, text: t(recorded ? 'recorded' : 'recordedOpen', { concept: labelOf(labels, pending.answered.slug).title }) });
         return;
       }
-      setDifference({ rootPath: startedIn, value: turnDifference(pending.sent, before, after.rows) });
+      const { fresh, sent: _sent, ...parts } = turnDifference(pending.sent, before, after.rows);
+      setLastCheck({ rootPath: startedIn, settled: parts.gone, fresh: new Set(fresh.map(statementKey)) });
+      setOutcome({ rootPath: startedIn, text: t('lastTurnParts', parts) });
       setRowsAside(startedIn, sentRowsUnchanged(pending.sent, after.rows).map(statementKey));
       noteRowsSetAside();
     };
-  }, [agent.runtime?.label, folder, owner, readNow, vault.handle?.name]);
+  }, [agent.runtime?.label, folder, labels, owner, readNow, setAnswerDrafts, t, vault.handle?.name]);
 
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
@@ -375,8 +379,8 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
   };
 
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath);
-  const blockedReason = vault.example ? t('exampleReadOnly') : running ? t('turnRunning') : dockReady ? null : tConnect('title');
-  const connectAgent = vault.example || running || dockReady ? null : { label: t('settleNeedsAgent'), onPress: () => void navigate(AGENTS_CHAT_ADDRESS) };
+  const blockedReason = vault.example ? t('exampleReadOnly') : running ? t('turnRunning') : dockReady ? null : t('answerNeedsAgent');
+  const connectAgent = vault.example || running || dockReady ? null : { onPress: () => void navigate(AGENTS_CHAT_ADDRESS) };
   const answerElsewhere = vault.example ? { label: tExample('openMine'), onPress: () => void openFolder() } : null;
   const dockCoversPage = useViewportBelow(1280) && dockReady && agent.open;
   const knownSlugs = useMemo(() => new Set(labels.keys()), [labels]);
@@ -408,36 +412,18 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
   const selectRow = (row: RecordedUnknown) => selectKey(unknownKey(row));
 
   const shownInFlight = inFlight && inFlight.rootPath === rootPath && running ? inFlight.rows : null;
-  const inFlightKeys = useMemo(() => new Set((shownInFlight ?? []).map(unknownKey)), [shownInFlight]);
   const progress = shownInFlight
-    ? { done: settleProgress(shownInFlight, activeTurn?.written ?? []), total: shownInFlight.length, concepts: new Set(shownInFlight.map((row) => row.slug)).size }
+    ? { done: settleProgress(shownInFlight, activeTurn?.written ?? []), total: shownInFlight.length }
     : null;
-  const freshKeys = useMemo(() => new Set((shownDifference?.fresh ?? []).map(statementKey)), [shownDifference]);
-  const binRows = useMemo(() => binFirstRows(blocks, freshKeys), [blocks, freshKeys]);
-  const binItem = (first: BinFirstRow | null): BinItem | null =>
-    first
-      ? {
-          concept: labelOf(labels, first.row.slug).title,
-          statement: first.row.state === 'raised' ? t('reservedDocument') : first.row.statement,
-          fresh: first.fresh,
-        }
-      : null;
-  const batchShown = !shownDifference && !shownInFlight;
-  const dots = useMemo<FieldDots>(
-    () => ({ batch: batchShown ? batchKeys : null, flying: inFlightKeys, aside: setAside }),
-    [batchShown, batchKeys, inFlightKeys, setAside],
-  );
-  const keyCounts = useMemo(() => dotCounts(rows, dots), [rows, dots]);
   const unreadable = answer && answer.documentsUnreadable > 0 ? (
     <p data-testid="unknowns-unreadable" className="flex items-center gap-1.5 text-label leading-label whitespace-nowrap text-[color:var(--color-text-tertiary)]">
       <span aria-hidden className="size-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
       {t('unreadable', { count: answer.documentsUnreadable })}
     </p>
   ) : null;
-  const showsPipeline = hasRows;
 
   return (
-    <div hidden={frame.hidden} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+    <div ref={pageScroll} hidden={frame.hidden} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
         id={frame.hidden ? undefined : 'main'}
         tabIndex={-1}
@@ -466,7 +452,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
           role="tabpanel"
           id="changes-tabpanel-unverified"
           aria-labelledby="changes-tab-unverified"
-          className={cn(PAGE_FRAME, !showsPipeline && PAGE_STAGE_FILL, hasRows && 'flex min-h-0 flex-1 flex-col pt-0 md:pt-0')}
+          className={cn(PAGE_FRAME, !hasRows && PAGE_STAGE_FILL, hasRows && 'flex min-h-0 flex-1 flex-col pt-0 md:pt-0')}
         >
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
@@ -505,37 +491,35 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
             />
           ) : (
             <>
-            <p data-testid="unknowns-lead" className={cn('max-w-[var(--measure-doc-column)] shrink-0 pt-5 pb-4', PAGE_LEDE)}>{t('lead')}</p>
+            <p data-testid="unknowns-lead" className="shrink-0 pt-4 pb-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('lead')}</p>
             <div className={cn(styles.page, 'min-h-0 flex-1')}>
-              <UnknownsPipeline
-                field={{
-                  rows: field,
-                  selectedSlug: selected?.state === 'unread' ? selected.slug : null,
-                  dots,
-                  keyCounts,
-                  domainTitle,
-                  conceptTitle,
-                  onPickConcept: pickConcept,
-                }}
-                agentLabel={agent.runtime?.label ?? ''}
-                settle={{
-                  unread: counts.unread,
-                  batch,
-                  blockedReason: progress ? null : blockedReason,
-                  connect: progress ? null : connectAgent,
-                  onSettle: startSettle,
-                  progress,
-                  onStop: activeTurn ? () => workRuns.stopRun(`turn:${activeTurn.id}`) : null,
-                  lastTurn: shownDifference,
-                }}
+              <UnknownsStrip
+                counts={counts}
                 figure={figure}
                 onPickFigure={pickFigure}
-                counts={counts}
-                firstItems={{ forYou: binItem(binRows.forYou), needsRun: binItem(binRows.needsRun) }}
-                copy={{ count: counts.forYou, onPress: () => void copyQuestions(), outcome: shownAnswerOutcome, label: t('copyQuestions', { count: counts.forYou }) }}
+                unread={{
+                  domains: unread,
+                  domainName: (group: UnreadDomain) => (group.domain ? domainTitle(group.domain) : t('noDomain')),
+                  onPick: (group: UnreadDomain) => {
+                    const first = unknownKey(group.rows[0]!);
+                    selectKey(first);
+                    setTopKey(first);
+                  },
+                }}
+                check={{
+                  batch,
+                  blockedReason,
+                  connect: connectAgent,
+                  onCheck: startSettle,
+                  progress,
+                  onStop: activeTurn ? () => workRuns.stopRun(`turn:${activeTurn.id}`) : null,
+                }}
+                settled={shownCheck ? shownCheck.settled : null}
+                outcome={shownOutcome}
+                copy={counts.forYou > 0 ? { label: t('copyQuestions', { count: counts.forYou }), onPress: () => void copyQuestions() } : null}
               />
               <div data-testid="unknowns-workspace" className={styles.work}>
-                <div className={cn(styles.list, 'atlas-scroll-quiet')}>
+                <div ref={listScroll} className={cn(styles.list, 'atlas-scroll-quiet')}>
                   <UnknownsList
                     groups={blocks}
                     index={listIndex}
@@ -543,10 +527,12 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
                     domainOf={domainTitleOf}
                     label={t('title')}
                     selectedKey={currentKey}
+                    topKey={topKey}
+                    heightsKey={rootPath && `${rootPath}:unknowns:list`}
                     onSelect={selectKey}
                   />
                 </div>
-                <div className={cn(styles.detail, 'atlas-scroll-quiet')}>
+                <div ref={detailScroll} className={cn(styles.detail, 'atlas-scroll-quiet')}>
                   {shownEmptyPick || !selected ? (
                     <p data-testid="unknowns-figure-empty" className="text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
                       {t('figureEmpty', { figure: t(FIGURE_LABEL[figure]) })}
@@ -555,7 +541,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
                     <UnknownDetail
                       row={selected}
                       reserved={reserved.has(selected.slug)}
-                      fresh={freshKeys.has(statementKey(selected))}
+                      fresh={shownCheck?.fresh.has(statementKey(selected)) ?? false}
                       labels={labels}
                       domainOf={domainTitleOf}
                       siblings={siblings}
@@ -565,6 +551,8 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
                       onAnswerChange={(text) => setAnswerDrafts((drafts) => ({ ...drafts, [answerDraftKey(rootPath, selected)]: text }))}
                       answerBlockedReason={blockedReason}
                       answerElsewhere={answerElsewhere}
+                      answerUnblock={connectAgent ? { label: tConnect('title'), onPress: connectAgent.onPress } : null}
+                      answerOnArrival={arrivedKey === currentKey}
                       onAnswer={(typed, subject, today) => startAnswer(selected, typed, subject, today)}
                       onSelectSibling={selectRow}
                     />

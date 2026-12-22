@@ -325,5 +325,11 @@ Later 2 and reverses this choice by adding the destination to the same record.
 - 2026-12-21: review fixes. Records are keyed by a hash of the path, not the path; a change of place
   key is sent 100 ms after its last change, so a held arrow key is one write; only the listed place keys are stored or
   applied; a switch drops the last folder's concept keys before the next folder's place applies.
+- 2026-12-22: Command Q now reaches Rust before the app ends (`src-tauri/src/app_shell/quit.rs`), so
+  the "Quit" line under what was found holds for the Dock's Quit and a log out only.
 - 2026-12-22: the places file moved to `last-places/<format>/` so a build of another format keeps
   its own (`docs/architecture/detail/persistence.md` 2.1).
+- 2026-12-22: a folder returned to in the same run opens where this run left it, not on the overview;
+  its place is applied at each arrival, not once per run. A switch drops every place key the last
+  folder put on the address, its lens and mode included, and keeps a link pressed in the new folder. The rule holds on
+  `/` and on the menu's Map alike, and `view` and `index` on an address no longer count as asking.

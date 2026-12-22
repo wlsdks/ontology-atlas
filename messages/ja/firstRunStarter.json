@@ -25,7 +25,7 @@
   "errorPathMissing": "そのフォルダは見つかりません。移動または削除された可能性があります。別のフォルダを選んでください。",
   "errorGrantNeeded": "このアップデート後は、アクセスを確認するためオントロジーのフォルダをもう一度選んでください。文書はそのまま残っています。",
   "buildFromCodeWillCreate": "このコードフォルダ内にオントロジーフォルダを作成しますか？",
-  "buildFromCodeReuse": "このコードフォルダのオントロジーフォルダで続けますか？",
+  "buildFromCodeReuse": "このコードフォルダにすでにある地図を続けて使いますか？",
   "buildFromCodeCreateGo": "作成",
   "buildFromCodeReuseGo": "続ける",
   "buildFromCodeCreating": "作成中…",
@@ -35,7 +35,8 @@
   "errorPermissionDenied": "macOSがフォルダ「{folder}」を保護しています。システム設定の「プライバシーとセキュリティ」にある「ファイルとフォルダ」でOntology Atlasを許可し、もう一度開いてください。",
   "errorPermissionDeniedThisFolder": "このフォルダ",
   "buildFromCodeSteppedUp": "そのフォルダはオントロジーフォルダだったため、Atlasはそれを含むコードフォルダを使いました。",
-  "buildFromCodeAtlasHoldsCode": "このコードフォルダには、コードが入ったatlasフォルダがすでにあるため、地図を置けません。フォルダをそのまま開くか、先にそのフォルダ名を変えてください。",
+  "buildFromCodeTakenTitle": "このコードフォルダには地図を作れません",
+  "buildFromCodeAtlasTaken": "地図を置くatlasフォルダに、すでにほかのファイルが入っています。フォルダをそのまま開くか、先にそのフォルダ名を変えてください。",
   "buildFromCodeSafety": "コードには触れません。新しくなるのはこのフォルダだけです。",
   "buildFromCodeSafetyReuse": "新規作成はありません。既存のフォルダをそのまま使います。",
   "codeExplainTitle": "コードから地図を作る",
@@ -46,5 +47,5 @@
   "codeExplainDraft": "エージェントが概念を下書き",
   "codeExplainReview": "確認はあなたが",
   "codeExplainTrust": "ファイルはこのコンピュータに残ります。エージェントが読んだ内容はその提供元に送られます。",
-  "codeExplainContinue": "続ける"
+  "codeExplainContinue": "コードフォルダを選ぶ"
 }

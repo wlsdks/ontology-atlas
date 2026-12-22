@@ -2,7 +2,7 @@
   "prefix": "最后编辑",
   "subjectAgent": "AI 智能体",
   "subjectHuman": "我",
-  "conflictMessage": "此文档在别处被改动，覆盖前请先检查",
+  "conflictMessage": "此文档在外部被更改，覆盖前请先检查",
   "age": {
     "justNow": "刚刚",
     "minutesAgo": "{count} 分钟前",

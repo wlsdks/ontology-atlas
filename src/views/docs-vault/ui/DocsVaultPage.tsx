@@ -4,7 +4,6 @@ import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useDocumentDetail } from '@/features/document-detail';
-import { OntologyStarterCta } from '@/features/docs-vault-local';
 import { recentVaultRowKey } from '@/features/vault-switch';
 import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for-doc';
 import { useDocumentTitle } from '@/shared/lib/public-pages/use-document-title';
@@ -53,6 +52,7 @@ import { DesktopVaultWelcome } from './welcome/DesktopVaultWelcome';
 import { DocsVaultAuditModal } from './DocsVaultAuditModal';
 import { DeleteDocDialog } from './doc-actions/DeleteDocDialog';
 import { DocsVaultEmptyState } from './welcome/DocsVaultEmptyState';
+import { EmptyDocuments } from './welcome/EmptyDocuments';
 import { NewDocKindDialog } from './doc-actions/NewDocKindDialog';
 import { RenameDocDialog } from './doc-actions/RenameDocDialog';
 
@@ -290,6 +290,8 @@ function DocsVaultContent({
   const titledBeforeBodyPaints = selectedDetail?.headings.some((heading) => heading.depth === 1);
   const bodyTitled = paintedBody?.doc === paintedDoc ? paintedBody.titled : titledBeforeBodyPaints;
   const columnTitle = selectedDoc && !showDesktopWelcome && bodyTitled === false ? selectedDocDisplayTitle : null;
+  // With nothing to list, find or order, only the way to a first document is drawn.
+  const emptyFolder = localVault.status === 'loaded' && selectedDoc === null && scopedDocs.length === 0;
   const headerTreeTools =
     documentScope === 'ontology' && !legacyDocumentMode && !docListCollapsed && !showDesktopWelcome;
 
@@ -317,6 +319,7 @@ function DocsVaultContent({
         setPaletteQuery={setPaletteQuery}
         treeToolsHostRef={headerTreeTools ? setTreeToolsHost : undefined}
         showPageHeading={columnTitle === null}
+        onlyCreate={emptyFolder ? (canEditCurrent ? handleOpenNewDocDialog : handleOpenFolder) : null}
       />
       </div>
       <DocsVaultAuditModal
@@ -418,7 +421,7 @@ function DocsVaultContent({
       ) : (
         <>
           <div className="relative flex min-h-0 flex-1">
-        <DocsVaultSidebar
+        {emptyFolder ? null : <DocsVaultSidebar
           sourceTreeOpen={sourceTreeOpen}
           setSourceTreeOpen={setSourceTreeOpen}
           docListCollapsed={docListCollapsed}
@@ -453,7 +456,7 @@ function DocsVaultContent({
               toolsHost={placement === 'pane' && headerTreeTools ? treeToolsHost : null}
             />
           )}
-        </DocsVaultSidebar>
+        </DocsVaultSidebar>}
 
         <main
           id="main"
@@ -505,24 +508,8 @@ function DocsVaultContent({
               highlightQuery={highlightQuery}
               resolveImage={resolveImage}
             />
-          ) : localVault.status === 'loaded' &&
-            canEditCurrent &&
-            scopedDocs.length === 0 ? (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <div className="flex min-h-full items-center justify-center px-5 pt-5 pb-5">
-                <div className="w-full max-w-3xl">
-                  <OntologyStarterCta
-                    onScaffold={handleScaffoldOntologyStarter}
-                    docCount={0}
-                    vaultPath={
-                      localVault.handle
-                        ? getTauriVaultRootPath(localVault.handle)
-                        : null
-                    }
-                  />
-                </div>
-              </div>
-            </div>
+          ) : emptyFolder ? (
+            <EmptyDocuments write={canEditCurrent ? { onCreate: handleOpenNewDocDialog, onStarter: handleScaffoldOntologyStarter } : null} />
           ) : (
             <DocsVaultEmptyState
               docCount={scopedDocs.length}

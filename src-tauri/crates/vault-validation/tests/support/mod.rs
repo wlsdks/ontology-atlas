@@ -12,7 +12,7 @@ use std::process::Command;
 use confined_files::{DiskSource, ScanRoots, VaultRoot};
 use hardened_git::{RepoPath, Repository};
 use vault_document::{DocumentCache, LoadedDocument, LoadedVault};
-use vault_validation::{EvidenceHistory, KeptHistory, MapCheck, check_map};
+use vault_validation::{EvidenceHistory, KeptHistory, MapCheck, MapCode, check_map};
 
 const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
 
@@ -167,6 +167,7 @@ impl Mapped {
                 kept: &KeptHistory::default(),
             },
             Some(&head),
+            &MapCode::default(),
         )
         .expect("checked")
     }

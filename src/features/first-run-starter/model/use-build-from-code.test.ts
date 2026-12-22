@@ -3,11 +3,20 @@ import { createElement, type ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const listings = vi.hoisted(() => ({ byPath: {} as Record<string, string[]> }));
+import type { PickedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
 
+const found = vi.hoisted(() => ({ byPath: {} as Record<string, PickedFolder> }));
+
+vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readPickedFolder: async (path: string) => {
+    if (!found.byPath[path]) throw new Error('folder-unreadable');
+    return found.byPath[path];
+  },
+}));
+const ensureChild = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
-  listTauriDirectoryNames: async (path: string) => listings.byPath[path] ?? [],
-  ensureTauriChildDirectory: vi.fn(async () => undefined),
+  ensureTauriChildDirectory: ensureChild,
 }));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => ({
@@ -27,51 +36,63 @@ const deps = { openRecord: vi.fn(async () => undefined), handoff: vi.fn() };
 /** The hook with the words of a Korean screen. */
 const koreanScreen = (children: ReactNode) => ({ locale: 'ko', messages: ko, timeZone: 'UTC', children });
 
+const CODE: PickedFolder = { map: null, isCode: true, atlasTaken: false };
+
 const renderBuild = () => renderHook(() => useBuildFromCode(deps), {
   wrapper: ({ children }: { children: ReactNode }) => createElement(IntlProvider, koreanScreen(children)),
 });
 
 beforeEach(() => {
-  listings.byPath = {};
+  found.byPath = {};
+  vi.clearAllMocks();
 });
 
-describe('offering a code folder picked to open', () => {
-  it('offers the atlas folder inside the folder as picked, even when the folder is itself named atlas', async () => {
-    const { result } = renderBuild();
-    await act(async () => {
-      await result.current.offerProject('/Users/dana/atlas', { asPicked: true });
-    });
-    expect(result.current.location?.vaultRoot).toBe('/Users/dana/atlas/atlas');
-    expect(result.current.pickedMapFolder).toBe(false);
+async function offered(path: string, folder: PickedFolder) {
+  found.byPath[path] = folder;
+  const { result } = renderBuild();
+  await act(async () => {
+    await result.current.offerProject(path);
+  });
+  const offer = { ...result.current };
+  await act(async () => {
+    await result.current.confirm();
+  });
+  return offer;
+}
+
+describe('offering a code folder', () => {
+  it('makes the map inside a project that is itself named atlas', async () => {
+    const offer = await offered('/Users/dana/atlas', CODE);
+    expect(offer.location?.vaultRoot).toBe('/Users/dana/atlas/atlas');
+    expect(offer.pickedMapFolder).toBe(false);
   });
 
-  it('refuses to create when its atlas folder already holds code, which opening would show as an empty map', async () => {
-    listings.byPath['/Users/dana/shop'] = ['package.json', 'atlas', 'src'];
-    const { result } = renderBuild();
-    await act(async () => {
-      await result.current.offerProject('/Users/dana/shop', { asPicked: true });
-    });
-    expect(result.current.atlasHoldsCode).toBe(true);
-    expect(result.current.reusesExisting).toBe(false);
-    await act(async () => {
-      await result.current.confirm();
-    });
+  it('refuses to create in an atlas folder that holds something else, which opening would show as an empty map', async () => {
+    const offer = await offered('/Users/dana/shop', { ...CODE, atlasTaken: true });
+    expect(offer.atlasTaken).toBe(true);
+    expect(offer.reusesExisting).toBe(false);
     expect(deps.openRecord).not.toHaveBeenCalled();
   });
 
   it('names the map it creates after the project, so the rail and recent folders do not all say atlas', async () => {
-    listings.byPath['/Users/dana/shop'] = ['package.json', 'src'];
-    const { result } = renderBuild();
-    await act(async () => {
-      await result.current.offerProject('/Users/dana/shop', { asPicked: true });
-    });
-    await act(async () => {
-      await result.current.confirm();
-    });
+    await offered('/Users/dana/shop', CODE);
+    expect(ensureChild).toHaveBeenCalledWith('/Users/dana/shop', 'atlas');
     expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'shop', desktopRootPath: '/Users/dana/shop/atlas' }));
   });
-});
 
+  it('goes on in the map the project keeps in docs/ontology and makes no second one', async () => {
+    const offer = await offered('/Users/dana/shop', { ...CODE, map: 'docs/ontology' });
+    expect(offer.reusesExisting).toBe(true);
+    expect(ensureChild).not.toHaveBeenCalled();
+    expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'shop', desktopRootPath: '/Users/dana/shop/docs/ontology' }));
+  });
+
+  it('reads the project around a map that was picked by itself', async () => {
+    const offer = await offered('/Users/dana/shop/docs/ontology', { ...CODE, map: '', isCode: false });
+    expect(offer.pickedMapFolder).toBe(true);
+    expect(deps.handoff).toHaveBeenCalledWith(expect.objectContaining({ projectRoot: '/Users/dana/shop', vaultRoot: '/Users/dana/shop/docs/ontology' }));
+  });
+});
 
 it('titles the system folder window in the language of the screen', async () => {
   const { result } = renderBuild();

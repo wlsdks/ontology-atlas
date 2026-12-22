@@ -6,5 +6,11 @@
   "domains": "도메인 {count, number}",
   "describes": "설명하는 개념",
   "showMore": "{count, number}개 더 보기",
-  "showFewer": "접기"
+  "showFewer": "접기",
+  "inside": {
+    "domain": "{name} 도메인 안에 있어요",
+    "capability": "{name} 기능 안에 있어요",
+    "project": "{name} 프로젝트 안에 있어요"
+  },
+  "noOthers": "다른 개념과 이은 관계는 아직 없어요"
 }

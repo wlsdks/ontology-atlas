@@ -14,10 +14,12 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 
 export type HarnessReportState =
   | { status: 'unsupported' }
-  | { status: 'no-source' }
+  /** `goneProject` had a code folder that is not on the disk any more. */
+  | { status: 'no-source'; goneProject: string | null }
   | { status: 'loading'; sourceRoot: string; progress: HarnessScanProgress | null }
-  | { status: 'ready'; sourceRoot: string; report: HarnessReport }
-  | { status: 'failed'; sourceRoot: string; code: string | null; message: string };
+  | { status: 'ready'; sourceRoot: string; projectSlug: string; report: HarnessReport }
+  /** `projectSlug` is whose connection was read, `''` when none was resolved. */
+  | { status: 'failed'; sourceRoot: string; projectSlug: string; code: string | null; message: string };
 
 interface HarnessReportSnapshot {
   handle: FileSystemDirectoryHandle;
@@ -50,6 +52,15 @@ export async function resolveSourceBinding(
   return single ? { projectSlug: single.projectSlug, rootPath } : null;
 }
 
+/** The first of these projects whose recorded code folder is not on the disk any more. */
+export async function goneSourceProject(
+  handle: FileSystemDirectoryHandle,
+  projectSlugs: readonly string[],
+): Promise<string | null> {
+  const { gone } = await createVaultFileProjectSourceStore(handle).read();
+  return projectSlugs.find((slug) => gone.some((record) => record.projectSlug === slug)) ?? null;
+}
+
 export function useHarnessReport(
   handle: FileSystemDirectoryHandle | null,
   projectSlugs: readonly string[],
@@ -70,26 +81,29 @@ export function useHarnessReport(
     };
     void (async () => {
       let sourceRoot = '';
+      let projectSlug = '';
       try {
-        const binding = await resolveSourceBinding(handle, slugKey ? slugKey.split('\0') : []);
-        sourceRoot = binding?.rootPath ?? '';
-        if (cancelled) return;
+        const slugs = slugKey ? slugKey.split('\0') : [];
+        const binding = await resolveSourceBinding(handle, slugs);
         if (!binding) {
-          commit({ status: 'no-source' });
+          commit({ status: 'no-source', goneProject: await goneSourceProject(handle, slugs) });
           return;
         }
+        ({ rootPath: sourceRoot, projectSlug } = binding);
+        if (cancelled) return;
         commit({ status: 'loading', sourceRoot, progress: null });
         const vaultRoot = getTauriVaultRootPath(handle) ?? '';
         const scan = await scanAgentFiles(vaultRoot, binding.projectSlug, (progress) => {
           if (!answered) commit({ status: 'loading', sourceRoot, progress });
         });
         answered = true;
-        commit({ status: 'ready', sourceRoot, report: harnessReportOf(scan) });
+        commit({ status: 'ready', sourceRoot, projectSlug, report: harnessReportOf(scan) });
       } catch (error) {
         answered = true;
         commit({
           status: 'failed',
           sourceRoot,
+          projectSlug,
           code: failureCodeOf(error),
           message: failureDetailOf(error) ?? String(error),
         });

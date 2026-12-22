@@ -5,7 +5,7 @@ import type { RoundPassEntry } from '@/entities/library-round';
 import { chooseRecheckCandidates, leftBefore, recheckBasis, type RecheckCandidate } from './recheck-selection';
 
 function candidate(slug: string, docChangedAt: string, moved: string[] = [`src/${slug}.ts`]): RecheckCandidate {
-  return { slug, path: `${slug}.md`, docCommit: `c-${slug}`, docChangedAt, moved, basis: recheckBasis(`c-${slug}`, moved.map((path) => ({ path, commit: 'x' }))) };
+  return { slug, path: `${slug}.md`, source: null, comparedFrom: `c-${slug}`, docChangedAt, moved, basis: recheckBasis(`c-${slug}`, moved.map((path) => ({ path, commit: 'x' }))) };
 }
 
 function run(roundId: string, concepts: { slug: string; outcome: 'accurate' | 'outdated' | 'left'; basis?: string }[], undoOf?: string): RoundPassEntry {
@@ -26,7 +26,7 @@ describe('which concepts a recheck takes', () => {
         candidate('capabilities/code-edited', '2026-02-01T00:00:00Z', ['src/wip.ts']),
         candidate('capabilities/raised', '2026-01-02T00:00:00Z'),
       ],
-      uncommitted: new Set(['elements/edited.md', 'src/wip.ts']),
+      isUncommitted: ({ path, moved }) => path === 'elements/edited.md' || moved.includes('src/wip.ts'),
       raised: new Set(['capabilities/raised']),
       left: new Map(),
     });
@@ -37,9 +37,9 @@ describe('which concepts a recheck takes', () => {
   it('does not send again a concept left undecided until its document or files change', () => {
     const same = candidate('capabilities/pay', '2026-01-01T00:00:00Z');
     const left = leftBefore([run('r1', [{ slug: 'capabilities/pay', outcome: 'left', basis: same.basis }])], 'r1');
-    expect(chooseRecheckCandidates({ candidates: [same], uncommitted: new Set(), raised: new Set(), left }).ordered).toEqual([]);
+    expect(chooseRecheckCandidates({ candidates: [same], isUncommitted: () => false, raised: new Set(), left }).ordered).toEqual([]);
     const moved = { ...same, basis: recheckBasis('c-pay', [{ path: 'src/capabilities/pay.ts', commit: 'y' }]) };
-    expect(chooseRecheckCandidates({ candidates: [moved], uncommitted: new Set(), raised: new Set(), left }).ordered).toEqual([moved]);
+    expect(chooseRecheckCandidates({ candidates: [moved], isUncommitted: () => false, raised: new Set(), left }).ordered).toEqual([moved]);
   });
 
   it('reads only this schedule\'s runs, and a later answer replaces an earlier "left"', () => {

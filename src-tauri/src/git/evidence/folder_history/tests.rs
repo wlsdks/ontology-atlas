@@ -9,10 +9,25 @@ fn strings(paths: &[&str]) -> Vec<String> {
     paths.iter().map(ToString::to_string).collect()
 }
 
+/// The repository the folder is in; what it is called does not matter to a read.
+pub(super) fn around() -> CodeSource {
+    CodeSource {
+        root: String::new(),
+        connected: false,
+        reached: true,
+        cited: false,
+    }
+}
+
 fn read(kept: &KeptDates, root: &Path, documents: &[&str], cited: &[&str]) -> FolderHistory {
-    folder_history(kept, root, &strings(documents), &strings(cited))
-        .unwrap()
-        .expect("history stood still")
+    folder_history(
+        kept,
+        root,
+        &strings(documents),
+        vec![(around(), strings(cited))],
+    )
+    .unwrap()
+    .expect("history stood still")
 }
 
 /// A vault in `docs/` with a committed note, and the code it cites.
@@ -40,13 +55,13 @@ fn one_read_dates_notes_under_the_folder_and_code_under_the_repository() {
     );
     let facts = &history.facts;
     assert_eq!(
-        facts.cited["src/pay.ts"].last_commit.as_deref(),
+        facts.code[0].cited["src/pay.ts"].last_commit.as_deref(),
         Some(scratch.git(&["rev-parse", "HEAD"]).as_str())
     );
     assert!(facts.documents["pay.md"].exists);
     assert_eq!(facts.documents["new.md"].last_changed_at, None);
-    assert!(!facts.cited["src/gone.ts"].exists);
-    assert!(facts.cited["src"].is_dir);
+    assert!(!facts.code[0].cited["src/gone.ts"].exists);
+    assert!(facts.code[0].cited["src"].is_dir);
     let uncommitted = facts.uncommitted.as_ref().unwrap();
     assert_eq!(
         *uncommitted,
@@ -68,7 +83,7 @@ fn a_second_read_walks_only_for_paths_not_dated_under_the_same_history() {
             &kept,
             &vault,
             &strings(documents),
-            &strings(&["src/pay.ts"]),
+            (around(), &strings(&["src/pay.ts"])),
             &walk,
         )
         .unwrap()
@@ -93,7 +108,7 @@ fn history_that_moves_under_every_walk_gives_no_answer() {
         &KeptDates::default(),
         &vault,
         &strings(&["pay.md"]),
-        &[],
+        (around(), &[]),
         &walk,
     );
     assert!(read.unwrap().is_none());
@@ -103,7 +118,15 @@ fn history_that_moves_under_every_walk_gives_no_answer() {
 fn a_folder_in_no_repository_is_an_error_and_one_with_no_commit_dates_nothing() {
     let loose = crate::test_folder::TestFolder::new("folder-history-loose");
     let kept = KeptDates::default();
-    assert!(folder_history(&kept, &loose, &strings(&["a.md"]), &[]).is_err());
+    assert!(
+        folder_history(
+            &kept,
+            &loose,
+            &strings(&["a.md"]),
+            vec![(around(), Vec::new())]
+        )
+        .is_err()
+    );
 
     let empty = crate::test_folder::TestFolder::new("folder-history-empty");
     let init = std::process::Command::new("git")
@@ -159,9 +182,9 @@ fn only_a_moved_file_that_differs_in_comments_imports_or_layout_is_unchanged() {
     let pair = (then, "src/pay.ts".to_string());
     let kept = KeptDates::default();
     let judge = || {
-        read(&kept, &vault, &["pay.md"], &["src/pay.ts"])
-            .unchanged(&kept, vec![pair.clone()])
-            .contains(&pair)
+        read(&kept, &vault, &["pay.md"], &["src/pay.ts"]).unchanged(&kept, vec![vec![pair.clone()]])
+            [0]
+        .contains(&pair)
     };
     scratch.commit("src/pay.ts", "// The price.\nexport const pay = 1;\n");
     assert!(judge());
@@ -176,5 +199,5 @@ fn only_a_moved_file_that_differs_in_comments_imports_or_layout_is_unchanged() {
     assert!(judge());
     let gone = (pair.0.clone(), "src/gone.ts".to_string());
     let history = read(&kept, &vault, &["pay.md"], &[]);
-    assert!(history.unchanged(&kept, vec![gone]).is_empty());
+    assert!(history.unchanged(&kept, vec![vec![gone]])[0].is_empty());
 }

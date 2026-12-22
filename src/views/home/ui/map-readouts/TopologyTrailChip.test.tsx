@@ -1,11 +1,11 @@
+import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { TopologyTrailChip, type TopologyTrailChipLabels } from "./TopologyTrailChip";
+import { TopologyTrailChip, type TopologyTrailChipLabels, type TopologyTrailChipProps, type TrailOpener } from "./TopologyTrailChip";
 import type { FootprintTrailEntry, TrailStepCaption } from "../../lib/trail/footprint-trail";
 
 const LABELS: TopologyTrailChipLabels = {
   heading: "걸어온 길",
-  triggerAriaLabel: "걸어온 길 열기",
   currentLabel: "지금 여기",
   justNowLabel: "방금 전",
   stepsAgoLabel: (count) => `${count}걸음 전`,
@@ -15,7 +15,6 @@ const LABELS: TopologyTrailChipLabels = {
   copyCopiedAriaLabel: "복사했어요",
   clearLabel: "지우기",
   clearConfirmLabel: "한 번 더 누르면 지워요",
-  clearAriaLabel: "걸어온 길 지우기",
   stepUnrelatedLabel: "직접 연결 없음",
 };
 
@@ -32,9 +31,24 @@ const STEP_CAPTIONS: (TrailStepCaption | null)[] = [
   { relationLabel: "의존", reason: null },
 ];
 
-function renderChip(overrides: Partial<React.ComponentProps<typeof TopologyTrailChip>> = {}) {
+type ChipProps = Omit<TopologyTrailChipProps, "opener" | "onOpenerChange" | "viewSegmentRef">;
+
+/** The toolbar's part in it: which control opened the list, and the View segment beside the chip. */
+function Toolbar(props: ChipProps) {
+  const [opener, setOpener] = useState<TrailOpener | null>(null);
+  const viewRef = useRef<HTMLButtonElement | null>(null);
+  return (
+    <div data-popover-boundary="free-map">
+      <button ref={viewRef} type="button" onClick={() => setOpener("view")}>보기</button>
+      <TopologyTrailChip {...props} opener={opener} onOpenerChange={setOpener} viewSegmentRef={viewRef} />
+    </div>
+  );
+}
+
+function renderChip(overrides: Partial<ChipProps> = {}) {
   const props = {
     label: "걸어온 길 · 3",
+    hint: "연 순서대로",
     entries: ENTRIES,
     stepCaptions: STEP_CAPTIONS,
     currentId: "element:y",
@@ -45,13 +59,8 @@ function renderChip(overrides: Partial<React.ComponentProps<typeof TopologyTrail
     onClear: vi.fn(),
     ...overrides,
   };
-  const view = render(<TopologyTrailChip {...props} />);
-  return {
-    ...props,
-    unmount: view.unmount,
-    rerenderWith: (next: Partial<React.ComponentProps<typeof TopologyTrailChip>>) =>
-      view.rerender(<TopologyTrailChip {...props} {...next} />),
-  };
+  const view = render(<Toolbar {...props} />);
+  return { ...props, unmount: view.unmount };
 }
 
 describe("TopologyTrailChip walked-trail chip", () => {
@@ -67,6 +76,16 @@ describe("TopologyTrailChip walked-trail chip", () => {
     expect(footer).toHaveTextContent("한 번 더 누르면 지워요");
     fireEvent.click(footer);
     expect(props.onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens from the View menu too, and Escape gives focus back to where it was opened", () => {
+    renderChip();
+    const view = screen.getByRole("button", { name: "보기" });
+    fireEvent.click(view);
+    expect(screen.getAllByTestId("topology-trail-row")).toHaveLength(3);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByTestId("topology-trail-chip-trigger")).toHaveAttribute("aria-expanded", "false");
+    expect(view).toHaveFocus();
   });
 
   describe("walked-trail lens: an open popover is the lens", () => {

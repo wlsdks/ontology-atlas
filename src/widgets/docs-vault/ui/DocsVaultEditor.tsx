@@ -82,6 +82,10 @@ export function DocsVaultEditor({
    * reaches `data-failure-detail`.
    */
   const [error, setError] = useState<FailureCopy | null>(null);
+  // The file changed under the edit: the person picks between its new text and theirs.
+  const [conflict, setConflict] = useState(false);
+  /** Their text, held while the file's new text is shown in its place. */
+  const [heldMine, setHeldMine] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
@@ -292,17 +296,20 @@ export function DocsVaultEditor({
     placeCaret(edit.selectionStart, edit.selectionEnd);
   }, [content, t, placeCaret]);
 
-  const doSave = useCallback(async () => {
-    const madeFrom = baseTextRef.current;
-    if (saving || content === null || madeFrom === undefined || !dirty) return;
-    if (legacyDraftConflict) {
-      setError({ sentence: t('saveConflict'), detail: null });
+  const doSave = useCallback(async (overwrite = false) => {
+    if (saving || content === null || baseTextRef.current === undefined || !dirty) return;
+    if (legacyDraftConflict && !overwrite) {
+      setConflict(true);
       return;
     }
     setSaving(true);
     setError(null);
     try {
+      // Saving over the file's change is asked for by name, and still refused if it changes once more.
+      const madeFrom = overwrite ? await getDocContent(doc.slug) : baseTextRef.current;
       await onSave(doc.slug, content, madeFrom);
+      setConflict(false);
+      setHeldMine(null);
       baseTextRef.current = content;
       setSavedContent(content);
       clearEditorDraft(vaultScope, doc.slug);
@@ -319,7 +326,8 @@ export function DocsVaultEditor({
       // A rejected save (e.g. VaultConflictError) must not mark the buffer clean, so the poll guard
       // keeps the edits; show a localized message for conflicts.
       const messageKey = saveFailureMessageKey(caughtError);
-      setError(
+      setConflict(messageKey === 'saveConflict');
+      if (messageKey !== 'saveConflict') setError(
         messageKey
           ? { sentence: t(messageKey), detail: null }
           : failureSentence(caughtError, t('saveFailed')),
@@ -327,7 +335,28 @@ export function DocsVaultEditor({
     } finally {
       setSaving(false);
     }
-  }, [content, dirty, doc.slug, failureSentence, legacyDraftConflict, onSave, saving, t, vaultScope]);
+  }, [content, dirty, doc.slug, failureSentence, getDocContent, legacyDraftConflict, onSave, saving, t, vaultScope]);
+
+  const showFileText = useCallback(async () => {
+    const mine = content;
+    try {
+      const text = await getDocContent(doc.slug);
+      setHeldMine(mine);
+      setContent(text);
+      setSavedContent(text);
+      baseTextRef.current = text;
+      setLegacyDraftConflict(false);
+      setConflict(false);
+      setError(null);
+    } catch (caughtError) {
+      setError(failureSentence(caughtError, t('loadFailed')));
+    }
+  }, [content, doc.slug, failureSentence, getDocContent, t]);
+  // Made from the text on screen until now, so it saves over that and nothing newer.
+  const backToMine = () => {
+    setContent(heldMine);
+    setHeldMine(null);
+  };
 
   const requestClose = useCallback(() => {
     if (saving) return;
@@ -363,7 +392,8 @@ export function DocsVaultEditor({
         baseTextRef.current = opened.loadedText;
         setDebounced(opened.content);
         setLegacyDraftConflict(opened.legacyDraftConflict);
-        setError(opened.diskChangedSinceDraft ? { sentence: t('saveConflict'), detail: null } : null);
+        setError(null);
+        setConflict(opened.diskChangedSinceDraft);
         setSavedFlash(false);
         setDraftSavedAt(opened.draftSavedAt);
         setAutocomplete(null);
@@ -537,6 +567,22 @@ export function DocsVaultEditor({
           data-failure-detail={error.detail ?? undefined}
         >
           {error.sentence}
+        </div>
+      ) : null}
+      {conflict || heldMine !== null ? (
+        <div
+          data-testid="editor-conflict"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 break-keep border-b border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] px-4 py-1.5 text-label leading-label text-[color:var(--color-text-secondary)]"
+        >
+          <p role="status">{t(conflict ? 'saveConflict' : 'conflictFileShown')}</p>
+          {conflict ? (
+            <>
+              <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => void showFileText()}>{t('conflictTakeFile')}</Button>
+              <Button type="button" size="sm" variant="ghost" disabled={saving || !dirty} onClick={() => void doSave(true)}>{t('conflictKeepMine')}</Button>
+            </>
+          ) : (
+            <Button type="button" size="sm" variant="outline" onClick={backToMine}>{t('conflictBackToMine')}</Button>
+          )}
         </div>
       ) : null}
       <EditorToolbar

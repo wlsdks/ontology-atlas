@@ -1,5 +1,9 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 
+import { installMapCheckBridge, NIGHTLY } from "../automations-map-check-fixture";
+import { navigateInApp } from "../navigate-in-app";
+import { openFolderFromFirstRun } from "../open-folder";
+import { clippedText, setTextSize, SMALLEST_WINDOW } from "../page-fit";
 import { installDesktopBridge, openOntologyAutomations } from "../rounds-desktop-bridge";
 import { waitForAnimationsDone, waitForPageSettled } from "../settle";
 
@@ -160,3 +164,18 @@ test.describe("the automation rows", () => {
     await expect(confirm).toHaveCount(0);
     await expect(menu).toBeFocused();
   });});
+
+for (const locale of ["en", "ko"]) {
+  test(`a schedule's row reads whole in the smallest window with larger text, in ${locale}`, async ({ page }) => {
+    await page.setViewportSize(SMALLEST_WINDOW);
+    await setTextSize(page, "larger");
+    await installMapCheckBridge(page, { schedules: [NIGHTLY] });
+    await openFolderFromFirstRun(page, locale);
+    await navigateInApp(page, `/${locale}/automations/`);
+    const cadence = page.locator('[role="gridcell"][data-automation-col="cadence"]');
+    await expect(cadence).toBeVisible({ timeout: 30_000 });
+    const words = (await cadence.locator("span").allTextContents()).filter(Boolean);
+    expect(words.length, "the cadence says when and what holds it").toBe(2);
+    expect((await clippedText(page)).filter((line) => words.some((word) => line.endsWith(word)))).toEqual([]);
+  });
+}

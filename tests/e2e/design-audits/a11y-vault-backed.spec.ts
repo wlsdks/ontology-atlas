@@ -175,7 +175,7 @@ const STATES: readonly VaultState[] = [
     async verify(page) {
       const card = page.getByTestId("project-selector-card").first();
       await expect(card.locator("h2 a"), "the project name link is missing").toBeVisible();
-      await expect(card.getByRole("link", { name: /상세로 가기$/ }), "the detail entry link is missing").toBeVisible();
+      await expect(card.getByRole("link", { name: /상세 보기$/ }), "the detail entry link is missing").toBeVisible();
       await expect(card.getByRole("link", { name: "지도에서 보기" }), "the map entry link is missing").toBeVisible();
       await expect(page.getByTestId("project-selector-new-cta"), "the new project action is missing").toBeVisible();
     },

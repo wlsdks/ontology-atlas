@@ -6,6 +6,7 @@ use std::convert::Infallible;
 
 use folder_answers::listed_folder::{ListedFolder, read_listed_folder};
 use folder_answers::note_texts::{NoteText, note_text};
+use folder_answers::picked_folder::{PickedFolder, read_picked_folder};
 use open_folder::{SentFile, SentFolder};
 use vault_document::{
     DocumentAnswers, ForYouRows, RecordedUnknowns, document_answers_in, for_you_rows_in,
@@ -65,4 +66,9 @@ pub(super) fn round_texts(
 pub(super) fn listed_folder(files: &[SentFile]) -> Result<ListedFolder, String> {
     let folder = SentFolder::new(files).map_err(|error| error.to_string())?;
     read_listed_folder(folder.root().clone()).map_err(str::to_string)
+}
+
+pub(super) fn picked_folder(files: &[SentFile]) -> Result<PickedFolder, String> {
+    let folder = SentFolder::new(files).map_err(|error| error.to_string())?;
+    Ok(read_picked_folder(folder.root()))
 }

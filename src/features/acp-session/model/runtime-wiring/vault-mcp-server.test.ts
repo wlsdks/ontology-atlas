@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { noteCodeFolder } from '@/shared/lib/vault-folder/project-vault-dir';
+
 import {
   hasVaultMcpServer,
   VAULT_MCP_SERVER_NAME,
@@ -114,6 +116,11 @@ describe('repository root: when the map is inside the project, the code is one l
   it('passes nothing, as before, for a shape we did not create', () => {
     expect(rootOf(vaultMcpServers(launch, '/Users/dana/notes'))).toBeNull();
     expect(rootOf(vaultMcpServers(launch, '/Users/dana/Documents/my-ontology'))).toBeNull();
+  });
+
+  it('passes nothing for a repository that is itself called atlas, whose folder above is not its code', () => {
+    noteCodeFolder('/Users/dana/dev/atlas/');
+    expect(rootOf(vaultMcpServers(launch, '/Users/dana/dev/atlas'))).toBeNull();
   });
 
   it('an atlas at the filesystem root has no project', () => {

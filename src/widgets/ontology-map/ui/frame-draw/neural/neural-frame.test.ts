@@ -4,7 +4,7 @@ import { holdNeuralGraph } from "../../../model/dome-view/neural/neural-graph";
 import type { DomeNodeFrame } from "../../../model/dome-view/runtime";
 import type { NeuralTokens } from "../../../tokens/read-neural-tokens";
 import type { TopologyWorld, WorldEdge, WorldNode } from "../../world/topology-world";
-import { isNeuralSignalTravelling } from "./neural-spread";
+import { isNeuralSignalTravelling, lastNeuralLit } from "./neural-spread";
 import { lastDrawnNodeCount, lastLitStateCounts } from "../frame-state";
 import { buildNeuralFrame, type NeuralFrameInputs } from "./neural-frame";
 
@@ -108,6 +108,31 @@ describe("buildNeuralFrame", () => {
     const lit = ids(input).filter((_, i) => f.cellLit[i] === 1);
     expect(lit.sort()).toEqual(["a", "b", "c"]);
     expect([...f.cellHop.subarray(0, f.cellCount)].every((hop) => hop === -1)).toBe(true);
+  });
+
+  it("counts and draws the domains a chosen domain needs and serves, two lines where both hold", () => {
+    const nodes = [
+      node("d1", "domain", null, -200, 0), node("d2", "domain", null, 200, 0), node("d3", "domain", null, 0, 200),
+      node("a", "capability", "d1", -200, -40), node("b", "capability", "d2", 200, -40), node("c", "capability", "d3", 0, 240),
+    ];
+    const edges = [dependency("a", "b", nodes), dependency("b", "a", nodes), dependency("c", "a", nodes)];
+    holdNeuralGraph(edges, {
+      clusterOf: new Map([["d1", "d1"], ["a", "d1"], ["d2", "d2"], ["b", "d2"], ["d3", "d3"], ["c", "d3"]]),
+      dependencyCount: new Map(), domainIds: ["d1", "d2", "d3"],
+    });
+    const frames = nodes.map(() => ({ dx: 0, dy: 0, s: 1, a: 1, u: 0.5 }));
+    const input = fixture({
+      world: { nodes, edges, nodeById: new Map(nodes.map((n) => [n.id, n])) } as unknown as TopologyWorld,
+      domeFrame: new Map(nodes.map((n, i) => [n.id, frames[i]])), nodeFrameAt: (i: number) => frames[i],
+      colorFocusedNodeId: "d1", focusedNodeId: "d1", focusRampById: new Map([["d1", 1]]),
+    });
+    const f = buildNeuralFrame(input, CAMERA);
+    const lit = lastNeuralLit();
+    expect(lit.needs).toEqual(["d2"]);
+    expect(lit.usedBy).toEqual(["d2", "d3"]);
+    expect(lit.axons.map((axon) => `${axon.sourceId}>${axon.targetId}`).sort()).toEqual(["d1>d2", "d2>d1", "d3>d1"]);
+    const pair = [...f.litAxon.subarray(0, f.litCount)].filter((e) => Math.abs(f.axonAX[e] - f.axonBX[e]) > 300);
+    expect(Math.hypot(f.axonCX[pair[0]] - f.axonCX[pair[1]], f.axonCY[pair[0]] - f.axonCY[pair[1]])).toBeGreaterThan(20);
   });
 
   it("flags a cell whose evidence is stale", () => {

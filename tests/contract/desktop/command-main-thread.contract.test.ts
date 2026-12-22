@@ -142,6 +142,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'vault/recorded_unknowns.rs', fn: 'recorded_unknowns_in_texts', because: 'reads note texts of any size' },
   { file: 'library/round_texts.rs', fn: 'read_round_texts', because: 'reads page texts of any size' },
   { file: 'open_vault/listed_folder.rs', fn: 'read_listed_folder', because: 'walks and reads a whole folder' },
+  { file: 'open_vault/picked_folder.rs', fn: 'read_picked_folder', because: 'reads the notes a folder may keep its map in' },
   { file: 'vault/edit.rs', fn: 'vault_edit_check_text', because: 'reads every note for a claimed uid' },
   { file: 'vault/edit.rs', fn: 'vault_edit_moved_text', because: 'edits a note of any size' },
   { file: 'vault/edit.rs', fn: 'vault_edit_text', because: 'edits a held text while a save may be running' },
@@ -203,6 +204,8 @@ const MUST_STAY_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string 
 /** Sync commands that only read memory or hand off a signal, so they never wait on the main thread. */
 const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string }[] = [
   { file: 'app_shell/deep_link.rs', fn: 'take_install_link', because: 'hands over an address held in memory' },
+  { file: 'app_shell/quit.rs', fn: 'quit_words_held', because: 'keeps one flag in memory' },
+  { file: 'app_shell/quit.rs', fn: 'quit_question_answered', because: 'keeps the answer in memory, or asks the event loop to end' },
   { file: 'acp/runtime.rs', fn: 'acp_install_progress', because: 'reads the last install event kept in memory' },
   { file: 'acp/session.rs', fn: 'acp_fix_agent_start', because: 'reads the fix start kept with the session in memory' },
   { file: 'acp/runtime.rs', fn: 'acp_node_plan', because: 'formats the pinned Node download address' },

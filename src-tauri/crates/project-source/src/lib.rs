@@ -33,13 +33,13 @@ pub use pinned_citation::pinned_citation_verifier;
 pub use probe_error::ProbeError;
 pub use project_graph_hash::project_graph_hash;
 pub use screen_source::{
-    DeclaredSource, ProjectSourceActionId, ProjectSourceBinding, ProjectSourceBindings,
-    ProjectSourceCurrentness, ProjectSourceFailure, ProjectSourceGap, ProjectSourceGapId,
-    ProjectSourceMeasurement, ProjectSourceNextAction, ProjectSourceReadStatus,
+    DeclaredSource, GoneProjectSource, ProjectSourceActionId, ProjectSourceBinding,
+    ProjectSourceBindings, ProjectSourceCurrentness, ProjectSourceFailure, ProjectSourceGap,
+    ProjectSourceGapId, ProjectSourceMeasurement, ProjectSourceNextAction, ProjectSourceReadStatus,
     ProjectSourceReading, ProjectSourceRepair, ProjectSourceScope, ProjectSourceStatus,
     ProjectSourceView, ProposalConfidence, ProposalSupport, ProposedProjectSource, ScopeDocument,
-    declared_source, measure_project_source, propose_project_source, read_project_source,
-    read_project_source_bindings,
+    SourceFolderStanding, declared_source, measure_project_source, propose_project_source,
+    read_project_source, read_project_source_bindings,
 };
 pub use source_bindings::{
     BindingWriteFailure, BindingsRead, NewBinding, Removal, SOURCE_STATE_RELATIVE_PATH,

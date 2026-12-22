@@ -7,7 +7,6 @@ import {
   formatNodeHandoffText,
   reasonsByRelation,
   shownReachRows,
-  slugDisplaySegment,
 } from "./map-datasheet";
 
 const conn = (
@@ -312,20 +311,6 @@ describe("buildEvidenceDocumentRows: evidence group promotion", () => {
     expect(buildEvidenceDocumentRows(["", "  ", "capabilities/x"])).toEqual([
       { id: "capabilities/x", title: "x", path: "capabilities/" },
     ]);
-  });
-});
-
-describe("slugDisplaySegment: sticky footer slug in plain language", () => {
-  it("returns the last path segment of a folder-shaped slug", () => {
-    expect(slugDisplaySegment("ontology/capabilities/mcp-server")).toBe("mcp-server");
-  });
-
-  it("returns the slug unchanged when it has no folder segment", () => {
-    expect(slugDisplaySegment("standalone-doc")).toBe("standalone-doc");
-  });
-
-  it("returns an empty string for a trailing-slash slug (defensive, no crash)", () => {
-    expect(slugDisplaySegment("domains/")).toBe("");
   });
 });
 

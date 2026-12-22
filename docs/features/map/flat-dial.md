@@ -30,8 +30,8 @@ itself is pointed at or selected, because place and name already say what it
 contains. Domain names are large, bold and horizontal,
 with a quieter caption naming the domain's reach in partner domains, "Depends on
 1 · Used by 3" (a zero side left out, figures aligned as table columns), or "No
-dependency with another domain" when it has none either way; a stale count
-follows it. The INDEX and the detail panel keep the membership counts. Capability names are one weight lighter, in the secondary ink.
+dependency with another domain" when it has none either way; how many of its
+members are to review, capabilities and elements, follows it, the count Neural's title gives. The INDEX and the detail panel keep the membership counts. Capability names are one weight lighter, in the secondary ink.
 Concepts outside every domain sit together under one caption with their count.
 
 The layout is deterministic: the domain order and positions come from
@@ -61,7 +61,7 @@ as the zoom opens. Concepts outside every domain shrink the same way, and an
 element dot never takes more of the pitch to its neighbour than leaves them apart. When the
 free map is too small for every title block, or the name rows alone would show
 the picture clearly larger, the layout is fitted to the name rows and the
-captions rest: a resting caption draws only a stale count, and a pointed-at or
+captions rest: a resting caption draws only what is to review, and a pointed-at or
 selected domain shows its whole caption; the resting lines, the scope line and
 the key still state the connections. A rebuild that keeps remembered
 positions keeps that choice. The hub reserves the circle
@@ -126,11 +126,17 @@ the far ends of its lines and the lit capabilities, then lit element names. A
 forced name keeps off every domain title when any placement can, and under a
 lit picture, unless it is the selection or the agent's focus, keeps to the sides
 clear of title blocks when any is and is left out when each of those would
-print within one name pad of another concept's name; the detail panel still lists it. A lit
+print within one name pad of another concept's name, unless it ends one of a
+selection's lines. That end is always named wherever the free map shows it, for a
+selection with at most 40 ends: with
+no clear place beside its mark it takes the nearest clear one two to eight rows
+off it, tied to the mark by a leader, neither of them near the selection's ring;
+and an element's dot that its capability's disc covers comes out over the disc
+while it ends such a line. A lit
 element name also keeps the selected title gap
 from every domain title, prefers a side clear of every disc, never sits on the
 selection's ring, and one with no side clear of names and the ring is left out
-rather than overprinted. Under a lit picture a lit name tries its
+rather than overprinted, unless it ends one of the selection's lines. Under a lit picture a lit name tries its
 sides in a fixed order (right, left, below, above) and takes the first that no
 lit line crosses and no other name or disc occupies. A selection's far end has
 four more sides after those, one row above or below its mark to the right or
@@ -152,7 +158,9 @@ realms still draw domain branches.
 ## Scope readout
 
 Above the map's bottom edge a key row draws a small sample beside each mark
-on screen: the capability disc, the resting domain lines, and under a
+on screen: every kind of concept (the project and a domain share the largest
+ring, then the capability's ring and the component's dot, since Flat draws all
+round and tells them apart by size), the resting domain lines, and under a
 selection only the line kinds that selection draws.
 
 The bottom corner has one passive scope line, without a generic legend or click invitation.
@@ -176,8 +184,7 @@ A line between two domains counts the `depends_on` relations (a concept's `depen
 At rest the `--map-graph-rest-budget` (8) directed domain pairs with the most
 relations draw, ties in key order, so no pair left out has more relations than
 one drawn. Each is the taper a pointed domain draws toward a domain it needs:
-wide at the domain that depends, leaving just outside its member star and
-fading in, pointed at the disc of the domain it depends on, widening with the
+wide at the disc of the domain that depends, pointed at the disc of the domain it depends on, widening with the
 count on the `--map-graph-line-taper-*` widths. They paint in the neutral ink
 `--map-graph-name` at `--map-graph-rest-line-alpha`, which clears 3:1 on the
 canvas, so the resting map stays achromatic. A folder with no dependency between
@@ -283,12 +290,12 @@ two inks, so a pair that depends both ways draws two tapers bowed apart. A
 domain taper stands for every `depends_on` relation between the two domains in
 that direction and widens with their count, from `--map-graph-line-taper-px` by
 `--map-graph-line-taper-gain-px` per relation to `--map-graph-line-taper-max-px`,
-the same screen width at every zoom. It leaves or lands just outside the
-domain's own member star (a trim capped at 0.8 of the distance to the curve's
-control point, so a large star beside a near partner can still hold the start),
-fading in
-from transparent over `--map-graph-line-fade-px` behind a round cap so it
-emerges from the cluster's light, and reaches the partner's disc. A partner the camera cannot pan into view keeps its taper,
+the same screen width at every zoom. It runs from one domain's disc to the
+other's, through its own member star, and ends nowhere else. It passes beside
+the project's name and disc: where the usual bow would run through them it
+bends just enough to clear them, on the side it already ran
+(`flat-graph/line-bow.ts`), and every other name is cut out of the lines it
+meets. A partner the camera cannot pan into view keeps its taper,
 which runs off the edge toward it. The key names the two kinds as domains it
 needs and domains that need it.
 
@@ -391,8 +398,8 @@ not leave the overview at its old size, and a selection a deep link arrived on
 returns to the overview. Opening or closing the dock or the INDEX while a
 concept is selected runs no overview fit: the selection keeps its camera, and a
 move already in flight keeps its motion and only changes its destination. An
-arrow-key walk recentres as it goes, which is the reader travelling: letting go
-after it stays where the walk arrived.
+arrow-key walk recentres as it goes and is one chain too: letting go after it
+returns to the view before the first key.
 
 ## Zoom
 

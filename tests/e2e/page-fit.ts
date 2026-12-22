@@ -1,4 +1,6 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+
+import { TEXT_SIZE_ROOT_PERCENT, type TextSize } from "../../src/shared/lib/preferences/text-size";
 
 /**
  * What the width and language sweeps read of a screen at rest: text cut by its own box, a page wider
@@ -129,4 +131,35 @@ export async function mediaBandFloors(page: Page, floor: number): Promise<number
     }
     return [from, ...[...starts].filter((width) => width > from)].sort((x, y) => x - y);
   }, floor);
+}
+
+/** The smallest window the app allows (`src-tauri/tauri.conf.json`), and the text sizes Settings offers. */
+export const SMALLEST_WINDOW = { width: 1040, height: 720 } as const;
+export const TEXT_SIZES = Object.keys(TEXT_SIZE_ROOT_PERCENT) as TextSize[];
+
+/** Chooses Settings' text size before the page's first load, as a person who set it earlier has it. */
+export async function setTextSize(page: Page, size: TextSize): Promise<void> {
+  await page.addInitScript((value) => window.localStorage.setItem("atlas.appearance.text-size", value), size);
+}
+
+/**
+ * The words of up to 24 characters that a line break splits inside `root`: a column narrower than its
+ * words. Longer runs (a path, a hash) may break. Hidden text is not read.
+ */
+export async function wordsBrokenInside(root: Locator): Promise<string[]> {
+  return root.evaluate((element) => {
+    const broken: string[] = [];
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const box = node.parentElement!;
+      if (box.clientWidth === 1 || box.closest('[aria-hidden="true"]') || getComputedStyle(box).visibility === "hidden") continue;
+      for (const word of (node.textContent ?? "").matchAll(/(?<=\s|^)\S{2,24}(?=\s|$)/g)) {
+        const range = document.createRange();
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        if (new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) broken.push(word[0]);
+      }
+    }
+    return broken;
+  });
 }

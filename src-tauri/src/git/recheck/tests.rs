@@ -413,10 +413,12 @@ fn a_secret_named_path_is_never_read_and_a_long_diff_is_cut() {
             RecheckDiffRequest {
                 commit: from.clone(),
                 path: ".env.production".into(),
+                source: None,
             },
             RecheckDiffRequest {
                 commit: from,
                 path: "pay.ts".into(),
+                source: None,
             },
         ],
         10,
@@ -476,6 +478,48 @@ fn a_mark_stands_only_while_it_names_a_commit_here_and_the_document_is_unchanged
     assert!(tree_named.is_empty(), "a tree is not a commit");
 }
 
+/// The map is in one repository and its code in another: the diff, the uncommitted files and the
+/// change behind a concept are read where the code is, and only for a folder the record names.
+#[test]
+fn a_connected_code_folder_answers_for_its_own_files() {
+    let (scratch, vault) = vault_in_repository("recheck-connected");
+    let code = Scratch::new("recheck-connected-code");
+    code.commit("pay.ts", "pay(1);\n");
+    let from = code.git(&["rev-parse", "HEAD"]);
+    code.commit("pay.ts", "pay(2);\n");
+    let moved = code.git(&["rev-parse", "HEAD"]);
+    let root = crate::verbatim::canonicalize(&code.work).unwrap();
+    let root = root.to_string_lossy().into_owned();
+    let ask = |source: &str| {
+        let request = RecheckDiffRequest {
+            commit: from.clone(),
+            path: "pay.ts".into(),
+            source: Some(source.to_string()),
+        };
+        git_recheck_diffs(vault.clone(), vec![request], 10).unwrap()[0]
+            .diff
+            .clone()
+    };
+    assert_eq!(ask(&root), None, "nothing connects the folder yet");
+
+    crate::git::test_support::connect(Path::new(&vault), &[("shop", Path::new(&root))]);
+    assert!(ask(&root).is_some_and(|diff| diff.contains("+pay(2);")));
+    let around = scratch.work.to_string_lossy();
+    assert_eq!(ask(&around), None, "a folder the record does not name");
+
+    fs::write(code.work.join("pay.ts"), "pay(3);\n").unwrap();
+    let uncommitted = |source: &str| {
+        let source = Some(source.to_string());
+        git_uncommitted_paths(vault.clone(), Vec::new(), vec!["pay.ts".into()], source).unwrap()
+    };
+    assert_eq!(uncommitted(&root).changed, ["pay.ts"]);
+    assert_eq!(uncommitted("/none").unchecked, ["pay.ts"]);
+
+    let causes = causes::git_recheck_causes(vault, vec![moved.clone()]).unwrap();
+    let causes = serde_json::to_value(causes).unwrap();
+    assert_eq!(causes[0]["commit"], *moved);
+}
+
 #[test]
 fn uncommitted_documents_and_cited_files_are_named_as_asked() {
     let (scratch, vault) = vault_in_repository("recheck-uncommitted");
@@ -492,6 +536,7 @@ fn uncommitted_documents_and_cited_files_are_named_as_asked() {
             "capabilities/refund.md".into(),
         ],
         vec!["pay.ts".into(), "one.md".into()],
+        None,
     )
     .unwrap();
     assert_eq!(
@@ -507,7 +552,7 @@ fn paths_past_the_request_cap_are_named_as_unchecked() {
     let many: Vec<String> = (0..super::super::evidence::MAX_EVIDENCE_PATHS + 3)
         .map(|index| format!("src/file-{index}.ts"))
         .collect();
-    let named = git_uncommitted_paths(vault, Vec::new(), many).unwrap();
+    let named = git_uncommitted_paths(vault, Vec::new(), many, None).unwrap();
     assert_eq!(named.unchecked.len(), 3);
     assert!(named.changed.is_empty());
 }
@@ -861,6 +906,7 @@ fn a_renamed_files_source_name_marks_no_other_path_changed() {
         scratch.vault(),
         Vec::new(),
         vec!["one.md".into(), "zz/one.md".into(), "new.md".into()],
+        None,
     )
     .unwrap();
     assert_eq!(

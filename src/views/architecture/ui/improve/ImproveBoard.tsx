@@ -13,10 +13,16 @@ import { keptScale, KeptWatching, VerdictChip } from './ImproveKeptDetail';
 import { kindTitle, shortDate, type ImproveT } from './improve-text';
 
 /**
- * Rank, what it is, the bar, the figure. The bar takes up to 280px of the list pane before the name
- * gains any, and gives way to 120px in a narrow pane, so the scale reads the same in every row.
+ * Rank, what it is, the bar, the figure. The name keeps 16rem before the bar grows from 120px to
+ * 280px, so the scale reads the same in every row. A board with less room than that (the smallest
+ * window, or larger text) drops the bar, and the heading's axis with it, under the name and figure.
  */
-const ROW_GRID = 'grid w-full grid-cols-[1.5rem_minmax(0,1fr)_minmax(7.5rem,17.5rem)_7rem] items-center gap-x-4';
+const ROW_GRID = cn(
+  'grid w-full grid-cols-[1.5rem_minmax(0,1fr)_7rem] items-center gap-x-4',
+  '[&>*:nth-last-child(2)]:order-last [&>*:nth-last-child(2)]:col-span-2 [&>*:nth-last-child(2)]:col-start-2 [&>*:nth-last-child(2):not(:empty)]:mt-2',
+  '@min-[40rem]/board:grid-cols-[1.5rem_minmax(16rem,1fr)_minmax(7.5rem,17.5rem)_7rem]',
+  '@min-[40rem]/board:[&>*:nth-last-child(2)]:order-none @min-[40rem]/board:[&>*:nth-last-child(2)]:col-auto @min-[40rem]/board:[&>*:nth-last-child(2):not(:empty)]:mt-0',
+);
 const ROW_LINE = 'border-b border-[color:var(--color-border-soft)]';
 const DASH = '—';
 
@@ -85,7 +91,7 @@ function Figure({ value, unit, strong }: { value: string; unit?: string; strong:
 
 function Title({ text, selected }: { text: string; selected: boolean }) {
   return (
-    <span className={cn('block text-body-lg [overflow-wrap:anywhere]', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
+    <span className={cn('block break-keep text-body-lg [overflow-wrap:anywhere]', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
       {text}
     </span>
   );
@@ -107,7 +113,8 @@ function Axis({ scaleMax, t }: { scaleMax: number; t: ImproveT }) {
         ) : (
           <span
             key={label.at}
-            className={cn('absolute -translate-x-1/2 whitespace-nowrap', !end && 'hidden min-[1200px]:block')}
+            // Under the name the scale ends at the row's edge, so its last mark ends there too.
+            className={cn('absolute -translate-x-1/2 whitespace-nowrap', end && '@max-[40rem]/board:-translate-x-full', !end && 'hidden min-[1200px]:block')}
             style={{ left: `${shareFraction(label.at, scaleMax) * 100}%` }}
           >
             {formatShare(label.at, locale)}
@@ -138,7 +145,7 @@ function GroupHeading({
   return (
     <div className={cn(ROW_GRID, 'border-b border-[color:var(--color-border-strong)] px-2.5 pb-2', first ? 'pt-0' : 'pt-8')}>
       <h3 id={headingId} className="col-span-2 flex min-w-0 items-baseline text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
-        <span className="min-w-0">{t(`board.group.${group.id}`)}</span>
+        <span className="min-w-0 break-keep">{t(`board.group.${group.id}`)}</span>
         <span className="ml-2 tabular-nums text-[color:var(--color-text-tertiary)]">{group.rows.length}</span>
       </h3>
       {axis ? <Axis scaleMax={scaleMax} t={t} /> : <span />}
@@ -230,7 +237,7 @@ function Rows({
       return (
         <li key={row.kind} data-kind={row.kind} data-testid="harness-improve-below" className={cn(ROW_LINE, ROW_GRID, 'min-h-10 px-2.5 py-1.5')}>
           <span />
-          <span className="min-w-0 text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{kindTitle(t, row.kind)}</span>
+          <span className="min-w-0 break-keep text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{kindTitle(t, row.kind)}</span>
           {row.share === null ? <span /> : <ShareBar share={row.share} scaleMax={scaleMax} threshold={RAISE_BAR} tone="quiet" />}
           <span className="text-right text-body tabular-nums text-[color:var(--color-text-secondary)]">{row.share === null ? '' : formatShare(row.share, locale)}</span>
         </li>
@@ -312,7 +319,7 @@ export function ImproveBoard({
   return (
     <div
       data-testid="harness-improve-board"
-      className="flex flex-col"
+      className="@container/board flex flex-col"
       onKeyDown={(event) => moveInPane(event, (key) => onSelect(key as BoardKey))}
     >
       {board.groups.map((group, index) => {

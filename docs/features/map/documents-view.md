@@ -15,8 +15,11 @@ the concept documents are a view of the map, not a Wiki tab. The last row of the
 menu, **Documents** (`map-open-documents`), opens `/docs/`: the selected concept's
 own document when one is selected, otherwise the documents last open. The rail lights Map there.
 The header names the view, switches between Concept documents and Concept sets
-(`ontologyView=documents|sets`), and **Back to the map** returns to the map, to the concept the
-document was opened from (`via=topology:<id>`) when there is one. `/library/?tab=ontology` and
+(`ontologyView=documents|sets`), and
+one button leads back to where the document was opened from: **Back to the map** with the concept it
+came from selected, or the one still selected there; **Back to Review**, which keeps its tab and the
+chosen row; or **Back to Domains**, which keeps the chosen concept (2026-12-22: every way back led to
+the map, and from the full detail without its concept). `/library/?tab=ontology` and
 `?tab=collections` replace themselves with `/docs/`, keeping every other key and the fragment.
 No node click opens it: the map's compact panel stays the first read.
 
@@ -95,6 +98,12 @@ action, and **Back to concept documents** reopens the list without that slug.
 
 #### Commands (~14 in palette, P5a cut 6 — daily note / folder-topology view / scaffold topology / create project / export vault / import vault)
 view-doc · pin · unpin · copy file path · print · edit · new doc · rename · delete · insert TOC · export doc HTML · source-server · source-local · find tags
+
+#### A folder without a document
+The screen says the folder has no documents yet, that what is written stays in it as Markdown, and offers one button, New document, which is the "+". A quieter line makes the starter documents (`handleScaffoldOntologyStarter`); a failed try says so on that line, with Try again. The list column and its tools appear with the first document. The read-only example shows the title alone. A document made by hand opens in the editor.
+
+#### A document without a kind
+One line under the title says that it has no kind and so is not on the map; Choose a kind opens the kind form with focus in it, and closing the form returns focus to the button. A Wiki page, an organization document and a document whose kind the map never draws each keep their own sentence, with no button.
 
 #### New document (P5c — kind-first, `NewDocKindDialog`)
 "New doc" no longer opens a bare filename prompt with a generic `title:`-only template. It first asks which kind the document is (domain / capability / element / document — the same four current write flows recognize), then prompts for a title. Rust's new-node writer (`vault_edit_new_file`, shared with the map's create-node flow, `src/views/home/model/authoring/use-topology-authoring.tsx`) places the file under the kind's vault folder (`domains/`, `capabilities/`, `elements/`, `documents/`) and writes normalized `slug`/`kind`/`domain`/`title` frontmatter — so every document created through the palette is a graph node from the moment it exists, not an orphan the growth queue has to catch later.

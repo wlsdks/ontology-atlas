@@ -15,6 +15,8 @@ export interface FullDetailReach {
 
 export interface FullDetailReachLabels {
   summary: (depth: number, count: number, total: number) => string;
+  /** How many point at the concept too, which the steps outward never say. */
+  direct: (counts: { out: number; in: number }) => string;
   /** The depth control's accessible name; an exclusive choice is a radiogroup and needs one. */
   stepsAria: string;
   selfDomainLabel: string;
@@ -35,12 +37,15 @@ function domainDisplayName(
 
 export function FullDetailReachPanel({
   reach,
+  direct,
   step,
   onChangeStep,
   labels,
   className,
 }: {
   reach: FullDetailReach;
+  /** Null for a domain, whose relations are counted by domain. */
+  direct: { out: number; in: number } | null;
   step: FullDetailReachDepth;
   onChangeStep: (step: FullDetailReachDepth) => void;
   labels: FullDetailReachLabels;
@@ -75,6 +80,11 @@ export function FullDetailReachPanel({
           />
         </span>
       </div>
+      {direct ? (
+        <p data-fulldetail-reach-direct className="mt-1 text-label leading-label tabular-nums text-[color:var(--map-panel-text-tertiary)]">
+          {labels.direct(direct)}
+        </p>
+      ) : null}
       {topRows.length > 0 ? (
         <div
           data-fulldetail-domain-bars

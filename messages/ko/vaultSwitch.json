@@ -17,7 +17,12 @@
     "fde": "FDE"
   },
   "contents": "문서 {docs}개 · 개념 {concepts}개",
+  "organizationContents": "조직 문서 {documents}개 · 자료 {sources}개",
+  "organizationUnit": "문서",
+  "conceptUnit": "개념",
   "contentsUncounted": "아직 세지 않았음",
+  "showAll": "모두 보기 ({count}개)",
+  "showFewer": "접기",
   "openedAgo": "{when} 열림",
   "age": {
     "justNow": "방금",
@@ -41,10 +46,10 @@
     "listTitle": "최근에 연 폴더",
     "releaseValve": "목록에 폴더가 하나만 남으면 다음부터는 그 폴더가 바로 열려요.",
     "helpLabel": "폴더 선택 도움말",
-    "closeHelp": "닫기"
+    "closeHelp": "닫기",
+    "kept": "Atlas는 마지막에 연 폴더 20개를 기억해요. 찾을 수 없는 폴더는 이 수에 넣지 않고, 정리하기 전까지 그대로 둬요."
   },
   "locate": "다시 찾기",
-  "locateFolder": "폴더 선택 창에서 {name} 다시 찾기",
   "countedAgo": "{when} 셈",
   "missing": {
     "summary": "찾을 수 없는 폴더 {count}개",
@@ -84,7 +89,7 @@
     "codeFailed": "코드 폴더를 열지 못했어요. 다시 시도해 주세요.",
     "starterFailed": "폴더는 열었지만 시작 파일을 쓰지 못했어요. 설정 › 온톨로지 폴더에서 추가할 수 있어요.",
     "failed": "폴더를 열지 못했어요. 다시 시도해 주세요.",
-    "whatOrganization": "출처를 넣으면 에이전트가 채우는 조직 폴더예요.",
+    "whatOrganization": "자료를 넣으면 에이전트가 채우는 조직 폴더예요. 직접 적어도 돼요.",
     "whatEmpty": "종류마다 예시가 하나씩 든 온톨로지 폴더예요.",
     "previewLabel": "이렇게 만들어져요",
     "previewPickedRoot": "고른 폴더/",
@@ -110,14 +115,7 @@
     "createAction": "만들기",
     "createChooseAction": "골라서 만들기"
   },
-  "lead": {
-    "continue": "이어서 열기",
-    "others": "다른 폴더",
-    "statDocs": "문서",
-    "statConcepts": "개념"
-  },
   "door": {
-    "contents": "개념 {concepts} · 문서 {docs}",
     "another": "다른 폴더 열기…",
     "missing": "찾을 수 없음 {count}",
     "cleanUp": "정리",

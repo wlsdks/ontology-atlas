@@ -149,6 +149,8 @@ const docsVaultPageFiles = [
     .sort()
     .map((name) => `src/views/docs-vault/model/${name}`),
 ];
+const ontologyStarterVerifyPrompt = readText("src/features/docs-vault-local/lib/starter-verify-prompt.ts");
+const docsVaultCommands = readText("src/views/docs-vault/model/use-docs-vault-commands.tsx");
 const docsVaultPage = docsVaultPageFiles.map(readText).join("\n");
 const topologyEmptyState = readText("src/widgets/topology-controls/ui/TopologyEmptyState.tsx");
 const vaultAgentSetupPanel = readText("src/widgets/app-settings-menu/ui/agent-setup/VaultAgentSetupPanel.tsx");
@@ -161,7 +163,6 @@ const vaultAgentSetupCopySources = [
 const appSettingsMenu = readText("src/widgets/app-settings-menu/ui/AppSettingsMenu.tsx");
 const workspacePane = readText("src/widgets/app-settings-menu/ui/panes/WorkspacePane.tsx");
 // The settings sheet's workspace group carries recent-vault recovery, copy path and open in Finder.
-const ontologyStarterCta = readText("src/features/docs-vault-local/ui/OntologyStarterCta.tsx");
 const localFsHandleStore = readText("src/entities/local-fs-handle/api/store.ts");
 const vaultChoiceHook = readText("src/entities/vault-session/model/local-vault/use-vault-choice.ts");
 const vaultSidecars = readText("src/entities/vault-session/model/local-vault/vault-sidecars.ts");
@@ -1589,30 +1590,30 @@ if (
 }
 
 if (
-  docsVaultPage.includes("OntologyStarterCta") &&
-  docsVaultPage.includes("handleScaffoldOntologyStarter") &&
+  docsVaultPage.includes("<EmptyDocuments") &&
+  docsVaultPage.includes("onStarter: handleScaffoldOntologyStarter") &&
   docsVaultPage.includes("scopedDocs.length === 0") &&
   docsVaultPage.includes("to: '/$locale/docs/', search: { ...rest, slug }") &&
   docsVaultPage.includes("navigate(generalDocsAddress('README'))") &&
   docsVaultPage.includes("dialog.ontologyStarterDone")
 ) {
-  pass("desktop zero-ontology workspace surfaces the ontology starter and opens the exact README in Document context after creation");
+  pass("desktop empty folder offers the starter documents and opens the exact README in Document context after creation");
 } else {
   fail(
-    "src/views/docs-vault/ui/DocsVaultPage.tsx must show the ontology starter for a loaded local vault with zero scoped ontology documents and route the exact README.md into the Document compatibility reader after creation",
+    "src/views/docs-vault/ui/DocsVaultPage.tsx must offer the starter documents in a loaded folder with no documents and route the exact README.md into the Document compatibility reader after creation",
   );
 }
 
 if (
-  ontologyStarterCta.includes("vaultPath") &&
-  docsVaultPage.includes("vaultPath={") &&
-  docsVaultPage.includes("getTauriVaultRootPath(localVault.handle)") &&
+  ontologyStarterVerifyPrompt.includes("vaultPath ?") &&
+  docsVaultCommands.includes("buildOntologyStarterAgentVerifyPrompt(") &&
+  docsVaultCommands.includes("getTauriVaultRootPath(localVault.handle)") &&
   vaultAgentSetupPanel.includes("getTauriVaultRootPath(localVault.handle)")
 ) {
-  pass("desktop ontology starter passes the selected Tauri vault path to the agent verification prompt");
+  pass("the Documents command passes the open folder's path to the agent verification prompt");
 } else {
   fail(
-    "OntologyStarterCta must build its agent verification prompt against the selected Tauri vault path when the installed app knows it",
+    "src/views/docs-vault/model/use-docs-vault-commands.tsx must build the agent verification prompt against the open folder's path when the installed app knows it",
   );
 }
 

@@ -1,6 +1,6 @@
 /** Wires the loaded vault into ACP without a user-written config. */
 import { VAULT_MCP_SERVER_NAME, type McpServerLaunch } from '@/shared/config';
-import { PROJECT_VAULT_DIR } from '@/shared/lib/vault-folder/project-vault-dir';
+import { isNotedCodeFolder, PROJECT_VAULT_DIR } from '@/shared/lib/vault-folder/project-vault-dir';
 
 export { VAULT_MCP_SERVER_NAME };
 
@@ -103,7 +103,7 @@ export function vaultMcpServers(
 /** null when the vault is not one Atlas created: recognition is by `PROJECT_VAULT_DIR` only, since naming the parent of `~/notes` as a code root would point the survey at a home directory. */
 export function projectRootForVault(vaultPath: string): string | null {
   const trimmed = vaultPath.trim().replace(/[/\\]+$/, '');
-  if (!trimmed) return null;
+  if (!trimmed || isNotedCodeFolder(trimmed)) return null;
   const parts = trimmed.split(/[/\\]/);
   const name = parts.pop();
   if (name !== PROJECT_VAULT_DIR) return null;

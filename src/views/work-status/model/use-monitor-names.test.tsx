@@ -30,6 +30,6 @@ afterEach(() => chatWaits.reset());
 it.each([{ names: false, list: true }, { names: true, list: false }])('draws an Atlas conversation that waits with $names names and $list list', now => {
   Object.assign(switches, now);
   chatWaits.open('s:1', { agent: 'Claude Code', folderName: 'repo', since: NOW, folderRoot: '/repo', agentPid: 77 });
-  const { result } = renderHook(() => useMonitor({ root: '/repo', snapshot, vaultRoot: null, search: {} }));
+  const { result } = renderHook(() => useMonitor({ root: '/repo', snapshot, vaultRoot: null, codeFolder: null, search: {} }));
   expect(result.current.sessions.map(session => session.name)).toEqual(['Claude Code']);
 });

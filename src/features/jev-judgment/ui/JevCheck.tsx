@@ -10,6 +10,7 @@ import {
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { nativeErrorMessage } from '@/shared/lib/desktop-shell/native-error';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { Chip } from '@/shared/ui/controls/controls';
 import { Textarea } from '@/shared/ui/fields/input';
 
@@ -29,8 +30,10 @@ export function JevCheck({
   const t = useTranslations('agents.models.jev');
   const failureLookup = useFailureLookup();
   const previewId = useId();
-  const [claim, setClaim] = useState('');
-  const [evidence, setEvidence] = useState('');
+  const [claim, setClaim] = useArrivalMemory(vaultPath && `${vaultPath}:jev-claim`, '');
+  const [evidence, setEvidence] = useArrivalMemory(vaultPath && `${vaultPath}:jev-evidence`, '');
+  // Words not judged yet end with the app, also once this screen is left.
+  const [, setUnsent] = useArrivalMemory(vaultPath && `${vaultPath}:jev-unsent`, false, (unsent) => unsent);
   const [result, setResult] = useState<JevJudgment | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -46,6 +49,7 @@ export function JevCheck({
     setResult(null);
     try {
       setResult(await jevJudge(vaultPath, payload));
+      setUnsent(false);
     } catch (reason) {
       setError(nativeErrorMessage(reason, failureLookup));
     } finally {
@@ -74,6 +78,7 @@ export function JevCheck({
         value={claim}
         onChange={(event) => {
           setClaim(event.target.value);
+          setUnsent((event.target.value + evidence).trim() !== '');
           setResult(null);
         }}
         rows={2}
@@ -88,6 +93,7 @@ export function JevCheck({
         value={evidence}
         onChange={(event) => {
           setEvidence(event.target.value);
+          setUnsent((claim + event.target.value).trim() !== '');
           setResult(null);
         }}
         rows={4}

@@ -1,0 +1,22 @@
+import { OPENED_FROM_REVIEW, parseOpenedFromProject } from '@/entities/docs-vault';
+import { parseTopologyReturnMarker, topologyReturnAddress } from '@/entities/knowledge-graph';
+import { projectDetailAddress } from '@/entities/project';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
+
+export interface DocumentReturn {
+  to: 'review' | 'domains' | 'map';
+  address: AppAddress;
+}
+
+/**
+ * Where a document's way back leads: the screen its `via` names, else the map with the concept it
+ * was opened from, or the one still selected there, selected.
+ */
+export function documentReturn(via: string | null | undefined, selectedOnMap: string | null): DocumentReturn {
+  if (via === OPENED_FROM_REVIEW) return { to: 'review', address: DESTINATION_ADDRESS.changes };
+  const project = parseOpenedFromProject(via);
+  if (project) return { to: 'domains', address: projectDetailAddress(project) };
+  const concept = parseTopologyReturnMarker(via) ?? selectedOnMap;
+  return { to: 'map', address: concept ? topologyReturnAddress(concept) : DESTINATION_ADDRESS.map };
+}

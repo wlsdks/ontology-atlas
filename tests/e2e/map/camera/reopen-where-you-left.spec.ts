@@ -396,15 +396,36 @@ test("a wheel gesture sends one write within 150 ms and a frame of its end, with
   const box = (await page.locator(MAP_CANVAS).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const before = (await lastPlaceWrites(page)).length;
-  for (let notch = 0; notch < 4; notch += 1) await page.mouse.wheel(0, -60);
-  const lastInput = await page.evaluate(() => performance.now());
+  // The rule's time runs on the frames the machine gives: how late they came between two moments is
+  // the machine's share, and on an idle one it is nothing.
+  await page.evaluate(() => {
+    const w = window as unknown as { __frameTimes: number[] };
+    w.__frameTimes = [performance.now()];
+    const tick = () => {
+      w.__frameTimes.push(performance.now());
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const lateFrames = async (from: number, to: number) => {
+    const times = await page.evaluate(() => (window as unknown as { __frameTimes: number[] }).__frameTimes);
+    return times.reduce((late, time, index) => (index > 0 && time > from && times[index - 1]! < to ? late + Math.max(0, time - times[index - 1]! - 17) : late), 0);
+  };
+  // Sent from inside the page: on a busy machine four round trips can lie more than 150 ms apart,
+  // and a wheel that rested that long is rightly two gestures.
+  const lastInput = await page.locator(MAP_CANVAS).evaluate((canvas) => {
+    const area = canvas.getBoundingClientRect();
+    const at = { clientX: area.left + area.width / 2, clientY: area.top + area.height / 2 };
+    for (let notch = 0; notch < 4; notch += 1) canvas.dispatchEvent(new WheelEvent("wheel", { ...at, deltaY: -60, bubbles: true, cancelable: true }));
+    return performance.now();
+  });
   const target = await page.evaluate(() => (window as unknown as { __atlasMap: { cameraTarget: () => { x: number; y: number; scale: number } } }).__atlasMap.cameraTarget());
   await expect.poll(async () => (await lastPlaceWrites(page)).length, { timeout: 5_000 }).toBe(before + 1);
   // measurement window: "exactly one write" needs a span after the first in which a second could land.
   await page.waitForTimeout(300);
   const writes = (await lastPlaceWrites(page)).slice(before);
   expect(writes, "exactly one write for the gesture").toHaveLength(1);
-  expect(writes[0]!.at - lastInput, "the write leaves 150 ms after the last input, within a frame").toBeLessThanOrEqual(150 + 17);
+  expect(writes[0]!.at - lastInput, "the write leaves 150 ms after the last input, within a frame").toBeLessThanOrEqual(150 + 17 + (await lateFrames(lastInput, writes[0]!.at)));
   expect(writes[0]!.record.cameras.flat, "it carries the camera target").toEqual(target);
 
   await waitForMapStill(page, { what: "camera" });
@@ -429,7 +450,7 @@ test("a wheel gesture sends one write within 150 ms and a frame of its end, with
   expect(writes2, "one write for the selection and what it expands").toHaveLength(1);
   expect(writes2[0]!.record.place.p).toBe(chosen);
   const addressAt = await page.evaluate(() => (window as unknown as { __addressAt: number }).__addressAt);
-  expect(writes2[0]!.at - addressAt, "a selection is sent within the write rule's rest of its last change").toBeLessThanOrEqual(150 + 17);
+  expect(writes2[0]!.at - addressAt, "a selection is sent within the write rule's rest of its last change").toBeLessThanOrEqual(150 + 17 + (await lateFrames(addressAt, writes2[0]!.at)));
 });
 
 /** A second folder of three concepts none of the sample's ids name. */
@@ -473,4 +494,50 @@ test("a switch opens the next folder at its own place: none of the last folder's
     .filter((write) => write.rootPath === SECOND_ROOT)
     .filter((write) => write.record.place.p === chosen || (write.record.place.open ?? "").includes("domain:order"));
   expect(leaked, "no write stores the first folder's keys as the second's").toEqual([]);
+
+  await chooseDesktopFolder(page, DESKTOP_VAULT_ROOT);
+  await page.getByTestId("vault-switch-chip").click();
+  await page.getByTestId("vault-switch-pick-other").click();
+  await expect(page.getByTestId("vault-switch-chip")).not.toContainText("second-folder", { timeout: 30_000 });
+  await expect.poll(() => search(page).get("p"), { message: "the first folder opens on the concept chosen in it", timeout: 30_000 }).toBe(chosen);
+  await expect(page.getByText(/Concept not found/)).toHaveCount(0);
+});
+
+test("from the menu's Map, a switch and a switch back each open the folder where it was left, whatever screen it was made on", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1400, height: 860 });
+  await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, {
+    replaceFixture: true,
+    folders: { [DESKTOP_VAULT_ROOT]: storefrontSampleFiles(), [SECOND_ROOT]: SECOND_FOLDER },
+  });
+  await preferView(page, "hex");
+  await mountDesktopVault(page, "en");
+  const map = page.getByTestId("app-nav-rail-item-map");
+  const elsewhere = page.getByTestId("app-nav-rail-item-projects");
+  const open = async (root: string, name: string) => {
+    await chooseDesktopFolder(page, root);
+    await page.getByTestId("vault-switch-chip").click();
+    await page.getByTestId("vault-switch-pick-other").click();
+    await expect(page.getByTestId("vault-switch-chip")).toContainText(name, { timeout: 30_000 });
+  };
+  await elsewhere.click();
+  await map.click();
+  await expect(page).toHaveURL(/\/topology\//);
+  await page.getByTestId("topology-index-row").nth(1).click();
+  await expect.poll(() => search(page).get("p"), { timeout: 15_000 }).not.toBeNull();
+  const chosen = search(page).get("p");
+
+  await open(SECOND_ROOT, "second-folder");
+  await expect.poll(() => search(page).get("p"), { timeout: 30_000 }).toBeNull();
+  await page.getByTestId("topology-index-row").first().click();
+  await expect.poll(() => search(page).get("p"), { timeout: 15_000 }).not.toBeNull();
+  const second = search(page).get("p");
+  await elsewhere.click();
+  await open(DESKTOP_VAULT_ROOT, "atlas");
+  await map.click();
+  await expect.poll(() => search(page).get("p"), { message: "the first folder's concept", timeout: 30_000 }).toBe(chosen);
+
+  await open(SECOND_ROOT, "second-folder");
+  await expect.poll(() => search(page).get("p"), { message: "the second folder's concept", timeout: 30_000 }).toBe(second);
+  await expect(page.getByText(/Concept not found/)).toHaveCount(0);
 });

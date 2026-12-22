@@ -61,7 +61,7 @@
     "consentPromise": "Edits apply as the agent makes them, and you can undo each one. Turn on Ask before every write to approve each edit first."
   },
   "firstWords": {
-    "missingDefinition": "Nobody has written down what \"{title}\" means. Draft it for me",
+    "missingDefinition": "Say what \"{title}\" means more clearly, in a sentence or two. Draft it for me",
     "missingDomain": "\"{title}\" is not filed under any group yet. Find where it belongs",
     "missingRelations": "Check whether \"{title}\" is missing any links",
     "codeChanged": "Check whether \"{title}\" is still right after {path} changed",

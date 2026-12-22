@@ -100,6 +100,14 @@ describe('buildRecentVaultRows', () => {
     expect(rows[0].counts).toBeNull();
   });
 
+  it('counts an organization folder in its own things, and never shows a count it does not have', () => {
+    const acme = { name: 'acme', desktopRootPath: '/Users/dana/acme', docCount: 5, conceptCount: 0, countedAt: 1, folderKind: 'fde' as const };
+    const countsOf = (extra: object) => buildRecentVaultRows({ records: [record({ ...acme, ...extra })], reachability: {}, currentKey: null })[0]!.counts;
+
+    expect(countsOf({ organizationDocumentCount: 1, sourceCount: 2 })?.organization).toEqual({ documents: 1, sources: 2 });
+    expect(countsOf({})).toBeNull();
+  });
+
   it('defaults an unprobed folder to unknown, never to ready', () => {
     // The whole point of the reachability type: absence of bad news is not good news.
     const rows = buildRecentVaultRows({
@@ -191,42 +199,42 @@ describe('staleCountAge', () => {
 
 describe('recentVaultPlace', () => {
   it('shows the holding folder alone when no other row shares the name', () => {
-    expect(recentVaultPlace('/Users/dana/dev/atlas/docs/ontology', [])).toEqual({ shared: '~/dev/atlas/docs', differing: '' });
+    expect(recentVaultPlace('/Users/dana/dev/atlas/docs/ontology', [])).toEqual({ holder: '~/dev/atlas/docs', differing: '' });
   });
 
-  it('splits off what two namesakes share, so the segment that differs can be brighter', () => {
+  it('names what two namesakes do not share, so the row can lead with it', () => {
     const one = '/Users/dana/work/shop/docs';
     const other = '/Users/dana/work/billing-api/docs';
-    expect(recentVaultPlace(one, [one, other])).toEqual({ shared: '~/work/', differing: 'shop' });
-    expect(recentVaultPlace(other, [one, other])).toEqual({ shared: '~/work/', differing: 'billing-api' });
+    expect(recentVaultPlace(one, [one, other])).toEqual({ holder: '~/work/shop', differing: 'shop' });
+    expect(recentVaultPlace(other, [one, other])).toEqual({ holder: '~/work/billing-api', differing: 'billing-api' });
   });
 
   it('keeps every namesake in view: the shared part is what all of them share', () => {
     const paths = ['/Users/dana/dev/atlas/docs/ontology', '/Users/dana/Documents/2026-archive/ontology', '/Users/dana/dev/other/ontology'];
-    expect(recentVaultPlace(paths[0], paths)).toEqual({ shared: '~/', differing: 'dev/atlas/docs' });
-    expect(recentVaultPlace(paths[1], paths)).toEqual({ shared: '~/', differing: 'Documents/2026-archive' });
+    expect(recentVaultPlace(paths[0], paths)).toEqual({ holder: '~/dev/atlas/docs', differing: 'dev/atlas/docs' });
+    expect(recentVaultPlace(paths[1], paths)).toEqual({ holder: '~/Documents/2026-archive', differing: 'Documents/2026-archive' });
   });
 
-  it('has no place without a path, and nothing to brighten when a namesake sits in the same folder', () => {
+  it('has no place without a path, and nothing to lead with when a namesake sits in the same folder', () => {
     expect(recentVaultPlace(null, ['/a/b'])).toBeNull();
-    expect(recentVaultPlace('/Volumes/Shared/team', ['/Volumes/Shared/team'])).toEqual({ shared: '/Volumes/Shared', differing: '' });
+    expect(recentVaultPlace('/Volumes/Shared/team', ['/Volumes/Shared/team'])).toEqual({ holder: '/Volumes/Shared', differing: '' });
   });
 });
 
 describe('recentVaultPlace on Windows paths', () => {
   it('splits on backslashes and keeps them', () => {
     expect(recentVaultPlace('C:\\Users\\dana\\work\\shop\\docs', ['C:\\Users\\dana\\work\\shop\\docs', 'C:\\Users\\dana\\work\\billing\\docs'])).toEqual({
-      shared: 'C:\\Users\\dana\\work\\',
+      holder: 'C:\\Users\\dana\\work\\shop',
       differing: 'shop',
     });
   });
 
   it('names the holder of a lone Windows folder', () => {
-    expect(recentVaultPlace('C:\\Users\\dana\\work\\shop\\docs', [])).toEqual({ shared: 'C:\\Users\\dana\\work\\shop', differing: '' });
+    expect(recentVaultPlace('C:\\Users\\dana\\work\\shop\\docs', [])).toEqual({ holder: 'C:\\Users\\dana\\work\\shop', differing: '' });
   });
 
   it('ignores a trailing separator', () => {
-    expect(recentVaultPlace('D:\\notes\\', [])).toEqual({ shared: 'D:', differing: '' });
+    expect(recentVaultPlace('D:\\notes\\', [])).toEqual({ holder: 'D:', differing: '' });
   });
 });
 

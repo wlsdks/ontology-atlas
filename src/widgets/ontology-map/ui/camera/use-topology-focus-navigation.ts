@@ -13,8 +13,8 @@ import {
   recordSelectionCamera,
   sameCameraTarget,
   selectionZoomBase,
-  type SelectionCamera,
-  type SelectionSource
+  type MapSelection,
+  type SelectionCamera
 } from "../../model/camera/flat-selection-camera";
 import { commitDomeEntrySweep } from "../../model/dome-view/frame";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
@@ -84,7 +84,7 @@ interface Dependencies {
   mapLensKindRef: RefObject<TopologyMapLensKind>;
   spotlightIdsRef: RefObject<ReadonlySet<string> | null>;
   selectionCameraRef: RefObject<SelectionCamera | null>;
-  selectionSourceRef: RefObject<{ slug: string; source: SelectionSource; } | null>;
+  selectionSourceRef: RefObject<MapSelection | null>;
   /** Bumped when side chrome settles at a new width, so a selection it now covers slides clear. */
   selectionReframeToken: number;
   /** A reopened camera, where a deselect returns until the person moves the map. */
@@ -225,11 +225,19 @@ export function useTopologyFocusNavigation({
       // A selection ends the opening assembly (the physics step settles it while one is held), and this
       // lands before the frame's stages move the concepts: frame them where they stand, not mid-rise.
       if (focusedSlug !== null) landTierAssembly(world);
+      // The person came back to the selection they left: the map already stands where they left it.
+      if (preselectedOnArrival && heldCamera.left() !== null) {
+        selectionPulseRef.current = null;
+        return true;
+      }
       const realmActive = realmTransitionRef.current.phase !== "idle";
       const realmData = realmDataRef.current;
       const pending = selectionSourceRef.current;
       selectionSourceRef.current = null;
-      const source = focusedSlug !== null && pending?.slug === focusedSlug ? pending.source : null;
+      const picked = focusedSlug !== null && pending?.slug === focusedSlug ? pending : null;
+      const source = picked?.source ?? null;
+      // An arrow key moved the camera to its concept before this frame; the view it moved from is the one to return to.
+      const from = picked?.from ?? cameraTargetRef.current;
       const phase = realmTransitionRef.current.phase;
       if (phase === "exiting" || (phase === "entering" && focusedSlug === null)) return true;
       const measured = cameraTokens(tokens);
@@ -330,8 +338,8 @@ export function useTopologyFocusNavigation({
       selectionCameraRef.current =
         target !== null && focusedSlug !== null && !realmActive && !preselectedOnArrival
           ? recordSelectionCamera(memory, {
-            slug: focusedSlug, framed: true, current: cameraTargetRef.current, landed: target, gesture,
-            fromOverview: holdsOverviewFit(cameraTargetRef.current, world, tokens, measured, width, height),
+            slug: focusedSlug, framed: true, current: from, landed: target, gesture,
+            fromOverview: holdsOverviewFit(from, world, tokens, measured, width, height),
           })
           : null;
       if (!target) return true;

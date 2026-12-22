@@ -13,6 +13,10 @@ pub struct FolderContents {
     pub doc_count: u32,
     /// The notes the map draws: a project, domain, capability or element outside `wiki/`.
     pub concept_count: u32,
+    /// The organization documents with one of the seven types.
+    pub organization_document_count: u32,
+    /// The files under `sources/`.
+    pub source_count: u32,
     /// `None` for an empty folder.
     pub folder_kind: Option<FolderKind>,
     pub shape: FolderShape,

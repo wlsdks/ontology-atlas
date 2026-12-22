@@ -11,13 +11,11 @@ import { recentVaultRowKey, type RecentVaultRow } from '../lib/recent-vault-row'
 
 /**
  * Folders that are gone, as one quiet line at the end of the list that opens a centred review.
- * Nothing leaves the list unless the person presses for it. `wide` follows the page list's columns;
- * `inline` is the door's short form, a count and "Clean up" sharing the row under the list.
+ * Nothing leaves the list unless the person presses for it. `inline` is the door's short form, a count and "Clean up" sharing the row under the list.
  * With `onReview` the caller owns the dialog: the rail popover unmounts once the dialog takes focus.
  */
 export function MissingFolderGroup({
   rows,
-  wide = false,
   inline = false,
   divided,
   busy,
@@ -29,7 +27,6 @@ export function MissingFolderGroup({
   t,
 }: {
   rows: readonly RecentVaultRow[];
-  wide?: boolean;
   inline?: boolean;
   divided: boolean;
   busy: boolean;
@@ -84,24 +81,16 @@ export function MissingFolderGroup({
               shape: 'row',
               stacked: true,
               hoverSurface: 'lift',
-              className: cn(
-                'grid w-full items-center border-0 text-left',
-                // `pr-8` ends the trailing word where the rows' "Open" ends.
-                wide
-                  ? 'grid-cols-[32px_minmax(0,1fr)_auto] gap-3 py-3 pl-4 pr-8'
-                  : 'grid-cols-[28px_minmax(0,1fr)_auto] gap-3 px-3 py-2',
-              ),
+              // `pr-8` ends the trailing word where the rows' "Open" ends.
+              className: 'grid w-full items-center border-0 text-left grid-cols-[28px_minmax(0,1fr)_auto] gap-3 px-3 py-2',
             })}
           >
             {/* A bare glyph: the tinted chip means "this opens", and this line opens no folder. */}
             <span className="flex items-center justify-center text-[color:var(--color-text-quaternary)]">
-              <FolderX size={wide ? ICON_SIZE.md : ICON_SIZE.sm} aria-hidden />
+              <FolderX size={ICON_SIZE.sm} aria-hidden />
             </span>
             <span
-              className={cn(
-                'min-w-0 tabular-nums text-[color:var(--color-text-tertiary)]',
-                wide ? 'text-body' : 'text-label',
-              )}
+              className="min-w-0 tabular-nums text-[color:var(--color-text-tertiary)] text-label"
             >
               {t('missing.summary', { count })}
             </span>

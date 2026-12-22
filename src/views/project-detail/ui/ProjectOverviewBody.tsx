@@ -1,87 +1,27 @@
 import { useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import type { VaultDoc } from "@/entities/docs-vault";
+import { useVaultSessionIdentityScope } from "@/entities/vault-session";
 import type { MapEvidenceAvailability } from "@/features/vault-ontology";
+import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
-import { useMediaQuery } from "@/shared/lib/use-media-query";
 import { cn } from "@/shared/lib/cn";
 import type { DomainCompositionRow } from "../model/domain-composition";
 import type { ProjectToCheck } from "../model/project-to-check";
 import type { ProjectChanged } from "../model/project-changed";
-import { compositionCells, compositionMetrics, hiddenConcepts, layoutComposition, slotOf, type CompositionLayout } from "../model/composition-layout";
+import { compositionCells, slotOf, type CompositionLayout } from "../model/composition-layout";
 import type { DomainRelations } from "../model/domain-relations";
+import { overviewLayout } from "../model/overview-layout";
 import { driftMarks, marksFromDays, type DriftMarks } from "../model/drift-track";
 import { buildTileFacts } from "../model/tile-facts";
 import { CompositionMap, type CompositionMarks } from "./composition/CompositionMap";
-import { DomainRelationsBand, RELATION_PAIRS_MAX, relationsBandHeight } from "./composition/DomainRelationsBand";
+import { DomainRelationsBand } from "./composition/DomainRelationsBand";
 import { ToCheckList } from "./now/ToCheckList";
-import { ChangedDots } from "./now/ChangedDots";
+import { ChangedList } from "./now/ChangedList";
 import { CapabilityInspector } from "./now/CapabilityInspector";
 import { FoldInspector, type FoldedGroup } from "./now/FoldInspector";
 import { InspectorSeat } from "./now/InspectorSeat";
 import { useCompositionFrame, useRemScale } from "./composition/use-composition-frame";
-
-/** Between the map and the relations band below it, in px at a 16px root (`gap-3`). */
-const BAND_GAP_PX = 12;
-
-/** Window height at which the side list shows more rows. */
-const TALL_QUERY = "(min-height: 880px)";
-
-/**
- * The map's layout beside the relations band (`pairCount` null when no band is drawn): the band lists
- * fewer pairs, one at least, before the map folds a concept or drops to chips for it. At most
- * RELATION_PAIRS_MAX layouts.
- */
-function layoutWithBand(
-  domains: readonly DomainCompositionRow[],
-  frame: { width: number; height: number },
-  pairCount: number | null,
-  looseTitle: string,
-  remScale: number,
-): { layout: CompositionLayout; bandRows: number } {
-  const metrics = compositionMetrics(remScale);
-  const layoutBeside = (rows: number) => {
-    const bandRoom = pairCount === null ? 0 : relationsBandHeight(rows, remScale) + BAND_GAP_PX * remScale;
-    return layoutComposition(domains, { width: frame.width, height: Math.max(metrics.rowFloor, frame.height - bandRoom) }, looseTitle, metrics);
-  };
-  const pairs = pairCount ?? 0;
-  const fewest = Math.min(1, pairs);
-  const tightest = layoutBeside(fewest);
-  for (let rows = Math.min(RELATION_PAIRS_MAX, pairs); rows > fewest; rows -= 1) {
-    const beside = layoutBeside(rows);
-    if (hiddenConcepts(beside) <= hiddenConcepts(tightest) && beside.mode === tightest.mode) return { layout: beside, bandRows: rows };
-  }
-  return { layout: tightest, bandRows: fewest };
-}
-
-/** The overflow line under the map, its text step plus the gap above it, in px at a 16px root. */
-const OVERFLOW_LINE_PX = 32;
-/** Each pass drops at least one domain into the line; past this the last fold stays a column. */
-const OVERFLOW_PASSES = 3;
-
-/**
- * The map without a "+N domains" column: a domain no row has room for is named on one line under the
- * map instead, and the rows lay out again without it. At most OVERFLOW_PASSES layouts beside the band.
- */
-function layoutWithOverflowLine(
-  domains: readonly DomainCompositionRow[],
-  frame: { width: number; height: number },
-  pairCount: number | null,
-  looseTitle: string,
-  remScale: number,
-): { layout: CompositionLayout; bandRows: number; overflow: DomainCompositionRow[] } {
-  let shown = domains;
-  const overflow: DomainCompositionRow[] = [];
-  for (let pass = 1; ; pass += 1) {
-    const room = overflow.length > 0 ? { width: frame.width, height: frame.height - OVERFLOW_LINE_PX * remScale } : frame;
-    const result = layoutWithBand(shown, room, pairCount, looseTitle, remScale);
-    const folded = result.layout.blocks.flatMap((block) => (block.kind === "folded-domains" ? block.domains : []));
-    if (folded.length === 0 || pass === OVERFLOW_PASSES) return { ...result, overflow };
-    const foldedIds = new Set(folded.map((domain) => domain.id));
-    overflow.push(...folded);
-    shown = shown.filter((domain) => !foldedIds.has(domain.id));
-  }
-}
 
 /** A fold the layout draws, as the inspector lists it; null when `id` names no drawn fold. */
 function foldOf(layout: CompositionLayout, id: string, looseTitle: string): { concepts: number; domains: number; crumb: string | null; groups: FoldedGroup[] } | null {
@@ -115,6 +55,7 @@ export function ProjectOverviewBody({
   windowDays,
   changedReading,
   docs,
+  projectSlug,
   nowMs,
 }: {
   domains: readonly DomainCompositionRow[];
@@ -127,16 +68,21 @@ export function ProjectOverviewBody({
   windowDays: number;
   changedReading: boolean;
   docs: readonly VaultDoc[];
+  projectSlug: string;
   nowMs: number;
 }) {
   const t = useTranslations("projectPages.detail");
   const locale = useLocale();
   const noCapabilityTitle = t("noCapability");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The concept chosen here stays chosen across a visit to its document, for the app's run.
+  const [remembered, remember] = useArrivalMemory<string | null>(`${useVaultSessionIdentityScope()}:domains:${projectSlug}:selected`, null);
+  const [selectedId, setSelectedId] = useState<string | null>(remembered);
+  const select = (id: string | null) => {
+    setSelectedId(id);
+    remember(id);
+  };
   const [linkedId, setLinkedId] = useState<string | null>(null);
   const [highlightedElementId, setHighlightedElementId] = useState<string | null>(null);
-  const tall = useMediaQuery(TALL_QUERY);
-  const changedSlots = tall ? 8 : 4;
 
   const frameRef = useRef<HTMLDivElement>(null);
   const frame = useCompositionFrame(frameRef);
@@ -144,7 +90,7 @@ export function ProjectOverviewBody({
   const bandShown = domains.length >= 2;
   const pairCount = relations.pairs.length;
   const { layout, bandRows, overflow } = useMemo(
-    () => layoutWithOverflowLine(domains, frame, bandShown ? pairCount : null, noCapabilityTitle, remScale),
+    () => overviewLayout(domains, frame, bandShown ? pairCount : null, noCapabilityTitle, remScale),
     [domains, frame, bandShown, pairCount, noCapabilityTitle, remScale],
   );
   const pathByDocument = useMemo(() => {
@@ -169,7 +115,7 @@ export function ProjectOverviewBody({
   // A selection whose concept left the vault, or whose fold a resize undid, is cleared as it is seen.
   if (selectedId !== null && !selectionShown) setSelectedId(null);
 
-  useScreenEscape(selectedId !== null, () => setSelectedId(null));
+  useScreenEscape(selectedId !== null, () => select(null));
 
   const inspectorDrift = (capabilityId: string | null): DriftMarks | null => {
     if (!capabilityId) return null;
@@ -186,7 +132,7 @@ export function ProjectOverviewBody({
   return (
     <div
       data-testid="project-detail-body"
-      className="mt-4 grid min-w-0 grid-cols-1 gap-7 [--namew:180px] [--side-width:300px] @[50rem]/project-page:grid-cols-[minmax(0,1fr)_var(--side-width)] @[50rem]/project-page:gap-6 @[71rem]/project-page:[--namew:208px] @[71rem]/project-page:[--side-width:344px] min-[2000px]:[--namew:240px] min-[2000px]:[--side-width:400px]"
+      className="mt-4 grid min-w-0 grid-cols-1 gap-7 [--side-width:300px] @[50rem]/project-page:grid-cols-[minmax(0,1fr)_var(--side-width)] @[50rem]/project-page:gap-6 @[71rem]/project-page:[--side-width:344px] min-[2000px]:[--side-width:400px]"
     >
       <div className="flex min-w-0 flex-col gap-3">
         <section aria-labelledby="project-detail-composition-title" data-testid="project-detail-composition" className="min-w-0">
@@ -202,7 +148,7 @@ export function ProjectOverviewBody({
             selectedSlot={selectedSlot}
             highlightedElementId={highlightedElementId}
             onSelect={(id, elementId = null) => {
-              setSelectedId(id);
+              select(id);
               setHighlightedElementId(id === null ? null : elementId);
             }}
             linkedId={linkedId}
@@ -221,11 +167,10 @@ export function ProjectOverviewBody({
         {/* Under a selection the lists step back as the map's other tiles do, so the inspector leads. */}
         <div className={cn("min-w-0 transition-opacity duration-[var(--motion-base)]", selectionShown && "opacity-[.42]")}>{driftList}</div>
         <div className={cn("min-w-0 transition-opacity duration-[var(--motion-base)]", selectionShown && "opacity-[.42]")}>
-          <ChangedDots
+          <ChangedList
             changed={changed}
             windowDays={windowDays}
             reading={changedReading}
-            slots={changedSlots}
             linkedId={linkedId}
             onLink={setLinkedId}
           />
@@ -236,13 +181,14 @@ export function ProjectOverviewBody({
               key={selectedCell.id}
               cell={selectedCell}
               domainTitle={selectedDomain.title}
+              projectSlug={projectSlug}
               drift={inspectorDrift(selectedCell.capabilityId)}
               recent={selectedCell.capabilityId !== null && marks.changedIds.has(selectedCell.capabilityId)}
               path={selectedCell.docSlug === null ? null : (pathByDocument.get(selectedCell.docSlug) ?? null)}
               recentElementIds={marks.changedIds}
               highlightedElementId={highlightedElementId}
               onHighlightElement={setHighlightedElementId}
-              onClose={() => setSelectedId(null)}
+              onClose={() => select(null)}
             />
           ) : selectedFold && selectedId ? (
             <FoldInspector
@@ -252,10 +198,10 @@ export function ProjectOverviewBody({
               groups={selectedFold.groups}
               recentIds={marks.changedIds}
               onSelectCell={(cellId) => {
-                setSelectedId(cellId);
+                select(cellId);
                 setHighlightedElementId(null);
               }}
-              onClose={() => setSelectedId(null)}
+              onClose={() => select(null)}
             />
           ) : null}
         </InspectorSeat>

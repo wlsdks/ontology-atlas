@@ -20,24 +20,36 @@ describe('useAgentsLanding', () => {
     const folder = { name: 'shop' };
     vault.state = { status: 'loaded', handle: folder, agentConfigStatus: none };
     const { result, rerender } = renderHook(() => useAgentsLanding());
-    expect(result.current).toBe('mcp');
+    expect(result.current.landing).toBe('mcp');
 
     vault.state = { status: 'loaded', handle: folder, agentConfigStatus: connected };
     rerender();
-    expect(result.current).toBe('mcp');
+    expect(result.current.landing).toBe('mcp');
   });
 
   it('reads another folder again, and lands on the chat agents before a folder is read', () => {
     vault.state = { status: 'loading', handle: null, agentConfigStatus: null };
     const { result, rerender } = renderHook(() => useAgentsLanding());
-    expect(result.current).toBe('agents');
+    expect(result.current.landing).toBe('agents');
 
     vault.state = { status: 'loaded', handle: { name: 'a' }, agentConfigStatus: none };
     rerender();
-    expect(result.current).toBe('mcp');
+    expect(result.current.landing).toBe('mcp');
 
     vault.state = { status: 'loaded', handle: { name: 'b' }, agentConfigStatus: connected };
     rerender();
-    expect(result.current).toBe('agents');
+    expect(result.current.landing).toBe('agents');
+  });
+
+  it('comes back to the tab the person chose, in that folder only', () => {
+    vault.state = { status: 'loaded', handle: { name: 'kept' }, agentConfigStatus: connected };
+    const first = renderHook(() => useAgentsLanding());
+    first.result.current.remember('models');
+    expect(first.result.current.landing).toBe('agents');
+    first.unmount();
+    expect(renderHook(() => useAgentsLanding()).result.current.landing).toBe('models');
+
+    vault.state = { status: 'loaded', handle: { name: 'other' }, agentConfigStatus: connected };
+    expect(renderHook(() => useAgentsLanding()).result.current.landing).toBe('agents');
   });
 });

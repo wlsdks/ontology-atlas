@@ -12,6 +12,7 @@ import {
   type HarnessImproveState,
   type HarnessImproveWriteError,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { cn } from '@/shared/lib/cn';
 import { Button, Disclosure, useToast } from '@/shared/ui';
 import { HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from '@/widgets/harness-setup';
@@ -160,7 +161,7 @@ function ImproveBody({
   const t = useTranslations('harnessImprove');
   const locale = useLocale();
   const { actions } = improve;
-  const [chosen, setChosen] = useState<BoardKey | null>(null);
+  const [chosen, setChosen] = useArrivalMemory<BoardKey | null>(`${repoRoot}:harness-improve-row`, null);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<ReadonlyMap<HarnessImproveKind, HarnessImproveWriteError | null>>(new Map());
   const [undoFailed, setUndoFailed] = useState<ReadonlyMap<string, HarnessImproveWriteError | null>>(new Map());
@@ -312,7 +313,7 @@ function ImproveBody({
 
   return (
     <HarnessPanes columns={empty ? 'single' : 'inspector'}>
-      <HarnessListPane ref={column}>
+      <HarnessListPane ref={column} scrollKey={`${repoRoot}:improve`}>
         <div className="flex flex-col gap-1">
           <Title t={t}>{title}</Title>
           {lead ? <p className={PROSE}>{lead}</p> : null}
@@ -327,7 +328,7 @@ function ImproveBody({
 
         {empty ? (
           <p className={PROSE} data-testid="harness-improve-empty">
-            {t(onlyRunning ? 'empty.waitingBody' : 'empty.body', { paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked) })}
+            {looked.length === 0 ? t('empty.bodyNowhere') : t(onlyRunning ? 'empty.waitingBody' : 'empty.body', { paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked) })}
           </p>
         ) : needsFolder ? (
           <ImproveMemoryFolders folders={state.memoryFolders} busy={busy} onChoose={chooseFolder} />
@@ -380,10 +381,16 @@ export function HarnessImproveView({
   repoRoot,
   improve,
   onNoticeRendered = null,
+  onReadAgain,
+  another,
 }: {
   repoRoot: string;
   improve: HarnessImprove;
   onNoticeRendered?: (() => void) | null;
+  /** Reads the connection again too: a folder gone since the page read it is not one to read once more. */
+  onReadAgain: () => void;
+  /** Connects another folder in place of one that cannot be read. */
+  another: ReactNode;
 }) {
   const th = useTranslations('harness');
   const { load, actions } = improve;
@@ -393,7 +400,19 @@ export function HarnessImproveView({
         <HarnessPanes columns="single">
           <HarnessListPane className="items-start gap-3" data-testid="harness-improve-failed">
             <p className={PROSE}>{th('failedBody', { path: repoRoot })}</p>
-            <Button variant="outline" size="sm" onClick={actions.reload}>{th('retry')}</Button>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  actions.reload();
+                  onReadAgain();
+                }}
+              >
+                {th('retry')}
+              </Button>
+              {another}
+            </div>
           </HarnessListPane>
         </HarnessPanes>
       ) : load.status === 'ready' ? (

@@ -58,7 +58,7 @@ export function TrackStation({
           >
             {count}
           </span>
-        ) : null}
+        ) : null}{" "}
         <span
           className={cn(
             "text-body font-[var(--font-weight-signature)]",

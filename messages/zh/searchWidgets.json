@@ -214,7 +214,8 @@
       "goTo_flow": "前往流程",
       "goTo_organization": "前往组织",
       "goTo_measures": "前往指标",
-      "goTo_deliverables": "前往交付物"
+      "goTo_deliverables": "前往交付物",
+      "switchFolder": "打开其他文件夹"
     },
     "keys": {
       "drag": "拖动",
@@ -259,7 +260,6 @@
     "viewLabel": "视图",
     "viewMenuShape": "地图形状",
     "viewMenuSets": "概念集",
-    "viewMenuWords": "用语",
     "viewMenuRecent": "让最近变更的概念保持高亮",
     "viewMenuLayout": "布局",
     "replayLabel": "按创建顺序回放",

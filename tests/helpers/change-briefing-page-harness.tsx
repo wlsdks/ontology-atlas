@@ -70,19 +70,21 @@ type Invoke = (command: string, args: Record<string, unknown>) => Promise<unknow
 export interface ChangesOptions {
   mode?: string;
   vault?: FixedVault;
+  /** The folder's notes by path, in place of the Storefront project's. */
+  notes?: Record<string, string>;
   /** Wraps the bridge before the first read, for an answer the browser fake does not give. */
   wrap?: (invoke: Invoke) => Invoke;
   /** The Unverified tab the route hands the page; its own screen is proven beside it. */
   unverified?: UnverifiedTab;
 }
 
-export async function openChanges({ mode = 'ready', vault = {}, wrap, unverified = NO_UNVERIFIED }: ChangesOptions = {}): Promise<ChangesPage> {
+export async function openChanges({ mode = 'ready', vault = {}, notes = NOTES, wrap, unverified = NO_UNVERIFIED }: ChangesOptions = {}): Promise<ChangesPage> {
   localStorage.clear();
   sessionStorage.clear();
   clearPublicPullLedger();
   localStorage.setItem('ontology-atlas:local-endpoint', JSON.stringify({ baseUrl: 'http://localhost:11434', model: 'fixture-text-model' }));
   // The page's questions about the folder it holds are answered by the app's own Rust code.
-  const folder = await heldVaultThroughRust(NOTES);
+  const folder = await heldVaultThroughRust(notes);
   const bridge = createBriefingBridge((command, args) => (args && 'at' in args ? folder.invoke(command, args) : idleFolder(command)));
   bridge.probe.mode = mode;
   if (wrap) bridge.invoke = wrap(bridge.invoke) as typeof bridge.invoke;

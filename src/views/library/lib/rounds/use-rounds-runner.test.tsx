@@ -58,10 +58,12 @@ const h = vi.hoisted(() => ({
     manifest: { docs: [], sources: [] } as unknown,
     agentConfigStatus: null,
   },
+  own: { markSelfWrite: vi.fn(), unmarkSelfWrite: vi.fn() },
   agentServer: { launch: { command: '/Applications/Ontology Atlas.app/mcp', args: [] } },
   connectors: { connectors: [], allowedHere: () => false, isOnHere: () => false },
   files: {} as Record<string, string>,
   onRead: null as null | ((path: string) => void),
+  undo: vi.fn(),
   /** Folders an answer is on its way into. */
   answers: { folders: new Set<string>(), listeners: new Set<() => void>() },
 }));
@@ -76,7 +78,12 @@ vi.mock('@/widgets/acp-chat-panel', () => ({
   },
 }));
 
-vi.mock('@/entities/vault-session', () => ({
+vi.mock('@/shared/lib/git/tauri-recheck', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/git/tauri-recheck')>()),
+  gitRecheckUndo: h.undo,
+}));
+vi.mock('@/entities/vault-session', async () => ({
+  ownWrite: (await import('@/entities/vault-session/model/local-vault/own-write')).ownWrite,
   useLocalVault: () => h.vault,
   useLocalVaultState: () => h.vault,
   useLocalVaultActions: () => h.vault,
@@ -1245,5 +1252,24 @@ describe('the clock, the lock and the folder', () => {
       if (zone === undefined) delete process.env.TZ;
       else process.env.TZ = zone;
     }
+  });
+});
+
+describe('the Undo of a recheck', () => {
+  it('keeps the documents it puts back out of the notice about changes made outside', async () => {
+    h.vault = { ...h.vault, ...h.own };
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [] }));
+    const marked = (slug: string) => ({ slug, name: slug, path: `${slug}.md`, codePath: 'src/a.ts', outcome: 'accurate' });
+    const recheck = { concepts: [marked('capabilities/pay'), marked('capabilities/ship')], sentBytes: 0, waiting: 0, skippedUncommitted: 0, ignored: 0, commit: 'c'.repeat(40) };
+    await ledger().append({
+      v: 1, id: 'run', kind: 'recheck', startedAt: '2026-12-22T03:00:00.000Z', endedAt: '2026-12-22T03:01:00.000Z', trigger: 'due', outcome: 'rechecked',
+      checked: 2, stale: [], written: [], refused: [], called: [], agentTurns: 1, summary: '', recheck,
+    } as unknown as RoundPassEntry);
+    h.undo.mockResolvedValue({ outcome: 'undone', commit: 'd'.repeat(40), undone: ['capabilities/pay.md'], skipped: ['capabilities/ship.md'], detail: null });
+    const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+    await waitFor(() => expect(result.current.ledger).toMatchObject({ status: 'read', entries: [{ id: 'run' }] }));
+    await act(async () => void (await result.current.undoRecheck('run')));
+    expect(h.own.markSelfWrite.mock.calls).toEqual([['capabilities/pay'], ['capabilities/ship']]);
+    expect(h.own.unmarkSelfWrite.mock.calls).toEqual([['capabilities/ship']]);
   });
 });

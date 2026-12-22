@@ -13,7 +13,7 @@ const node = (slug: string, kind = 'capability') => ({ id: `${kind}:${slug}`, ki
 const binding = (extra: Partial<ProjectSourceBinding> = {}): ProjectSourceBinding => ({ projectSlug: 'shop', sourceId: 'source-1', rootPath: '/repo', kind: 'git', boundAt: '2026-09-14T00:00:00.000Z', ...extra });
 const available = (): TaskBaselineCaptureResult => ({ status: 'available', capturedAt: 'now', vaultId: '/vault', scope: { requestedSlugs: ['capabilities/pay'], capturedSlugs: ['capabilities/pay'] }, counts: { requested: 1, captured: 1, bytes: 1 }, sourceUnavailableReasons: [], documents: [], meaningBasis: 'meaning:sha256:x', sourceBasis: null });
 function store(rows: () => ProjectSourceBinding[]): ProjectSourceStore {
-  return { list: vi.fn(async () => ({ status: 'ok' as const, bindings: rows() })), read: vi.fn() };
+  return { list: vi.fn(async () => ({ status: 'ok' as const, bindings: rows(), gone: [] })), read: vi.fn() };
 }
 function state(overrides: Record<string, unknown> = {}) {
   return { handle: vault, vaultRoot: '/vault', fileHandles: new Map([['capabilities/pay', file]]), docs: [{ slug: 'capabilities/pay', path: 'capabilities/pay.md' }], nodes: [node('capabilities/pay'), node('wiki/note', 'document')], projectSlug: 'shop', ...overrides };

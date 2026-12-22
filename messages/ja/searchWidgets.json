@@ -214,7 +214,8 @@
       "goTo_flow": "フローへ移動",
       "goTo_organization": "組織へ移動",
       "goTo_measures": "指標へ移動",
-      "goTo_deliverables": "成果物へ移動"
+      "goTo_deliverables": "成果物へ移動",
+      "switchFolder": "別のフォルダを開く"
     },
     "keys": {
       "drag": "ドラッグ",
@@ -259,7 +260,6 @@
     "viewLabel": "表示",
     "viewMenuShape": "マップの形",
     "viewMenuSets": "概念セット",
-    "viewMenuWords": "言葉",
     "viewMenuRecent": "最近変わった概念を明るく",
     "viewMenuLayout": "配置",
     "replayLabel": "作られた順に再生",

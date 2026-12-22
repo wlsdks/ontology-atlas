@@ -41,7 +41,7 @@ const PRESSABLE_PRIMITIVES = [
 /** The file that declares the constant names it too, so it is read for the literal it declares. */
 const VALUE_LAYER = 'src/shared/ui/control-class.ts';
 
-/** Composing the constant brings all four treatments at once: dimming, cursor, shadow, and hover suppression. */
+/** Composing the constant brings its three treatments at once: dimming, cursor and shadow. */
 const composesConstant = (path: string, source: string) =>
   path !== VALUE_LAYER && source.includes('CONTROL_DISABLED_CLASS');
 
@@ -52,7 +52,13 @@ describe('disabled affordance — value layer', () => {
     if (composesConstant(path, source)) return; // Receives the whole value-layer set
     expect(source, `${path}: no disabled dimming treatment`).toMatch(/disabled:opacity-/);
     expect(source, `${path}: no disabled cursor treatment`).toContain('disabled:cursor-not-allowed');
-    expect(source, `${path}: no disabled hover neutralisation`).toMatch(/disabled:hover:/);
+  });
+
+  it('hover suppression has one home, the stylesheet, and no primitive resets it again', () => {
+    // A reset has to name the resting fill, which a primitive cannot know once its caller gave one.
+    // `tests/e2e/design-audits/disabled-hover.spec.ts` reads the rule as a browser draws it.
+    expect(read('app/globals.css')).toMatch(/@custom-variant hover \{\s*@media \(hover: hover\) \{\s*&:hover:where\(:not\(:disabled\)\)/);
+    expect(PRESSABLE_PRIMITIVES.filter((path) => read(path).includes('disabled:hover:'))).toEqual([]);
   });
 
   it('the disabled dimming value does not diverge per path', () => {

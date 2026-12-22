@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/shared/lib/cn";
+import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { StateMark } from "@/shared/ui/marks/state-mark";
 import { Disclosure } from "@/shared/ui";
@@ -161,6 +162,8 @@ export function DocumentChangeReader({
     };
   }, [vaultPath, entry.path, entry.renamedFrom, source]);
 
+  const scroll = useKeptScroll<HTMLElement>(vaultPath && `${vaultPath}:git:${source ?? "pending"}:${entry.path}`);
+
   const file = whole ?? fallback;
   // Both draw hunks, but the header says which: too long for one pane, or unreadable whole.
   const longDocument = tooLarge && fallback !== null;
@@ -183,6 +186,7 @@ export function DocumentChangeReader({
 
   return (
     <article
+      ref={scroll}
       data-testid="atlas-git-diff-pre"
       // Focusable so a long document scrolls by keyboard, and Tab reaches it before the
       // destructive door.

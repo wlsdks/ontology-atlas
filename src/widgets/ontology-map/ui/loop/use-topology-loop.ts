@@ -53,6 +53,7 @@ import { readOntologyMapMarks } from "../../morph/map-marks";
 import { useTopologyMapInstrumentation } from "./use-topology-map-instrumentation";
 import { useLensMarks } from "../frame-draw/lens/use-lens-marks";
 import { useHeldCamera } from "../camera/held-camera";
+import { useKeptLeftView } from "../camera/use-kept-left-view";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import {
   useTopologyViewportLifecycle
@@ -147,7 +148,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   } = useTopologyDomeState({
     view3d,
   });
-  const heldCamera = useHeldCamera(args.heldCamera ?? null, view3dRef);
+  const heldCamera = useHeldCamera(args.heldCamera ?? null, view3dRef, args.dataSourceKey ?? null, focusedSlug);
   const {
     lastActiveCausesRef, idleDebugEnabledRef, lastFrameTimeRef, navYieldUntilRef, reducedMotionRef,
     selectionPulseRef, hasDependsEdgesRef, hasContainsEdgesRef, lastActiveMsRef, lastInputMsRef,
@@ -377,6 +378,10 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     view3dRef,
     onArrangeFailureChange,
     heldCamera,
+    selectionCameraRef,
+    cameraGestureRevisionRef,
+    focusLeashPxRef,
+    canvasRef,
   });
 
   useTopologyViewportLifecycle({
@@ -515,9 +520,9 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
         revealToken,
     });
     const selectFromMap = useCallback((slug: string, source: SelectionSource) => {
-      selectionSourceRef.current = { slug, source };
+      selectionSourceRef.current = { slug, source, from: { ...cameraTargetRef.current } };
       onSelect?.(slug, source);
-    }, [onSelect, selectionSourceRef]);
+    }, [cameraTargetRef, onSelect, selectionSourceRef]);
     const { flyToNode } = useTopologyFocusNavigation({
     panelInsetsRef,
     pendingFocusRef,
@@ -859,6 +864,10 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       neuralLabelsRef,
       flatDialRef,
     },
+  });
+  useKeptLeftView({
+    dataSourceKey: args.dataSourceKey ?? null, view3dRef, focusedSlugRef, viewportRef, worldRef, cameraTargetRef, userDrivenCameraRef,
+    selectionCameraRef, cameraGestureRevisionRef, focusLeashPxRef, domeRuntimeRef, hasInitializedRef, realmDataRef,
   });
   const onFreeCameraMoveRef = useLatestRef(args.onFreeCameraMove);
   const { handlersRef, handlers, wrappedHandlers } = useTopologyInput({

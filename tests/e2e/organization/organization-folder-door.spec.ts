@@ -269,3 +269,28 @@ test.describe("organization flow", () => {
     });
   });
 });
+
+test("at the largest text the rail draws every English label whole", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await page.addInitScript(() => window.localStorage.setItem("atlas.appearance.text-size", "larger"));
+  await openOrganization(page, FIXTURE_OVERVIEW);
+  await expect(page.locator("html")).toHaveAttribute("data-text-size", "larger");
+  await expect(page.getByTestId("app-nav-rail-item-organization")).toBeVisible();
+  const cut = await page.getByTestId("app-nav-rail").evaluate((rail) => {
+    const box = rail.getBoundingClientRect();
+    const words = document.createTreeWalker(rail, NodeFilter.SHOW_TEXT);
+    const outside: string[] = [];
+    let read = 0;
+    for (let node = words.nextNode(); node; node = words.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const drawn = range.getBoundingClientRect();
+      if (drawn.width === 0) continue;
+      read += 1;
+      if (drawn.left < box.left || drawn.right > box.right) outside.push(`${node.textContent}: ${Math.round(drawn.width)}px`);
+    }
+    return { read, outside };
+  });
+  expect(cut.read, "the rail drew no label").toBeGreaterThan(5);
+  expect(cut.outside).toEqual([]);
+});

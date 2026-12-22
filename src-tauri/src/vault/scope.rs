@@ -33,6 +33,29 @@ pub(crate) fn canonical_root(root_path: &str) -> Result<PathBuf, String> {
     )
 }
 
+/// Whether the disk may be asked about a path read from a file. A relative one names no place, and
+/// asking about a share or a device makes the computer call another one, with the person's sign-in,
+/// so those wait for a grant.
+pub(crate) fn may_look_at(path: &Path) -> bool {
+    use std::path::Prefix;
+    let Some(Component::Prefix(prefix)) = path.components().next() else {
+        return path.is_absolute();
+    };
+    match prefix.kind() {
+        Prefix::Disk(_) | Prefix::VerbatimDisk(_) => path.is_absolute(),
+        // A grant keeps the long spelling of a share (`verbatim`), a record the plain one.
+        Prefix::UNC(server, share) => {
+            let mut long = std::ffi::OsString::from(r"\\?\UNC\");
+            long.push(server);
+            long.push(r"\");
+            long.push(share);
+            let below = path.components().skip(1).map(Component::as_os_str);
+            grants::is_source_granted(&PathBuf::from(long).join(below.collect::<PathBuf>()))
+        }
+        _ => grants::is_source_granted(path),
+    }
+}
+
 /// Like `canonical_root`, but also admits the repository a granted vault lives in, for
 /// project-source inspection and document discovery.
 pub(crate) fn canonical_source_root(root_path: &str) -> Result<PathBuf, String> {

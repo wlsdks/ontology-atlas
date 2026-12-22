@@ -147,6 +147,44 @@ fn the_count_is_the_one_an_agent_reads() {
 }
 
 #[test]
+fn the_documents_with_an_error_are_named_by_their_own_title_or_not_at_all() {
+    let folder = faulty();
+    let counts = folder.counts();
+    let named: Vec<&str> = counts.with_errors.iter().map(|note| &*note.slug).collect();
+    assert_eq!(named.len(), counts.documents_with_errors as usize);
+    for slug in &named {
+        let issues = folder.problems(slug, None).issues;
+        assert_eq!(issues[0].severity, IssueSeverity::Error, "{slug}");
+    }
+
+    let untitled = held(&[
+        ("broken.md", "---\nnot a key\n---\nText.\n"),
+        ("named.md", "---\ntitle: Monday\nnot a key\n---\nText.\n"),
+    ]);
+    let titles: Vec<Option<String>> = untitled
+        .counts()
+        .with_errors
+        .into_iter()
+        .map(|note| note.title)
+        .collect();
+    assert_eq!(titles, [None, Some("Monday".to_string())]);
+}
+
+#[test]
+fn the_named_documents_stop_at_a_screenful_and_the_count_does_not() {
+    let names: Vec<String> = (0..23).map(|index| format!("note-{index:02}.md")).collect();
+    let files: Vec<(&str, &str)> = names
+        .iter()
+        .map(|name| (name.as_str(), "---\nnot a key\n---\nText.\n"))
+        .collect();
+    let counts = held(&files).counts();
+    assert_eq!(
+        (counts.documents_with_errors, counts.with_errors.len()),
+        (23, 20)
+    );
+}
+
+#[test]
 fn every_finding_counted_is_listed_on_its_document() {
     let folder = faulty();
     let slugs: Vec<String> = folder
@@ -196,6 +234,7 @@ fn a_persons_own_note_is_not_counted_and_its_unread_line_is() {
         errors: 0,
         warnings: 0,
         documents_with_errors: 0,
+        with_errors: Vec::new(),
     };
     assert_eq!(folder.counts(), nothing);
     assert!(folder.problems("diary", None).dangling.is_empty());

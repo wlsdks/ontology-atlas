@@ -43,7 +43,7 @@ describe('useToast follow-up action contract', () => {
   it('routes each tone to its sonner method without an action', () => {
     show('실패', 'error');
     show('안내', 'info');
-    expect(sonnerToast.error).toHaveBeenCalledWith('실패', { id: 'error:실패' });
+    expect(sonnerToast.error).toHaveBeenCalledWith('실패', { id: 'error:실패', duration: 10_000 });
     expect(sonnerToast.info).toHaveBeenCalledWith('안내', { id: 'info:안내' });
   });
 
@@ -107,6 +107,11 @@ describe('useToast follow-up action contract', () => {
     );
     expect(ids[0]).not.toBe(ids[1]);
     expect(ids[0]).toBe(ids[2]);
+  });
+
+  it('leaves a failure up long enough to read why', () => {
+    show('저장하지 못했어요', 'error');
+    expect(sonnerToast.error).toHaveBeenCalledWith('저장하지 못했어요', { id: 'error:저장하지 못했어요', duration: 10_000 });
   });
 
   it('attaches an action the same way for error and info tones', () => {
