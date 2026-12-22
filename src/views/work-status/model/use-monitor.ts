@@ -33,7 +33,7 @@ import { useRunningBoard } from './use-running-board';
 import { useStepTrail } from './use-step-trail';
 import { usePageVisible, useReadClock } from './use-visible-clock';
 import { useWorktreeActivity } from './use-worktree-activity';
-import { useWorktreeLoad, type LoadSampleEvent, type LoadStatus } from './use-worktree-load';
+import { useWorktreeLoad, type LoadSampleEvent } from './use-worktree-load';
 
 const NO_WAITS: readonly RunningWait[] = [];
 const NO_WAIT_KEYS: readonly string[] = [];
@@ -57,10 +57,10 @@ export function mapOfRepository(vaultRoot: string | null, worktreePaths: readonl
     : 'other';
 }
 
-/** What this system can read, told by what the reads answered: Windows lists no program, Linux has no load source. */
-export function platformOf(agentProcessesRead: WorkStatusSnapshot['agentProcessesRead'] | undefined, load: LoadStatus): Monitor['platform'] {
-  if (agentProcessesRead?.kind === 'unknown') return 'windows';
-  return load === 'unsupported' ? 'linux' : 'macos';
+/** The system, told by what it can read: Windows lists no program, Linux has no load source. Never by a switch the person set. */
+export function platformOf(snapshot: Pick<WorkStatusSnapshot, 'agentProcessesRead' | 'loadRead'> | null): Monitor['platform'] {
+  if (snapshot?.agentProcessesRead.kind === 'unknown') return 'windows';
+  return snapshot?.loadRead.kind === 'unknown' ? 'linux' : 'macos';
 }
 
 const waitingSinceMs = (session: MonitorSession) => session.agent.ask?.sinceMs ?? Number.POSITIVE_INFINITY;
@@ -227,7 +227,7 @@ export function useMonitor({ root, snapshot, vaultRoot, search }: MonitorRead): 
   }), [answers, claimFocus, navigate]);
 
   const map = useMemo(() => mapOfRepository(vaultRoot, worktrees.map(worktree => worktree.path)), [vaultRoot, worktrees]);
-  const platform = platformOf(snapshot?.agentProcessesRead, load.status);
+  const platform = platformOf(snapshot);
   const reading = snapshot === null || sessionList.status === 'pending';
   const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);
   const go = useMonitorGo(address, setFocusPort);

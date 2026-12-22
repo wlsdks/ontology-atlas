@@ -214,7 +214,19 @@ test.describe("Monitor's states", () => {
     await tab(page, "worktrees").click();
     await expect(page.getByTestId("monitor-platform")).toHaveCount(0);
     await expect(page.getByTestId("worktree-line")).toHaveCount(rows.length);
-    expect((await bridgeCalls(page)).loadSamples, "a system without load is asked once").toBe(1);
+    await expect.poll(async () => (await bridgeCalls(page)).loadSamples, { message: "a system without load is asked once" }).toBe(1);
+  });
+
+  test("Linux with load switched off: still says what Atlas reads there, never that turning it on would help", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("atlas.workStatus.loadRead", "off"));
+    await openFour(page, { load: NO_SOURCE, pulse: null });
+    await expect(vitals(page)).toHaveText("CPU not readMemory not readPorts not read");
+    await expect(page.getByText("On Linux, Atlas reads which agent works in which worktree")).toBeVisible();
+    for (const key of ["timeline", "resources"]) {
+      await tab(page, key).click();
+      await expect(page.getByTestId("monitor-platform")).toContainText("On Linux, Atlas reads which agent works in which worktree");
+    }
+    expect((await bridgeCalls(page)).loadSamples).toBe(0);
   });
 
   test("first minute: the figures come with a sample, and Timeline says from when it recorded", async ({ page }) => {

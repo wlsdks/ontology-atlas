@@ -381,7 +381,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       }
       if (command === "work_status_cleanup_put_back" || command === "work_status_cleanup_close") return answer(null);
       if (command === "work_status_read") {
-        return answer({ status: "ready", root, repository: root.split("/").at(-1), host: "github.com", baseBranch: "main", agentProcessesRead, worktrees: structuredClone(state.rows) });
+        return answer({ status: "ready", root, repository: root.split("/").at(-1), host: "github.com", baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : { kind: "known" }, worktrees: structuredClone(state.rows) });
       }
       return Promise.reject(new Error(`unstubbed native command: ${command}`));
     };

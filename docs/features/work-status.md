@@ -336,8 +336,10 @@ the offers of a stop leave memory 10 seconds after the last ask; ports and names
 of programs outside sessions also leave the page 10 seconds after it hides, while
 the totals stay. Where the system has no load source (Windows, Linux) the load answer is
 `{ "kind": "unknown", "why": "no-source" }`, which the page takes at once as
-unsupported and does not ask again while the screen stays visible (hiding and showing it asks once more); `null` still means Rust holds load off or
-another sample runs, and the page asks again. Why:
+unsupported and does not ask again while the screen stays visible (hiding and showing it asks once more);
+`null` still means Rust holds load off or another sample runs, and the page asks
+again. The snapshot's `loadRead` says whether there is a source without an ask, so
+the page knows Linux while load is switched off. Why:
 [the decision](../records/decisions/2026-11-25-work-status-load-read-43842310-f121-42ab-973d-4b72806a0f94.md).
 
 Programs are grouped by name: agent programs, Node.js, Rust build, Java, Xcode

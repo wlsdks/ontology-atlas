@@ -57,6 +57,8 @@ pub struct WorkStatusSnapshot {
     /// Whether each worktree's `agentProcesses` is a read or this system has no way to read them,
     /// in which case an empty list does not mean no agent works there.
     agent_processes_read: Reading,
+    /// Whether this system has a load source, told whether or not load is switched on.
+    load_read: Reading,
     worktrees: Vec<WorktreeRow>,
 }
 
@@ -69,6 +71,7 @@ impl WorkStatusSnapshot {
             host: None,
             base_branch: None,
             agent_processes_read: agent_processes::source_reading(),
+            load_read: load::source_reading(),
             worktrees: vec![],
         }
     }
@@ -115,6 +118,7 @@ pub fn work_status_read(
                 host: read.host,
                 base_branch: read.base_branch,
                 agent_processes_read: processes.reading(),
+                load_read: load::source_reading(),
                 worktrees: read.rows,
             },
             Err(status) => WorkStatusSnapshot::unavailable(status),
@@ -390,6 +394,13 @@ mod tests {
         #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         assert_eq!(
             sent["agentProcessesRead"],
+            serde_json::json!({ "kind": "unknown", "why": "no-source" })
+        );
+        #[cfg(target_os = "macos")]
+        assert_eq!(sent["loadRead"], serde_json::json!({ "kind": "known" }));
+        #[cfg(not(target_os = "macos"))]
+        assert_eq!(
+            sent["loadRead"],
             serde_json::json!({ "kind": "unknown", "why": "no-source" })
         );
     }

@@ -283,6 +283,8 @@ export interface WorkStatusSnapshot {
    * not mean no agent works there.
    */
   agentProcessesRead: { kind: 'known' } | UnknownReading;
+  /** `unknown`: this system has no load source, told also while load is switched off. */
+  loadRead: { kind: 'known' } | UnknownReading;
   worktrees: WorktreeRow[];
 }
 

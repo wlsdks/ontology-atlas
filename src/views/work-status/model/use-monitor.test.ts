@@ -22,15 +22,15 @@ describe('waitingSessions', () => {
 });
 
 describe('platformOf', () => {
+  const known = { kind: 'known' } as const;
+  const none = { kind: 'unknown', why: 'no-source' } as const;
   it.each([
-    [undefined, 'pending', 'macos'],
-    [{ kind: 'known' }, 'read', 'macos'],
-    [{ kind: 'known' }, 'off', 'macos'],
-    [{ kind: 'known' }, 'unsupported', 'linux'],
-    [{ kind: 'unknown', why: 'no-source' }, 'pending', 'windows'],
-    [{ kind: 'unknown', why: 'no-source' }, 'unsupported', 'windows'],
-  ] as const)('programs %j with load %s is %s', (programs, load, platform) => {
-    expect(platformOf(programs, load)).toBe(platform);
+    [null, 'macos'],
+    [{ agentProcessesRead: known, loadRead: known }, 'macos'],
+    [{ agentProcessesRead: known, loadRead: none }, 'linux'],
+    [{ agentProcessesRead: none, loadRead: none }, 'windows'],
+  ] as const)('%j is %s', (snapshot, platform) => {
+    expect(platformOf(snapshot)).toBe(platform);
   });
 });
 

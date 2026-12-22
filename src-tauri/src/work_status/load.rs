@@ -571,6 +571,15 @@ fn leased_read(
     read.map(|read| LoadAnswer::Read(Box::new(read)))
 }
 
+/// What a load ask on this system answers before any is made: whether it has a source at all.
+pub(crate) const fn source_reading() -> Reading {
+    if cfg!(target_os = "macos") {
+        Reading::Known
+    } else {
+        Reading::NO_SOURCE
+    }
+}
+
 /// Load is read on macOS alone.
 #[cfg(not(target_os = "macos"))]
 #[expect(
