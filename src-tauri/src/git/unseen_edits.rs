@@ -40,8 +40,9 @@ pub(super) fn unseen_edits(repo_root: &Path, pathspec: &str) -> Result<Vec<Vec<u
     copy.set_time(copy.time)?;
     // Without the setting a file that was only touched counts as changed.
     let compare = ["-c", "diff.autoRefreshIndex=true", "diff", "--name-only"];
-    let below = ["-z", "--ignore-submodules=dirty", "--", pathspec];
-    let differ = copy.answer(repo_root, &[&compare[..], &below].concat(), &[])?;
+    let each = ["--no-renames", "--ignore-submodules=dirty"];
+    let below = ["-z", "--", pathspec];
+    let differ = copy.answer(repo_root, &[&compare[..], &each, &below].concat(), &[])?;
     let differ: BTreeSet<_> = differ.split(|byte| *byte == 0).collect();
     assumed.retain(|name| differ.contains(name.as_slice()));
     Ok(assumed)

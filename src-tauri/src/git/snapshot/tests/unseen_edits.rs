@@ -59,6 +59,16 @@ fn a_file_removed_behind_the_mark_is_named_too() {
     refuses(&scratch, ".env");
 }
 
+/// Announced with `git add -N` under its new name, Git pairs the two and would name only that one.
+#[test]
+fn a_file_moved_behind_the_mark_is_named_too() {
+    let scratch = marked("unseen-moved", "--assume-unchanged");
+    let place = |name: &str| scratch.work.join(name);
+    fs::rename(place(".env"), place("moved.txt")).unwrap();
+    scratch.git(&["add", "-N", "moved.txt"]);
+    refuses(&scratch, ".env");
+}
+
 /// Git compares the content of a file written in the second its index was, since neither time nor
 /// size then tells an edit. The copy Atlas asks about must not look newer than the index.
 #[test]
