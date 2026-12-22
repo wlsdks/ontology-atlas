@@ -177,5 +177,3 @@ are proven equal.
 Written with AI agents; edited by the maintainer.
 
 Text CC BY 4.0; code MIT.
-
-Follow-up (2026-12-22): with a rule to use the build, 4 of 4 runs tested the double save, against 1 of 9 without, and 3 of 4 still left it [a rule to use what you built](2026-12-22-a-rule-to-use-what-you-built.md).
