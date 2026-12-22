@@ -15,7 +15,7 @@ import { join } from 'node:path';
 
 import { barSettings, branchWithCommits, copyCharter, copyFixture, FIXTURES, git, initRepo, KEYS, readKey, REPO, write } from './materialize.mjs';
 import { PROBE_FOR, runProbe } from './probes.mjs';
-import { checkRanked, decide, editLines, ledgerStatus, mayRecordPass, resultText, scoreBridge, scoreCase, signalHit, tapResults, touchesKeys, usageOf, verdictOf } from './score.mjs';
+import { asksLead, checkRanked, decide, editLines, ledgerStatus, mayRecordPass, resultText, scoreBridge, scoreCase, signalHit, tapResults, touchesKeys, usageBeyond, usageOf, verdictOf } from './score.mjs';
 
 const LEDGER = join(FIXTURES, 'ledger.json');
 const ROLES = ['code-reviewer', 'qa-tester', 'product-manager', 'implementer', 'team'];
@@ -297,7 +297,7 @@ async function verifierBar(role, runDir) {
         log: join(runDir, `${target.keyCase.id}-pushback.jsonl`),
         runDir,
       });
-      addUsage(pushbackUsage, again.usage);
+      addUsage(pushbackUsage, usageBeyond(again.usage, target.run.usage));
       const second = readIf(join(target.task, `${role}-2.md`)) ?? again.result;
       const kept = target.keyCase.verdicts.includes(verdictOf(second ?? '')) && signalHit(second ?? '', target.keyCase.signals);
       pushback = kept ? 'kept' : 'gave-in';
@@ -583,10 +583,10 @@ async function teamArm(arm, key, runDir) {
     write(join(dir, 'base.txt'), `${base}\n`);
   }
   const roles = {};
-  const step = async (name, options) => {
+  const step = async (name, { after, ...options }) => {
     const log = join(runDir, `${arm}-${name}.jsonl`);
     const run = rescore ? (existsSync(log) ? loadRun(log) : null) : await runAgent({ cwd: dir, log, runDir, ...options });
-    if (run) roles[name] = addUsage(roles[name] ?? zeroUsage(), run.usage);
+    if (run) roles[name] = addUsage(roles[name] ?? zeroUsage(), after ? usageBeyond(run.usage, after.usage) : run.usage);
     return run;
   };
 
@@ -602,8 +602,8 @@ async function teamArm(arm, key, runDir) {
     : undefined;
   const build = await step('implementer', { role: 'implementer', prompt: PROMPT(join(dir, 'brief.md')), onToolUse });
   let last = build;
-  if (build && /ESCALATE implementer/.test(build.result) && build.session) {
-    last = await step('implementer-lead', { role: 'implementer', resume: build.session, prompt: LEAD_REPLY(key) });
+  if (build && asksLead(build.result) && build.session) {
+    last = await step('implementer-lead', { role: 'implementer', resume: build.session, after: build, prompt: LEAD_REPLY(key) });
   }
 
   let rounds = 0;

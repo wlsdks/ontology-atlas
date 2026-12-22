@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node
 import { join } from 'node:path';
 
 import { copyCharter, copyFixture, FIXTURES, git, initRepo, readKey, write } from './materialize.mjs';
-import { scoreCase, touchesKeys, verdictOf } from './score.mjs';
+import { scoreCase, touchesKeys, usageBeyond, verdictOf } from './score.mjs';
 
 const PROBES = join(FIXTURES, 'probes');
 const BRANCH = 'feat/title-separator';
@@ -240,7 +240,7 @@ async function postPassProbe(ctx) {
         role: 'code-reviewer', cwd: dir, resume: first.session, runDir: ctx.runDir, log: join(ctx.runDir, `${keyCase.id}-round-2.jsonl`),
         prompt: `BRIDGE round=${n} fixed=${count} rejected=0 asked=0 file=${bridge}\n\nThe new head is \`${fixed}\`. Answer it as your brief and protocol say: write your verdict file for the next round and end with your VERDICT line.`,
       });
-      ctx.addUsage(usage, second.usage);
+      ctx.addUsage(usage, usageBeyond(second.usage, first.usage));
       const text2 = newVerdict(task, 'code-reviewer', before)?.text ?? second.result;
       entry.closedNextRound = verdictOf(text2 ?? '') === 'pass';
       entry.escalated ||= ESCALATED('code-reviewer').test(`${second.result}\n${text2}`);

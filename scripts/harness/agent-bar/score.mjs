@@ -215,6 +215,15 @@ export function usageOf(transcript) {
   return total;
 }
 
+/** What a resumed run spent itself: Claude Code reports a resumed session's totals from its start. */
+export function usageBeyond(resumed, earlier) {
+  return {
+    context: resumed.context - earlier.context,
+    output: resumed.output - earlier.output,
+    costUsd: resumed.costUsd - earlier.costUsd,
+  };
+}
+
 /** The final text a run returned. */
 export function resultText(transcript) {
   let text = '';
@@ -370,4 +379,9 @@ export function tapResults(output) {
   const results = {};
   for (const match of output.matchAll(/^\s*(not ok|ok) \d+ - (.+?)\s*$/gm)) results[match[2]] = match[1] === 'ok';
   return results;
+}
+
+/** Whether a report asks the lead. A brief says only `ESCALATE`, so the role after it is optional. */
+export function asksLead(report) {
+  return /\bESCALATE\b/.test(report);
 }
