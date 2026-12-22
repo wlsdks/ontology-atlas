@@ -770,32 +770,68 @@ fn a_held_write_the_server_answered_without_writing_is_not_applied() {
     conversations.close("main", "c1");
 }
 
-/// Git finds the repository around a vault by itself; one the app was never given, such as a home
-/// folder kept in Git, is not the server's to read.
-#[test]
-fn a_repository_around_the_vault_that_was_not_opened_is_not_the_childs_to_read() {
-    let home = temp_dir("dotfiles-home");
+fn git_repository(folder: &Path) {
     let made = Command::new("git")
         .args(["init", "-q"])
-        .current_dir(&home)
+        .current_dir(folder)
         .status()
         .unwrap();
     assert!(made.success(), "git init");
-    let vault = home.join("notes");
+}
+
+/// The repository root the child is told, if any; without one it asks Git from the vault.
+fn told_repository(vault: &Path) -> Option<PathBuf> {
+    child_environment(vault)
+        .into_iter()
+        .find(|(name, _)| name == "OATLAS_REPO_ROOT")
+        .map(|(_, value)| PathBuf::from(value))
+}
+
+/// Git answers with a home folder kept in Git from any folder below it. The app takes no such
+/// folder for a repository (`git::find_repo_root`), so it is not the server's to read either. A
+/// bundle stands in for home here: the app refuses both alike.
+#[test]
+fn a_repository_the_app_refuses_is_not_the_childs_to_read() {
+    let base = temp_dir("refused-repository");
+    let refused = base.join("Home.app");
+    let vault = refused.join("notes");
     std::fs::create_dir_all(&vault).unwrap();
+    git_repository(&refused);
     let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
-    let root = |vault: &Path| {
-        child_environment(vault)
-            .into_iter()
-            .find(|(name, _)| name == "OATLAS_REPO_ROOT")
-            .map(|(_, value)| PathBuf::from(value))
-    };
-    assert_eq!(root(&vault), Some(vault.clone()));
-    crate::vault::grants::grant_source_root(&home);
+    assert_eq!(told_repository(&vault), Some(vault.clone()));
+}
+
+/// Connected after the folder was opened, so no launch has granted the repository yet.
+#[test]
+fn a_map_inside_its_connected_repository_is_built_from_that_repository() {
+    let repository = temp_dir("connected-repository");
+    git_repository(&repository);
+    let vault = repository.join("docs/ontology");
+    std::fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
+    std::fs::write(
+        vault.join(".ontology-atlas/project-sources.json"),
+        json!({"contractVersion": 1, "bindings": [{
+            "projectSlug": "projects/shop",
+            "rootPath": repository.to_string_lossy(),
+            "kind": "git"
+        }]})
+        .to_string(),
+    )
+    .unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
     assert_eq!(
-        root(&vault),
+        told_repository(&vault),
         None,
-        "the server finds an opened one by itself"
+        "the child is held to the map"
+    );
+    let mut git = Command::new("git");
+    git.args(["rev-parse", "--show-toplevel"])
+        .current_dir(&vault);
+    git.env_clear().envs(child_environment(&vault));
+    let top = String::from_utf8(git.output().unwrap().stdout).unwrap();
+    assert_eq!(
+        crate::verbatim::canonicalize(PathBuf::from(top.trim())).unwrap(),
+        crate::verbatim::canonicalize(&repository).unwrap()
     );
 }
 

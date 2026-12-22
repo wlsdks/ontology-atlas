@@ -169,8 +169,8 @@ pub(crate) fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
 
 /// The folder Atlas made the vault in: `<project>/atlas`, and only while that project is a granted
 /// source and not a position the picker refuses (home, a system folder). `read_picked_folder`
-/// tells the page the same answer, which its permission rules go by. Without it the server finds the repository by
-/// itself, which for `<project>/atlas` may be the vault alone.
+/// tells the page the same answer, which its permission rules go by. Without it the server finds
+/// the repository by itself, which for `<project>/atlas` may be the vault alone.
 pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     if vault.file_name()? != "atlas" {
         return None;
@@ -197,14 +197,11 @@ fn is_code_itself(vault: &Path) -> bool {
         .is_ok_and(|root| folder_answers::picked_folder::read_picked_folder(&root).is_code)
 }
 
-/// Whether the repository the server would find around the vault is one the app was not given: a
-/// home folder kept in Git is refused by the picker, yet Git answers with it from any folder below.
-fn stands_in_unopened_repository(vault: &Path) -> bool {
+/// Whether the repository the server would find around the vault is one the app refuses, and so
+/// never grants with the vault: Git answers with a home folder kept in Git from any folder below.
+fn stands_in_refused_repository(vault: &Path) -> bool {
     vault.ancestors().any(|folder| folder.join(".git").exists())
-        && !crate::git::find_repo_root(vault)
-            .ok()
-            .flatten()
-            .is_some_and(|top| crate::vault::grants::is_source_granted(&top))
+        && !matches!(crate::git::find_repo_root(vault), Ok(Some(_)))
 }
 
 /// Only what the server and the `git` it reads with need; nothing of the app's own environment.
@@ -222,7 +219,7 @@ fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
     kept.push(("OATLAS_VAULT".into(), vault.as_os_str().to_owned()));
     kept.push(("OATLAS_TOOL_PROFILE".into(), "construction".into()));
     if let Some(root) = project_root(vault)
-        .or_else(|| stands_in_unopened_repository(vault).then(|| vault.to_path_buf()))
+        .or_else(|| stands_in_refused_repository(vault).then(|| vault.to_path_buf()))
     {
         kept.push(("OATLAS_REPO_ROOT".into(), root.into_os_string()));
     }
