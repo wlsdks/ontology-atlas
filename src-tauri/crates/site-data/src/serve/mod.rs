@@ -172,7 +172,11 @@ enum Request {
         history: evidence::SentHistory,
     },
     #[serde(rename = "read_project_source_bindings")]
-    ProjectSourceBindings { files: SentFiles },
+    ProjectSourceBindings {
+        files: SentFiles,
+        #[serde(default)]
+        gone: Vec<String>,
+    },
     #[serde(rename = "read_project_source")]
     ProjectSource(ProjectAsked),
     #[serde(rename = "propose_project_source")]
@@ -429,7 +433,9 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         Ok(Request::OpenHistory { open_id, history }) => {
             answered(folders.keep_history(open_id, history))
         }
-        Ok(Request::ProjectSourceBindings { files }) => answered(answer_bindings(&files)),
+        Ok(Request::ProjectSourceBindings { files, gone }) => {
+            answered(answer_bindings(&files, &gone))
+        }
         Ok(Request::ProjectSource(asked)) => answered(answer_reading(asked)),
         Ok(Request::ProposeProjectSource(asked)) => answered(answer_proposal(asked)),
         Ok(Request::MeasureProjectSource(asked)) => answered(answer_measurement(asked)),
