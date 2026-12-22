@@ -6,7 +6,7 @@ import {
   type WikiProblemWhere,
   type WikiProblemWords,
 } from "@/features/library";
-import type { WikiReportRow } from "@/shared/lib/library/wiki-report";
+import type { WikiReport, WikiReportRow } from "@/shared/lib/library/wiki-report";
 
 /**
  * Rows in one code group naming the same page and sentence merge into one row whose door carries
@@ -70,6 +70,11 @@ export function sharedRule(rows: readonly StructuralRow[]): { sentence: Structur
   const action = first.words.action;
   const sameAction = action !== null && rows.every((entry) => entry.words.action === action);
   return { sentence: sameSentence ? first : null, action: sameAction ? action : null };
+}
+
+/** Whether the computed half may call the wiki clean: no finding, and no page still unread. */
+export function isStructurallyClean(report: Pick<WikiReport, "groups" | "unmeasured">): boolean {
+  return report.groups.length === 0 && report.unmeasured.length === 0;
 }
 
 /** The place on a door, in the reader's words; the section is already in the sentence. */

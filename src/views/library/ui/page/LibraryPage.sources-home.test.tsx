@@ -88,3 +88,29 @@ describe('the Sources home', () => {
     await waitFor(() => expect(listRows()).toHaveLength(TOTAL));
   });
 });
+
+describe('a switch between Wiki and Sources', () => {
+  const home = () => screen.getByTestId('library-index-home');
+  const state = () => screen.getByTestId('library-page').getAttribute('data-library-state');
+  const files = { 'sources/policy.md': '# Policy\n', 'wiki/refunds.md': '# Refunds\n' };
+
+  it('lands focus on the new place, where a key still held presses nothing', async () => {
+    await openLibrary({ files, address: '/en/library/?tab=sources' });
+    press((await screen.findAllByRole('button', { name: /policy\.md/ }))[0]!);
+    await waitFor(() => expect(state()).toBe('source'));
+    press(screen.getByTestId('library-sources-back'));
+    await screen.findByTestId('library-wiki');
+    expect(home()).toHaveFocus();
+    expect(fireEvent.keyDown(home(), { key: 'Enter', repeat: true }), 'the held key pressed the home row').toBe(false);
+    fireEvent.keyUp(window, { key: 'Enter' });
+    expect(fireEvent.keyDown(home(), { key: 'Enter' })).toBe(true);
+    expect(state()).toBe('source');
+  });
+
+  it('lands on the first match when the search named the other place', async () => {
+    await openLibrary({ files, address: '/en/library/?tab=wiki' });
+    fireEvent.change(await screen.findByTestId('library-search'), { target: { value: 'policy' } });
+    press(await screen.findByTestId('library-search-other-half'));
+    await waitFor(() => expect(screen.getByTestId('library-source-list').querySelector('[data-row-index="0"]')).toHaveFocus());
+  });
+});

@@ -1,6 +1,11 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { IntlProvider, useTranslations } from "use-intl";
+import { createRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import en from "../../../../../messages/en.json";
+import { SourcePassageSection } from "../../ui/sources/SourcePassageSection";
+import { WikiCitationPopover, type WikiCitationPopoverHandle } from "../../ui/wiki/WikiCitationPopover";
 import { useCitedPassage } from "./use-cited-passage";
 import { useSourceOutline } from "./use-source-outline";
 
@@ -112,5 +117,59 @@ describe("a reply for what is no longer open", () => {
     await replies[1]!.land(outlineOf("B"));
     await replies[0]!.land(outlineOf("A"));
     expect(result.current).toMatchObject({ path: "sources/b.md", phase: "ready", outline: outlineOf("B") });
+  });
+});
+
+describe("a pressed citation", () => {
+  function Pane({ anchor }: { anchor: string }) {
+    const t = useTranslations("library");
+    const passage = useCitedPassage({ citation: { path: "sources/notes.md", anchor }, rootPath: "/vault", enabled: true });
+    return <><button type="button">elsewhere</button>{passage ? <SourcePassageSection passage={passage} t={t} /> : null}</>;
+  }
+  const pane = (anchor: string) => <IntlProvider locale="en" messages={en}><Pane anchor={anchor} /></IntlProvider>;
+
+  it("takes focus to its passage once the read settles, and a second citation takes it again", async () => {
+    const replies = held(client.readSourcePassage);
+    const { rerender } = render(pane("l3"));
+    const section = () => screen.getByTestId("library-source-passage");
+    expect(section()).not.toHaveFocus();
+    await replies[0]!.land(passageOf("third line"));
+    expect(section()).toHaveFocus();
+
+    screen.getByRole("button", { name: "elsewhere" }).focus();
+    rerender(pane("l9"));
+    expect(section()).not.toHaveFocus();
+    await replies[1]!.land(passageOf("ninth line"));
+    expect(section()).toHaveFocus();
+  });
+});
+
+describe("a citation popover closed before its read finished", () => {
+  it("takes that Escape for itself, gives focus back to the citation and never arrives late", async () => {
+    const replies = held(client.readSourcePassage);
+    const popover = createRef<WikiCitationPopoverHandle>();
+    function Page() {
+      const t = useTranslations("library");
+      return (
+        <>
+          <button type="button">cite</button>
+          <WikiCitationPopover ref={popover} rootPath="/vault" recordedHash={() => null} listedBytes={new Map()} canReveal
+            onOpenSource={() => {}} onReveal={() => {}} t={t} />
+        </>
+      );
+    }
+    render(<IntlProvider locale="en" messages={en}><Page /></IntlProvider>);
+    const cite = screen.getByRole<HTMLButtonElement>("button", { name: "cite" });
+    act(() => popover.current!.open({ path: "sources/notes.md", rawPath: "sources/notes.md", anchor: "l3" }, cite));
+
+    const reader = vi.fn();
+    window.addEventListener("keydown", reader);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    window.removeEventListener("keydown", reader);
+    expect(reader).not.toHaveBeenCalled();
+    expect(cite).toHaveFocus();
+
+    await replies[0]!.land(passageOf("third line"));
+    expect(screen.queryByTestId("wiki-citation-popover")).toBeNull();
   });
 });
