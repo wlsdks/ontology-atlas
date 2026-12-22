@@ -22,7 +22,6 @@ import { Surface, controlClass } from "@/shared/ui";
 import { FrameMeter } from "@/shared/ui/status/frame-meter";
 import { useCallback, useMemo, useRef, useState, lazy } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
-import { TopologyChangeAnnouncement } from "../map-readouts/TopologyChangeAnnouncement";
 import { TopologyScopeReadout } from "../map-readouts/TopologyScopeReadout";
 import { MapLegendRow } from "../map-readouts/MapLegendRow";
 import { hasCoverageFact, MapCoverageFact } from "../map-readouts/MapCoverageFact";
@@ -61,11 +60,11 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   >;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug" | "localGraphProjects" | "resolvedSelectionSlug">;
-  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "audiencePlain" | "neural" | "hexBoard">;
+  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "audiencePlain" | "neural" | "hexBoard">;
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent">;
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
-    "vault" | "changedSlugs" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason" | "placeRoot"
+    "vault" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason" | "placeRoot"
   >;
   acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntimesPending">;
   topologyAuthoring: Pick<
@@ -120,12 +119,12 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const { createNodeOpen, agentConnect, canCreateNode } = topologyAuthoring;
   const { acpRuntimesPending } = acpRuntimeController;
   const {
-    vault, changedSlugs, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason, placeRoot
+    vault, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason, placeRoot
   } = topologyVaultReadModel;
   const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent } = topologyAgentOrchestration;
   const [flatKeySlot, setFlatKeySlot] = useState<HTMLDivElement | null>(null);
   const organizationOffer = useOrganizationOffer(vault.manifest ? contentsOfFolder(vault.manifest).shape : null, vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null);
-  const { t, neural, hexBoard } = topologyPreferences;
+  const { neural, hexBoard } = topologyPreferences;
   const { canvasSelectedSlug, localGraphProjects, ontologyMapGraph, mapModel, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose, handleSelect } = topologyNavigationActions;
   const { selectedEdgeOwnsRightRail, selectedNodeFocusActive } = topologyInspectorState;
@@ -239,12 +238,6 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
             />
           ) : null}
           {topologyRenderState.renderCanvas && mapMountTaskReady ? <TopologyMapRenderer {...props} flatKeySlot={flatKeySlot} /> : null}
-          {topologyRenderState.renderCanvas ? (
-            <TopologyChangeAnnouncement
-              touchedCount={changedSlugs.size}
-              message={(count) => t('controls.changeAnnouncement', { count })}
-            />
-          ) : null}
         </div>
         {/* A plain element: `jsx` was styled-jsx's mark, which the Vite build does not read, so React reported it as an attribute. Keyframe names were global there too. */}
         <style>{`

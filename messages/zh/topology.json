@@ -216,7 +216,6 @@
     "spotlightLabel": "近期",
     "switchToMyDataLabel": "打开本体文件夹",
     "switchToMyDataTooltip": "打开本体文件夹：地图会显示其中的概念（⌘O）",
-    "changeAnnouncement": "已更新 {count} 个概念",
     "close": "关闭",
     "shortcutsTooltip": "键盘快捷键 (?)",
     "spotlightWindowSummary": "近 {days} 天 · {count}",

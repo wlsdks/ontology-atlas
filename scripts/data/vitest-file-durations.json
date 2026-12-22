@@ -1052,7 +1052,6 @@
     "unit-node:src/views/home/lib/keyboard/topology-esc-ladder.test.ts": 0.045,
     "unit-node:src/views/home/lib/map-analysis/coverage-fact.test.ts": 0.048,
     "unit-node:src/views/home/lib/map-analysis/map-analysis-chip.test.ts": 0.062,
-    "unit-node:src/views/home/lib/map-canvas/change-announcement.test.ts": 0.041,
     "unit-node:src/views/home/lib/map-canvas/map-adapter.test.ts": 0.23,
     "unit-node:src/views/home/lib/map-canvas/resolve-topology-node-title.test.ts": 0.261,
     "unit-node:src/views/home/lib/map-canvas/subtree-weights.test.ts": 0.12,

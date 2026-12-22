@@ -216,7 +216,6 @@
     "spotlightLabel": "최근 변경",
     "switchToMyDataLabel": "온톨로지 폴더 열기",
     "switchToMyDataTooltip": "온톨로지 폴더 열기: 지도에 그 폴더의 개념이 표시돼요 (⌘O)",
-    "changeAnnouncement": "개념 {count}개 갱신됨",
     "close": "닫기",
     "shortcutsTooltip": "키보드 단축키 (?)",
     "spotlightWindowSummary": "최근 {days}일 · {count}",

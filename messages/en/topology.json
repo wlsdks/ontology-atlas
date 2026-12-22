@@ -216,7 +216,6 @@
     "spotlightLabel": "Recent",
     "switchToMyDataLabel": "Open ontology folder",
     "switchToMyDataTooltip": "Open ontology folder: the map shows its concepts (⌘O)",
-    "changeAnnouncement": "{count, plural, one {# concept updated} other {# concepts updated}}",
     "close": "Close",
     "shortcutsTooltip": "Keyboard shortcuts (?)",
     "spotlightWindowSummary": "Last {days}d · {count}",

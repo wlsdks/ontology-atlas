@@ -216,7 +216,6 @@
     "spotlightLabel": "最近",
     "switchToMyDataLabel": "オントロジーフォルダを開く",
     "switchToMyDataTooltip": "オントロジーフォルダを開く：その概念がマップに表示されます（⌘O）",
-    "changeAnnouncement": "概念{count}件を更新しました",
     "close": "閉じる",
     "shortcutsTooltip": "キーボードショートカット (?)",
     "spotlightWindowSummary": "直近{days}日 · {count}",
