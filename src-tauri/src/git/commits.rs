@@ -15,7 +15,7 @@ use super::document::withheld::{GuardedChange, moved_by_commits};
 use super::document::{NamedCommit, is_inside, vault_document_path};
 use super::passages::words::WordCounts;
 use super::passages::{CommitEntries, commit_versions, words_of};
-use super::repo::{get_head_hash, require_repo_root, vault_pathspec};
+use super::repo::{read_head, require_repo_root, vault_pathspec};
 use super::runner::{hardened_repository, run_git, validate_vault_dir};
 
 pub(super) mod message;
@@ -523,7 +523,7 @@ pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDi
             String::new()
         } else {
             // Falls back to the index when there is no HEAD.
-            let has_head = get_head_hash(&repo_root).is_some();
+            let has_head = read_head(&repo_root)?.is_some();
             let args: &[&str] = if has_head {
                 &["diff", "HEAD"]
             } else {

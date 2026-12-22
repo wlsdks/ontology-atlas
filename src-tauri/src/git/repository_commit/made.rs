@@ -8,7 +8,7 @@ use super::chosen::Chosen;
 use super::entries::{Change, Index, changes, held_by, index_against, put_in_the_index};
 use super::expected::Expected;
 use crate::coded_error::coded;
-use crate::git::repo::get_head_hash;
+use crate::git::repo::read_head;
 use crate::git::repository_files::printed;
 
 /// As many of the newest commits as are looked at: other programs make few while this one runs, and
@@ -42,7 +42,7 @@ impl Since {
 /// The commits of this branch that `before`, `None` before the first one, did not have; the newest
 /// is first. A hook may have replaced the one of the press, and another program may have made more.
 pub(super) fn commits_since(repo_root: &Path, before: Option<&str>) -> Result<Vec<Since>, String> {
-    let now = get_head_hash(repo_root);
+    let now = read_head(repo_root)?;
     if now.as_deref() == before {
         return Ok(Vec::new());
     }
@@ -118,7 +118,7 @@ pub(super) fn tidy(
     commit: Option<&str>,
     is_of_the_commit: impl Fn(&str) -> bool,
 ) -> Result<Vec<String>, String> {
-    let head = get_head_hash(repo_root).ok_or_else(|| coded("git-command-failed", "HEAD"))?;
+    let head = read_head(repo_root)?.ok_or_else(|| coded("git-command-failed", "HEAD"))?;
     let later = match commit {
         Some(commit) if commit != head => held_by(repo_root, Some(commit), &head)?,
         _ => Vec::new(),
