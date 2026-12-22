@@ -126,6 +126,7 @@
     "sourceProposePickOther": "다른 폴더 고르기",
     "sourceBusy": "코드 확인 중",
     "sourceError_sidecar_malformed": "로컬 코드 확인 기록이 손상되어 자동으로 덮어쓰지 않았어요.",
+    "sourceError_sidecar_newer": "로컬 코드 확인 기록을 더 새 Atlas가 썼기 때문에 그대로 두었어요. 연결을 바꾸려면 그 Atlas에서 폴더를 여세요.",
     "sourceError_sidecar_unavailable": "로컬 코드 확인 기록을 읽을 수 없어 기존 연결을 그대로 뒀어요.",
     "sourceError_picker_failed": "코드 폴더 선택기를 열지 못했어요. 기존 연결은 그대로예요.",
     "sourceError_measurement_failed": "코드를 확인하지 못했어요. 기존 연결은 그대로예요.",
@@ -447,7 +448,8 @@
     "described": "“{name}” 설명을 저장했어요",
     "deleted": "“{name}” 삭제했어요",
     "deleteConflict": "삭제하지 않았어요. 디스크에서 파일이 먼저 바뀌었어요. 바뀐 내용을 확인하고 다시 해 주세요.",
-    "deleteFailed": "파일을 삭제하지 못했어요. 다시 해 주세요."
+    "deleteFailed": "파일을 삭제하지 못했어요. 다시 해 주세요.",
+    "documentMade": "“{name}” 문서를 만들었어요"
   },
   "workarounds": {
     "chip": "{count, plural, other {우회 코드 #곳}}",

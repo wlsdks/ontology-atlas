@@ -48,6 +48,12 @@ describe("resolveTopologyNodeEditTarget", () => {
     });
   });
 
+  it("never offers the document that only names the concept, or an edit there would overwrite it", () => {
+    expect(
+      resolveTopologyNodeEditTarget({ evidenceIds: ["capabilities/auth"], hasOwnDocument: false }, [doc("capabilities/auth")]),
+    ).toBeNull();
+  });
+
   it("returns null for empty evidenceIds, a synthetic stub with no document", () => {
     expect(resolveTopologyNodeEditTarget(node([]), [doc("x")])).toBeNull();
   });

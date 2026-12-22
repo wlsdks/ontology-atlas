@@ -1,7 +1,7 @@
 import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
-import { domainAround, edgeAuthoredByFromNode, holderByConcept, type MeaningEditRelation, meaningEditRelationForEdgeType, parseOntologyMeaningEditParam } from "@/entities/knowledge-graph";
+import { domainAround, edgeAuthoredByFromNode, holderByConcept, type MeaningEditRelation, meaningEditRelationForEdgeType, parseOntologyMeaningEditParam, resolveNodeDocument } from "@/entities/knowledge-graph";
 import { useAgentServer, VaultConflictError } from "@/entities/vault-session";
 import type { AcpTurnActivity } from "@/features/acp-session";
 import { type MeaningEditorPreview, type MeaningEditorRelationRow, type MeaningEditorWrite } from "@/features/ontology-meaning-editor";
@@ -15,7 +15,7 @@ import { type AcpOntologyRelationPreview } from "@/widgets/acp-chat-panel";
 import { type IndexAddConcept } from "@/widgets/topology-index-panel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { resolveAgentFocusNodeId, resolveOntologyRelationPreview } from "../../lib/agent/resolve-agent-focus-node";
-import { resolveNodeVaultRef, resolveTopologyNodeEditTarget, type TopologyNodeEditTarget } from "../../lib/authoring/topology-node-edit";
+import { resolveNodeVaultRef, resolveTopologyNodeEditTarget, resolveUnwrittenNodeSlug, type TopologyNodeEditTarget } from "../../lib/authoring/topology-node-edit";
 import { type CreateNodeInput } from "../../ui/create/CreateNodeForm";
 import { type CreateSelection, newNodeRequestOf } from "./create-defaults";
 import { useManualWriteUndo } from "./use-manual-write-undo";
@@ -116,7 +116,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       const outgoing = edge.from === meaningEditorSource.id;
       if (!outgoing && edge.to !== meaningEditorSource.id) continue;
       const declarer = byId.get(edge.from);
-      if (!declarer || !edgeAuthoredByFromNode(edge.evidenceIds[0], declarer.evidenceIds[0])) continue;
+      if (!declarer || !edgeAuthoredByFromNode(edge.evidenceIds[0], resolveNodeDocument(declarer).ownSlug)) continue;
       const other = byId.get(outgoing ? edge.to : edge.from);
       if (!other) continue;
       rows.push({
@@ -527,15 +527,46 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     },
     [activeLocale, readEditTarget, saveKeysInPlace, t],
   );
+  // A concept other documents name but nobody has written: its first description makes its document.
+  const unwrittenSlug = selectedOntologyNode ? resolveUnwrittenNodeSlug(selectedOntologyNode) : null;
+  const writeFirstDescription = useCallback(
+    async (slug: string, node: { kind: CreateNodeInput["kind"]; title: string }, description: string) => {
+      try {
+        let written: string | null = null;
+        await runManualWrite({
+          slug,
+          write: async () => {
+            const made = await vault.createNodeDoc({
+              ...newNodeRequestOf({ kind: node.kind, title: node.title, description }),
+              slug: slug.slice(slug.indexOf("/") + 1),
+            });
+            written = made.text;
+          },
+          written: () => written,
+          message: t("conceptEdit.documentMade", { name: node.title }),
+        });
+      } catch (error) {
+        toast.show(t("createNode.toastError"), "error");
+        throw error;
+      }
+    },
+    [runManualWrite, t, toast, vault],
+  );
   const saveConceptDescription = useCallback(
     async (next: string) => {
+      if (unwrittenSlug && selectedOntologyNode) {
+        if (!next.trim()) return;
+        const { kind, title, display } = selectedOntologyNode;
+        await writeFirstDescription(unwrittenSlug, { kind: kind as CreateNodeInput["kind"], title: display ?? title }, next);
+        return;
+      }
       const edit = await readEditTarget();
       if (!edit) return;
       const content = await editDescription(edit.raw, next);
       if (content === edit.raw) return;
       await saveInPlace(edit, content, t("conceptEdit.described", { name: edit.node.display ?? edit.node.title }));
     },
-    [readEditTarget, saveInPlace, t],
+    [readEditTarget, saveInPlace, selectedOntologyNode, t, unwrittenSlug, writeFirstDescription],
   );
   const deleteReferrers = useMemo(() => {
     const slug = nodeEditTarget?.vaultSlug;
@@ -569,7 +600,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     saveNodeExplanation, meaningEditorState, meaningEditorSource, edgePanelOpen, setHoverEdge,
     setMeaningEditorState, setSelectedEdge, closeCreateNode, selectedEdge,
     createNode: createNodeFromForm, createNodeDomainOptions, createSelection,
-    runManualWrite, undoLastManualWrite, addConceptInGroup, renameConcept, saveConceptDescription, deleteReferrers, deleteConcept,
+    runManualWrite, undoLastManualWrite, addConceptInGroup, renameConcept, saveConceptDescription, conceptUnwritten: unwrittenSlug !== null, deleteReferrers, deleteConcept,
     agentAttributedRecentNodeId, agentConnect, handleHoverEdge, mapRelationPreview,
     handleHoverCluster, openMeaningEditor, heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview,
     applyMeaningEditor, closeMeaningEditor, meaningEditorRelations, removeIncomingRelation, hoverEdgeCardModel, clusterHoverCardModel, heldEdgePanelModel,

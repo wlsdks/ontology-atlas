@@ -54,7 +54,7 @@ function drawn(ids: ReadonlySet<DestinationId>): string {
 }
 
 describe('railDestinationsForVaultShape', () => {
-  it('draws Map, Harness, Domains, Wiki, then Needs input, the board, Review, Git, then Agents, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
+  it('draws Map, Harness, Domains, Wiki, then Needs you, the board, Review, Git, then Agents, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
     for (const parts of [shape({ map: true, wiki: true }), shape({ map: true }), shape({}), shape({ map: true, organization: true }), null, undefined]) {
       expect(drawn(railDestinationsForVaultShape(parts))).toBe('map architecture projects library | forYou workStatus changes git | agents');
     }
@@ -84,8 +84,8 @@ describe('FOLDER_OPTIONAL_RAIL_DESTINATIONS', () => {
   });
 });
 
-describe('the Needs input and Agents keys', () => {
-  it('opens Needs input on G Y, and the Agents address on G A', () => {
+describe('the Needs you and Agents keys', () => {
+  it('opens Needs you on G Y, and the Agents address on G A', () => {
     expect(DESTINATION_ADDRESS[DESTINATION_BY_KEY.y!]).toEqual({ to: '/$locale/for-you/' });
     expect(DESTINATION_ADDRESS[DESTINATION_BY_KEY.a!]).toEqual({ to: '/$locale/agents/' });
   });

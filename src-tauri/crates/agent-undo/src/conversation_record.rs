@@ -57,6 +57,9 @@ pub(crate) struct ConversationRecord {
     /// Each turn some scan of which could not list a folder whole, with those folders.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) not_seen: Vec<NotSeen>,
+    /// Keys this build does not know, written back as found.
+    #[serde(flatten)]
+    kept: serde_json::Map<String, serde_json::Value>,
 }
 
 /// Folders (below the vault's root, `/` separated) one of a turn's scans could not list whole.
@@ -77,6 +80,7 @@ impl ConversationRecord {
             groups: Vec::new(),
             cut_short: None,
             not_seen: Vec::new(),
+            kept: serde_json::Map::new(),
         }
     }
 

@@ -247,12 +247,86 @@ pub(crate) fn resolve_write_target_inside(
     if !canonical_ancestor.starts_with(&root) {
         return Err("resolved path must stay inside the selected vault".into());
     }
-    fs::create_dir_all(parent).map_err(|err| err.to_string())?;
+    create_folders_below(&canonical_ancestor, ancestor, parent)?;
     let canonical_parent = ensure_inside_canonical(root_path, parent)?;
     let file_name = path
         .file_name()
         .ok_or_else(|| "write target must include a file name".to_string())?;
     Ok(canonical_parent.join(file_name))
+}
+
+/// Makes the folders of `folder` below `ancestor`, the existing folder whose real path is
+/// `real_ancestor`, each relative to the handle of the one above it: the ancestor's handle must
+/// lead to its real path, and a link or junction at a missing folder's name is refused, so a swap
+/// cannot make a folder outside the vault.
+#[cfg(windows)]
+fn create_folders_below(
+    real_ancestor: &Path,
+    ancestor: &Path,
+    folder: &Path,
+) -> Result<(), String> {
+    use ::confined_files::HeldFolder;
+    let missing = folder
+        .strip_prefix(ancestor)
+        .map_err(|_| "write target must stay inside the selected vault".to_string())?;
+    let mut held = HeldFolder::open(real_ancestor).map_err(held_refusal)?;
+    for part in missing.components() {
+        let Component::Normal(name) = part else {
+            return Err("write target must stay inside the selected vault".into());
+        };
+        held = held.open_or_create_child(name).map_err(held_refusal)?;
+    }
+    Ok(())
+}
+
+/// A held folder's refusal as the words every vault write answers with.
+#[cfg(windows)]
+pub(crate) fn held_refusal(error: ::confined_files::HeldFolderError) -> String {
+    match error {
+        ::confined_files::HeldFolderError::Elsewhere { .. } => {
+            "resolved path must stay inside the selected vault".to_string()
+        }
+        ::confined_files::HeldFolderError::Io(error) => error.to_string(),
+    }
+}
+
+/// The folder of `target`, a real path from [`resolve_write_target_inside`], held open and checked
+/// on its handle, with the name to write in it. Every Windows write of a vault or library file
+/// goes through it, so a junction swapped in after the path was resolved is refused and no file
+/// is created by its path.
+#[cfg(windows)]
+pub(crate) fn held_parent(
+    target: &Path,
+) -> Result<(::confined_files::HeldFolder, &std::ffi::OsStr), String> {
+    let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {
+        return Err("write target must include a file name".into());
+    };
+    let held = ::confined_files::HeldFolder::open(folder).map_err(held_refusal)?;
+    Ok((held, name))
+}
+
+#[cfg(not(any(unix, windows)))]
+fn create_folders_below(_: &Path, _: &Path, folder: &Path) -> Result<(), String> {
+    fs::create_dir_all(folder).map_err(|err| err.to_string())
+}
+
+/// Every missing folder of `path`, a resolved target inside the vault of `root_path`, made as
+/// [`create_folders_below`] makes them, and then the whole of `path` checked inside the vault.
+#[cfg(windows)]
+pub(crate) fn create_directory_inside(root_path: &str, path: &Path) -> Result<(), String> {
+    let root = canonical_root(root_path)?;
+    let mut ancestor = path;
+    while !ancestor.exists() {
+        ancestor = ancestor
+            .parent()
+            .ok_or_else(|| "directory target must stay inside the selected vault".to_string())?;
+    }
+    let real_ancestor = crate::verbatim::canonicalize(ancestor).map_err(|err| err.to_string())?;
+    if !real_ancestor.starts_with(&root) {
+        return Err("resolved path must stay inside the selected vault".into());
+    }
+    create_folders_below(&real_ancestor, ancestor, path)?;
+    ensure_inside_canonical(root_path, path).map(|_| ())
 }
 
 pub(crate) fn resolve_directory_target_inside(

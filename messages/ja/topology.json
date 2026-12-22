@@ -126,6 +126,7 @@
     "sourceProposePickOther": "別のフォルダを選択",
     "sourceBusy": "コードを確認中",
     "sourceError_sidecar_malformed": "ローカルのコード確認記録が壊れているため、Atlasは上書きしませんでした。",
+    "sourceError_sidecar_newer": "ローカルのコード確認記録は新しいAtlasが書いたため、そのまま残しました。接続を変えるには、そのAtlasでフォルダを開いてください。",
     "sourceError_sidecar_unavailable": "Atlasはローカルの確認記録を読み取れず、既存の接続をそのまま残しました。",
     "sourceError_picker_failed": "コードフォルダの選択画面を開けませんでした。既存の接続は変わっていません。",
     "sourceError_measurement_failed": "コードを確認できませんでした。既存の接続は変わっていません。",
@@ -447,7 +448,8 @@
     "described": "「{name}」の説明を保存しました",
     "deleted": "「{name}」を削除しました",
     "deleteConflict": "削除していません。先にディスク上でファイルが変わりました。変更を確認してからやり直してください。",
-    "deleteFailed": "ファイルを削除できませんでした。もう一度お試しください。"
+    "deleteFailed": "ファイルを削除できませんでした。もう一度お試しください。",
+    "documentMade": "「{name}」の文書を作成しました"
   },
   "workarounds": {
     "chip": "{count, plural, other {その場しのぎ#か所}}",

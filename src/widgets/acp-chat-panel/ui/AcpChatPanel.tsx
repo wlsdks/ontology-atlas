@@ -193,6 +193,7 @@ export function AcpChatPanelBody({
     status,
     lastTurnUpdateAt,
     sessionId,
+    agentPid,
     events,
     activeTurnReadOnly,
     activeTurnOutlivesScreen,
@@ -484,6 +485,7 @@ export function AcpChatPanelBody({
     request: askSummary.request,
     door: askDoor ?? null,
     answer: runningAnswer,
+    agentPid,
   } : null, pending && runningAnswer && runningAnswer.kind !== 'openThere'
     ? runningResponder(pending, { isOpen: isOpenHere, send: answerElsewhere })
     : undefined);

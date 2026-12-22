@@ -129,12 +129,25 @@ describe('useWorktreeLoad', () => {
     expect(result.current).toMatchObject({ status: 'off', sample: null });
   });
 
-  it('says nothing and stops sampling where this system has no load read', async () => {
-    native.readLoad.mockResolvedValue(null);
+  it('a no-source answer is unsupported at once', async () => {
+    native.readLoad.mockResolvedValue({ kind: 'unknown', why: 'no-source' });
     const { result } = renderHook(() => useWorktreeLoad('/repo', true));
+    await settle(0);
+    expect(result.current).toMatchObject({ status: 'unsupported', sample: null });
     await settle(LOAD_SAMPLE_MS * 10);
-    expect(result.current.status).toBe('unsupported');
-    expect(native.readLoad).toHaveBeenCalledTimes(3);
+    expect(native.readLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('a null answer is a busy or switched-off Rust, so it asks again and tells Rust on each time', async () => {
+    native.readLoad.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    const { result } = renderHook(() => useWorktreeLoad('/repo', true));
+    await settle(LOAD_SAMPLE_MS * 3);
+    expect(result.current.status).toBe('pending');
+    expect(native.readLoad).toHaveBeenCalledTimes(4);
+    expect(native.setLoadRead.mock.calls.filter(([on]) => on === true)).toHaveLength(4);
+    native.readLoad.mockResolvedValue(SAMPLE);
+    await settle(LOAD_SAMPLE_MS);
+    expect(result.current.status).toBe('read');
   });
 
   it('counts a switch that failed to turn on as a failed sample, and tells Rust on again with the next', async () => {

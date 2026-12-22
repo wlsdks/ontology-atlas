@@ -39,8 +39,10 @@ rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 [target.'cfg(windows)'.dependencies]
 # A sidecar file's identity, link count and change time from its open handle; the same release the
 # app and vault-index (which reads the same facts for its stamps) name, so it adds no crate.
-# `Win32_System_IO` names the range `LockFileEx` locks; the app already enables it.
-windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO"] }
+# `Win32_System_IO` names the range `LockFileEx` locks; the app already enables it. A vault write
+# creates and renames its file relative to the folder handle it checked (`NtCreateFile`,
+# `NtSetInformationFile`: the `Wdk` features, whose object attributes need `Win32_Security`).
+windows-sys = { version = "0.101.0", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO"] }
 
 [features]
 # Pause points a test parks a racing edit at (`before_commit`, `before_entry`,

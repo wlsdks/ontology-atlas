@@ -302,7 +302,7 @@ impl Census {
                 "refs/remotes/origin",
             ],
         )
-        .unwrap_or_default()
+        .ok_or("unreadable")?
         .lines()
         .filter_map(|line| {
             let (name, sha) = line.split_once('\0')?;

@@ -126,6 +126,7 @@
     "sourceProposePickOther": "选择其他文件夹",
     "sourceBusy": "正在检查代码",
     "sourceError_sidecar_malformed": "本地代码检查记录已损坏，Atlas 没有覆盖它。",
+    "sourceError_sidecar_newer": "本地代码检查记录由较新的 Atlas 写入，因此此 Atlas 保留原样。要更改连接，请在那个 Atlas 中打开文件夹。",
     "sourceError_sidecar_unavailable": "Atlas 无法读取本地检查记录，已保留现有连接。",
     "sourceError_picker_failed": "Atlas 无法打开代码文件夹选择器。现有连接未改变。",
     "sourceError_measurement_failed": "Atlas 无法检查代码。现有连接未改变。",
@@ -447,7 +448,8 @@
     "described": "已保存“{name}”的说明",
     "deleted": "已删除“{name}”",
     "deleteConflict": "未删除：磁盘上的文件先被修改了。请检查更改后重试。",
-    "deleteFailed": "无法删除文件，请重试。"
+    "deleteFailed": "无法删除文件，请重试。",
+    "documentMade": "已为“{name}”创建文档"
   },
   "workarounds": {
     "chip": "{count, plural, other {临时补丁 # 处}}",

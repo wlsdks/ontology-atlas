@@ -51,7 +51,7 @@ export interface AppNavRailProps {
   agentsNoticeCount?: number;
   /**
    * What waits for a person, before Harness: Atlas asks open in this folder's docks and the
-   * documents' rows. The rail adds Improve's proposals, so the Needs input tile carries the one
+   * documents' rows. The rail adds Improve's proposals, so the Needs you tile carries the one
    * count.
    */
   forYouCount?: number;
@@ -132,7 +132,7 @@ export function AppNavRail({
     isTauriVaultRuntime,
     getServerRuntimeSnapshot,
   );
-  // Improve's proposals exist only in the app, so only the app reads them. They count on the Needs input
+  // Improve's proposals exist only in the app, so only the app reads them. They count on the Needs you
   // tile, and Harness's tile still lands on Improve while any wait.
   const [harnessImproveCount, setHarnessImproveCount] = useState(0);
 

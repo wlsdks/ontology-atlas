@@ -126,6 +126,7 @@
     "sourceProposePickOther": "Choose another folder",
     "sourceBusy": "Checking code",
     "sourceError_sidecar_malformed": "The local code check record is damaged, so Atlas did not overwrite it.",
+    "sourceError_sidecar_newer": "The local code check record was written by a newer Atlas, so this Atlas kept it as it is. Open the folder in that Atlas to change the connection.",
     "sourceError_sidecar_unavailable": "Atlas could not read the local check record and kept the existing connection.",
     "sourceError_picker_failed": "Atlas could not open the code-folder picker. The existing connection is unchanged.",
     "sourceError_measurement_failed": "Atlas could not check the code. The existing connection is unchanged.",
@@ -447,7 +448,8 @@
     "described": "Description of “{name}” saved",
     "deleted": "Deleted “{name}”",
     "deleteConflict": "Not deleted: the file changed on disk first. Check the change, then try again.",
-    "deleteFailed": "Could not delete the file. Try again."
+    "deleteFailed": "Could not delete the file. Try again.",
+    "documentMade": "Made the document for “{name}”"
   },
   "workarounds": {
     "chip": "{count, plural, one {# workaround} other {# workarounds}}",

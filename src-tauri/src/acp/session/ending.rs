@@ -1,0 +1,177 @@
+//! Ends agent programs by process key: one on Stop, a fix's, a reloaded or closed window's, and
+//! all at quit.
+
+use super::AcpSessions;
+use super::agent_process::terminate_tree;
+use super::registry::{Holder, Turn};
+use crate::child_process::process_key::ProcessKey;
+use tauri::{AppHandle, Manager, Runtime};
+
+/// Sessions chosen to end, each with the process it was started as.
+#[must_use]
+pub(super) struct Ending(Vec<(String, ProcessKey)>);
+
+impl Ending {
+    pub(super) fn one(session_id: &str, key: ProcessKey) -> Self {
+        Self(vec![(session_id.to_string(), key)])
+    }
+}
+
+/// How a window's page went away.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PageGone {
+    /// A new page loads under the same label, but it reattaches to no session.
+    Reloaded,
+    /// No page returns under the label.
+    Closed,
+}
+
+/// The page of `window` is gone. Its sessions are marked orphaned here, on the caller's thread,
+/// before a new page can start one; the ends run on a blocking thread, since each agent gets a
+/// moment to exit.
+pub(crate) fn page_gone<R: Runtime>(app: &AppHandle<R>, window: &str, gone: PageGone) {
+    let ending = match app.state::<AcpSessions>().orphan_window(window, gone) {
+        Ok(ending) => ending,
+        Err(err) => {
+            log::warn!("acp sessions of window {window} kept running: {err}");
+            return;
+        }
+    };
+    let app = app.clone();
+    let window = window.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(err) = app.state::<AcpSessions>().end_each(ending, terminate_tree) {
+            log::warn!("acp sessions of window {window} kept running: {err}");
+        }
+    });
+}
+
+impl AcpSessions {
+    /// Ends the session's process group, then forgets it; a stop that fails keeps the handle, so
+    /// Stop pressed again tries again and the quit drain still reaches the agent.
+    pub(super) fn stop(
+        &self,
+        session_id: &str,
+        terminate: impl Fn(ProcessKey) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let Some(key) = self.key(session_id)? else {
+            return Ok(());
+        };
+        terminate(key)?;
+        self.forget_stopped(session_id, key)
+    }
+
+    /// Ends every conversation started for `fix_id`, its agent's whole process group with it, and
+    /// waits until they are gone: a job the agent left running in the background must not change
+    /// the fix's files while Atlas commits, reads or deletes them. A conversation the person goes
+    /// on with starts again.
+    pub(crate) fn end_fix(&self, fix_id: &str) -> Result<(), String> {
+        self.end_fix_with(fix_id, terminate_tree)
+    }
+
+    pub(super) fn end_fix_with(
+        &self,
+        fix_id: &str,
+        terminate: impl Fn(ProcessKey) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let ending = self.mark_fix_ended(fix_id)?;
+        self.end_each(ending, terminate)
+    }
+
+    /// Marks every session started for `fix_id` ended, so none keeps a folder even if a new fix is
+    /// started later under the same name, and answers each one's id and process. The sessions
+    /// stay registered until they are proven stopped.
+    fn mark_fix_ended(&self, fix_id: &str) -> Result<Ending, String> {
+        Ok(Ending(
+            self.map()?
+                .sessions
+                .iter()
+                .filter_map(|(id, handle)| {
+                    let fix = handle.fix.as_ref().filter(|fix| fix.fix_id == fix_id)?;
+                    fix.ended.store(true, std::sync::atomic::Ordering::Relaxed);
+                    Some((id.clone(), handle.key))
+                })
+                .collect(),
+        ))
+    }
+
+    /// Marks each session of `window`, a fix's included, orphaned, and answers those to end now:
+    /// at a close every one; at a reload one that waits on an answer or has no prompt in flight,
+    /// since no page reattaches to it. One still working on a prompt is ended when it next asks
+    /// (`agent_said`), and so is one whose end here fails.
+    pub(super) fn orphan_window(&self, window: &str, gone: PageGone) -> Result<Ending, String> {
+        let mut registry = self.map()?;
+        registry.page_gone(window);
+        Ok(Ending(
+            registry
+                .sessions
+                .iter()
+                .filter(|(_, handle)| handle.window == window)
+                .filter_map(|(id, handle)| {
+                    let mut exchange = handle.exchange();
+                    exchange.holder = Holder::Orphaned;
+                    let ends = match gone {
+                        PageGone::Closed => true,
+                        PageGone::Reloaded => exchange.turn() != Turn::Working,
+                    };
+                    ends.then(|| (id.clone(), handle.key))
+                })
+                .collect(),
+        ))
+    }
+
+    /// Stops every listed session, whether or not one fails, and forgets only those that stopped:
+    /// a failed one stays, so a retry and the quit drain still reach it. Answers the first failure.
+    pub(super) fn end_each(
+        &self,
+        ending: Ending,
+        terminate: impl Fn(ProcessKey) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let mut first_failure = None;
+        for (session_id, key) in ending.0 {
+            match terminate(key) {
+                Ok(()) => self.forget_stopped(&session_id, key)?,
+                Err(err) => {
+                    first_failure.get_or_insert(err);
+                }
+            }
+        }
+        first_failure.map_or(Ok(()), Err)
+    }
+
+    /// Removes the session if it is still the process that stopped.
+    fn forget_stopped(&self, session_id: &str, key: ProcessKey) -> Result<(), String> {
+        let mut map = self.map()?;
+        if map
+            .sessions
+            .get(session_id)
+            .is_some_and(|handle| handle.key == key)
+        {
+            map.sessions.remove(session_id);
+        }
+        Ok(())
+    }
+
+    pub(super) fn drain_keys(&self) -> Result<Vec<ProcessKey>, String> {
+        Ok(self
+            .map()?
+            .sessions
+            .drain()
+            .map(|(_, handle)| handle.key)
+            .collect())
+    }
+}
+
+/// Otherwise closing the window leaves adapters and grandchildren running.
+pub(crate) fn terminate_all_acp_sessions(app: &AppHandle) {
+    log::info!("acp sessions ending because the app is shutting down");
+    let Some(state) = app.try_state::<AcpSessions>() else {
+        return;
+    };
+    let Ok(keys) = state.drain_keys() else {
+        return;
+    };
+    for key in keys {
+        let _ = terminate_tree(key);
+    }
+}

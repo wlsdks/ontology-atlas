@@ -12,7 +12,7 @@
     "ended": "세션 끝남",
     "started": "{time} 시작",
     "worktrees": "워크트리 {count}",
-    "waiting": "입력 필요 {count}",
+    "waiting": "내 차례 {count}",
     "cleanup": "정리 필요 {count}",
     "onStage": "무대 {count}",
     "below": "아래 {count}"
@@ -132,7 +132,7 @@
     },
     "other": "그 밖의 프로그램",
     "failed": "지금 이 컴퓨터의 부하를 읽지 못했어요. 5초 뒤에 다시 읽어요.",
-    "windows": "Windows에서는 아직 이 컴퓨터의 부하를 읽지 않아서 판단하지 않아요. 워크트리와 세션은 그대로 보여요.",
+    "noLoadSource": "Atlas는 macOS에서만 이 컴퓨터의 부하를 읽어서, 여기서는 판단하지 않아요. 워크트리와 세션은 그대로 보여요.",
     "subagents": {
       "title": "실행 중인 서브에이전트 {count}개",
       "row": "{type} · {model} · {where}",
@@ -235,6 +235,7 @@
     "sub": "서브 {number}",
     "notCommitted": "커밋 안 함 {count}"
   },
+  "noProcessSource": "Windows에서는 Atlas가 실행 중인 프로그램을 읽지 않아요.",
   "start": {
     "line": "시작할 수 있는 곳 {count}",
     "all": "모두 보기",

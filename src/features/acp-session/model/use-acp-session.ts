@@ -11,6 +11,7 @@ import {
   startAcpSession,
   stopAcpSession,
 } from '@/shared/lib/agent-chat/tauri-acp';
+import { acpSessionPid } from '@/shared/lib/agent-chat/acp-session-pid';
 
 import { isPermissionProfileMode, modeKeepsGate } from './session-choices/mode-safety';
 import type { InvestigationSendGuard } from './investigation/guard';
@@ -147,6 +148,8 @@ export function useAcpSession({
   const sessionIdRef = useRef<string | null>(null);
   /** The open session, as the screen shows it: the conversation its list of changes belongs to. */
   const [sessionId, setSessionId] = useState<string | null>(null);
+  /** The agent program's pid while it runs, which Work status lists the conversation under. */
+  const [agentPid, setAgentPid] = useState<number | null>(null);
   const setStatusTracked = useCallback((next: AcpSessionStatus) => {
     statusRef.current = next;
     setStatus(next);
@@ -394,6 +397,7 @@ export function useAcpSession({
         return;
       }
       acpSessionRef.current = acpSessionId;
+      setAgentPid(acpSessionPid(acpSessionId));
 
       let onLine: ((line: string) => void) | null = null;
       const transport: AcpTransport = {
@@ -462,6 +466,7 @@ export function useAcpSession({
         unlistenRef.current?.();
         unlistenRef.current = null;
         acpSessionRef.current = null;
+        setAgentPid(null);
         await stopAcpSession(acpSessionId);
         return;
       }
@@ -560,6 +565,7 @@ export function useAcpSession({
         const orphan = acpSessionRef.current;
         if (orphan) {
           acpSessionRef.current = null;
+          setAgentPid(null);
           unlistenRef.current?.();
           unlistenRef.current = null;
           clientRef.current?.dispose();
@@ -730,6 +736,7 @@ export function useAcpSession({
     unlistenRef.current = null;
     const acpSessionId = acpSessionRef.current;
     acpSessionRef.current = null;
+    setAgentPid(null);
     sessionIdRef.current = null;
     setReportedPlan(null);
     if (acpSessionId) await stopAcpSession(acpSessionId);
@@ -773,6 +780,7 @@ export function useAcpSession({
   return {
     status,
     sessionId,
+    agentPid,
     lastTurnUpdateAt,
     events,
     activeTurnReadOnly,

@@ -44,7 +44,7 @@ export interface OntologyMapContextMenuProps {
   documentAddress: AppAddress | null;
   /** With no document of its own, another document that wrote this node down. Rendered under an honest label when present. */
   mentionDocumentAddress?: AppAddress | null;
-  meaningEditAddress: AppAddress;
+  meaningEditAddress: AppAddress | null;
   labels: OntologyMapContextMenuLabels;
   onCopyHandoff: () => void;
   onSetPathSource: () => void;
@@ -243,15 +243,17 @@ export function OntologyMapContextMenu({
           {labels.actionDocument}
         </span>
       )}
-      <Link
-        {...meaningEditAddress}
-        role="menuitem"
-        data-testid="map-context-menu-edit"
-        className={MENU_ITEM_CLASS}
-      >
-        <GitBranch size={ICON_SIZE.md} aria-hidden="true" />
-        {labels.actionEditRelations}
-      </Link>
+      {meaningEditAddress ? (
+        <Link
+          {...meaningEditAddress}
+          role="menuitem"
+          data-testid="map-context-menu-edit"
+          className={MENU_ITEM_CLASS}
+        >
+          <GitBranch size={ICON_SIZE.md} aria-hidden="true" />
+          {labels.actionEditRelations}
+        </Link>
+      ) : null}
       <RowButton
         role="menuitem"
         size="md"

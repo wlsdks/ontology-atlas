@@ -21,7 +21,7 @@ export interface ListHold {
  * drawn and each group set apart by a larger gap than any inside it. State is said by the word
  * beside each name, so a group has no visible heading, only its name for a screen reader.
  */
-export function RunningList({ board, nowMs, figure, panelRef, opened, actions, activity, map, hold, repo, reading }: {
+export function RunningList({ board, nowMs, figure, panelRef, opened, actions, activity, map, hold, repo, reading, noProcessSource }: {
   board: RunningBoard;
   nowMs: number;
   figure: RunFigure;
@@ -34,6 +34,8 @@ export function RunningList({ board, nowMs, figure, panelRef, opened, actions, a
   repo: string;
   /** The first reads have not answered: no row is invented. */
   reading: boolean;
+  /** This system cannot list running programs, so an empty list is not "no agent is running". */
+  noProcessSource: boolean;
 }) {
   const t = useTranslations('workStatus');
   const names = new Map<string, string>(board.groups.flatMap(group => group.agents.map(agent => [agent.key, nameOf(agent)] as const)));
@@ -56,7 +58,9 @@ export function RunningList({ board, nowMs, figure, panelRef, opened, actions, a
       <div className="relative min-h-0 flex-1 snap-y snap-proximity overflow-y-auto overscroll-contain pb-8 [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]">
         {empty ? (
           <div className="grid gap-1 pt-4 pb-4 text-body leading-body" style={{ paddingLeft: RUN_TEXT_LEFT }}>
-            {reading ? null : (
+            {reading ? null : noProcessSource ? (
+              <p className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('noProcessSource')}</p>
+            ) : (
               <>
                 <p className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('start.none.title')}</p>
                 <p className="text-[color:var(--color-text-tertiary)]">{t('empty.body', { repo })}</p>

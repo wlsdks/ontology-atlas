@@ -12,7 +12,7 @@
     "ended": "セッション終了",
     "started": "{time}開始",
     "worktrees": "ワークツリー{count}個",
-    "waiting": "入力待ち{count}件",
+    "waiting": "確認待ち{count}件",
     "cleanup": "要整理{count}",
     "onStage": "ステージ{count}",
     "below": "下に{count}"
@@ -132,7 +132,7 @@
     },
     "other": "その他のプログラム",
     "failed": "いまこのコンピュータの負荷を読み取れませんでした。5秒後にもう一度読みます。",
-    "windows": "Windowsではまだこのコンピュータの負荷を読み取らないため、判定しません。ワークツリーとセッションは引き続き表示されます。",
+    "noLoadSource": "Atlasがこのコンピュータの負荷を読み取るのはmacOSだけなので、ここでは判定しません。ワークツリーとセッションは引き続き表示されます。",
     "subagents": {
       "title": "実行中のサブエージェント{count}個",
       "row": "{type} · {model} · {where}",
@@ -235,6 +235,7 @@
     "sub": "サブ{number}",
     "notCommitted": "未コミット{count}"
   },
+  "noProcessSource": "WindowsではAtlasは実行中のプログラムを読み取りません。",
   "start": {
     "line": "開始できる場所{count}",
     "all": "すべて表示",

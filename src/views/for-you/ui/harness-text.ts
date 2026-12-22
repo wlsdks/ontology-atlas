@@ -24,6 +24,9 @@ const RULE_KEY: Readonly<Record<HarnessImproveKind, string>> = {
   overlap: 'takeTurns',
 };
 
+/** Claude Code's memory index, the file a Keep appends its one line to. */
+export const MEMORY_INDEX_FILE = 'MEMORY.md';
+
 /** After-sessions a kept change waits for before it is judged. */
 export const WATCH_SESSIONS = 15;
 
@@ -39,6 +42,10 @@ function formatMinutes(minutes: number, locale: string): string {
 
 function formatTokens(tokens: number, locale: string): string {
   return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 0 }).format(tokens);
+}
+
+function formatShare(share: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: share < 0.1 ? 1 : 0 }).format(share);
 }
 
 function formatCount(value: number, locale: string): string {
@@ -94,30 +101,25 @@ export function subLineOf(t: ForYouT, proposal: HarnessImproveProposal, locale: 
 }
 
 /**
- * The evidence line: the finding in one sentence (`forYou.why.line.<kind>`). A long session counts
- * by either of two conditions, so its sentence quotes Improve's own condition (`trigger`).
+ * What the pattern cost, as a share of the week's context tokens or turn time and then the amount,
+ * both Improve's own figures; the unit is the one Improve reads the share in.
  */
-export function evidenceLineOf(t: ForYouT, tImprove: ImproveT, proposal: HarnessImproveProposal, locale: string): string {
-  const args = proposal.problem;
-  const count = args.count ?? 0;
-  const sessions = args.sessions ?? 0;
-  const minutes = formatMinutes(args.minutes ?? 0, locale);
-  switch (proposal.kind) {
-    case 'longSession':
-      return t('why.line.longSession', { count, total: args.total ?? 0, name: t('tally.longSession'), trigger: tImprove('kinds.longSession.trigger') });
-    case 'waitTurns':
-      return t('why.line.waitTurns', { sessions, turns: args.turns ?? 0 });
-    case 'overlap':
-      return t('why.line.overlap', { minutes, peak: formatCount(args.peak ?? 0, locale) });
-    case 'bigOutput':
-      return t('why.line.bigOutput', { count, sessions });
-    case 'repeatCommand':
-      return t('why.line.repeatCommand', { sessions, minutes });
-    case 'wideSubagent':
-      return t('why.line.wideSubagent', { count, calls: formatCount(args.calls ?? 0, locale) });
-    case 'longCall':
-      return t('why.line.longCall', { count, minutes });
-  }
+export function costLineOf(t: ForYouT, tImprove: ImproveT, proposal: HarnessImproveProposal, locale: string): string {
+  const { tokens, minutes, share } = proposal.cost;
+  const amount = tokens !== null ? tImprove('units.tokens', { tokens: formatTokens(tokens, locale) }) : minutes !== null ? formatMinutes(minutes, locale) : null;
+  const part = t(tokens === null && minutes !== null ? 'cost.turnTime' : 'cost.context', { share: formatShare(share, locale) });
+  return amount ? `${part} · ${amount}` : part;
+}
+
+/**
+ * How many of the finding's cases the evidence lists, in what a case is: a subagent's run, or a
+ * session (counted once, however many of its rows are listed), as Improve counts them.
+ */
+export function evidenceCountOf(t: ForYouT, { kind, evidence, problem }: HarnessImproveProposal): string {
+  const subagents = kind === 'wideSubagent';
+  const count = subagents ? evidence.length : new Set(evidence.map((row) => row.session8)).size;
+  const found = subagents || kind === 'longSession' ? problem.count : problem.sessions;
+  return t(subagents ? 'evidence.subagents' : 'evidence.sessions', { count, total: Math.max(count, found ?? 0) });
 }
 
 /** A kept change in one sentence: its figure before and after, and which way it went. */
