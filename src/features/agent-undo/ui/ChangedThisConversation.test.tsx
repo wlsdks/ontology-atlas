@@ -4,6 +4,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
+import { holdEditorText } from '@/entities/docs-vault';
 import type { UndoConversationChanges } from '@/shared/lib/agent-undo';
 import { ChangedThisConversation } from './ChangedThisConversation';
 
@@ -79,6 +80,16 @@ describe('Changed this conversation', () => {
     fireEvent.click(within(groups[0]!).getByTestId('agent-undo-group-button'));
     await waitFor(() => expect(screen.getAllByTestId('agent-undo-group')[0]).toHaveAttribute('data-undone', 'true'));
     expect(tauri.invoke).toHaveBeenCalledWith('agent_undo_undo', { rootPath: '/vault', conversationId: 'chat', groupId: '1-1' });
+  });
+
+  it('keeps a page the agent made while the editor holds unsaved words for it', async () => {
+    tauri.invoke.mockImplementation((command: string) => command === 'agent_undo_changes' ? Promise.resolve(rename) : Promise.reject(new Error(`unexpected ${command}`)));
+    show();
+    const release = holdEditorText('local:vault', 'concepts/new-name');
+    fireEvent.click((await screen.findAllByTestId('agent-undo-group-button'))[0]!);
+    release();
+    expect(await screen.findByTestId('agent-undo-refused')).toHaveTextContent('Not undone: concepts/new-name.md.');
+    expect(tauri.invoke.mock.calls.map(([command]) => command)).not.toContain('agent_undo_undo');
   });
 
   it('says a turn whose last scan failed is not listed yet, and lets Undo all record and undo it', async () => {

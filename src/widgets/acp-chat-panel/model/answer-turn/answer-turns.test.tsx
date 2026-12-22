@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** The app's undo store as its commands answer: every conversation's write groups, oldest first. */
 const native = vi.hoisted(() => {
-  interface Group { id: string; turn: number; undone: boolean; undoUnfinished: boolean; files: { path: string; change: 'edited'; heldBack: null }[] }
+  interface Group { id: string; turn: number; undone: boolean; undoUnfinished: boolean; files: { path: string; change: 'modified' | 'created'; heldBack: null }[] }
   const store = {
     groups: new Map<string, Group[]>(),
     /** What the agent wrote since the last scan; the turn's end records it. */
@@ -29,7 +29,7 @@ const native = vi.hoisted(() => {
     }
     if (command === 'agent_undo_end_turn') {
       await store.scanned;
-      const wrote = (store.unscanned.get(id) ?? []).map((group) => ({ id: group, turn: store.turn.get(id)!, undone: false, undoUnfinished: false, files: [`${group}.md`, 'shared.md'].map((path) => ({ path, change: 'edited' as const, heldBack: null })) }));
+      const wrote = (store.unscanned.get(id) ?? []).map((group) => ({ id: group, turn: store.turn.get(id)!, undone: false, undoUnfinished: false, files: [`${group}.md`, 'shared.md'].map((path) => ({ path, change: 'modified' as const, heldBack: null })) }));
       store.unscanned.delete(id);
       store.groups.set(id, [...groups, ...wrote]);
       return undefined;
@@ -53,6 +53,7 @@ import type { AcpEvent, AcpTurnCompletion } from '@/features/acp-session';
 import { chatWaits } from '@/features/agent-attention';
 import { answerOutcome, type DocumentAnswers } from '@/features/question-answer';
 import { workCardHoldsSeat, workRuns } from '@/features/work-run';
+import { holdEditorText } from '@/entities/docs-vault';
 import { beginUndoTurn, endUndoTurn } from '@/shared/lib/agent-undo';
 
 import type { AcpChatPanelProps } from '../../ui/chat-panel/chat-panel-props';
@@ -393,6 +394,16 @@ describe('undo', () => {
     native.store.refuse.clear();
     await turns.undo(KEY);
     expect(turnNow()!.phase).toBe('undone');
+  });
+
+  it('takes back no page the turn made while the editor holds unsaved words for it', async () => {
+    await written('Who approves?', 'one');
+    native.store.groups.get(SESSION)![0]!.files[0]!.change = 'created';
+    const release = holdEditorText(`local:${ROOT.split('/').at(-1)}`, 'one');
+    await turns.undo(KEY);
+    release();
+    expect(native.store.undoCalls).toEqual([]);
+    expect(turnNow()).toMatchObject({ phase: 'settled', undo: { refused: 'edited', file: 'one.md', some: false } });
   });
 
   it.each([

@@ -1,3 +1,4 @@
+import { draftStorageKey } from '@/entities/docs-vault';
 import {
   parseStoredJson,
   readStoredText,
@@ -11,16 +12,6 @@ export interface EditorDraft {
   diskContent: string;
   diskMtime?: number;
   updatedAt: number;
-}
-
-const DRAFT_STORAGE_PREFIX = 'ontology-atlas:docs-vault-editor-draft:';
-
-/**
- * The draft key carries the vault: same-named files in different folders would share drafts and a
- * save could write one folder's draft over another's file. Slug-only keys are never read back.
- */
-export function draftStorageKey(vaultScope: string, slug: string) {
-  return `${DRAFT_STORAGE_PREFIX}${vaultScope}:${slug}`;
 }
 
 /** A stored draft is trusted only when it names this slug and every field has its type. */

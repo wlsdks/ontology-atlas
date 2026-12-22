@@ -1,5 +1,8 @@
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
+import { editorHoldsText } from "@/entities/docs-vault";
+import { folderNameOnDisk } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
+import { hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { readStrictUtf8Text } from "@/shared/lib/vault-folder/strict-utf8-text";
 import { useToast } from "@/shared/ui";
 import { useCallback, useEffect, useRef } from "react";
@@ -7,7 +10,7 @@ import { type ManualFileWrite, type ManualWrite, planUndo, type UndoStep } from 
 
 type Vault = Pick<
   ReturnType<typeof useTopologyVaultReadModel>["vault"],
-  "fileHandles" | "saveDoc" | "createDoc" | "deleteDoc"
+  "fileHandles" | "handle" | "saveDoc" | "createDoc" | "deleteDoc"
 >;
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -94,6 +97,12 @@ export function useManualWriteUndo({
         const step = await readText(file.slug).then((current) => planUndo(file, current), () => "changed" as const);
         if (step === "changed") {
           toast.show(t("manualWrite.undoChanged"), "error");
+          return;
+        }
+        // Words typed since, in the documents editor or in the concept's own panel, would go with the document.
+        const { handle } = vaultRef.current;
+        if (step.action === "delete" && (hasUnsavedText() || (handle && editorHoldsText(folderNameOnDisk(handle), file.slug)))) {
+          toast.show(t("manualWrite.undoUnsaved"), "warning");
           return;
         }
         steps.push({ slug: file.slug, step });

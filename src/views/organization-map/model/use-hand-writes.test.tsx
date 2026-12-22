@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { holdEditorText } from '@/entities/docs-vault';
 import { openAppDisk } from '@/tests/helpers/app-disk';
 import enMessages from '../../../../messages/en.json';
 
@@ -101,6 +102,15 @@ describe('undo of a hand write', () => {
     // Nothing was written, so the next outside change to those files is still announced.
     expect(marked).toEqual([]);
   });
+});
+
+it('undo of a hand write leaves a note it made while the editor holds unsaved words for it, and says so', async () => {
+  const { view } = hands();
+  const release = holdEditorText('local:folder', 'sources/notes/2026-12-05-1');
+  await act(async () => view.result.current.undo(RECEIPT));
+  release();
+  expect(native.nativeOrganizationUndoHandWrite).not.toHaveBeenCalled();
+  expect(shown.at(-1)).toMatchObject({ message: 'The file was changed since, so nothing was undone.', tone: 'error' });
 });
 
 describe('a relation made by hand', () => {
