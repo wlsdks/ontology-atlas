@@ -57,8 +57,7 @@ impl DiffedFile {
     /// The name that the old text is no longer under: the file went, was renamed, or holds another
     /// text now, as when a new file took the name of a moved one.
     pub(super) fn name_left(&self) -> Option<&str> {
-        let is_gone =
-            self.code.starts_with(['D', 'R', 'M', 'T', 'U']) && self.old_mode != SUBMODULE;
+        let is_gone = self.code.starts_with(['D', 'R', 'M', 'T']) && self.old_mode != SUBMODULE;
         self.names.first().filter(|_| is_gone).map(String::as_str)
     }
 
@@ -104,10 +103,7 @@ pub(super) fn moved_names(files: &[DiffedFile], also: &BTreeSet<String>) -> BTre
     if gone.is_empty() {
         return BTreeSet::new();
     }
-    // Git gives a text it has not stored, as a changed file's on disk, an id of zeros.
-    let is_stored = |id: &&str| id.contains(|digit| digit != '0');
-    let old_ids = gone.iter().map(|file| file.old_id.as_str());
-    let ids: BTreeSet<&str> = old_ids.filter(is_stored).collect();
+    let ids: BTreeSet<&str> = gone.iter().map(|file| file.old_id.as_str()).collect();
     let unpaired = |letter: char| {
         files
             .iter()

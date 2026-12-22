@@ -489,10 +489,10 @@ fn a_commit_named_by_a_long_hash_is_read() {
 #[test]
 fn a_search_for_the_identity_that_fails_is_an_error() {
     let scratch = Scratch::new("version-search-fails");
-    let folder = Folder::open(&scratch.vault()).unwrap();
+    let mut folder = Folder::open(&scratch.vault()).unwrap();
     let text = "---\nuid: u-abc-1\n---\nA thing.\n";
     assert_eq!(folder.holds_identity_of(text), Ok(false));
-    fs::write(scratch.work.join(".git/index"), "no index").unwrap();
+    folder.vault_spec = "../outside".to_string();
     let error = folder.holds_identity_of(text).unwrap_err();
     assert!(error.starts_with("git-command-failed"), "{error}");
 }

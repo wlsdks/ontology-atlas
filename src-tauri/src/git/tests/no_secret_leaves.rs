@@ -77,10 +77,10 @@ fn bound_vault(source: &str) -> Option<String> {
 /// `patch` of each path for the two ends that `briefing` names, with head, base, tip and path.
 fn per_briefed_path(
     asked: &Asked<'_>,
-    briefing: String,
+    briefing: &str,
     patch: impl Fn(String, Option<String>, String, String) -> String,
 ) -> Vec<String> {
-    let briefing: Value = serde_json::from_str(&briefing).unwrap_or_default();
+    let briefing: Value = serde_json::from_str(briefing).unwrap_or_default();
     let text = |key: &str| briefing[key].as_str().map(str::to_string);
     let (Some(head), Some(tip)) = (text("head"), text("tip")) else {
         return Vec::new();
@@ -163,7 +163,7 @@ const READS: [(&str, Read); 12] = [
         };
         let project = "fixture".to_string();
         let briefing = git_change_briefing(vault.clone(), project.clone(), 0, FAR);
-        per_briefed_path(asked, answered(briefing), |head, base, tip, path| {
+        per_briefed_path(asked, &answered(briefing), |head, base, tip, path| {
             let (vault, project) = (vault.clone(), project.clone());
             answered(git_change_briefing_patch(
                 vault, project, head, base, tip, path,
@@ -173,7 +173,7 @@ const READS: [(&str, Read); 12] = [
     ("git_source_briefing_patch", |asked| {
         let source = asked.vault.clone();
         let briefing = git_source_briefing(source.clone(), 0, FAR);
-        per_briefed_path(asked, answered(briefing), |head, base, tip, path| {
+        per_briefed_path(asked, &answered(briefing), |head, base, tip, path| {
             answered(git_source_briefing_patch(
                 source.clone(),
                 head,
@@ -506,6 +506,9 @@ fn a_secret_moved_without_git() {
     }
 }
 
+/// Puts another text under the name that the secret left.
+type Fill<'a> = &'a dyn Fn(&Scratch);
+
 /// The bytes are the committed ones: what went is the text and not the name.
 #[test]
 fn a_secret_moved_while_its_name_is_filled_again() {
@@ -516,7 +519,7 @@ fn a_secret_moved_while_its_name_is_filled_again() {
         move_file(scratch, ".env", "settings.md");
         move_file(scratch, "aside", ".env");
     };
-    let mut cases: Vec<(&str, Option<&str>, &dyn Fn(&Scratch))> = vec![
+    let mut cases: Vec<(&str, Option<&str>, Fill<'_>)> = vec![
         ("sweep-filled", None, &new),
         ("sweep-swapped", Some("An older note.\n"), &swapped),
     ];
@@ -580,6 +583,24 @@ fn a_merge_stopped_on_another_file() {
         (names(&open), names(&done)),
         (json!([".env", "settings.md"]), names(&open))
     );
+}
+
+/// A clone made without contents cannot compare the file with the text that went.
+#[test]
+fn a_secret_whose_text_is_not_on_this_computer() {
+    let scratch = Scratch::new("sweep-partial");
+    write(&scratch, ".env", DOTENV);
+    commit_all(&scratch, "secret");
+    scratch.git(&["config", "uploadpack.allowFilter", "true"]);
+    let origin = format!("file://{}", scratch.work.to_string_lossy());
+    let clone = scratch.work.parent().unwrap().join("clone");
+    let to = clone.to_string_lossy().into_owned();
+    let bare = ["clone", "-q", "--filter=blob:none", "--no-checkout"];
+    scratch.git(&[&bare[..], &[&origin, &to]].concat());
+    fs::write(clone.join("settings.md"), DOTENV).unwrap();
+    let mut asked = asked(&scratch, &["settings.md"], &[]);
+    asked.vault = to;
+    assert_eq!(leaking(&asked), [""; 0]);
 }
 
 /// macOS has Git compose a name it is asked for, so the other form of a withheld one is that file.
