@@ -611,6 +611,41 @@ describe('Allow and Deny on a request', () => {
     expect(screen.queryByRole('button', { name: enMessages.forYou.undo })).toBeNull();
   });
 
+  it('takes the next press after Command+Enter, whose Enter never comes up on a Mac, once Command is let go', () => {
+    const rows = [ask('a'), ask('b')];
+    for (const press of [() => fireEvent.click(allow(), { detail: 1 }), () => [enter(shownRows()[0]), enterUp(), enter(deny())]]) {
+      const sent = opened(...rows);
+      const { unmount } = renderView(asks(...rows));
+      fireEvent.keyDown(document.body, { key: 'Enter', metaKey: true });
+      fireEvent.click(allow(), { detail: 1 });
+      now += 500;
+      fireEvent.click(allow(), { detail: 1 });
+      expect(sent).toHaveLength(1);
+      fireEvent.keyUp(document.body, { key: 'Meta' });
+      press();
+      expect(sent).toHaveLength(2);
+      enterUp();
+      unmount();
+      act(() => chatWaits.reset());
+    }
+  });
+
+  it('takes no press after Command+Enter while that Enter is still down and repeating', () => {
+    const rows = [ask('a'), ask('b')];
+    const sent = opened(...rows);
+    renderView(asks(...rows));
+    fireEvent.keyDown(document.body, { key: 'Enter', metaKey: true });
+    fireEvent.click(allow(), { detail: 1 });
+    now += 500;
+    fireEvent.keyUp(document.body, { key: 'Meta' });
+    fireEvent.keyDown(document.body, { key: 'Enter', repeat: true });
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual(['a:allow_once']);
+    enterUp();
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual(['a:allow_once', 'b:allow_once']);
+  });
+
   it('answers no second request for a double click, or before the pause ends and Enter comes up', () => {
     const rows = [ask('a'), ask('b')];
     const sent = opened(...rows);

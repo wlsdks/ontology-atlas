@@ -95,7 +95,8 @@ Needs input), and the waiting count stays on its tile.
   `allow_once` or `reject_once` (`chatWaits.respond`), never `allow_always`: the row leaves, a toast
   says what was answered with no Undo, and focus stands on the next row. Enter on the row only
   focuses Deny, and Esc goes back to the row. For 400 ms after an answer, or after an item the
-  person did not go to comes up, and until a held Enter comes up, no press answers. An answer that did not go keeps the row
+  person did not go to comes up, and until a held Enter comes up, no press answers; Command coming up counts as Enter coming up,
+  since macOS may not report a key let go under Command. An answer that did not go keeps the row
   and both buttons and says so.
 - A command Rust did not read whole (`readCommandLine(command).whole`: one that runs a script, joins
   several commands, or is cut or shortened), a write, or a change to review has one button, Open the
