@@ -12,6 +12,8 @@ pub(crate) const EPOCH_SECONDS: i64 = 1_700_000_000;
 pub(crate) const PERSON_UID: u32 = 501;
 pub(crate) const ATLAS_PID: u32 = 5;
 
+pub(crate) type BeforeListing = Box<dyn FnMut(&mut FakeMac, usize)>;
+
 #[derive(Default)]
 pub(crate) struct FakeMac {
     pub(crate) processes: Vec<ProcessFacts>,
@@ -27,7 +29,7 @@ pub(crate) struct FakeMac {
     pub(crate) cpu_ticks: Option<CpuTicks>,
     pub(crate) load_averages: Option<LoadAverages>,
     /// Told each listing's number, from 1, before it is made.
-    pub(crate) before_listing: Option<fn(&mut Self, usize)>,
+    pub(crate) before_listing: Option<BeforeListing>,
     pub(crate) listings: usize,
     pub(crate) usage_reads: usize,
     pub(crate) folder_reads: usize,
@@ -40,8 +42,9 @@ pub(crate) struct FakeMac {
 impl LoadSource for FakeMac {
     fn processes(&mut self) -> Option<Listing> {
         self.listings += 1;
-        if let Some(change) = self.before_listing {
+        if let Some(mut change) = self.before_listing.take() {
             change(self, self.listings);
+            self.before_listing = Some(change);
         }
         (!self.refuse_listing).then(|| Listing {
             processes: self.processes.clone(),

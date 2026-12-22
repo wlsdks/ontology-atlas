@@ -1,4 +1,6 @@
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use super::stop_log::{KEPT_LINES, StopLog};
 use super::{LOOKS_FOR_ANOTHER, LOOKS_FOR_ITS_END, ServerStop, stop_offered};
@@ -73,9 +75,9 @@ struct Stopped {
 }
 
 /// One stop of the offered server on a machine `before_listing` changes as time passes.
-fn stop(log_folder: &Path, before_listing: fn(&mut FakeMac, usize)) -> Stopped {
+fn stop(log_folder: &Path, before_listing: impl FnMut(&mut FakeMac, usize) + 'static) -> Stopped {
     let mut mac = mac();
-    mac.before_listing = Some(before_listing);
+    mac.before_listing = Some(Box::new(before_listing));
     let offered = offered(&mut mac);
     let log = log_folder.join("server-stop.log");
     let mut recorder = Recorder {
@@ -150,7 +152,7 @@ fn a_server_that_stays_is_still_running_after_the_whole_wait() {
 }
 
 #[test]
-fn another_server_of_the_session_on_the_port_reads_again_and_one_elsewhere_does_not() {
+fn another_server_of_the_session_on_the_port_reads_again() {
     let folder = tempfile::tempdir().expect("a temporary folder");
     let again = stop(folder.path(), |mac, listing| {
         if listing == LISTINGS_UP_TO_THE_SIGNAL + 1 {
@@ -162,15 +164,48 @@ fn another_server_of_the_session_on_the_port_reads_again_and_one_elsewhere_does_
         }
     });
     assert_eq!(again.answer, Some(ServerStop::Again));
+}
 
-    let outside = stop(folder.path(), |mac, listing| {
-        if listing == LISTINGS_UP_TO_THE_SIGNAL + 1 {
-            mac.end(SERVER);
-            mac.add(NEXT_SERVER, 1, "node", None, "/repo", 90);
-            mac.ports.insert(NEXT_SERVER, vec![PORT]);
+/// The server ended, and a program it left behind outside the session keeps the port.
+#[test]
+fn a_port_kept_open_outside_the_session_is_still_running() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    for (port, answer) in [
+        (PORT, ServerStop::StillRunning),
+        (
+            PORT + 1,
+            ServerStop::Stopped {
+                memory_bytes: Some(200 * MIB),
+            },
+        ),
+    ] {
+        let stopped = stop(folder.path(), move |mac, listing| {
+            if listing == LISTINGS_UP_TO_THE_SIGNAL + 1 {
+                mac.end(SERVER);
+                mac.add(NEXT_SERVER, 1, "node", None, "/repo", 90);
+                mac.ports.insert(NEXT_SERVER, vec![port]);
+            }
+        });
+        assert_eq!(stopped.answer, Some(answer), "{port}");
+    }
+}
+
+/// Nothing but the look itself may stand between the look and the signal.
+#[test]
+fn the_look_before_the_signal_comes_after_the_line_is_on_disk() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let log = folder.path().join("server-stop.log");
+    let log_at_look = Rc::new(RefCell::new(String::new()));
+    let noted = Rc::clone(&log_at_look);
+    stop(folder.path(), move |_, listing| {
+        if listing == LISTINGS_UP_TO_THE_SIGNAL {
+            *noted.borrow_mut() = std::fs::read_to_string(&log).unwrap_or_default();
         }
     });
-    assert!(matches!(outside.answer, Some(ServerStop::Stopped { .. })));
+    assert_eq!(
+        logged(&log_at_look.borrow()),
+        [serde_json::json!({ "port": PORT, "kind": "node" })]
+    );
 }
 
 #[test]
@@ -227,7 +262,7 @@ mod on_this_mac {
     use std::time::{Duration, Instant};
 
     use super::super::{LOOK_GAP, ServerStop, StopLog, stop_offered};
-    use crate::child_process::signal::{Signal, signal_group};
+    use crate::child_process::signal::{Signal, exit_uncollected, signal_group};
     use crate::work_status::agent_processes::{Listing, self_and_ancestors};
     use crate::work_status::load::offers::Offers;
     use crate::work_status::load::source::{
@@ -362,7 +397,7 @@ mod on_this_mac {
             std::fs::copy(&this_program, base.join(name)).expect("a stand-in program");
         }
         let port_file = base.join("port");
-        let mut agent = KilledWithItsGroup(
+        let agent = KilledWithItsGroup(
             Command::new(base.join("claude"))
                 .args(arguments())
                 .env(ROLE, "agent")
@@ -411,7 +446,8 @@ mod on_this_mac {
             matches!(answer, Some(ServerStop::Stopped { memory_bytes: Some(bytes) }) if bytes > 0),
             "{answer:?}"
         );
-        assert!(agent.0.try_wait().expect("asked").is_none());
+        // Not `try_wait`, which would free the number `KilledWithItsGroup` signals.
+        assert_eq!(exit_uncollected(&agent.0).expect("asked"), None);
         let log = std::fs::read_to_string(base.join("server-stop.log")).expect("the log");
         assert!(log.contains("\"result\":\"stopped\""), "{log}");
         assert!(!log.contains(&*base.to_string_lossy()));

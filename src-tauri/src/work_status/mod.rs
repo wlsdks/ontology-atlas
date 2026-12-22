@@ -1,8 +1,10 @@
 //! Work status: which agent session holds which worktree of a chosen repository, read from Git,
 //! from the pids that worktree locks name, from the working folders of agent programs, and from
 //! Claude Code's own session list; while visible, from macOS's file-change notices and from the
-//! memory and CPU agents' commands use. Nothing here writes or leaves the machine, and the only
-//! process it signals is one it started.
+//! memory, CPU and listening ports of the person's programs. Two things act, each on a press:
+//! `cleanup` fetches and removes merged worktrees and branches, and `dev_server_stop` writes a line
+//! to `server-stop.log` and then sends one `SIGTERM` to a dev server Atlas did not start. Nothing
+//! else here writes, and any other process signalled is one Atlas started.
 #![expect(
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
