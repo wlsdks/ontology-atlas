@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::opened::git_repository_commit;
 use super::{GitRepositoryHistory, git_repository_history};
-use crate::git::identity::planted::{Planted, assert_recorded, call};
+use crate::git::identity::test_support::{Planted, assert_recorded, call};
 
 const MINA: [&str; 4] = ["-c", "user.name=Mina", "-c", "user.email=mina@x.example"];
 const JUN: [&str; 4] = ["-c", "user.name=Jun", "-c", "user.email=jun@work.example"];
