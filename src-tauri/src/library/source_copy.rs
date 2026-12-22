@@ -53,9 +53,11 @@ pub(super) fn copy_source_into(
     root_path: &str,
     folder_relative: &str,
     names: impl Iterator<Item = String>,
+    source_hash: &str,
     source: &mut impl Read,
 ) -> Result<Option<(String, u64, String)>, String> {
-    copy_source_into_after_check(root_path, folder_relative, names, source, || {})
+    let mut source = Watched::new(source, source_hash);
+    copy_source_into_after_check(root_path, folder_relative, names, &mut source, || {})
 }
 
 #[cfg(windows)]
@@ -63,15 +65,14 @@ fn copy_source_into_after_check(
     root_path: &str,
     folder_relative: &str,
     names: impl Iterator<Item = String>,
-    source: &mut impl Read,
+    source: &mut Watched<'_, impl Read>,
     after_check: impl FnOnce(),
 ) -> Result<Option<(String, u64, String)>, String> {
     let probe = crate::resolve_write_target_inside(root_path, &format!("{folder_relative}/name"))?;
     after_check();
     let (folder, _) = crate::vault::scope::held_parent(&probe)?;
-    let mut source = Watched::new(source);
     for name in names {
-        if let Some((hash, length)) = create_copy(&folder, &name, &mut source)? {
+        if let Some((hash, length)) = create_copy(&folder, &name, source)? {
             return Ok(Some((hash, length, name)));
         }
     }
@@ -215,6 +216,7 @@ pub(super) fn place_source_at(
     folder_relative: &str,
     name: &str,
     source_hash: &str,
+    replaces: Option<&str>,
     source: &mut (impl Read + Seek),
 ) -> Result<(Placed, String, u64), String> {
     use std::os::windows::fs::MetadataExt;
@@ -230,7 +232,7 @@ pub(super) fn place_source_at(
     match fs::symlink_metadata(&target) {
         Err(error) if error.kind() == ErrorKind::NotFound => {
             rewind(source)?;
-            match create_copy(&folder, name, &mut Watched::new(source))? {
+            match create_copy(&folder, name, &mut Watched::new(source, source_hash))? {
                 Some((hash, length)) => Ok((Placed::Created, hash, length)),
                 None => Err("import-destination-unwritable".into()),
             }
@@ -242,7 +244,7 @@ pub(super) fn place_source_at(
         {
             Err("import-destination-unwritable".into())
         }
-        Ok(_) => {
+        Ok(judged) => {
             let mut earlier = fs::File::open(&target).map_err(unwritable)?;
             let (earlier_hash, earlier_length) =
                 copy_hashing(&mut earlier, &mut std::io::sink()).map_err(unwritable)?;
@@ -250,8 +252,23 @@ pub(super) fn place_source_at(
             if earlier_hash == source_hash {
                 return Ok((Placed::Same, earlier_hash, earlier_length));
             }
+            if replaces != Some(earlier_hash.as_str()) {
+                return Err(COPY_CHANGED_HERE.into());
+            }
             rewind(source)?;
-            let mut source = Watched::new(source);
+            let mut source = Watched::new(source, source_hash);
+            // An edit saved since the copy was judged above is kept.
+            let untouched = std::cell::Cell::new(true);
+            let still_the_earlier_copy = || {
+                untouched.set(fs::symlink_metadata(&target).is_ok_and(|now| {
+                    now.file_size() == judged.file_size()
+                        && now.last_write_time() == judged.last_write_time()
+                }));
+                untouched
+                    .get()
+                    .then_some(())
+                    .ok_or_else(|| std::io::Error::other(COPY_CHANGED_HERE))
+            };
             let mut copied = None;
             let mut placed = None;
             let written = folder.write_file_with(
@@ -260,8 +277,11 @@ pub(super) fn place_source_at(
                     placed = Some(source.copy_into(file, &mut copied)?);
                     Ok(())
                 },
-                || Ok(()),
+                still_the_earlier_copy,
             );
+            if !untouched.get() {
+                return Err(COPY_CHANGED_HERE.into());
+            }
             if let Err(error) = written {
                 return Err(source.failure(copied.or_else(|| Some(error.kind()))));
             }

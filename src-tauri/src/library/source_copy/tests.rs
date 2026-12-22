@@ -72,7 +72,7 @@ fn on_windows_a_junction_swapped_in_after_the_check_is_refused_outside() {
         &root_path,
         "sources",
         std::iter::once("plan.pdf".to_string()),
-        &mut &b"%PDF-1.7\n"[..],
+        &mut Watched::new(&mut &b"%PDF-1.7\n"[..], &hash_of(b"%PDF-1.7\n")),
         || swap_in_junction(&sources, &root.join("sources-parked"), &outside),
     );
 
