@@ -14,7 +14,6 @@ use crate::git::classify::{classified_error_string, classify_git_error, git_erro
 use crate::git::held_files::{HeldFiles, bytes_of, readable};
 use crate::git::remote::already_there::{Met, already_there};
 use crate::git::remote::merge_terms::{MergeTerms, not_foreseeable};
-use crate::git::remote::without_drivers::without_drivers;
 use crate::git::runner::{run_git, run_git_with_input, run_network_git_bytes};
 use crate::git::unseen_edits::unseen_edits;
 
@@ -160,13 +159,11 @@ fn changes(repo_root: &Path, between: &[&str]) -> Result<Changes, String> {
 }
 
 /// What the merge of `head` leaves in `HEAD`, asked of the merge's own result: a file a rename on
-/// either side moves is found where the merge puts it. No merge driver runs, so one that the merge
-/// will run counts as writing its file ([`without_drivers`]).
+/// either side moves is found where the merge puts it. `hardened-git` starts no merge driver for it,
+/// so a file the person's own would merge counts as written and in conflict.
 fn merged(repo_root: &Path, head: &str, terms: &MergeTerms) -> Result<Changes, String> {
     terms.known()?;
-    let drivers = without_drivers(repo_root)?;
-    let mut merge: Vec<_> = drivers.iter().map(String::as_str).collect();
-    merge.extend(["merge-tree", "--write-tree", "--no-messages", "-z"]);
+    let mut merge = vec!["merge-tree", "--write-tree", "--no-messages", "-z"];
     for option in &terms.options {
         merge.extend(["-X", option]);
     }

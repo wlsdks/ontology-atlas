@@ -46,13 +46,20 @@ pub(crate) fn config_overrides_for<S: AsRef<str>>(
         return Err(HardeningError::ConditionalSettings);
     }
     let content = ContentUse::of(cwd, args);
-    overrides_for(
+    let mut overrides = overrides_for(
         &place,
         &programs,
         environment,
         CONFIG_OUTPUT_LIMIT,
         &content,
-    )
+    )?;
+    if subcommand_of(args) == Some("merge-tree") {
+        let claimed = ClaimedNames::read(&place, environment, CONFIG_OUTPUT_LIMIT)?;
+        for key in claimed.persons_merge_drivers()? {
+            push_pair(&mut overrides.every_verb, format!("{key}={UNTRIED_MERGE}"));
+        }
+    }
+    Ok(overrides)
 }
 
 /// Whether the run starts a `git` in a checkout other than the one its settings are read for: the
@@ -144,6 +151,13 @@ const TEXT_MERGE: &str = "m() { git merge-file --marker-size %L \"$@\" %A %O %B;
      m --diff-algorithm histogram -L %X -L %S -L %Y; s=$?; \
      if [ $s -eq 129 ]; then m -L ours -L base -L theirs; s=$?; fi; \
      if [ $s -ge 128 ]; then s=1; fi; exit $s";
+
+/// Stands in for the person's own merge driver where `git` only looks at a merge (`merge-tree`). A
+/// driver may write the file in the folder itself (`%P`), as one for lock files does, and a look
+/// would leave that edit behind. What the driver would make of the text is then not known, so the
+/// file counts as written and in conflict. This side's text and a line is neither side's own, and
+/// stays close enough to both that `git` still finds the file where one of them moved it.
+const UNTRIED_MERGE: &str = "echo atlas >> %A; exit 1";
 
 fn push_pair(pairs: &mut Vec<String>, pair: impl Into<String>) {
     pairs.push("-c".to_string());

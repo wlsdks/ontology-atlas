@@ -58,7 +58,8 @@ pub(crate) const REPOSITORY_SCOPES: [&[u8]; 2] = [b"local", b"worktree"];
 
 /// `true` says "keep our version of this file" to a merge, a common idiom, and `:` is the shell's
 /// own word for it. Neither is a program of the repository, so such a driver stays as it is.
-fn only_answers_yes(driver: &[u8]) -> bool {
+#[must_use]
+pub fn only_answers_yes(driver: &[u8]) -> bool {
     matches!(driver.trim_ascii(), b"true" | b":")
 }
 
@@ -340,6 +341,8 @@ impl ReadRepository {
 pub(crate) struct ClaimedNames {
     person: BTreeMap<String, String>,
     repository: BTreeMap<String, String>,
+    /// The person's own config names a merge driver in bytes that are no text.
+    has_unspeakable_driver: bool,
 }
 
 /// The filter `git lfs install` names, whose files the extensions of `git-lfs` apply to.
@@ -373,11 +376,15 @@ impl ClaimedNames {
         const KEYS: &str = "^((filter|lfs)\\..*\\.(clean|smudge)|filter\\..*\\.(process|required)|merge\\..*\\.driver)$";
         let mut claimed = Self::default();
         read_config(place, environment, KEYS, limit, |entry| {
-            // A claimed name is text (see `NamedPrograms::add`), so another one is of no use here.
+            let is_of_repository = REPOSITORY_SCOPES.contains(&entry.scope);
+            // A claimed name is text (see `NamedPrograms::add`), so another one is of use only to
+            // a run that keeps the person's own drivers off.
             let Ok(key) = std::str::from_utf8(entry.key) else {
+                claimed.has_unspeakable_driver |=
+                    !is_of_repository && entry.key.starts_with(b"merge.");
                 return Ok(());
             };
-            if REPOSITORY_SCOPES.contains(&entry.scope) {
+            if is_of_repository {
                 // Never handed to `git`, only compared.
                 let value = String::from_utf8_lossy(entry.value).into_owned();
                 claimed.repository.insert(key.to_string(), value);
@@ -394,6 +401,23 @@ impl ClaimedNames {
     /// The program the person's own config gives `key`.
     pub(crate) fn persons(&self, key: &str) -> Option<&str> {
         self.person.get(key).map(String::as_str)
+    }
+
+    /// The keys of the merge drivers that would start a program of the person's own. Refused when
+    /// one of the names is one `git -c` cannot spell.
+    pub(crate) fn persons_merge_drivers(&self) -> Result<Vec<&str>, HardeningError> {
+        let answers_yes = |driver: &String| only_answers_yes(driver.as_bytes());
+        let drivers = self.person.iter().filter(|(key, driver)| {
+            let repositorys = self.repository.get(*key);
+            key.starts_with("merge.")
+                && !answers_yes(driver)
+                && !repositorys.is_some_and(answers_yes)
+        });
+        let keys: Vec<&str> = drivers.map(|(key, _)| key.as_str()).collect();
+        if self.has_unspeakable_driver || keys.iter().any(|key| key.contains('=')) {
+            return Err(HardeningError::ProgramNameUnspeakable);
+        }
+        Ok(keys)
     }
 
     /// What `git` itself would use for `key`: the repository's value goes before the person's.

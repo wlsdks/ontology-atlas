@@ -26,6 +26,26 @@ impl Pair {
         let _ = fs::remove_file(ran);
         runs
     }
+
+    /// Both sides change the lock file, twice over, and each Pull leaves the folder as Git's own
+    /// does, with one run of the driver.
+    #[track_caller]
+    fn merges_twice_with_a_run_each(&self) {
+        for press in ["first", "second"] {
+            let ours = format!("ours {press}\n{LOCK}");
+            self.scratch.commit("lock.yaml", &ours);
+            self.arrives(|other| write(other, "lock.yaml", &format!("theirs {press}\n{LOCK}")));
+            let copy = self.pulled_by_git();
+            assert_eq!(self.runs(), 1, "Git's own pull, {press}");
+            assert_eq!(contents(&copy, "lock.yaml").len(), 1);
+            self.brings(1);
+            assert_eq!(self.runs(), 1, "{press}");
+            let is_as_git_leaves_it = contents(self.here(), "lock.yaml");
+            assert_eq!(is_as_git_leaves_it, contents(&copy, "lock.yaml"));
+            assert_eq!(self.scratch.git(&["status", "--porcelain"]), "");
+            fs::remove_dir_all(copy).unwrap();
+        }
+    }
 }
 
 /// As a public driver for lock files does: it writes the merged text to the file in the folder, runs
@@ -58,20 +78,8 @@ fn a_driver_that_writes_the_file_itself_runs_in_the_merge_alone() {
             pair.scratch.git(&set);
         }
 
-        for press in ["first", "second"] {
-            pair.scratch
-                .commit("lock.yaml", &format!("ours {press}\n{LOCK}"));
-            pair.arrives(|other| write(other, "lock.yaml", &format!("theirs {press}\n{LOCK}")));
-            let copy = pair.pulled_by_git();
-            assert_eq!(pair.runs(), 1, "Git's own pull, {names_it}, {press}");
-            assert_eq!(contents(&copy, "lock.yaml").len(), 1);
-            pair.brings(1);
-            assert_eq!(pair.runs(), 1, "{names_it}, {press}");
-            let is_as_git_leaves_it = contents(pair.here(), "lock.yaml");
-            assert_eq!(is_as_git_leaves_it, contents(&copy, "lock.yaml"));
-            assert_eq!(pair.scratch.git(&["status", "--porcelain"]), "");
-            fs::remove_dir_all(copy).unwrap();
-        }
+        eprintln!("the attribute is from {names_it}");
+        pair.merges_twice_with_a_run_each();
 
         pair.scratch.git(&["push", "-q", "origin", "main"]);
         git_in(&pair.other, &["pull", "-q", "origin", "main"]);
@@ -81,6 +89,23 @@ fn a_driver_that_writes_the_file_itself_runs_in_the_merge_alone() {
         let there = fs::read_to_string(pair.here().join("lock.yaml")).unwrap();
         assert_eq!(there, LOCK);
     }
+}
+
+/// A filter only the repository's config names has Atlas look at the merge once more, for the
+/// documents it covers.
+#[test]
+fn a_driver_runs_once_beside_a_filter_of_the_repository_too() {
+    let attributes = "lock.yaml merge=lock\n*.key filter=shift\n";
+    let files = [
+        ("lock.yaml", LOCK),
+        ("a.key", "stored\n"),
+        (".gitattributes", attributes),
+    ];
+    let pair = Pair::new("in-way-driver-and-filter", &files);
+    pair.config("filter.shift.clean", "tr a-z b-za");
+    pair.config("filter.shift.smudge", "tr b-za a-z");
+    let _own = pair.with_own_driver(WRITES_THE_FILE);
+    pair.merges_twice_with_a_run_each();
 }
 
 /// An ignored file stands where the folder `conf/` was, and both sides changed a file of that.

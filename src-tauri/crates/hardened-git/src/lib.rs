@@ -41,6 +41,7 @@ pub use config_overrides::{
 };
 pub use environment::{environment_with_search_path, git_env};
 pub use history_state::HistoryState;
+pub use named_programs::only_answers_yes;
 pub use replaced_filters::{Filtered, filtered_files, replaces_a_filter};
 pub use repo_path::RepoPath;
 pub use repository::{
@@ -63,8 +64,9 @@ pub enum HardeningError {
     /// say which programs to turn off and no `git` runs.
     #[error("git config could not be read")]
     ConfigUnreadable,
-    /// The repository's config names a program by a name `git -c` cannot spell (it holds `=`, or
-    /// bytes that are no text), so it cannot be turned off and no `git` runs.
+    /// The config names a program by a name `git -c` cannot spell (it holds `=`, or bytes that are
+    /// no text), so it cannot be turned off and no `git` runs. In the repository's config such a
+    /// name stops every run, in the person's own only a look at a merge.
     #[error("git config names a program that cannot be turned off")]
     ProgramNameUnspeakable,
     /// The repositories inside this one could not all be read: too many, too slow, or one `git`

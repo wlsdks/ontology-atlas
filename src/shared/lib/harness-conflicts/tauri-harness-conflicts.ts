@@ -44,7 +44,7 @@ export interface ConflictHunk {
 
 /**
  * `hidden`: a name the file has or had looks like it holds secrets, so no text was read.
- * `ownProgram`: the repository merges it with a program Atlas does not run. `tooLarge`: a text is
+ * `ownProgram`: a Git config names a program to merge it, which Atlas does not run. `tooLarge`: a text is
  * past the size one read takes in. Only `text` has hunks.
  */
 export type ConflictFileKind = 'text' | 'deletedByA' | 'deletedByB' | 'binary' | 'otherName' | 'ownProgram' | 'tooLarge' | 'hidden';
