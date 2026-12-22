@@ -35,7 +35,7 @@ pub(in super::super) enum OnDisk {
     Link(Vec<u8>),
     /// The commit another repository stands on, `None` when it has none.
     Repository(Option<String>),
-    /// A folder in a file's place, a pipe, a name reached through a link, or a file that this
+    /// A pipe or a device, a name reached through a link, or a file that this
     /// person may not read or that changed all the while.
     Unreadable,
 }
@@ -76,6 +76,8 @@ pub(in super::super) fn look_at(repo_root: &Path, file: &ChangedFile, keep: u64)
         Ok(found) if found.is_dir() && file.is_repository() => {
             OnDisk::Repository(commit_of(&place))
         }
+        // The file is gone, and what the folder holds has rows of its own.
+        Ok(found) if found.is_dir() => OnDisk::Nothing,
         Ok(found) if found.is_file() => match read(repo_root, file, found, keep) {
             Some((facts, kept)) => {
                 bytes = kept;

@@ -251,21 +251,131 @@ fn recorded() -> [(&'static str, Vec<Value>); 2] {
     ]
 }
 
+/// The files whose lines the page asks for in the state `every kind`, and three more: one cut at
+/// the most lines that are shown, one over the longest patch, and one with a very long line.
+fn recorded_lines() -> Vec<Value> {
+    let every = every_kind();
+    every.write("src/cut.txt", "x\n".repeat(3_001));
+    every.write("src/generated.txt", "0123456789\n".repeat(200_000));
+    let line = "a = b; ".repeat(2_500);
+    every.write("src/minified.js", format!("{line}\n"));
+    every.git(&["add", "-N", "src/minified.js"]);
+    let mut calls = Vec::new();
+    let mut record =
+        |state: &str, planted: &Planted, commit: Option<&str>, files: &[&str], open: &[&str]| {
+            let answer = steady(planted, planted.lines(commit, files, open));
+            let asked: Vec<Value> = files
+                .iter()
+                .map(|path| json!({ "path": path, "oldPath": null }))
+                .collect();
+            let args = json!({ "commit": commit, "files": asked, "open": open });
+            calls.push(json!({ "state": state, "args": args, "answer": answer }));
+        };
+    let documents = [
+        "map/new-name.md",
+        "map/new.md",
+        "map/orders.md",
+        "map/refunds.md",
+    ];
+    record("every kind", &every, None, &documents, &[]);
+    let code = ["src/app.ts", "src/gone.ts", "src/new.ts", "README"];
+    record("every kind", &every, None, &code, &[]);
+    let without = [
+        ".env",
+        "src/data.bin",
+        "src/photo.png",
+        "cover.psd",
+        "lib/shared",
+        "src/link",
+        "src/run.sh",
+        "src/long.ts",
+        "src/generated.txt",
+        "src/nowhere.ts",
+        "tools/worktree",
+        "video.mov",
+    ];
+    record("every kind", &every, None, &without, &[]);
+    record(
+        "every kind",
+        &every,
+        None,
+        &["src/cut.txt"],
+        &["src/cut.txt"],
+    );
+    record("every kind", &every, None, &["src/minified.js"], &[]);
+    let merge = stopped("changes-merge", &["merge", "side"]);
+    record("merge", &merge, None, &["shared.txt"], &[]);
+    let head = merge.git(&["rev-parse", "HEAD"]);
+    record(
+        "merge",
+        &merge,
+        Some(&head),
+        &["shared.txt", "nowhere.txt"],
+        &[],
+    );
+    calls.insert(
+        0,
+        json!({
+            "state": "outside a repository",
+            "args": { "commit": null, "files": [], "open": [] },
+            "answer": null,
+        }),
+    );
+    calls
+}
+
+#[test]
+fn the_recorded_lines_hold_every_shape_of_the_answer() {
+    let calls = recorded_lines();
+    let files = calls.iter().filter_map(|call| call["answer"].as_array());
+    let files: Vec<&Value> = files.flatten().collect();
+    for why in [
+        "secret",
+        "binary",
+        "image",
+        "lfs",
+        "submodule",
+        "link",
+        "permissions",
+        "folded",
+        "tooLarge",
+        "unreadable",
+        "noTick",
+    ] {
+        let has = files.iter().any(|file| file["content"]["why"] == why);
+        assert!(has, "no file says {why}");
+    }
+    let cut = files
+        .iter()
+        .find(|file| file["path"] == "src/cut.txt")
+        .unwrap();
+    assert_eq!(of(cut, &["changed", "shown"]), json!([3_001, 3_000]));
+    // One call a line: three thousand lines of a file, a field on each, are no use to a reader.
+    let calls: Vec<String> = calls.iter().map(Value::to_string).collect();
+    compare("git_file_lines", &format!("[\n{}\n]\n", calls.join(",\n")));
+}
+
+fn compare(command: &str, text: &str) {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/git-screen");
+    assert!(!text.contains("never-sent"), "{command} sent a secret");
+    let file = folder.join(format!("{command}.json"));
+    if std::env::var_os("ATLAS_WRITE_GIT_SCREEN").is_some() {
+        fs::write(&file, text).unwrap();
+    }
+    let kept = fs::read_to_string(&file).unwrap_or_default();
+    assert!(
+        kept == text,
+        "{} is not what Rust answers: run this test with ATLAS_WRITE_GIT_SCREEN=1",
+        file.display()
+    );
+}
+
 #[test]
 fn the_repository_tabs_stubs_serve_what_rust_answers() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/git-screen");
     for (command, calls) in recorded() {
-        let text = serde_json::to_string_pretty(&calls).unwrap() + "\n";
-        assert!(!text.contains("never-sent"), "{command} sent a secret");
-        let file = folder.join(format!("{command}.json"));
-        if std::env::var_os("ATLAS_WRITE_GIT_SCREEN").is_some() {
-            fs::write(&file, &text).unwrap();
-        }
-        let kept = fs::read_to_string(&file).unwrap_or_default();
-        assert!(
-            kept == text,
-            "{} is not what Rust answers: run this test with ATLAS_WRITE_GIT_SCREEN=1",
-            file.display()
+        compare(
+            command,
+            &(serde_json::to_string_pretty(&calls).unwrap() + "\n"),
         );
     }
 }
