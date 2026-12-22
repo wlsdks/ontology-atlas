@@ -23,6 +23,8 @@ const native = vi.hoisted(() => {
       return { turnId: String(store.turn.get(id)) };
     }
     if (command === 'agent_undo_end_turn') {
+      // The store scans the folder first, so its record closes well after the turn's end was told.
+      await new Promise((resolve) => setTimeout(resolve, 5));
       const wrote = (store.unscanned.get(id) ?? []).map((group) => ({ id: group, turn: store.turn.get(id)!, undone: false, undoUnfinished: false, files: [] as [] }));
       store.unscanned.delete(id);
       store.groups.set(id, [...groups, ...wrote]);
@@ -44,6 +46,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => t
 
 import type { AcpEvent, AcpTurnCompletion } from '@/features/acp-session';
 import { chatWaits } from '@/features/agent-attention';
+import { answerOutcome, answerStamp, type DocumentAnswers } from '@/features/question-answer';
 import { workCardHoldsSeat, workRuns } from '@/features/work-run';
 import { beginUndoTurn, endUndoTurn } from '@/shared/lib/agent-undo';
 
@@ -51,7 +54,7 @@ import type { AcpChatPanelProps } from '../../ui/chat-panel/chat-panel-props';
 import { keptPanels, type KeptPanel } from '../kept-panels';
 import { createAnswerTurns, answerTurnKey, type AnswerSend } from './answer-turns';
 import { conversationRequests } from './conversation-request';
-import type { DocumentAnswers, QuestionAnswer } from './question-answer';
+import type { QuestionAnswer } from './question-answer';
 
 const ROOT = '/vault';
 const KEEP = 'unknowns:/vault:claude';
@@ -66,16 +69,8 @@ const keeperListeners = new Set<() => void>();
 const released: string[] = [];
 
 const question = (statement: string) => ({ line: 1, statement });
-const passage = (text: string, under: string | null = null) => ({ line: 9, text, stamp: "(a person's answer, 2026-12-22)", under });
+const passage = (text: string, under: string | null = null) => ({ line: 9, text, stamp: answerStamp('question', '2026-12-22'), under });
 
-/** Decides as the real one does, from the two reads alone. */
-const outcome: QuestionAnswer['outcome'] = ({ before, after, statement, ended, wrote }) => {
-  const open = after.questions.some((asked) => asked.statement === statement);
-  const added = after.passages.length > before.passages.length ? after.passages.at(-1)! : null;
-  if (ended !== 'completed') return { outcome: wrote ? 'partly' : 'unchanged', passage: null };
-  if (open) return { outcome: added ? 'keptOpen' : 'notWritten', passage: added };
-  return { outcome: added ? 'written' : 'lost', passage: added };
-};
 const read = vi.fn(async (_root: string, slug: string) => disk.get(slug) ?? null);
 const buildRequest: QuestionAnswer['buildRequest'] = (input) => `Record: ${input.answer} for ${input.question}`;
 
@@ -139,10 +134,12 @@ beforeEach(() => {
   native.store.undoCalls.length = 0;
   workRuns.enterFolderRoot(ROOT);
   workRuns.leaveFolder('folder-a', 0);
-  turns = createAnswerTurns({ read, buildRequest, outcome }, keeper);
+  turns = createAnswerTurns({ read, buildRequest, outcome: answerOutcome }, keeper);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // A case that failed midway must not leave its undo turn open for the next.
+  for (const id of [SESSION, 'api-key-chat']) await endUndoTurn(id);
   vi.unstubAllGlobals();
   turns.reset();
   conversationRequests.reset();
@@ -170,7 +167,6 @@ describe('sending an answer', () => {
     expect(await turns.send(answer())).toBe(result);
     expect([...held.keys()]).toEqual([]);
     expect(conversationRequests.read(ROOT)).toBeNull();
-    await endUndoTurn('api-key-chat');
   });
 
   it('looks at the folder again once the document was read', async () => {
@@ -227,7 +223,6 @@ describe('before the agent starts', () => {
     keeperListeners.forEach((listener) => listener());
     expect(stop).toHaveBeenCalledTimes(1);
     expect(turnNow()).toBeNull();
-    await endUndoTurn(SESSION);
   });
 
   it('settles as unchanged once the panel has failed its own second attempt too', async () => {
@@ -294,7 +289,7 @@ describe('the result', () => {
       const ends = await agentStarts();
       read.mockRejectedValue(new Error('vault-root-not-granted'));
       const ended = ends();
-      await vi.advanceTimersByTimeAsync(4_000);
+      await vi.advanceTimersByTimeAsync(5_000);
       await ended;
       expect(turnNow()).toMatchObject({ phase: 'settled', outcome: null });
     } finally {

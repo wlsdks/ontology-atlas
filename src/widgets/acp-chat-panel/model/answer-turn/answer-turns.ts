@@ -1,4 +1,5 @@
 import type { AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import { answerDraftKey, type AnswerOutcome, type AnswerPassage, type DocumentAnswers } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
 import { isUndoReady, subscribeToUndoChanges, type UndoHeldBack } from '@/shared/lib/agent-undo';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
@@ -9,7 +10,7 @@ import { turnToolEvents } from '../organization-turn/turn-tool-events';
 import type { KeptPanel } from '../kept-panels';
 import { conversationRequests } from './conversation-request';
 import { folderAgents } from './folder-agents';
-import type { AnswerOutcome, AnswerPassage, DocumentAnswers, QuestionAnswer } from './question-answer';
+import type { QuestionAnswer } from './question-answer';
 import { createStepLog, type AnswerStep } from './turn-steps';
 import { allUndone, groupsOfTurn, readTurnChanges, undoRecordClosed, undoTurnGroups } from './turn-undo';
 
@@ -71,8 +72,9 @@ export type ConversationReports = Required<Pick<
   'onTurnStarted' | 'onOpeningRequestUnsent' | 'onTurnWorkChange' | 'onTerminalToolObservation' | 'onTurnEnded'
 >>;
 
+/** A question's one key in both screens: its draft's. */
 export function answerTurnKey(rootPath: string, slug: string, statement: string): string {
-  return `${rootPath}\n${slug}\n${statement}`;
+  return answerDraftKey(rootPath, { slug, statement });
 }
 
 /** A document the app could not read right after the turn is tried again at these gaps. */
