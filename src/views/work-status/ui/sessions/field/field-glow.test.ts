@@ -19,6 +19,12 @@ describe('glowAt', () => {
     expect(strength(GLOW_MS + 600)).toBe(0);
   });
 
+  it('never jumps from one frame to the next', () => {
+    const frames = Array.from({ length: Math.ceil((GLOW_MS + 700) / 16) }, (_, frame) => glowAt(0, 0, frame * 16, false));
+    // The steepest part is the rise: 1.5 in 240 ms.
+    expect(Math.max(...frames.slice(1).map((now, frame) => Math.abs(now - frames[frame]!)))).toBeLessThanOrEqual(0.1001);
+  });
+
   it('stands still at full strength under reduced motion, and ends with its minute', () => {
     expect([0, 120, GLOW_MS - 1, GLOW_MS].map(afterMs => glowAt(0, 0, afterMs, true))).toEqual([1, 1, 1, 0]);
   });

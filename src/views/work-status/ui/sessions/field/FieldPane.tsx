@@ -21,7 +21,7 @@ import { FileCard, TwiceFiles } from './FieldCards';
 import { FieldLegend } from './FieldLegend';
 import { FieldTags } from './FieldTags';
 import { openGeometry, plateNames, pointOf, type FieldGeometry } from './field-geometry';
-import { marksOf, onlyOf, ownersOf, type Mark } from './field-marks';
+import { lightAlike, litFiles, marksOf, onlyOf, ownersOf, type Mark } from './field-marks';
 import type { FieldPointing } from './field-pointing';
 import { placeTags, tagTargets } from './field-tags';
 import { useFieldPointer } from './use-field-pointer';
@@ -92,7 +92,11 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
   const only = isHere(pointed.session) ? pointed.session : (selected?.key ?? null);
   const marked = pointed.marked?.session === selected?.key ? (pointed.marked?.path ?? null) : null;
 
-  const marks = useMemo(() => marksOf(byPath.values(), sessions, steps === 'read'), [byPath, sessions, steps]);
+  // Held while the same sessions work in the same places, so a board read paints no light again.
+  const [heldWho, setHeldWho] = useState(sessions);
+  const who = lightAlike(heldWho, sessions) ? heldWho : sessions;
+  if (who !== heldWho) setHeldWho(who);
+  const marks = useMemo(() => marksOf(byPath.values(), who, steps === 'read'), [byPath, who, steps]);
   const shown = useMemo(() => onlyOf(marks, only), [marks, only]);
   const names = useMemo(() => plateNames(geometry, t('field.other')), [geometry, t]);
 
@@ -141,9 +145,7 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
   const branchOf = (worktreeId: string) => monitor.worktrees.find(worktree => worktree.id === worktreeId)?.branch ?? worktreeId;
 
   const onField = new Set(shown.flatMap(mark => mark.parts.flatMap(part => (part.session ? [part.session.key] : []))));
-  const files = [...byPath.values()];
-  const changedCount = files.filter(file => file.uncommitted.length > 0).length;
-  const readCount = steps === 'read' ? files.filter(file => file.uncommitted.length === 0 && file.hands.length > 0).length : 0;
+  const { read, changed } = useMemo(() => litFiles(marks), [marks]);
   // Something was left out, so the picture may not be called every file.
   const isWhole = state.field!.leftOut.length === 0 && state.lights.leftOut.length === 0;
 
@@ -152,7 +154,7 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
   const ringed = card?.dot ?? byPath.get(pointed.focused ?? marked ?? '')?.dot ?? null;
 
   return (
-    <section aria-label={isWhole ? t('field.label', { files: geometry.files, read: readCount, changed: changedCount }) : t('field.heading')} data-testid="field" data-generation={geometry.generation} data-only={only ?? undefined}>
+    <section aria-label={isWhole ? t('field.label', { files: geometry.files, read, changed }) : t('field.heading')} data-testid="field" className="absolute inset-0" data-generation={geometry.generation} data-only={only ?? undefined}>
       <span ref={bodyProbe} aria-hidden className={cn(PROBE_CLASS, 'text-body')}>{PROBE}</span>
       <span ref={labelProbe} aria-hidden className={cn(PROBE_CLASS, 'text-label')}>{PROBE}</span>
       <div className="absolute left-3 right-3 top-2">

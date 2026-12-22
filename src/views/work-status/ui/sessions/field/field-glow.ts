@@ -27,9 +27,9 @@ export function glowAt(actMs: number | null, risenAtMs: number | null, nowMs: nu
   const out = over <= 0 ? 1 : 1 - over / FADE_MS;
   if (still || risenAtMs === null) return out;
   const risen = Math.max(0, nowMs - risenAtMs);
-  if (risen < RISE_MS) return Math.min(out, (PEAK * risen) / RISE_MS);
-  if (risen < RISE_MS + SETTLE_MS) return Math.min(out < 1 ? out : PEAK, PEAK - ((PEAK - 1) * (risen - RISE_MS)) / SETTLE_MS);
-  return out;
+  const settled = Math.min(1, Math.max(0, risen - RISE_MS) / SETTLE_MS);
+  const arriving = risen < RISE_MS ? (PEAK * risen) / RISE_MS : PEAK - (PEAK - 1) * settled;
+  return arriving * out;
 }
 
 /**

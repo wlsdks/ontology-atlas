@@ -39,8 +39,9 @@ export interface FieldAsk {
 export const NO_LIGHTS: FieldLights = { serial: null, byPath: new Map(), more: 0, leftOut: [] };
 const NOTHING: FieldState = { field: null, lights: NO_LIGHTS };
 
-/** `held` with one answer worked in: all of it when it is whole, else only what changed since. */
+/** `held` with one answer worked in: all of it when it is whole, else only what changed since; itself when nothing did. */
 export function withLights(held: FieldLights, answer: FieldLightsRead): FieldLights {
+  if (!answer.whole && answer.serial === held.serial) return held;
   const byPath = new Map(answer.whole ? [] : held.byPath);
   for (const path of answer.gone) byPath.delete(path);
   for (const light of answer.lights) byPath.set(light.path, light);
@@ -93,7 +94,10 @@ export function useField(ask: FieldAsk): FieldState {
       const answer = await readFieldLights(root, generation, held.lights.serial);
       if (isOver || answer === null || !isShown()) return;
       if (answer.generation !== generation) isFieldDue = true;
-      else hold({ field: held.field, lights: withLights(held.lights, answer) });
+      else {
+        const lights = withLights(held.lights, answer);
+        if (lights !== held.lights) hold({ field: held.field, lights });
+      }
     };
     const round = async () => {
       if (isBusy) return;

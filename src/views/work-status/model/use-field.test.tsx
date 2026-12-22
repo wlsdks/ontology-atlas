@@ -52,6 +52,15 @@ describe('useField', () => {
     expect(native.readFieldLights.mock.calls).toEqual([['/repo', 1, null], ['/repo', 1, 1], ['/repo', 1, 1]]);
   });
 
+  it('keeps its object when an answer changes nothing, so nothing is drawn again', async () => {
+    const { result } = renderHook(() => useField(ASK));
+    await settle(0);
+    const held = result.current;
+    native.readFieldLights.mockResolvedValue(lights({ whole: false, lights: [] }));
+    await settle(10_000);
+    expect(result.current).toBe(held);
+  });
+
   it('keeps what it holds when an answer is not there yet', async () => {
     const { result } = renderHook(() => useField(ASK));
     await settle(0);

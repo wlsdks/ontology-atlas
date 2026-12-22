@@ -45,6 +45,12 @@ export function ownersOf(sessions: readonly MonitorSession[]): ReadonlyMap<strin
   return owners;
 }
 
+/** Whether `a` and `b` light the same dots in the same colours: a board read makes new sessions of the same facts. */
+export function lightAlike(a: readonly MonitorSession[], b: readonly MonitorSession[]): boolean {
+  const factsOf = ({ key, number, hue, endedAtMs, agent }: MonitorSession) => [key, number, hue, endedAtMs !== null, agent.pid, agent.worktreeId].join();
+  return a.length === b.length && a.every((session, index) => factsOf(session) === factsOf(b[index]!));
+}
+
 function sessionsByPid(sessions: readonly MonitorSession[]): ReadonlyMap<number, MonitorSession> {
   const byPid = new Map<number, MonitorSession>();
   for (const session of sessions) {
@@ -90,6 +96,13 @@ export function marksOf(lights: Iterable<FieldLight>, sessions: readonly Monitor
   return [...marks]
     .map(([dot, { parts, twice }]) => ({ dot, parts: parts.toSorted(byAct), twice }))
     .sort((a, b) => (a.parts[0]!.atMs ?? -Infinity) - (b.parts[0]!.atMs ?? -Infinity));
+}
+
+/** How many lit files were only read, and how many are not committed: many files may share a dot. O(marks). */
+export function litFiles(marks: readonly Mark[]): { read: number; changed: number } {
+  const parts = marks.flatMap(mark => mark.parts);
+  const changed = new Set(parts.filter(part => part.uncommitted).map(part => part.path));
+  return { read: new Set(parts.map(part => part.path)).size - changed.size, changed: changed.size };
 }
 
 /** The marks of one session alone; a ring says nothing about one session, so none is kept. */

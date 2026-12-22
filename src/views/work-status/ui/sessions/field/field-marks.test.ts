@@ -4,7 +4,7 @@ import type { RunningAgent } from '@/shared/lib/work-status/signals/running-boar
 
 import { sessionOf } from '../../../model/monitor-fixture';
 import { lightOf, openedBy } from './field-fixture';
-import { marksOf, onlyOf, ownersOf } from './field-marks';
+import { lightAlike, litFiles, marksOf, onlyOf, ownersOf } from './field-marks';
 
 const session = (number: number, worktreeId: string, patch: Partial<RunningAgent> = {}) => sessionOf(number, { pid: 100 + number, worktreeId, ...patch });
 const both = [session(1, 'a'), session(2, 'b')];
@@ -16,6 +16,17 @@ describe('ownersOf', () => {
     expect(ownersOf([...both, ended]).get('a')?.number).toBe(1);
     expect(ownersOf([...both, session(3, 'a')]).get('a')).toBeNull();
     expect(ownersOf([ended]).get('a')?.number).toBe(3);
+  });
+});
+
+describe('lightAlike', () => {
+  it('is false only when who works where, or in which colour, changed', () => {
+    const read = (patch: Partial<RunningAgent>) => [session(1, 'a', patch), session(2, 'b')];
+    expect(lightAlike(both, read({ state: 'quiet' }))).toBe(true);
+    expect(lightAlike(both, read({ worktreeId: 'c' }))).toBe(false);
+    expect(lightAlike(both, read({ pid: 9 }))).toBe(false);
+    expect(lightAlike(both, [both[0]!, { ...both[1]!, endedAtMs: 5 }])).toBe(false);
+    expect(lightAlike(both, both.slice(0, 1))).toBe(false);
   });
 });
 
@@ -53,6 +64,17 @@ describe('marksOf', () => {
     const [a, b] = [{ worktreeId: 'a', changedAtMs: 10 }, { worktreeId: 'b', changedAtMs: 20 }];
     expect(marksOf([lightOf(4, { uncommitted: [a, b] })], both, true)[0]!.twice).toBe(true);
     expect(marksOf([lightOf(4, { uncommitted: [a] }), lightOf(4, { path: 'other.ts', uncommitted: [b] })], both, true)[0]!.twice).toBe(false);
+  });
+});
+
+describe('litFiles', () => {
+  it('counts each file once, whoever opened it, and none that lights nothing', () => {
+    const marks = marksOf([
+      lightOf(4, { path: 'a', hands: [openedBy(101, 50), openedBy(102, 90)] }),
+      lightOf(4, { path: 'b', hands: [openedBy(101, 50)], uncommitted: [{ worktreeId: 'a', changedAtMs: 10 }, { worktreeId: 'b', changedAtMs: 20 }] }),
+      lightOf(5, { path: 'c', hands: [openedBy(999, 50)] }),
+    ], both, true);
+    expect(litFiles(marks)).toEqual({ read: 1, changed: 1 });
   });
 });
 
