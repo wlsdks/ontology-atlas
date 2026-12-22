@@ -41,8 +41,9 @@ export function FileHeading({ file, words, tick, onRenew }: {
             testId="git-pane-name"
             className="font-mono text-title leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] @max-[1036px]/git:text-body-lg"
           />
+          {/* Takes what the name leaves, so a long folder never cuts the name. */}
           {folder ? (
-            <span title={folder} className="min-w-0 shrink-[99] truncate font-mono text-label text-[color:var(--color-text-tertiary)]">
+            <span title={folder} className="max-w-max min-w-0 grow basis-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]">
               {folder}
             </span>
           ) : null}
