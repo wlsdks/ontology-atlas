@@ -507,7 +507,7 @@
     "gb": "GB",
     "outside": "Outside sessions",
     "count": "×{count}",
-    "system": "macOS and other accounts",
+    "system": "macOS and everything else",
     "noPorts": "No program is listening on a port",
     "rest": "{count} more",
     "small": "{count, plural, one {# small program} other {# small programs}}",

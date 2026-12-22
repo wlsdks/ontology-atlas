@@ -507,7 +507,7 @@
     "gb": "GB",
     "outside": "セッション外",
     "count": "{count}個",
-    "system": "macOSと他のアカウント",
+    "system": "macOSとその他すべて",
     "noPorts": "待ち受け中のポートはありません",
     "rest": "ほか{count}個",
     "small": "小さなプログラム{count}個",

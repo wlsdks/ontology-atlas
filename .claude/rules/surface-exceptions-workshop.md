@@ -30,8 +30,8 @@ The third, for Work status only:
 | Platforms | macOS and Linux for the agent processes; the load read on macOS only; Windows reads none |
 | Kept by the page | 15 minutes of the returned load figures in memory (180 samples a series), gone on reload, a repository change or 15 minutes after its row left, never written |
 | Gate | `src-tauri/src/work_status/worktrees/tests.rs` (with its `terminal` tests); the short record's test in `src-tauri/src/system_calls/macos/processes.rs`; for load, the tests under `src-tauri/src/work_status/load/` (with `step_cpu`); for the CPU history, `src/shared/lib/work-status/signals/cpu-history.test.ts` |
-| Specified, not built | each listening TCP port under the tree of a pid the page sent that Rust's own listing names as Claude Code or Codex, nothing else of its sockets, not only under a hosted one, returned the same way (`docs/specs/2026-12-09-workshop-tower.md`). For `docs/specs/2026-12-22-work-monitor.md`, with each load sample, of the person's own processes outside every agent's tree too: memory, CPU time, listening TCP ports, and the executable path, turned in Rust into a name (the outermost `.app`'s, else the file's; cleaned as a session's name, 40 characters); returned for at most 40 names and one rest: name, count, memory, CPU, ports, and that no session holds it; never a path, folder, argument, pid, address, connected socket or another account's process, and no act on one. An agent program's own ports are left out |
-| Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43`; ports: `01b5d13d`; any listed session, the hour: `80f8a6cb`; step CPU, terminal, 15 minutes: `236a2b21`; outside programs and ports: `e161d909` |
+| Specified, not built | each listening TCP port under the tree of a pid the page sent that Rust's own listing names as Claude Code or Codex, nothing else of its sockets, not only under a hosted one, returned the same way (`docs/specs/2026-12-09-workshop-tower.md`). For `docs/specs/2026-12-22-work-monitor.md`, with each load sample, of the person's own processes outside every agent's tree too: memory, CPU time, listening TCP ports, and the executable path, turned in Rust into a name (the outermost `.app`'s, else the file's; cleaned as a session's name, 40 characters); returned for at most 40 names and one rest: name, count, memory, CPU, ports, and that no session holds it; never a path, folder, argument, pid, address, connected socket or another account's process, and no act on one. A port held under an agent program whose pid the page did not send is returned the same way, as held by no session, its program named by that rule, never that an agent, which one, or its folder. An agent program's own ports are left out |
+| Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43`; ports: `01b5d13d`; any listed session, the hour: `80f8a6cb`; step CPU, terminal, 15 minutes: `236a2b21`; outside programs and ports: `e161d909`, under an unsent agent: `080ffabb` |
 
 A new field, a signal or a send needs a record.
 
@@ -160,7 +160,7 @@ not built (`docs/specs/2026-12-22-work-monitor.md`):
 
 | | |
 |---|---|
-| Run, read | via `runner.rs`, one at a time: `git ls-files -z` in each listed worktree with a session, once and again when its stamp moves (100,000 names at most); the uncommitted names the activity read already gets from `git status` |
+| Run, read | via `runner.rs`, one at a time: `git ls-files -z` in each listed worktree with a session and in the main checkout, session or not, once and again when its stamp moves (100,000 names at most); the uncommitted names the activity read already gets from `git status` |
 | When | only for an ask of that page while it is visible; the list leaves memory 10 s after the last ask or on a repository change |
 | Kept in Rust | the names and each one's place on the field |
 | A step's file | only a literal path that is a tracked file of a listed worktree, given to Read, Edit, Write, MultiEdit, NotebookEdit, or to `cat`, `head`, `tail`, `sed`, `nl`, `wc`, `grep`, `rg`; a variable, wildcard, loop, heredoc, folder or failed step names none; follows the steps switch |
@@ -168,6 +168,6 @@ not built (`docs/specs/2026-12-22-work-monitor.md`):
 | Never | a file opened; the whole list, an untracked path a step named, or a path outside the listed worktrees returned; a name in a log, file, storage, URL or the network |
 | Said on screen | under What this screen reads; no switch, since it is a Git read like the worktree list |
 | Platforms | macOS and Linux; Windows reads none |
-| Gate, record | the spec's criterion 5; `d1ed501c` |
+| Gate, record | the spec's criterion 5; `d1ed501c`; the main checkout: `080ffabb` |
 
 Another command that names a file, or a file's content, needs a record.

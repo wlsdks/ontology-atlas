@@ -507,7 +507,7 @@
     "gb": "GB",
     "outside": "会话之外",
     "count": "{count} 个",
-    "system": "macOS 和其他账户",
+    "system": "macOS 和其他一切",
     "noPorts": "没有程序在监听端口",
     "rest": "其余 {count} 个",
     "small": "{count} 个占用很小的程序",
