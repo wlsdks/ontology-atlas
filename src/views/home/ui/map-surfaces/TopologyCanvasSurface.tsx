@@ -364,7 +364,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                         readCensus={readCensus}
                       />
                     )}
-                    onFitView={() => {
+                    onFitView={topologyOverlayState.kind === "structural-empty" ? undefined : () => {
                       if (neural) handleClose();
                       // Fit is the way back to the whole map, and the next launch opens there too.
                       if (placeRoot) noteLastPlaceCamera(placeRoot, hexBoard ? "hex" : neural ? "neural" : "flat", null, true);

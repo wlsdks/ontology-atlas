@@ -96,13 +96,13 @@ export function NewFolderPlaceStep({
 
   return (
     <form className="grid gap-4" onSubmit={submit} onKeyDown={pressCreateKey} noValidate data-testid="new-folder-place">
-      <p className="break-keep px-1 text-body text-[color:var(--color-text-tertiary)]" data-testid="new-folder-what">
+      <p className="break-keep text-body text-[color:var(--color-text-tertiary)]" data-testid="new-folder-what">
         {kind === 'organization' ? t('whatOrganization') : t('whatEmpty')}
       </p>
 
       {kind === 'empty' ? (
         <div className="grid gap-1.5">
-          <p id={holdsLabelId} className="px-1 text-label text-[color:var(--color-text-tertiary)]">
+          <p id={holdsLabelId} className="text-label text-[color:var(--color-text-tertiary)]">
             {t('holdsLabel')}
           </p>
           <SegmentedControl
@@ -113,7 +113,7 @@ export function NewFolderPlaceStep({
             className="justify-self-start"
             options={HOLDS.map((value) => ({ value, label: t(HOLDS_COPY[value].title), testId: `first-run-shape-${value}` }))}
           />
-          <p className="px-1 text-label text-[color:var(--color-text-tertiary)]" data-testid="first-run-shape-hint">
+          <p className="text-label text-[color:var(--color-text-tertiary)]" data-testid="first-run-shape-hint">
             {t(HOLDS_COPY[holds].body)}
           </p>
         </div>
@@ -121,7 +121,7 @@ export function NewFolderPlaceStep({
 
       {showPreview ? (
         <section aria-labelledby={previewLabelId} className="grid gap-1.5" data-testid="new-folder-preview">
-          <p id={previewLabelId} className="px-1 text-label text-[color:var(--color-text-tertiary)]">
+          <p id={previewLabelId} className="text-label text-[color:var(--color-text-tertiary)]">
             {t('previewLabel')}
           </p>
           <div className="grid gap-1 rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-3 py-2.5">
@@ -151,7 +151,7 @@ export function NewFolderPlaceStep({
       />
 
       <div className="grid gap-1.5">
-        <p id={placeLabelId} className="px-1 text-label text-[color:var(--color-text-tertiary)]">
+        <p id={placeLabelId} className="text-label text-[color:var(--color-text-tertiary)]">
           {t('whereLabel')}
         </p>
         <div {...radio.groupProps} aria-labelledby={placeLabelId} className="grid auto-rows-fr gap-1.5">

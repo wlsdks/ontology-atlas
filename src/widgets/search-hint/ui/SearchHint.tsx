@@ -128,12 +128,12 @@ export function SearchHint({
             // Below `lg` no chrome names the folder, as in a page's title bar.
             <div className="flex min-w-0 items-center group-data-[toolbar-folded~=folder-word]/map-toolbar:shrink-0 [&_[data-chrome-segment]]:shrink group-data-[toolbar-folded~=folder-word]/map-toolbar:[&_[data-chip-label]]:hidden group-data-[toolbar-folded~=menu-mark]/map-toolbar:[&_.lucide-chevron-down]:hidden [&>div]:min-w-0 [&>div]:shrink" data-testid="topology-folder-chip">
               {folderSegment}
-              <ChromeDivider />
+              {tools ? <ChromeDivider /> : null}
             </div>
           ) : openFolderSegment ? (
             <>
               {openFolderSegment}
-              <ChromeDivider />
+              {tools ? <ChromeDivider /> : null}
             </>
           ) : null}
           {tools ? (
