@@ -35,11 +35,15 @@ export function BuildFromCodeConfirmDialog({
         id="build-from-code-confirm-title"
         className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
       >
-        {build.reusesExisting ? t('buildFromCodeReuse') : t('buildFromCodeWillCreate')}
+        {build.atlasTaken
+          ? t('buildFromCodeTakenTitle')
+          : build.reusesExisting ? t('buildFromCodeReuse') : t('buildFromCodeWillCreate')}
       </p>
-      <p className="mt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
-        {build.reusesExisting ? t('buildFromCodeSafetyReuse') : t('buildFromCodeSafety')}
-      </p>
+      {build.atlasTaken ? null : (
+        <p className="mt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
+          {build.reusesExisting ? t('buildFromCodeSafetyReuse') : t('buildFromCodeSafety')}
+        </p>
+      )}
 
       {build.pickedMapFolder ? (
         <p

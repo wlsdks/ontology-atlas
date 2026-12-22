@@ -38,9 +38,10 @@ describe('the confirm for a map beside the code', () => {
     expect(screen.getByTestId('build-from-code-go')).toBeInTheDocument();
   });
 
-  it('offers no create when the atlas folder already holds code', () => {
+  it('neither asks nor offers to create when the atlas folder already holds other files', () => {
     renderConfirm(true, vi.fn());
     expect(screen.getByTestId('build-from-code-atlas-taken')).toBeInTheDocument();
+    expect(screen.queryByText(koMessages.firstRunStarter.buildFromCodeWillCreate)).not.toBeInTheDocument();
     expect(screen.queryByTestId('build-from-code-go'), 'create would open a source folder as an empty map').not.toBeInTheDocument();
   });
 });
