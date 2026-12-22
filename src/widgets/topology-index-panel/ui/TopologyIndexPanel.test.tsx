@@ -106,11 +106,14 @@ const labels = {
   recentEmptyHint: "Nothing changed in the last 7 days",
   agentBadge: "Agent just now",
   brokenDocsLabel: "2 docs the checks caught",
-  brokenDocsAction: "Open the library",
+  brokenDocsAction: "Show",
+  brokenDocsHide: "Hide",
   openedInsideLabel: 'opened-inside',
   openedInsideDismiss: 'opened-inside-dismiss',
   tidyHeading: "To tidy",
 };
+
+const BROKEN = [{ slug: "capabilities/pay", title: "Pay" }, { slug: "domains/untitled" }];
 
 const FIXTURE_NODES = [
   makeNode("project:root", "project", "ontology-atlas"),
@@ -992,18 +995,18 @@ describe("TopologyIndexPanel", () => {
         onSelect={() => {}}
         onCollapse={() => {}}
         labels={labels}
-        brokenDocCount={6}
+        brokenDocs={{ count: 6, documents: BROKEN }}
         vaultLoaded
       />,
     );
     const section = screen.getByTestId("topology-index-tidy");
     expect(section).toHaveAccessibleName(labels.tidyHeading);
-    const rows = section.querySelectorAll("li");
-    expect(rows).toHaveLength(1);
-    expect(section.querySelector('[data-testid="topology-index-broken-docs"]')).not.toBeNull();
-    // One row grammar: every row wears the same classes.
-    const classes = new Set([...section.querySelectorAll("a, button")].map((domElement) => domElement.className));
-    expect(classes.size).toBe(1);
+    // The count opens the names, and each name opens its own document.
+    expect(screen.queryByTestId("topology-index-broken-docs-list")).toBeNull();
+    fireEvent.click(screen.getByTestId("topology-index-broken-docs"));
+    const names = screen.getAllByTestId("topology-index-broken-doc");
+    expect(names.map((name) => name.textContent)).toEqual(["Pay", "untitled.md"]);
+    expect(names[0]).toHaveAttribute("href", expect.stringContaining("pay"));
   });
 
   it('does not render the visible count in the header, only the sr-only census', () => {
@@ -1100,7 +1103,7 @@ describe("TopologyIndexPanel", () => {
           onSelect={() => {}}
           onCollapse={() => {}}
           labels={labels}
-          brokenDocCount={3}
+          brokenDocs={{ count: 3, documents: BROKEN }}
           vaultLoaded={false}
         />,
       );
@@ -1120,7 +1123,7 @@ describe("TopologyIndexPanel", () => {
           onSelect={() => {}}
           onCollapse={() => {}}
           labels={labels}
-          brokenDocCount={3}
+          brokenDocs={{ count: 3, documents: BROKEN }}
           vaultLoaded
         />,
       );
@@ -1129,7 +1132,7 @@ describe("TopologyIndexPanel", () => {
     });
 
     /* The map's one quiet line for documents the checks caught. */
-    it('tells the map about docs that failed checks and links to the docs', () => {
+    it('names the docs that failed checks and links to each', () => {
       render(
         <TopologyIndexPanel
           treeResult={buildFixtureTree()}
@@ -1141,13 +1144,15 @@ describe("TopologyIndexPanel", () => {
           onSelect={() => {}}
           onCollapse={() => {}}
           labels={labels}
-          brokenDocCount={2}
+          brokenDocs={{ count: 2, documents: BROKEN }}
           vaultLoaded
         />,
       );
       const row = screen.getByTestId("topology-index-broken-docs");
       expect(row).toHaveTextContent("2 docs the checks caught");
-      expect(row).toHaveAttribute("href", expect.stringContaining("/docs"));
+      fireEvent.click(row);
+      expect(row).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getAllByTestId("topology-index-broken-doc")[1]).toHaveAttribute("href", expect.stringContaining("untitled"));
     });
 
     it('omits that line when no docs failed', () => {
@@ -1163,7 +1168,7 @@ describe("TopologyIndexPanel", () => {
           onSelect={() => {}}
           onCollapse={() => {}}
           labels={labels}
-          brokenDocCount={0}
+          brokenDocs={{ count: 0, documents: BROKEN }}
           vaultLoaded
         />,
       );
@@ -1182,7 +1187,7 @@ describe("TopologyIndexPanel", () => {
           onSelect={() => {}}
           onCollapse={() => {}}
           labels={labels}
-          brokenDocCount={2}
+          brokenDocs={{ count: 2, documents: BROKEN }}
           vaultLoaded={false}
         />,
       );
@@ -1561,7 +1566,7 @@ describe("TopologyIndexPanel at rest", () => {
         recentChanges={{ ids: new Set(), agentAttributedNodeId: null }}
         sourceName="my-vault"
         sourceLoadProgress={null}
-        brokenDocCount={2}
+        brokenDocs={{ count: 2, documents: BROKEN }}
         unboundProjectNodeId="project:root"
         vaultLoaded
       />,
@@ -1574,6 +1579,6 @@ describe("TopologyIndexPanel at rest", () => {
       "project:root",
       "domain:onboarding",
     ]);
-    expect(screen.getByTestId("topology-index-tidy").querySelectorAll("li")).toHaveLength(1);
+    expect(screen.getByTestId("topology-index-tidy").querySelectorAll("button, a")).toHaveLength(1);
   });
 });

@@ -198,7 +198,7 @@ export function TopologyIndexSlot({
                   onWindowChange={(next) =>
                     setRouteState((current) => ({ ...current, recentWindow: next }))
                   }
-                  brokenDocCount={brokenDocCount}
+                  brokenDocs={problems ? { count: problems.documentsWithErrors, documents: problems.withErrors } : undefined}
                   unboundProjectNodeId={unboundProjectSource?.nodeId ?? null}
                   noProjectsYet={projectSourceReadiness.state === "no-projects"}
                   // `handle.name`: the browser has no absolute path, so neither surface claims one.
@@ -251,6 +251,11 @@ export function TopologyIndexSlot({
                     agentBadge: t("index.agentBadge"),
                     brokenDocsLabel: t("index.brokenDocsLabel", { count: brokenDocCount }),
                     brokenDocsAction: t("index.brokenDocsAction"),
+                    brokenDocsHide: t("index.brokenDocsHide"),
+                    brokenDocsMore: problems && problems.withErrors.length < brokenDocCount
+                      ? t("index.brokenDocsMore", { shown: problems.withErrors.length, count: brokenDocCount })
+                      : undefined,
+                    nameOnly: t("index.nameOnly"),
                     holdsSelection: tConceptIndex("holdsSelection"),
                     tidyHeading: t("index.tidyHeading"),
                     openedInsideLabel: t("index.openedInsideLabel"),

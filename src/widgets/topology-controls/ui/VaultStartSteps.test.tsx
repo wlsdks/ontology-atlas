@@ -51,6 +51,21 @@ describe('the last step names what it creates', () => {
 });
 
 
+describe('starting by hand', () => {
+  it('stands on every step before the last one, makes a project, and leaves the step as it is', () => {
+    const onCreateNode = vi.fn();
+    renderSteps({ onCreateNode });
+    fireEvent.click(screen.getByTestId('start-step-by-hand'));
+    expect(onCreateNode).toHaveBeenCalledWith('project');
+    expect(card().dataset.step).toBe('agent');
+    fireEvent.click(screen.getByTestId('start-step-skip'));
+    expect(screen.getByTestId('start-step-by-hand')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('start-step-skip'));
+    expect(card().dataset.step).toBe('manual');
+    expect(screen.queryByTestId('start-step-by-hand')).toBeNull();
+  });
+});
+
 describe('the order of the steps', () => {
   const seen = () => {
     const steps = [card().dataset.step];

@@ -114,7 +114,7 @@ fn concurrent_commands_draw_one_salt() {
             std::thread::spawn(move || {
                 let interval = CheckInterval::ALL[n % CheckInterval::ALL.len()];
                 actions::set_interval(&runtime, interval).expect("interval");
-                runtime.store.settings().salt
+                runtime.store.settings_or_create().expect("settings").salt
             })
         })
         .collect::<Vec<_>>()

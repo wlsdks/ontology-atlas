@@ -1,14 +1,14 @@
 import { FileCode2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 
-import { truncateMiddlePath } from "@/shared/lib/concept-display/truncate-middle-path";
 import { controlClass } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { GROUP_GLYPH_SLOT } from "./RelationGroupShell";
 import type { OntologyMapDetailPanelProps } from "./detail-panel-props";
 
-const PATH_CHARACTERS = 34;
+/** The end of a path names its file, so it stays whole and the folders give way to the row's width. */
+const PATH_END = 16;
 const CHANGED_DOT_CLASS = "h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--color-status-warning)]";
 
 /**
@@ -43,8 +43,9 @@ export function CodeRow({ row }: { row: NonNullable<OntologyMapDetailPanelProps[
           <FileCode2 size={ICON_SIZE.sm} aria-hidden />
         </span>
         <span className="shrink-0 font-[var(--font-weight-emphasis)]">{t("row.label")}</span>
-        <span className="min-w-0 flex-1 truncate font-mono text-label text-[color:var(--map-panel-text-tertiary)]">
-          {truncateMiddlePath(row.path, PATH_CHARACTERS)}
+        <span className="flex min-w-0 flex-1 font-mono text-label text-[color:var(--map-panel-text-tertiary)]">
+          <span className="min-w-0 truncate">{row.path.slice(0, -PATH_END)}</span>
+          <span className="shrink-0">{row.path.slice(-PATH_END)}</span>
         </span>
         {row.citeCount > 0 ? (
           <span className="shrink-0 text-label tabular-nums text-[color:var(--map-panel-text-tertiary)]">

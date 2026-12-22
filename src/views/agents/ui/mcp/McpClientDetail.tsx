@@ -68,7 +68,7 @@ export function McpClientDetail({
           </h3>
           <p className="flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
             <PathMark state={lane.state} />
-            <span className="truncate">{lane.reason === 'missing' ? t('mcp.notConnected') : t(`board.mcp.${lane.reason}`)}</span>
+            <span className="truncate">{lane.reason === 'missing' ? t('mcp.notConnected') : t(`board.mcp.${lane.reason}`, { agent: row.label })}</span>
           </p>
         </div>
         <ExternalLink href={client.docsUrl}>{t('mcp.docs')}</ExternalLink>

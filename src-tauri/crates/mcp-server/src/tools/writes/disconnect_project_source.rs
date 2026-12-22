@@ -83,6 +83,9 @@ fn removal_failure(failure: BindingWriteFailure) -> ToolError {
         BindingWriteFailure::Malformed => format!(
             "disconnect_project_source blocked: {SOURCE_STATE_RELATIVE_PATH} is malformed. Inspect it by hand, or re-connect with repair: true to rewrite it."
         ),
+        BindingWriteFailure::Newer => format!(
+            "disconnect_project_source blocked: {SOURCE_STATE_RELATIVE_PATH} was written by a newer Atlas and is kept as it is. Disconnect the source in that Atlas."
+        ),
         BindingWriteFailure::Persistence => {
             "disconnect_project_source could not persist the sidecar update.".to_string()
         }
@@ -105,6 +108,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             )));
         }
         BindingsRead::Malformed => return Err(removal_failure(BindingWriteFailure::Malformed)),
+        BindingsRead::Newer => return Err(removal_failure(BindingWriteFailure::Newer)),
         _ => {}
     }
     let held = bindings.bound_to(&slug);

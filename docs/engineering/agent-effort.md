@@ -43,6 +43,7 @@ more than the run; no comparison has been made for either yet.
 | whether each cited page says what the claim says, before research is published or decides something; never edits | `citation-checker` | Sonnet · medium | 60 |
 | a read-only audit or inventory of the repository, ranked findings; the policy brief that binds a change before its spec; never edits | `repo-inspector` | Opus · high | 150 |
 | try to break a built change against its spec's criteria by driving the running build; verdict with what it tried; never edits the repository | `qa-tester` | Opus · high | 200 |
+| walk the whole app as a person, on a hidden build, and list what annoys or misleads: returns, half-written text, Escape, false success; never edits the repository | `usability-inspector` | Opus · high | 300 |
 | rank the next work for the owner's intent, each item cited and each value marked measured or guessed; the debrief's brief diffs; never edits | `product-manager` | Opus · high | 120 |
 | the permanent record of finished work, called last: experiment posts in `docs/experiments/` with sourced metrics, and a feat pull request's change record; never judges or edits code, specs, decisions or existing posts | `tech-writer` | Opus · high | 120 |
 | locate files or symbols | Explore | Sonnet (`model: sonnet` on the call) | none |
@@ -80,7 +81,7 @@ transcripts.
   investigator and design-guardian; the design-reviewer is now the
   product-designer), which were missions outside the role.
   The web-researcher, qa-tester, product-manager and tech-writer caps are first
-  settings with no runs behind them yet.
+  settings with no runs behind them yet; so is the usability-inspector's 300.
   At the cap the agent returns a partial result the lead can resume. The
   implementer cap rose to 300 after five slices hit 150 on 2026-11-18/19
   (CI gates, build tuning, dependency audit, construction depth).

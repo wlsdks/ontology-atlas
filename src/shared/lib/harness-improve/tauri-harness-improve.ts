@@ -56,11 +56,15 @@ export type HarnessImproveStatus =
 
 export type HarnessImproveDismissMode = 'notNow' | 'never';
 
+/** Why checks are off when the person did not turn them off, one to one with `status.off*`. */
+export type HarnessImproveOffReason = 'newerSettings' | 'consentNotSaved' | 'damagedSettings';
+
 export interface HarnessImproveCheckStatus {
   kind: HarnessImproveStatus;
   done: number;
   total: number;
   checkedAtMs: number | null;
+  offReason?: HarnessImproveOffReason;
 }
 
 /** Tokens or minutes, never both; both null reads `proposal.costNone`. `share` is a fraction. */

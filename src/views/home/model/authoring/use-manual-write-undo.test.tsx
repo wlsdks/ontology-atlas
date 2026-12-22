@@ -20,7 +20,7 @@ function setup() {
   const toast = { show: vi.fn(), dismiss: vi.fn() };
   const hook = renderHook(
     ({ folder }: { folder: string }) =>
-      useManualWriteUndo({ vault: vault as never, folder, toast, t: (key) => key }),
+      useManualWriteUndo({ vault: vault as never, folder, expectRemoval: () => () => undefined, toast, t: (key) => key }),
     { initialProps: { folder: "local:a" } },
   );
   const edit = () =>

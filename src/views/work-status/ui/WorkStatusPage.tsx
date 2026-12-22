@@ -7,7 +7,7 @@ import { useLocalVaultState } from '@/entities/vault-session';
 import { chatWaits, type ChatWait } from '@/features/agent-attention';
 import { useWaitsStage } from '@/features/work-run';
 import { useHarnessConflicts } from '@/entities/harness-conflicts';
-import { useHarnessRepository } from '@/features/harness-report';
+import { useBoundCodeFolder } from '@/features/harness-report';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
@@ -41,6 +41,7 @@ import { ComputerPanel } from '@/widgets/workshop-tower';
 import { closeCleanupDialog, confirmCleanup, hideCleanup, isCleanupBusy, pressCleanup, putBackRemoved, removedCount, useCleanup } from '../model/cleanup-run';
 import { sessionListLine } from '../model/session-list-line';
 import { useCommandReads } from '../model/use-command-reads';
+import { useNoAgentHere } from '../model/use-no-agent-here';
 import { useFilePulse } from '../model/use-file-pulse';
 import { useRunningBoard } from '../model/use-running-board';
 import { usePageVisible, useReadClock } from '../model/use-visible-clock';
@@ -72,16 +73,16 @@ const NO_WAIT_KEYS: readonly string[] = [];
 const waitsOf = (waits: ReadonlyMap<string, ChatWait>): readonly RunningWait[] =>
   waits.size === 0
     ? NO_WAITS
-    : [...waits].map(([key, wait]) => ({ key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null }));
+    : [...waits].map(([key, wait]) => ({ key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null, agentPid: wait.agentPid ?? null }));
 
 const trimSlash = (path: string) => path.replace(/[\\/]+$/, '');
-/** Whether the open map is of this repository: the folder it reads lies in one of its worktrees. */
-function mapOfRepository(vaultRoot: string | null, worktreePaths: readonly string[]): MapOfRepository {
+/** Whether the open map is of this repository: the open folder, or the code folder connected to it, lies in one of its worktrees. */
+function mapOfRepository(vaultRoot: string | null, codeFolder: string | null, worktreePaths: readonly string[]): MapOfRepository {
   if (!vaultRoot) return 'none';
-  const vault = trimSlash(vaultRoot);
+  const folders = [vaultRoot, ...(codeFolder ? [codeFolder] : [])].map(trimSlash);
   return worktreePaths.some(path => {
     const root = trimSlash(path);
-    return vault === root || vault.startsWith(`${root}/`);
+    return folders.some(folder => folder === root || folder.startsWith(`${root}/`));
   })
     ? 'same'
     : 'other';
@@ -101,17 +102,21 @@ const focusIsFree = () => {
 export function WorkStatusPage() {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
+  const connect = useTranslations('codeFolder');
   const navigate = useNavigate({ from: '/$locale' });
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
   const vault = useLocalVaultState('handle', 'restoreAttempted');
   const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  const root = native ? chosen ?? vaultRoot : null;
   const [readAttempt, setReadAttempt] = useState(0);
+  // A folder picked here, then the project's connected code folder, then the open folder's own repository.
+  const bound = useBoundCodeFolder(native, readAttempt);
+  const settled = chosen !== null || bound.settled;
+  const root = native && settled ? chosen ?? bound.root ?? vaultRoot : null;
   const { snapshot, failed, readAtMs } = useWorkStatus(root, readAttempt);
   // The preview mounts once its words are known: never before the folder restore has answered, and a read
   // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
-  const rootKnown = root !== null || vault.restoreAttempted;
+  const rootKnown = root !== null || (vault.restoreAttempted && settled);
   const readPending = root !== null && snapshot === null && !failed;
   const showsPreview = (!root && rootKnown) || snapshot?.status === 'ungranted';
   const [previewHeld, setPreviewHeld] = useState(false);
@@ -121,8 +126,7 @@ export function WorkStatusPage() {
   const nowMs = useReadClock();
   const readyRoot = snapshot?.status === 'ready' ? snapshot.root : null;
   // Only the repository Harness reads has a Conflicts tab to open; this screen's own watch says when to compare again.
-  const harnessRepository = useHarnessRepository(native);
-  const conflicts = useHarnessConflicts(readyRoot !== null && readyRoot === harnessRepository ? readyRoot : null, readAtMs).count ?? 0;
+  const conflicts = useHarnessConflicts(readyRoot !== null && readyRoot === bound.root ? readyRoot : null, readAtMs).count ?? 0;
   const worktrees = useMemo(() => (snapshot?.status === 'ready' ? snapshot.worktrees : []), [snapshot]);
   const worktreeIds = useMemo(() => worktrees.map(worktree => worktree.id), [worktrees]);
 
@@ -133,6 +137,8 @@ export function WorkStatusPage() {
   const stepsOn = useStepsReadEnabled();
   useStepsReadSwitch(stepsOn);
   const sessionList = useAgentSessions(readyRoot, sessionListOn, namesOn, undefined, stepsOn);
+  const claudeAbsent = sessionList.status === 'notFound';
+  const noAgentHere = useNoAgentHere(claudeAbsent);
   const pulse = useFilePulse(readyRoot, worktreeIds, pulseOn);
   const pulseRecord = useMemo<Readonly<Record<string, WorktreePulse>> | null>(
     () => (pulse.status === 'read' ? Object.fromEntries(pulse.worktrees) : null),
@@ -143,7 +149,7 @@ export function WorkStatusPage() {
     [pulse.worktrees],
   );
   const heldWorktrees = useMemo(
-    () => new Set(worktrees.filter(worktree => worktree.agentProcesses.length > 0 || worktree.acpPid !== null).map(worktree => worktree.id)),
+    () => new Set(worktrees.filter(worktree => worktree.agentProcesses.length > 0 || worktree.acpPids.length > 0).map(worktree => worktree.id)),
     [worktrees],
   );
   const activity = useWorktreeActivity(readyRoot, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, changedAt);
@@ -211,13 +217,13 @@ export function WorkStatusPage() {
     onSeen: runningSeen.mark,
   }), [answers, claimFocus, navigate]);
   const hold = useMemo(() => ({ onHold: setHeld }), []);
-  const map = useMemo(() => mapOfRepository(vaultRoot, worktrees.map(worktree => worktree.path)), [vaultRoot, worktrees]);
+  const map = useMemo(() => mapOfRepository(vaultRoot, bound.root, worktrees.map(worktree => worktree.path)), [vaultRoot, bound.root, worktrees]);
   const cleanupState = useCleanup();
   const cleanupAvailable = useSyncExternalStore(subscribe, isCleanupAvailable, serverSnapshot);
 
   /** Choosing the folder already read grants it on this Mac, and the screen reads it again at once. */
   async function chooseRepository() {
-    const picked = await pickTauriSourceDirectory(t('choose.title'));
+    const picked = await pickTauriSourceDirectory(connect('pickerTitle'));
     if (!picked) return;
     if (picked === root) setReadAttempt(attempt => attempt + 1);
     else setChosen(picked);
@@ -225,7 +231,7 @@ export function WorkStatusPage() {
   const chooseButton = (
     <Button size="sm" variant="ghost" data-testid="work-status-choose" onClick={() => void chooseRepository()}>
       <FolderGit2 size={ICON_SIZE.md} aria-hidden />
-      {t('choose.action')}
+      {connect('chooseOther')}
     </Button>
   );
   const stagePage = (stage: ReactNode) => (
@@ -244,18 +250,22 @@ export function WorkStatusPage() {
   const choose = () => void chooseRepository();
   const status = failed ? 'unreadable' : snapshot?.status;
   if (!root || status === 'ungranted' || (readPending && previewHeld)) {
-    return stagePage(<WorkshopPreviewStage ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} />);
+    return stagePage(<WorkshopPreviewStage ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} onConnected={() => setReadAttempt(attempt => attempt + 1)} />);
   }
   const folder = folderName(snapshot?.root || root);
   if (status === 'git-missing') return stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />);
   // A read that failed and a folder that is not a repository both end in choosing the folder again.
-  const chooseAgain = { label: t('choose.action'), onClick: choose, icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-choose' };
+  const chooseAgain = { label: connect('chooseOther'), onClick: choose, icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-choose' };
   if (status === 'unreadable') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="unreadable" title={t('unreadable', { repo: folder })} body={t('unreadableBody')} action={chooseAgain} />);
   }
   if (status === 'git-refused') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')}
       action={{ label: t('readAgain'), onClick: () => setReadAttempt(attempt => attempt + 1), icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' }} />);
+  }
+  // Nothing was connected or picked, and the open folder holds no repository: the first connection is made here.
+  if (status === 'not-repository' && chosen === null && bound.root === null) {
+    return stagePage(<WorkshopPreviewStage onChoose={choose} onChooseOther={choose} onConnected={() => setReadAttempt(attempt => attempt + 1)} />);
   }
   if (status === 'not-repository') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />);
@@ -322,7 +332,9 @@ export function WorkStatusPage() {
           map={map}
           hold={hold}
           repo={snapshot?.repository ?? folder}
-          reading={snapshot === null || sessionList.status === 'pending'}
+          reading={snapshot === null || sessionList.status === 'pending' || (claudeAbsent && noAgentHere === null)}
+          noAgentHere={noAgentHere === true}
+          noProcessSource={snapshot?.agentProcessesRead.kind === 'unknown'}
         />
         <ComputerPanel
           status={load.status}

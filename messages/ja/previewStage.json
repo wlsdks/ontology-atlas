@@ -51,7 +51,7 @@
   },
   "workshop": {
     "working": "作業中 · {minutes}分",
-    "waiting": "入力待ち · {minutes}分",
+    "waiting": "回答待ち · {minutes}分",
     "done": "完了 · {hours}時間前"
   }
 }

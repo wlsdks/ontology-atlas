@@ -17,12 +17,13 @@ function projectSlugs(docs: readonly VaultDoc[]): string[] {
 }
 
 /**
- * The code folder Harness reads for the open ontology folder, by the same one-binding rule as its
- * page; `null` while `enabled` is off, the folder is not the app's or not loaded, none is
- * connected, several are, or the binding could not be read. Work status, the rail and For you
- * read it.
+ * The code folder connected to the open ontology folder, by the one-binding rule Harness reads by.
+ * `root` is `null` while `enabled` is off, the folder is not the app's or not loaded, none is
+ * connected, several are, or the binding could not be read; `settled` says that answer is final, so
+ * a screen that reads another folder without one does not draw that folder first. A changed
+ * `attempt` reads the binding again, the last answer standing until it lands.
  */
-export function useHarnessRepository(enabled: boolean = true): string | null {
+export function useBoundCodeFolder(enabled: boolean = true, attempt = 0): { root: string | null; settled: boolean } {
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status');
   const docs = useOpenFolderManifest().docs;
@@ -45,7 +46,18 @@ export function useHarnessRepository(enabled: boolean = true): string | null {
     return () => {
       cancelled = true;
     };
-  }, [handle, slugKey]);
+  }, [handle, slugKey, attempt]);
 
-  return handle && found?.handle === handle && found.slugKey === slugKey ? found.root : null;
+  const answered = handle !== null && found?.handle === handle && found.slugKey === slugKey;
+  return {
+    root: answered ? found.root : null,
+    settled: handle === null || slugKey === ''
+      ? !enabled || !(vault.status === 'loading' || vault.status === 'opening')
+      : answered,
+  };
+}
+
+/** The connected code folder alone, for the rail and For you, which wait for no answer. */
+export function useHarnessRepository(): string | null {
+  return useBoundCodeFolder().root;
 }

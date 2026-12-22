@@ -1,15 +1,14 @@
 {
   "title": "组织",
   "lede": "展示这个组织实际如何运转，以及是谁在何时说的。",
-  "emptyTitle": "还没有读过任何来源。",
+  "emptyTitle": "还没有读过任何来源",
   "emptyBody": "把笔记、会议记录和收到的文档拖到这里，或按“添加文件”。",
-  "sourcesWaitingBody": "有 {count} 份资料在等待。读取后会整理出谁决定什么、说法不一的地方，以及承诺和期限。",
   "readingTitle": "正在读取你的来源",
   "readingWritten": "已写出 {count} 份文档",
-  "readingSources": "正在读取 {count} 份来源",
-  "codebaseTitle": "这是一个代码库文件夹。",
+  "readingSources": "正在读取 {count} 个来源",
+  "codebaseTitle": "这是一个代码库文件夹",
   "codebaseBody": "组织放在单独的文件夹里。",
-  "openSources": "打开来源",
+  "openSources": "{fileManager, select, finder {在 Finder 中显示来源} explorer {在文件资源管理器中显示来源} other {在文件管理器中显示来源}}",
   "written": "文档",
   "said": "说法",
   "seen": "所见",
@@ -57,7 +56,7 @@
   "repair": "让它改正",
   "stance": "{says, select, opposed_by {反对的一方} other {希望的一方}} {subject} · 说的人 {speaker}",
   "openQuestions": "未解决的问题",
-  "readFailed": "无法读取此文件夹的文档。",
+  "readFailed": "无法读取此文件夹的文档",
   "readAgain": "重新读取",
   "reveal": "{fileManager, select, finder {在 Finder 中显示} explorer {在文件资源管理器中显示} other {在文件管理器中显示}}",
   "view": {
@@ -115,7 +114,7 @@
     "seatLines": "这个职位要看的有 {count} 条",
     "findSeat": "查找职位、人员或组织",
     "noSeatFound": "没有匹配的职位。",
-    "noSeatsTitle": "还没有职位。",
+    "noSeatsTitle": "还没有职位",
     "noSeatsBody": "先读取来源；职位来自来源。",
     "noneTickedTitle": "谁会在场？",
     "noneTickedBody": "勾选职位后，Atlas 会列出要问每个人的事和他们能解决的分歧。",
@@ -142,7 +141,7 @@
   },
   "report": {
     "title": "组织现状 · {date}",
-    "basis": "基于 {sources} 份资料、{claims} 条说法 · {from} 至 {to}",
+    "basis": "基于 {sources} 个来源、{claims} 条说法 · {from} 至 {to}",
     "sections": {
       "measures": "指标现状",
       "paperAndPractice": "文档与实际不符之处",
@@ -171,7 +170,7 @@
       "measures": "尚无值的指标 {count} 个"
     },
     "copy": "复制报告",
-    "nothingTitle": "还没有可报告的内容。",
+    "nothingTitle": "还没有可报告的内容",
     "nothingBody": "出现说法不一、与实际不符的文档或逾期的承诺时，这里会填上。",
     "back": "返回报告",
     "measure": {
@@ -300,7 +299,7 @@
     "title": "指标",
     "purpose": "每个目标的数字是否有变化，以及有多可信。",
     "lede": "用数字确认目标是否真的在推进。每次听到或看到数字就记录下来，即可知道目标是否达成。",
-    "findLead": "点击“{action}”后，编码智能体会读取目标和资料。",
+    "findLead": "点击“{action}”后，编码智能体会读取目标和来源。",
     "reading": "正在读取指标",
     "readFailedKept": "无法重新读取文件夹，这是上次读取的内容。",
     "counted": "统计口径",
@@ -337,8 +336,8 @@
     },
     "caution": {
       "notDefined": "没有写明统计的是什么。",
-      "definitionsDiffer": "两份资料的统计口径不同。",
-      "targetsDiffer": "各份资料给出的目标值不同。",
+      "definitionsDiffer": "两个来源的统计口径不同。",
+      "targetsDiffer": "各个来源给出的目标值不同。",
       "definitionChanged": "统计口径在 {date} 发生了变化：前后的值不是同一个数。",
       "oneReading": "目前只有一个值，没有可比较的。",
       "baselineSaidSeen": "基线是 {role} 说的，最新值是亲眼所见。",
@@ -353,17 +352,16 @@
     "valuesOf": "{name} 的值",
     "valueRow": "{date}，{amount}，{basis}",
     "chart": "{name} 的值的走势",
-    "noGoalTitle": "指标属于目标。",
-    "noGoalBody": "请先在组织中阅读资料。",
+    "noGoalTitle": "指标属于目标",
     "noMeasureTitle": "还没有指标",
-    "find": "从资料中查找指标",
-    "findMore": "从资料中查找更多",
+    "find": "从来源中查找指标",
+    "findMore": "从来源中查找更多",
     "finding": "正在查找指标…",
-    "findLine": "{count, plural, other {从 # 份资料中查找指标}}",
-    "findBody": "智能体会阅读目标及其引用的资料，为每个目标写下数字和引文。",
+    "findLine": "{count, plural, other {从 # 个来源中查找指标}}",
+    "findBody": "智能体会阅读目标及其引用的来源，为每个目标写下数字和引文。",
     "foundMeasures": "{goals, plural, other {# 个目标}}上有 {measures, plural, other {# 个指标}}",
     "foundValues": "{goals, plural, other {# 个目标}}上有 {values, plural, other {# 个新值}}",
-    "foundNothing": "资料中没有这些目标的数字。",
+    "foundNothing": "来源中没有这些目标的数字。",
     "questionsAsked": "{count, plural, other {留下了 # 个问题}}",
     "today": "今天",
     "addValue": {
@@ -427,15 +425,14 @@
       "said": "口头听到的 {count}",
       "seen": "亲眼所见 {count}"
     },
-    "sourceSays": "资料中为 {value}",
-    "find": "从资料中查找流程",
+    "sourceSays": "来源中为 {value}",
+    "find": "从来源中查找流程",
     "finding": "正在查找流程…",
-    "findLine": "{count, plural, other {从 # 份资料中查找流程}}",
+    "findLine": "{count, plural, other {从 # 个来源中查找流程}}",
     "foundSteps": "{title} 新增 {count, plural, other {# 步}}",
-    "foundNothing": "资料中没有 {title} 的新步骤。",
+    "foundNothing": "来源中没有 {title} 的新步骤。",
     "emptyTitle": "还没有流程",
-    "emptyBody": "代理会阅读资料，为每项业务按顺序写下步骤，并附上引文。",
-    "noWorkBody": "先在组织中添加一项业务，再从资料中查找它的步骤。",
+    "emptyBody": "代理会阅读来源，为每项业务按顺序写下步骤，并附上引文。",
     "onlyWritten": "仅文档",
     "stepName": "{position}，{title}，由 {doers} 负责",
     "stepNameNoDoer": "{position}，{title}，负责方尚不知道",
@@ -453,7 +450,7 @@
     "goalDetail": "{latest} · 目标 {target}",
     "nextNone": "最后一步",
     "purpose": "显示业务实际按什么顺序经过谁的手。线的样式表示这个顺序是从哪里得知的。",
-    "transferAction": "按下“{action}”后，编码智能体会读取业务和资料。",
+    "transferAction": "按下“{action}”后，编码智能体会读取业务和来源。",
     "stepsTotal": "{count} 个步骤",
     "stepOrdinal": "共 {count} 步中的第 {number} 步",
     "orderNotStated": "顺序未说明"
@@ -512,7 +509,7 @@
       "sectionCount": "{kind} 需要 {expected} 个章节，现在有 {count} 个。## Mine 不计入。"
     },
     "problemShort": "格式不符",
-    "nothingTitle": "请先在组织中阅读资料。",
+    "nothingTitle": "还没有可写的内容",
     "runWrite": "撰写交付物",
     "runFix": "修改交付物中的行",
     "listReading": "正在读取交付物…",
@@ -520,7 +517,6 @@
     "fixShape": "请求修正格式",
     "fixShapeLine": "修正格式"
   },
-  "emptyAddBody": "把笔记、会议记录和收到的文档拖到这里，或按“添加来源”。",
   "readingAllRead": "已全部读完，正在写文档",
   "addSources": "添加来源",
   "noteLabel": "笔记",
@@ -533,8 +529,6 @@
     "label": "地图，{count} 个文档",
     "loading": "正在绘制地图",
     "emptyTitle": "还没有可绘制的文档",
-    "emptyBody": "在组织中读取资料，或在这里创建第一个节点",
-    "goToOrganization": "前往组织",
     "openInOrganization": "在组织中打开",
     "onPaper": "文档",
     "differs": "说法不一",
@@ -631,6 +625,21 @@
         "wanted_by": "{to} 希望实现 {from}",
         "opposed_by": "{to} 反对 {from}",
         "pulls_against": "{from} 与 {to} 相冲突"
+      },
+      "kinds": {
+        "unit": "像团队、部门或外部公司这样作为一个整体行动的单位。",
+        "role": "由某个人担任的职位，例如住院处主任。",
+        "system": "工作所依赖的程序或数据库。",
+        "work": "反复进行的工作，例如办理住院。",
+        "decision": "某人有权决定的事，例如批准大额退款。",
+        "commitment": "一方向另一方请求或承诺的事，以及期限。",
+        "goal": "组织想要达到的目标。进展由指标显示。"
+      },
+      "description": {
+        "label": "说明",
+        "placeholder": "用一两句话写下这是什么",
+        "saved": "已保存说明",
+        "failed": "未能保存说明。文件可能在此期间已更改。"
       }
     },
     "find": {
@@ -661,7 +670,8 @@
       "failed": "没有找到路径。请重试。"
     },
     "stage": {
-      "purpose": "这张地图按资料所写，画出这个组织里谁决定、负责和承诺什么。",
+      "purpose": "这张地图按来源所写，画出这个组织里谁决定、负责和承诺什么。",
+      "showList": "显示列表",
       "listLabel": "地图列表",
       "unitsLabel": "组织单位",
       "showUnit": "在地图上显示 {title}，文档 {count} 份"
@@ -677,8 +687,7 @@
   "today": {
     "title": "今天",
     "purpose": "每天早上在一处查看先要处理的事、往来的约定和最近 7 天新进的内容。",
-    "nothingReadTitle": "还没有读取任何资料",
-    "nothingReadBody": "请先在“组织”中读取资料。读取后，今天要处理的事项会显示在这里。",
+    "nothingReadTitle": "还没有读取任何来源",
     "reading": "正在读取文件夹",
     "field": {
       "label": "写下你刚听到的内容",
@@ -735,7 +744,7 @@
       "title": "最近 7 天新进的内容",
       "since": "自 {date} 起",
       "more": "共 {total} 个，显示 {shown} 个",
-      "allNew": "全部 {total} 条记录都来自最近 7 天读取的资料，因此不单独挑出新进内容。"
+      "allNew": "全部 {total} 条记录都来自最近 7 天读取的来源，因此不单独挑出新进内容。"
     },
     "ask": {
       "title": "要问的",
@@ -750,7 +759,8 @@
       "title": "待处理的草稿"
     },
     "unread": {
-      "title": "尚未读取的资料"
+      "title": "尚未读取的来源",
+      "headline": "有 {count} 个来源还没有读取"
     },
     "calm": {
       "sentence": "最近 7 天没有新进的内容，也没有逾期的约定",
@@ -791,5 +801,24 @@
       "fresh": "{voices} 个来源，最新为 {date}",
       "stale": "{voices} 个来源，最新为 {date}，已超过 {window} 天"
     }
+  },
+  "turned": {
+    "done": "{count, plural, =0 {现在是组织文件夹了。} other {现在是组织文件夹了。已把 # 份文档复制到来源中，原文件保持不变。}}",
+    "unread": "有 {count} 份文档无法读取为文本，因此未复制。",
+    "undo": "撤销",
+    "undone": "已删除副本，恢复为原来的文件夹。",
+    "undoneKept": "有 {count} 个文件之后被修改过，因此保留；其余副本已删除。",
+    "undoFailed": "无法删除副本。请检查该文件夹是否可写入。"
+  },
+  "start": {
+    "body": "编码智能体读取来源后，这里就会有内容。你也可以自己写。",
+    "waitingBody": "有 {count} 个来源在等待。读取后，这里就会有内容。",
+    "connect": "连接智能体",
+    "byHand": "手动添加",
+    "readThere": "在组织中读取",
+    "openSource": "打开",
+    "showAll": "全部显示（{count} 个）",
+    "showFewer": "收起",
+    "waitingList": "尚未读取的来源"
   }
 }

@@ -22,6 +22,11 @@ describe('rechecked concepts', () => {
     ]);
   });
 
+  it('never gives a concept the mark of the document that only names it', () => {
+    const named = { id: 'ghost', evidenceIds: ['capabilities/pay'], hasOwnDocument: false };
+    expect([...readRecheckMarks([...nodes, named], docs).keys()]).toEqual(['pay', 'refund']);
+  });
+
   it('counts a concept only when its mark stands and it reads current', () => {
     const marks = readRecheckMarks(nodes, docs);
     expect([...recheckedIds(marks, new Set(['capabilities/pay.md']), () => true)]).toEqual(['pay']);

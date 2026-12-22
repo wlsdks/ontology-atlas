@@ -143,7 +143,7 @@ impl Runtime {
         let env = &self.env;
         let now = env.clock.now_ms();
         let settings = self.store.settings();
-        if !env.supported || !settings.enabled {
+        if !env.supported || !settings.checks_run() {
             return Vec::new();
         }
         let mut ended = Vec::new();
@@ -159,7 +159,7 @@ impl Runtime {
                     now,
                     env.opened_at_ms,
                     repo.check_started_at_ms,
-                    settings.interval,
+                    settings.interval(),
                 )
             {
                 continue;

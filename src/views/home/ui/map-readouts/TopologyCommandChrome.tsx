@@ -342,7 +342,6 @@ export function TopologyCommandChrome({
             openFolderSegment={noFolderSettled ? (
               <ChromeSegment
                 onClick={requestVaultOpen}
-                aria-label={`${t('controls.switchToMyDataLabel')} — ${t('controls.switchToMyDataAriaLabel')}`}
                 title={t('controls.switchToMyDataTooltip')}
                 data-testid="topology-switch-to-my-data"
                 icon={<FolderOpen aria-hidden className="text-[color:var(--color-indigo-accent)]" />}
@@ -488,7 +487,6 @@ export function TopologyCommandChrome({
                   onHoverEntry={handleFootprintBrush}
                   labels={{
                     heading: t("footprint.heading"),
-                    triggerAriaLabel: t("footprint.triggerAriaLabel"),
                     currentLabel: t("footprint.currentLabel"),
                     justNowLabel: t("footprint.justNowLabel"),
                     stepsAgoLabel: (count) => t("footprint.stepsAgoLabel", { count }),

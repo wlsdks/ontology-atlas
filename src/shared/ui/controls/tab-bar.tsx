@@ -350,6 +350,7 @@ export function TabBar({
               */}
             <TabContent toolbar={toolbar} selfPainted={selfPainted} indicatorRef={toolbar ? itemRef(item.key) : undefined}>
             <span className={reading || toolbar ? 'text-body-lg leading-body-lg' : 'text-body leading-body'}>{item.label}</span>
+            {item.count !== undefined ? ' ' : null}
             {item.count !== undefined ? (
               // The number is already in the `aria-label`; hiding it here stops a second
               // reading.

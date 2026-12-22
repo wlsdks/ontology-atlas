@@ -12,6 +12,7 @@
   "empty": {
     "title": "此仓库还没有来自 Claude Code 的内容",
     "body": "Atlas 查看了 {paths}，没有找到记忆笔记，也没有过去 30 天的会话。你在这里工作时，Claude Code 会把两者写到那里。",
+    "bodyNowhere": "这台电脑上还没有记忆笔记，也没有过去 30 天的会话。Claude Code 在此仓库中工作后，会显示在这里。",
     "waitingTitle": "Claude Code 仍在此仓库中工作",
     "waitingBody": "Atlas 在 {paths} 中只找到了进行中的会话。会话空闲 30 分钟后，之后的第一次检查会读取它。"
   },
@@ -37,6 +38,9 @@
     "paused": "Mac 繁忙，已暂停 · {total} 个文件中的 {done} 个",
     "due": "该检查了，正在等待 Mac 不那么忙。",
     "off": "后台检查已关闭。",
+    "offNewerSettings": "后台检查已关闭：这些设置由较新的 Atlas 写入，因此此 Atlas 保留原样。",
+    "offConsentNotSaved": "后台检查已关闭：Atlas 无法保存开启状态。下次打开改进时会再试一次。",
+    "offDamagedSettings": "后台检查已关闭：无法读取设置，Atlas 已将其另行保存。要重新开始，请打开检查。",
     "checkedJustNow": "刚刚检查",
     "read": "读取了 {count} 个会话",
     "waitingSessions": "仍在进行的 {count} 个会话会在结束 30 分钟后读取",

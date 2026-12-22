@@ -305,7 +305,8 @@ export interface DesktopRuntimeOptions {
   defaultVaultParent?: string;
   /**
    * Vault-relative paths whose text reads stay pending until `releaseDesktopReads`, so a folder arrives
-   * in parts and a spec sees the screen between them. `holdDesktopReads` sets another list later.
+   * in parts and a spec sees the screen between them; a folder's root holds the read of that folder
+   * as one row of the start screen's list. `holdDesktopReads` sets another list later.
    */
   holdReadsUntilReleased?: readonly string[];
   /**
@@ -1012,6 +1013,8 @@ export async function installDesktopRailRuntime(
         if (openFolder.answersUnopened(command)) {
           return openFolder
             .invoke(command, args, async (rootPath) => {
+              // A held folder root holds the start screen's own read of a listed folder.
+              if (held.has(rootPath)) await heldReads.promise;
               const folder = servedAt(rootPath);
               if (!folder) throw enoent(rootPath);
               return folderFilesOf(folder);
@@ -1849,7 +1852,7 @@ export interface KnownDesktopFolder {
   /** Hours since the folder was last opened; default 0. */
   hoursAgo?: number;
   /** Document and concept counts the row shows; omit for a folder never counted. */
-  counts?: { documents: number; concepts: number };
+  counts?: { documents: number; concepts: number; organizationDocuments?: number; sources?: number };
   /** What the last read called the folder. */
   kind?: "code" | "fde";
   /** The door's map picture from the last read (`summarizeVaultMap`); omit for an older record. */
@@ -1873,7 +1876,7 @@ export async function seedKnownDesktopFolders(page: Page, known: readonly KnownD
         name,
         createdAt: now - 90 * 24 * 3600_000,
         lastAccessedAt: now - (folder.hoursAgo ?? 0) * 3600_000,
-        ...(folder.counts ? { docCount: folder.counts.documents, conceptCount: folder.counts.concepts, countedAt: now - (folder.hoursAgo ?? 0) * 3600_000 } : {}),
+        ...(folder.counts ? { docCount: folder.counts.documents, conceptCount: folder.counts.concepts, organizationDocumentCount: folder.counts.organizationDocuments, sourceCount: folder.counts.sources, countedAt: now - (folder.hoursAgo ?? 0) * 3600_000 } : {}),
         ...(folder.kind ? { folderKind: folder.kind } : {}),
         ...(folder.mapSummary ? { mapSummary: folder.mapSummary } : {}),
       };

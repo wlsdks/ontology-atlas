@@ -108,7 +108,8 @@ test('a person builds a small ontology by hand on the map, and takes changes bac
   expect(keysOf(await frontmatterOf(page, 'capabilities/refunds.md'))).toEqual([
     'created_by', 'dependencies', 'display_en', 'domain', 'elements', 'kind', 'relation_notes', 'slug', 'title', 'uid',
   ]);
-  await page.getByTestId('meaning-editor-panel').getByRole('button', { name: 'Close relation editor' }).click();
+  // A concept with no relation yet opens on the form alone, so saving its first one closes the editor.
+  await expect(page.getByTestId('meaning-editor-panel')).toHaveCount(0);
 
   // Rename in place, then take it back.
   const beforeRename = await readFile(page, 'capabilities/refunds.md');

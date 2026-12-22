@@ -12,8 +12,8 @@ import type { ChatAgentEntry, ChatAgentList as ChatAgentListModel } from '../../
 import { markOf, PathMark } from '../agent-actions';
 
 /**
- * Every agent the app can talk to, in two groups: the ones on this computer, then the ones to
- * install. One press selects; the detail beside it holds every action.
+ * Every agent in the registry, in three groups: the ones on this computer, the ones to install, then
+ * the ones this app cannot chat with yet. One press selects; the detail beside it holds every action.
  */
 export function ChatAgentList({
   list,
@@ -32,6 +32,7 @@ export function ChatAgentList({
   const matches = (entry: ChatAgentEntry) => matchesShelfQuery({ ...entry.runtime, label: `${entry.label} ${entry.runtime.label}` }, query);
   const here = list.here.filter(matches);
   const available = list.available.filter(matches);
+  const notHere = list.notHere.filter(matches);
   const searching = query.trim().length > 0;
   return (
     <nav
@@ -76,7 +77,16 @@ export function ChatAgentList({
               selectedId={selectedId}
               onSelect={onSelect}
             />
-            {searching && here.length + available.length === 0 ? (
+            <Group
+              title={t('chat.notHere')}
+              count={notHere.length}
+              testId="agents-not-here"
+              empty={null}
+              entries={notHere}
+              selectedId={selectedId}
+              onSelect={onSelect}
+            />
+            {searching && here.length + available.length + notHere.length === 0 ? (
               <p className="px-2.5 py-3 text-label leading-label text-[color:var(--color-text-tertiary)]">
                 {t('board.shelf.none', { query: query.trim() })}
               </p>

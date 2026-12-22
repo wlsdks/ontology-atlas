@@ -1,4 +1,5 @@
-import { fireEvent, render as renderUi, screen } from "@testing-library/react";
+import { act, fireEvent, render as renderUi, screen } from "@testing-library/react";
+import { answerAskedClose } from "@/shared/lib/navigation/unsaved-text";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import type React from "react";
@@ -105,6 +106,8 @@ function renderPanel(
     onRename?: OntologyMapDetailPanelProps["onRename"];
     onSaveDescription?: OntologyMapDetailPanelProps["onSaveDescription"];
     deleteConcept?: OntologyMapDetailPanelProps["deleteConcept"];
+    askedEdit?: OntologyMapDetailPanelProps["askedEdit"];
+    onAskedEditTaken?: () => void;
     onEnterRealm?: () => void;
     projectSourceBusy?: boolean;
     projectSourceError?: string | null;
@@ -168,6 +171,8 @@ function panelElement(
       onRename={overrides.onRename}
       onSaveDescription={overrides.onSaveDescription}
       deleteConcept={overrides.deleteConcept}
+      askedEdit={overrides.askedEdit}
+      onAskedEditTaken={overrides.onAskedEditTaken}
       onClose={() => {}}
       onEnterRealm={overrides.onEnterRealm}
       onOpenFullDetail={onOpenFullDetail}
@@ -989,10 +994,10 @@ describe("OntologyMapDetailPanel: judgment and the one emphasised thing", () => 
     expect(block.querySelector('[data-judgment-item="edit-conflict"]')).toHaveTextContent(labels.editConflictMessage);
   });
 
-  it("an edit conflict alone is a warning line in the judgment block", () => {
+  it("a change made outside is a warning line that opens the document it is in", () => {
     renderPanel(undefined, { mtimeConflict: true });
     expect(screen.getByTestId("map-detail-panel-judgment")).toHaveAttribute("data-judgment-first", "edit-conflict");
-    expect(screen.getByTestId("map-detail-panel")).toHaveAttribute("data-panel-emphasis", "judgment");
+    expect(screen.getByTestId("map-detail-panel-judgment-action")).toHaveTextContent("Document");
   });
 
   it("a document's one filled control is opening it, and it has no edit menu or full-detail step", () => {
@@ -1206,11 +1211,41 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
     });
     openEditMenuItem("map-detail-panel-action-delete");
     const confirm = screen.getByTestId("map-detail-panel-delete-confirm");
-    expect(confirm).toHaveTextContent("One document still points here.");
+    expect(confirm).toHaveTextContent("“Views” stays on the map as a name while this document names it.");
     expect(screen.getByTestId("map-detail-panel-delete-referrers")).toHaveTextContent("Map");
     expect(onDelete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("map-detail-panel-delete-confirm-button"));
     await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
     expect(edit.deleteConfirm).toBe("Delete");
+  });
+
+  it("gives the edit menu the keyboard back when the delete question is left with Escape", async () => {
+    renderPanel(undefined, { onRename: vi.fn(), deleteConcept: { referrers: [], onDelete: vi.fn() } });
+    openEditMenuItem("map-detail-panel-action-delete");
+    fireEvent.keyDown(screen.getByTestId("map-detail-panel-delete-confirm"), { key: "Escape" });
+    expect(screen.queryByTestId("map-detail-panel-delete-confirm")).toBeNull();
+    await waitFor(() => expect(screen.getByTestId("map-detail-panel-edit-menu-trigger")).toHaveFocus());
+  });
+
+  it("asks before Escape drops changed text, and leaves unchanged text at once", () => {
+    renderPanel(undefined, { onRename: vi.fn(), onSaveDescription: vi.fn() });
+    openEditMenuItem("map-detail-panel-action-describe");
+    const field = screen.getByTestId("map-detail-panel-describe");
+    fireEvent.change(field, { target: { value: "Half a thought" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.getByTestId("map-detail-panel-describe")).toHaveValue("Half a thought");
+    act(() => answerAskedClose(true));
+    expect(screen.queryByTestId("map-detail-panel-describe")).toBeNull();
+  });
+
+  it("opens the edit the map's menu asked for, once", () => {
+    const onAskedEditTaken = vi.fn();
+    const props = { onRename: vi.fn(), deleteConcept: { referrers: [], onDelete: vi.fn() } };
+    const { rerender } = renderPanel(undefined, { ...props, onAskedEditTaken });
+    rerender(panelElement(undefined, { ...props, askedEdit: "rename", onAskedEditTaken }));
+    expect(screen.getByTestId("map-detail-panel-rename")).toHaveValue("Views");
+    expect(onAskedEditTaken).toHaveBeenCalledTimes(1);
+    rerender(panelElement(undefined, { ...props, askedEdit: null, onAskedEditTaken }));
+    expect(screen.getByTestId("map-detail-panel-rename")).toBeInTheDocument();
   });
 });

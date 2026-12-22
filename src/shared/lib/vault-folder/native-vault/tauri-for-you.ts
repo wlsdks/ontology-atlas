@@ -34,10 +34,36 @@ export interface QuestionRow extends ConceptLabel {
   statement: string;
 }
 
+/** An uncertainty line of a document that a read or a run settles, not a person. */
+export interface UnverifiedLine {
+  /** Its first line in the document. */
+  line: number;
+  statement: string;
+}
+
+/** What a document with a kept or question row already says, so the person can answer from it. */
+export interface RowDocument {
+  slug: string;
+  /** Its first paragraph, whole; `null` when it has none. */
+  definition: string | null;
+  /** The items under `## Excludes`, in order; empty when the section is missing. */
+  excludes: string[];
+  /** The items under `## Includes`, in order; empty when the section is missing. */
+  includes: string[];
+  /** Its other open uncertainty lines, in line order; never one listed as a question. */
+  unverified: UnverifiedLine[];
+  /** The frontmatter's `path`, as written. */
+  path: string | null;
+  /** The characters of the definition, both lists and the unverified lines. */
+  readingChars: number;
+}
+
 /** The folder's rows for For you: reserved documents by slug, then questions by slug and line. */
 export interface ForYouVaultRows {
   kept: KeptRow[];
   questions: QuestionRow[];
+  /** One entry for each document with a row, by slug; none for one that could not be read again. */
+  documents: RowDocument[];
 }
 
 /**

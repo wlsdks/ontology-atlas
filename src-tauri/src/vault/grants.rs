@@ -187,8 +187,8 @@ const GRANT_RECORD_MAX_BYTES: u64 = 1024 * 1024;
 /// Reads the roots a prior launch persisted. A record written only by a genuine grant
 /// is the Rust-owned proof of the user's earlier choice that restore re-grants from.
 ///
-/// A record that is not a list of paths (cut short by a crash, or edited by hand) is set aside as
-/// `<name>.damaged-<seconds>` and logged, and the launch goes on with no restored roots: the person
+/// A record that is not a list of paths (cut short by a crash, or edited by hand) is set aside
+/// (`confined_files::set_aside`) and kept, as it is evidence of the person's consent, and logged, and the launch goes on with no restored roots: the person
 /// picks the folder again, and the next save cannot overwrite what was there.
 fn read_persisted(store: &Path) -> Vec<String> {
     match std::fs::symlink_metadata(store) {
@@ -222,14 +222,8 @@ fn read_persisted(store: &Path) -> Vec<String> {
 }
 
 fn set_aside_damaged(store: &Path, error: &serde_json::Error) {
-    let seconds = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs());
-    let mut aside = store.as_os_str().to_owned();
-    aside.push(format!(".damaged-{seconds}"));
-    let aside = PathBuf::from(aside);
-    match std::fs::rename(store, &aside) {
-        Ok(()) => log::error!(
+    match ::confined_files::set_aside(store) {
+        Ok(aside) => log::error!(
             "the granted folders in {} could not be read ({error}); kept as {}",
             store.display(),
             aside.display()

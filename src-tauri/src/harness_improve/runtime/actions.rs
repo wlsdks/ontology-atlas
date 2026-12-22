@@ -23,10 +23,16 @@ use std::path::Path;
 /// Fewer starting-point sessions than this read Not enough history for good.
 const MIN_STARTING_SESSIONS: u32 = 3;
 
-/// `notice.firstCheck` rendered for `root`: from now on the thread may check it.
+/// `notice.firstCheck` rendered for `root`: from now on the thread may check it. The notice is the
+/// consent that turns checks on, unless the person already chose (R-CFG-3).
 pub(crate) fn notice_shown(runtime: &Runtime, root: &Path) -> io::Result<()> {
     let _guard = runtime.lock();
     let key = repo_key(root);
+    if let Err(error) = runtime.store.consent_from_notice() {
+        (runtime.env.log)(&format!("harness improve: checks stay off: {error}"));
+        (runtime.env.changed)(&key);
+        return Err(error);
+    }
     let mut state = runtime
         .store
         .state(&key)
@@ -48,7 +54,7 @@ pub(crate) fn check_now(runtime: &Runtime, root: &Path) -> bool {
         .store
         .state(&key)
         .is_some_and(|state| state.notice_shown_at_ms.is_some());
-    if !runtime.env.supported || !noticed || !runtime.store.settings().enabled {
+    if !runtime.env.supported || !noticed || !runtime.store.settings().checks_run() {
         return false;
     }
     runtime.request(&key);
@@ -403,9 +409,9 @@ pub(crate) fn settings(runtime: &Runtime) -> ImproveSettings {
     let settings = runtime.store.settings();
     let (total_bytes, repo_count) = runtime.store.size();
     ImproveSettings {
-        enabled: settings.enabled,
-        retention: settings.retention,
-        interval: settings.interval,
+        enabled: settings.shown_on(),
+        retention: settings.retention(),
+        interval: settings.interval(),
         total_bytes,
         repo_count,
         claude_cleanup_days: runtime
@@ -424,9 +430,7 @@ fn changed_every_repo(runtime: &Runtime) {
 
 pub(crate) fn set_enabled(runtime: &Runtime, enabled: bool) -> io::Result<()> {
     let _guard = runtime.lock();
-    let mut settings = runtime.store.settings_or_create()?;
-    settings.enabled = enabled;
-    runtime.store.save_settings(&settings)?;
+    runtime.store.choose(enabled)?;
     if !enabled {
         for (key, mut state) in runtime.store.repos() {
             // A check running now keeps nothing it read.

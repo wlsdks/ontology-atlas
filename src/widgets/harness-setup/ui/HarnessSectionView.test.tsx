@@ -15,6 +15,9 @@ import { useHarnessSetupModel, type HarnessSectionTab } from './use-harness-setu
 
 import { reportOf } from '../../../../tests/helpers/agent-file-scan-program';
 
+// No router mounts here; the link is an anchor whose href names the address it opens.
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+
 /** A settings file whose blocking hook names a script the disk lacks; the app hands over its hooks and permission counts in one line. */
 const SETTINGS = JSON.stringify(
   {
@@ -59,12 +62,14 @@ function Section({
   scopes = null,
   initialItem = null,
   experiments = null,
+  onAskAgent = null,
 }: {
   tab: HarnessSectionTab;
   filter?: ToolFilter;
   scopes?: HarnessScopes | null;
   initialItem?: string | null;
   experiments?: ExperimentLinks | null;
+  onAskAgent?: ((prompt: string) => void) | null;
 }) {
   const model = useHarnessSetupModel(report, scopes, filter);
   return (
@@ -76,6 +81,7 @@ function Section({
       scopes={scopes}
       initialItem={initialItem}
       experiments={experiments}
+      onAskAgent={onAskAgent}
       onResetFilter={() => undefined}
     />
   );
@@ -193,6 +199,21 @@ describe('HarnessSectionView problems and the tool chip', () => {
     fireEvent.click(document.querySelector('[data-harness-group="permissions"] [role="option"]')!);
     fireEvent.click(within(problems).getByTestId('harness-problem-show'));
     expect(screen.getByTestId('harness-item-detail').getAttribute('data-harness-item')).toMatch(/gone\.sh$/);
+  });
+
+  it('leads from no agent files to an agent that writes the first one, or to setting one up', async () => {
+    report = await reportOf({ 'README.md': 'A repository.' });
+    const { unmount } = renderSection('context');
+    expect(screen.getByTestId('harness-empty-set-up')).toHaveAttribute('href', '/agents/?tab=agents');
+    unmount();
+    const asked = vi.fn();
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <Section tab="context" onAskAgent={asked} />
+      </IntlProvider>,
+    );
+    fireEvent.click(screen.getByTestId('harness-empty-ask'));
+    expect(asked).toHaveBeenCalledWith(koMessages.harness.emptyAskPrompt);
   });
 
   it('says a tool has nothing on a tab, rather than an empty table', () => {

@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
+import { useRef, type ComponentPropsWithRef, type HTMLAttributes, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
+import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 
 /**
  * A Harness tab's body: a list pane and an inspector docked to the right edge, both the full height
@@ -108,7 +109,7 @@ export function InspectorLayout({
         data-edge-overflow={edges ?? undefined}
         /* A body that scrolls holds focus, so the keyboard can scroll text with no control in it. */
         tabIndex={edges ? 0 : undefined}
-        style={edgeMask(edges)}
+        style={scrollEdgeMask(edges)}
         className={cn(
           'flex min-h-0 flex-1 flex-col px-6 py-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] overflow-y-auto',
           bodyClassName,
@@ -123,48 +124,4 @@ export function InspectorLayout({
       ) : null}
     </div>
   );
-}
-
-type Edges = 'top' | 'bottom' | 'both' | null;
-
-/** Scrollers paint no bar on macOS, so a fade says which edge hides more. */
-function edgeMask(edges: Edges): CSSProperties | undefined {
-  const fade = 'var(--tabbar-edge-fade)';
-  const mask =
-    edges === 'both' ? `linear-gradient(to bottom, transparent 0, black ${fade}, black calc(100% - ${fade}), transparent 100%)`
-    : edges === 'bottom' ? `linear-gradient(to bottom, black calc(100% - ${fade}), transparent 100%)`
-    : edges === 'top' ? `linear-gradient(to bottom, transparent 0, black ${fade})`
-    : null;
-  return mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined;
-}
-
-/** Which edges of `ref` hide content, rechecked on scroll and when it or a child resizes. */
-function useScrollEdges(ref: { current: HTMLElement | null }): Edges {
-  const [edges, setEdges] = useState<Edges>(null);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element || typeof ResizeObserver === 'undefined') return undefined;
-    const check = () => {
-      const top = element.scrollTop > 1;
-      const bottom = element.scrollTop + element.clientHeight < element.scrollHeight - 1;
-      setEdges(top && bottom ? 'both' : top ? 'top' : bottom ? 'bottom' : null);
-    };
-    const resize = new ResizeObserver(check);
-    const observeChildren = () => {
-      resize.disconnect();
-      resize.observe(element);
-      for (const child of element.children) resize.observe(child);
-      check();
-    };
-    const mutation = new MutationObserver(observeChildren);
-    mutation.observe(element, { childList: true });
-    element.addEventListener('scroll', check, { passive: true });
-    observeChildren();
-    return () => {
-      element.removeEventListener('scroll', check);
-      resize.disconnect();
-      mutation.disconnect();
-    };
-  }, [ref]);
-  return edges;
 }

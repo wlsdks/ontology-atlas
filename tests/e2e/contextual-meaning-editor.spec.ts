@@ -38,6 +38,7 @@ async function openRelationEditorFromDetail(page: import('@playwright/test').Pag
 }
 
 async function chooseRelatedTaxReport(page: import('@playwright/test').Page) {
+  await page.getByTestId('meaning-editor-add').click();
   await page.getByTestId('meaning-editor-relation-relates').click();
   const target = page.getByTestId('meaning-editor-target');
   await target.click();
@@ -94,10 +95,9 @@ test('contextual editor stays inside the responsive workbench and every control 
   await openRelationEditorFromDetail(page);
   await expect(page.getByTestId('meaning-editor-panel')).toBeVisible({ timeout: 15_000 });
   await chooseRelatedTaxReport(page);
-  const revealedByPreview = await page.evaluate(() =>
-    window.__atlasMap?.nodes(),
-  ).then((nodes) => nodes?.find((node) => node.id === 'capability:tax-report'));
-  expect(revealedByPreview).toMatchObject({ hidden: false, previewEndpoint: true });
+  await expect
+    .poll(() => page.evaluate(() => window.__atlasMap?.nodes().find((node) => node.id === 'capability:tax-report')))
+    .toMatchObject({ hidden: false, previewEndpoint: true });
 
   const matrix = [
     { width: 1040, height: 720 },

@@ -11,8 +11,9 @@ import type { Basis, OrganizationFlow, ProcessFlow } from '@/shared/lib/vault-fo
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
-import { Button, buttonVariants, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
+import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
+import { StartStage } from '@/widgets/organization-claim';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
 import { DiffersMark, TypeGlyphSvg } from '@/widgets/organization-map';
 import { amountText, useMeasureFormat, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
@@ -172,18 +173,25 @@ export function FlowPage() {
               />
             ) : (
               <div className="flex min-w-0 flex-1 items-center justify-center px-6">
-                <FeatureStage
-                  data-testid="flow-none"
-                  art={() => <FlowArtwork />}
-                  title={t('flow.emptyTitle')}
-                  body={flow.withoutSteps.length > 0 ? t('flow.emptyBody') : t('flow.noWorkBody')}
-                  action={flow.withoutSteps[0] ? findAction(flow.withoutSteps[0], 'stage', 'flow-find-stage') : (
-                    <Link to="/$locale/organization/" data-testid="flow-to-organization" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-                      {t('map.goToOrganization')}
-                    </Link>
-                  )}
-                  note={flow.withoutSteps[0] ? <span className="flex flex-col items-center gap-2">{arrivalLine}{transfer}</span> : undefined}
-                />
+                {flow.withoutSteps[0] ? (
+                  <FeatureStage
+                    data-testid="flow-none"
+                    art={() => <FlowArtwork />}
+                    title={t('flow.emptyTitle')}
+                    body={t('flow.emptyBody')}
+                    action={findAction(flow.withoutSteps[0], 'stage', 'flow-find-stage')}
+                    note={<span className="flex flex-col items-center gap-2">{arrivalLine}{transfer}</span>}
+                  />
+                ) : (
+                  <StartStage
+                    testId="flow-none"
+                    art={() => <FlowArtwork />}
+                    title={t('flow.emptyTitle')}
+                    rootPath={rootPath}
+                    agentMissing={find.agent.route === 'unavailable'}
+                    kind="work"
+                  />
+                )}
               </div>
             )}
           </>

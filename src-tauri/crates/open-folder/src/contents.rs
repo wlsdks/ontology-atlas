@@ -1,4 +1,4 @@
-//! What a folder holds, counted from its notes at each revision: O(notes), no text read.
+//! What a folder holds, counted from the rows of each revision: O(notes), no text read.
 
 use std::sync::Arc;
 
@@ -7,16 +7,20 @@ use vault_document::schema::{MAP_KINDS, ORGANIZATION_DIR, kind_absent_by_contrac
 
 use crate::graph::kind_of;
 use crate::note::tail;
-use crate::rows::{DocumentRow, FolderContents, FolderKind, FolderShape};
+use crate::rows::{DocumentRow, FolderContents, FolderKind, FolderShape, SourceFileRow};
 use crate::splices::position;
 
 const WIKI_DIR: &str = "wiki";
 /// The vault's own README names a kind and is no concept.
 const README_KIND: &str = "vault-readme";
 
-pub(crate) fn contents_of(notes: &[Arc<DocumentRow>]) -> FolderContents {
+pub(crate) fn contents_of(
+    notes: &[Arc<DocumentRow>],
+    sources: &[Arc<SourceFileRow>],
+) -> FolderContents {
     let mut shape = FolderShape::default();
     let mut concepts = 0;
+    let mut organization_documents = 0;
     for note in notes {
         let kind = kind_of(&note.frontmatter);
         let is_wiki = is_under(&note.slug, WIKI_DIR);
@@ -26,11 +30,12 @@ pub(crate) fn contents_of(notes: &[Arc<DocumentRow>]) -> FolderContents {
         shape.wiki |= is_wiki;
         if is_under(&note.slug, ORGANIZATION_DIR) {
             shape.organization = true;
-            shape.organization_documents |= is_drawn_organization_document(note);
+            organization_documents += u32::from(is_drawn_organization_document(note));
         }
         shape.map |=
             !kind_absent_by_contract(&note.slug) && kind.is_some_and(|kind| kind != README_KIND);
     }
+    shape.organization_documents = organization_documents > 0;
     let folder_kind = if notes.is_empty() {
         None
     } else if shape.organization && !shape.map {
@@ -41,6 +46,8 @@ pub(crate) fn contents_of(notes: &[Arc<DocumentRow>]) -> FolderContents {
     FolderContents {
         doc_count: position(notes.len()),
         concept_count: concepts,
+        organization_document_count: organization_documents,
+        source_count: position(sources.len()),
         folder_kind,
         shape,
     }
@@ -63,6 +70,7 @@ fn is_drawn_organization_document(note: &DocumentRow) -> bool {
 #[cfg(test)]
 mod tests {
     use super::contents_of;
+    use crate::files::source;
     use crate::note::document_row;
     use crate::rows::{FolderContents, FolderKind, FolderShape};
 
@@ -74,7 +82,7 @@ mod tests {
                 document_row(path, text.into_bytes(), 1).into()
             })
             .collect();
-        contents_of(&rows)
+        contents_of(&rows, &[])
     }
 
     #[test]
@@ -125,5 +133,25 @@ mod tests {
         let organization = contents(&[("organization/_template.md", "title: T")]);
         assert_eq!(organization.folder_kind, Some(FolderKind::Fde));
         assert_eq!(contents(&[]).folder_kind, None);
+    }
+
+    #[test]
+    fn an_organization_folder_is_counted_in_its_documents_and_sources() {
+        let notes = [
+            ("organization/_template.md", "type: role"),
+            ("organization/roles/lead.md", "type: role"),
+            ("organization/goals/faster.md", "type: goal"),
+            ("organization/notes/plain.md", "title: Plain"),
+        ]
+        .map(|(path, frontmatter)| {
+            let text = format!("---\n{frontmatter}\n---\n");
+            document_row(path, text.into_bytes(), 1).into()
+        });
+        let sources = ["sources/a.md", "sources/b.pdf"].map(|path| source(path, 1, 1).into());
+        let held = contents_of(&notes, &sources);
+        assert_eq!(
+            (held.organization_document_count, held.source_count),
+            (2, 2)
+        );
     }
 }

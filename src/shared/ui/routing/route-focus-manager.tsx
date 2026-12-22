@@ -31,7 +31,9 @@ export function withRouteFocus(address: AppAddress): AppAddress {
   return withSearch(address, { [ROUTE_FOCUS_QUERY_KEY]: ROUTE_FOCUS_QUERY_VALUE });
 }
 
-function clearRouteFocusQueryMarker(router: AnyRouter) {
+/** `pathname` is the screen on show: once the address names another, a write here would call that move back. */
+function clearRouteFocusQueryMarker(router: AnyRouter, pathname: string) {
+  if (normalizeRouteSurfacePath(router.latestLocation.pathname) !== normalizeRouteSurfacePath(pathname)) return;
   if (router.latestLocation.search[ROUTE_FOCUS_QUERY_KEY] !== ROUTE_FOCUS_QUERY_VALUE) return;
   void router.navigate({
     to: './',
@@ -97,7 +99,7 @@ export function RouteFocusManager() {
   }
   const readUrlFocusIntent = useEffectEvent(() => hasUrlFocusIntent);
   const router = useRouter();
-  const clearUrlFocusIntent = useEffectEvent(() => clearRouteFocusQueryMarker(router));
+  const clearUrlFocusIntent = useEffectEvent(() => clearRouteFocusQueryMarker(router, pathname));
 
   useEffect(() => {
     const previousSurface = previousSurfaceRef.current;

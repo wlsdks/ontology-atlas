@@ -308,8 +308,7 @@ export function VaultStartSteps({
             ))}
           </ul>
         ) : null}
-        <div className="mt-4 flex items-center justify-between gap-2">
-          {/* The way back — the first step has nowhere to go, so it only holds the space. */}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           {index > 0 && !scaffoldActive ? (
             <Chip
               size="md"
@@ -321,10 +320,22 @@ export function VaultStartSteps({
             >
               {t("back")}
             </Chip>
-          ) : (
-            <span />
-          )}
-          <span className="flex shrink-0 items-center gap-2">
+          ) : null}
+          {/* An agent is one way to start, so making the first concept here never waits behind its steps. */}
+          {current !== "manual" ? (
+            <Chip
+              size="md"
+              tone="secondary"
+              hoverInk="strong"
+              hoverSurface="lift"
+              data-testid="start-step-by-hand"
+              disabled={scaffolding}
+              onClick={() => onCreateNode("project")}
+            >
+              {t("byHand")}
+            </Chip>
+          ) : null}
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <Chip
               size="md"
               tone="secondary"

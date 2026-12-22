@@ -27,7 +27,7 @@ pub use document_problems::{
 };
 pub use note_details::{NoteDetails, NoteHeading};
 pub use position_set::PositionSet;
-pub use problem_counts::ProblemCounts;
+pub use problem_counts::{DocumentWithError, ProblemCounts};
 pub use reviews::{ReviewQueueReason, ReviewQueueRow, ReviewStanding};
 
 use note_text::NoteReader;

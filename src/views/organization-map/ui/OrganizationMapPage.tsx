@@ -1,9 +1,10 @@
-import { notFound, useNavigate } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { notFound } from '@tanstack/react-router';
+import { PanelLeftOpen, PenLine, Plus } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
+import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useActiveTurn } from '@/features/work-run';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
@@ -11,9 +12,12 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import type { Basis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
-import { Button, controlClass, FeatureStage, useToast, WaitStage } from '@/shared/ui';
+import { ChromeTile, Tooltip, Button, controlClass, useToast, WaitStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { OrganizationMap, TypeGlyphSvg, wayCardSide, type CaptionWords, type MapPicking, type MapPosition, type MapWays, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType, type WayCardSide } from '@/widgets/organization-map';
+
+import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
+import { StartStage, takeHandRequest } from '@/widgets/organization-claim';
 
 import { connectionsOf } from '../model/document-panel';
 import type { HandRefusal } from '../model/hand-refusal';
@@ -29,6 +33,7 @@ import { MapFind } from './MapFind';
 import { WayCard } from './WayCard';
 import { RelationDialog, type RelationSubmission } from './RelationDialog';
 import { MapZoomControls } from './MapZoomControls';
+import { useMapRoom } from '../model/use-map-room';
 import { MapKey, KEY_INSET_PX } from './MapKey';
 import { LIST_PANEL_INSET_PX, LIST_PANEL_WIDTH_PX, MapListPanel } from './MapListPanel';
 import { useFolderCrumb } from '@/shared/ui/layout/folder-crumb';
@@ -36,14 +41,14 @@ import { TitleBarDragStrip } from '@/shared/ui/layout/title-bar-drag-strip';
 
 type MapState = 'loading' | 'failed' | 'empty' | 'ready';
 
-/** The panel's width (24rem) and its inset (1rem), which a selection pans clear of. */
-const PANEL_INSET_PX = 24 * 16 + 16;
 /** The gap (1rem) between the map's edge, or the panel, and the zoom tiles. */
 const EDGE_INSET_PX = 16;
 /** The way card's offset from the stage's edge it docks to (1rem), which the camera keeps clear with the card. */
 const CARD_EDGE_PX = 16;
 /** What the floating list covers at the stage's left: its width and its inset. */
 const LIST_COVER_PX = LIST_PANEL_INSET_PX + LIST_PANEL_WIDTH_PX;
+/** The tile that opens the folded list again. */
+const LIST_TILE_PX = 36;
 /** The zoom tiles' column at the stage's right (a tile and its inset), which a card docked at the bottom stops short of. */
 const ZOOM_COLUMN_PX = 36 + 16;
 
@@ -52,6 +57,8 @@ interface Adding {
   rootPath: string | null;
   at: { x: number; y: number } | null;
   world: { x: number; y: number };
+  /** The kind another screen asked for; the form otherwise opens on the kind made last. */
+  kind?: OrganizationMapDocumentType;
   returnFocus: HTMLElement | null;
 }
 
@@ -76,7 +83,6 @@ export function OrganizationMapPage() {
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
   const organizationFolder = isOrganizationFolder(vault.manifest);
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  const navigate = useNavigate({ from: '/$locale' });
   const read = useOrganizationMapRead(organizationFolder && !vaultLoading ? rootPath : null, vault.manifest);
   const [selected, setSelected] = useState<MapSelection | null>(null);
   const documents = read.value?.map.documents;
@@ -114,7 +120,8 @@ export function OrganizationMapPage() {
     select(null);
   }, [select, selectedSlug]);
 
-  const { addDocument, addRelation, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
+  const turnRunning = useActiveTurn(useVaultSessionIdentityScope()) !== null;
+  const { addDocument, addRelation, describe, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
   const canWrite = rootPath !== null;
   const [table, setTable] = useState<RelationTable | null>(null);
   useEffect(() => {
@@ -139,8 +146,11 @@ export function OrganizationMapPage() {
   // A form belongs to the folder it opened in: another folder opening lets it go.
   const adding = ofOpenFolder(heldAdding, rootPath);
   if (heldAdding && !adding) setAdding(null);
-  const openAdd = useCallback((at: Adding['at'], world: Adding['world']) => {
-    setAdding({ rootPath, at, world, returnFocus: window.document.activeElement instanceof HTMLElement ? window.document.activeElement : null });
+  const mainRef = useRef<HTMLElement | null>(null);
+  const openAdd = useCallback((at: Adding['at'], world: Adding['world'], kind?: Adding['kind']) => {
+    const focused = window.document.activeElement;
+    // Arriving from another screen nothing here has the focus: closing the form leaves it on the map.
+    setAdding({ rootPath, at, world, kind, returnFocus: focused instanceof HTMLElement && focused !== window.document.body ? focused : mainRef.current });
   }, [rootPath]);
   const returnFocus = adding?.returnFocus ?? null;
   const closeAdd = useCallback(() => {
@@ -148,6 +158,13 @@ export function OrganizationMapPage() {
     if (returnFocus?.isConnected) intent.focus(() => returnFocus, { preventScroll: true });
   }, [intent, returnFocus]);
   const addFromHeader = () => openAdd(null, controls.current?.centre() ?? { x: 0, y: 0 });
+  // "Add by hand" on another screen lands here with the form open on the kind that screen lacks.
+  const formReady = state === 'empty' || state === 'ready';
+  useEffect(() => {
+    if (!rootPath || !formReady) return;
+    const kind = takeHandRequest(rootPath);
+    if (kind) openAdd(null, controls.current?.centre() ?? { x: 0, y: 0 }, kind);
+  }, [formReady, openAdd, rootPath]);
   const submitNode = async (type: OrganizationMapDocumentType, title: string): Promise<HandRefusal | null> => {
     if (!adding) return null;
     const answer = await addDocument(type, title, adding.world);
@@ -208,17 +225,25 @@ export function OrganizationMapPage() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [docked, setDocked] = useState<{ answer: unknown; side: WayCardSide } | null>(null);
   const cardSide: WayCardSide = docked && docked.answer === wayAnswer ? docked.side : 'top';
-  const rightCover = selectedDocument ? PANEL_INSET_PX : 0;
+  // Picking a way's other end is typed in Find, so the list stands while one is picked.
+  const { rightCover, tight, listShown, reopenList } = useMapRoom(selectedSlug, way.pickingFrom !== null);
+  const listCover = listShown ? LIST_COVER_PX : 0;
+  /** Where the free map's top line starts: past the list, or past the tile that opens it. */
+  const topLineLeft = (listShown ? LIST_COVER_PX : LIST_PANEL_INSET_PX + LIST_TILE_PX) + CARD_EDGE_PX;
+  const openFind = () => {
+    reopenList();
+    intent.focus(findRef, { preventScroll: true });
+  };
   useLayoutEffect(() => {
     if (!wayAnswer || !cardElement || docked?.answer === wayAnswer) return;
     const stage = stageRef.current?.getBoundingClientRect();
     if (!stage) return;
     const slugs = new Set<string>([wayAnswer.from, wayAnswer.to]);
     for (const each of wayAnswer.answer.ways) for (const hop of each.hops) slugs.add(hop.from).add(hop.to);
-    const free = { left: LIST_COVER_PX, top: 0, right: stage.width - rightCover, bottom: stage.height - KEY_INSET_PX };
+    const free = { left: listCover, top: 0, right: stage.width - rightCover, bottom: stage.height - KEY_INSET_PX };
     const height = cardElement.getBoundingClientRect().height + CARD_EDGE_PX;
     setDocked({ answer: wayAnswer, side: wayCardSide(free, controls.current?.screenBox(slugs) ?? null, height) });
-  }, [cardElement, docked, rightCover, wayAnswer]);
+  }, [cardElement, docked, listCover, rightCover, wayAnswer]);
   const captionWords = useMemo<CaptionWords>(
     () => ({
       count: (type, count) => t('map.caption.count', { type: t(`types.${type}`), count }),
@@ -259,6 +284,7 @@ export function OrganizationMapPage() {
       disabled: !findOpen,
       onFire: () => {
         if (window.document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
+        if (!listShown) return openFind();
         // A query left from before is selected, so the first key typed replaces it.
         findRef.current?.focus({ preventScroll: true });
         findRef.current?.select();
@@ -319,7 +345,8 @@ export function OrganizationMapPage() {
   if (mode === 'local' && vault.status === 'loaded' && !organizationFolder) throw notFound();
 
   const letGoOnEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
+    // The description's field let its own edit go with this press.
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
     if (picking || way.pickingFrom) {
       event.stopPropagation();
       leavePicking();
@@ -336,19 +363,19 @@ export function OrganizationMapPage() {
     endWay();
   };
   const basisWord = (basis: Basis) => t(basis);
-  const addButton = (testId: string, primary: boolean) => (
+  const addButton = (testId: string) => (
     <Button
       type="button"
-      size="sm"
-      variant={primary ? 'primary' : 'outline'}
+      size={state === 'empty' ? 'lg' : 'sm'}
+      variant="outline"
       disabled={!canWrite}
       aria-haspopup="dialog"
       data-testid={testId}
       onClick={addFromHeader}
       className="gap-2"
     >
-      <Plus size={ICON_SIZE.sm} aria-hidden />
-      {t('map.hand.add')}
+      {state === 'empty' ? <PenLine size={ICON_SIZE.sm} aria-hidden /> : <Plus size={ICON_SIZE.sm} aria-hidden />}
+      {state === 'empty' ? t('start.byHand') : t('map.hand.add')}
     </Button>
   );
   // The last hand write stays undoable from the panel of a document it touched.
@@ -356,6 +383,7 @@ export function OrganizationMapPage() {
 
   return (
     <main
+      ref={mainRef}
       id="main"
       tabIndex={-1}
       data-testid="organization-map-page"
@@ -377,7 +405,7 @@ export function OrganizationMapPage() {
             typeLabel={typeLabel}
             label={t('map.label', { count: read.value.map.documents.length })}
             rightInsetPx={rightCover}
-            leftInsetPx={LIST_COVER_PX}
+            leftInsetPx={listCover}
             bottomInsetPx={KEY_INSET_PX + (wayCard && cardElement && cardSide === 'bottom' ? cardHeight + CARD_EDGE_PX : 0)}
             captionWords={captionWords}
             onLitChange={setMapLit}
@@ -391,7 +419,7 @@ export function OrganizationMapPage() {
           />
           {/* The band over the ground moves the window, as every page's title bar does; the map pans from below it. */}
           <TitleBarDragStrip place="map" />
-          <MapListPanel
+          {listShown ? <MapListPanel
             documents={read.value.map.documents}
             onShowUnit={(slug) => controls.current?.showUnit(slug)}
             find={(
@@ -405,15 +433,21 @@ export function OrganizationMapPage() {
                 inputRef={findRef}
               />
             )}
-          />
+          /> : (
+            <div className="absolute top-4 z-20 flex" style={{ left: LIST_PANEL_INSET_PX }}>
+              <Tooltip content={t('map.stage.showList')} side="bottom">
+                <ChromeTile icon={<PanelLeftOpen />} title="" aria-label={t('map.stage.showList')} onClick={openFind} data-testid="organization-map-show-list" />
+              </Tooltip>
+            </div>
+          )}
           {/* The map has no title bar, so the open folder's switcher leads the free map's top line; below `lg` no chrome names the folder. */}
           {folderChip ? (
-            <div data-testid="organization-map-folder-chip" className="pointer-events-auto absolute top-4 z-20" style={{ left: LIST_COVER_PX + CARD_EDGE_PX }}>
+            <div data-testid="organization-map-folder-chip" className="pointer-events-auto absolute top-4 z-20" style={{ left: topLineLeft }}>
               {folderChip}
             </div>
           ) : null}
           <div className="pointer-events-none absolute top-4 z-20 flex" style={{ right: rightCover + CARD_EDGE_PX }}>
-            <div className="pointer-events-auto">{addButton('organization-map-add', false)}</div>
+            <div className="pointer-events-auto">{addButton('organization-map-add')}</div>
           </div>
           {wayAnswer && wayCard ? (
             <div
@@ -421,7 +455,7 @@ export function OrganizationMapPage() {
               data-side={cardSide}
               className={`pointer-events-none absolute z-20 flex justify-center ${cardSide === 'top' ? 'items-start' : 'items-end'}`}
               style={{
-                left: LIST_COVER_PX + CARD_EDGE_PX,
+                left: topLineLeft,
                 right: rightCover + EDGE_INSET_PX + (cardSide === 'bottom' ? ZOOM_COLUMN_PX : 0),
                 top: CARD_EDGE_PX,
                 bottom: KEY_INSET_PX,
@@ -477,8 +511,9 @@ export function OrganizationMapPage() {
               </p>
             </div>
           ) : null}
-          <MapKey lit={mapLit} leftPx={LIST_COVER_PX} rightPx={rightCover + ZOOM_COLUMN_PX} />
-          <MapZoomControls controls={controls} rightPx={(selectedDocument ? PANEL_INSET_PX : 0) + EDGE_INSET_PX} />
+          {/* The list opened again beside the panel takes the key's room. */}
+          {tight && listShown ? null : <MapKey lit={mapLit} leftPx={listCover} rightPx={rightCover + ZOOM_COLUMN_PX} />}
+          <MapZoomControls controls={controls} rightPx={rightCover + EDGE_INSET_PX} />
           {selectedDocument ? (
             <DocumentPanel
               key={selectedDocument.slug}
@@ -494,6 +529,8 @@ export function OrganizationMapPage() {
               drawing={picking === selectedDocument.slug}
               onFindWay={canWrite ? (via) => (way.pickingFrom ? way.leavePicking() : startWayPicking(selectedDocument.slug, via)) : undefined}
               findingWay={way.pickingFrom === selectedDocument.slug}
+              onDescribe={canWrite ? (text) => describe(selectedDocument.slug, selectedDocument.title, text) : undefined}
+              describeBlocked={turnRunning ? t('turnRunning') : null}
               handUndo={undoHere ? () => void undoHandWrite(undoHere) : null}
             />
           ) : null}
@@ -512,31 +549,13 @@ export function OrganizationMapPage() {
         />
       ) : (
         <div className="flex flex-1 items-center justify-center">
-          <FeatureStage
-            data-testid="organization-map-empty"
-            art={() => <SevenTypes />}
-            title={t('map.emptyTitle')}
-            body={t('map.emptyBody')}
-            action={(
-              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-                {addButton('organization-map-empty-add', true)}
-                <button
-                  type="button"
-                  data-testid="organization-map-go-to-organization"
-                  onClick={() => void navigate({ to: '/$locale/organization/' })}
-                  className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}
-                >
-                  {t('map.goToOrganization')}
-                </button>
-              </div>
-            )}
-          />
+          <EmptyMapStage rootPath={rootPath} addButton={addButton('organization-map-empty-add')} />
         </div>
       )}
       {adding ? (
         <AddNodePopover
           at={adding.at}
-          defaultType={typeToMake()}
+          defaultType={adding.kind ?? typeToMake()}
           onSubmit={submitNode}
           onClose={closeAdd}
           onShowTaken={showTaken}
@@ -559,6 +578,23 @@ export function OrganizationMapPage() {
         />
       ) : null}
     </main>
+  );
+}
+
+/** The map of a folder with no document: its own component, so an agent is looked for only while it shows. */
+function EmptyMapStage({ rootPath, addButton }: { rootPath: string | null; addButton: ReactNode }) {
+  const t = useTranslations('organization');
+  const { route } = useOrganizationAgent(rootPath);
+  return (
+    <StartStage
+      testId="organization-map-empty"
+      art={() => <SevenTypes />}
+      title={t('map.emptyTitle')}
+      rootPath={rootPath}
+      agentMissing={route === 'unavailable'}
+      kind="unit"
+      byHand={addButton}
+    />
   );
 }
 

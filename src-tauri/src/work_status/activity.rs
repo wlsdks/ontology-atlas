@@ -134,12 +134,35 @@ pub(super) fn read_activity(
     id: &str,
     base_branch: Option<&str>,
 ) -> Option<WorktreeActivity> {
-    if READING.swap(true, Ordering::Acquire) {
-        return None;
+    exclusively(|| read_worktree(root, id, base_branch))?
+}
+
+/// Runs `read` unless another read runs, and frees the place however `read` ends.
+fn exclusively<T>(read: impl FnOnce() -> T) -> Option<T> {
+    let _reading = Reading::take()?;
+    Some(read())
+}
+
+/// The one place for a read; dropping it, on a panic too, frees the place. It stays on the thread
+/// that took it.
+struct Reading(std::marker::PhantomData<*const ()>);
+
+impl Reading {
+    fn take() -> Option<Self> {
+        (!READING.swap(true, Ordering::Acquire)).then_some(Self(std::marker::PhantomData))
     }
+}
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        READING.store(false, Ordering::Release);
+    }
+}
+
+fn read_worktree(root: &Path, id: &str, base_branch: Option<&str>) -> Option<WorktreeActivity> {
     let base_branch =
         base_branch.filter(|branch| is_plain_ref_name(branch) && !branch.starts_with('-'));
-    let read = resolve(root, id).map(|(admin, folder)| {
+    resolve(root, id).map(|(admin, folder)| {
         let on_base = base_branch.is_some_and(|branch| stands_on(&admin, branch));
         // One base reference serves the log and the commit facts.
         let base = std::cell::OnceCell::new();
@@ -166,9 +189,7 @@ pub(super) fn read_activity(
             committed_count: facts.committed_count,
             ..uncommitted(&folder)
         }
-    });
-    READING.store(false, Ordering::Release);
-    read
+    })
 }
 
 /// Whether the worktree's `HEAD` is attached to this branch.

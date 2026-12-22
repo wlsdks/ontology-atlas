@@ -1,6 +1,6 @@
 {
-  "title": "入力待ち",
-  "lede": "止まったエージェント、未解決の質問、Claude Codeのメモリ提案など、あなたが決めることを一つずつ示します。",
+  "title": "確認待ち",
+  "lede": "止まったエージェント、答える質問、Claude Codeのメモリ提案など、確認を待っていることをまとめて示します。",
   "head": {
     "stopped": "エージェント{count}件が止まっています",
     "waiting": "{parts}が待っています",
@@ -15,7 +15,8 @@
       "three": "{a}、{b}と{c}"
     },
     "oldest": "最も古いものは{age}前",
-    "none": "待っているものはありません"
+    "none": "待っているものはありません",
+    "unread": "読めなかったものがあります"
   },
   "watch": "Claude Code {running}件が作業中 · 止まっているものはありません",
   "groupStopped": "止まって待っているエージェント",
@@ -26,31 +27,32 @@
   "ago": "{age}前",
   "stoppedFor": "停止から{age}",
   "stoppedForAtLeast": "停止から{age}以上",
+  "stoppedJustSeen": "停止しているのをいま確認しました",
+  "ageAtLeast": "{age}以上",
   "ask": {
     "execute": "{agent}がコマンドを実行しようとしています",
     "edit": "{agent}が{target}を変更しようとしています",
     "delete": "{agent}が{target}を削除しようとしています",
     "read": "{agent}がこのフォルダーの外を読もうとしています",
-    "other": "{agent}が続ける前に確認しています"
+    "other": "{agent}が続ける前に確認しています",
+    "where": "Atlasの会話"
   },
   "session": {
     "approval": "{worktree}でClaude Codeが承認を待っています",
     "answer": "{worktree}でClaude Codeが回答を待っています",
-    "unread": "Atlasはセッションが尋ねている内容を読みません。セッションが動いているターミナルかアプリで答えてください。",
-    "state": {
-      "approval": "承認を待っています",
-      "answer": "答えを待っています"
+    "unread": "Atlasはセッションが尋ねている内容を読みません。",
+    "waits": {
+      "approval": "{worktree}で承認を待っています",
+      "answer": "{worktree}で答えを待っています"
     }
   },
   "kept": {
     "title": "{concept}は決めるために残されています",
-    "note": "エージェントのメモ：{note}",
-    "noNote": "メモは残されていません。"
+    "note": "エージェントのメモ：{note}"
   },
   "questionLine": "{line}行目",
   "decide": {
-    "harness": "{title}：このメモをClaude Codeのメモに加えますか？",
-    "question": "{concept}のドキュメントがまだ決めていないことです。答えてください。",
+    "harness": "{title}：このメモをClaude Codeのメモリに入れますか？",
     "kept": "{concept}のドキュメントに決めることが残っています。開いて決めてください。",
     "execute": "このコマンドを実行してもよいですか？",
     "edit": "このファイルを変更してもよいですか？",
@@ -59,78 +61,53 @@
     "other": "続けてもよいですか？"
   },
   "artifact": {
-    "harness": "Claude Codeがセッションごとに読むようになります",
-    "question": "エージェントがドキュメントに残したままです",
-    "kept": "エージェントがドキュメントに残したメモと質問です",
-    "execute": "{agent}が実行しようとしているコマンド",
-    "edit": "{agent}が変更しようとしているファイル",
-    "delete": "{agent}が削除しようとしているもの",
-    "read": "{agent}が読もうとしている場所",
-    "other": "{agent}が尋ねていること",
-    "newFile": "Claude Codeのメモフォルダーに新しいファイル"
+    "question": "ドキュメントに書かれた質問",
+    "kept": "ドキュメントに書かれたメモと質問",
+    "newFile": "Claude Codeのメモリフォルダーに新しいファイル"
   },
   "consequence": {
-    "keep": {
-      "when": "適用すると",
-      "then": "次のセッションから、Claude Codeは開始時にこのメモを読みます。ここか改善で元に戻せます。"
-    },
-    "notNow": {
-      "when": "今はやめておくと",
-      "then": "今の1.5倍以上に大きくなったときだけ再び表示します。"
-    },
-    "answer": {
-      "when": "答えると",
-      "then": "エージェントがドキュメントに答えを書き、この質問を消します。"
-    },
-    "leave": {
-      "when": "そのままにすると",
-      "then": "質問はドキュメントに残り、ここで待ち続けます。"
-    },
+    "keep": "次のセッションから、Claude Codeは開始時にこのメモの1行の要約を読み、必要なときにメモを開きます。元に戻せます。",
+    "improve": "改善で適用すると、次のセッションからClaude Codeが開始時にこのメモの1行の要約を読みます。",
+    "notNow": "この割合が今の1.5倍以上に大きくなったときだけ再び表示します。",
+    "answer": "レビューで答えを書くと、エージェントがドキュメントに書き込み、この質問を消します。",
     "allow": {
       "when": "許可すると",
       "then": "{agent}はこれを一度だけ行い、作業を続けます。"
     },
     "reject": {
       "when": "拒否すると",
-      "then": "{agent}はこれを使わずに別の方法を探すか、もう一度尋ねます。"
+      "then": "{agent}はこれを行いません。"
     },
-    "workshop": {
-      "when": "実行中画面で開くと",
-      "then": "このセッションのターミナルで許可または拒否します"
-    },
-    "wait": {
-      "when": "そのままにすると",
-      "then": "Claude Codeは待ち続けます"
-    }
+    "workshop": "実行中画面が開きます。回答はこのセッションが動いているターミナルかアプリで行います。"
+  },
+  "document": {
+    "includes": "扱うこと",
+    "excludes": "扱わないこと",
+    "unverified": "このドキュメントの未検証の行",
+    "code": "コード"
+  },
+  "fact": {
+    "task": "任せた作業",
+    "branch": "ブランチ",
+    "folder": "フォルダー",
+    "asks": "尋ねている内容",
+    "also": "一緒に変わるもの",
+    "bytes": "セッションを始めるたびに{bytes}多く読みます"
+  },
+  "cost": {
+    "context": "全コンテキストトークンの{share}",
+    "turnTime": "全ターン時間の{share}"
+  },
+  "evidence": {
+    "sessions": "セッション{total}件のうち{count}件",
+    "subagents": "サブエージェント{total}件のうち{count}件"
   },
   "askInCard": "会話の許可カードで許可または拒否します",
-  "why": {
-    "evidence": "根拠",
-    "concept": "ドキュメント",
-    "request": "任せた作業",
-    "open": "開く",
-    "close": "閉じる",
-    "bytes": "このメモで、セッションを始めるたびに{bytes}多く読みます",
-    "line": {
-      "longSession": "セッション{total}件のうち{count}件が長くなりました · {name}：{trigger}",
-      "waitTurns": "セッション{sessions}件で、待つか確認するだけのターンが{turns}回ありました",
-      "overlap": "30秒を超えるコマンドがほかのセッションと{minutes}重なり、最も多いときで{peak}件が同時に動きました",
-      "bigOutput": "セッション{sessions}件で、15,000字を超える結果{count}件を丸ごと読みました",
-      "repeatCommand": "セッション{sessions}件で同じコマンドを3回以上実行し、2回目以降に合計{minutes}かかりました",
-      "wideSubagent": "サブエージェント{count}件がツールを80回を超えて呼び出し、最も多いものは{calls}回でした",
-      "longCall": "コマンド{count}件がセッションを3分を超えて止め、合計{minutes}でした"
-    }
-  },
-  "tally": {
-    "longSession": "長くなったセッション",
-    "rest": "残り",
-    "caption": "1マスが1セッション · {name}：{trigger}"
-  },
   "action": {
     "conversation": "会話を開く",
     "workshop": "実行中画面で表示",
     "document": "ドキュメントを開く",
-    "unknowns": "レビューで答える",
+    "unknowns": "答えに行く",
     "keep": "適用",
     "improve": "改善で開く",
     "notNow": "今はやめておく",
@@ -142,12 +119,13 @@
   "notNowDone": "{title}：今はやめておきました。今の1.5倍以上に大きくなったときだけ再び表示します。",
   "undo": "元に戻す",
   "harnessFailed": "ハーネスの提案を変更できませんでした。ハーネスでもう一度試してください。",
-  "calm": "いま、あなたの番のものはありません",
+  "calm": "いま、確認するものはありません",
   "calmBody": "エージェントが自分で決めずに残したものができると、ここにすぐ表示されます。",
   "calmFacts": {
+    "title": "いま見ているもの",
     "working": "Claude Code <b>{running}件</b>が作業中で、止まっているものはありません",
     "questions": "このフォルダーのドキュメント{read}件に、未解決の質問は<b>{open}件</b>です",
-    "checked": "Claude Codeのセッションを最後に確認したのは<b>{when}</b>です",
+    "checked": "メモリの提案を探す点検を最後に行ったのは<b>{when}</b>です",
     "todayAt": "今日{time}"
   },
   "recent": "最近決めたメモ",
@@ -184,8 +162,8 @@
     "wideSubagent": "ツールを80回を超えて呼んだサブエージェントが{count}件です",
     "longCall": "セッションを3分を超えて止めたコマンドが{count}件です"
   },
-  "privacy": "この画面は何もこのMacの外に送りません。ファイルが変わるのは、自分がボタンを押したときだけです。",
-  "noFolder": "フォルダーを開くと、あなたの番のものが表示されます",
+  "privacy": "この画面は何もこのMacの外に送りません。",
+  "noFolder": "フォルダーを開くと、確認するものが表示されます",
   "more": "さらに{count}件を表示",
   "gone": "ほかの場所ですでに決まったため、何も開きませんでした。",
   "notRead": {
@@ -198,5 +176,5 @@
     "harness": "ハーネス",
     "vault": "未検証"
   },
-  "organizationRedirect": "組織フォルダーでは、あなたの番のものは「今日」にあるため、「今日」を開きました。"
+  "organizationRedirect": "組織フォルダーでは、確認するものは「今日」にあるため、「今日」を開きました。"
 }

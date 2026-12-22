@@ -7,7 +7,7 @@ const NO_FOLDER = { status: 'idle', handle: null, manifest: null } as const;
 describe('Changes page without a folder', () => {
   it('reads source history from a chosen repository and keeps its period across a route away', async () => {
     const page = await openChanges({ vault: NO_FOLDER });
-    press(await screen.findByRole('button', { name: 'Connect a Git repository' }));
+    press(await screen.findByRole('button', { name: 'Connect code folder' }));
     await openOriginals();
     press(screen.getByTestId('briefing-source-browser'));
     await screen.findByTestId('briefing-ready');
@@ -29,7 +29,7 @@ describe('Changes page without a folder', () => {
 
   it('reads a public PR from a source-only entry without opening a folder', async () => {
     const page = await openChanges({ vault: NO_FOLDER, mode: 'empty' });
-    press(await screen.findByRole('button', { name: 'Connect a Git repository' }));
+    press(await screen.findByRole('button', { name: 'Connect code folder' }));
     await openOriginals();
     press(await screen.findByRole('button', { name: 'Read GitHub PRs' }));
     expect(await screen.findByRole('button', { name: /Make checkout confirmation clear/ })).toBeVisible();

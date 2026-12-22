@@ -421,7 +421,7 @@ opens no repository`.
 | Load off, or a failed sample | Out of scope — same | the panel says so, with no old figure; the lanes rest on records and files |
 | Slice 3: asked, stopping, stopped, still running, back again, changed | Out of scope — same | `act.*` in the row, Cancel focused; `act.devServer.again`; `act.changed` with the new list |
 | Linux | Out of scope — same | worktrees and agents without steps, names or load |
-| Windows | Out of scope — same | worktrees only, since no process source reads agents there; the panel says `tower.windows` |
+| Windows | Out of scope — same | worktrees only, since no process source reads agents there; the list says `noProcessSource` once and the panel says `tower.noLoadSource` |
 
 ## Copy
 
@@ -459,7 +459,7 @@ show as written and are never translated.
 | `onMap.open` / `.none` / `.noMap` / `.otherRepository` / `.unread` | opened agent | as in the previous draft, unchanged |
 | `computer.title` / `.cores` / `.memory` / `.recorded` | panel | This computer / {used} / {total} cores / {used} / {total} GB / {age} recorded |
 | `computer.holder.subagent` / `.none` / `.unknown` | panel, holder | subagent {number} / No agent / Not known who started it |
-| `computer.keep.inUse` / `.agent` / `.notAgents` | panel, in place of Stop | In use by its agent / The agent's own program / Not started by an agent |
+| `computer.keep.inUse` / `.agent` | panel, in place of Stop | In use by its agent / The agent itself |
 | `computer.worktrees` | panel, last line | Worktrees {count} · {free} without an agent, {merged} merged |
 | `worktree.conflict` / `row.notCommitted` | worktree list | Conflicts with {branch}: {files} / {count} not committed |
 | `ports.title` / `.none` / `.shared` | slice 3 | Ports / No program your agents started holds a port / Port {port} is held by {first} and {second} |
@@ -467,7 +467,7 @@ show as written and are never translated.
 | `empty.body` | no agent | Start Claude Code or Codex in a folder of {repo}. What it is doing shows here. |
 
 Kept: `room.waiting*`, `.sessionFailed`, `age.*`, `computer.*` not listed, `cleanup.*`, `panel.commitsTitle`,
-`.copyPath`, `reads.*`, `live.status`, `act.*`, `start.none.title`, `tower.windows`. Gone: `head.agentsCount`,
+`.copyPath`, `reads.*`, `live.status`, `act.*`, `start.none.title`, `noProcessSource`, `tower.noLoadSource`. Gone: `head.agentsCount`,
 `head.worktreesCount`, `head.conflict`, `computer.heaviest`, `computer.usedBy`, `group.free`, `side.hour`, `answer`,
 and strings only the rooms read.
 
@@ -692,4 +692,7 @@ answer to an outside agent.
   round put the question first at title size, not display size, and dropped the state word on a waiting row: the
   question and its buttons say it (`docs/research/2026-12-21-readability-beyond-type-size.md`). Seconds show only
   within an active first minute.
+- 2026-12-22: a program no agent started says so once, in the who column: `computer.keep.notAgents` left. Under
+  1200 px the program's name keeps 9rem and who gives way first.
 - 2026-12-22: Windows shows worktrees only. The code reads no agents there (`src-tauri/src/work_status/agent_processes.rs`), and slice S26 of `docs/architecture/migration.md` makes the screen say why.
+- 2026-12-22: S26 draws both sentences. `noProcessSource` replaces "No agent is running" on Windows, and `tower.noLoadSource` (not named for Windows, since Linux has no load source either) shows in the computer panel where the figures would be; `tower.windows`, which no page drew, is deleted.

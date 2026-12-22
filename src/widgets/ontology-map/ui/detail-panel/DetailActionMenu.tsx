@@ -13,6 +13,8 @@ export interface DetailActionItem {
   label: string;
   icon: ReactNode;
   testId: string;
+  /** What a hover says where the label alone would leave a question. */
+  title?: string;
   address?: AppAddress;
   onSelect?: () => void;
 }

@@ -141,7 +141,7 @@ async function installConflicts(page: Page, answer: Answer): Promise<void> {
           case "work_status_fingerprint":
             return Promise.resolve(`v${state.version}`);
           case "work_status_read":
-            return Promise.resolve({ status: "ready", root, repository: "storefront", host: "github.com", baseBranch: "main", worktrees: rows });
+            return Promise.resolve({ status: "ready", root, repository: "storefront", host: "github.com", baseBranch: "main", agentProcessesRead: { kind: "known" }, worktrees: rows });
           default:
             return inner(command, args);
         }
@@ -215,7 +215,7 @@ test.describe("harness conflicts", () => {
     await expect(tab(page)).toBeVisible({ timeout: 30_000 });
     expect(await page.getByTestId("harness-views").getByRole("tab").last().getAttribute("id")).toBe("harness-tab-conflicts");
     // The pair nobody works on is listed, and stays out of the count.
-    await expect(tab(page)).toHaveAccessibleName("Conflicts, 1 pair collides");
+    await expect(tab(page)).toHaveAccessibleName("Conflicts 1, pair collides");
     await tab(page).click();
     await expect(page).toHaveURL(/view=conflicts/);
     await expect(title(page)).toContainText("2 pairs of branches collide");

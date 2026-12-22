@@ -1,7 +1,7 @@
 import { useMatch, useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 
-import { readMapNavigationPending } from './map-navigation-pending';
+import { isBeforeMapPress, readMapNavigationPending } from './map-navigation-pending';
 import { keepsRoute, stripLocalePrefix } from './nav-destination';
 import { readCrossfadeTarget } from './route-crossfade';
 
@@ -23,6 +23,6 @@ export function useIsScreenOnShow(): () => boolean {
     const next = readCrossfadeTarget();
     if (next !== null && !keepsRoute(next, screenPath)) return false;
     const leaving = readMapNavigationPending();
-    return leaving === null || withoutTrailingSlash(leaving.from.split(/[?#]/, 1)[0]!) !== withoutTrailingSlash(stripLocalePrefix(screenPath));
+    return leaving === null || !isBeforeMapPress(leaving, stripLocalePrefix(screenPath));
   }, [router, screenPath]);
 }

@@ -16,7 +16,7 @@ function Page({ intent, canCreate, seen, setRouteState }: {
   useTopologyCreateIntent({
     createNodeIntent: intent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen, setShortcutsOpen,
     setDocsDrawerOpen, setRouteState, topologyCanvasFocus: { setFullDetailSlug },
-    topologyAuthoring: { canCreateNode: canCreate, createNodeOpen, setCreateNodeOpen, createSelection: null },
+    topologyAuthoring: { canCreateNode: canCreate, createNodeOpen, setCreateNodeOpen, createSelection: null, firstKindToMake: null },
   });
   useLayoutEffect(() => {
     seen.push(createNodeOpen && !ontologySearchOpen);

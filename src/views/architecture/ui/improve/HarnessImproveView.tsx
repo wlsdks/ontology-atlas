@@ -103,6 +103,9 @@ function StatusStrip({ state, inBar = false, t }: { state: HarnessImproveState; 
     if (kind === 'checking' || kind === 'paused') return t(`status.${kind}`, { done, total });
     if (kind === 'unsupported') return t('windows.body');
     if (kind === 'never') return t('status.before');
+    if (kind === 'off' && state.status.offReason === 'newerSettings') return t('status.offNewerSettings');
+    if (kind === 'off' && state.status.offReason === 'consentNotSaved') return t('status.offConsentNotSaved');
+    if (kind === 'off' && state.status.offReason === 'damagedSettings') return t('status.offDamagedSettings');
     return t(`status.${kind}`);
   })();
   const after = finished
@@ -324,7 +327,7 @@ function ImproveBody({
 
         {empty ? (
           <p className={PROSE} data-testid="harness-improve-empty">
-            {t(onlyRunning ? 'empty.waitingBody' : 'empty.body', { paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked) })}
+            {looked.length === 0 ? t('empty.bodyNowhere') : t(onlyRunning ? 'empty.waitingBody' : 'empty.body', { paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked) })}
           </p>
         ) : needsFolder ? (
           <ImproveMemoryFolders folders={state.memoryFolders} busy={busy} onChoose={chooseFolder} />

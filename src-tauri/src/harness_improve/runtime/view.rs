@@ -99,10 +99,11 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
             kind: Status::Unsupported,
             ..CheckStatus::default()
         }
-    } else if !settings.enabled {
+    } else if !settings.shown_on() {
         CheckStatus {
             kind: Status::Off,
             checked_at_ms,
+            off_reason: settings.off_reason(),
             ..CheckStatus::default()
         }
     } else if let Some(running) = progress(&key) {
@@ -111,6 +112,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
             done: running.done,
             total: running.total,
             checked_at_ms,
+            off_reason: None,
         }
     } else {
         CheckStatus {
@@ -160,9 +162,9 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
         folders: repo.as_ref().map_or_default(|state| state.folders.clone()),
         notes: chosen.as_ref().map_or(0, |folder| folder.notes),
         memory_path: chosen.map(|folder| folder.path),
-        enabled: settings.enabled,
-        retention: settings.retention,
-        interval: settings.interval,
+        enabled: settings.shown_on(),
+        retention: settings.retention(),
+        interval: settings.interval(),
         dismissed,
         skipped_long_commands: ledger
             .sessions

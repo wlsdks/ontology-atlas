@@ -225,6 +225,22 @@ pub struct CheckStatus {
     pub done: u32,
     pub total: u32,
     pub checked_at_ms: Option<u64>,
+    /// Why checks are off when the person did not turn them off, one to one with `status.off*`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off_reason: Option<OffReason>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OffReason {
+    /// `settings.json` was written by a newer Atlas, which this build keeps as it is.
+    NewerSettings,
+    /// A first-check notice rendered and the consent it gives could not be written; the next
+    /// notice tries again.
+    ConsentNotSaved,
+    /// `settings.json` did not parse and was set aside; checks stay off until the person turns
+    /// them on, as what they had chosen is not known.
+    DamagedSettings,
 }
 
 /// A kind's cost over the last 7 days: tokens or minutes, never both; both `None` reads

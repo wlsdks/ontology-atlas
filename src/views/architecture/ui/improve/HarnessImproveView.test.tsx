@@ -265,6 +265,21 @@ describe('states', () => {
     expect(improve.actions.chooseMemoryFolder).toHaveBeenCalledWith('b');
   });
 
+  it('says checks are off because a newer Atlas wrote the settings', () => {
+    mount(improveStateFixture({ status: { kind: 'off', done: 0, total: 0, checkedAtMs: null, offReason: 'newerSettings' } }));
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(en.harnessImprove.status.offNewerSettings);
+  });
+
+  it('says checks are off because their consent could not be saved', () => {
+    mount(improveStateFixture({ status: { kind: 'off', done: 0, total: 0, checkedAtMs: null, offReason: 'consentNotSaved' } }));
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(en.harnessImprove.status.offConsentNotSaved);
+  });
+
+  it('says checks are off because the settings could not be read', () => {
+    mount(improveStateFixture({ status: { kind: 'off', done: 0, total: 0, checkedAtMs: null, offReason: 'damagedSettings' } }));
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(en.harnessImprove.status.offDamagedSettings);
+  });
+
   it('says Windows is not checked and offers nothing to press', () => {
     mount(improveStateFixture({ status: { kind: 'unsupported', done: 0, total: 0, checkedAtMs: null } }));
     expect(screen.getByTestId('harness-improve-status')).toHaveAttribute('data-status', 'unsupported');

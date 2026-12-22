@@ -185,6 +185,11 @@ edges: string, tree: number,
  */
 labels: Array<[number, string]>,
 /**
+ * The same names in each language the map writes them in (`display_<locale>`), only where one
+ * differs from the name in `labels`.
+ */
+localized?: { [key in string]: Array<[number, string]> },
+/**
  * How many concepts each of them holds in the folder, drawn or not.
  */
 held: Array<[number, number]>, };

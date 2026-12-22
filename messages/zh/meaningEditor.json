@@ -1,6 +1,5 @@
 {
   "ariaLabel": "编辑 {name} 的关系",
-  "editBody": "这个概念写下的关系，以及其他概念指向它的关系。",
   "relation": "关系类型",
   "relationHelp": "保存为 Markdown 中的一行。目标缺失时文件夹校验会提示，但不会阻止写入。",
   "target": "关联的概念",
@@ -26,7 +25,6 @@
   "close": "关闭关系编辑器",
   "saveError": "无法写入。请检查文件是否已变化，然后重试。",
   "noChanges": "没有任何改动。请先修改关系或其原因。",
-  "listHeading": "关系",
   "listEmpty": "还没有关系。",
   "outgoing": {
     "dependsOn": "依赖：{name}",
@@ -40,7 +38,6 @@
     "contains": "包含此概念：{name}",
     "isA": "是此概念的一种：{name}"
   },
-  "edit": "编辑",
   "add": "添加关系",
   "searchPlaceholder": "按名称搜索",
   "targetNoMatch": "可建立此关系的概念中没有这个名称。",
@@ -56,10 +53,16 @@
   "thatOne": "要连接的概念",
   "nextTarget": "请选择要连接的概念。",
   "nextWhy": "写下原因后即可保存。",
-  "keysHint": "按 Enter 保存。",
   "written": {
     "added": "已添加关系：{source} → {target}",
     "changed": "已更改关系：{source} → {target}",
     "removed": "已移除关系：{source} → {target}"
-  }
+  },
+  "back": "关系列表",
+  "editOne": "编辑关系",
+  "count": "{count} 条关系",
+  "writtenHere": "写在此概念中的关系 {count} 条",
+  "writtenElsewhere": "写在其他概念中的关系 {count} 条",
+  "writtenIn": "写在“{name}”中",
+  "unsaved": "未保存"
 }

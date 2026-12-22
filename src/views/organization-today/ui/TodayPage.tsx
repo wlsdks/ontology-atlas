@@ -12,9 +12,11 @@ import type { OrganizationRisk, OrganizationToday } from '@/shared/lib/vault-fol
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { removeFile as removeVaultFile } from '@/shared/lib/vault-folder/checked-save';
 import { contentsOfFolder, isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
-import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
-import { Link } from '@/shared/ui/routing/link';
+import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+
+import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
+import { StartStage } from '@/widgets/organization-claim';
 
 import { useClaimsRead } from '../model/use-claims-read';
 import { useKeepNote } from '../model/use-keep-note';
@@ -23,7 +25,7 @@ import { PromisesSection, SeatLine } from './PromisesSection';
 import { RiskDetail } from './RiskDetail';
 import { askText, RiskCompactList, RiskLead, RiskRows } from './RiskParts';
 import { ROW, SectionHeading } from './today-parts';
-import { AskSection, CalmDay, NewSection, WaitingSections } from './TodaySections';
+import { AskSection, CalmDay, DraftsSection, NewSection, UnreadHeadline } from './TodaySections';
 import { StepKey } from './StepKey';
 import { TodayArtwork } from './TodayArtwork';
 import { TodayField } from './TodayField';
@@ -161,17 +163,7 @@ export function TodayPage() {
               action={<OpenVaultCta testId="today-open-vault" />}
             />
           ) : state === 'nothing-read' ? (
-            <FeatureStage
-              data-testid="today-nothing-read"
-              art={() => <TodayArtwork />}
-              title={t('today.nothingReadTitle')}
-              body={t('today.nothingReadBody')}
-              action={(
-                <Link to="/$locale/organization/" data-testid="today-to-organization" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-                  {t('map.goToOrganization')}
-                </Link>
-              )}
-            />
+            <TodayStart rootPath={rootPath} title={t('today.nothingReadTitle')} />
           ) : today && openRisk ? (
             <div className="grid min-w-0 gap-8 pt-2 @[60rem]/today:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
               <nav aria-labelledby="today-risks-open" className="min-w-0 @[60rem]/today:sticky @[60rem]/today:top-6 @[60rem]/today:self-start">
@@ -182,12 +174,21 @@ export function TodayPage() {
               <RiskDetail risk={openRisk} today={today} index={openIndex} documents={claims} words={words} onClose={close} onCopy={() => void copyAsk(openRisk)} />
             </div>
           ) : today ? (
+            <>
+            {today.sourcesUnread.length > 0 ? <UnreadHeadline sources={today.sourcesUnread} rootPath={rootPath} words={words} /> : null}
             <TodayDay today={today} words={words} leadOpenRef={leadOpenRef} rowsRef={rowsRef} onOpen={open} onCopy={(risk) => void copyAsk(risk)} />
+            </>
           ) : null}
         </div>
       </main>
     </div>
   );
+}
+
+/** Today of a folder nobody has read yet: its own component, so an agent is looked for only while it shows. */
+function TodayStart({ rootPath, title }: { rootPath: string | null; title: string }) {
+  const { route } = useOrganizationAgent(rootPath);
+  return <StartStage testId="today-nothing-read" art={() => <TodayArtwork />} title={title} rootPath={rootPath} agentMissing={route === 'unavailable'} kind="commitment" />;
 }
 
 /**
@@ -228,7 +229,7 @@ function TodayDay({ today, words, leadOpenRef, rowsRef, onOpen, onCopy }: {
               </button>
             ) : null}
             <AskSection today={today} words={words} questionsShown={false} />
-            <WaitingSections today={today} words={words} />
+            <DraftsSection today={today} words={words} />
           </div>
         </div>
       </div>
@@ -251,7 +252,7 @@ function TodayDay({ today, words, leadOpenRef, rowsRef, onOpen, onCopy }: {
       <div className="flex min-w-0 flex-col gap-12 [grid-area:side]">
         <PromisesSection today={today.today} promises={today.promises} seat={today.seat} words={words} />
         <AskSection today={today} words={words} />
-        <WaitingSections today={today} words={words} />
+        <DraftsSection today={today} words={words} />
       </div>
       <div className="flex min-w-0 flex-col gap-12 [grid-area:rest]">
         <NewSection today={today} words={words} />

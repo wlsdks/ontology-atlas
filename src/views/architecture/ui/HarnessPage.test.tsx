@@ -278,6 +278,24 @@ describe('Improve', () => {
     expect(document.querySelector('#harness-tab-setup')).toBeNull();
   });
 
+  it('stays on Improve when the first check ends there having read nothing, and shows that result', async () => {
+    state.app = true;
+    const fixture = improveStateFixture({ proposals: [] });
+    const nothing = { ...fixture, read: { ...fixture.read, sessions: 0, subagents: 0, notes: 0, folders: [], memoryPath: null } };
+    state.improve = { ...nothing, status: { ...nothing.status, checkedAtMs: null } };
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    const { history } = await mount();
+    expect(document.querySelector('#harness-tab-improve')).toHaveAttribute('aria-selected', 'true');
+    state.improve = nothing;
+    // Any render draws the check's end; the address still names no view.
+    act(() => {
+      history.replace('/ko/architecture/?focus=main');
+    });
+    const empty = await screen.findByTestId('harness-improve-empty');
+    expect(empty).toHaveTextContent(koMessages.harnessImprove.empty.bodyNowhere);
+    expect(document.querySelector('#harness-tab-improve')).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('draws no tab bar before a repository is connected, and lands Improve’s address on the door', async () => {
     state.app = true;
     state.report = { status: 'no-source' };
@@ -538,7 +556,7 @@ describe('honest degradation', () => {
       expect(screen.queryByTestId('harness-failed-stage')).toBeNull();
       expect(screen.queryByTestId('harness-retry')).toBeNull();
       expect(screen.queryByRole('tablist')).toBeNull();
-      expect(screen.getByRole('link', { name: koMessages.harness.connectSourceAction })).toHaveAttribute('href', '/projects/');
+      expect(screen.getByRole('link', { name: koMessages.codeFolder.connect })).toHaveAttribute('href', '/projects/');
       expect(state.improveRoot).toBeNull();
       expect(state.conflictsRoot).toBeNull();
     },
@@ -582,7 +600,7 @@ describe('the Conflicts tab', () => {
     state.conflicts = { answer: { state: 'failed', repository: 'repo' }, count: 2, drawn: true };
     await mount();
     expect(state.conflictsRoot).toBe('/repo');
-    expect(screen.getAllByRole('tab').at(-1)).toHaveAccessibleName('충돌, 충돌하는 브랜치 2쌍');
+    expect(screen.getAllByRole('tab').at(-1)).toHaveAccessibleName('충돌 2, 충돌하는 브랜치 쌍');
   });
 
   it('hides a count of zero: no pair to settle is nothing to act on', async () => {

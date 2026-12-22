@@ -30,7 +30,7 @@ use crate::source_witnesses::{LooseElement, WitnessClaim, derive_screen_claims};
 const PORTABLE_LOCATION_MAX_UNITS: usize = 500;
 /// Share of the declared paths a proposed folder holds, from which it is proposed with confidence.
 const HIGH_SUPPORT: f64 = 0.8;
-/// The least share that still proposes a folder.
+/// The least share that proposes a folder without a caution.
 const MEDIUM_SUPPORT: f64 = 0.5;
 
 /// One document of the project and how many concepts on the map open it.
@@ -101,6 +101,8 @@ pub enum ProjectSourceReadStatus {
     Missing,
     Malformed,
     Unavailable,
+    /// Written by a newer Atlas: kept as it is, and no press here replaces it.
+    Newer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -327,6 +329,10 @@ fn trusted_bindings(text: &str) -> Option<Vec<ProjectSourceBinding>> {
         .collect()
 }
 
+fn written_by_newer_atlas(text: &str) -> bool {
+    confined_files::written_by_newer_atlas(text, "contractVersion", SOURCE_RECEIPT_VERSION.into())
+}
+
 /// Every project's binding. One that cannot be trusted makes the file `malformed` with none listed,
 /// so no screen works from half of it. O(the file).
 pub fn read_project_source_bindings(vault: &Path) -> ProjectSourceBindings {
@@ -334,6 +340,9 @@ pub fn read_project_source_bindings(vault: &Path) -> ProjectSourceBindings {
         SourceStateText::Missing => (ProjectSourceReadStatus::Missing, Vec::new()),
         SourceStateText::Unreadable => (ProjectSourceReadStatus::Unavailable, Vec::new()),
         SourceStateText::Text(text) if text.is_empty() => (ProjectSourceReadStatus::Ok, Vec::new()),
+        SourceStateText::Text(text) if written_by_newer_atlas(&text) => {
+            (ProjectSourceReadStatus::Newer, Vec::new())
+        }
         SourceStateText::Text(text) => match trusted_bindings(&text) {
             Some(bindings) => (ProjectSourceReadStatus::Ok, bindings),
             None => (ProjectSourceReadStatus::Malformed, Vec::new()),
@@ -600,7 +609,9 @@ fn reading(
 ) -> ProjectSourceReading {
     if matches!(
         read.status,
-        ProjectSourceReadStatus::Malformed | ProjectSourceReadStatus::Unavailable
+        ProjectSourceReadStatus::Malformed
+            | ProjectSourceReadStatus::Unavailable
+            | ProjectSourceReadStatus::Newer
     ) {
         return unread(read.status, project_slug);
     }
@@ -657,6 +668,9 @@ pub fn read_project_source(
 pub enum ProposalConfidence {
     High,
     Medium,
+    /// Under half of what the project declares is there: still the folder to offer first, since
+    /// a person reads its path and presses.
+    Low,
 }
 
 /// The repository around the vault, offered as the project's code. It never binds itself: a person
@@ -691,7 +705,7 @@ impl From<WitnessSummary> for ProposalSupport {
 
 /// The folder to propose for a project, from a probe of the vault itself, which climbs to the
 /// repository around it. A folder without Git is the vault, notes and no code, and is never
-/// proposed; nor is one that holds under half of what the project declares.
+/// proposed. One that holds few of the declared paths is offered with that count.
 pub fn propose_project_source(
     declared: &DeclaredSource,
     project_slug: &str,
@@ -718,7 +732,7 @@ pub fn propose_project_source(
         match summary.supported as f64 / summary.total as f64 {
             ratio if ratio >= HIGH_SUPPORT => ProposalConfidence::High,
             ratio if ratio >= MEDIUM_SUPPORT => ProposalConfidence::Medium,
-            _ => return None,
+            _ => ProposalConfidence::Low,
         }
     };
     Some(ProposedProjectSource {
@@ -734,6 +748,7 @@ pub fn propose_project_source(
 #[serde(rename_all = "snake_case")]
 pub enum ProjectSourceFailure {
     SidecarMalformed,
+    SidecarNewer,
     SidecarUnavailable,
     MeasurementFailed,
     PersistenceFailed,
@@ -785,6 +800,9 @@ pub fn measure_project_source(
         ProjectSourceReadStatus::Unavailable => {
             return failed(ProjectSourceFailure::SidecarUnavailable);
         }
+        ProjectSourceReadStatus::Newer => {
+            return failed(ProjectSourceFailure::SidecarNewer);
+        }
         ProjectSourceReadStatus::Ok | ProjectSourceReadStatus::Missing => {}
     }
     let binding = NewBinding {
@@ -809,6 +827,7 @@ pub fn measure_project_source(
     if let Err(failure) = write_source_binding(root.path(), &binding, holds_nothing) {
         return failed(match failure {
             BindingWriteFailure::Malformed => ProjectSourceFailure::SidecarMalformed,
+            BindingWriteFailure::Newer => ProjectSourceFailure::SidecarNewer,
             BindingWriteFailure::UnsafePath => ProjectSourceFailure::SidecarUnavailable,
             BindingWriteFailure::Persistence => ProjectSourceFailure::PersistenceFailed,
         });

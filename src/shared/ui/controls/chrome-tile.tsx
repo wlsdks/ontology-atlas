@@ -42,7 +42,7 @@ const TILE_CLASS =
  * (`tests/contract/controls/disabled-affordance.contract.test.ts`).
  */
 const DISABLED_CLASS =
-  'disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none disabled:hover:border-[color:var(--chrome-border)] disabled:hover:bg-[color:var(--chrome-surface)] disabled:hover:text-[color:var(--color-text-tertiary)]';
+  'disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none';
 
 /**
  * The `chrome-tile-labelled` class hooks the expanded width, which lives

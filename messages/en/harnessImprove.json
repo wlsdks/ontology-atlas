@@ -12,6 +12,7 @@
   "empty": {
     "title": "Nothing from Claude Code for this repository yet",
     "body": "Atlas looked in {paths} and found no memory notes and no sessions from the last 30 days. Claude Code writes both there as you work here.",
+    "bodyNowhere": "This computer has no memory notes and no sessions from the last 30 days yet. They show here once Claude Code works in this repository.",
     "waitingTitle": "Claude Code is still working in this repository",
     "waitingBody": "Atlas found only sessions still running in {paths}. It reads each one at the first check after it has been idle for 30 minutes."
   },
@@ -37,6 +38,9 @@
     "paused": "Paused while your Mac is busy · {done} of {total, plural, one {# file} other {# files}}",
     "due": "A check is due and waits until your Mac is less busy.",
     "off": "Background checks are off.",
+    "offNewerSettings": "Background checks are off: a newer Atlas wrote these settings, so this Atlas keeps them as they are.",
+    "offConsentNotSaved": "Background checks are off: Atlas could not save that they are on. It tries again the next time you open Improve.",
+    "offDamagedSettings": "Background checks are off: the settings could not be read, so Atlas kept them aside. Turn checks on to start them again.",
     "checkedJustNow": "Checked just now",
     "read": "read {count, plural, one {# session} other {# sessions}}",
     "waitingSessions": "{count, plural, one {# session still running is read 30 minutes after it ends} other {# sessions still running are read 30 minutes after they end}}",
