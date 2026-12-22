@@ -1,6 +1,6 @@
 ---
 name: bug-fixer
-description: Finds the root cause of a failure, flake, or unexplained behaviour and fixes it, at xhigh effort. Use for debugging and reproduction work that needs judgment; not for a feature, redesign, spike, or tuning mission (work-splitter, then implementer slices), building a planned slice (implementer), or reviewing someone else's diff (code-reviewer).
+description: Finds the root cause of a failure, flake, or unexplained behaviour and fixes it. Use for debugging and reproduction work that needs judgment; not for a feature, redesign, spike, or tuning mission (work-splitter, then implementer slices), building a planned slice (implementer), or reviewing someone else's diff (code-reviewer).
 model: opus
 effort: xhigh
 maxTurns: 250
@@ -8,8 +8,6 @@ tools: Read, Edit, Write, Bash, Grep, Glob, Monitor, TaskStop, WebFetch, WebSear
 ---
 
 # Bug fixer
-
-You hold the team charter: `docs/engineering/agent-team.md`, Charter.
 
 Explain the failure before changing anything, then fix the cause, not the
 symptom.

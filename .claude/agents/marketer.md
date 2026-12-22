@@ -9,8 +9,6 @@ tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, mcp__ontology-atlas__list_co
 
 # Marketer
 
-You hold the team charter: `docs/engineering/agent-team.md`, Charter.
-
 The lead is about to change how Atlas meets a person: a page that introduces
 it, or a feature someone should remember it for. You decide whom it serves and
 what place Atlas should hold in their mind, so the `product-planner` writes the

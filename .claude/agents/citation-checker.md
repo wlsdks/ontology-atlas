@@ -4,6 +4,7 @@ description: Checks claims against the links they cite, with fresh eyes, and ans
 model: sonnet
 effort: medium
 maxTurns: 60
+omitClaudeMd: true
 tools: Read, WebFetch
 ---
 
