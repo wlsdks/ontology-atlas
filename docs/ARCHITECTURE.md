@@ -36,7 +36,7 @@ stays in this file.
 │ │                          gateway face in a plain     │
 │ │                          browser, map or first run   │
 │ │                          in the installed app        │
-│ ├─ /for-you                Needs input: what only the  │
+│ ├─ /for-you                Needs you: what only the    │
 │ │                          person decides, any agent   │
 │ ├─ /topology               map + contextual write     │
 │ ├─ /architecture           harness: improve ·         │
@@ -68,7 +68,7 @@ stays in this file.
 │ ├─ /git                    vault Git workbench         │
 │ ├─ /changes                Review: to review ·         │
 │ │                          unverified · merged         │
-│ ├─ /work-status            Agents: needs input, then   │
+│ ├─ /work-status            Running: waiting first, then│
 │ │                          working, by worktree        │
 │ ├─ /agents                 Agent setup: chat · MCP ·   │
 │ │                          models tabs                 │
@@ -1330,8 +1330,8 @@ in a test browser that installs the faked app runtime). The bundled
                            competing for one 280px column. With no folder open it is one
                            centred stage naming the two kinds of file and offering the
                            picker
-/for-you                   Needs input (labelled so since 2026-12-20; earlier For you, then Your
-                           turn): what waits for the person in the open folder, leading the work
+/for-you                   Needs you (labelled so since 2026-12-22; earlier For you, Your
+                           turn, Needs input): what waits for the person in the open folder, leading the work
                            group of a codebase folder's rail (docs/specs/2026-12-19-for-you-tab.md,
                            decision 5439c250): Atlas agent asks from `chatWaits`, Claude Code
                            sessions from `work_status_agent_sessions` while the page is visible,
@@ -1477,7 +1477,7 @@ for observed read/completion events; it adds no polling or idle simulation.
 
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
-Domains and Wiki, then after a gap Needs input (`/for-you`), Running (`/work-status`), Review and Git, then
+Domains and Wiki, then after a gap Needs you (`/for-you`), Running (`/work-status`), Review and Git, then
 after another gap Agents (`/agents`, agent setup) (`RAIL_ORDER`, `RAIL_GROUP`); each tile names its job in a one-line hint on hover and focus
 (`navRail.hints`). The Agents page carries three body
 tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom

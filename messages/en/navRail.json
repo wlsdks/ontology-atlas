@@ -1,7 +1,7 @@
 {
   "ariaLabel": "Primary navigation",
   "organization": "Organization",
-  "forYou": "Needs input",
+  "forYou": "Needs you",
   "map": "Map",
   "architecture": "Harness",
   "docs": "Ontology",
@@ -14,7 +14,7 @@
   "changes": "Review",
   "workStatus": "Running",
   "hints": {
-    "forYou": "What your agents left for you to decide",
+    "forYou": "What waits for you to allow, answer or decide",
     "map": "What the code does, drawn as connected concepts",
     "changes": "After an agent's work: what to review, unverified lines, and merged changes",
     "projects": "This project by domain, with the concepts each one holds",
@@ -48,5 +48,5 @@
   "measures": "Measures",
   "flow": "Flow",
   "today": "Today",
-  "needsInputBadge": "{count, plural, one {# needs input} other {# need input}}"
+  "needsInputBadge": "{count, plural, one {# needs you} other {# need you}}"
 }

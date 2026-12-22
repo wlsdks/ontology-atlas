@@ -62,34 +62,26 @@ pub(super) fn vault_pathspec(repo_root: &Path, vault_dir: &Path) -> String {
     }
 }
 
+/// The checked-out branch, `HEAD` when a commit is, or `None` before the first commit. Read from the
+/// full ref: the short form of a branch that shares its name with a tag is `heads/<name>`, and no
+/// branch setting is stored under that.
 pub(super) fn get_current_branch(repo_root: &Path) -> Option<String> {
-    let out = run_git(repo_root, &["rev-parse", "--abbrev-ref", "HEAD"]).ok()?;
-    if !out.success {
-        return None;
-    }
-    let trimmed = out.stdout.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
+    let out = run_git(repo_root, &["rev-parse", "--symbolic-full-name", "HEAD"]).ok()?;
+    let full = out.stdout.trim();
+    let name = full.strip_prefix("refs/heads/").unwrap_or(full);
+    (out.success && !name.is_empty()).then(|| name.to_string())
 }
 
+/// The branch this one follows, as `<remote>/<name>`, or a bare name for a local one. Read from the
+/// full ref: a local branch named `origin/x` makes Git shorten the remote one to `remotes/origin/x`.
 pub(super) fn get_upstream_ref(repo_root: &Path) -> Option<String> {
-    let out = run_git(
-        repo_root,
-        &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
-    )
-    .ok()?;
-    if !out.success {
-        return None;
-    }
-    let trimmed = out.stdout.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
+    let out = run_git(repo_root, &["rev-parse", "--symbolic-full-name", "@{u}"]).ok()?;
+    let full = out.stdout.trim();
+    let name = full
+        .strip_prefix("refs/remotes/")
+        .or_else(|| full.strip_prefix("refs/heads/"))
+        .unwrap_or(full);
+    (out.success && !name.is_empty()).then(|| name.to_string())
 }
 
 /// As of the last fetch, so the screen needs a separate Fetch to refresh them.

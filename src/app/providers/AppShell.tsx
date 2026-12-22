@@ -292,7 +292,7 @@ function AppNavRailSlot() {
     [vault.example, vaultShape, automationsBusy],
   );
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  // Only the codebase rail draws Needs input, so only there is its count read.
+  // Only the codebase rail draws Needs you, so only there is its count read.
   const forYouShown = Boolean(vault.manifest) && railDestinations.has("forYou");
   const forYouCount = useForYouCount(forYouShown ? rootPath : null, vault.manifest);
   // The count the Git screen shows beside Commit, so the tile never counts what git has recorded.
