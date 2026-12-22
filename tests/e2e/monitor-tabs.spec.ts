@@ -162,6 +162,27 @@ const toolbarProblems = (page: Page) =>
     return problems;
   });
 
+/** Each space in the waiting pill, tile to words to its end, that is not the one it is drawn with. */
+const pillGaps = (page: Page) =>
+  page.getByTestId("monitor-waiting-pill").evaluate((pill) => {
+    const bounds = pill.getBoundingClientRect();
+    const drawn: { text: string; left: number; right: number }[] = [];
+    const walker = document.createTreeWalker(pill, NodeFilter.SHOW_TEXT);
+    const tile = pill.querySelector("[data-session-number]")!;
+    drawn.push({ text: "tile", left: tile.getBoundingClientRect().left, right: tile.getBoundingClientRect().right });
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (tile.contains(node)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = range.getBoundingClientRect();
+      if (box.width === 0 || (box.top + box.bottom) / 2 >= bounds.bottom) continue;
+      drawn.push({ text: node.textContent!, left: box.left, right: Math.min(box.right, node.parentElement!.getBoundingClientRect().right) });
+    }
+    const gaps = drawn.slice(1).map((part, at) => ({ after: drawn[at]!.text, px: part.left - drawn[at]!.right, wanted: 8 }));
+    gaps.push({ after: drawn.at(-1)!.text, px: bounds.right - drawn.at(-1)!.right, wanted: 12 });
+    return gaps.filter(({ px, wanted }) => Math.abs(px - wanted) > 1).map(({ after, px, wanted }) => `${Math.round(px)} px after ${after}, not ${wanted}`);
+  });
+
 test.describe("Monitor's toolbar", () => {
   failOnConsoleNoise();
 
@@ -179,7 +200,7 @@ test.describe("Monitor's toolbar", () => {
           await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(/10\.9\s*\/\s*12/);
           await expect(vitals(page).locator('[data-vital="memory"]')).toContainText(/41\s*\/\s*64/);
           await expect(vitals(page).locator('[data-vital="ports"]')).toContainText(":3000");
-          await expect(vitals(page).getByTestId("monitor-meter").filter({ visible: true })).toHaveCount(width >= 1200 && key !== "resources" ? 2 : 0);
+          await expect(vitals(page).getByTestId("monitor-meter").filter({ visible: true })).toHaveCount(width >= 1400 && key !== "resources" ? 2 : 0);
           expect(await toolbarProblems(page), `${key} at ${width}`).toEqual([]);
           right.add(await vitals(page).evaluate((element) => Math.round(element.getBoundingClientRect().right)));
         }
@@ -187,6 +208,45 @@ test.describe("Monitor's toolbar", () => {
       }
     });
   }
+
+  // How much room is left over differs with the figures: the wide one fills the bar at 1040.
+  for (const cpuCores of [5.6, 10.9]) {
+    test(`gives up the pill's age, then its name, and leaves no hole where they stood (${cpuCores} cores)`, async ({ page }) => {
+      const four = await openMonitorFour(page);
+      const [first] = four.load.ports!;
+      await setLoad(page, { ...sampleWith(four.load, { cpuCores }), ports: [first!, { ...first!, port: 5173 }] });
+      await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(`${cpuCores}`, { timeout: 15_000 });
+      await tab(page, "worktrees").click();
+      const pill = page.getByTestId("monitor-waiting-pill");
+      await expect(pill).toBeVisible();
+      const name = pill.getByText("Date format");
+      for (const width of [1040, 1100, 1199, 1200, 1300, 1399, 1400, 1440, 1512, 1800, 1040]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect.poll(() => pillGaps(page), { message: `at ${width}` }).toEqual([]);
+        expect(await toolbarProblems(page), `at ${width}`).toEqual([]);
+        if (width === 1040) await expect(name, "no room for the name at the floor").toBeHidden();
+        if (width !== 1800) continue;
+        await expect(name, "room again, and both return").toBeVisible();
+        await expect(pill.getByText("4 min")).toBeVisible();
+      }
+    });
+  }
+
+  test("stands Choose repository on the page name's line", async ({ page }) => {
+    await openMonitorFour(page);
+    await expect(vitals(page)).toBeVisible();
+    // The bar's slash is set in the button's size and shares the name's baseline, so equal boxes are one line.
+    const apart = () => page.locator("[data-page-header-crumbs]").evaluate((crumbs) => {
+      const bottom = (element: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!);
+        return range.getBoundingClientRect().bottom;
+      };
+      const slash = [...crumbs.children].find((element) => element.textContent === "/")!;
+      return Math.abs(bottom(slash) - bottom(crumbs.querySelector("[data-testid=work-status-choose]")!));
+    });
+    await expect.poll(apart).toBeLessThanOrEqual(0.5);
+  });
 
   test("starts the tabs on the text edge of what stands under them", async ({ page }) => {
     await openMonitorFour(page);

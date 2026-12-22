@@ -15,7 +15,7 @@ const PORT_CLASS = cn(PRESS_CLASS, '-mx-1 px-1 font-mono leading-body text-[colo
 /** A bar a core or 4 GB per cell, filled by session and then by what no session holds. */
 function Meter({ figure: { cells, parts, staleSinceMs }, className }: { figure: Figure; className: string }) {
   return (
-    <span aria-hidden data-testid="monitor-meter" className={cn('hidden h-4 overflow-hidden rounded-micro min-[1200px]:block', staleSinceMs !== null && 'opacity-55', className)}>
+    <span aria-hidden data-testid="monitor-meter" className={cn('hidden h-4 overflow-hidden rounded-micro min-[1400px]:block', staleSinceMs !== null && 'opacity-55', className)}>
       <svg width="100%" height="100%" className="block">
         <rect width="100%" height="100%" className="fill-[color:var(--color-border-strong)]" />
         {parts.map(({ key, from, width, hue }) => (
@@ -46,7 +46,7 @@ function CpuOrMemory({ id, vital, meterClass, drawsMeter }: { id: 'cpu' | 'memor
               {vital.over ? <span className={cn('mr-1 font-[var(--font-weight-emphasis)]', ink)}>{t('computer.verdict.over')}</span> : null}
             </>
           ),
-          unit: chunks => <span className="max-[1199.98px]:hidden">{chunks}</span>,
+          unit: chunks => <span className="max-[1399.98px]:hidden">{chunks}</span>,
         })}
       </span>
       {drawsMeter ? <Meter figure={vital} className={meterClass} /> : null}
@@ -76,14 +76,17 @@ function Ports({ vital, onOpen }: { vital: PortsVital; onOpen: (port?: number) =
     <>
       {what}
       <button type="button" title={t('open')} onClick={() => onOpen(first)} className={PORT_CLASS}>:{first}</button>
-      {second === undefined ? null : <button type="button" title={t('open')} onClick={() => onOpen(second)} className={cn(PORT_CLASS, 'max-[1199.98px]:hidden')}>:{second}</button>}
-      {more(1, 'min-[1200px]:hidden')}
-      {more(2, 'max-[1199.98px]:hidden')}
+      {second === undefined ? null : <button type="button" title={t('open')} onClick={() => onOpen(second)} className={cn(PORT_CLASS, 'max-[1399.98px]:hidden')}>:{second}</button>}
+      {more(1, 'min-[1400px]:hidden')}
+      {more(2, 'max-[1399.98px]:hidden')}
     </>,
   );
 }
 
-/** This computer at the toolbar's right end, the same place on every tab: cores, memory and the ports sessions hold. */
+/**
+ * This computer at the toolbar's right end, the same place on every tab: cores, memory and the ports
+ * sessions hold. Bars, units and a second port stand from 1400 px, where the English tabs leave room.
+ */
 export function Vitals({ monitor }: { monitor: Monitor }) {
   const t = useTranslations('workStatus');
   const { load: { sample }, nowMs, go, address } = monitor;

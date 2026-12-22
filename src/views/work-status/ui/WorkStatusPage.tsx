@@ -85,9 +85,10 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
     else setChosen(picked);
   }
   const chooseButton = (
-    <Button size="sm" variant="ghost" data-testid="work-status-choose" onClick={() => void chooseRepository()}>
-      <FolderGit2 size={ICON_SIZE.md} aria-hidden />
-      {t('choose.action')}
+    // One line of text with the icon in it: a flex row would stand the icon, not the words, on the page name's
+    // baseline. The margin keeps the button from moving the name off the line it has on other pages.
+    <Button size="sm" variant="ghost" data-testid="work-status-choose" className="-my-1" onClick={() => void chooseRepository()}>
+      <span><FolderGit2 size={ICON_SIZE.md} aria-hidden className="mr-2 inline-block align-text-bottom" />{t('choose.action')}</span>
     </Button>
   );
   const stagePage = (stage: ReactNode) => (
