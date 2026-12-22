@@ -753,3 +753,7 @@ None.
   a side replaces it. Only start and end marks count. The commit refuses a guessed name. A discarded text Atlas cannot hold goes to the Trash. Slices 3, 4, 5,
   6, 8 and 9. Files in conflict with no act running had no way to be ticked again; now they have. Landings 2, 3 and 5 gained what stands under them, and
   landing 3b is new. The planner extended the Trash rule from *over 8 MB* to *whenever it cannot be held*, since the loss is the same.
+- 2026-12-22, where the build stands: the owner asked to stop at what was under way. **Built and merged**: the safety repairs of the present screen, the
+  controls, the reads of a commit's words, of what a pull would bring and of a text at a commit, and the rule that withholds a secret file. **Not begun**: the
+  new screen itself, so `/git` looks as it did, and accounts. No page calls the four new reads yet (`git_passages`, `git_incoming`, `git_text_at`,
+  `git_text_before`). The next builder starts with slices 1 and 3; if the screen is given up, those reads and `changed-words` go with it.
