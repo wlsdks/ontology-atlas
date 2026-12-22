@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { FULL_LANE_COMMANDS } from "../../../scripts/ci/classify-change.mjs";
 import { suggestFocusedChecks } from "../../../scripts/lib/ci/focused-check-suggestions.mjs";
 import { readFileSync, readdirSync } from "node:fs";
@@ -6,6 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { repositoryFiles } from "../../helpers/repository-files";
 /**
  * A `node --test` suite is outside the Vitest include, so it runs only where a workflow or git hook
  * names it. Reachable: named in a workflow or hook, a reachable script, or the impact planner.
@@ -27,7 +27,7 @@ function readAll(dir: string): string {
 const workflows = readAll(".github/workflows");
 const gitHooks = readAll(".githooks");
 const ciCommands = Object.values(FULL_LANE_COMMANDS).flat().join("\n");
-const subjectPaths = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+const subjectPaths = repositoryFiles();
 // The same authority feeds affected CI. Count its actual commands, not mentions in comments.
 const focusedCallers = suggestFocusedChecks(subjectPaths).commands.map((row: { command: string }) => row.command).join('\n');
 const callers = `${workflows}\n${gitHooks}\n${ciCommands}\n${focusedCallers}`;

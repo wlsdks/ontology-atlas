@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { globSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { repositoryFiles } from "../../helpers/repository-files";
 /**
  * The contract that **conditional rules actually load**.
  *
@@ -156,11 +156,7 @@ describe("`.claude/rules` path scoping contract", () => {
    */
   it("keeps AGENTS.md the only root instruction file Claude reads", () => {
     const candidates = ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"];
-    const shadows = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--", ...candidates], {
-      encoding: "utf8",
-    })
-      .split("\n")
-      .filter(Boolean);
+    const shadows = repositoryFiles(candidates);
     expect(
       shadows,
       `these files make Claude Code skip AGENTS.md:\n${shadows.join("\n")}\n`

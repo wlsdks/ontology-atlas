@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { readGlobalCss } from "../../../scripts/lib/design/global-css.mjs";
+import { repositoryFiles } from "../../helpers/repository-files";
 
 const COMPOSITOR = new Set(["transform", "translate", "scale", "rotate", "opacity", "filter", "clip-path"]);
 
@@ -153,11 +153,7 @@ function offendersOf(css: string): string[] {
 
 const REPO = path.join(import.meta.dirname, "..", "..", "..");
 
-function trackedFiles(pattern: RegExp): string[] {
-  return execFileSync("git", ["ls-files", "src", "app"], { cwd: REPO, encoding: "utf8" })
-    .split("\n")
-    .filter((file) => pattern.test(file));
-}
+const sourceFiles = (pattern: RegExp) => repositoryFiles(["src", "app"]).filter((file) => pattern.test(file));
 
 const SOURCE_LOOP = /\brepeat\s*:\s*Infinity\b|\biterations\s*:\s*Infinity\b|animate-\[[^\]]*infinite/;
 
@@ -172,7 +168,7 @@ function scriptedLoops(files: readonly string[], read: (file: string) => string)
 
 const CSS = [
   readGlobalCss(),
-  ...trackedFiles(/\.module\.css$/).map((file) => readFileSync(path.join(REPO, file), "utf8")),
+  ...sourceFiles(/\.module\.css$/).map((file) => readFileSync(path.join(REPO, file), "utf8")),
 ].join("\n");
 
 describe("infinite motion: loops are compositor-only, defined, and paused or tied to work", () => {
@@ -222,7 +218,7 @@ describe("infinite motion: loops are compositor-only, defined, and paused or tie
   });
 
   it("scripted and utility infinite loops in source are listed or absent", () => {
-    const files = trackedFiles(/\.tsx?$/).filter((file) => !/\.(?:test|spec)\.tsx?$/.test(file));
+    const files = sourceFiles(/\.tsx?$/).filter((file) => !/\.(?:test|spec)\.tsx?$/.test(file));
     expect(files.length).toBeGreaterThan(100);
     expect(scriptedLoops(files, (file) => readFileSync(path.join(REPO, file), "utf8"))).toEqual([]);
     expect(scriptedLoops(["a.ts", "b.tsx", "c.ts"], (file) => ({ "a.ts": "x({ repeat: Infinity })", "b.tsx": "<i className=\"animate-[spin_1s_linear_infinite]\" />", "c.ts": "const repeat = 1" })[file]!)).toEqual(["a.ts", "b.tsx"]);
