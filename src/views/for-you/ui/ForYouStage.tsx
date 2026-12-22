@@ -23,7 +23,7 @@ export interface StageProps {
   onKeep?: (proposal: HarnessImproveProposal) => void;
   keepState: ForYouKeepState;
   requests: RequestAnswers;
-  question: Omit<QuestionStageProps, 'row'>;
+  question: Omit<QuestionStageProps, 'row' | 'leaving'>;
   memoryPath: string | null;
   /** The item just left, still fading: it takes no part in reading or testing the page. */
   leaving?: boolean;
@@ -37,17 +37,17 @@ export function ForYouStage({ row, leaving = false, ...props }: StageProps) {
   const title = useRowTitle()(row);
   return (
     <section data-testid={leaving ? 'for-you-detail-leaving' : 'for-you-detail'} data-row-kind={row.kind} aria-label={title} className="flex h-full min-h-0 min-w-0 flex-col">
-      <RowStage row={row} {...props} />
+      <RowStage row={row} leaving={leaving} {...props} />
     </section>
   );
 }
 
-function RowStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState, requests, question, memoryPath }: Omit<StageProps, 'leaving'>) {
+function RowStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState, requests, question, memoryPath, leaving }: StageProps) {
   switch (row.kind) {
     case 'harness':
       return <ProposalStage row={row} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} memoryPath={memoryPath} />;
     case 'question':
-      return <QuestionStage row={row} {...question} />;
+      return <QuestionStage row={row} leaving={leaving} {...question} />;
     case 'kept':
       return <KeptStage row={row} onOpen={onOpen} />;
     case 'ask':

@@ -282,6 +282,20 @@ describe('while the agent writes', () => {
     await ends();
   });
 
+  it('leaves out a lookup of its own tools, while it runs and once it ended', async () => {
+    await turns.send(answer());
+    const ends = await agentStarts();
+    const { onTurnWorkChange, onTerminalToolObservation } = turns.reportsOf(KEEP);
+    onTurnWorkChange({ kind: 'reading', label: { kind: 'known', text: 'readNodes' }, target: 'capabilities/refund.md', asking: false });
+    for (const target of [null, 'select:mcp__atlas-vault__get_concepts']) {
+      onTurnWorkChange({ kind: 'searching', label: { kind: 'raw', text: 'ToolSearch' }, target, asking: false });
+    }
+    for (const title of ['ToolSearch', 'tool_search']) onTerminalToolObservation({ ...tool(title, 'x'), title, rawInput: { query: 'select:mcp__atlas-vault__get_concepts' } });
+    // The step before it is over all the same.
+    expect(turnNow()!.steps).toMatchObject([{ file: 'capabilities/refund.md', endedAt: expect.any(Number) }]);
+    await ends();
+  });
+
   it("stop presses the conversation's own Stop, once the panel has handed it over", async () => {
     await turns.send(answer());
     const ends = await agentStarts();

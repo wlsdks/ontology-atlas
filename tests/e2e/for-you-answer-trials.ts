@@ -1,5 +1,5 @@
 /**
- * Three answers a real Claude Code agent wrote on 2026-12-22 into copies of real documents, word for
+ * Answers a real Claude Code agent wrote on 2026-12-22 into real documents or copies of them, word for
  * word: the answer as typed, the agent's closing words and where the answer landed. The document that
  * asks is kept as it stood before, and `write` changes it as the agent did.
  */
@@ -92,6 +92,18 @@ export const INTO_THE_COVERS_LIST: AnswerTrial = {
 
 \`validate_vault\` 결과는 오류 0건, 경고 2건이에요. 경고는 이 문서와 \`capabilities/vault-conversation-agent\`에 하나씩 있고, 둘 다 규칙의 조건이 담긴 코드 줄을 인용하지 않았다는 내용이에요. 이 볼트 폴더에는 소스 코드가 없어서 문서들이 가리키는 코드 경로 80개도 없다고 나왔고, 그래서 답을 코드와는 대조하지 못했어요. 문서의 다른 주장과는 어긋나지 않아요.`,
   write: (text) => withoutQuestion(text).replace(FIRST_INCLUDE_END, `${FIRST_INCLUDE_END}- ${INTO_COVERS} ${STAMP}\n`),
+};
+
+const INTO_EXCLUDES = 'A judge of its own for shell commands and agents outside ACP.';
+/** An answer that says no, in the list of what the document leaves out: read alone, the line says the opposite. */
+export const INTO_THE_EXCLUDES_LIST: AnswerTrial = {
+  slug: ORGANIZATION_SLUG,
+  question: ORGANIZATION_QUESTION,
+  text: ORGANIZATION,
+  typed: '따로 두지 않아요.',
+  written: INTO_EXCLUDES,
+  reply: `\`capabilities/organization-folder\`의 Excludes에 셸 명령과 ACP 밖 에이전트용 판정기를 따로 두지 않는다고 적고, Uncertainty에서 그 질문을 지웠어요.`,
+  write: (text) => withoutQuestion(text).replace('- A document about a person, or an opinion of one.', `- A document about a person, or an opinion of one.\n- ${INTO_EXCLUDES} ${STAMP}`),
 };
 
 const UNDER = `No, they do not need one, because when the folder is read, no document is filtered out and everything is accepted as it is.`;

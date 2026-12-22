@@ -20,6 +20,11 @@ export function isUnderWay(turn: AnswerTurn | null): boolean {
   return turn !== null && turn.phase !== 'settled' && turn.phase !== 'undone';
 }
 
+/** Whether a result can go: its turn is over, and so is its undo. */
+export function canLetGo(turn: AnswerTurn): boolean {
+  return !isUnderWay(turn) && turn.undo !== 'running';
+}
+
 /**
  * What the folder's agents do, for the next answer: a finished turn's document is still being read
  * back after its agent stopped, and until then no other answer goes.
@@ -34,6 +39,12 @@ export const isPaired = (stage: AnswerStage): boolean => PAIRED.has(stage);
 
 /** Whether the question has left its document. */
 export const isQuestionGone = (stage: AnswerStage): boolean => stage === 'written' || stage === 'lost';
+
+/** Whether the item holds a result only the person can clear: the pair, or a question its document no longer asks. */
+export function isResultHeld(row: { left?: boolean }, turn: AnswerTurn | null): boolean {
+  const stage = answerStageOf(turn);
+  return isPaired(stage) || (row.left === true && turn?.phase === 'settled');
+}
 
 /**
  * Where a question stands by its document, not by its turn: `asked` while the document asks it, so
@@ -67,12 +78,16 @@ export function rowMarkOf(turn: AnswerTurn | null, draft: string): RowMark | nul
   return stage === 'keptOpen' ? 'keptOpen' : null;
 }
 
-/** The heading of the document's section an answer stands under, for opening the document there; `null` in its opening. */
-export function answerSectionOf(document: RowDocument | null, passage: AnswerPassage | null): 'Includes' | 'Excludes' | 'Uncertainty' | null {
+export type AnswerSection = 'Includes' | 'Excludes' | 'Uncertainty';
+
+/** The heading of the document's list an answer stands in; `null` in its opening, or where the row does not show it. */
+export function answerSectionOf(document: RowDocument | null, passage: AnswerPassage | null): AnswerSection | null {
   if (!passage) return null;
   if (passage.under !== null) return 'Uncertainty';
   const holds = (lines: readonly string[] = []) => lines.some((line) => line.includes(passage.text));
-  return holds(document?.includes) ? 'Includes' : holds(document?.excludes) ? 'Excludes' : null;
+  if (holds(document?.includes)) return 'Includes';
+  if (holds(document?.excludes)) return 'Excludes';
+  return holds(document?.unverified.map((line) => line.statement)) ? 'Uncertainty' : null;
 }
 
 /**

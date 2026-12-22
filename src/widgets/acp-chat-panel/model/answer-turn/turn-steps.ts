@@ -1,4 +1,4 @@
-import { VAULT_MCP_SERVER_NAME, type AcpEvent, type ToolLabel } from '@/features/acp-session';
+import { TOOL_LOOKUPS, VAULT_MCP_SERVER_NAME, type AcpEvent, type ToolLabel } from '@/features/acp-session';
 
 import type { AcpTurnWork } from '../../ui/chat-panel/chat-panel-props';
 import { turnActivity } from '../../ui/turn-activity';
@@ -21,7 +21,7 @@ type ToolEvent = Extract<AcpEvent, { kind: 'tool' }>;
 /**
  * Keeps a turn's steps from its two reports. The running activity names a step while it runs but
  * no tool call; the finished tool call is the only report of a step so short that it began and
- * ended between two draws.
+ * ended between two draws. A lookup of its own tools is no step: it is not work on the document.
  */
 export function createStepLog() {
   let steps: readonly AnswerStep[] = [];
@@ -42,12 +42,14 @@ export function createStepLog() {
   return {
     read: () => steps,
     working(work: Pick<AcpTurnWork, 'label' | 'target'>, at: number) {
+      const label = work.label && !TOOL_LOOKUPS.has(work.label.text) ? work.label : null;
       const open = steps.findLast((step) => step.endedAt === null);
-      if (open && work.label && open.label.text === work.label.text && open.file === work.target) return;
+      if (open && label && open.label.text === label.text && open.file === work.target) return;
       endOpen(at);
-      if (work.label) add(work.label, work.target, at, null);
+      if (label) add(label, work.target, at, null);
     },
     toolEnded(event: ToolEvent, at: number) {
+      if (TOOL_LOOKUPS.has(event.title)) return;
       const { label, target: file } = turnActivity([{ ...event, status: 'in_progress' }], -1, VAULT_MCP_SERVER_NAME, false);
       if (!label) return;
       const shown = steps.find((step) => !settled.has(step.id) && step.label.text === label.text && step.file === file);
