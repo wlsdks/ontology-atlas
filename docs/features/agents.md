@@ -66,19 +66,34 @@ Agents door lands here.
 setup card takes the next-step card's place (`src/features/agent-setup/`). It says what is on
 this computer and what is not, which Claude accounts include Claude Code, and offers Set up
 Claude. The sheet that opens lists the steps in order (Node.js with its size and hash check,
-Claude Code, the connection tool with its size, then the browser sign-in), says only download
-requests leave, and folds the exact commands under Show the commands. Install runs those same
+Claude Code, the connection tool with its size, then the browser sign-in), says that downloads
+come from nodejs.org and the person's npm registry and that signing in goes to Anthropic, and folds the exact commands under Show the commands. Install runs those same
 lines: Rust builds one plan (`src-tauri/src/acp/install/setup.rs`) that both the sheet's lines
 and the installer come from, refuses a command that differs from its line, and refuses the run
-when the plan changed since the sheet. Everything lands in the app's folder, pinned and
-hash-checked (decisions 88 and 89). The card follows the run as step n of m with the megabytes of
+when the plan changed since the sheet. Node.js and Claude Code land in the app's folder, pinned,
+Node.js hash-checked (decisions 88 and 89); the connection tool lands in npm's cache. The card follows the run as step n of m with the megabytes of
 the whole download and a Stop. When it ends it starts the browser sign-in itself, so Install is
 the last press in Atlas; while the browser is open the card asks every 3 seconds whether the
 sign-in landed, and opens the chat when it did. Offline or short of disk is said before the
 first byte; a failed or stopped run removes everything it added and names what failed, with Try
-again. Once something Atlas installed is there, Remove deletes the app's Node.js, Claude Code
-and sign-in folder and leaves a Claude Code installed in the terminal alone. Codex keeps its
-guide, because its sign-in still needs the terminal.
+again. Codex keeps its guide, because its sign-in still needs the terminal.
+
+**Whose sign-in.** Opening a screen only reads. Claude counts as signed in when Atlas's own folder
+is, or when the terminal has a login that starting a chat would copy; the start copies it, and
+Claude's page then says that chats use a copy. After a sign-in press, or a copy that failed, only
+Atlas's folder is asked, and while a sign-in runs no start copies the terminal's login over it. On
+the Mac the sign-in is an item in the login keychain, named `Claude Code-credentials-` and a hash
+of the folder's path; on Windows and Linux it is a file in the folder.
+
+**Remove what Atlas installed** shows whenever Atlas holds a program or a sign-in, a copied one
+included. It deletes the sign-in first, keychain item included, then the rest of Claude's folder
+except past chats, then Claude Code, then Node.js. If the sign-in may still be stored it stops
+there and says so, and the reason stays on screen. It leaves the connection tool in npm's cache,
+a Claude Code installed in the terminal and its sign-in, and a Node.js another agent runs on (its
+package is in Atlas's npm folder, or it starts through npx and this computer has no other
+Node.js). While a Claude chat works, starts or waits for an answer it deletes nothing and names
+the folder; it ends idle chats and a waiting browser sign-in itself. Deleting the app deletes none
+of this. Installing Atlas again brings Remove back, because it reads what is on the disk.
 
 **MCP** opens with this folder's server band: the folder path, whether the app carries the
 server, when the folder was last read ("just now" under a minute) and how many agents are
@@ -159,7 +174,7 @@ own. The rail tile, the composer's limit note and the mapping row read them.
   unknown; a partial response cannot authorize deleting working credential links.
 - In-app chat opens only for runtimes whose permission gate was measured.
 - **App-specific installation** — Downloads Node and tools only inside the app folder. Fixes versions, and after downloading Node, **compares hashes** (if mismatched, delete and stop). Shows the original text before executing anything. Progress and completion remain on screen — even if you close and reopen the window.
-- **Reconnection** — Deletes only what the app created and recreates it. This is not "logout" of the terminal: it deletes the app's own keychain item, a sign-in made in the app included, and relinks the login the user did in the terminal.
+- **Reconnection** — Deletes only what the app created, past chats excepted, and recreates it: Claude keeps `projects/`, Codex `sessions/`, `archived_sessions/` and `session_index.jsonl`. This is not "logout" of the terminal: it deletes the app's own keychain item first, a sign-in made in the app included, and relinks the login the user did in the terminal. If that item may still be stored, nothing else is deleted and the press fails.
 
 **Why it came out of settings**: Settings is **where you choose values**, and this is **an operational task with progress state**. A modal blocks the background and owns Esc, preventing you from seeing the map while receiving 52MB. **The ontology folder remains in settings** (the axis a folder answers is different). API keys live in the Models tab below.
 
