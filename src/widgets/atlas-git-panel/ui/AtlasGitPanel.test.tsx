@@ -1667,6 +1667,23 @@ describe("AtlasGitPanel single-document revert", () => {
     expect(step).not.toHaveTextContent(unsaid);
   });
 
+  it("counts no lines on a restore over edits to a document only the index dropped", async () => {
+    installDesktopGit({
+      diff: {
+        ...DIFF_WITH_CHANGES,
+        files: [{ ...DIFF_WITH_CHANGES.files[0]!, status: "deleted" }],
+        diff: "diff --git a/docs/capabilities/foo.md b/docs/capabilities/foo.md\n-a\n-b\n-c\n-d\n",
+      } as never,
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
+    fireEvent.click(await screen.findByTestId("atlas-git-lens-files"));
+    fireEvent.click(await screen.findByTestId("atlas-git-restore"));
+    const step = await screen.findByTestId("atlas-git-restore-step");
+    expect(step).toHaveTextContent("커밋하지 않은 변경이 있는데, 그것도 같이 사라져요");
+    expect(step).not.toHaveTextContent("4줄 삭제");
+  });
+
   it("puts the discard control in the document header at readable size and touch floor", async () => {
     installDesktopGit();
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);

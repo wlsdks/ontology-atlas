@@ -255,13 +255,15 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     () => new Map(diffFiles.map((file) => [file.path, { added: file.added, removed: file.removed }])),
     [diffFiles],
   );
-  // Read from the changed documents, not the diff: a diff past its ceiling carries no file at all.
+  // Read from the changed documents, not the diff: a diff past its ceiling carries no file at all,
+  // and for a document only the index dropped it counts the committed lines, not the edits on disk.
   const uncommitted = useMemo(
     () =>
       new Map<string, UncommittedLines>(
-        allDocuments.map(({ entry: { path } }) => {
+        allDocuments.map(({ entry: { path, status, readAt } }) => {
           const delta = deltaByPath.get(path);
-          return [path, delta && delta.added + delta.removed > 0 ? delta : "uncounted"];
+          const counted = delta && delta.added + delta.removed > 0 && !(status === "deleted" && readAt !== null);
+          return [path, counted ? delta : "uncounted"];
         }),
       ),
     [allDocuments, deltaByPath],
@@ -528,9 +530,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
                     t={t}
                     path={document.entry.path}
                     onDisk={document.entry.readAt !== null}
-                    // A document only the index dropped is still on disk: its diff counts the
-                    // committed lines, not the ones that would go.
-                    delta={document.entry.status === "deleted" ? null : (deltaByPath.get(document.entry.path) ?? null)}
+                    lines={uncommitted.get(document.entry.path) ?? "uncounted"}
                     others={Math.max(0, statusCounts.total - 1)}
                     busy={writeBusy}
                     onDiscard={(path, others) => props.onRestoreDocument(path, "HEAD", others, shownState(path))}

@@ -1,4 +1,5 @@
 import type { Translator } from "../lib/translator";
+import type { UncommittedLines } from "./commit-detail/RestoreDock";
 import { DocumentConfirmStep } from "./DocumentConfirmStep";
 
 /**
@@ -10,7 +11,7 @@ export function DiscardDock({
   t,
   path,
   onDisk,
-  delta,
+  lines,
   others,
   busy,
   onDiscard,
@@ -19,7 +20,7 @@ export function DiscardDock({
   path: string;
   /** False only for a document that is gone from the disk; an untracked one can still hold edits. */
   onDisk: boolean;
-  delta: { added: number; removed: number } | null;
+  lines: UncommittedLines;
   others: number;
   busy: boolean;
   onDiscard: (path: string, others: number) => Promise<boolean>;
@@ -39,9 +40,9 @@ export function DiscardDock({
         <p className="text-label leading-prose text-[color:var(--color-text-secondary)]">
           {!onDisk
             ? t("discardConfirmDeleted")
-            : delta && delta.added + delta.removed > 0
-              ? t("discardConfirmBody", { added: delta.added, removed: delta.removed })
-              : t("discardConfirmUncounted")}
+            : lines === "uncounted"
+              ? t("discardConfirmUncounted")
+              : t("discardConfirmBody", { added: lines.added, removed: lines.removed })}
         </p>
         <p className="text-caption leading-label text-[color:var(--color-text-quaternary)]">
           {t("discardConfirmOthers", { count: others })}
