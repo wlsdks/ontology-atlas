@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-273 rows: 20 enforced, 13 ratcheted, 230 planned, 10 withdrawn
+273 rows: 17 enforced, 13 ratcheted, 233 planned, 10 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
@@ -31,11 +31,11 @@ from its rows:
 | VAL | 1 | 0 | 5 | 0 | 6 |
 | SER | 0 | 0 | 10 | 1 | 11 |
 | CFG | 1 | 0 | 8 | 0 | 9 |
-| TEST | 3 | 1 | 9 | 2 | 15 |
+| TEST | 2 | 1 | 10 | 2 | 15 |
 | ERR | 2 | 2 | 9 | 0 | 13 |
-| LIFE | 2 | 1 | 5 | 0 | 8 |
+| LIFE | 1 | 1 | 6 | 0 | 8 |
 | OBS | 1 | 1 | 3 | 1 | 6 |
-| PERS | 3 | 2 | 5 | 0 | 10 |
+| PERS | 2 | 2 | 6 | 0 | 10 |
 | STATE | 0 | 0 | 6 | 0 | 6 |
 | PAGE | 0 | 6 | 16 | 0 | 22 |
 | JOINT | 0 | 0 | 3 | 0 | 3 |
@@ -258,7 +258,7 @@ commit.
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
 | R-TEST-1 | [testing.md 2.1](testing.md) | lint files per kind; ratchet R15 | "[R-TEST-1] rule crate `x` names `Clock` in a test: a rule crate is tested by inputs and outputs only, so pass the instant in"; for the page half, that of R15 | planned, S05 | new |
-| R-TEST-2 | [testing.md 2.2](testing.md) | the joint map's test | "[R-TEST-2] joint `turn socket to tool server` names no suite" | enforced for package contracts (24 case tables); planned for the rest, S05 to S19 | new |
+| R-TEST-2 | [testing.md 2.2](testing.md) | the joint map's test | "[R-TEST-2] joint `turn socket to tool server` names no suite" | planned, S05 to S19; package contracts do it today (24 case tables run by both sides), and no check fails when one side stops running its table | new |
 | R-TEST-3 | [testing.md 3](testing.md) | generator test; ratchet R15 | "[R-TEST-3] `ListeningPortsFailure::ProcessGone` has no example: add `.failure(\"process-gone\", …)` to `examples()`" | planned, S05 | new, then each moved family |
 | R-TEST-4 | [testing.md 4](testing.md) | architecture test | "[R-TEST-4] `struct FakeProcesses` in `x_tests.rs` implements the port `Processes`: use `ScriptedProcesses`, or extend it" | planned, S05 | new |
 | R-TEST-5 | [testing.md 4](testing.md) | suite | "[R-TEST-5] `ScriptedProcesses` answered case `gone-between-list-and-read` differently from `KernelProcesses`" | planned, S05 | new |
@@ -298,7 +298,7 @@ commit.
 | R-LIFE-1 | [lifecycle.md 2](lifecycle.md) | type (stage constructors), suite (a failed stage gives the table's result) | "[R-LIFE-1] stage N needs stage M's value: pass it, do not look it up" | planned, S05 | new |
 | R-LIFE-2 | [lifecycle.md 3](lifecycle.md) | suite (a stuck part at each stage; quit still ends within the sum of bounds) | "[R-LIFE-2] this stage has no bound: give it one from quality-and-budgets.md" | enforced for the blocking drain (`lib.rs:728-741`); planned for the rest: S05 | all |
 | R-LIFE-3 | [lifecycle.md 4](lifecycle.md) | suite (one planted leftover per row), generated-and-compared against `app-files.toml` | "[R-LIFE-3] this file kind has no row in the start-cleanup suite: add one" | planned, S10 | new |
-| R-LIFE-4 | [lifecycle.md 5](lifecycle.md) | suite | "[R-LIFE-4] a second start wrote a file: do the check before stage 2" | enforced for the app (`lib.rs:205`); planned for keepers: S20 | all |
+| R-LIFE-4 | [lifecycle.md 5](lifecycle.md) | suite | "[R-LIFE-4] a second start wrote a file: do the check before stage 2" | planned, S20; the app does it today (`src-tauri/src/lib.rs:204`), and no check fails when that line goes | all |
 | R-LIFE-5 | [lifecycle.md 6](lifecycle.md) | lint (`disallowed-types`), type (`Start` has no defaults) | "[R-LIFE-5] start programs through the process port: see lifecycle.md R-LIFE-5" | ratcheted, lc-1 | new, then touched |
 | R-LIFE-6 | [lifecycle.md 7](lifecycle.md) | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" | planned, S03, S05 | new |
 | R-LIFE-7 | [lifecycle.md 2](lifecycle.md) | suite (the dispatcher's suite) | "[R-LIFE-7] answer starting or app-closing: do not hold the ask" | planned, S05 | new |
@@ -328,7 +328,7 @@ commit.
 | R-PERS-7 | [persistence.md 6](persistence.md) | suite (round-trip case), lint (`from_utf8_lossy` outside the process port) | "[R-PERS-7] this text may be written back: read it as UTF-8 and fail with not-utf8" | enforced for the vault's Markdown (`document.rs` tests); ratcheted: ps-2 | all |
 | R-PERS-8 | [persistence.md 7](persistence.md) | suite (the inventory test checks the mode of every file it finds) | "[R-PERS-8] create this file through the port: it sets 0600" | planned, S10 | new |
 | R-PERS-9 | [persistence.md 7](persistence.md) | lint (`disallowed-methods`: `std::env::temp_dir` outside `scratch-files`) | "[R-PERS-9] ask scratch-files for a folder: it is removed at the next start" | ratcheted, ps-7 | new, then touched |
-| R-PERS-10 | [persistence.md 7](persistence.md) | generated-and-compared (inventory test) | "[R-PERS-10] add a cap to app-files.toml, and name what trims it" | enforced for the app log's size (`lib.rs:111`); planned for the rest: S10 (the act log, Q13), then each slice that adds a grown file | all |
+| R-PERS-10 | [persistence.md 7](persistence.md) | generated-and-compared (inventory test) | "[R-PERS-10] add a cap to app-files.toml, and name what trims it" | planned, S10 (the act log, Q13), then each slice that adds a grown file; the app log's size has a cap today (`src-tauri/src/lib.rs:111`, used at `:250`), and no check fails when it goes | all |
 
 ### State after a crash, and what cannot be known ([crash-table.md](crash-table.md), [state-and-recovery.md](../state-and-recovery.md))
 
