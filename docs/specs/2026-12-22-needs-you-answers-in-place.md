@@ -300,3 +300,10 @@ in this slice; both faults under Today are fixed with it.
 - 2026-12-22: the lead overturned "keep the typed language"; answers go in the document's language, with the typed words beside them.
 - 2026-12-22: the product-designer's layout for the passage and the typed answer was adopted, side by side when written, one under the other when still open.
 - 2026-12-22: the owner approved it; the second fault was reproduced and found to be a recorded choice, now overturned.
+- 2026-12-22: split into two pull requests, because other work on Review's page was not ready to land. First: Needs you
+  whole, the two faults, and Review's dock joined to the shared conversation with nothing visible changed. Second:
+  Review's field, Command+Enter there, its copy, and the half of criterion 7 about a draft shown on both screens.
+- 2026-12-22: a real agent was given the request on three practice folders, once each: a Korean answer went into an
+  English document in English, an English one into a Korean document in Korean, and an answer that contradicts the
+  document was kept beneath its question with the reason said. An answer written on the question's own line now
+  reads as partly done, never as written.
