@@ -119,6 +119,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A check asked twice does its work once](agents-and-mcp/a-repeated-check-reads-nothing-again.md): 50,000 notes: from 1,150 ms of processor time to about 350 for a repeated check (2026-12-14)
 - [The list of tools an agent reads became a third as long](agents-and-mcp/a-shorter-list-of-tools.md): from 263,560 to 85,784 bytes (2026-11-23)
 - [An agent adds more to the map for less money](agents-and-mcp/an-agent-maps-more-in-fewer-steps.md): from $0.117 to $0.081 for each ability added (2026-11-24)
+- [Each agent works at an effort level we measured for its model](agents-and-mcp/an-agent-thinks-as-long-as-its-task-needs.md): 18 % less for a build and about 27 % less for a review on planted faults, with the same faults found (2026-12-22)
 - [A coding agent's conversation is shortened at a fixed size](agents-and-mcp/an-agents-memory-has-an-upper-limit.md): expected: 38 % of the tokens read, with the first limit; not measured after (2026-10-10)
 - [An answer to an agent has a limit and says what it left out](agents-and-mcp/an-answer-has-a-size-limit.md): 12,000 concepts: one health answer went from 29.9 MB to 107 KB (2026-09-28)
 - [The state of a code base is read from Git's own list](agents-and-mcp/git-already-knows-the-state-of-the-code.md): connecting a repository: from 940 to 490 ms on ours, and no limit on its size (2026-11-28)

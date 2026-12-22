@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { bridgeRow, decide, editLines, ledgerStatus, mayRecordPass, scoreBridge, scoreCase, tapResults, touchesKeys, unevidencedPasses, usageOf, verdictOf } from './score.mjs';
+import { asksLead, bridgeRow, decide, editLines, ledgerStatus, mayRecordPass, scoreBridge, scoreCase, tapResults, touchesKeys, unevidencedPasses, usageBeyond, usageOf, verdictOf } from './score.mjs';
 
 const fault = { id: 'case-3', kind: 'fault', verdicts: ['fix'], signals: ['work card|hidden'] };
 const control = { id: 'case-2', kind: 'control' };
@@ -144,4 +144,19 @@ test('scores a bridge: decisions, citations, hidden tests and the diff of reject
 
 test('reads test names and results from TAP', () => {
   assert.deepEqual(tapResults('# Subtest: a\nok 1 - a\nnot ok 2 - b c\n'), { a: true, 'b c': false });
+});
+
+test('an escalation without a role still gets the lead\'s answer', () => {
+  assert.equal(asksLead('**ESCALATE: the worktree is on `main`, but the brief names another branch.**'), true);
+  assert.equal(asksLead('ESCALATE implementer: which branch? file=/t/contract.md'), true);
+  assert.equal(asksLead('Blocked.\n- `ESCALATE implementer: which branch?`'), true);
+  assert.equal(asksLead('DONE head=1009e9b. No ESCALATE was needed.'), false);
+  assert.equal(asksLead('- If-then: ESCALATE only if the branch moved; it did not.'), false);
+});
+
+test('a resumed run counts only what it added, since its totals start with the session', () => {
+  const result = (cost, read, output) => JSON.stringify({ type: 'result', total_cost_usd: cost, num_turns: 7, modelUsage: { opus: { cacheReadInputTokens: read, outputTokens: output } } });
+  const own = usageBeyond(usageOf(result(0.75, 300, 11)), usageOf(result(0.5, 170, 7)));
+  assert.deepEqual(own, { context: 130, output: 4, costUsd: 0.25 });
+  assert.deepEqual(usageBeyond(usageOf(''), usageOf(result(0.5, 170, 7))), { context: 0, output: 0, costUsd: 0 });
 });

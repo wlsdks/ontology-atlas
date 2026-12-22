@@ -35,8 +35,7 @@ and discovery behavior; a Claude rule glob is not a Codex loader. See
 
 ## Loading and hooks
 
-`AGENTS.md` is the only root instruction file: Claude Code reads it directly,
-and a root `CLAUDE.md` would replace it. `.claude/rules/` always loads `forbidden`,
+`.claude/rules/` always loads `forbidden`,
 `git` and `local-first`; `design`, `design-gates`, `architecture`, `testing`,
 `surfaces`, `surface-exceptions`, `surface-exceptions-workshop` and `documentation` load by their frontmatter paths
 (`rules-path-scope.contract.test.ts`). Making a rule resident updates that
@@ -74,7 +73,7 @@ the agent file would need a separate trust and does not run under `claude -p`.
 | `.claude/skills/*/SKILL.md` | Claude discovery metadata and entrypoint |
 | Existing owner guide or skill reference | One maintained procedure, read only when needed |
 | `.agents/agents/`, `.claude/agents/` | Host-specific delegation metadata and briefs |
-| [`agent-team.md`](agent-team.md) | Who owns what, formations, the message protocol and handoff headings both hosts' briefs follow |
+| [`agent-team.md`](agent-team.md) | The charter, formations, bars, handoff headings and messages; read when a brief names a verifier or a peer |
 | `.codex/hooks.json`, `.claude/settings.json` | Host-specific enforcement; keep separate |
 
 Claude discovers project skills under `.claude/skills`; Codex discovers
