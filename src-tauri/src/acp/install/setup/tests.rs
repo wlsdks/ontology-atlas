@@ -43,12 +43,7 @@ impl Computer {
         std::fs::write(dir.join(exe_name(name)), b"").unwrap();
     }
 
-    fn plan(
-        &self,
-        runtime_id: &str,
-        artifact: Option<node::ManagedNodeArtifact>,
-        signed_in: bool,
-    ) -> Result<Plan, String> {
+    fn with_probe<T>(&self, ask: impl FnOnce(&FsProbe<'_>, &OsStr) -> T) -> T {
         let root = self.root.clone();
         let is_executable = move |path: &Path| path.starts_with(&root) && path.is_file();
         let list_dir = |path: &Path| {
@@ -68,6 +63,15 @@ impl Computer {
             login_ok: &login,
         };
         let path_env = std::env::join_paths([&self.system_bin]).unwrap();
+        ask(&probe, &path_env)
+    }
+
+    fn plan(
+        &self,
+        runtime_id: &str,
+        artifact: Option<node::ManagedNodeArtifact>,
+        signed_in: bool,
+    ) -> Result<Plan, String> {
         let answer = move |_: &Path, _: &str| {
             if signed_in {
                 CurrentLogin::Terminal
@@ -75,15 +79,48 @@ impl Computer {
                 CurrentLogin::SignedOut
             }
         };
-        plan(&Inputs {
-            runtime_id,
-            home: Some(&self.home),
-            path_env: Some(&path_env),
-            app_data: &self.app_data,
-            probe: &probe,
-            sign_in: &answer,
-            node_artifact: artifact,
+        self.with_probe(|probe, path_env| {
+            plan(&Inputs {
+                runtime_id,
+                home: Some(&self.home),
+                path_env: Some(path_env),
+                app_data: &self.app_data,
+                probe,
+                sign_in: &answer,
+                node_artifact: artifact,
+            })
         })
+    }
+
+    fn remove(&self) -> Result<(), remove::RemoveError> {
+        self.with_probe(|probe, path_env| {
+            remove::remove_setup(
+                "claude-acp",
+                Some(&self.home),
+                Some(path_env),
+                &self.app_data,
+                probe,
+            )
+        })
+    }
+
+    fn atlas_installed(&self) -> bool {
+        self.plan("claude-acp", node::MANAGED_NODE, false)
+            .unwrap()
+            .facts
+            .atlas_installed
+    }
+
+    /// Atlas's own Node.js and Claude Code, as Install leaves them.
+    fn install(&self) {
+        std::fs::create_dir_all(node::managed_node_root(&self.app_data).join("v1/x/bin")).unwrap();
+        self.put_package("@anthropic-ai/claude-code");
+        self.put_program(&cli::managed_cli_bin_dir(&self.app_data), "claude");
+    }
+
+    fn put_package(&self, name: &str) {
+        let modules = cli::managed_cli_prefix(&self.app_data).join("lib/node_modules");
+        std::fs::create_dir_all(modules.join(name)).unwrap();
     }
 }
 
@@ -488,7 +525,7 @@ fn remove_deletes_the_app_folders_and_leaves_a_terminal_claude() {
     std::fs::create_dir_all(cli::managed_cli_bin_dir(app)).unwrap();
     std::fs::write(cli::managed_cli_bin_dir(app).join("claude"), b"").unwrap();
 
-    remove::remove_setup("claude-acp", app).unwrap();
+    computer.remove().unwrap();
 
     assert!(!node::managed_node_root(app).exists());
     assert!(!cli::managed_cli_prefix(app).exists());
@@ -496,7 +533,7 @@ fn remove_deletes_the_app_folders_and_leaves_a_terminal_claude() {
     assert_eq!(std::fs::read(&terminal_claude).unwrap(), b"theirs");
     assert_eq!(std::fs::read(&terminal_login).unwrap(), b"theirs");
     // Removing twice is not an error.
-    remove::remove_setup("claude-acp", app).unwrap();
+    computer.remove().unwrap();
 }
 
 #[test]
@@ -505,9 +542,87 @@ fn remove_keeps_another_agent_installed_in_the_same_prefix() {
     let modules = cli::managed_cli_prefix(&computer.app_data).join("lib/node_modules");
     std::fs::create_dir_all(modules.join("@anthropic-ai/claude-code")).unwrap();
     std::fs::create_dir_all(modules.join("@openai/codex")).unwrap();
-    remove::remove_setup("claude-acp", &computer.app_data).unwrap();
+    computer.remove().unwrap();
     assert!(modules.join("@openai/codex").exists());
     assert!(!modules.join("@anthropic-ai/claude-code").exists());
+}
+
+/// Atlas's Node.js is not Claude's alone: another agent installed beside it runs on it, and so does
+/// one the person installed that starts through npx on a computer with no other Node.js. A Node.js
+/// that stays for them is not a reason to go on offering Remove.
+#[test]
+fn remove_keeps_node_while_another_agent_runs_on_it() {
+    let beside = Computer::new();
+    beside.put_package("@openai/codex");
+    let on_npx = Computer::new();
+    on_npx.put_program(&on_npx.system_bin, "gemini");
+    for computer in [beside, on_npx] {
+        computer.install();
+        assert!(computer.atlas_installed());
+        computer.remove().unwrap();
+        assert!(node::managed_node_root(&computer.app_data).exists());
+        assert!(
+            !cli::managed_cli_bin_dir(&computer.app_data)
+                .join(exe_name("claude"))
+                .exists()
+        );
+        assert!(!computer.atlas_installed(), "Remove is offered for nothing");
+    }
+}
+
+/// An agent that has another Node.js, or does not start through npx, does not need Atlas's.
+#[test]
+fn remove_deletes_node_when_no_other_agent_runs_on_it() {
+    let own_node = Computer::new();
+    for program in ["gemini", "node", "npx"] {
+        own_node.put_program(&own_node.system_bin, program);
+    }
+    let no_npx = Computer::new();
+    no_npx.put_program(&no_npx.system_bin, "goose");
+    for computer in [own_node, no_npx] {
+        computer.install();
+        computer.remove().unwrap();
+        assert!(!node::managed_node_root(&computer.app_data).exists());
+    }
+}
+
+/// The person installed Claude Code themselves; Atlas only keeps a sign-in for it. That is what
+/// Remove deletes, so it is offered, whether they signed in here or a chat copied the terminal's.
+#[test]
+fn a_sign_in_alone_is_something_to_remove() {
+    let computer = Computer::new();
+    computer.put_program(&computer.system_bin, "claude");
+    assert!(!computer.atlas_installed());
+    let folder = computer.app_data.join("agent-config/claude-acp");
+    std::fs::create_dir_all(folder.join("projects")).unwrap();
+    assert!(!computer.atlas_installed(), "kept chats are not removable");
+    for login in [".credentials.json", ".atlas-signed-in-here"] {
+        std::fs::write(folder.join(login), b"{}").unwrap();
+        assert!(computer.atlas_installed(), "{login}");
+        computer.remove().unwrap();
+        assert!(!computer.atlas_installed(), "{login}");
+        assert!(folder.join("projects").exists());
+    }
+}
+
+/// The sign-in is deleted first. While it may still be stored, the programs stay too, the press
+/// fails, and Remove stays on offer.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_sign_in_the_keychain_keeps_fails_remove_and_keeps_the_programs() {
+    let computer = Computer::new();
+    computer.install();
+    let _keychain = crate::acp::isolation::test_keychain::KeychainStandIn::locked();
+    let kept = computer.remove().unwrap_err();
+    let kept = serde_json::to_value(kept).unwrap();
+    assert_eq!(kept["code"], "failed");
+    assert!(node::managed_node_root(&computer.app_data).exists());
+    assert!(
+        cli::managed_cli_bin_dir(&computer.app_data)
+            .join("claude")
+            .exists()
+    );
+    assert!(computer.atlas_installed());
 }
 
 /// A pin bumped without measuring its new size would show no size; each shipped platform has one.

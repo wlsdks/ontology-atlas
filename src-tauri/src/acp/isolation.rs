@@ -7,10 +7,12 @@ mod sign_in;
 pub(crate) use current_login::{ClaudeFolder, CurrentLogin, holds_app_login};
 #[cfg(all(target_os = "macos", test))]
 pub(crate) use keychain::test_support as test_keychain;
-pub(crate) use removal::{clear_app_folder, gone, remove_app_login};
+pub(crate) use removal::{NotRemoved, clear_app_folder, gone, remove_app_login};
 pub(crate) use sign_in::{
     SIGN_IN_FOLDER_ENV, sign_in_command, sign_in_isolated, signed_in_here, stop_sign_in,
 };
+#[cfg(all(unix, test))]
+pub(crate) use sign_in::{TEST_ATTEMPTS, is_running as sign_in_is_running};
 
 use std::path::{Path, PathBuf};
 

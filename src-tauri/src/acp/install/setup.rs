@@ -410,8 +410,15 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
         });
     }
 
-    let atlas_installed = artifact
-        .is_some_and(|artifact| node::managed_node_present_for(app_data, &artifact))
+    let removable_node = node::managed_node_root(app_data).exists()
+        && !remove::node_serves_another_agent(
+            runtime_id,
+            inputs.home,
+            inputs.path_env,
+            app_data,
+            inputs.probe,
+        );
+    let atlas_installed = removable_node
         || managed_bin.join(exe(cli_name)).exists()
         || managed_bin.join(cli_name).exists()
         || crate::acp::isolation::holds_app_login(runtime_id, app_data);

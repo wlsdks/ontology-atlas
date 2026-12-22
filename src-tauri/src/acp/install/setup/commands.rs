@@ -16,11 +16,14 @@ use std::time::{Duration, Instant};
 
 use tauri::Manager;
 
+use super::remove::RemoveError;
 use super::run::{Effects, Progress, run_plan};
 use super::{Facts, Plan, StepKind, StepSize};
 use crate::acp;
+use crate::acp::detection::command_lookup::FsProbe;
 use crate::acp::install::adapter::{self, AdapterFetches, CacheCheck, FetchPlan};
 use crate::acp::isolation::{ClaudeFolder, CurrentLogin};
+use crate::acp::session::BusyChat;
 use crate::acp::session::agent_process::read_bounded_line;
 use crate::child_process::process_key::ProcessKey;
 
@@ -169,35 +172,41 @@ fn read_plan(
     home: Option<&Path>,
     path_env: Option<&OsStr>,
 ) -> Result<Plan, String> {
+    with_real_probe(|probe| {
+        let sign_in = |cli: &Path, path_env: &str| {
+            let terminal = || {
+                let args = acp::detection::login_probe::login_probe_args(runtime_id)?;
+                (probe.login_ok)(runtime_id, cli, args, path_env)
+            };
+            ClaudeFolder {
+                cli,
+                app_data_dir: app_data,
+                path_env,
+            }
+            .current_login(home, terminal)
+            .unwrap_or(CurrentLogin::SignedOut)
+        };
+        super::plan(&super::Inputs {
+            runtime_id,
+            home,
+            path_env,
+            app_data,
+            probe,
+            sign_in: &sign_in,
+            node_artifact: acp::install::node::MANAGED_NODE,
+        })
+    })
+}
+
+fn with_real_probe<T>(ask: impl FnOnce(&FsProbe<'_>) -> T) -> T {
     let (is_executable, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
-    let probe = acp::detection::command_lookup::FsProbe {
+    let probe = FsProbe {
         is_executable: &is_executable,
         list_dir: &list_dir,
         read_text: &read_text,
         login_ok: &login_ok,
     };
-    let sign_in = |cli: &Path, path_env: &str| {
-        let terminal = || {
-            let args = acp::detection::login_probe::login_probe_args(runtime_id)?;
-            login_ok(runtime_id, cli, args, path_env)
-        };
-        ClaudeFolder {
-            cli,
-            app_data_dir: app_data,
-            path_env,
-        }
-        .current_login(home, terminal)
-        .unwrap_or(CurrentLogin::SignedOut)
-    };
-    super::plan(&super::Inputs {
-        runtime_id,
-        home,
-        path_env,
-        app_data,
-        probe: &probe,
-        sign_in: &sign_in,
-        node_artifact: acp::install::node::MANAGED_NODE,
-    })
+    ask(&probe)
 }
 
 /// Reads only: a screen that opens draws this, and leaves nothing on this computer.
@@ -296,33 +305,28 @@ fn folder_signed_in(
     if !super::SETS_UP_IN_APP.contains(&runtime_id) {
         return Err("unsupported".to_string());
     }
-    let (is_executable, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
-    let probe = acp::detection::command_lookup::FsProbe {
-        is_executable: &is_executable,
-        list_dir: &list_dir,
-        read_text: &read_text,
-        login_ok: &login_ok,
-    };
-    let dirs = acp::detection::command_lookup::candidate_bin_dirs(
-        home,
-        path_env,
-        &probe,
-        Some(&acp::install::cli::managed_cli_bin_dir(app_data)),
-        acp::install::node::managed_node_bin_dir(app_data).as_deref(),
-    );
-    let Some(cli) = acp::registry::registry_agent(runtime_id)
-        .and_then(|agent| agent.cli.as_deref())
-        .and_then(|name| acp::detection::command_lookup::resolve_command(name, &dirs, &probe))
-    else {
-        return Ok(false);
-    };
-    let path_env = acp::detection::search_path::joined_without_unjoinable(dirs.iter());
-    let folder = ClaudeFolder {
-        cli: &cli,
-        app_data_dir: app_data,
-        path_env: &path_env.to_string_lossy(),
-    };
-    Ok(folder.signed_in() == Some(true))
+    with_real_probe(|probe| {
+        let dirs = acp::detection::command_lookup::candidate_bin_dirs(
+            home,
+            path_env,
+            probe,
+            Some(&acp::install::cli::managed_cli_bin_dir(app_data)),
+            acp::install::node::managed_node_bin_dir(app_data).as_deref(),
+        );
+        let Some(cli) = acp::registry::registry_agent(runtime_id)
+            .and_then(|agent| agent.cli.as_deref())
+            .and_then(|name| acp::detection::command_lookup::resolve_command(name, &dirs, probe))
+        else {
+            return Ok(false);
+        };
+        let path_env = acp::detection::search_path::joined_without_unjoinable(dirs.iter());
+        let folder = ClaudeFolder {
+            cli: &cli,
+            app_data_dir: app_data,
+            path_env: &path_env.to_string_lossy(),
+        };
+        Ok(folder.signed_in() == Some(true))
+    })
 }
 
 /// Ends a sign-in still waiting on the browser, so "Open the sign-in page again" can start a new one.
@@ -332,22 +336,60 @@ pub(crate) fn acp_setup_stop_sign_in() {
 }
 
 /// Deletes what Atlas installed and the app folder's sign-in, never a program the person
-/// installed. Refused while an Install runs.
+/// installed. Refused while an Install runs or a conversation of this agent is not idle; ends idle
+/// ones, and a sign-in still waiting on the browser, before the first deletion.
 #[tauri::command(async)]
-pub(crate) fn acp_setup_remove(app: tauri::AppHandle, runtime_id: String) -> Result<(), String> {
+pub(crate) fn acp_setup_remove(
+    app: tauri::AppHandle,
+    runtime_id: String,
+) -> Result<(), RemoveError> {
     crate::blocking::in_place(|| {
         if app
             .try_state::<SetupJobs>()
             .is_some_and(|jobs| jobs.running(&runtime_id).is_some())
         {
-            return Err("running".to_string());
+            return Err(RemoveError::Installing);
         }
+        let failed = |detail: String| RemoveError::Failed { detail };
         let app_data = app
             .path()
             .app_data_dir()
-            .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
-        super::remove::remove_setup(&runtime_id, &app_data)
+            .map_err(|err| failed(format!("app-data-dir-unavailable:{err}")))?;
+        let sessions = app.state::<acp::session::AcpSessions>();
+        once_nothing_runs(&sessions, &runtime_id, || {
+            with_real_probe(|probe| {
+                super::remove::remove_setup(
+                    &runtime_id,
+                    home_dir().as_deref(),
+                    std::env::var_os("PATH").as_deref(),
+                    &app_data,
+                    probe,
+                )
+            })
+        })
     })
+}
+
+/// Runs `delete` with no conversation and no sign-in of `runtime_id` alive, and none starting.
+fn once_nothing_runs(
+    sessions: &acp::session::AcpSessions,
+    runtime_id: &str,
+    delete: impl FnOnce() -> Result<(), RemoveError>,
+) -> Result<(), RemoveError> {
+    let mut hold = sessions
+        .hold_for_removal(runtime_id)
+        .map_err(|BusyChat { folder }| RemoveError::Busy {
+            folder: folder
+                .file_name()
+                .unwrap_or(folder.as_os_str())
+                .to_string_lossy()
+                .into_owned(),
+        })?;
+    hold.end_idle_chats().map_err(|err| RemoveError::Failed {
+        detail: format!("chat-still-running:{err}"),
+    })?;
+    acp::isolation::stop_sign_in();
+    delete()
 }
 
 /// Doctor's install of an agent program, run as Install runs its commands: with the time limit,
@@ -621,16 +663,9 @@ mod tests {
         assert_eq!(plan.facts.sign_in, CurrentLogin::Terminal);
         assert!(!plan.facts.atlas_installed);
 
-        let (is_executable, list_dir, read_text, login_ok) =
-            acp::detection::login_probe::real_probe();
-        let probe = acp::detection::command_lookup::FsProbe {
-            is_executable: &is_executable,
-            list_dir: &list_dir,
-            read_text: &read_text,
-            login_ok: &login_ok,
-        };
-        let runtimes =
-            acp::detection::detect_for_app(Some(&home), path_env, &probe, Some(&app_data));
+        let runtimes = with_real_probe(|probe| {
+            acp::detection::detect_for_app(Some(&home), path_env, probe, Some(&app_data))
+        });
         let claude = runtimes.iter().find(|runtime| runtime.id == "claude-acp");
         assert_eq!(claude.map(|claude| claude.state.as_str()), Some("ready"));
 
@@ -649,6 +684,49 @@ mod tests {
             "a read changed the keychain: {:?}",
             keychain.calls()
         );
+    }
+
+    /// A chat that works keeps everything where it is, and the page can name its folder.
+    #[test]
+    fn a_working_chat_refuses_remove_before_the_first_deletion() {
+        let sessions = acp::session::AcpSessions::default();
+        let start = sessions.begin_start("claude-acp", PathBuf::from("/work/shop"));
+        let refused = once_nothing_runs(&sessions, "claude-acp", || {
+            panic!("something was deleted under a working chat")
+        });
+        assert_eq!(
+            serde_json::to_value(refused.unwrap_err()).unwrap(),
+            serde_json::json!({ "code": "busy", "folder": "shop" })
+        );
+        drop(start);
+        once_nothing_runs(&sessions, "claude-acp", || Ok(())).unwrap();
+    }
+
+    /// The browser may finish a sign-in at any moment, which would bring back what Remove deletes.
+    #[test]
+    fn remove_ends_a_waiting_sign_in_before_the_first_deletion() {
+        use acp::isolation::{TEST_ATTEMPTS, sign_in_is_running, sign_in_isolated};
+        let _one = TEST_ATTEMPTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let base = crate::test_folder::TestFolder::new("remove-sign-in");
+        let (cli, folder) = (base.join("claude"), base.join("claude-acp"));
+        crate::test_program::write_stand_in(&cli, "exec /bin/sleep 30");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::thread::scope(|scope| {
+            let attempt = scope.spawn(|| sign_in_isolated(&cli, &folder, "/bin"));
+            while !sign_in_is_running(&folder) {
+                assert!(!attempt.is_finished(), "the sign-in never waited");
+                std::thread::yield_now();
+            }
+            let sessions = acp::session::AcpSessions::default();
+            once_nothing_runs(&sessions, "claude-acp", || {
+                assert!(!sign_in_is_running(&folder), "deleted under a sign-in");
+                Ok(())
+            })
+            .unwrap();
+            assert!(attempt.join().unwrap().is_err());
+        });
     }
 
     #[test]

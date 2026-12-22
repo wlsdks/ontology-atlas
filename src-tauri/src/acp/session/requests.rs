@@ -3,13 +3,15 @@
 
 use super::AcpSessions;
 use super::ending::Ending;
-use super::registry::{Exchange, Holder, Turn};
+use super::registry::{Exchange, Holder, Opening, Turn};
 use crate::child_process::process_key::ProcessKey;
 use serde::Deserialize;
 use std::borrow::Cow;
 
 /// The request that starts an agent's turn; the turn lasts until the agent answers it.
 const PROMPT_METHOD: &str = "session/prompt";
+/// The requests that open a conversation, new or past.
+const OPENING_METHODS: [&str; 2] = ["session/new", "session/load"];
 
 /// A JSON-RPC request id as written: a number and a string never name the same request.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
@@ -30,6 +32,8 @@ struct Envelope<'a> {
 pub(super) enum Message {
     /// A request that starts a turn.
     Prompt(RequestId),
+    /// A request that opens a conversation.
+    Opening(RequestId),
     Request(RequestId),
     Response(RequestId),
     Other,
@@ -42,6 +46,10 @@ impl Message {
                 id: Some(id),
                 method: Some(method),
             }) if method == PROMPT_METHOD => Self::Prompt(id),
+            Ok(Envelope {
+                id: Some(id),
+                method: Some(method),
+            }) if OPENING_METHODS.contains(&&*method) => Self::Opening(id),
             Ok(Envelope {
                 id: Some(id),
                 method: Some(_),
@@ -77,7 +85,7 @@ impl AcpSessions {
         terminate: impl Fn(ProcessKey) -> Result<(), String>,
     ) -> Result<(), String> {
         match Message::read(line) {
-            Message::Request(id) | Message::Prompt(id) => {
+            Message::Request(id) | Message::Opening(id) | Message::Prompt(id) => {
                 let Some(handle) = self.handle(session_id)? else {
                     return Ok(());
                 };
@@ -99,6 +107,9 @@ impl AcpSessions {
                 };
                 let no_turn_left = {
                     let mut exchange = handle.exchange();
+                    if matches!(&exchange.opening, Opening::Asked(asked) if *asked == id) {
+                        exchange.opening = Opening::Answered;
+                    }
                     exchange.prompts.remove(&id)
                         && exchange.holder == Holder::Orphaned
                         && exchange.turn() == Turn::Idle
@@ -113,12 +124,17 @@ impl AcpSessions {
         }
     }
 
-    /// Before a page line is queued: a prompt is in flight from now on, so the agent's answer,
-    /// however fast, finds it recorded.
+    /// Before a page line is queued: a prompt, or the request that opens the conversation, is in
+    /// flight from now on, so the agent's answer, however fast, finds it recorded.
     pub(super) fn page_sending(&self, session_id: &str, message: &Message) -> Result<(), String> {
         match message {
             Message::Prompt(id) => self
                 .with_exchange(session_id, |exchange| exchange.prompts.insert(id.clone()))
+                .map(drop),
+            Message::Opening(id) => self
+                .with_exchange(session_id, |exchange| {
+                    exchange.opening = Opening::Asked(id.clone());
+                })
                 .map(drop),
             Message::Request(_) | Message::Response(_) | Message::Other => Ok(()),
         }

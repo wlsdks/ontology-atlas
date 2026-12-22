@@ -71,7 +71,7 @@ fn running() -> MutexGuard<'static, Option<Arc<Attempt>>> {
 }
 
 /// Whether a sign-in started here is being made for `config_dir` now.
-pub(super) fn is_running(config_dir: &Path) -> bool {
+pub(crate) fn is_running(config_dir: &Path) -> bool {
     running()
         .as_ref()
         .is_some_and(|attempt| attempt.config_dir == config_dir)
@@ -176,7 +176,7 @@ fn sign_in_with(mut command: Command, config_dir: &Path, limit: Duration) -> Res
 /// One test at a time holds an attempt: they share the one slot, and `cargo test` runs them on
 /// threads of one process.
 #[cfg(all(test, unix))]
-pub(super) static TEST_ATTEMPTS: Mutex<()> = Mutex::new(());
+pub(crate) static TEST_ATTEMPTS: Mutex<()> = Mutex::new(());
 
 #[cfg(all(test, unix))]
 pub(super) mod tests;
