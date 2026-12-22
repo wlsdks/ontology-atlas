@@ -243,7 +243,10 @@
     "ctaCreateNode": "Add a concept",
     "ctaBuildFromCode": "Read the code and build the map",
     "ctaTree": "Browse concepts",
-    "ctaOpenVaultPicker": "Open ontology folder"
+    "ctaOpenVaultPicker": "Open ontology folder",
+    "titleDocuments": "{count, plural, one {# document is here} other {# documents are here}}",
+    "bodyDocuments": "You can read them now. None is on the map yet: the map draws only documents that state a kind, such as project or capability.",
+    "ctaOpenDocuments": "Open documents"
   },
   "errorBanner": {
     "retry": "Retry"
@@ -395,15 +398,13 @@
     "organizationFailed": "The folder could not be made an organization folder. Check that it can be written to.",
     "agent": {
       "title": "Connect a coding agent",
-      "bodyFound": "Found a coding agent on this computer. Connect it to fill the ontology together in conversation.",
-      "bodyMissing": "Open Agent setup to see installed agents and which can chat beside the map. You can also connect an agent you run yourself through the MCP server. You can continue without an agent.",
-      "cta": "Open Agent setup",
-      "runtimeReady": "Ready to talk to inside the app"
+      "cta": "Open MCP",
+      "body": "Connect the agent you run in a terminal first, so it can use this folder's tools. Follow the steps for your agent in MCP, then come back here."
     },
     "analyze": {
       "title": "Let an agent map your code",
       "bodyAgent": "The agent reads the project’s code and documents and draws the whole map without stopping to ask. What it writes is Markdown in this folder, never your code, and you can undo it afterwards.",
-      "bodyCopy": "Copy the prompt and paste it into the agent you already use; it reads the code and documents and draws the map. What it writes is Markdown in this folder, never your code.",
+      "bodyCopy": "Start the agent you connected again, then paste the prompt. It reads the code and documents and draws the map. What it writes is Markdown in this folder, never your code.",
       "ctaAgent": "Ask agent",
       "ctaCopy": "Copy prompt",
       "ctaCopied": "Copied. Paste it into your agent",
@@ -411,7 +412,7 @@
     },
     "starter": {
       "title": "Create the starter documents",
-      "body": "This folder is still empty. Atlas can create five starter documents and the agent connection settings in one go. You can edit or delete them later.",
+      "body": "Use this to start without an agent. Atlas creates five starter documents and the agent settings files in this folder. You can edit or delete them later.",
       "cta": "Create starter documents",
       "ctaBusy": "Creating…",
       "failedTitle": "Starter documents could not be finished",
@@ -423,7 +424,12 @@
       "body": "You can start without an agent. Create your first project and the map grows from there.",
       "cta": "Create the first project"
     },
-    "next": "Next"
+    "next": "Next",
+    "documents": {
+      "title": "{count, plural, one {# document is here} other {# documents are here}}",
+      "body": "You can read them now. None is on the map yet: the map draws only documents that state a kind, such as project or capability.",
+      "cta": "Open documents"
+    }
   },
   "manualWrite": {
     "undo": "Undo",

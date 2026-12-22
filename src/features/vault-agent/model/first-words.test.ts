@@ -20,6 +20,7 @@ const labels: FirstWordsLabels = {
   codeGone: (title, path) => `gone:${title}:${path}`,
   mapReview: 'map',
   emptyVault: 'empty',
+  documentsOnly: (count) => `documents:${count}`,
 };
 
 function node(overrides: Partial<FirstWordsNode> & { title: string }): FirstWordsNode {
@@ -49,12 +50,17 @@ function facts(
 describe('buildFirstWords', () => {
   it('offers a single chip in an empty folder without naming concepts', () => {
     const chips = buildFirstWords(
-      { nodes: [], conceptGaps: facts({}), focusedRef: null },
+      { nodes: [], conceptGaps: facts({}), focusedRef: null, documentCount: 0 },
       labels,
     );
     expect(chips).toHaveLength(1);
     expect(chips[0].intent.kind).toBe('empty-vault');
     expect(chips[0].text).toBe('empty');
+  });
+
+  it('names the notes of a folder that holds only notes, instead of calling it empty', () => {
+    const chips = buildFirstWords({ nodes: [], conceptGaps: facts({}), focusedRef: null, documentCount: 7 }, labels);
+    expect(chips.map((chip) => chip.text)).toEqual(['documents:7']);
   });
 
   it('puts the screen slot first with the largest gap of the focused concept', () => {
@@ -65,7 +71,7 @@ describe('buildFirstWords', () => {
           'capabilities/pay': { findings: ['definition-missing'] },
           'capabilities/refund': { domainRef: null },
         }),
-        focusedRef: 'capabilities/pay',
+        focusedRef: 'capabilities/pay', documentCount: 0,
       },
       labels,
     );
@@ -80,7 +86,7 @@ describe('buildFirstWords', () => {
       {
         nodes: [node({ title: 'refund' })],
         conceptGaps: facts({ 'capabilities/refund': { domainRef: null } }),
-        focusedRef: null,
+        focusedRef: null, documentCount: 0,
       },
       labels,
     );
@@ -92,7 +98,7 @@ describe('buildFirstWords', () => {
       {
         nodes: [node({ title: 'pay' })],
         conceptGaps: facts({ 'capabilities/pay': {} }),
-        focusedRef: null,
+        focusedRef: null, documentCount: 0,
       },
       labels,
     );
@@ -105,7 +111,7 @@ describe('buildFirstWords', () => {
       {
         nodes: [node({ title: 'pay' })],
         conceptGaps: facts({ 'capabilities/pay': { findings: ['definition-missing'] } }),
-        focusedRef: 'capabilities/pay',
+        focusedRef: 'capabilities/pay', documentCount: 0,
       },
       labels,
     );
@@ -118,7 +124,7 @@ describe('buildFirstWords', () => {
       {
         nodes: [derived],
         conceptGaps: facts({ 'capabilities/derived': { findings: ['definition-missing'] } }),
-        focusedRef: 'capabilities/derived',
+        focusedRef: 'capabilities/derived', documentCount: 0,
       },
       labels,
     );
@@ -154,7 +160,7 @@ describe('buildFirstWords', () => {
         'capabilities/zulu': { findings: ['definition-missing'] },
         'capabilities/alpha': { findings: ['definition-missing'] },
       }),
-      focusedRef: null,
+      focusedRef: null, documentCount: 0,
     };
     expect(buildFirstWords(input, labels)[0].text).toBe('def:alpha');
     expect(buildFirstWords(input, labels)[0].text).toBe('def:alpha');
@@ -166,7 +172,7 @@ describe('shared generator for queue rows and first chips', () => {
     const target = node({ title: 'pay' });
     const conceptGaps = facts({ 'capabilities/pay': { findings: ['definition-missing'] } });
     const fromChip = buildFirstWords(
-      { nodes: [target], conceptGaps, focusedRef: 'capabilities/pay' },
+      { nodes: [target], conceptGaps, focusedRef: 'capabilities/pay', documentCount: 0 },
       labels,
     )[0].text;
     const fromSeam = sentenceForIntent(

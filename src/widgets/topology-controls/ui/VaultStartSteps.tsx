@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
-import { VendorMark } from "@/shared/ui/marks/service-marks/vendor-mark";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import {
   Cable,
   CircleAlert,
   ClipboardCopy,
+  FileText,
   MessageSquare,
   Plus,
   Sparkles,
@@ -22,13 +22,15 @@ import { MapStartStage } from "./MapStartStage";
  * step can be skipped, the last one ends the card). Creation waits for success.
  */
 
-export type StartStepId = "agent" | "analyze" | "starter" | "manual";
+export type StartStepId = "documents" | "agent" | "analyze" | "starter" | "manual";
 
 export interface VaultStartStepsProps {
   agentConnected?: boolean;
-  acpRuntimeLabel?: string | null;
-  acpRuntimeIcon?: string | null;
-  acpRuntimeInk?: string | null;
+  /** Whether an in-app agent can answer is still being read; the order of the steps waits for it. */
+  agentPending?: boolean;
+  /** The documents of a folder of plain notes; 0 when the folder has none, or already has concepts. */
+  documentCount?: number;
+  onOpenDocuments?: () => void;
   onOpenAgentConnect?: (() => void) | null;
   onSendAnalyzeToAgent?: (() => void) | null;
   analyzePrompt: string;
@@ -49,9 +51,9 @@ export interface VaultStartStepsProps {
 
 export function VaultStartSteps({
   agentConnected = false,
-  acpRuntimeLabel = null,
-  acpRuntimeIcon = null,
-  acpRuntimeInk = null,
+  agentPending = false,
+  documentCount = 0,
+  onOpenDocuments,
   onOpenAgentConnect = null,
   onSendAnalyzeToAgent = null,
   analyzePrompt,
@@ -67,22 +69,28 @@ export function VaultStartSteps({
   const t = useTranslations("topology.startSteps");
   const kindLabel = useOntologyKindLabel();
   const { state: copyState, copy: copyPrompt } = useCopyFeedback();
-  const [index, setIndex] = useState(0);
+  // Held by name: an agent found while the card is open changes the order, never the step being read.
+  const [stepId, setStepId] = useState<StartStepId | null>(null);
   const [acted, setActed] = useState<ReadonlySet<StartStepId>>(new Set());
 
-  const agentReady = agentConnected || acpRuntimeLabel !== null;
-
   /**
-   * The agent's analysis leads: it reads the code and documents and writes the map. Without an
-   * in-app agent it degrades to a paste instruction, and connecting one is the next step.
+   * Notes already here are named first, so they are never called an empty folder. The agent's analysis
+   * follows, since it reads the code and documents and writes the map; it needs an agent that reaches
+   * this folder, so without one connecting comes before it.
    */
   const steps = useMemo<StartStepId[]>(
-    () => ["analyze", "agent", onScaffoldStarter ? "starter" : "manual"],
-    [onScaffoldStarter],
+    () => [
+      ...(documentCount > 0 ? (["documents"] as const) : []),
+      ...(onSendAnalyzeToAgent || agentConnected ? [] : (["agent"] as const)),
+      "analyze",
+      onScaffoldStarter ? "starter" : "manual",
+    ],
+    [agentConnected, documentCount, onScaffoldStarter, onSendAnalyzeToAgent],
   );
+  const index = stepId === null ? 0 : Math.max(0, steps.indexOf(stepId));
 
   const scaffoldActive = scaffolding || scaffoldFailed;
-  const current = scaffoldActive ? "starter" : steps[Math.min(index, steps.length - 1)];
+  const current = scaffoldActive ? "starter" : steps[index];
   const isLast = index >= steps.length - 1;
 
   const advance = () => {
@@ -90,16 +98,17 @@ export function VaultStartSteps({
       onFinish?.();
       return;
     }
-    setIndex((i) => i + 1);
+    setStepId(steps[index + 1]);
   };
 
-  const currentDone = current === "agent" ? agentReady : acted.has(current);
+  // Atlas cannot see a connection made in a terminal, so that step and the notes only lead on.
+  const currentDone = current === "agent" || current === "documents" || acted.has(current);
 
   const body = scaffoldFailed ? t("starter.failedBody") :
-    current === "agent"
-      ? acpRuntimeLabel
-        ? t("agent.bodyFound", { runtime: acpRuntimeLabel })
-        : t("agent.bodyMissing")
+    current === "documents"
+      ? t("documents.body")
+      : current === "agent"
+      ? t("agent.body")
       : current === "analyze"
         ? onSendAnalyzeToAgent
           ? t("analyze.bodyAgent")
@@ -109,7 +118,9 @@ export function VaultStartSteps({
           : t("manual.body");
 
   const title = scaffoldFailed ? t("starter.failedTitle") :
-    current === "agent"
+    current === "documents"
+      ? t("documents.title", { count: documentCount })
+      : current === "agent"
       ? t("agent.title")
       : current === "analyze"
         ? t("analyze.title")
@@ -118,12 +129,18 @@ export function VaultStartSteps({
           : t("manual.title");
 
   const primary = (() => {
+    if (current === "documents") {
+      return {
+        label: t("documents.cta"),
+        icon: <FileText size={ICON_SIZE.sm} aria-hidden />,
+        testId: "start-step-cta-documents",
+        disabled: false,
+        run: () => onOpenDocuments?.(),
+      };
+    }
     if (current === "agent") {
       return {
-        /*
-         * Connecting lives in the Agents destination, whatever was detected, so the
-         * name and the action agree.
-         */
+        // It leaves for the MCP screen, which holds the command or file each agent needs.
         label: t("agent.cta"),
         icon: <Cable size={ICON_SIZE.sm} aria-hidden />,
         testId: "start-step-cta-agent",
@@ -197,6 +214,8 @@ export function VaultStartSteps({
     };
   })();
 
+  if (agentPending && current !== "documents" && !scaffoldActive) return null;
+
   return (
     /*
      * Centred in the window, not in what is left of it; INDEX may pass beneath the left edge. A
@@ -208,7 +227,6 @@ export function VaultStartSteps({
         data-step={current}
         data-step-index={index}
         data-step-total={steps.length}
-        data-agent-ready={agentReady ? "true" : "false"}
         role="status"
         aria-label={t("title")}
         aria-live="polite"
@@ -232,7 +250,7 @@ export function VaultStartSteps({
         >
           {body}
         </p>
-        {onUseAsOrganization && !scaffoldActive ? (
+        {onUseAsOrganization && index === 0 && !scaffoldActive ? (
           <p data-testid="start-step-organization" className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 break-keep text-label leading-label text-[color:var(--color-text-quaternary)]">
             <span>{t("organizationAsk")}</span>
             <button
@@ -262,22 +280,6 @@ export function VaultStartSteps({
             ))}
           </ul>
         ) : null}
-        {current === "agent" && acpRuntimeLabel ? (
-          <div
-            data-testid="start-step-runtime"
-            className="mt-3 flex items-center gap-2.5"
-          >
-            <VendorMark src={acpRuntimeIcon} ink={acpRuntimeInk} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
-                {acpRuntimeLabel}
-              </span>
-              <span className="block truncate text-label leading-label text-[color:var(--color-text-quaternary)]">
-                {t("agent.runtimeReady")}
-              </span>
-            </span>
-          </div>
-        ) : null}
         <div className="mt-4 flex items-center justify-between gap-2">
           {/* The way back — the first step has nowhere to go, so it only holds the space. */}
           {index > 0 && !scaffoldActive ? (
@@ -287,7 +289,7 @@ export function VaultStartSteps({
               hoverInk="strong"
               hoverSurface="lift"
               data-testid="start-step-back"
-              onClick={() => setIndex((i) => Math.max(0, i - 1))}
+              onClick={() => setStepId(steps[index - 1])}
             >
               {t("back")}
             </Chip>

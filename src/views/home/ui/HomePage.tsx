@@ -370,7 +370,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const { chatWidth, acpRuntime } = acpRuntimeController;
   const changedSourceConcepts = useChangedSourceConcepts(topologyVaultReadModel.ontologyInsight?.nodes);
   const chatSuggestions = useChatSuggestions(projectSourceReadiness.state, changedSourceConcepts, acpDockFrameOpen || acpRuntimeController.chatMounted);
-  const acpRuntimeLabel = acpRuntime?.label ?? null;
   const topologyAgentActivity = useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeController, topologyAuthoring });
 
   const indexSlotFrames: ReadonlyArray<{ state: IndexPanelState; exiting: boolean }> =
@@ -635,7 +634,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           mapAnalysis={mapAnalysis}
           onCoverageShownChange={setCoverageShown}
           localGraphRoot={localGraphRoot}
-          acpRuntimeLabel={acpRuntimeLabel}
           inAppTurnRunning={Boolean(topologyAgentActivity.acpLiveWork)}
           mapEntryTicket={mapEntryTicket}
           expandAllActive={expandAllActive}
