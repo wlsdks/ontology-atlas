@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { useLocalVault } from '@/entities/vault-session';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
+import { blockingSurfaceOpen } from '@/shared/lib/keyboard/use-destination-shortcuts';
+import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { cn } from '@/shared/lib/cn';
@@ -245,6 +247,18 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
     },
     [setOpen],
   );
+
+  /* ⌘O opens the switcher on every screen that names the open folder, so another folder is one key and one press away. */
+  const named = Boolean(vault.handle) && vaultStatus === 'loaded' && !vault.example;
+  useTypingShortcuts([
+    {
+      combo: { key: 'o', meta: true, withoutShift: true },
+      disabled: !named,
+      onFire: () => {
+        if (triggerRef.current && !blockingSurfaceOpen()) toggle();
+      },
+    },
+  ]);
 
   /* The chip stays, marked busy, while the next folder opens, so the rail items do not jump. */
   const handle = vault.handle;

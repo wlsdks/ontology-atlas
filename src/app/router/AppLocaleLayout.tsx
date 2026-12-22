@@ -37,7 +37,7 @@ function AppOnlyFace({ locale, messages }: { locale: AppLocale; messages: Messag
 
 function LocalizedToastProvider({ children }: { children: ReactNode }) {
   const t = useTranslations('nav');
-  return <ToastProvider notificationsLabel={t('notificationsAriaLabel')}>{children}</ToastProvider>;
+  return <ToastProvider notificationsLabel={t('notificationsAriaLabel')} closeLabel={t('notificationCloseAriaLabel')}>{children}</ToastProvider>;
 }
 
 /**

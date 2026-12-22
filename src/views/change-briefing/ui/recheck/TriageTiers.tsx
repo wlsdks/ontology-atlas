@@ -47,7 +47,7 @@ export function TriageTierSection({ tier, board, selectedKey, onSelect }: TierPr
     </div>
     <div className="space-y-2">
       {tier.groups.map((group) => <GroupCard key={group.key} tier={tier.tier} group={group} board={board} selectedKey={selectedKey} onSelect={onSelect}
-        title={titleOf(group)} meta={groupMeta(group)} defaultOpen={tier.tier === 'first' && (group.kind === 'reason' || group.key === firstChange)} />)}
+        title={titleOf(group)} meta={groupMeta(group)} defaultOpen={tier.tier === 'first' && (group.kind === 'reason' || group.key === firstChange || group.key === tier.groups[0]?.key)} />)}
       {settledOnly.map(([scope, press]) => <div key={scope} className={CARD}>
         <DoneLine scope={scope} press={press} board={board} title={scope === press.place.groupKey ? press.place.title : press.names.join(', ')} meta={scope === press.place.groupKey ? press.place.meta : ''} />
         <NoticeFor notice={board.notices[scope]} />

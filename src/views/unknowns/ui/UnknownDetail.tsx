@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { docsVaultAddress } from '@/entities/docs-vault';
@@ -75,6 +76,8 @@ export function UnknownDetail({
   onAnswerChange,
   answerBlockedReason,
   answerElsewhere = null,
+  answerUnblock = null,
+  answerOnArrival = false,
   onAnswer,
   onSelectSibling,
 }: {
@@ -97,6 +100,10 @@ export function UnknownDetail({
   answerBlockedReason: string | null;
   /** No answer can be written here at all (the read-only example): the field is off and this is the way on. */
   answerElsewhere?: { label: string; onPress: () => void } | null;
+  /** The press that ends the blocked reason, where one does. */
+  answerUnblock?: { label: string; onPress: () => void } | null;
+  /** The person came here to answer this row, so the field takes the focus. */
+  answerOnArrival?: boolean;
   onAnswer: (answer: string, subject: AnswerSubject, today: string) => void;
   onSelectSibling: (row: RecordedUnknown) => void;
 }) {
@@ -162,6 +169,8 @@ export function UnknownDetail({
           onAnswerChange={onAnswerChange}
           blockedReason={answerBlockedReason}
           elsewhere={answerElsewhere}
+          unblock={answerUnblock}
+          focusOnMount={answerOnArrival}
           onAnswer={onAnswer}
         />
       ) : null}
@@ -225,7 +234,7 @@ export function UnknownDetail({
  * uncertainty section, the answer with its stamp, and the done item when nothing else stays open.
  * The agent writes it; a contradiction keeps the line instead, said under the preview.
  */
-function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, blockedReason, elsewhere, onAnswer }: {
+function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, blockedReason, elsewhere, unblock, focusOnMount, onAnswer }: {
   row: RecordedUnknown;
   subject: AnswerSubject;
   today: string;
@@ -234,11 +243,17 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
   onAnswerChange: (answer: string) => void;
   blockedReason: string | null;
   elsewhere: { label: string; onPress: () => void } | null;
+  unblock: { label: string; onPress: () => void } | null;
+  focusOnMount: boolean;
   onAnswer: (answer: string, subject: AnswerSubject, today: string) => void;
 }) {
   const t = useTranslations('unknowns');
   const diff = answerDiff({ slug: row.slug, statement: row.statement, answer, subject, today, lastOpen });
   const ready = diff.answer !== '' && blockedReason === null;
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (focusOnMount) field.current?.focus({ preventScroll: true });
+  }, [focusOnMount]);
   const submit = () => {
     if (ready) onAnswer(answer, subject, today);
   };
@@ -251,7 +266,15 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
         submit();
       }}
     >
+      {/* What stops the answer is said before it is typed, with the press that ends it. */}
+      {blockedReason && unblock ? (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p id="unknowns-answer-blocked" className="text-body leading-body text-[color:var(--color-text-secondary)]">{blockedReason}</p>
+          <Button type="button" variant="outline" size="sm" data-testid="unknowns-answer-unblock" onClick={unblock.onPress}>{unblock.label}</Button>
+        </div>
+      ) : null}
       <textarea
+        ref={field}
         data-testid="unknowns-answer"
         aria-label={t(subject === 'run' ? 'resultLabel' : 'answerLabel')}
         aria-describedby="unknowns-answer-diff"
@@ -305,7 +328,7 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
         >
           {t(subject === 'run' ? 'resultAction' : 'answerAction')}
         </Button>
-        {blockedReason ? (
+        {blockedReason && !unblock ? (
           <p id="unknowns-answer-blocked" className={quiet}>{blockedReason}</p>
         ) : null}
         {elsewhere ? (

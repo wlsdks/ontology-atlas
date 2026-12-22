@@ -141,5 +141,6 @@
       "display": "Display"
     }
   },
-  "notificationsAriaLabel": "Notifications"
+  "notificationsAriaLabel": "Notifications",
+  "notificationCloseAriaLabel": "Close notification"
 }

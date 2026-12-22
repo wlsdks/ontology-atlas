@@ -34,6 +34,7 @@ export function RecheckSection({ reading, board, onSeeMerged }: { reading: Reche
   const nothingIsDue = !busy && remaining === 0 && settled === 0 && !unmeasured && availability !== 'reading' && mapCheck?.found.state !== 'failed';
   const [chosen, setChosen] = useState<string | null>(null);
   const selection = useSelection(board, chosen);
+  const onlyGone = remaining > 0 && triage.tidy.count === 0 && triage.first.groups.every((group) => group.kind === 'gone');
   const checkGroups = recheck.groups.filter(isCheckGroup);
   return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className="space-y-6 pt-6">
     {remaining > 0 || allSettled ? <header className="flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -41,7 +42,7 @@ export function RecheckSection({ reading, board, onSeeMerged }: { reading: Reche
         <h2 id={headingId} className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [word-break:keep-all]">
           {allSettled ? t('allSettled') : t('lede', { count: remaining })}
         </h2>
-        {allSettled ? null : <p className="mt-1.5 max-w-[46em] text-body-lg text-[color:var(--color-text-tertiary)]">{t('ledeWhy')}</p>}
+        {allSettled ? null : <p className="mt-1.5 max-w-[46em] text-body-lg text-[color:var(--color-text-tertiary)]">{t(onlyGone ? 'ledeWhyGone' : 'ledeWhy')}</p>}
       </div>
       <Progress done={settled} total={remaining + settled} />
     </header> : <h2 id={headingId} className="sr-only">{t('title')}</h2>}

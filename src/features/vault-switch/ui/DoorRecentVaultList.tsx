@@ -1,9 +1,10 @@
 import { X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { computeEditAge } from '@/shared/lib/edit-provenance/edit-age';
 import { cn } from '@/shared/lib/cn';
+import { blockingSurfaceOpen } from '@/shared/lib/keyboard/use-destination-shortcuts';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { controlClass } from '@/shared/ui/control-class';
 import { IconButton } from '@/shared/ui/controls/controls';
@@ -133,15 +134,42 @@ export function DoorRecentVaultList({
     if (!activeListed && fallback) onActiveDefault(activeKey, fallback.record, fallback.reachability);
   }, [activeListed, activeKey, fallback, onActiveDefault]);
 
-  const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
+  const rowButtons = () => [...(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-testid="recent-vault-open"]:not([disabled])') ?? [])];
+  const moveFocus = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    const buttons = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-testid="recent-vault-open"]:not([disabled])') ?? [])];
+    const buttons = rowButtons();
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (at === -1) return;
     event.preventDefault();
     const next = buttons[Math.min(buttons.length - 1, Math.max(0, at + (event.key === 'ArrowDown' ? 1 : -1)))];
     next?.focus();
   };
+
+  /*
+   * The page opens with nothing focused while the active row already shows Enter: until the person
+   * focuses something, Enter opens that row and an arrow steps into the list from it.
+   */
+  const onUnfocusedKey = useEffectEvent((event: KeyboardEvent) => {
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && active.id !== 'main') return;
+    if (event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const row = listed.find((candidate) => candidate.key === activeKey);
+    if (busy || !row || blockingSurfaceOpen()) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      onOpen(row.record);
+      return;
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const at = listed.indexOf(row) + (event.key === 'ArrowDown' ? 1 : -1);
+    rowButtons()[Math.min(listed.length - 1, Math.max(0, at))]?.focus();
+  });
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => onUnfocusedKey(event);
+    window.addEventListener('keydown', listen);
+    return () => window.removeEventListener('keydown', listen);
+  }, []);
 
   const namesakes = new Map<string, (string | null)[]>();
   for (const row of listed) namesakes.set(row.name, [...(namesakes.get(row.name) ?? []), row.path]);

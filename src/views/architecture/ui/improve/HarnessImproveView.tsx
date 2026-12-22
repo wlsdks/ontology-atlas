@@ -309,7 +309,7 @@ function ImproveBody({
 
   return (
     <HarnessPanes columns={empty ? 'single' : 'inspector'}>
-      <HarnessListPane ref={column}>
+      <HarnessListPane ref={column} scrollKey={`${repoRoot}:improve`}>
         <div className="flex flex-col gap-1">
           <Title t={t}>{title}</Title>
           {lead ? <p className={PROSE}>{lead}</p> : null}

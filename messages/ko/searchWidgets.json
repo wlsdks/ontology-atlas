@@ -214,7 +214,8 @@
       "goTo_flow": "흐름으로",
       "goTo_organization": "조직으로",
       "goTo_measures": "지표로",
-      "goTo_deliverables": "산출물로"
+      "goTo_deliverables": "산출물로",
+      "switchFolder": "다른 폴더 열기"
     },
     "keys": {
       "drag": "드래그",

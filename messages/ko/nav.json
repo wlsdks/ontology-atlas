@@ -141,5 +141,6 @@
       "display": "표시"
     }
   },
-  "notificationsAriaLabel": "작업 알림"
+  "notificationsAriaLabel": "작업 알림",
+  "notificationCloseAriaLabel": "알림 닫기"
 }

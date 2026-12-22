@@ -8,6 +8,7 @@ import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import type { ReviewSearch } from '@/shared/lib/navigation/screen-searches';
@@ -169,6 +170,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const hasTabs = vault.handle !== null || vault.example;
   const showsRecheck = hasTabs && tab === 'recheck';
   const showsUnverified = hasTabs && tab === 'unverified';
+  const mainScroll = useKeptScroll<HTMLElement>(`${identity}:review:${tab}:${mode}`, mainRef);
   /* Once opened for a folder, the Unverified tab stays mounted behind the others (`UnverifiedTab`). */
   const [unverifiedOpenedFor, setUnverifiedOpenedFor] = useState<string | null>(null);
   if (showsUnverified && unverifiedOpenedFor !== identity) setUnverifiedOpenedFor(identity);
@@ -548,7 +550,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
      with no scroll padding under it, so it shares the wait's centre. */
   const sourceMissing = (status === 'noSource' || status === 'sourceUngranted') && !seekingLatest;
   const ungrantedRoot = status === 'sourceUngranted' ? data?.sourceRoot : undefined;
-  return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className={cn('flex h-full min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)]', !sourceMissing && 'pb-8', hasTabs && TOOLBAR_BELOW)}>
+  return withUnverified(<main ref={mainScroll} id="main" data-briefing-surface className={cn('flex h-full min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)]', !sourceMissing && 'pb-8', hasTabs && TOOLBAR_BELOW)}>
     <PageHeaderBar
       frame="page"
       title={pageTitle}

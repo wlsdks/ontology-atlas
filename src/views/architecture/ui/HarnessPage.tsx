@@ -16,6 +16,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { cn } from '@/shared/lib/cn';
 
 import { HARNESS_VIEWS, harnessSearch } from '@/shared/lib/navigation/screen-searches';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
 import {
@@ -179,6 +180,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     drawn: improveRoot !== null,
     empty: readNothing(improveState),
   });
+  const scrollerRef = useKeptScroll<HTMLDivElement>(vaultRoot && `${vaultRoot}:harness:${view}`, setScroller);
   const section: HarnessSectionTab | null = view === 'improve' || view === 'conflicts' || view === 'experiments' ? null : view;
   /* One line at the top of the section tabs until the first check ends; Improve's first-check panel is its own. */
   const showFirstNotice =
@@ -310,6 +312,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       <div className="architecture-result-arrive flex min-h-0 flex-1 flex-col">
         <HarnessSectionView
           tab={tab}
+          scrollScope={vaultRoot}
           model={model}
           report={reportState.report}
           filter={filter}
@@ -444,7 +447,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           aria-labelledby={door || tabless ? undefined : `harness-tab-${view}`}
           aria-label={tabless && !door ? t(`views.${view === 'experiments' ? 'experiments' : 'conflicts'}`) : undefined}
           tabIndex={-1}
-          ref={setScroller}
+          ref={scrollerRef}
           data-testid="harness-scroll"
           /* Tab-bar reserve plus breath, the calc `globals.css` uses for the download band below `lg`. */
           /* The header row ends in a rule, not padding, so the body brings its own top inset; the

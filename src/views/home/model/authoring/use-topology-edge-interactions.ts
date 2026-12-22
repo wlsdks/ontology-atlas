@@ -1,6 +1,6 @@
 import { docsVaultAddress, type VaultManifest } from "@/entities/docs-vault";
 import type { KnowledgeProjectInsight, useRelationVocabulary } from "@/entities/knowledge-graph";
-import { topologyMeaningEditorEdgeAddress, edgeAuthoredByFromNode, meaningEditRelationForEdgeType } from "@/entities/knowledge-graph";
+import { topologyMeaningEditorEdgeAddress, edgeAuthoredByFromNode, resolveNodeDocument, meaningEditRelationForEdgeType } from "@/entities/knowledge-graph";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import type { HoverAvoidRect } from "@/widgets/ontology-map";
 import { useCallback, useMemo, useState } from "react";
@@ -41,8 +41,8 @@ export function useTopologyEdgeInteractions({ insight, selectedNode, createNodeO
     const declaredIso = selectedEdge.declaredBySlug ? docFreshnessIndex.get(selectedEdge.declaredBySlug) : undefined;
     const ago = declaredIso ? computeUpdatedAgo(declaredIso, updatedAgoNowMs) : null;
     const meaningRelation = meaningEditRelationForEdgeType(selectedEdge.relationType);
-    const authoredByFrom = edgeAuthoredByFromNode(selectedEdge.declaredBySlug, from.evidenceIds[0]);
-    const declaring = authoredByFrom ? from : edgeAuthoredByFromNode(selectedEdge.declaredBySlug, to.evidenceIds[0]) ? to : null;
+    const authoredByFrom = edgeAuthoredByFromNode(selectedEdge.declaredBySlug, resolveNodeDocument(from).ownSlug);
+    const declaring = authoredByFrom ? from : edgeAuthoredByFromNode(selectedEdge.declaredBySlug, resolveNodeDocument(to).ownSlug) ? to : null;
     const contextualEditTarget = meaningRelation && declaring ? resolveTopologyNodeEditTarget(declaring, manifest?.docs ?? []) : null;
     return {
       sentence: t(`edgeSentence.${sentenceKey}`, edgeSentenceValues(sentenceKey, fromDisplay, toDisplay)),

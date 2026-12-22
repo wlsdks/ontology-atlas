@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { settleRouteCrossfade } from "@/shared/lib/navigation/route-crossfade";
 import { useCommittedAddress } from "@/shared/lib/navigation/use-committed-address";
@@ -19,6 +20,7 @@ export function ShellFrame({
   overlay,
   footer,
   busy = false,
+  placeKey = null,
   children,
 }: {
   rail?: ReactNode;
@@ -26,8 +28,11 @@ export function ShellFrame({
   footer?: ReactNode;
   /** A map navigation is pending: the departing pane takes no input and is hidden from readers. */
   busy?: boolean;
+  /** Names the screen in the pane, so a person who comes back to it finds it where they left it. */
+  placeKey?: string | null;
   children: ReactNode;
 }) {
+  const slotScroll = useKeptScroll(placeKey);
   return (
     <>
       <RouteFocusManager />
@@ -51,6 +56,7 @@ export function ShellFrame({
           */}
           <div data-app-shell-pane-frame="" className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div
+              ref={slotScroll}
               data-testid="app-shell-body-slot"
               data-app-shell-pane=""
               inert={busy}

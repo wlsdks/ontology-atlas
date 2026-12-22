@@ -127,7 +127,7 @@ export function useTopologyInspectorState({
           via: buildTopologyReturnMarker(node.id),
         })
         : null,
-      meaningEditAddress: topologyMeaningEditorNodeAddress(node.id),
+      meaningEditAddress: agentTarget.documented ? topologyMeaningEditorNodeAddress(node.id) : null,
       handoffText,
     };
   }, [contextMenuNode, handoffSource, ontologyInsight, mapModel]);

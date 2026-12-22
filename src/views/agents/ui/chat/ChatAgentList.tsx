@@ -1,7 +1,8 @@
-import { useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { RowButton } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
@@ -26,7 +27,8 @@ export function ChatAgentList({
   onSelect: (id: string) => void;
 }) {
   const t = useTranslations('agents');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useArrivalMemory('agents:list-query', '');
+  const scroll = useKeptScroll('agents:list');
   const matches = (entry: ChatAgentEntry) => matchesShelfQuery({ ...entry.runtime, label: `${entry.label} ${entry.runtime.label}` }, query);
   const here = list.here.filter(matches);
   const available = list.available.filter(matches);
@@ -51,7 +53,7 @@ export function ChatAgentList({
           className="w-full"
         />
       </div>
-      <div className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+      <div ref={scroll} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {detecting ? (
           <p className="px-2.5 py-3 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('chat.detecting')}</p>
         ) : (

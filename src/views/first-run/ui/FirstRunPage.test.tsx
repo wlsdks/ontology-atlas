@@ -579,6 +579,25 @@ describe('FirstRunPage', () => {
       expect(mocks.vault.openRecent.mock.calls[0][0].name).toBe('atlas-old');
     });
 
+    it('opens the row that shows Enter, and steps from it with an arrow, before anything is focused', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old'), folder('notes')];
+      mocks.vault.awaitingVaultChoice = true;
+      mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
+
+      render(<FirstRunPage />);
+      const rows = await screen.findAllByTestId('recent-vault-open');
+      await screen.findByTestId('recent-vault-enter-hint');
+      fireEvent.keyDown(document.body, { key: 'Enter' });
+      expect(mocks.vault.openRecent.mock.calls.map(([record]) => record.name)).toEqual(['atlas']);
+
+      fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+      expect(rows[1]).toHaveFocus();
+      fireEvent.keyDown(rows[1]!, { key: 'ArrowDown' });
+      expect(rows[2]).toHaveFocus();
+      fireEvent.keyDown(rows[2]!, { key: 'Enter' });
+      expect(mocks.vault.openRecent).toHaveBeenCalledTimes(1);
+    });
+
     it('puts Open first with the list beside Browse, and the stage follows the row the pointer is on', async () => {
       mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
       mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
