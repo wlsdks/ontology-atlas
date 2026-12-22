@@ -57,7 +57,7 @@ fn decode_single_quoted(text: &str) -> String {
 }
 
 /// Takes off a wrapping pair of quotes and reverses its escapes. Text with no wrapping pair is
-/// literal, not escape syntax: only a stray quote at either end goes.
+/// literal, not escape syntax: only one that opens with a stray quote loses it, and the one at its end.
 #[must_use]
 pub fn unquote(text: &str) -> String {
     let trimmed = trim(text);
@@ -76,7 +76,11 @@ pub fn unquote(text: &str) -> String {
             decode_single_quoted(inner)
         };
     }
-    let without_first = text.strip_prefix(is_quote).unwrap_or(text);
+    // Bare text may end in a quoted word (`Keep "all"`), so only a value that opens with a quote
+    // mark it never closes loses any.
+    let Some(without_first) = text.strip_prefix(is_quote) else {
+        return text.to_string();
+    };
     without_first
         .strip_suffix(is_quote)
         .unwrap_or(without_first)
@@ -279,6 +283,7 @@ mod tests {
         assert_eq!(unquote(r"a\nb"), r"a\nb");
         assert_eq!(unquote(r#""abc"#), "abc");
         assert_eq!(unquote("'"), "");
+        assert_eq!(unquote(r#"Keep "all""#), r#"Keep "all""#);
     }
 
     #[test]
