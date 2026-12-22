@@ -48,7 +48,7 @@ runs each, first calls took 370 to 400 ms against 380 ms, and memory was 38 to 4
 
 The profile without optimisation. It built `site-data` in 13 s and 5 s after an edit, no faster. The
 968 map tests, which start the program many times, used 138 s and 143 s of processor time with the
-shipping build, 147 s with the new one and 152 s and 161 s without optimisation.
+shipping build, 147 s and 148 s with the new one and 152 s and 161 s without optimisation.
 
 ## What it can miss, and when to go back
 
