@@ -187,7 +187,7 @@ const READS: [(&str, Read); 12] = [
 
 /// Registered `git::` commands that no scenario here covers: they write, or send names, times,
 /// subjects and states and no text of a file.
-const NOT_READ_HERE: [&str; 32] = [
+const NOT_READ_HERE: [&str; 35] = [
     "git_briefing_clear_saved_pulls",
     "git_briefing_public_inventory",
     "git_briefing_public_repositories",
@@ -200,6 +200,10 @@ const NOT_READ_HERE: [&str; 32] = [
     "git_change_releases",
     "git_enclosing_repository",
     "git_fetch",
+    // These three answer the two settings of a commit's author and the files they stand in.
+    "git_identity",
+    "git_identity_set",
+    "git_identity_undo",
     "git_init",
     "git_init_project",
     "git_probe",

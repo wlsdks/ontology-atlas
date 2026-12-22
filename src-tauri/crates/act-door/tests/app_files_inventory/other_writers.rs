@@ -109,6 +109,18 @@ pub const NO_APP_FILE: [(&str, &str); 25] = [
         "the file the person chose in the save panel",
     ),
     (
+        "ontology_atlas::git::identity::own_config::LockedConfig::of",
+        "the lock Git itself takes to write the repository's settings, removed or put in their place",
+    ),
+    (
+        "ontology_atlas::git::identity::own_config::LockedConfig::take_place",
+        "the name and email in the repository's own Git settings, on a press",
+    ),
+    (
+        "ontology_atlas::git::identity::own_config::LockedConfig::write_whole",
+        "the text those settings had, in that lock, on Undo",
+    ),
+    (
         "ontology_atlas::git::recheck::Vault::write",
         "a note of the recheck, over the text it was read with",
     ),

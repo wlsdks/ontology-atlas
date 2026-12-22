@@ -1,0 +1,209 @@
+//! The one settings file that Atlas writes for a repository: which it is, and writing it whole.
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use super::super::runner::run_git;
+use super::settings::{Entry, Field, Settings, Source, Surroundings};
+use super::{SettingsElsewhere, Why};
+use crate::coded_error::coded;
+
+/// Where the settings of a repository stand.
+pub(super) enum Place {
+    /// In a plain file of the repository's own Git folder.
+    Own(PathBuf),
+    /// In a file that is not the listed repository's to write.
+    Elsewhere(SettingsElsewhere),
+}
+
+impl Place {
+    /// A `.git` that names a folder is trusted only where that folder names this one back: a file
+    /// received with the documents could name any repository of the person.
+    pub(super) fn of(repo_root: &Path, settings: &Settings<'_>) -> Result<Self, String> {
+        let asked = run_git(repo_root, &["rev-parse", "--git-dir", "--git-common-dir"])?;
+        let printed: Vec<&str> = asked.stdout.lines().collect();
+        let &[git_dir, common] = printed.as_slice() else {
+            return Err(coded("git-command-failed", asked.stderr));
+        };
+        let real = |path: &Path| {
+            confined_files::real_path(path).map_err(|error| coded("git-command-failed", error))
+        };
+        let git_dir = real(&repo_root.join(git_dir))?;
+        let common = real(&repo_root.join(common))?;
+        let top = real(repo_root)?;
+        let link = top.join(".git");
+        let link_type = fs::symlink_metadata(&link)
+            .map_err(|error| coded("git-command-failed", error))?
+            .file_type();
+        let answers = if link_type.is_dir() {
+            git_dir == link && common == link
+        } else if !link_type.is_file() {
+            false
+        } else if git_dir == common {
+            // A submodule: its own settings say where it is checked out, and Git put the top there.
+            settings
+                .last("core.worktree")
+                .is_some_and(|entry| [Source::Repository, Source::Worktree].contains(&entry.source))
+        } else {
+            git_dir.parent() == Some(&common.join("worktrees")) && names_back(&git_dir, &link)
+        };
+        let config = common.join("config");
+        let is_plain = fs::symlink_metadata(&config).is_ok_and(|file| file.is_file());
+        Ok(if answers && is_plain {
+            Self::Own(config)
+        } else {
+            let file = confined_files::real_path(&config).unwrap_or(config);
+            Self::Elsewhere(SettingsElsewhere {
+                file: file.to_string_lossy().into_owned(),
+                why: Why::Outside,
+            })
+        })
+    }
+
+    pub(super) fn own(&self) -> Option<&Path> {
+        match self {
+            Self::Own(config) => Some(config),
+            Self::Elsewhere(_) => None,
+        }
+    }
+}
+
+/// Whether the worktree whose settings `git_dir` holds is the one with this `.git`.
+fn names_back(git_dir: &Path, link: &Path) -> bool {
+    let Ok(named) = fs::read_to_string(git_dir.join("gitdir")) else {
+        return false;
+    };
+    let named = git_dir.join(named.trim_end_matches(['\r', '\n']));
+    confined_files::real_path(&named).is_ok_and(|named| named == link)
+}
+
+/// A repository's settings file, held as Git itself holds it: the new text is written to
+/// `config.lock`, which keeps every other Git from changing the file, and then takes its place.
+/// Dropped before that, the file is as it was.
+pub(super) struct LockedConfig<'a> {
+    repo_root: &'a Path,
+    surroundings: &'a Surroundings,
+    pub(super) config: PathBuf,
+    lock: PathBuf,
+    /// The settings as they stood.
+    pub(super) before: Vec<u8>,
+    is_placed: bool,
+}
+
+impl<'a> LockedConfig<'a> {
+    pub(super) fn of(
+        repo_root: &'a Path,
+        surroundings: &'a Surroundings,
+        config: PathBuf,
+    ) -> Result<Self, String> {
+        let lock = config.with_file_name("config.lock");
+        let created = fs::File::options().write(true).create_new(true).open(&lock);
+        let mut file = created.map_err(|error| {
+            if error.kind() == std::io::ErrorKind::AlreadyExists {
+                coded("git-settings-busy", lock.display())
+            } else {
+                not_written(&error)
+            }
+        })?;
+        // From here the lock is this value's to take away.
+        let mut locked = Self {
+            repo_root,
+            surroundings,
+            config,
+            lock,
+            before: Vec::new(),
+            is_placed: false,
+        };
+        locked.before = fs::read(&locked.config).map_err(|error| not_written(&error))?;
+        file.write_all(&locked.before)
+            .and_then(|()| fs::metadata(&locked.config))
+            .and_then(|config| file.set_permissions(config.permissions()))
+            .map_err(|error| not_written(&error))?;
+        Ok(locked)
+    }
+
+    fn git_config(&self, args: &[&str]) -> Result<(), String> {
+        let file = self.lock_for_git()?;
+        let run = [&["config", "--file", file], args].concat();
+        let output = self.surroundings.git(self.repo_root, &run)?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            let said = String::from_utf8_lossy(&output.stderr);
+            Err(coded("git-command-failed", said))
+        }
+    }
+
+    fn lock_for_git(&self) -> Result<&str, String> {
+        let spelled = self.lock.to_str();
+        spelled.ok_or_else(|| coded("git-command-failed", self.lock.display()))
+    }
+
+    /// What the new text says, with the files it includes or alone.
+    pub(super) fn entries(&self, with_includes: bool) -> Result<Vec<Entry>, String> {
+        let includes = if with_includes {
+            "--includes"
+        } else {
+            "--no-includes"
+        };
+        let options = ["--file", self.lock_for_git()?, includes, "--show-origin"];
+        let fields = self.surroundings.config(self.repo_root, &options)?;
+        let entries = fields
+            .as_chunks()
+            .0
+            .iter()
+            .map(|[origin, line]| Entry::new(self.repo_root, Source::Repository, origin, line));
+        Ok(entries.collect())
+    }
+
+    /// The values that `field` has in this file alone.
+    pub(super) fn values(&self, field: Field) -> Result<Vec<Option<Vec<u8>>>, String> {
+        let entries = self.entries(false)?.into_iter();
+        let same = entries.filter(|entry| entry.key == field.key());
+        Ok(same.map(|entry| entry.value).collect())
+    }
+
+    /// `value` alone, wherever the file had others.
+    pub(super) fn set(&mut self, field: Field, value: &str) -> Result<(), String> {
+        self.git_config(&["--replace-all", field.key(), value])
+    }
+
+    /// `values` in their order in place of what stands there now, or no such setting.
+    pub(super) fn replace(&mut self, field: Field, values: &[&str]) -> Result<(), String> {
+        let Some((first, others)) = values.split_first() else {
+            return self.git_config(&["--unset-all", field.key()]);
+        };
+        self.set(field, first)?;
+        for value in others {
+            self.git_config(&["--add", field.key(), value])?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn text(&self) -> Result<Vec<u8>, String> {
+        fs::read(&self.lock).map_err(|error| not_written(&error))
+    }
+
+    pub(super) fn write_whole(&mut self, text: &[u8]) -> Result<(), String> {
+        fs::write(&self.lock, text).map_err(|error| not_written(&error))
+    }
+
+    pub(super) fn take_place(mut self) -> Result<(), String> {
+        fs::rename(&self.lock, &self.config).map_err(|error| not_written(&error))?;
+        self.is_placed = true;
+        Ok(())
+    }
+}
+
+impl Drop for LockedConfig<'_> {
+    fn drop(&mut self) {
+        if !self.is_placed {
+            let _ = fs::remove_file(&self.lock);
+        }
+    }
+}
+
+fn not_written(error: &std::io::Error) -> String {
+    coded("git-command-failed", format!("config: {error}"))
+}
