@@ -15,6 +15,8 @@ mod hooks;
 #[cfg(unix)]
 mod locks;
 #[cfg(unix)]
+mod merge;
+#[cfg(unix)]
 mod stopped;
 
 /// What a commit that was not made must leave alone.
@@ -161,7 +163,7 @@ fn a_commit_holds_the_chosen_files_and_leaves_what_is_staged_beside_them() {
     planted.git(&["add", "staged.txt", "partly.txt"]);
     planted.write("partly.txt", "three\n");
     planted.git(&["mv", "src/before.txt", "src/after.txt"]);
-    planted.write("src/after.txt", long.clone() + "one more\n");
+    planted.write("src/after.txt", long + "one more\n");
     planted.write("src/새 문서.md", "새 글\n");
     planted.write("new.txt", "new\n");
     planted.remove("gone.txt");

@@ -47,7 +47,7 @@ impl Refusal {
             Some(line) if is_about_the_name(line) => return Self::NoIdentity,
             Some("fatal: failed to write commit object") if is_signed => RefusedBy::Signing,
             Some(_) => RefusedBy::Git,
-            None if first.starts_with("error: pathspec ") => RefusedBy::Git,
+            None if is_own_refusal(&run.stderr) => RefusedBy::Git,
             None => RefusedBy::Hook,
         };
         Self::By(by, last_lines(run))
@@ -58,6 +58,17 @@ impl Refusal {
         let locked = run.stderr.lines().find_map(locked_file);
         locked.map_or_else(|| Self::By(RefusedBy::Git, last_lines(run)), Self::Locked)
     }
+}
+
+/// What Git says without a `fatal: `, of a name it does not know and of a message with no words.
+fn is_own_refusal(said: &str) -> bool {
+    let of_git = [
+        "error: pathspec ",
+        "Aborting commit due to empty commit message",
+    ];
+    of_git
+        .iter()
+        .any(|start| said.trim_start().starts_with(start))
 }
 
 fn is_about_the_name(line: &str) -> bool {

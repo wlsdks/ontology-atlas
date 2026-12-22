@@ -20,17 +20,7 @@ impl<'a> Intended<'a> {
     pub(super) fn of(names: &[&'a str], index: &'a Index) -> Self {
         let new = names.iter().filter(|name| !index.contains_key(**name));
         let new: Vec<&str> = new.copied().collect();
-        let in_their_way = new.iter().flat_map(|name| {
-            let folders = name.match_indices('/').filter_map(|(at, _)| name.get(..at));
-            let above = folders.filter_map(|folder| index.get_key_value(folder));
-            let folder = format!("{name}/");
-            let below = index
-                .range(folder.clone()..)
-                .take_while(move |(held, _)| held.starts_with(&folder));
-            above
-                .chain(below)
-                .map(|(name, entries)| (name.as_str(), entries.as_slice()))
-        });
+        let in_their_way = new.iter().flat_map(|name| in_the_way_of(name, index));
         Self {
             in_their_way: in_their_way.collect(),
             names: new,
@@ -85,4 +75,23 @@ impl<'a> Intended<'a> {
         let names = self.names.iter().chain(theirs);
         names.map(|name| (*name).to_string()).collect()
     }
+}
+
+/// What `index` holds where `name` cannot stand beside it.
+pub(super) fn in_the_way_of<'a>(
+    name: &str,
+    index: &'a Index,
+) -> impl Iterator<Item = (&'a str, &'a [Entry])> + use<'a> {
+    let folders = name.match_indices('/').filter_map(|(at, _)| name.get(..at));
+    let above: Vec<_> = folders
+        .filter_map(|folder| index.get_key_value(folder))
+        .collect();
+    let folder = format!("{name}/");
+    let below = index
+        .range(folder.clone()..)
+        .take_while(move |(held, _)| held.starts_with(&folder));
+    above
+        .into_iter()
+        .chain(below)
+        .map(|(name, entries)| (name.as_str(), entries.as_slice()))
 }

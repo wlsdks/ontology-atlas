@@ -58,12 +58,14 @@ impl Entry {
 /// Every name of the person's index; one in conflict has an entry for each side.
 pub(super) type Index = BTreeMap<String, Vec<Entry>>;
 
+/// Lists what [`read`] reads.
+pub(super) const LIST: [&str; 4] = ["ls-files", "--stage", "-z", "--full-name"];
+
 pub(super) fn index(repo_root: &Path) -> Result<Index, String> {
-    let answer = printed(
-        repo_root,
-        &["ls-files", "--stage", "-z", "--full-name"],
-        b"",
-    )?;
+    read(&printed(repo_root, &LIST, b"")?)
+}
+
+pub(super) fn read(answer: &[u8]) -> Result<Index, String> {
     let mut index = Index::new();
     for line in answer.split(|byte| *byte == 0).filter(|it| !it.is_empty()) {
         let line = readable(line);

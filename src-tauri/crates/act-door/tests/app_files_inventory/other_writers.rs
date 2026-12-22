@@ -75,7 +75,7 @@ pub const PASSES_ON: [&str; 67] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 25] = [
+pub const NO_APP_FILE: [(&str, &str); 26] = [
     (
         "confined_files::held_folder::delete_on_close",
         "nothing: it deletes",
@@ -111,6 +111,10 @@ pub const NO_APP_FILE: [(&str, &str); 25] = [
     (
         "ontology_atlas::git::recheck::Vault::write",
         "a note of the recheck, over the text it was read with",
+    ),
+    (
+        "ontology_atlas::git::repository_commit::expected::Expected::of_the_index",
+        "a copy of Git's index beside it, removed once the commit was compared",
     ),
     (
         "ontology_atlas::git::unseen_edits::IndexCopy::of",

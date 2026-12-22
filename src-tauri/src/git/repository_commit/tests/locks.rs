@@ -24,7 +24,9 @@ fn a_lock_that_stands_keeps_the_commit_from_being_made() {
     let shown = planted.shown(&["a.txt", "new.txt"]);
     planted.write(LOCK, "");
     planted.hook("pre-commit", "touch .git/hook-ran");
-    let file = planted.work.canonicalize().unwrap().join(LOCK);
+    let file = crate::verbatim::canonicalize(&planted.work)
+        .unwrap()
+        .join(LOCK);
     for files in [shown.clone(), shown.into_iter().take(1).collect()] {
         let locked = json!({ "state": "locked", "file": file, "stillStaged": [] });
         planted.refuses(locked, || planted.press(files));

@@ -27,6 +27,7 @@ mod entries;
 mod expected;
 mod intended;
 mod made;
+pub(in crate::git) mod merge;
 mod refusal;
 mod running;
 #[cfg(test)]
@@ -36,6 +37,7 @@ use chosen::Chosen;
 use entries::Index;
 use expected::Expected;
 use intended::Intended;
+use made::Since;
 use refusal::{Refusal, RefusedBy, locked_file};
 use running::Running;
 
@@ -131,27 +133,14 @@ pub fn git_commit_chosen(
 ) -> Result<Option<GitCommitAnswer>, String> {
     crate::blocking::in_place(|| {
         let vault_dir = validate_vault_dir(&vault_path)?;
-        let subject = subject.trim();
-        if subject.is_empty() {
+        let Some(message) = Message::written(&subject, description.as_deref()) else {
             return Ok(Some(GitCommitAnswer::NoSubject));
-        }
+        };
         let Some(repo_root) = find_repo_root(&vault_dir)? else {
             return Ok(None);
         };
-        let Some(running) = Running::start(&repo_root) else {
-            return Ok(Some(GitCommitAnswer::Locked {
-                file: index_lock(&repo_root)?,
-                still_staged: Vec::new(),
-            }));
-        };
-        let description = description.as_deref().map(str::trim);
-        let press = Press {
-            repo_root: &repo_root,
-            subject,
-            description: description.filter(|text| !text.is_empty()),
-            running: &running,
-        };
-        press.commit(branch.as_deref(), &files).map(Some)
+        let commit = |press: &Press<'_>| press.commit(branch.as_deref(), &files);
+        Press::begin(&repo_root, message, commit).map(Some)
     })
 }
 
@@ -166,24 +155,89 @@ pub fn git_commit_stop(vault_path: String) -> Result<bool, String> {
     })
 }
 
-struct Press<'a> {
-    repo_root: &'a Path,
-    subject: &'a str,
-    description: Option<&'a str>,
-    running: &'a Running,
+enum Message<'a> {
+    Written {
+        subject: &'a str,
+        description: Option<&'a str>,
+    },
+    /// The one Git wrote down when the merge stopped.
+    Prepared,
 }
 
-impl Press<'_> {
+impl<'a> Message<'a> {
+    /// `None` without a subject.
+    fn written(subject: &'a str, description: Option<&'a str>) -> Option<Self> {
+        let subject = Some(subject.trim()).filter(|text| !text.is_empty())?;
+        let description = description.map(str::trim).filter(|text| !text.is_empty());
+        Some(Self::Written {
+            subject,
+            description,
+        })
+    }
+
+    fn args(&self) -> Vec<&'a str> {
+        match *self {
+            Self::Written {
+                subject,
+                description,
+            } => ["-m", subject]
+                .into_iter()
+                .chain(description.into_iter().flat_map(|text| ["-m", text]))
+                .collect(),
+            // Its comments name the files that were in conflict, and an editor would drop them.
+            Self::Prepared => vec!["--no-edit", "--cleanup=strip"],
+        }
+    }
+}
+
+struct Press<'a> {
+    repo_root: &'a Path,
+    message: Message<'a>,
+    running: Running,
+}
+
+/// What a commit under way leaves to the kind it is.
+trait Commit {
+    /// The one of `since` that this press made. `is_finished` is whether Git says that it did.
+    fn among<'s>(&self, since: &'s [Since], is_finished: bool) -> Option<&'s str>;
+    /// Takes back what was done to the index for it, and names what another Git kept there.
+    fn undo(&self) -> Vec<String>;
+    fn made(&self, commit: &str, is_stopped: bool) -> Result<GitCommitAnswer, String>;
+}
+
+impl<'a> Press<'a> {
+    /// `press`, unless another commit of Atlas runs in the repository.
+    fn begin(
+        repo_root: &'a Path,
+        message: Message<'a>,
+        press: impl FnOnce(&Self) -> Result<GitCommitAnswer, String>,
+    ) -> Result<GitCommitAnswer, String> {
+        let Some(running) = Running::start(repo_root) else {
+            return Ok(GitCommitAnswer::Locked {
+                file: index_lock(repo_root)?,
+                still_staged: Vec::new(),
+            });
+        };
+        press(&Self {
+            repo_root,
+            message,
+            running,
+        })
+    }
+
+    fn operation(&self) -> Result<Option<OperationInProgress>, String> {
+        hardened_repository(self.repo_root)
+            .operation_in_progress()
+            .map_err(|error| coded("git-command-failed", error))
+    }
+
     fn commit(
         &self,
         branch: Option<&str>,
         files: &[FileChosen],
     ) -> Result<GitCommitAnswer, String> {
         let repo_root = self.repo_root;
-        let operation = hardened_repository(repo_root)
-            .operation_in_progress()
-            .map_err(|error| coded("git-command-failed", error))?;
-        if let Some(operation) = operation.map(OperationInProgress::name) {
+        if let Some(operation) = self.operation()?.map(OperationInProgress::name) {
             return Ok(GitCommitAnswer::Operation { operation });
         }
         let listing = Listing::read(repo_root)?;
@@ -212,83 +266,126 @@ impl Press<'_> {
         if !paths.is_empty() {
             return Ok(GitCommitAnswer::Changed { paths });
         }
-        self.run(head, &chosen, &index??, &expected?)
+        let index = index??;
+        self.commit_chosen(&ChosenCommit {
+            press: self,
+            head,
+            chosen: &chosen,
+            index: &index,
+            intended: Intended::of(&chosen.on_disk(), &index),
+            expected: &expected?,
+        })
     }
 
-    fn run(
-        &self,
-        head: Option<&str>,
-        chosen: &Chosen,
-        index: &Index,
-        expected: &Expected,
-    ) -> Result<GitCommitAnswer, String> {
-        let repo_root = self.repo_root;
+    /// `git commit --only`, which keeps everything else in the index staged as it is.
+    fn commit_chosen(&self, commit: &ChosenCommit<'_>) -> Result<GitCommitAnswer, String> {
         if self.running.is_stopped() {
-            return Ok(GitCommitAnswer::Stopped {
-                still_staged: Vec::new(),
-            });
+            return Ok(stopped(Vec::new()));
         }
-        let names = chosen.given_to_git(repo_root);
-        let intended = Intended::of(&chosen.on_disk(), index);
-        let ended = match intended.add(repo_root) {
-            Ok(run) if run.success => self.git_commit(&names),
-            Ok(run) => {
-                let still_staged = intended.undo(repo_root);
-                return Ok(answer(Refusal::of_add(&run), still_staged));
+        let ended = match commit.intended.add(self.repo_root) {
+            Ok(run) if run.success => {
+                let names = commit.chosen.given_to_git(self.repo_root);
+                with_names(self.repo_root, vec!["--only"], &names)
+                    .and_then(|(args, stdin)| self.git_commit(&args, &stdin))
             }
+            Ok(run) => return Ok(answer(Refusal::of_add(&run), commit.undo())),
             Err(error) => Err(error),
         };
+        self.conclude(commit.head, ended, commit)
+    }
+
+    fn git_commit(&self, how: &[&str], stdin: &[u8]) -> Result<StoppableRun, String> {
+        // A name or an email that Git would make up from the computer's.
+        let start = ["-c", "user.useConfigOnly=true", "commit", "--quiet"];
+        let args = [&start[..], &self.message.args(), how].concat();
+        run_git_until_stopped(self.repo_root, &args, stdin, &|| self.running.is_stopped())
+    }
+
+    /// The answer of a commit on `head` that Git `ended`.
+    fn conclude(
+        &self,
+        head: Option<&str>,
+        ended: Result<StoppableRun, String>,
+        commit: &dyn Commit,
+    ) -> Result<GitCommitAnswer, String> {
         let is_stopped = self.running.is_stopped();
         // Asked whatever Git answered: a commit stopped in `post-commit` is made.
         let is_finished = matches!(&ended, Ok(StoppableRun::Finished(run)) if run.success);
-        let made = made::commit_after(repo_root, head, |commit| {
-            is_finished || self.is_ours(expected, commit)
-        });
-        if let Ok(Some(commit)) = made {
-            return made::answer(
-                repo_root, head, &commit, chosen, index, expected, is_stopped,
-            );
+        let since = made::commits_since(self.repo_root, head);
+        let made = since
+            .as_deref()
+            .map(|since| commit.among(since, is_finished));
+        if let Ok(Some(made)) = made {
+            // When that cannot be read it is an error that says the commit was made: nobody may
+            // take it for one that holds only what was chosen.
+            return commit
+                .made(made, is_stopped)
+                .map_err(|error| coded("commit-made-not-compared", error));
         }
-        let still_staged = intended.undo(repo_root);
-        made?;
+        let still_staged = commit.undo();
+        since?;
         match ended? {
-            StoppableRun::Stopped => Ok(GitCommitAnswer::Stopped { still_staged }),
+            StoppableRun::Stopped => Ok(stopped(still_staged)),
             StoppableRun::Finished(run) if run.success => {
                 Err(coded("git-command-failed", "git commit made no commit"))
             }
             StoppableRun::Finished(run) => {
-                let is_signed = is_signed(repo_root)?;
+                let is_signed = is_signed(self.repo_root)?;
                 Ok(answer(Refusal::of_commit(&run, is_signed), still_staged))
             }
         }
     }
+}
 
-    /// `git commit --only`, which keeps everything else in the index staged as it is.
-    fn git_commit(&self, names: &[&str]) -> Result<StoppableRun, String> {
-        let mut args = vec![
-            "-c",
-            // A name or an email that Git would make up from the computer's.
-            "user.useConfigOnly=true",
-            "commit",
-            "--quiet",
-            "--only",
-            "-m",
-            self.subject,
-        ];
-        args.extend(self.description.iter().flat_map(|text| ["-m", text]));
-        let (args, stdin) = with_names(self.repo_root, args, names)?;
-        run_git_until_stopped(self.repo_root, &args, &stdin, &|| self.running.is_stopped())
+struct ChosenCommit<'a> {
+    press: &'a Press<'a>,
+    head: Option<&'a str>,
+    chosen: &'a Chosen,
+    index: &'a Index,
+    intended: Intended<'a>,
+    expected: &'a Expected,
+}
+
+impl ChosenCommit<'_> {
+    /// Whether it holds what was expected, or at least says it.
+    fn is(&self, commit: &str) -> bool {
+        let repo_root = self.press.repo_root;
+        let unlike = self.expected.unlike(repo_root, commit);
+        let is_message = |subject| {
+            run_git(repo_root, &["log", "-1", "--format=%B", commit])
+                .is_ok_and(|message| message.stdout.contains(subject))
+        };
+        unlike.is_ok_and(|unlike| unlike.is_empty())
+            || matches!(self.press.message, Message::Written { subject, .. } if is_message(subject))
+    }
+}
+
+impl Commit for ChosenCommit<'_> {
+    fn among<'s>(&self, since: &'s [Since], is_finished: bool) -> Option<&'s str> {
+        let stands_on = |it: &&Since| it.parents.first().map(String::as_str) == self.head;
+        let commit = since.first().filter(stands_on).or_else(|| since.last())?;
+        (is_finished || self.is(&commit.hash)).then_some(&commit.hash)
     }
 
-    /// Whether `commit`, which stands though Git did not end well, is of this press.
-    fn is_ours(&self, expected: &Expected, commit: &str) -> bool {
-        let message = ["log", "-1", "--format=%B", commit];
-        expected
-            .unlike(self.repo_root, commit)
-            .is_ok_and(|unlike| unlike.is_empty())
-            || run_git(self.repo_root, &message)
-                .is_ok_and(|message| message.stdout.contains(self.subject))
+    fn undo(&self) -> Vec<String> {
+        self.intended.undo(self.press.repo_root)
     }
+
+    fn made(&self, commit: &str, is_stopped: bool) -> Result<GitCommitAnswer, String> {
+        made::answer(
+            self.press.repo_root,
+            self.head,
+            commit,
+            self.chosen,
+            self.index,
+            self.expected,
+            is_stopped,
+        )
+    }
+}
+
+fn stopped(still_staged: Vec<String>) -> GitCommitAnswer {
+    GitCommitAnswer::Stopped { still_staged }
 }
 
 fn answer(refusal: Refusal, still_staged: Vec<String>) -> GitCommitAnswer {

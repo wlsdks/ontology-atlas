@@ -10,11 +10,14 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::ended_by_nul;
-use super::entries::{Entry, changes, index_against};
+use super::entries::{self, Entry, Index, changes, index_against};
 use crate::coded_error::coded;
 use crate::git::classify::first_nonempty_line;
 use crate::git::repository_files::printed;
 use crate::git::runner::{checked_output, git_command, run_git};
+
+/// A split index would leave a file of its own beside this one.
+const UPDATE: [&str; 4] = ["-c", "core.splitIndex=false", "update-index", "-z"];
 
 /// The index file, taken away when dropped.
 pub(super) struct Expected {
@@ -33,7 +36,7 @@ impl Expected {
         gone: &[&str],
         stored: &[&str],
     ) -> Result<Self, String> {
-        let expected = Self::beside_the_index(repo_root)?;
+        let (expected, _) = Self::beside_the_index(repo_root)?;
         let mut entries = Vec::new();
         if let Some(head) = head {
             let tree = ["ls-tree", "-r", "-z", "--full-tree", head];
@@ -41,21 +44,40 @@ impl Expected {
             let nothing = Entry::nothing(head.len());
             entries.extend(gone.iter().flat_map(|name| nothing.line(name)));
         }
-        // A split index would leave a file of its own beside this one.
-        let update = ["-c", "core.splitIndex=false", "update-index", "-z"];
-        let info = [&update[..], &["--index-info"]].concat();
+        let info = [&UPDATE[..], &["--index-info"]].concat();
         expected.answer(repo_root, &info, &entries)?;
-        if !stored.is_empty() {
-            // Only their ids: writing 5,000 objects takes seconds, and a refused commit then leaves
-            // no text behind.
-            let these = ["--info-only", "--add", "--remove", "--replace", "--stdin"];
-            let names = ended_by_nul(stored.iter().copied());
-            expected.answer(repo_root, &[&update[..], &these].concat(), &names)?;
-        }
+        expected.take(repo_root, stored)?;
         Ok(expected)
     }
 
-    fn beside_the_index(repo_root: &Path) -> Result<Self, String> {
+    /// The person's whole index as it stands, with the files of `stored` as they are on disk. A name
+    /// that is only intended (`git add -N`) stays one, which a commit leaves out.
+    pub(super) fn of_the_index(repo_root: &Path, stored: &[&str]) -> Result<Self, String> {
+        let (expected, index) = Self::beside_the_index(repo_root)?;
+        std::fs::copy(index, &expected.path).map_err(|error| coded("git-command-failed", error))?;
+        expected.take(repo_root, stored)?;
+        Ok(expected)
+    }
+
+    /// Takes the files `stored` from the disk. Only their ids: writing 5,000 objects takes seconds,
+    /// and a refused commit then leaves no text behind.
+    fn take(&self, repo_root: &Path, stored: &[&str]) -> Result<(), String> {
+        if stored.is_empty() {
+            return Ok(());
+        }
+        let these = ["--info-only", "--add", "--remove", "--replace", "--stdin"];
+        let names = ended_by_nul(stored.iter().copied());
+        self.answer(repo_root, &[&UPDATE[..], &these].concat(), &names)?;
+        Ok(())
+    }
+
+    /// Every name it holds.
+    pub(super) fn entries(&self, repo_root: &Path) -> Result<Index, String> {
+        entries::read(&self.answer(repo_root, &entries::LIST, b"")?)
+    }
+
+    /// One that is not filled yet, and the person's index beside it.
+    fn beside_the_index(repo_root: &Path) -> Result<(Self, PathBuf), String> {
         static MADE: AtomicU32 = AtomicU32::new(0);
         let index = run_git(repo_root, &["rev-parse", "--git-path", "index"])?;
         if !index.success {
@@ -63,11 +85,13 @@ impl Expected {
         }
         let made = MADE.fetch_add(1, Ordering::Relaxed);
         let name = format!("index.atlas-commit-{}-{made}", std::process::id());
-        let for_git = PathBuf::from(index.stdout.trim()).with_file_name(name);
-        Ok(Self {
+        let index = PathBuf::from(index.stdout.trim());
+        let for_git = index.with_file_name(name);
+        let expected = Self {
             path: repo_root.join(&for_git),
             for_git,
-        })
+        };
+        Ok((expected, repo_root.join(index)))
     }
 
     /// The names under which `commit` holds something else.
