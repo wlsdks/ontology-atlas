@@ -73,6 +73,10 @@ sleeping.
   shrink its fixture, share its setup, fake its clock or count its work.
   `unit-test-load-safety.contract.test.ts` refuses elapsed wall time, real
   sleeps and new per-case limits outside the perf project.
+- A test asks Git for the repository's files (`repositoryFiles` in
+  `tests/helpers/repository-files.ts`). It never walks the root, `mcp` or
+  `src-tauri`, which also hold installed packages and build output; the same
+  contract refuses that.
 - Wait for the state the screen shows (for example `data-dock-state`), not past
   a constant. Prove an order by observing it, not by sleeping first.
 - `*.perf.test.*` runs only in the Vitest `perf` project, in CI or when a command
