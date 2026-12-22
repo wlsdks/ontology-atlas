@@ -1087,6 +1087,13 @@ fn a_build_is_offered_only_for_code_the_server_will_read() {
         "a map with a history of its own is all the server would survey"
     );
     assert_eq!(reach(&beside), ConnectedCode::OutOfReach);
+    let packaged = map_in("shop/docs/of-a-package");
+    bind_projects(&packaged, &[&map_in("shop/packages/api").to_string_lossy()]);
+    assert_eq!(
+        reach(&packaged),
+        ConnectedCode::OutOfReach,
+        "the server would survey the whole repository, not the package that is connected"
+    );
     std::fs::write(beside.join(".ontology-atlas/project-sources.json"), "{").unwrap();
     assert_eq!(reach(&beside), ConnectedCode::Unknown);
 

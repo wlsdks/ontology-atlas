@@ -10,3 +10,9 @@ it.each(Object.entries({ en, ja, ko, zh }))('a build in %s reads the map before 
   expect(read).toBeGreaterThan(-1);
   expect(read).toBeLessThan(construction.request.indexOf('add_concepts'));
 });
+
+const PROJECT = { en: /project/i, ja: /プロジェクト/, ko: /프로젝트/, zh: /项目/ };
+
+it.each(Object.entries({ en, ja, ko, zh }))('the line for code out of reach does not place it outside the project in %s, since a connected subfolder is out of reach too', (locale, { construction }) => {
+  expect(construction.outOfReach).not.toMatch(PROJECT[locale as keyof typeof PROJECT]);
+});
