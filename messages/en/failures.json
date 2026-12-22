@@ -102,6 +102,7 @@
   "push-multiple-destinations": "Nothing was sent because this remote has more than one push destination. Choose one destination in Git before trying again.",
   "push-existing-upstream": "Nothing was sent because this branch has a remote configuration that could not be verified. Check its Git remote and fetched branches before trying again.",
   "push-other-branch": "Nothing was sent: Atlas sends a branch only to the remote branch of the same name, and this one follows a branch with another name. Run git push -u origin HEAD in a terminal (with your remote's name if it is not origin) to create that remote branch; after that you can push from here.",
+  "push-into-this-folder": "Nothing was sent. This remote is a folder inside this repository, or one named without its full path, and pushing there could start a program from it. Push in a terminal, or give the remote the full path of a folder outside this repository.",
   "network-local-command-config": "Nothing was sent or received. This repository's own Git settings can start a program during this step, and Atlas does not let them. Run this step in your own terminal, or move the setting to your global Git config.",
   "remote-unreachable": "Could not reach the remote repository. Check that the address is right and that you have access to it.",
   "remote-auth": "The remote turned down the sign-in. Check the credentials this computer is using.",

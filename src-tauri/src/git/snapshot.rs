@@ -15,6 +15,7 @@ use super::repo::{
 use super::runner::{GitRun, run_git, run_network_git, validate_vault_dir};
 use crate::coded_error::coded;
 
+mod receiving_folder;
 #[cfg(test)]
 mod tests;
 
@@ -129,6 +130,10 @@ fn send_commit(repo_root: &Path, head: &str, remote: &str, target: &str) -> Resu
     }
     if urls.stdout.lines().count() != 1 {
         return Err(coded("push-multiple-destinations", ""));
+    }
+    let url = urls.stdout.trim_end_matches(['\r', '\n']);
+    if receiving_folder::came_along(repo_root, url) {
+        return Err(coded("push-into-this-folder", url));
     }
     let mirror = format!("remote.{remote}.mirror=false");
     let refspec = format!("{head}:{target}");

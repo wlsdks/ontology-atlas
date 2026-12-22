@@ -589,3 +589,143 @@ fn a_registered_remote_is_told_apart_and_the_first_send_sets_the_upstream() {
         "the remote holds the step that was sent"
     );
 }
+
+/// A hook of the receiving folder runs whatever the sending side is told, so a folder that came along
+/// with the repository is not sent to, however its address is written.
+#[cfg(unix)]
+#[test]
+fn a_push_starts_no_hook_of_a_folder_that_came_with_the_repository() {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = Scratch::new("push-into-own-folder");
+    let inside = scratch.work.join("remote.git");
+    let beside = scratch.work.with_file_name("beside.git");
+    let mark = scratch.work.join(".git").join("hook-ran");
+    for folder in [&inside, &beside] {
+        scratch.git(&[
+            "init",
+            "-q",
+            "--bare",
+            "-b",
+            "main",
+            &folder.to_string_lossy(),
+        ]);
+        let hook = folder.join("hooks").join("post-receive");
+        fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\n", mark.display())).unwrap();
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    fs::create_dir(scratch.work.join("한 글")).unwrap();
+    std::os::unix::fs::symlink(&inside, scratch.work.with_file_name("link")).unwrap();
+    scratch.git(&["remote", "add", "origin", "placeholder"]);
+    let short = "url../remote.git.insteadOf";
+    scratch.git(&["config", short, "https://example.invalid/shop"]);
+    let work = scratch.vault();
+    let addresses = [
+        "./remote.git".to_string(),
+        "remote".to_string(),
+        "../beside.git".to_string(),
+        "https://example.invalid/shop".to_string(),
+        format!("{work}/remote.git"),
+        format!("{work}/remote"),
+        format!("{work}/한 글/../remote.git"),
+        format!("{work}/../link"),
+        format!("file://{work}/remote.git"),
+        format!("file://localhost{work}/%72emote.git"),
+    ];
+    for address in &addresses {
+        scratch.git(&["config", "remote.origin.url", address]);
+        let refused = push(&scratch, true);
+        assert!(!mark.exists(), "{address}: a hook ran");
+        let refused = refused.unwrap_err();
+        assert!(refused.starts_with("push-into-this-folder: "), "{refused}");
+    }
+    // Named in full, a folder elsewhere is the person's own.
+    scratch.git(&["config", "remote.origin.url", &beside.to_string_lossy()]);
+    assert!(push(&scratch, true).unwrap().pushed);
+    assert!(mark.exists());
+}
+
+/// The main folder of the repository came along as much as the worktree that is opened.
+#[test]
+fn a_push_from_a_linked_worktree_does_not_go_into_the_repository_either() {
+    let scratch = Scratch::new("push-from-worktree");
+    let inside = scratch.work.join("remote.git");
+    let inside = inside.to_string_lossy();
+    scratch.git(&["init", "-q", "--bare", "-b", "main", &inside]);
+    scratch.git(&["remote", "add", "origin", &inside]);
+    let linked = scratch.work.with_file_name("linked");
+    scratch.git(&["worktree", "add", "-qb", "other", &linked.to_string_lossy()]);
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let vault = linked.to_string_lossy().into_owned();
+    let refused = git_push_only(vault, "other".into(), head, None, true).unwrap_err();
+    assert!(refused.starts_with("push-into-this-folder: "), "{refused}");
+}
+
+#[test]
+fn a_server_is_no_folder() {
+    let scratch = Scratch::new("push-addresses");
+    for address in [
+        "https://example.invalid/shop.git",
+        "ssh://git@example.invalid/shop.git",
+        "git@example.invalid:shop.git",
+        "git@example.invalid:/work/shop.git",
+    ] {
+        assert!(
+            !receiving_folder::came_along(&scratch.work, address),
+            "{address}"
+        );
+    }
+}
+
+/// The recorded answers the page's tests are built from. `ATLAS_WRITE_GIT_SCREEN=1` rewrites them.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_recorded_pushes_are_what_rust_answers() {
+    let mut calls = Vec::new();
+    let mut record = |state: &str, scratch: &Scratch, is_first: bool| {
+        let upstream = git_status(scratch.vault()).unwrap().upstream;
+        let args = serde_json::json!({
+            "expectedBranch": "main",
+            "expectedHead": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "expectedUpstream": upstream,
+            "setUpstream": is_first,
+        });
+        let call = match push(scratch, is_first) {
+            Ok(answer) => serde_json::json!({ "state": state, "args": args, "answer": answer }),
+            Err(error) => serde_json::json!({ "state": state, "args": args, "error": error }),
+        };
+        let base = scratch.work.parent().unwrap().to_string_lossy();
+        let call = call.to_string().replace(&*base, "/work");
+        calls.push(serde_json::from_str::<serde_json::Value>(&call).unwrap());
+    };
+    let scratch = Scratch::new("recorded-push");
+    record("no remote", &scratch, false);
+    scratch.add_origin();
+    record("the first push", &scratch, true);
+    fs::write(scratch.work.join("one.md"), "work under way").unwrap();
+    record("beside work under way", &scratch, false);
+    scratch.git(&["commit", "-qam", "on the remote"]);
+    scratch.git(&["push", "-q"]);
+    scratch.git(&["reset", "-q", "--soft", "HEAD~1"]);
+    scratch.commit("two.md", "here");
+    record("the remote has more", &scratch, false);
+    let origin = scratch.git(&["config", "remote.origin.url"]);
+    scratch.git(&["config", "remote.origin.url", "./remote.git"]);
+    record("the remote is a folder of the repository", &scratch, false);
+    scratch.git(&["config", "remote.origin.url", &origin]);
+    scratch.git(&["config", "--add", "remote.origin.pushurl", &origin]);
+    scratch.git(&["config", "--add", "remote.origin.pushurl", "/elsewhere.git"]);
+    record("two destinations", &scratch, false);
+
+    let text = serde_json::to_string_pretty(&calls).unwrap() + "\n";
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/git-screen");
+    let file = folder.join("git_push_only.json");
+    if std::env::var_os("ATLAS_WRITE_GIT_SCREEN").is_some() {
+        fs::write(&file, &text).unwrap();
+    }
+    let kept = fs::read_to_string(&file).unwrap_or_default();
+    assert!(
+        kept == text,
+        "{} is not what Rust answers: run this test with ATLAS_WRITE_GIT_SCREEN=1",
+        file.display()
+    );
+}
