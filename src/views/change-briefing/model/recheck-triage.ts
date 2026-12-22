@@ -64,6 +64,16 @@ const PLACING_ORDER: readonly RecheckReason[] = ['raised', 'changed-since-review
 
 export const rowKey = (row: Pick<RecheckRow, 'nodeId' | 'docSlug'>) => row.nodeId ?? `doc:${row.docSlug}`;
 
+/** `recheck` with the rows an Undo brought back that its last reading does not list yet. O(rows). */
+export function withReturned(recheck: Recheck, returned: readonly RecheckRow[]): Recheck {
+  const listed = new Set(recheck.groups.flatMap((group) => group.rows.map(rowKey)));
+  const missing = returned.filter((row) => !listed.has(rowKey(row)));
+  if (missing.length === 0) return recheck;
+  const stale = recheck.groups.find((group) => group.reason === 'stale');
+  const groups = recheck.groups.filter((group) => group !== stale);
+  return { ...recheck, groups: [...groups, { ...stale, reason: 'stale', rows: [...(stale?.rows ?? []), ...missing] }], total: recheck.total + missing.length };
+}
+
 type RowOrder = (a: RecheckRow, b: RecheckRow) => number;
 
 function causeCommit(commit: string, cause: RecheckCauseInfo): BriefingCommit {
@@ -78,9 +88,13 @@ export function isTidyCause(cause: RecheckCauseInfo | undefined, commit: string)
   return Boolean(type && TIDY_TYPES.has(type)) && !isMarkedBreaking(read) && !isRevert(read);
 }
 
-/** Change groups by size, then newest; past the limit, one Other group. O(g log g). */
-function nameChangeGroups(tier: TierName, groups: TriageGroup[], room: number, loose: RecheckRow[], byName: RowOrder): TriageGroup[] {
-  const sorted = [...groups].sort((a, b) => b.rows.length - a.rows.length || compareText(b.committedAt ?? '', a.committedAt ?? ''));
+/**
+ * Change groups by size, then newest; past the limit, one Other group. What was settled still counts
+ * in a group's size, so no card moves under the pointer that settles its rows. O(g log g).
+ */
+function nameChangeGroups(tier: TierName, groups: TriageGroup[], settledIn: ReadonlyMap<string, number>, room: number, loose: RecheckRow[], byName: RowOrder): TriageGroup[] {
+  const size = (group: TriageGroup) => group.rows.length + (settledIn.get(group.key) ?? 0);
+  const sorted = [...groups].sort((a, b) => size(b) - size(a) || compareText(b.committedAt ?? '', a.committedAt ?? ''));
   const named = sorted.slice(0, Math.max(0, room));
   const rest = sorted.slice(named.length);
   const otherRows = [...rest.flatMap((group) => group.rows), ...loose];
@@ -92,13 +106,15 @@ function nameChangeGroups(tier: TierName, groups: TriageGroup[], room: number, l
 /**
  * Splits the recheck list into the two tiers, each concept once under its strongest reason, leaving
  * out the nightly check's own groups and the concepts in `hidden` (settled while the walk catches
- * up). O(n log n) over rows.
+ * up). `settledIn` counts the rows settled in each group: one with none left keeps its place, empty.
+ * O(n log n) over rows.
  */
 export function triageRecheck(
   recheck: Recheck,
   causes: ReadonlyMap<string, RecheckCauseInfo>,
   locale: string,
   hidden: ReadonlySet<string> = new Set(),
+  settledIn: ReadonlyMap<string, number> = new Map(),
 ): RecheckTriage {
   const named = nameOrder(locale);
   /** What a person has checked already stands under what they have not. */
@@ -111,6 +127,17 @@ export function triageRecheck(
   const tidyChanges = new Map<string, TriageGroup>();
   const unnamed: RecheckRow[] = [];
   const changes = new Map<string, TriageChange>();
+  const groupOf = (commit: string, cause: RecheckCauseInfo): TriageGroup => {
+    const into = isTidyCause(cause, commit) ? tidyChanges : firstChanges;
+    const type = commitType(cause.subject)?.toLowerCase() ?? null;
+    const group = into.get(commit) ?? { key: commit, kind: 'change', commit, title: titleWithoutHead(cause.subject), type, committedAt: cause.committedAt, rows: [] };
+    into.set(commit, group);
+    return group;
+  };
+  for (const commit of settledIn.keys()) {
+    const cause = causes.get(commit);
+    if (cause) groupOf(commit, cause);
+  }
   for (const reason of PLACING_ORDER) {
     const rows: RecheckRow[] = [];
     for (const row of rowsByReason.get(reason) ?? []) {
@@ -121,25 +148,17 @@ export function triageRecheck(
       else if (row.pathGone) gone.push(row);
       else if (!row.commit || !causes.has(row.commit)) unnamed.push(row);
       else {
-        const cause = causes.get(row.commit)!;
-        const into = isTidyCause(cause, row.commit) ? tidyChanges : firstChanges;
-        const change = changes.get(row.commit) ?? {
-          commit: row.commit,
-          title: titleWithoutHead(cause.subject),
-          type: commitType(cause.subject)?.toLowerCase() ?? null,
-          committedAt: cause.committedAt,
-        };
-        changes.set(row.commit, change);
-        const group = into.get(row.commit) ?? { key: row.commit, kind: 'change' as const, ...change, rows: [] };
+        const group = groupOf(row.commit, causes.get(row.commit)!);
+        const { commit, title, type, committedAt } = group as TriageGroup & TriageChange;
+        changes.set(row.commit, { commit, title, type, committedAt });
         group.rows.push(row);
-        into.set(row.commit, group);
       }
     }
     if (rows.length > 0) reasonGroups.push({ key: `reason:${reason}`, kind: 'reason', reason, rows: rows.sort(byName) });
   }
   if (gone.length > 0) reasonGroups.push({ key: 'gone', kind: 'gone', rows: gone.sort(byName) });
-  const firstGroups = [...reasonGroups, ...nameChangeGroups('first', [...firstChanges.values()], NAMED_GROUP_LIMIT - reasonGroups.length, unnamed, byName)];
-  const tidyGroups = nameChangeGroups('tidy', [...tidyChanges.values()], NAMED_GROUP_LIMIT, [], byName);
+  const firstGroups = [...reasonGroups, ...nameChangeGroups('first', [...firstChanges.values()], settledIn, NAMED_GROUP_LIMIT - reasonGroups.length, unnamed, byName)];
+  const tidyGroups = nameChangeGroups('tidy', [...tidyChanges.values()], settledIn, NAMED_GROUP_LIMIT, [], byName);
   const count = (groups: TriageGroup[]) => groups.reduce((sum, group) => sum + group.rows.length, 0);
   const first = { tier: 'first' as const, count: count(firstGroups), groups: firstGroups };
   const tidy = { tier: 'tidy' as const, count: count(tidyGroups), groups: tidyGroups };

@@ -29,7 +29,7 @@ export interface TierProps {
   onSelect: (row: RecheckRow) => void;
 }
 
-/** One tier: its heading and note, then a card per group, and the cards of groups every row of which was settled here. */
+/** One tier: its heading and note, then a card per group. A group settled whole keeps its place; what was settled under one no longer listed follows. */
 export function TriageTierSection({ tier, board, selectedKey, onSelect }: TierProps) {
   const t = useTranslations('changeBriefing.recheck');
   const headingId = useId();
@@ -38,7 +38,8 @@ export function TriageTierSection({ tier, board, selectedKey, onSelect }: TierPr
   const shownKeys = new Set(tier.groups.map((group) => group.key));
   const settledOnly = Object.entries(board.presses).filter(([, press]) => press.place.tier === tier.tier && !shownKeys.has(press.place.groupKey));
   if (tier.groups.length === 0 && settledOnly.length === 0) return null;
-  const firstChange = tier.groups.find((group) => group.kind === 'change')?.key;
+  const [firstLeft] = tier.groups.filter((group) => group.rows.length > 0);
+  const firstChange = tier.groups.find((group) => group.kind === 'change' && group.rows.length > 0)?.key;
   return <section aria-labelledby={headingId} data-testid={`recheck-tier-${tier.tier}`} className="space-y-2">
     <div className="space-y-1">
       <h3 id={headingId} className="text-title font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">
@@ -48,13 +49,18 @@ export function TriageTierSection({ tier, board, selectedKey, onSelect }: TierPr
     </div>
     <div className="space-y-2">
       {tier.groups.map((group) => <GroupCard key={group.key} tier={tier.tier} group={group} board={board} selectedKey={selectedKey} onSelect={onSelect}
-        title={titleOf(group)} meta={groupMeta(group)} defaultOpen={tier.tier === 'first' && (group.kind === 'reason' || group.key === firstChange || group.key === tier.groups[0]?.key)} />)}
-      {settledOnly.map(([scope, press]) => <div key={scope} className={CARD}>
-        <DoneLine scope={scope} press={press} board={board} title={scope === press.place.groupKey ? press.place.title : press.names.join(', ')} meta={scope === press.place.groupKey ? press.place.meta : ''} />
-        <NoticeFor notice={board.notices[scope]} />
-      </div>)}
+        title={titleOf(group)} meta={groupMeta(group)} defaultOpen={tier.tier === 'first' && (group.kind === 'reason' || group.key === firstChange || group === firstLeft)} />)}
+      {settledOnly.map((settled) => <SettledCard key={settled[0]} presses={[settled]} board={board} />)}
     </div>
   </section>;
+}
+
+/** A card with no row left: what was settled in it, each with its Undo. */
+function SettledCard({ presses, board }: { presses: readonly (readonly [string, ScopedPress])[]; board: RecheckBoard }) {
+  return <div className={CARD}>
+    {presses.map(([scope, press]) => <DoneLine key={scope} scope={scope} press={press} board={board} title={scope === press.place.groupKey ? press.place.title : press.names.join(', ')} meta={scope === press.place.groupKey ? press.place.meta : ''} />)}
+    {presses.map(([scope]) => <NoticeFor key={scope} notice={board.notices[scope]} />)}
+  </div>;
 }
 
 function useGroupMeta(): (group: TriageGroup) => string {
@@ -90,6 +96,7 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
   const markable = group.rows.filter(canMarkStillTrue);
   const bulk = tier === 'tidy' && markable.length > 0 && board.canWrite;
   const presses = Object.entries(board.presses).filter(([, press]) => press.place.groupKey === group.key);
+  if (group.rows.length === 0) return <SettledCard presses={presses} board={board} />;
   const edited = new Set(Object.values(board.notices).flatMap((notice) => (notice.kind === 'edited' ? notice.keys : [])));
   const rows = showAll ? group.rows : group.rows.slice(0, ROWS_SHOWN);
   const showsCount = group.kind === 'change' || group.kind === 'gone';

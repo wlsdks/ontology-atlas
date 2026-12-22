@@ -86,7 +86,8 @@ says it leaves the list once the document is committed.
 
 When the pressed row leaves the list, the row that followed it is chosen, its group opened and the row
 kept in sight. For 0.6 seconds after the rows change no press there counts, so a second quick press
-never marks the concept that has just come into the first one's place. A group beyond the seven named
+never marks the concept that has just come into the first one's place. A group settled in part or whole
+keeps its place, with its Undo there, and an undone row is listed again at once. A group beyond the seven named
 ones stands under **Other changes**; the pane still names the change behind each of its rows. What a
 press or its Undo writes is the app's own write, so no notice calls it a change made outside.
 
