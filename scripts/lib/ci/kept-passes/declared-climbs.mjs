@@ -16,6 +16,11 @@
 const boundary = 'src-tauri/crates/confined-files';
 
 export const DECLARED_CLIMBS = {
+  'src-tauri/crates/act-door/tests/app_files_inventory.rs': {
+    why: 'holds the list of written files to the sources of every crate',
+    climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")'],
+    reads: ['src-tauri'],
+  },
   [`${boundary}/src/absorbed_file.rs`]: {
     why: 'folds names and prints a relative link; it opens nothing by them',
     climbs: ['folders.pop()', 'parts.extend(from.iter().skip(shared).map(|_| "..".to_string()))'],
