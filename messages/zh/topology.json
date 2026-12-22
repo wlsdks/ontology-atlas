@@ -447,7 +447,8 @@
     "described": "已保存“{name}”的说明",
     "deleted": "已删除“{name}”",
     "deleteConflict": "未删除：磁盘上的文件先被修改了。请检查更改后重试。",
-    "deleteFailed": "无法删除文件，请重试。"
+    "deleteFailed": "无法删除文件，请重试。",
+    "documentMade": "已为“{name}”创建文档"
   },
   "workarounds": {
     "chip": "{count, plural, other {临时补丁 # 处}}",

@@ -126,6 +126,7 @@ interface TopologyInspectorSurfacesProps {
     | "createNodeDomainOptions"
     | "renameConcept"
     | "saveConceptDescription"
+    | "conceptUnwritten"
     | "deleteReferrers"
     | "deleteConcept"
   >;
@@ -153,7 +154,7 @@ export function TopologyInspectorSurfaces({
     heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview, applyMeaningEditor,
     closeMeaningEditor, meaningEditorRelations, removeIncomingRelation, hoverEdgeCardModel, selectedEdge, clusterHoverCardModel, heldEdgePanelModel,
     edgePanelOpen, setSelectedEdge, createNode, closeCreateNode, createNodeDomainOptions,
-    renameConcept, saveConceptDescription, deleteReferrers, deleteConcept
+    renameConcept, saveConceptDescription, conceptUnwritten, deleteReferrers, deleteConcept
   } = topologyAuthoring;
   const conceptWritable = canCreateNode && nodeEditTarget !== null;
   // A description being written there asks before the sheet closes over it.
@@ -473,7 +474,8 @@ export function TopologyInspectorSurfaces({
                     : undefined
               }
               onRename={conceptWritable ? renameConcept : undefined}
-              onSaveDescription={conceptWritable && !panelDatasheetModel.definitionUnread ? saveConceptDescription : undefined}
+              onSaveDescription={(conceptWritable && !panelDatasheetModel.definitionUnread) || (canCreateNode && conceptUnwritten) ? saveConceptDescription : undefined}
+              undocumented={panelDatasheetModel.undocumented}
               deleteConcept={conceptWritable ? { referrers: deleteReferrers, onDelete: deleteConcept } : undefined}
               onAskAgent={() => askAgentAboutSelectedNode(changedEvidence)}
               suppressPrimaryAction={acpPresentationVisible}

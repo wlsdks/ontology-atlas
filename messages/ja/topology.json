@@ -447,7 +447,8 @@
     "described": "「{name}」の説明を保存しました",
     "deleted": "「{name}」を削除しました",
     "deleteConflict": "削除していません。先にディスク上でファイルが変わりました。変更を確認してからやり直してください。",
-    "deleteFailed": "ファイルを削除できませんでした。もう一度お試しください。"
+    "deleteFailed": "ファイルを削除できませんでした。もう一度お試しください。",
+    "documentMade": "「{name}」の文書を作成しました"
   },
   "workarounds": {
     "chip": "{count, plural, other {その場しのぎ#か所}}",

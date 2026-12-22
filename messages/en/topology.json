@@ -447,7 +447,8 @@
     "described": "Description of “{name}” saved",
     "deleted": "Deleted “{name}”",
     "deleteConflict": "Not deleted: the file changed on disk first. Check the change, then try again.",
-    "deleteFailed": "Could not delete the file. Try again."
+    "deleteFailed": "Could not delete the file. Try again.",
+    "documentMade": "Made the document for “{name}”"
   },
   "workarounds": {
     "chip": "{count, plural, one {# workaround} other {# workarounds}}",
