@@ -11,6 +11,8 @@ export interface KeptPanel {
   stop: (() => void) | null;
   /** The turn stands on a permission card: paused until the person answers it on its screen. */
   waiting: boolean;
+  /** The turn has stood on such a card, so it holds the folder until it ends, answered or not. */
+  waited: boolean;
   held: boolean;
 }
 
@@ -55,12 +57,12 @@ function mayRunAway(panel: KeptPanel): boolean {
 }
 
 function holdsFolder(panel: KeptPanel): boolean {
-  return panel.busy && panel.outlives && !panel.readOnly;
+  return panel.busy && (panel.outlives || panel.waited) && !panel.readOnly;
 }
 
 /**
  * Whether a panel stays once its screen is gone. A turn waiting on its card runs nothing until the
- * person answers it, which only its seated card can do, so it waits whatever `parksTurns` says.
+ * person answers it, so it waits whatever `parksTurns` says.
  */
 function keptAway(panel: KeptPanel): boolean {
   return panel.held || mayRunAway(panel) || (panel.busy && panel.waiting);
@@ -132,7 +134,7 @@ export const keptPanels = {
     const node = document.createElement('div');
     node.className = 'contents';
     node.dataset.keptAgentPanel = key;
-    publish([...rest, { key, props, node, seated: true, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, held: false }]);
+    publish([...rest, { key, props, node, seated: true, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false }]);
     return node;
   },
   update(key: string, props: AcpChatPanelProps) {
@@ -158,7 +160,14 @@ export const keptPanels = {
     if (!reporter) {
       reporter = (busy, readOnly = false, outlives = false, stop = null, waiting = false) => {
         const before = panels.find((panel) => panel.key === key);
-        patch(key, { busy, readOnly: busy && readOnly, outlives: busy && outlives, stop: busy ? stop : null, waiting: busy && waiting });
+        patch(key, {
+          busy,
+          readOnly: busy && readOnly,
+          outlives: busy && outlives,
+          stop: busy ? stop : null,
+          waiting: busy && waiting,
+          waited: busy && (waiting || before?.waited === true),
+        });
         const after = panels.find((panel) => panel.key === key);
         // Kept away only while it waited: once it runs again there, it ends as a turn left running would.
         if (before && after && !after.seated && keptAway(before) && !keptAway(after)) {

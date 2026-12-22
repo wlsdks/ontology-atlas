@@ -738,7 +738,7 @@ export function AcpChatPanelBody({
             })))}
           />
         ) : null}
-        {folderBusy ? <FolderBusyState t={t} onStop={folderBusy.stop} /> : null}
+        {folderBusy ? <FolderBusyState t={t} waiting={folderBusy.waiting} onStop={folderBusy.stop} /> : null}
         {connecting && !folderBusy ? (
           <StartingState
             t={t}
@@ -1080,7 +1080,10 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
 
 function UnkeptPanel(props: AcpChatPanelProps) {
   const folderBusy = useFolderBusy('', props.vaultRoot);
-  return <AcpChatPanelBody {...(folderBusy ? { ...props, sessionEnabled: false, folderBusy } : props)} />;
+  const [atWork, setAtWork] = useState(false);
+  // A kept turn can start to wait while this one runs: this one ends on screen, with its Stop, first.
+  const blocked = folderBusy && !atWork ? { sessionEnabled: false, folderBusy } : null;
+  return <AcpChatPanelBody {...props} {...blocked} onBusyChange={setAtWork} />;
 }
 
 export function AcpChatPanel({ keepKey, ...props }: AcpChatPanelProps & { keepKey?: string }) {
