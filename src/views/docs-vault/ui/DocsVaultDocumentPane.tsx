@@ -4,7 +4,7 @@ import type { useDocWriteActions } from '../model/use-doc-write-actions';
 import type { useVaultManifest } from '../model/use-vault-manifest';
 import type { useDocOutline } from '../model/use-doc-outline';
 import type { useDocsVaultAddress } from '../model/use-docs-vault-url';
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
 import { TextCursorInput, Trash2 } from 'lucide-react';
@@ -13,6 +13,7 @@ import { projectsOfManifest, useLocalVaultActions, useLocalVaultState } from '@/
 import { IconButton, controlClass } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { DocReadingPane, useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
 import { DocsVaultBacklinks, DocsVaultEditor, DocsVaultViewer, useWaitingDraft } from '@/widgets/docs-vault';
 import type { VaultManifest } from '@/entities/docs-vault';
@@ -104,6 +105,9 @@ export function DocsVaultDocumentPane({
   const { open: openFolder, saveDoc } = useLocalVaultActions();
   const projects = projectsOfManifest(manifest);
   const intent = useFocusIntent();
+  // A link to a section and a search match each bring the reader to their own line.
+  const landsElsewhere = useCallback(() => Boolean(highlightQuery) || window.location.hash !== '', [highlightQuery]);
+  const readingScroll = useKeptScroll(`${vaultScope}:docs:${selectedDoc.slug}`, articleScrollRef, landsElsewhere);
   /** The document without a kind whose kind form is open. */
   const [choosingKind, setChoosingKind] = useState<string | null>(null);
   const backlinkSources = manifest.backlinkSources?.[selectedDoc.slug] ?? [];
@@ -199,7 +203,7 @@ export function DocsVaultDocumentPane({
       <div className="flex min-h-0 flex-1">
         <DocReadingPane
           data-testid="docs-reading-pane"
-          scrollRef={articleScrollRef}
+          scrollRef={readingScroll}
           outline={
             !editing && showOutlineRail
               ? {

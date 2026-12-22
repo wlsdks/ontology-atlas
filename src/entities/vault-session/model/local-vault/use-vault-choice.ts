@@ -32,7 +32,7 @@ import {
   verifyRead,
 } from './vault-handle';
 import { launchFolderPreference, launchStopsAtChooser } from '@/shared/lib/preferences/launch-folder-preference';
-import { NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
+import { FULL_STARTER_SHAPE, NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
 import { emptyState, type VaultSessionCore } from './vault-state';
 import { readListedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
 import { readListedFolderPictures, waitForPageIdle } from '../listed-folder-pictures/read-listed-folder-pictures';
@@ -137,8 +137,10 @@ export function useVaultChoice({
        * Picking the project means its map (`resolveVaultHandle`), and the screen says when that is
        * another folder than the picked one. Code with no map is handed to the create confirm.
        */
-      // A creation door already chose the folder's shape, so its folder is never diverted.
-      const resolvedHandle = await resolveVaultHandle(handle, { detectCodeProject: !options.starter });
+      // A map is asked about whichever door picked the code; a wiki or an organization folder is another thing to make.
+      const wanted = options.starter?.shape ?? FULL_STARTER_SHAPE;
+      const forMap = wanted.map && !wanted.organization;
+      const resolvedHandle = await resolveVaultHandle(handle, { detectCodeProject: forMap, followHeldMap: forMap });
       if (!isCurrent()) return NOT_OPENED;
       if (resolvedHandle.codeProjectRoot !== null) {
         setPickedCodeProject(resolvedHandle.codeProjectRoot);
