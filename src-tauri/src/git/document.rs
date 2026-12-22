@@ -4,9 +4,10 @@
 )]
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::path::Path;
 use vault_document::Document;
 
-use super::changes::{classify_change, file_time, get_porcelain_status};
+use super::changes::{PorcelainRow, classify_change, file_time, get_porcelain_status};
 use super::classify::first_nonempty_line;
 use super::recheck::operation_in_progress;
 use super::repo::{require_repo_root, vault_pathspec};
@@ -268,11 +269,26 @@ pub enum RestoreOver {
     Unchanged,
 }
 
+/// Git's own table of unmerged states: `U` on either side, both added, or both deleted.
+fn is_unmerged(row: &PorcelainRow) -> bool {
+    row.index == 'U'
+        || row.worktree == 'U'
+        || matches!((row.index, row.worktree), ('A', 'A') | ('D', 'D'))
+}
+
+/// Whether an empty status means `repo_rel` has no change. It does not for an ignored document, or
+/// one marked assume-unchanged (a lowercase tag) or skip-worktree (`S`): Git never compared those.
+fn status_watches(repo_root: &Path, repo_rel: &str) -> Result<bool, String> {
+    let listed = run_git(repo_root, &["ls-files", "-v", "--", repo_rel])?;
+    Ok(listed.success && listed.stdout.starts_with('H'))
+}
+
 /// Restores one document to `source`, uncommitted. Refuses an untracked path
 /// (restoring would delete it), a missing source, a changed `uid`/`slug`/`merged_uids`,
 /// an unreadable file, since `git restore` is identity-blind, a file that is no longer
-/// what `over` says, and any document while Git is stopped in a merge, rebase, cherry-pick or
-/// revert, whose incoming side a restore would drop. Confirm-button only.
+/// what `over` says, a file whose changes Git was told not to look at, and any document while Git is
+/// stopped in a merge, rebase, cherry-pick or revert or this one is in conflict, whose incoming
+/// side a restore would drop. Confirm-button only.
 #[tauri::command(async)]
 pub fn git_restore_file(
     vault_path: String,
@@ -297,6 +313,13 @@ pub fn git_restore_file(
 
         let rows = get_porcelain_status(&repo_root, &repo_rel)?;
         let row = rows.iter().find(|r| r.path == repo_rel);
+        // A squash merge, `cherry-pick -n` or stash pop stops on a conflict without a marker file.
+        if row.is_some_and(is_unmerged) {
+            return Err(coded("restore-during-operation", "conflict"));
+        }
+        if row.is_none() && read_at.is_some() && !status_watches(&repo_root, &repo_rel)? {
+            return Err(coded("restore-hidden-change", ""));
+        }
         let previous_status = row.map(|r| classify_change(r).to_string());
         if src == "HEAD"
             && let Some(r) = row

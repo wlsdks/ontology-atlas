@@ -527,8 +527,10 @@ export function GitWorkbench(props: GitWorkbenchProps) {
                   <DiscardDock
                     t={t}
                     path={document.entry.path}
-                    status={document.entry.status}
-                    delta={deltaByPath.get(document.entry.path) ?? null}
+                    onDisk={document.entry.readAt !== null}
+                    // A document only the index dropped is still on disk: its diff counts the
+                    // committed lines, not the ones that would go.
+                    delta={document.entry.status === "deleted" ? null : (deltaByPath.get(document.entry.path) ?? null)}
                     others={Math.max(0, statusCounts.total - 1)}
                     busy={writeBusy}
                     onDiscard={(path, others) => props.onRestoreDocument(path, "HEAD", others, shownState(path))}

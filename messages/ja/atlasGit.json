@@ -138,7 +138,7 @@
   "restoreConfirmPending": "この文書には未コミットの変更（追加{added}行、削除{removed}行）があり、それも失われます。",
   "restoreConfirmPendingUncounted": "この文書には未コミットの変更があり、それも失われます。",
   "restoreConfirmLands": "結果は未コミットの変更として残ります。1行ずつ確認し、やめたくなったら破棄してください。",
-  "restoreConfirmLandsOver": "結果は未コミットの変更として残ります。今ある未コミットの変更は、破棄しても元に戻りません。",
+  "restoreConfirmLandsOver": "Atlasは結果をコミットしません。今ある未コミットの変更は、破棄しても元に戻りません。",
   "restoreConfirmOthers": "このコミットで変更されたほかの文書{count}件はそのままです。",
   "restoreButton": "戻す",
   "restoreRunning": "戻しています…",

@@ -9,7 +9,7 @@ import { DocumentConfirmStep } from "./DocumentConfirmStep";
 export function DiscardDock({
   t,
   path,
-  status,
+  onDisk,
   delta,
   others,
   busy,
@@ -17,7 +17,8 @@ export function DiscardDock({
 }: {
   t: Translator;
   path: string;
-  status: string;
+  /** False only for a document that is gone from the disk; an untracked one can still hold edits. */
+  onDisk: boolean;
   delta: { added: number; removed: number } | null;
   others: number;
   busy: boolean;
@@ -36,7 +37,7 @@ export function DiscardDock({
         onConfirm={() => onDiscard(path, others)}
       >
         <p className="text-label leading-prose text-[color:var(--color-text-secondary)]">
-          {status === "deleted"
+          {!onDisk
             ? t("discardConfirmDeleted")
             : delta && delta.added + delta.removed > 0
               ? t("discardConfirmBody", { added: delta.added, removed: delta.removed })

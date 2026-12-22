@@ -138,7 +138,7 @@
   "restoreConfirmPending": "This document has uncommitted changes ({added, plural, one {# line} other {# lines}} added, {removed} removed), and those go away too.",
   "restoreConfirmPendingUncounted": "This document has uncommitted changes, and those go away too.",
   "restoreConfirmLands": "The result stays as an uncommitted change. Read it line by line, and discard it if you change your mind.",
-  "restoreConfirmLandsOver": "The result stays as an uncommitted change. Discard goes back to the last commit; it does not bring back the uncommitted lines you have now.",
+  "restoreConfirmLandsOver": "Atlas does not commit the result. Discard goes back to the last commit; it does not bring back the uncommitted lines you have now.",
   "restoreConfirmOthers": "{count, plural, one {The other document this commit changed stays as it is.} other {The other # documents this commit changed stay as they are.}}",
   "restoreButton": "Restore",
   "restoreRunning": "Restoring…",

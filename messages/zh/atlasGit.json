@@ -138,7 +138,7 @@
   "restoreConfirmPending": "此文档有未提交的更改（新增 {added} 行，删除 {removed} 行），这些更改也会丢失。",
   "restoreConfirmPendingUncounted": "此文档有未提交的更改，这些更改也会丢失。",
   "restoreConfirmLands": "结果会保留为未提交的更改。请逐行检查，改变主意可以放弃。",
-  "restoreConfirmLandsOver": "结果会保留为未提交的更改。放弃更改只会回到上次提交，现在未提交的内容无法找回。",
+  "restoreConfirmLandsOver": "Atlas 不会提交恢复的结果。放弃更改只会回到上次提交，现在未提交的内容无法找回。",
   "restoreConfirmOthers": "此提交更改的其他 {count} 个文档保持不变。",
   "restoreButton": "恢复",
   "restoreRunning": "正在恢复…",

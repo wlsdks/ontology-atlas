@@ -79,6 +79,7 @@
   "restore-identity-check-failed": "Could not read this document on disk, so the check that it is still the same document could not run. Nothing was restored. Check the file, then try again.",
   "restore-changed-since": "Another program wrote to this document after this page read it. Look at what is in it now, then decide again.",
   "restore-during-operation": "A merge, rebase or similar Git operation is not finished, so nothing was restored: restoring now could lose what was being merged. Finish or abort it in a terminal, then try again.",
+  "restore-hidden-change": "Git is set not to look at this document (by .gitignore, for example), so what is in it now may be in no commit. Nothing was restored. Move the file somewhere else, then try again.",
   "restore-path-invalid": "This path does not point inside the folder, so nothing was touched.",
   "restore-source-invalid": "The commit reference is not valid, so nothing was restored.",
   "git-restore-failed": "Could not restore the document. It was not changed.",
