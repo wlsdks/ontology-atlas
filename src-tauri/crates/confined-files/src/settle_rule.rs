@@ -42,11 +42,19 @@ mod tests {
     #[test]
     fn a_time_before_1970_is_negative_and_rounds_down() {
         use std::time::Duration;
+        // Windows keeps a time in steps of 100 nanoseconds.
         let at = |nanoseconds: u64| Duration::from_nanos(nanoseconds);
-        assert_eq!(epoch_milliseconds(UNIX_EPOCH + at(1_999_999)), 1);
-        assert_eq!(epoch_milliseconds(UNIX_EPOCH - at(1)), -1);
+        assert_eq!(epoch_milliseconds(UNIX_EPOCH + at(1_999_900)), 1);
+        assert_eq!(epoch_milliseconds(UNIX_EPOCH - at(100)), -1);
         assert_eq!(epoch_milliseconds(UNIX_EPOCH - at(1_500_000)), -2);
         assert_eq!(epoch_milliseconds(UNIX_EPOCH - at(2_000_000)), -2);
+    }
+
+    /// Windows holds no time this late.
+    #[cfg(unix)]
+    #[test]
+    fn a_time_past_what_64_bits_hold_is_the_last_one_they_do() {
+        use std::time::Duration;
         let last = UNIX_EPOCH + Duration::from_secs(9_223_372_036_854_775);
         assert_eq!(epoch_milliseconds(last), 9_223_372_036_854_775_000);
         assert_eq!(epoch_milliseconds(last + Duration::from_secs(1)), i64::MAX);

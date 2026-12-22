@@ -231,6 +231,7 @@ pub(crate) fn open_file_facts(file: &impl AsFd) -> io::Result<EntryFacts> {
 
 #[allow(
     clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
     clippy::unnecessary_cast,
     reason = "the field widths differ by system; these are the casts `MetadataExt` makes"
 )]

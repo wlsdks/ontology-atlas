@@ -196,6 +196,7 @@ mod platform {
     #[allow(
         clippy::cast_sign_loss,
         clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
         clippy::unnecessary_cast,
         reason = "the same casts `std::os::unix::fs::MetadataExt` makes, so a stamp read this way equals one read from a handle"
     )]

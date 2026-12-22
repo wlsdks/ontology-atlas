@@ -237,7 +237,14 @@ mod tests {
         let dir_temp = tempfile::tempdir().expect("a temporary folder");
         let file = dir_temp.path().join("sparse.png");
         let sparse = std::fs::File::create(&file).unwrap();
-        for size in [super::BINARY_MAX_BYTES + 1, 1 << 40] {
+        let sizes = [super::BINARY_MAX_BYTES + 1, 1 << 40];
+        // Windows sets aside the whole size, which its disk has no room for past the first.
+        let claimed = if cfg!(windows) {
+            &sizes[..1]
+        } else {
+            &sizes[..]
+        };
+        for &size in claimed {
             sparse.set_len(size).unwrap();
             assert_eq!(
                 super::read_stamped_bytes(&file).unwrap_err(),
