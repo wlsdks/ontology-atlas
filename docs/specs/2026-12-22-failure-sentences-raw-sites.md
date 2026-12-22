@@ -321,3 +321,7 @@ folded "Code: …" each revert in one file.
   on every system; `failedError` points to Details instead of reopening the folder, which nothing in
   the code shows to help; a held schedule no longer says that a schedule commits; `startFailed` serves
   `agent-exited` only. The lead split the undo answers `gone` and `nothing` from `undoRefused`.
+- 2026-12-22: slices 1 and 2 are built. `HarnessExperimentsView.tsx` (2 sites) and the
+  `harnessExperiments` messages moved to slice 3, because another live worktree is editing that file.
+  A refused commit always keeps its own sentence, also for a known code: a catalogue sentence hid
+  where the new text was kept. The same holds wherever the screen's sentence says where work is.
