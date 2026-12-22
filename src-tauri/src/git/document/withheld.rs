@@ -134,10 +134,13 @@ impl GuardedChange {
     /// Whether Git, asked for `path`, would print a withheld file: a pathspec matches everything
     /// below its name, so a file that became a folder matches what the folder holds.
     pub(in super::super) fn would_print(&self, path: &str) -> bool {
-        self.withheld.iter().any(|name| {
-            name.strip_prefix(path)
-                .is_some_and(|below| below.is_empty() || below.starts_with('/'))
-        })
+        self.withheld.iter().any(|name| is_at_or_below(name, path))
+    }
+
+    /// Whether the change holds a file of this name or below it, as Git spells them.
+    pub(in super::super) fn reaches(&self, path: &str) -> bool {
+        let mut names = self.files.iter().flat_map(|file| &file.names);
+        names.any(|name| is_at_or_below(name, path))
     }
 
     /// Whether the change holds a file of exactly this name. Git is asked for no other: macOS has
@@ -173,6 +176,24 @@ impl GuardedChange {
         if commit.is_merge || !change.secrets_gone().is_empty() {
             let moved = moved_by_commits(repo_root, vault_spec, std::slice::from_ref(commit));
             change.withhold(moved.into_iter().next().flatten());
+        }
+        Ok(change)
+    }
+
+    /// From the commit or tree `from` to `to`, as one change. What any commit of `range` took from
+    /// a secret name counts, whatever was written since.
+    pub(in super::super) fn between(
+        repo_root: &Path,
+        from: &str,
+        to: &str,
+        range: &str,
+    ) -> Result<Self, String> {
+        let ends = [from, to];
+        let mut change = Self::read(repo_root, &["diff"], &ends)?;
+        let moved = moves_among(repo_root, ".", &[range], true);
+        change.withhold(moved.ok().and_then(|moved| all_of(moved.into_values())));
+        if !change.secrets_gone().is_empty() {
+            change.withhold(moved_in_diff(repo_root, &["diff"], &ends, &[]));
         }
         Ok(change)
     }
@@ -257,6 +278,11 @@ const LOG_OF_FILES: [&str; 5] = [
     "--diff-merges=first-parent",
     "--format=%x00%H",
 ];
+
+fn is_at_or_below(name: &str, path: &str) -> bool {
+    name.strip_prefix(path)
+        .is_some_and(|below| below.is_empty() || below.starts_with('/'))
+}
 
 /// All the names, or `None` when one of the reads could not tell.
 fn all_of(read: impl Iterator<Item = Option<BTreeSet<String>>>) -> Option<BTreeSet<String>> {
@@ -432,6 +458,19 @@ fn paths_with_folder<'a>(gone: &BTreeSet<&'a str>, vault_spec: &'a str) -> Vec<&
     gone.iter().copied().chain([vault_spec]).collect()
 }
 
+/// The names that a `diff` of `ends`, as `options` ask for it, gave a secret file's text.
+fn moved_in_diff(
+    repo_root: &Path,
+    options: &[&str],
+    ends: &[&str],
+    paths: &[&str],
+) -> Option<BTreeSet<String>> {
+    let options = [options, &RENAMES_OVER].concat();
+    let changes = read_changes(repo_root, &options, ends, paths).ok()?;
+    let files = changes.into_iter().next().unwrap_or_default().files;
+    Some(moved_names(&files, &BTreeSet::new()))
+}
+
 /// The names that Git's index or the files on disk gave the text of one of `gone`, as Git pairs
 /// them.
 fn moved_in_index(
@@ -440,12 +479,8 @@ fn moved_in_index(
     gone: &BTreeSet<&str>,
 ) -> Option<BTreeSet<String>> {
     let paths = paths_with_folder(gone, vault_spec);
-    let read = [&["diff"][..], &["diff", "--cached"]].map(|options| {
-        let options = [options, &RENAMES_OVER].concat();
-        let changes = read_changes(repo_root, &options, &["HEAD"], &paths).ok()?;
-        let files = changes.into_iter().next().unwrap_or_default().files;
-        Some(moved_names(&files, &BTreeSet::new()))
-    });
+    let read = [&["diff"][..], &["diff", "--cached"]]
+        .map(|options| moved_in_diff(repo_root, options, &["HEAD"], &paths));
     all_of(read.into_iter())
 }
 

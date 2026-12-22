@@ -12,6 +12,7 @@ use crate::git::document::git_document_diff;
 use crate::git::document::version_text::{git_text_at, git_text_before};
 use crate::git::incoming::git_incoming;
 use crate::git::passages::git_passages;
+use crate::git::recheck::{RecheckDiffRequest, git_recheck_diffs};
 use crate::git::status::git_status;
 use crate::git::test_support::Scratch;
 
@@ -47,7 +48,7 @@ fn per_path_and_commit(asked: &Asked<'_>, read: impl Fn(String, String) -> Strin
     answers
 }
 
-const READS: [(&str, Read); 9] = [
+const READS: [(&str, Read); 10] = [
     ("git_status", |asked| {
         vec![answered(git_status(asked.vault.clone()))]
     }),
@@ -108,11 +109,18 @@ const READS: [(&str, Read); 9] = [
             answered(git_text_before(asked.vault.clone(), path, commit))
         })
     }),
+    ("git_recheck_diffs", |asked| {
+        per_path_and_commit(asked, |path, commit| {
+            let request: RecheckDiffRequest =
+                serde_json::from_value(json!({ "commit": commit, "path": path })).unwrap();
+            answered(git_recheck_diffs(asked.vault.clone(), vec![request], 400))
+        })
+    }),
 ];
 
-/// Registered `git::` commands that no scenario here covers: they write, or their own tests hold
-/// what they refuse to read.
-const NOT_READ_HERE: [&str; 35] = [
+/// Registered `git::` commands that no scenario here covers: they write, or send names, times,
+/// subjects and states and, but for the two briefing patches, no text of a file.
+const NOT_READ_HERE: [&str; 34] = [
     "git_briefing_clear_saved_pulls",
     "git_briefing_public_inventory",
     "git_briefing_public_repositories",
@@ -133,7 +141,6 @@ const NOT_READ_HERE: [&str; 35] = [
     "git_push_only",
     "git_recheck_causes",
     "git_recheck_commit",
-    "git_recheck_diffs",
     "git_recheck_marks_hold",
     "git_recheck_recover",
     "git_recheck_state",
@@ -219,17 +226,15 @@ fn an_ordinary_documents_text_is_found_by_the_sweep() {
     let scratch = Scratch::new("sweep-control");
     write(&scratch, "a.md", "---\nkind: hunter2\n---\nThe key.\n");
     let first = commit_all(&scratch, "first");
+    write(&scratch, "a.md", "---\nkind: hunter2\n---\nOur key.\n");
+    let second = commit_all(&scratch, "second");
     write(&scratch, "a.md", "---\nkind: hunter2\n---\nhunter2.\n");
+    let mut sent: Vec<&str> = READS.iter().map(|(name, _)| *name).collect();
+    // The rows of the status carry names and states alone.
+    sent.retain(|name| !["git_status", "git_incoming"].contains(name));
     assert_eq!(
-        leaking(&asked(&scratch, &["a.md"], &[&first])),
-        [
-            "git_diff",
-            "git_commit_diff",
-            "git_history",
-            "git_passages",
-            "git_document_diff",
-            "git_text_at"
-        ]
+        leaking(&asked(&scratch, &["a.md"], &[&first, &second])),
+        sent
     );
 }
 
@@ -529,4 +534,46 @@ fn a_withheld_name_in_its_other_unicode_form() {
     nothing_leaves(&scratch, &paths, &[]);
     let commit = commit_all(&scratch, "second");
     nothing_leaves(&scratch, &paths, &[&first, &commit]);
+}
+
+/// Their text goes to an agent's provider: from the cited file's commit to the newest.
+#[test]
+fn a_cited_file_that_a_secret_passed_through() {
+    let scratch = Scratch::new("sweep-cited");
+    write(&scratch, "config/.env", DOTENV);
+    write(&scratch, ".env", DOTENV);
+    write(&scratch, ".env.local", DOTENV);
+    write(&scratch, "over.txt", "An older note.\n");
+    let first = commit_all(&scratch, "first");
+    fs::remove_dir_all(scratch.work.join("config")).unwrap();
+    write(&scratch, "config", "plain\n");
+    scratch.git(&["mv", ".env", "into.txt"]);
+    scratch.git(&["mv", "-f", ".env.local", "over.txt"]);
+    write(&scratch, "keys/.env", DOTENV);
+    commit_all(&scratch, "moved");
+    write(&scratch, "into.txt", "All of it is new, but for hunter2.\n");
+    commit_all(&scratch, "edited");
+    let paths = [
+        "config",
+        "config/",
+        "keys",
+        "./keys",
+        "keys/.env",
+        "into.txt",
+        "over.txt",
+    ];
+    let mut leaving = leaking(&asked(&scratch, &paths, &[]));
+    // The last commit alone is of an ordinary file, and its own diff is shown.
+    leaving.retain(|name| name.starts_with("git_recheck"));
+    assert_eq!(leaving, [""; 0]);
+    for path in paths {
+        let request = serde_json::from_value(json!({ "commit": first, "path": path })).unwrap();
+        let answer = answered(git_recheck_diffs(scratch.vault(), vec![request], 400));
+        let answer: Value = serde_json::from_str(&answer).unwrap();
+        assert_eq!(
+            (&answer[0]["refused"], &answer[0]["diff"]),
+            (&json!(true), &Value::Null),
+            "{path}"
+        );
+    }
 }

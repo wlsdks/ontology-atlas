@@ -7,11 +7,13 @@
 )]
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
+use super::document::withheld::GuardedChange;
 use super::repo::{find_repo_root, get_head_hash, vault_pathspec};
 use super::runner::{
     hardened_repository, run_git, run_git_read_lines_bounded, run_git_with_deadline,
@@ -194,7 +196,8 @@ pub struct RecheckDiff {
     commit: String,
     path: String,
     /// The code reader refuses this path (a name that holds keys, a Git or hidden folder, or a
-    /// path out of the folder); nothing of it was read.
+    /// path out of the folder), or its diff would print a file that is secret by name or holds
+    /// what one held; nothing of it is sent.
     refused: bool,
     /// `git diff -w <commit> HEAD -- <path>`, cut to `max_lines`; `None` when refused or unreadable.
     diff: Option<String>,
@@ -213,15 +216,51 @@ pub fn git_recheck_diffs(
     crate::blocking::in_place(|| {
         let vault_dir = validate_vault_dir(&vault_path)?;
         let repo_root = super::repo::require_repo_root(&vault_dir)?;
+        // One commit for the check and the read, though the branch moves between them.
+        let head = get_head_hash(&repo_root).unwrap_or_else(|| "HEAD".into());
+        let mut changes = ChangesSince::new();
         Ok(requests
             .into_iter()
             .take(DIFF_REQUEST_MAX)
-            .map(|request| cited_diff(&repo_root, request, max_lines))
+            .map(|request| cited_diff(&repo_root, &head, &mut changes, request, max_lines))
             .collect())
     })
 }
 
-fn cited_diff(repo_root: &Path, request: RecheckDiffRequest, max_lines: usize) -> RecheckDiff {
+/// What changed from each document's commit to `HEAD`, `None` when Git could not say.
+type ChangesSince = HashMap<String, Option<GuardedChange>>;
+
+/// Whether the diff of `path` stays out of the brief, which goes to the agent's provider: it would
+/// print a file that is secret by name or holds what one held, or that cannot be told.
+fn may_hold_secret(
+    repo_root: &Path,
+    head: &str,
+    changes: &mut ChangesSince,
+    cited: &RecheckDiff,
+) -> bool {
+    let change = changes.entry(cited.commit.clone()).or_insert_with(|| {
+        let range = format!("{}..{head}", cited.commit);
+        GuardedChange::between(repo_root, &cited.commit, head, &range).ok()
+    });
+    let Ok(path) = normalize_relative_path(&cited.path) else {
+        return true;
+    };
+    // Git reads `./keys/` as `keys`; its own names have forward slashes on Windows too.
+    let path = path.to_string_lossy().replace('\\', "/");
+    // Another Unicode spelling of a name the change holds is that file to Git on macOS.
+    let is_as_spelled = |change: &GuardedChange| path.is_ascii() || change.reaches(&path);
+    change
+        .as_ref()
+        .is_none_or(|change| change.would_print(&path) || !is_as_spelled(change))
+}
+
+fn cited_diff(
+    repo_root: &Path,
+    head: &str,
+    changes: &mut ChangesSince,
+    request: RecheckDiffRequest,
+    max_lines: usize,
+) -> RecheckDiff {
     let refused = path_refusal(&request.path).is_some();
     let mut answer = RecheckDiff {
         commit: request.commit,
@@ -234,6 +273,10 @@ fn cited_diff(repo_root: &Path, request: RecheckDiffRequest, max_lines: usize) -
     if refused || !is_commit_name(&answer.commit) || answer.path.starts_with('-') {
         return answer;
     }
+    if may_hold_secret(repo_root, head, changes, &answer) {
+        answer.refused = true;
+        return answer;
+    }
     let Ok(out) = run_git_read_lines_bounded(
         repo_root,
         &[
@@ -243,7 +286,7 @@ fn cited_diff(repo_root: &Path, request: RecheckDiffRequest, max_lines: usize) -
             "-w",
             "--no-color",
             &answer.commit,
-            "HEAD",
+            head,
             "--",
             &answer.path,
         ],
