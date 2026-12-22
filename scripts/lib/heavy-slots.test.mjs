@@ -190,24 +190,39 @@ describe('running a heavy command', () => {
   it('with N slots, the N+1st of N+1 runs started together waits and says for how long', needsLockf, async () => {
     const directory = scratch();
     const slots = 2;
+    // The holders keep their slots until a run says it waits, then for the second a wait worth saying takes.
+    const go = path.join(directory, 'go');
+    const hold = `until [ -e '${go}' ]; do sleep 0.1; done; sleep 1`;
     try {
       const runs = Array.from({ length: slots + 1 }, () => new Promise((resolve) => {
-        const child = spawn(process.execPath, [SELF, 'run', '--name', 'probe', '--', 'sleep 1'], {
+        const child = spawn(process.execPath, [SELF, 'run', '--name', 'probe', '--', hold], {
           env: leasing(directory, { ATLAS_HEAVY_SLOTS: String(slots) }), stdio: ['ignore', 'pipe', 'inherit'],
         });
         let text = '';
-        child.stdout.on('data', (chunk) => { text += chunk; });
+        child.stdout.on('data', (chunk) => {
+          text += chunk;
+          if (text.includes('waits for one')) writeFileSync(go, '');
+        });
         child.on('exit', (code) => resolve({ code, text }));
       }));
       const results = await Promise.all(runs);
       assert.deepEqual(results.map((result) => result.code), Array(slots + 1).fill(0));
       const waited = results.filter((result) => /waited \d+\.\ds for a heavy slot; probe runs in slot \d of 2/.test(result.text));
       assert.equal(waited.length, 1, results.map((result) => result.text).join('\n---\n'));
-      assert.match(waited[0].text, /all 2 heavy slots are taken \(probe in [^;]+; probe in [^)]+\); probe waits for one/);
+      assert.match(waited[0].text, /all 2 heavy slots are taken.*; probe waits for one/);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
   });
+
+  it('names every holder that has said who it is to the run that waits', needsLockf, () => inScratch(async ({ directory, take }) => {
+    const build = await take({ count: 2, holder: holder('build') });
+    await take({ count: 2, holder: holder('playwright') });
+    let text = '';
+    const out = { write(line) { text += line; build.release(); } };
+    assert.equal(await runHeavy({ command: 'true', name: 'probe', env: leasing(directory, { ATLAS_HEAVY_SLOTS: '2' }), out }), 0);
+    assert.match(text, /all 2 heavy slots are taken \(build in wt; playwright in wt\); probe waits for one/);
+  }));
 });
 
 describe('the checks runner', () => {
