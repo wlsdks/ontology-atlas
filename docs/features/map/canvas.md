@@ -278,6 +278,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   lands within 2% of its place by 606 ms, a concept drawn at the same place in
   both views stays still, and a second pick turns them around without losing
   speed.
+  Two maps never stand at once (2026-12-22): the outgoing picture, its names
+  and lines are gone by about a third of the way, only the travelling concepts
+  are drawn until they land, and then the arriving view appears.
   A concept one view does not draw leaves into, or
   rises out of, its nearest drawn ancestor, and the arriving view takes over
   without replaying its own entrance. A press, a wheel, a key, a resize, a display
