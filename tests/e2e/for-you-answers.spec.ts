@@ -18,6 +18,8 @@ class Documents {
   readonly texts = new Map<string, string>();
   readonly atStart: ReadonlyMap<string, string>;
   unreadable = false;
+  /** Other files each write is recorded with, as a call that changes several leaves them. */
+  also: readonly string[] = [];
   private readonly groups: { id: string; turn: number; undone: boolean; undoUnfinished: boolean; files: { path: string; change: 'modified'; heldBack: null }[] }[] = [];
   private readonly before = new Map<string, { slug: string; text: string }>();
   private turn = 0;
@@ -35,7 +37,7 @@ class Documents {
     const id = `group-${this.groups.length + 1}`;
     this.before.set(id, { slug, text });
     this.texts.set(slug, next);
-    this.groups.push({ id, turn: this.turn, undone: false, undoUnfinished: false, files: [{ path: `${slug}.md`, change: 'modified', heldBack: null }] });
+    this.groups.push({ id, turn: this.turn, undone: false, undoUnfinished: false, files: [`${slug}.md`, ...this.also].map((path) => ({ path, change: 'modified', heldBack: null })) });
     return next;
   }
 
@@ -295,6 +297,49 @@ test.describe('a question answered where it is read', () => {
     await expect(page.locator('[data-testid="for-you-row"][data-row-kind="ask"]')).toHaveCount(1);
   });
 
+  test('keeps the question under the cursor, and answers nothing, when a request arrives above it', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
+    await page.goto('/en/topology/?guides=off');
+    await page.getByTestId('topology-vault-agent-toggle').click();
+    const chat = page.getByTestId('acp-chat-panel');
+    await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+    await chat.getByRole('textbox').fill('Run the tests.');
+    await page.getByTestId('acp-chat-send').click();
+    await expect.poll(() => prompts(opened.harness, page)).toBe(1);
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+
+    // The first row is shown and typed into without ever being picked.
+    await field(page).click();
+    await page.keyboard.type('No separate');
+    await opened.harness.read(page);
+    await opened.harness.wait(page);
+    const request = page.locator('[data-testid="for-you-row"][data-row-kind="ask"]');
+    await expect(request).toHaveCount(1);
+    await page.keyboard.type(' judge.');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('One reader is enough.');
+    await expect(field(page)).toBeFocused();
+    await expect(field(page)).toHaveValue('No separate judge.\nOne reader is enough.');
+    await expect(rowOf(page, LONG)).toHaveAttribute('aria-current', 'true');
+    await expect(request).toHaveCount(1);
+    expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'response')).toEqual([]);
+  });
+
+  test('keeps the words of an answer it could not find while the document is checked', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG]);
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG, dropQuestion(LONG));
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'lost');
+    await stageOf(page).getByTestId('for-you-open-document').click();
+    await expect(page.getByTestId('for-you')).toHaveCount(0);
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'lost');
+    await expect(stageOf(page).getByTestId('for-you-own')).toHaveText(LONG.typed);
+    // Put back, the question takes the words again.
+    await stageOf(page).getByTestId('for-you-undo').click();
+    await expect(field(page)).toHaveValue(LONG.typed);
+  });
+
   test('waits here for a person who left while it was being written', async ({ page }) => {
     const opened = await openNeedsYou(page, [LONG]);
     await send(page, opened, LONG);
@@ -373,6 +418,7 @@ test.describe('an answer, captured', () => {
   test.use({ colorScheme: 'dark' });
   const CAPTURES = [
     { name: 'written-covers', trial: INTO_THE_COVERS_LIST, change: INTO_THE_COVERS_LIST.write, stage: 'written' },
+    { name: 'written-also', trial: INTO_THE_COVERS_LIST, change: INTO_THE_COVERS_LIST.write, stage: 'written', also: ['capabilities/vault-conversation-agent.md', 'domains/customer-work.md', 'project.md'] },
     { name: 'written-paragraph', trial: A_SECOND_PARAGRAPH, change: A_SECOND_PARAGRAPH.write, stage: 'written' },
     { name: 'keptOpen', trial: UNDER_ITS_QUESTION, change: UNDER_ITS_QUESTION.write, stage: 'keptOpen' },
     { name: 'partly', trial: INTO_THE_COVERS_LIST, change: joinQuestion(INTO_THE_COVERS_LIST), stage: 'partly' },
@@ -385,10 +431,11 @@ test.describe('an answer, captured', () => {
     { locale: 'ko', width: 1728, height: 1084 },
     { locale: 'en', width: 1440, height: 900 },
   ] as const) {
-    for (const { name, trial, change, stage } of CAPTURES) {
+    for (const { name, trial, change, stage, ...more } of CAPTURES) {
       test(`${name} in ${locale} at ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         const opened = await openNeedsYou(page, [trial], {}, locale);
+        if ('also' in more) opened.documents.also = more.also;
         await send(page, opened, trial);
         await finish(page, opened, trial, change);
         await expect(turnLine(page)).toHaveAttribute('data-answer-stage', stage);

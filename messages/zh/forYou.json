@@ -78,6 +78,8 @@
     "unread": "{agent} 已完成，但无法读取文档。请检查文档。",
     "noUndo": "这一次无法撤销。每次更改文档前都会先询问。",
     "undoDoes": "撤销后，问题会重新打开。",
+    "undoAlso": "撤销时，除本文档外还会恢复 {count, plural, =1 {{first}} =2 {{first} 和 {second}} other {{first}、{second} 等另外 {more, number} 个文件}}。",
+    "undoPartly": "只撤销了一部分。",
     "undoFailed": "撤销没有完成。请检查文档。",
     "undone": "已撤销。问题重新打开了。",
     "next": "下一项",

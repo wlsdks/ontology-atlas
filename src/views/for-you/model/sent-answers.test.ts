@@ -10,16 +10,17 @@ import { shownRunOwner } from './use-shown-work';
 
 const turn = (next: Partial<AnswerTurn>): AnswerTurn => ({
   key: 'k', rootPath: '/v', slug: 'q', statement: 'Shared?', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 10, endedAt: 20,
-  waitKey: null, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', ...next,
+  waitKey: null, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...next,
 });
 const row: ForYouQuestionRow = { kind: 'question', slug: 'q', line: 4, statement: 'Shared?', name: null, domain: null, document: null };
 
 describe('the draft after a turn moved on', () => {
   const reading = turn({ phase: 'reading', outcome: null });
 
-  it('leaves the field only when the document took the answer, and never takes newer words', () => {
-    for (const outcome of ['written', 'keptOpen', 'lost'] as const) expect(draftAfter(reading, turn({ outcome }), 'Yes.')).toBe('');
-    for (const outcome of ['notWritten', 'unchanged', 'partly', null] as const) expect(draftAfter(reading, turn({ outcome }), 'Yes.')).toBeNull();
+  it('leaves the field only when the document holds the answer, and never takes newer words', () => {
+    for (const outcome of ['written', 'keptOpen'] as const) expect(draftAfter(reading, turn({ outcome }), 'Yes.')).toBe('');
+    // A lost answer stands nowhere else: the draft is the person's only copy.
+    for (const outcome of ['lost', 'notWritten', 'unchanged', 'partly', null] as const) expect(draftAfter(reading, turn({ outcome }), 'Yes.')).toBeNull();
     expect(draftAfter(reading, turn({}), 'Yes. And more.')).toBeNull();
     expect(draftAfter(turn({ phase: 'connecting' }), turn({ phase: 'writing' }), 'Yes.')).toBeNull();
   });

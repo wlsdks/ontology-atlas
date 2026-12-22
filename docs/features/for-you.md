@@ -72,9 +72,12 @@ Needs input), and the waiting count stays on its tile.
   its document still asks stays under Questions to answer and counts; when every question left has its
   answer the group reads Answered, and Questions to check when one went without an answer Atlas could
   find.
-- Undo takes back that answer's writes alone and puts the words back in the field. A refused undo says
-  why and offers the document. A result the person has seen leaves the queue when they leave the page;
-  one that came while they were away waits here.
+- Undo takes back that answer's writes alone and puts the words back in the field. When the turn wrote
+  other files too, a line beside Undo names them before it is pressed. An undo that stops short says
+  beside the button why, which file held it back and whether part went back; pressing again goes on.
+- A result the person has seen leaves the queue when they leave the page; one that came while they were
+  away waits here, and so does one that sent them to check the document. Words Atlas could not find in
+  the document stay as the question's draft.
 - A memory proposal shows its note with the file it would go into, then its evidence at once: the
   whole finding, up to five sessions and what the note adds to every session start.
 - A stopped Atlas agent shows the whole command and the folder it runs in, or the file it asked
@@ -84,8 +87,8 @@ Needs input), and the waiting count stays on its tile.
   does, and Allow says that a command that ran cannot be undone. One press sends that request's own
   `allow_once` or `reject_once` (`chatWaits.respond`), never `allow_always`: the row leaves, a toast
   says what was answered with no Undo, and focus stands on the next row. Enter on the row only
-  focuses Deny, and Esc goes back to the row. For 400 ms after an answer, or after a row leaves by
-  itself, and until a held Enter comes up, no press answers. An answer that did not go keeps the row
+  focuses Deny, and Esc goes back to the row. For 400 ms after an answer, or after an item the
+  person did not go to comes up, and until a held Enter comes up, no press answers. An answer that did not go keeps the row
   and both buttons and says so.
 - A command Rust did not read whole (`readCommandLine(command).whole`), a write, or a change to
   review has one button, Open the conversation, where its card answers it.
@@ -112,7 +115,8 @@ Needs input), and the waiting count stays on its tile.
   Improve shows the same state. N does nothing on other rows, in a text
   field, under a dialog or while an input method is composing; Enter neither.
 - Come back after deciding: the row is gone and the selection stands on the
-  row after it. A row that arrives or leaves while the page is open opens or
+  row after it. The open item stays open from the moment it is shown: a row that arrives above it
+  never takes its place, the cursor or a key. A row that arrives or leaves while the page is open opens or
   closes once in height and opacity; nothing pulses.
 - When nothing waits the page says so in one sentence and shows what is
   known in three more, each with its figure set stronger: the Claude Code

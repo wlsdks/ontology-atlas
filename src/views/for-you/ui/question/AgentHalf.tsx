@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useWorkRunElapsed } from '@/features/work-run';
@@ -97,13 +97,25 @@ function Passage({ passage, row, code }: { passage: AnswerPassage; row: ForYouQu
 
 const HELD_BACK = { edited: 'refused', laterWrite: 'refusedLaterWrite', letterCase: 'refusedLetterCase' } as const;
 
-function UndoSays({ row, turn }: { row: ForYouQuestionRow; turn: AnswerTurn }) {
+/** Beside Undo: what stopped it, or the files it puts back besides the question's own document. */
+function UndoSays({ id, row, turn }: { id: string; row: ForYouQuestionRow; turn: AnswerTurn }) {
   const t = useTranslations('forYou');
   const tUndo = useTranslations('agentUndo');
-  if (typeof turn.undo === 'string') return null;
+  const line = 'basis-full break-keep text-body leading-body [overflow-wrap:anywhere]';
+  if (typeof turn.undo === 'object') {
+    const { undo } = turn;
+    return (
+      <p id={id} role="alert" data-testid="for-you-undo-refused" className={cn(line, 'text-[color:var(--color-status-warning)]')}>
+        {undo.some ? `${t('turn.undoPartly')} ` : null}
+        {'refused' in undo && undo.file !== null ? tUndo(HELD_BACK[undo.refused], { paths: undo.file }) : t('turn.undoFailed')}
+      </p>
+    );
+  }
+  const [first, second = '', ...more] = turn.undoFiles.filter((file) => file !== `${row.slug}.md`);
+  if (first === undefined) return null;
   return (
-    <p role="alert" data-testid="for-you-undo-refused" className="break-keep text-body leading-body text-[color:var(--color-status-warning)] [overflow-wrap:anywhere]">
-      {'refused' in turn.undo ? tUndo(HELD_BACK[turn.undo.refused], { paths: `${row.slug}.md` }) : t('turn.undoFailed')}
+    <p id={id} data-testid="for-you-undo-also" className={cn(line, TERTIARY)}>
+      {t('turn.undoAlso', { count: more.length + (second ? 2 : 1), first, second, more: more.length })}
     </p>
   );
 }
@@ -150,12 +162,7 @@ export function AgentBody({ row, stage, turn, answer }: { row: ForYouQuestionRow
     ),
   };
   const kind = stage === 'writing' || stage === 'asking' ? 'running' : stage === 'written' || stage === 'keptOpen' ? stage : stage === 'notWritten' || stage === 'unchanged' || stage === 'undone' ? 'again' : 'ended';
-  return (
-    <div className="grid content-start gap-2.5">
-      {lines[kind]}
-      <UndoSays row={row} turn={turn} />
-    </div>
-  );
+  return <div className="grid content-start gap-2.5">{lines[kind]}</div>;
 }
 
 function OwnWords({ typed }: { typed: string }) {
@@ -179,26 +186,29 @@ export interface AgentActions {
 }
 
 /** What can be done to the agent's part: stop it, answer it, take it back, or look at what it did. */
-export function AgentActs({ stage, turn, className, ...on }: AgentActions & { stage: AnswerStage; turn: AnswerTurn | null; className?: string }) {
+export function AgentActs({ row, stage, turn, className, ...on }: AgentActions & { row: ForYouQuestionRow; stage: AnswerStage; turn: AnswerTurn | null; className?: string }) {
   const t = useTranslations('forYou');
   const tUndo = useTranslations('agentUndo');
+  const undoSays = useId();
   if (turn === null) return null;
-  const quiet = (testId: string, label: string, onClick: () => void, extra: { disabled?: boolean; title?: string } = {}) => (
+  const quiet = (testId: string, label: string, onClick: () => void, extra: { disabled?: boolean; title?: string; 'aria-describedby'?: string } = {}) => (
     <Button variant="outline" size="sm" data-testid={testId} className={QUIET_BUTTON} onClick={onClick} {...extra}>{label}</Button>
   );
   const link = (testId: string, label: string, onClick: () => void) => (
     <button type="button" data-testid={testId} className={ACT_LINK} onClick={onClick}>{label}</button>
   );
   const settled = turn.phase === 'settled';
-  const canUndo = settled && turn.undo !== 'none' && !(typeof turn.undo === 'object' && 'refused' in turn.undo);
+  // After a stop short the same press goes on with what is left.
+  const canUndo = settled && turn.undo !== 'none';
   return (
     <div data-testid="for-you-agent-acts" className={cn('flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2', className)}>
       {stage === 'connecting' ? quiet('for-you-cancel', t('turn.cancel'), on.onCancel) : null}
       {stage === 'asking' && on.onSeeRequest ? quiet('for-you-see-request', t('turn.seeRequest'), on.onSeeRequest) : null}
       {stage === 'writing' ? quiet('for-you-stop', t('turn.stop'), on.onStop, { disabled: turn.phase !== 'writing' }) : null}
-      {canUndo ? quiet('for-you-undo', tUndo(turn.undo === 'running' ? 'undoing' : 'undo'), on.onUndo, { disabled: turn.undo === 'running', title: t('turn.undoDoes') }) : null}
+      {canUndo ? quiet('for-you-undo', tUndo(turn.undo === 'running' ? 'undoing' : 'undo'), on.onUndo, { disabled: turn.undo === 'running', title: t('turn.undoDoes'), 'aria-describedby': undoSays }) : null}
       {settled && turn.outcome !== 'unchanged' && turn.outcome !== 'notWritten' ? link('for-you-open-document', t('action.document'), on.onOpenDocument) : null}
       {stage !== 'connecting' ? link('for-you-see-conversation', t('turn.conversation'), on.onOpenConversation) : null}
+      {canUndo ? <UndoSays id={undoSays} row={row} turn={turn} /> : null}
     </div>
   );
 }

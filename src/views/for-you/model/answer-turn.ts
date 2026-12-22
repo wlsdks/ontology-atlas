@@ -1,6 +1,6 @@
 import type { AnswerOutcome, AnswerPassage } from '@/features/question-answer';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
-import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn, FolderAgents } from '@/widgets/acp-chat-panel';
 
 /**
  * What the question's item shows: `planned` before anything is sent; `connecting`, `writing` and
@@ -18,6 +18,14 @@ export function answerStageOf(turn: AnswerTurn | null): AnswerStage {
 /** The turn still runs: its answer cannot be edited or sent again, and its question is out of the counts. */
 export function isUnderWay(turn: AnswerTurn | null): boolean {
   return turn !== null && turn.phase !== 'settled' && turn.phase !== 'undone';
+}
+
+/**
+ * What the folder's agents do, for the next answer: a finished turn's document is still being read
+ * back after its agent stopped, and until then no other answer goes.
+ */
+export function folderForAnswers(agents: FolderAgents, turns: ReadonlyMap<string, AnswerTurn>): FolderAgents {
+  return agents === 'free' && [...turns.values()].some(isUnderWay) ? 'working' : agents;
 }
 
 /** The person's words and what the document holds stand as one pair: there is nothing to type here any more. */

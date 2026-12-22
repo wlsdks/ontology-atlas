@@ -12,7 +12,7 @@ const document = (definition: string, readingChars = 20): RowDocument => ({ slug
 const question = (statement: string, line = 4): ForYouQuestionRow => ({ kind: 'question', slug: 'q', line, statement, name: 'Cache', domain: null, document: document('What it is.') });
 const turn = (next: Partial<AnswerTurn>): AnswerTurn => ({
   key: 'k', rootPath: '/v', slug: 'q', statement: 'Shared?', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 0, endedAt: 1,
-  waitKey: null, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', ...next,
+  waitKey: null, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...next,
 });
 
 describe('answered questions', () => {

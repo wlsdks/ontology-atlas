@@ -8,9 +8,9 @@ import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { headingAnchorSlug } from '@/shared/lib/vault-document/heading-anchor';
 import { answerTurnKey, answerTurns, useFolderAgents, useUnverifiedConversation, type AnswerTurn } from '@/widgets/acp-chat-panel';
 
-import type { ForYouAnswers } from '../ui/question/QuestionStage';
+import type { ForYouAnswers, SendRefusal } from '../ui/question/QuestionStage';
 import { followDraft } from './answer-draft-return';
-import { answerSectionOf, isUnderWay } from './answer-turn';
+import { answerSectionOf, folderForAnswers, isUnderWay, questionStandingOf } from './answer-turn';
 import { asksQuestion, type ForYouQuestionRow } from './for-you-row';
 import { forYouRowAddress } from './for-you-row-address';
 import { forgetAnswer, keepSentRow } from './sent-answers';
@@ -29,9 +29,12 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
 }): ForYouAnswers {
   const locale = useLocale();
   const conversation = useUnverifiedConversation(rootPath);
-  const folder = useFolderAgents(rootPath);
+  const folder = folderForAnswers(useFolderAgents(rootPath), turns);
   const [drafts, changeDrafts] = useAnswerDrafts();
-  const [unread, setUnread] = useState<string | null>(null);
+  /** Why the last press sent nothing, by its question. */
+  const [refused, setRefused] = useState<{ key: string; why: SendRefusal } | null>(null);
+  // The folder now says it itself, and will say when it is over.
+  if (refused && folder === refused.why) setRefused(null);
 
   // A result the person had open is seen: leaving the page lets it go. One that came meanwhile waits here.
   const seen = useRef(new Map<string, AnswerTurn>());
@@ -52,14 +55,13 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
   const keyOf = (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => answerTurnKey(rootPath ?? '', row.slug, row.statement);
   const send = async (row: ForYouQuestionRow) => {
     const key = keyOf(row);
-    setUnread(null);
+    setRefused(null);
     const result = await answerTurns.send({ conversation, slug: row.slug, statement: row.statement, typed: drafts[key] ?? '', locale, from: 'forYou' });
-    if (result === 'sent') {
+    if (result === 'gone') onGone();
+    else if (result === 'sent') {
       keepSentRow(key, row);
       followDraft(key, changeDrafts);
-    }
-    if (result === 'unread') setUnread(key);
-    if (result === 'gone') onGone();
+    } else setRefused({ key, why: result });
   };
   return {
     agent: conversation.route === 'agent' ? conversation.runtime?.label ?? null : null,
@@ -67,9 +69,9 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
     folder,
     turnOf: (row) => turns.get(keyOf(row)) ?? null,
     draftOf: (row) => drafts[keyOf(row)] ?? '',
-    unreadOf: (row) => unread === keyOf(row),
+    refusedOf: (row) => (refused?.key === keyOf(row) ? refused.why : null),
     onDraft: (row, text) => {
-      setUnread(null);
+      setRefused(null);
       changeDrafts((held) => ({ ...held, [keyOf(row)]: text }));
     },
     onSend: (row) => void send(row),
@@ -77,7 +79,10 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
     onStop: (turn) => answerTurns.stop(turn.key),
     onUndo: (turn) => void answerTurns.undo(turn.key),
     onOpenDocument: (row) => {
-      const section = answerSectionOf(row.document, turns.get(keyOf(row))?.passage ?? null);
+      const turn = turns.get(keyOf(row)) ?? null;
+      // The page sends them to look, so the result and their words wait for them to come back.
+      if (turn && questionStandingOf(row, turn) === 'check') seen.current.delete(turn.key);
+      const section = answerSectionOf(row.document, turn?.passage ?? null);
       open(docsVaultAddress({ slug: row.slug, hash: section && headingAnchorSlug(section) }));
     },
     // A question gone from its document has no line for Unverified to stand on.

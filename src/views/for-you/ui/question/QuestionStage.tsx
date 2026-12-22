@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { ANSWER_SEND_KEY, AnswerField } from '@/features/question-answer';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
-import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerSendResult, AnswerTurn } from '@/widgets/acp-chat-panel';
 
 import { addedWords, answerStageOf, isPaired, isQuestionGone, isUnderWay, questionStandingOf } from '../../model/answer-turn';
 import { conceptNameOf, opensAsSheet, type ForYouQuestionRow } from '../../model/for-you-row';
@@ -13,6 +13,9 @@ import { conceptLineOf } from '../ForYouQueue';
 import { KEYED, KeyMark, PaneScroll, PRIMARY, QUIET_BUTTON, SECONDARY, STAGE_CENTRE, StageCard, TERTIARY } from '../stage-parts';
 import { AgentActs, AgentBody, AgentCaption, HalfCaption, type AgentActions } from './AgentHalf';
 import { DocumentHead } from './DocumentHead';
+
+/** Why a press sent nothing while the question still stands. */
+export type SendRefusal = Exclude<AnswerSendResult, 'sent' | 'gone'>;
 
 /** Everything the page needs to answer a question from its own item. */
 export interface ForYouAnswers {
@@ -24,8 +27,8 @@ export interface ForYouAnswers {
   folder: 'free' | 'working' | 'stopped';
   turnOf: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => AnswerTurn | null;
   draftOf: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => string;
-  /** The last press sent nothing, since the question's document could not be read first. */
-  unreadOf?: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => boolean;
+  /** Why the last press sent nothing; `null` when it went, or nothing was pressed since. */
+  refusedOf?: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => SendRefusal | null;
   onDraft: (row: ForYouQuestionRow, text: string) => void;
   onSend: (row: ForYouQuestionRow) => void;
   onCancel: (turn: AnswerTurn) => void;
@@ -56,7 +59,7 @@ function useSwapped(key: string): string | undefined {
   return held.swapped ? 'motion-swap-in' : undefined;
 }
 
-const ACTS = 'flex min-h-8 items-center gap-4 text-body leading-body';
+const ACTS = 'flex min-h-8 items-center self-start gap-4 text-body leading-body';
 const RULE = 'border-t border-[color:var(--color-border-strong)] pt-3';
 /** Halves share three rows: captions, bodies, actions, each level with the other's. */
 const HALF = 'row-span-3 grid min-w-0 grid-rows-subgrid';
@@ -136,9 +139,10 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
       describedBy={`${id}-agent`}
     />
   );
+  const refused = answers.refusedOf?.(row) ?? null;
   let sendSays: string | null = null;
   if (answers.folder !== 'free') sendSays = t(`blocked.${answers.folder}`);
-  else if (answers.unreadOf?.(row)) sendSays = t('blocked.unread');
+  else if (refused) sendSays = t(`blocked.${refused}`);
   else if (answers.agent !== null) sendSays = t('answer.does', { agent: answers.agent });
   const next = onNext ? (
     <Button variant="outline" size="sm" className={cn(KEYED, QUIET_BUTTON)} data-testid="for-you-next" onClick={onNext}>
@@ -180,7 +184,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
   };
   const agentCaption = <AgentCaption row={row} stage={stage} turn={turn} swap={swap} />;
   const agentBody = <div key={`body-${bodyKey}`} id={`${id}-agent`} className={swap}><AgentBody row={row} stage={stage} turn={turn} answer={draft} /></div>;
-  const agentActs = (className: string) => <AgentActs key={`acts-${bodyKey}`} stage={stage} turn={turn} {...actions} className={cn(className, swap)} />;
+  const agentActs = (className: string) => <AgentActs key={`acts-${bodyKey}`} row={row} stage={stage} turn={turn} {...actions} className={cn(className, swap)} />;
   const typed = turn ? <p data-testid="for-you-own" className={cn('whitespace-pre-wrap break-keep text-body-lg leading-body-lg [overflow-wrap:anywhere]', SECONDARY)}>{turn.typed}</p> : null;
 
   let answerBand: ReactNode;
