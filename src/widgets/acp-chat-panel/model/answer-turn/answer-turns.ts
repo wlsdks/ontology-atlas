@@ -362,6 +362,8 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     },
     read: () => turns,
     reportsOf,
+    /** An answer holds this folder, from its press until its document was read: what is written there now joins its undo. */
+    underWay: answering,
 
     /**
      * Sends one answer, or says why it sends nothing. The folder is looked at again after the
