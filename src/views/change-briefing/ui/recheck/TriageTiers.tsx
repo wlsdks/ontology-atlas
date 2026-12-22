@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { Chip, RowButton } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { RecheckRow } from '../../model/recheck';
-import { canMarkStillTrue, rowKey, type TierName, type TriageGroup, type TriageTier } from '../../model/recheck-triage';
+import { canMarkStillTrue, rowKey, rowScope, type TierName, type TriageGroup, type TriageTier } from '../../model/recheck-triage';
 import type { BoardNotice, PressPlace, ScopedPress } from '../../model/recheck-desk';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { shortDate, useGroupTitle, useKindLabel, useRowLine } from './recheck-copy';
@@ -22,8 +22,6 @@ const CARD = 'overflow-hidden rounded-card border border-[color:var(--color-bord
 const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 xl:grid-cols-[minmax(7.5rem,12.5rem)_minmax(0,40ch)_auto]';
 
 const NOTICE = 'px-3 pb-2 pl-9';
-
-export const singleScope = (row: RecheckRow) => `row:${rowKey(row)}`;
 
 export interface TierProps {
   tier: TriageTier;
@@ -120,6 +118,7 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
   const presses = Object.entries(board.presses).filter(([, press]) => press.place.groupKey === group.key);
   if (group.rows.length === 0) return <SettledCard presses={presses} board={board} />;
   const edited = new Set(Object.values(board.notices).flatMap((notice) => (notice.kind === 'edited' ? notice.keys : [])));
+  const moved = group.rows.filter((row) => board.notices[rowScope(row)]?.kind === 'code-moved').map((row) => row.name);
   const rows = showAll ? group.rows : group.rows.slice(0, ROWS_SHOWN);
   const showsCount = group.kind === 'change' || group.kind === 'gone';
   return <div data-testid="recheck-group" data-group-kind={group.kind} data-reason={group.reason} className={CARD}>
@@ -141,6 +140,7 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
     </div>
     <DoneLines presses={presses} board={board} under={title} />
     <PressNotices presses={presses} board={board} also={group.key} />
+    {open || moved.length === 0 ? null : <NoticeLine notice={{ kind: 'code-moved', name: moved.join(', ') }} className={NOTICE} />}
     {open ? <ul id={listId} className="border-t border-[color:var(--color-border-soft)]">
       {rows.map((row) => <li key={rowKey(row)} className="border-t border-[color:var(--color-border-soft)] first:border-t-0">
         <TriageRow row={row} line={rowLine(row)} selected={selectedKey === rowKey(row)} edited={edited.has(rowKey(row))} board={board} place={place} onSelect={onSelect} />
@@ -158,7 +158,7 @@ function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
   row: RecheckRow; line: string; selected: boolean; edited: boolean; board: RecheckBoard; place: PressPlace; onSelect: (row: RecheckRow) => void;
 }) {
   const t = useTranslations('changeBriefing.recheck');
-  const scope = singleScope(row);
+  const scope = rowScope(row);
   const markable = canMarkStillTrue(row) && board.canWrite;
   return <div data-testid="recheck-row" data-reason={row.reason} data-selected={selected || undefined}
     className={cn('group/row relative scroll-mt-32 scroll-mb-4 pr-3', selected && 'bg-[color:var(--color-indigo-a16)]')}>

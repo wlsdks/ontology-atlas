@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
+import type { ListedPart } from '@/shared/lib/git/tauri-recheck';
 import type { RecheckRow } from './recheck';
 import type { TierName } from './recheck-triage';
 import type { SettledPress } from './recheck-settle';
@@ -28,6 +29,8 @@ export interface ScopedPress extends SettledPress {
 /** What the last press or Undo from a row or group could not do. */
 export type BoardNotice =
   | { kind: 'edited'; keys: string[]; unread: string[] }
+  /** Told on the row itself, which may stand under another change by then. */
+  | { kind: 'code-moved'; name: string }
   | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
   | { kind: 'head-moved' }
   | { kind: 'refused'; detail: string }
@@ -42,6 +45,8 @@ export interface DeskState {
   notices: Readonly<Record<string, BoardNotice>>;
   /** Scopes whose press, and presses whose Undo, is running or waits for its turn. */
   busy: ReadonlySet<string>;
+  /** What each listed row stood on when it was listed, by its `rowStand`. */
+  listed: ReadonlyMap<string, ListedPart>;
   /** Rows an Undo brought back that the last reading may not list yet. */
   returned: readonly RecheckRow[];
 }
@@ -54,7 +59,7 @@ export interface RecheckDesk {
   inTurn: (work: () => Promise<void>) => Promise<void>;
 }
 
-const NOTHING_PRESSED: DeskState = { presses: {}, notices: {}, busy: new Set(), returned: [] };
+const NOTHING_PRESSED: DeskState = { presses: {}, notices: {}, busy: new Set(), listed: new Map(), returned: [] };
 
 function newDesk(): RecheckDesk {
   let state = NOTHING_PRESSED;

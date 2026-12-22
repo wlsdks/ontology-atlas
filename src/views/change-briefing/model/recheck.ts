@@ -1,5 +1,6 @@
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { AreaBehindRow, MapCheckRecheck, NamesGoneRow } from '@/features/library-rounds';
+import type { CodeSource } from '@/shared/lib/open-vault/evidence-protocol';
 import type { ReviewQueueRow } from '@/shared/lib/open-vault/validation-protocol';
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
 
@@ -27,6 +28,8 @@ export interface RecheckRow {
   /** The cited file whose change made the concept stale: the one that moved last. */
   path?: string;
   pathGone?: boolean;
+  /** The connected code folder `path` is in; `null` for the repository around the map. */
+  source?: string | null;
   /** The commit that moved `path`, the change the row is grouped under; null when Git named none. */
   commit?: string | null;
   /** When `path` last changed. */
@@ -57,7 +60,7 @@ export interface RecheckInput {
   nodes: readonly KnowledgeGraphNode[];
   reviewRows: readonly ReviewQueueRow[];
   /** Only a measured Git walk passes stale paths; any other availability passes an empty map. */
-  stalePaths: ReadonlyMap<string, { path: string; gone: boolean; commit?: string | null; changedAt?: string | null }>;
+  stalePaths: ReadonlyMap<string, { path: string; gone: boolean; commit?: string | null; changedAt?: string | null; source?: Pick<CodeSource, 'root' | 'connected'> }>;
   /** The day of each standing review: confirmed, and the document unchanged since. */
   reviewedOn?: ReadonlyMap<string, string>;
   /** Documents whose review was written in this run of the app, so after everything listed here. */
@@ -120,6 +123,7 @@ export function buildRecheck(input: RecheckInput): Recheck {
       ...(node.summary ? { summary: node.summary } : {}),
       path: stale.path,
       pathGone: stale.gone,
+      source: stale.source?.connected ? stale.source.root : null,
       commit: stale.commit ?? null,
       changedAt: stale.changedAt ?? null,
       ...(checkedOn !== null ? { checkedOn } : {}),

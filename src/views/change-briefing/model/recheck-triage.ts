@@ -64,6 +64,9 @@ const PLACING_ORDER: readonly RecheckReason[] = ['raised', 'changed-since-review
 
 export const rowKey = (row: Pick<RecheckRow, 'nodeId' | 'docSlug'>) => row.nodeId ?? `doc:${row.docSlug}`;
 
+/** The scope of a press on this row alone. */
+export const rowScope = (row: RecheckRow) => `row:${rowKey(row)}`;
+
 /** What a row was listed for: its part, the reason, and the change behind it. A mark settles this, not the part. */
 export const rowStand = (row: RecheckRow) => [rowKey(row), row.reason, row.pathGone ? 'gone' : 'moved', row.commit ?? `${row.path}@${row.changedAt}`].join('\0');
 

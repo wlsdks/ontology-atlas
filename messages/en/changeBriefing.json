@@ -69,6 +69,7 @@
     "headMoved": "Not marked: the repository moved to another commit meanwhile. Press again.",
     "refused": "Not marked: Git refused the commit ({detail}).",
     "unread": "Not marked: {names} could not be read.",
+    "codeMoved": "Not marked: the code of {names} changed after the list was read. The list is read again: look once more, then press.",
     "rewritten": "Git's hook changed {names} while committing, so the commit holds text Atlas did not write. Open the document to check it, and press Undo if it is not what you want.",
     "failed": "Not marked ({detail}).",
     "undoRefused": "Not undone ({detail}). Open Git to restore the document from its history.",

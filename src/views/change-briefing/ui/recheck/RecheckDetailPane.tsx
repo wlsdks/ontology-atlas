@@ -5,12 +5,11 @@ import { Button, Chip } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 import type { RecheckRow } from '../../model/recheck';
-import { canMarkChecked, canMarkStillTrue } from '../../model/recheck-triage';
+import { canMarkChecked, canMarkStillTrue, rowScope } from '../../model/recheck-triage';
 import type { PressPlace } from '../../model/recheck-desk';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { checkedDay, shortDate, useKindLabel, useRowLine } from './recheck-copy';
 import { NoticeLine } from './NoticeLine';
-import { singleScope } from './TriageTiers';
 
 const SECONDARY = controlClass({ shape: 'chip', size: 'md', hoverSurface: 'lift', hoverInk: 'strong', className: 'justify-center border-[color:var(--color-border-soft)] text-[color:var(--color-text-primary)]' });
 const PANE_HEADING = 'mt-4 mb-1.5 text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]';
@@ -28,7 +27,7 @@ export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | nul
   const rowLine = useRowLine(board.areaOf);
   if (!row) return <p className="p-[var(--card-pad)] text-body text-[color:var(--color-text-tertiary)]">{t('pickRow')}</p>;
   const area = board.areaOf(row);
-  const scope = singleScope(row);
+  const scope = rowScope(row);
   const notice = board.notices[scope];
   const change = row.commit ? board.triage.changes.get(row.commit) : undefined;
   return <div data-testid="recheck-pane" className="p-[var(--card-pad)]">

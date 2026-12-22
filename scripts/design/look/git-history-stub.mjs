@@ -72,7 +72,10 @@ function answerFromHistory(history) {
       case "git_recheck_causes":
         return (args.commits ?? []).filter((commit) => history.subjects[commit]).map((commit) => ({ commit, ...history.subjects[commit] }));
       case "git_recheck_state":
-        return { repository: true, repoRoot: "/look", head: history.head, branch: "look", remoteDefault: "main", hold: null };
+        return {
+          repository: true, repoRoot: "/look", head: history.head, branch: "look", remoteDefault: "main", hold: null,
+          ...(args.listed ? { standing: { parts: args.listed.map(({ document, source, path }) => ({ document, source, head: history.head, codeHead: history.head, files: [path], isListed: true })) } } : {}),
+        };
       case "git_recheck_marks_hold":
         return [];
       default:

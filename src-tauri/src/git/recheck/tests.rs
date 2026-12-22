@@ -2,6 +2,10 @@ use super::*;
 use crate::git::test_support::Scratch;
 use std::fs;
 
+fn git_recheck_state(vault_path: String) -> Result<RecheckGitState, String> {
+    recheck_state(&vault_path)
+}
+
 const STALE: &str = "---\nkind: capability\ntitle: Pay\n---\nPays.\n";
 const MARKED: &str = "---\nkind: capability\ntitle: Pay\nevidence_checked: 1111111111111111111111111111111111111111\n---\nPays.\n";
 

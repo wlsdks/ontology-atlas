@@ -164,4 +164,6 @@ inside the tiers; (5) the cause's diff inside a row's side pane.
   listed below them, as before.
 - 2026-12-19: status set to historical. Built: the rail says Recheck (messages/en/navRail.json), shipped in #4649.
 - 2026-12-23: Review of the built page. A group pressed more than once keeps a line and an Undo for
-  each press, and one Undo takes back the press it stands beside, as its count says.
+  each press, and one Undo takes back the press it stands beside, as its count says. Still true
+  writes `evidence_checked:` with the commit the row was listed at, not the one `HEAD` names at the
+  press; a part whose document or cited code changed in between is left unmarked and listed again.

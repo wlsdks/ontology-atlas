@@ -12,6 +12,8 @@ export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind
       case 'edited':
         // A document edited meanwhile is said under its own row.
         return notice.unread.length > 0 ? t('unread', { names: notice.unread.join(', ') }) : '';
+      case 'code-moved':
+        return t('codeMoved', { names: notice.name });
       case 'rewritten':
         return t('rewritten', { names: notice.names.join(', ') });
       case 'held':
