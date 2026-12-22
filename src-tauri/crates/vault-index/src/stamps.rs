@@ -237,7 +237,7 @@ mod volume {
             .f_fstypename
             .iter()
             .take_while(|&&unit| unit != 0)
-            .map(|&unit| unit as u8)
+            .map(|&unit| unit.cast_unsigned())
             .collect();
         super::trusted_by_name(&String::from_utf8_lossy(&name))
     }

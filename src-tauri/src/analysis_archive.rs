@@ -229,7 +229,7 @@ fn existing_matches(
     let mut file = crate::directory_handles::open_file_at(parent, name)
         .map_err(|_| "existing analysis record cannot be read safely".to_string())?;
     let metadata = file.metadata().map_err(|error| error.to_string())?;
-    if !metadata.is_file() || metadata.len() as usize != contents.len() {
+    if !metadata.is_file() || metadata.len() != contents.len() as u64 {
         return Err("analysis identity conflict; the existing record was preserved".into());
     }
     let mut existing = String::new();
@@ -316,7 +316,7 @@ fn publish_held(target: &Path, contents: &str) -> Result<bool, String> {
     }
     let metadata = fs::symlink_metadata(target).map_err(|error| error.to_string())?;
     if !metadata.is_file()
-        || metadata.len() as usize != contents.len()
+        || metadata.len() != contents.len() as u64
         || fs::read_to_string(target).map_err(|error| error.to_string())? != contents
     {
         return Err("analysis identity conflict; the existing record was preserved".into());

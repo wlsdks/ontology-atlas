@@ -1,14 +1,14 @@
 import { useTranslations } from 'use-intl';
 
 import { controlClass } from '@/shared/ui';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
 import type { OrganizationMapDocument } from '@/widgets/organization-map';
 
 import type { HandRefusal } from '../model/hand-refusal';
 
 /**
  * A refusal in plain words: its sentence, for a taken title the document carrying it with Show it,
- * and under a general sentence the raw code in small text, so a report to the maintainers carries
- * it. A code is never the only thing shown.
+ * and under a general sentence the raw refusal in Details, so a report to the maintainers carries it.
  */
 export function HandRefusalText({
   refusal,
@@ -21,6 +21,7 @@ export function HandRefusalText({
   onShowTaken?: (slug: string) => void;
 }) {
   const t = useTranslations('organization');
+  const tFailure = useTranslations('acpChat.trouble');
   const sentence =
     refusal.sentence === 'titleTaken'
       ? taken
@@ -40,11 +41,7 @@ export function HandRefusalText({
           {t('map.hand.showIt')}
         </button>
       ) : null}
-      {refusal.code ? (
-        <span data-testid="organization-map-hand-refusal-code" className="break-all text-caption leading-caption text-[color:var(--color-text-tertiary)]">
-          {t('map.hand.codeLabel', { code: refusal.code })}
-        </span>
-      ) : null}
+      <FailureDetails label={tFailure('details')} raw={refusal.code} />
     </span>
   );
 }

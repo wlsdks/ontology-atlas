@@ -53,6 +53,60 @@ describe('a crate\'s key', () => {
     assert.deepEqual(changed(first, keysOf(root, { env: { CARGO_TARGET_DIR: '/elsewhere' } })), [], 'where the build lands');
   }));
 
+  it('is narrow for a declared climb, and the whole tree again once the file climbs elsewhere', () => checkout(({ root, write, restore }) => {
+    const file = 'src-tauri/crates/climber/src/lib.rs';
+    const declared = {
+      [file]: {
+        root: 'root', reads: ['samples/shop'],
+        climbs: ['std::path::Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().into()', 'let shop = root()'],
+      },
+    };
+    const climbing = `fn root() -> std::path::PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().into() }
+fn read() { let shop = root(); shop.join("samples/shop"); }\n`;
+    write(file, climbing);
+    const first = keysOf(root, { declared });
+    const moved = (path, head) => {
+      write(path, 'changed\n');
+      const names = changed(first, keysOf(root, { declared, snapshot: diskSnapshot({ root, head }) }));
+      restore(path);
+      return names;
+    };
+    assert.deepEqual(moved('samples/shop/cart.md'), ['climber'], 'what it reads');
+    assert.deepEqual(moved('docs/note.md'), [], 'what it does not');
+    assert.deepEqual(moved('docs/note.md', 'two'), [], 'nor a commit');
+
+    const told = (text) => {
+      write(file, text);
+      const context = rustContext(parseRustStep(TEST), {
+        root, env: {}, snapshot: diskSnapshot({ root }), tools: () => 'rustc 1', workspace: () => GRAPH, personal: () => '', declared,
+      });
+      crateKey('climber', context);
+      return context.wide.get('climber');
+    };
+    assert.equal(told(climbing), undefined);
+    assert.deepEqual(told(`${climbing}fn more() { let docs = root(); }\n`), [`${file}: let docs = root()`]);
+    const wide = keysOf(root, { declared });
+    write('docs/note.md', 'changed\n');
+    assert.deepEqual(changed(wide, keysOf(root, { declared })), ['climber'], 'every file is its input again');
+  }));
+
+  it('holds the files the app\'s configuration bundles, which no Rust names', () => checkout(({ root, write }) => {
+    const packages = [...GRAPH.packages, { name: 'ontology-atlas', dir: 'src-tauri', deps: [], named: [] }];
+    const read = () => keysOf(root, { workspace: () => ({ packages }) });
+    write('src-tauri/tauri.conf.json', '{ "bundle": { "resources": ["../README.md"] } }\n');
+    const first = read();
+    write('README.md', 'changed\n');
+    assert.deepEqual(changed(first, read()), ['climber', 'ontology-atlas']);
+  }));
+
+  it('holds the commit when a source starts Git and reads a folder of the repository', () => checkout(({ root, write }) => {
+    const commit = (head) => keysOf(root, { snapshot: diskSnapshot({ root, head }) });
+    assert.deepEqual(changed(commit('one'), commit('two')), []);
+    write('src-tauri/crates/user/tests/log.rs',
+      'fn log() { Command::new("git").current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../samples/shop")); }\n');
+    assert.deepEqual(changed(commit('one'), commit('two')), ['user']);
+  }));
+
   it('follows dependencies through other crates, and the crates whose folder its own Rust names', () => {
     const packages = [['app', ['mid'], ['named']], ['mid', ['deep'], ['not-mine']], ['deep', [], []], ['named', [], []], ['not-mine', [], []]]
       .map(([name, deps, named]) => ({ name, deps, named }));

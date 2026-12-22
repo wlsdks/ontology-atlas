@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
+import "../../../scripts/lib/test-git/own-git-config.mjs";
+
 /**
  * The CLI is deleted: its commands on 2026-11-22 (docs/specs/2026-11-22-cli-rebuild.md), `init` and
  * the `cli/` folder on 2026-11-29. Every spelling of a way in reads as a command that fails.

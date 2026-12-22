@@ -47,7 +47,7 @@
     "network": "The download stopped when the connection dropped. Nothing was installed. Try again when you are online.",
     "offline": "This computer is offline. Setting up Claude downloads about {size}. Try again when you are online.",
     "disk": "Setting up needs {size}, and {free} is free on this disk. Free some space, then try again.",
-    "installFailed": "Claude Code did not install: {reason}. Atlas removed what it had added. Try again.",
+    "installFailed": "Claude could not be set up. Press Try again.",
     "unsupported": "Atlas cannot set up Claude on this kind of computer yet. Other ways to answer still work.",
     "tryAgain": "Try again"
   },
@@ -58,6 +58,6 @@
     "action": "Remove what Atlas installed",
     "body": "Deletes the Node.js, Claude Code and sign-in Atlas set up. A Claude Code you installed yourself is not touched.",
     "removing": "Removing…",
-    "failed": "Could not remove everything: {reason}. What is left stays in the app's folder; try again."
+    "failed": "Could not remove everything. What is left stays in the app's folder; try again."
   }
 }

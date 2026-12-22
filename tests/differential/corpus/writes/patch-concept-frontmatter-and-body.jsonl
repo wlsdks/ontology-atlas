@@ -11,6 +11,7 @@
 {"id":9,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"capabilities/cart","frontmatter":{"kind":"element"}}}}
 {"id":10,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"capabilities/cart"}}}
 {"id":11,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"capabilities/nonexistent","body":"x"}}}
-{"id":12,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"capabilities/cart","frontmatter":{"weight":0.125,"tie":2.5,"big":1e+21,"small":5e-7,"neg":0,"long":0.12345678901234568,"whole":3}}}}
-{"id":13,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"capabilities/cart","frontmatter":{"2":"two","10":"ten","__proto__x":"y","constructor":"c","b":"letter"}}}}
-{"id":14,"method":"tools/call","params":{"name":"get_concepts","arguments":{"slugs":["capabilities/cart"],"body":"full"}}}
+{"id":12,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"capabilities/cart","frontmatter":{"weight":0.125,"tie":2.5,"small":5e-7,"neg":0,"long":0.12345678901234568,"whole":3}}}}
+{"id":13,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"capabilities/cart","frontmatter":{"big":1e+21}}}}
+{"id":14,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"capabilities/cart","frontmatter":{"2":"two","10":"ten","__proto__x":"y","constructor":"c","b":"letter"}}}}
+{"id":15,"method":"tools/call","params":{"name":"get_concepts","arguments":{"slugs":["capabilities/cart"],"body":"full"}}}

@@ -6,6 +6,7 @@ use crate::harness_improve::contract::{
     DismissMode, Findings, FindingsInput, Kind, Learning, MeasureUnit, Notice, SessionRow,
     SessionStartLoad,
 };
+use answer_format::number;
 
 const NOW: u64 = T0 + 10 * DAY_MS;
 
@@ -509,7 +510,7 @@ fn evidence_shows_each_sessions_largest_before_a_sessions_second() {
             wide(
                 "aaaaaaa1",
                 NOW - 2 * DAY_MS + index * 60_000,
-                400.0 - index as f64,
+                400.0 - number::nearest(index),
             )
         })
         .collect();

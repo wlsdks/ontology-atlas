@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -7,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { areaGate, changedPaths, sourceArea } from "../../../scripts/quality/source-areas.mjs";
 import { nonLatinTestTitles, isTestSourcePath } from "../../../scripts/quality/source-language/test-titles.mjs";
+import { repositoryFiles } from "../../helpers/repository-files";
 import { judgeRatchet, resolveRatchetBase } from "../lib/ratchet-base";
 
 /**
@@ -62,9 +62,7 @@ describe("the gate's subject", () => {
   afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
   it("the path filter finds test files in the source, tests and scripts areas", () => {
-    const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8", maxBuffer: 1 << 26 })
-      .split("\n")
-      .filter((path) => path !== "" && isTestSourcePath(path));
+    const tracked = repositoryFiles().filter((path) => isTestSourcePath(path));
     const areas = new Set(tracked.map((path) => sourceArea(path)?.split("/")[0]));
     expect([...areas]).toEqual(expect.arrayContaining(["src", "tests", "scripts"]));
   });

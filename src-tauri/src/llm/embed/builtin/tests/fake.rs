@@ -66,7 +66,7 @@ pub(super) fn serve(data: &[u8], from: u64) -> Response {
             }),
             ..Head::default()
         },
-        body: data.get(from as usize..).unwrap().to_vec(),
+        body: data.get(usize::try_from(from).unwrap()..).unwrap().to_vec(),
     }
 }
 

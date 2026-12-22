@@ -5,10 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import '../test-git/own-git-config.mjs';
 import { importGraph, staleFiles } from './run-main-copy.mjs';
-
-// Fixture repositories must never inherit a hook's GIT_DIR.
-const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 
 test('importGraph follows relative imports, including multi-line ones, and stops at built-ins', () => {
   const files = {
@@ -28,7 +26,7 @@ test('staleFiles names every file whose content differs, a missing local file in
 
 test('a checkout with an older script runs main\'s copy, which still reads the repository\'s other files; an opt-out runs its own', () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'atlas-main-copy-test-')));
-  const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: cleanEnv, stdio: 'pipe' }).toString().trim();
+  const git = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim();
   try {
     const origin = join(root, 'origin.git');
     const seed = join(root, 'seed');
@@ -36,8 +34,6 @@ test('a checkout with an older script runs main\'s copy, which still reads the r
     git(root, 'init', '-q', '--bare', '-b', 'main', origin);
     mkdirSync(join(seed, 'scripts/lib'), { recursive: true });
     git(seed, 'init', '-q', '-b', 'main');
-    git(seed, 'config', 'user.name', 'Fixture');
-    git(seed, 'config', 'user.email', 'fixture@example.invalid');
     const write = (directory, body) => {
       writeFileSync(join(directory, 'scripts/entry.mjs'), `import { word } from './lib/word.mjs';\nconsole.log(word, process.argv.slice(2).join(' '));\n`);
       // Main's module also reads files outside its import graph, beside it and at the repository root.
@@ -71,7 +67,7 @@ test('a checkout with an older script runs main\'s copy, which still reads the r
         process.exitCode = spawnSync(process.execPath, [copy.script, '--flag'], { cwd: copy.cwd, stdio: 'inherit', env: { ...process.env, ...copy.env } }).status;
         copy.cleanup();
       }
-    `], { cwd: clone, encoding: 'utf8', env: { ...cleanEnv, ...extraEnv } });
+    `], { cwd: clone, encoding: 'utf8', env: { ...process.env, ...extraEnv } });
 
     const stale = run();
     assert.equal(stale.status, 0, stale.stderr);

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
-import { spawnWithInput } from './spawn-with-input.mjs';
+import { runWithInput, spawnWithInput } from './spawn-with-input.mjs';
 
 const ECHO = ['-e', 'process.stdin.pipe(process.stdout)'];
 
@@ -46,5 +46,34 @@ describe('a child process given input', () => {
     });
     assert.deepEqual([result.status, result.stdout], [0, ''], result.stderr);
     assert.deepEqual(readdirSync(folder), []);
+  });
+});
+
+describe('a child process given input without blocking its caller', () => {
+  it('reads the whole input and gives back its text, exit code and errors', async () => {
+    const input = 'atlas\n'.repeat(500_000);
+    assert.equal((await runWithInput(process.execPath, ECHO, { input })).stdout, input);
+    const failed = await runWithInput(process.execPath, ['-e', 'console.error("no"); process.exit(3)']);
+    assert.deepEqual(failed, { status: 3, stdout: '', stderr: 'no\n' });
+    await assert.rejects(runWithInput('atlas-no-such-program', []), { code: 'ENOENT' });
+  });
+
+  it('lets another child finish while one still runs', async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'atlas-input-both-'));
+    try {
+      const flag = JSON.stringify(path.join(folder, 'flag'));
+      const waits = runWithInput(process.execPath, ['-e', `const fs = require('node:fs'); const look = setInterval(() => { if (fs.existsSync(${flag})) clearInterval(look); }, 10);`]);
+      const writes = await runWithInput(process.execPath, ['-e', `require('node:fs').writeFileSync(${flag}, '')`]);
+      assert.deepEqual([writes.status, (await waits).status], [0, 0]);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('kills a child that never ends and names its command', async () => {
+    await assert.rejects(
+      runWithInput(process.execPath, ['-e', 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'], { timeout: 300 }),
+      /-e process\.on.*did not end within 0\.3 s and was killed/,
+    );
   });
 });

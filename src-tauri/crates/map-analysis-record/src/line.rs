@@ -3,6 +3,7 @@
 //! fields the map draws never decide whether the server counts a line.
 
 use answer_format::iso_time::parse_iso;
+use answer_format::number::safe_integer;
 use serde_json::{Map, Value};
 
 use crate::shapes::{is_commit, is_id, runtime_agent};
@@ -17,14 +18,10 @@ pub const COUNT_MAX: u64 = 1_000_000_000;
 
 /// A whole number from 0 to [`COUNT_MAX`], as JavaScript's `Number.isSafeInteger` and a bound read it.
 fn count_of(value: Option<&Value>) -> Option<u64> {
-    let number = value?.as_f64()?;
-    #[expect(
-        clippy::cast_precision_loss,
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "a whole number between 0 and a billion, checked first"
-    )]
-    (number.fract() == 0.0 && (0.0..=COUNT_MAX as f64).contains(&number)).then_some(number as u64)
+    let whole = safe_integer(value?.as_f64()?)?;
+    u64::try_from(whole)
+        .ok()
+        .filter(|count| *count <= COUNT_MAX)
 }
 
 fn time_of(value: Option<&Value>, now_ms: i64) -> Option<i64> {

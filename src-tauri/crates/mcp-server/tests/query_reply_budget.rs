@@ -189,14 +189,14 @@ fn every_next_call_reads_on_with_a_smaller_answer_until_one_fits() {
                 );
                 live.send(&call(id, "query_ontology", &arguments.to_string()));
                 id += 1;
-                let line: Line =
+                let reply: Line =
                     serde_json::from_str(&live.next_line(WAIT).expect("an answer")).expect("json");
-                let reply_bytes = line.result.get().len();
+                let reply_bytes = reply.result.get().len();
                 assert!(
                     reply_bytes <= BUDGET_BYTES,
                     "{arguments}: {reply_bytes} bytes"
                 );
-                let result: Value = serde_json::from_str(line.result.get()).expect("a result");
+                let result: Value = serde_json::from_str(reply.result.get()).expect("a result");
                 let answer = &result["structuredContent"];
                 assert_ne!(answer["ok"], Value::Bool(false), "{arguments}: {answer}");
                 let whole_bytes = answer["narrowedToFit"]["fullBytes"]

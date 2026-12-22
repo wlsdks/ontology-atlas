@@ -176,7 +176,7 @@ impl DocumentTree {
             }
         }
 
-        let mut changed = Vec::new();
+        let mut touched = Vec::new();
         while let Some(((_, path), arrived)) = pending.0.pop_first() {
             let is_dated = self.is_dated(&path);
             let Some(folder) = self.folders.get_mut(&path) else {
@@ -196,10 +196,10 @@ impl DocumentTree {
                     arrived.push(id);
                 }
             }
-            changed.push(path);
+            touched.push(path);
         }
         self.entries.free.extend(gone);
-        changed
+        touched
     }
 
     /// Whether only folders lie above this list: beneath a note that is also a folder no row has a

@@ -141,6 +141,11 @@ fn every_captured_search_filter_and_near_title_is_answered_as_the_app_answers_it
     assert_answered(&[snapshot_line(&fixture)], &cases);
 }
 
+/// A captured position or count.
+fn count_in(value: &Value) -> usize {
+    usize::try_from(value.as_u64().unwrap()).unwrap()
+}
+
 /// The reply of a captured page: its rows are `[position, score, field code, text index]`, and a
 /// kind the snapshot cannot name counts as `other`.
 fn search_reply(fixture: &Value, page: &Value, number: usize) -> Value {
@@ -149,8 +154,8 @@ fn search_reply(fixture: &Value, page: &Value, number: usize) -> Value {
         .map(|row| {
             let mut shown = json!({ "node": row[0], "score": row[1] });
             if let Some(field) = row[2].as_u64() {
-                let field = ["name", "summary", "id"][field as usize];
-                let text = &fixture["texts"][row[3].as_u64().unwrap() as usize];
+                let field = ["name", "summary", "id"][usize::try_from(field).unwrap()];
+                let text = &fixture["texts"][count_in(&row[3])];
                 shown["matched"] = json!({ "field": field, "text": text });
             }
             shown
@@ -179,13 +184,18 @@ fn search_reply(fixture: &Value, page: &Value, number: usize) -> Value {
 
 /// The reply bytes of a filter keeping the entries at `positions`.
 fn filter_reply(number: usize, count: usize, positions: &[Value]) -> Vec<u8> {
-    let mut bytes: Vec<u8> = [4, 2, number as u32, count as u32]
-        .iter()
-        .flat_map(|part| part.to_le_bytes())
-        .collect();
+    let mut bytes: Vec<u8> = [
+        4,
+        2,
+        u32::try_from(number).unwrap(),
+        u32::try_from(count).unwrap(),
+    ]
+    .iter()
+    .flat_map(|part| part.to_le_bytes())
+    .collect();
     let mut bits = vec![0u8; count.div_ceil(8)];
     for position in positions {
-        let position = position.as_u64().unwrap() as usize;
+        let position = count_in(position);
         bits[position / 8] |= 1 << (position % 8);
     }
     bytes.extend(bits);
@@ -218,7 +228,7 @@ fn every_captured_project_search_lists_the_projects_the_app_lists_for_its_layer(
             .collect();
         assert_eq!(&json!(rows), expected, "{}", questions[at + 1]);
         assert_eq!(reply["stamp"], stamp(at + 1));
-        assert!(reply["total"].as_u64().unwrap() as usize >= rows.len());
+        assert!(count_in(&reply["total"]) >= rows.len());
     }
 }
 

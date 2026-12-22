@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
+import '../test-git/own-git-config.mjs';
 import {
   appendOnlyProblem,
   ENVIRONMENT_NUMBERS,

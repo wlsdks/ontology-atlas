@@ -35,12 +35,12 @@
 
 ## ソースのチェックアウトから接続する
 
-Intel Macなどでアプリを使わない場合は、リポジトリのクローンからサーバを実行します。Git、Node.js 24、pnpm、Rustツールチェーンが必要で、`pnpm mcp:build-binary`がサーバプログラムをビルドします。
+Intel Macなどでアプリを使わない場合は、リポジトリのクローンからサーバを実行します。Git、Node.js 24、pnpm、Rustツールチェーンが必要で、`pnpm mcp:build-local`がサーバプログラムをビルドします。
 
 ```bash
 git clone https://github.com/wlsdks/ontology-atlas ~/tools/ontology-atlas
 cd ~/tools/ontology-atlas && pnpm install
-pnpm mcp:build-binary
+pnpm mcp:build-local
 ```
 
 次に、エージェントにサーバを登録します。Claude Codeは自分のリポジトリのルートにある`.mcp.json`から読み込み、stdioでMCPを扱えるほかのクライアントでも、同じ3つのフィールドでサーバを登録できます。

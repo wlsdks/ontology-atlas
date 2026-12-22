@@ -254,11 +254,7 @@ fn sync_locked(
         repair.set_aside_damaged = true;
         repair.created = true;
     }
-    write_meta(
-        &conn,
-        META_LAST_USED_MS,
-        &unix_ms(SystemTime::now()).to_string(),
-    )?;
+    write_meta(&conn, META_LAST_USED_MS, &now_ms().to_string())?;
 
     if repair.created && matches!(scope, Scope::Changed(_)) {
         return Err(Error::NeedsFullPass);
@@ -343,9 +339,9 @@ fn settle_merges(conn: &Connection) -> rusqlite::Result<()> {
     }
 }
 
-fn unix_ms(time: SystemTime) -> u128 {
-    time.duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |after| after.as_millis())
+/// Milliseconds since 1970, 0 on a clock set before it.
+fn now_ms() -> i64 {
+    confined_files::epoch_milliseconds(SystemTime::now()).max(0)
 }
 
 struct Row {
@@ -626,7 +622,7 @@ fn remove_rows(conn: &mut Connection, removed: &[Removed]) -> Result<()> {
 const TEXT_CAP_BYTES: usize = 8 * 1024 * 1024;
 /// Prepared files waiting for the writer; bounds memory to a few dozen documents.
 const PIPELINE_DEPTH: usize = 64;
-const BATCH_FILES: usize = 1000;
+const BATCH_FILES: u64 = 1000;
 /// An edit or two is read on the calling thread; starting workers would cost more than the work.
 const INLINE_WORK_FILES: usize = 16;
 /// Each commit makes progress visible to searches and to the status line.
@@ -859,7 +855,7 @@ fn write_prepared(
                     }
                 }
                 in_batch += 1;
-                if in_batch as usize >= BATCH_FILES || batch_started.elapsed() >= BATCH_TIME {
+                if in_batch >= BATCH_FILES || batch_started.elapsed() >= BATCH_TIME {
                     break;
                 }
             }

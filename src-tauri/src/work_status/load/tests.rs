@@ -175,7 +175,7 @@ fn an_ask_past_the_session_cap_answers_only_the_first_pids() {
     let mut mac = FakeMac::with_cpu();
     let first = 1000;
     let mut sent = Vec::new();
-    for pid in first..=(first + MAX_SESSION_PIDS as u32) {
+    for pid in (first..).take(MAX_SESSION_PIDS + 1) {
         mac.add(pid, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 1);
         sent.push(pid);
     }
@@ -934,7 +934,13 @@ mod step_cpu {
         fn tick(&mut self, cores: &[(u32, f64)]) -> Option<Option<f64>> {
             for (pid, used) in cores {
                 if let Some(usage) = self.mac.usage.get_mut(pid) {
-                    usage.cpu_ns += (used * 5.0 * SECOND_NS as f64) as u64;
+                    #[expect(
+                        clippy::cast_possible_truncation,
+                        clippy::cast_sign_loss,
+                        reason = "a test's cores over five seconds are few and not negative"
+                    )]
+                    let used_ns = (used * 5.0 * answer_format::number::nearest(SECOND_NS)) as u64;
+                    usage.cpu_ns += used_ns;
                 }
             }
             let at = self.start + GAP * self.samples;

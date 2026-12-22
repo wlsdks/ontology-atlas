@@ -9,6 +9,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "415ed64958754dbe991900f3940677e6a7eefb4d7367afd70d642677b0c7d19d"
 
 [[package]]
+name = "act-door"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "serde",
+ "serde_json",
+ "syn 2.0.119",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -331,6 +343,15 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps 9.0.1",
+]
+
+[[package]]
+name = "atlas-contract"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -4054,11 +4075,13 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 name = "ontology-atlas"
 version = "2.17.13"
 dependencies = [
+ "act-door",
  "agent-file-scan",
  "agent-undo",
  "analysis-archive-format",
  "answer-format",
  "apple-native-keyring-store",
+ "atlas-contract",
  "automation-flow",
  "base64 0.23.1",
  "candle-core",

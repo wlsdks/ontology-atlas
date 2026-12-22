@@ -65,9 +65,11 @@ impl FileStamp {
     }
 
     /// The modification time in whole milliseconds, rounded down, as the app's WebView receives a
-    /// file's `lastModified`: an exact integer, where [`Self::modified_time`] is Node's double.
-    pub fn modified_whole_milliseconds(self) -> i128 {
-        self.modified_ns.div_euclid(1_000_000)
+    /// file's `lastModified`: an exact integer, where [`Self::modified_time`] is Node's double. A
+    /// time past what 64 bits hold is the nearest they do, as [`crate::epoch_milliseconds`] says.
+    pub fn modified_whole_milliseconds(self) -> i64 {
+        let milliseconds = self.modified_ns.div_euclid(1_000_000);
+        i64::try_from(milliseconds).unwrap_or(if milliseconds < 0 { i64::MIN } else { i64::MAX })
     }
 
     /// Whether the file was already settled (see [`crate::SETTLE_NANOSECONDS`]) at `read_at_ns`,
@@ -211,4 +213,23 @@ fn read_one_version<T>(
         }
     }
     Err(StableReadError::Unstable)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FileStamp;
+
+    #[test]
+    fn a_time_past_64_bits_of_milliseconds_is_the_nearest_they_hold() {
+        for (modified_ns, milliseconds) in [
+            (1_999_999, 1),
+            (-1, -1),
+            (i128::from(i64::MAX) * 1_000_000 + 999_999, i64::MAX),
+            (i128::MAX, i64::MAX),
+            (i128::MIN, i64::MIN),
+        ] {
+            let stamp = FileStamp::held(0, modified_ns, (0, 0));
+            assert_eq!(stamp.modified_whole_milliseconds(), milliseconds);
+        }
+    }
 }

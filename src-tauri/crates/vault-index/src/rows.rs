@@ -91,12 +91,6 @@ impl Seen {
     }
 }
 
-fn unix_ms() -> u128 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_millis())
-}
-
 /// Milliseconds as the app's file reads report them: whole milliseconds since 1970, rounded down.
 fn whole_ms(ns: i64) -> i64 {
     ns.div_euclid(1_000_000)
@@ -485,7 +479,7 @@ fn write(
         }
     }
     // A folder whose vault is not opened for two weeks is swept on this, as on the search file's.
-    write_meta(&tx, META_LAST_USED_MS, &unix_ms().to_string())?;
+    write_meta(&tx, META_LAST_USED_MS, &crate::now_ms().to_string())?;
     tx.commit()?;
     Ok((accepted.len(), removed))
 }

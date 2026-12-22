@@ -284,7 +284,7 @@ where
 
     let started = Instant::now();
     let echo = send(&request);
-    let duration_ms = started.elapsed().as_millis() as u64;
+    let duration_ms = llm_audit::elapsed_ms(started);
 
     let (status, response_body, message) = match echo {
         Ok(ChatEcho { status, body }) => (Some(status), body, None),

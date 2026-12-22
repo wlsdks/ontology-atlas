@@ -2,6 +2,7 @@
 //! and how the code's coverage moved. Neither is the whole vault's queue: `validate_vault` and
 //! `query_ontology` answer that, so a write answers only for what it changed.
 
+use answer_format::number;
 use build_depth::{Coverage, measure_against_survey};
 use meaning_findings::WITNESS_TEXT_MAX_BYTES;
 use ontology_graph::{Operation, QueryRequest, SelectionOperation, run_query};
@@ -91,13 +92,8 @@ fn steps_about(context: &CallContext<'_>, slugs: &[String], limit: usize) -> Ste
     })
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "a count of steps the plan wrote as a whole number"
-)]
 fn total_steps(count: f64) -> Option<usize> {
-    (count.is_finite() && count >= 0.0 && count.fract() == 0.0).then_some(count as usize)
+    usize::try_from(number::safe_integer(count)?).ok()
 }
 
 fn json_text(value: &Setting) -> String {
@@ -281,9 +277,8 @@ pub fn measure_coverage(
     measure_against_survey(documents, &survey, &reads, &source).coverage
 }
 
-#[expect(clippy::cast_precision_loss, reason = "counts of abilities and areas")]
 fn count(value: usize) -> Setting {
-    Setting::Number(value as f64)
+    Setting::Number(number::of_count(value))
 }
 
 /// One count of the measure under the name it has in a write's `coverage.changed`.

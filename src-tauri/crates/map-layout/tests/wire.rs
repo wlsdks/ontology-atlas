@@ -109,6 +109,14 @@ fn the_largest_golden_through_the_wire_gives_its_digest() {
     golden_through_the_wire(&case);
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a wire reply holds single floats"
+)]
+fn single(number: f64) -> f32 {
+    number as f32
+}
+
 /// A pinned position crosses back unchanged: an `f32` widened to `f64` and narrowed again is the
 /// same `f32`, so a picture remembered from a reply is the picture the next reply keeps.
 #[test]
@@ -119,7 +127,7 @@ fn a_pinned_position_survives_the_round_trip() {
     let mut checked = 0;
     for (id, x, y) in &reply.positions {
         if let Some(pin) = pins.positions.get(id) {
-            assert_eq!((pin.x as f32, pin.y as f32), (*x, *y), "{id}");
+            assert_eq!((single(pin.x), single(pin.y)), (*x, *y), "{id}");
             checked += 1;
         }
     }

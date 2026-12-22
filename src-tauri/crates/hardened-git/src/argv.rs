@@ -148,29 +148,29 @@ pub fn hardened_git_argv<S: AsRef<str>>(
 ) -> Result<Vec<OsString>, HardeningError> {
     let subcommand = subcommand_of(args);
     let is_network = network || subcommand.is_some_and(|name| NETWORK_SUBCOMMANDS.contains(&name));
-    let mut argv: Vec<OsString> = Vec::with_capacity(args.len() + 16);
-    argv.extend(BASE_HARDENING.iter().map(OsString::from));
+    let mut command_line: Vec<OsString> = Vec::with_capacity(args.len() + 16);
+    command_line.extend(BASE_HARDENING.iter().map(OsString::from));
     if !subcommand.is_some_and(|name| REFUSES_LITERAL_PATHSPECS.contains(&name)) {
-        argv.push(OsString::from(LITERAL_PATHSPECS));
+        command_line.push(OsString::from(LITERAL_PATHSPECS));
     }
-    argv.extend(READ_HARDENING.iter().map(OsString::from));
+    command_line.extend(READ_HARDENING.iter().map(OsString::from));
     let overrides = config_overrides_for(cwd, subcommand, environment)?;
     if subcommand != Some("commit") {
-        argv.extend(HOOKS_HARDENING.iter().map(OsString::from));
-        argv.extend(overrides.hooks_off.iter().map(OsString::from));
+        command_line.extend(HOOKS_HARDENING.iter().map(OsString::from));
+        command_line.extend(overrides.hooks_off.iter().map(OsString::from));
     }
     if is_network {
-        argv.extend(NETWORK_HARDENING.iter().map(OsString::from));
+        command_line.extend(NETWORK_HARDENING.iter().map(OsString::from));
     }
-    argv.extend(overrides.every_verb.iter().map(OsString::from));
-    argv.push(OsString::from("-C"));
-    argv.push(
+    command_line.extend(overrides.every_verb.iter().map(OsString::from));
+    command_line.push(OsString::from("-C"));
+    command_line.push(
         crate::git_folder::git_folder(cwd)
             .as_os_str()
             .to_os_string(),
     );
-    argv.extend(with_diff_family_guard(args).into_iter().map(OsString::from));
-    Ok(argv)
+    command_line.extend(with_diff_family_guard(args).into_iter().map(OsString::from));
+    Ok(command_line)
 }
 
 #[cfg(test)]
@@ -269,13 +269,13 @@ mod tests {
         let mut args = vec!["ls-files", "-z", "--"];
         args.extend(hostile);
         let cwd = std::env::temp_dir();
-        let argv = strings(&built(&cwd, &args, false).expect("argv"));
-        let literal = argv
+        let command_line = strings(&built(&cwd, &args, false).expect("argv"));
+        let literal = command_line
             .iter()
             .position(|a| a == "--literal-pathspecs")
             .expect("literal");
-        let folder = argv.iter().position(|a| a == "-C").expect("-C");
-        let subcommand = argv
+        let folder = command_line.iter().position(|a| a == "-C").expect("-C");
+        let subcommand = command_line
             .iter()
             .position(|a| a == "ls-files")
             .expect("subcommand");
@@ -283,8 +283,8 @@ mod tests {
             literal < folder && folder < subcommand,
             "global options precede the subcommand"
         );
-        assert_eq!(argv[folder + 1], cwd.to_string_lossy());
-        assert_eq!(argv[subcommand..], args);
+        assert_eq!(command_line[folder + 1], cwd.to_string_lossy());
+        assert_eq!(command_line[subcommand..], args);
     }
 
     #[test]

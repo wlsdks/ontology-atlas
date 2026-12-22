@@ -920,9 +920,9 @@ mod tests {
 
     /// The updates a pass sends, kept in order.
     fn recorder() -> (Arc<Mutex<Vec<IndexUpdate>>>, impl Fn(IndexUpdate) + Sync) {
-        let sent = Arc::new(Mutex::new(Vec::new()));
-        let into = sent.clone();
-        (sent, move |update| lock(&into).push(update))
+        let updates = Arc::new(Mutex::new(Vec::new()));
+        let into = updates.clone();
+        (updates, move |update| lock(&into).push(update))
     }
 
     /// The WebView used to ask for the status every 400 ms while an index was absent or building:
@@ -932,14 +932,14 @@ mod tests {
     fn a_build_sends_its_start_and_its_rows_and_a_quiet_pass_sends_nothing() {
         let root = temp_vault("pushed");
         let entry = shown_entry(&root, "/as/the/webview/spells/it");
-        let (sent, send) = recorder();
+        let (updates, send) = recorder();
         // As `request_pass` holds it while its thread runs.
         entry.running.store(true, Ordering::Release);
         // An interval no pass reaches, so only the start and the end are sent.
         let never = Duration::from_secs(3600);
 
         assert!(run_reported_pass(&root, &entry, &send, never));
-        let shown: Vec<_> = lock(&sent)
+        let shown: Vec<_> = lock(&updates)
             .iter()
             .map(|update| (update.status.state, update.changed))
             .collect();
@@ -948,16 +948,16 @@ mod tests {
             [(IndexState::Building, false), (IndexState::Ready, true)]
         );
         assert!(
-            lock(&sent)
+            lock(&updates)
                 .iter()
                 .all(|update| update.root_path == "/as/the/webview/spells/it")
         );
 
-        lock(&sent).clear();
+        lock(&updates).clear();
         assert!(!run_reported_pass(&root, &entry, &send, never));
         entry.running.store(false, Ordering::Release);
         assert!(update_if_moved(&root, &entry, false).is_none());
-        assert_eq!(lock(&sent).len(), 0, "{:?}", lock(&sent));
+        assert_eq!(lock(&updates).len(), 0, "{:?}", lock(&updates));
         let _ = vault_index::delete(Some(&root));
     }
 
@@ -968,10 +968,10 @@ mod tests {
             std::fs::write(root.join(format!("n{index}.md")), "quillwort").unwrap();
         }
         let entry = entry(&root);
-        let (sent, send) = recorder();
+        let (updates, send) = recorder();
         entry.running.store(true, Ordering::Release);
         assert!(run_reported_pass(&root, &entry, &send, Duration::ZERO));
-        let shown: Vec<_> = lock(&sent)
+        let shown: Vec<_> = lock(&updates)
             .iter()
             .filter(|update| !update.changed)
             .map(|update| {

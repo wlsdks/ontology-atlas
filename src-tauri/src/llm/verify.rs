@@ -212,7 +212,7 @@ where
 
     let started = Instant::now();
     let echo = send(&request);
-    let duration_ms = started.elapsed().as_millis() as u64;
+    let duration_ms = llm_audit::elapsed_ms(started);
 
     let (outcome, ok, denied, http_status, response_chars, message, body) = match echo {
         Ok(HttpEcho {

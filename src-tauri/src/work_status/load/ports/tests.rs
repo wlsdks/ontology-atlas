@@ -371,12 +371,12 @@ fn processes_share_a_row_only_under_one_holder_that_is_no_session() {
 #[test]
 fn one_script_in_two_folders_of_one_name_reads_apart_and_two_scripts_need_no_more() {
     let mut mac = FakeMac::with_cpu();
-    for (pid, script, folder) in [
-        (40, "vite.js", "/Users/me/shop/web"),
-        (41, "vite.js", "/Users/me/blog/web"),
-        (42, "serve.mjs", "/Users/me/docs/web"),
+    for (pid, port, script, folder) in [
+        (40, 3040, "vite.js", "/Users/me/shop/web"),
+        (41, 3041, "vite.js", "/Users/me/blog/web"),
+        (42, 3042, "serve.mjs", "/Users/me/docs/web"),
     ] {
-        outside(&mut mac, pid, "node", folder, &[3000 + pid as u16]);
+        outside(&mut mac, pid, "node", folder, &[port]);
         mac.scripts.insert(pid, script.to_string());
     }
     assert_eq!(

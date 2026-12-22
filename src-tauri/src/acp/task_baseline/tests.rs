@@ -212,7 +212,7 @@ fn a_note_over_the_cap_and_a_scope_over_the_total_are_refused_with_their_progres
     write_note(
         &root,
         "b.md",
-        &vec![b'x'; MAX_DOCUMENT_BYTES as usize + 1],
+        &vec![b'x'; usize::try_from(MAX_DOCUMENT_BYTES).unwrap() + 1],
         1,
     );
     let reply = run(
@@ -225,7 +225,7 @@ fn a_note_over_the_cap_and_a_scope_over_the_total_are_refused_with_their_progres
     );
 
     let notes = MAX_TOTAL_BYTES / MAX_DOCUMENT_BYTES + 1;
-    let full = vec![b'x'; MAX_DOCUMENT_BYTES as usize];
+    let full = vec![b'x'; usize::try_from(MAX_DOCUMENT_BYTES).unwrap()];
     let documents = (0..notes)
         .map(|at| {
             let path = format!("full-{at:02}.md");

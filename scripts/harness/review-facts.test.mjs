@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 
+import '../lib/test-git/own-git-config.mjs';
 import { collectFacts, formatFacts, main } from './review-facts.mjs';
 
-const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 let repo;
 let facts;
 
@@ -17,14 +17,12 @@ function write(path, body) {
 }
 
 function git(...args) {
-  return execFileSync('git', args, { cwd: repo, env: cleanEnv, encoding: 'utf8' });
+  return execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
 }
 
 before(() => {
   repo = mkdtempSync(join(tmpdir(), 'review-facts-'));
   git('init', '-q', '-b', 'main');
-  git('config', 'user.email', 'fixture@example.com');
-  git('config', 'user.name', 'fixture');
   write('scripts/tool.mjs', '// old note\nexport function keep() {}\nexport const gone = 1;\n');
   write('scripts/tool.test.mjs', "import { keep } from './tool.mjs';\n");
   write('scripts/big.mjs', 'const a = 1;\n');
@@ -40,7 +38,7 @@ before(() => {
   write('mcp/src/index.js', 'export const x = 1;\n');
   git('add', '.');
   git('commit', '-q', '-m', 'head');
-  facts = collectFacts({ base: 'base', head: 'HEAD', cwd: repo, env: cleanEnv });
+  facts = collectFacts({ base: 'base', head: 'HEAD', cwd: repo });
 });
 
 after(() => rmSync(repo, { recursive: true, force: true }));
@@ -79,7 +77,7 @@ test('security lists paths the security-surface rule matches', () => {
 
 test('--json prints the same data as JSON and exits 0', () => {
   let text = '';
-  const code = main({ argv: ['--', '--base=base', '--json'], cwd: repo, env: cleanEnv, stdout: { write: (s) => { text += s; } } });
+  const code = main({ argv: ['--', '--base=base', '--json'], cwd: repo, stdout: { write: (s) => { text += s; } } });
   assert.equal(code, 0);
   const parsed = JSON.parse(text);
   assert.deepEqual(Object.keys(parsed), ['base', 'head', 'files', 'exports', 'dependencies', 'untested', 'comments', 'security', 'weakened', 'failFirst']);
@@ -94,7 +92,7 @@ test('names a fix whose test passes without it, and leaves that check out when a
   git('commit', '-q', '-m', 'fix(tool): keep something');
   const run = (...argv) => {
     let text = '';
-    main({ argv: ['--base=HEAD^', ...argv], cwd: repo, env: cleanEnv, stdout: { write: (s) => { text += s; } } });
+    main({ argv: ['--base=HEAD^', ...argv], cwd: repo, stdout: { write: (s) => { text += s; } } });
     return text;
   };
   assert.match(run(), /fail-first:\n.*\n  no test fails without this fix: [0-9a-f]{10} fix\(tool\): keep something\n  .*scripts\/keep\.test\.mjs:2 "looks at nothing"/);

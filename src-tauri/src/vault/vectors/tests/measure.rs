@@ -176,7 +176,13 @@ impl Sampler {
 }
 
 fn percentile(sorted: &[f64], p: f64) -> f64 {
-    sorted[((sorted.len() as f64 - 1.0) * p).round() as usize]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "`p` is from 0 to 1, so the rounded place is one of `sorted`"
+    )]
+    let place = ((answer_format::number::of_count(sorted.len()) - 1.0) * p).round() as usize;
+    sorted[place]
 }
 
 fn questions() -> Vec<String> {
@@ -250,7 +256,7 @@ fn a_folder_prepared_and_asked_on_this_computer() {
         "{{\"mark\":\"prepared\",\"files\":{},\"passages\":{},\"prepare_s\":{prepare_s:.1},\"passages_per_s\":{:.2},\"reported_passages_per_s\":{},\"vectors_bytes\":{},\"app_before_mib\":{app_before:.0},\"app_peak_mib\":{app_peak:.0},\"app_lifetime_peak_mib\":{app_lifetime_peak:.0},\"worker_peak_mib\":{worker_peak:.0}}}",
         done.files_total,
         done.passages_total,
-        done.passages_total as f64 / prepare_s,
+        answer_format::number::nearest(done.passages_total) / prepare_s,
         latest
             .rate()
             .map_or_else(|| "null".into(), |rate| format!("{rate:.2}")),

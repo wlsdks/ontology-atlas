@@ -228,7 +228,7 @@ mod tests {
     fn reveal_app_log_dir_is_registered_without_arguments() {
         let source = include_str!("../lib.rs");
         let handler = source
-            .split(".invoke_handler(tauri::generate_handler![")
+            .split("tauri::generate_handler![")
             .nth(1)
             .and_then(|rest| rest.split("])").next())
             .expect("Tauri invoke handler");

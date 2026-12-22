@@ -217,7 +217,7 @@ fn plant_every_scope(scratch: &Scratch) -> (Host, PathBuf, Vec<PickedFile>) {
 /// Close to 1 MiB of text Claude Code does not know, led by control and bidirectional characters.
 fn huge_unknown_value() -> String {
     let lead = "\u{202E}\u{0007}\u{2066}\u{200F}\u{001B}";
-    let body = "y".repeat(open::SETTINGS_MAX_BYTES as usize - 1024);
+    let body = "y".repeat(usize::try_from(open::SETTINGS_MAX_BYTES).unwrap() - 1024);
     format!("{lead}{body}{SECRET}")
 }
 
@@ -453,7 +453,7 @@ fn a_file_over_one_mebibyte_is_unreadable() {
     let scratch = Scratch::new();
     let host = scratch.host();
     let repository = scratch.folder("repo");
-    let padding = " ".repeat(open::SETTINGS_MAX_BYTES as usize);
+    let padding = " ".repeat(usize::try_from(open::SETTINGS_MAX_BYTES).unwrap());
     scratch.put("repo/.claude/settings.json", format!("{{}}{padding}"));
     let scopes = read(&host, &repository, &[]);
     assert_eq!(file(&scopes, "claude-project")["status"], "unreadable");
@@ -465,7 +465,7 @@ fn a_file_returns_at_most_the_hook_cap_and_counts_the_rest() {
     let scratch = Scratch::new();
     let host = scratch.host();
     let repository = scratch.folder("repo");
-    let flood = (open::SETTINGS_MAX_BYTES as usize - 64) / 3;
+    let flood = (usize::try_from(open::SETTINGS_MAX_BYTES).unwrap() - 64) / 3;
     let empty = "{},".repeat(flood - 1);
     scratch.put(
         "repo/.claude/settings.json",
@@ -755,7 +755,7 @@ fn the_parser_keeps_positions_and_skips_values_of_the_wrong_type() {
 fn a_flood_of_inline_headers_is_only_counted() {
     let mut text = String::from("[hooks.Stop]\n");
     let mut count = 0;
-    while text.len() < open::SETTINGS_MAX_BYTES as usize - 32 {
+    while text.len() < usize::try_from(open::SETTINGS_MAX_BYTES).unwrap() - 32 {
         text.push_str(&format!("[hooks.A{count:x}]\n"));
         count += 1;
     }

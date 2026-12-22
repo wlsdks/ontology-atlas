@@ -14,7 +14,8 @@ use serde_json::Value;
 
 use super::argument_checks::{
     argument, one_of, optional_boolean, optional_non_blank_text, optional_non_negative_integer,
-    optional_one_of, optional_positive_integer, optional_text_list, required_non_blank_text,
+    optional_one_of, optional_positive_integer, optional_text_list, positive_integer,
+    required_non_blank_text,
 };
 use crate::analysis_records::{AnalysisArchive, ArchiveError};
 use crate::answer::ToolOutput;
@@ -64,17 +65,8 @@ const BOOLEAN_ARGUMENTS: [&str; 6] = [
 const MAINTENANCE_PHASES: usize = 5;
 const MAINTENANCE_SEVERITIES: usize = 3;
 const MAINTENANCE_KINDS: usize = 20;
-const PAGE_MAX: f64 = 500.0;
-const HOPS_MAX: f64 = 20.0;
-
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "each number was checked to be a whole number that is not negative"
-)]
-fn count(number: f64) -> usize {
-    number as usize
-}
+const PAGE_MAX: usize = 500;
+const HOPS_MAX: usize = 20;
 
 fn invalid(message: &str) -> ToolError {
     ToolError::invalid(message)
@@ -85,18 +77,6 @@ fn text_of<'a>(texts: &'a [(&str, Option<String>)], name: &str) -> Option<&'a St
         .iter()
         .find(|(known, _)| *known == name)
         .and_then(|(_, text)| text.as_ref())
-}
-
-/// A whole number of at least one, at most `PAGE_MAX`, as the script server checks `limit`.
-fn page_size(value: &Value, name: &str) -> Result<usize, ToolError> {
-    let number = value
-        .as_f64()
-        .filter(|number| number.is_finite() && number.fract() == 0.0 && *number > 0.0)
-        .ok_or_else(|| ToolError::invalid(format!("{name} must be a positive integer.")))?;
-    if number > PAGE_MAX {
-        return Err(ToolError::invalid(format!("{name} must be <= 500.")));
-    }
-    Ok(count(number))
 }
 
 /// `excludeKinds`: at most one entry per node kind, each a node kind.
@@ -155,14 +135,13 @@ fn read_request(arguments: &Arguments) -> Result<(QueryRequest, Option<String>),
         texts.push((key, optional_non_blank_text(arguments, key)?));
     }
     let limit = argument(arguments, "limit")?
-        .map(|value| page_size(&value, "limit"))
+        .map(|value| positive_integer(&value, "limit", Some(PAGE_MAX)))
         .transpose()?;
-    let item_limit = optional_positive_integer(arguments, "itemLimit", Some(PAGE_MAX))?.map(count);
+    let item_limit = optional_positive_integer(arguments, "itemLimit", Some(PAGE_MAX))?;
     let search_budget =
-        optional_positive_integer(arguments, "searchBudget", Some(SEARCH_BUDGET_MAX as f64))?
-            .map(count);
-    let max_hops = optional_non_negative_integer(arguments, "maxHops", Some(HOPS_MAX))?.map(count);
-    let depth = optional_non_negative_integer(arguments, "depth", Some(HOPS_MAX))?.map(count);
+        optional_positive_integer(arguments, "searchBudget", Some(SEARCH_BUDGET_MAX))?;
+    let max_hops = optional_non_negative_integer(arguments, "maxHops", Some(HOPS_MAX))?;
+    let depth = optional_non_negative_integer(arguments, "depth", Some(HOPS_MAX))?;
     let direction =
         optional_one_of(arguments, "direction", &Direction::ALLOWED)?.and_then(Direction::parse);
     let sort = optional_one_of(
@@ -191,7 +170,7 @@ fn read_request(arguments: &Arguments) -> Result<(QueryRequest, Option<String>),
         }
         flags.push((key, flag));
     }
-    let offset = optional_non_negative_integer(arguments, "offset", None)?.map(count);
+    let offset = optional_non_negative_integer(arguments, "offset", None)?;
     let exclude_kinds = excluded_kinds(arguments)?;
     let relations = RELATION_TYPE_VALUES.len();
     let types = optional_text_list(arguments, "types", relations)?;

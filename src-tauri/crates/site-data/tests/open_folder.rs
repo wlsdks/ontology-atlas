@@ -313,14 +313,16 @@ fn an_open_keeps_the_history_it_was_given_for_every_later_question() {
         dates(json!({ "uncommitted": ["domains/orders.md"] })),
         dates(json!({ "history": history })),
     ]);
-    let dated = |answer: &Value| -> usize {
+    let notes_dated = |answer: &Value| -> usize {
         let commits = answer["ok"]["commits"].as_array().unwrap().iter();
         commits
             .map(|commit| commit["notes"].as_array().unwrap().len())
             .sum()
     };
     assert_eq!(answers[2]["ok"], Value::Null);
-    let counted: Vec<usize> = [1, 3, 4, 5].map(|at: usize| dated(&answers[at])).to_vec();
+    let counted: Vec<usize> = [1, 3, 4, 5]
+        .map(|at: usize| notes_dated(&answers[at]))
+        .to_vec();
     assert_eq!(counted, [0, 2, 1, 2]);
 }
 

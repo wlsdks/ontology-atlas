@@ -147,10 +147,10 @@ fn terminate_tree_escalates_after_the_group_leader_is_reaped() {
     out.read_line(&mut line).unwrap();
     let grandchild = printed(&line);
     assert_eq!(
-        rustix::process::getpgid(rustix::process::Pid::from_raw(grandchild as i32))
+        rustix::process::getpgid(rustix::process::Pid::from_raw(grandchild.cast_signed()))
             .ok()
             .map(|pid| pid.as_raw_nonzero().get()),
-        Some(leader_pid as i32),
+        Some(leader_pid.cast_signed()),
         "the grandchild must stay in the leader process group"
     );
 

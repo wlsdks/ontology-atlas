@@ -306,10 +306,10 @@ impl OpenFolder {
                     .names
                     .as_ref()
                     .map(|names| names.after(&changes, &folder.rows));
-                let changed = row_count(&changes);
+                let row_changes = row_count(&changes);
                 let is_too_large = is_told_whole
-                    || changed > CHANGED_ROWS_ALWAYS_TOLD
-                        && changed * RESET_SHARE > folder.rows.row_count();
+                    || row_changes > CHANGED_ROWS_ALWAYS_TOLD
+                        && row_changes * RESET_SHARE > folder.rows.row_count();
                 self.tell_names(receiver);
                 if is_too_large {
                     self.send_whole(own_writes, cancellation, receiver);

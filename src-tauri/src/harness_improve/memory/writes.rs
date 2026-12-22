@@ -13,8 +13,9 @@ use crate::directory_handles::{
 };
 use rustix::fs::RenameFlags;
 use std::ffi::{CStr, CString};
-use std::fs::File;
+use std::fs::{File, Permissions};
 use std::io::{self, Read, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::SystemTime;
 
@@ -203,7 +204,7 @@ fn swap_index(folder: &File, old: &[u8], mode: u32, new: &[u8]) -> io::Result<Sw
     let mut file = create_new_file_at(folder, temporary.as_c_str(), 0o600)?;
     let filled = (|| {
         file.write_all(new)?;
-        rustix::fs::fchmod(&file, rustix::fs::Mode::from_bits_truncate(mode as _))?;
+        file.set_permissions(Permissions::from_mode(mode))?;
         file.sync_all()
     })();
     if let Err(error) = filled {

@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::SystemTime;
 
 /// The event a change to a repository's state emits: a re-read signal only, never a notification.
 pub const CHANGED_EVENT: &str = "harness-improve-changed";
@@ -25,7 +25,7 @@ pub const FIGURE_RULE: u32 = 2;
 /// At most this many proposals show at once; the rest are `more_count`.
 pub const MAX_PROPOSALS: usize = 3;
 /// After-sessions a kept change needs before it is judged without waiting for 28 days.
-pub const WATCH_SESSIONS: u32 = 15;
+pub const WATCH_SESSIONS: usize = 15;
 
 /// A habit a check can raise. Its order is the tie-break when two net shares are equal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -258,9 +258,9 @@ pub struct Cost {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProblemArgs {
-    pub count: Option<u32>,
-    pub total: Option<u32>,
-    pub sessions: Option<u32>,
+    pub count: Option<usize>,
+    pub total: Option<usize>,
+    pub sessions: Option<usize>,
     pub messages: Option<u32>,
     pub calls: Option<u32>,
     pub context_tokens: Option<u64>,
@@ -271,12 +271,12 @@ pub struct ProblemArgs {
     pub longest_minutes: Option<f64>,
     /// Waiting turns in all, and in the session with the most.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub turns: Option<u32>,
+    pub turns: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub largest: Option<u32>,
+    pub largest: Option<usize>,
     /// The most long commands running at one instant in the last 7 days.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub peak: Option<u32>,
+    pub peak: Option<usize>,
 }
 
 /// One instance behind a proposal; `agent` names the subagent when the instance is in one.
@@ -289,15 +289,15 @@ pub struct Evidence {
     pub figure: f64,
     /// Long commands running at once at the busiest instant of this one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub at_once: Option<u32>,
+    pub at_once: Option<usize>,
 }
 
 /// Present until 3 sessions follow the kind's trigger window: `count` of `total` so far.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Learning {
-    pub count: u32,
-    pub total: u32,
+    pub count: usize,
+    pub total: usize,
     pub after_at_ms: u64,
 }
 
@@ -388,10 +388,10 @@ pub struct Weekly {
     pub rows: Vec<WeeklyRow>,
     /// Sessions in the starting point's week, a subagent run as its session; `None` before any check.
     #[serde(default)]
-    pub starting_sessions: Option<u32>,
+    pub starting_sessions: Option<usize>,
     /// Sessions in each week cell's 7 days, in `rows[*].weeks` order.
     #[serde(default)]
-    pub week_sessions: Vec<u32>,
+    pub week_sessions: Vec<usize>,
     /// This week has fewer sessions than a judgment needs, so its figures are too early to read.
     #[serde(default)]
     pub this_week_early: bool,
@@ -408,7 +408,7 @@ pub struct Judgment {
     pub kind: Verdict,
     pub low: Option<f64>,
     pub high: Option<f64>,
-    pub sessions: u32,
+    pub sessions: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -422,7 +422,7 @@ pub struct KeptRow {
     pub before: Option<f64>,
     pub after: Option<f64>,
     /// After-sessions so far while watching, of `WATCH_SESSIONS`; `None` once judged.
-    pub watching: Option<u32>,
+    pub watching: Option<usize>,
     pub verdict: Option<Judgment>,
     /// The person changed the note after Atlas wrote it.
     pub edited: bool,
@@ -475,7 +475,7 @@ pub struct ReadSummary {
     pub dismissed: Vec<Dismissed>,
     /// Long commands of present sessions past the newest 200 a session keeps: not compared.
     #[serde(default)]
-    pub skipped_long_commands: u32,
+    pub skipped_long_commands: usize,
 }
 
 /// A Claude Code memory folder for this repository; with more than one, proposals wait for a
@@ -568,7 +568,7 @@ pub struct KindFigure {
     pub kind: Kind,
     pub figure: Option<f64>,
     /// Instances over the kind's threshold in this session.
-    pub count: u32,
+    pub count: usize,
     /// The weekly-cost unit of `Cost`: tokens or minutes.
     pub cost: f64,
 }
@@ -584,7 +584,7 @@ pub struct Instance {
     pub figure: f64,
     /// An overlapped long command's busiest instant: how many ran at once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub at_once: Option<u32>,
+    pub at_once: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -607,7 +607,7 @@ pub struct SessionRow {
     pub changed_at_ms: u64,
     pub started_at_ms: u64,
     pub day_at_ms: u64,
-    pub turns: u32,
+    pub turns: usize,
     pub typed_messages: u32,
     pub tool_calls: u32,
     pub context_tokens: u64,
@@ -627,7 +627,7 @@ pub struct SessionRow {
     pub long_commands: Option<Vec<[u64; 2]>>,
     /// Long commands past `MAX_LONG_COMMANDS`, the oldest, dropped and so never compared.
     #[serde(default, skip_serializing_if = "is_zero")]
-    pub long_commands_skipped: u32,
+    pub long_commands_skipped: usize,
     /// `WAIT_RULE` when read; 0 in a row from before it.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub wait_rule: u32,
@@ -644,12 +644,8 @@ fn is_false(flag: &bool) -> bool {
     !*flag
 }
 
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serde's `skip_serializing_if` hands over a reference"
-)]
-fn is_zero(count: &u32) -> bool {
-    *count == 0
+fn is_zero<T: Default + PartialEq>(count: &T) -> bool {
+    *count == T::default()
 }
 
 /// What one check read and loaded.
@@ -667,7 +663,7 @@ pub struct CheckRow {
 pub struct StartingPoint {
     pub mean: f64,
     pub deviation: f64,
-    pub sessions: u32,
+    pub sessions: usize,
 }
 
 /// What Keep wrote, enough for Undo to reverse it and to tell an edited note.
@@ -734,7 +730,7 @@ pub struct FindingsInput {
     pub load: SessionStartLoad,
     pub previous: Option<Findings>,
     /// The peak `overlap::apply` returned from the same sweep that set the rows' overlap.
-    pub overlap_peak: u32,
+    pub overlap_peak: usize,
 }
 
 /// A Keep's first judgment, for the runtime to freeze into its ledger row.
@@ -824,8 +820,9 @@ fn entry_kind(file_type: fs::FileType) -> EntryKind {
 
 /// Milliseconds from the Unix epoch to `time`; 0 for a time before it.
 pub(crate) fn unix_ms(time: SystemTime) -> u64 {
-    time.duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_millis() as u64)
+    ::confined_files::epoch_milliseconds(time)
+        .max(0)
+        .cast_unsigned()
 }
 
 fn modified_ms(metadata: &fs::Metadata) -> u64 {

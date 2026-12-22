@@ -99,7 +99,10 @@ fn recorded_form(unit: &Unit) -> Value {
 }
 
 fn window_of(call: &Value) -> UnitWindow {
-    let number = |name: &str| call[name].as_u64().map(|value| value as usize);
+    let number = |name: &str| {
+        let sent = call[name].as_u64()?;
+        Some(usize::try_from(sent).expect("a count of units"))
+    };
     UnitWindow {
         from: number("from").unwrap_or(1),
         limit: number("limit").unwrap_or(DEFAULT_UNIT_LIMIT),

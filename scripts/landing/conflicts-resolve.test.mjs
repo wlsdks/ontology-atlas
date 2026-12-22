@@ -5,9 +5,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
+import { giveOwnGitHome } from '../lib/test-git/own-git-config.mjs';
 import { runResolve } from './conflicts-resolve.mjs';
 
-const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+giveOwnGitHome();
+const env = { ...process.env };
 const lines = (...list) => `${list.join('\n')}\n`;
 
 /** A repository on `feat/ours`, with `main` beside it: `base`, `ours` and `theirs` are file maps; null deletes. */
@@ -28,7 +30,6 @@ function repository(t, { base, ours = {}, theirs = {} }) {
     git('commit', '-q', '-m', subject);
   };
   git('init', '-q', '-b', 'main');
-  for (const [key, value] of [['user.name', 'Fixture'], ['user.email', 'fixture@example.invalid'], ['commit.gpgsign', 'false'], ['rerere.enabled', 'false']]) git('config', key, value);
   commit(base, 'base');
   git('checkout', '-q', '-b', 'feat/ours');
   if (Object.keys(ours).length > 0) commit(ours, 'feat: ours says why');

@@ -1,7 +1,7 @@
 //! Nearest passages to a query vector, each checked against its file as it is now.
 
 use super::plan::read_passages;
-use super::quantize::check_vector;
+use super::quantize::{check_vector, single};
 use super::words::Words;
 use super::{
     META_HELD_CHANGES, META_STORE_ID, Model, deletion_count, dir_for, invalid_input, meta_number,
@@ -165,7 +165,7 @@ impl Searcher {
             if !held || bytes.len() != words * 8 {
                 continue;
             }
-            self.ids.push(id as u64)?;
+            self.ids.push(id.cast_unsigned())?;
             for word in bytes.as_chunks::<8>().0 {
                 self.bits.push(u64::from_le_bytes(*word))?;
             }
@@ -227,10 +227,7 @@ impl Searcher {
             .map(|&x| f64::from(x) * f64::from(x))
             .sum::<f64>()
             .sqrt();
-        let unit: Vec<f32> = query
-            .iter()
-            .map(|&x| (f64::from(x) / norm) as f32)
-            .collect();
+        let unit: Vec<f32> = query.iter().map(|&x| single(f64::from(x) / norm)).collect();
         let query_bits: Vec<u64> = quantized
             .bits
             .as_chunks::<8>()
@@ -258,16 +255,12 @@ impl Searcher {
             "SELECT v.id FROM files AS f
                JOIN passages AS p ON p.file_id = f.id
                JOIN vectors AS v ON v.sha256 = p.sha256
-              WHERE substr(CAST(f.path AS BLOB), 1, ?2) = ?1",
+              WHERE substr(CAST(f.path AS BLOB), 1, length(?1)) = ?1",
         )?;
         let ids = self.ids.as_slice();
         let mut indices = Vec::new();
         for prefix in prefixes {
-            let bytes = prefix.as_bytes();
-            let rows = statement
-                .query_map(rusqlite::params![bytes, bytes.len() as i64], |row| {
-                    row.get::<_, i64>(0)
-                })?;
+            let rows = statement.query_map([prefix.as_bytes()], |row| row.get::<_, i64>(0))?;
             for id in rows {
                 let id = u64::try_from(id?).unwrap_or(u64::MAX);
                 if let Ok(index) = ids.binary_search(&id) {
@@ -334,18 +327,18 @@ impl Searcher {
                 continue;
             };
             let scored = statement
-                .query_row([id as i64], |row| {
+                .query_row([id.cast_signed()], |row| {
                     let sha = Sha::try_from(row.get_ref(0)?.as_bytes()?).ok();
                     let scale: f64 = row.get(1)?;
                     let int8 = row.get_ref(2)?.as_bytes()?;
                     let dot: f32 = int8
                         .iter()
                         .zip(unit)
-                        .map(|(&q, &u)| f32::from(q as i8) * u)
+                        .map(|(&q, &u)| f32::from(q.cast_signed()) * u)
                         .sum();
                     Ok(sha
                         .filter(|_| int8.len() == unit.len())
-                        .map(|sha| (dot * scale as f32, sha)))
+                        .map(|sha| (dot * single(scale), sha)))
                 })
                 .optional()?
                 .flatten();

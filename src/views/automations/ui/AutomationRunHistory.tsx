@@ -7,8 +7,10 @@ import { docsVaultAddress } from '@/entities/docs-vault';
 import { Link } from '@/shared/ui/routing/link';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
+import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { Chip, CloseButton, Dialog, DialogBody } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { LANDED, useLandOnce } from '@/widgets/round-ledger';
 import { runsNewestFirst } from '../model/run-order';
@@ -25,6 +27,8 @@ interface RunLead {
   text: string;
   note: RoundPassEntry['note'] | null;
   warning: boolean;
+  /** The failure's own words, for the Details under `text`; a ledger line keeps them as they were thrown. */
+  raw?: string | null;
 }
 
 /** A run's outcome word; a recheck names its own. */
@@ -37,10 +41,11 @@ export function useRunLead(): (entry: RoundPassEntry) => RunLead & { undone: str
   const t = useTranslations('automations');
   const ledgerText = useTranslations('library.rounds.ledger');
   const recheckLead = useRecheckLead();
+  const failureSentence = useFailureSentence();
   return (entry) => {
     if (entry.recheck) {
       const lead = recheckLead(entry, entry.recheck);
-      return { text: lead.text, note: null, warning: lead.warning, undone: null, noteText: null };
+      return { text: lead.text, note: null, warning: lead.warning, raw: lead.raw, undone: null, noteText: null };
     }
     const noteText = entry.note === 'no-agent'
       ? entry.kind === 'ontology' ? t('noAgentReview') : ledgerText('noAgent')
@@ -48,9 +53,10 @@ export function useRunLead(): (entry: RoundPassEntry) => RunLead & { undone: str
     const undoneLines = (entry.undone ?? []).map((item) =>
       `${item.action === 'left' ? t('leftAsIs', { page: item.path }) : t(`undone.${item.action}`, { page: item.path })} ${ledgerText(`undoneReason.${undoneReasonKey(item.reason)}`, { key: item.key ?? '' })}${item.copy ? ` ${ledgerText('undoneCopy', { copy: item.copy })}` : ''}`);
     const undone = undoneLines.length > 0 ? undoneLines.join(' ') : null;
-    const failure = undone ?? (entry.outcome === 'failed' && entry.summary
-      ? entry.summary === 'no-manifest' ? t('failedFolderNotRead') : t('failedError', { detail: entry.summary })
-      : null);
+    const raw = !undone && entry.outcome === 'failed' && entry.summary && entry.summary !== 'no-manifest' ? entry.summary : null;
+    const failure = undone
+      ?? (raw ? failureSentence(raw, t('failedError'), 'other-program').sentence : null)
+      ?? (entry.outcome === 'failed' && entry.summary ? t('failedFolderNotRead') : null);
     const own = failure ?? (entry.summary || (entry.checked > 0 ? t('checked', { count: entry.checked }) : ''));
     const noteLeads = !own && noteText !== null;
     const text = own || noteText || (entry.outcome === 'failed' ? t('failedNoResult') : t('noSummary'));
@@ -58,6 +64,7 @@ export function useRunLead(): (entry: RoundPassEntry) => RunLead & { undone: str
       text,
       note: noteLeads ? entry.note ?? null : null,
       warning: (noteLeads && entry.note === 'no-agent') || undone !== null,
+      raw,
       undone,
       noteText,
     };
@@ -162,10 +169,12 @@ function RunFrame({ run, outcome, named, latest, landOn, children }: RunPlace & 
 }
 
 function MapCheckRunEntry({ run, ...place }: RunPlace & { run: MapCheckRun }) {
+  const tFailure = useTranslations('acpChat.trouble');
   const said = useMapCheckSentences()(selectMapCheckOutcome(run));
   return (
     <RunFrame run={run} outcome={said.outcome} {...place}>
       <p className="break-words text-body text-[color:var(--color-text-secondary)]">{said.result}</p>
+      <FailureDetails label={tFailure('details')} raw={said.raw} className="mt-1" />
       {said.notes.map((note) => <p key={note} className="mt-1 break-words text-body text-[color:var(--color-text-tertiary)]">{note}</p>)}
     </RunFrame>
   );
@@ -177,6 +186,7 @@ function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: RunPl
   onUndoRecheck?: RoundsRunnerValue['undoRecheck'];
 }) {
   const t = useTranslations('automations');
+  const tFailure = useTranslations('acpChat.trouble');
   const locale = useLocale();
   const outcomeLabel = useOutcomeLabel();
   const lead = useRunLead()(entry);
@@ -186,6 +196,7 @@ function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: RunPl
   return (
     <RunFrame run={entry} outcome={outcomeLabel(entry.outcome)} named={named} latest={latest} landOn={landOn}>
       <p data-run-note={lead.note ?? undefined} className={cn('break-words text-body', lead.warning ? WARNING_INK : 'text-[color:var(--color-text-secondary)]')}>{lead.text}</p>
+      <FailureDetails label={tFailure('details')} raw={lead.raw} className="mt-1" />
       {entry.recheck ? <RecheckRunLines recheck={entry.recheck} /> : null}
       {entry.recheck && onUndoRecheck ? <RecheckResults entry={entry} recheck={entry.recheck} ledger={ledger} onUndo={onUndoRecheck} /> : null}
       {entry.leftAsIs?.length ? <p data-testid="automations-left-as-is" className="mt-2 break-words text-body text-[color:var(--color-text-tertiary)]">

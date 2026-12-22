@@ -44,7 +44,12 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 31] = [
+const FAMILY: [(&str, &[&str]); 33] = [
+    ("atlas-contract", &["serde"]),
+    (
+        "act-door",
+        &["atlas-contract", "serde", "serde_json", "thiserror"],
+    ),
     ("analysis-archive-format", &[]),
     (
         "folder-answers",
@@ -584,7 +589,7 @@ fn every_family_crate_carries_the_shared_clippy_file() {
         assert_eq!(
             found,
             expected_clippy(family),
-            "{} must be a copy of tests/family_clippy.toml (mcp-server: plus tests/mcp_server_clippy_extra.toml)",
+            "[R-LINT-1] {} must be a copy of tests/family_clippy.toml (mcp-server: plus tests/mcp_server_clippy_extra.toml)",
             file.display()
         );
         checked += 1;
@@ -1166,7 +1171,11 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
 #[test]
 fn every_workspace_crate_states_its_kind_and_domain_and_every_edge_is_allowed() {
     let metadata = workspace_metadata();
-    assert_eq!(structure_offences(&metadata), Vec::<String>::new());
+    assert_eq!(
+        structure_offences(&metadata),
+        Vec::<String>::new(),
+        "[I13] an edge the crate structure does not allow"
+    );
     let (placed, _) = placements(&metadata);
     assert!(
         placed.len() >= 25,
@@ -1191,7 +1200,7 @@ fn every_workspace_crate_states_its_kind_and_domain_and_every_edge_is_allowed() 
             });
         assert!(
             edge_exists,
-            "RULE_EDGES lists {from} -> {to}, which is no longer a dependency: remove the line"
+            "[I13] RULE_EDGES lists {from} -> {to}, which is no longer a dependency: remove the line"
         );
     }
 }

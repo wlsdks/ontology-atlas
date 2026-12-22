@@ -494,7 +494,7 @@ fn a_local_turn_carrying_bridge_replies_refuses_a_cloud_model_and_logs_them_for_
     let body =
         serde_json::json!({"messages":[{"role":"tool","tool_call_id":"c1","content": reply}]})
             .to_string();
-    let send = |model: &str, vault: &Path, sent: &Cell<bool>| {
+    let chat = |model: &str, vault: &Path, sent: &Cell<bool>| {
         chat_with(
             ProviderName::Local,
             vault,
@@ -518,7 +518,7 @@ fn a_local_turn_carrying_bridge_replies_refuses_a_cloud_model_and_logs_them_for_
     let cloud = temp_vault("chat-bridge-cloud");
     let sent = Cell::new(false);
     assert_eq!(
-        send("qwen3-coder:480b-cloud", &cloud, &sent).unwrap_err(),
+        chat("qwen3-coder:480b-cloud", &cloud, &sent).unwrap_err(),
         CLOUD_MODEL_REFUSED
     );
     assert!(!sent.get(), "a code reply rode to a cloud model");
@@ -527,7 +527,7 @@ fn a_local_turn_carrying_bridge_replies_refuses_a_cloud_model_and_logs_them_for_
 
     let local = temp_vault("chat-bridge-local");
     let sent = Cell::new(false);
-    send("qwen3:8b", &local, &sent).unwrap();
+    chat("qwen3:8b", &local, &sent).unwrap();
     assert!(sent.get());
     let raw = fs::read_to_string(llm_audit::audit_log_path(&local)).unwrap();
     let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();

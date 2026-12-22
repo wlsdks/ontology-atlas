@@ -22,8 +22,8 @@ export interface VaultWritePort {
 export type ApplyOutcome =
   | { status: 'applied'; snapshotSha: string | null; writtenPaths: string[] }
   | { status: 'conflict'; conflictedPaths: string[] }
-  /** `error` is what stopped it; the screen says it in its own words. */
-  | { status: 'failed'; error: unknown; writtenPaths: string[]; snapshotSha: string | null; refreshError?: string };
+  /** `error` is what stopped it, `refreshError` what stopped the re-read after it, both as thrown; the screen says them in its own words. */
+  | { status: 'failed'; error: unknown; writtenPaths: string[]; snapshotSha: string | null; refreshError?: unknown };
 
 function slugOf(path: string): string {
   return path.replace(/\.md$/, '');
@@ -122,14 +122,13 @@ export async function applyProposal(
       written.push(write.path);
     }
   } catch (error) {
-    let refreshError: string | undefined;
+    const reload: { refreshError?: unknown } = {};
     try {
       await port.refresh();
     } catch (reloadError) {
-      refreshError = String(reloadError);
+      reload.refreshError = reloadError;
     }
-    return { status: 'failed', error, writtenPaths: written, snapshotSha,
-      ...(refreshError ? { refreshError } : {}) };
+    return { status: 'failed', error, writtenPaths: written, snapshotSha, ...reload };
   }
 
   try {

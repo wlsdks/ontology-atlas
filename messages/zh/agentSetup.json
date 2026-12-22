@@ -47,7 +47,7 @@
     "network": "连接中断，下载已停止。没有安装任何内容。联网后请重试。",
     "offline": "这台电脑处于离线状态。准备 Claude 需要下载约 {size}。联网后请重试。",
     "disk": "准备需要 {size}，而这个磁盘上只剩 {free}。请释放一些空间后重试。",
-    "installFailed": "Claude Code 未能安装：{reason}。Atlas 已删除它添加的内容。请重试。",
+    "installFailed": "未能准备好 Claude。请按“重试”。",
     "unsupported": "Atlas 暂时无法在这类电脑上准备 Claude。其他回答方式仍可使用。",
     "tryAgain": "重试"
   },
@@ -58,6 +58,6 @@
     "action": "删除 Atlas 安装的内容",
     "body": "删除 Atlas 准备的 Node.js、Claude Code 和登录。你自己安装的 Claude Code 不会被改动。",
     "removing": "正在删除…",
-    "failed": "未能全部删除：{reason}。剩下的仍在应用的文件夹里，请再试一次。"
+    "failed": "未能全部删除。剩下的仍在应用的文件夹里，请再试一次。"
   }
 }

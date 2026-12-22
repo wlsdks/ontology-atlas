@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
 
 use super::*;
 
@@ -410,11 +410,11 @@ fn undo_puts_back_the_binding_files_and_never_the_audit_logs() {
     }
 }
 
-/// Measures the snapshot on 20,000 notes. A cold store reads and copies every note once; after
-/// that a turn reads only files whose stamp moved.
+/// A cold store reads and copies every note once; after that a turn reads only files whose stamp
+/// moved. The reads are counted, so a few hundred notes show it as well as a large vault would.
 #[test]
-fn a_twenty_thousand_note_vault_is_read_once_and_then_only_where_stamps_moved() {
-    const NOTES: usize = 20_000;
+fn a_vault_is_read_once_and_then_only_where_stamps_moved() {
+    const NOTES: usize = 400;
     let fixture = Fixture::new(&[]);
     let settled = SystemTime::now() - Duration::from_secs(60);
     let mut vault_bytes = 0;
@@ -426,7 +426,7 @@ fn a_twenty_thousand_note_vault_is_read_once_and_then_only_where_stamps_moved() 
         vault_bytes += text.len() as u64;
         let path = fixture
             .vault
-            .join(format!("folder-{}/note-{index}.md", index % 200));
+            .join(format!("folder-{}/note-{index}.md", index % 20));
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, text).unwrap();
         fs::File::options()
@@ -438,28 +438,20 @@ fn a_twenty_thousand_note_vault_is_read_once_and_then_only_where_stamps_moved() 
     }
     let store = fixture.store();
 
-    let cold = store.begin_turn("large", false).unwrap();
+    let cold = store.begin_turn("many", false).unwrap();
     assert_eq!(cold.cost.files, NOTES);
     assert_eq!(cold.cost.read_files, NOTES);
     assert_eq!(cold.cost.stored_bytes, vault_bytes);
-    store.end_turn("large", &cold.turn_id, false).unwrap();
+    store.end_turn("many", &cold.turn_id, false).unwrap();
 
-    let warm = store.begin_turn("large", false).unwrap();
+    let warm = store.begin_turn("many", false).unwrap();
     assert_eq!(
         warm.cost.read_files, 0,
         "a settled note with an unmoved stamp is not read again"
     );
     write(&fixture.vault, "folder-7/note-7.md", "the agent's edit\n");
-    let group_started = Instant::now();
-    assert_eq!(store.close_group("large", &warm.turn_id, false).unwrap(), 1);
-    let group_ms = group_started.elapsed().as_millis();
-    store.end_turn("large", &warm.turn_id, false).unwrap();
-
-    println!(
-        "agent-undo {NOTES} notes, {vault_bytes} bytes: cold snapshot {} ms, warm snapshot {} ms, \
-         one group {group_ms} ms, store {} bytes",
-        cold.elapsed_ms, warm.elapsed_ms, warm.store_bytes
-    );
+    assert_eq!(store.close_group("many", &warm.turn_id, false).unwrap(), 1);
+    store.end_turn("many", &warm.turn_id, false).unwrap();
 }
 
 /// A person's save while an agent turn is open is theirs: undoing the turn leaves it, and a file the

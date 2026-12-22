@@ -8,7 +8,7 @@ test('a caller holding a heavy slot builds at once instead of waiting for its ow
   const held = buildCommand({ ATLAS_HEAVY_LOCK_HELD: '1' }, withLockf);
   assert.equal(held.locked, false);
   assert.equal(held.command, 'pnpm');
-  assert.deepEqual(held.args, ['mcp:build-binary']);
+  assert.deepEqual(held.args, ['mcp:build-local']);
 });
 
 test('CI builds at once, and so does a system without lockf', () => {
@@ -21,5 +21,5 @@ test('otherwise the build runs in a heavy slot under its script name, never with
   assert.equal(plain.locked, true);
   assert.equal(plain.command, process.execPath);
   assert.match(plain.args[0], /scripts\/lib\/heavy-slots\.mjs$/);
-  assert.deepEqual(plain.args.slice(1), ['run', '--name', 'mcp:build-binary', '--', 'pnpm mcp:build-binary']);
+  assert.deepEqual(plain.args.slice(1), ['run', '--name', 'mcp:build-local', '--', 'pnpm mcp:build-local']);
 });

@@ -135,11 +135,11 @@ function dressedWork(work, layer) {
 
 /** Body and belly to the character's pair; every other pixel as it was. */
 export function recoloured(frame, { body, belly }) {
-  const out = Buffer.from(frame), [b, i] = [rgb(body), rgb(belly)];
-  for (let p = 0; p < out.length / 4; p++) {
-    const hex = hexAt(out, p);
-    if (hex === STONE) out.set(b, p * 4);
-    else if (hex === IVORY) out.set(i, p * 4);
+  const out = Buffer.from(frame), pairs = [[STONE, body], [IVORY, belly]].map(([from, to]) => [parseInt(from, 16), rgb(to)]);
+  for (let at = 0; at < out.length; at += 4) {
+    if (!out[at + 3]) continue;
+    const colour = out.readUIntBE(at, 3), pair = pairs.find(([from]) => from === colour);
+    if (pair) out.set(pair[1], at);
   }
   return out;
 }
@@ -179,15 +179,14 @@ const stripOf = frames => {
 const castFile = (row, character) => previewPath('rows', `mascot-${row}-row-128-${character}.png`);
 
 /** Every cast row as raw pixels, drawn in memory: `{ row, character, data, width }`, with `grey` the same row undressed. */
-export async function drawCast() {
-  const { rows, rest } = await castSources();
+export function drawCast({ rows, rest }) {
   return Object.entries(rows).flatMap(([row, { work, plain }]) => Object.keys(CAST).map(character => ({ row, character, grey: stripOf(plain).data, ...stripOf(castPoses(work, plain, rest, character)) })));
 }
 
 export async function buildCast() {
   let bytes = 0;
   await mkdir(previewPath('rows'), { recursive: true });
-  for (const { row, character, data, width } of await drawCast()) {
+  for (const { row, character, data, width } of drawCast(await castSources())) {
     const png = await sharp(data, { raw: { width, height: SIZE, channels: 4 } }).png({ compressionLevel: 9, palette: false }).toBuffer();
     await writeFile(castFile(row, character), png);
     bytes += png.length;

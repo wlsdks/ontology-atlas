@@ -200,11 +200,10 @@ fn forty_colliding_files_cost_as_many_runs_as_one() {
 /// `count` branches that all collide on one line, each a second newer than the one before.
 fn colliding(count: usize) -> Repository {
     let repository = repository();
-    for number in 0..count {
+    for (number, at_s) in (0..count).zip(COMMITTED_S..) {
         let branch = format!("w{number}");
         repository.open(&branch, "main");
         let text = numbered(10, &[(5, &branch)]);
-        let at_s = COMMITTED_S + number as i64;
         repository.commit_at(&branch, &[(FILE, &text)], "why", at_s);
     }
     repository
@@ -326,10 +325,9 @@ fn one_read_compares_twelve_worktrees() {
 #[test]
 fn past_the_limit_the_newest_commits_are_tried_and_the_rest_are_named() {
     let mut repository = repository();
-    for (day, branch) in ["old", "newer", "newest"].into_iter().enumerate() {
+    for (branch, at_s) in ["old", "newer", "newest"].into_iter().zip(COMMITTED_S..) {
         repository.open(branch, "main");
         let text = numbered(10, &[(5, branch)]);
-        let at_s = COMMITTED_S + day as i64;
         repository.commit_at(branch, &[(FILE, &text)], "why", at_s);
     }
     repository.limits.trials = 2;
@@ -391,6 +389,28 @@ fn live_pairs_come_first_by_files_then_by_newest_commit_and_quiet_ones_last() {
     repository.agents.clear();
     repository.now_ms -= 1;
     assert!(repository.pairs().iter().all(|pair| pair.quiet.is_empty()));
+}
+
+/// Git takes a date whose milliseconds, or whose seconds, are past 64 bits: the last moment they do
+/// hold stands for it, and the other worktrees are still read.
+#[test]
+fn a_commit_dated_past_every_clock_is_the_newest_and_never_quiet() {
+    for at_s in ["9223372036854776", "9223372036854775808"] {
+        let mut repository = repository();
+        rewrites(&repository, "a", 5);
+        repository.open("ahead", "main");
+        repository.commit_at(
+            "ahead",
+            &[(FILE, &numbered(10, &[(5, "ahead")]))],
+            "why",
+            at_s,
+        );
+        repository.now_ms = COMMITTED_S * 1000 + 7 * DAY_MS;
+        let pairs = repository.pairs();
+        assert_eq!(ids(&pairs), ["a...ahead"]);
+        assert_eq!(pairs[0].b.committed_at_ms, i64::MAX);
+        assert_eq!(pairs[0].quiet, ["a"]);
+    }
 }
 
 #[test]
@@ -678,15 +698,13 @@ fn a_long_collision_is_cut_and_the_rest_counted() {
 fn the_three_newest_commits_that_changed_the_file_are_its_reasons() {
     let mut repository = repository();
     repository.open("a", "main");
-    for (turn, subject) in ["one", "two", "three", "four"].into_iter().enumerate() {
+    for (subject, at_s) in ["one", "two", "three", "four"]
+        .into_iter()
+        .zip(COMMITTED_S..)
+    {
         let text = numbered(10, &[(5, subject)]);
-        repository.commit_at("a", &[(FILE, &text)], subject, COMMITTED_S + turn as i64);
-        repository.commit_at(
-            "a",
-            &[("other.txt", subject)],
-            "elsewhere",
-            COMMITTED_S + turn as i64,
-        );
+        repository.commit_at("a", &[(FILE, &text)], subject, at_s);
+        repository.commit_at("a", &[("other.txt", subject)], "elsewhere", at_s);
     }
     rewrites(&repository, "b", 5);
     let pairs = repository.pairs();

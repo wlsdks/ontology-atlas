@@ -4,6 +4,7 @@
 //! is outside `[A-Za-z0-9_.:-]{1,128}`. Only a Bash command and the session id outlive their
 //! visitor, as owned strings the reader hashes and drops at once.
 
+use answer_format::number;
 use serde::Deserialize;
 use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use std::fmt;
@@ -79,11 +80,11 @@ impl Usage {
         let input = Number::value(self.input_tokens.as_ref())?;
         let read = Number::value(self.cache_read_input_tokens.as_ref()).unwrap_or(0.0);
         let created = Number::value(self.cache_creation_input_tokens.as_ref()).unwrap_or(0.0);
-        Some((input + read + created).min(MAX_NUMBER) as u64)
+        Some(whole((input + read + created).min(MAX_NUMBER)))
     }
 
     pub fn output(&self) -> u64 {
-        Number::value(self.output_tokens.as_ref()).unwrap_or(0.0) as u64
+        whole(Number::value(self.output_tokens.as_ref()).unwrap_or(0.0))
     }
 }
 
@@ -177,6 +178,16 @@ pub(super) struct Number(pub f64);
 /// The largest count or duration a file may hand the reader: 2^53, the last integer an `f64`
 /// holds exactly.
 pub(super) const MAX_NUMBER: f64 = 9_007_199_254_740_992.0;
+
+/// `number` as a whole count: its fraction is dropped, and one below zero is 0.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a session line, or a ledger's sum of shares, may hold a fraction; a count shows none"
+)]
+pub(super) const fn whole(number: f64) -> u64 {
+    number as u64
+}
 
 impl Number {
     /// The number clamped to `[0, 2^53]`, so no file can overflow a sum; `None` when not finite.
@@ -278,15 +289,13 @@ impl<'de> Visitor<'de> for ScalarVisitor {
     }
 
     fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<Scalar, E> {
-        Ok(Scalar {
-            number: Some(value as f64),
-            ..Scalar::default()
-        })
+        // `Number::value` reads a number below zero as zero.
+        self.visit_u64(value.max(0).cast_unsigned())
     }
 
     fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<Scalar, E> {
         Ok(Scalar {
-            number: Some(value as f64),
+            number: Some(number::nearest(value)),
             ..Scalar::default()
         })
     }

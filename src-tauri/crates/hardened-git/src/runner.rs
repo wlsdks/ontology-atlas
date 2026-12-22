@@ -233,12 +233,12 @@ pub fn hardened_command<S: AsRef<str>>(
     environment: Option<Vec<(OsString, OsString)>>,
 ) -> Result<Command, HardeningError> {
     let base = environment.unwrap_or_else(|| std::env::vars_os().collect());
-    let argv = hardened_git_argv(cwd, args, network, &base)?;
+    let command_line = hardened_git_argv(cwd, args, network, &base)?;
     let keeps_transports = network || subcommand_of(args) == Some("commit");
     let mut command = Command::new("git");
     hide_console(&mut command);
     command
-        .args(&argv)
+        .args(&command_line)
         .env_clear()
         .envs(git_env(base, keeps_transports));
     Ok(command)

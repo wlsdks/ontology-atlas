@@ -813,7 +813,7 @@ impl<'a> FlowReading<'a> {
             })
             .collect();
 
-        let changed: HashSet<&str> = std::iter::once(process_slug)
+        let flow_slugs: HashSet<&str> = std::iter::once(process_slug)
             .chain(flow_steps.iter().map(|step| step.slug.as_str()))
             .collect();
         let goals = self
@@ -823,7 +823,7 @@ impl<'a> FlowReading<'a> {
                 let changes: Vec<String> = folder_goal
                     .changes
                     .iter()
-                    .filter(|answer| changed.contains(answer.as_str()))
+                    .filter(|answer| flow_slugs.contains(answer.as_str()))
                     .cloned()
                     .collect();
                 (!changes.is_empty()).then(|| FlowGoal {

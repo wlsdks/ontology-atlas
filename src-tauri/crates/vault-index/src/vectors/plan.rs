@@ -25,11 +25,11 @@ use std::time::Duration;
 /// Files read and then written per transaction.
 const REFRESH_BATCH_FILES: usize = 256;
 /// Removed files forgotten, or vectors marked after a rule change, per transaction.
-pub(super) const FORGET_BATCH_FILES: usize = 1_024;
+pub(super) const FORGET_BATCH_FILES: u32 = 1_024;
 /// A vector no listed file holds is kept this long, so a branch switch and back sends nothing.
 pub(super) const UNHELD_GRACE: Duration = Duration::from_hours(168);
 /// Vectors past their grace period deleted per transaction.
-const SWEEP_BATCH: i64 = 4_096;
+const SWEEP_BATCH: u32 = 4_096;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Remaining {
@@ -187,7 +187,7 @@ fn mark_after_rule_change(writer: &StoreWriter) -> Result<()> {
                         AND NOT EXISTS (SELECT 1 FROM passages AS p WHERE p.sha256 = v.sha256)
                       ORDER BY v.id LIMIT ?2",
                 )?
-                .query_map(params![after, FORGET_BATCH_FILES as i64], |row| row.get(0))?
+                .query_map(params![after, FORGET_BATCH_FILES], |row| row.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
             let mut mark =
                 tx.prepare_cached("UPDATE vectors SET unheld_since_ms = ?2 WHERE id = ?1")?;
@@ -195,7 +195,7 @@ fn mark_after_rule_change(writer: &StoreWriter) -> Result<()> {
                 mark.execute(params![id, now])?;
             }
             count_held_changes(tx, ids.len() as u64)?;
-            if ids.len() < FORGET_BATCH_FILES {
+            if ids.len() < FORGET_BATCH_FILES as usize {
                 clear_meta(tx, META_RULE_CHANGED)?;
                 return Ok(None);
             }
@@ -347,7 +347,7 @@ fn refresh(
     progress: &PrepareProgress,
 ) -> Result<()> {
     let now = now_ms();
-    for removed in stamped.removed.chunks(FORGET_BATCH_FILES) {
+    for removed in stamped.removed.chunks(FORGET_BATCH_FILES as usize) {
         if progress.stopped() {
             return Err(Error::Cancelled);
         }
@@ -517,11 +517,11 @@ fn write_read(
 /// through the index on `unheld_since_ms`: O(e · log n) for e expired, even when nothing is
 /// pending.
 fn sweep_expired(writer: &StoreWriter, now: i64) -> std::result::Result<(), WriteError> {
-    while writer.locked(|tx| sweep_batch(tx, now))? == SWEEP_BATCH {}
+    while writer.locked(|tx| sweep_batch(tx, now))? == SWEEP_BATCH as usize {}
     Ok(())
 }
 
-fn sweep_batch(tx: &Connection, now: i64) -> rusqlite::Result<i64> {
+fn sweep_batch(tx: &Connection, now: i64) -> rusqlite::Result<usize> {
     let grace = i64::try_from(UNHELD_GRACE.as_millis()).unwrap_or(i64::MAX);
     let ids: Vec<i64> = tx
         .prepare_cached(
@@ -538,7 +538,6 @@ fn sweep_batch(tx: &Connection, now: i64) -> rusqlite::Result<i64> {
         signs.execute([id])?;
         vectors.execute([id])?;
     }
-    let deleted = ids.len() as u64;
-    count_held_changes(tx, deleted)?;
-    Ok(ids.len() as i64)
+    count_held_changes(tx, ids.len() as u64)?;
+    Ok(ids.len())
 }

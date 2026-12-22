@@ -3,7 +3,7 @@
 use super::super::client::{
     BuiltinModel, Launch, Limits, WorkerState, check_in_worker, convert_in_worker,
 };
-use super::super::protocol::{MAX_ANSWER_BYTES, Reply, encode_reply, encode_vectors};
+use super::super::protocol::{MAX_ANSWER_BYTES, Reply, encode_reply, encode_vectors, write_frame};
 use super::fake_worker::{DIMENSIONS, Log, ScriptedLaunch, ThreadLaunch, vector_of};
 use super::*;
 use crate::llm::embed::turn_wait;
@@ -320,14 +320,17 @@ fn answers_that_are_not_unit_vectors_of_the_model_width_are_refused() {
 }
 
 fn framed(payload: &[u8]) -> Vec<u8> {
-    let mut out = (payload.len() as u32).to_le_bytes().to_vec();
-    out.extend(payload);
+    let mut out = Vec::new();
+    write_frame(&mut out, payload).unwrap();
     out
 }
 
 #[test]
 fn a_broken_or_oversized_answer_ends_the_worker() {
-    let oversized = ((MAX_ANSWER_BYTES + 1) as u32).to_le_bytes().to_vec();
+    let oversized = u32::try_from(MAX_ANSWER_BYTES + 1)
+        .unwrap()
+        .to_le_bytes()
+        .to_vec();
     let mut short_vectors = encode_vectors(1, &[vector_of("a")]);
     short_vectors.truncate(short_vectors.len() - 4);
     let wrong_id = encode_vectors(99, &[vector_of("a")]);

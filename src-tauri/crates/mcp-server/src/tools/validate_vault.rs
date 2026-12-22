@@ -14,22 +14,12 @@ use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
 
-const MAXIMUM_LIMIT: f64 = 500.0;
-
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "the arguments were checked to be whole numbers from zero up to 500, or a page start"
-)]
-fn count(number: f64) -> usize {
-    number as usize
-}
+const MAXIMUM_LIMIT: usize = 500;
 
 pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutput, ToolError> {
-    let offset = optional_non_negative_integer(arguments, "offset", None)?.map(count);
-    let unplaced_offset =
-        optional_non_negative_integer(arguments, "unplacedOffset", None)?.map(count);
-    let limit = optional_positive_integer(arguments, "limit", Some(MAXIMUM_LIMIT))?.map(count);
+    let offset = optional_non_negative_integer(arguments, "offset", None)?;
+    let unplaced_offset = optional_non_negative_integer(arguments, "unplacedOffset", None)?;
+    let limit = optional_positive_integer(arguments, "limit", Some(MAXIMUM_LIMIT))?;
     let repo_root = optional_non_blank_text(arguments, "repoRoot")?;
 
     let read = read_vault(context)?;

@@ -16,7 +16,7 @@ mod tests;
 
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, MutexGuard, TryLockError};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime};
 
 use tauri::{AppHandle, Manager};
 use worktree_conflicts::{Agent, Base, Conflicts, Kept, Limits, Request, TextRead, read};
@@ -180,7 +180,5 @@ fn folder_name(folder: &Path) -> String {
 }
 
 fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_millis() as i64)
+    ::confined_files::epoch_milliseconds(SystemTime::now()).max(0)
 }

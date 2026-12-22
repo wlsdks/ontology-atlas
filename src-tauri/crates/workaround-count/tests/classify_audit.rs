@@ -156,7 +156,8 @@ fn ratio(part: usize, whole: usize) -> f64 {
     if whole == 0 {
         1.0
     } else {
-        part as f64 / whole as f64
+        let count = |of: usize| f64::from(u32::try_from(of).expect("a count of findings"));
+        count(part) / count(whole)
     }
 }
 
@@ -316,13 +317,13 @@ fn classify_catches_and_disables_by_the_definition() {
         let got = found.get(&(hit.file.as_str(), hit.line));
         let expected = hit.expected.as_ref();
         // A hit the definition leaves out may still share its line with a counted timer.
-        let agrees = match expected {
+        let as_expected = match expected {
             Some(shape) => got == Some(shape),
             None => got.is_none_or(|shape| {
                 !["swallowed", "emptyCatch", "lintOff"].contains(&shape.as_str())
             }),
         };
-        if agrees {
+        if as_expected {
             *agreed
                 .entry(expected.cloned().unwrap_or_else(|| "none".into()))
                 .or_default() += 1;

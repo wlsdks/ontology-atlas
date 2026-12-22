@@ -436,7 +436,7 @@ mod tests {
         let base = TestFolder::canonical("push-times-tail");
         let root = checkout(&base);
         let line = format!("lane\tunit\tpass\t{}\n", "1".repeat(40));
-        let lines = (PUSH_TIMES_MAX_BYTES as usize / line.len()) + 50;
+        let lines = (usize::try_from(PUSH_TIMES_MAX_BYTES).unwrap() / line.len()) + 50;
         let whole = format!("FIRST{}", line.repeat(lines));
         fs::write(root.join(".git").join(PUSH_TIMES_FILE), &whole).unwrap();
         let read = read_push_times(&SystemConfigFs, &root);
@@ -449,7 +449,7 @@ mod tests {
 
         // A cut that falls exactly at a line's start keeps that line: 4,096 lines of 64 bytes.
         let line = format!("lane\tunit\tpass\t{}\n", "1".repeat(48));
-        let exact = line.repeat(PUSH_TIMES_MAX_BYTES as usize / line.len());
+        let exact = line.repeat(usize::try_from(PUSH_TIMES_MAX_BYTES).unwrap() / line.len());
         assert_eq!(exact.len() as u64, PUSH_TIMES_MAX_BYTES);
         fs::write(
             root.join(".git").join(PUSH_TIMES_FILE),

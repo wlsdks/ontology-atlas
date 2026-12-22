@@ -10,6 +10,7 @@ use super::super::pins;
 use super::super::worker::{Model, Models, StoreModels, WORKER_IDLE, serve};
 use super::process::harness_child;
 use super::*;
+use answer_format::number::of_count;
 use candle_nn::VarBuilder;
 use candle_transformers::models::xlm_roberta::XLMRobertaModel;
 
@@ -186,7 +187,13 @@ fn wait_for_exit(model: &BuiltinModel, pid: u32, within: Duration) -> f64 {
 }
 
 fn percentile(sorted: &[f64], p: f64) -> f64 {
-    sorted[((sorted.len() as f64 - 1.0) * p).round() as usize]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "`p` is from 0 to 1, so the rounded place is one of `sorted`"
+    )]
+    let place = ((of_count(sorted.len()) - 1.0) * p).round() as usize;
+    sorted[place]
 }
 
 /// Serves the publisher's files from disk under their pinned URLs.
@@ -339,7 +346,7 @@ fn f16_matches_fp32_on_the_fixture() {
         cosines.len(),
         cosines[0],
         percentile(&cosines, 0.01),
-        cosines.iter().sum::<f64>() / cosines.len() as f64,
+        cosines.iter().sum::<f64>() / of_count(cosines.len()),
         cosines.iter().filter(|&&c| c < 0.999).count()
     );
     assert!(cosines[0] >= 0.999);
@@ -413,7 +420,7 @@ fn a_build_and_questions_on_this_computer() {
     let idle_pid = short.worker_id().unwrap();
     let idle_exit_s = wait_for_exit(&short, idle_pid, Duration::from_secs(30));
 
-    let per_second = passages.len() as f64 / build_s;
+    let per_second = of_count(passages.len()) / build_s;
     println!(
         "{{\"device\":\"{device}\",\"app_before_mib\":{base:.0},\"first_vector_s\":{first_vector_s:.2},\"worker_loaded_mib\":{worker_loaded:.0},\"passages\":{},\"passages_per_s\":{per_second:.2},\"app_during_build_max_mib\":{app_during:.0},\"questions\":{},\"query_ms_p50\":{:.1},\"query_ms_p95\":{:.1},\"query_ms_max\":{:.1},\"worker_now_mib\":{worker_now:.0},\"worker_peak_mib\":{worker_peak:.0},\"gone_after_release\":{gone_after_release},\"app_after_release_mib\":{app_after_release:.0},\"app_after_60s_mib\":{app_after_60s:.0},\"idle_limit_s\":3,\"gone_after_idle_s\":{idle_exit_s:.1}}}",
         passages.len(),
@@ -498,7 +505,7 @@ fn one_batch_on_the_cpu() {
         runtime.device,
         runtime.dtype,
         batch.len(),
-        batch.len() as f64 / batch_s,
+        of_count(batch.len()) / batch_s,
         !exists(pid),
     );
 }

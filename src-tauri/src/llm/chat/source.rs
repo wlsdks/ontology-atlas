@@ -88,7 +88,7 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
                 .as_ref()
                 .ok()
                 .map_or(0, |(_, body)| body.chars().count()),
-            duration_ms: started.elapsed().as_millis() as u64,
+            duration_ms: llm_audit::elapsed_ms(started),
         },
     )?;
     let (status, body) = echo?;

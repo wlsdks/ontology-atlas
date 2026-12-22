@@ -10,6 +10,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
+use answer_format::number::of_count;
 use name_match::wire::{
     PreparedSnapshot, SNAPSHOT_CHANGE_VERSION, SNAPSHOT_ENTRIES_MAX, SNAPSHOT_FORMAT_VERSION,
     decode_snapshot,
@@ -196,7 +197,7 @@ fn a_prepared_snapshot_stays_within_a_fixed_multiple_of_its_body() {
     let mut over = Vec::new();
     for (label, body) in bodies() {
         let peak = peak_of(&body);
-        let per_byte = peak as f64 / body.len() as f64;
+        let per_byte = of_count(peak) / of_count(body.len());
         println!(
             "{label}: {} bytes, peak {peak}, {per_byte:.1} per byte",
             body.len()
