@@ -128,7 +128,7 @@ export function ChatAgentDetail({
             </h3>
             <p className="flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-primary)]">
               <PathMark state={mcpLane.state} />
-              <McpLaneLabel lane={mcpLane} />
+              <McpLaneLabel lane={mcpLane} agentName={entry.label} />
             </p>
             <p className="break-keep text-body leading-prose text-[color:var(--color-text-tertiary)]">{t('chat.mcpBody')}</p>
             <div className="pt-1">
@@ -160,7 +160,7 @@ export function ChatAgentDetail({
  */
 function NextStepCard({ entry, terminalCommand, press }: { entry: ChatAgentEntry; terminalCommand: string | null; press: ReactNode }) {
   const t = useTranslations('agents.chat');
-  const steps = chatStepsOf(entry.lane);
+  const steps = entry.chats ? chatStepsOf(entry.lane) : null;
   const next = nextStepOf(entry.lane, terminalCommand !== null);
   return (
     <section

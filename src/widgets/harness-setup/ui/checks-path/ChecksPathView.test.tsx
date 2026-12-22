@@ -15,6 +15,9 @@ import { useHarnessSetupModel, type HarnessSectionTab } from '../use-harness-set
 
 import { reportOf } from '../../../../../tests/helpers/agent-file-scan-program';
 
+// No router mounts here; the link is an anchor whose href names the address it opens.
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+
 const FIXTURES = join(__dirname, '../../../../../tests/fixtures/harness-checks-path');
 /** An hour after the fixtures' last push. */
 const NOW = new Date('2026-12-15T14:00:00Z');

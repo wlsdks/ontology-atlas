@@ -189,6 +189,11 @@ function AgentTabs({
       rows={rows}
       folder={folder}
       ready={runtimes.runtimes !== null && !folder.server.pending}
+      checking={runtimes.checking}
+      onCheck={() => {
+        void folder.readAgain();
+        runtimes.findAgain();
+      }}
       initialClient={mcpClient}
     />
   );
@@ -199,12 +204,16 @@ function McpScreen({
   rows,
   folder,
   ready,
+  checking,
+  onCheck,
   initialClient,
 }: {
   search: AgentsSearch;
   rows: ReturnType<typeof buildAgentRows>;
   folder: ReturnType<typeof useFolderMcp>;
   ready: boolean;
+  checking: boolean;
+  onCheck: () => void;
   initialClient: AgentClientId | null;
 }) {
   const connectors = useVaultConnectors(folder.handle);
@@ -216,6 +225,8 @@ function McpScreen({
       handle={folder.handle}
       connectors={connectors}
       lastReadAt={folder.lastReadAt}
+      onCheck={onCheck}
+      checking={checking}
       server={{ state: folder.server.pending ? 'pending' : folder.server.launch ? 'ready' : 'missing', reason: folder.server.reason }}
       feedback={folder.feedback}
       initialClient={initialClient}

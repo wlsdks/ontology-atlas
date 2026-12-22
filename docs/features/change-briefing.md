@@ -36,13 +36,16 @@ otherwise; decision ecf008f2), then asks again and reads the new history. No fil
 committed. The page also asks again when the window regains focus, for a person who started Git in
 a terminal.
 
-Without a chosen repository, or with a recorded one this Mac has not granted
+Merged reads the code folder connected to the project, the record the map, Harness and Running
+read, looked up by the project's own slug. Without one, or with a recorded one this Mac has not granted
 (`sourceUngranted`), the page is the shared preview stage (`PreviewStage`,
 `specimen="merge"`): a plate labelled Sample draws one made-up day of merges
 dropping onto a time axis and then joining the concepts they touched, then the
 words and one action. With a recorded repository the stage names it and its
 action chooses that folder, whose picker grants the read and reads again at
-once; "Connect another repository" sits beside it. The plate contains no
+once; "Choose another folder" sits beside it. Without a record the action is the shared **Connect code
+folder** offer (`useCodeFolderOffer`): the open folder's own repository first, then another folder;
+either is recorded for every screen. The plate contains no
 repository results. Cancelling the picker restores focus to the action.
 
 ## To review

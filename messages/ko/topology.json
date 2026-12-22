@@ -98,7 +98,7 @@
     "sourceGap_source_inventory_truncated": "확인할 수 있는 파일 수를 넘어서 일부 파일의 현재 상태를 확정하지 못했어요.",
     "sourceGap_ontology_changed": "온톨로지가 마지막 확인 뒤 바뀌었어요.",
     "sourceGap_source_changed": "코드가 마지막 확인 뒤 바뀌었어요.",
-    "sourceAction_connect_source": "코드 폴더 연결하기",
+    "sourceAction_connect_source": "코드 폴더 연결",
     "sourceAction_repair_source_binding": "코드 폴더 다시 연결",
     "sourceAction_measure_source": "코드 확인하기",
     "sourceAction_record_source_role": "에이전트에게 맡기기",

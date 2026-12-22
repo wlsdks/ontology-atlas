@@ -9,9 +9,13 @@ describe('sessionListLine', () => {
   });
 
   it('keeps each reason a list could not be read apart', () => {
-    for (const reason of ['notFound', 'timedOut', 'failed', 'unknownForm'] as const) {
+    for (const reason of ['timedOut', 'failed', 'unknownForm'] as const) {
       expect(sessionListLine(reason)).toEqual({ kind: 'unreadable', reason });
     }
+  });
+
+  it('takes a computer without Claude Code as a fact, not a failed read', () => {
+    expect(sessionListLine('notFound')).toEqual({ kind: 'absent' });
   });
 
   it('says off only when the person switched it off, and nothing where the read never runs', () => {

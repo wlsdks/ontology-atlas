@@ -30,7 +30,7 @@ use crate::source_witnesses::{LooseElement, WitnessClaim, derive_screen_claims};
 const PORTABLE_LOCATION_MAX_UNITS: usize = 500;
 /// Share of the declared paths a proposed folder holds, from which it is proposed with confidence.
 const HIGH_SUPPORT: f64 = 0.8;
-/// The least share that still proposes a folder.
+/// The least share that proposes a folder without a caution.
 const MEDIUM_SUPPORT: f64 = 0.5;
 
 /// One document of the project and how many concepts on the map open it.
@@ -657,6 +657,9 @@ pub fn read_project_source(
 pub enum ProposalConfidence {
     High,
     Medium,
+    /// Under half of what the project declares is there: still the folder to offer first, since
+    /// a person reads its path and presses.
+    Low,
 }
 
 /// The repository around the vault, offered as the project's code. It never binds itself: a person
@@ -691,7 +694,7 @@ impl From<WitnessSummary> for ProposalSupport {
 
 /// The folder to propose for a project, from a probe of the vault itself, which climbs to the
 /// repository around it. A folder without Git is the vault, notes and no code, and is never
-/// proposed; nor is one that holds under half of what the project declares.
+/// proposed. One that holds few of the declared paths is offered with that count.
 pub fn propose_project_source(
     declared: &DeclaredSource,
     project_slug: &str,
@@ -718,7 +721,7 @@ pub fn propose_project_source(
         match summary.supported as f64 / summary.total as f64 {
             ratio if ratio >= HIGH_SUPPORT => ProposalConfidence::High,
             ratio if ratio >= MEDIUM_SUPPORT => ProposalConfidence::Medium,
-            _ => return None,
+            _ => ProposalConfidence::Low,
         }
     };
     Some(ProposedProjectSource {

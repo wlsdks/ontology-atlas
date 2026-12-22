@@ -108,6 +108,8 @@ export function useFolderMcp() {
     folderName: vault.handle?.name ?? null,
     handle: folderOpen ? vault.handle : null,
     lastReadAt: vault.lastLoadedAt,
+    /** Reads the folder's files again, the connection files among them. */
+    readAgain: vault.refresh,
     server,
   };
 }

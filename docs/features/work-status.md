@@ -25,14 +25,18 @@ come from [the first spec](../specs/2026-11-21-work-status-destination.md) and
 
 ## Which repository
 
-Work status reads the repository the open folder lives in. Without an open
-folder, or to read another repository, **Choose repository folder** grants a
-read of the chosen folder for this launch, the same grant Changes uses. Nothing
-in the repository is written. Before a folder is chosen, and when the recorded
-one is not granted, the page is the shared preview stage (`PreviewStage`,
-`specimen="workshop"`): a plate labelled Sample shows three worktrees, their
-state and the files each agent is changing, then the one action; for an
-ungranted folder it names that folder and choosing it reads again at once.
+Work status reads the code folder connected to the open folder's project, the one
+the map, Harness and Review read (`useBoundCodeFolder`); with none connected it
+reads the repository the open folder lives in. **Choose another folder** in the
+header grants a read of another repository for this launch and records nothing.
+Nothing in the repository is written. With no code folder connected and no
+repository around the open folder, and when the recorded one is not granted, the
+page is the shared preview stage (`PreviewStage`, `specimen="workshop"`): a plate
+labelled Sample shows three worktrees, their state and the files each agent is
+changing, then the way forward. Without a connection that is the shared
+**Connect code folder** offer (`useCodeFolderOffer`), whose answer every screen
+reads; for an ungranted folder it names that folder, and choosing it reads again
+at once.
 
 ## What it reads
 
@@ -369,11 +373,12 @@ Work status draws no Moru.
 
 | State | What shows |
 |---|---|
-| No repository | Choose the Git repository your agents work in |
-| Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose repository folder |
+| No repository, or the open folder is in none and no code folder is connected | the preview stage with the Connect code folder offer |
+| Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose another folder; only for a folder a person picked or connected |
 | Git refuses the repository (damaged, or owned by another user) | the shared failure stage: `workStatus.gitRefused` naming the repository, `workStatus.gitRefusedBody`, which names `git status`, and Read again |
 | Git missing | `atlasGit.install.*` |
-| Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose repository folder; no native error text |
+| Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose another folder; no native error text |
+| No coding agent on this computer (Claude Code's record is absent and no chat agent is found) | `workStatus.noAgentHere.title` in the list's place, a quiet line, and Set up an agent, which opens Agents; never a failed read |
 | No agent at work | `workStatus.start.none.title` and `workStatus.empty.body`, the panel under it |
 | Reading | the page title; the list follows |
 | First load samples not in yet | `computer.recording` on the CPU baseline |

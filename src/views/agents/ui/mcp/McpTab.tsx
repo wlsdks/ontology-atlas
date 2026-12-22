@@ -24,6 +24,8 @@ export function McpTab({
   handle,
   connectors,
   lastReadAt,
+  onCheck,
+  checking,
   server,
   feedback,
   initialClient,
@@ -38,6 +40,9 @@ export function McpTab({
   handle: FileSystemDirectoryHandle | null;
   connectors: VaultConnectorsState;
   lastReadAt: number | null;
+  /** Reads the folder's connection files and looks for the agents again. */
+  onCheck: () => void;
+  checking: boolean;
   server: ServerFacts;
   feedback: Partial<Record<AgentClientId, ConnectFeedback>>;
   initialClient: AgentClientId | null;
@@ -60,7 +65,7 @@ export function McpTab({
         <p data-testid="agents-lede" className={cn(PAGE_LEDE, 'flex max-w-[var(--measure-prose)] items-center gap-1.5')}>
           {t('mcp.lede')} <TermHint term="mcp" />
         </p>
-        <FolderServerBand handle={handle} connectedCount={connected} lastReadAt={lastReadAt} server={server} />
+        <FolderServerBand handle={handle} connectedCount={connected} lastReadAt={lastReadAt} onCheck={onCheck} checking={checking} server={server} />
       </div>
 
       <section aria-labelledby="agents-mcp-clients-heading" className="grid min-w-0 gap-3">
@@ -130,7 +135,7 @@ function ClientRow({ row, selected, onSelect }: { row: AgentRow; selected: boole
         <span className="flex min-w-0 items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]"
         >
           <PathMark state={row.mcp.state} />
-          <McpLaneLabel lane={row.mcp} />
+          <McpLaneLabel lane={row.mcp} agentName={row.label} />
         </span>
       </span>
     </RowButton>

@@ -12,6 +12,7 @@
   "empty": {
     "title": "이 저장소에 Claude Code가 남긴 것이 아직 없어요",
     "body": "Atlas가 {paths}를 확인했지만 메모리 메모도, 최근 30일 세션도 없어요. 여기서 작업하면 Claude Code가 둘 다 그곳에 써요.",
+    "bodyNowhere": "이 컴퓨터에는 아직 메모리 메모도, 최근 30일 세션도 없어요. 이 저장소에서 Claude Code로 작업하면 여기에 나와요.",
     "waitingTitle": "Claude Code가 이 저장소에서 아직 작업 중이에요",
     "waitingBody": "Atlas가 {paths}에서 진행 중인 세션만 찾았어요. 세션이 30분 쉬고 나면 다음 점검에서 읽어요."
   },

@@ -80,6 +80,13 @@ test.describe("work status load", () => {
     expect(await textOutsideThePanel(page)).toEqual([]);
     await page.setViewportSize({ width: 1040, height: 800 });
     expect(await textOutsideThePanel(page)).toEqual([]);
+    // What eats the memory keeps its whole name, at the largest text too.
+    const cutPrograms = () => panel(page).getByTestId("running-computer-row").evaluateAll((rows) =>
+      rows.map((row) => row.firstElementChild as HTMLElement).filter((name) => name.scrollWidth > name.clientWidth).map((name) => name.textContent));
+    expect(await cutPrograms()).toEqual([]);
+    await page.evaluate(() => document.documentElement.setAttribute("data-text-size", "larger"));
+    expect(await cutPrograms()).toEqual([]);
+    await page.evaluate(() => document.documentElement.removeAttribute("data-text-size"));
 
     // The figures follow the next sample.
     await setLoad(page, sample(CALM_MAC));
