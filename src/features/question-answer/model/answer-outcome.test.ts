@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { answerOutcome } from './answer-outcome';
-import type { AnswerPassage, DocumentAnswers } from './document-answers';
+import type { AnswerPassage, DocumentAnswers } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
 
 const ASKED = 'Does a declined card retry once?';
 const OTHER = 'Who signs the invoice?';

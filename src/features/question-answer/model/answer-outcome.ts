@@ -1,4 +1,4 @@
-import type { AnswerPassage, DocumentAnswers } from './document-answers';
+import type { AnswerPassage, DocumentAnswers } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
 
 /**
  * What became of an answer: the question gone and the answer in the document (`written`), the question
