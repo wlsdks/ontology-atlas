@@ -177,7 +177,7 @@
       "result": ":{port}が止まりました · {memory}が戻りました",
       "stopped": ":{port}が止まりました",
       "notStopped": ":{port}のサーバーを止められませんでした。もう一度お試しください。",
-      "stillRunning": ":{port}のサーバーはまだ動いています。セッション{number}のターミナルで止めてください。",
+      "stillRunning": ":{port}はまだ使われています。サーバーが動いていれば、セッション{number}のターミナルで止めてください。",
       "memory": "約{memory}が戻ります。",
       "step": "セッション{number}がいま実行中：{command}",
       "stopping": "止めています…",

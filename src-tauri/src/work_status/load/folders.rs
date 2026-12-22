@@ -69,14 +69,15 @@ impl FolderNames<'_> {
         if self.names_nothing(folder) {
             return None;
         }
-        self.shown(PlainText::line(folder.file_name()?.to_str()?, FILE_NAME_MAX)?.text())
+        let name = PlainText::line(folder.file_name()?.to_str()?, FILE_NAME_MAX)?;
+        self.shown(name.text(), NAME_MAX_CHARS)
     }
 
     /// The name of a folder or file as the page may be told it. `None` when it tells the home
     /// folder or holds what the shared mask hides.
-    pub(super) fn shown(&self, name: &str) -> Option<PlainText> {
+    pub(super) fn shown(&self, name: &str, max_chars: usize) -> Option<PlainText> {
         (!would_mask(name) && !self.tells_the_home_folder(name))
-            .then(|| PlainText::line(name, NAME_MAX_CHARS))?
+            .then(|| PlainText::line(name, max_chars))?
     }
 
     /// The root, any account's home folder, or a folder of temporary files itself.

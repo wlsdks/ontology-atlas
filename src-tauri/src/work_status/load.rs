@@ -48,7 +48,7 @@ use folders::{FolderNames, Folders};
 use holder::{Holder, holder_of};
 use offers::Offers;
 use ports::{PortRow, Scripts, ServerFacts, port_rows, servers};
-use programs::{OutsidePrograms, is_macos_own, outside_programs, program_name};
+use programs::{OutsidePrograms, is_an_apps_own, is_macos_own, outside_programs, program_name};
 use source::{CpuTicks, LoadSource, Pressure, Usage};
 use spent::Totals;
 
@@ -219,6 +219,8 @@ struct Observed<'a> {
     name: Option<String>,
     /// Told with `name`.
     is_macos_own: bool,
+    /// Told with `name`.
+    is_an_apps_own: bool,
 }
 
 /// Each listed process with one read of its usage, one of its ports and, when it is named, one of
@@ -260,6 +262,7 @@ fn observe<'a>(
                 }),
                 ports,
                 is_macos_own: executable.as_deref().is_some_and(is_macos_own),
+                is_an_apps_own: executable.as_deref().is_some_and(is_an_apps_own),
                 name: is_named.then(|| {
                     executable
                         .and_then(|path| program_name(&path))

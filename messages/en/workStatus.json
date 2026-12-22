@@ -177,7 +177,7 @@
       "result": ":{port} stopped · {memory} came back",
       "stopped": ":{port} stopped",
       "notStopped": "Nothing was stopped on :{port}. Try again.",
-      "stillRunning": "The server on :{port} is still running. Stop it in the terminal of session {number}.",
+      "stillRunning": "Port :{port} is still in use. If the server still runs, stop it in the terminal of session {number}.",
       "memory": "About {memory} comes back.",
       "step": "Session {number} is running {command} now.",
       "stopping": "Stopping…",

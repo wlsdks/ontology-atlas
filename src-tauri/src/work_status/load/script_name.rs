@@ -117,12 +117,12 @@ fn name_in(
     if !is_runtime(kind, file_name(as_text(program)?)) {
         return None;
     }
-    let own_name = as_text(arguments.next()?)?;
-    if is_runtime(kind, file_name(own_name)) {
-        shown(script_word(kind, arguments)?)
-    } else {
-        shown(renamed_to(kind, own_name)?)
+    // A program may write any text over its arguments, a value of its environment too, and whoever
+    // starts it may give it any name: only under the runtime's own are its words what was typed.
+    if !is_runtime(kind, file_name(as_text(arguments.next()?)?)) {
+        return None;
     }
+    shown(script_word(kind, arguments)?)
 }
 
 /// The program's path, then its arguments from its own name on: as many as the block counts, so
@@ -158,17 +158,6 @@ fn is_runtime(kind: ToolGroup, name: &str) -> bool {
             .is_some_and(|version| version.bytes().all(|b| b.is_ascii_digit() || b == b'.')),
         _ => false,
     }
-}
-
-/// The first word of the name a program gave itself, such as `next-server (v15)`. It writes that
-/// name over its arguments, so none of them is looked at.
-fn renamed_to(kind: ToolGroup, own_name: &str) -> Option<&str> {
-    let word = own_name.split(' ').next()?;
-    let is_plain = word.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
-        && word
-            .bytes()
-            .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'.' | b'_' | b'-'));
-    (is_plain && !is_runtime(kind, word)).then_some(word)
 }
 
 /// The first of `words` that is no option and no option's value. `None` once an option is not
@@ -245,11 +234,13 @@ fn python_option_takes_next(word: &str) -> Option<bool> {
     Some(false)
 }
 
-/// The file name of `word`, cleaned; none for a word that may hold a secret.
+/// The file name of `word`, cleaned; none for a word that may hold a secret. Only that name is ever
+/// copied out of the block, for the mask too.
 fn shown(word: &str) -> Option<PlainText> {
-    if word.len() > WORD_MAX_BYTES || word.contains('=') || would_mask(word) {
+    if word.len() > WORD_MAX_BYTES || word.contains('=') || word.contains("://") {
         return None;
     }
-    let name = Some(file_name(word)).filter(|name| !matches!(*name, "." | ".."))?;
+    let name =
+        Some(file_name(word)).filter(|name| !matches!(*name, "." | "..") && !would_mask(name))?;
     PlainText::line(name, FILE_NAME_MAX).filter(|name| !would_mask(name.text()))
 }

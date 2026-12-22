@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use super::Observed;
 use super::attribute::{ToolGroup, deepest_worktree, group_for};
-use super::folders::{FolderNames, Folders};
+use super::folders::{FILE_NAME_MAX, FolderNames, Folders};
 use super::holder::{Holder, agent_of};
 use super::once_per_life::OncePerLife;
 use super::programs::shown_name;
@@ -47,8 +47,8 @@ pub(super) type Scripts = OncePerLife<PlainText>;
 /// Processes that share a row started no further apart than this.
 const STARTED_TOGETHER_SECONDS: u64 = 60;
 
-/// One server: a process that listens, or several that run one script in one folder for one holder
-/// and started together. An agent program's own ports have no row.
+/// One server: a process that listens, or several that run a script of one name in one folder for
+/// one holder and started together. An agent program's own ports have no row.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PortRow {
@@ -56,7 +56,7 @@ pub(crate) struct PortRow {
     pub(crate) ports: Vec<u16>,
     pub(crate) holder: PortHolder,
     pub(crate) tool: ToolGroup,
-    /// The program's name; `None` for one its kind tells, Node.js or Python.
+    /// The program's name; `None` for one its kind tells, Node.js or Python, unless an app brought it.
     pub(crate) name: Option<PlainText>,
     /// The file name of the script it runs; `None` when it has none to show.
     pub(crate) script: Option<PlainText>,
@@ -109,7 +109,14 @@ impl Server<'_, '_> {
     pub(super) fn script_of(&self) -> Option<(u32, ToolGroup)> {
         let kind = self.kind();
         let runs_a_script = matches!(kind, ToolGroup::Node | ToolGroup::Python);
-        (runs_a_script && !self.is_macos_own()).then_some((self.process.fact.pid, kind))
+        (runs_a_script && !self.is_macos_own() && !self.is_an_apps_own())
+            .then_some((self.process.fact.pid, kind))
+    }
+
+    /// An app brought it along: the app's name tells it, and its arguments are not asked for. Under
+    /// an agent it is the agent's choice of runtime.
+    fn is_an_apps_own(&self) -> bool {
+        self.process.holder == Holder::Outside && self.process.is_an_apps_own
     }
 
     fn is_macos_own(&self) -> bool {
@@ -120,7 +127,7 @@ impl Server<'_, '_> {
         group_for(&self.process.fact.name, self.process.fact.tool)
     }
 
-    /// Both run one script in one folder for one holder and started together. Never for a session's
+    /// Both run a script of one name in one folder for one holder and started together. Never for a session's
     /// server, which a person may stop alone.
     fn shares_a_row(&self, other: &Self, facts: &ServerFacts<'_>) -> bool {
         let (own, others) = (self.process.fact, other.process.fact);
@@ -275,13 +282,13 @@ pub(super) fn port_rows(
                 ports: ports.into_iter().collect(),
                 holder,
                 tool: kind,
-                name: (!super::is_told_by_its_kind(kind))
+                name: (server.is_an_apps_own() || !super::is_told_by_its_kind(kind))
                     .then(|| shown_name(process.name.as_deref()?))
                     .flatten(),
                 script: facts
                     .scripts
                     .get(process.fact.pid)
-                    .and_then(|script| names.shown(script.text())),
+                    .and_then(|script| names.shown(script.text(), FILE_NAME_MAX)),
                 processes: u32::try_from(sharers.len()).unwrap_or(u32::MAX),
                 folder: folder.map_or_else(Vec::new, |folder| names.names(folder)),
                 started_at: process.fact.started_at,

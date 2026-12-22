@@ -142,33 +142,31 @@ fn a_word_that_may_hold_a_secret_has_no_name() {
     assert_eq!(read(ToolGroup::Node, &no_utf8), None);
 }
 
-/// A program that renames itself writes the name over its arguments and zeros what is left.
+/// A program that renames itself writes any text it likes over its arguments, a value of its
+/// environment too, and whoever starts one may name it anything.
 #[test]
-fn a_program_that_renamed_itself_is_told_by_the_first_word_of_that_name() {
-    let renamed = |title: &str, count: usize| {
-        let zeroed = [title, "", "", "", "", ""];
-        read(ToolGroup::Node, &block_counting(count, NODE, &zeroed))
-    };
-    assert_eq!(renamed("server marker6", 3).as_deref(), Some("server"));
-    assert_eq!(
-        renamed("next-server (v15.1.0)", 2).as_deref(),
-        Some("next-server")
-    );
+fn a_program_under_any_other_name_than_the_runtimes_has_none_to_show() {
     for title in [
         "",
-        "Marker6",
-        "a:marker6",
+        "marker6",
+        "next-server (v15.1.0)",
+        "marker6.js",
         "/bin/marker6",
-        "-node",
         "node",
         "node marker6",
-        "node --x marker6",
     ] {
-        assert_eq!(renamed(title, 3), None, "{title}");
+        for rest in [&["", "", ""][..], &["marker3.js"]] {
+            if title == "node" && rest != ["", "", ""] {
+                continue;
+            }
+            let words = [&[title], rest].concat();
+            let written = block_counting(words.len(), NODE, &words);
+            assert_eq!(read(ToolGroup::Node, &written), None, "{title}");
+        }
     }
-    // It filled all the room, so the environment follows at once, though three words were counted.
+    // The name filled all the room, so the environment follows at once, though three were counted.
     let full = block_counting(3, NODE, &["server marker6"]);
-    assert_eq!(read(ToolGroup::Node, &full).as_deref(), Some("server"));
+    assert_eq!(read(ToolGroup::Node, &full), None);
 }
 
 #[test]
@@ -387,15 +385,10 @@ mod on_this_mac {
                 "node",
                 &["/work/long/enough/for/a/name.js", "marker3"],
                 Some("server marker6"),
-                Some("server"),
+                None,
             ),
             // It has room for less than the name, and the environment starts right behind it.
-            (
-                "node",
-                &["marker3"],
-                Some("server marker6 marker6"),
-                Some("server"),
-            ),
+            ("node", &["marker3"], Some("server marker6 marker6"), None),
             (
                 "python3",
                 &["-u", "serve.py", "marker3"],

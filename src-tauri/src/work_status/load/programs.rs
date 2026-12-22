@@ -51,6 +51,15 @@ pub(super) fn program_name(executable: &Path) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Whether an app brought `executable` along. Python for macOS is itself packed as an app.
+pub(super) fn is_an_apps_own(executable: &Path) -> bool {
+    executable
+        .components()
+        .rev()
+        .find_map(|part| part.as_os_str().to_str()?.strip_suffix(".app"))
+        .is_some_and(|innermost| innermost != "Python")
+}
+
 /// Whether `executable` is part of macOS itself; the person's own disk also has a path under
 /// `/System`.
 pub(super) fn is_macos_own(executable: &Path) -> bool {

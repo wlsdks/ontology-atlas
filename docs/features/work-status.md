@@ -249,10 +249,10 @@ bar it concerns says why (**16.6 of 18 cores in use**, **Memory pressure is high
 
 Then the ports: listening TCP only, of this account only. A row is one server,
 with every port it listens on, and says four things. What: for a Node.js or Python
-program the file name of the script it runs (`vite.js`), or the name it gave itself
-(`next-server`), and **Node.js** or **Python** when there is none to tell
-(`python -m`, `node -e`, an option Atlas does not know); else the program's or app's
-name. Where: the last name of the folder it runs in, after its
+program the file name of the script it runs (`vite.js`), and **Node.js** or
+**Python** when there is none to tell (`python -m`, `node -e`, an option Atlas does
+not know, a program that renamed itself, as Next.js does); else the program's or
+app's name, an app's also for a Node.js or Python it brought along. Where: the last name of the folder it runs in, after its
 worktree's (`main-5/web`), and after a folder above it when two rows would read
 alike (`shop/web`, `blog/web`); the home folder, `/`, a temporary folder itself
 and a name that looks like a secret show nothing. Whose: a session, **Agent
@@ -262,8 +262,8 @@ sessions**. How long the program has run, from a day on in whole days. Sessions
 stand first, then agents outside, programs with a folder, apps and macOS. Rows
 get lower so that the list ends on the page; past eight ports a row counts the
 rest. A program's child that listens on the same port has no row of its own.
-Programs outside sessions that run one script in one folder for one holder, started
-within a minute, share a row that counts them (**2 programs**) and gives the older time.
+Programs outside sessions that run a script of one name in one folder for one holder,
+started within a minute, share a row that counts them (**2 programs**) and gives the older time.
 
 Then the programs of each session, and last the largest outside sessions by name,
 with what no name covers as **macOS and everything else**. A program under an
@@ -350,15 +350,15 @@ memory 10 seconds after the last ask. Windows reads none.
 On macOS, every five seconds while Monitor is visible and load is on, the app
 reads memory, CPU time, name and listening TCP ports of each of the person's own
 processes; the working folder of one that listens on a port and of the agent it runs
-for, once in its life, and again that of a server that may be stopped and of its
+for, once while samples follow one another, and again that of a server that may be stopped and of its
 session; the program path of one outside every agent or listening, of which only a
 name is kept; and for the whole Mac memory in use, macOS's pressure level, CPU in use,
 its 1-minute load average and the GPU's busy percentage. The time of a
 program that started and ended between two samples counts for the program that ran it.
 For a Node.js or Python
-program that listens, macOS hands over its whole command line and environment, once in
-its life: Atlas keeps the script's file name and erases the rest at once. It asks for
-no other program's, opens no file, starts no program and needs no administrator rights.
+program that listens, macOS hands over its whole command line and environment, as
+often: Atlas keeps the script's file name and erases the rest at once. It asks for
+no other program's, a runtime an app brought included, opens no file, starts no program and needs no administrator rights.
 Samples, the folders, script names and the offers of a stop leave memory 10 seconds
 after the last ask; ports with their folders, and names of programs outside sessions,
 also leave the page 10 seconds after it hides, while the totals stay.

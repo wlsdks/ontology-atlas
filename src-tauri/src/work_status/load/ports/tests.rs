@@ -391,13 +391,13 @@ fn one_script_in_two_folders_of_one_name_reads_apart_and_two_scripts_need_no_mor
 
 /// `me` is the account of this Mac.
 #[test]
-fn a_scripts_name_is_cut_and_never_tells_the_home_folder() {
+fn a_scripts_name_is_whole_and_never_tells_the_home_folder() {
     let mut mac = FakeMac::with_cpu();
     outside(&mut mac, 40, "node", "/tmp/base", &[3000]);
     for (script, what) in [
         ("me", "Node".to_string()),
         ("-Users-me-shop.js", "Node".to_string()),
-        (&"x".repeat(60), "x".repeat(40)),
+        (&"x".repeat(60), "x".repeat(60)),
     ] {
         mac.scripts.insert(40, script.to_string());
         assert_eq!(
@@ -405,6 +405,45 @@ fn a_scripts_name_is_cut_and_never_tells_the_home_folder() {
             [format!("3000 | {what} | base | outside")]
         );
     }
+}
+
+/// The app is what a person knows, and what it passes its own runtime is not Atlas's to read.
+#[test]
+fn a_runtime_an_app_brought_is_told_by_the_app_and_its_arguments_are_not_asked_for() {
+    let mut mac = FakeMac::with_cpu();
+    let python = "Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python";
+    for (pid, name, port, program) in [
+        (
+            40,
+            "node",
+            3000,
+            "/Applications/Sample Chat.app/Contents/Resources/bin/node".to_string(),
+        ),
+        (41, "node", 3001, "/opt/homebrew/bin/node".to_string()),
+        (42, "python3", 3002, format!("/Library/Frameworks/{python}")),
+        (
+            43,
+            "python3",
+            3003,
+            format!("/Applications/Sample Tools.app/Contents/{python}"),
+        ),
+    ] {
+        outside(&mut mac, pid, name, "/tmp/base", &[port]);
+        mac.executables.insert(pid, program.into());
+        mac.scripts.insert(pid, format!("{pid}.js"));
+    }
+    agent_with_server(&mut mac, 20, "/worktrees/main-5", "node", 5173);
+    assert_eq!(
+        told(&rows(&mut mac, &[], &[20])),
+        [
+            "3000 | Sample Chat | base | outside",
+            "3001 | 41.js | base | outside",
+            "3002 | 42.js | base | outside",
+            "3003 | 43.js | base | outside",
+            "5173 | Node | main-5 | session 20 | stop",
+        ]
+    );
+    assert!(!mac.script_reads.contains(&40));
 }
 
 /// A server that started its workers listens above them; two servers side by side leave no top.

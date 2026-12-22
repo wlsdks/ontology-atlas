@@ -177,7 +177,7 @@
       "result": ":{port} 已停止 · 收回 {memory}",
       "stopped": ":{port} 已停止",
       "notStopped": "没能停止 :{port} 上的服务器。请再试一次。",
-      "stillRunning": ":{port} 上的服务器仍在运行。请在会话 {number} 的终端里停止它。",
+      "stillRunning": ":{port} 仍被占用。如果服务器还在运行，请在会话 {number} 的终端里停止它。",
       "memory": "约可收回 {memory}。",
       "step": "会话 {number} 正在运行：{command}",
       "stopping": "正在停止…",

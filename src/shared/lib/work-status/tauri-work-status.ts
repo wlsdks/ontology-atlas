@@ -481,7 +481,7 @@ export interface ServerStopOffer {
 }
 
 /**
- * One server: a process that listens on a TCP port, or several of one script, folder and holder that
+ * One server: a process that listens on a TCP port, or several of one script name, folder and holder that
  * started together. An agent program's own ports have no row.
  */
 export interface PortRow {
@@ -490,7 +490,7 @@ export interface PortRow {
   holder: PortHolder;
   /** The closed list; a dev server under Node reads `node`. */
   tool: LoadTool;
-  /** The program's name; `null` for one its kind tells, Node.js or Python. */
+  /** The program's name; `null` for one its kind tells, Node.js or Python, unless an app brought it. */
   name: string | null;
   /** The file name of the script a Node.js or Python program runs; `null` when it has none to show. */
   script: string | null;
