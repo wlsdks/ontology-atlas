@@ -75,13 +75,13 @@ export const rules = [
   },
   {
     order: 235,
-    // It takes under a second, so every file whose check may print a rule's id is a trigger: a
-    // changed message breaks it as a changed document does.
+    // A changed failure message breaks it as a changed document does. Of the scripts only those that
+    // print an id are named: a script that starts to print one changes the rulebook with it.
     command: 'pnpm architecture:check',
     reason: 'the design package, or a file whose checks print rule ids, changed — each rule has one owner statement, one row and a check that names it',
     matches: [
       /^docs\/architecture\/.+\.md$/,
-      /^(?:scripts|\.githooks)\/.+\.mjs$/,
+      /^scripts\/(?:docs\/.+|ci\/classify-change\.test)\.mjs$/,
       /^src-tauri\/.+\.rs$/,
       /^src-tauri\/(?:Cargo|clippy)\.toml$/,
       /^(?:src|tests)\/.+\.test\.tsx?$/,
