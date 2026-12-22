@@ -15,7 +15,7 @@ export {
 } from './model/answer-turn/answer-turns';
 export type { AnswerStep } from './model/answer-turn/turn-steps';
 export { useFolderAgents, type FolderAgents } from './model/answer-turn/folder-agents';
-export { useUnverifiedConversation } from './model/answer-turn/use-unverified-conversation';
+export { useUnverifiedConversation, useUnverifiedDockProps } from './model/answer-turn/use-unverified-conversation';
 export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';
 export { AcpDockHeader } from './ui/AcpDockHeader';
 export { AgentDockFrame } from './ui/AgentDockFrame';
