@@ -33,6 +33,9 @@ pub(crate) const AGENT_TOOL_CALLS_PER_ROUND: usize = 16;
 /// Folder characters after which an ordinary turn stops reading: once a round's reads pass it, the
 /// model is asked once more, with no tools, to answer from what it has read.
 pub(crate) const AGENT_TURN_VAULT_CHAR_CAP: usize = 40_000;
+/// The same for a Build from code turn: every round may carry a full reply, and what was read
+/// stays about half of a 200,000-token window, since each request sends all of it again.
+pub(crate) const CONSTRUCTION_VAULT_CHAR_CAP: usize = 400_000;
 
 /// One send of one body, with the scope its audit line declares.
 pub(crate) struct OutboundSend<'a> {
@@ -319,12 +322,10 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
     let mut events = Events { sink, seq: 0 };
     let adapter = Adapter::for_turn(request.provider, request.construction);
     let model = adapter.model(request.model.as_deref());
-    // A build has no folder budget of its own: its rounds, the calls of each and the cut of every
-    // reply bound it, and a smaller one would end it before the map is checked and connected.
     let (round_cap, folder_budget) = if request.construction {
-        (CONSTRUCTION_ROUND_CAP, None)
+        (CONSTRUCTION_ROUND_CAP, CONSTRUCTION_VAULT_CHAR_CAP)
     } else {
-        (AGENT_ROUND_CAP, Some(AGENT_TURN_VAULT_CHAR_CAP))
+        (AGENT_ROUND_CAP, AGENT_TURN_VAULT_CHAR_CAP)
     };
     let tools = server.tools();
     let mut sender = Sender {
@@ -497,7 +498,7 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
             finish!(AgentTurnEventBody::Cancelled);
         }
         // Past the folder budget the turn reads no more, and answers from what it has read.
-        if folder_budget.is_some_and(|budget| count.vault_chars() > budget) {
+        if count.vault_chars() > folder_budget {
             break;
         }
     }

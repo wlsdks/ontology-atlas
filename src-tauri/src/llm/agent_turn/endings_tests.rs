@@ -10,10 +10,11 @@ use super::protocol::{
 use super::provider::AgentTool;
 use super::rounds::{
     AGENT_ROUND_CAP, AGENT_TOOL_CALLS_PER_ROUND, AGENT_TURN_VAULT_CHAR_CAP, CONSTRUCTION_ROUND_CAP,
-    Echo, Gate, Outbound, OutboundSend, Ports, SendFailure, Server, Sink, StopFlag, run_turn,
+    CONSTRUCTION_VAULT_CHAR_CAP, Echo, Gate, Outbound, OutboundSend, Ports, SendFailure, Server,
+    Sink, StopFlag, run_turn,
 };
 use super::tool_branches::{GateQuestion, ServerReply};
-use crate::vault_agent_tools::REVISION_REPLY_CHAR_CAP;
+use crate::vault_agent_tools::REPLY_CHAR_CAP;
 
 enum Answers {
     /// Each send gets the next body.
@@ -285,16 +286,16 @@ fn reads_past_the_folder_budget_are_answered_from_once_more_without_tools() {
     assert_eq!(ending[n - 1], &AgentTurnEventBody::Done);
 }
 
-/// A turn whose model calls tools for as long as it is given any, and what its requests held.
-fn run_without_end(construction: bool, reply: &str) -> Ran {
-    let calls: Vec<_> = (0..AGENT_TOOL_CALLS_PER_ROUND)
+/// A turn whose model makes `calls` reads a round for as long as it is given any tools.
+fn run_without_end(construction: bool, calls: usize, reply: &str) -> Ran {
+    let reads: Vec<_> = (0..calls)
         .map(|call| read_call(&format!("c{call}")))
         .collect();
     run_turn_of(
         ProviderName::Anthropic,
         construction,
         Answers::ToolsUntilClosed {
-            calls: anthropic(&json!(calls), "tool_use"),
+            calls: anthropic(&json!(reads), "tool_use"),
             closing: anthropic(
                 &json!([{"type": "text", "text": "The shipping domain is still missing."}]),
                 "end_turn",
@@ -304,45 +305,61 @@ fn run_without_end(construction: bool, reply: &str) -> Ran {
     )
 }
 
+/// Every request but the last offers tools, and the turn ends with its notice.
+fn assert_closed_at(ran: &Ran, requests: usize, cap: u32) {
+    let mut with_tools = vec![true; requests];
+    with_tools[requests - 1] = false;
+    assert_eq!(ran.tool_lists, with_tools, "requests sent");
+    let [
+        ..,
+        AgentTurnEventBody::Notice {
+            code,
+            round,
+            cap: named,
+        },
+        AgentTurnEventBody::Done,
+    ] = ran.events.as_slice()
+    else {
+        panic!("the turn ended without its notice");
+    };
+    assert_eq!(
+        (*code, *round as usize, *named),
+        (NoticeCode::RoundCap, requests, cap)
+    );
+}
+
 #[test]
 fn a_model_that_never_stops_gets_the_requests_the_screen_names_and_the_last_one_closes() {
-    let full_reply = "a".repeat(REVISION_REPLY_CHAR_CAP);
+    let full_reply = "a".repeat(REPLY_CHAR_CAP);
     for (construction, reply, cap) in [
         (true, full_reply.as_str(), CONSTRUCTION_ROUND_CAP),
         (false, "a", AGENT_ROUND_CAP),
     ] {
-        let ran = run_without_end(construction, reply);
+        let ran = run_without_end(construction, 1, reply);
         let requests = cap as usize;
-        assert_eq!(ran.tool_lists.len(), requests, "requests sent");
-        let mut with_tools = vec![true; requests];
-        with_tools[requests - 1] = false;
-        assert_eq!(ran.tool_lists, with_tools);
-        assert_eq!(
-            ran.server_calls,
-            (requests - 1) * AGENT_TOOL_CALLS_PER_ROUND
-        );
-        let [
-            ..,
-            AgentTurnEventBody::Notice {
-                code,
-                round,
-                cap: named,
-            },
-            AgentTurnEventBody::Done,
-        ] = ran.events.as_slice()
-        else {
-            panic!("the turn ended without its notice");
-        };
-        assert_eq!((*code, *round, *named), (NoticeCode::RoundCap, cap, cap));
+        assert_eq!(ran.server_calls, requests - 1);
+        assert_closed_at(&ran, requests, cap);
     }
 }
 
 #[test]
 fn an_ordinary_turn_keeps_its_six_reading_rounds() {
-    assert_eq!(
-        run_without_end(false, "a").server_calls,
-        6 * AGENT_TOOL_CALLS_PER_ROUND
+    assert_eq!(run_without_end(false, 1, "a").server_calls, 6);
+}
+
+/// Each request sends again all that was read, on the person's own key.
+#[test]
+fn a_build_that_reads_sixteen_full_replies_a_round_closes_at_its_own_folder_budget() {
+    let ran = run_without_end(
+        true,
+        AGENT_TOOL_CALLS_PER_ROUND,
+        &"a".repeat(REPLY_CHAR_CAP),
     );
+    let a_round = AGENT_TOOL_CALLS_PER_ROUND * REPLY_CHAR_CAP;
+    let rounds = CONSTRUCTION_VAULT_CHAR_CAP / a_round + 1;
+    assert_eq!(rounds, 5);
+    assert_eq!(ran.server_calls, rounds * AGENT_TOOL_CALLS_PER_ROUND);
+    assert_closed_at(&ran, rounds + 1, CONSTRUCTION_ROUND_CAP);
 }
 
 #[test]
