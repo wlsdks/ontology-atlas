@@ -12,7 +12,7 @@
     "ended": "세션 끝남",
     "started": "{time} 시작",
     "worktrees": "워크트리 {count}",
-    "waiting": "입력 필요 {count}",
+    "waiting": "내 차례 {count}",
     "cleanup": "정리 필요 {count}",
     "onStage": "무대 {count}",
     "below": "아래 {count}"

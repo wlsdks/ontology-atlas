@@ -314,3 +314,9 @@ stay in slice 1; the exception's When row changes with the build slice's code.
   Improve's recent decisions.
 - 2026-12-20: For you presses Improve's Keep itself (decision e454cf78).
 - 2026-12-21: `AppNavRail.test.tsx` was removed in the rendered-test trim (decision e8d44581); which tiles carry a count is checked by the browser specs.
+- 2026-12-22: labelled Needs you in all four locales (decision `6dbe4b61`) and laid out again. The queue and
+  the open item each run the window's full height. A question's stage now shows what its document
+  says: definition, what it leaves out, its unverified lines, what it covers and its code path,
+  read by Rust with the row (`documents` in `for_you_rows`). A proposal's evidence stands open. A
+  short item is one centred card. The item stays beside the queue at every app width. Answering on
+  this page is not built; it is the next slice and needs its own decision.

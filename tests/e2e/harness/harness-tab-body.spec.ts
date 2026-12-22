@@ -302,10 +302,10 @@ test.describe("the tab row and the rail", () => {
     });
 
     for (const count of [0, 3]) {
-      test(`the Improve tab counts ${count} as the Needs input tile does`, async ({ page }) => {
+      test(`the Improve tab counts ${count} as the Needs you tile does`, async ({ page }) => {
         await open(page, improveState({ badgeCount: count }));
         await expect(tab(page, "improve")).toHaveText(count > 0 ? `개선${count}` : "개선");
-        // The Needs input tile carries Improve's proposals; Harness's own tile shows no count.
+        // The Needs you tile carries Improve's proposals; Harness's own tile shows no count.
         const needsInput = page.getByTestId("app-nav-rail-item-forYou");
         if (count > 0) await expect(needsInput).toContainText(String(count));
         else await expect(needsInput).not.toContainText(/\d/);

@@ -154,7 +154,7 @@ fn rule_key_table(source: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Your turn quotes `rules.<key>.body` through the page's message formatter, by For you's own
+/// Needs you quotes `rules.<key>.body` through the page's message formatter, by For you's own
 /// kind-to-rule table, then presses Keep with the kind and the locale alone. The note Keep writes
 /// must end with exactly that text in every kind and language, whichever screen pressed it.
 #[test]

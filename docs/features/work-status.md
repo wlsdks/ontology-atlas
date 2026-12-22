@@ -13,7 +13,7 @@ merged yet?" for one Git repository, in the installed app.
 Since 2026-12-21 the page is **Running** on a codebase folder's rail (`g w`); the
 route, the code and these documents keep the name Work status. It shows the
 agents at work in the repository's worktrees now, and this computer's load;
-the waits of every screen gather in [Needs input](./for-you.md), and agent setup
+the waits of every screen gather in [Needs you](./for-you.md), and agent setup
 is the [Agents](./agents.md) tile. Review and Git do not show a non-main
 worktree's work, so the worktree list stays reachable here, under the list.
 This page describes what ships today: the first slice of

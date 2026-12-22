@@ -12,7 +12,7 @@
     "ended": "会话已结束",
     "started": "{time} 开始",
     "worktrees": "{count} 个工作树",
-    "waiting": "{count} 项需要输入",
+    "waiting": "{count} 项等你决定",
     "cleanup": "{count} 个待清理",
     "onStage": "台上 {count}",
     "below": "下方 {count}"
