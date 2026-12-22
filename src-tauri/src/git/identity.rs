@@ -13,9 +13,9 @@ use super::runner::{run_git, validate_vault_dir};
 use crate::coded_error::coded;
 
 mod own_config;
-#[cfg(test)]
-pub(super) mod planted;
 mod settings;
+#[cfg(test)]
+pub(super) mod test_support;
 #[cfg(test)]
 mod tests;
 mod undo;

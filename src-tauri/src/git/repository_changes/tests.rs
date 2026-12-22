@@ -3,20 +3,20 @@ use std::fs;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::git::repository_files::planted::{Planted, numbered};
+use crate::git::repository_files::test_support::{Planted, numbered};
 
 mod lines;
 #[cfg(target_os = "macos")]
 mod recorded;
 
+fn changes_of(vault: &str) -> Value {
+    let answer = git_repository_changes(vault.to_string()).expect("the read goes well");
+    serde_json::to_value(answer).unwrap()
+}
+
 impl Planted {
     fn changes(&self) -> Value {
-        self.changes_of(&self.vault())
-    }
-
-    fn changes_of(&self, vault: &str) -> Value {
-        let answer = git_repository_changes(vault.to_string()).expect("the read goes well");
-        serde_json::to_value(answer).unwrap()
+        changes_of(&self.vault())
     }
 
     fn row(&self, path: &str) -> Value {
@@ -69,7 +69,7 @@ fn conflicts_come_first_then_documents_then_folders_and_the_top_last() {
         planted.write(path, "text\n");
     }
     let map = planted.work.join("map");
-    let changes = planted.changes_of(&map.to_string_lossy());
+    let changes = changes_of(&map.to_string_lossy());
     assert_eq!(
         paths(&changes),
         [
@@ -88,6 +88,16 @@ fn conflicts_come_first_then_documents_then_folders_and_the_top_last() {
     let rows = changes["rows"].as_array().unwrap();
     let documents = rows.iter().filter(|row| !row["document"].is_null());
     assert_eq!(documents.count(), 2);
+}
+
+#[test]
+fn a_folder_stands_before_its_subfolders_and_no_other_folder_between_them() {
+    let planted = Planted::new("changes-folders", &[("a.txt", "1\n")]);
+    for path in ["src-tauri/c.rs", "src/app/b.ts", "src/z.ts", "src/a.ts"] {
+        planted.write(path, "1\n");
+    }
+    let sorted = ["src/a.ts", "src/z.ts", "src/app/b.ts", "src-tauri/c.rs"];
+    assert_eq!(paths(&planted.changes()), sorted);
 }
 
 #[test]
@@ -196,7 +206,7 @@ fn more_files_than_are_drawn_are_counted_and_the_first_are_sent() {
     }
     planted.write("map/last.md", "1\n");
     let map = planted.work.join("map");
-    let changes = planted.changes_of(&map.to_string_lossy());
+    let changes = changes_of(&map.to_string_lossy());
     assert_eq!(changes["total"], more + 1);
     let sent = paths(&changes);
     assert_eq!(sent.len(), MAX_ROWS);
@@ -211,18 +221,18 @@ fn a_lock_that_stands_is_named_and_the_rows_are_still_sent() {
     let linked = planted.work.join("../linked");
     fs::write(linked.join("a.txt"), "2\n").unwrap();
     let vault = linked.to_string_lossy().into_owned();
-    assert_eq!(planted.changes_of(&vault)["lock"], Value::Null);
+    assert_eq!(changes_of(&vault)["lock"], Value::Null);
     let lock = planted.work.join(".git/worktrees/linked/index.lock");
     fs::write(&lock, "").unwrap();
     let old = std::time::SystemTime::now() - std::time::Duration::from_secs(700);
     let file = fs::File::options().write(true).open(&lock).unwrap();
     file.set_modified(old).unwrap();
-    let changes = planted.changes_of(&vault);
+    let changes = changes_of(&vault);
     assert_eq!(paths(&changes), ["a.txt"]);
     let named = changes["lock"]["file"].as_str().unwrap();
     assert_eq!(
-        fs::canonicalize(named).unwrap(),
-        fs::canonicalize(&lock).unwrap()
+        confined_files::real_path(Path::new(named)).unwrap(),
+        confined_files::real_path(&lock).unwrap()
     );
     assert!((700..760).contains(&changes["lock"]["forSeconds"].as_u64().unwrap()));
     assert_eq!(git_changed_file_count(vault), None);
@@ -234,7 +244,7 @@ fn an_index_replaced_during_the_read_is_read_once_more() {
     let planted = Planted::new("changes-replaced", &[("a.txt", "1\n")]);
     let replace = |times: u32| {
         let reads = std::cell::Cell::new(0_u32);
-        let (_, lock) = quietly(&planted.work, || {
+        let ((), lock) = quietly(&planted.work, || {
             reads.set(reads.get() + 1);
             if reads.get() <= times {
                 planted.write("b.txt", format!("{times} {}\n", reads.get()));

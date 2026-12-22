@@ -111,7 +111,6 @@ export function SetupFrame({
   note?: string;
   children?: React.ReactNode;
 }) {
-  const t = useTranslations("atlasGit");
   return (
     <FeatureStage
       data-testid="atlas-git-setup"

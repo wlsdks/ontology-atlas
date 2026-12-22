@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use super::attributes::Attributes;
+use super::kept_counts::Moment;
 use super::listing::{ChangedFile, How, Known, Mode};
 use super::{LONGEST_COMMAND_LINE, printed, side_by_side};
 use crate::git::held_files::readable;
@@ -39,6 +41,7 @@ pub(super) fn differences(
     head: &str,
     files: &[ChangedFile],
     unread: &[String],
+    attributes: &HashMap<String, Attributes>,
 ) -> Result<HashMap<String, Difference>, String> {
     let asked: Vec<&ChangedFile> = files
         .iter()
@@ -47,12 +50,36 @@ pub(super) fn differences(
     if asked.is_empty() {
         return Ok(HashMap::new());
     }
+    let moment = Moment::before_counting(repo_root, attributes)?;
+    let mut by_name = HashMap::new();
+    let mut uncounted = Vec::new();
+    for (file, count) in asked.iter().zip(moment.known(&asked)?) {
+        match count {
+            Some(count) => by_name.extend(count.map(|it| (file.path.clone(), it))),
+            None => uncounted.push(*file),
+        }
+    }
+    if !uncounted.is_empty() {
+        let counted = count(repo_root, head, &uncounted, unread.is_empty())?;
+        moment.keep(&uncounted, &counted)?;
+        by_name.extend(counted);
+    }
+    Ok(by_name)
+}
+
+/// Counts `asked` now. With `is_all_read`, no file of the repository has to stay out of the run.
+fn count(
+    repo_root: &Path,
+    head: &str,
+    asked: &[&ChangedFile],
+    is_all_read: bool,
+) -> Result<HashMap<String, Difference>, String> {
     // One run over the whole repository is the shortest way to many files, unless one of them must
     // stay out of it.
-    let paths: Vec<Vec<&str>> = if unread.is_empty() && asked.len() > FEW {
+    let paths: Vec<Vec<&str>> = if is_all_read && asked.len() > FEW {
         vec![Vec::new()]
     } else {
-        command_lines(&asked)
+        command_lines(asked)
     };
     let runs = side_by_side(&paths, |paths| {
         let args = [&COUNT[..], &["-M", head, "--"], paths].concat();
@@ -72,7 +99,8 @@ pub(super) fn differences(
         named(file.committed_path()) || named(&file.path)
     };
     let (listed, others): (Vec<&ChangedFile>, Vec<_>) = asked
-        .into_iter()
+        .iter()
+        .copied()
         .partition(|file| found.contains_key(&(file.old_path.clone(), file.path.clone())));
     let mut by_name = HashMap::new();
     for file in listed {

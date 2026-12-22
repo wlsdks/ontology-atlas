@@ -252,7 +252,7 @@ It asks first (`019004eb`). *Changed* means the last commit has the file; *new* 
   only while the file is as the act left it, or when no file stands there; if it changed since, nothing is written, and *Copy the kept text* gives the held
   text. A withheld file's text is not copied: the sentence says to move the newer file away and press Put back again. The same holds for what an aborted merge
   keeps.
-- **A new file** goes to the system's Trash, never deleted. If the Trash refuses, the file stays and the row says so. macOS first; elsewhere *Show in folder*.
+- **A new file** goes to the system's Trash, never deleted, one with a secret name too: it is moved, not copied. If the Trash refuses, the file stays and the row says so. macOS first; elsewhere *Show in folder*.
 - **A rename** is both: the old name comes back, the new file goes to the Trash.
 - **A file whose staged text differs from the one on disk** is refused, whatever it is, as U refuses it for documents: one of the two texts would go.
 - **Restore uses the same store from 1b**, when the Ontology tab brings it. Until then today's Restore keeps today's sentence, which is true of it.
@@ -758,3 +758,6 @@ None.
   itself, so `/git` looks as it did, and accounts. The controls and tokens it needs were built and taken out again, since nothing wore them: revert
   `b73f476c65` to have them back. No page calls the four new reads yet (`git_passages`, `git_incoming`, `git_text_at`, `git_text_before`). The next builder
   starts with slices 1 and 3; if the screen is given up, those reads go with it.
+- 2026-12-22, the owner said to go on: **building began again** on `integration/git-one-screen-2026-12-22`, with slices 1, 3 and 7 first. Ruled by the lead
+  while building: a new file with a secret name goes to the Trash like any new one, since it is moved and not copied, and losing the only copy of an `.env`
+  is the worse harm; *a secret name never goes there* speaks of a changed text Atlas would copy. Slice 5.

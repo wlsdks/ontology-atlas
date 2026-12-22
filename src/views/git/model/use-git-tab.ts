@@ -1,10 +1,9 @@
 import { useCallback, useEffect } from "react";
 
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
+import { gitSearch, type GitSearch } from "@/shared/lib/navigation/screen-searches";
 import { useReplaceSearch } from "@/shared/lib/navigation/use-replace-search";
 import { useScreenSearch } from "@/shared/lib/navigation/use-screen-search";
-
-import { gitSearch, type GitSearch } from "../lib/git-search";
 
 export type GitTab = "repository" | "ontology";
 

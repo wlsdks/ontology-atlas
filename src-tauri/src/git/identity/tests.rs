@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::planted::{Planted, assert_recorded, call};
 use super::settings::{Field, Settings, Source, Surroundings};
+use super::test_support::{Planted, assert_recorded, call};
 use super::{
     GitIdentity, GitIdentitySet, SettingsElsewhere, Why, read_identity, set_identity, undo_identity,
 };

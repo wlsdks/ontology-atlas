@@ -234,7 +234,7 @@ fn recorded() -> [(&'static str, Vec<Value>); 2] {
     assert!(git_repository_changes(outside.clone()).unwrap().is_none());
     assert!(git_changed_file_count(outside).is_none());
     let mut record = |state: &str, planted: &Planted, vault: &str| {
-        let answer = steady(planted, planted.changes_of(vault));
+        let answer = steady(planted, changes_of(vault));
         changes.push(call(state, answer));
         let count = git_changed_file_count(vault.to_string());
         counts.push(call(state, json!(count)));

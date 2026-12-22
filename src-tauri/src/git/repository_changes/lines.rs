@@ -94,22 +94,22 @@ impl GitFileLines {
         }
     }
 
-    fn of(path: &str, stamp: Option<String>, patch: Result<Patch, Why>, is_open: bool) -> Self {
-        let patch = match patch {
-            Ok(patch) => patch,
+    fn of(path: &str, stamp: Option<String>, read: Result<Patch, Why>, is_open: bool) -> Self {
+        let found = match read {
+            Ok(found) => found,
             Err(why) => return Self::without(path, stamp, why),
         };
-        if let Some(why) = why_no_lines(path, &patch) {
+        if let Some(why) = why_no_lines(path, &found) {
             return Self::without(path, stamp, why);
         }
-        let changed = patch.changed();
+        let changed = found.changed();
         if changed > FOLDED_OVER && !is_open {
             return Self {
                 changed: Some(changed),
                 ..Self::without(path, stamp, Why::Folded)
             };
         }
-        let (lines, shown) = drawn(&patch, MOST_SHOWN);
+        let (lines, shown) = drawn(&found, MOST_SHOWN);
         Self {
             path: path.to_string(),
             stamp,
@@ -120,13 +120,13 @@ impl GitFileLines {
     }
 }
 
-fn why_no_lines(path: &str, patch: &Patch) -> Option<Why> {
+fn why_no_lines(name: &str, patch: &Patch) -> Option<Why> {
     if patch.is_submodule() {
         Some(Why::Submodule)
     } else if patch.is_link() {
         Some(Why::Link)
     } else if patch.is_binary {
-        Some(why_binary(path))
+        Some(why_binary(name))
     } else if patch.is_pointer() {
         Some(Why::Lfs)
     } else {
