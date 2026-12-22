@@ -10,12 +10,13 @@ import type {
   StepLine,
   SubagentRun,
   TerminalProgram,
+  ToolUseStep,
   WorktreePulse,
   WorktreeActivity,
   WorktreeRow,
 } from '../tauri-work-status';
 import { compareText } from '../../locale-text/text-order';
-import { RUN_CLOCK_SPAN_S, type LaneInput, type LaneStep, type SilhouetteHand } from './clock-lanes';
+import { RUN_CLOCK_SPAN_S } from './step-age';
 import { creditedFilesOf, type CreditedFiles } from './computer-table';
 import { sessionNameOf } from './session-name';
 
@@ -33,10 +34,10 @@ export const QUIET_AFTER_MS = 10 * 60_000;
 export const PROGRAMS_GONE_QUIET_MS = 2 * 60_000;
 /** A step's programs using at least this many cores is a sign of work. */
 export const CPU_SIGN_CORES = 0.1;
+/** A failed step nothing followed for this long makes its session failed. */
+export const FAILED_AFTER_MS = 60_000;
 /** The Rust compiler using this many cores turns a build or test step into compiling. */
 export const COMPILING_CORES = 0.5;
-/** Subagent lines a row shows before the rest fold into one line. */
-export const SUBAGENT_LINES_SHOWN = 5;
 
 const SPAN_MS = RUN_CLOCK_SPAN_S * 1000;
 /** The tools a lead starts its subagents with: while one runs, the lead only waits for them. */
@@ -97,17 +98,8 @@ export interface RunningSubagent {
   step: RunningStep | null;
   /** The start of the one time its line shows. */
   sinceMs: number | null;
-  /** It waits, failed or is quiet, so it has its own line whatever the fold. */
+  /** It waits, failed or is quiet, so its line shows before the others'. */
   lifted: boolean;
-  lane: LaneInput;
-}
-
-/** The one line that stands for subagents past five: the longest running step of `count`. */
-export interface RunningFold {
-  count: number;
-  longest: RunningSubagent | null;
-  open: boolean;
-  lane: LaneInput;
 }
 
 /** The question a waiting row asks. */
@@ -163,6 +155,8 @@ export interface RunningAgent {
   key: string;
   tool: RunningTool;
   pid: number | null;
+  /** When its program started; an Atlas conversation known only by its request, since that request. */
+  startedAtMs: number | null;
   /** The session's own name; `null` shows its branch. */
   name: string | null;
   branch: string | null;
@@ -172,29 +166,24 @@ export interface RunningAgent {
   worktreeIds: string[];
   group: RunningGroupKey;
   state: RunningAgentState;
-  /** A subagent that waits, failed or is quiet lifted it into its group: `row.subagentWaits`. */
+  /** The subagent whose request makes its session wait: `row.subagentWaits`. */
   liftedBy: RunningSubagent | null;
   activity: AgentActivity;
   /** The last sign of work by it or a subagent, for `row.trail`. */
   lastSignAtMs: number | null;
   line: RunningLeadLine;
   ask: RunningAsk | null;
-  /** Shown subagent lines: all up to five, else the lifted ones (all when the fold is open). */
-  subagents: RunningSubagent[];
-  fold: RunningFold | null;
-  /** Every running subagent, by number, for the opened agent. */
+  /** Every running subagent, by number. */
   allSubagents: RunningSubagent[];
   background: RunningStep[];
   /** Its folder is another agent's too: its files are credited to neither. */
   sharesWith: string[];
-  /** Lines the row names: the lead, subagent lines or the fold, and background jobs. */
-  lines: number;
-  lane: LaneInput;
-  hands: SilhouetteHand[];
   /** Model, context and recent steps for the opened agent. */
   model: string | null;
   recent: AgentStep[];
   contextTokens: number | null;
+  /** Its own tool uses and its running subagents', each once, per 20 s in the last hour; oldest first. */
+  toolUsesPer20s: readonly ToolUseStep[];
   /** The key the seen set holds once this finish was looked at. */
   seenKey: string | null;
 }
@@ -237,12 +226,14 @@ export interface HandSigns {
 
 interface KnownAgent {
   key: string;
+  startedAtMs: number | null;
   tool: RunningTool;
   name: string | null;
   branch: string | null;
   worktreeId: string | null;
   folder: string | null;
   lastSignAtMs: number | null;
+  toolUsesPer20s: readonly ToolUseStep[];
 }
 
 /** What Running remembers between reads, in page memory only. */
@@ -257,6 +248,15 @@ export interface RunningMemory {
 }
 
 export const EMPTY_RUNNING_MEMORY: RunningMemory = { hands: new Map(), arrival: new Map(), nextArrival: 0, known: new Map(), departed: new Map() };
+
+/** The memory with no session's name in it, for a switch of names or of the session list gone off. */
+export function withoutNames(memory: RunningMemory): RunningMemory {
+  return {
+    ...memory,
+    known: new Map([...memory.known].map(([key, agent]) => [key, { ...agent, name: null }])),
+    departed: new Map([...memory.departed].map(([key, entry]) => [key, { ...entry, agent: { ...entry.agent, name: null } }])),
+  };
+}
 
 export interface RunningLoadSample {
   read: LoadRead | null;
@@ -333,8 +333,6 @@ export interface RunningBoardInput {
   commandReads: ReadonlyMap<string, CommandLineRead>;
   /** Finishes already looked at (`seenKey`). */
   seen: ReadonlySet<string>;
-  /** Agents whose subagent fold is open. */
-  openFolds?: ReadonlySet<string>;
 }
 
 // ---------------------------------------------------------------- matching
@@ -438,9 +436,6 @@ function runningStep(step: AgentStep, hand: HandSigns | undefined): RunningStep 
   return { step, kind: compiling ? 'compiling' : kind, running: step.endedAtMs === null };
 }
 
-const laneSteps = (steps: readonly AgentStep[] | undefined): LaneStep[] =>
-  (steps ?? []).map(step => ({ startedAtMs: step.startedAtMs, endedAtMs: step.endedAtMs, failed: step.failed }));
-
 function subagentOf(run: SubagentRun, nowMs: number, leadBusy: boolean, waiting: boolean): RunningSubagent {
   const recent = run.steps?.recent ?? [];
   const open = openStepOf(recent);
@@ -461,8 +456,28 @@ function subagentOf(run: SubagentRun, nowMs: number, leadBusy: boolean, waiting:
     step: last ? runningStep(last, undefined) : null,
     sinceMs,
     lifted: state !== 'working',
-    lane: { steps: laneSteps(recent), startedAtMs: run.startedAtMs, stoppedAtMs: state === 'quiet' ? lastSignAtMs : null },
   };
+}
+
+/** The newest step of several hands: the one running that began last, else the one that ended last. */
+function newestOf<T extends { step: AgentStep }>(steps: readonly T[]): T | null {
+  const running = steps.filter(each => each.step.endedAtMs === null);
+  const time = (each: T) => each.step.endedAtMs ?? each.step.startedAtMs;
+  return (running.length > 0 ? running : steps).reduce<T | null>((best, each) => (best === null || time(each) > time(best) ? each : best), null);
+}
+
+/** Whether the lead's step only starts subagents, so theirs are the work. */
+const startsSubagents = (step: AgentStep, subagents: number) => subagents > 0 && step.endedAtMs === null && SUBAGENT_TOOLS.has(step.tool);
+
+/**
+ * The step an agent's row takes its time from: the lead's own while it runs, else the newest of the
+ * lead and its subagents. `null` with no step read. O(subagents).
+ */
+export function newestStepOf(agent: Pick<RunningAgent, 'recent' | 'allSubagents'>): RunningStep | null {
+  const last = agent.recent.at(-1);
+  const lead = last && !startsSubagents(last, agent.allSubagents.length) ? [{ step: last, kind: last.line.kind, running: last.endedAtMs === null }] : [];
+  if (lead[0]?.running) return lead[0];
+  return newestOf([...lead, ...agent.allSubagents.flatMap(subagent => (subagent.step ? [subagent.step] : []))]);
 }
 
 /**
@@ -507,6 +522,18 @@ const GROUP_OF_STATE: Record<RunningAgentState, RunningGroupKey> = {
   finished: 'finished',
   idle: 'idle',
 };
+
+/** The program an agent's key was made from, also after it ended; `null` for a conversation known only by its request. */
+export function pidOfAgentKey(key: string): number | null {
+  const pid = /^(?:agent|acp):(\d+)$/.exec(key)?.[1];
+  return pid === undefined ? null : Number(pid);
+}
+
+function toolUsesOf(session: AgentSessionRow | null, runs: readonly SubagentRun[]): ToolUseStep[] {
+  const counts = new Map<number, number>();
+  for (const { atMs, count } of [...(session?.toolUses ?? []), ...runs.flatMap(run => run.toolUses)]) counts.set(atMs, (counts.get(atMs) ?? 0) + count);
+  return [...counts].map(([atMs, count]) => ({ atMs, count })).sort((a, b) => a.atMs - b.atMs);
+}
 
 function candidatesOf(input: RunningBoardInput): Candidate[] {
   const byKey = new Map<string, Candidate>();
@@ -590,7 +617,6 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   const sharesWith = (holders.get(home.id) ?? []).filter(key => key !== candidate.key);
   const alone = sharesWith.length === 0;
   const pulse = input.pulse?.[home.id];
-  const fileAtMs = alone && pulse ? pulse.steps.map(step => step.atMs).filter(atMs => atMs >= nowMs - SPAN_MS) : [];
   const fileSign = alone ? (pulse?.lastChangeAtMs ?? null) : null;
   const cpuAtMs = hand?.cpuAtMs ?? [];
   const leadBusy = (cpuAtMs.at(-1) ?? -Infinity) >= nowMs - ACTIVE_WITHIN_MS;
@@ -599,7 +625,8 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   const runs = (session?.subagents?.status === 'read' ? session.subagents.running : []).toSorted((a, b) => a.number - b.number);
   const allSubagents = runs.map(run => subagentOf(run, nowMs, leadBusy, run.number === waitingNumber));
 
-  const ownSign = newest(recordSignOf(recent), cpuAtMs.at(-1), fileSign, candidate.startedAtMs, candidate.wait?.since);
+  // Its start is a sign only where its steps are read: without them, a long life says nothing of the last ten minutes.
+  const ownSign = newest(recordSignOf(recent), cpuAtMs.at(-1), fileSign, steps ? candidate.startedAtMs : null, candidate.wait?.since);
   const lastSignAtMs = newest(ownSign, ...runs.map(run => newest(recordSignOf(run.steps?.recent), run.lastRecordAtMs)));
   let activity = activityOfAge(lastSignAtMs, nowMs);
   // A running command whose every program is gone is quiet after two minutes, however recent its record.
@@ -614,60 +641,38 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   if ((steps?.background.length ?? 0) > 0 && hand?.programsNow !== false && !programsGone) activity = atMost(activity, 'noSign');
 
   const lifted = allSubagents.filter(subagent => subagent.lifted);
-  const liftedWait = lifted.find(subagent => subagent.state === 'waiting') ?? null;
-  const liftedTrouble = lifted.find(subagent => subagent.state === 'quiet' || subagent.state === 'failed') ?? null;
   const background = (steps?.background ?? []).map(step => runningStep(step, hand));
+
+  // A step left open that gave no sign for ten minutes, or whose programs are gone, is not running.
+  const leadWorks = open !== null && !programsGone && !startsSubagents(open, runs.length) && activityOfAge(ownSign, nowMs) !== 'quiet';
+  const subagentWorks = allSubagents.some(subagent => subagent.step?.running && subagent.activity !== 'quiet');
+  const newestStep = newestStepOf({ recent, allSubagents })?.step ?? null;
+  const failedAndLeft = newestStep !== null && newestStep.failed && newestStep.endedAtMs !== null && nowMs - newestStep.endedAtMs >= FAILED_AFTER_MS;
 
   let state: RunningAgentState;
   let liftedBy: RunningSubagent | null = null;
   if (candidate.wait) state = 'asks';
   else if (session?.state === 'waitingApproval' || session?.state === 'waitingAnswer') {
     state = session.state;
-    liftedBy = liftedWait;
+    liftedBy = lifted.find(subagent => subagent.state === 'waiting') ?? null;
   } else if (session?.state === 'failed') state = 'failed';
-  else if (session?.state === 'replied' && background.length === 0) {
-    if (liftedTrouble) {
-      state = liftedTrouble.state === 'quiet' ? 'quiet' : 'failed';
-      liftedBy = liftedTrouble;
-    } else {
-      const endedAtMs = last?.endedAtMs ?? null;
-      state = input.seen.has(finishSeenKey(candidate.key, endedAtMs)) ? 'idle' : 'finished';
-    }
-  } else if (activity === 'quiet') state = 'quiet';
-  else if (liftedTrouble) {
-    state = liftedTrouble.state === 'quiet' ? 'quiet' : 'failed';
-    liftedBy = liftedTrouble;
-  } else state = 'working';
+  else if (session?.state === 'replied' && background.length === 0 && !subagentWorks) {
+    state = input.seen.has(finishSeenKey(candidate.key, last?.endedAtMs ?? null)) ? 'idle' : 'finished';
+  } else if (leadWorks || subagentWorks) state = 'working';
+  else if (failedAndLeft) state = 'failed';
+  else state = activity === 'quiet' ? 'quiet' : 'working';
 
   const activityFiles = input.activity.get(home.id);
   const files = creditedFilesOf(activityFiles, sharesWith.length + 1);
   const line = leadLineOf({ state, activity, open, last, hand, runs: allSubagents.length, lastSignAtMs, cpuAtMs, files, session });
 
-  const openFold = input.openFolds?.has(candidate.key) ?? false;
-  let shown: RunningSubagent[];
-  let fold: RunningFold | null = null;
-  if (allSubagents.length <= SUBAGENT_LINES_SHOWN) shown = allSubagents;
-  else {
-    const rest = allSubagents.filter(subagent => !subagent.lifted);
-    if (rest.length <= 1) shown = allSubagents;
-    else {
-      shown = openFold ? allSubagents : lifted;
-      fold = { count: rest.length, longest: longestOf(rest), open: openFold, lane: { steps: rest.flatMap(subagent => subagent.lane.steps), startedAtMs: null } };
-    }
-  }
-
   const ask = candidate.wait ? askOfWait(candidate.wait, home, input) : outsideAskOf(candidate, state, liftedBy?.state === 'waiting' ? liftedBy.step : open ? runningStep(open, hand) : null, input);
-  const stoppedAtMs = state === 'asks' ? (candidate.wait?.since ?? null) : state === 'waitingApproval' || state === 'waitingAnswer' ? (open?.startedAtMs ?? null) : state === 'quiet' ? lastSignAtMs : null;
-  const leadLane: LaneInput = { steps: laneSteps(recent), startedAtMs: candidate.startedAtMs, stoppedAtMs, cpuAtMs, fileAtMs };
-  const hands: SilhouetteHand[] = [
-    { steps: leadLane.steps, aliveFromMs: candidate.startedAtMs, aliveToMs: stoppedAtMs },
-    ...allSubagents.map(subagent => ({ steps: subagent.lane.steps, aliveFromMs: subagent.lane.startedAtMs, aliveToMs: subagent.lane.stoppedAtMs ?? null })),
-  ];
   const name = session ? sessionNameOf(session.name) : candidate.tool === 'atlas' ? sessionNameOf(candidate.wait?.agent) : null;
   const agent: RunningAgent = {
     key: candidate.key,
     tool: candidate.tool,
     pid: candidate.pid,
+    startedAtMs: candidate.startedAtMs,
     name,
     branch: home.branch,
     worktreeId: home.id,
@@ -680,33 +685,20 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     lastSignAtMs,
     line,
     ask,
-    subagents: shown,
-    fold,
     allSubagents,
     background,
     sharesWith,
-    lines: 1 + shown.length + (fold ? 1 : 0) + background.length,
-    lane: leadLane,
-    hands,
     model: session?.model ?? null,
     recent: [...recent],
     contextTokens: steps?.contextTokens ?? null,
+    toolUsesPer20s: toolUsesOf(session, runs),
     seenKey: state === 'finished' || state === 'idle' ? finishSeenKey(candidate.key, last?.endedAtMs ?? null) : null,
   };
   return {
     agent,
-    known: { key: agent.key, tool: agent.tool, name, branch: home.branch, worktreeId: home.id, folder: home.path, lastSignAtMs },
+    known: { key: agent.key, startedAtMs: agent.startedAtMs, tool: agent.tool, name, branch: home.branch, worktreeId: home.id, folder: home.path, lastSignAtMs, toolUsesPer20s: agent.toolUsesPer20s },
     startedAtMs: candidate.startedAtMs,
   };
-}
-
-function longestOf(subagents: readonly RunningSubagent[]): RunningSubagent | null {
-  let found: RunningSubagent | null = null;
-  for (const subagent of subagents) {
-    if (!subagent.step?.running) continue;
-    if (!found || subagent.step.step.startedAtMs < (found.step?.step.startedAtMs ?? Infinity)) found = subagent;
-  }
-  return found;
 }
 
 function leadLineOf(facts: {
@@ -761,6 +753,7 @@ function departedAgent(entry: { agent: KnownAgent; endedAtMs: number }, files: C
     key: agent.key,
     tool: agent.tool,
     pid: null,
+    startedAtMs: agent.startedAtMs,
     name: agent.name,
     branch: agent.branch,
     worktreeId: agent.worktreeId,
@@ -773,24 +766,20 @@ function departedAgent(entry: { agent: KnownAgent; endedAtMs: number }, files: C
     lastSignAtMs: agent.lastSignAtMs,
     line: { kind: 'ended', endedAtMs: entry.endedAtMs, files, sinceMs: null },
     ask: null,
-    subagents: [],
-    fold: null,
     allSubagents: [],
     background: [],
     sharesWith: [],
-    lines: 1,
-    lane: { steps: [], startedAtMs: null, stoppedAtMs: entry.endedAtMs },
-    hands: [],
     model: null,
     recent: [],
     contextTokens: null,
+    toolUsesPer20s: agent.toolUsesPer20s,
     seenKey: `${agent.key}@ended:${entry.endedAtMs}`,
   };
 }
 
 /**
- * Running's list from one set of reads and what it remembers: every agent once, in its group, with
- * the lines it names; and the memory for the next read (arrival order, agents that ended). Groups
+ * Running's list from one set of reads and what it remembers: every agent once, in its group;
+ * and the memory for the next read (arrival order, agents that ended). Groups
  * run Needs you, Failed or quiet, Working, Finished, Idle; inside a group, agents keep the order
  * they arrived in. O(agents * (steps + subagents) + worktrees * waits).
  */

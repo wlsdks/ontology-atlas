@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+
+import type { OutsideProgram } from '@/shared/lib/work-status/tauri-work-status';
+
+import { sessionOf } from '../../model/monitor.fixture';
+import { outsideRowsOf, programKindsOf, sessionProgramsOf } from './program-rows';
+import { GB, group, holds, sampleOf } from './resources.fixture';
+
+const [one, two, three] = [sessionOf(1), sessionOf(2), sessionOf(3)];
+const numbers = (sessions: { number: number }[]) => sessions.map(session => session.number);
+
+describe('session rows', () => {
+  it('fold two or more sessions that hold next to nothing, and never one that was not read', () => {
+    const sample = sampleOf({ sessions: { 301: holds(0.05, 0.02), 302: holds(0, 0.05) } });
+    const { rows, small } = sessionProgramsOf(sample, [one, two, three]);
+    expect(numbers(rows.map(row => row.session))).toEqual([3]);
+    expect(rows[0]!.load).toBeNull();
+    expect(numbers(small)).toEqual([1, 2]);
+  });
+
+  it('keep a single small session as its own row', () => {
+    const { rows, small } = sessionProgramsOf(sampleOf({ sessions: { 301: holds(0, 0.02), 302: holds(1, 2) } }), [one, two]);
+    expect(numbers(rows.map(row => row.session))).toEqual([1, 2]);
+    expect(small).toEqual([]);
+  });
+});
+
+describe('the kinds of a session', () => {
+  const groups = [group('git', 60, 0.05, 0), group('node', 15, 1.9, 0.2), group('rust', 9, 1.2, 3), group('agent', 1, 0.3, 0.01)];
+
+  it('stand by cores, then by memory, with the small ones counted', () => {
+    const { named, others, allSmall } = programKindsOf(groups, 3);
+    expect(named.map(each => each.tool)).toEqual(['rust', 'node', 'agent']);
+    expect({ others, allSmall }).toEqual({ others: 60, allSmall: true });
+  });
+
+  it('do not call a large kind small when there is no room for it', () => {
+    const { others, allSmall } = programKindsOf(groups, 1);
+    expect({ others, allSmall }).toEqual({ others: 76, allSmall: false });
+  });
+});
+
+describe('outside sessions', () => {
+  const program = (name: string, gb: number, cpuCores: number | null): OutsideProgram => ({ name, count: 1, memoryBytes: gb * GB, cpuCores });
+  const sample = sampleOf({
+    sessions: { 301: holds(0.5, 2) },
+    outsidePrograms: { programs: [program('Sample A', 3, 0.4), program('Sample B', 1, 0.2), program('Sample C', 0.5, 0.1)], rest: null },
+  });
+
+  it('every row together with the sessions is the figure of the computer', () => {
+    const { named, more, system } = outsideRowsOf(sample, [one], 1);
+    expect(named!.map(row => row.name)).toEqual(['Sample A']);
+    expect(more).toMatchObject({ count: 2, gb: 1.5 });
+    expect(more!.cores).toBeCloseTo(0.3);
+    expect(system!.cores).toBeCloseTo(2 - 0.5 - 0.4 - 0.3);
+    expect(system!.gb).toBeCloseTo(10 - 2 - 3 - 1.5);
+  });
+
+  it('what is left is never below nothing, and unread cores stay unread', () => {
+    const over = { ...sample, sessions: { 301: holds(5, 20) } };
+    expect(outsideRowsOf(over, [one], 5).system).toEqual({ cores: 0, gb: 0 });
+    const unread = sampleOf({ outsidePrograms: { programs: [program('Sample A', 1, null), program('Sample B', 1, null)], rest: null } });
+    expect(outsideRowsOf(unread, [], 1).more!.cores).toBeNull();
+  });
+
+  it('names nothing when the programs were not read', () => {
+    expect(outsideRowsOf(sampleOf({ outsidePrograms: null }), [], 5)).toMatchObject({ named: null, more: null });
+  });
+});

@@ -1,5 +1,6 @@
 //! The kernel's per-process records through `libproc`: the pid listing, a process's BSD record
-//! and its short form, its working folder, its executable and its resource usage. Each answer is
+//! and its short form, its working folder, its executable, its resource usage and the TCP ports it
+//! listens on. Each answer is
 //! copied out of a buffer exactly the size the call is told, so nothing here reads past what the
 //! kernel wrote.
 
@@ -92,6 +93,101 @@ pub(crate) fn executable_path(pid: libc::pid_t) -> Option<Vec<u8>> {
     Some(buffer)
 }
 
+/// `struct socket_fdinfo` of `<sys/proc_info.h>`, as far as a listening TCP port needs it: the
+/// skipped bytes hold addresses, options and buffers no caller is given.
+#[repr(C, align(8))]
+#[derive(Clone, Copy)]
+struct SocketRecord {
+    before_kind: [u8; 256],
+    kind: libc::c_int,
+    /// Padding, then the other end's port.
+    after_kind: [u32; 2],
+    /// In network byte order.
+    local_port: libc::c_int,
+    before_tcp_state: [u8; 72],
+    tcp_state: libc::c_int,
+    after_tcp_state: [u8; 444],
+}
+
+const _: () = {
+    assert!(size_of::<SocketRecord>() == 792);
+    assert!(std::mem::offset_of!(SocketRecord, kind) == 256);
+    assert!(std::mem::offset_of!(SocketRecord, local_port) == 268);
+    assert!(std::mem::offset_of!(SocketRecord, tcp_state) == 344);
+};
+
+/// The TCP ports a process listens on, in order, each once however many addresses it has. `None`
+/// when the kernel lists no descriptor of it: it ended, or Atlas may not ask.
+pub(crate) fn listening_tcp_ports(pid: libc::pid_t) -> Option<Vec<u16>> {
+    let mut ports: Vec<u16> = descriptors(pid)?
+        .iter()
+        .filter(|descriptor| i32::try_from(descriptor.proc_fdtype) == Ok(libc::PROX_FDTYPE_SOCKET))
+        .filter_map(|descriptor| listening_tcp_port(pid, descriptor.proc_fd))
+        .collect();
+    ports.sort_unstable();
+    ports.dedup();
+    Some(ports)
+}
+
+fn descriptors(pid: libc::pid_t) -> Option<Vec<libc::proc_fdinfo>> {
+    let mut room = 256;
+    loop {
+        let mut listed = vec![
+            libc::proc_fdinfo {
+                proc_fd: 0,
+                proc_fdtype: 0,
+            };
+            room
+        ];
+        let bytes = libc::c_int::try_from(room * size_of::<libc::proc_fdinfo>()).ok()?;
+        // SAFETY: the buffer holds `bytes` bytes of descriptor records, the size the call is told.
+        let written = unsafe {
+            libc::proc_pidinfo(
+                pid,
+                libc::PROC_PIDLISTFDS,
+                0,
+                listed.as_mut_ptr().cast(),
+                bytes,
+            )
+        };
+        let written = usize::try_from(written).ok().filter(|bytes| *bytes > 0)?;
+        let count = written / size_of::<libc::proc_fdinfo>();
+        if count < room {
+            listed.truncate(count);
+            return Some(listed);
+        }
+        room *= 2;
+    }
+}
+
+fn listening_tcp_port(pid: libc::pid_t, descriptor: i32) -> Option<u16> {
+    /// `PROC_PIDFDSOCKETINFO`, `SOCKINFO_TCP` and `TSI_S_LISTEN` in `<sys/proc_info.h>`.
+    const SOCKET_INFO: libc::c_int = 3;
+    const KIND_TCP: libc::c_int = 2;
+    const STATE_LISTEN: libc::c_int = 1;
+
+    let mut record = MaybeUninit::<SocketRecord>::zeroed();
+    let size = libc::c_int::try_from(size_of::<SocketRecord>()).ok()?;
+    // SAFETY: the buffer is one `SocketRecord`, as large as `struct socket_fdinfo`, the size the
+    // call is told.
+    let written = unsafe {
+        libc::proc_pidfdinfo(
+            pid,
+            descriptor,
+            SOCKET_INFO,
+            record.as_mut_ptr().cast(),
+            size,
+        )
+    };
+    if written != size {
+        return None;
+    }
+    // SAFETY: the buffer was zeroed and holds only integers, valid for any bit pattern.
+    let record = unsafe { record.assume_init() };
+    (record.kind == KIND_TCP && record.tcp_state == STATE_LISTEN)
+        .then(|| u16::from_be(record.local_port as u16))
+}
+
 fn resource_usage<T: Copy>(pid: libc::pid_t, flavor: libc::c_int) -> Option<T> {
     let mut info = MaybeUninit::<T>::zeroed();
     // SAFETY: the buffer is one `T`, the struct of the flavor each caller asks for.
@@ -129,7 +225,7 @@ pub(crate) fn footprint_mib(pid: u32) -> (f64, f64) {
 
 #[cfg(test)]
 mod tests {
-    use super::short_record;
+    use super::{listening_tcp_ports, short_record};
 
     /// The short record names this test's own process: its parent and its real user.
     #[test]
@@ -143,5 +239,39 @@ mod tests {
         assert_eq!(record.real_uid, rustix::process::getuid().as_raw());
         assert!(!record.name.is_empty() && record.name.len() <= 16);
         assert!(short_record(-1).is_none());
+    }
+
+    /// This process listens on two TCP ports, one of them on both address families, beside a
+    /// connected, a UDP and a Unix socket and more descriptors than one buffer holds.
+    #[test]
+    fn only_listening_tcp_ports_are_told_each_once() {
+        use std::net::{TcpListener, TcpStream, UdpSocket};
+        use std::os::unix::net::UnixListener;
+
+        let first = TcpListener::bind("127.0.0.1:0").expect("a port");
+        let second = TcpListener::bind("[::1]:0").expect("a port");
+        let port = |listener: &TcpListener| listener.local_addr().expect("bound").port();
+        let both_families = TcpListener::bind(("127.0.0.1", port(&second)));
+        let client = TcpStream::connect(("127.0.0.1", port(&first))).expect("connected");
+        let udp = UdpSocket::bind("127.0.0.1:0").expect("a UDP port");
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let _unix = UnixListener::bind(folder.path().join("socket")).expect("a Unix socket");
+        let _more_descriptors: Vec<_> = (0..300)
+            .map(|_| std::fs::File::open("/dev/null").expect("a descriptor"))
+            .collect();
+
+        let own = libc::pid_t::try_from(std::process::id()).expect("a pid");
+        let told = listening_tcp_ports(own).expect("its own descriptors");
+        let times = |wanted: u16| told.iter().filter(|port| **port == wanted).count();
+        assert_eq!(times(port(&first)), 1);
+        assert_eq!(
+            times(port(&second)),
+            1,
+            "bound twice: {}",
+            both_families.is_ok()
+        );
+        assert_eq!(times(client.local_addr().expect("connected").port()), 0);
+        assert_eq!(times(udp.local_addr().expect("bound").port()), 0);
+        assert!(listening_tcp_ports(-1).is_none());
     }
 }

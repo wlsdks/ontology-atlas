@@ -68,8 +68,9 @@ stays in this file.
 │ ├─ /git                    vault Git workbench         │
 │ ├─ /changes                Review: to review ·         │
 │ │                          unverified · merged         │
-│ ├─ /work-status            Running: waiting first, then│
-│ │                          working, by worktree        │
+│ ├─ /work-status            Monitor: sessions ·         │
+│ │                          timeline · resources ·      │
+│ │                          worktrees                   │
 │ ├─ /agents                 Agent setup: chat · MCP ·   │
 │ │                          models tabs                 │
 │ ├─ /mcp                    compatibility → /agents      │
@@ -1410,9 +1411,14 @@ in a test browser that installs the faked app runtime). The bundled
                            `&line=<slug>:<line>` selects one of its lines on arrival (a For you
                            question), read once and dropped; otherwise the tab chosen last for
                            the folder. With no folder it is Merged alone
-/work-status               Running (formerly Workshop, then Agents; tile and `g w`): the worktrees an agent
-                           runs in now, with the computer's load. Worktrees with no running
-                           agent fold into one line that opens them in place
+/work-status               Monitor (formerly Workshop, Agents, Running; tile and `g w`): the sessions at
+                           work in the repository, the files they work in, this computer's
+                           load and ports, and every worktree
+                           (docs/specs/2026-12-22-work-monitor.md). `?view=` opens Timeline,
+                           Resources or Worktrees, none Sessions; `session=` is the page's own
+                           key of the chosen session, never a pid, name or id; `unit=`, `span=`
+                           and `at=` hold Timeline's picture. A key from before a restart is
+                           dropped. The Git screen links to `?view=worktrees`
 /projects                  Domains: the project list (cards); the rail's door opens the
                            selected project's page, its domains as a board
 /project/new               new project form
@@ -1490,7 +1496,7 @@ for observed read/completion events; it adds no polling or idle simulation.
 
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
-Domains and Wiki, then after a gap Needs you (`/for-you`), Running (`/work-status`), Review and Git, then
+Domains and Wiki, then after a gap Needs you (`/for-you`), Monitor (`/work-status`), Review and Git, then
 after another gap Agents (`/agents`, agent setup) (`RAIL_ORDER`, `RAIL_GROUP`); each tile names its job in a one-line hint on hover and focus
 (`navRail.hints`). The Agents page carries three body
 tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
@@ -1500,7 +1506,7 @@ which list shows comes from the open folder's files (`VaultShape`, sent with the
 the shortcut sheet and the bottom bar), never a setting. That codebase rail has no
 Automations tile: the page opens by address and by `g u`, with no tile active, and a
 scheduled run's ring or count brings the tile back until it settles. Without a folder, a page that
-opens without one keeps a rail of Wiki, Running, Review and Agents
+opens without one keeps a rail of Wiki, Monitor, Review and Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`). A folder is a codebase folder or an
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,

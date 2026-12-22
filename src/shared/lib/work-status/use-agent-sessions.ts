@@ -6,11 +6,13 @@ import {
   type AgentSessionRow,
   type AgentSessionsReadStatus,
 } from './tauri-work-status';
-import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */
 export const SESSIONS_ASK_MS = 2000;
+/** How long a hidden page keeps steps, names of programs and ports, as Rust keeps its own after the last ask. */
+export const HIDDEN_KEEP_MS = 10_000;
 
 /** `off`: the person stopped the read. `pending` also covers an ask not answered yet. */
 export type SessionListStatus = AgentSessionsReadStatus | 'off';
@@ -43,12 +45,19 @@ const FAILED_ASK = Symbol('failed ask');
 
 const withoutName = ({ name: _name, ...row }: AgentSessionRow): AgentSessionRow => row;
 
+/** The row with no command, question or task of the session or its subagents. */
+const withoutSteps = ({ steps: _steps, subagents, ...row }: AgentSessionRow): AgentSessionRow => ({
+  ...row,
+  ...(subagents && { subagents: { ...subagents, running: subagents.running.map(({ steps: _own, task: _task, ...run }) => run) } }),
+});
+
 /**
  * What each Claude Code session in the repository says of itself and how the read went, asked
  * while the screen is mounted and visible and the read is switched on; Work status and For you
  * both ask through it, and Rust runs the list only for an ask. Each ask sends the serial of the
  * answer held; an answer of that serial keeps the held object, so nothing downstream recomputes; a
- * hidden screen asks nothing, and each answer tells `watch` the screen was watching. Switched off,
+ * hidden screen asks nothing and drops every step after `HIDDEN_KEEP_MS`, and each answer tells
+ * `watch` the screen was watching. Switched off,
  * nothing is asked and Rust is told, so no program is started and the list it held is dropped,
  * here and in `watch`. With names off Rust is told too, and no row handed on carries a name,
  * whatever an answer holds. `steps` asks Rust for each session's steps too: only Running shows
@@ -82,7 +91,11 @@ export function useAgentSessions(
     let cancelled = false;
     let timer: CancelDelay | undefined;
     let heldSerial: number | null = null;
+    let forgetting: CancelDelay | undefined;
+    let hiddenAtMs: number | null = null;
+    const isForgotten = () => hiddenAtMs !== null && Date.now() - hiddenAtMs >= HIDDEN_KEEP_MS;
     const ask = async () => {
+      timer = undefined;
       if (document.visibilityState === 'visible') {
         const answer = await readAgentSessions(root, heldSerial, stepsRef.current).catch((error: unknown): typeof FAILED_ASK => {
           reportWebviewError('unhandledrejection', error);
@@ -98,13 +111,35 @@ export function useAgentSessions(
           watch?.noteAnswer(atMs);
           const { rows } = answer;
           if (rows && answer.readSerial !== heldSerial) {
-            heldSerial = answer.readSerial;
-            setRead({ root, rows, status: answer.status, readAtMs: atMs });
+            // Asked before the page hid and answered long after: its steps would stay for the rest of the hide.
+            const isLate = isForgotten();
+            heldSerial = isLate ? null : answer.readSerial;
+            setRead({ root, rows: isLate ? rows.map(withoutSteps) : rows, status: answer.status, readAtMs: atMs });
           }
         }
       }
       timer = pollAgain(() => void ask(), SESSIONS_ASK_MS);
     };
+    const forgetSteps = () => {
+      heldSerial = null;
+      setRead((held) => ({ ...held, rows: held.rows.map(withoutSteps) }));
+    };
+    const onVisibility = () => {
+      forgetting?.();
+      if (document.visibilityState !== 'visible') {
+        hiddenAtMs ??= Date.now();
+        forgetting = deadline(forgetSteps, HIDDEN_KEEP_MS);
+        return;
+      }
+      // A hidden page's timers may not have run.
+      if (isForgotten()) forgetSteps();
+      hiddenAtMs = null;
+      // With no timer an ask is on its way already.
+      if (timer === undefined) return;
+      timer();
+      void ask();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     // Rust hears "on" before the first ask, since it refuses asks while it holds "off".
     // A refused switch reaches the app log; the ask still runs, and Rust's answer says how it went.
     void setAgentSessionsRead(true).finally(() => {
@@ -113,6 +148,8 @@ export function useAgentSessions(
     return () => {
       cancelled = true;
       timer?.();
+      forgetting?.();
+      document.removeEventListener('visibilitychange', onVisibility);
       // A read switched on again starts from nothing, never from the rows of before.
       setRead(NOT_ASKED);
     };

@@ -20,6 +20,9 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/views/docs-vault/ui/doc-actions/DeleteDocDialog.tsx": {
     row: "Delete a document — the alert dialog opened by the page's delete door or the palette, beside Cancel.",
   },
+  "src/views/work-status/ui/resources/StopQuestion.tsx": {
+    row: "Stop a dev server — the question a port's row asks after Stop server was pressed, beside Cancel.",
+  },
   "src/widgets/ontology-map/ui/OntologyMapDetailPanel.tsx": {
     row: "Delete a concept — the confirmation the panel's Edit menu opens, naming what points here, beside Cancel.",
   },

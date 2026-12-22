@@ -1,0 +1,99 @@
+{
+  "files": 11,
+  "filesPerDot": 1,
+  "folders": [
+    {
+      "dots": 9,
+      "files": 8,
+      "firstDot": 0,
+      "h": 480.0,
+      "kind": "folder",
+      "level": 1,
+      "name": "src",
+      "path": "src",
+      "w": 448.0,
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "dots": 4,
+      "files": 4,
+      "firstDot": 0,
+      "h": 448.0,
+      "kind": "folder",
+      "level": 2,
+      "name": "export",
+      "path": "src/export",
+      "w": 220.0,
+      "x": 4.0,
+      "y": 28.0
+    },
+    {
+      "dots": 4,
+      "files": 3,
+      "firstDot": 4,
+      "h": 336.0,
+      "kind": "folder",
+      "level": 2,
+      "name": "dates",
+      "path": "src/dates",
+      "w": 216.0,
+      "x": 228.0,
+      "y": 28.0
+    },
+    {
+      "dots": 1,
+      "files": 1,
+      "firstDot": 8,
+      "h": 108.0,
+      "kind": "loose",
+      "level": 2,
+      "name": "",
+      "path": "",
+      "w": 216.0,
+      "x": 228.0,
+      "y": 368.0
+    },
+    {
+      "dots": 3,
+      "files": 3,
+      "firstDot": 9,
+      "h": 480.0,
+      "kind": "other",
+      "level": 1,
+      "name": "",
+      "path": "",
+      "w": 188.0,
+      "x": 452.0,
+      "y": 0.0
+    }
+  ],
+  "generation": 3,
+  "leaves": [
+    {
+      "dots": 4,
+      "firstDot": 0,
+      "pitch": 104.5
+    },
+    {
+      "dots": 4,
+      "firstDot": 4,
+      "pitch": 104.5
+    },
+    {
+      "dots": 1,
+      "firstDot": 8,
+      "pitch": 104.5
+    },
+    {
+      "dots": 3,
+      "firstDot": 9,
+      "pitch": 104.5
+    }
+  ],
+  "leftOut": [
+    "chore-lint-rules"
+  ],
+  "positions": "wAPACIAKwAjAA8AWgArAFqARAAdgGAAH/////2AYgBEAFWAaICIABSAiAA8gIgAZ",
+  "status": "read"
+}

@@ -1,11 +1,13 @@
 //! The onward read of a session file: the whole lines appended since the last read, at most
 //! 256 KiB of one file a read and less when the session read's budget has less left, the rest
-//! left for the next read. A whole line is never read twice; a line still being written is left
-//! for the next read, which takes it whole. Files are opened without following a link and read only when they are regular files; a
+//! left for the next read; and the read back through a stretch an onward read skipped, newest
+//! lines first. A whole line is never taken twice; a line still being written is left for the
+//! next read, which takes it whole. Files are opened without following a link and read only when they are regular files; a
 //! missing file is no error, only nothing to read.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
+use std::ops::Range;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
 
@@ -19,19 +21,26 @@ pub(crate) struct Cursor {
     offset: u64,
     /// Device and inode of the file read, so a replaced file is not read on from an old offset.
     identity: Option<(u64, u64)>,
-    /// The last read skipped bytes and ended inside the line it began in, a line longer than a
-    /// read: its rest is skipped, never parsed from its middle.
-    in_line: bool,
+    /// The last read skipped the bytes from here on and ended inside the line it began in, a line
+    /// longer than a read: its rest is skipped too, never parsed from its middle.
+    skipping_from: Option<u64>,
+}
+
+impl Cursor {
+    /// Whether the skipped stretch has no end yet: the line it ends in is not read to its end.
+    pub(crate) fn is_in_line(&self) -> bool {
+        self.skipping_from.is_some()
+    }
 }
 
 /// The whole lines one read took.
 pub(crate) struct Appended {
     pub(crate) lines: Vec<u8>,
-    /// The read began at the file's first byte, so nothing earlier went unread.
-    pub(crate) from_start: bool,
-    /// Bytes between the last read and these were never read: more was appended than one read
-    /// takes, or this is the first read of a file larger than that.
-    pub(crate) skipped: bool,
+    /// The file is new to the cursor, or another file now stands in its place.
+    pub(crate) first: bool,
+    /// The bytes between the last read and these lines, never read: more was appended than one
+    /// read takes, or this is the first read of a file larger than that.
+    pub(crate) skipped: Option<Range<u64>>,
     /// The bytes this read took from the file, the partial line it left included.
     pub(crate) bytes_read: u64,
 }
@@ -98,7 +107,9 @@ pub(crate) fn read_appended(path: &Path, cursor: &mut Cursor, limit: u64) -> Opt
     } else {
         cursor.offset
     };
-    let skipped = start > cursor.offset;
+    if start > cursor.offset {
+        cursor.skipping_from.get_or_insert(cursor.offset);
+    }
     let taken = (length - start).min(limit);
     let mut bytes = Vec::with_capacity(taken as usize);
     file.seek(SeekFrom::Start(start)).ok()?;
@@ -108,20 +119,22 @@ pub(crate) fn read_appended(path: &Path, cursor: &mut Cursor, limit: u64) -> Opt
     let bytes_read = bytes.len() as u64;
     let mut appended = Appended {
         lines: vec![],
-        from_start: start == 0,
-        skipped,
+        first,
+        skipped: None,
         bytes_read,
     };
 
     // A read past skipped bytes may begin inside a line; that line is dropped whole.
-    let first_whole = if skipped || cursor.in_line {
-        if let Some(end) = bytes.iter().position(|byte| *byte == b'\n') {
-            end + 1
-        } else {
+    let first_whole = if let Some(from) = cursor.skipping_from {
+        let line_end = bytes.iter().position(|byte| *byte == b'\n');
+        let end = line_end.map_or(bytes.len(), |at| at + 1);
+        appended.skipped = Some(from..start + end as u64);
+        if line_end.is_none() {
             cursor.offset = start + bytes_read;
-            cursor.in_line = true;
             return Some(appended);
         }
+        cursor.skipping_from = None;
+        end
     } else {
         0
     };
@@ -131,11 +144,67 @@ pub(crate) fn read_appended(path: &Path, cursor: &mut Cursor, limit: u64) -> Opt
         .map_or(0, |last| last + 1)
         .max(first_whole);
     cursor.offset = start + end as u64;
-    cursor.in_line = false;
     bytes.truncate(end);
     bytes.drain(..first_whole);
     appended.lines = bytes;
     Some(appended)
+}
+
+/// The whole lines at the end of `skipped`, a stretch an onward read of `cursor` passed over, and
+/// lowers its end to where the first of them starts: about `READ_CAP_BYTES` a call, more when one
+/// line is longer, never over `limit`. No line when `limit` ends inside the last one. `None` when
+/// the file cannot be read or is no longer the cursor's. O(bytes read).
+pub(crate) fn read_back(
+    path: &Path,
+    cursor: &Cursor,
+    skipped: &mut Range<u64>,
+    limit: u64,
+) -> Option<ReadBack> {
+    let (mut file, meta) = open_regular(path)?;
+    if cursor.identity != Some(identity(&meta)) || meta.len() < skipped.end {
+        return None;
+    }
+    let mut lines: Vec<u8> = vec![];
+    let mut start = skipped.end;
+    loop {
+        let bytes_read = skipped.end - start;
+        let size = READ_CAP_BYTES
+            .min(start - skipped.start)
+            .min(limit.saturating_sub(bytes_read));
+        if size == 0 {
+            return Some(ReadBack {
+                lines: vec![],
+                bytes_read,
+            });
+        }
+        start -= size;
+        let mut stretch = vec![0; size as usize];
+        file.seek(SeekFrom::Start(start)).ok()?;
+        file.read_exact(&mut stretch).ok()?;
+        #[cfg(test)]
+        opened::count_bytes(stretch.len());
+        let line_end = stretch.iter().position(|byte| *byte == b'\n');
+        stretch.append(&mut lines);
+        lines = stretch;
+        // The skipped stretch starts at a line's start; any other start may lie inside one.
+        let first_whole = if start == skipped.start {
+            Some(0)
+        } else {
+            line_end.map(|at| at + 1).filter(|at| *at < lines.len())
+        };
+        if let Some(first_whole) = first_whole {
+            let bytes_read = skipped.end - start;
+            skipped.end = start + first_whole as u64;
+            lines.drain(..first_whole);
+            return Some(ReadBack { lines, bytes_read });
+        }
+    }
+}
+
+/// The whole lines one read back took.
+pub(crate) struct ReadBack {
+    pub(crate) lines: Vec<u8>,
+    pub(crate) bytes_read: u64,
 }
 
 /// Which files the tests saw opened and how many bytes were read, on this thread.

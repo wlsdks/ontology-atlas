@@ -693,4 +693,8 @@ answer to an outside agent.
   question and its buttons say it (`docs/research/2026-12-21-readability-beyond-type-size.md`). Seconds show only
   within an active first minute.
 - 2026-12-22: Windows shows worktrees only. The code reads no agents there (`src-tauri/src/work_status/agent_processes.rs`), and slice S26 of `docs/architecture/migration.md` makes the screen say why.
+- 2026-12-22: the name, the list on a clock, the count line, the This computer panel and the build order from slice 2 on
+  are replaced by [Monitor](2026-12-22-work-monitor.md), on the owner's approval of 2026-12-22, which also answers
+  question 7 yes, read only. What that spec cites from here still holds: when the command says nothing, answering a
+  permission request, working right now, Flow 2 to 7 and 11, and criteria 4, 5 and 7.
 - 2026-12-22: S26 draws both sentences. `noProcessSource` replaces "No agent is running" on Windows, and `tower.noLoadSource` (not named for Windows, since Linux has no load source either) shows in the computer panel where the figures would be; `tower.windows`, which no page drew, is deleted.

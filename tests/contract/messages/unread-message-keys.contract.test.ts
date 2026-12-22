@@ -18,16 +18,6 @@ const ROOT = process.cwd();
 const SPECIFIED: Record<string, readonly string[]> = {
   'docs/specs/2026-12-09-workshop-tower.md': [
     'workStatus.act.leftover.button', 'workStatus.act.leftover.what', 'workStatus.act.leftover.ask', 'workStatus.act.leftover.result',
-    'workStatus.act.devServer.button', 'workStatus.act.devServer.what', 'workStatus.act.devServer.ask', 'workStatus.act.devServer.result',
-    'workStatus.act.devServer.stillRunning', 'workStatus.act.expected', 'workStatus.act.returned', 'workStatus.act.confirm',
-    'workStatus.act.cancel', 'workStatus.act.stopping', 'workStatus.act.changed', 'workStatus.axis.agents', 'workStatus.axis.now',
-    'workStatus.foot.ago', 'workStatus.foot.cadence', 'workStatus.foot.failed', 'workStatus.foot.merged', 'workStatus.foot.worktrees',
-    'workStatus.path.back', 'workStatus.path.computer',
-    'workStatus.path.worktrees', 'workStatus.roster.title',
-    'workStatus.row.live.ask', 'workStatus.row.subagent.ended', 'workStatus.row.subagent.quiet',
-    'workStatus.tower.other', 'workStatus.tower.pressure.critical', 'workStatus.tower.pressure.normal',
-    'workStatus.tower.pressure.warning', 'workStatus.tower.subagents.quiet', 'workStatus.tower.subagents.row',
-    'workStatus.tower.subagents.title', 'workStatus.tower.subagents.unknown', 'workStatus.waits.none',
   ],
   'docs/specs/2026-12-19-fixed-later.md': [
     'harness.checks.missed.cameBack', 'harness.checks.missed.checking', 'harness.checks.missed.column.kind',

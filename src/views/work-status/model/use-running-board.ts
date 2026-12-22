@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   EMPTY_RUNNING_MEMORY,
   runningBoardOf,
+  withoutNames,
   type HandSigns,
   type RunningAgent,
   type RunningBoard,
@@ -17,10 +18,15 @@ interface BoardState {
   board: RunningBoard;
 }
 
+export interface ShownBoard {
+  board: RunningBoard;
+  /** What the reads say now, whatever the person's hand is on. */
+  fresh: RunningBoard;
+}
+
 /**
- * The board shown while the pointer or focus is in the list: every row keeps its group, place and
- * height; a row whose group and line count still hold takes its fresh words, and so does a row whose
- * fold the person just opened or closed, since that change is their own act. Rows that arrive wait
+ * The board shown while the pointer or focus is in the list: every row keeps its group and place,
+ * and takes its fresh words while its state, and so its form, still holds. Rows that arrive wait
  * until the person leaves. O(agents).
  */
 export function heldBoardOf(held: RunningBoard, fresh: RunningBoard): RunningBoard {
@@ -31,8 +37,7 @@ export function heldBoardOf(held: RunningBoard, fresh: RunningBoard): RunningBoa
       key: group.key,
       agents: group.agents.map(agent => {
         const now = freshByKey.get(agent.key);
-        if (!now || now.group !== agent.group) return agent;
-        return now.lines === agent.lines || now.fold?.open !== agent.fold?.open ? now : agent;
+        return now?.state === agent.state ? now : agent;
       }),
     })),
   };
@@ -41,18 +46,20 @@ export function heldBoardOf(held: RunningBoard, fresh: RunningBoard): RunningBoa
 /**
  * Running's board from one set of reads, with what it remembers between them (arrival order, the
  * agents that ended, and the load samples' signs in `hands`), in page memory only. `held` keeps
- * every row where it is (`heldBoardOf`).
+ * every row of `board` where it is (`heldBoardOf`); `fresh` is never held. With `namesOn` false
+ * the memory keeps no name either.
  */
-export function useRunningBoard(input: RunningBoardInput, hands: ReadonlyMap<number, HandSigns>, held: boolean): RunningBoard {
+export function useRunningBoard(input: RunningBoardInput, hands: ReadonlyMap<number, HandSigns>, held: boolean, namesOn: boolean): ShownBoard {
   const [state, setState] = useState<BoardState | null>(null);
   const [heldAt, setHeldAt] = useState<RunningBoard | null>(null);
   let current = state;
   if (!current || current.input !== input || current.hands !== hands) {
-    const { board, memory } = runningBoardOf(input, { ...(current?.memory ?? EMPTY_RUNNING_MEMORY), hands });
+    const before = current?.memory ?? EMPTY_RUNNING_MEMORY;
+    const { board, memory } = runningBoardOf(input, { ...(namesOn ? before : withoutNames(before)), hands });
     current = { input, hands, memory, board };
     setState(current);
   }
   if (held && heldAt === null) setHeldAt(current.board);
   if (!held && heldAt !== null) setHeldAt(null);
-  return held && heldAt ? heldBoardOf(heldAt, current.board) : current.board;
+  return { board: held && heldAt ? heldBoardOf(heldAt, current.board) : current.board, fresh: current.board };
 }

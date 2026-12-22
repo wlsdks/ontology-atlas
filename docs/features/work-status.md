@@ -8,24 +8,53 @@ routes: [/work-status]
 
 # Work status
 
-Work status answers "which agent is holding which worktree, and is that work
-merged yet?" for one Git repository, in the installed app.
-Since 2026-12-21 the page is **Running** on a codebase folder's rail (`g w`); the
-route, the code and these documents keep the name Work status. It shows the
-agents at work in the repository's worktrees now, and this computer's load;
-the waits of every screen gather in [Needs you](./for-you.md), and agent setup
-is the [Agents](./agents.md) tile. Review and Git do not show a non-main
-worktree's work, so the worktree list stays reachable here, under the list.
-This page describes what ships today: the first slice of
-[the Running spec](../specs/2026-12-21-running-tab.md), a fifteen-minute clock
-beside one list of agents grouped by what needs the person, a waiting row that
-asks its question in place, and this computer's load under the list; the reads
-come from [the first spec](../specs/2026-11-21-work-status-destination.md) and
+**Monitor** answers, for one Git repository in the installed app: which agent
+needs me, what is each one doing and in which files, what keeps this computer
+busy, and what is not merged yet. It has been Monitor since 2026-12-22 on a
+codebase folder's rail (`g w`), and was Running, Agents and Workshop before; the
+route, the code and these documents keep the name Work status. A contract test
+(`tests/contract/copy/rail-name-in-docs.contract.test.ts`) holds the name in the
+README and the guide in four languages. The waits of every screen gather in
+[Needs you](./for-you.md), and agent setup is the [Agents](./agents.md) tile.
+
+The page follows [the Monitor spec](../specs/2026-12-22-work-monitor.md); the
+rules for a waiting row come from
+[the Running spec](../specs/2026-12-21-running-tab.md), and the reads from
+[the first spec](../specs/2026-11-21-work-status-destination.md) and
 [the live round](../specs/2026-11-25-work-status-live.md).
+
+## Four tabs, one computer
+
+| Tab | Its question |
+|---|---|
+| **Sessions** | who needs me, what is each agent doing, and in which files |
+| **Timeline** | when did this computer get busy, and what ran then |
+| **Resources** | what holds the cores, the memory and the ports now |
+| **Worktrees** | what is unfinished, and what is merged and can go |
+
+CPU, memory and the ports sessions hold stand at the right of the tabs on every
+tab. A figure that was not read, or whose read is off, is a word, never a zero;
+after a hide the last figures stay dim with their age until the next read. A
+press on CPU or memory opens Resources, and one on a port opens its row there.
+Red means the computer is overloaded, by the rule under Load. On the other three
+tabs an amber button names the session that has waited longest and opens it.
+
+One session can be chosen, and all four tabs mark it: its row opened and its
+files alone on the field, its own chart, its programs and ports, its worktrees.
+A press on it again, or Escape, lets it go. Changing tab adds a step to Back;
+choosing a session, a unit or a span does not. The address holds the view, a
+key such as `k3` that the page counts itself, and on Timeline the unit, span and
+moment: never a process id, a name or an id of Claude Code's. A key from before a
+restart opens the tab plain.
+
+Each session has a number. A session takes the lowest free one and keeps it; one
+to five have a colour, from six on the tile is neutral, and a number is free
+again 15 minutes after its session ended. Numbers survive leaving the page and
+start over for another repository.
 
 ## Which repository
 
-Work status reads the repository the open folder lives in. Without an open
+Monitor reads the repository the open folder lives in. Without an open
 folder, or to read another repository, **Choose repository folder** grants a
 read of the chosen folder for this launch, the same grant Changes uses. Nothing
 in the repository is written. Before a folder is chosen, and when the recorded
@@ -98,7 +127,7 @@ stalls or panics holds no place against the worktree reads that follow:
 
 A program in a folder says an agent is there, not whether it works, has
 finished its reply or has stopped to ask. Claude Code keeps that in its own
-session list, and on macOS Work status reads it:
+session list, and on macOS Monitor reads it:
 
 - **The call.** `claude agents --json`, the program found at
   `~/.local/bin/claude`, `/opt/homebrew/bin/claude` or `/usr/local/bin/claude`
@@ -108,7 +137,7 @@ session list, and on macOS Work status reads it:
   anything it started are killed when it ends, or after five seconds or one
   mebibyte of output. Why:
   [the decision](../records/decisions/2026-11-23-work-status-session-list-no-network-929c2179-7882-4c40-a4bc-83cfbb2612cf.md).
-- **When.** Only when a visible page asks: Work status, or For you, which
+- **When.** Only when a visible page asks: Monitor, or Needs you, which
   shows the sessions waiting for you
   ([the decision](../records/decisions/2026-12-19-for-you-reads-claude-sessions-37ad7ca2-e4bc-4da2-a0af-a31c35a8afaa.md)),
   while the session-list switch is on and a Claude Code process is seen: once
@@ -125,7 +154,7 @@ session list, and on macOS Work status reads it:
   network. Why:
   [the decision](../records/decisions/2026-11-25-work-status-session-names-3c8614d6-9b02-4b18-9e12-95d935c9434c.md).
   A session
-  counts only when its process is one Work status already shows and its folder
+  counts only when its process is one Monitor already shows and its folder
   lies in one of the repository's worktrees (the main checkout, a worktree
   under it, or one whose own `.git` file names this repository); the page
   receives the worktree, the process id, one of five states and the name, and
@@ -133,99 +162,211 @@ session list, and on macOS Work status reads it:
 
 | The session says | Its row |
 |---|---|
-| it waits on a permission prompt or a sandbox request | in **Needs you**: the question, the command, and where to answer |
+| it waits on a permission prompt or a sandbox request | first in the list: the question, the command, and where to answer |
 | it waits for input, a dialog or a worker's request | the same, with its own question when the list gives one |
 | it is busy | working, with the step it runs |
-| it is idle | **Finished** while not looked at, then **Idle** |
-| a background session failed | in **Trouble**: **Failed** |
+| it is idle | **finished** while not looked at, then **idle** |
+| a background session failed | **failed**, under the waits |
 | anything else, an unknown field, no list | its last line, as before |
 
-**Needs you** comes first. A waiting row leads with its question at the title
-step, the agent's name after it; then the command as written; then the answer.
-An Atlas conversation's request is answered in the row with **Allow once** and
-**Deny**, the two options its own card offers, sent through that card; a request
-that needs its card (a change to review) offers **Open there**, and so does a
-command or path the row cannot show to its end (cut, or wider than the row), so
-Allow never approves words the person cannot see. Focus moves to
-Deny only when the row first appears and nothing else holds focus. A plain
+The session that has waited longest heads the list as a card: its question, the
+command as written, and the answer. Other waits are amber rows with their
+question. An Atlas conversation's request is answered there with **Allow once**
+and **Deny**, the two options its own card offers, sent through that card; a
+request that needs its card (a change to review) offers **Open there**, and so
+does a command or path the card cannot show to its end, so Allow never approves
+words the person cannot see. Focus moves to Deny only when the card first
+appears and nothing else holds focus. An answer button ignores presses, and a
+held key, for 500 ms after it appeared, moved or changed its request. A plain
 `git push` of the worktree's own commits asks **Push 2 commits to origin?**
 with what a yes does (**Only the 2 commits go up. 3 uncommitted files stay.**),
-for an Atlas conversation and an agent started elsewhere alike. While Running
-shows a conversation's request, that request's work card steps aside; a card
-for any other request stays. An agent started outside Atlas is never answered
-here: its row says where to answer, **Answer in Claude Code in iTerm**, and the
-folder, with no button. With no question known, where to answer leads the row.
-The time beside a waiting row counts from when the wait began, and its lane
-carries an amber bar from then.
+for an Atlas conversation and an agent started elsewhere alike; **See 2 commits**
+opens the row at them and answers nothing. While Monitor shows a conversation's
+request, that request's work card steps aside. An agent started outside Atlas is
+never answered here: its card says where to answer, **Answer in Claude Code in
+iTerm**, and the folder, with no button.
 
-### The list
+## Sessions
 
-Running is one list beside a fifteen-minute clock (**15 min ago**, **10 min**,
-**5 min**, **now**), with a key for its three marks. Rows group by what they
-need: **Needs you**, **Trouble**, working, **Finished** and **Idle**. A group has
-no heading, only a wider gap and a name for screen readers; each row says its
-own state beside its name. A row is one agent: its name (the session name, else
-its branch), its state, then the step it runs now as written, a command cut only
-between whole arguments, with one time: seconds in an active row's first minute,
-then whole minutes, then hours. A new step replaces the words of its line and
-holds them two seconds at least. A subagent has a line of its own up to five;
-past five the rest fold into one line, **Longest running**, with that subagent's
-command, which unfolds in place. A lead whose step only waits on its subagents
-says **Waiting for 9 subagents** beside its name and gives its line to them.
-Background jobs have lines too. A finished row lists the files it changed and a
-**Seen** chip that moves it to Idle.
+The list stands in the order needs you, failed, quiet, working, finished and not
+looked at, idle, with no headings: each row says its own state, and a screen
+reader hears the group. A row is one agent: number, name (the session's, else its
+branch), the command it runs now as written, its branch, its files not committed,
+and its running subagents, three at most (five over 1800 px) and the rest as a
+count. Past five sessions a row is two lines with a count.
 
-On the clock each row draws how many of its hands worked (a soft silhouette),
-each step a mark on its lane, the step running now as its live run, and a wait
-as an amber bar. Pressing a name opens the agent under its row: tool, pid, model,
-context, branch and the folders it shares, its last steps, subagents and
-background jobs, the files it changed under the map concepts that cite them, and
-its commits. The header counts agents, subagents (when there are any) and
-worktrees. The **steps** read (`atlas.workStatus.stepsRead`) turns the step
-lines on and off; with it off a row says what runs without the command.
+- **failed**: the session ended failed, or the newest step of it and its subagents
+  failed and nothing followed for 60 seconds.
+- **quiet**: no sign for ten minutes (a step, its programs' CPU, or a file change
+  when it is alone in its worktree), or the running command's programs gone for
+  two minutes. An agent whose steps are not read is not called quiet for its age.
+- **finished**: it lists the files it left; opening the row makes it idle.
 
-### The reads panel
+No row moves, enters or grows while the pointer or focus is in the list, and for
+one second after; a new wait then shows as a button on the list's first line.
+While the list is scrolled, new steps wait behind **2 new steps**. An opened row
+holds the newest steps, the files read and not committed, each list opening to
+the last 15 minutes, its commits, its subagents and background jobs, and the map
+concepts that cite its files.
 
-A small sliders button in the header opens **What this screen reads**: one
-line saying everything is read on this Mac only and nothing is saved or sent,
-then one row each for session status, session names, steps, file changes and
-memory, CPU and GPU. Each row is its name, one line on what it shows (or what is
-missing while it is off), and an On/Off switch; all are on by default. **How
-each one is read**, folded beneath, holds the full account of each read: when
-it runs, what it reads and what it never keeps or sends. The choices are kept
-in the app's storage beside the session-status choice, and the
-app holds each one too.
+**The field**, at the right, is one dot for each file of the repository, grouped
+by folder; in a large repository a dot is 2, 4 or 8 files, and the heading says
+so. The dot of a file a session certainly opened is lit in that session's colour:
+a disc when read, a square while it is not committed, a glow for the first minute, and
+a ring when it is not committed in two worktrees, with **See 7 files** to list
+them. The words name worktrees, never who edited: Git does not say who. A step
+lights a file only when it ended without error, names it by a literal path, and
+Git tracks it; a variable, a wildcard, a loop or `|| true` lights nothing. A
+worktree with no session, or shared by two, has grey squares.
 
-The header carries words only when rows can no longer say who waits:
+Pointing at a row leaves its session's lights alone. A lit dot names its file,
+who read it and where it is not committed; a press opens the session with that
+file marked. A grey dot's name is asked for only under the pointer. When a
+session's file was not read back 15 minutes, the heading says **steps known from
+09:21**; a worktree too large to draw is counted there too. Nothing is painted
+while nothing changes.
 
-| Header | The session-status row says |
+## Timeline
+
+Cores or memory over 5 or 15 minutes, for the whole computer split by session, or
+for the one chosen. The record starts when Monitor first reads the load, lives in
+memory only and stays while the page is left; a failed read, a hide, or a stretch
+of more than 12 seconds without a sample breaks the line, and the time the screen
+was closed says so. Under the line: commands of 30 seconds or more, commits, waits
+and tool uses for each 20 seconds; one session adds its failed steps and its
+steps at the side. A peak names every session that held a quarter or more of it,
+then the command that ran; it never says one caused it, and it skips commands
+that only wait (`sleep`, `tail -f`, a waiting loop). A press on it holds the
+crosshair there, and a session in it opens that session's chart at the same moment
+and span. The plot is one stop for the keyboard: arrows move the moment, Home and
+End jump, Escape lets go. **Show as table** gives the same values a minute a row.
+
+## Resources
+
+Two bars, cores and memory, each session's part by number and what is free; each
+adds up to the computer's own figure. When the computer is busy or overloaded the
+bar it concerns says why (**16.6 of 18 cores in use**, **Memory pressure is high**).
+Then the ports: listening TCP only, of this account only, one row for each port
+and holder, sessions' first. A program's kind comes from a closed list by its
+name, so a dev server reads Node.js, never Vite: no command line is read. Then
+the programs of each session, and last the largest outside sessions by name, with
+what no name covers as **macOS and everything else**. A port or program under an
+agent this page does not list has no row, count or name.
+
+**Stop server** stands on a port only when a session's agent started the server
+through a shell, and it is Node.js, Python or Java; never under an Atlas
+conversation. The row itself then asks **Stop the server on :3000?** and says what
+stops, that the session goes on and may start it again, its running step and the
+memory when read, with the focus on Cancel; a press in its first half second does
+nothing. Yes is sent once, for the server the question was drawn from: Atlas
+looks again, sends one `SIGTERM` when nothing about it changed, and else says that
+nothing was stopped. The row then says stopped, still running (anything of this
+account still listens there), or started again, for 60 seconds. Hiding the page
+closes the question. Each stop adds a line to `<app data>/server-stop.log`: time,
+port, kind and result, no path or name, the last 1,000. Why:
+[the decision](../records/decisions/2026-12-22-ports-and-programs-outside-sessions-e161d909-8221-4ae8-8873-0b795a8863bf.md).
+
+## Worktrees
+
+Unfinished (files not committed, or commits not merged), No changes, and Merged.
+A line gives the branch, its sessions, a square for each file not committed with
+the newest brightest, its commits, how far it is behind, and how old the read is.
+**Clean up merged** stands at Merged; the Git screen's toolbar leads here when a
+worktree is merged. A pair of branches that collides shows as **1 conflict**, a
+link that opens Harness › Conflicts, while the repository is the one Harness reads.
+
+## What this screen reads
+
+The sliders button at the end of the toolbar opens **What this screen reads**: one
+row each for session status, session names, what each agent is doing, file
+changes, and memory, CPU, GPU and ports, each with a switch, all on by default,
+and one for the file names, which has none since it is a Git read like the
+worktree list. **How each one is read**, folded beneath, holds the full account.
+The choices are kept in the app's storage, the app holds each one too, and
+Settings › Monitor has the same switches.
+
+| Switched off | What stays |
 |---|---|
-| nothing beside the button | that it shows which session waits for your answer; the folded account names the command, every ten seconds and a second after a session starts or ends while Work status is open, no network access, nothing written by Atlas |
-| **Session status not read**, in amber | why: Claude Code was not found in the three folders, did not answer within five seconds, ended with an error, or printed a form Atlas does not know. Until a read succeeds no row can say that its session waits |
-| **Session status off** | that Atlas does not run Claude Code, so no row can say whether its session waits or has finished replying |
+| Session status | agents by worktree, with no wait, name, step or tool use; the list says **Session status off** with **Turn on**. The app starts no `claude` and drops the last list |
+| Session names | each agent's branch in place of its name |
+| What each agent is doing | rows name running programs; the field shows only files not committed and says so; Timeline keeps its line and tool uses |
+| File changes | when a worktree last changed comes from Git alone |
+| Memory, CPU, GPU, ports | the toolbar says **CPU off**; Resources says so with **Turn on**; Timeline keeps its tool uses |
 
-Pressing the words opens the same panel.
+A session list that could not be read says why there: Claude Code was not found
+in the three folders, did not answer within five seconds, ended with an error, or
+printed a form Atlas does not know. Limits: Claude Code only and macOS only; a
+session missing from the list is not counted or named.
 
-Switched off, the page stops asking and tells the app, which holds the choice
-too: an ask already on its way starts no `claude`, and the list held in memory
-is dropped. Switched on again, the next read comes a second after the last one
-at the soonest. Rows go back to the words they had: a
-program in a folder still reads as working. The choice is kept in the
-app's storage (`atlas.workStatus.sessionListRead`) and is on until
-the person turns it off. Where the read never runs (Windows, Linux) the header
-says nothing about it.
+## Steps and file names
 
-Session names switched off leave the screen at the next draw and the app drops
-the names it held; switched on, they return within one list read. With
-session status off, the names row says names come from that list.
+While Monitor is visible and steps are on, the app reads every five seconds the
+last 15 minutes of each session's and running subagent's steps from Claude Code's
+own files, at most 200 for one and 5,000 in all. A session is read back at 2 MiB a
+read and 8 MiB in all until 15 minutes are covered, and again after a hide longer
+than 10 seconds. One that ended keeps its steps in its opened row until they are 15
+minutes old. The steps are in memory only, in the app and the page, and leave
+both when the switch goes off, the repository changes or the page has been hidden
+for 10 seconds.
 
-Limits: Claude Code only, the default settings folder only, macOS only. A
-background session and a subagent's own wait have not been seen through this
-read. A running session that is missing from the list is not counted or named.
+A command is shown as written, its home folder as `~`, with passwords and tokens
+in the forms Atlas knows as dots. That list is not a proof: a secret in another
+form stays readable, and
+[the exception](../../.claude/rules/surface-exceptions-workshop.md) names the ones
+known to.
+
+For the field Git lists the tracked names of the main checkout and of each
+worktree with a session (`git ls-files`), again only when something Git records
+moved and at most every 10 seconds, or a minute after a failure. A worktree with
+over 100,000 names or 5,000 files not committed, and any past the 64th, is left
+out and counted. A file keeps its place while its folder stands; a new file gets a
+dot when the next Git read names it. The page receives the names of folders, of
+lit files and of the dot under the pointer. No file is opened, and the names leave
+memory 10 seconds after the last ask. Windows reads none.
+
+## Load
+
+On macOS, every five seconds while Monitor is visible and load is on, the app
+reads memory, CPU time, name and listening TCP ports of each of the person's own
+processes, the working folder of a server that may be stopped and of its session, the
+program path of one outside every agent, of which only a name is kept, and for
+the whole Mac memory in use, macOS's pressure level, CPU in use, its 1-minute
+load average and the GPU's busy percentage. It never reads a command line, the environment or
+an open file, spawns no program and needs no administrator rights. Samples and
+the offers of a stop leave memory 10 seconds after the last ask; ports and names
+of programs outside sessions also leave the page 10 seconds after it hides, while
+the totals stay. Where the system has no load source (Windows, Linux) the load answer is
+`{ "kind": "unknown", "why": "no-source" }`, which the page takes at once as
+unsupported and does not ask again while the screen stays visible (hiding and showing it asks once more);
+`null` still means Rust holds load off or another sample runs, and the page asks
+again. The snapshot's `loadRead` says whether there is a source without an ask, so
+the page knows Linux while load is switched off. Why:
+[the decision](../records/decisions/2026-11-25-work-status-load-read-43842310-f121-42ab-973d-4b72806a0f94.md).
+
+Programs are grouped by name: agent programs, Node.js, Rust build, Java, Xcode
+build, Python, Git, and other programs. CPU is said in cores. GPU use is the whole
+Mac's, since macOS names no program for it without administrator rights. A
+failed sample says so in the panel; a Mac that reports no GPU figure shows none.
+
+The page also sends the pids of the listed sessions, at most 64,
+and Rust credits each process it already measured to a session the page sent:
+an Atlas agent session when one is among its ancestors, else the nearest agent
+program among itself and its ancestors whose pid was sent, so a session started
+inside another keeps its own tree. Only a pid the page sent comes back. A session whose figure Rust did not
+give, such as one Atlas knows no pid for, shows no load line. Why:
+[the decision](../records/decisions/2026-11-25-work-status-session-load-635500f0-5355-46c2-a37f-93d4cac16afc.md).
+
+Busy and overloaded are judged from the load: overloaded from critical memory
+pressure or 2.5 times as much work as the cores can run (macOS's 1-minute load
+average), busy from as much work as cores, high pressure, 90 % or more of the
+cores in use, or the GPU at 90 % or more for six samples. The first sample, and a
+cores figure that follows none, set the judgement at once; after that a change
+waits for six samples in a row, and it steps down only under 2 or 0.8 times and
+80 % of the cores.
 
 ## File changes
 
-On macOS, while Work status is visible and **Watch file changes** is on, the
+On macOS, while Monitor is visible and **Watch file changes** is on, the
 app takes macOS's file-change notices for the folder of each worktree, through
 the watcher the folder watch already uses: one watcher for every worktree. A notice counts as a file change
 when its path is not under `.git`, not under a dependency or build folder
@@ -247,60 +388,6 @@ due, still at most once in ten seconds. A change promotes no row and names no
 state. Hidden, no watcher runs and the hour has gaps; switched off, no count is
 held.
 
-## Load
-
-On macOS, every five seconds while Work status is visible and load is on, the
-app reads memory, CPU time and program name of each process under an agent
-program, the memory, CPU time and working folder of a `java` process outside
-every agent's tree, and for the whole Mac memory in use, macOS's pressure level, CPU
-in use and the GPU's busy percentage. It never reads a command line, the
-environment or open files, spawns no program and needs no administrator
-rights. Where the system has no load source (Windows, Linux) the load answer is
-`{ "kind": "unknown", "why": "no-source" }`, which the page takes at once as
-unsupported (the This computer panel says `workStatus.tower.noLoadSource`) and does not ask again while the screen stays visible (hiding and showing it asks once more); `null` still means Rust holds load off or
-another sample runs, and the page asks again. Why:
-[the decision](../records/decisions/2026-11-25-work-status-load-read-43842310-f121-42ab-973d-4b72806a0f94.md).
-
-A process counts once: for the worktree its working folder lies in, else for
-its nearest ancestor's. Programs are grouped by name: agent programs, Node.js,
-Rust build, Java (a Gradle daemon when its folder gives it away), Xcode build,
-Python, Git, and other programs. CPU is said in cores. GPU use is the whole
-Mac's, since macOS names no program for it without administrator rights. A
-failed sample says so in the panel; a Mac that reports no GPU figure shows none.
-
-The page also sends the pids of the listed sessions, at most 64,
-and Rust credits each process it already measured to a session the page sent:
-an Atlas agent session when one is among its ancestors, else the nearest agent
-program among itself and its ancestors whose pid was sent, so a session started
-inside another keeps its own tree. Only a pid the page sent comes back. A session whose figure Rust did not
-give, such as one Atlas knows no pid for, shows no load line. Why:
-[the decision](../records/decisions/2026-11-25-work-status-session-load-635500f0-5355-46c2-a37f-93d4cac16afc.md).
-
-### This computer
-
-Under the list, always, a panel named **This computer**. On the left its CPU over
-the same fifteen minutes, smoothed over three samples, with how long Running has
-recorded it; a gap stays a gap, and until two samples exist the baseline says
-**Recording from now**. Its title row says the cause when the computer is busy:
-**Reading** until the first sample, **Not read** after a failed one. Overloaded
-comes from critical memory pressure, Busy from high pressure, 90 % or more of
-the cores in use, or the GPU at 90 % or more for six samples; once macOS's
-1-minute load average is read, also from 2.5 times as much work as the cores
-can run. The first sample, and a cores figure that follows none, set the
-judgement at once; after that a change waits for six samples in a row, and
-cores step it down only under 80 %. On the right, cores in use of the total and
-memory in use of the total in GB, red only when overloaded.
-
-Under it, the programs, five rows before they scroll: the program, the agent
-that started it (a name the row above already gave recedes), its cores and its
-memory in GB with one decimal, each figure's unit one ink below it, and why it
-has no Stop (**In use by its agent**, **The agent itself**, **Not started by an
-agent**). **Worktrees 15**, with how many have no agent and how many are merged,
-unfolds the worktree list: when each last changed, its branch, its agents or
-none, where it stands and its files not committed; **Clean up merged** stands
-beside it. The panel draws again only when a sample arrives; with load off it
-says so and asks for no sample.
-
 ## Live updates
 
 While the screen is visible, it stats Git's worktree records and the base
@@ -319,22 +406,16 @@ worktrees, and never more than once in ten seconds for one worktree. A subject
 is capped at 200 characters with control and direction-override characters
 removed.
 
-Running draws again only when a read lands. A row keeps its place within its
-group, a new step replaces the words of its line after the last one held two
-seconds, and the words fade in once over the base motion; nothing else moves,
-and with reduced motion the words change at once. The clock's marks move with
-the read clock, not with a timer of their own.
-
-## Merged work
-
-Running shows only work in flight; merged work has its own screen, Changes. The
-worktree line under This computer counts the merged worktrees, and **Clean up
-merged** removes them.
+A new command stays at least two seconds, a light appears once, and nothing on the
+page pulses; figures, bars and times change without motion, and with reduced
+motion everything appears in place. A wait, the result of the person's own act,
+and a load read that fails or returns are each spoken once; no step, time or
+figure is.
 
 ## Clean up merged
 
-When the repository has a worktree besides the main checkout, the header offers
-**Clean up merged** (macOS app; not on Windows, which reads no process's working
+When the repository has a worktree besides the main checkout, the Worktrees tab offers
+**Clean up merged**, at Merged (macOS app; not on Windows, which reads no process's working
 folder). One press runs `git fetch --prune origin` (the `git-remote` outbound
 row), then Rust lists every worktree and local branch whose head
 `origin/<base>` holds by the merged rule above, and keeps any of them that is
@@ -357,7 +438,7 @@ again (a change keeps it as `kept.changed`), unlocks a stale lock, runs
 still points at the checked sha; no branch on origin is deleted. Rows read
 Waiting, Removing… and Removed · sha; the removing row wears the run-stage
 pulse, still under Reduce Motion, and the count and the time left (from the
-items that finished) count up. **Hide** closes the dialog and the header reads
+items that finished) count up. **Hide** closes the dialog and the button reads
 `cleanup.header.running`; pressing it reopens the dialog. At the end the dialog
 shows the disk space this disk gained, the kept items grouped by reason, folded,
 and **Put back**, which recreates each branch at its sha and each worktree at
@@ -366,40 +447,34 @@ build folders are not put back. Removing a worktree with a 5.1 GB `target`
 took 1.6 s on this Mac. Spec:
 [one-press cleanup](../specs/2026-12-20-workshop-one-press-cleanup.md).
 
-## Branches that collide
-
-While the repository Running shows is the one Harness reads and at least one
-pair of its branches collides, the worktrees line under This computer says
-**1 conflict**, a link that opens Harness › Conflicts. It shares that tab's read and starts no watch of its own:
-the comparison runs again when this screen's fingerprint changes. At zero it
-says nothing.
-
-Work status draws no Moru.
-
 ## States
 
 | State | What shows |
 |---|---|
-| No repository | Choose the Git repository your agents work in |
+| No repository | Choose the Git repository your agents work in; no toolbar |
 | Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose repository folder |
 | Git refuses the repository (damaged, or owned by another user) | the shared failure stage: `workStatus.gitRefused` naming the repository, `workStatus.gitRefusedBody`, which names `git status`, and Read again |
 | Git missing | `atlasGit.install.*` |
 | Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose repository folder; no native error text |
-| No agent at work | `workStatus.start.none.title` and `workStatus.empty.body`, the panel under it |
-| No agent listed, on a system that reads no running programs (Windows) | `workStatus.noProcessSource` in place of `workStatus.start.none.title`, once, with no body |
-| Reading | the page title; the list follows |
-| First load samples not in yet | `computer.recording` on the CPU baseline |
-| A load sample failed | `workStatus.tower.failed` in the This computer title row; no header warning |
-| No GPU figure | no GPU figure counts toward the cause |
-| Names, steps, file changes or load switched off | that part leaves every row; the reads panel says `workStatus.names.off`, `.live.off`, `.pulse.off` or `.load.off` |
-| Windows or Linux app | no names or file changes, and nothing says so; no load, which `workStatus.tower.noLoadSource` says in the This computer panel; on Windows, no outside agent either, which `workStatus.noProcessSource` says when the list is empty |
+| Reading | the tabs and labels without a figure, rows without words, and **Listing file names** on the field |
+| No agent at work | `workStatus.start.none.title` and `workStatus.empty.body`; the field in grey; this computer alone on Timeline and Resources |
+| One session | its row stands open |
+| A load sample failed | **CPU not read** in the toolbar; Resources keeps the last figures dim; Timeline breaks its line; the return is spoken |
+| Git listed no file names | `workStatus.field.failed`; the list stays |
+| No port | **Ports 0**, and **No port to show** |
+| Only the main checkout | **Only the main checkout is here** |
+| Windows | opens on Worktrees, which is whole; the other tabs say `workStatus.platform.windows` |
+| Linux | agents by worktree and the field's squares; Timeline and Resources say `workStatus.platform.linux` |
+
+`tests/e2e/monitor-states.spec.ts` walks them.
+
+Work status draws no Moru.
 
 ## Not yet
 
-Hooks and disk (slice 2), fixes (slice 3), findings (slice 4) and anything from
-GitHub (slices 5 and 6) are not built. Thinking apart from running a command,
-pre-push, CI and a slow command have no row state yet, and file changes and
-load name none either; nor does a waiting Codex session, which has no list to
-read. A process's command line is not read, so Node.js is not told into Vitest
-or Playwright. File changes and load are not read while Work status is hidden,
-or on Linux and Windows.
+Ending an agent, stopping a program outside sessions, agents of other
+repositories, a file's diff, leftover processes, hooks and disk, pre-push and CI
+are not here. A waiting Codex session has no list to read. A process's command
+line is not read, so Node.js is not told into Vitest or Vite, and a server its
+session detached stands outside sessions. Nothing is read while Monitor is
+hidden.
