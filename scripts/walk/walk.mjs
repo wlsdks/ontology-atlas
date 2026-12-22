@@ -131,8 +131,7 @@ async function start({ dir, walker, lang }) {
   });
   app.unref();
   writeFileSync(path.join(control, "pid"), String(app.pid));
-  const drive = new Drive(folder);
-  await drive.settle(10);
+  await new Drive(folder).ready();
   console.log(`[walk] ${walker} runs in ${folder}; put test projects in ${folder}/projects`);
 }
 

@@ -9,6 +9,8 @@ import { CONTROL_LIST, SCREEN_STATE, SCROLL_DOWN, STILLNESS, findControl, shownT
 
 const run = promisify(execFile);
 const ANSWER_WITHIN_MS = 20_000;
+const READY_WITHIN_MS = 60_000;
+const READY_TRY_MS = 1_000;
 const FIND_WITHIN_MS = 5_000;
 const DOWN = 1;
 const UP = 2;
@@ -62,12 +64,12 @@ export class Drive {
     this.pictures = [];
   }
 
-  async send(op, fields = {}) {
+  async send(op, fields = {}, within = ANSWER_WITHIN_MS) {
     const id = randomUUID().slice(0, 8);
     const [asked, answered] = [path.join(this.control, "cmd.json"), path.join(this.control, `out-${id}.json`)];
-    const until = Date.now() + ANSWER_WITHIN_MS;
+    const until = Date.now() + within;
     const tick = async () => {
-      if (Date.now() > until) throw new Error(`the app gave no answer to ${op} in ${ANSWER_WITHIN_MS / 1000} s; is it running?`);
+      if (Date.now() > until) throw new Error(`the app gave no answer to ${op} in ${within / 1000} s; is it running?`);
       await wait(5);
     };
     while (existsSync(asked)) await tick();
@@ -77,6 +79,18 @@ export class Drive {
     const answer = readFileSync(answered, "utf8");
     rmSync(answered);
     return answer;
+  }
+
+  /** Waits for the first page: a question asked before the page exists is never answered. */
+  async ready() {
+    for (const until = Date.now() + READY_WITHIN_MS; ; ) {
+      try {
+        await this.send("eval", { js: "1" }, READY_TRY_MS);
+        return await this.settle(5);
+      } catch (error) {
+        if (Date.now() > until) throw error;
+      }
+    }
   }
 
   /** Runs the body of a function in the page and returns what it returned. */
