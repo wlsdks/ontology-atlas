@@ -637,6 +637,15 @@ describe('chat panel: managed like a chat room', () => {
     // A title from a folder that was not opened being on screen is the defect.
     expect(screen.queryByText('남의 폴더 작업')).toBeNull();
   });
+
+  it('says past conversations could not be read, rather than offering none', async () => {
+    await bootSession();
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/list')).toBe(true));
+    const call = bridge.sent.findLast((m) => m.method === 'session/list');
+    emit({ jsonrpc: '2.0', id: call?.id, error: { code: -32603, message: 'cannot list' } });
+    fireEvent.click(await screen.findByTestId('acp-chat-history'));
+    expect(await screen.findByTestId('acp-chat-history-unreadable')).toBeInTheDocument();
+  });
 });
 
 describe('chat panel: never starts two adapters', () => {
@@ -755,5 +764,38 @@ describe('a conversation that is not kept, while a kept turn writes in its folde
 
     act(() => report(false));
     await waitFor(() => expect(bridge.starts).toBe(startsBefore + 1));
+  });
+});
+
+describe('chat panel: the presentation over a finished answer', () => {
+  const slugs = ['shop', 'domains/orders', 'capabilities/refund'];
+  const update = (body: Record<string, unknown>) => emit({ jsonrpc: '2.0', method: 'session/update', params: { update: body } });
+
+  async function openPresentation() {
+    await bootSession({ knownSlugs: new Set(slugs), knownRelations: new Set(), presentationIntent: 'business-flow', presentationRequest: 'Explain the shop' });
+    await startUserTurn('Explain the shop');
+    act(() => {
+      slugs.forEach((slug, index) => update({
+        sessionUpdate: 'tool_call', toolCallId: `read-${index}`, title: 'mcp__atlas-vault__get_concept', kind: 'read', status: 'completed', rawInput: { slug, body: 'full' },
+      }));
+      update({ sessionUpdate: 'agent_message_chunk', content: { text: slugs.map((slug) => `### About ${slug}\n${slug} matters.`).join('\n\n') } });
+      replyTo('session/prompt', { stopReason: 'end_turn' });
+    });
+    fireEvent.click(await screen.findByTestId('acp-presentation-open'));
+    return screen.findByTestId('acp-presentation');
+  }
+
+  it('takes focus and shuts off the transcript behind it, then gives focus back to its opener or to the composer', async () => {
+    const presentation = await openPresentation();
+    await waitFor(() => expect(presentation).toHaveFocus());
+    expect(screen.getByTestId('acp-chat-transcript')).toHaveAttribute('inert');
+
+    fireEvent.keyDown(presentation, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByTestId('acp-presentation-open')).toHaveFocus());
+    expect(screen.getByTestId('acp-chat-transcript')).not.toHaveAttribute('inert');
+
+    fireEvent.click(screen.getByTestId('acp-presentation-open'));
+    fireEvent.click(await screen.findByTestId('acp-presentation-ask'));
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
   });
 });

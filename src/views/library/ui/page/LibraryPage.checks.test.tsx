@@ -52,3 +52,20 @@ describe('a wiki check keeps running away from the Library', () => {
     expect(page.bridge.writes.slice(writesBefore).map((write) => write.path)).not.toContain('wiki/_log.md');
   });
 });
+
+describe('a long kind of finding in the check report', () => {
+  it('keeps the rows already shown on Show more and moves focus to the first new one', async () => {
+    const pages = Object.fromEntries(Array.from({ length: 25 }, (_, index) => [`wiki/page-${index}.md`, `# Page ${index}\n`]));
+    await openLibrary({ files: { 'project.md': CHECK_FILES['project.md'], ...pages } });
+    await openWikiPlace();
+    press(await screen.findByTestId('library-open-report'));
+    const more = (await screen.findAllByTestId('library-structural-show-more'))[0]!;
+    const group = more.closest<HTMLElement>('[data-testid="library-structural-group"]')!;
+    const rows = () => within(group).getAllByTestId('library-structural-finding');
+    const before = rows();
+    press(more);
+    await waitFor(() => expect(rows().length).toBeGreaterThan(before.length));
+    expect(rows().slice(0, before.length)).toEqual(before);
+    expect(rows()[before.length]).toContainElement(document.activeElement as HTMLElement);
+  });
+});
