@@ -30,7 +30,7 @@ const getServerRuntimeSnapshot = (): boolean | null => null;
 import type { NavRailContextAddresses } from "../model/shell-slot-context";
 import { AgentUsageTile } from "./AgentUsageTile";
 import { controlClass } from '@/shared/ui/control-class';
-import { screenPathOf, withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
+import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { useHarnessImproveCount } from "../model/use-harness-improve-count";
 import { useAudienceFolderBinding } from "../model/use-audience-folder-binding";
 import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
@@ -132,8 +132,7 @@ export function AppNavRail({
     isTauriVaultRuntime,
     getServerRuntimeSnapshot,
   );
-  // Improve's proposals exist only in the app, so only the app reads them. They count on the Needs you
-  // tile, and Harness's tile still lands on Improve while any wait.
+  // Improve's proposals exist only in the app, so only the app reads them. They count on the Needs you tile.
   const [harnessImproveCount, setHarnessImproveCount] = useState(0);
 
   const waitingCount = forYouCount + harnessImproveCount;
@@ -174,10 +173,8 @@ export function AppNavRail({
     },
     architecture: {
       id: "architecture",
-      // With proposals waiting the item lands on them; otherwise Harness's own arrival rule decides.
-      address: harnessImproveCount > 0
-        ? withSearch(DESTINATION_ADDRESS.architecture, { view: "improve" })
-        : DESTINATION_ADDRESS.architecture,
+      // Harness decides where it lands: the tab left open, or its arrival rule.
+      address: DESTINATION_ADDRESS.architecture,
       label: t("architecture"),
     },
     git: { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), badgeCount: gitDirtyCount },

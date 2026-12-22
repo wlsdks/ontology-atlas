@@ -58,7 +58,9 @@ draws no tab row, only the stage below (decision `8e69bcb5`).
 **The arrival is Improve** when it is drawn and has read something (it holds a proposal or its
 last check read a session or a note), and Context when it read nothing or Improve is not drawn
 (decision `5172ef7d`). That is judged once per repository, on Improve's first answer: a check that
-ends while the person is on Improve shows its result there. Connecting a repository here opens
+ends while the person is on Improve shows its result there. A return within the app's run lands on
+the tab the person left, with the row they had chosen in it, proposals waiting or not: Needs you
+counts those. Connecting a repository here opens
 Context, the first tab with something to read.
 Almost the whole harness lives in dot directories, which only the installed app's read-only harness
 commands can read. A pressed tab writes `?view=`, and an address that names a view always wins.

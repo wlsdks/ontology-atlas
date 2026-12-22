@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useFormatter, useNow, useTranslations } from 'use-intl';
 
 import type { ConflictsAnswer, HarnessConflicts } from '@/entities/harness-conflicts';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { ConflictPair, HarnessConflictsRead, UntriedPair } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
 import { cn } from '@/shared/lib/cn';
 import { Disclosure, InfoHint, RowButton } from '@/shared/ui';
@@ -124,7 +125,7 @@ function QuietPair({ a, b, files, reason, t }: { a: string; b: string; files: re
  * reading on the wide side: the pairs in the narrow list pane, the selected pair's lines in the
  * docked pane. A failed read keeps the last list under it, named with its time.
  */
-export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflicts }) {
+export function HarnessConflictsView({ repoRoot, conflicts }: { repoRoot: string | null; conflicts: HarnessConflicts }) {
   const t = useTranslations('harnessConflicts');
   const th = useTranslations('harness');
   const format = useFormatter();
@@ -133,7 +134,7 @@ export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflict
   const { answer, last, again } = conflicts;
   const reading = useRevealed(answer === null);
   const settled = useSettled(last);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useArrivalMemory<string | null>(repoRoot && `${repoRoot}:harness-conflict`, null);
 
   if (answer === null) {
     return (
