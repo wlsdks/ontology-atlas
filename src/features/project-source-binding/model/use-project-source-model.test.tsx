@@ -280,10 +280,15 @@ describe("project source model", () => {
     expect(result.current.proposedRoot?.rootPath).toBe(inspection.rootPath);
   });
 
+  it("offers the folder's own repository even when none of the declared paths is in it", async () => {
+    const { runtime } = setup({}, vi.fn(async () => ({ ...inspection, files: ["README.md"] })));
+    const { result } = renderModel(runtime);
+    await waitFor(() => expect(result.current.proposedRoot?.rootPath).toBe(inspection.rootPath));
+    expect(result.current.proposedRoot?.confidence).toBe("low");
+  });
+
   it.each([
     ["no repository holds the folder", { ...inspection, kind: "folder" as const }],
-    // 0 of 1 declared path is too little to sell as a confirm button.
-    ["the declared paths are not in the repository", { ...inspection, files: ["README.md"] }],
     ["the folder cannot be walked", null],
   ])("settles with no proposal when %s", async (_why, answer) => {
     const { runtime } = setup({}, vi.fn(async () => answer));

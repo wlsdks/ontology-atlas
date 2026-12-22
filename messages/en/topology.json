@@ -122,7 +122,7 @@
     "sourceProposeReasonGit": "It is the Git repository this folder is in",
     "sourceProposeSupport": "{supported} of {total, plural, one {# recorded path} other {# recorded paths}} were found here",
     "sourceProposeSupportNone": "No code locations are written down yet, so paths could not be checked",
-    "sourceProposeConfirm": "Connect this folder",
+    "sourceProposeConfirm": "Use this folder",
     "sourceProposePickOther": "Choose another folder",
     "sourceBusy": "Checking code",
     "sourceError_sidecar_malformed": "The local code check record is damaged, so Atlas did not overwrite it.",

@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-protocol";
+import type { ProjectSourceView, ProposalConfidence } from "@/shared/lib/project-source/project-source-protocol";
 import type { ConceptReach } from "../../model/concept-reach";
 import type { ConnectionGroupsView } from "./map-datasheet";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
@@ -207,7 +207,7 @@ export interface OntologyMapDetailPanelProps {
     reason: string;
     confirmLabel: string;
     pickOtherLabel: string;
-    confidence: "high" | "medium";
+    confidence: ProposalConfidence;
   } | null;
   /** Confirm the guessed folder directly, **with no picker** (one click). */
   onProjectSourceConfirmProposal?: () => void | Promise<void>;

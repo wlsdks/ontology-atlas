@@ -75,7 +75,7 @@ rootPath: string, kind: SourceKind, boundAt: string, };
 
 export type ProjectSourceBindings = { status: ProjectSourceReadStatus, bindings: Array<ProjectSourceBinding>, };
 
-export type ProposalConfidence = "high" | "medium";
+export type ProposalConfidence = "high" | "medium" | "low";
 
 export type ProposalSupport = { total: number, supported: number, missing: number, };
 

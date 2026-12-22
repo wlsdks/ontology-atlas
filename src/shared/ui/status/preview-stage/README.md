@@ -18,7 +18,7 @@ const preview = useTranslations('previewStage');
   title={t('startTitle')}
   body={t('startUngrantedBody', { name: 'storefront' })}
   action={<Button size="lg" onClick={choose}>{t('chooseNamed', { name: 'storefront' })}</Button>}
-  link={<button type="button" className={PREVIEW_STAGE_LINK_CLASS} onClick={chooseOther}>{t('connectOtherRepository')}</button>}
+  link={<button type="button" className={PREVIEW_STAGE_LINK_CLASS} onClick={chooseOther}>{connect('chooseOther')}</button>}
 />
 ```
 

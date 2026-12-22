@@ -1,0 +1,8 @@
+{
+  "connect": "Connect code folder",
+  "useThis": "Use this folder",
+  "chooseOther": "Choose another folder",
+  "pickerTitle": "Choose the code folder",
+  "failed": "Could not connect. Press again or choose another folder.",
+  "note": "The connection is recorded only in this ontology folder. Nothing leaves this computer."
+}

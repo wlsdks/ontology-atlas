@@ -23,6 +23,7 @@ export function HarnessGrantSource({ sourceRoot, lastPick, onPicked }: {
   onPicked: (path: string) => void;
 }) {
   const t = useTranslations('harness');
+  const connect = useTranslations('codeFolder');
   const [choosing, setChoosing] = useState(false);
   const [pickFailed, setPickFailed] = useState(false);
   const name = folderNameOf(sourceRoot);
@@ -31,7 +32,7 @@ export function HarnessGrantSource({ sourceRoot, lastPick, onPicked }: {
     setChoosing(true);
     setPickFailed(false);
     try {
-      const picked = await pickTauriSourceDirectory(t('connectPickerTitle'));
+      const picked = await pickTauriSourceDirectory(connect('pickerTitle'));
       if (picked) onPicked(picked);
     } catch {
       setPickFailed(true);
@@ -45,7 +46,7 @@ export function HarnessGrantSource({ sourceRoot, lastPick, onPicked }: {
     : pickedAnotherFolder(lastPick, sourceRoot)
       ? <span role="status" data-testid="harness-grant-other" className="break-words">
           {t('grantOtherFolder', { picked: lastPick ?? '', path: sourceRoot })}{' '}
-          <Link to="/$locale/projects/" className={controlClass({ shape: 'link', tone: 'accent', hoverInk: 'strong' })}>{t('connectSourceAction')}</Link>
+          <Link to="/$locale/projects/" className={controlClass({ shape: 'link', tone: 'accent', hoverInk: 'strong' })}>{connect('connect')}</Link>
         </span>
       : undefined;
 
@@ -59,6 +60,6 @@ export function HarnessGrantSource({ sourceRoot, lastPick, onPicked }: {
       <FolderCode size={ICON_SIZE.lg} aria-hidden />
       {t('grantAction', { name })}
     </Button>}
-    link={<Link to="/$locale/projects/" className={PREVIEW_STAGE_LINK_CLASS}>{t('connectOtherFolder')}</Link>}
+    link={<Link to="/$locale/projects/" className={PREVIEW_STAGE_LINK_CLASS}>{connect('chooseOther')}</Link>}
   />;
 }
