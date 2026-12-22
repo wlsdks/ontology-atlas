@@ -295,6 +295,15 @@ by name before trusting S27.
   is complete.
 - **Not changed:** MCP's read view still gives a newer project-sources file the
   `receipt_malformed` gap. A new gap word is a public vocabulary change, so it needs a decision.
+- **Left from the wave-1 reviews, low:** on Windows, `library/source_copy.rs` finds its folder
+  through a probe file literally named `name`; a link of that name would send copies elsewhere
+  inside the vault. Resolve the folder as `analysis_archive.rs` does. The MCP server's `StagedFile`
+  write (`confined-files/src/atomic_write.rs`) still writes by path on every OS. `vault-index/src/lib.rs`
+  is 1125 lines, over the 800-line split the owner asks for.
+- **Linux lint cache:** the container's target volume is shared by every worktree mounted at
+  `/work`, so cargo can take a file older than the last build as unchanged and answer from another
+  branch's build. Touch the branch's changed `.rs` and `.toml` files first, or give each branch
+  its own target volume.
 - **Narrowing on a full disk:** D7 of the package extends "stopping only" to "narrowing and ending
   only, never deletion", and a narrowing on a full disk applies in memory, saying so. This was
   reported to the owner.
