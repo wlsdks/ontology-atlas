@@ -626,7 +626,7 @@ fn remove_rows(conn: &mut Connection, removed: &[Removed]) -> Result<()> {
 const TEXT_CAP_BYTES: usize = 8 * 1024 * 1024;
 /// Prepared files waiting for the writer; bounds memory to a few dozen documents.
 const PIPELINE_DEPTH: usize = 64;
-const BATCH_FILES: usize = 1000;
+const BATCH_FILES: u64 = 1000;
 /// An edit or two is read on the calling thread; starting workers would cost more than the work.
 const INLINE_WORK_FILES: usize = 16;
 /// Each commit makes progress visible to searches and to the status line.
@@ -859,7 +859,7 @@ fn write_prepared(
                     }
                 }
                 in_batch += 1;
-                if in_batch as usize >= BATCH_FILES || batch_started.elapsed() >= BATCH_TIME {
+                if in_batch >= BATCH_FILES || batch_started.elapsed() >= BATCH_TIME {
                     break;
                 }
             }

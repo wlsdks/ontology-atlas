@@ -8,6 +8,24 @@ pub(super) struct Quantized {
     pub(super) bits: Vec<u8>,
 }
 
+/// The single float nearest `number`: vectors are scored in single floats.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "rounding to a single float is the point"
+)]
+pub(super) fn single(number: f64) -> f32 {
+    number as f32
+}
+
+/// `steps` of a vector's scale as the byte its int8 is stored in.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "rounded and held within an int8 first"
+)]
+fn stored_int8(steps: f64) -> u8 {
+    (steps.round().clamp(-127.0, 127.0) as i8).cast_unsigned()
+}
+
 /// Normalises a vector and quantises it; `None` for a zero or non-finite one. O(d).
 fn quantize(vector: &[f32]) -> Option<Quantized> {
     let norm = vector
@@ -27,7 +45,7 @@ fn quantize(vector: &[f32]) -> Option<Quantized> {
     let mut int8 = Vec::with_capacity(vector.len());
     for (index, &x) in vector.iter().enumerate() {
         let unit = f64::from(x) / norm;
-        int8.push(((unit / scale).round().clamp(-127.0, 127.0) as i8) as u8);
+        int8.push(stored_int8(unit / scale));
         if unit > 0.0
             && let Some(byte) = bits.get_mut(index / 8)
         {
@@ -117,7 +135,7 @@ mod tests {
 
     #[test]
     fn quantizing_keeps_direction_and_signs() {
-        let vector: Vec<f32> = (0..130).map(|i| (i as f32 - 64.5) / 10.0).collect();
+        let vector: Vec<f32> = (0..130_u8).map(|i| (f32::from(i) - 64.5) / 10.0).collect();
         let quantized = quantize(&vector).unwrap();
         assert_eq!(quantized.bits.len(), 24, "three 64-bit words");
         let norm: f64 = vector
@@ -126,7 +144,7 @@ mod tests {
             .sum::<f64>()
             .sqrt();
         for (index, &x) in vector.iter().enumerate() {
-            let restored = f64::from(quantized.int8[index] as i8) * quantized.scale;
+            let restored = f64::from(quantized.int8[index].cast_signed()) * quantized.scale;
             assert!((restored - f64::from(x) / norm).abs() <= quantized.scale / 2.0 + 1e-9);
             assert_eq!((quantized.bits[index / 8] >> (index % 8)) & 1 == 1, x > 0.0);
         }
