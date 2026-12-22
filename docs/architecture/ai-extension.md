@@ -712,23 +712,23 @@ Every one fails with a message of the form "*what is wrong*: *what to do instead
 
 | # | Test | Fails when | Its message says |
 |---|---|---|---|
-| T1 | every operation file is listed | a file under a `operations/` folder is not in that domain's `operations.rs` | "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" |
-| T2 | a name is typed in one place | an operation's name appears as a string in hand-written Rust outside its own file, or in the page outside the generated names | "`\"listening_ports\"` is typed by hand in `x.rs`: use `ListeningPorts::NAME`" |
-| T3 | one operation per file | a file under `operations/` implements two operation traits, or none | "split it: one operation, one file" |
-| T4 | names are well formed | a name is not unique, is not lower snake case, or its summary is over 160 bytes | the two files that share the name, or the length |
-| T5 | generated files are current | a declaration and its generated files differ | the command that rewrites them |
-| T6 | an input refuses unknown fields | an input schema allows extra properties | "add `deny_unknown_fields` to `ListeningPortsInput`" |
-| T7 | the authority table is complete | an act has no row, or a row names no act, or a generated row is wider than its class cell for any caller kind | the row to add, ready to paste |
-| T8 | a query cannot wait | a query's file names a port, an adapter, the file system or a program | "`listening_ports` reads a port, so it can wait: make it a `Fetch`, which has a deadline" |
-| T9 | a one-call act names its targets | an act marked `OneCall` whose `offer` returns a target its input did not name | "make it two calls: the caller must see the offer" |
-| T10 | every exception slug exists | an operation names a slug with no marker in the exception files, or a marker is named by nothing | the slug and the file to add it to |
-| T11 | every adapter passes one suite | an agent program's adapter fails any case of the shared suite | the part and the case |
-| T12 | every provider passes one suite | a provider's row and its goldens disagree | the row and the golden |
-| T13 | no agent program or provider is named outside its crate | a program's id, a provider's id or a field only one program sends (`claudeCode`) appears in another crate, the judge and the turn engine included | "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero |
-| T14 | a playbook names real operations | a shipped playbook names an operation the catalogue does not hold | the name and the nearest three real names |
-| T15 | scaffolds match the budget | a scaffold's dry run lists more files than Q24 allows | the extra file |
-| T16 | the handler list only shrinks | a name is added to the fall-through list that is not a shell command | "declare it as an operation: `pnpm operation:new`" |
-| T21 | every act can say whether it happened | an act's test file does not give the door suite its three scripted worlds, or `settled` answers wrongly in one of them, or a crash after one of the door's steps leaves a receipt that is not true, or, after that crash, the second program does not ask about the same request id, or the effect port has been called more than once across both | "fill in `after()` in `dev_server_end_tests.rs`: the world once the act has happened" |
+| **T1** | every operation file is listed | a file under a `operations/` folder is not in that domain's `operations.rs` | "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" |
+| **T2** | a name is typed in one place | an operation's name appears as a string in hand-written Rust outside its own file, or in the page outside the generated names | "`\"listening_ports\"` is typed by hand in `x.rs`: use `ListeningPorts::NAME`" |
+| **T3** | one operation per file | a file under `operations/` implements two operation traits, or none | "split it: one operation, one file" |
+| **T4** | names are well formed | a name is not unique, is not lower snake case, or its summary is over 160 bytes | the two files that share the name, or the length |
+| **T5** | generated files are current | a declaration and its generated files differ | the command that rewrites them |
+| **T6** | an input refuses unknown fields | an input schema allows extra properties | "add `deny_unknown_fields` to `ListeningPortsInput`" |
+| **T7** | the authority table is complete | an act has no row, or a row names no act, or a generated row is wider than its class cell for any caller kind | the row to add, ready to paste |
+| **T8** | a query cannot wait | a query's file names a port, an adapter, the file system or a program | "`listening_ports` reads a port, so it can wait: make it a `Fetch`, which has a deadline" |
+| **T9** | a one-call act names its targets | an act marked `OneCall` whose `offer` returns a target its input did not name | "make it two calls: the caller must see the offer" |
+| **T10** | every exception slug exists | an operation names a slug with no marker in the exception files, or a marker is named by nothing | the slug and the file to add it to |
+| **T11** | every adapter passes one suite | an agent program's adapter fails any case of the shared suite | the part and the case |
+| **T12** | every provider passes one suite | a provider's row and its goldens disagree | the row and the golden |
+| **T13** | no agent program or provider is named outside its crate | a program's id, a provider's id or a field only one program sends (`claudeCode`) appears in another crate, the judge and the turn engine included | "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero |
+| **T14** | a playbook names real operations | a shipped playbook names an operation the catalogue does not hold | the name and the nearest three real names |
+| **T15** | scaffolds match the budget | a scaffold's dry run lists more files than Q24 allows | the extra file |
+| **T16** | the handler list only shrinks | a name is added to the fall-through list that is not a shell command | "declare it as an operation: `pnpm operation:new`" |
+| **T21** | every act can say whether it happened | an act's test file does not give the door suite its three scripted worlds, or `settled` answers wrongly in one of them, or a crash after one of the door's steps leaves a receipt that is not true, or, after that crash, the second program does not ask about the same request id, or the effect port has been called more than once across both | "fill in `after()` in `dev_server_end_tests.rs`: the world once the act has happened" |
 
 **Removing an operation.** Delete its file and its line. Then:
 

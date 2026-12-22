@@ -98,12 +98,14 @@ float_cmp = "allow"
 redundant_clone = "warn"
 use_self = "warn"
 or_fun_call = "warn"
-unwrap_used = "warn"
-indexing_slicing = "warn"
-panic = "warn"
+unwrap_used = "warn" # [R-ERR-7]
+indexing_slicing = "warn" # [R-ERR-7]
+panic = "warn" # [R-ERR-7]
+# Clippy's default level, written out so the rule it holds has a line.
+too_many_arguments = "warn" # [R-SIZE-3]
 # Every `unsafe` block says why its call is sound, so a reviewer checks a claim instead of
 # re-deriving it.
-undocumented_unsafe_blocks = "deny"
+undocumented_unsafe_blocks = "deny" # [R-DOC-4]
 
 # Inside an `unsafe fn` each unsafe operation still needs its own block and its own reason.
 [workspace.lints.rust]
