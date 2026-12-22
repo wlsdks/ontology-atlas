@@ -214,6 +214,6 @@ map: string | null,
  */
 isCode: boolean,
 /**
- * An `atlas` folder there holds something else, so a map cannot be made in it.
+ * Something else stands where the map would be made, or what stands there cannot be read.
  */
 atlasTaken: boolean, };
