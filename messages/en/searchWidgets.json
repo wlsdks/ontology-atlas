@@ -214,7 +214,8 @@
       "goTo_flow": "Go to Flow",
       "goTo_organization": "Go to Organization",
       "goTo_measures": "Go to Measures",
-      "goTo_deliverables": "Go to Deliverables"
+      "goTo_deliverables": "Go to Deliverables",
+      "switchFolder": "Open another folder"
     },
     "keys": {
       "drag": "Drag",

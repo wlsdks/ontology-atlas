@@ -214,7 +214,8 @@
       "goTo_flow": "前往流程",
       "goTo_organization": "前往组织",
       "goTo_measures": "前往指标",
-      "goTo_deliverables": "前往交付物"
+      "goTo_deliverables": "前往交付物",
+      "switchFolder": "打开其他文件夹"
     },
     "keys": {
       "drag": "拖动",
