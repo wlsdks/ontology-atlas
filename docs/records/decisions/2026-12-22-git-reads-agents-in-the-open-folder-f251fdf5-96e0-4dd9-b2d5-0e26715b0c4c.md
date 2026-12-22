@@ -20,4 +20,4 @@ started in, so one that moved here is not seen and one that left still is.
 **Falsifier**: a read while none of the three is visible or with the switch off; a field beyond
 state and worktree in Git's payload; an agent's unfinished work committed because nothing was shown.
 **Owner**: the repository owner, 2026-12-22, relayed by the lead, after being told that it is the
-list Monitor and Needs you read and that nothing new is collected or sent ("1~2 다 해도 될것같은데").
+list Monitor and Needs you read and that nothing new is collected or sent ("I think we can do both 1 and 2", translated).
