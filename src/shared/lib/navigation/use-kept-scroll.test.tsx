@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { useKeptScroll } from './use-kept-scroll';
 
 /** jsdom lays nothing out, so each row stands for 100px of the scroller's height. */
-function Rows({ name, count }: { name: string | null; count: number }) {
-  const kept = useKeptScroll(name);
+const elsewhere = () => true;
+
+function Rows({ name, count, landsElsewhere }: { name: string | null; count: number; landsElsewhere?: () => boolean }) {
+  const kept = useKeptScroll(name, undefined, landsElsewhere);
   return (
     <div
       data-testid="scroller"
@@ -37,6 +39,18 @@ describe('a scroller that keeps its place', () => {
     first.unmount();
     render(<Rows name="one" count={20} />);
     expect(scroller().scrollTop).toBe(700);
+  });
+
+  it('stays out of the way of an arrival that names its own place, and keeps the place it goes to', () => {
+    const first = render(<Rows name="linked" count={20} />);
+    scrollTo(700);
+    first.unmount();
+    const linked = render(<Rows name="linked" count={20} landsElsewhere={elsewhere} />);
+    expect(scroller().scrollTop).toBe(0);
+    scrollTo(300);
+    linked.unmount();
+    render(<Rows name="linked" count={20} />);
+    expect(scroller().scrollTop).toBe(300);
   });
 
   it('waits for rows that arrive after the screen does', async () => {

@@ -15,9 +15,14 @@ const PERSON_MOVES = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const;
  * folder and what the scroller shows, so another folder or document starts at its own place. A screen
  * that reads its rows again after it mounts is shorter at first: the place is set as soon as the rows
  * reach it, and never once the person has moved. `null` keeps nothing. `also` is the screen's own ref for
- * the same element; it must be stable.
+ * the same element; it must be stable. `landsElsewhere` says this arrival already names its own place (a
+ * section, a search match), so the kept one stays out of its way; it must be stable too.
  */
-export function useKeptScroll<T extends HTMLElement = HTMLDivElement>(key: string | null, also?: Ref<T>): (node: T | null) => () => void {
+export function useKeptScroll<T extends HTMLElement = HTMLDivElement>(
+  key: string | null,
+  also?: Ref<T>,
+  landsElsewhere?: () => boolean,
+): (node: T | null) => () => void {
   return useCallback((node: T | null) => {
     const release = setRef(also, node);
     if (!node || key === null) return release;
@@ -67,7 +72,7 @@ export function useKeptScroll<T extends HTMLElement = HTMLDivElement>(key: strin
       shown = shows;
     });
     size.observe(node);
-    restore();
+    if (!landsElsewhere?.()) restore();
     node.addEventListener('scroll', keep, { passive: true });
     return () => {
       settle?.();
@@ -75,7 +80,7 @@ export function useKeptScroll<T extends HTMLElement = HTMLDivElement>(key: strin
       node.removeEventListener('scroll', keep);
       release();
     };
-  }, [key, also]);
+  }, [key, also, landsElsewhere]);
 }
 
 function setRef<T>(ref: Ref<T> | undefined, node: T | null): () => void {
