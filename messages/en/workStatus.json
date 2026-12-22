@@ -280,6 +280,8 @@
       "what": "{agent}'s dev server",
       "ask": "Stop the server on :{port}?",
       "result": ":{port} stopped · {memory} came back",
+      "stopped": ":{port} stopped",
+      "notStopped": "Nothing was stopped on :{port}. Try again.",
       "stillRunning": ":{port} is still running. Stop it in the terminal of session {number}.",
       "memory": "About {memory} comes back.",
       "step": "Session {number} is running {command} now.",
@@ -292,7 +294,7 @@
     "confirm": "Stop",
     "cancel": "Cancel",
     "stopping": "Stopping…",
-    "changed": "Nothing was stopped: it changed after Atlas listed it. The list is updated."
+    "changed": "Nothing was stopped. The server may have changed; check the list and try again."
   },
   "live": {
     "status": "Every 5 seconds while Monitor is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on and which of this repository's files it opened or changed, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
@@ -501,8 +503,7 @@
   "resources": {
     "cpu": "CPU {total} cores",
     "memory": "Memory {total} GB",
-    "freeCores": "{value} cores free",
-    "freeMemory": "{value} GB free",
+    "free": "Free",
     "ports": "Ports",
     "programs": "Programs",
     "cores": "Cores",

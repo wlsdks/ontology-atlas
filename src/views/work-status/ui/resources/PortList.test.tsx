@@ -1,0 +1,147 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { stopServer, type ServerStop } from '@/shared/lib/work-status/tauri-work-status';
+
+import en from '../../../../../messages/en.json';
+
+import { FIXTURE_NOW_MS, sessionOf } from '../../model/monitor-fixture';
+import { ANSWER_GUARD_MS } from '../ask/use-answer-guard';
+import type { PortLine } from './port-lines';
+import { PortList } from './PortList';
+import { askToStop, confirmStop, forgetPorts, leaveQuestion } from './stop-run';
+
+vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({ stopServer: vi.fn() }));
+const stop = vi.mocked(stopServer);
+
+const ROOT = '/sample/repo';
+const line = (port: number, number: number, id: number): PortLine => ({ key: `${port}:k${number}`, port, session: sessionOf(number), tool: 'node', name: null, memoryBytes: 0.4 * 1024 ** 3, offer: { id } });
+const LINES = [line(3000, 1, 11), line(5173, 2, 12)];
+const list = (lines = LINES, offersStand = true) => (
+  <IntlProvider locale="en" messages={en}>
+    <PortList root={ROOT} lines={lines} notRead="" size="m" selected={null} focusPort={null} offersStand={offersStand} dim={false} nowMs={FIXTURE_NOW_MS} />
+  </IntlProvider>
+);
+const buttons = () => screen.getAllByTestId('monitor-stop-server');
+const yes = () => screen.getByTestId('monitor-stop-confirm');
+const cancel = () => screen.getByTestId('monitor-stop-cancel');
+const question = () => screen.queryByTestId('monitor-stop-question');
+const press = (button: HTMLElement) => {
+  fireEvent.pointerDown(button);
+  fireEvent.click(button);
+};
+const answers = async (outcome: ServerStop | null) => {
+  stop.mockResolvedValueOnce(outcome);
+  await act(async () => press(yes()));
+};
+
+let top = 0;
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['performance'] });
+  top = 100;
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(20, top, 150, 28));
+  stop.mockReset();
+});
+afterEach(() => {
+  act(forgetPorts);
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe('a yes to a stop', () => {
+  it('is not the second press of the hand that asked', () => {
+    render(list());
+    press(buttons()[0]!);
+    expect(document.activeElement).toBe(cancel());
+    vi.advanceTimersByTime(ANSWER_GUARD_MS - 1);
+    press(yes());
+    expect(stop).not.toHaveBeenCalled();
+    expect(question()).not.toBeNull();
+  });
+
+  it('is not a key held down from before, nor a press on a question that just moved', () => {
+    render(list());
+    press(buttons()[0]!);
+    vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
+    expect(fireEvent.keyDown(yes(), { key: 'Enter', repeat: true })).toBe(false);
+    top = 164;
+    press(yes());
+    expect(stop).not.toHaveBeenCalled();
+  });
+
+  it('is sent once, for the offer the question was drawn from, whatever is listed since', async () => {
+    const { rerender } = render(list());
+    press(buttons()[0]!);
+    rerender(list([line(2000, 1, 30), line(3000, 1, 31), line(5173, 2, 12)]));
+    expect(screen.getAllByTestId('monitor-port').map(row => row.dataset.port)).toEqual(['3000', '5173']);
+    vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
+    let settle = (_: ServerStop) => {};
+    stop.mockReturnValueOnce(new Promise(resolve => { settle = resolve; }));
+    const button = yes();
+    press(button);
+    press(button);
+    expect(stop.mock.calls).toEqual([[ROOT, { id: 11 }]]);
+    expect(buttons().every(each => (each as HTMLButtonElement).disabled)).toBe(true);
+    await act(async () => settle({ status: 'changed' }));
+    expect(screen.getByTestId('monitor-stop-outcome').dataset.status).toBe('changed');
+  });
+
+  it('counts once however often it is given, and not at all for a question that was left', async () => {
+    const [asked] = LINES as [PortLine];
+    const drawn = { line: asked, offer: asked.offer!, sessionNumber: 1, step: null, notStopped: false };
+    stop.mockResolvedValue({ status: 'changed' });
+    askToStop(ROOT, drawn);
+    leaveQuestion();
+    await confirmStop(drawn);
+    expect(stop).not.toHaveBeenCalled();
+    askToStop(ROOT, drawn);
+    await Promise.all([confirmStop(drawn), confirmStop(drawn)]);
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again when nothing was sent, with Cancel focused and the guard anew', async () => {
+    render(list());
+    press(buttons()[0]!);
+    vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
+    await answers(null);
+    expect(question()!.textContent).toContain('Nothing was stopped on :3000');
+    expect(document.activeElement).toBe(cancel());
+    press(yes());
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('what a stop answered', () => {
+  it('gives memory back only as a figure that was read', async () => {
+    render(list());
+    press(buttons()[0]!);
+    vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
+    await answers({ status: 'stopped', memoryBytes: null });
+    expect(screen.getByTestId('monitor-stop-outcome').textContent).not.toContain('GB');
+  });
+});
+
+describe('a question left', () => {
+  it('by Cancel gives the keyboard back to its Stop button', () => {
+    render(list());
+    press(buttons()[1]!);
+    vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
+    press(cancel());
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(buttons()[1]);
+  });
+
+  it('by hiding the page closes unsaid, and its button takes the keyboard once offers stand again', () => {
+    const { rerender } = render(list());
+    press(buttons()[0]!);
+    rerender(list(LINES, false));
+    expect(question()).toBeNull();
+    expect(screen.queryByTestId('monitor-stop-outcome')).toBeNull();
+    expect((buttons()[0] as HTMLButtonElement).disabled).toBe(true);
+    rerender(list([line(3000, 1, 41), line(5173, 2, 42)]));
+    expect(document.activeElement).toBe(buttons()[0]);
+    expect(stop).not.toHaveBeenCalled();
+  });
+});
