@@ -109,6 +109,8 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'git/repository_changes.rs', fn: 'git_repository_changes', because: 'runs git and reads every changed file' },
   { file: 'git/repository_changes.rs', fn: 'git_file_lines', because: 'runs git status and a git diff for each file' },
   { file: 'git/repository_changes.rs', fn: 'git_changed_file_count', because: 'runs git status' },
+  { file: 'git/repository_commit.rs', fn: 'git_commit_chosen', because: 'runs git commit and the hooks of the repository' },
+  { file: 'git/repository_commit.rs', fn: 'git_commit_stop', because: 'asks git for the repository' },
   { file: 'app_shell/open_in_editor.rs', fn: 'git_open_in_editor', because: 'runs git status and waits on open' },
   { file: 'git/incoming.rs', fn: 'git_incoming', because: 'runs git log and git diff' },
   { file: 'git/document/version_text.rs', fn: 'git_text_at', because: 'runs git' },

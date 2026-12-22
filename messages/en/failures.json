@@ -111,6 +111,7 @@
   "commit-rejected": "The commit was turned down. A commit hook may have stopped it.",
   "commit-removed-kept": "Nothing was committed. These files were removed from Git but are still on this computer, and committing this folder would add them again. To keep them out, commit their removal in a terminal. To keep them in Git, run git add on them first.",
   "commit-unseen-edits": "Nothing was committed. Git was told to assume these files are unchanged, so their edits are not shown here, and committing this folder would record them. To commit them, run git update-index --no-assume-unchanged on them in a terminal. To keep them out, commit your other files there.",
+  "commit-made-not-compared": "The commit was made, but Atlas could not check what it holds. Look at it in the commit list before you push.",
   "remote-url-empty": "Type the repository address to send to.",
   "remote-url-leading-dash": "The address cannot start with a dash. Paste only the repository address.",
   "remote-url-has-whitespace": "The address has a space in it. Paste only the repository address.",

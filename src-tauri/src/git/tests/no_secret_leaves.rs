@@ -211,7 +211,7 @@ const READS: [(&str, Read); 15] = [
 
 /// Registered `git::` commands that no scenario here covers: they write, or send names, times,
 /// subjects and states and no text of a file.
-const NOT_READ_HERE: [&str; 32] = [
+const NOT_READ_HERE: [&str; 34] = [
     "git_briefing_clear_saved_pulls",
     "git_briefing_public_inventory",
     "git_briefing_public_repositories",
@@ -222,6 +222,9 @@ const NOT_READ_HERE: [&str; 32] = [
     "git_change_release_span",
     "git_change_release_walk",
     "git_change_releases",
+    // Names, and what Git and the hooks say of a commit that was not made.
+    "git_commit_chosen",
+    "git_commit_stop",
     "git_enclosing_repository",
     "git_fetch",
     "git_init",

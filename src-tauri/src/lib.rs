@@ -672,6 +672,8 @@ pub fn run() {
             git::repository_changes::git_repository_changes,
             git::repository_changes::git_file_lines,
             git::repository_changes::git_changed_file_count,
+            git::repository_commit::git_commit_chosen,
+            git::repository_commit::git_commit_stop,
             app_shell::open_in_editor::git_open_in_editor,
             git::incoming::git_incoming,
             git::remote::git_pull,
