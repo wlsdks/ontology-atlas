@@ -14,7 +14,9 @@ import {
   pictureD,
   setHidden,
   setLoad,
+  setRows,
   setSessions,
+  setTrail,
 } from "./work-status-bridge";
 
 /**
@@ -187,6 +189,29 @@ test.describe("Monitor's sessions", () => {
     await runTo(startMs + 602_000);
     await expect(hung).toHaveAttribute("data-state", "quiet");
     await expect(hung).toContainText("quiet for 10 min");
+  });
+
+  test("keeps an ended session's steps and files in its opened row", async ({ page }) => {
+    const nowMs = Date.now();
+    const [gone, stays] = [FIVE[0]!, FIVE[4]!];
+    const worktreeId = gone.branch.replaceAll("/", "-");
+    const world = monitorWorld(nowMs, [gone, stays]);
+    await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, width: 1440, height: 900 });
+    const line = { words: ["cat", "src/kept.ts"], description: null, scriptLines: null, kind: null };
+    const file = { worktreeId, path: "src/kept.ts", act: "read" as const };
+    await setTrail(page, { serial: 9, whole: true, gone: [], hands: [{ pid: gone.pid, subagent: null, knownSinceMs: 0, firstSeq: 0, steps: [{ seq: 0, tool: "Bash", line, startedAtMs: nowMs - 60_000, endedAtMs: nowMs - 59_000, failed: false, files: [file] }] }] });
+    const opened = page.getByTestId("monitor-opened");
+    await rowOf(page, gone.name).click();
+    await expect(opened.getByTestId("monitor-opened-step")).toContainText("cat src/kept.ts");
+
+    // Rows keep still under the pointer and the focus.
+    await pointerAway(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await setSamples(page, nowMs, [stays]);
+    await setRows(page, world.rows.map((row) => (row.id === worktreeId ? { ...row, agentProcesses: [] } : row)));
+    await expect(rowOf(page, gone.name)).toHaveAttribute("data-state", "endedWithWork", { timeout: 20_000 });
+    await expect(opened.getByTestId("monitor-opened-step")).toContainText("cat src/kept.ts");
+    await expect(opened.locator('[data-file="src/kept.ts"]')).toBeVisible();
   });
 
   test("reads nothing and changes nothing while hidden for 60 s, and carries on when shown", async ({ page }) => {

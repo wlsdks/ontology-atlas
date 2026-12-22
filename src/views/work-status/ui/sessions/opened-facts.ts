@@ -1,4 +1,4 @@
-import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
+import { pidOfAgentKey, type RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 import type { AgentStep, TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { HeldHand, StepTrailState } from '../../model/monitor-view';
@@ -26,15 +26,18 @@ export interface OpenedFiles {
   read: OpenedFile[];
 }
 
-const handsOf = (trail: StepTrailState, pid: number | null): HeldHand[] =>
-  pid === null ? [] : [...trail.hands.values()].filter(hand => hand.pid === pid);
+/** By key, which an ended session keeps while its program is gone. */
+const handsOf = (trail: StepTrailState, { key }: Pick<RunningAgent, 'key'>): HeldHand[] => {
+  const pid = pidOfAgentKey(key);
+  return pid === null ? [] : [...trail.hands.values()].filter(hand => hand.pid === pid);
+};
 
 /**
  * The steps of a session and its subagents, newest first: the last 15 minutes where the trail was
  * read, else the few steps the list carries for the lead. O(steps log steps).
  */
-export function openedSteps(agent: Pick<RunningAgent, 'pid' | 'recent'>, trail: StepTrailState): OpenedStep[] {
-  const held = handsOf(trail, agent.pid).flatMap(hand => hand.steps.map(step => ({ key: `${hand.subagent ?? 0}:${step.seq}`, step })));
+export function openedSteps(agent: Pick<RunningAgent, 'key' | 'recent'>, trail: StepTrailState): OpenedStep[] {
+  const held = handsOf(trail, agent).flatMap(hand => hand.steps.map(step => ({ key: `${hand.subagent ?? 0}:${step.seq}`, step })));
   const steps: OpenedStep[] = held.length > 0 ? held : agent.recent.map((step, index) => ({ key: `${step.startedAtMs}:${step.tool}:${index}`, step }));
   return steps.sort((a, b) => b.step.startedAtMs - a.step.startedAtMs);
 }
@@ -42,13 +45,13 @@ export function openedSteps(agent: Pick<RunningAgent, 'pid' | 'recent'>, trail: 
 const newestFirst = (a: OpenedFile, b: OpenedFile) => (b.atMs ?? 0) - (a.atMs ?? 0);
 
 /** The files of an opened session: its worktree's uncommitted ones, then what its steps opened. O(files + steps). */
-export function openedFiles(agent: Pick<RunningAgent, 'pid' | 'worktreeId'>, activity: WorktreeActivity | null, trail: StepTrailState): OpenedFiles {
+export function openedFiles(agent: Pick<RunningAgent, 'key' | 'worktreeId'>, activity: WorktreeActivity | null, trail: StepTrailState): OpenedFiles {
   const uncommitted = (activity?.files ?? [])
     .map(file => ({ key: `${agent.worktreeId}:${file.path}`, path: file.path, uncommitted: true, atMs: file.changedAt === null ? null : file.changedAt * 1000 }))
     .sort(newestFirst);
   const changed = new Set(uncommitted.map(file => file.key));
   const read = new Map<string, OpenedFile>();
-  for (const step of handsOf(trail, agent.pid).flatMap(hand => hand.steps)) {
+  for (const step of handsOf(trail, agent).flatMap(hand => hand.steps)) {
     // As the field says it: a step's files are known when it ends.
     const atMs = step.endedAtMs ?? step.startedAtMs;
     for (const file of step.files) {

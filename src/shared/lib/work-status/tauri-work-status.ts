@@ -217,7 +217,7 @@ export interface StepTrailRead {
   whole: boolean;
   /** Only hands with something new. */
   hands: StepTrailHand[];
-  /** Hands that left since `since`. */
+  /** Hands to drop: replaced, or ended and past 15 minutes. One also in `hands` comes anew. */
   gone: HandKey[];
 }
 

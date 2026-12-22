@@ -35,6 +35,12 @@ describe('marksOf', () => {
     expect(marksOf([lightOf(4, { hands: [openedBy(999, 10)] })], both, true)).toEqual([]);
   });
 
+  it('keeps the lights of a session whose program ended', () => {
+    const atWork = session(1, 'a');
+    const ended = { ...atWork, agent: { ...atWork.agent, pid: null }, endedAtMs: 60 };
+    expect(colours(marksOf([lightOf(4, { hands: [openedBy(101, 50)] })], [ended], true))).toEqual([[1]]);
+  });
+
   it('colours a dot by its newest act and draws the newest dot last', () => {
     const marks = marksOf([
       lightOf(4, { hands: [openedBy(101, 50), openedBy(102, 90)] }),

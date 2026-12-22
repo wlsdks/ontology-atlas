@@ -304,7 +304,8 @@ While Monitor is visible and steps are on, the app reads every five seconds the
 last 15 minutes of each session's and running subagent's steps from Claude Code's
 own files, at most 200 for one and 5,000 in all. A session is read back at 2 MiB a
 read and 8 MiB in all until 15 minutes are covered, and again after a hide longer
-than 10 seconds. The steps are in memory only, in the app and the page, and leave
+than 10 seconds. One that ended keeps its steps in its opened row until they are 15
+minutes old. The steps are in memory only, in the app and the page, and leave
 both when the switch goes off, the repository changes or the page has been hidden
 for 10 seconds.
 

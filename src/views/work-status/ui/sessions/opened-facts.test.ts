@@ -26,9 +26,16 @@ describe('openedSteps', () => {
     expect(openedSteps(agent, trail).map(each => each.key)).toEqual(['0:1', '1:0', '0:0']);
   });
 
+  it('keeps the steps and the read files of a session whose program ended', () => {
+    const ended = { ...agent, pid: null };
+    const trail = trailOf({ pid, subagent: null, steps: [step(0, 10, ['a.ts'])] });
+    expect(openedSteps(ended, trail)).toHaveLength(1);
+    expect(openedFiles(ended, null, trail).read.map(file => file.path)).toEqual(['a.ts']);
+  });
+
   it('falls back to the steps the list carries while no trail is read', () => {
     const recent = [{ ...step(0, 10), line: { ...step(0, 10).line, full: 'cat' } }];
-    expect(openedSteps({ pid, recent }, { status: 'pending', hands: new Map() })).toHaveLength(1);
+    expect(openedSteps({ key: agent.key, recent }, { status: 'pending', hands: new Map() })).toHaveLength(1);
   });
 });
 

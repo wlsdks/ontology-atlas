@@ -109,7 +109,7 @@ pub(crate) struct StepTrailRead {
     pub(crate) whole: bool,
     /// Only hands with something new.
     pub(crate) hands: Vec<StepTrailHand>,
-    /// Hands that left since `since`.
+    /// Hands the page drops: replaced, or ended and past 15 minutes. One also in `hands` comes anew.
     pub(crate) gone: Vec<HandKey>,
 }
 

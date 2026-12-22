@@ -1,3 +1,4 @@
+import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 import type { FieldLight } from '@/shared/lib/work-status/tauri-work-status-field';
 
 import type { MonitorSession } from '../../../model/monitor-view';
@@ -47,14 +48,15 @@ export function ownersOf(sessions: readonly MonitorSession[]): ReadonlyMap<strin
 
 /** Whether `a` and `b` light the same dots in the same colours: a board read makes new sessions of the same facts. */
 export function lightAlike(a: readonly MonitorSession[], b: readonly MonitorSession[]): boolean {
-  const factsOf = ({ key, number, hue, endedAtMs, agent }: MonitorSession) => [key, number, hue, endedAtMs !== null, agent.pid, agent.worktreeId].join();
+  const factsOf = ({ key, number, hue, endedAtMs, agent }: MonitorSession) => [key, number, hue, endedAtMs !== null, agent.key, agent.worktreeId].join();
   return a.length === b.length && a.every((session, index) => factsOf(session) === factsOf(b[index]!));
 }
 
 function sessionsByPid(sessions: readonly MonitorSession[]): ReadonlyMap<number, MonitorSession> {
   const byPid = new Map<number, MonitorSession>();
   for (const session of sessions) {
-    const { pid } = session.agent;
+    // By key, which an ended session keeps while its program is gone.
+    const pid = pidOfAgentKey(session.agent.key);
     if (pid !== null && (session.endedAtMs === null || !byPid.has(pid))) byPid.set(pid, session);
   }
   return byPid;

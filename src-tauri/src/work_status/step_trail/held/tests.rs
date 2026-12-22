@@ -157,17 +157,27 @@ fn a_file_is_answered_once_its_step_ended_well_and_git_tracks_it() {
     assert!(late.is_empty(), "15 minutes on");
 }
 
+/// An opened row lists all 15 minutes of its session and subagents, and an ended session's row
+/// stands there with its files not committed.
 #[test]
-fn a_hand_that_left_is_gone_from_the_page_and_still_lights_its_files() {
+fn a_hand_that_ended_keeps_its_steps_on_the_page_until_they_are_15_minutes_old() {
     let mut held = Held::new();
     let names = tracked(&["a", "b"]);
-    let lead = || hand(LEAD, 0, &[(0, step(NOW - 2000, Some(NOW - 2000), "a"))]);
-    let sub = || hand(SUBAGENT, 0, &[(0, step(NOW - 1000, Some(NOW - 1000), "b"))]);
+    let (first, second) = (
+        step(NOW - 2000, Some(NOW - 2000), "a"),
+        step(NOW - 1000, Some(NOW - 1000), "b"),
+    );
+    let lead = || hand(LEAD, 0, &[(0, first.clone())]);
+    let sub = || hand(SUBAGENT, 0, &[(0, second.clone())]);
+    let both = (vec![(LEAD, vec![0]), (SUBAGENT, vec![0])], vec![]);
     held.publish(root(), vec![lead(), sub()], NOW);
-    let both = held.read(root(), &names, None).expect("a trail").serial;
-    held.publish(root(), vec![lead()], NOW);
-    let read = held.read(root(), &names, Some(both)).expect("a trail");
-    assert_eq!(read.gone, [SUBAGENT]);
+    let serial = held.read(root(), &names, None).expect("a trail").serial;
+
+    held.publish(root(), vec![], NOW);
+    let read = held.read(root(), &names, Some(serial)).expect("a trail");
+    assert_eq!((read.serial, numbers(&read)), (serial, (vec![], vec![])));
+    let whole = held.read(root(), &names, None).expect("a trail");
+    assert_eq!(numbers(&whole), both, "to a page that holds nothing");
     let opened: Vec<String> = held
         .opened(root(), &names, NOW)
         .into_iter()
@@ -176,18 +186,30 @@ fn a_hand_that_left_is_gone_from_the_page_and_still_lights_its_files() {
     assert_eq!(opened, ["b", "a"], "newest first");
 
     held.publish(root(), vec![lead(), sub()], NOW);
-    let back = held.read(root(), &names, Some(both)).expect("a trail");
-    assert!(
-        numbers(&back).0.contains(&(SUBAGENT, vec![0])),
-        "back whole"
-    );
+    let back = held.read(root(), &names, Some(serial)).expect("a trail");
+    assert_eq!(numbers(&back), (both.0, vec![LEAD, SUBAGENT]), "back whole");
 
     held.publish(root(), vec![lead()], NOW + WINDOW_MS);
-    assert!(
-        held.opened(root(), &names, NOW)
-            .iter()
-            .all(|file| file.path == "a")
-    );
+    let late = held
+        .read(root(), &names, Some(back.serial))
+        .expect("a trail");
+    assert_eq!(numbers(&late), (vec![], vec![SUBAGENT]), "15 minutes on");
+}
+
+/// Nobody reads the end of a step its session ended in, so the page never shows it running on.
+#[test]
+fn a_step_still_running_when_its_hand_ended_leaves_the_page() {
+    let mut held = Held::new();
+    let none = tracked(&[]);
+    let steps = [
+        (0, step(NOW - 2000, Some(NOW - 1000), "a")),
+        (1, step(NOW - 500, None, "b")),
+    ];
+    held.publish(root(), vec![hand(LEAD, 0, &steps)], NOW);
+    let serial = held.read(root(), &none, None).expect("a trail").serial;
+    held.publish(root(), vec![], NOW);
+    let read = held.read(root(), &none, Some(serial)).expect("a trail");
+    assert_eq!(numbers(&read), (vec![(LEAD, vec![0])], vec![LEAD]));
 }
 
 /// A running step whose end may have gone unread leaves from between others, which no lowest

@@ -459,3 +459,7 @@ place of the picture's "can be removed", and one number from which colour stops 
   whose steps are not read is not called quiet for its age; `field.leftOut` says how many worktrees are not drawn in full, and
   a load read that comes back is spoken. The copy file is deleted: its words are in the messages. Not checked here: criterion
   8, which is a walk in the installed app, and the cost figures inside the app.
+- 2026-12-22: after the build: a session or subagent that ended keeps its steps and lights until they are 15 minutes old, where
+  they left with it; only a step whose end was never read goes. Linux is told by the snapshot, so its words stand with load
+  switched off too. Load answers no longer carry sums by worktree, programs outside by kind, or the 5-minute average, which
+  no tab read; a working folder is read only for a server that may be stopped and its session.
