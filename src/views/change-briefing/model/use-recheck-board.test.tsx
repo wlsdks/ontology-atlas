@@ -42,6 +42,9 @@ const recheck = buildRecheck({
   stalePaths: new Map([['capability:parser', { path: 'src/parse.rs', gone: false, commit: SHA, changedAt: '2026-12-16T05:02:00Z' }]]),
 });
 
+/** The press made on `scope`, by its id. */
+const pressOn = (board: ReturnType<typeof useRecheckBoard>, scope: string) => Object.entries(board.presses).find(([, press]) => press.scope === scope);
+
 const reviews = { busy: false, marks: {}, confirm: vi.fn(), release: vi.fn(), undo: vi.fn(), undoable: () => false };
 
 describe('useRecheckBoard', () => {
@@ -118,8 +121,8 @@ describe('useRecheckBoard', () => {
     act(() => result.current.settle('g', listOf(SHA).groups[0].rows, { groupKey: SHA, tier: 'first', title: '', meta: '' }));
     await waitFor(() => expect(result.current.triage.total).toBe(0));
     rerender({ list: listOf() });
-    act(() => result.current.undo('g'));
-    await waitFor(() => expect(result.current.presses.g).toBeUndefined());
+    act(() => result.current.undo(pressOn(result.current, 'g')![0]));
+    await waitFor(() => expect(pressOn(result.current, 'g')).toBeUndefined());
     expect(result.current.triage.first.groups.map((group) => group.rows.map((row) => row.name))).toEqual([['a']]);
     rerender({ list: listOf(SHA) });
     expect(result.current.triage.total).toBe(1);
@@ -140,14 +143,14 @@ describe('useRecheckBoard', () => {
     const place = { groupKey: 'g', tier: 'first', title: '', meta: '' } as const;
     await waitFor(() => expect(result.current.steady).toBe(true));
     act(() => result.current.settle('g', rows, place));
-    await waitFor(() => expect(result.current.presses.g).toBeDefined());
+    await waitFor(() => expect(pressOn(result.current, 'g')).toBeDefined());
     expect(during).toEqual([['capabilities/a', 'capabilities/b']]);
     expect([...own.marked]).toEqual(['capabilities/a']);
 
     own.marked.clear();
     git.undo.mockResolvedValue({ outcome: 'undone', commit: C, undone: ['capabilities/a.md'], skipped: [], detail: null });
-    act(() => result.current.undo('g'));
-    await waitFor(() => expect(result.current.presses.g).toBeUndefined());
+    act(() => result.current.undo(pressOn(result.current, 'g')![0]));
+    await waitFor(() => expect(pressOn(result.current, 'g')).toBeUndefined());
     expect([...own.marked]).toEqual(['capabilities/a']);
 
     own.marked.clear();
@@ -170,7 +173,7 @@ describe('useRecheckBoard', () => {
     const { result } = renderHook(() => useRecheckBoard(list, reviews));
     await waitFor(() => expect(result.current.steady).toBe(true));
     act(() => result.current.settle('g', list.groups.flatMap((group) => group.rows), { groupKey: 'g', tier: 'first', title: '', meta: '' }));
-    await waitFor(() => expect(result.current.presses.g?.names).toEqual(['a']));
+    await waitFor(() => expect(pressOn(result.current, 'g')?.[1].names).toEqual(['a']));
     expect(result.current.notices.g).toEqual({ kind: 'edited', keys: [], unread: ['b'] });
     disk.read.mockImplementation(async () => '# note');
   });
@@ -223,6 +226,27 @@ describe('what a mark covers', () => {
     expect(result.current.settled).toBe(0);
     rerender({ list: partsAt({ a: ONE }, [{ slug: 'capabilities/a', title: 'a', reason: 'raised' }]) });
     expect(result.current.triage.first.groups.map((group) => group.reason), 'a decision').toEqual(['raised']);
+  });
+
+  it('keeps the first press on a group, its count and its Undo, when the group is pressed again', async () => {
+    const list = partsAt({ a: ONE, b: ONE });
+    const [a, b] = staleRows(list);
+    const { result } = board(list);
+    await steadied(result);
+    press(result, ONE, [a]);
+    await waitFor(() => expect(result.current.triage.total).toBe(1));
+    await steadied(result);
+    press(result, ONE, [b]);
+    await waitFor(() => expect(git.commit).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.busy.size).toBe(0));
+    expect(Object.values(result.current.presses).map((kept) => kept.names)).toEqual([['a'], ['b']]);
+    expect(result.current.triage.total).toBe(0);
+    expect(result.current.settled).toBe(2);
+    const [first] = Object.keys(result.current.presses);
+    git.undo.mockResolvedValue({ outcome: 'undone', commit: LATER, undone: ['capabilities/a.md'], skipped: [], detail: null });
+    act(() => result.current.undo(first));
+    await waitFor(() => expect(Object.values(result.current.presses).map((kept) => kept.names)).toEqual([['b']]));
+    expect(result.current.triage.total).toBe(1);
   });
 
   it('has a second press wait until the first has committed', async () => {

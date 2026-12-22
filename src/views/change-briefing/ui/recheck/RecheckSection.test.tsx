@@ -291,13 +291,13 @@ describe('Recheck', () => {
     expect(board.settle).toHaveBeenCalledWith('row:capability:parser', [expect.objectContaining({ name: 'parser' })], expect.objectContaining({ tier: 'first' }));
     fireEvent.click(screen.getByRole('button', { name: 'All 2 still true' }));
     expect(board.settle).toHaveBeenLastCalledWith(TIDY, [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy', groupKey: TIDY }));
-    const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }, { key: 'capability:relations', path: 'capabilities/relations.md' }], names: ['schema', 'relations'], listed: [], place: { groupKey: TIDY, tier: 'tidy' as const, title: 'write nested conditions as let chains', meta: 'Restructuring · Dec 14' } };
-    const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', standsOf(recheck, ['capability:schema', 'capability:relations'])), settled: 2, presses: { [TIDY]: press } };
+    const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }, { key: 'capability:relations', path: 'capabilities/relations.md' }], names: ['schema', 'relations'], listed: [], scope: TIDY, place: { groupKey: TIDY, tier: 'tidy' as const, title: 'write nested conditions as let chains', meta: 'Restructuring · Dec 14' } };
+    const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', standsOf(recheck, ['capability:schema', 'capability:relations'])), settled: 2, presses: { 'press-1': press, 'press-2': { ...press, rows: press.rows.slice(0, 1) } } };
     rerender(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', settled));
     expect(screen.getByTestId('recheck-progress')).toHaveTextContent('2 of 3 settled');
-    expect(screen.getByTestId('recheck-settled')).toHaveTextContent('Marked 2 as still true.');
-    fireEvent.click(screen.getByTestId('recheck-undo'));
-    expect(board.undo).toHaveBeenCalledWith(TIDY);
+    expect(screen.getAllByTestId('recheck-settled').map((line) => within(line).getByRole('status').textContent)).toEqual(['Marked 2 as still true.', 'Marked 1 as still true.']);
+    fireEvent.click(screen.getAllByTestId('recheck-undo')[1]);
+    expect(board.undo).toHaveBeenCalledWith('press-2');
   });
 
   /** Ten changes of one concept each: seven are named, and the last three stand under Other changes. */
@@ -315,7 +315,7 @@ describe('Recheck', () => {
     const { recheck, causes, page } = tenChanges();
     const { rerender } = render(page([]));
     const place = { groupKey: '0'.repeat(40), tier: 'first' as const, title: 'change 0', meta: '' };
-    const presses = { 'row:capability:p0': { commit: 'c'.repeat(40), rows: [{ key: 'capability:p0', path: 'capabilities/p0.md' }], names: ['part 0'], listed: [], place } };
+    const presses = { 'press-1': { commit: 'c'.repeat(40), rows: [{ key: 'capability:p0', path: 'capabilities/p0.md' }], names: ['part 0'], listed: [], scope: 'row:capability:p0', place } };
     rerender(page([0], { presses, triage: triageRecheck(recheck, causes, 'en', standsOf(recheck, ['capability:p0']), new Map([[place.groupKey, 1]])) }));
     const settled = screen.getByTestId('recheck-settled');
     expect(settled).toHaveTextContent('part 0');

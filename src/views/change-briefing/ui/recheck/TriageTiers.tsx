@@ -51,17 +51,32 @@ export function TriageTierSection({ tier, board, selectedKey, onSelect }: TierPr
     <div className="space-y-2">
       {tier.groups.map((group) => <GroupCard key={group.key} tier={tier.tier} group={group} board={board} selectedKey={selectedKey} onSelect={onSelect}
         title={titleOf(group)} meta={groupMeta(group)} defaultOpen={tier.tier === 'first' && (group.kind === 'reason' || group.key === firstChange || group === firstLeft)} />)}
-      {settledOnly.map((settled) => <SettledCard key={settled[0]} presses={[settled]} board={board} />)}
+      {[...new Set(settledOnly.map(([, press]) => press.scope))].map((scope) => <SettledCard key={scope} presses={settledOnly.filter(([, press]) => press.scope === scope)} board={board} />)}
     </div>
   </section>;
 }
 
+type Presses = readonly (readonly [string, ScopedPress])[];
+
 /** A card with no row left: what was settled in it, each with its Undo. */
-function SettledCard({ presses, board }: { presses: readonly (readonly [string, ScopedPress])[]; board: RecheckBoard }) {
+function SettledCard({ presses, board }: { presses: Presses; board: RecheckBoard }) {
   return <div className={CARD}>
-    {presses.map(([scope, press]) => <DoneLine key={scope} scope={scope} press={press} board={board} title={scope === press.place.groupKey ? press.place.title : press.names.join(', ')} meta={scope === press.place.groupKey ? press.place.meta : ''} />)}
-    {presses.map(([scope]) => <NoticeFor key={scope} notice={board.notices[scope]} />)}
+    <DoneLines presses={presses} board={board} />
+    <PressNotices presses={presses} board={board} />
   </div>;
+}
+
+/** One line for each press, so the count beside an Undo is what that Undo takes back. */
+function DoneLines({ presses, board, under }: { presses: Presses; board: RecheckBoard; under?: string }) {
+  return presses.map(([id, press]) => {
+    const whole = press.scope === press.place.groupKey;
+    return <DoneLine key={id} id={id} press={press} board={board} title={whole ? (under ?? press.place.title) : press.names.join(', ')} meta={whole && under === undefined ? press.place.meta : ''} />;
+  });
+}
+
+function PressNotices({ presses, board, also }: { presses: Presses; board: RecheckBoard; also?: string }) {
+  const scopes = new Set([...presses.flatMap(([id, press]) => [id, press.scope]), ...(also === undefined ? [] : [also])]);
+  return [...scopes].map((scope) => <NoticeFor key={scope} notice={board.notices[scope]} />);
 }
 
 function useGroupMeta(): (group: TriageGroup) => string {
@@ -118,9 +133,8 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
       {bulk ? <Chip size="sm" data-testid="recheck-all-still-true" disabled={board.busy.has(group.key)} hoverSurface="lift" hoverInk="strong"
         onClick={() => board.settle(group.key, markable, place)}>{t('allStillTrue', { count: markable.length })}</Chip> : null}
     </div>
-    {presses.map(([scope, press]) => <DoneLine key={scope} scope={scope} press={press} board={board} title={scope === group.key ? title : press.names.join(', ')} meta="" />)}
-    {presses.map(([scope]) => <NoticeFor key={scope} notice={board.notices[scope]} />)}
-    {presses.some(([scope]) => scope === group.key) ? null : <NoticeFor notice={board.notices[group.key]} />}
+    <DoneLines presses={presses} board={board} under={title} />
+    <PressNotices presses={presses} board={board} also={group.key} />
     {open ? <ul id={listId} className="border-t border-[color:var(--color-border-soft)]">
       {rows.map((row) => <li key={rowKey(row)} className="border-t border-[color:var(--color-border-soft)] first:border-t-0">
         <TriageRow row={row} line={rowLine(row)} selected={selectedKey === rowKey(row)} edited={edited.has(rowKey(row))} board={board} place={place} onSelect={onSelect} />
@@ -161,7 +175,7 @@ function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
 }
 
 /** A press that settled rows here: what it marked, with the Undo that takes it back. */
-function DoneLine({ scope, press, board, title, meta }: { scope: string; press: ScopedPress; board: RecheckBoard; title: string; meta: string }) {
+function DoneLine({ id, press, board, title, meta }: { id: string; press: ScopedPress; board: RecheckBoard; title: string; meta: string }) {
   const t = useTranslations('changeBriefing.recheck');
   return <div data-testid="recheck-settled" className="flex min-h-10 items-center gap-2.5 border-t border-[color:var(--color-border-soft)] px-3 first:border-t-0">
     <span aria-hidden className="flex size-3.5 flex-none items-center justify-center rounded-full bg-[color:var(--color-status-success)] text-[color:var(--color-text-on-accent)]">
@@ -170,7 +184,7 @@ function DoneLine({ scope, press, board, title, meta }: { scope: string; press: 
     <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">{title}</span>
     {meta ? <span className="flex-none text-label text-[color:var(--color-text-tertiary)]">{meta}</span> : null}
     <span className="min-w-0 flex-1 truncate text-right text-label text-[color:var(--color-text-tertiary)]" role="status">{t('settled', { count: press.rows.length })}</span>
-    <Chip size="sm" data-testid="recheck-undo" disabled={board.busy.has(scope)} hoverSurface="lift" hoverInk="strong" onClick={() => board.undo(scope)}>{t('undo')}</Chip>
+    <Chip size="sm" data-testid="recheck-undo" disabled={board.busy.has(id)} hoverSurface="lift" hoverInk="strong" onClick={() => board.undo(id)}>{t('undo')}</Chip>
   </div>;
 }
 

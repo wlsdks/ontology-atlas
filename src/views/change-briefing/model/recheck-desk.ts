@@ -15,6 +15,8 @@ export interface PressPlace {
 
 /** A press that committed, kept under the row or group it was made from so its Undo stays there. */
 export interface ScopedPress extends SettledPress {
+  /** The row or group it was pressed on; one may be pressed more than once. */
+  scope: string;
   names: string[];
   /** The rows it settled, so its Undo lists them at once. */
   listed: readonly RecheckRow[];
@@ -32,9 +34,11 @@ export type BoardNotice =
 
 /** What was pressed on one folder's list. A commit outlives the screen it was pressed on, so this does too. */
 export interface DeskState {
+  /** By press, each with its own Undo, in the order they committed. */
   presses: Readonly<Record<string, ScopedPress>>;
+  /** By the scope of a press, or by the press an Undo could not take back. */
   notices: Readonly<Record<string, BoardNotice>>;
-  /** Scopes whose press or Undo is running or waits for its turn. */
+  /** Scopes whose press, and presses whose Undo, is running or waits for its turn. */
   busy: ReadonlySet<string>;
   /** Rows an Undo brought back that the last reading may not list yet. */
   returned: readonly RecheckRow[];

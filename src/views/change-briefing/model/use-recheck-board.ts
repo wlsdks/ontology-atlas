@@ -45,7 +45,8 @@ export interface RecheckBoard {
   /** The rows have stood as they are for long enough to be read. Until then `settle` and `check` do nothing. */
   steady: boolean;
   settle: (scope: string, rows: readonly RecheckRow[], place: PressPlace) => void;
-  undo: (scope: string) => void;
+  /** Takes back the press `id` names, and no other of its row or group. */
+  undo: (id: string) => void;
   /** Writes the person's review of the row's document; `message` says what that changes here. */
   check: (row: RecheckRow, message?: string) => void;
   /** Takes back a review written in this run; null when the row carries none. */
@@ -191,11 +192,12 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (waiting.length === 0) return;
       const targets = waiting.map((row) => ({ key: rowKey(row), docSlug: row.docSlug! }));
       const byKey = new Map(waiting.map((row) => [rowKey(row), row]));
-      const outcome = await settleStillTrue(bridge, targets, newPassId());
+      const id = newPassId();
+      const outcome = await settleStillTrue(bridge, targets, id);
       if (outcome.kind === 'settled') {
         const listed = outcome.press.rows.flatMap(({ key }) => byKey.get(key) ?? []);
-        const press = { ...outcome.press, names: listed.map((row) => row.name), listed, place };
-        desk.change((now) => ({ presses: { ...now.presses, [scope]: press } }));
+        const press = { ...outcome.press, names: listed.map((row) => row.name), listed, scope, place };
+        desk.change((now) => ({ presses: { ...now.presses, [id]: press } }));
       }
       if (outcome.kind === 'settled' || outcome.kind === 'edited') {
         const unread = outcome.unread.flatMap((key) => byKey.get(key)?.name ?? []);
@@ -204,23 +206,23 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     });
   }, [bridge, desk, steadyNow]);
 
-  const undo = useCallback((scope: string) => {
+  const undo = useCallback((id: string) => {
     if (!bridge) return;
-    void run(desk, scope, async () => {
-      const press = desk.read().presses[scope];
+    void run(desk, id, async () => {
+      const press = desk.read().presses[id];
       if (!press) return;
       const outcome = await undoStillTrue(bridge, press);
       if (outcome.kind === 'refused') {
-        tell(desk, scope, { kind: 'undo-refused', detail: outcome.detail });
+        tell(desk, id, { kind: 'undo-refused', detail: outcome.detail });
         return;
       }
       const undone = new Set(outcome.keys);
       const left = press.rows.filter((row) => !undone.has(row.key));
       desk.change((now) => ({
         returned: [...now.returned.filter((row) => !undone.has(rowKey(row))), ...press.listed.filter((row) => undone.has(rowKey(row)))],
-        presses: left.length > 0 ? { ...now.presses, [scope]: { ...press, rows: left } } : without(now.presses, scope),
+        presses: left.length > 0 ? { ...now.presses, [id]: { ...press, rows: left } } : without(now.presses, id),
       }));
-      tell(desk, scope, null);
+      tell(desk, id, null);
     });
   }, [bridge, desk]);
 
