@@ -238,7 +238,8 @@ impl Standing {
 #[derive(Default)]
 struct Behind {
     changes: Vec<ChangeSince>,
-    /// By document; one Git could not say of is not here.
+    /// By document; one Git could not say of, or that cites a path Git cannot be asked about, is not
+    /// here.
     by_document: HashMap<String, Vec<PartChange>>,
 }
 
@@ -255,13 +256,14 @@ impl Behind {
         let (documents, checked): (Vec<&String>, Vec<Checked<'_>>) = parts
             .filter_map(|part| {
                 let dated = facts.documents.get(&part.row.document)?;
-                let files = part.concept.evidence_paths.iter();
+                let cited = part.concept.evidence_paths.iter();
+                let files = cited
+                    .filter(|file| !is_folder(file))
+                    .map(|file| RepoPath::new(file))
+                    .collect::<Option<Vec<_>>>()?;
                 let checked = Checked {
                     at: code.compared_from(dated.last_commit.as_deref()?)?,
-                    files: files
-                        .filter(|file| !is_folder(file))
-                        .filter_map(|file| RepoPath::new(file))
-                        .collect(),
+                    files,
                 };
                 Some((&part.row.document, checked))
             })

@@ -233,6 +233,43 @@ fn a_press_leaves_a_document_that_says_something_else_than_it_did_and_a_part_nob
     );
 }
 
+/// `card` written the way an agent may write a path from the repository's root.
+fn cites_card_as(shop: &Shop, path: &str) {
+    let card = format!("---\nkind: element\ntitle: Card\npath: {path}\n---\nA card.\n");
+    shop.commit(2, "docs: card", &[("docs/elements/card.md", &card)]);
+}
+
+#[test]
+fn a_file_cited_from_the_repository_root_is_looked_at_as_any_other() {
+    let shop = Shop::new("listed-dot-slash");
+    cites_card_as(&shop, "./src/card.ts");
+    shop.commit(3, "feat!: charge twice", &[("src/card.ts", "card(2);\n")]);
+    let moved = shop.commit(4, "refactor: pay", &[("src/pay.ts", "pay(2);\n")]);
+    let standing = shop.standing(PAY, None, "src/pay.ts", &moved);
+    let told = behind(&standing);
+    assert_eq!(
+        told,
+        [
+            ("refactor: pay", "src/pay.ts"),
+            ("feat!: charge twice", "src/card.ts")
+        ]
+    );
+    let seen = standing.parts[0].seen.clone();
+    shop.commit(5, "feat!: charge again", &[("src/card.ts", "card(3);\n")]);
+    assert_eq!(shop.press(PAY, &[seen]).code_moved, [PAY]);
+}
+
+#[test]
+fn a_part_that_cites_a_path_git_cannot_be_asked_about_is_no_tidy_up_and_can_still_be_marked() {
+    let shop = Shop::new("listed-refused-path");
+    cites_card_as(&shop, "../elsewhere/card.ts");
+    let moved = shop.commit(4, "refactor: pay", &[("src/pay.ts", "pay(2);\n")]);
+    let standing = shop.standing(PAY, None, "src/pay.ts", &moved);
+    assert!(standing.parts[0].changes.is_none());
+    let seen = standing.parts[0].seen.clone();
+    assert_eq!(shop.press(PAY, &[seen]).outcome, "committed");
+}
+
 #[test]
 fn a_part_that_cites_other_code_than_it_did_is_not_marked() {
     let shop = Shop::new("listed-cites");

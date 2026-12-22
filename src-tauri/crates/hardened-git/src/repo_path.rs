@@ -8,17 +8,19 @@
 pub struct RepoPath(String);
 
 impl RepoPath {
-    /// A name an agent or a page wrote: trailing slashes are dropped, and an empty name, an
-    /// absolute one, one that starts with `-`, one with a backslash, a NUL, a line break or a
-    /// `..` part is refused.
+    /// A name an agent or a page wrote, spelled as `git` prints it: `.` parts, doubled and trailing
+    /// slashes are dropped. An empty name, an absolute one, one that then starts with `-`, one with
+    /// a backslash, a NUL, a line break or a `..` part is refused.
     pub fn new(raw: &str) -> Option<Self> {
-        let trimmed = raw.trim().trim_end_matches('/');
-        let refused = trimmed.is_empty()
+        let trimmed = raw.trim();
+        if trimmed.is_empty()
             || trimmed.starts_with('/')
-            || trimmed.starts_with('-')
             || trimmed.contains(['\\', '\0', '\n', '\r'])
-            || trimmed.split('/').any(|part| part == "..");
-        (!refused).then(|| Self(trimmed.to_string()))
+        {
+            return None;
+        }
+        let parts = trimmed.split('/').filter(|part| !part.is_empty());
+        Self::from_parts(parts).filter(|path| !path.0.starts_with('-'))
     }
 
     /// The repository root as a path.
@@ -91,6 +93,9 @@ mod tests {
             "../x",
             "a/../b",
             "a/..",
+            "./-x",
+            "././--output=x",
+            "./../x",
         ] {
             assert_eq!(RepoPath::new(refused), None, "{refused:?}");
         }
@@ -99,6 +104,13 @@ mod tests {
             (" src/a.ts ", "src/a.ts"),
             (":(top)x", ":(top)x"),
             (".", "."),
+            ("./", "."),
+            ("././", "."),
+            ("./src/card.ts", "src/card.ts"),
+            ("src/./card.ts", "src/card.ts"),
+            ("src//card.ts", "src/card.ts"),
+            ("./src/", "src"),
+            (".github/ci.yml", ".github/ci.yml"),
         ] {
             assert_eq!(
                 RepoPath::new(raw).as_ref().map(RepoPath::as_str),
