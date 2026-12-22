@@ -44,9 +44,12 @@ enum Group {
     AtTheTop,
 }
 
+/// The group, the folders from the top, and the name.
+type Place = (Group, Vec<String>, String);
+
 /// Sorts `files` and says of each whether it is a document of the open folder.
 pub(super) fn sort(files: &mut Vec<ChangedFile>, documents: &Documents<'_>) -> Vec<bool> {
-    let mut sorted: Vec<((Group, Vec<String>, String), bool, ChangedFile)> = files
+    let mut sorted: Vec<(Place, bool, ChangedFile)> = files
         .drain(..)
         .map(|file| {
             let is_document = documents.holds(&file.path);

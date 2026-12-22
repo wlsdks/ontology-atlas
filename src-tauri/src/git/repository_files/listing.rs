@@ -77,7 +77,7 @@ pub(in super::super) struct Inside {
     pub(in super::super) is_changed: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(in super::super) struct ChangedFile {
     /// From the top of the repository.
     pub(in super::super) path: String,
