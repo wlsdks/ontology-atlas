@@ -78,7 +78,7 @@
       "when": "拒绝后",
       "then": "{agent} 不会做这件事。"
     },
-    "workshop": "会打开运行中页面。请在运行这个会话的终端或应用中回答。"
+    "workshop": "会打开工作状态页面。请在运行这个会话的终端或应用中回答。"
   },
   "document": {
     "includes": "涵盖",
@@ -105,7 +105,7 @@
   "askInCard": "在对话的许可卡片上允许或拒绝",
   "action": {
     "conversation": "打开对话",
-    "workshop": "在运行中页面中查看",
+    "workshop": "在工作状态页面中查看",
     "document": "打开文档",
     "unknowns": "去回答",
     "keep": "保留",
@@ -172,7 +172,7 @@
     "vault": "暂时无法读取文档中的问题。原因见 <link>{place}</link>。"
   },
   "notReadPlace": {
-    "sessions": "运行中页面的“此画面读取的内容”",
+    "sessions": "工作状态页面",
     "harness": "Harness",
     "vault": "未验证"
   },

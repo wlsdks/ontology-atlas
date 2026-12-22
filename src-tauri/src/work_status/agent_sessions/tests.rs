@@ -575,6 +575,38 @@ mod with_posix_paths {
         ids.sort();
         assert_eq!(ids, ["away", "inside", "main"]);
     }
+
+    #[test]
+    fn a_bare_repository_brings_in_its_worktrees_and_not_the_folder_it_lies_in() {
+        let base = crate::test_folder::TestFolder::canonical("bare-worktrees");
+        let bare = base.join("project.git");
+        let worktree = base.join("project-a");
+        let record = bare.join("worktrees/project-a");
+        for folder in [
+            &bare.join("objects"),
+            &bare.join("refs"),
+            &record,
+            &worktree,
+        ] {
+            std::fs::create_dir_all(folder).expect("folder");
+        }
+        let write = |path: PathBuf, text: String| std::fs::write(path, text).expect("file");
+        write(bare.join("HEAD"), "ref: refs/heads/main\n".into());
+        write(record.join("commondir"), "../..\n".into());
+        write(
+            record.join("gitdir"),
+            format!("{}\n", worktree.join(".git").display()),
+        );
+        write(
+            worktree.join(".git"),
+            format!("gitdir: {}\n", record.display()),
+        );
+        let ids: Vec<String> = worktree_folders(&worktree)
+            .into_iter()
+            .map(|(_, id)| id)
+            .collect();
+        assert_eq!(ids, ["project-a"]);
+    }
 }
 
 #[cfg(target_os = "macos")]

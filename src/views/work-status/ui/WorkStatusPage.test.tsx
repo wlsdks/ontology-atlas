@@ -39,10 +39,12 @@ vi.mock('@/shared/lib/project-source/project-source-store', () => ({
     return { read, list: read };
   },
 }));
+vi.mock('@/shared/lib/navigation/use-replace-search', () => ({ useReplaceSearch: () => () => undefined }));
 vi.mock('../model/use-work-status', () => ({
   useWorkStatus: (root: string | null) => {
     env.root = root;
-    return { snapshot: null, failed: false, readAtMs: null };
+    // A read that ends on a stage, so no tab is drawn: the folder asked for is what counts here.
+    return { snapshot: root === null ? null : { status: 'git-missing', root }, failed: false, readAtMs: null };
   },
 }));
 vi.mock('./WorkshopPreviewStage', () => ({
@@ -55,9 +57,9 @@ vi.mock('./WorkshopPreviewStage', () => ({
 const { WorkStatusPage } = await import('./WorkStatusPage');
 const { lookAtGitAgain } = await import('@/shared/lib/open-vault/git-look');
 
-const mount = () => render(<IntlProvider locale="en" messages={en}><WorkStatusPage /></IntlProvider>);
+const mount = () => render(<IntlProvider locale="en" messages={en}><WorkStatusPage search={{}} /></IntlProvider>);
 
-describe('Running and the connected code folder', () => {
+describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
     Object.assign(env, { bindings: [], gone: [], root: undefined, stage: null });
   });

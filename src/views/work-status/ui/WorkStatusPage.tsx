@@ -1,109 +1,54 @@
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { BrushCleaning, FolderGit2, RefreshCw } from 'lucide-react';
+import { FolderGit2, RefreshCw } from 'lucide-react';
 
-import { useLocalVaultState } from '@/entities/vault-session';
-import { chatWaits, type ChatWait } from '@/features/agent-attention';
-import { useWaitsStage } from '@/features/work-run';
 import { useHarnessConflicts } from '@/entities/harness-conflicts';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { useBoundCodeFolder } from '@/features/harness-report';
-import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
-import { useFilePulseEnabled, useLoadReadEnabled, useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
+import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { computerRowsOf, worktreeTableOf } from '@/shared/lib/work-status/signals/computer-table';
-import {
-  boardAgents,
-  commandsToRead,
-  EMPTY_RUNNING_MEMORY,
-  rememberLoad,
-  runningSeen,
-  stepStartsOf,
-  type RunningBoardInput,
-  type RunningChoice,
-  type RunningWait,
-} from '@/shared/lib/work-status/signals/running-board';
-import { isCleanupAvailable } from '@/shared/lib/work-status/tauri-cleanup';
-import { isWorkStatusAvailable, type WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
-import { useAgentSessions } from '@/shared/lib/work-status/use-agent-sessions';
-import { useStepsReadEnabled, useStepsReadSwitch } from '@/shared/lib/work-status/use-steps-read';
+import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
-import { Button, PageHeaderBar } from '@/shared/ui';
+import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
-import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { ComputerPanel } from '@/widgets/workshop-tower';
+import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
 
-import { closeCleanupDialog, confirmCleanup, hideCleanup, isCleanupBusy, pressCleanup, putBackRemoved, removedCount, useCleanup } from '../model/cleanup-run';
+import { closeCleanupDialog, confirmCleanup, hideCleanup, putBackRemoved, useCleanup } from '../model/cleanup-run';
+import { PLAIN_ADDRESS, searchWith } from '../model/monitor-address';
+import type { Monitor, MonitorTab } from '../model/monitor-view';
 import { sessionListLine } from '../model/session-list-line';
-import { useCommandReads } from '../model/use-command-reads';
-import { useNoAgentHere } from '../model/use-no-agent-here';
-import { useFilePulse } from '../model/use-file-pulse';
-import { useRunningBoard } from '../model/use-running-board';
-import { usePageVisible, useReadClock } from '../model/use-visible-clock';
+import { useMonitor, type MonitorRead } from '../model/use-monitor';
 import { useWorkStatus } from '../model/use-work-status';
-import { useWorktreeActivity } from '../model/use-worktree-activity';
-import { useWorktreeLoad, type LoadSampleEvent } from '../model/use-worktree-load';
-import type { AskAnswer } from './ask/AskBlock';
-import { answersStillOpen } from '../model/answers-still-open';
-import { useRunFigure } from './clock/run-figure';
-import type { MapOfRepository } from './detail/FilesOnMap';
-import type { RowActions } from './list/AgentRow';
-import { nameOf, RunningList } from './list/RunningList';
+import { MonitorSpeech } from './bar/MonitorSpeech';
+import { Vitals } from './bar/Vitals';
+import { WaitingPill } from './bar/WaitingPill';
 import { CleanupDialog, type CleanupDialogActions } from './CleanupDialog';
+import { ResourcesTab } from './resources/ResourcesTab';
+import { forgetPorts } from './resources/stop-run';
+import { SessionsTab } from './sessions/SessionsTab';
+import { TimelineTab } from './timeline/TimelineTab';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WorkStatusReads } from './WorkStatusReads';
 import { WorkStatusStage } from './WorkStatusStage';
+import { WorktreesTab } from './worktrees/WorktreesTab';
 
 const subscribe = () => () => {};
 const serverSnapshot = () => false;
 const MAIN_CLASS = 'flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]';
-const COUNT_CLASS = 'whitespace-nowrap tabular-nums';
 const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHide: hideCleanup, onPutBack: putBackRemoved, onClose: closeCleanupDialog };
-const NO_WAITS: readonly RunningWait[] = [];
-const CONFLICTS_SEARCH = { view: 'conflicts' } as const;
-const ALERT_CLASS = 'font-[var(--font-weight-emphasis)] text-[color:var(--color-status-warning)] underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
-const NO_KEYS: ReadonlySet<string> = new Set();
-const NO_WAIT_KEYS: readonly string[] = [];
+const TABS: readonly MonitorTab[] = ['sessions', 'timeline', 'resources', 'worktrees'];
 
-const waitsOf = (waits: ReadonlyMap<string, ChatWait>): readonly RunningWait[] =>
-  waits.size === 0
-    ? NO_WAITS
-    : [...waits].map(([key, wait]) => ({ key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null, agentPid: wait.agentPid ?? null }));
-
-const trimSlash = (path: string) => path.replace(/[\\/]+$/, '');
-/** Whether the open map is of this repository: the open folder, or the code folder connected to it, lies in one of its worktrees. */
-function mapOfRepository(vaultRoot: string | null, codeFolder: string | null, worktreePaths: readonly string[]): MapOfRepository {
-  if (!vaultRoot) return 'none';
-  const folders = [vaultRoot, ...(codeFolder ? [codeFolder] : [])].map(trimSlash);
-  return worktreePaths.some(path => {
-    const root = trimSlash(path);
-    return folders.some(folder => folder === root || folder.startsWith(`${root}/`));
-  })
-    ? 'same'
-    : 'other';
-}
-
-/** Whether a request may take focus now: nothing else holds it, so the person was not about to type or press elsewhere. */
-const focusIsFree = () => {
-  const active = document.activeElement;
-  return active === null || active === document.body || active.id === 'main';
-};
-
-/**
- * Running: every agent at work in the chosen repository on one 15-minute clock, grouped by what it
- * needs from the person, then This computer with every worktree Git lists. Answerable requests are
- * answered in place; the rest say where.
- */
-export function WorkStatusPage() {
+/** Monitor: the agents at work in the chosen repository, and what this computer does under them, on four tabs. */
+export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
   const connect = useTranslations('codeFolder');
-  const navigate = useNavigate({ from: '/$locale' });
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
   const vault = useLocalVaultState('handle', 'restoreAttempted');
   const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
@@ -123,104 +68,19 @@ export function WorkStatusPage() {
   const [previewHeld, setPreviewHeld] = useState(false);
   if (!readPending && previewHeld !== showsPreview) setPreviewHeld(showsPreview);
 
-  const visible = usePageVisible();
-  const nowMs = useReadClock();
   const readyRoot = snapshot?.status === 'ready' ? snapshot.root : null;
   // Only the repository Harness reads has a Conflicts tab to open; this screen's own watch says when to compare again.
-  const conflicts = useHarnessConflicts(readyRoot !== null && readyRoot === bound.root ? readyRoot : null, readAtMs).count ?? 0;
-  const worktrees = useMemo(() => (snapshot?.status === 'ready' ? snapshot.worktrees : []), [snapshot]);
-  const worktreeIds = useMemo(() => worktrees.map(worktree => worktree.id), [worktrees]);
+  const comparesHere = search.view === 'worktrees' && readyRoot !== null && readyRoot === bound.root;
+  const conflicts = useHarnessConflicts(comparesHere ? readyRoot : null, readAtMs).count ?? 0;
 
-  const sessionListOn = useSessionListReadEnabled();
-  const namesOn = useSessionNamesEnabled();
-  const pulseOn = useFilePulseEnabled();
-  const loadOn = useLoadReadEnabled();
-  const stepsOn = useStepsReadEnabled();
-  useStepsReadSwitch(stepsOn);
-  const sessionList = useAgentSessions(readyRoot, sessionListOn, namesOn, undefined, stepsOn);
-  const claudeAbsent = sessionList.status === 'notFound';
-  const noAgentHere = useNoAgentHere(claudeAbsent);
-  const pulse = useFilePulse(readyRoot, worktreeIds, pulseOn);
-  const pulseRecord = useMemo<Readonly<Record<string, WorktreePulse>> | null>(
-    () => (pulse.status === 'read' ? Object.fromEntries(pulse.worktrees) : null),
-    [pulse.status, pulse.worktrees],
-  );
-  const changedAt = useMemo(
-    () => new Map([...pulse.worktrees].flatMap(([key, worktree]) => (worktree.lastChangeAtMs === null ? [] : [[key, worktree.lastChangeAtMs] as const]))),
-    [pulse.worktrees],
-  );
-  const heldWorktrees = useMemo(
-    () => new Set(worktrees.filter(worktree => worktree.agentProcesses.length > 0 || worktree.acpPids.length > 0).map(worktree => worktree.id)),
-    [worktrees],
-  );
-  const activity = useWorktreeActivity(readyRoot, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, changedAt);
-  const chatWaitMap = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
-  const waits = useMemo(() => waitsOf(chatWaitMap), [chatWaitMap]);
-  // NUL never occurs in a command, so a heredoc's own lines survive the round trip.
-  const commandsKey = commandsToRead(waits, sessionList.rows).join('\0');
-  const commands = useMemo(() => (commandsKey ? commandsKey.split('\0') : []), [commandsKey]);
-  const commandReads = useCommandReads(commands, visible);
-  const seen = useSyncExternalStore(runningSeen.subscribe, runningSeen.read, runningSeen.read);
-  const [openFolds, setOpenFolds] = useState<ReadonlySet<string>>(NO_KEYS);
-  const input = useMemo<RunningBoardInput>(
-    () => ({ nowMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits, commandReads, seen, openFolds }),
-    [nowMs, worktrees, sessionList.rows, activity, pulseRecord, waits, commandReads, seen, openFolds],
-  );
-  const [loadMemory, setLoadMemory] = useState(EMPTY_RUNNING_MEMORY);
-  const [held, setHeld] = useState(false);
-  const board = useRunningBoard(input, loadMemory.hands, held);
-  const agents = useMemo(() => boardAgents(board), [board]);
-  // An Atlas request on the board is answered here: the work card asking the same steps aside.
-  const shownWaitKeys = useMemo(() => agents.flatMap(agent => (agent.ask?.kind === 'atlas' ? [agent.ask.waitKey] : [])), [agents]);
-  useWaitsStage(visible ? shownWaitKeys : NO_WAIT_KEYS);
-  const pids = useMemo(() => [...new Set(agents.flatMap(agent => (agent.pid === null ? [] : [agent.pid])))].sort((a, b) => a - b), [agents]);
-  const pidsKey = pids.join(',');
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the same pids in a new array ask nothing new
-  const stablePids = useMemo(() => pids, [pidsKey]);
-  const stepStarts = useMemo(() => stepStartsOf(sessionList.rows), [sessionList.rows]);
-  const onSample = useCallback((sample: LoadSampleEvent) => setLoadMemory(memory => rememberLoad(memory, sample)), []);
-  const load = useWorktreeLoad(readyRoot, loadOn, stablePids, stepStarts, onSample);
-  const computerRows = useMemo(() => computerRowsOf(load.sample, agents), [load.sample, agents]);
-  const worktreeTable = useMemo(() => worktreeTableOf(worktrees, activity, pulseRecord, agents), [worktrees, activity, pulseRecord, agents]);
-  const agentNames = useMemo(() => new Map(agents.map(agent => [agent.key, nameOf(agent)] as const)), [agents]);
-
-  const [panel, setPanel] = useState<HTMLElement | null>(null);
-  const figure = useRunFigure(panel);
-  const [opened, setOpened] = useState<string | null>(null);
-  const [worktreesOpen, setWorktreesOpen] = useState(false);
-  const [answers, setAnswers] = useState<ReadonlyMap<string, AskAnswer>>(() => new Map());
-  // A press is kept while its request is open or its row still shows what came of it; then it leaves.
-  const openAnswers = answersStillOpen(answers, chatWaitMap, shownWaitKeys);
-  if (openAnswers !== answers) setAnswers(openAnswers);
-  const claimed = useRef(new Set<string>());
-  const claimFocus = useCallback((waitKey: string) => {
-    if (claimed.current.has(waitKey)) return false;
-    claimed.current.add(waitKey);
-    return focusIsFree();
-  }, []);
-  const actions = useMemo<RowActions>(() => ({
-    answers,
-    claimFocus,
-    onAnswer: (waitKey: string, choice: RunningChoice) => {
-      const response = chatWaits.respond(waitKey, choice);
-      setAnswers(current => new Map(current).set(waitKey, { choice, response }));
-    },
-    onOpenThere: (waitKey: string) => {
-      const door = chatWaits.read().get(waitKey)?.door;
-      if (door) void navigate(door);
-    },
-    onToggleOpen: (key: string) => setOpened(current => (current === key ? null : key)),
-    onToggleFold: (key: string) => setOpenFolds(current => {
-      const next = new Set(current);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    }),
-    onSeen: runningSeen.mark,
-  }), [answers, claimFocus, navigate]);
-  const hold = useMemo(() => ({ onHold: setHeld }), []);
-  const map = useMemo(() => mapOfRepository(vaultRoot, bound.root, worktrees.map(worktree => worktree.path)), [vaultRoot, bound.root, worktrees]);
-  const cleanupState = useCleanup();
-  const cleanupAvailable = useSyncExternalStore(subscribe, isCleanupAvailable, serverSnapshot);
+  // Another repository starts from the plain address: its sessions, moment and unit were the last one's.
+  const replaceSearch = useReplaceSearch<MonitorSearch>();
+  const shownRoot = useRef(root);
+  useEffect(() => {
+    if (root === null || root === shownRoot.current) return;
+    if (shownRoot.current !== null) replaceSearch(previous => searchWith(previous, PLAIN_ADDRESS));
+    shownRoot.current = root;
+  }, [root, replaceSearch]);
 
   /** Choosing the folder already read grants it on this Mac, and the screen reads it again at once. */
   async function chooseRepository() {
@@ -230,15 +90,16 @@ export function WorkStatusPage() {
     else setChosen(picked);
   }
   const chooseButton = (
-    <Button size="sm" variant="ghost" data-testid="work-status-choose" onClick={() => void chooseRepository()}>
-      <FolderGit2 size={ICON_SIZE.md} aria-hidden />
-      {connect('chooseOther')}
+    // One line of text with the icon in it: a flex row would stand the icon, not the words, on the page name's
+    // baseline. The margin keeps the button from moving the name off the line it has on other pages.
+    <Button size="sm" variant="ghost" data-testid="work-status-choose" className="-my-1" onClick={() => void chooseRepository()}>
+      <span><FolderGit2 size={ICON_SIZE.md} aria-hidden className="mr-2 inline-block align-text-bottom" />{connect('chooseOther')}</span>
     </Button>
   );
   const stagePage = (stage: ReactNode) => (
     // Keyed apart from the list's <main>: a reused node would carry the list's height into the stage's first frame.
     <main key="stage" id="main" data-work-status-surface className={MAIN_CLASS}>
-      <PageHeaderBar frame="page" title={t('title')} />
+      <PageHeaderBar frame="panes" title={t('title')} />
       <section data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
         {/* Merged so the stage's bottom breath wins over the form frame's: every stage shares the wait's centre. */}
         <div className={cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL)}>{stage}</div>
@@ -249,9 +110,10 @@ export function WorkStatusPage() {
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native || !rootKnown) return stagePage(null);
   const choose = () => void chooseRepository();
+  const readAgain = () => setReadAttempt(attempt => attempt + 1);
   const status = failed ? 'unreadable' : snapshot?.status;
   if (!root || status === 'ungranted' || (readPending && previewHeld)) {
-    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} onConnected={() => setReadAttempt(attempt => attempt + 1)} />);
+    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
   }
   const folder = folderName(snapshot?.root || root);
   if (status === 'git-missing') return stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />);
@@ -262,106 +124,110 @@ export function WorkStatusPage() {
   }
   if (status === 'git-refused') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')}
-      action={{ label: t('readAgain'), onClick: () => setReadAttempt(attempt => attempt + 1), icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' }} />);
+      action={{ label: t('readAgain'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' }} />);
   }
   // Nothing was connected or picked, and the open folder holds no repository: the first connection is made here.
   if (status === 'not-repository' && chosen === null && bound.root === null) {
-    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} onChoose={choose} onChooseOther={choose} onConnected={() => setReadAttempt(attempt => attempt + 1)} />);
+    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
   }
   if (status === 'not-repository') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />);
   }
 
-  const baseBranch = snapshot?.baseBranch ?? 'main';
-  // Only with a worktree besides the main checkout, and only in the macOS app (Windows reads no working folder).
-  const canClean = cleanupAvailable && readyRoot !== null && worktrees.length > 1;
-  const cleanupHidden = isCleanupBusy(cleanupState) && !cleanupState.open;
-  const cleanupButton = canClean || cleanupHidden ? (
-    <Button
-      size="sm"
-      variant="ghost"
-      data-testid="work-status-cleanup"
-      title={t('cleanup.buttonHint', { base: baseBranch })}
-      aria-description={t('cleanup.buttonHint', { base: baseBranch })}
-      className="tabular-nums"
-      onClick={() => (readyRoot ? void pressCleanup(readyRoot) : undefined)}
-    >
-      <BrushCleaning size={ICON_SIZE.md} aria-hidden />
-      {cleanupHidden && cleanupState.phase === 'removing'
-        ? t('cleanup.header.running', { done: removedCount(cleanupState), total: cleanupState.rows.length })
-        : t('cleanup.button')}
-    </Button>
-  ) : null;
-  const { counts } = board;
-  const count = (key: 'agents' | 'subagents' | 'worktrees', value: number) => (
-    <span data-testid={`running-count-${key}`} data-count={value} className={COUNT_CLASS}>{t(`head.${key}`, { count: value })}</span>
+  return (
+    <MonitorScreen
+      key={root}
+      root={root}
+      snapshot={snapshot}
+      vaultRoot={vaultRoot}
+      codeFolder={bound.root}
+      search={search}
+      conflicts={conflicts}
+      chooseButton={chooseButton}
+    />
   );
-  const figureStyle = { '--work-run-figure-w': `${figure.width}px` } as CSSProperties;
+}
 
+/** The system whose missing reads leave this tab with nothing to draw but that fact. */
+function unreadHere({ platform, address: { tab } }: Monitor): 'windows' | 'linux' | null {
+  if (platform === 'windows') return tab === 'worktrees' ? null : 'windows';
+  return platform === 'linux' && (tab === 'timeline' || tab === 'resources') ? 'linux' : null;
+}
+
+/** The four tabs of one repository under one toolbar. */
+function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { conflicts: number; chooseButton: ReactNode }) {
+  const t = useTranslations('workStatus');
+  const monitor = useMonitor(read);
+  const cleanup = useCleanup();
+  useScreenEscape(monitor.selected !== null, () => monitor.go.select(null));
+  const { address: { tab }, sessions, switches, load: { namesGone } } = monitor;
+  useEffect(() => {
+    if (namesGone || !switches.list || !switches.names || !switches.steps) forgetPorts();
+  }, [namesGone, switches.list, switches.names, switches.steps]);
+  useEffect(() => forgetPorts, []);
+  const running = sessions.filter(session => session.endedAtMs === null).length;
+  const unread = unreadHere(monitor);
   return (
     <main
-      key="running"
+      key="monitor"
       id="main"
       data-work-status-surface
-      aria-busy={snapshot === null}
-      className="flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
-      style={figureStyle}
+      aria-busy={monitor.reading}
+      className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-panel)] [&>[data-page-toolbar]]:pr-5 text-[color:var(--color-text-primary)]"
     >
       <PageHeaderBar
-        frame="page"
+        frame="panes"
         title={t('title')}
-        className="[&>[data-page-header-row]]:px-3"
-        meta={snapshot ? (
-          <span className="ml-6 flex min-w-0 items-center gap-6 text-body leading-body text-[color:var(--color-text-tertiary)]">
-            {count('agents', counts.agents)}
-            {counts.subagents > 0 ? count('subagents', counts.subagents) : null}
-            {count('worktrees', worktrees.length)}
-            <WorkStatusReads line={sessionListLine(sessionList.status)} choices={{ names: namesOn, pulse: pulseOn, load: loadOn, steps: stepsOn }} />
-          </span>
-        ) : null}
-        actions={chooseButton}
+        meta={chooseButton}
+        tabsTestId="monitor-tabs"
+        tabs={(
+          <>
+            <TabBar
+              ariaLabel={t('tab.label')}
+              placement="toolbar"
+              idPrefix="monitor"
+              activeKey={tab}
+              onSelect={key => {
+                const next = TABS.find(candidate => candidate === key);
+                if (next) monitor.go.openTab(next);
+              }}
+              items={TABS.map(key => ({
+                key,
+                label: t(`tab.${key}`),
+                testId: `monitor-tab-${key}`,
+                count: key === 'sessions' && !monitor.reading ? running : undefined,
+              }))}
+            />
+            {tab === 'sessions' ? null : <WaitingPill monitor={monitor} />}
+          </>
+        )}
+        actions={(
+          <>
+            <Vitals monitor={monitor} />
+            <WorkStatusReads line={sessionListLine(monitor.sessionList)} choices={switches} />
+          </>
+        )}
       />
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 px-3 pb-3">
-        <RunningList
-          board={board}
-          nowMs={nowMs}
-          figure={figure}
-          panelRef={setPanel}
-          opened={opened}
-          actions={actions}
-          activity={activity}
-          map={map}
-          hold={hold}
-          repo={snapshot?.repository ?? folder}
-          reading={snapshot === null || sessionList.status === 'pending' || (claudeAbsent && noAgentHere === null)}
-          noAgentHere={noAgentHere === true}
-          noProcessSource={snapshot?.agentProcessesRead.kind === 'unknown'}
-        />
-        <ComputerPanel
-          status={load.status}
-          sample={load.sample}
-          judgement={load.judgement}
-          cpu={load.cpu}
-          rows={computerRows}
-          nowMs={nowMs}
-          figureWidth={figure.width}
-          worktrees={worktreeTable}
-          worktreesOpen={worktreesOpen}
-          onToggleWorktrees={() => setWorktreesOpen(open => !open)}
-          agentNames={agentNames}
-          actions={(
-            <>
-              {conflicts > 0 ? (
-                <Link {...DESTINATION_ADDRESS.architecture} search={CONFLICTS_SEARCH} data-testid="work-status-conflicts" className={ALERT_CLASS}>
-                  {t('header.conflicts', { count: conflicts })}
-                </Link>
-              ) : null}
-              {worktreesOpen || cleanupHidden ? cleanupButton : null}
-            </>
-          )}
-        />
+      <div
+        role="tabpanel"
+        id={`monitor-tabpanel-${tab}`}
+        aria-labelledby={`monitor-tab-${tab}`}
+        data-testid="agents-working"
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {unread ? (
+          <p data-testid="monitor-platform" className="max-w-prose px-5 pt-6 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t(`platform.${unread}`)}</p>
+        ) : (
+          <>
+            {tab === 'sessions' ? <SessionsTab monitor={monitor} /> : null}
+            {tab === 'timeline' ? <TimelineTab monitor={monitor} /> : null}
+            {tab === 'resources' ? <ResourcesTab monitor={monitor} /> : null}
+            {tab === 'worktrees' ? <WorktreesTab monitor={monitor} conflicts={conflicts} /> : null}
+          </>
+        )}
       </div>
-      {cleanupState.phase !== 'idle' ? <CleanupDialog state={cleanupState} actions={CLEANUP_ACTIONS} /> : null}
+      <MonitorSpeech monitor={monitor} />
+      {cleanup.phase !== 'idle' ? <CleanupDialog state={cleanup} actions={CLEANUP_ACTIONS} /> : null}
     </main>
   );
 }

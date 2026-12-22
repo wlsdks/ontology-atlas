@@ -238,5 +238,6 @@
     "mergeWait": "等待合并完成",
     "rebaseWait": "等待变基完成",
     "unpushedUnknown": "不确定是否已推送"
-  }
+  },
+  "monitorWorktrees": "还有 {count} 个已合并的工作树。在工作状态中清理"
 }

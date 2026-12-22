@@ -272,7 +272,7 @@
       "twoFilesCodexPartHint": "{tools} 部分在 {files} 中都有。Codex 可能在一个事件中运行它两次。",
       "needsReview": "需批准",
       "workStatus": "Atlas 为显示智能体而添加",
-      "workStatusHint": "Atlas 添加了这个钩子，用来在运行中页面显示代理正在做什么。",
+      "workStatusHint": "Atlas 添加了这个钩子，用来在工作状态页面显示智能体正在做什么。",
       "typeOnly": "这是 {type} 钩子。Atlas 只显示它存在，不显示它发送的内容。"
     },
     "reading": "正在读取 {file}",

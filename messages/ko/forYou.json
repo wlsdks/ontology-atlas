@@ -78,7 +78,7 @@
       "when": "거절하면",
       "then": "{agent}가 이 일을 하지 않아요."
     },
-    "workshop": "실행 중 화면이 열려요. 답은 이 세션이 열린 터미널이나 앱에서 해요."
+    "workshop": "작업 현황 화면이 열려요. 답은 이 세션이 열린 터미널이나 앱에서 해요."
   },
   "document": {
     "includes": "다루는 것",
@@ -105,7 +105,7 @@
   "askInCard": "대화의 허락 카드에서 허락하거나 거절해요",
   "action": {
     "conversation": "대화 열기",
-    "workshop": "실행 중 화면에서 보기",
+    "workshop": "작업 현황 화면에서 보기",
     "document": "문서 열기",
     "unknowns": "답하러 가기",
     "keep": "적용",
@@ -172,7 +172,7 @@
     "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요."
   },
   "notReadPlace": {
-    "sessions": "실행 중 화면의 ‘이 화면이 읽는 것’",
+    "sessions": "작업 현황 화면",
     "harness": "하네스",
     "vault": "미검증"
   },

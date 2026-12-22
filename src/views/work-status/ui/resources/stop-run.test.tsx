@@ -1,0 +1,70 @@
+import { renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { stopServer, type ServerStop } from '@/shared/lib/work-status/tauri-work-status';
+
+import { sessionOf } from '../../model/monitor.fixture';
+import type { PortLine } from './port-lines';
+import { ANSWER_STANDS_MS, askToStop, confirmStop, forgetPorts, standingOutcome, useStopRun } from './stop-run';
+
+vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({ stopServer: vi.fn() }));
+
+const line = (id: number | null): PortLine => ({ key: '3000:k1', port: 3000, session: sessionOf(1), tool: 'node', name: null, memoryBytes: null, offer: id === null ? null : { id } });
+const answer = (outcome: ServerStop) => ({ question: { line: line(1), offer: { id: 1 }, sessionNumber: 1, step: null, notStopped: false }, outcome, atMs: 0 });
+const stopped = answer({ status: 'stopped', memoryBytes: null });
+
+describe('an answer in its row', () => {
+  it('stands while the server is gone, and while the last list still holds it', () => {
+    expect(standingOutcome(stopped, null, 1)).toEqual(stopped.outcome);
+    expect(standingOutcome(stopped, line(1), 1)).toEqual(stopped.outcome);
+  });
+
+  it('says the session started it again once another server of it listens there', () => {
+    expect(standingOutcome(stopped, line(2), 1)).toEqual({ status: 'again' });
+  });
+
+  it('stops saying a server runs once that server is no longer listed', () => {
+    const running = answer({ status: 'stillRunning' });
+    expect(standingOutcome(running, line(1), 1)).toEqual({ status: 'stillRunning' });
+    expect(standingOutcome(running, null, 1)).toBeNull();
+    expect(standingOutcome(running, line(2), 1)).toBeNull();
+  });
+
+  it('leaves its row after a minute', () => {
+    expect(standingOutcome(stopped, null, ANSWER_STANDS_MS - 1)).not.toBeNull();
+    expect(standingOutcome(stopped, null, ANSWER_STANDS_MS)).toBeNull();
+  });
+});
+
+describe('what is kept once a yes is given', () => {
+  const session = sessionOf(1, { name: 'NAMED', branch: 'feat/a', recent: [{ tool: 'PLANTED' }] as never }, { name: 'NAMED' });
+  const question = () => ({ line: { ...line(1), session }, offer: { id: 1 }, sessionNumber: 1, step: 'PLANTED', notStopped: false });
+  const held = () => renderHook(() => useStopRun('/repo')).result.current;
+
+  it('is no command and no name of the session', async () => {
+    vi.mocked(stopServer).mockResolvedValueOnce({ status: 'stopped', memoryBytes: null });
+    const asked = question();
+    askToStop('/repo', asked);
+    await confirmStop(asked);
+    expect(held().answers).toMatchObject([{ question: { sessionNumber: 1, line: { port: 3000, session: { key: 'k1', number: 1 } } } }]);
+    expect(JSON.stringify(held())).not.toMatch(/PLANTED|NAMED/);
+    forgetPorts();
+  });
+
+  it('is neither when the page is left while the server stops, whatever is answered', async () => {
+    for (const outcome of [null, { status: 'changed' }] as const) {
+      let settle = (_: ServerStop | null) => {};
+      vi.mocked(stopServer).mockReturnValueOnce(new Promise(resolve => { settle = resolve; }));
+      const asked = question();
+      askToStop('/repo', asked);
+      const stopping = confirmStop(asked);
+      forgetPorts();
+      expect(JSON.stringify(held())).not.toMatch(/PLANTED|NAMED/);
+      settle(outcome);
+      await stopping;
+      expect(held().stopping).toBeNull();
+      expect(JSON.stringify(held())).not.toMatch(/PLANTED|NAMED/);
+      forgetPorts();
+    }
+  });
+});

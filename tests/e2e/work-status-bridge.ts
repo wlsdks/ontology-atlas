@@ -1,4 +1,10 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { expect, test, type Page } from "@playwright/test";
+
+import type { FieldLightsRead, FieldRead } from "../../src/shared/lib/work-status/tauri-work-status-field";
+import type { LoadRead, ServerStop, StepTrailRead } from "../../src/shared/lib/work-status/tauri-work-status";
 
 import { seedFirstRunSeen } from "./first-run-seed";
 
@@ -21,6 +27,36 @@ export const CLAUDE = { pid: 101, start: NOW_S - 3 * 3600 };
 export const CLAUDE_LATER = { pid: 102, start: NOW_S - 2 * 3600 };
 /** The repository every row stands in unless a spec names another. */
 export const REPO_ROOT = "/Users/probe/repo";
+
+/** The clock of the answers in `src-tauri/src/work_status/contract_samples/`. */
+const SAMPLE_NOW_MS = 1_766_400_000_000;
+
+/** One full answer of a Monitor read, the same file Rust and TypeScript compare with, its times moved to `nowMs`. */
+function sampleAnswer<T>(name: "step-trail" | "field" | "field-names" | "field-lights" | "load-ports" | "stop-server", nowMs = Date.now()): T {
+  const file = path.join(process.cwd(), "src-tauri/src/work_status/contract_samples", `${name}.json`);
+  return JSON.parse(readFileSync(file, "utf8"), (key, value: unknown) =>
+    typeof value === "number" && /(?:At|Since)Ms$/.test(key) ? value - SAMPLE_NOW_MS + nowMs : value) as T;
+}
+
+/** What the four Monitor-only commands and the stop answer from; the steps switch and a stale generation are the stub's own. */
+export interface MonitorAnswers {
+  trail: StepTrailRead | null;
+  field: FieldRead | null;
+  /** By dot; any other dot answers `fieldNames`. */
+  namesOfDot: Record<number, string[]>;
+  fieldNames: string[];
+  lights: FieldLightsRead | null;
+  stop: ServerStop | null;
+}
+
+const monitorAnswers = (): MonitorAnswers => ({
+  trail: sampleAnswer("step-trail"),
+  field: sampleAnswer("field"),
+  namesOfDot: {},
+  fieldNames: sampleAnswer("field-names"),
+  lights: sampleAnswer("field-lights"),
+  stop: sampleAnswer("stop-server"),
+});
 
 export type Row = Record<string, unknown>;
 
@@ -54,6 +90,8 @@ export interface ActivityRead {
   unpushed?: number | null;
   committedFiles?: string[];
   committedCount?: number | null;
+  /** When Git was asked; the ask itself when left out. */
+  readAtMs?: number;
 }
 export type Activity = Record<string, ActivityRead>;
 
@@ -127,6 +165,7 @@ interface InitArgs {
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
   over: boolean;
+  monitor: MonitorAnswers;
 }
 
 /**
@@ -139,14 +178,15 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     initial: rows,
     reads: activity,
     pulse: "pulse" in options ? options.pulse : { worktrees: {} },
-    load: "load" in options ? options.load : { status: "read", worktrees: {}, outside: [], sessions: {}, mac: null },
+    load: "load" in options ? options.load : { status: "read", sessions: {}, mac: null },
     agentProcessesRead: options.agentProcessesRead ?? { kind: "known" },
     sessions: options.sessions ?? [],
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
+    monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ initial, reads, pulse, load, agentProcessesRead, sessions: firstSessions, root, commandLines, over }: InitArgs) => {
+  await page.addInitScript(({ initial, reads, pulse, load, agentProcessesRead, sessions: firstSessions, root, commandLines, over, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { worktreeId?: string; on?: boolean; sessionPids?: number[]; readSerial?: number | null; command?: string };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read", pulse, load };
@@ -169,6 +209,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     target.__workStatusActivity = (next: Activity) => { state.activity = next; state.activityVersion += 1; };
     target.__workStatusPulse = (next: unknown) => { state.pulse = next; };
     target.__workStatusLoad = (next: unknown) => { state.load = next; };
+    target.__workStatusMonitor = (next: Partial<MonitorAnswers>) => { Object.assign(monitor, next); };
     // What each Claude Code session says of itself, as the session-list read returns it.
     let sessions: unknown[] = firstSessions;
     target.__workStatusSessions = (next: unknown[]) => { sessions = next; };
@@ -233,6 +274,10 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     });
     const nothingToSay = { behind: 0, unpushed: 0, committedFiles: [], committedCount: 0 };
 
+    /** As Rust: everything for a page that holds nothing, nothing for the serial it holds, else what the spec set. */
+    const sinceSerial = <T extends { serial: number; whole: boolean }>(held: T, since: unknown, nothing: Partial<T>): T =>
+      since === held.serial ? { ...held, whole: false, ...nothing } : since == null ? { ...held, whole: true } : held;
+
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
     const workStatusAnswer = (command: string, args: Args): Promise<unknown> | undefined => {
       const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
@@ -296,6 +341,22 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         if (read?.sessions) read.sessions = Object.fromEntries(Object.entries(read.sessions).filter(([pid]) => sent.has(pid)));
         return answer(read);
       }
+      if (command === "work_status_step_trail") {
+        if (calls.stepsOn === false || monitor.trail === null) return answer(null);
+        return answer(sinceSerial(monitor.trail, args.since, { hands: [], gone: [] }));
+      }
+      if (command === "work_status_field") return answer(structuredClone(monitor.field));
+      if (command === "work_status_field_names") {
+        return answer(args.generation === monitor.field?.generation ? (monitor.namesOfDot[Number(args.dot)] ?? monitor.fieldNames) : null);
+      }
+      if (command === "work_status_field_lights") {
+        const { field, lights } = monitor;
+        if (field === null || lights === null) return answer(null);
+        const current = { ...lights, generation: field.generation };
+        if (args.generation !== field.generation) return answer({ ...current, lights: [], gone: [] });
+        return answer(sinceSerial(current, args.since, { lights: [], gone: [] }));
+      }
+      if (command === "work_status_stop_server") return answer(structuredClone(monitor.stop));
       if (command === "work_status_set_load") {
         calls.loadOn = Boolean(args.on);
         return answer(null);
@@ -305,7 +366,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       }
       if (command === "work_status_activity") {
         const read = state.activity[args.worktreeId ?? ""];
-        return answer(read ? { stamp: `s${state.activityVersion}`, ...nothingToSay, ...structuredClone(read) } : null);
+        return answer(read ? { stamp: `s${state.activityVersion}`, readAtMs: Date.now(), ...nothingToSay, ...structuredClone(read) } : null);
       }
       if (command === "work_status_cleanup_plan") return answer(cleanupPlan());
       if (command === "work_status_cleanup_run") {
@@ -320,7 +381,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       }
       if (command === "work_status_cleanup_put_back" || command === "work_status_cleanup_close") return answer(null);
       if (command === "work_status_read") {
-        return answer({ status: "ready", root, repository: root.split("/").at(-1), host: "github.com", baseBranch: "main", agentProcessesRead, worktrees: structuredClone(state.rows) });
+        return answer({ status: "ready", root, repository: root.split("/").at(-1), host: "github.com", baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : { kind: "known" }, worktrees: structuredClone(state.rows) });
       }
       return Promise.reject(new Error(`unstubbed native command: ${command}`));
     };
@@ -438,6 +499,21 @@ export const setPulse = (page: Page, next: unknown) =>
 
 export const setLoad = (page: Page, next: unknown) =>
   page.evaluate((load) => (window as unknown as { __workStatusLoad: (load: unknown) => void }).__workStatusLoad(load), next);
+
+const setMonitor = (page: Page, next: Partial<MonitorAnswers>) =>
+  page.evaluate((answers) => (window as unknown as { __workStatusMonitor: (answers: Partial<MonitorAnswers>) => void }).__workStatusMonitor(answers), next);
+
+/** The step trail from the next ask on, as given to a page that holds another serial; raise `serial` with each change. */
+export const setTrail = (page: Page, trail: StepTrailRead | null) => setMonitor(page, { trail });
+
+/** The field from the next ask on; `namesOfDot` are the files a dot stands for. */
+export const setField = (page: Page, field: FieldRead | null, namesOfDot: Record<number, string[]> = {}) => setMonitor(page, { field, namesOfDot });
+
+/** The lights from the next ask on, on the field's current generation; raise `serial` with each change. */
+export const setLights = (page: Page, lights: FieldLightsRead | null) => setMonitor(page, { lights });
+
+/** What every stop answers from now on; `null`: not now, nothing was sent. */
+export const setStop = (page: Page, stop: ServerStop | null) => setMonitor(page, { stop });
 
 /** Hides or shows the page as macOS hides and shows the app's window. */
 export const setHidden = (page: Page, on: boolean) =>
@@ -689,8 +765,6 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
   const sessionLoad = (memoryBytes: number, cpuCores: number, groups: ReturnType<typeof loadGroup>[], stepCpuCores: number | null) => ({ memoryBytes, cpuCores, groups, stepCpuCores });
   const load = {
     status: "read",
-    worktrees: {},
-    outside: [loadGroup("gradleDaemon", 1, 1.7 * GB, 0.1)],
     sessions: {
       [pids.asks]: sessionLoad(300 * MB, 0.02, [loadGroup("agent", 1, 300 * MB, 0.02)], null),
       [pids.quiet]: sessionLoad(500 * MB, 0.01, [loadGroup("agent", 1, 500 * MB, 0.01)], 0),
@@ -698,7 +772,7 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
       [pids.mcpCleanup]: sessionLoad(6.2 * GB, 3.4, [loadGroup("agent", 1, 700 * MB, 0.2), loadGroup("node", 6, 5.5 * GB, 3.2)], 3.2),
       [pids.finished]: sessionLoad(250 * MB, 0, [loadGroup("agent", 1, 250 * MB, 0)], null),
     },
-    mac: { memoryUsedBytes: 43 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 4.6, coreCount: 18, gpuPercent: 12, loadAverage1: 5.1, loadAverage5: 4.8 },
+    mac: { memoryUsedBytes: 43 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 4.6, coreCount: 18, gpuPercent: 12, loadAverage1: 5.1},
   };
   const watched = (lastAgoS: number | null) => ({ watched: true, lastChangeAtMs: lastAgoS === null ? null : nowMs - lastAgoS * 1000, steps: lastAgoS === null ? [] : [{ atMs: Math.floor((nowMs - lastAgoS * 1000) / 10_000) * 10_000, count: 2 }] });
   const pulse = { worktrees: { "feat-rust-map-layout": watched(20), "feat-mcp-tool-cleanup": watched(40), "feat-obsidian-import": watched(null), [idOf(PUSH_BRANCH)]: watched(null) } };
@@ -711,4 +785,84 @@ export async function openPictureD(page: Page, options: Omit<OpenOptions, "sessi
   const picture = pictureD(options.nowMs ?? Date.now(), { asks: "outside", root: options.root });
   await openWorkStatus(page, picture.rows, picture.activity, { width: 1440, height: 900, ...options, sessions: picture.sessions, load: picture.load, pulse: picture.pulse });
   return picture;
+}
+
+// ---------------------------------------------------------------- four sessions
+
+/** The four sessions of `monitorFour` by pid; the contract samples' hands are the first two. */
+export const FOUR_PIDS = { csv: 301, dates: 302, colours: 303, lint: 304 } as const;
+
+export interface MonitorFour {
+  rows: Row[];
+  activity: Activity;
+  sessions: unknown[];
+  load: LoadRead;
+  pulse: unknown;
+}
+
+/**
+ * Four sessions, each in a worktree of its own, on the world of the contract samples: `csv` runs its
+ * tests with one subagent and holds port 3000, `dates` waits for approval in iTerm, `colours` runs a
+ * build, `lint` finished. `src/export/csv.ts` is not committed in the first two worktrees.
+ */
+export function monitorFour(nowMs: number, root = REPO_ROOT): MonitorFour {
+  const nowS = Math.floor(nowMs / 1000);
+  const worktree = (branch: string, pid: number, startedAgoS: number, terminal: string) =>
+    row(branch, { lastCommitAt: nowS - 900, agentProcesses: [{ pid, tool: "claudeCode", startedAt: nowS - startedAgoS, terminal }] }, root);
+  const changed = (files: [path: string, agoS: number][], more: Partial<ActivityRead> = {}): ActivityRead => ({
+    commits: [], uncommitted: files.length, latestFile: files[0]?.[0] ?? null, onBase: false,
+    files: files.map(([path, agoS]) => ({ path, changedAt: nowS - agoS })), ...more,
+  });
+  const session = (worktreeId: string, pid: number, state: string, name: string, steps: StepFixture[], running: unknown[] = []) => ({
+    worktreeId, pid, state, name, model: "claude-opus", subagents: { status: "read", running, unknown: 0 }, steps: stepsAt(nowMs, steps, { contextTokens: 64_000 }),
+  });
+  const own = (memoryBytes: number, cpuCores: number, stepCpuCores: number | null) => ({ memoryBytes, cpuCores, groups: [{ tool: "node" as const, count: 2, memoryBytes, cpuCores }], stepCpuCores });
+  const sampled = sampleAnswer<LoadRead>("load-ports", nowMs);
+  return {
+    rows: [
+      mainRow(root),
+      worktree("feat/export-csv", FOUR_PIDS.csv, 5_400, "ghostty"),
+      worktree("fix/date-format", FOUR_PIDS.dates, 3_600, "iterm"),
+      worktree("feat/chart-colors", FOUR_PIDS.colours, 1_800, "ghostty"),
+      worktree("chore/lint-rules", FOUR_PIDS.lint, 1_200, "terminal"),
+    ],
+    activity: {
+      "feat-export-csv": changed([["src/export/csv.ts", 119], ["notes/", 300]]),
+      "fix-date-format": changed([["src/export/csv.ts", 700]], { unpushed: 1 }),
+      "feat-chart-colors": changed([]),
+      "chore-lint-rules": changed([], { commits: [{ hash: "d4e5f6a", subject: "chore(lint): name the rule in each message", at: nowS - 420 }] }),
+    },
+    sessions: [
+      session("feat-export-csv", FOUR_PIDS.csv, "working", "Export as CSV", [
+        { tool: "Edit", words: ["src/export/csv.ts"], startedAgoS: 120, endedAgoS: 119 },
+        { words: ["pnpm", "vitest", "run", "src/export"], description: "Run the export tests", kind: "test", startedAgoS: 45, endedAgoS: null },
+      ], [subagentAt(nowMs, { number: 1, task: "Check the quoting rules", startedAgoS: 300, steps: [{ words: ["rg", "-n", "quote", "src/export"], startedAgoS: 20, endedAgoS: null }] })]),
+      session("fix-date-format", FOUR_PIDS.dates, "waitingApproval", "Date format", [
+        { words: ["git", "push", "-u", "origin", "fix/date-format"], startedAgoS: 240, endedAgoS: null },
+      ]),
+      session("feat-chart-colors", FOUR_PIDS.colours, "working", "Chart colours", [
+        { words: ["pnpm", "build"], kind: "build", startedAgoS: 70, endedAgoS: null },
+      ]),
+      session("chore-lint-rules", FOUR_PIDS.lint, "replied", "Lint rules", [
+        { words: ["pnpm", "lint"], kind: "lint", startedAgoS: 430, endedAgoS: 400 },
+      ]),
+    ],
+    load: {
+      ...sampled,
+      sessions: {
+        ...sampled.sessions,
+        [FOUR_PIDS.dates]: own(300 * MB, 0.02, null),
+        [FOUR_PIDS.colours]: own(1.5 * GB, 1.2, 1.1),
+        [FOUR_PIDS.lint]: own(250 * MB, 0, null),
+      },
+    },
+    pulse: { worktrees: {} },
+  };
+}
+
+/** Opens Monitor on four sessions at 1440 x 900, its trail, field, lights and stop answering the contract samples. */
+export async function openMonitorFour(page: Page, options: Omit<OpenOptions, "sessions" | "load" | "pulse"> & { nowMs?: number } = {}) {
+  const four = monitorFour(options.nowMs ?? Date.now(), options.root);
+  await openWorkStatus(page, four.rows, four.activity, { width: 1440, height: 900, ...options, sessions: four.sessions, load: four.load, pulse: four.pulse });
+  return four;
 }

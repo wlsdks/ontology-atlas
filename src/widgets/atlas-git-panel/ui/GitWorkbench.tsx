@@ -30,6 +30,7 @@ import { DetailSection } from "./commit-detail/DetailSection";
 import { ConceptFacts } from "./ConceptFacts";
 import { DiscardDock } from "./DiscardDock";
 import { useInlineConfirmFocus } from "./DocumentConfirmStep";
+import { MergedWorktreesDoor } from "./MergedWorktreesDoor";
 import { PendingDocumentPane, type ChangedDocument } from "./PendingDocumentPane";
 import { PullScopePane } from "./PullScopePane";
 import { RemoteResultLine, RemoteSetup } from "./remote-controls";
@@ -436,6 +437,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
           </>
         }
       />
+      <MergedWorktreesDoor t={t} vaultPath={vaultPath} />
       {showRemoteSetup ? (
         <div className="mt-3 flex-none">
           <RemoteSetup

@@ -168,7 +168,7 @@ describe('TabBar', () => {
   it('a toolbar strip fills the toolbar row with body-lg labels and underlines the label, not the padding', () => {
     render(<TabBar items={ITEMS} activeKey="relations" onSelect={() => {}} ariaLabel="탭" placement="toolbar" />);
     const tab = screen.getByRole('tab', { name: /관계/ });
-    expect(tab.className).toContain('min-h-[var(--page-toolbar-height)]');
+    expect(tab.className).toContain('min-h-[calc(var(--page-toolbar-height)-1px)]');
     expect(screen.getByText('개요').className).toContain('text-body-lg');
     expect(tab.className).toContain('font-[var(--font-weight-strong)]');
     expect(screen.getByRole('tab', { name: /개요/ }).className).toContain('font-[var(--font-weight-emphasis)]');

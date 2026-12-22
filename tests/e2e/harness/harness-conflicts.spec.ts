@@ -141,7 +141,7 @@ async function installConflicts(page: Page, answer: Answer): Promise<void> {
           case "work_status_fingerprint":
             return Promise.resolve(`v${state.version}`);
           case "work_status_read":
-            return Promise.resolve({ status: "ready", root, repository: "storefront", host: "github.com", baseBranch: "main", agentProcessesRead: { kind: "known" }, worktrees: rows });
+            return Promise.resolve({ status: "ready", root, repository: "storefront", host: "github.com", baseBranch: "main", agentProcessesRead: { kind: "known" }, loadRead: { kind: "known" }, worktrees: rows });
           default:
             return inner(command, args);
         }
@@ -236,8 +236,8 @@ test.describe("harness conflicts", () => {
     await expect(tab(page)).toHaveCount(0);
   });
 
-  test("Running's worktrees line counts the pairs and opens the tab", async ({ page }) => {
-    await open(page, read({ pairs: [COLLIDING] }), { path: "/en/work-status/" });
+  test("Monitor's Worktrees tab counts the pairs and opens the tab", async ({ page }) => {
+    await open(page, read({ pairs: [COLLIDING] }), { path: "/en/work-status/?view=worktrees" });
     const link = page.getByTestId("work-status-conflicts");
     await expect(link).toHaveText("1 conflict", { timeout: 30_000 });
     await shot(page, "workshop");
@@ -246,9 +246,9 @@ test.describe("harness conflicts", () => {
     await expect(title(page)).toContainText("1 pair of branches collides");
   });
 
-  test("Running's worktrees line says nothing when no pair collides", async ({ page }) => {
-    await open(page, read(), { path: "/en/work-status/" });
-    await expect(page.getByTestId("running-worktrees-toggle")).toBeVisible({ timeout: 30_000 });
+  test("Monitor's Worktrees tab says nothing when no pair collides", async ({ page }) => {
+    await open(page, read(), { path: "/en/work-status/?view=worktrees" });
+    await expect(page.getByTestId("monitor-worktrees")).toBeVisible({ timeout: 30_000 });
     await expect.poll(async () => (await reads(page)).length).toBeGreaterThan(0);
     await expect(page.getByTestId("work-status-conflicts")).toHaveCount(0);
   });

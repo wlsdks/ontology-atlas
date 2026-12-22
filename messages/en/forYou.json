@@ -78,7 +78,7 @@
       "when": "Deny it",
       "then": "{agent} does not do this."
     },
-    "workshop": "Opens Running. Answer in the terminal or app this session runs in."
+    "workshop": "Opens Monitor. Answer in the terminal or app this session runs in."
   },
   "document": {
     "includes": "Covers",
@@ -105,7 +105,7 @@
   "askInCard": "Allow or deny it on the conversation's permission card",
   "action": {
     "conversation": "Open the conversation",
-    "workshop": "Show in Running",
+    "workshop": "Show in Monitor",
     "document": "Open the document",
     "unknowns": "Go and answer",
     "keep": "Keep",
@@ -172,7 +172,7 @@
     "vault": "The documents' questions could not be read just now. <link>{place} shows why</link>."
   },
   "notReadPlace": {
-    "sessions": "“What this screen reads” in Running",
+    "sessions": "Monitor",
     "harness": "Harness",
     "vault": "Unverified"
   },

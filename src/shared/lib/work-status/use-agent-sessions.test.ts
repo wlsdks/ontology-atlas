@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SESSIONS_ASK_MS, useAgentSessions } from './use-agent-sessions';
+import { HIDDEN_KEEP_MS, SESSIONS_ASK_MS, useAgentSessions } from './use-agent-sessions';
 
 const native = vi.hoisted(() => ({ readAgentSessions: vi.fn(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
@@ -183,5 +183,44 @@ describe('useAgentSessions', () => {
 
     rerender({ enabled: false });
     expect(watch.forget).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds no step, question or task 10 s after it is hidden, and asks for all of it at once when shown', async () => {
+    const steps = { recent: [{ tool: 'Bash', line: { words: ['PLANTED'] }, startedAtMs: 1, endedAtMs: null, failed: false }], background: [], question: 'PLANTED', contextTokens: 1 };
+    const subagents = { status: 'read', unknown: 0, running: [{ type: 'implementer', number: 1, task: 'PLANTED', steps }] };
+    const row = { worktreeId: 'feat-a', pid: 41, state: 'working', name: 'feat-a-x1', steps, subagents };
+    native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [row] });
+    const { result } = renderHook(() => useAgentSessions('/repo', true, true, undefined, true));
+    await settle(0);
+    const show = (value: string) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    act(() => show('hidden'));
+    await settle(HIDDEN_KEEP_MS - 1);
+    expect(result.current.rows).toEqual([row]);
+    await settle(1);
+    expect(JSON.stringify(result.current)).not.toContain('PLANTED');
+    expect(result.current.rows).toMatchObject([{ pid: 41, name: 'feat-a-x1', subagents: { running: [{ type: 'implementer', number: 1 }] } }]);
+
+    act(() => show('visible'));
+    await settle(0);
+    expect(native.readAgentSessions).toHaveBeenLastCalledWith('/repo', null, true);
+    expect(result.current.rows).toEqual([row]);
+    const asked = native.readAgentSessions.mock.calls.length;
+    await settle(SESSIONS_ASK_MS * 2);
+    expect(native.readAgentSessions).toHaveBeenCalledTimes(asked + 2);
+  });
+
+  it('holds no step of an answer that lands long after the page hid', async () => {
+    let answer = (_: unknown) => {};
+    native.readAgentSessions.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
+    const { result } = renderHook(() => useAgentSessions('/repo', true, true, undefined, true));
+    await settle(0);
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await settle(HIDDEN_KEEP_MS + 1000);
+    await act(async () => answer({ status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'working', steps: { question: 'PLANTED' } }] }));
+    expect(result.current.rows).toEqual([{ worktreeId: 'feat-a', pid: 41, state: 'working' }]);
   });
 });

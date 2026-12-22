@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { FIRST_JUDGEMENT, nextJudgement, type ComputerJudgement } from '@/shared/lib/work-status/signals/computer-verdict';
 import { NO_PRESSURE, nextPressure, type LoadPressure } from '@/shared/lib/work-status/signals/load';
-import { EMPTY_CPU_HISTORY, withCpuGap, withCpuSample, type CpuHistory } from '@/shared/lib/work-status/signals/cpu-history';
+import { closedAt, EMPTY_LOAD_HISTORY, withLoadSample, type LoadHistory } from '@/shared/lib/work-status/signals/load-history';
 import { readLoad, setLoadRead, type LoadRead } from '@/shared/lib/work-status/tauri-work-status';
-import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 
 /** One sample in this long while the screen is visible and load is on, counted from the last answer. */
 export const LOAD_SAMPLE_MS = 5000;
@@ -18,11 +19,13 @@ export interface WorktreeLoadState {
   status: LoadStatus;
   /** The last good sample; `null` unless `status` is `read`. */
   sample: LoadRead | null;
+  /** The page was hidden ten seconds, so no port and no outside name is held until the next sample. */
+  namesGone: boolean;
   pressure: LoadPressure;
   /** What the computer panel says; a new object only when a sample arrives. */
   judgement: ComputerJudgement;
-  /** This computer's CPU over Running's clock, in page memory only; a hidden stretch is a gap. */
-  cpu: CpuHistory;
+  /** The last fifteen minutes of this repository, kept while the page is left; emptied by the switch and by another repository. */
+  history: LoadHistory;
 }
 
 /** One answered sample, as Running's memory takes it: what was read, for which pids, and when. */
@@ -32,20 +35,41 @@ export interface LoadSampleEvent {
   atMs: number;
 }
 
-const NOT_ASKED: WorktreeLoadState & { root: string | null } = { root: null, status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
-const OFF: WorktreeLoadState = { status: 'off', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
-const PENDING: WorktreeLoadState = { status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
+export const LOAD_PENDING: WorktreeLoadState = { status: 'pending', sample: null, namesGone: false, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, history: EMPTY_LOAD_HISTORY };
+const OFF: WorktreeLoadState = { ...LOAD_PENDING, status: 'off' };
+type LastSample = Omit<WorktreeLoadState, 'history'> & { root: string | null };
+const NOT_ASKED: LastSample = { root: null, status: 'pending', sample: null, namesGone: false, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
 const NO_PIDS: readonly number[] = [];
 /** A sample that did not arrive, said as Rust says one it could not read. */
-const FAILED_SAMPLE: LoadRead = { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
+const FAILED_SAMPLE: LoadRead = { status: 'failed', sessions: {}, mac: null };
+
+/** Beside the page, so the record outlives a visit elsewhere; one repository's at a time. */
+let kept: { root: string | null; history: LoadHistory } = { root: null, history: EMPTY_LOAD_HISTORY };
+const keptListeners = new Set<() => void>();
+const historyOf = (root: string | null) => (root !== null && kept.root === root ? kept.history : EMPTY_LOAD_HISTORY);
+
+function recordHistory(root: string, next: (history: LoadHistory) => LoadHistory) {
+  kept = { root, history: next(historyOf(root)) };
+  keptListeners.forEach(listener => listener());
+}
+
+function subscribeHistory(listener: () => void) {
+  keptListeners.add(listener);
+  return () => {
+    keptListeners.delete(listener);
+  };
+}
+
+/** A sample without what the hidden page may no longer hold; the figures keep their `mac` object, and so their age. */
+export const withoutNames = (sample: LoadRead): LoadRead => ({ ...sample, ports: null, outsidePrograms: null });
 
 /**
  * Memory, CPU and GPU use for each worktree, each session in `sessionPids` and this Mac, sampled
  * while the screen is visible and load is on; one sample at a time, the next five seconds after the
  * last answer. `stepStartsMs` says when each session's step now began, so Rust can count that
  * step's programs. Hidden, closed or switched off, Rust is told and drops its previous sample, so
- * the first sample after carries no CPU figure, and the CPU history takes a gap. An answer that
- * lands after that is dropped. A new set of pids rides the next ask and starts no sample of its
+ * the first sample after carries no CPU figure, and the history says it was closed. An answer that
+ * lands after that is dropped, and ten seconds later so are the ports and outside names held here. A new set of pids rides the next ask and starts no sample of its
  * own. `onSample` hears every answered sample, a failed one included.
  */
 export function useWorktreeLoad(
@@ -62,8 +86,10 @@ export function useWorktreeLoad(
   }, [sessionPids, stepStartsMs, onSample]);
 
   useEffect(() => {
-    if (!enabled) void setLoadRead(false);
-  }, [enabled]);
+    if (enabled) return;
+    void setLoadRead(false);
+    if (root) recordHistory(root, () => EMPTY_LOAD_HISTORY);
+  }, [enabled, root]);
 
   useEffect(() => {
     if (!root || !enabled) return;
@@ -74,6 +100,7 @@ export function useWorktreeLoad(
     let toldOn = false;
     let sentPids: readonly number[] = NO_PIDS;
     let timer: CancelDelay | undefined;
+    let forgetting: CancelDelay | undefined;
     const visible = () => document.visibilityState === 'visible';
 
     const sample = async () => {
@@ -95,30 +122,30 @@ export function useWorktreeLoad(
         toldOn = false;
         answer = FAILED_SAMPLE;
       }
-      if (cancelled) return;
+      if (cancelled || !visible()) return;
       if (answer === null) {
         // Rust holds load off or runs another sample: ask again after telling it "on".
         toldOn = false;
-        if (visible()) timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
+        timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
         return;
       }
       if ('kind' in answer) {
-        setState({ root, status: 'unsupported', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY });
+        setState({ root, status: 'unsupported', sample: null, namesGone: false, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT });
         return;
       }
       const read = answer;
       const atMs = Date.now();
       asked.current.onSample?.({ read, pids: sentPids, atMs });
+      recordHistory(root, history => withLoadSample(history, read, atMs));
       setState(current => {
         const same = current.root === root;
         const pressure = nextPressure(same ? current.pressure : NO_PRESSURE, read);
         const judgement = nextJudgement(same ? current.judgement : FIRST_JUDGEMENT, read, pressure.gpu.warning);
-        const cpu = withCpuSample(same ? current.cpu : EMPTY_CPU_HISTORY, read, atMs);
         return read.status === 'read'
-          ? { root, status: 'read', sample: read, pressure, judgement, cpu }
-          : { root, status: 'failed', sample: null, pressure, judgement, cpu };
+          ? { root, status: 'read', sample: read, namesGone: false, pressure, judgement }
+          : { root, status: 'failed', sample: null, namesGone: false, pressure, judgement };
       });
-      if (visible()) timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
+      timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
     };
 
     const run = async (step: () => Promise<void>) => {
@@ -131,17 +158,25 @@ export function useWorktreeLoad(
       }
     };
 
+    let hiddenAtMs: number | null = null;
+    const forgetNames = () => setState(current => (current.namesGone ? current : { ...current, sample: current.sample && withoutNames(current.sample), namesGone: true }));
     const onVisibility = () => {
       if (!visible()) {
         timer?.();
         timer = undefined;
         toldOn = false;
         void setLoadRead(false);
-        const atMs = Date.now();
-        setState(current => (current.root === root ? { ...current, cpu: withCpuGap(current.cpu, atMs) } : current));
-      } else if (timer === undefined) {
-        void run(sample);
+        recordHistory(root, history => closedAt(history, Date.now()));
+        forgetting ??= deadline(forgetNames, HIDDEN_KEEP_MS);
+        hiddenAtMs ??= Date.now();
+        return;
       }
+      forgetting?.();
+      forgetting = undefined;
+      // A hidden page's timers may not have run.
+      if (hiddenAtMs !== null && Date.now() - hiddenAtMs >= HIDDEN_KEEP_MS) forgetNames();
+      hiddenAtMs = null;
+      if (timer === undefined) void run(sample);
     };
 
     if (visible()) void run(sample);
@@ -149,12 +184,17 @@ export function useWorktreeLoad(
     return () => {
       cancelled = true;
       timer?.();
+      forgetting?.();
+      recordHistory(root, history => closedAt(history, Date.now()));
       document.removeEventListener('visibilitychange', onVisibility);
       void setLoadRead(false);
       setState(NOT_ASKED);
     };
   }, [root, enabled]);
 
-  if (!enabled) return OFF;
-  return state.root === root && root !== null ? state : PENDING;
+  const history = useSyncExternalStore(subscribeHistory, () => historyOf(root));
+  return useMemo(() => {
+    if (!enabled) return OFF;
+    return { ...(state.root === root && root !== null ? state : LOAD_PENDING), history };
+  }, [enabled, state, root, history]);
 }

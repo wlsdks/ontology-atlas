@@ -1,0 +1,90 @@
+import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
+
+import type { Monitor, MonitorSession, SessionHue } from './monitor-view';
+import { LOAD_PENDING } from './use-worktree-load';
+
+export const FIXTURE_NOW_MS = 1_766_400_000_000;
+
+const HUES: readonly SessionHue[] = [1, 2, 3, 4, 5];
+
+/** One working session by its number, started an hour ago in a worktree of its own. */
+export function sessionOf(number: number, agent: Partial<RunningAgent> = {}, session: Partial<Omit<MonitorSession, 'agent'>> = {}): MonitorSession {
+  const pid = agent.pid ?? 300 + number;
+  const branch = `feat/sample-${number}`;
+  const worktreeId = `feat-sample-${number}`;
+  const startedAtMs = FIXTURE_NOW_MS - 3_600_000;
+  const name = `Sample session ${number}`;
+  return {
+    key: `k${number}`,
+    number,
+    hue: HUES[number - 1] ?? null,
+    name,
+    endedAtMs: null,
+    ...session,
+    agent: {
+      key: `agent:${pid}`,
+      tool: 'claudeCode',
+      pid,
+      startedAtMs,
+      name,
+      branch,
+      worktreeId,
+      folder: `/sample/repo/.claude/worktrees/${worktreeId}`,
+      worktreeIds: [worktreeId],
+      group: 'working',
+      state: 'working',
+      liftedBy: null,
+      activity: 'active',
+      lastSignAtMs: FIXTURE_NOW_MS,
+      line: { kind: 'noStep', sinceMs: null },
+      ask: null,
+      allSubagents: [],
+      background: [],
+      sharesWith: [],
+      model: null,
+      recent: [],
+      contextTokens: null,
+      toolUsesPer20s: [],
+      seenKey: null,
+      ...agent,
+    },
+  };
+}
+
+/** Monitor for a test: one working session on Sessions, every switch on, no load sample yet. */
+export function monitorOf(overrides: Partial<Monitor> = {}): Monitor {
+  const session = sessionOf(1);
+  return {
+    nowMs: FIXTURE_NOW_MS,
+    visible: true,
+    reading: false,
+    root: '/sample/repo',
+    repository: 'repo',
+    baseBranch: 'main',
+    map: 'none',
+    platform: 'macos',
+    switches: { list: true, names: true, steps: true, pulse: true, load: true },
+    sessionList: 'read',
+    board: { groups: [{ key: 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } },
+    waits: [],
+    sessions: [session],
+    address: { tab: 'sessions', session: null, unit: 'cpu', span: null, at: null },
+    selected: null,
+    focusPort: null,
+    worktrees: [],
+    activity: new Map(),
+    pulse: null,
+    load: LOAD_PENDING,
+    trail: { status: 'pending', hands: new Map() },
+    go: { openTab: () => undefined, select: () => undefined, setTimeline: () => undefined },
+    actions: {
+      answers: new Map(),
+      onAnswer: () => undefined,
+      onOpenThere: () => undefined,
+      claimFocus: () => false,
+      onSeen: () => undefined,
+      hold: () => undefined,
+    },
+    ...overrides,
+  };
+}
