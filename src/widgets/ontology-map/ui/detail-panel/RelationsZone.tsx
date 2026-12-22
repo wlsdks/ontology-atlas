@@ -15,7 +15,7 @@ import { RowButton } from "@/shared/ui";
 import type { ConceptReach, ReachRow } from "../../model/concept-reach";
 import { OntologyMapEdgeHoverCard } from "../OntologyMapEdgeHoverCard";
 import { ConnectionGroup, type ReachListRow, type ReachRowHandlers } from "./ConnectionGroup";
-import { reasonsByRelation, type ConnectionGroupsView } from "./map-datasheet";
+import { holderOf, reasonsByRelation, type ConnectionGroupsView } from "./map-datasheet";
 import { RelationGroupShell } from "./RelationGroupShell";
 import type { OntologyMapDetailPanelLabels, OntologyMapDetailPanelProps } from "./detail-panel-props";
 import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
@@ -105,6 +105,8 @@ export function RelationsZone({
     return uniqueById(views.flatMap((view) => (view.allRows ?? view.rows).map((row) => ({ id: row.id, label: row.title, kind: row.kind }))));
   }, [groups, kind]);
 
+  const holder = useMemo(() => holderOf(groups), [groups]);
+
   const firstRowId = needs[0]?.id ?? neededBy[0]?.id ?? described[0]?.id ?? null;
   const activeTabStop = tabStopId ?? firstRowId;
 
@@ -116,7 +118,8 @@ export function RelationsZone({
 
   const headingOf = (row: ReachListRow): string => (needs.includes(row) ? t("needs") : t("neededBy"));
   const pointAt = (row: ReachListRow, button: HTMLButtonElement) => {
-    if (!row.reason) return;
+    // The row can leave while the pointer rests: a card for it would stand at the window's corner.
+    if (!row.reason || !button.isConnected) return;
     const panel = button.closest('[data-testid="map-detail-panel"]') ?? button;
     const rowBox = button.getBoundingClientRect();
     setPointed({
@@ -197,6 +200,7 @@ export function RelationsZone({
       {list(key, rows)}
     </RelationGroupShell>
   );
+  const pointedReason = pointed && [...needs, ...neededBy].some((row) => row.id === pointed.row.id) ? pointed.row.reason : null;
   const reachShown = needs.length > 0 || neededBy.length > 0;
   const domainUnits = kind === "domain" ? reach?.domainUnits ?? null : null;
   const containsText =
@@ -214,7 +218,21 @@ export function RelationsZone({
     .join(" · ");
   const counted = countsText !== "";
 
-  if (!reachShown && !counted && described.length === 0) {
+  const holderLine = holder && kind !== "document" ? (
+    <RowButton
+      size="sm"
+      data-testid="map-detail-panel-inside"
+      onClick={() => onSelectConnection(holder.id)}
+      onPointerEnter={() => onHoverConnection?.(holder.id)}
+      onPointerLeave={() => onHoverConnection?.(null)}
+      className="-mx-2 w-auto rounded-chip text-[color:var(--map-panel-text-secondary)] hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-primary)] active:bg-[color:var(--map-panel-row-active)]"
+    >
+      <span className="min-w-0 flex-1 truncate text-body">{t(`inside.${holder.kind}`, { name: holder.title })}</span>
+    </RowButton>
+  ) : null;
+  const related = reachShown || otherCount > 0 || described.length > 0;
+
+  if (!holderLine && !counted && !related) {
     return (
       <div className="px-[var(--map-panel-pad)] py-3">
         <span className="text-label text-[color:var(--map-panel-text-tertiary)]">{labels.noConnections}</span>
@@ -224,6 +242,14 @@ export function RelationsZone({
 
   return (
     <div ref={zoneRef} data-reach-zone="" className="flex flex-col">
+      {holderLine ? (
+        <div className={`flex flex-col px-[var(--map-panel-pad)] ${related ? "pt-2" : "py-2"}`}>
+          {holderLine}
+          {related ? null : (
+            <p data-testid="map-detail-panel-no-others" className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">{t("noOthers")}</p>
+          )}
+        </div>
+      ) : null}
       {reachShown || described.length > 0 ? (
         <div className="flex flex-col gap-2 px-[var(--map-panel-pad)] py-3">
           {reachShown ? (
@@ -244,7 +270,7 @@ export function RelationsZone({
           data-reach-counts=""
           data-reach-other-count={otherCount}
           data-reach-contains-count={containedKinds.length}
-          className={`flex px-[var(--map-panel-pad)] py-1.5 ${reachShown || described.length > 0 ? "border-t border-[color:var(--map-panel-zone-divider)]" : ""}`}
+          className={`flex px-[var(--map-panel-pad)] py-1.5 ${holderLine || reachShown || described.length > 0 ? "border-t border-[color:var(--map-panel-zone-divider)]" : ""}`}
         >
           {onOpenFullDetail ? (
             <RowButton
@@ -263,12 +289,12 @@ export function RelationsZone({
           )}
         </div>
       ) : null}
-      {pointed?.row.reason && typeof document !== "undefined"
+      {pointed && pointedReason && typeof document !== "undefined"
         ? createPortal(
             <OntologyMapEdgeHoverCard
               sentence={pointed.row.label}
               typeLabel={pointed.heading}
-              why={pointed.row.reason}
+              why={pointedReason}
               x={pointed.x}
               y={pointed.y}
             />,

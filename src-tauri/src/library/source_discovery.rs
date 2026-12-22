@@ -181,7 +181,7 @@ fn walk_roots(roots: &[DiscoveryRoot]) -> SourceDiscoveryReport {
 /// last segment, so an absolute path never reaches a screen.
 fn bound_roots(vault: &Path) -> Vec<DiscoveryRoot> {
     let mut seen = HashSet::new();
-    project_source::read_project_source_bindings(vault)
+    project_source::read_project_source_bindings(vault, crate::project_source::screen::is_gone)
         .bindings
         .into_iter()
         .filter(|binding| seen.insert(binding.root_path.clone()))

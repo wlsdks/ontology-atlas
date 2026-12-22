@@ -23,8 +23,9 @@ import type {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { Button, buttonVariants, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { Button, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
+import { StartStage } from '@/widgets/organization-claim';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import {
@@ -467,15 +468,13 @@ export function DeliverablesPage() {
               )}
             />
           ) : state === 'nothing' ? (
-            <FeatureStage
-              data-testid="deliverables-nothing"
+            <StartStage
+              testId="deliverables-nothing"
               art={() => <DeliverablesArtwork />}
               title={t('deliverables.nothingTitle')}
-              action={(
-                <Link to="/$locale/organization/" data-testid="deliverables-to-organization" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-                  {t('map.goToOrganization')}
-                </Link>
-              )}
+              rootPath={rootPath}
+              agentMissing={agent.route === 'unavailable'}
+              kind="unit"
             />
           ) : hasRows ? (
             <div className="@container/deliverables flex min-w-0 flex-col gap-4">

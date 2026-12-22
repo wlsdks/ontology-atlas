@@ -3,6 +3,7 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import {
   placeKeysOnly,
+  placeOfSearch,
   samePlace,
   type LastPlace,
   type LastPlaceCameras,
@@ -96,20 +97,32 @@ export function readLastPlace(root: string): Promise<LastPlaceRecord | null> {
   return folder.read;
 }
 
-export function lastPlaceArrivedBefore(root: string): boolean {
-  return folderOf(root).arrived;
+/** The folder whose place the map's address last carried: another folder on screen arrives by a switch. */
+let standing: string | null = null;
+
+/** Whether the map's address already carries this folder's place, so another mount decides nothing. */
+export function lastPlaceStands(root: string): boolean {
+  return standing === root;
 }
 
-/** Whether a folder other than `root` arrived in this run, so `root` arrives by a switch. */
-export function otherLastPlaceArrived(root: string): boolean {
-  for (const [other, folder] of folders) if (other !== root && folder.arrived) return true;
-  return false;
+/** The place to open `root` at: where this run last left it, else its stored record. */
+export async function placeToOpen(root: string): Promise<LastPlaceRecord | null> {
+  const stored = await readLastPlace(root);
+  const folder = folderOf(root);
+  return folder.arrived ? { v: 1, savedAt: 0, place: folder.place ?? {}, cameras: folder.cameras } : stored;
+}
+
+/** Whether the address still carries the place of the folder that stood before, not one asked for in the next. */
+export function addressIsOtherFolders(root: string, search: Readonly<Partial<Record<string, string | undefined>>>): boolean {
+  if (standing === null || standing === root) return false;
+  return samePlace(folderOf(standing).place ?? {}, placeOfSearch(search));
 }
 
 /** Marks the folder's arrival as handled; `applied` is the stored record when its place was put on the address. */
 export function arriveAtLastPlace(root: string, applied: LastPlaceRecord | null): void {
   const folder = folderOf(root);
   folder.arrived = true;
+  standing = root;
   if (!applied) return;
   folder.restored = placeKeysOnly(applied.place);
   folder.held = { ...applied.cameras };

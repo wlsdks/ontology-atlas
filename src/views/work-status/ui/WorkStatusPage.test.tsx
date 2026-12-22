@@ -1,0 +1,89 @@
+import { act, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { waitFor } from '@/tests/helpers/wait-for';
+import en from '../../../../messages/en.json';
+
+const env = vi.hoisted(() => ({
+  bindings: [] as Array<{ projectSlug: string; rootPath: string }>,
+  gone: [] as Array<{ projectSlug: string; rootPath: string }>,
+  /** The folder the page last asked to read. */
+  root: undefined as string | null | undefined,
+  stage: null as { goneProject: string | null; ungrantedRoot?: string } | null,
+}));
+const HANDLE = {} as FileSystemDirectoryHandle;
+const DOCS = [{ slug: 'shop', frontmatter: { kind: 'project' } }];
+
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  useNavigate: () => () => undefined,
+}));
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+vi.mock('@/entities/vault-session', () => ({
+  useDataSourceMode: () => 'local',
+  useLocalVaultState: () => ({ handle: HANDLE, status: 'loaded', restoreAttempted: true }),
+  useOpenFolderManifest: () => ({ docs: DOCS }),
+}));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
+  getTauriVaultRootPath: () => '/work/shop/atlas',
+}));
+vi.mock('@/shared/lib/work-status/tauri-work-status', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/work-status/tauri-work-status')>()),
+  isWorkStatusAvailable: () => true,
+}));
+vi.mock('@/shared/lib/project-source/project-source-store', () => ({
+  createVaultFileProjectSourceStore: () => {
+    const read = async () => ({ status: 'ok', bindings: env.bindings, gone: env.gone });
+    return { read, list: read };
+  },
+}));
+vi.mock('@/shared/lib/navigation/use-replace-search', () => ({ useReplaceSearch: () => () => undefined }));
+vi.mock('../model/use-work-status', () => ({
+  useWorkStatus: (root: string | null) => {
+    env.root = root;
+    // A read that ends on a stage, so no tab is drawn: the folder asked for is what counts here.
+    return { snapshot: root === null ? null : { status: 'git-missing', root }, failed: false, readAtMs: null };
+  },
+}));
+vi.mock('./WorkshopPreviewStage', () => ({
+  WorkshopPreviewStage: (props: { goneProject: string | null; ungrantedRoot?: string }) => {
+    env.stage = props;
+    return <div data-testid="stage" />;
+  },
+}));
+
+const { WorkStatusPage } = await import('./WorkStatusPage');
+const { lookAtGitAgain } = await import('@/shared/lib/open-vault/git-look');
+
+const mount = () => render(<IntlProvider locale="en" messages={en}><WorkStatusPage search={{}} /></IntlProvider>);
+
+describe('Monitor and the connected code folder', () => {
+  beforeEach(() => {
+    Object.assign(env, { bindings: [], gone: [], root: undefined, stage: null });
+  });
+
+  it('offers a folder and reads none in place of a connected one that is gone', async () => {
+    env.gone = [{ projectSlug: 'shop', rootPath: '/work/todo-shop' }];
+    mount();
+    expect(await screen.findByTestId('stage')).toBeInTheDocument();
+    expect(env.stage).toMatchObject({ goneProject: 'shop' });
+    expect(env.stage?.ungrantedRoot).toBeUndefined();
+    expect(env.root).toBeNull();
+  });
+
+  it('reads the folder connected on another screen without a restart', async () => {
+    env.gone = [{ projectSlug: 'shop', rootPath: '/work/todo-shop' }];
+    mount();
+    await screen.findByTestId('stage');
+    Object.assign(env, { bindings: [{ projectSlug: 'shop', rootPath: '/work/shop' }], gone: [] });
+    act(() => { lookAtGitAgain(); });
+    await waitFor(() => expect(env.root).toBe('/work/shop'));
+  });
+
+  it("still reads the open folder's own repository where nothing was ever connected", async () => {
+    mount();
+    await waitFor(() => expect(env.root).toBe('/work/shop/atlas'));
+  });
+});

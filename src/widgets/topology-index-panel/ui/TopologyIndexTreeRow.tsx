@@ -24,6 +24,8 @@ interface TopologyIndexTreeRowLabels {
   subtotalTitle?: string;
   agentBadge?: string;
   holdsSelection?: string;
+  /** Says that others name the concept and no document describes it. */
+  nameOnly?: string;
 }
 
 export interface TopologyIndexTreeRowProps {
@@ -163,6 +165,9 @@ export function TopologyIndexTreeRow({
             <span className="min-w-0 flex-1 truncate">
               <HighlightedText text={node.display ?? node.title} query={query} />
             </span>
+            {node.hasOwnDocument === false && labels.nameOnly ? (
+              <span data-testid="topology-index-name-only" className="shrink-0 text-label text-[color:var(--map-panel-text-tertiary)]">{labels.nameOnly}</span>
+            ) : null}
             {agentAttributed && labels.agentBadge ? (
               <span
                 data-testid="topology-index-agent-badge"

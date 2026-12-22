@@ -324,7 +324,7 @@ export function ChecksDetail({
           </div>
           {path ? (
             <div className="mt-1 flex items-center justify-between gap-2">
-              <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-quaternary)]">{path}</span>
+              <span className="min-w-0 font-mono text-label text-[color:var(--color-text-quaternary)] [overflow-wrap:anywhere]">{path}</span>
               {actions.includes('copyPath') ? <CopyButton lines={[path]} label={say('loop.copyPath')} say={say} testId="checks-copy-path" /> : null}
             </div>
           ) : null}

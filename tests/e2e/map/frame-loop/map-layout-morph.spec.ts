@@ -21,8 +21,12 @@ interface Frame {
 }
 type SamplerWindow = Window & { __frames: Frame[]; __atlasMapMorph: MorphProbe; __atlasMap: { camera: () => { x: number; y: number; scale: number } } };
 
-/** The share of the dimmer view's light a frame may fall to before the map reads as blank. */
-const INK_FLOOR = 0.9;
+/**
+ * The share of the dimmer view's light a frame may fall to before the map reads as blank. Midway only
+ * the concepts are drawn, without names or lines, so that two maps never stand at once: measured,
+ * 0.44 of it at the least.
+ */
+const INK_FLOOR = 0.35;
 
 /** After every drawn frame, records the light above the ground of all the map's canvases as composited, and the view under the overlay. */
 async function installSampler(page: Page): Promise<void> {

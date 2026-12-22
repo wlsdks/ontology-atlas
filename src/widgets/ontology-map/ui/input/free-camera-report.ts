@@ -16,9 +16,10 @@ interface Sources {
   onFreeCameraMoveRef: RefObject<FreeCameraMove | undefined>;
 }
 
-/** Where a dome the hand turned is heading: the landing a release aims at, or the pose the drag commands. */
-function headingOf(dome: DomeRuntime): { yaw: number; pitch: number } {
+/** Where a dome is heading: the landing a release aims at, the pose the drag commands, or the end of a turn the map makes itself. */
+export function headingOf(dome: DomeRuntime): { yaw: number; pitch: number } {
   if (dome.orbiting) return { yaw: dome.yawTarget, pitch: clampDomePitch(dome.pitchTarget) };
+  if (dome.poseTween) return { yaw: dome.poseTween.targetYaw, pitch: dome.poseTween.targetPitch };
   return {
     yaw: dome.yawSnap ?? projectOrbitLanding(dome.yaw, dome.yawVel),
     pitch: clampDomePitch(projectOrbitLanding(dome.pitch, dome.pitchVel)),

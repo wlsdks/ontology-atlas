@@ -1,0 +1,115 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+/** One clipboard serves the whole computer, so what a walk copies stays in its page as `window.walkCopied`. */
+const COPY_STAYS_IN_THE_PAGE = `Object.defineProperty(navigator, 'clipboard', {
+  value: { writeText: async (text: string) => { Object.assign(window, { walkCopied: text }); } },
+});
+`;
+
+/**
+ * What a hidden walk build changes in a copy of the source, and nowhere else. The product never
+ * holds any of it. Every `from` must occur exactly once, so a moved line stops the build with its
+ * name instead of leaving a window, a file panel or Finder to open over the person's work.
+ */
+export const HARNESS_EDITS = [
+  edit("src/app/main.tsx", "const page = readEmbeddedPage();\n", `${COPY_STAYS_IN_THE_PAGE}const page = readEmbeddedPage();\n`),
+  edit("src-tauri/Cargo.toml", 'objc2 = "0.6"\n', 'objc2 = "0.6"\nblock2 = "0.6"\n'),
+  edit("src-tauri/src/lib.rs", "mod webview_verify;\n", "mod webview_verify;\npub(crate) mod hidden_walk;\n"),
+  // One computer runs several walks beside the person's own app, so none may hand over to another.
+  edit(
+    "src-tauri/src/lib.rs",
+    `        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main_window(app);
+        }));
+`,
+    "",
+  ),
+  edit(
+    "src-tauri/src/lib.rs",
+    "            show_main_window(app.handle());\n            apply_verify_window_size",
+    "            hidden_walk::start(app.handle());\n            show_main_window(app.handle());\n            apply_verify_window_size",
+  ),
+  edit(
+    "src-tauri/src/webview_verify/mod.rs",
+    `    cfg!(target_os = "macos")
+        && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
+        && std::env::var_os(WEBVIEW_VERIFY_OUT_OF_SIGHT_ENV).is_some()
+`,
+    "    true\n",
+  ),
+  edit(
+    "src-tauri/src/agent_attention.rs",
+    `        notification
+            .builder()
+            .title(title)
+            .body(body)
+            .show()
+            .map_err(|error| error.to_string())
+`,
+    '        crate::hidden_walk::note(&format!("notification: {title} | {body}"));\n        Ok(())\n',
+  ),
+  edit(
+    "src-tauri/src/agent_attention.rs",
+    `    window
+        .request_user_attention(Some(kind))
+        .map_err(|error| error.to_string())
+`,
+    '    crate::hidden_walk::note("attention bounce");\n    Ok(())\n',
+  ),
+  edit("src-tauri/src/app_shell/mod.rs", 'Command::new("/usr/bin/open")', "Command::new(crate::hidden_walk::open_program())"),
+  edit("src-tauri/src/app_shell/mod.rs", 'Command::new("open")', "Command::new(crate::hidden_walk::open_program())"),
+  edit("src-tauri/src/library/reveal.rs", 'Command::new("open")', "Command::new(crate::hidden_walk::open_program())"),
+  edit("src-tauri/src/vault/vectors/commands.rs", 'Command::new("open")', "Command::new(crate::hidden_walk::open_program())"),
+  edit("src-tauri/src/app_shell/save_text_file.rs", "panel.save_file()", 'crate::hidden_walk::picked("save")'),
+  edit("src-tauri/src/harness_scopes/mod.rs", "rfd::FileDialog::new().set_title(title).pick_file()", "crate::hidden_walk::picked(title)"),
+  edit("src-tauri/src/library/note_vault.rs", "&dialog.pick_folder()?", "&crate::hidden_walk::picked(&dialog_title)?"),
+  edit("src-tauri/src/library/source_picker.rs", "rfd::FileDialog::new().set_title(title).pick_files()", "crate::hidden_walk::picked_many(title)"),
+  edit(
+    "src-tauri/src/project_source/access.rs",
+    "rfd::FileDialog::new()\n            .set_title(title)\n            .pick_folder()",
+    "crate::hidden_walk::picked(title)",
+  ),
+  edit(
+    "src-tauri/src/vault/location.rs",
+    "rfd::FileDialog::new()\n        .set_title(&dialog_title)\n        .pick_folder()",
+    "crate::hidden_walk::picked(&dialog_title)",
+  ),
+];
+
+/** The driver the edits call, copied into the build's own source. */
+const DRIVER_FROM = new URL("./hidden_walk.rs", import.meta.url);
+const DRIVER_TO = "src-tauri/src/hidden_walk.rs";
+
+/** What opens a panel or another program on the person's screen; each place needs an edit above. */
+const REACHES_THE_SCREEN = /\.(?:pick_files?|pick_folders?|save_file)\(\)|Command::new\("(?:\/usr\/bin\/)?open"\)/g;
+
+function edit(file, from, to) {
+  return { file, from, to };
+}
+
+/** One file's text with its edits made; throws with the file and the lost line when one does not fit. */
+export function editedText(file, text) {
+  let edited = text;
+  for (const { from, to } of HARNESS_EDITS.filter((entry) => entry.file === file)) {
+    const found = edited.split(from).length - 1;
+    if (found !== 1) throw new Error(`${file}: expected once, found ${found} times: ${from.trim().split("\n")[0]}`);
+    edited = edited.replace(from, () => to);
+  }
+  return edited;
+}
+
+/** The places left in one file that would still reach the person's screen. */
+export function screenReaches(text) {
+  return text.match(REACHES_THE_SCREEN) ?? [];
+}
+
+/** Makes every edit in a copy of the source at `root`. */
+export function applyHarness(root) {
+  const changed = new Map();
+  for (const file of new Set(HARNESS_EDITS.map((entry) => entry.file))) {
+    changed.set(file, editedText(file, readFileSync(path.join(root, file), "utf8")));
+  }
+  for (const [file, text] of changed) writeFileSync(path.join(root, file), text);
+  writeFileSync(path.join(root, DRIVER_TO), readFileSync(DRIVER_FROM, "utf8"));
+}

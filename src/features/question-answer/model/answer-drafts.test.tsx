@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { expect, it } from 'vitest';
 
+import { holdsKeptWords } from '@/shared/lib/navigation/kept-words';
+
 import { answerDraftKey, useAnswerDrafts } from './answer-drafts';
 
 const row = (statement: string, line: number) => ({ slug: 'capabilities/invoice', line, statement, state: 'question' as const, paths: [] });
@@ -31,4 +33,12 @@ it('a turn that ends after its screen is gone clears only its own answer', () =>
   act(() => next.result.current[1]((drafts) => ({ ...drafts, typed: 'Since' })));
   act(() => update(({ sent: _sent, ...others }) => others));
   expect(next.result.current[0]).toEqual({ typed: 'Since' });
+});
+
+it('quitting asks while a half-written answer is kept, and not once it is empty', () => {
+  const { result } = renderHook(useAnswerDrafts);
+  act(() => result.current[1](() => ({ a: 'Half an ans' })));
+  expect(holdsKeptWords()).toBe(true);
+  act(() => result.current[1](() => ({ a: ' ' })));
+  expect(holdsKeptWords()).toBe(false);
 });

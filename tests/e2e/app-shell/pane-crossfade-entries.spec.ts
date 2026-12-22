@@ -200,3 +200,33 @@ test('a press during a fade continues from the opacity on show', async ({ page }
   expect(Math.min(...leaving.after.map((frame) => frame.opacity)), 'the pane never darkens on its way back').toBeGreaterThanOrEqual(leaving.at - 0.02);
   await expect(page).toHaveURL(/\/git\//);
 });
+
+// A person who presses the wrong tile presses the right one at once: the second press wins at any
+// moment of the first one's move, while its screen fades out, loads or has just come in.
+for (const gap of [0, 90, 190, 260, 400]) {
+  test(`a second press ${gap} ms after the first is the one that counts`, async ({ page }) => {
+    await page.goto('/en/library/?guides=off');
+    const rail = page.getByTestId('app-nav-rail');
+    await expect(rail.getByTestId('app-nav-rail-item-library')).toHaveAttribute('aria-current', 'page');
+    // The codebase tiles come once the folder is read.
+    await expect(rail.getByTestId('app-nav-rail-item-agents')).toBeVisible();
+    await expect(rail.getByTestId('app-nav-rail-item-git')).toBeVisible();
+    for (const [wrong, meant] of [['agents', 'map'], ['git', 'changes'], ['workStatus', 'map']] as const) {
+      await rail.evaluate(
+        async (element, press) => {
+          const tile = (id: string) => element.querySelector<HTMLElement>(`[data-testid="app-nav-rail-item-${id}"]`)!;
+          tile(press.wrong).click();
+          if (press.gap > 0) await new Promise((resolve) => setTimeout(resolve, press.gap));
+          tile(press.meant).click();
+        },
+        { wrong, meant, gap },
+      );
+      await expect(rail.getByTestId(`app-nav-rail-item-${meant}`)).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByTestId('map-navigation-wait')).toHaveCount(0);
+      await expect(page.locator('html.route-crossfade')).toHaveCount(0);
+      // measurement window: the first press's screen must not take the pane back after the second.
+      await page.waitForTimeout(400);
+      await expect(rail.getByTestId(`app-nav-rail-item-${meant}`)).toHaveAttribute('aria-current', 'page');
+    }
+  });
+}

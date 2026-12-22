@@ -11,8 +11,9 @@ export function dialEvidenceView(model: DialModel, evidence: ReadonlyMap<string,
   if (hit && hit.evidence === evidence) return hit.view;
   const staleByDomain = new Map<string, number>();
   if (evidence) {
-    for (const c of model.capabilityById.values()) {
-      if (evidence.get(c.id) === "stale") staleByDomain.set(c.domainId, (staleByDomain.get(c.domainId) ?? 0) + 1);
+    // Every member counts, capability or element, as Neural's title counts them.
+    for (const [id, domainId] of model.domainOf) {
+      if (domainId !== null && domainId !== id && evidence.get(id) === "stale") staleByDomain.set(domainId, (staleByDomain.get(domainId) ?? 0) + 1);
     }
   }
   const view: DialEvidenceView = {

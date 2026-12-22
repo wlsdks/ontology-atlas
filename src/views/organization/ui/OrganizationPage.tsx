@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, FilePlus2, Plug } from 'lucide-react';
+import { Building2, Copy, FilePlus2, Plug } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
 import { useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
-import { LargeCopyConfirm, SourceCopyStrip } from '@/features/library';
+import { SourceCopyStrip } from '@/features/library';
 import {
   turnScreen,
   useActiveTurn,
@@ -33,8 +33,6 @@ import {
   type OverviewDocument,
   type OverviewRelation,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { revealTauriSourcesFolder } from '@/shared/lib/vault-folder/native-vault/tauri-library-sources';
-import { createTauriVaultTextFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { Link } from '@/shared/ui/routing/link';
@@ -57,9 +55,9 @@ import {
   type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
-import { holderOf } from '@/widgets/organization-claim';
+import { AddByHandLink, holderOf, StartActions, useAddSources, useStartBody, WaitingSourceRows } from '@/widgets/organization-claim';
+import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 
-import { saveNoteSource } from '@/shared/lib/organization/note-source';
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
 import { buildRepairRequest, problemsToRepair } from '../lib/repair-request';
 import {
@@ -81,11 +79,9 @@ import { afterTurnParts, readDifference, type ReadDifference } from '../model/re
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { readingStep, readsFewerThanWait } from '../model/reading-progress';
 import { sourcesReadInTurn } from '../model/sources-read';
-import { useOrganizationSources } from '../model/use-organization-sources';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
 import { whatToAsk } from '../model/what-to-ask';
 import { OrganizationChartView } from './chart/OrganizationChartView';
-import { AddSourcesDialog } from './AddSourcesDialog';
 import { OrganizationNoteVaultDialog } from './OrganizationNoteVaultDialog';
 import { OrganizationDetail } from './OrganizationDetail';
 import { useAnswerCertainty } from '../model/use-answer-certainty';
@@ -98,10 +94,12 @@ import { OrganizationRow } from './OrganizationRow';
 import { problemReasonKey } from './problem-reason';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
-import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
 
 const NO_DOCUMENTS: ReadonlyMap<string, OverviewDocument> = new Map();
 const NOTHING_DIFFERS: ReadonlySet<string> = new Set();
+/** Below this width of the page the header's second acts keep their marks only, so the view switch keeps its line. */
+const HEADER_LABEL = '@max-[72rem]/organization-page:sr-only';
+const NOTHING_WAITING: readonly string[] = [];
 
 /** The destination's mark on the open-a-folder and empty stages. */
 function OrganizationArtwork() {
@@ -159,10 +157,9 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const tLibrary = useTranslations('library');
   const locale = useLocale();
   const toast = useToast();
-  const revealFailure = useRevealFailure();
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
-  const { markSelfWrite, unmarkSelfWrite } = useLocalVaultActions();
+  const { markSelfWrite } = useLocalVaultActions();
   const folder = useVaultSessionIdentityScope();
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
   const organizationFolder = isOrganizationFolder(vault.manifest);
@@ -199,10 +196,12 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     vault.manifest,
     running,
   );
-  // One dialog adds a note or files; it closes once something went in, and returns focus to its opener.
-  const [adding, setAdding] = useState(false);
-  const closeAdding = useCallback(() => setAdding(false), [setAdding]);
-  const sources = useOrganizationSources(mode === 'local' && organizationFolder ? rootPath : null, readNow, closeAdding);
+  const { sources, openAdding, openSource, openSourcesFolder, dialogs: addDialogs } = useAddSources({
+    rootPath: mode === 'local' && organizationFolder ? rootPath : null,
+    readNow,
+    drops: true,
+  });
+  const startBody = useStartBody();
   // The vault confirm stays mounted after its first drop, so it closes with its exit.
   const [noteVaultDialog, setNoteVaultDialog] = useState(false);
   if (sources.droppedNoteVault && !noteVaultDialog) setNoteVaultDialog(true);
@@ -552,7 +551,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   const dockCoversPage = useViewportBelow(1280) && dockReady && agent.open;
   const hasDocuments = (overview?.documents.length ?? 0) > 0;
-  const sourcesWaiting = (overview?.sourcesUnread.length ?? 0) > 0;
+  const waiting = overview?.sourcesUnread ?? NOTHING_WAITING;
+  const sourcesWaiting = waiting.length > 0;
   const state = vaultLoading
     ? 'loading'
     : mode === 'no-folder'
@@ -587,12 +587,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   );
   const readNote = (
     <div data-testid="organization-read-note" className="flex max-w-[28rem] flex-col gap-1 text-label text-[color:var(--color-text-tertiary)]">
-      {agentMissing ? (
-        <Link {...AGENTS_CHAT_ADDRESS} id="organization-read-blocked" data-testid="organization-agent-setup" className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent', hoverInk: 'strong' }), 'self-start gap-1.5')}>
-          <Plug size={ICON_SIZE.sm} aria-hidden />
-          {blockedReason}
-        </Link>
-      ) : blockedReason ? (
+      {blockedReason ? (
         <p id="organization-read-blocked" role="status">{blockedReason}</p>
       ) : readsFewerThanWait(toSend.length, overview?.sourcesUnread.length ?? 0) ? (
         <p data-testid="organization-read-scope">{t('readScope', { count: toSend.length, rest: (overview?.sourcesUnread.length ?? 0) - toSend.length })}</p>
@@ -621,36 +616,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const readingLine = reading
     ? step === 'written' ? t('readingWritten', { count: reading.written }) : step === 'allRead' ? t('readingAllRead') : t('readingSources', { count: reading.sources })
     : null;
-  // The folder's own sources folder: the Wiki's Sources tab speaks of wiki pages this folder never has.
-  const openSourcesFolder = (folderRoot: string) => {
-    void revealTauriSourcesFolder(folderRoot).catch((error: unknown) => {
-      toast.show(revealFailure(error), 'error');
-    });
-  };
-  /*
-   * A note is a source like a file: written once under `sources/notes/`, never over another. The
-   * toast is the add flow's own, so the folder's change toasts do not announce it a second time.
-   */
-  const saveNote = async (date: string, text: string): Promise<boolean> => {
-    if (!rootPath) return false;
-    const tried: string[] = [];
-    try {
-      await saveNoteSource((relativePath, content) => {
-        const slug = relativePath.replace(/\.md$/u, '');
-        tried.push(slug);
-        markSelfWrite(slug);
-        return createTauriVaultTextFile(rootPath, relativePath, content);
-      }, date, text);
-      for (const slug of tried.slice(0, -1)) unmarkSelfWrite(slug);
-      toast.show(tLibrary('sources.added', { count: 1 }), 'success');
-      await readNow();
-      return true;
-    } catch (error) {
-      for (const slug of tried) unmarkSelfWrite(slug);
-      toast.show(tLibrary('sources.failedReason', { reason: error instanceof Error ? error.message : String(error) }), 'error');
-      return false;
-    }
-  };
   const addButton = (testId: string, size: 'sm' | 'lg' = 'sm') => (
     <Button
       size={size}
@@ -658,7 +623,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       data-testid={testId}
       disabled={!rootPath}
       aria-haspopup="dialog"
-      onClick={() => setAdding(true)}
+      onClick={openAdding}
       className="gap-2"
     >
       <FilePlus2 size={ICON_SIZE.sm} aria-hidden />
@@ -681,7 +646,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         data-organization-view={hasRows ? view : undefined}
         data-drop-over={sources.over || undefined}
         className={cn(
-          'flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)] outline-2 -outline-offset-4 outline-dashed outline-transparent transition-[outline-color,background-color] duration-[var(--motion-base)] ease-[var(--motion-ease)]',
+          '@container/organization-page flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)] outline-2 -outline-offset-4 outline-dashed outline-transparent transition-[outline-color,background-color] duration-[var(--motion-base)] ease-[var(--motion-ease)]',
           sources.over && 'bg-[color:var(--color-indigo-a06)] outline-[color:var(--color-indigo-accent)]',
         )}
       >
@@ -705,10 +670,18 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           actions={hasRows || state === 'sources' ? (
             <>
               {addButton('organization-add-sources')}
-              {hasRows ? <Button variant="outline" size="sm" data-testid="organization-copy-ask" disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()}>
-                {t('copyAsk')}
+              {hasRows ? <AddByHandLink rootPath={rootPath} kind="unit" size="sm" testId="organization-add-by-hand" labelClassName={HEADER_LABEL} /> : null}
+              {hasRows ? <Button variant="outline" size="sm" data-testid="organization-copy-ask" title={t('copyAsk')} disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()}>
+                <Copy size={ICON_SIZE.sm} aria-hidden />
+                <span className={HEADER_LABEL}>{t('copyAsk')}</span>
               </Button> : null}
-              {hasRows && sourcesWaiting && !reading ? readButton('organization-read-sources') : null}
+              {hasRows && sourcesWaiting && !reading ? (agentMissing ? (
+                // Who reads is missing, so the press that would read becomes the way to connect it.
+                <Link {...AGENTS_CHAT_ADDRESS} data-testid="organization-agent-setup" className={cn(buttonVariants({ size: 'sm' }))}>
+                  <Plug size={ICON_SIZE.sm} aria-hidden />
+                  {t('start.connect')}
+                </Link>
+              ) : readButton('organization-read-sources')) : null}
             </>
           ) : null}
         />
@@ -754,31 +727,35 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                 data-organization-reading={reading ? true : undefined}
                 art={() => <OrganizationArtwork />}
                 title={readingLine ? t('readingTitle') : t('emptyTitle')}
-                body={sources.over ? tLibrary('start.drop.over') : readingLine ?? (state === 'sources' ? t('sourcesWaitingBody', { count: overview?.sourcesUnread.length ?? 0 }) : t('emptyAddBody'))}
-                action={readingLine ? undefined : state === 'sources' ? (
+                body={sources.over ? tLibrary('start.drop.over') : readingLine ?? startBody(waiting.length, agentMissing)}
+                action={readingLine ? undefined : (
                   <div className="flex flex-col items-center gap-3">
-                    {agentMissing ? (
-                      <Link {...AGENTS_CHAT_ADDRESS} data-testid="organization-agent-setup" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-                        <Plug size={ICON_SIZE.md} aria-hidden />
-                        {tConnect('title')}
-                      </Link>
-                    ) : (
-                      <>
-                        {readButton('organization-read-sources', 'lg')}
-                        {readNote}
-                      </>
-                    )}
+                    <StartActions
+                      testId="organization"
+                      waiting={waiting.length}
+                      agentMissing={agentMissing}
+                      read={readButton('organization-read-sources', 'lg')}
+                      onAdd={openAdding}
+                      canAdd={rootPath !== null}
+                      byHand={<AddByHandLink rootPath={rootPath} kind="unit" size="lg" testId="organization-add-by-hand" />}
+                    />
+                    {waiting.length > 0 && !agentMissing ? readNote : null}
                   </div>
-                ) : addButton('organization-add-sources-stage', 'lg')}
+                )}
                 note={rootPath ? (
-                  <button
-                    type="button"
-                    data-testid="organization-open-sources"
-                    onClick={() => openSourcesFolder(rootPath)}
-                    className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' })}
-                  >
-                    {t('openSources')}
-                  </button>
+                  <div className={cn('flex w-full min-w-0 flex-col items-center gap-3', waiting.length > 0 && 'pt-4')}>
+                    {waiting.length > 0 ? <WaitingSourceRows sources={waiting} label={t('start.waitingList')} onOpen={openSource} className="w-80 max-w-full" /> : null}
+                    {openSourcesFolder ? (
+                      <button
+                        type="button"
+                        data-testid="organization-open-sources"
+                        onClick={openSourcesFolder}
+                        className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' })}
+                      >
+                        {t('openSources', { fileManager: fileManager() })}
+                      </button>
+                    ) : null}
+                  </div>
                 ) : undefined}
               />
             </>
@@ -844,8 +821,18 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
             <div className="@container/organization flex min-w-0 flex-col gap-6">
               <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
                 <p className={`max-w-prose ${PAGE_LEDE}`}>{t('lede')}</p>
-                {sourcesWaiting && !reading ? readNote : null}
+                {sourcesWaiting && !reading && !agentMissing ? readNote : null}
               </div>
+              {sourcesWaiting && !reading ? (
+                <section aria-labelledby="organization-waiting" data-testid="organization-waiting" className="flex min-w-0 flex-col gap-1">
+                  <h2 id="organization-waiting" className="flex items-baseline gap-2 text-body font-[var(--font-weight-strong)]">
+                    {t('start.waitingList')}
+                    <span className="font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{waiting.length}</span>
+                  </h2>
+                  {agentMissing ? <p className="text-label text-[color:var(--color-text-tertiary)]">{startBody(waiting.length, agentMissing)}</p> : null}
+                  <WaitingSourceRows sources={waiting} label={t('start.waitingList')} onOpen={openSource} className="-mx-2.5 max-w-[40rem]" />
+                </section>
+              ) : null}
               <OrganizationDrawing counts={counts} selected={selection} onSelect={select} running={running} />
               {readingLine ? (
                 <p data-testid="organization-reading" role="status" className="text-body text-[color:var(--color-text-secondary)]">
@@ -943,15 +930,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           chatWidth={chatWidth}
         />
       ) : null}
-      <AddSourcesDialog
-        open={adding}
-        onClose={closeAdding}
-        sources={sources}
-        canAdd={rootPath !== null}
-        onSaveNote={saveNote}
-        onOpenSources={rootPath ? () => openSourcesFolder(rootPath) : null}
-      />
-      <LargeCopyConfirm request={sources.confirming} onConfirm={sources.confirmCopy} onCancel={sources.cancelCopy} t={tLibrary} />
+      {addDialogs}
       {noteVaultDialog && rootPath ? (
         <OrganizationNoteVaultDialog
           handle={vault.handle ?? null}

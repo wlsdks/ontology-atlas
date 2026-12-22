@@ -254,6 +254,16 @@ describe("measureCanvasInsets", () => {
     expect(measureCanvasInsets(canvas, CANVAS)).toEqual({ left: 0, right: 0 });
   });
 
+  it("counts the panels of a screen prepared behind the one showing, and not a panel hidden beside the map", () => {
+    const list = { x: 64, y: 24, width: 324, height: 930 };
+    const canvas = fakeCanvas([list]);
+    document.body.setAttribute("aria-hidden", "true");
+    expect(measureCanvasInsets(canvas, CANVAS)).toEqual({ left: 324, right: 0 });
+    document.body.removeAttribute("aria-hidden");
+    for (const panel of document.body.children) if (panel !== canvas && !panel.contains(canvas)) panel.setAttribute("aria-hidden", "true");
+    expect(measureCanvasInsets(canvas, CANVAS)).toEqual({ left: 0, right: 0 });
+  });
+
   it("top and bottom bars do not leak into the left and right insets", () => {
     const canvas = fakeCanvas([{ x: 64, y: 0, width: 1448, height: 96 }]);
     expect(measureCanvasInsets(canvas, CANVAS)).toEqual({ left: 0, right: 0 });

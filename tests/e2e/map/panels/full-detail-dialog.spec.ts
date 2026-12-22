@@ -44,6 +44,15 @@ test.describe("full detail on the dogfood vault", () => {
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId("map-detail-panel")).toBeVisible();
     await expect.poll(() => activeTestId(page)).toBe("map-detail-panel-open-full-detail");
+
+    // Back closes the sheet alone: the concept behind it stays chosen.
+    const chosen = page.url();
+    await page.getByTestId("map-detail-panel-open-full-detail").click();
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => window.history.back());
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("map-detail-panel")).toBeVisible();
+    await expect.poll(() => page.url()).toBe(chosen);
   });
 });
 

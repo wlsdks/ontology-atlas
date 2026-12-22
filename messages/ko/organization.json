@@ -1,15 +1,14 @@
 {
   "title": "조직",
   "lede": "이 조직이 실제로 어떻게 돌아가는지, 누가 언제 말했는지와 함께 보여줘요.",
-  "emptyTitle": "아직 읽은 자료가 없어요.",
+  "emptyTitle": "아직 읽은 자료가 없어요",
   "emptyBody": "메모, 회의록, 받은 문서를 여기에 끌어다 놓거나 「파일 넣기」를 누르세요.",
-  "sourcesWaitingBody": "자료 {count}개가 기다리고 있어요. 읽으면 누가 무엇을 정하는지, 말이 어긋나는 곳, 약속과 기한이 정리돼요.",
   "readingTitle": "자료를 읽고 있어요",
   "readingWritten": "문서 {count}개를 썼어요",
   "readingSources": "자료 {count}개를 읽는 중이에요",
-  "codebaseTitle": "코드베이스 폴더예요.",
+  "codebaseTitle": "코드베이스 폴더예요",
   "codebaseBody": "조직은 따로 쓰는 폴더에 담아요.",
-  "openSources": "자료 열기",
+  "openSources": "{fileManager, select, finder {Finder에서 자료 보기} explorer {파일 탐색기에서 자료 보기} other {파일 관리자에서 자료 보기}}",
   "written": "문서",
   "said": "말",
   "seen": "본 것",
@@ -57,7 +56,7 @@
   "repair": "고치게 하기",
   "stance": "{says, select, opposed_by {반대하는 곳} other {원하는 곳}} {subject} · 말한 사람 {speaker}",
   "openQuestions": "열린 질문",
-  "readFailed": "이 폴더의 문서를 읽지 못했어요.",
+  "readFailed": "이 폴더의 문서를 읽지 못했어요",
   "readAgain": "다시 읽기",
   "reveal": "{fileManager, select, finder {Finder에서 보기} explorer {파일 탐색기에서 보기} other {파일 관리자에서 보기}}",
   "view": {
@@ -115,7 +114,7 @@
     "seatLines": "이 자리에 볼 것 {count}개",
     "findSeat": "자리, 사람, 조직 찾기",
     "noSeatFound": "찾는 자리가 없어요.",
-    "noSeatsTitle": "아직 자리가 없어요.",
+    "noSeatsTitle": "아직 자리가 없어요",
     "noSeatsBody": "먼저 자료를 읽으세요. 자리는 자료에서 나와요.",
     "noneTickedTitle": "누가 들어오나요?",
     "noneTickedBody": "자리를 고르면 각자에게 물어볼 것과 정리해 줄 수 있는 것을 보여줘요.",
@@ -171,7 +170,7 @@
       "measures": "값이 아직 없는 지표 {count}개"
     },
     "copy": "보고서 복사",
-    "nothingTitle": "아직 보고할 것이 없어요.",
+    "nothingTitle": "아직 보고할 것이 없어요",
     "nothingBody": "어긋나는 곳, 문서와 실제가 다른 곳, 기한 지난 약속이 생기면 채워져요.",
     "back": "보고서로 돌아가기",
     "measure": {
@@ -353,8 +352,7 @@
     "valuesOf": "{name}의 수치",
     "valueRow": "{date}, {amount}, {basis}",
     "chart": "{name}의 수치 차트",
-    "noGoalTitle": "지표는 목표에 딸려 있어요.",
-    "noGoalBody": "먼저 조직에서 자료를 읽으세요.",
+    "noGoalTitle": "지표는 목표에 딸려 있어요",
     "noMeasureTitle": "지표가 아직 없어요",
     "find": "자료에서 지표 찾기",
     "findMore": "자료에서 지표 더 찾기",
@@ -435,7 +433,6 @@
     "foundNothing": "자료에 {title}의 새 단계가 없어요.",
     "emptyTitle": "흐름이 아직 없어요",
     "emptyBody": "에이전트가 자료를 읽고, 업무마다 단계와 순서를 인용과 함께 적어요.",
-    "noWorkBody": "먼저 조직에서 업무를 추가하면, 그 단계를 자료에서 찾을 수 있어요.",
     "onlyWritten": "문서에만 있음",
     "stepName": "{position}, {title}, 하는 곳 {doers}",
     "stepNameNoDoer": "{position}, {title}, 하는 곳은 아직 모름",
@@ -512,7 +509,7 @@
       "sectionCount": "{kind}에는 섹션이 {expected}개 있어야 하는데 {count}개예요. ## Mine은 세지 않아요."
     },
     "problemShort": "형식이 맞지 않음",
-    "nothingTitle": "먼저 조직에서 자료를 읽으세요.",
+    "nothingTitle": "아직 쓸 내용이 없어요",
     "runWrite": "산출물 쓰기",
     "runFix": "산출물 줄 고치기",
     "listReading": "산출물을 읽는 중…",
@@ -520,7 +517,6 @@
     "fixShape": "형식 고쳐 달라고 하기",
     "fixShapeLine": "형식 고치기"
   },
-  "emptyAddBody": "메모, 회의록, 받은 문서를 여기에 끌어다 놓거나 「자료 추가」를 누르세요.",
   "readingAllRead": "다 읽었어요. 문서를 쓰는 중이에요",
   "addSources": "자료 추가",
   "noteLabel": "메모",
@@ -533,8 +529,6 @@
     "label": "지도, 문서 {count}개",
     "loading": "지도를 그리는 중",
     "emptyTitle": "아직 그릴 문서가 없어요",
-    "emptyBody": "자료를 조직 탭에서 읽히거나, 여기서 첫 문서를 만드세요",
-    "goToOrganization": "조직으로",
     "openInOrganization": "조직에서 열기",
     "onPaper": "문서",
     "differs": "어긋남",
@@ -631,6 +625,21 @@
         "wanted_by": "{from}의 지지자는 {to}",
         "opposed_by": "{from}의 반대자는 {to}",
         "pulls_against": "{from}의 상충 목표는 {to}"
+      },
+      "kinds": {
+        "unit": "팀, 부서, 외부 업체처럼 한 덩어리로 움직이는 곳이에요.",
+        "role": "누군가 맡는 자리예요. 예: 원무과장.",
+        "system": "일할 때 쓰는 프로그램이나 데이터베이스예요.",
+        "work": "되풀이해서 하는 일이에요. 예: 입원 접수.",
+        "decision": "누군가 정할 권한이 있는 것이에요. 예: 큰 금액 환불 승인.",
+        "commitment": "한쪽이 다른 쪽에 부탁하거나 약속한 일과 그 날짜예요.",
+        "goal": "조직이 이루려는 것이에요. 얼마나 왔는지는 지표로 봐요."
+      },
+      "description": {
+        "label": "설명",
+        "placeholder": "무엇인지 한두 문장으로 적어 보세요",
+        "saved": "설명을 저장했어요",
+        "failed": "설명을 저장하지 못했어요. 그 사이 파일이 바뀌었을 수 있어요."
       }
     },
     "find": {
@@ -662,6 +671,7 @@
     },
     "stage": {
       "purpose": "이 조직에서 누가 무엇을 정하고, 맡고, 약속하는지 자료에서 읽은 대로 그린 지도예요.",
+      "showList": "목록 보기",
       "listLabel": "지도 목록",
       "unitsLabel": "조직 단위",
       "showUnit": "지도에서 {title} 보기, 문서 {count}개"
@@ -678,7 +688,6 @@
     "title": "오늘",
     "purpose": "먼저 챙길 것, 주고받을 약속, 최근 7일 동안 들어온 것을 아침마다 한곳에서 봐요.",
     "nothingReadTitle": "아직 읽은 자료가 없어요",
-    "nothingReadBody": "조직 탭에서 자료를 먼저 읽으세요. 읽고 나면 오늘 챙길 것이 여기에 보여요.",
     "reading": "폴더를 읽는 중",
     "field": {
       "label": "방금 들은 것을 적으세요",
@@ -687,7 +696,7 @@
       "undone": "메모를 되돌렸어요",
       "undoRefused": "그 사이 메모가 바뀌어 그대로 두었어요",
       "failed": "메모를 남기지 못했어요: {reason}",
-      "what": "Enter를 누르면 메모로 남고, 다음에 「{read}」 버튼을 누르면 기록에 들어가요."
+      "what": "Enter를 누르면 메모로 남고, 조직 화면에서 「{read}」 버튼을 누르면 기록에 들어가요."
     },
     "risks": {
       "title": "먼저 챙길 것",
@@ -750,7 +759,8 @@
       "title": "기다리는 초안"
     },
     "unread": {
-      "title": "아직 읽지 않은 자료"
+      "title": "아직 읽지 않은 자료",
+      "headline": "아직 읽지 않은 자료가 {count}개 있어요"
     },
     "calm": {
       "sentence": "최근 7일 동안 들어온 것도, 기한이 지난 약속도 없어요",
@@ -791,5 +801,24 @@
       "fresh": "근거 {voices}개, 가장 최근 {date}",
       "stale": "근거 {voices}개, 가장 최근 {date}, {window}일보다 오래됨"
     }
+  },
+  "turned": {
+    "done": "{count, plural, =0 {조직 폴더로 바꿨어요.} other {조직 폴더로 바꿨어요. 문서 #개를 자료로 복사했어요. 원래 파일은 그대로 있어요.}}",
+    "unread": "문서 {count}개는 글로 읽지 못해서 복사하지 않았어요.",
+    "undo": "되돌리기",
+    "undone": "복사한 파일을 지우고 원래 폴더로 되돌렸어요.",
+    "undoneKept": "그 뒤에 바뀐 파일 {count}개는 남겨 두고, 나머지 복사본은 지웠어요.",
+    "undoFailed": "복사본을 지우지 못했어요. 폴더에 쓸 수 있는지 확인해 주세요."
+  },
+  "start": {
+    "body": "코딩 에이전트가 자료를 읽으면 여기에 나와요. 직접 적어도 돼요.",
+    "waitingBody": "자료 {count}개가 기다리고 있어요. 읽으면 여기에 나와요.",
+    "connect": "에이전트 연결하기",
+    "byHand": "직접 추가하기",
+    "readThere": "조직에서 읽기",
+    "openSource": "열기",
+    "showAll": "모두 보기 ({count}개)",
+    "showFewer": "접기",
+    "waitingList": "아직 읽지 않은 자료"
   }
 }

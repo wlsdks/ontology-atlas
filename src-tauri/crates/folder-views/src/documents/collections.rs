@@ -231,15 +231,15 @@ impl FolderDocuments {
             organization: counts.organization > 0,
             organization_documents: counts.drawn > 0,
         };
-        let kind = if shape.organization && !shape.map {
-            FolderKind::Fde
+        let kind = if shape.map {
+            Some(FolderKind::Code)
         } else {
-            FolderKind::Code
+            shape.organization.then_some(FolderKind::Fde)
         };
         FolderContents {
             documents,
             concepts: counts.concepts,
-            kind: (documents > 0).then_some(kind),
+            kind,
             shape,
         }
     }

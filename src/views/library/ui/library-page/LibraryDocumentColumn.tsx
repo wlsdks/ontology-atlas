@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type RefObject, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject, type Dispatch, type SetStateAction } from "react";
 import { useTranslations } from "use-intl";
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 import {
@@ -23,6 +23,7 @@ import { useSteadyFix } from "../wiki/use-steady-fix";
 import { WikiCitationPopover, type WikiCitationPopoverHandle, type ReaderCitation } from "../wiki/WikiCitationPopover";
 import { WikiPageFoot, createPaintedBody } from "../wiki/WikiPageFoot";
 import { landAtLine, type ReaderLanding } from "../../model/reader/reader-landing";
+import { useKeptReadingPlace } from "../../model/reader/reading-place";
 import { RetainedAnswerContext, RetainedAnswerFooter } from "../questions/RetainedAnswerContext";
 import type { LibrarySelection, LibraryHomeSurface } from "../../model/library-selection";
 import type { useLibraryReader } from "../../model/reader/use-library-reader";
@@ -85,6 +86,7 @@ export function LibraryDocumentColumn({
   const { indexSegment, indexFolded } = indexColumn;
   const { wikiProblems, wikiPageTitle, wikiProblemDoors, wikiProblemFix } = templateProblems;
   const pageSlug = selectedWikiDoc?.slug ?? null;
+  useKeptReadingPlace(nativeVaultRootPath, pageSlug, articleScrollRef);
   /* One object per title lookup, so the memoised problem list is not drawn again on a scroll. */
   const problemContext = useMemo(() => ({ pageTitle: wikiPageTitle }), [wikiPageTitle]);
   const steadyFix = useSteadyFix(wikiProblemFix);
@@ -101,16 +103,18 @@ export function LibraryDocumentColumn({
   const landingCleanupRef = useRef<(() => void) | null>(null);
   /* A page that arrives clears the last one's landing itself; this covers leaving the reader. */
   useEffect(() => () => landingCleanupRef.current?.(), []);
-  const onBodyPainted = useCallback((body: { titled: boolean } | null, citations: ReadonlyMap<string, number>) => {
-    painted.set(body === null ? null : citations);
+  const paintedBeforeScrollerRef = useRef(false);
+  const standWherePageLands = useCallback(() => {
     const scroller = articleScrollRef.current;
-    if (body === null || !pageSlug || !scroller) return;
+    // A body already held is painted in the commit that mounts the reader, before its scroller is known.
+    paintedBeforeScrollerRef.current = scroller === null;
+    if (!pageSlug || !scroller) return;
     const arrived = paintedSlugRef.current !== pageSlug;
     paintedSlugRef.current = pageSlug;
     const landing = landingRef.current?.slug === pageSlug ? landingRef.current : null;
     if (landing) landingRef.current = null;
     else if (!arrived) return;
-    // Called from the body's layout effect: the scroll is placed before the new page first paints.
+    // Called from a layout effect: the scroll is placed before the new page first paints.
     landingCleanupRef.current?.();
     const layer = pageBodyRef.current;
     let undo: (() => void) | null = null;
@@ -118,7 +122,14 @@ export function LibraryDocumentColumn({
     else if ("top" in landing) scroller.scrollTop = landing.top;
     else if (layer) undo = landAtLine(scroller, layer, landing, reducedMotion);
     landingCleanupRef.current = () => undo?.();
-  }, [articleScrollRef, landingRef, pageBodyRef, pageSlug, painted, reducedMotion]);
+  }, [articleScrollRef, landingRef, pageBodyRef, pageSlug, reducedMotion]);
+  const onBodyPainted = useCallback((body: { titled: boolean } | null, citations: ReadonlyMap<string, number>) => {
+    painted.set(body === null ? null : citations);
+    if (body !== null) standWherePageLands();
+  }, [painted, standWherePageLands]);
+  useLayoutEffect(() => {
+    if (paintedBeforeScrollerRef.current) standWherePageLands();
+  });
   const openSourceAt = useCallback((path: string, anchor?: string) => {
     skipReaderFocusRef.current = true;
     choose({ kind: "source", path });

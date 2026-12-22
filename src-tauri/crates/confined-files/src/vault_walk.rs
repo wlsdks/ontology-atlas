@@ -333,6 +333,37 @@ fn held_root(root: &Path) -> io::Result<Option<Arc<MemoryFolder>>> {
     }
 }
 
+/// One name in a folder of the vault.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListedName {
+    pub name: String,
+    pub is_folder: bool,
+}
+
+/// The names of the one folder at `relative` below `root`, at most `most` of them, hidden ones too; a
+/// link and a name that is not UTF-8 are left out. The caller has made sure the folder is inside.
+pub(crate) fn list_names(root: &Path, relative: &str, most: usize) -> io::Result<Vec<ListedName>> {
+    let held = held_root(root)?;
+    let folder = if held.is_some() {
+        root.join(relative)
+    } else {
+        verbatim_path(&root.join(relative)).into_owned()
+    };
+    let (mut on_folder, mut on_file) = (|_: &Path| {}, |_: WalkedFile<'_>| {});
+    let walker = Walker::new(held, &mut on_folder, &mut on_file);
+    let (children, _) = walker.children(&folder, relative, most)?;
+    Ok(children
+        .into_iter()
+        .filter(|child| child.is_dir || child.is_file)
+        .filter_map(|child| {
+            Some(ListedName {
+                name: child.name?,
+                is_folder: child.is_dir,
+            })
+        })
+        .collect())
+}
+
 /// [`walk_vault`] without the folders.
 pub fn walk_vault_files(
     root: &Path,

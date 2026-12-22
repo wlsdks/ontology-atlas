@@ -8,13 +8,13 @@ import { BuildFromCodeConfirmDialog } from './BuildFromCodeConfirmDialog';
 
 import type { useBuildFromCode } from '../model/use-build-from-code';
 
-function confirmFor(atlasHoldsCode: boolean): ReturnType<typeof useBuildFromCode> {
+function confirmFor(atlasTaken: boolean): ReturnType<typeof useBuildFromCode> {
   return {
     stage: 'confirm',
     location: { projectRoot: '/Users/dana/shop', vaultRoot: '/Users/dana/shop/atlas', displayPath: '/Users/dana/shop/atlas' },
     reusesExisting: false,
     pickedMapFolder: false,
-    atlasHoldsCode,
+    atlasTaken,
     errorText: null,
     chooseProject: vi.fn(async () => undefined),
     offerProject: vi.fn(async () => undefined),
@@ -23,10 +23,10 @@ function confirmFor(atlasHoldsCode: boolean): ReturnType<typeof useBuildFromCode
   };
 }
 
-function renderConfirm(atlasHoldsCode: boolean, onOpenAsIs?: () => void) {
+function renderConfirm(atlasTaken: boolean, onOpenAsIs?: () => void) {
   return render(
     <IntlProvider locale="ko" messages={koMessages}>
-      <BuildFromCodeConfirmDialog build={confirmFor(atlasHoldsCode)} onOpenAsIs={onOpenAsIs} />
+      <BuildFromCodeConfirmDialog build={confirmFor(atlasTaken)} onOpenAsIs={onOpenAsIs} />
     </IntlProvider>,
   );
 }
@@ -38,9 +38,10 @@ describe('the confirm for a map beside the code', () => {
     expect(screen.getByTestId('build-from-code-go')).toBeInTheDocument();
   });
 
-  it('offers no create when the atlas folder already holds code', () => {
+  it('neither asks nor offers to create when the atlas folder already holds other files', () => {
     renderConfirm(true, vi.fn());
-    expect(screen.getByTestId('build-from-code-atlas-holds-code')).toBeInTheDocument();
+    expect(screen.getByTestId('build-from-code-atlas-taken')).toBeInTheDocument();
+    expect(screen.queryByText(koMessages.firstRunStarter.buildFromCodeWillCreate)).not.toBeInTheDocument();
     expect(screen.queryByTestId('build-from-code-go'), 'create would open a source folder as an empty map').not.toBeInTheDocument();
   });
 });

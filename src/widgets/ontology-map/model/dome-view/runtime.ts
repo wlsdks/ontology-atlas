@@ -81,6 +81,7 @@ export function settleDomeRuntimeOffscreen(runtime: DomeRuntime): void {
   runtime.nudgeReturn = null;
   runtime.restFit = null;
   runtime.restingTarget = null;
+  runtime.restingCanvas = null;
   runtime.flight = null;
   runtime.lag.project = 0;
   runtime.lag.domain = 0;
@@ -185,6 +186,8 @@ export interface DomeRuntime {
    * where the cloud stood, so a turn that carries the focused concept off never moves the camera.
    */
   restingTarget: CameraPose | null;
+  /** The canvas size that target was held on: on another, the camera is checked for a concept in view. */
+  restingCanvas: { width: number; height: number } | null;
   /** Invalidates the edge candidate cache, since entries update in place. */
   frameEpoch: number;
   yaw: number;
@@ -254,6 +257,7 @@ export function createDomeRuntime(model: DomeModel): DomeRuntime {
     fitScale: null,
     restFit: null,
     restingTarget: null,
+    restingCanvas: null,
     frameEpoch: 0,
     yaw: DOME_YAW_DEFAULT,
     pitch: DOME_PITCH_DEFAULT,

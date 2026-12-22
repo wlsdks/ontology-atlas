@@ -4,7 +4,6 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 export interface SummaryFreshnessRowProps {
   prefixLabel: string;
   lagLabel: string;
-  actionLabel: string;
   className?: string;
 }
 
@@ -16,7 +15,6 @@ export interface SummaryFreshnessRowProps {
 export function SummaryFreshnessRow({
   prefixLabel,
   lagLabel,
-  actionLabel,
   className,
 }: SummaryFreshnessRowProps) {
   return (
@@ -34,8 +32,6 @@ export function SummaryFreshnessRow({
         {prefixLabel}
         <span aria-hidden="true"> · </span>
         <span className="tabular-nums">{lagLabel}</span>
-        <span aria-hidden="true"> · </span>
-        {actionLabel}
       </span>
     </p>
   );

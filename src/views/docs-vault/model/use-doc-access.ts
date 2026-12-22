@@ -22,12 +22,15 @@ export function useDocAccess({
 }) {
   const localVault = useLocalVaultState('example', 'fileHandles', 'imageHandles');
   const [editing, setEditing] = useState(false);
+  /** A document made by hand a moment ago: it opens in the editor, since the person came to write it. */
+  const [writeOnOpen, setWriteOnOpen] = useState<string | null>(null);
   // Opening another document, or losing write access, ends the edit; adjusted during render, so the
   // editor never paints over the next document.
   const [editScope, setEditScope] = useState({ selectedSlug, isLocalSourceLoaded });
   if (editScope.selectedSlug !== selectedSlug || editScope.isLocalSourceLoaded !== isLocalSourceLoaded) {
     setEditScope({ selectedSlug, isLocalSourceLoaded });
-    setEditing(false);
+    setEditing(isLocalSourceLoaded && writeOnOpen !== null && writeOnOpen === selectedSlug);
+    if (writeOnOpen === selectedSlug) setWriteOnOpen(null);
   }
   const getDocContent = useMemo<
     ((slug: string) => Promise<string>) | undefined
@@ -61,5 +64,5 @@ export function useDocAccess({
       return readStrictUtf8Text(await fh.getFile(), `${slug}.md`);
     };
   }, [canEditCurrent, localVault.fileHandles]);
-  return { getDocContent, resolveImage, canEditCurrent, example: localVault.example, editResolver, editing, setEditing };
+  return { getDocContent, resolveImage, canEditCurrent, example: localVault.example, editResolver, editing, setEditing, setWriteOnOpen };
 }

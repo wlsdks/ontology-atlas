@@ -19,8 +19,10 @@ export { OntologyMapEdgeHoverCard } from './ui/OntologyMapEdgeHoverCard';
 export type { HoverAvoidRect } from './ui/input/topology-pointer-types';
 export { OntologyMapClusterHoverCard } from './ui/OntologyMapClusterHoverCard';
 export { OntologyMapContextMenu } from './ui/OntologyMapContextMenu';
+export type { DetailActionItem } from './ui/detail-panel/DetailActionMenu';
+export type { ConceptEditMode } from './ui/detail-panel/detail-panel-props';
 export { requestOntologyMapFrame } from './ui/frame-loop/use-topology-frame-loop';
-export { buildConnectionGroups, buildEvidenceDocumentRows, formatNodeHandoffText } from './ui/detail-panel/map-datasheet';
+export { buildConnectionGroups, buildEvidenceDocumentRows, formatNodeHandoffText, holderOf } from './ui/detail-panel/map-datasheet';
 /** Forces the camera fit to re-read `--map-safe-inset-left`, which the INDEX panel toggles through `data-topology-index`. */
 export { refreshIndexDependentTokens } from './tokens/read-map-tokens';
 export { ambientSleepFactor, isAmbientAsleep } from './model/ambient/ambient-sleep';

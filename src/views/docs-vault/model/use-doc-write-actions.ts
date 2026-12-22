@@ -146,7 +146,7 @@ export function useDocWriteActions({
   const { writeAddress, generalDocsAddress } = address;
   const { manifest, docsBySlug, selectedSlug, selectedDoc } = vault;
   const { recentKey, rememberRecent, replaceInLists, stored } = src;
-  const { canEditCurrent } = access;
+  const { canEditCurrent, setWriteOnOpen } = access;
   const localVault = useLocalVault('fileHandles');
   const revisionState = useOpenVaultRevisionState(useOntologyInsight().insight);
   const searchRevision = revisionState.status === 'acknowledged' ? revisionState.revision : null;
@@ -307,9 +307,10 @@ export function useDocWriteActions({
     async (node: NewNodeRequest) => {
       const { slug } = await localVault.createNodeDoc(node);
       rememberRecent(slug);
+      setWriteOnOpen(slug);
       writeAddress({ slug });
     },
-    [localVault, writeAddress, rememberRecent],
+    [localVault, writeAddress, rememberRecent, setWriteOnOpen],
   );
   const handleCreateNewDocWithKind = useCallback(
     async (kind: NewDocKind, title: string): Promise<string | undefined> => {

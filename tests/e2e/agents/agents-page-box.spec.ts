@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { SMALLEST_WINDOW, setTextSize } from "../page-fit";
 
 /**
  * Agents' work tabs wear the title bar's own box: the lede and the chat panel start at the bar's
@@ -92,4 +93,30 @@ for (const width of [1512, 1920]) {
       expect(read, id).toEqual({ cut: false, below: true });
     }
   });
+}
+
+/* Found at 1040 wide: beside two presses the detail's name was cut to its first letter. */
+for (const locale of ["en", "ko"]) {
+  for (const size of ["default", "larger"] as const) {
+    test(`an agent's name and state read whole beside its presses in the smallest window (${locale}, ${size} text)`, async ({ page }) => {
+      await page.setViewportSize(SMALLEST_WINDOW);
+      await setTextSize(page, size);
+      const runtimes = [{
+        id: "claude-acp", label: "Claude Agent", description: "Short words.", verified: true, isolated: true, icon: null, brandInk: null,
+        website: "https://example.com", license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, state: "ready",
+      }];
+      await installDesktopRailRuntime(page, {}, { fast: runtimes, probed: runtimes });
+      await mountDesktopVault(page, locale);
+      await page.getByTestId("app-nav-rail-item-agents").click();
+      for (const [tab, name] of [["agents-tab-agents", "#agents-chat-detail-name"], ["agents-tab-mcp", "#agents-mcp-detail-name"]] as const) {
+        await page.getByTestId(tab).click();
+        const heading = page.locator(name);
+        await expect(heading).toBeVisible({ timeout: 60_000 });
+        const cut = await heading.evaluate((element) =>
+          [element, element.nextElementSibling!.lastElementChild!].filter((line) => line.scrollWidth > line.clientWidth + 1 && getComputedStyle(line).overflowX !== "visible").map((line) => line.textContent));
+        expect(cut, `${tab} cuts its words`).toEqual([]);
+        await expect(heading).toBeInViewport({ ratio: 1 });
+      }
+    });
+  }
 }

@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from 'lucide-react';
@@ -13,6 +14,7 @@ import { toast as sonnerToast, Toaster, useSonner } from 'sonner';
 
 import { OVERLAY_CLOSE_BOX, OVERLAY_CLOSE_ICON_SIZE } from '../controls/close-button';
 import { ICON_SIZE } from '../tokens/icon-size';
+import { forgetToastMove, moveToastClear } from './toast-clearance';
 import {
   publishToastLane,
   TOAST_BOTTOM_WALL_VAR,
@@ -64,8 +66,8 @@ export type ToastAnchor = 'bottom-center' | 'bottom-right';
 
 const DEFAULT_ANCHOR: ToastAnchor = 'bottom-center';
 
-/** A toast that offers an action stays long enough to read it and reach the button. */
-const ACTION_TOAST_STAY_MS = 10_000;
+/** A toast that offers an action, or says what failed and why, stays long enough to read it and act. */
+const LONG_TOAST_STAY_MS = 10_000;
 
 const ToastAnchorContext = createContext<((anchor: ToastAnchor | null) => void) | null>(null);
 
@@ -83,8 +85,8 @@ export function useToastAnchor(anchor: ToastAnchor | null): void {
 }
 
 /**
- * Republishes the lane on the next frame while a toast stands, because a wall can move under it
- * (dock opening, INDEX folding, resize). Nothing is observed with no toast shown.
+ * Republishes the lane on the next frame while a toast stands, and keeps the toast off the controls
+ * there, because a wall or a card can move under it (dock opening, INDEX folding, resize). Nothing is observed with no toast shown.
  */
 function useToastLane(active: boolean): void {
   useEffect(() => {
@@ -98,6 +100,7 @@ function useToastLane(active: boolean): void {
         observed.add(element);
         resize.observe(element);
       }
+      moveToastClear();
     };
     function schedule() {
       frames.request();
@@ -143,9 +146,11 @@ export function ToastProvider({
    * English default still leaves no unnamed region.
    */
   notificationsLabel = 'Notifications',
+  closeLabel = 'Close notification',
 }: {
   children: ReactNode;
   notificationsLabel?: string;
+  closeLabel?: string;
 }) {
   const [anchor, setAnchor] = useState<ToastAnchor>(DEFAULT_ANCHOR);
   const claim = useCallback((next: ToastAnchor | null) => {
@@ -199,6 +204,7 @@ export function ToastProvider({
         }}
         toastOptions={{
           unstyled: true,
+          closeButtonAriaLabel: closeLabel,
           classNames: {
             toast:
               'app-toast group inset-x-0 mx-auto flex w-fit max-w-full items-center data-[x-position=right]:mr-0 gap-2.5 rounded-[var(--radius-card)] border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] py-2.5 pl-3 pr-11 text-body leading-body text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-1)] [@media(pointer:coarse)]:pr-14',
@@ -223,6 +229,19 @@ export function ToastProvider({
   );
 }
 
+/**
+ * An offer in a notice (Undo, Open document) belongs to the folder it was made in, so it leaves when
+ * another one opens. What the next folder's own arrival says is newer than `scope` and stays.
+ */
+export function useOffersLeaveWith(scope: string | null): void {
+  const { toasts } = useSonner();
+  const stood = useRef<{ scope: string | null; offers: (string | number)[] }>({ scope, offers: [] });
+  useEffect(() => {
+    if (stood.current.scope !== scope) for (const id of stood.current.offers) sonnerToast.dismiss(id);
+    stood.current = { scope, offers: toasts.filter((shown) => shown.action).map((shown) => shown.id) };
+  }, [scope, toasts]);
+}
+
 /** sonner keeps its own store, so a call outside the provider still works. */
 export function useToast(): ToastApi {
   return {
@@ -239,11 +258,11 @@ export function useToast(): ToastApi {
         : `${tone}:${message}`;
       // Measured before the box mounts, so it arrives where it will stay.
       publishToastLane();
+      forgetToastMove();
       const options = {
         id,
-        ...(action
-          ? { action: { label: action.label, onClick: action.onClick }, duration: ACTION_TOAST_STAY_MS }
-          : {}),
+        ...(action ? { action: { label: action.label, onClick: action.onClick } } : {}),
+        ...(action || tone === 'error' ? { duration: LONG_TOAST_STAY_MS } : {}),
         ...(metadata?.description ? { description: metadata.description } : {}),
       };
       switch (tone) {

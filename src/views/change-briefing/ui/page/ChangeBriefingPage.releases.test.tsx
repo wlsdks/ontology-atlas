@@ -37,7 +37,7 @@ describe('Changes page by release', () => {
 
   it('a repository picked alone draws no concept strip and reads only its own tags', async () => {
     const { releases } = await openByRelease(SMALL_HISTORY);
-    press(await screen.findByRole('button', { name: 'Change repository' }));
+    press(await screen.findByRole('button', { name: /Change repository$/ }));
     // The folder's own list stays until the repository's replaces it, so a row pressed before then is lost.
     await waitFor(() => {
       const byRelease = within(screen.getByTestId('change-grouping')).getByRole('radio', { name: 'By release' });

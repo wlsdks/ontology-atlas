@@ -61,20 +61,23 @@ export function ChatAgentDetail({
       className="grid w-full min-w-0 content-start gap-6 px-6 py-8 xl:px-10 xl:py-10"
     >
       <header className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-4">
-        <span className={cn('flex shrink-0', LARGE_MARK)}>
-          <VendorMark src={mark.icon} ink={mark.ink} />
-        </span>
-        <div className="grid min-w-0 flex-1 gap-1.5">
-          <h2
-            id="agents-chat-detail-name"
-            className="truncate text-display leading-display font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]"
-          >
-            {entry.label}
-          </h2>
-          <p className="flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
-            <PathMark state={lane.state} />
-            <span className="truncate">{t(`board.chat.${lane.reason}`)}</span>
-          </p>
+        {/* The name takes the width it needs, so the presses drop under it before it is cut. */}
+        <div className="flex min-w-0 grow items-center gap-x-5">
+          <span className={cn('flex shrink-0', LARGE_MARK)}>
+            <VendorMark src={mark.icon} ink={mark.ink} />
+          </span>
+          <div className="grid min-w-0 flex-1 gap-1.5">
+            <h2
+              id="agents-chat-detail-name"
+              className="break-keep [overflow-wrap:anywhere] text-display leading-display font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]"
+            >
+              {entry.label}
+            </h2>
+            <p className="flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
+              <PathMark state={lane.state} />
+              <span className="min-w-0 break-keep">{t(`board.chat.${lane.reason}`)}</span>
+            </p>
+          </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {runtime.website && lane.action !== 'installGuide' && lane.action !== 'signInGuide' ? (
@@ -128,7 +131,7 @@ export function ChatAgentDetail({
             </h3>
             <p className="flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-primary)]">
               <PathMark state={mcpLane.state} />
-              <McpLaneLabel lane={mcpLane} />
+              <McpLaneLabel lane={mcpLane} agentName={entry.label} />
             </p>
             <p className="break-keep text-body leading-prose text-[color:var(--color-text-tertiary)]">{t('chat.mcpBody')}</p>
             <div className="pt-1">
@@ -160,7 +163,7 @@ export function ChatAgentDetail({
  */
 function NextStepCard({ entry, terminalCommand, press }: { entry: ChatAgentEntry; terminalCommand: string | null; press: ReactNode }) {
   const t = useTranslations('agents.chat');
-  const steps = chatStepsOf(entry.lane);
+  const steps = entry.chats ? chatStepsOf(entry.lane) : null;
   const next = nextStepOf(entry.lane, terminalCommand !== null);
   return (
     <section

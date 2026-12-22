@@ -1,10 +1,13 @@
-import { FileText, Inbox } from 'lucide-react';
+import { FileText } from 'lucide-react';
+import { useState } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { controlClass } from '@/shared/ui';
+import { buttonVariants, controlClass } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+
+import { SourceQuoteDialog, WaitingSourceRows } from '@/widgets/organization-claim';
 
 import { newGroups, nextDays, partiesOf, splitQuestions } from '../model/today-layout';
 import { PromiseMark } from './PromisesSection';
@@ -166,56 +169,59 @@ export function AskSection({ today, words, questionsShown = true }: {
   );
 }
 
-/** Drafts waiting and sources not yet read: short rows that open Deliverables and Organization. */
-export function WaitingSections({ today, words }: { today: OrganizationToday; words: TodayWords }) {
+/** Drafts waiting: short rows that open Deliverables. */
+export function DraftsSection({ today, words }: { today: OrganizationToday; words: TodayWords }) {
+  if (today.draftsWaiting.length === 0) return null;
   return (
-    <>
-      {today.draftsWaiting.length > 0 ? (
-        <section aria-labelledby="today-drafts" data-testid="today-drafts" className="flex min-w-0 flex-col">
-          <SectionHeading id="today-drafts" title={words.t('today.drafts.title')} count={today.draftsWaiting.length} />
-          <RowList label={words.t('today.drafts.title')}>
-            {today.draftsWaiting.map((draft) => (
-              <RowItem key={draft.path}>
-                <Link to="/$locale/deliverables/" data-row data-testid="today-draft-row" className={cn(ROW, 'h-10 grid-cols-[0.75rem_minmax(0,1fr)_minmax(0,4rem)]')}>
-                  <FileText size={ICON_SIZE.sm} aria-hidden className="text-[color:var(--color-text-tertiary)]" />
-                  <span className={cn(TWO_LINES, 'text-body leading-body text-[color:var(--color-text-primary)]')}>{draft.title ?? draft.path.split('/').pop()}</span>
-                  <span className="text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{draft.written ? words.day(draft.written) : ''}</span>
-                </Link>
-              </RowItem>
-            ))}
-          </RowList>
-        </section>
-      ) : null}
-      {today.sourcesUnread.length > 0 ? (
-        <section aria-labelledby="today-unread" data-testid="today-unread" className="flex min-w-0 flex-col">
-          <SectionHeading id="today-unread" title={words.t('today.unread.title')} count={today.sourcesUnread.length} />
-          <RowList label={words.t('today.unread.title')}>
-            {today.sourcesUnread.map((source) => (
-              <RowItem key={source}>
-                <Link to="/$locale/organization/" data-row data-testid="today-unread-row" title={source} className={cn(ROW, 'h-10 grid-cols-[0.75rem_minmax(0,1fr)]')}>
-                  <Inbox size={ICON_SIZE.sm} aria-hidden className="text-[color:var(--color-text-tertiary)]" />
-                  <span className={cn(TWO_LINES, 'font-mono text-label leading-label text-[color:var(--color-text-secondary)]')}>{source.split('/').pop()}</span>
-                </Link>
-              </RowItem>
-            ))}
-          </RowList>
-        </section>
-      ) : null}
-    </>
+    <section aria-labelledby="today-drafts" data-testid="today-drafts" className="flex min-w-0 flex-col">
+      <SectionHeading id="today-drafts" title={words.t('today.drafts.title')} count={today.draftsWaiting.length} />
+      <RowList label={words.t('today.drafts.title')}>
+        {today.draftsWaiting.map((draft) => (
+          <RowItem key={draft.path}>
+            <Link to="/$locale/deliverables/" data-row data-testid="today-draft-row" className={cn(ROW, 'h-10 grid-cols-[0.75rem_minmax(0,1fr)_minmax(0,4rem)]')}>
+              <FileText size={ICON_SIZE.sm} aria-hidden className="text-[color:var(--color-text-tertiary)]" />
+              <span className={cn(TWO_LINES, 'text-body leading-body text-[color:var(--color-text-primary)]')}>{draft.title ?? draft.path.split('/').pop()}</span>
+              <span className="text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{draft.written ? words.day(draft.written) : ''}</span>
+            </Link>
+          </RowItem>
+        ))}
+      </RowList>
+    </section>
+  );
+}
+
+const HEADLINE = 'break-words text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]';
+
+/**
+ * Sources nobody has read come before anything else the day says: how many wait, each opened here to
+ * be read, and the way to where an agent reads them.
+ */
+export function UnreadHeadline({ sources, rootPath, words }: { sources: readonly string[]; rootPath: string | null; words: TodayWords }) {
+  const [reading, setReading] = useState<{ path: string; open: boolean } | null>(null);
+  return (
+    <section aria-labelledby="today-unread" data-testid="today-unread" className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <h2 id="today-unread" className={HEADLINE}>{words.t('today.unread.headline', { count: sources.length })}</h2>
+        <Link to="/$locale/organization/" data-testid="today-read-in-organization" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
+          {words.t('start.readThere')}
+        </Link>
+      </div>
+      <WaitingSourceRows sources={sources} label={words.t('today.unread.title')} onOpen={(path) => setReading({ path, open: true })} className="-mx-2.5 max-w-[40rem]" />
+      {reading ? <SourceQuoteDialog open={reading.open} onClose={() => setReading({ ...reading, open: false })} rootPath={rootPath} source={reading.path} quote="" /> : null}
+    </section>
   );
 }
 
 /**
  * A day with nothing new and nothing past due: one sentence, then today and the five days after it,
- * each promise due then named under its day.
+ * each promise due then named under its day. Sources waiting to be read take the sentence's place:
+ * a day is not calm while they do.
  */
 export function CalmDay({ today, words }: { today: OrganizationToday; words: TodayWords }) {
   const days = nextDays(today.today, today.calm?.nextDays ?? [], 5);
   return (
     <section aria-labelledby="today-calm" data-testid="today-calm" className="flex min-w-0 flex-col gap-6">
-      <h2 id="today-calm" className="break-words text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">
-        {words.t('today.calm.sentence')}
-      </h2>
+      {today.sourcesUnread.length === 0 ? <h2 id="today-calm" className={HEADLINE}>{words.t('today.calm.sentence')}</h2> : <h2 id="today-calm" className="sr-only">{words.t('today.calm.nextDays')}</h2>}
       <ol aria-label={words.t('today.calm.nextDays')} data-testid="today-next-days" className="grid min-w-0 grid-cols-6">
         {days.map((entry, index) => (
           <li key={entry.day} data-testid="today-next-day" data-day={entry.day} className="flex min-w-0 flex-col gap-2 [&>*:not(:nth-child(2))]:pr-3">

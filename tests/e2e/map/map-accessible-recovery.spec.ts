@@ -93,7 +93,9 @@ test('keyboard focus stays visible across the canvas and related concept replace
     const canvas = page.getByTestId('ontology-map-canvas');
     await expect(canvas).toBeFocused();
     await expect(canvas).toHaveAttribute('data-keyboard-focus', 'true');
-    expect(await canvas.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid');
+    // The chosen concept's own ring shows where the keyboard is; the frame round the map is for none chosen.
+    const frame = () => canvas.evaluate(el => getComputedStyle(el).outlineStyle);
+    expect(await frame()).toBe('none');
     const selected = () => page.evaluate(() => (window as unknown as { __atlasMap: { selection(): { nodeId: string | null } } }).__atlasMap.selection().nodeId);
     const original = await selected();
     expect(original).toBeTruthy();
@@ -108,6 +110,9 @@ test('keyboard focus stays visible across the canvas and related concept replace
     await page.keyboard.press('Escape');
     await expect(canvas).toBeFocused();
     await expect(canvas).toHaveAttribute('data-keyboard-focus', 'true');
+    await page.keyboard.press('Escape');
+    await expect.poll(selected).toBeNull();
+    expect(await frame()).toBe('solid');
     const rect = (await canvas.boundingBox())!;
     await page.mouse.click(rect.x + 20, rect.y + rect.height - 20);
     await expect(canvas).not.toHaveAttribute('data-keyboard-focus');

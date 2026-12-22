@@ -25,9 +25,7 @@ const committed = (daysAgo: number) => {
 const note = (title: string) => `---\nkind: capability\ntitle: ${title}\n---\n`;
 
 function Recent() {
-  const commit = useRecentNotes('commit');
-  const file = useRecentNotes('file');
-  return <p data-testid="recent">{`commit:${commit.join('+')} file:${file.join('+')}`}</p>;
+  return <p data-testid="recent">{useRecentNotes()?.join('+') ?? 'reading'}</p>;
 }
 
 let folder: HeldVaultThroughRust;
@@ -38,8 +36,8 @@ const recent = () => screen.getByTestId('recent').textContent;
 beforeEach(async () => {
   vi.spyOn(Date, 'now').mockReturnValue(NOW);
   resetGitAnswers();
-  folder = await heldVaultThroughRust({ 'a.md': note('A'), 'b.md': note('B'), 'c.md': note('C') });
-  history = { documents: { 'a.md': committed(3), 'b.md': committed(30), 'c.md': committed(1) } };
+  folder = await heldVaultThroughRust({ 'a.md': note('A'), 'b.md': note('B'), 'c.md': note('C'), 'plain.md': '# No kind\n' });
+  history = { documents: { 'a.md': committed(3), 'b.md': committed(30), 'c.md': committed(1), 'plain.md': committed(2) } };
   api.invoke.mockReset();
   api.invoke.mockImplementation(bridgeWithHistory(folder, () => history));
 });
@@ -48,13 +46,13 @@ afterEach(() => {
   resetGitAnswers();
 });
 
-it('names the notes committed within the week, the newest first, and those whose file was written in it', async () => {
+it('names the notes committed within the week, the newest first, with a kind or not, whenever its file was written', async () => {
   const { rerender } = render(page());
-  await waitFor(() => expect(recent()).toBe('commit:c+a file:c+b+a'));
+  await waitFor(() => expect(recent()).toBe('c+plain+a'));
 
   // A note saved since its commit is dated by its file, which was just written.
   history = { ...history, uncommitted: ['b.md'] };
   await act(() => folder.save({ 'b.md': note('B again') }));
   rerender(page());
-  await waitFor(() => expect(recent()).toBe('commit:b+c+a file:b+c+a'));
+  await waitFor(() => expect(recent()).toBe('b+c+plain+a'));
 });

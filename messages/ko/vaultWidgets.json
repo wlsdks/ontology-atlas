@@ -140,7 +140,11 @@
     "closeUnsavedTooltip": "변경 사항을 버리고 닫기 (Esc)",
     "closeTooltip": "닫기 (Esc)",
     "saveFailed": "저장 실패",
-    "saveConflict": "디스크에서 먼저 변경되어 저장하지 못했어요. 편집 내용은 유지돼요. 내용을 복사한 뒤 새로고침해 최신 파일에 다시 반영하세요.",
+    "saveConflict": "이 파일이 밖에서 먼저 바뀌었어요. 쓰던 글은 그대로 있고, 아직 저장하지 않았어요.",
+    "conflictTakeFile": "파일의 새 글 보기",
+    "conflictKeepMine": "쓰던 글로 저장",
+    "conflictFileShown": "지금 보이는 글은 파일의 새 글이에요.",
+    "conflictBackToMine": "쓰던 글로 돌아가기",
     "saveIdentityUid": "이 줄(uid)은 문서 이름이 바뀌어도 같은 문서임을 알아보게 하는 고유 번호라서 지우거나 바꿀 수 없어요. uid 줄을 원래대로 되돌리면 저장돼요.",
     "saveIdentityHistory": "이 줄(merged_uids)은 예전에 이 문서로 합쳐진 문서들의 기록이라 여기서 고칠 수 없어요. 그 줄을 원래대로 되돌리면 저장돼요.",
     "discardConfirm": "저장하지 않은 변경 사항을 버리고 편집을 닫을까요?",
@@ -218,10 +222,13 @@
       "topologyLinkTitle": "이 개념을 지도에서 열기",
       "notOnMapAria": "지도에 없음",
       "notOnMapLabel": "지도에 없음",
-      "notOnMapBody": "이 문서는 아직 지도에 그려지지 않아요. 위 진단에 나온 빠진 항목을 채우면 지도에 나타나요.",
+      "noKindBody": "이 문서는 종류가 없어서 지도에 나오지 않아요.",
+      "noKindChoose": "이 문서는 종류가 없어서 지도에 나오지 않아요. 종류를 고르면 나와요.",
+      "chooseKind": "종류 고르기",
+      "notOnMapKindBody": "지도는 이 종류의 문서를 그리지 않아요.",
       "notOnMapWikiBody": "이 문서는 자료를 정리한 위키 문서라 지도에 올라가지 않아요. 정상이에요. 지도에는 개념이 오르고, 이런 문서는 위키에서 자료와 나란히 읽어요.",
       "notOnMapOrganizationBody": "조직 문서예요. 코드 지도에는 그려지지 않아요.",
-      "recordTimeTitle": "{at}에 마지막으로 저장되었어요. 파일이 바뀐 때이며, 확인한 때와는 달라요",
+      "recordTimeTitle": "{at}에 마지막으로 바뀌었어요. 문서가 바뀐 때이며, 확인한 때와는 달라요",
       "revisionLabel": "버전 {count}",
       "revisionTitle": "이 문서는 커밋 {count}번에 걸쳐 바뀌었어요. 이 수는 Git이 세며 손으로 고치지 않아요"
     },
@@ -257,7 +264,7 @@
         },
         "ontology": {
           "label": "지도 문서",
-          "tooltip": "지도 문서: 지도에 나오는 개념 문서만 ({count})"
+          "tooltip": "지도 문서: 지도의 개념과, 그 개념을 설명하는 문서 ({count})"
         }
       },
       "pinnedHeader": "고정 · {count}",

@@ -1,9 +1,5 @@
 import { useCallback, useMemo } from 'react';
 import { topologyProjectAddress } from '@/entities/project';
-import {
-  buildTopologyReturnMarker,
-  parseTopologyReturnMarker,
-} from '@/entities/knowledge-graph';
 import { docsVaultAddress } from '@/entities/docs-vault';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
@@ -26,19 +22,17 @@ export function useDocsVaultAddress(search: LibrarySearch) {
   const queryDogfood = search.dogfood ?? null;
   const treeSort: DocsTreeSort = search.sort ?? DEFAULT_DOCS_TREE_SORT;
   const treeGroup: DocsTreeGroup = search.group ?? DEFAULT_DOCS_TREE_GROUP;
-  // `via=topology:<nodeId>` sends the crumb back to that node, selected.
-  const topologyReturnNode = parseTopologyReturnMarker(search.via);
+  // Where the first document was opened from; a link inside a document keeps it, so the way back does.
+  const via = search.via ?? null;
   const projectsListAddress = DESTINATION_ADDRESS.projects;
   const getDocAddress = useCallback(
     (slug: string, hash?: string) =>
       docsVaultAddress({
         slug,
         hash,
-        via: topologyReturnNode
-          ? buildTopologyReturnMarker(topologyReturnNode)
-          : null,
+        via,
       }),
-    [topologyReturnNode],
+    [via],
   );
   // `/?p=` loses its query in the locale-less root redirect; link /topology directly.
   const getProjectAddress = useCallback(

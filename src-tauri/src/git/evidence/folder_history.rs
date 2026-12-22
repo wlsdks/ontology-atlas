@@ -1,21 +1,22 @@
 //! What the history and the working tree say of one folder's notes and of the code they cite, in
-//! one read: the dates `kept_dates` holds, walked only for paths not dated yet, and the notes that
+//! one read of the repository around it and of each connected code folder: the dates `kept_dates` holds, walked only for paths not dated yet, and the notes that
 //! changed since their last commit. The answers made of it are `folder-answers`'s.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use confined_files::{FileStamp, now_nanoseconds};
-use folder_answers::evidence::GitFacts;
-use hardened_git::RepoPath;
+use folder_answers::evidence::{CodeFacts, CodeSource, GitFacts};
+use hardened_git::{CommitId, GitReadError, RepoPath, Repository};
 use source_scan::{
-    DATING_WINDOW_COMMITS, EvidenceRequest, MAX_EVIDENCE_PAIRS, WantedPath, date_paths,
+    DATING_WINDOW_COMMITS, DatingCommit, EvidenceRequest, MAX_EVIDENCE_PAIRS, WantedPath,
+    date_paths,
 };
-use vault_validation::{EvidencePair, PathChange, is_same_code};
+use vault_validation::{CodeBaselines, EvidencePair, PathChange, is_same_code};
 
 use super::super::changes::get_porcelain_status;
 use super::super::kept_dates::{DatesUnder, KeptDates, Walk};
-use super::super::repo::vault_pathspec;
+use super::super::repo::{require_repo_root, vault_pathspec};
 use super::super::runner::{hardened_repository, validate_vault_dir};
 use super::text::read_text_pairs;
 use super::{EvidencePlaces, MAX_ASKED_PATHS, PathLastChange, WorkingFiles, is_document};
@@ -32,35 +33,126 @@ const MAX_ATTEMPTS: usize = 4;
 /// One folder's history as it stood while it was read.
 pub(crate) struct FolderHistory {
     pub(crate) facts: GitFacts,
+    /// By source, as `facts.code`; `None` for a connected folder that cannot be read.
+    code: Vec<Option<CodeHistory>>,
+}
+
+/// The history of the repository one source's code is in.
+struct CodeHistory {
     repo_root: PathBuf,
     /// What `kept_dates` knows it by; `None` when nothing read under it may be kept.
     history: Option<u64>,
 }
 
-/// Dates `documents`, paths under the granted folder `root`, and `cited`, paths under its
-/// repository. `None` when history moved under every attempt. Fails for a folder in no repository
-/// and a computer without Git.
+/// The repository around the folder `root`, which holds the documents' history.
+pub(crate) fn repository_around(root: &Path) -> Result<PathBuf, String> {
+    require_repo_root(&validate_vault_dir(text_of(root)?)?)
+}
+
+fn text_of(root: &Path) -> Result<&str, String> {
+    root.to_str()
+        .ok_or_else(|| coded("vault-path-unresolvable", ""))
+}
+
+/// Dates `documents`, paths under the granted folder `root`, and `cited`: per source, the paths
+/// cited in it. The first source is the repository around `root`. `None` when history moved under
+/// every attempt. Fails for a folder in no repository and a computer without Git.
 pub(crate) fn folder_history(
     kept: &KeptDates,
     root: &Path,
     documents: &[String],
-    cited: &[String],
+    cited: Vec<(CodeSource, Vec<String>)>,
 ) -> Result<Option<FolderHistory>, String> {
-    folder_history_by(kept, root, documents, cited, &|repository, from, wanted| {
-        date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
-    })
+    let mut cited = cited.into_iter();
+    let Some((around, paths)) = cited.next() else {
+        return Err(coded("vault-path-unresolvable", ""));
+    };
+    let Some(mut read) = folder_history_by(kept, root, documents, (around, &paths), &walk_dates)?
+    else {
+        return Ok(None);
+    };
+    for (source, paths) in cited {
+        let Some((code, history)) = connected_history(kept, source, &paths, &read.facts)? else {
+            return Ok(None);
+        };
+        read.facts.code.push(code);
+        read.code.push(history);
+    }
+    Ok(Some(read))
+}
+
+fn walk_dates(
+    repository: &Repository,
+    from: &CommitId,
+    wanted: &[WantedPath],
+) -> Result<Vec<Option<DatingCommit>>, GitReadError> {
+    date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
+}
+
+/// What the connected folder `source` says of `paths`, and from which of its commits the documents
+/// of `facts` are compared. `None` when its history moved under every attempt.
+fn connected_history(
+    kept: &KeptDates,
+    source: CodeSource,
+    paths: &[String],
+    facts: &GitFacts,
+) -> Result<Option<(CodeFacts, Option<CodeHistory>)>, String> {
+    let mut code = CodeFacts {
+        source,
+        cited: HashMap::new(),
+        baselines: Some(CodeBaselines::default()),
+    };
+    if !code.source.reached || paths.is_empty() {
+        return Ok(Some((code, None)));
+    }
+    let places = EvidencePlaces {
+        repo_root: PathBuf::from(&code.source.root),
+        vault: None,
+    };
+    let mut wanted: Vec<WantedPath> = paths
+        .iter()
+        .filter_map(|raw| EvidencePlaces::code(raw))
+        .take(MAX_ASKED_PATHS)
+        .collect();
+    wanted.sort_unstable_by(|a, b| a.resolved.as_str().cmp(b.resolved.as_str()));
+    let repository = hardened_repository(&places.repo_root);
+    let mut under = None;
+    for _ in 0..MAX_ATTEMPTS {
+        under = kept
+            .dates_under(&repository, &wanted, &walk_dates)
+            .map_err(|error| coded("git-not-runnable", error))?;
+        if under.is_some() {
+            break;
+        }
+    }
+    let Some(under) = under else {
+        return Ok(None);
+    };
+    for (path, dated) in wanted.iter().zip(&under.dates) {
+        let change = places.last_change(path, dated.as_deref());
+        code.cited.insert(path.key.clone(), change.into());
+    }
+    if let Ok(Some(head)) = repository.head() {
+        // Without a baseline a moved file stays moved.
+        code.baselines = CodeBaselines::read(&repository, &head, facts.documents.values())
+            .ok()
+            .or(code.baselines);
+    }
+    let history = CodeHistory {
+        repo_root: places.repo_root,
+        history: under.history,
+    };
+    Ok(Some((code, Some(history))))
 }
 
 fn folder_history_by(
     kept: &KeptDates,
     root: &Path,
     documents: &[String],
-    cited: &[String],
+    (around, cited): (CodeSource, &[String]),
     walk: Walk<'_>,
 ) -> Result<Option<FolderHistory>, String> {
-    let root = root
-        .to_str()
-        .ok_or_else(|| coded("vault-path-unresolvable", ""))?;
+    let root = text_of(root)?;
     let places = EvidencePlaces::of(root)?;
     let documents = documents.iter().filter_map(|raw| places.document(raw));
     let cited = cited.iter().filter_map(|raw| EvidencePlaces::code(raw));
@@ -79,7 +171,7 @@ fn folder_history_by(
             .dates_under(&repository, &wanted, walk)
             .map_err(|error| coded("git-not-runnable", error))?;
         if let Some(under) = under {
-            return Ok(Some(places.history(&wanted, &under, uncommitted)));
+            return Ok(Some(places.history(&wanted, &under, uncommitted, around)));
         }
     }
     Ok(None)
@@ -107,7 +199,9 @@ impl EvidencePlaces {
         wanted: &[WantedPath],
         under: &DatesUnder,
         uncommitted: Option<HashSet<String>>,
+        around: CodeSource,
     ) -> FolderHistory {
+        let mut cited = HashMap::new();
         let mut facts = GitFacts {
             uncommitted,
             ..GitFacts::default()
@@ -126,13 +220,20 @@ impl EvidencePlaces {
                 facts.documents.insert(path.key.clone(), change);
             } else {
                 let change = self.last_change(path, dated.as_deref());
-                facts.cited.insert(path.key.clone(), change.into());
+                cited.insert(path.key.clone(), change.into());
             }
         }
+        facts.code.push(CodeFacts {
+            source: around,
+            cited,
+            baselines: None,
+        });
         FolderHistory {
             facts,
-            repo_root: self.repo_root,
-            history: under.history,
+            code: vec![Some(CodeHistory {
+                repo_root: self.repo_root,
+                history: under.history,
+            })],
         }
     }
 }
@@ -149,40 +250,66 @@ impl From<PathLastChange> for PathChange {
 }
 
 impl FolderHistory {
-    /// The `moved` pairs whose file differs only in comments, imports or layout from the commit's.
-    /// A pair read before is read again only when its file changed or history moved; one that
-    /// cannot be read stays moved.
+    /// Per source, the `moved` pairs whose file differs only in comments, imports or layout from
+    /// the commit its note is compared from.
     pub(crate) fn unchanged(
         &self,
         kept: &KeptDates,
+        moved: Vec<Vec<EvidencePair>>,
+    ) -> Vec<HashSet<EvidencePair>> {
+        moved
+            .into_iter()
+            .zip(self.facts.code.iter().zip(&self.code))
+            .map(|(moved, (facts, history))| {
+                let history = history.as_ref();
+                history.map_or_else(HashSet::new, |history| {
+                    history.unchanged(kept, facts, moved)
+                })
+            })
+            .collect()
+    }
+}
+
+impl CodeHistory {
+    /// A pair read before is read again only when its file changed or history moved; one that
+    /// cannot be read stays moved.
+    fn unchanged(
+        &self,
+        kept: &KeptDates,
+        facts: &CodeFacts,
         moved: Vec<EvidencePair>,
     ) -> HashSet<EvidencePair> {
         let disk = WorkingFiles::of(&self.repo_root);
         let mut unchanged = HashSet::new();
-        let mut unread: Vec<(EvidencePair, Option<FileStamp>)> = Vec::new();
+        // Each pair as its note has it, and with the commit of this repository it is read at.
+        let mut unread: Vec<(EvidencePair, EvidencePair, Option<FileStamp>)> = Vec::new();
         for pair in moved {
+            let Some(commit) = facts.compared_from(&pair.0) else {
+                continue;
+            };
+            let read_at = (commit.to_string(), pair.1.clone());
             // Stamped before the file is read: a write in between gives another stamp.
             let stamp =
                 RepoPath::new(&pair.1).and_then(|path| disk.stamp_at(&path, now_nanoseconds()));
             let known = self
                 .history
                 .zip(stamp)
-                .and_then(|(history, stamp)| kept.verdict(history, &pair, stamp));
+                .and_then(|(history, stamp)| kept.verdict(history, &read_at, stamp));
             match known {
                 Some(true) => {
                     unchanged.insert(pair);
                 }
                 Some(false) => {}
-                None => unread.push((pair, stamp)),
+                None => unread.push((pair, read_at, stamp)),
             }
         }
         let mut verdicts = Vec::new();
         for chunk in unread.chunks(MAX_EVIDENCE_PAIRS) {
             let requests: Vec<EvidenceRequest<'_>> = chunk
                 .iter()
-                .map(|((commit, path), _)| EvidenceRequest { path, commit })
+                .map(|(_, (commit, path), _)| EvidenceRequest { path, commit })
                 .collect();
-            for ((pair, stamp), reading) in chunk
+            for ((pair, read_at, stamp), reading) in chunk
                 .iter()
                 .zip(read_text_pairs(&self.repo_root, &requests))
             {
@@ -194,7 +321,7 @@ impl FolderHistory {
                     unchanged.insert(pair.clone());
                 }
                 if let Some(stamp) = *stamp {
-                    verdicts.push((pair.clone(), stamp, is_unchanged));
+                    verdicts.push((read_at.clone(), stamp, is_unchanged));
                 }
             }
         }

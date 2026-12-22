@@ -36,8 +36,9 @@ describe('platformOf', () => {
 
 describe('mapOfRepository', () => {
   it('knows a map inside a worktree from one of another folder', () => {
-    expect(mapOfRepository(null, ['/sample/repo'])).toBe('none');
-    expect(mapOfRepository('/sample/repo/docs/map', ['/sample/repo/'])).toBe('same');
-    expect(mapOfRepository('/sample/repo-two', ['/sample/repo'])).toBe('other');
+    expect(mapOfRepository(null, null, ['/sample/repo'])).toBe('none');
+    expect(mapOfRepository('/sample/repo/docs/map', null, ['/sample/repo/'])).toBe('same');
+    expect(mapOfRepository('/sample/repo-two', null, ['/sample/repo'])).toBe('other');
+    expect(mapOfRepository('/sample/maps', '/sample/repo/app', ['/sample/repo'])).toBe('same');
   });
 });

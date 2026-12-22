@@ -26,7 +26,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-files')>()),
-  listTauriDirectoryNames: async () => ['src', 'package.json'],
   ensureTauriChildDirectory: (root: string, name: string) => mocks.ensureChildDir(root, name),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', async (importOriginal) => ({

@@ -11,9 +11,9 @@ use std::path::Path;
 use ts_rs::{Config, TS};
 
 use crate::{
-    LooseElement, ProjectSourceActionId, ProjectSourceBinding, ProjectSourceBindings,
-    ProjectSourceCurrentness, ProjectSourceFailure, ProjectSourceGap, ProjectSourceGapId,
-    ProjectSourceMeasurement, ProjectSourceNextAction, ProjectSourceReadStatus,
+    GoneProjectSource, LooseElement, ProjectSourceActionId, ProjectSourceBinding,
+    ProjectSourceBindings, ProjectSourceCurrentness, ProjectSourceFailure, ProjectSourceGap,
+    ProjectSourceGapId, ProjectSourceMeasurement, ProjectSourceNextAction, ProjectSourceReadStatus,
     ProjectSourceReading, ProjectSourceRepair, ProjectSourceScope, ProjectSourceStatus,
     ProjectSourceView, ProposalConfidence, ProposalSupport, ProposedProjectSource, ScopeDocument,
     SourceKind,
@@ -47,6 +47,7 @@ fn generated() -> String {
         declaration::<ProjectSourceRepair>(&config),
         declaration::<ProjectSourceReading>(&config),
         declaration::<ProjectSourceBinding>(&config),
+        declaration::<GoneProjectSource>(&config),
         declaration::<ProjectSourceBindings>(&config),
         declaration::<ProposalConfidence>(&config),
         declaration::<ProposalSupport>(&config),

@@ -21,13 +21,17 @@ use std::path::Path;
 use confined_files::VaultRoot;
 use project_source::{
     MintInput, ProjectSourceMeasurement, ProjectSourceScope, SOURCE_STATE_RELATIVE_PATH,
-    SourceKind, SourceProbe, declared_source, measure_project_source, mint_source_receipt,
-    propose_project_source, read_project_source,
+    SourceFolderStanding, SourceKind, SourceProbe, declared_source, measure_project_source,
+    mint_source_receipt, propose_project_source, read_project_source, read_project_source_bindings,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 type Notes = BTreeMap<String, String>;
+
+fn readable(_: &Path) -> SourceFolderStanding {
+    SourceFolderStanding::Readable
+}
 
 fn fixture<T: for<'de> Deserialize<'de>>(name: &str) -> T {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -226,11 +230,17 @@ fn every_stored_file_reads_as_the_screens_read_it_and_walks_the_folder_only_when
         let at = format!("{} with {}", answer.sidecar, answer.probe);
         vault.write_state(states.files[&answer.sidecar].as_deref());
         let asked = Cell::new(0);
-        let reading = read_project_source(&vault.root, &states.project_slug, &scope, |folder| {
-            asked.set(asked.get() + 1);
-            assert_eq!(folder, Path::new("/work/shop"), "{at}");
-            states.probes[&answer.probe].as_ref().map(Inspection::probe)
-        });
+        let reading = read_project_source(
+            &vault.root,
+            &states.project_slug,
+            &scope,
+            readable,
+            |folder| {
+                asked.set(asked.get() + 1);
+                assert_eq!(folder, Path::new("/work/shop"), "{at}");
+                states.probes[&answer.probe].as_ref().map(Inspection::probe)
+            },
+        );
         assert_eq!(asked.get(), i32::from(answer.asked), "{at}");
         let answered = json!(reading);
         assert_eq!(answered["readStatus"], json!(answer.read_status), "{at}");
@@ -306,6 +316,7 @@ fn a_press_writes_the_bytes_the_screens_wrote_and_nothing_into_a_damaged_file() 
             &scope,
             Some(chosen),
             &states.measured_at,
+            readable,
             |_| Some(inspection.probe()),
         );
         match measured {
@@ -316,7 +327,7 @@ fn a_press_writes_the_bytes_the_screens_wrote_and_nothing_into_a_damaged_file() 
                 assert_eq!(&json!(reading.receipt), receipt, "{at}");
                 assert_eq!(vault.state(), case.written, "{at}");
             }
-            ProjectSourceMeasurement::Failed { failure } => {
+            ProjectSourceMeasurement::Failed { failure, .. } => {
                 assert_eq!(format!("blocked_{}", "malformed"), case.status, "{at}");
                 assert_eq!(json!(failure), json!("sidecar_malformed"), "{at}");
                 assert_eq!(vault.state(), case.before, "{at}");
@@ -335,6 +346,7 @@ fn measuring_again_walks_the_one_bound_folder_and_an_unread_folder_writes_nothin
             &scope,
             None,
             &states.measured_at,
+            readable,
             |folder| {
                 assert_eq!(folder, Path::new("/work/shop"));
                 probe
@@ -345,7 +357,12 @@ fn measuring_again_walks_the_one_bound_folder_and_an_unread_folder_writes_nothin
     vault.write_state(states.files["two-bindings"].as_deref());
     assert_eq!(json!(measure(None)), failed);
     vault.write_state(states.files["no-receipt"].as_deref());
-    assert_eq!(json!(measure(None)), failed);
+    let unwalked = json!(measure(None));
+    assert_eq!(unwalked["failure"], failed["failure"]);
+    assert_eq!(
+        unwalked["reading"]["view"]["topGap"]["id"],
+        "source_unreadable"
+    );
     assert_eq!(vault.state(), states.files["no-receipt"]);
     let probe = states.probes["same-complete"].as_ref().unwrap().probe();
     let declared = declared_source(&vault.root, &states.project_slug, &scope);
@@ -368,6 +385,7 @@ fn measuring_again_walks_the_one_bound_folder_and_an_unread_folder_writes_nothin
         &scope,
         Some(Path::new("/work/shop")),
         &states.measured_at,
+        readable,
         |_| Some(probe),
     );
     assert!(matches!(
@@ -387,8 +405,105 @@ fn a_path_is_repaired_only_where_one_concept_on_the_map_opens_its_note() {
                 document.nodes = concepts;
             }
         }
-        let reading = read_project_source(&vault.root, &states.project_slug, &scope, |_| None);
+        let reading =
+            read_project_source(&vault.root, &states.project_slug, &scope, readable, |_| {
+                None
+            });
         assert_eq!(reading.repair.is_some(), repairs, "{concepts}");
         assert_eq!(reading.repair_unavailable, !repairs, "{concepts}");
     }
+}
+
+#[test]
+fn a_recorded_folder_that_is_gone_or_unread_asks_for_a_folder_whatever_its_receipt_says() {
+    use SourceFolderStanding::{Gone, Readable, Unreadable};
+    let (states, vault, scope) = states();
+    for file in ["no-receipt", "missing-path", "two-bindings"] {
+        let stored = states.files[file].as_deref();
+        vault.write_state(stored);
+        let read = |standing| {
+            json!(read_project_source(
+                &vault.root,
+                &states.project_slug,
+                &scope,
+                |folder| {
+                    assert_eq!(folder, Path::new("/work/shop"));
+                    standing
+                },
+                |_| None,
+            ))
+        };
+        if file == "two-bindings" {
+            assert_eq!(read(Gone), read(Readable), "which folder is meant is open");
+            continue;
+        }
+        for (standing, gap, cardinality) in [
+            (Gone, "source_gone", 0),
+            (Unreadable, "source_unreadable", 1),
+        ] {
+            let answered = read(standing);
+            assert_eq!(answered["view"]["topGap"], json!({"id": gap}), "{file}");
+            assert_eq!(
+                answered["view"]["nextAction"],
+                json!({"id": "connect_source"}),
+                "{file}"
+            );
+            assert_eq!(answered["view"]["bindingCardinality"], cardinality);
+            assert_eq!(answered["view"]["currentness"], "unavailable");
+            assert_eq!(answered["unreadFolder"], "/work/shop");
+            assert!(!answered["view"].to_string().contains("/work/shop"));
+        }
+        assert_eq!(read(Readable)["unreadFolder"], Value::Null);
+        assert_eq!(vault.state().as_deref(), stored, "a read keeps the record");
+    }
+}
+
+#[test]
+fn a_gone_folder_is_listed_apart_and_is_only_replaced_by_the_folder_a_press_connects() {
+    let (states, vault, scope) = states();
+    let stored = states.files["no-receipt"].as_deref();
+    vault.write_state(stored);
+    let gone = json!(read_project_source_bindings(vault.root.path(), |_| true));
+    assert_eq!(gone["status"], "ok");
+    assert_eq!(gone["bindings"], json!([]));
+    assert_eq!(
+        gone["gone"],
+        json!([{"projectSlug": states.project_slug, "rootPath": "/work/shop"}])
+    );
+    let press = |chosen: Option<&Path>, probe: Option<SourceProbe>| {
+        measure_project_source(
+            &vault.root,
+            &states.project_slug,
+            &scope,
+            chosen,
+            &states.measured_at,
+            |_| SourceFolderStanding::Gone,
+            |_| probe,
+        )
+    };
+    let again = json!(press(None, None));
+    assert_eq!(again["reading"]["view"]["topGap"]["id"], "source_gone");
+    let elsewhere = Path::new("/work/renamed");
+    let refused = json!(press(Some(elsewhere), None));
+    assert_eq!(
+        refused["reading"],
+        Value::Null,
+        "the screen keeps its answer"
+    );
+    assert_eq!(vault.state().as_deref(), stored);
+    let there = json!(read_project_source_bindings(vault.root.path(), |_| false));
+    assert_eq!(there["bindings"][0]["rootPath"], "/work/shop");
+    assert_eq!(there["gone"], json!([]));
+
+    let renamed = SourceProbe {
+        root_path: elsewhere.to_string_lossy().into_owned(),
+        source_id: project_source::source_digest(&[b"folder", b"/work/renamed"]),
+        ..states.probes["same-complete"].as_ref().unwrap().probe()
+    };
+    let ProjectSourceMeasurement::Measured { reading } = press(Some(elsewhere), Some(renamed))
+    else {
+        panic!("the chosen folder was measured");
+    };
+    assert_eq!(reading.unread_folder, None);
+    assert!(!vault.state().unwrap().contains("/work/shop"));
 }

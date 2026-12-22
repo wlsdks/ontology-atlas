@@ -459,7 +459,7 @@ show as written and are never translated.
 | `onMap.open` / `.none` / `.noMap` / `.otherRepository` / `.unread` | opened agent | as in the previous draft, unchanged |
 | `computer.title` / `.cores` / `.memory` / `.recorded` | panel | This computer / {used} / {total} cores / {used} / {total} GB / {age} recorded |
 | `computer.holder.subagent` / `.none` / `.unknown` | panel, holder | subagent {number} / No agent / Not known who started it |
-| `computer.keep.inUse` / `.agent` / `.notAgents` | panel, in place of Stop | In use by its agent / The agent's own program / Not started by an agent |
+| `computer.keep.inUse` / `.agent` | panel, in place of Stop | In use by its agent / The agent itself |
 | `computer.worktrees` | panel, last line | Worktrees {count} · {free} without an agent, {merged} merged |
 | `worktree.conflict` / `row.notCommitted` | worktree list | Conflicts with {branch}: {files} / {count} not committed |
 | `ports.title` / `.none` / `.shared` | slice 3 | Ports / No program your agents started holds a port / Port {port} is held by {first} and {second} |
@@ -692,6 +692,8 @@ answer to an outside agent.
   round put the question first at title size, not display size, and dropped the state word on a waiting row: the
   question and its buttons say it (`docs/research/2026-12-21-readability-beyond-type-size.md`). Seconds show only
   within an active first minute.
+- 2026-12-22: a program no agent started says so once, in the who column: `computer.keep.notAgents` left. Under
+  1200 px the program's name keeps 9rem and who gives way first.
 - 2026-12-22: Windows shows worktrees only. The code reads no agents there (`src-tauri/src/work_status/agent_processes.rs`), and slice S26 of `docs/architecture/migration.md` makes the screen say why.
 - 2026-12-22: the name, the list on a clock, the count line, the This computer panel and the build order from slice 2 on
   are replaced by [Monitor](2026-12-22-work-monitor.md), on the owner's approval of 2026-12-22, which also answers

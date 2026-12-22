@@ -351,6 +351,7 @@ export function TopologyMapRenderer({
               <TopologyNeuralLegend
                 evidence={mapEvidence}
                 nodeIds={nodes.map((node) => node.id)}
+                concepts={ontologyInsight?.nodes}
                 focused={canvasSelectedSlug !== null}
                 indirect={neuralIndirect}
               />,

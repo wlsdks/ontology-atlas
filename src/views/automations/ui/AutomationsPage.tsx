@@ -16,6 +16,7 @@ import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-
 import { MOTION } from "@/shared/motion";
 import { SPRING, springEasing, springSettleMs } from "@/shared/motion/spring";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { closeKeepingUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { RoundsLedger } from "@/widgets/round-ledger";
 import { Button, FeatureStage, PageHeaderBar, TabBar, useToast, WaitStage } from "@/shared/ui";
 import { BrandPortrait } from "@/shared/ui/marks/moru/brand-portrait";
@@ -166,7 +167,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
     <main id="main" tabIndex={-1} data-testid="automations" data-automations-state={state} data-automations-lane={lane}
       className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
       <PageHeaderBar frame="page" title={t("title")}
-        tabs={<TabBar placement="toolbar" ariaLabel={t("tabsAria")} activeKey={lane} onSelect={(key) => selectLane(key as AutomationLane)}
+        tabs={<TabBar placement="toolbar" ariaLabel={t("tabsAria")} activeKey={lane} onSelect={(key) => closeKeepingUnsavedText(() => selectLane(key as AutomationLane))}
           idPrefix="automations" testId="automations-tabs"
           items={[
             { key: "ontology", label: t("tabs.ontology"), testId: "automations-tab-ontology" },

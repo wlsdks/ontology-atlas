@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { Bookmark, BookmarkPlus, Check, Code, FileText, Hexagon, History, Map as MapIcon, Play, RefreshCcw, Square, TriangleAlert, Type, Waypoints } from 'lucide-react';
+import { Bookmark, BookmarkPlus, Check, Code, FileText, Hexagon, History, Map as MapIcon, Play, RefreshCcw, Square, Sun, TriangleAlert, Type, Waypoints } from 'lucide-react';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
@@ -60,6 +60,8 @@ export interface ViewMenuActions {
   onOpenDocuments?: () => void;
   /** The Recent changes lens, which keeps recently changed concepts bright; it lives only here. */
   recentChanges?: ViewMenuToggle;
+  /** The concepts visited this session, opened as the History chip opens them; none before the first visit. */
+  history?: { label: string; count: number; onOpen: () => void };
   /** The workarounds lens, in the app with a folder open; it switches the map to Flat. */
   workarounds?: Omit<ViewMenuToggle, 'hint' | 'disabled'>;
 }
@@ -257,6 +259,8 @@ export function View3dMenu({
         // leftward would put it under INDEX.
         'absolute -left-1.5 top-[calc(100%+var(--chrome-group-inset)+1px+8px)] z-40 w-[308px] max-w-[calc(100vw-2rem)] whitespace-normal',
         'rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-1.5 shadow-[var(--shadow-elevation-2)]',
+        // It ends inside the smallest window, and its last rows scroll into reach.
+        'max-h-[calc(100dvh-var(--chrome-inset)*2-var(--chrome-tile-size)-8px)] overflow-y-auto overscroll-contain',
       )}
     >
       <SectionLabel>{t('viewMenuShape')}</SectionLabel>
@@ -284,7 +288,7 @@ export function View3dMenu({
         })}
       </div>
       <Rule />
-      <SectionLabel>{t('viewMenuWords')}</SectionLabel>
+      <SectionLabel>{tScreen('viewModeLabel')}</SectionLabel>
       <div {...wordsGroup.groupProps} aria-label={tScreen('viewModeLabel')} className="flex flex-col gap-0.5">
         {WORDS_CHOICES.map((plain, index) => {
           const active = plain === audiencePlain;
@@ -331,7 +335,7 @@ export function View3dMenu({
               />
             </>
           ) : null}
-          {actions.recentChanges || actions.workarounds ? <Rule /> : null}
+          {actions.recentChanges || actions.history || actions.workarounds ? <Rule /> : null}
           {actions.recentChanges ? (
             <>
               <MenuRow
@@ -339,13 +343,22 @@ export function View3dMenu({
                 aria-pressed={actions.recentChanges.pressed}
                 disabled={actions.recentChanges.disabled}
                 active={actions.recentChanges.pressed}
-                icon={<History aria-hidden />}
+                icon={<Sun aria-hidden />}
                 label={t('viewMenuRecent')}
                 hint={actions.recentChanges.hint}
                 trailing={actions.recentChanges.pressed ? <Check aria-hidden className="size-3.5 text-[color:var(--color-text-primary)]" /> : null}
                 onClick={runAndClose(actions.recentChanges.onToggle)}
               />
             </>
+          ) : null}
+          {actions.history ? (
+            <MenuRow
+              data-testid="topology-view-menu-history"
+              icon={<History aria-hidden />}
+              label={actions.history.label}
+              trailing={<span className="tabular-nums">{actions.history.count}</span>}
+              onClick={runAndClose(actions.history.onOpen)}
+            />
           ) : null}
           {actions.workarounds ? (
             <MenuRow

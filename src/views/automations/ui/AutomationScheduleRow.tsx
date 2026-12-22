@@ -105,7 +105,7 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
         </div>
         <div role="gridcell" data-automation-col="cadence" className={AUTOMATION_CELL.cadence}>
           <span className="block truncate text-body text-[color:var(--color-text-secondary)]">{cadence}</span>
-          <span className="mt-0.5 block truncate text-label text-[color:var(--color-text-tertiary)]">
+          <span className="mt-0.5 block break-keep text-label text-[color:var(--color-text-tertiary)]">
             {mapCheck?.now === 'waiting' ? null : onHere ? t('nextRunAt', { time: automationDate(locale, round.nextDueAt) })
               : notHere ? (round.kind === 'recheck' ? null : t('allowHere.noNextRun')) : t('noNextRun')}
           </span>

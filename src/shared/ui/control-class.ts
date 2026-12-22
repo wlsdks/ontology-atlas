@@ -12,7 +12,7 @@ import { cn } from '@/shared/lib/cn';
  * `eslint.config.mjs` blocks other opacities.
  */
 export const CONTROL_DISABLED_CLASS =
-  'disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none disabled:hover:border-inherit disabled:hover:bg-inherit disabled:hover:text-inherit';
+  'disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none';
 const DISABLED = CONTROL_DISABLED_CLASS;
 
 export const CONTROL_TRANSITION = 'transition-[color,background-color,border-color,box-shadow,translate]';

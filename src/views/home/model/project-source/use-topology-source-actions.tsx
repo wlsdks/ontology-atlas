@@ -6,6 +6,7 @@ import { copyText } from "@/shared/lib/clipboard/copy-text";
 import { closeKeepingUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { useToast } from "@/shared/ui";
 import { useCallback, useMemo } from "react";
+import { useTranslations } from "use-intl";
 import { copyHandoffWithFeedback } from "../../lib/project-source/copy-handoff-with-feedback";
 import type { NodeDatasheetDerivation } from "../inspector/use-node-datasheet-model";
 
@@ -19,6 +20,7 @@ interface Options {
 }
 export function useTopologySourceActions({ toast, datasheetModel, topologyPreferences, topologySourceReadiness, topologyCanvasFocus, askAgent }: Options) {
   const { t } = topologyPreferences;
+  const codeFolder = useTranslations("codeFolder");
   const { projectSource, projectSourceMeasuredAtLabel } = topologySourceReadiness;
   const { setFullDetailSlug } = topologyCanvasFocus;
 
@@ -95,13 +97,20 @@ export function useTopologySourceActions({ toast, datasheetModel, topologyPrefer
     const view = projectSource.view;
     if (!view) return null;
     const sourceKind = view.sourceKind;
+    // The panel and the stages of the other screens name an unread folder in the same words.
+    const unread = projectSource.unreadFolder && {
+      path: projectSource.unreadFolder,
+      isGone: view.topGap?.id === "source_gone",
+    };
     return {
       heading: t("nodeDatasheet.sourceHeading"),
       sourceKind: sourceKind ? t(`nodeDatasheet.sourceKind_${sourceKind}`) : undefined,
       status: t(`nodeDatasheet.sourceStatus_${view.status}`),
       measuredAt: projectSourceMeasuredAtLabel,
       currentness: t(`nodeDatasheet.sourceCurrent_${view.currentness}`),
-      gap: t(`nodeDatasheet.sourceGap_${view.topGap?.id ?? "none"}`),
+      gap: unread
+        ? codeFolder(unread.isGone ? "gone" : "unreadable", { path: unread.path })
+        : t(`nodeDatasheet.sourceGap_${view.topGap?.id ?? "none"}`),
       // Always an action label.
       action: view.nextAction.id === "record_source_role" && !askAgent
         ? t("nodeDatasheet.sourceAction_record_source_role_copy")
@@ -110,18 +119,22 @@ export function useTopologySourceActions({ toast, datasheetModel, topologyPrefer
         ? t("nodeDatasheet.sourceRepairUnavailable")
         : projectSource.repairTarget
           ? t("nodeDatasheet.sourceRepairTarget", { title: projectSource.repairTarget.title, path: projectSource.repairTarget.path })
-          : t(`nodeDatasheet.sourceWhy_${view.nextAction.id}`),
+          : unread && !unread.isGone
+            ? codeFolder("unreadableWhy")
+            : t(`nodeDatasheet.sourceWhy_${view.nextAction.id}`),
       busy: t("nodeDatasheet.sourceBusy"),
     };
   }, [
     projectSource.view,
     projectSource.repairTarget,
     projectSource.repairUnavailable,
+    projectSource.unreadFolder,
     projectSourceMeasuredAtLabel,
     askAgent,
     t,
+    codeFolder,
   ]);
-  // No binding exists yet, so the connect path reads its own failure sentence without "unchanged"
+  // The press chose a folder, so the connect path reads its own failure sentence without "unchanged"
   // reassurance.
   const projectSourceUnbound = projectSource.view?.nextAction.id === "connect_source";
   const projectSourceErrorLabel = projectSource.error

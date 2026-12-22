@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
+import { IntlProvider } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
 
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
@@ -35,6 +36,7 @@ vi.mock("@/entities/vault-session", async (importOriginal) => ({
 }));
 
 import { VaultConflictError } from "@/entities/vault-session";
+import failures from "@/messages/en/failures.json";
 import { useTopologyAuthoring } from "./use-topology-authoring";
 
 const RAW = "---\nslug: capabilities/doctor\nkind: capability\ntitle: Doctor\n---\n\nOld body.\n";
@@ -48,6 +50,10 @@ function node(overrides: Partial<KnowledgeGraphNode>): KnowledgeGraphNode {
     ...overrides,
   } as KnowledgeGraphNode;
 }
+
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <IntlProvider locale="en" messages={{ failures }}>{children}</IntlProvider>
+);
 
 type Write = (...args: unknown[]) => Promise<unknown>;
 
@@ -67,7 +73,7 @@ function renderAuthoring(
   const manifest = {
     version: "1",
     generatedAt: "",
-    docs: [{ slug: "capabilities/doctor", mtime: 1000, frontmatter: { kind: "capability" } }],
+    docs: [{ slug: "capabilities/doctor", mtime: 1000, frontmatter: { kind: "capability", domain: "domains/agent-access" } }],
     backlinksDetail: {},
     tags: {},
     tree: { name: "root", path: "", type: "dir" as const },
@@ -82,6 +88,7 @@ function renderAuthoring(
   // Built once, since the hook's effects key on these identities.
   const options = {
     setRouteState: vi.fn(),
+    selectedSlug: null,
     meaningEditorIntent: ask.meaningEditorIntent,
     meaningEditParam: ask.meaningEditParam,
     toast,
@@ -111,7 +118,11 @@ function renderAuthoring(
       recentChanges: { recentNodeIds: new Set<string>() } as never,
       docFreshnessIndex: new Map(),
       updatedAgoNowMs: 0,
+      documentLost: false,
+      expectRemoval: () => () => undefined,
+      expectMade: vi.fn(),
       vaultIdentity: "local:fixture" as const,
+      placeRoot: null,
     },
   };
   const hook = renderHook(() => {
@@ -120,7 +131,7 @@ function renderAuthoring(
       ask.seen?.push(authoring.meaningEditorState);
     });
     return authoring;
-  });
+  }, { wrapper });
   return { ...hook, toast };
 }
 
@@ -182,7 +193,7 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
   it("saves the explanation and a concept edit checked against the text each was made from", async () => {
     const saveDoc = vi.fn(async () => {});
     const saveDocBody = vi.fn(async () => {});
-    const { result } = renderAuthoring({ saveDoc, saveDocBody });
+    const { result, toast } = renderAuthoring({ saveDoc, saveDocBody });
     await waitFor(() => expect(result.current.nodeBody?.slug).toBe("capabilities/doctor"));
 
     await act(async () => {
@@ -193,6 +204,7 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
     });
 
     expect(saveDocBody.mock.calls).toEqual([["capabilities/doctor", "New body.\n", { expectedText: RAW }]]);
+    expect(toast.show).toHaveBeenCalledWith("explanationEdit.saved", "success", expect.objectContaining({ label: "manualWrite.undo" }));
     expect(saveDoc.mock.calls.map((call) => (call as unknown[])[2])).toEqual([{ expectedMtime: 1000, expectedText: RAW }]);
   });
 
@@ -210,12 +222,24 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
     ).rejects.toThrow("disk full");
     expect(toast.show).toHaveBeenCalledWith("explanationEdit.error", "error");
   });
+
+  it("says why when the computer gave a reason", async () => {
+    const saveDocBody = vi.fn(async () => {
+      throw new Error("Permission denied (os error 13)");
+    });
+    const { result, toast } = renderAuthoring({ saveDocBody });
+    await waitFor(() => expect(result.current.nodeBody?.slug).toBe("capabilities/doctor"));
+    await expect(act(async () => {
+      await result.current.saveNodeExplanation("My draft.");
+    })).rejects.toThrow();
+    expect(toast.show).toHaveBeenCalledWith(failures["permission-denied"], "error");
+  });
 });
 
 describe("useTopologyAuthoring — the domain a new concept is filed under (D10)", () => {
   it("offers each domain by its own address, the spelling every agent-written node uses", () => {
     const { result } = renderAuthoring();
-    expect(result.current.createNodeDomainOptions).toEqual([
+    expect(result.current.createNodePlaces.filter((place) => place.kind === "domain")).toMatchObject([
       { value: "domains/agent-access", label: "Agent access" },
     ]);
   });
@@ -255,6 +279,29 @@ describe("useTopologyAuthoring — a domain made inside a project", () => {
     await act(async () => void (await result.current.addConceptInGroup(project, "domain", "Billing")));
     expect(deleteDoc).not.toHaveBeenCalled();
     expect(toast.show).toHaveBeenLastCalledWith("createNode.toastUnlinked", "success", expect.anything());
+  });
+});
+
+describe("useTopologyAuthoring — a component made inside a capability", () => {
+  const relation = { to: { relation: "contains", target: "elements/token-signer", targetKind: "element" } };
+  const made = () => vi.fn(async (..._: unknown[]) => ({ slug: "elements/token-signer", text: "made" }));
+
+  it("goes into the capability's own list from its row, and keeps the capability's domain", async () => {
+    const updateFrontmatter = vi.fn(async () => true);
+    const createNodeDoc = made();
+    const { result } = renderAuthoring({ createNodeDoc, updateFrontmatter });
+    await act(async () => void (await result.current.addConceptInGroup(node({}), "element", "Token signer")));
+    expect(createNodeDoc.mock.calls[0]?.[0]).toMatchObject({ kind: "element", domain: "domains/agent-access" });
+    expect(updateFrontmatter.mock.calls).toEqual([["capabilities/doctor", {}, { expectedMtime: 1000, relation }]]);
+  });
+
+  it("goes there from the card too, when the card says that capability", async () => {
+    const updateFrontmatter = vi.fn(async () => true);
+    const createNodeDoc = made();
+    const { result } = renderAuthoring({ createNodeDoc, updateFrontmatter });
+    await act(async () => void (await result.current.createNode({ title: "Token signer", kind: "element", domain: "capabilities/doctor" })));
+    expect(createNodeDoc.mock.calls[0]?.[0]).toMatchObject({ domain: "domains/agent-access" });
+    expect(updateFrontmatter.mock.calls).toEqual([["capabilities/doctor", {}, { expectedMtime: 1000, relation }]]);
   });
 });
 

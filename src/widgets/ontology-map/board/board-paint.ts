@@ -205,6 +205,8 @@ export function drawBoard(
   ctx.globalAlpha = 1;
 
   const names = band === "names";
+  // Below the names band a choice still names what it lights, wherever the name fits its tile.
+  const namedByChoice = (id: string) => band === "tiles" && state.selectedId != null && lit != null && lit.has(id);
   const room = c >= 1 ? Infinity : FAPO * c - 2;
   const rimLit = tone(T, `rim-lit|${Math.round(light * 16)}`, () => cssOf(mix(solid(T.rim, ground), accent, 0.45 * light)));
   const staleRim = tone(T, `stale-rim|${Math.round(light * 16)}`, () => cssOf(mix(solid(T.stale, ground), WHITE, 0.18 * light)));
@@ -313,8 +315,10 @@ export function drawBoard(
     const count = t.kind === "capability" ? counts?.capability.get(t.id) : undefined;
     const dimmed = isDimmed(t.id);
     ctx.globalAlpha = arrival.a * numberAlpha;
-    if (names) {
-      const { lines, numberAt } = placeLinesWithNumber(lineSets(layout, t, R, state), room, count != null);
+    const named = names || namedByChoice(t.id);
+    const placed = named ? placeLinesWithNumber(lineSets(layout, t, R, state), room, count != null) : null;
+    if (placed && (names || placed.lines)) {
+      const { lines, numberAt } = placed;
       if (count != null && numberAt != null && lines) {
         drawNumber(ctx, count, x, yt + numberAt, dimmed ? T.inkDim : T.inkHi);
         stats.numbers += 1;

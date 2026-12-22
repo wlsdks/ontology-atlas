@@ -13,7 +13,7 @@ const HEAD = "a".repeat(40);
 const doc = (title: string) => `---\nkind: capability\ntitle: ${title}\nevidence:\n  - src/${title}.ts\n---\n\n${title} body.\n`;
 
 function candidate(slug: string, at: string, moved = [`src/${slug.split("/")[1]}.ts`]): RecheckCandidate {
-  return { slug, path: `${slug}.md`, docCommit: `c-${slug}`, docChangedAt: at, moved, basis: recheckBasis(`c-${slug}`, moved.map((path) => ({ path, commit: "x" }))) };
+  return { slug, path: `${slug}.md`, source: null, comparedFrom: `c-${slug}`, docChangedAt: at, moved, basis: recheckBasis(`c-${slug}`, moved.map((path) => ({ path, commit: "x" }))) };
 }
 
 const ready: RecheckGitState = { repository: true, repoRoot: "/repo", head: HEAD, branch: "work", remoteDefault: "main", hold: null };
@@ -220,6 +220,21 @@ describe("a recheck run", () => {
     const result = await runRecheckPass(input(ports({ commit: vi.fn(async () => committed({ outcome: "nothing", commit: null, changedMeanwhile: ["capabilities/pay.md"] })) })));
     expect(result.recheck.concepts[0]).toMatchObject({ outcome: "left", leftReason: "changed-meanwhile" });
     expect(result.recheck.commit).toBeUndefined();
+  });
+
+  it("asks each repository about its own files, and counts a read under the connected code folder", async () => {
+    const pay = candidate("capabilities/pay", "2026-01-01T00:00:00Z");
+    // The same name in another project's code folder, where it was edited and not committed.
+    const other = { ...candidate("capabilities/other", "2026-02-01T00:00:00Z", ["src/pay.ts"]), source: "/other" };
+    const uncommitted = vi.fn(async (_documents: readonly string[], _code: readonly string[], source: string | null) => (source === "/other" ? ["src/pay.ts"] : []));
+    const diffs = vi.fn(async (requests: readonly { commit: string; path: string }[]) => requests.map((request) => ({ ...request, refused: false, diff: "+new", lines: 900, cut: true })));
+    const accurate = answer([{ slug: "capabilities/pay", verdict: "accurate" }]);
+    const agentTurn = vi.fn(async () => turnWith(accurate, { sourceReads: [{ path: "src/pay.ts", root: "/code" }] }));
+    const port = ports({ uncommitted, diffs, agentTurn }, [{ ...pay, source: "/code", comparedFrom: "d1" }, other]);
+    const result = await runRecheckPass(input(port));
+    expect(diffs).toHaveBeenCalledWith([{ commit: "d1", path: "src/pay.ts", source: "/code" }], expect.any(Number));
+    expect(result.recheck.concepts.map((concept) => [concept.slug, concept.outcome])).toEqual([["capabilities/pay", "accurate"]]);
+    expect(result.recheck.skippedUncommitted).toBe(1);
   });
 
   it("skips concepts with uncommitted changes and counts them", async () => {

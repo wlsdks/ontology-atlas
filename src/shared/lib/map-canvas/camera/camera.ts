@@ -17,6 +17,15 @@ export interface CameraTarget {
   tscale: number;
 }
 
+/** A camera standing still on `target`. */
+export function axesAt(target: CameraTarget): CameraAxes {
+  return {
+    x: { value: target.tx, velocity: 0 },
+    y: { value: target.ty, velocity: 0 },
+    scale: { value: target.tscale, velocity: 0 },
+  };
+}
+
 export interface PanBounds {
   minX: number;
   minY: number;

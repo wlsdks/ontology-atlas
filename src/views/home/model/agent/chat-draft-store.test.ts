@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { endingLosesWords } from '@/shared/lib/navigation/unsaved-text';
 import { createChatDraftStore } from './chat-draft-store';
 
 const ordinary = { text: 'Explain the checkout flow before changing it.', prefillNonce: null };
@@ -8,6 +9,7 @@ describe('chat drafts across map routes', () => {
     const folder = { name: 'ontology' };
     createChatDraftStore(folder).write(ordinary);
     expect(createChatDraftStore(folder).read()).toEqual(ordinary);
+    expect(endingLosesWords(), 'kept for the run, so quitting asks').toBe(true);
   });
 
   it('keeps different folders with the same name separate', () => {
@@ -32,6 +34,7 @@ describe('chat drafts across map routes', () => {
     store.write(ordinary);
     store.write({ text: '', prefillNonce: null });
     expect(createChatDraftStore(folder).read().text).toBe('');
+    expect(endingLosesWords()).toBe(false);
   });
 
   it('keeps prepared requests local to their originating review context', () => {
