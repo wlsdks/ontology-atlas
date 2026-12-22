@@ -1,7 +1,7 @@
 use std::sync::{Arc, LazyLock, Mutex};
 use std::thread;
 
-use act_door::{CatalogueBuilder, PageMint};
+use act_door::{Catalogue, CatalogueBuilder, Failure, PageMint};
 use atlas_contract::{Answers, FailureCode, Fetch, Fetches, Operation, Query};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -9,7 +9,7 @@ use tauri::ipc::{CallbackFn, Channel, Invoke, InvokeBody, InvokeResponseBody};
 use tauri::test::MockRuntime;
 use tauri::{WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use super::PageTransport;
+use super::{PageTransport, app_catalogue};
 
 /// The process has one page mint, so every test here asks one catalogue.
 static PAGE: LazyLock<Arc<PageTransport>> = LazyLock::new(|| {
@@ -23,8 +23,13 @@ static PAGE: LazyLock<Arc<PageTransport>> = LazyLock::new(|| {
     })
 });
 
-#[derive(Debug)]
+/// Names the catalogue and the command list both hold while a family moves. Only ever falls to none.
+const IN_BOTH: [&str; 0] = [];
+
 struct Shelf;
+
+#[derive(Deserialize)]
+struct NoInput {}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -68,13 +73,13 @@ impl Operation for NamedTwice {
 }
 
 impl Query for NamedTwice {
-    type Input = Value;
+    type Input = NoInput;
     type Output = &'static str;
     type Failure = NoBookThere;
 }
 
 impl Answers<NamedTwice> for Shelf {
-    fn answer(&self, _: Value) -> Result<&'static str, NoBookThere> {
+    fn answer(&self, _: NoInput) -> Result<&'static str, NoBookThere> {
         Ok("the catalogue")
     }
 }
@@ -86,13 +91,13 @@ impl Operation for ReaderThread {
 }
 
 impl Fetch for ReaderThread {
-    type Input = Value;
+    type Input = NoInput;
     type Output = String;
     type Failure = NoBookThere;
 }
 
 impl Fetches<ReaderThread> for Shelf {
-    fn fetch(&self, _: Value) -> Result<String, NoBookThere> {
+    fn fetch(&self, _: NoInput) -> Result<String, NoBookThere> {
         Ok(this_thread())
     }
 }
@@ -282,12 +287,62 @@ fn fall_through_commands_answer_byte_for_byte_through_the_composed_handler() {
     );
 }
 
+/// The names of `generate_handler!` in the app's root.
+fn listed_commands() -> Vec<&'static str> {
+    include_str!("../../lib.rs")
+        .split("tauri::generate_handler![")
+        .nth(1)
+        .and_then(|rest| rest.split("])").next())
+        .expect("the command list")
+        .split(',')
+        .filter_map(|path| path.trim().rsplit("::").next())
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// Asked with null, which no input struct decodes from, so a held operation refuses unread.
+fn held_by<'a>(catalogue: &Catalogue, names: &[&'a str]) -> Vec<&'a str> {
+    let is_held = |name: &&str| {
+        !matches!(
+            catalogue.dispatch(&PAGE.mint.caller(), name, &Value::Null),
+            Err(Failure::UnknownOperation)
+        )
+    };
+    names.iter().copied().filter(is_held).collect()
+}
+
+#[test]
+fn the_apps_catalogue_builds_and_shares_no_name_with_the_command_list() {
+    let commands = listed_commands();
+    assert!(commands.contains(&"read_vault_binary_file"));
+    assert!(commands.len() > 250, "only {} read", commands.len());
+    let catalogue = app_catalogue().expect("every operation has a name of its own");
+    assert_eq!(
+        held_by(&catalogue, &commands),
+        IN_BOTH,
+        "one name, two answers: take the command off the list, or name it in IN_BOTH"
+    );
+    assert_eq!(
+        held_by(&PAGE.catalogue, &["named_twice", "no_such_command"]),
+        ["named_twice"]
+    );
+}
+
 #[test]
 fn a_catalogue_operation_answers_before_a_command_of_the_same_name() {
     assert_eq!(
         composed().invoke("named_twice", json!({})).reply,
         Ok(json_text("\"the catalogue\""))
     );
+}
+
+#[test]
+fn an_operation_without_input_takes_the_empty_object_the_page_sends_for_no_arguments() {
+    let page = composed();
+    for name in ["named_twice", "reader_thread"] {
+        let reply = page.invoke(name, json!({})).reply;
+        assert!(reply.is_ok(), "{name}: {reply:?}");
+    }
 }
 
 #[test]
@@ -303,7 +358,7 @@ fn a_query_answers_its_value_and_refuses_with_its_code() {
         Err(json!("no-book-there"))
     );
     for wrong in [
-        InvokeBody::Json(json!({ "shelfPosition": 1, "caller": "person" })),
+        InvokeBody::Json(json!({ "shelfPosition": 1, "shelfColour": "green" })),
         InvokeBody::Raw(b"{\"shelfPosition\":1}".to_vec()),
     ] {
         assert_eq!(ask(wrong), Err(json!("invalid-input")));

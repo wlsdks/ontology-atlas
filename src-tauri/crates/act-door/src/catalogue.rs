@@ -138,17 +138,20 @@ impl CatalogueBuilder {
 }
 
 fn decode<Input: DeserializeOwned>(input: &Value) -> Result<Input, Failure> {
-    Input::deserialize(input).map_err(Failure::InvalidInput)
+    caught(|| Input::deserialize(input).map_err(Failure::InvalidInput))
 }
 
-/// A panic ends here as this one call's failure: a query runs on the app's main thread, where it
-/// would take the app down.
 fn answer_of<Output: Serialize, Code: FailureCode>(
     operation: impl FnOnce() -> Result<Output, Code>,
 ) -> Result<AnswerJson, Failure> {
-    catch_unwind(AssertUnwindSafe(|| match operation() {
+    caught(|| match operation() {
         Ok(output) => AnswerJson::of(&output),
         Err(failure) => Err(Failure::Refused(failure.code())),
-    }))
-    .unwrap_or(Err(Failure::Defect(Defect::Panicked)))
+    })
+}
+
+/// A panic in an operation's own code ends here as this one call's failure: a query runs on the
+/// app's main thread, where it would take the app down.
+fn caught<Done>(work: impl FnOnce() -> Result<Done, Failure>) -> Result<Done, Failure> {
+    catch_unwind(AssertUnwindSafe(work)).unwrap_or(Err(Failure::Defect(Defect::Panicked)))
 }

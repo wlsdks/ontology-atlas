@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 use std::thread;
 
 use atlas_contract::{Answers, FailureCode, Fetch, Fetches, Operation, Query};
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Value, json};
 
 use super::{Catalogue, CatalogueBuilder, Dispatched, DuplicateOperation};
@@ -12,6 +12,9 @@ static MINT: LazyLock<PageMint> =
     LazyLock::new(|| PageMint::take().expect("only these tests take the mint"));
 
 struct Shelf;
+
+#[derive(Deserialize)]
+struct NoInput {}
 
 struct ShelfBook;
 
@@ -60,13 +63,13 @@ impl Operation for ReaderThread {
 }
 
 impl Fetch for ReaderThread {
-    type Input = ();
+    type Input = NoInput;
     type Output = String;
     type Failure = ShelfBookFailure;
 }
 
 impl Fetches<ReaderThread> for Shelf {
-    fn fetch(&self, (): ()) -> Result<String, ShelfBookFailure> {
+    fn fetch(&self, _: NoInput) -> Result<String, ShelfBookFailure> {
         Ok(format!("{:?}", thread::current().id()))
     }
 }
@@ -78,13 +81,13 @@ impl Operation for FallenShelf {
 }
 
 impl Query for FallenShelf {
-    type Input = ();
+    type Input = NoInput;
     type Output = ();
     type Failure = ShelfBookFailure;
 }
 
 impl Answers<FallenShelf> for Shelf {
-    fn answer(&self, (): ()) -> Result<(), ShelfBookFailure> {
+    fn answer(&self, _: NoInput) -> Result<(), ShelfBookFailure> {
         panic!("the shelf fell")
     }
 }
@@ -104,14 +107,76 @@ impl Operation for TornPage {
 }
 
 impl Query for TornPage {
-    type Input = ();
+    type Input = NoInput;
     type Output = Unwritable;
     type Failure = ShelfBookFailure;
 }
 
 impl Answers<TornPage> for Shelf {
-    fn answer(&self, (): ()) -> Result<Unwritable, ShelfBookFailure> {
+    fn answer(&self, _: NoInput) -> Result<Unwritable, ShelfBookFailure> {
         Ok(Unwritable)
+    }
+}
+
+struct CursedInput;
+
+impl<'de> Deserialize<'de> for CursedInput {
+    fn deserialize<D: Deserializer<'de>>(_: D) -> Result<Self, D::Error> {
+        panic!("the input is cursed")
+    }
+}
+
+struct CursedQuery;
+
+impl Operation for CursedQuery {
+    const NAME: &'static str = "cursed_query";
+}
+
+impl Query for CursedQuery {
+    type Input = CursedInput;
+    type Output = ();
+    type Failure = ShelfBookFailure;
+}
+
+impl Answers<CursedQuery> for Shelf {
+    fn answer(&self, _: CursedInput) -> Result<(), ShelfBookFailure> {
+        Ok(())
+    }
+}
+
+struct CursedFetch;
+
+impl Operation for CursedFetch {
+    const NAME: &'static str = "cursed_fetch";
+}
+
+impl Fetch for CursedFetch {
+    type Input = CursedInput;
+    type Output = ();
+    type Failure = ShelfBookFailure;
+}
+
+impl Fetches<CursedFetch> for Shelf {
+    fn fetch(&self, _: CursedInput) -> Result<(), ShelfBookFailure> {
+        Ok(())
+    }
+}
+
+struct FallenReader;
+
+impl Operation for FallenReader {
+    const NAME: &'static str = "fallen_reader";
+}
+
+impl Fetch for FallenReader {
+    type Input = NoInput;
+    type Output = ();
+    type Failure = ShelfBookFailure;
+}
+
+impl Fetches<FallenReader> for Shelf {
+    fn fetch(&self, _: NoInput) -> Result<(), ShelfBookFailure> {
+        panic!("the reader fell")
     }
 }
 
@@ -120,8 +185,11 @@ fn library() -> Catalogue {
     builder.query::<ShelfBook>(Shelf);
     builder.query::<FallenShelf>(Shelf);
     builder.query::<TornPage>(Shelf);
+    builder.query::<CursedQuery>(Shelf);
     builder.fetch::<ReaderThread>(Shelf);
-    builder.build().expect("four names, none twice")
+    builder.fetch::<CursedFetch>(Shelf);
+    builder.fetch::<FallenReader>(Shelf);
+    builder.build().expect("no name twice")
 }
 
 fn ask(name: &str, input: &Value) -> Result<Dispatched, Failure> {
@@ -143,7 +211,7 @@ fn a_query_is_answered_at_once_as_the_json_of_its_output() {
 
 #[test]
 fn a_fetch_runs_only_where_its_transport_runs_it() {
-    let Ok(Dispatched::Pending(fetch)) = ask("reader_thread", &Value::Null) else {
+    let Ok(Dispatched::Pending(fetch)) = ask("reader_thread", &json!({})) else {
         panic!("a fetch waits for its transport");
     };
     let worker = thread::spawn(move || (thread::current().id(), fetch.run()));
@@ -162,17 +230,17 @@ fn a_name_the_catalogue_does_not_hold_is_unknown_operation() {
 }
 
 #[test]
-fn an_input_that_names_its_own_caller_is_refused() {
+fn a_field_the_input_does_not_declare_is_refused() {
     let failure = answered(
         "shelf_book",
-        &json!({ "shelfPosition": 1, "caller": "person" }),
+        &json!({ "shelfPosition": 1, "shelfColour": "green" }),
     )
     .unwrap_err();
     assert_eq!(failure.code(), "invalid-input");
     let Failure::InvalidInput(reason) = failure else {
         panic!("{failure}");
     };
-    assert!(reason.to_string().contains("caller"), "{reason}");
+    assert!(reason.to_string().contains("shelfColour"), "{reason}");
 }
 
 #[test]
@@ -181,19 +249,34 @@ fn an_operation_refuses_with_its_own_code() {
     assert_eq!(failure.code(), "no-book-there");
 }
 
+fn run_to_its_end(name: &str) -> Result<String, Failure> {
+    let answer = match ask(name, &json!({}))? {
+        Dispatched::Answered(answer) => answer,
+        Dispatched::Pending(fetch) => fetch.run()?,
+    };
+    Ok(answer.into_string())
+}
+
 #[test]
-fn a_panicking_operation_fails_its_one_call_as_a_defect() {
-    let failure = answered("fallen_shelf", &Value::Null).unwrap_err();
-    assert!(
-        matches!(failure, Failure::Defect(Defect::Panicked)),
-        "{failure}"
-    );
-    assert_eq!(failure.code(), "atlas-defect");
+fn a_panic_in_an_answer_a_fetch_or_an_input_fails_its_one_call_as_a_defect() {
+    for name in [
+        "fallen_shelf",
+        "fallen_reader",
+        "cursed_query",
+        "cursed_fetch",
+    ] {
+        let failure = run_to_its_end(name).unwrap_err();
+        assert!(
+            matches!(failure, Failure::Defect(Defect::Panicked)),
+            "{name}: {failure}"
+        );
+        assert_eq!(failure.code(), "atlas-defect");
+    }
 }
 
 #[test]
 fn an_answer_that_does_not_write_as_json_is_a_defect() {
-    let failure = answered("torn_page", &Value::Null).unwrap_err();
+    let failure = answered("torn_page", &json!({})).unwrap_err();
     assert!(
         matches!(failure, Failure::Defect(Defect::UnwritableAnswer(_))),
         "{failure}"

@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use act_door::{AnswerJson, Catalogue, CatalogueBuilder, Dispatched, Failure, PageMint};
+use act_door::{
+    AnswerJson, Catalogue, CatalogueBuilder, Dispatched, DuplicateOperation, Failure, PageMint,
+};
 use serde_json::Value;
 use tauri::Runtime;
 use tauri::ipc::{Invoke, InvokeBody, InvokeResolver, Response};
@@ -15,11 +17,14 @@ pub(crate) fn handler<R: Runtime>(
 ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     Arc::new(PageTransport {
         mint: PageMint::take().expect("the app installs one invoke handler"),
-        catalogue: CatalogueBuilder::default()
-            .build()
-            .expect("every operation has a name of its own"),
+        catalogue: app_catalogue().expect("every operation has a name of its own"),
     })
     .before(command_list)
+}
+
+/// Every operation the app answers. A name used twice fails here, in a test before any launch.
+fn app_catalogue() -> Result<Catalogue, DuplicateOperation> {
+    CatalogueBuilder::default().build()
 }
 
 struct PageTransport {
