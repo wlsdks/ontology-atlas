@@ -19,6 +19,8 @@
     "digestKindOther": "그 외 {count}",
     "digestKindPlain": "{count}개",
     "digestKindJoin": " · ",
-    "digestJoin": ", "
+    "digestJoin": ", ",
+    "outside": "밖에서 바뀜: {changes}",
+    "open": "문서 열기"
   }
 }
