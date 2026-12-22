@@ -1,13 +1,27 @@
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 
 import type { Monitor } from '../../model/monitor-view';
 import { SessionTile } from '../SessionTile';
 
+/** A part that asks for no room: with too little for `children` it wraps under the line, unseen. */
+function GivesWay({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <span className={cn('grid min-w-0 grid-cols-[minmax(0,auto)]', className)}>
+      <span className="flex h-5 flex-wrap overflow-hidden">
+        <span className="h-5 w-0" />
+        {children}
+      </span>
+    </span>
+  );
+}
+
 /**
  * Who has waited longest, on the tabs that do not draw the request itself; a press opens it. Where
- * the toolbar runs out of room the name gives way first, then the tab strip.
+ * the toolbar runs out of room the age gives way first, then the name, and only then the tab strip.
  */
 export function WaitingPill({ monitor: { waits, nowMs, go } }: { monitor: Pick<Monitor, 'waits' | 'nowMs' | 'go'> }) {
   const t = useTranslations('workStatus');
@@ -22,17 +36,15 @@ export function WaitingPill({ monitor: { waits, nowMs, go } }: { monitor: Pick<M
       data-testid="monitor-waiting-pill"
       aria-label={ageWords ? t('bar.wait', { session: first.name, age: ageWords }) : undefined}
       onClick={() => go.openTab('sessions', { session: first.key })}
-      className="motion-swap-in ml-3.5 grid h-8 min-w-min shrink-[999] auto-cols-auto grid-flow-col grid-cols-[auto_minmax(0,auto)] items-center gap-2 whitespace-nowrap rounded-card bg-[color:var(--color-amber-source-a12)] pl-1.75 pr-3 text-body leading-body text-[color:var(--color-status-warning)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+      className="motion-swap-in ml-2 min-[1200px]:ml-3.5 flex h-8 min-w-min shrink-[999] items-center whitespace-nowrap rounded-card bg-[color:var(--color-amber-source-a12)] pl-1.75 pr-3 text-body leading-body text-[color:var(--color-status-warning)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
     >
       <SessionTile number={first.number} hue={first.hue} />
-      {/* A name with room for only a letter or two wraps under the line and is not seen. */}
-      <span className="flex h-5 max-w-21 flex-wrap overflow-hidden min-[1200px]:max-w-30">
-        <span className="h-5 w-0" />
-        <span className="min-w-0 flex-[1_1_2.5rem] truncate">{first.name}</span>
-      </span>
-      <span className="font-[var(--font-weight-emphasis)]">{t('group.needsYou')}</span>
-      {ageWords ? <span className="tabular-nums">{t('age.for', { age: ageWords })}</span> : null}
-      {waits.length > 1 ? <span className="tabular-nums">{t('bar.more', { count: waits.length - 1 })}</span> : null}
+      <GivesWay className="max-w-23 min-[1200px]:max-w-32">
+        <span className="min-w-0 flex-[1_1_3rem] truncate pl-2">{first.name}</span>
+      </GivesWay>
+      <span className="flex-none pl-2 font-[var(--font-weight-emphasis)]">{t('group.needsYou')}</span>
+      {ageWords ? <GivesWay className="shrink-[999]"><span className="flex-none pl-2 tabular-nums">{t('age.for', { age: ageWords })}</span></GivesWay> : null}
+      {waits.length > 1 ? <span className="flex-none pl-2 tabular-nums">{t('bar.more', { count: waits.length - 1 })}</span> : null}
     </button>
   );
 }

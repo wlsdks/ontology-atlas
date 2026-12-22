@@ -57,7 +57,7 @@ function CpuOrMemory({ id, vital, meterClass, drawsMeter }: { id: 'cpu' | 'memor
 function Ports({ vital, onOpen }: { vital: PortsVital; onOpen: (port?: number) => void }) {
   const t = useTranslations('workStatus.bar');
   const what = t('ports');
-  const frame = (children: ReactNode) => <span data-vital="ports" data-vital-state={vital.kind} className="flex items-baseline gap-2.5">{children}</span>;
+  const frame = (children: ReactNode) => <span data-vital="ports" data-vital-state={vital.kind} className="flex items-baseline gap-1.5 min-[1200px]:gap-2.5">{children}</span>;
   if (vital.kind === 'count') {
     return frame(
       <button type="button" title={t('open')} aria-label={t('portCount', { count: vital.count })} onClick={() => onOpen()} className={cn(PRESS_CLASS, '-mx-1 px-1')}>
@@ -96,8 +96,8 @@ export function Vitals({ monitor }: { monitor: Monitor }) {
   const oldSinceMs = memory.kind === 'figure' ? memory.staleSinceMs : null;
   const age = oldSinceMs === null ? null : stepAgeOf(oldSinceMs, nowMs, 'noSign').text;
   return (
-    <div data-testid="monitor-vitals" className="flex items-center gap-4.5 whitespace-nowrap text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)] min-[1200px]:gap-6.5">
-      <button type="button" title={t('bar.open')} data-testid="monitor-open-resources" onClick={() => go.openTab('resources')} className={cn(PRESS_CLASS, '-mx-1.5 flex h-8 items-center gap-4.5 px-1.5 min-[1200px]:gap-6.5')}>
+    <div data-testid="monitor-vitals" className="flex items-center gap-3.5 whitespace-nowrap text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)] min-[1200px]:gap-6.5">
+      <button type="button" title={t('bar.open')} data-testid="monitor-open-resources" onClick={() => go.openTab('resources')} className={cn(PRESS_CLASS, '-mx-1.5 flex h-8 items-center gap-3.5 px-1.5 min-[1200px]:gap-6.5')}>
         <CpuOrMemory id="cpu" vital={cpu} drawsMeter={drawsMeter} meterClass="w-31.5 min-[1800.02px]:w-54" />
         <CpuOrMemory id="memory" vital={memory} drawsMeter={drawsMeter} meterClass="w-28 min-[1800.02px]:w-48" />
       </button>
