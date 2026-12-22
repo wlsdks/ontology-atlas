@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AT_LEAST, check, jointProblems, ownerStatements, packageProblems, printedIdProblems, printedIds, ruleText, rulebookRows } from './architecture-check.mjs';
+import { AT_LEAST, check, enforcedRowProblems, jointProblems, lintIds, ownerStatements, packageProblems, printedIdProblems, printedIds, ruleText, rulebookRows, unprovenScripts } from './architecture-check.mjs';
 
 const RULEBOOK = 'docs/architecture/detail/rulebook.md';
 const ERRORS = 'docs/architecture/detail/errors.md';
@@ -16,6 +16,9 @@ const files = () => ({
   [ERRORS]: 'Why so. **R-ERR-1. A failure has\na code.** *Why.* A person looks it up, as **R-ERR-1** says.\n\n### R-ERR-2. A code is unique\n',
   [README]: '| **I1** | **A fact has one owner.** Others ask | a lint |\n',
 });
+
+/** A check's message as its source spells it. No id stands whole after a quote here, or this file would count as the check. */
+const says = (id) => `fail("${'['}${id}] a message")`;
 
 const only = (problems, says) => {
   assert.equal(problems.length, 1, problems.join('\n'));
@@ -83,15 +86,51 @@ test('R-JOINT-1: a joint has a status and a full row, and a full row has a joint
 test('R-CHECK-1: an id a check prints is in the rulebook', () => {
   const unknown = ['R', 'NAME', '40'].join('-');
   const rows = rulebookRows(files()[RULEBOOK]);
-  const checks = { 'a.rs': `const M: &str = "[R-ERR-1] a code";\n// [${unknown}] in prose\n`, 'b.mjs': `\nfail('[${unknown}] name it');` };
+  const checks = { 'a.rs': `${says('R-ERR-1')};\n// [${unknown}] in prose\n`, 'b.mjs': `\n${says(unknown)};` };
   only(printedIdProblems(rows, checks), new RegExp(`^\\[R-CHECK-1\\] check prints \`\\[${unknown}\\]\`, which the rulebook does not hold: b\\.mjs:2$`));
   assert.deepEqual(printedIds('const pair = list[I1] ; [T1] => `${x[C1]} `').map(({ id }) => id), []);
 });
 
+const lints = (unwrap, { denies = true, reason = '[R-ERR-2] ask first' } = {}) =>
+  lintIds({
+    manifest: `[workspace.lints.clippy]\nunwrap_used = ${unwrap} # [R-ERR-1]\n\n[dependencies]\nserde = "1" # [I1]\n`,
+    clippy: `disallowed-types = [\n  { path = "a", reason = "b" },\n]\ndisallowed-methods = [\n  { path = "c", reason = "${reason}" },\n]\n`,
+    denies,
+  });
+
+test('R-CHECK-1: an enforced rule is named by a check that prints it or a lint that is on', () => {
+  const rows = rulebookRows(rulebook(...['R-ERR-1', 'R-ERR-2', 'I1'].map((id) => row(id, 'errors.md', 'enforced (`a.rs`)')), row('I2', 'errors.md')));
+  const printed = { 'tests/a.test.ts': says('I1') };
+  const problems = (checks, found, waiting = {}) => enforcedRowProblems(rows, checks, found, waiting);
+  assert.deepEqual(problems(printed, lints('"warn"')), []);
+  assert.deepEqual(problems(printed, lints('{ level = "deny", priority = 1 }', { denies: true })), []);
+
+  only(problems({}, lints('"warn"')), /^\[R-CHECK-1\] I1 is enforced and no check prints its id/);
+  only(problems(printed, lints('"warn"', { reason: 'ask first' })), /R-ERR-2 is enforced and no check prints its id/);
+  const off = problems(printed, lints('"allow"'));
+  assert.match(off[0], /R-ERR-1 is named beside a lint that holds nothing: the lint `unwrap_used` is at level allow/);
+  assert.match(off[1], /R-ERR-1 is enforced and no check prints its id/);
+  assert.match(problems(printed, lints('"warn"', { denies: false }))[0], /at level warn and the lint command does not deny warnings/);
+  only(enforcedRowProblems(rows.filter(({ id }) => id !== 'R-ERR-2'), printed, lints('"warn"'), {}), /a lint names `\[R-ERR-2\]`, which the rulebook does not hold/);
+});
+
+test('an id that waits for a file leaves the list once it is printed or its rule is not enforced', () => {
+  const rows = rulebookRows(rulebook(row('I1', 'errors.md', 'enforced'), row('I2', 'errors.md')));
+  assert.deepEqual(enforcedRowProblems(rows, {}, [], { I1: 'a file' }), []);
+  only(enforcedRowProblems(rows, { 'a.rs': says('I1') }, [], { I1: 'a file' }), /I1 is in ID_NOT_PRINTED_YET and waits for nothing/);
+  only(enforcedRowProblems(rows, { 'a.rs': says('I1') }, [], { I2: 'a file' }), /I2 is in ID_NOT_PRINTED_YET and waits for nothing/);
+});
+
+test('R-TEST-14: a check script that names a rule has a test beside it that names it', () => {
+  const script = { 'scripts/a.mjs': says('I1'), 'tests/b.test.ts': says('I2') };
+  only(unprovenScripts(script), /^\[R-TEST-14\] check `scripts\/a\.mjs` names I1 and no test beside it does/);
+  assert.deepEqual(unprovenScripts({ ...script, 'scripts/a.test.mjs': 'the planted case of I1' }), []);
+});
+
 test('R-TEST-14: a walk that read nothing fails instead of passing', () => {
-  const { problems } = check({}, {});
-  assert.equal(problems.length, Object.keys(AT_LEAST).length);
-  for (const problem of problems) assert.match(problem, /^only 0 .* were read/);
+  const { problems } = check({}, {}, []);
+  const idle = problems.filter((problem) => /^\[R-TEST-14\] check `architecture:check` read only 0 /.test(problem));
+  assert.equal(idle.length, Object.keys(AT_LEAST).length);
 });
 
 test('--rule prints the sentence from its owner', () => {

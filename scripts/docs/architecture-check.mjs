@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Checks the design package in docs/architecture/ against its own rulebook: section 5 of
 // detail/rulebook.md (each rule has one owner statement and one row), R-JOINT-1 of detail/joints.md,
-// and R-CHECK-1 of detail/conventions.md (the ids the checks print and the ids the rulebook holds).
+// and R-CHECK-1 of detail/conventions.md: each id a check prints is in the rulebook, and each rule
+// the rulebook calls enforced is named by the check or the lint that holds it.
 //
 //   pnpm architecture:check
 //   pnpm architecture:check -- --rule R-PERS-1     # the rule's sentence, from its owner file
@@ -11,6 +12,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { RUST_LINT_COMMAND } from '../lib/check-rules/desktop.mjs';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PACKAGE = 'docs/architecture';
 const RULEBOOK = `${PACKAGE}/detail/rulebook.md`;
@@ -18,6 +21,17 @@ const JOINTS = `${PACKAGE}/detail/joints.md`;
 
 /** Fewer than these mean the walk or a table's shape broke, not that the package is clean. */
 export const AT_LEAST = Object.freeze({ files: 25, rows: 250, joints: 16, checkFiles: 1_000 });
+
+/**
+ * Enforced rules whose check cannot carry the id yet, each with the file that waits. An entry leaves
+ * with the change that adds the id; none is added for a rule that no check holds.
+ */
+export const ID_NOT_PRINTED_YET = Object.freeze({
+  'R-LIFE-2': 'the shutdown tests of src-tauri/src/lib.rs, which open branches change; S05 gives them the id with each stage its bound',
+});
+
+const MANIFEST = 'src-tauri/Cargo.toml';
+const CLIPPY = 'src-tauri/clippy.toml';
 
 const ID = String.raw`(?:R-[A-Z]+-\d+|[CIRT]\d+)`;
 const STATES = ['enforced', 'ratcheted', 'planned', 'withdrawn'];
@@ -117,7 +131,65 @@ export function jointProblems(text) {
 
 /** The rule ids `text` prints: a string a check fails with starts with its id in brackets. */
 export function printedIds(text) {
-  return [...text.matchAll(new RegExp(String.raw`["'\`]\[(${ID})\] `, 'g'))].map((match) => ({ id: match[1], line: lineAt(text, match.index) }));
+  return [...text.matchAll(new RegExp(String.raw`["'\`](?:\\n)*\[(${ID})\] `, 'g'))].map((match) => ({ id: match[1], line: lineAt(text, match.index) }));
+}
+
+/**
+ * The ids beside a lint, which cannot print one itself: at the end of the lint's line in the
+ * workspace manifest, or in the reason of a line of the app's clippy.toml. `off` says why a lint
+ * holds nothing; `denies` is whether the lint command turns a warning into a failure.
+ */
+export function lintIds({ manifest, clippy, denies }) {
+  const found = [];
+  const levels = new Map();
+  let table = '';
+  manifest.split('\n').forEach((line, index) => {
+    table = /^\[([^\]]+)\]/.exec(line)?.[1] ?? table;
+    const lint = /^workspace\.lints\./.test(table) && /^([\w-]+) = (?:"(\w+)"|\{.*?\blevel = "(\w+)")/.exec(line);
+    if (!lint) return;
+    const [, name, bare, inTable] = lint;
+    levels.set(name, bare ?? inTable);
+    for (const [, id] of line.matchAll(new RegExp(String.raw`# \[(${ID})\]`, 'g'))) found.push({ id, lint: name, at: `${MANIFEST}:${index + 1}` });
+  });
+  let list = '';
+  clippy.split('\n').forEach((line, index) => {
+    list = /^([\w-]+) = \[/.exec(line)?.[1].replaceAll('-', '_') ?? list;
+    const id = new RegExp(String.raw`^\s*\{.*\breason = "\[(${ID})\] `).exec(line)?.[1];
+    if (id) found.push({ id, lint: list, at: `${CLIPPY}:${index + 1}` });
+  });
+  // Clippy warns on `disallowed_methods` and `disallowed_types` unless the manifest says otherwise.
+  return found.map((lint) => {
+    const level = levels.get(lint.lint) ?? 'warn';
+    const holds = level === 'deny' || level === 'forbid' || (level === 'warn' && denies);
+    return { ...lint, off: holds ? null : `the lint \`${lint.lint}\` is at level ${level}${level === 'warn' ? ' and the lint command does not deny warnings' : ''}` };
+  });
+}
+
+/** R-CHECK-1's other half: each enforced rule is named by the check or the lint that holds it. */
+export function enforcedRowProblems(rows, checks, lints, waiting = ID_NOT_PRINTED_YET) {
+  const held = new Set([...Object.values(checks).flatMap((text) => printedIds(text).map(({ id }) => id)), ...lints.filter((lint) => !lint.off).map(({ id }) => id)]);
+  const known = new Set(rows.map((row) => row.id));
+  return [
+    ...lints.filter((lint) => lint.off).map((lint) => `[R-CHECK-1] ${lint.id} is named beside a lint that holds nothing: ${lint.off} (${lint.at})`),
+    ...lints.filter((lint) => !known.has(lint.id)).map((lint) => `[R-CHECK-1] a lint names \`[${lint.id}]\`, which the rulebook does not hold: ${lint.at}`),
+    ...rows
+      .filter((row) => row.state === 'enforced' && !held.has(row.id) && !Object.hasOwn(waiting, row.id))
+      .map((row) => `[R-CHECK-1] ${row.id} is enforced and no check prints its id: start the failure message of the check that holds it with \`[${row.id}] \`, or correct the row's state (${RULEBOOK}:${row.line})`),
+    ...Object.keys(waiting)
+      .filter((id) => held.has(id) || rows.find((row) => row.id === id)?.state !== 'enforced')
+      .map((id) => `[R-CHECK-1] ${id} is in ID_NOT_PRINTED_YET and waits for nothing: remove its entry`),
+  ];
+}
+
+/** R-TEST-14 as far as a script sees it: a check script that names a rule has a test beside it that names it too. */
+export function unprovenScripts(checks) {
+  return Object.entries(checks)
+    .filter(([file]) => file.startsWith('scripts/') && !file.endsWith('.test.mjs'))
+    .flatMap(([file, text]) =>
+      [...new Set(printedIds(text).map(({ id }) => id))]
+        .filter((id) => !(checks[file.replace(/\.mjs$/, '.test.mjs')] ?? '').includes(id))
+        .map((id) => `[R-TEST-14] check \`${file}\` names ${id} and no test beside it does: give it an idle guard, and a planted case that fails`),
+    );
 }
 
 /** R-CHECK-1: every id a check prints is in the rulebook. */
@@ -151,14 +223,19 @@ function readChecks(root) {
   );
 }
 
-export function check(files, checks) {
+function readLints(root) {
+  const read = (file) => readFileSync(path.join(root, file), 'utf8');
+  return lintIds({ manifest: read(MANIFEST), clippy: read(CLIPPY), denies: / -- -D warnings\b/.test(RUST_LINT_COMMAND) });
+}
+
+export function check(files, checks, lints) {
   const rows = rulebookRows(files[RULEBOOK] ?? '');
   const joints = jointProblems(files[JOINTS] ?? '');
   const counts = { files: Object.keys(files).length, rows: rows.length, joints: joints.count, checkFiles: Object.keys(checks).length };
   const idle = Object.entries(AT_LEAST)
     .filter(([what, least]) => counts[what] < least)
-    .map(([what, least]) => `only ${counts[what]} ${what} were read, at least ${least} are expected: the walk or a table's shape is broken`);
-  return { counts, problems: [...idle, ...packageProblems(files), ...joints.problems, ...printedIdProblems(rows, checks)] };
+    .map(([what, least]) => `[R-TEST-14] check \`architecture:check\` read only ${counts[what]} ${what}, at least ${least} are expected: the walk or a table's shape is broken`);
+  return { counts, problems: [...idle, ...packageProblems(files), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...unprovenScripts(checks)] };
 }
 
 /** What `--rule` prints: the sentence as its owner states it, where, and the row's state. */
@@ -178,7 +255,7 @@ function main(args) {
     return;
   }
   if (args.length > 0) throw new Error('usage: pnpm architecture:check [-- --rule <id>]');
-  const { counts, problems } = check(files, readChecks(ROOT));
+  const { counts, problems } = check(files, readChecks(ROOT), readLints(ROOT));
   if (problems.length > 0) throw new Error(`${problems.length} problem(s):\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
   console.log(`[architecture:check] ok · ${counts.rows} rules in ${counts.files} files, ${counts.joints} joints, ids printed by ${counts.checkFiles} check files`);
 }

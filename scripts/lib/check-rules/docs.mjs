@@ -81,10 +81,10 @@ export const rules = [
     reason: 'the design package, or a file whose checks print rule ids, changed — each rule has one owner statement, one row and a check that names it',
     matches: [
       /^docs\/architecture\/.+\.md$/,
-      /^scripts\/docs\/architecture-check\.mjs$/,
+      /^(?:scripts|\.githooks)\/.+\.mjs$/,
       /^src-tauri\/.+\.rs$/,
-      /^src-tauri\/(?:crates\/[^/]+\/)?(?:Cargo|clippy)\.toml$/,
-      /^tests\/contract\/.+\.ts$/,
+      /^src-tauri\/(?:Cargo|clippy)\.toml$/,
+      /^(?:src|tests)\/.+\.test\.tsx?$/,
     ],
   },
   {
@@ -125,7 +125,7 @@ export const rules = [
     matches: [
       /^scripts\/docs\/build-docs-surface\.(?:mjs|test\.mjs)$/,
       /^scripts\/docs\/check-doc-links\.(?:mjs|test\.mjs)$/,
-      /^scripts\/docs\/(?:architecture-check|check-doc-meta|docs-move|new-doc|doc-history|improvements-index)\.(?:mjs|test\.mjs)$/,
+      /^scripts\/docs\/(?:architecture-check|check-comment-refs|check-doc-meta|docs-move|new-doc|doc-history|improvements-index)\.(?:mjs|test\.mjs)$/,
       /^scripts\/lib\/docs\/(?:docs-surface|doc-links|doc-types)\.mjs$/,
       /^scripts\/(?:lib\/)?research\/.+\.mjs$/,
       /^scripts\/data\/research-sources\.json$/,
