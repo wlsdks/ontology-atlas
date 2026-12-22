@@ -1,0 +1,205 @@
+{
+  "about": "New words of strings the product shows today, for docs/specs/2026-12-22-work-monitor.md: they change with the slice named there, not before. New strings are already in messages/<locale>/. The last slice deletes this file.",
+  "strings": [
+    {
+      "key": "navRail.workStatus",
+      "where": "rail tile",
+      "display_en": "Monitor",
+      "display_ko": "작업 현황",
+      "display_ja": "作業状況",
+      "display_zh": "工作状态"
+    },
+    {
+      "key": "workStatus.title",
+      "where": "page title, breadcrumb",
+      "display_en": "Monitor",
+      "display_ko": "작업 현황",
+      "display_ja": "作業状況",
+      "display_zh": "工作状态"
+    },
+    {
+      "key": "navRail.hints.workStatus",
+      "where": "tile hint",
+      "display_en": "What each agent is doing now, and this whole computer's CPU, memory and ports",
+      "display_ko": "에이전트마다 지금 하는 일과 이 컴퓨터 전체의 CPU·메모리·포트",
+      "display_ja": "各エージェントがいま行っている作業と、このコンピュータ全体のCPU・メモリ・ポート",
+      "display_zh": "每个智能体正在做什么，以及整台电脑的 CPU、内存和端口"
+    },
+    {
+      "key": "nav.settingsMenu.section.workshop",
+      "where": "Settings section",
+      "display_en": "Monitor",
+      "display_ko": "작업 현황",
+      "display_ja": "作業状況",
+      "display_zh": "工作状态"
+    },
+    {
+      "key": "nav.settingsMenu.sectionPurpose.workshop",
+      "where": "Settings section, under its name",
+      "display_en": "What Monitor reads on this computer.",
+      "display_ko": "작업 현황 화면이 이 컴퓨터에서 읽는 것.",
+      "display_ja": "作業状況画面がこのコンピュータで読むもの。",
+      "display_zh": "工作状态页面在这台电脑上读取的内容。"
+    },
+    {
+      "key": "forYou.consequence.workshop.when",
+      "where": "Needs you, a row for a session elsewhere",
+      "display_en": "Open in Monitor",
+      "display_ko": "작업 현황 화면에서 열면",
+      "display_ja": "作業状況画面で開くと",
+      "display_zh": "在工作状态页面中打开后"
+    },
+    {
+      "key": "forYou.action.workshop",
+      "where": "Needs you, the button",
+      "display_en": "Show in Monitor",
+      "display_ko": "작업 현황 화면에서 보기",
+      "display_ja": "作業状況画面で表示",
+      "display_zh": "在工作状态页面中查看"
+    },
+    {
+      "key": "forYou.notReadPlace.sessions",
+      "where": "Needs you, a place not read",
+      "display_en": "Monitor",
+      "display_ko": "작업 현황 화면",
+      "display_ja": "作業状況画面",
+      "display_zh": "工作状态页面"
+    },
+    {
+      "key": "harness.scopes.tag.workStatusHint",
+      "where": "Harness, hook tag",
+      "display_en": "Atlas added this hook so Monitor can show what the agent is doing.",
+      "display_ko": "작업 현황 화면에서 에이전트가 하는 일을 보여 주려고 Atlas가 추가한 훅이에요.",
+      "display_ja": "作業状況画面でエージェントの作業を表示するために、Atlasが追加したフックです。",
+      "display_zh": "Atlas 添加了这个钩子，用来在工作状态页面显示智能体正在做什么。"
+    },
+    {
+      "key": "searchWidgets.shortcuts.rows.goTo_workStatus",
+      "where": "shortcut list",
+      "display_en": "Go to Monitor",
+      "display_ko": "작업 현황 화면으로",
+      "display_ja": "作業状況画面へ移動",
+      "display_zh": "前往工作状态页面"
+    },
+    {
+      "key": "settingsGathered.workshop.openLabel",
+      "where": "Settings",
+      "display_en": "Open Monitor",
+      "display_ko": "작업 현황 화면 열기",
+      "display_ja": "作業状況画面を開く",
+      "display_zh": "打开工作状态页面"
+    },
+    {
+      "key": "settingsGathered.workshop.readsGroup",
+      "where": "Settings",
+      "display_en": "What Monitor reads",
+      "display_ko": "작업 현황 화면이 읽는 것",
+      "display_ja": "作業状況画面が読むもの",
+      "display_zh": "工作状态页面读取的内容"
+    },
+    {
+      "key": "settingsGathered.workshop.steps.keywords",
+      "where": "Settings search",
+      "display_en": "steps subagents commands files tools time monitor read",
+      "display_ko": "단계 서브에이전트 명령 파일 도구 시간 작업 현황 읽기",
+      "display_ja": "ステップ サブエージェント コマンド ファイル ツール 時間 作業状況 読み取り",
+      "display_zh": "步骤 子智能体 命令 文件 工具 时间 工作状态 读取"
+    },
+    {
+      "key": "settingsGathered.workshop.load.label",
+      "where": "Settings switch",
+      "display_en": "Memory, CPU, GPU, ports",
+      "display_ko": "메모리·CPU·GPU·포트",
+      "display_ja": "メモリ・CPU・GPU・ポート",
+      "display_zh": "内存·CPU·GPU·端口"
+    },
+    {
+      "key": "settingsGathered.workshop.load.caption",
+      "where": "Settings switch",
+      "display_en": "Shows use per agent and for every other program on this computer.",
+      "display_ko": "에이전트별 사용량과 이 컴퓨터의 다른 프로그램 사용량을 보여 줘요.",
+      "display_ja": "エージェントごとの使用量と、このコンピュータのほかのプログラムの使用量を表示します。",
+      "display_zh": "显示每个智能体以及这台电脑上其他程序的使用量。"
+    },
+    {
+      "key": "workStatus.reads.load.label",
+      "where": "What this screen reads",
+      "display_en": "Memory, CPU, GPU, ports",
+      "display_ko": "메모리·CPU·GPU·포트",
+      "display_ja": "メモリ・CPU・GPU・ポート",
+      "display_zh": "内存·CPU·GPU·端口"
+    },
+    {
+      "key": "workStatus.reads.load.caption",
+      "where": "What this screen reads",
+      "display_en": "Shows use per agent and for every other program on this computer.",
+      "display_ko": "에이전트별 사용량과 이 컴퓨터의 다른 프로그램 사용량을 보여 줘요.",
+      "display_ja": "エージェントごとの使用量と、このコンピュータのほかのプログラムの使用量を表示します。",
+      "display_zh": "显示每个智能体以及这台电脑上其他程序的使用量。"
+    },
+    {
+      "key": "workStatus.sessions.status",
+      "where": "What this screen reads, session status",
+      "display_en": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Monitor is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends, with no network access. Atlas writes nothing.",
+      "display_ko": "어느 세션이 내 답을 기다리는지 보여 주려고 Atlas가 {tool}의 세션 목록을 읽어요. 작업 현황 화면이 열려 있는 동안 <code>{command}</code>를 10초에 한 번, 그리고 {tool} 세션이 시작되거나 끝난 1초 뒤에 인터넷 연결 없이 실행해요. Atlas는 아무것도 쓰지 않아요.",
+      "display_ja": "どのセッションが返答を待っているかを示すため、Atlasは{tool}自身のセッション一覧を読み取ります。作業状況画面を開いている間、<code>{command}</code>を10秒に1回と、{tool}セッションの開始または終了の1秒後に、ネットワークなしで実行します。Atlasは何も書き込みません。",
+      "display_zh": "为了显示哪些会话在等你回复，Atlas 会读取 {tool} 自己的会话列表。工作状态页面打开期间，它每 10 秒运行一次 <code>{command}</code>，并在 {tool} 会话开始或结束 1 秒后再运行一次，不联网。Atlas 不写入任何内容。"
+    },
+    {
+      "key": "workStatus.pulse.status",
+      "where": "What this screen reads, file changes",
+      "display_en": "While Monitor is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
+      "display_ko": "작업 현황 화면이 열려 있는 동안 이 저장소의 워크트리에서 파일이 바뀔 때마다 macOS가 Atlas에 알려 주고, Atlas는 바뀐 횟수를 세요. 파일을 열지 않고 파일 이름도 남기지 않아요. .git 안의 변경과 Git이 무시하는 파일의 변경은 세지 않아요. 센 횟수는 1시간 동안 메모리에만 있어요.",
+      "display_ja": "作業状況画面を開いている間、このリポジトリのワークツリーでファイルが変わるたびにmacOSがAtlasに知らせ、Atlasは変更の回数を数えます。ファイルは開かず、ファイル名も残しません。.gitの中の変更と、Gitが無視するファイルの変更は数えません。数えた回数は1時間だけメモリに残ります。",
+      "display_zh": "工作状态页面打开期间，每当这个仓库的工作树中有文件改动，macOS 都会通知 Atlas，Atlas 会统计改动次数。它不打开文件，也不保留文件名。.git 内的改动和 Git 忽略的文件的改动不计入。统计结果只在内存中保留一小时。"
+    },
+    {
+      "key": "workStatus.load.status",
+      "where": "What this screen reads, computer",
+      "display_en": "Every 5 seconds while Monitor is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. It reads a program's name, never its command line, folder or files. Nothing is written and nothing leaves this Mac.",
+      "display_ko": "작업 현황 화면이 열려 있는 동안 5초마다 Atlas가 각 에이전트와 그 에이전트가 시작한 명령, 그리고 이 Mac에서 도는 내 다른 프로그램이 메모리와 CPU를 얼마나 쓰는지, 어느 포트를 열었는지, 이 Mac의 메모리, CPU, GPU가 얼마나 바쁜지 읽어요. 프로그램 이름은 읽지만 명령줄, 폴더, 파일은 읽지 않아요. 아무것도 쓰지 않고, 아무것도 이 Mac 밖으로 나가지 않아요.",
+      "display_ja": "作業状況画面を開いている間、Atlasは5秒ごとに、各エージェントとそれが起動したコマンド、そしてこのMacで動くあなたのほかのプログラムが使うメモリとCPU、開いているポート、このMacのメモリ、CPU、GPUの混み具合を読み取ります。プログラムの名前は読みますが、コマンドライン、フォルダ、ファイルは読みません。何も書き込まず、何もこのMacの外に出ません。",
+      "display_zh": "工作状态页面打开期间，Atlas 每 5 秒读取一次每个智能体、它启动的命令，以及这台 Mac 上你的其他程序使用了多少内存和 CPU、监听了哪些端口，还有这台 Mac 的内存、CPU 和 GPU 有多忙。它读取程序的名称，从不读取其命令行、文件夹或文件。不写入任何内容，也没有任何内容离开这台 Mac。"
+    },
+    {
+      "key": "workStatus.live.status",
+      "where": "What this screen reads, steps",
+      "display_en": "Every 5 seconds while Monitor is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on and which of this repository's files it opened or changed, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
+      "display_ko": "작업 현황 화면이 열려 있는 동안 5초마다 이 컴퓨터에 있는 {tool}의 세션 파일에서 에이전트와 서브에이전트의 최근 15분 단계를 읽어요. 명령이나 도구와 그 대상, 이 저장소에서 열거나 바꾼 파일, 시작하고 끝난 때, 실패 여부, 묻는 질문, 서브에이전트의 작업, 스크립트 설명, 컨텍스트 크기예요. 메모리에만 두고, 적어 두거나 밖으로 보내지 않으며, 이 설정을 끄면 바로 지워요.",
+      "display_ja": "作業状況画面が開いている間、5秒ごとに、このコンピュータにある{tool}のセッションファイルから、エージェントとサブエージェントの直近15分のステップを読みます。コマンドやツールとその対象、このリポジトリで開いたり変えたりしたファイル、開始と終了の時刻、失敗したかどうか、尋ねている質問、サブエージェントのタスク、スクリプトの説明、コンテキストの大きさです。メモリにだけ置き、書き留めたり送ったりせず、これをオフにするとすぐ消します。",
+      "display_zh": "工作状态页面打开时，Atlas 每 5 秒从这台电脑上 {tool} 自己的会话文件读取智能体和子智能体最近 15 分钟的步骤：命令或工具及其对象、它在这个仓库中打开或修改的文件、开始和结束时间、是否失败、提出的问题、子智能体的任务、脚本说明和上下文大小。只保存在内存中，从不记录或发送，关闭此项后立即丢弃。"
+    },
+    {
+      "key": "workStatus.load.off",
+      "where": "computer switch off, in place of the figures",
+      "display_en": "Atlas does not read memory, CPU, GPU or ports.",
+      "display_ko": "Atlas가 메모리, CPU, GPU, 포트를 읽지 않아요.",
+      "display_ja": "Atlasはメモリ、CPU、GPU、ポートを読み取りません。",
+      "display_zh": "Atlas 不读取内存、CPU、GPU 和端口。"
+    },
+    {
+      "key": "workStatus.computer.gap",
+      "where": "a gap in the timeline",
+      "display_en": "Not recorded while this screen was closed",
+      "display_ko": "화면을 닫아 둔 동안 기록 없음",
+      "display_ja": "画面を閉じていた間の記録はありません",
+      "display_zh": "此页面关闭期间没有记录"
+    },
+    {
+      "key": "workStatus.group.needsYou",
+      "where": "list group",
+      "display_en": "Needs you",
+      "display_ko": "내 차례",
+      "display_ja": "確認待ち",
+      "display_zh": "等你决定"
+    },
+    {
+      "key": "workStatus.start.none.body",
+      "where": "no agent running",
+      "display_en": "Start Claude Code or Codex in one of these worktrees from your terminal, and it shows here.",
+      "display_ko": "터미널에서 이 워크트리 중 하나에 Claude Code나 Codex를 시작하면 여기에 나와요.",
+      "display_ja": "ターミナルでこれらのワークツリーのどれかでClaude CodeかCodexを起動すると、ここに表示されます。",
+      "display_zh": "在终端里于其中一个工作树启动 Claude Code 或 Codex，它就会显示在这里。"
+    }
+  ]
+}

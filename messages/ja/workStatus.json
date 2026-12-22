@@ -61,6 +61,12 @@
     "live": {
       "label": "各エージェントがしていること",
       "caption": "エージェントとサブエージェントが今しているステップ、かかった時間、最近のステップを表示します。"
+    },
+    "turnOn": "オンにする",
+    "files": {
+      "label": "ファイル名",
+      "caption": "このリポジトリのファイルごとに点を1つ描きます。",
+      "status": "作業状況画面を開いている間、AtlasはこのリポジトリでGitが追跡しているファイルの名前をGitに尋ねます。ファイルは開かず、名前はメモリにだけ置き、何も送りません。"
     }
   },
   "names": {
@@ -233,7 +239,14 @@
     "shares": "{who}とフォルダを共有",
     "seen": "確認済み",
     "sub": "サブ{number}",
-    "notCommitted": "未コミット{count}"
+    "notCommitted": "未コミット{count}",
+    "running": "実行{age}",
+    "justStarted": "開始直後",
+    "uncommitted": "未コミットのファイル{count}",
+    "seeCommits": "コミット{count}件を見る",
+    "noFiles": "この時間のステップで、このリポジトリのファイルを開いたものはありません。",
+    "finished": "{age}前に終了",
+    "ran": "{age}前に実行"
   },
   "start": {
     "line": "開始できる場所{count}",
@@ -262,11 +275,16 @@
       "result": "{gone}個終了 · {memory}回収"
     },
     "devServer": {
-      "button": "止める",
+      "button": "サーバーを止める",
       "what": "{agent}の開発サーバー",
-      "ask": "ポート{port}の{kind}を止めますか？ {agent}のセッションは動き続けます。約{memory}が戻ります。",
-      "result": "ポート{port}の{kind}を止めました。{memory}が戻りました。",
-      "stillRunning": "ポート{port}の{kind}は終了せず、まだ実行中です。{agent}のターミナルで止めてください。"
+      "ask": ":{port}のサーバーを止めますか？",
+      "result": "ポート{port}が止まりました · {memory}が戻りました",
+      "stillRunning": "ポート{port}はまだ動いています。セッション{number}のターミナルで止めてください。",
+      "memory": "約{memory}が戻ります。",
+      "step": "セッション{number}がいま実行中：{command}",
+      "stopping": "止めています…",
+      "again": "セッション{number}がポート{port}を再び起動しました。",
+      "body": "localhost:{port}は閉じます。セッション{number}は作業を続け、再び起動することもあります。"
     },
     "expected": "−{memory}見込み",
     "returned": "−{memory}回収済み",
@@ -412,5 +430,107 @@
     "waitingApproval": "承認待ち",
     "waitingAnswer": "返答待ち",
     "failed": "失敗しました"
+  },
+  "tab": {
+    "label": "作業状況の表示",
+    "sessions": "セッション",
+    "timeline": "チャート",
+    "resources": "リソース",
+    "worktrees": "ワークツリー"
+  },
+  "bar": {
+    "cpu": "CPU <figure>{used}</figure> / {total}<unit>コア</unit>",
+    "memory": "メモリ<figure>{used}</figure> / {total} GB",
+    "ports": "ポート",
+    "portCount": "ポート{count}",
+    "more": "+{count}",
+    "open": "リソースを開く",
+    "wait": "{session} · 確認待ち · {age}",
+    "off": "{what}オフ",
+    "unread": "{what}未取得"
+  },
+  "list": {
+    "calm": "確認待ちのセッションはありません",
+    "newSteps": "新しいステップ{count}件"
+  },
+  "field": {
+    "label": "ファイル{files}件、エージェントが読んだファイル{read}件、未コミットのファイル{changed}件",
+    "oneFile": "点1つがファイル1つ",
+    "manyFiles": "点1つがファイル{count}件",
+    "window": "直近{minutes}分",
+    "knownFrom": "{time}からのステップ",
+    "recent": "直近1分",
+    "read": "読んだ",
+    "changed": "未コミット",
+    "other": "その他",
+    "moreFiles": "ほか{count}件",
+    "newFile": "新規、まだGitにありません",
+    "reading": "ファイル名を読み取り中",
+    "failed": "Gitからファイル名を読み取れませんでした。ファイルが変わるともう一度読みます。",
+    "heading": "セッションが作業しているファイル",
+    "number": "セッション番号",
+    "twice": "2つのワークツリーで変更",
+    "seeTwice": "ファイル{count}件を見る",
+    "stepsOff": "未コミットのファイルだけです。エージェントの作業は読み取りません。",
+    "twiceShort": "2つのワークツリーのファイル{count}件",
+    "headingOne": "セッション{number}が作業しているファイル"
+  },
+  "timeline": {
+    "cpu": "CPU",
+    "memory": "メモリ",
+    "range": "{minutes}分",
+    "unitCores": "使用中のコア / {total}",
+    "unitMemory": "使用中のメモリ / {total} GB",
+    "tools": "ツール使用<unit>20秒ごと</unit>",
+    "failed": "失敗",
+    "commit": "コミット",
+    "wait": "確認待ち",
+    "recordedFrom": "{time}から記録",
+    "first": "約5秒後に最初の数値が出ます。",
+    "running": "実行中",
+    "peak": "最高{value}",
+    "summary": "現在{now} · 最高{high} · {time}",
+    "asTable": "表で見る",
+    "asChart": "チャートで見る",
+    "time": "時刻",
+    "toolsColumn": "ツール使用",
+    "command": "そのとき実行中"
+  },
+  "resources": {
+    "cpu": "CPU {total}コア",
+    "memory": "メモリ{total} GB",
+    "freeCores": "{value}コア空き",
+    "freeMemory": "{value} GB空き",
+    "ports": "ポート",
+    "programs": "プログラム",
+    "cores": "コア",
+    "gb": "GB",
+    "outside": "セッション外",
+    "count": "{count}個",
+    "system": "macOSと他のアカウント",
+    "noPorts": "待ち受け中のポートはありません",
+    "rest": "ほか{count}個",
+    "small": "小さなプログラム{count}個",
+    "outsidePrograms": "セッション外のプログラム",
+    "under": "{value}未満"
+  },
+  "trees": {
+    "unfinished": "未完了",
+    "unchanged": "変更なし",
+    "merged": "マージ済み",
+    "uncommitted": "<figure>{count}</figure>未コミットのファイル",
+    "ahead": "コミット{count}件、未マージ",
+    "behind": "{base}より{count}件遅れ",
+    "lastCommit": "最後のコミット{age}",
+    "subagent": "{session}、サブエージェント",
+    "read": "{age}に読み取り",
+    "onlyMain": "いまはメインのチェックアウトだけです"
+  },
+  "platform": {
+    "windows": "Windowsではワークツリーだけを読み取ります。実行中のプログラムは読み取りません。",
+    "linux": "Linuxでは、どのワークツリーでエージェントが動いているかだけを読み取り、ステップ、CPU、メモリ、ポートは読み取りません。"
+  },
+  "say": {
+    "waits": "{session}、確認待ち：{question}"
   }
 }

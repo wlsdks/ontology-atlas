@@ -61,6 +61,12 @@
     "live": {
       "label": "에이전트가 하는 일",
       "caption": "에이전트와 서브에이전트가 지금 하는 단계, 걸린 시간, 최근 단계를 보여 줘요."
+    },
+    "turnOn": "켜기",
+    "files": {
+      "label": "파일 이름",
+      "caption": "이 저장소의 파일마다 점 하나를 그려요.",
+      "status": "작업 현황 화면이 열려 있는 동안 Atlas가 Git에 이 저장소에서 추적하는 파일 이름을 물어요. 파일은 열지 않고, 이름은 메모리에만 두며, 아무것도 보내지 않아요."
     }
   },
   "names": {
@@ -233,7 +239,14 @@
     "shares": "{who}와 폴더를 함께 써요",
     "seen": "봤어요",
     "sub": "서브 {number}",
-    "notCommitted": "커밋 안 함 {count}"
+    "notCommitted": "커밋 안 함 {count}",
+    "running": "실행 {age}째",
+    "justStarted": "방금 시작",
+    "uncommitted": "커밋 안 한 파일 {count}",
+    "seeCommits": "커밋 {count}개 보기",
+    "noFiles": "이 시간의 단계 중 이 저장소의 파일을 연 것이 없어요.",
+    "finished": "{age} 전 끝남",
+    "ran": "{age} 전 실행"
   },
   "start": {
     "line": "시작할 수 있는 곳 {count}",
@@ -262,11 +275,16 @@
       "result": "{gone}개 종료 · {memory} 돌아옴"
     },
     "devServer": {
-      "button": "멈추기",
+      "button": "서버 끄기",
       "what": "{agent}의 개발 서버",
-      "ask": "포트 {port}의 {kind} 프로세스를 멈출까요? {agent} 세션은 계속 실행돼요. 약 {memory} 돌려받아요.",
-      "result": "포트 {port}의 {kind} 프로세스를 멈췄어요 · {memory} 돌아옴",
-      "stillRunning": "포트 {port}의 {kind} 프로세스가 종료되지 않아 아직 실행 중이에요. {agent}의 터미널에서 멈춰 주세요."
+      "ask": ":{port} 서버를 끌까요?",
+      "result": ":{port} 꺼졌어요 · {memory} 돌아옴",
+      "stillRunning": ":{port} 아직 켜져 있어요. 세션 {number}번의 터미널에서 꺼 주세요.",
+      "memory": "약 {memory} 돌려받아요.",
+      "step": "세션 {number}번이 지금 실행 중인 것: {command}",
+      "stopping": "끄는 중…",
+      "again": ":{port} 세션 {number}번이 다시 켰어요.",
+      "body": "localhost:{port} 주소가 닫혀요. 세션 {number}번은 계속 일하고, 다시 켤 수도 있어요."
     },
     "expected": "−{memory} 예상",
     "returned": "−{memory} 돌려받음",
@@ -412,5 +430,107 @@
     "waitingApproval": "허락을 기다려요",
     "waitingAnswer": "답을 기다려요",
     "failed": "실패했어요"
+  },
+  "tab": {
+    "label": "작업 현황 보기",
+    "sessions": "세션",
+    "timeline": "차트",
+    "resources": "리소스",
+    "worktrees": "워크트리"
+  },
+  "bar": {
+    "cpu": "CPU <figure>{used}</figure> / {total}<unit>코어</unit>",
+    "memory": "메모리 <figure>{used}</figure> / {total} GB",
+    "ports": "포트",
+    "portCount": "포트 {count}",
+    "more": "+{count}",
+    "open": "리소스 열기",
+    "wait": "{session} · 내 차례 · {age}째",
+    "off": "{what} 꺼짐",
+    "unread": "{what} 읽지 않음"
+  },
+  "list": {
+    "calm": "내 차례인 세션 없음",
+    "newSteps": "새 단계 {count}개"
+  },
+  "field": {
+    "label": "파일 {files}개, 에이전트가 읽은 파일 {read}개, 커밋 안 한 파일 {changed}개",
+    "oneFile": "점 하나가 파일 하나",
+    "manyFiles": "점 하나가 파일 {count}개",
+    "window": "지난 {minutes}분",
+    "knownFrom": "{time}부터 읽은 단계",
+    "recent": "최근 1분",
+    "read": "읽음",
+    "changed": "커밋 안 함",
+    "other": "그 밖",
+    "moreFiles": "외 {count}개",
+    "newFile": "새 파일, 아직 Git에 없음",
+    "reading": "파일 이름을 읽는 중",
+    "failed": "Git에서 파일 이름을 읽지 못했어요. 파일이 바뀌면 다시 읽어요.",
+    "heading": "세션이 일하는 파일",
+    "number": "세션 번호",
+    "twice": "두 워크트리에서 바뀜",
+    "seeTwice": "파일 {count}개 보기",
+    "stepsOff": "커밋 안 한 파일만 보여요. 에이전트가 하는 일은 읽지 않아요.",
+    "twiceShort": "두 워크트리 파일 {count}개",
+    "headingOne": "세션 {number}번이 일하는 파일"
+  },
+  "timeline": {
+    "cpu": "CPU",
+    "memory": "메모리",
+    "range": "{minutes}분",
+    "unitCores": "사용 중인 코어 / {total}",
+    "unitMemory": "사용 중인 메모리 / {total} GB",
+    "tools": "도구 사용 <unit>20초마다</unit>",
+    "failed": "실패",
+    "commit": "커밋",
+    "wait": "내 차례",
+    "recordedFrom": "{time}부터 기록",
+    "first": "약 5초 뒤에 첫 수치가 나와요.",
+    "running": "실행 중",
+    "peak": "최고 {value}",
+    "summary": "지금 {now} · 최고 {high} · {time}",
+    "asTable": "표로 보기",
+    "asChart": "차트로 보기",
+    "time": "시각",
+    "toolsColumn": "도구 사용",
+    "command": "그때 실행한 것"
+  },
+  "resources": {
+    "cpu": "CPU {total}코어",
+    "memory": "메모리 {total} GB",
+    "freeCores": "{value}코어 남음",
+    "freeMemory": "{value} GB 남음",
+    "ports": "포트",
+    "programs": "프로그램",
+    "cores": "코어",
+    "gb": "GB",
+    "outside": "세션 밖",
+    "count": "{count}개",
+    "system": "macOS와 다른 계정",
+    "noPorts": "열린 포트가 없어요",
+    "rest": "그 밖 {count}개",
+    "small": "작은 프로그램 {count}개",
+    "outsidePrograms": "세션 밖 프로그램",
+    "under": "{value} 미만"
+  },
+  "trees": {
+    "unfinished": "끝나지 않은 일",
+    "unchanged": "변경 없음",
+    "merged": "머지됨",
+    "uncommitted": "<figure>{count}</figure> 커밋 안 한 파일",
+    "ahead": "커밋 {count}개, 머지 전",
+    "behind": "{base}보다 {count} 뒤",
+    "lastCommit": "마지막 커밋 {age}",
+    "subagent": "{session}, 서브에이전트",
+    "read": "{age} 읽음",
+    "onlyMain": "지금은 메인 체크아웃만 있어요"
+  },
+  "platform": {
+    "windows": "Windows에서는 워크트리만 읽어요. 실행 중인 프로그램은 읽지 않아요.",
+    "linux": "Linux에서는 어느 워크트리에 에이전트가 있는지만 읽고, 단계, CPU, 메모리, 포트는 읽지 않아요."
+  },
+  "say": {
+    "waits": "{session}, 내 차례: {question}"
   }
 }
