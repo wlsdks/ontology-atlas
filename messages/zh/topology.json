@@ -325,7 +325,6 @@
   },
   "cluster": {
     "hint": "子概念较多的分组会折叠成 +N 按钮：点击展开，再点一次收起。",
-    "expandAria": "展开 {count} 个隐藏的概念",
     "barExpand": "展开",
     "barExpandCount": "展开 {count}",
     "barCollapse": "收起",

@@ -89,6 +89,15 @@ function isTooltip(domElement: Element): boolean {
 }
 
 /**
+ * Hidden while the canvas is not. The shell prepares the next screen whole in a slot hidden from
+ * readers, so a map measuring there counts the panels it will arrive with.
+ */
+function isHiddenBeside(canvas: Element, domElement: Element): boolean {
+  const hidden = domElement.closest('[aria-hidden="true"]');
+  return hidden !== null && !hidden.contains(canvas);
+}
+
+/**
  * Measures from the DOM what covers the canvas. Hidden, zero-size, near-transparent, collapsed
  * or `aria-hidden` boxes are skipped, as are the canvas's ancestors and descendants. A modal is
  * not a panel, nor is a tooltip; `data-topology-camera-obstacle="none"` opts a non-modal
@@ -112,7 +121,7 @@ export function collectCanvasObstacles(
     // Screen-reader-only content is clipped to a pixel: its children report their full boxes
     // but cover nothing (the hex board's tile list is 40 buttons down the canvas's left edge).
     if (domElement.closest('.sr-only')) continue;
-    if (domElement.closest('[aria-hidden="true"]')) continue;
+    if (isHiddenBeside(canvas, domElement)) continue;
     if (domElement.closest('[aria-modal="true"], [data-topology-camera-obstacle="none"]')) continue;
     if (isTooltip(domElement)) continue;
     const style = getComputedStyle(domElement);
@@ -146,7 +155,7 @@ export interface CanvasInsets {
 }
 
 /** The canvas side a covering box stands on as a side panel, or null for a bar, a sheet or an island. */
-function sidePanelSide(panel: Rect, canvasRect: Rect): "left" | "right" | null {
+export function sidePanelSide(panel: Rect, canvasRect: Rect): "left" | "right" | null {
   const explicitSidePanel = panel.cameraObstacle === "side-panel";
   const tall =
     explicitSidePanel || panel.height >= canvasRect.height * SIDE_PANEL_HEIGHT_RATIO;
@@ -167,9 +176,9 @@ export function measureCanvasInsets(canvas: Element, canvasRect: Rect, panels: r
 }
 
 /** A declared fit obstacle that is really on screen — the same discipline as `collectCanvasObstacles`. */
-function isShownObstacle(domElement: Element, box: DOMRect): boolean {
+function isShownObstacle(canvas: Element, domElement: Element, box: DOMRect): boolean {
   if (box.width <= 0 || box.height <= 0) return false;
-  if (domElement.closest('details:not([open])') || domElement.closest('[aria-hidden="true"]')) return false;
+  if (domElement.closest('details:not([open])') || isHiddenBeside(canvas, domElement)) return false;
   const style = getComputedStyle(domElement);
   return style.visibility !== 'hidden' && style.display !== 'none' && Number(style.opacity) >= 0.05;
 }
@@ -193,7 +202,7 @@ export function measureEdgeFitObstacle(canvas: Element, side: "left" | "right"):
   let found: EdgeFitObstacle | null = null;
   for (const domElement of canvas.ownerDocument.querySelectorAll(`[data-map-fit-obstacle="${side}"]`)) {
     const box = domElement.getBoundingClientRect();
-    if (!isShownObstacle(domElement, box)) continue;
+    if (!isShownObstacle(canvas, domElement, box)) continue;
     if (box.right <= c.left || box.left >= c.right || box.bottom <= c.top || box.top >= c.bottom) continue;
     const reach = side === "right" ? c.right - box.left : box.right - c.left;
     const top = box.top - c.top;
@@ -263,7 +272,7 @@ export function measureNameObstacles(canvas: Element, sides: { left: boolean; ri
     const laneSide = controls ? sidePanelSide({ x: lane.left, y: lane.top, width: lane.width, height: lane.height }, canvasRect) : null;
     for (const domElement of parts) {
       const box = domElement.getBoundingClientRect();
-      if (!isShownObstacle(domElement, box) || box.right <= c.left || box.left >= c.right || box.bottom <= c.top || box.top >= c.bottom) continue;
+      if (!isShownObstacle(canvas, domElement, box) || box.right <= c.left || box.left >= c.right || box.bottom <= c.top || box.top >= c.bottom) continue;
       const minX = box.left - c.left;
       const maxX = box.right - c.left;
       const minY = box.top - c.top;

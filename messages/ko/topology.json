@@ -325,7 +325,6 @@
   },
   "cluster": {
     "hint": "하위 개념이 많은 그룹은 +N 버튼으로 접혀 있어요. 누르면 펼쳐지고, 다시 누르면 접혀요.",
-    "expandAria": "숨겨진 하위 개념 {count}개 펼치기",
     "barExpand": "펼치기",
     "barExpandCount": "{count}개 펼치기",
     "barCollapse": "접기",

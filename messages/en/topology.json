@@ -325,7 +325,6 @@
   },
   "cluster": {
     "hint": "Large groups are folded into +N buttons: click one to expand the group, click again to collapse.",
-    "expandAria": "Expand {count, plural, one {# hidden concept} other {# hidden concepts}}",
     "barExpand": "Expand",
     "barExpandCount": "Expand {count}",
     "barCollapse": "Collapse",
