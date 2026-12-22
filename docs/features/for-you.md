@@ -90,8 +90,9 @@ Needs input), and the waiting count stays on its tile.
   focuses Deny, and Esc goes back to the row. For 400 ms after an answer, or after an item the
   person did not go to comes up, and until a held Enter comes up, no press answers. An answer that did not go keeps the row
   and both buttons and says so.
-- A command Rust did not read whole (`readCommandLine(command).whole`), a write, or a change to
-  review has one button, Open the conversation, where its card answers it.
+- A command Rust did not read whole (`readCommandLine(command).whole`: one that runs a script, joins
+  several commands, or is cut or shortened), a write, or a change to review has one button, Open the
+  conversation, where its card answers it. The card still shows the command as the agent sent it.
 - A Claude Code session shows its worktree with branch and folder, what it waits for and for how
   long ("over", since Atlas only knows when it first saw it waiting). Atlas does not read what it
   asks.

@@ -153,7 +153,7 @@
     "subagents": "{total} 个子智能体中的 {count} 个"
   },
   "askInCard": "在对话的许可卡片上允许或拒绝",
-  "askNotWhole": "Atlas 无法确认整条命令，所以不能在这里允许。请在对话中回答。",
+  "askNotWhole": "这里只能允许一条简短的普通命令。请在对话中回答这条命令。",
   "action": {
     "conversation": "打开对话",
     "workshop": "在运行中页面中查看",
