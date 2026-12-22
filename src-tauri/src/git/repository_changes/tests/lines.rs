@@ -396,15 +396,15 @@ fn a_file_that_became_a_folder_shows_its_own_lines_alone() {
     planted.git(&["add", "--all"]);
     let asked = ["a", "a/inner.txt", "b", "b/inner.txt"];
     let expected = [["-1"], ["+3"], ["+4"], ["-2"]];
-    let read = |commit: Option<&str>| {
-        let answer = planted.lines(commit, &asked, &[]);
-        [0, 1, 2, 3].map(|at| signed(&answer[at]))
-    };
-    assert_eq!(read(None), expected);
+    let answer = planted.lines(None, &asked, &[]);
+    // Git takes the name for the folder, so the row says why it has no tick.
+    assert_eq!(answer[0]["content"]["why"], "noTick");
+    assert_eq!([1, 2, 3].map(|at| signed(&answer[at])), expected[1..]);
     let stamp = || planted.row("a")["stamp"].clone();
     assert_eq!(stamp(), stamp());
     let commit = planted.commit_all("the other way round");
-    assert_eq!(read(Some(&commit)), expected);
+    let answer = planted.lines(Some(&commit), &asked, &[]);
+    assert_eq!([0, 1, 2, 3].map(|at| signed(&answer[at])), expected);
 }
 
 #[test]

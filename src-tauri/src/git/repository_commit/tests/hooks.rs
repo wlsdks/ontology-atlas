@@ -13,7 +13,7 @@ impl Planted {
     }
 }
 
-fn three_edits(label: &str, hook: &str) -> Planted {
+pub(super) fn three_edits(label: &str, hook: &str) -> Planted {
     let files = [("a.txt", "one\n"), ("b.txt", "one\n"), ("c.txt", "one\n")];
     let planted = Planted::with_a_name(label, &files);
     planted.write("a.txt", "two\n");

@@ -2,18 +2,43 @@
 
 use super::*;
 
+/// Git reads the old name as the folder, so the file goes with one of the folder's and is named.
 #[test]
-fn a_file_replaced_by_a_folder_goes_in_with_the_files_chosen_there_alone() {
+fn a_file_replaced_by_a_folder_goes_in_with_a_file_of_the_folder_and_not_alone() {
     let planted = Planted::with_a_name("commit-file-to-folder", &[("x", "one\n"), ("k", "1\n")]);
     planted.remove("x");
     planted.write("x/y.md", "two\n");
     planted.write("x/left.md", "left\n");
     planted.write("x/staged.md", "staged\n");
     planted.git(&["add", "x/staged.md"]);
-    let answer = planted.commit(&["x", "x/y.md"]);
-    assert_only_what_was_chosen(&planted, &answer, 2);
+    for chosen in [&["x"][..], &["x", "x/y.md"]] {
+        let shown = planted.shown(chosen);
+        let refused =
+            json!({ "state": "notAllowed", "files": [{ "path": "x", "why": "lineEnds" }] });
+        planted.refuses(refused, || planted.press(shown));
+    }
+    let answer = planted.commit(&["x/y.md"]);
+    assert_eq!(
+        answer["alsoHeld"],
+        json!([{ "path": "x", "oldPath": null }])
+    );
+    assert_eq!(answer["stillStaged"], json!([]));
     assert_eq!(planted.last_commit(), ["D x", "A x/y.md"]);
     assert_eq!(planted.status(), ["A  x/staged.md", "?? x/left.md"]);
+}
+
+/// A rename into a folder of the old name takes the old file along by itself.
+#[test]
+fn a_file_moved_into_a_folder_of_its_own_name_goes_in_alone() {
+    let text = numbered(12);
+    let planted = Planted::with_a_name("commit-into-folder", &[("x", text.as_str())]);
+    planted.git(&["mv", "x", "y"]);
+    fs::create_dir(planted.work.join("x")).unwrap();
+    planted.git(&["mv", "y", "x/y.md"]);
+    planted.write("x/left.md", "left\n");
+    let answer = planted.commit(&["x/y.md"]);
+    assert_only_what_was_chosen(&planted, &answer, 1);
+    assert_eq!(planted.last_commit(), ["D x", "A x/y.md"]);
 }
 
 /// The folder cannot stay beside the file, so the commit takes it away and says so.
@@ -30,21 +55,6 @@ fn a_folder_replaced_by_a_file_names_what_went_with_it() {
     );
     assert_eq!(planted.last_commit(), ["A x", "D x/a", "D x/b"]);
     assert_eq!(planted.status(), [""; 0]);
-}
-
-/// The old file alone cannot go: Git reads its name as the folder. It says so, and all stands.
-#[test]
-fn a_file_now_a_folder_is_refused_when_none_of_the_folder_is_chosen() {
-    let planted = Planted::with_a_name("commit-only-the-file", &[("x", "one\n")]);
-    planted.remove("x");
-    planted.write("x/.env", "TOKEN=\n");
-    planted.write("new.txt", "new\n");
-    let shown = planted.shown(&["x", "new.txt"]);
-    let before = planted.records();
-    let answer = planted.press(shown);
-    assert_eq!(answer["state"], "refused");
-    assert_eq!(answer["by"], "git");
-    assert_eq!(planted.records(), before);
 }
 
 /// `add -N` takes the folder's entries out of the index, and one holds a text that is nowhere else.

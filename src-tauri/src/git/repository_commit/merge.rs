@@ -8,10 +8,10 @@ use hardened_git::OperationInProgress;
 use super::entries::{self, Entry, Index, held_by, put_in_the_index};
 use super::expected::Expected;
 use super::intended::in_the_way_of;
-use super::made::Since;
+use super::made::{Since, tidy};
 use super::refusal::Refusal;
 use super::{
-    Commit, FileNamed, GitCommitAnswer, Message, Press, answer, ended_by_nul, is_locked_out,
+    Commit, Ended, FileNamed, GitCommitAnswer, Message, Press, answer, ended_by_nul, is_locked_out,
     stopped, while_locked,
 };
 use crate::git::repo::get_head_hash;
@@ -77,6 +77,7 @@ impl Press<'_> {
         }
         let merge = Merge {
             repo_root,
+            message: &self.message,
             head: head.as_deref(),
             merged: merged.stdout.trim(),
             staged: Staged::of(files, &index, expected.entries(repo_root)?),
@@ -96,6 +97,7 @@ impl Press<'_> {
 
 struct Merge<'a> {
     repo_root: &'a Path,
+    message: &'a Message<'a>,
     head: Option<&'a str>,
     /// The first commit that is merged in.
     merged: &'a str,
@@ -103,29 +105,70 @@ struct Merge<'a> {
     expected: Expected,
 }
 
-impl Commit for Merge<'_> {
+impl Merge<'_> {
     /// Of a merge whose first side is already in one that is merged in, Git makes the latter the
-    /// first parent, so the commits of that branch are among these too.
-    fn among<'s>(&self, since: &'s [Since], is_finished: bool) -> Option<&'s str> {
-        let is_merge = |it: &&Since| it.parents.iter().any(|parent| parent == self.merged);
-        let made = since.iter().find(is_merge);
-        let made = made.or_else(|| since.last().filter(|_| is_finished))?;
-        Some(&made.hash)
+    /// first parent, so the commits of that branch are among those since the press too.
+    fn is_merge(&self, commit: &Since) -> bool {
+        commit.parents.iter().any(|parent| parent == self.merged)
+    }
+
+    /// Whether the merge was finished or given up elsewhere.
+    fn is_over(&self) -> bool {
+        let now = run_git(
+            self.repo_root,
+            &["rev-parse", "--verify", "-q", "MERGE_HEAD"],
+        );
+        now.is_ok_and(|now| now.stdout.trim() != self.merged)
+    }
+}
+
+impl Commit for Merge<'_> {
+    /// Another program may have finished the merge just before, and then this press made a plain
+    /// commit on it or none.
+    fn among<'s>(&self, since: &'s [Since], ended: Ended) -> Option<&'s Since> {
+        let merge = || since.iter().find(|commit| self.is_merge(commit));
+        match (since, ended) {
+            ([only], Ended::Made) => return Some(only),
+            (_, Ended::Stopped) => return merge(),
+            (_, Ended::Failed) => return None,
+            (_, Ended::Made) => {}
+        }
+        let Message::Written { subject, .. } = *self.message else {
+            // The prepared message is there for a merge alone.
+            return merge();
+        };
+        let mut said = since.iter().filter(|commit| commit.says(subject));
+        let is_as_expected = |commit: &&Since| {
+            let unlike = self.expected.unlike(self.repo_root, &commit.hash);
+            unlike.is_ok_and(|unlike| unlike.is_empty())
+        };
+        let exact = said.clone().find(is_as_expected);
+        let of_a_merge = || said.clone().find(|commit| self.is_merge(commit));
+        exact.or_else(of_a_merge).or_else(|| said.next())
+    }
+
+    fn overtaken(&self) -> Option<Vec<String>> {
+        self.is_over().then(Vec::new)
     }
 
     fn undo(&self) -> Vec<String> {
-        self.staged.undo(self.repo_root)
+        self.staged.undo(self.repo_root, self.is_over())
     }
 
-    fn made(&self, commit: &str, is_stopped: bool) -> Result<GitCommitAnswer, String> {
-        let unlike = self.expected.unlike(self.repo_root, commit)?;
+    fn made(&self, commit: &Since, is_stopped: bool) -> Result<GitCommitAnswer, String> {
+        let unlike = self.expected.unlike(self.repo_root, &commit.hash)?;
         let named = |path| FileNamed {
             path,
             old_path: None,
         };
+        let before = if self.is_merge(commit) {
+            self.head
+        } else {
+            commit.parent()
+        };
         Ok(GitCommitAnswer::Committed {
-            hash: commit.to_string(),
-            files: held_by(self.repo_root, self.head, commit)?.len(),
+            hash: commit.hash.clone(),
+            files: held_by(self.repo_root, before, &commit.hash)?.len(),
             also_held: unlike.into_iter().map(named).collect(),
             stopped: is_stopped,
             still_staged: Vec::new(),
@@ -182,12 +225,19 @@ impl<'a> Staged<'a> {
     }
 
     /// Puts back what the index held, and names what it still holds because another Git has it. A
-    /// file that somebody staged otherwise since is theirs.
-    fn undo(&self, repo_root: &Path) -> Vec<String> {
+    /// file that somebody staged otherwise since is theirs. Once the merge `is_over` its conflicts are
+    /// too, and a file is as `HEAD` has it.
+    fn undo(&self, repo_root: &Path, is_over: bool) -> Vec<String> {
         if self.names.is_empty() {
             return Vec::new();
         }
         let undone = entries::index(repo_root).and_then(|now| {
+            if is_over {
+                let is_ours = |name: &str| {
+                    self.names.contains(&name) && now.get(name) == self.after.get(name)
+                };
+                return tidy(repo_root, None, is_ours);
+            }
             let mut lines = Vec::new();
             for name in &self.names {
                 if let Some(entries) = now.get(*name)
@@ -204,13 +254,13 @@ impl<'a> Staged<'a> {
                     lines.extend(entries.iter().flat_map(|entry| entry.line(name)));
                 }
             }
-            if lines.is_empty() {
-                return Ok(());
+            if !lines.is_empty() {
+                put_in_the_index(repo_root, &lines)?;
             }
-            put_in_the_index(repo_root, &lines)
+            Ok(Vec::new())
         });
-        if undone.is_ok() {
-            return Vec::new();
+        if let Ok(left) = undone {
+            return left;
         }
         self.names.iter().map(|name| (*name).to_string()).collect()
     }
