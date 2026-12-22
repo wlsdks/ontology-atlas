@@ -11,6 +11,7 @@ pub(crate) mod document;
 pub(crate) mod enclosing;
 pub(crate) mod evidence;
 mod held_files;
+pub(crate) mod held_text;
 pub(crate) mod history;
 pub(crate) mod incoming;
 pub(crate) mod kept_dates;
