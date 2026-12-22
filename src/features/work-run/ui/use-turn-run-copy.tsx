@@ -157,6 +157,14 @@ export function useTurnRunCopy(run: TurnRun, elapsed: string | null, waited: str
     case 'ended':
       return { title: t('endedTitle', { agent }), detail: endNote ?? t('endedBody', { written }), figures: null, tint, moru };
     case 'switched':
-      return { title: t('switchedTitle'), detail: t('switchedBody', { agent, folder: run.folderName, written }), figures: null, tint, moru };
+      return {
+        title: t('switchedTitle'),
+        detail: endNote
+          ? t('switchedNote', { agent, folder: run.folderName, note: endNote })
+          : t('switchedBody', { agent, folder: run.folderName, written }),
+        figures: null,
+        tint,
+        moru,
+      };
   }
 }
