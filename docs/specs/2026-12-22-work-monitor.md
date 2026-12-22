@@ -71,7 +71,7 @@ gets a door here.
 ## The four tabs
 
 **Toolbar, on every tab**: the tabs left; right, `bar.cpu`, `bar.memory`, and the ports sessions hold by number, two at
-most, then `bar.more`; with none, `bar.portCount` counts every listening port. A press opens Resources; a port number opens
+most, then `bar.more`; with none, `bar.portCount` counts the ports listed. A press opens Resources; a port number opens
 its row. The last button opens What this screen reads; its switches act at once. Figures are red only when the
 computer is overloaded (`signals/computer-verdict.ts`, unchanged). Choose repository stays in the title bar.
 On the other three tabs a waiting session shows an amber pill in a place kept free for it: `bar.wait`, then `bar.more`.
@@ -102,7 +102,9 @@ of it, then the command that ran; it never says one caused it. A commit stands o
 session, those under 0.1 core and 0.1 GB folded, and last the five largest programs outside sessions by name, then
 `resources.rest` and `resources.system`. A program's kind comes from the closed list of `load.tool.*`: a dev server
 reads Node.js, never vite, since no command line is read. **Outside sessions** covers a server a session detached, too:
-it has left that session's tree, so no word says who opened it.
+it has left that session's tree, so no word says who opened it. A port or program under an agent this page does not list
+is not shown, counted or hinted at; its cores and memory fall in `resources.system`. **Stop server** stands only on a
+server that a shell of the session's agent started, and never on one under an Atlas conversation.
 
 **Worktrees.** Unfinished (files not committed, or commits not merged), No changes, Merged, with Clean up merged at
 Merged (`1607f967`, unchanged). A square per uncommitted file, newest brightest. The group is not called removable: the
@@ -151,13 +153,14 @@ Settled with the UX expert and the designer in two rounds.
 4. When they select a session, all four tabs mark it until they clear it.
 5. When they open Timeline, the lower pane fills back to 15 minutes at once where the files allow; the upper pane starts
    with the first sample and says `timeline.recordedFrom`.
-6. When they press **Stop server** on a port a session holds, the question opens in that row with Cancel focused: what
-   stops, that the session goes on, its running step, the memory when read. Yes sends one `SIGTERM`; the next read says
+6. When they press **Stop server** on a port that has it, the question opens in that row with Cancel focused: what
+   stops, that the session goes on, its running step, the memory when read. Yes reaches the server the question named, however many
+   reads have passed, or nothing: it sends one `SIGTERM`; the next read says
    stopped, still running, or started again, with the port number. After a stop, focus goes to the next port's row, or to
    the Ports heading when none is left; Cancel and Esc return it to the row's button.
 7. When Atlas is wrong or does not know: a step whose file is not certain lights nothing; a session whose file was not read
-   back 15 minutes says `field.knownFrom`; a figure not read is a word, never 0; a list that changed before the yes stops
-   nothing and says `act.changed`.
+   back 15 minutes says `field.knownFrom`; a figure not read is a word, never 0; a server of which any checked fact
+   changed before the yes is not stopped, and the row says `act.changed`.
 
 ## States
 
@@ -168,7 +171,7 @@ The website opens no repository: every Web cell is `Out of scope — the website
 | No folder, ungranted, not a repository, Git refused or missing | Out of scope — as above | no toolbar · today's stages and actions, unchanged |
 | Reading | Out of scope — as above | labels without figures · Sessions: skeleton rows; field: `field.reading`; Timeline: `timeline.first` |
 | First minute | Out of scope — as above | figures from the second sample, about 5 s · Timeline: a short line from its start; commits before it may stand |
-| Hidden, then back | Out of scope — as above | last figures dim with their age until the first read · Timeline: a gap, `computer.gap`, never joined |
+| Hidden, then back | Out of scope — as above | last figures dim with their age until the first read · hidden over 10 s, steps and lights are gone and read again, `field.knownFrom` until then; Timeline: a gap, `computer.gap`, never joined |
 | No session | Out of scope — as above | figures as usual · `start.none.*`; field with grey squares; Timeline: this computer alone; Resources without sessions |
 | One session | Out of scope — as above | as usual · no ring legend; selecting it changes nothing on the field |
 | Twelve sessions | Out of scope — as above | as usual · rows of two lines, subagents as a count; hues for 1 to 5; list and watch list scroll |
@@ -180,7 +183,7 @@ The website opens no repository: every Web cell is `Out of scope — the website
 | Session status switched off | Out of scope — as above | unchanged · one line with `reads.turnOn`; agents show by worktree with no wait, name, steps or tool uses |
 | File names not listed; a session's file short | Out of scope — as above | unchanged · `field.failed`, the list takes the width; `field.knownFrom` |
 | Largest measured, 22,162 files; beyond | Out of scope — as above | unchanged · one dot a file while the median distance is at least 3 px, else `field.manyFiles` with 2, 4 or 8 |
-| Stop: asked, stopping, stopped, still running, again, changed | Out of scope — as above | unchanged · `act.devServer.*`, `act.changed` in the row |
+| Stop: asked, stopping, stopped, still running, again, changed; no Stop | Out of scope — as above | unchanged · `act.devServer.*`, `act.changed` in the row; a row that cannot be stopped has no button |
 | No port; only the main checkout | Out of scope — as above | `bar.portCount` 0 · `resources.noPorts`; `trees.onlyMain` |
 | Windows | Out of scope — as above | `bar.unread` · opens on Worktrees, full; the other tabs hold `platform.windows` |
 | Linux | Out of scope — as above | `bar.unread` · Sessions lists agents by worktree under `platform.linux`, field with squares only; Timeline and Resources hold that line; Worktrees full |
@@ -213,25 +216,55 @@ the name before Running. No existing test does.
 
 ## New reads, as contracts
 
-Fields, never-lists and records are in `.claude/rules/surface-exceptions-workshop.md`, marked "Specified, not built".
-All run only while Monitor is visible. Costs marked *measured* are **Mac**; the rest are estimates scaled from them.
+Fields, never-lists and records are in `.claude/rules/surface-exceptions-workshop.md`, marked "Specified, not built". The
+safety review of 2026-12-22 is worked into R1, R4 and R7 to R9. All run only while Monitor is visible. Costs marked *measured* are **Mac**; the rest are estimates scaled from them.
 
 | Read | Page asks → Rust answers | Limits | Never leaves Rust | Cost at 20,000 files, 12 sessions |
 |---|---|---|---|---|
-| **R1 Steps, 15 min** | `work_status_step_trail(since)` → `serial`; per hand: pid, subagent number, `knownSinceMs`, steps started or changed after `since`; hands gone | 15 min and 200 steps a hand (*measured* most: 133 over 226 hands), 5,000 in all, oldest first out; a cut moves `knownSinceMs` | tool-use ids, folders, results, message text | about 2 MB held; an answer carries changes only |
-| **R2 Deeper first read** | none new: the first reads of a session go back until 15 min are covered | 8 MB a session with its subagents, 2 MiB per 5 s read | as today | *measured*: 15 min is 1.1 MB at the median, 4.2 at the 90th percentile; 12 at the cap is 96 MB over 20 s, about 0.12 s of CPU at 837 MB/s |
-| **R3 Files of a step** | in R1 per step: worktree id, path in it, read or change | a tracked file named exactly by Read, Edit, Write, MultiEdit, NotebookEdit, or by `cat head tail sed nl wc grep rg` with a literal path; a leading `cd` to a literal path counts; a variable, wildcard, loop, heredoc or folder makes that step uncertain; a failed step names none; 20 a step | a path outside a listed worktree, or not tracked; the step's folder | one set lookup a path |
-| **R4 The field** | `work_status_field(width, height)` → generation, files a dot, folder names with boxes, positions as 16-bit pairs; `work_status_field_names(generation, dot)` → that dot's names, 8 at most | `git ls-files -z` through the hardened runner, once per worktree with a session and for the main checkout, session or not; again when its stamp moves; 100,000 files; a file keeps its place while its folder holds | the whole list: the page gets the names of folders drawn, of lit files and of the dot under the pointer | *measured* 21 ms and 748 KB for 12,934 files; about 33 ms a worktree, 80 KB to the page |
+| **R1 Steps, 15 min** | `work_status_step_trail(since)` → `serial`; per hand: pid, subagent number, `knownSinceMs`, steps started or changed after `since`; hands gone | 15 min and 200 steps a hand (*measured* most: 133 over 226 hands), 5,000 in all, oldest first out; a cut moves `knownSinceMs`; the line masked as today, and also the value after `curl -u` or `--user` and a bare `eyJ` token; the home folder reads `~` | tool-use ids, folders, results, message text | about 2 MB held; an answer carries changes only |
+| **R2 Deeper first read** | none new: the first reads of a session go back until 15 min are covered, and again after every hide longer than 10 s, since the steps have left memory | 8 MB a session with its subagents, 2 MiB per 5 s read | as today | *measured*: 15 min is 1.1 MB at the median, 4.2 at the 90th percentile; 12 at the cap is 96 MB over 20 s, about 0.12 s of CPU at 837 MB/s, each time |
+| **R3 Files of a step** | in R1 per step: worktree id, path in it, read or change | a tracked file named exactly by Read, Edit, Write, MultiEdit, NotebookEdit, or by `cat head tail sed nl wc grep rg` with a literal path; a leading `cd` to a literal path counts; a variable, wildcard, loop, heredoc or folder makes that step uncertain; a failed step names none; 20 a step | in these fields, a path outside a listed worktree or not tracked; the step's folder. The step's line may name any path, as today | one set lookup a path |
+| **R4 The field** | `work_status_field(width, height)` → generation, files a dot, folder names with boxes, positions as 16-bit pairs; `work_status_field_names(generation, dot)` → that dot's names, 8 at most | `git ls-files -z` through the hardened runner, once per worktree with a session and for the main checkout, session or not; again when its stamp moves, at most once per worktree in 10 s; 64 worktrees; Git's output is read no further than 100,000 names; a file keeps its place while its folder holds | the whole list: the page gets the names of folders drawn, of lit files and of the dot under the pointer | *measured* 21 ms and 748 KB for 12,934 files; about 33 ms a worktree, 80 KB to the page |
 | **R5 Lights** | `work_status_field_lights(generation, since)` → per dot: path, hands with read or change and time, worktrees where it is not committed | 2,000, newest first; pairs come from the full uncommitted lists, 5,000 a worktree, else that worktree is left out and said | the uncommitted list beyond the cap | a join in memory, under 5 ms |
 | **R6 Uncommitted files** | `work_status_activity`, `files` up to 500 (today 60) | six activity reads a minute across all worktrees, changed ones first; `trees.read` says an old one | — | *measured* 150 ms of Git CPU at 8,000 files; about 0.4 s here, so under 4 % of one core; 12 worktrees are each read every 2 min |
-| **R7 Ports** | in `work_status_load`: port, holder (a session's pid, or outside), program, and for a stoppable one an offer (generation, index) | listening TCP of this account's processes; one row a port; a port under an agent the page did not send is outside, named by R8's rule, no Stop; an agent program's own ports left out | addresses, connected sockets, other descriptors, pids the page does not hold | *measured* 1.6 ms for 729 processes, 7,569 descriptors |
-| **R8 Programs outside** | in `work_status_load`: name, count, cores, GB, 40 at most, then a rest | the name is the outermost app's, else the program file's, cleaned like a session name, 40 characters; same names sum | the path, arguments, folder, pid | *measured* 1.2 ms of usage and 1.6 ms of paths: with R7 about 0.1 % of one core |
-| **R9 Stop one server** | `work_status_stop_server(generation, index)` → stopped, still running, again, changed | the ninth exception and TW-12, TW-14 of [the tower spec](2026-12-09-workshop-tower.md) unchanged: Node.js, Python or Java under a listed session, one `SIGTERM`, identity read again first | the pid | one signal |
+| **R7 Ports** | in `work_status_load`: port, holder (a session's pid, or outside), program, and where Stop may stand an offer, `{ id }` | listening TCP of this account's processes; one row per port and holder; under an Atlas conversation's session, no Stop; left out with no row, count or hint: an agent program's own ports, and every port under an agent program the page did not send | addresses, connected sockets, other descriptors, pids the page does not hold | *measured* 1.6 ms for 729 processes, 7,569 descriptors |
+| **R8 Programs outside** | in `work_status_load`: name, count, cores, GB, 40 at most, then a rest | one usage read of every process of this account a sample; a program under an agent the page did not send is not named or in the rest, so the page's own remainder holds it; the name is the outermost app's, else the program file's, cleaned like a session name, 40 characters; same names sum | the path, arguments, folder, pid | *measured* 1.2 ms of usage and 1.6 ms of paths: with R7 about 0.1 % of one core |
+| **R9 Stop one server** | `work_status_stop_server(offerId)` → stopped, still running, again, changed | the rules below | the pid | one listing, one signal |
 
 In TypeScript these are typed in `src/shared/lib/work-status/tauri-work-status.ts` (R1, R3, R6 to R9) and a new
 `tauri-work-status-field.ts` (R4, R5). R1 to R3 follow the steps switch, R7 and R8 the computer switch, R4 none: it is a
 Git read like the worktree list and is described under What this screen reads. Page memory keeps 15 minutes of
-load figures and the session registry across tabs and tiles; nothing is stored.
+load figures and the session registry across tabs and tiles. No read is stored; a Stop writes one line, below.
+
+**What leaves memory, in Rust and on the page.** Steps go when their switch goes off, on a repository change and 10 s after
+the page hides; `useStepTrail` clears its hands at the same three moments. File names, the last load sample and the offers
+go 10 s after the last ask. A load sample belongs to its ask: it is dropped when the repository or the set of sent pids
+changes. A Rust type that holds a name, a path or a line prints none of it in `Debug`.
+
+**R9, which server may be stopped.** Node.js, Python or Java under a session the page sent, listening on that port. The
+agent's direct child on the way down to it must be a shell; without one it is taken for the agent's own tool server and
+has no Stop. In one session the topmost listening process on the port is the one offered; when that is unclear, none is.
+
+**R9, the offer.** An offer is a number Rust gives and never uses twice in an app run, bound to the repository, session,
+process and port. The same process and port keep it from sample to sample, and the page sends the one its question was
+drawn from. Rust holds 256 at most; one goes 10 minutes after it was last offered, and all go when the computer switch
+goes off, on a repository change and 10 s after the last load ask.
+
+**R9, right before the signal.** One fresh listing must show all of this, or the answer is `changed` and nothing is sent:
+the same start time in microseconds, user, direct parent, kernel name and working folder; the same nearest session the page
+sent, by pid and start, in a worktree of this repository; still listening on the port the question named; not an agent
+program, an ACP adapter, Atlas or an ancestor of Atlas. Between that look and the signal macOS could still give the number
+to a new process; the window is a few instructions, and `ed30a160` accepts it.
+
+**R9, the log.** A line goes to `<app data>/server-stop.log` before the signal, with time, port and kind, and takes the
+result when it is known; no path, name or pid; the last 1,000 stay.
+
+**What this changes in older rules.** TW-12 and TW-14 of [the tower spec](2026-12-09-workshop-tower.md) are changed, not
+unchanged. An offer number replaces the generation, because a list drawn anew every 5 s would refuse every yes given to
+an older question, or pass it to another row. TW-14 also gains the shell rule, since stopping an agent's own tool server
+breaks the session, the wider checks and the row per holder; and its limit of one socket listing per process under a listed
+agent goes, since R7 lists every process of this account. The process key of pull request #4888 is made for an act only from
+a child Atlas spawned; an act may now also take one built from an offer's pid and start time, in the Stop command alone.
 
 ## Build sheet
 
@@ -304,13 +337,13 @@ The product designer's section. Pictures: files named `<tab>-<state>-<width>.png
 - **Two sessions in one worktree**: uncommitted files belong to neither and their squares are grey. A file two sessions read
   takes the newest one's colour; its card names both.
 - **The repository changes**: the registry, history, selection and address are cleared.
-- **The same port on two addresses**: one row. **A name in Hangul, or over 60 characters**: cut whole, as today.
+- **The same port on two addresses**: one row for one holder; two holders give two rows, each with its own Stop or none. **A name in Hangul, or over 60 characters**: cut whole, as today.
 - **Offline**: nothing here uses the network except Clean up merged, whose words stand. **1040 x 720**: figures stay, bars go.
 
 ## Out of scope
 
 - **Ending an agent, stopping a program outside sessions, agents of other repositories, deleting build folders**: the owner
-  did not approve them on 2026-12-22.
+  did not approve them on 2026-12-22. A port or program under an agent of another repository is left out for the same reason.
 - **Candles**: a 5 s sample is already a mean; the lead chose the line. **Terminals, leftover processes**: their own specs.
 - **Which file a script or test touched**: it would be a guess.
 - **A name for macOS services such as AirPlay**: the read knows the program (ControlCenter), not the service.
@@ -333,8 +366,10 @@ New e2e specs stand on `tests/e2e/work-status-bridge.ts`.
    `rail-name-in-docs.contract.test.ts`.
 4. **Fifteen minutes, bounded and private.** Given a 60 MB session file, the first reads take 8 MB at most, 2 MiB each, and
    `knownSinceMs` is the oldest step kept; step 201 pushes out the oldest; planted markers in a result, message, Write
-   content and `API_TOKEN=` reach no payload; with the switch off or 10 s after the page hides, nothing is held. Checked:
-   tests under `src-tauri/src/work_status/agent_sessions/session_files/`.
+   content, `API_TOKEN=`, `curl -u name:password`, `--user` and a bare `eyJ` token reach no payload, and the home folder reads `~`;
+   with the switch off, after a repository change or 10 s after the page hides, neither Rust nor the page holds a step, and
+   a return reads the 15 minutes again. Checked: tests under `src-tauri/src/work_status/agent_sessions/session_files/`,
+   `src-tauri/src/work_status/command_line/tests.rs`, `src/views/work-status/model/use-step-trail.test.tsx`.
 5. **The field says only what is certain.** Given a planted repository with two worktrees, `cat a.ts` lights `a.ts`; `cat $F`,
    `grep x src/`, a loop and a failed step light nothing; 7 files uncommitted in both give 7 rings though each list has
    over 60; 20,000 names lay out in under 50 ms and the page never receives an unlit file's name unasked. Checked:
@@ -342,11 +377,14 @@ New e2e specs stand on `tests/e2e/work-status-bridge.ts`.
 6. **The chart invents nothing.** Given a hidden stretch, a failed sample and a first minute, the line breaks there; given two
    sessions at 7.8 and 7.7 cores at the peak, the tag names both; the table holds the plot's values. Checked:
    `src/views/work-status/ui/timeline/timeline-series.test.ts`, `tests/e2e/monitor-timeline.spec.ts`.
-7. **Ports, names and one stop.** Given stand-ins listening on two TCP ports, one under a session and one outside, exactly those two show, a third under an agent the page did not send shows as outside,
-   the outside one by name with no Stop; a UDP, Unix or connected socket shows nothing; a planted argument and path reach
-   no payload; Stop sends one `SIGTERM` to the right process, and none after its start time, parent or name
-   changed; focus then lands on the next port's row.
-   Checked: `src-tauri/src/work_status/load/tests.rs`, `.../process_signal/tests.rs`, `tests/e2e/monitor-resources.spec.ts`.
+7. **Ports, names and one stop.** Given stand-ins on TCP ports, one under a session and one outside, both show, the outside one
+   by name with no Stop; one under an agent the page did not send is in no row, count or name; one under an Atlas conversation
+   and one its agent started without a shell show with no Stop; two sessions on one port give two rows; a UDP, Unix or
+   connected socket shows nothing; a planted argument and path reach no payload or log. A yes given three samples later sends
+   one `SIGTERM` to the process its question named, or none. The signal recorder stays empty when each checked fact changes
+   alone, with agent > zsh > npm > sh > vite where zsh has ended, and with a start that differs only in microseconds. The log
+   line comes before the signal; focus then lands on the next port's row.
+   Checked: `src-tauri/src/work_status/load/tests.rs`, `.../process_signal/tests.rs`, `.../dev_server_stop`, `tests/e2e/monitor-resources.spec.ts`.
 8. **The owner's moment, and recovery.** In the installed app, with real sessions, the owner says within five seconds who needs them,
    and finds who holds a port and what is not committed without a terminal. Five developers see Sessions for five seconds;
    four say a blue square is session 1's file, not committed. A stopped server is started again by its session and shows.
@@ -390,7 +428,7 @@ What is built, in this order; files, types and checks per slice are in the lead'
    all ten readings.
 2. **A server its session detached, linked and stoppable**: next if the owner finds one under Outside sessions.
 3. **Pause the screen**: next when a person asks; the reads panel already stops each read.
-4. **Agents of other repositories; ending an agent**: next with the owner's yes.
+4. **Agents of other repositories, with the ports and programs under them; ending an agent**: next with the owner's yes.
 5. **A yes that says more** (`git reset`, `rm`): the Running spec's Later stands.
 
 ## Owner question
@@ -405,3 +443,8 @@ place of the picture's "can be removed", and one number from which colour stops 
 - 2026-12-22: after the slice plan: the field lists the main checkout with no session at work; a port under an agent the page
   did not send shows as outside with no Stop (`080ffabb`, the lead's decision); `resources.system` no longer claims to be only
   macOS and other accounts, since sessions of other repositories are in it; Build order points to what is built.
+- 2026-12-22: after an independent safety review, on the lead's rulings: a port or program under an agent the page did not send
+  is left out, which reverses that part of the line above; Stop goes by an offer number, only for a server a shell started,
+  after one fresh check of every fact, with a log line; TW-12 and TW-14 are changed; the page clears its steps as Rust does;
+  a return after 10 s hidden reads the 15 minutes again; two more secret forms are masked. `resources.noPorts` and
+  `load.status` were reworded, because a left-out port and the log made them untrue.
