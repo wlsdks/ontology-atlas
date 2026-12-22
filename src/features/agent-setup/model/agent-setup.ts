@@ -18,7 +18,7 @@ export interface SetupStep {
 }
 
 /** Rust's `CurrentLogin`: the sign-in a chat started now would use, and whose it is. */
-export type SetupSignIn = 'signed-out' | 'app' | 'terminal';
+export type SetupSignIn = 'signed-out' | 'app' | 'terminal' | 'computer';
 
 /** 1:1 with Rust's `PlanView`. */
 export interface SetupPlan {

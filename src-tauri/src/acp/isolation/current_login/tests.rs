@@ -76,14 +76,33 @@ fn a_terminal_login_answers_before_and_after_a_start_copies_it() {
     assert_eq!(computer.login(None), Some(CurrentLogin::App));
 }
 
-/// Signed in with an API key or a Console account, the terminal says yes and keeps no login a start
-/// could copy.
+/// A key in the person's own Claude settings signs in the terminal and no other folder: the terminal
+/// says yes, a start finds nothing to copy, and its first message would be refused.
 #[test]
-fn a_terminal_login_nothing_can_copy_is_no_login_here() {
+fn a_terminal_login_that_reaches_no_other_folder_is_no_login_here() {
     let computer = Computer::new();
     assert_eq!(computer.login(Some(true)), Some(CurrentLogin::SignedOut));
     std::fs::write(computer.terminal_file(), "{}").unwrap();
     assert_eq!(computer.login(Some(false)), Some(CurrentLogin::SignedOut));
+}
+
+/// A Console profile in the home folder, or an organization's managed settings, signs in whatever
+/// folder `claude` is asked about. Nothing is copied, and a conversation answers all the same.
+#[test]
+fn a_sign_in_of_the_whole_computer_needs_no_copy() {
+    let computer = Computer::new();
+    write_stand_in(
+        &computer.cli,
+        r#"mkdir -p "$CLAUDE_CONFIG_DIR" && : > "$CLAUDE_CONFIG_DIR/.asked"
+echo '{"loggedIn":true}'"#,
+    );
+    assert_eq!(computer.login(Some(true)), Some(CurrentLogin::Computer));
+    assert!(
+        !computer.app_data.exists(),
+        "asking left something in Atlas's folder"
+    );
+    computer.prepare();
+    assert_eq!(computer.login(Some(true)), Some(CurrentLogin::Computer));
 }
 
 /// A start keeps the person's own sign-in even when it lapsed, so the terminal's must not answer

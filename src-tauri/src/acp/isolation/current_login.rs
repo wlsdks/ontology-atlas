@@ -22,6 +22,9 @@ pub(crate) enum CurrentLogin {
     App,
     /// The terminal's, already copied or copied when the conversation starts.
     Terminal,
+    /// One that signs in every folder of this computer, so it needs no copy: a Console profile in
+    /// the home folder, or an organization's managed settings.
+    Computer,
 }
 
 /// Where Claude Code is and what it may ask.
@@ -57,28 +60,40 @@ impl ClaudeFolder<'_> {
     ) -> Option<CurrentLogin> {
         let dir = self.dir();
         let in_folder = self.signed_in();
+        let made_here = signed_in_here(&dir);
         if in_folder == Some(true) {
-            return Some(if signed_in_here(&dir) {
+            return Some(if made_here {
                 CurrentLogin::App
             } else {
                 CurrentLogin::Terminal
             });
         }
-        // A start leaves the terminal's login out of all three: one made here stays even when it
-        // lapsed, one being made must not be written over, and one that could not be copied would
-        // open a conversation that cannot answer.
-        let folder_alone = signed_in_here(&dir) || sign_in::is_running(&dir) || copy_failed(&dir);
-        let from_terminal = !folder_alone
-            && home.is_some_and(|home| {
-                (terminal_signed_in() == Some(true)
-                    && terminal_login_is_copyable(home) != Some(false))
-                    || a_profile_login_would_be_copied(home)
-            });
-        if from_terminal {
-            Some(CurrentLogin::Terminal)
-        } else {
-            in_folder.map(|_| CurrentLogin::SignedOut)
+        // One made here stays the person's choice even when it lapsed, and one being made must not
+        // be written over, so nothing else answers for either.
+        if !made_here && !sign_in::is_running(&dir) {
+            let terminal = terminal_signed_in() == Some(true);
+            // A login that could not be copied would open a conversation that cannot answer.
+            let copied_at_a_start = !copy_failed(&dir)
+                && home.is_some_and(|home| {
+                    (terminal && terminal_login_is_copyable(home) != Some(false))
+                        || a_profile_login_would_be_copied(home)
+                });
+            if copied_at_a_start {
+                return Some(CurrentLogin::Terminal);
+            }
+            if terminal && self.signed_in_everywhere() {
+                return Some(CurrentLogin::Computer);
+            }
         }
+        in_folder.map(|_| CurrentLogin::SignedOut)
+    }
+
+    /// Asked of an empty folder, which no login of its own can answer for, and not of Atlas's,
+    /// because `claude` makes files wherever it is asked.
+    fn signed_in_everywhere(&self) -> bool {
+        tempfile::tempdir().is_ok_and(|empty| {
+            probe_isolated_logged_out(self.cli, empty.path(), self.path_env) == Some(false)
+        })
     }
 }
 

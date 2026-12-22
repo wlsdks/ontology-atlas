@@ -194,7 +194,7 @@ pub(crate) fn detect_for_app(
     if let Some(login) = folder.current_login(home, || Some(terminal_signed_in)) {
         claude.state = match login {
             CurrentLogin::SignedOut => "login-needed",
-            CurrentLogin::App | CurrentLogin::Terminal => "ready",
+            CurrentLogin::App | CurrentLogin::Terminal | CurrentLogin::Computer => "ready",
         }
         .to_string();
     }
