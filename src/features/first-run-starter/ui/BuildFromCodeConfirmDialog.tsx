@@ -50,12 +50,12 @@ export function BuildFromCodeConfirmDialog({
         </p>
       ) : null}
 
-      {build.atlasHoldsCode ? (
+      {build.atlasTaken ? (
         <p
-          data-testid="build-from-code-atlas-holds-code"
+          data-testid="build-from-code-atlas-taken"
           className="mt-1 text-label leading-label text-[color:var(--color-status-warning)]"
         >
-          {t('buildFromCodeAtlasHoldsCode')}
+          {t('buildFromCodeAtlasTaken')}
         </p>
       ) : null}
 
@@ -115,7 +115,7 @@ export function BuildFromCodeConfirmDialog({
         >
           {t('buildFromCodeCancel')}
         </button>
-        {build.atlasHoldsCode ? null : (
+        {build.atlasTaken ? null : (
           <button
             type="button"
             data-testid="build-from-code-go"

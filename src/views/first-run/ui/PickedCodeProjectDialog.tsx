@@ -30,7 +30,7 @@ export function PickedCodeProjectDialog() {
     if (!pickedCodeProject) return;
     dismissPickedCodeProject();
     prepare();
-    void offerProject(pickedCodeProject, { asPicked: true });
+    void offerProject(pickedCodeProject);
   }, [pickedCodeProject, dismissPickedCodeProject, prepare, offerProject]);
 
   const openAsIs = useCallback(() => {

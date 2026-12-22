@@ -13,8 +13,8 @@ import type { FolderMessage } from "../../src/shared/lib/open-vault/open-vault-p
  */
 export const OPEN_FOLDER_COMMANDS = ["open_vault_start", "open_vault_resync", "open_vault_check", ...HELD_FOLDER_QUESTIONS];
 
-/** Commands that need no open: those about a text the screen holds, and two that read the folder they name. */
-const UNOPENED_COMMANDS = [...TEXT_COMMANDS, "read_listed_folder", "vault_edit_check_text"];
+/** Commands that need no open: those about a text the screen holds, and those that read the folder they name. */
+const UNOPENED_COMMANDS = [...TEXT_COMMANDS, "read_listed_folder", "read_picked_folder", "vault_edit_check_text"];
 
 /** A file of the faked folder: its time and its text or bytes, or `null` once it is deleted. */
 export interface FakeFolderFile {
@@ -164,7 +164,7 @@ function installFakeOpenFolder({ commands, questions, unopened }: { commands: st
       if (unopened.includes(command)) {
         const asked = args as { rootPath?: string };
         const line: Record<string, unknown> = { ...asked, command };
-        if (command === "read_listed_folder") line.files = sent(await filesOf(asked.rootPath!));
+        if (command === "read_listed_folder" || command === "read_picked_folder") line.files = sent(await filesOf(asked.rootPath!));
         if (command === "vault_edit_check_text") {
           const notes = Object.entries(await filesOf(asked.rootPath!)).filter(([path]) => path.endsWith(".md"));
           line.files = Object.fromEntries(

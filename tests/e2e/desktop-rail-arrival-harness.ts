@@ -326,6 +326,8 @@ export interface DesktopRuntimeOptions {
    * a relaunch would; every write is logged in `window.__lastPlaceWrites` (`lastPlaceWrites`).
    */
   lastPlaces?: Record<string, unknown>;
+  /** Code folders a `project-sources.json` names that are not on this disk, as after a project was moved. */
+  goneCodeFolders?: string[];
 }
 
 export interface ModelsStubOptions {
@@ -1586,7 +1588,7 @@ export async function installDesktopRailRuntime(
       layoutHold: FLAT_LAYOUTS,
     },
   );
-  await serveProjectSource(page);
+  await serveProjectSource(page, options.goneCodeFolders);
 }
 
 interface ProposedDocument {

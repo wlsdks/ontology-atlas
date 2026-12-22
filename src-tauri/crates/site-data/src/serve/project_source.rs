@@ -9,8 +9,8 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use confined_files::VaultRoot;
 use project_source::{
-    ProjectSourceScope, SOURCE_STATE_RELATIVE_PATH, SourceKind, SourceProbe, declared_source,
-    measure_project_source, propose_project_source, read_project_source,
+    ProjectSourceScope, SOURCE_STATE_RELATIVE_PATH, SourceFolderStanding, SourceKind, SourceProbe,
+    declared_source, measure_project_source, propose_project_source, read_project_source,
     read_project_source_bindings,
 };
 use serde::{Deserialize, Serialize};
@@ -27,6 +27,27 @@ pub(super) struct ProjectAsked {
     scope: ProjectSourceScope,
     /// What the app's `inspect_project_source` answers for the folder, or `null` where it fails.
     inspection: Option<Inspection>,
+    /// The code folders that are not on the disk, and those there that the app may not read.
+    #[serde(default)]
+    gone: Vec<String>,
+    #[serde(default)]
+    unreadable: Vec<String>,
+}
+
+impl ProjectAsked {
+    fn standing(&self, folder: &Path) -> SourceFolderStanding {
+        if names(&self.gone, folder) {
+            SourceFolderStanding::Gone
+        } else if names(&self.unreadable, folder) {
+            SourceFolderStanding::Unreadable
+        } else {
+            SourceFolderStanding::Readable
+        }
+    }
+}
+
+fn names(folders: &[String], folder: &Path) -> bool {
+    folders.iter().any(|named| Path::new(named) == folder)
 }
 
 #[derive(Debug, Deserialize)]
@@ -95,17 +116,24 @@ pub(super) fn lay(files: &SentFiles) -> Result<LaidFolder, String> {
     Ok(LaidFolder { folder, root })
 }
 
-pub(super) fn answer_bindings(files: &SentFiles) -> Result<impl Serialize, String> {
-    Ok(read_project_source_bindings(lay(files)?.root.path()))
+pub(super) fn answer_bindings(
+    files: &SentFiles,
+    gone: &[String],
+) -> Result<impl Serialize, String> {
+    let laid = lay(files)?;
+    Ok(read_project_source_bindings(laid.root.path(), |folder| {
+        names(gone, folder)
+    }))
 }
 
-pub(super) fn answer_reading(asked: ProjectAsked) -> Result<impl Serialize, String> {
+pub(super) fn answer_reading(mut asked: ProjectAsked) -> Result<impl Serialize, String> {
     let laid = lay(&asked.files)?;
-    let probe = asked.inspection.and_then(Inspection::into_probe);
+    let probe = asked.inspection.take().and_then(Inspection::into_probe);
     Ok(read_project_source(
         &laid.root,
         &asked.project_slug,
         &asked.scope,
+        |folder| asked.standing(folder),
         |_| probe,
     ))
 }
@@ -126,18 +154,19 @@ struct Measured<T> {
 
 pub(super) fn answer_measurement(asked: MeasureAsked) -> Result<impl Serialize, String> {
     let MeasureAsked {
-        project,
+        mut project,
         root_path,
         measured_at,
     } = asked;
     let laid = lay(&project.files)?;
-    let probe = project.inspection.and_then(Inspection::into_probe);
+    let probe = project.inspection.take().and_then(Inspection::into_probe);
     let reply = measure_project_source(
         &laid.root,
         &project.project_slug,
         &project.scope,
         root_path.as_deref().map(Path::new),
         &measured_at,
+        |folder| project.standing(folder),
         |_| probe,
     );
     let state = std::fs::read_to_string(laid.folder.path().join(SOURCE_STATE_RELATIVE_PATH)).ok();

@@ -13,23 +13,40 @@ vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => tauriApiMock.runtimeAvailable,
 }));
 
+import type { PickedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
-import { resolveVaultHandle } from './vault-handle';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { resolveVaultHandle, savedNameOf } from './vault-handle';
 
 afterEach(() => resetTauriApiMock(tauriApiMock));
 
-it('finds the map in a picked project from what the app lists, files and folders apart', async () => {
-  const project = '/work/todo-shop';
+const picked = (rootPath: string, found: Partial<PickedFolder>) => {
   installInvoke(tauriApiMock, ({ command, args }) => {
-    if (command !== 'list_vault_directory') return null;
-    const { rootPath, relativePath } = args as { rootPath: string; relativePath: string };
+    if (command !== 'read_picked_folder') return null;
     // Asked of the folder the person granted, never of one inside it.
-    if (rootPath !== project) throw new Error('vault-root-not-granted');
-    if (relativePath === 'atlas') return [{ name: 'project.md', kind: 'file' }, { name: 'domains', kind: 'directory' }];
-    if (relativePath === '') return [{ name: 'package.json', kind: 'file' }, { name: 'atlas', kind: 'directory' }];
-    throw new Error('not found');
+    if ((args as { rootPath: string }).rootPath !== rootPath) throw new Error('vault-root-not-granted');
+    return { map: null, isCode: false, atlasTaken: false, ...found };
   });
-  const resolved = await resolveVaultHandle(createTauriVaultHandle(project), { detectCodeProject: true });
-  expect(resolved.redirectedFrom).toBe(project);
-  expect(resolved.codeProjectRoot).toBeNull();
+  return resolveVaultHandle(createTauriVaultHandle(rootPath), { detectCodeProject: true });
+};
+
+it('opens the map Rust found in the picked project, under the name of the project', async () => {
+  const resolved = await picked('/work/todo-shop/', { map: 'docs/ontology', isCode: true });
+  expect(getTauriVaultRootPath(resolved.handle)).toBe('/work/todo-shop/docs/ontology');
+  expect(resolved).toMatchObject({ redirectedFrom: '/work/todo-shop/', codeProjectRoot: null });
+  expect(savedNameOf(resolved, 'todo-shop')).toBe('todo-shop');
+});
+
+it('names a map picked by itself after its project, and keeps a name the person gave', async () => {
+  const resolved = await picked('/work/todo-shop/docs/ontology', { map: '' });
+  expect(savedNameOf(resolved, 'ontology')).toBe('todo-shop');
+  expect(savedNameOf(resolved, 'My shop')).toBe('My shop');
+});
+
+it('opens a folder that cannot be read as it was picked', async () => {
+  installInvoke(tauriApiMock, () => {
+    throw new Error('vault-root-not-granted');
+  });
+  const handle = createTauriVaultHandle('/work/locked');
+  expect(await resolveVaultHandle(handle)).toMatchObject({ handle, redirectedFrom: null, codeProjectRoot: null });
 });

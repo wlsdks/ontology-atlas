@@ -41,6 +41,7 @@
   "grantBody": "Choose {name} once on this computer to sort its guides, rules, hooks and checks into the three stages.",
   "grantAction": "Choose {name}",
   "grantOtherFolder": "You chose {picked}. This ontology folder reads {path}.",
+  "grantConnectOther": "Connect {name} instead",
   "grantFailed": "The folder could not be chosen. Press again.",
   "rebindBody": "Atlas could not confirm this ontology folder's connection to {name}, so none of its files were read. Connect it again to fill this in.",
   "failedMissing": "{path} is not there any more, so none of its files were read and nothing is counted here.",

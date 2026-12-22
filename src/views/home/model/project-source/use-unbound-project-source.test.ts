@@ -70,7 +70,7 @@ describe("useProjectSourceReadiness", () => {
     const pending = new Promise<Awaited<ReturnType<ProjectSourceStore["read"]>>>((resolve) => {
       release = resolve;
     });
-    const store = stubStore({ status: "missing", bindings: [] });
+    const store = stubStore({ status: "missing", bindings: [], gone: [] });
     store.read = () => pending;
     const { result } = renderHook(() =>
       useProjectSourceReadiness({
@@ -80,7 +80,7 @@ describe("useProjectSourceReadiness", () => {
       }),
     );
     expect(result.current.state).toBe("loading");
-    release({ status: "missing", bindings: [] });
+    release({ status: "missing", bindings: [], gone: [] });
     await waitFor(() => expect(result.current.state).toBe("unbound"));
     expect(result.current.unbound?.nodeId).toBe("project:storefront");
   });
@@ -96,7 +96,7 @@ describe("useProjectSourceReadiness", () => {
       },
     );
     const createStore = () => {
-      const store = stubStore({ status: "missing", bindings: [] });
+      const store = stubStore({ status: "missing", bindings: [], gone: [] });
       if (connected) store.read = () => connectedRead;
       return store;
     };
@@ -140,6 +140,7 @@ describe("useProjectSourceReadiness", () => {
     releaseConnected({
       status: "ok",
       bindings: [{ projectSlug: "storefront" } as never],
+      gone: [],
     });
     await waitFor(() => expect(result.current.state).toBe("bound"));
     expect(chatSuggestions({
@@ -182,7 +183,7 @@ describe("useProjectSourceReadiness", () => {
       useProjectSourceReadiness({
         vaultHandle: handle,
         nodes: NODES,
-        createStore: () => stubStore({ status: "missing", bindings: [] }),
+        createStore: () => stubStore({ status: "missing", bindings: [], gone: [] }),
       }).unbound,
     );
     await waitFor(() =>
@@ -203,9 +204,9 @@ describe("useProjectSourceReadiness", () => {
     );
     const createStore = (currentHandle: FileSystemDirectoryHandle) => {
       if (currentHandle === firstHandle) {
-        return stubStore({ status: "missing", bindings: [] });
+        return stubStore({ status: "missing", bindings: [], gone: [] });
       }
-      const store = stubStore({ status: "ok", bindings: [] });
+      const store = stubStore({ status: "ok", bindings: [], gone: [] });
       store.read = () => secondRead;
       return store;
     };
@@ -225,6 +226,7 @@ describe("useProjectSourceReadiness", () => {
     releaseSecond({
       status: "ok",
       bindings: [{ projectSlug: "storefront" } as never],
+      gone: [],
     });
     await waitFor(() => expect(result.current.state).toBe("bound"));
   });
@@ -249,6 +251,7 @@ describe("useProjectSourceReadiness", () => {
                 receipt: null,
               } as never,
             ],
+            gone: [],
           }, () => { reads += 1; }),
       }).unbound,
     );
@@ -262,14 +265,14 @@ describe("useProjectSourceReadiness", () => {
       useProjectSourceReadiness({
         vaultHandle: handle,
         nodes: NODES,
-        createStore: () => stubStore({ status: "malformed", bindings: [] }),
+        createStore: () => stubStore({ status: "malformed", bindings: [], gone: [] }),
       }).unbound,
     );
     await waitFor(() => expect(result.current).toBeNull());
   });
 
   it("reads nothing at all before a vault is open", () => {
-    const createStore = vi.fn(() => stubStore({ status: "missing", bindings: [] }));
+    const createStore = vi.fn(() => stubStore({ status: "missing", bindings: [], gone: [] }));
     const { result } = renderHook(() =>
       useProjectSourceReadiness({ vaultHandle: null, nodes: NODES, createStore }).unbound,
     );

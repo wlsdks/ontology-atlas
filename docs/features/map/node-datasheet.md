@@ -20,6 +20,15 @@ routes: [/topology]
   **Measure again** reuses that saved binding rather than asking for a new
   folder. Cancelling the picker or failing to inspect/save preserves the previous
   binding and receipt.
+- **The recorded code folder is gone, or cannot be read here** → Rust answers which, once for
+  every screen (`src-tauri/crates/project-source/src/screen_source.rs`,
+  `src-tauri/src/project_source/screen.rs`). A folder that is not on the disk (the project was
+  moved or renamed, or its drive is not attached) counts as not connected on the map, Harness,
+  Review and Running: each names the old path in one sentence and offers the repository around the
+  open folder first, with another folder beside it. A folder that is there and that this app may
+  not read is named as such, and choosing a folder, that one or another, is always possible. The
+  record itself is left as it is until a press connects a folder in its place, so a folder that
+  comes back is found on the next return to the window, and no other folder is read meanwhile.
 - **No code locations recorded** → when a measured project has no document that
   names a `path`, the receipt says that no capability or element names its code
   file and offers one step. With an in-app agent tool ready the step is **Ask the

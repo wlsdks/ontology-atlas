@@ -12,13 +12,17 @@ import type { ProjectSourceQuestion } from '@/shared/lib/vault-folder/native-vau
 const REPOSITORY = '/Users/probe/shop';
 const PROJECT = { kind: 'project', uid: '11111111-1111-4111-8111-111111111111', title: 'Storefront', slug: 'storefront' };
 const NOTE = 'docs/ontology/shop.md';
+const RECORD = '.ontology-atlas/project-sources.json';
 
-async function open(connected: boolean) {
+/** `moved` is the folder recorded before the project was moved to `REPOSITORY`. */
+async function open(connected: boolean, moved?: string) {
   const files = new Map([[NOTE, noteText(PROJECT)]]);
   const program = projectSourceProgram({
     files,
     inspect: async () => ({ rootPath: REPOSITORY, sourceId: 'shop', kind: 'git', revision: 'abc', fingerprint: 'git:abc:clean', dirty: false, truncated: false, files: [] }),
+    gone: moved ? [moved] : [],
   });
+  if (moved) files.set(RECORD, JSON.stringify({ contractVersion: 1, bindings: [{ projectSlug: 'storefront', sourceId: 'old', rootPath: moved, kind: 'git', boundAt: '2026-12-01T00:00:00.000Z' }] }));
   const asked: string[] = [];
   const runtime = { connected };
   const empty = { sourceRoot: '', snapshot: '', head: '', line: null, base: null, tip: null, commits: [], netPaths: null, limit: 2000, partialReasons: [] };
@@ -27,7 +31,7 @@ async function open(connected: boolean) {
     wrap: (invoke) => async (command, args) => {
       if (command === 'git_change_briefing') {
         asked.push(String(args.projectSlug));
-        const bound = runtime.connected || files.has('.ontology-atlas/project-sources.json');
+        const bound = runtime.connected || (files.get(RECORD) ?? '').includes(REPOSITORY);
         return bound && args.projectSlug === 'storefront' ? { ...empty, status: 'no-commits', sourceRoot: REPOSITORY } : { ...empty, status: 'no-source' };
       }
       if (command === 'git_enclosing_repository') return { root: null, untrackedProject: null };
@@ -56,6 +60,19 @@ describe('Merged and the connected code folder', () => {
     expect(within(stage).getByRole('button', { name: 'Choose another folder' })).toBeVisible();
     press(use);
     await waitFor(() => expect(screen.getByTestId('briefing-status')).toHaveTextContent('No commits yet'));
-    expect(files.get('.ontology-atlas/project-sources.json')).toContain(REPOSITORY);
+    expect(files.get(RECORD)).toContain(REPOSITORY);
+  });
+
+  it('replaces a record whose folder was moved, for every screen and not for this page alone', async () => {
+    const moved = '/Users/probe/todo-shop';
+    const { files } = await open(false, moved);
+    const stage = await screen.findByTestId('briefing-stage');
+    const use = await within(stage).findByRole('button', { name: 'Use this folder' });
+    expect(within(stage).getByTestId('code-folder-unread')).toHaveTextContent(moved);
+    expect(files.get(RECORD)).toContain(moved);
+    press(use);
+    await waitFor(() => expect(screen.getByTestId('briefing-status')).toHaveTextContent('No commits yet'));
+    expect(files.get(RECORD)).not.toContain(moved);
+    expect(files.get(RECORD)).toContain(REPOSITORY);
   });
 });

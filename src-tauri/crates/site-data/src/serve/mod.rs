@@ -172,7 +172,11 @@ enum Request {
         history: evidence::SentHistory,
     },
     #[serde(rename = "read_project_source_bindings")]
-    ProjectSourceBindings { files: SentFiles },
+    ProjectSourceBindings {
+        files: SentFiles,
+        #[serde(default)]
+        gone: Vec<String>,
+    },
     #[serde(rename = "read_project_source")]
     ProjectSource(ProjectAsked),
     #[serde(rename = "propose_project_source")]
@@ -238,6 +242,8 @@ enum Request {
     },
     #[serde(rename = "read_listed_folder")]
     ListedFolder { files: Vec<::open_folder::SentFile> },
+    #[serde(rename = "read_picked_folder")]
+    PickedFolder { files: Vec<::open_folder::SentFile> },
     #[serde(rename = "wiki_judge_page_write")]
     WikiJudgePageWrite(wiki_judgement::JudgePageWriteAsked),
     #[serde(rename = "meaning_transition_prepare")]
@@ -429,7 +435,9 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         Ok(Request::OpenHistory { open_id, history }) => {
             answered(folders.keep_history(open_id, history))
         }
-        Ok(Request::ProjectSourceBindings { files }) => answered(answer_bindings(&files)),
+        Ok(Request::ProjectSourceBindings { files, gone }) => {
+            answered(answer_bindings(&files, &gone))
+        }
         Ok(Request::ProjectSource(asked)) => answered(answer_reading(asked)),
         Ok(Request::ProposeProjectSource(asked)) => answered(answer_proposal(asked)),
         Ok(Request::MeasureProjectSource(asked)) => answered(answer_measurement(asked)),
@@ -466,6 +474,7 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         }
         Ok(Request::RoundTexts { pages }) => answered(held_texts::round_texts(&pages)),
         Ok(Request::ListedFolder { files }) => answered(held_texts::listed_folder(&files)),
+        Ok(Request::PickedFolder { files }) => answered(held_texts::picked_folder(&files)),
         Ok(Request::WikiJudgePageWrite(asked)) => {
             answered(wiki_judgement::judge_page_write(&asked))
         }

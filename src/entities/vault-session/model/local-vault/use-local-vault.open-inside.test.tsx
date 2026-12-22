@@ -2,10 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { PickedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
+
 /**
  * The **wiring** behind "picking a project opens the map inside it".
  *
- * ⚠️ `resolve-picked-vault-folder.test.ts` already holds the rule itself, but a correct rule nobody
+ * ⚠️ `src-tauri/crates/folder-answers/src/picked_folder.rs` holds the rule itself, but a correct rule nobody
  * calls changes nothing. This file covers the part that was untested when the feature shipped: that
  * `open()` actually consults it, opens the folder it names, registers **that** folder as the vault,
  * and reports the substitution so a screen can say so.
@@ -18,8 +20,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   /** What the native picker hands back — the folder the person actually chose. */
   pickedPath: '/Users/dana/my-product' as string | null,
-  /** Every entry name of a folder, files included, by absolute path; a missing key means "not a directory". */
-  entries: {} as Record<string, string[]>,
+  /** What Rust finds in the picked folder. */
+  found: { map: null, isCode: false, atlasTaken: false } as PickedFolder,
   /** Resolves the picker when called; null while the picker is still up. */
   releasePicker: null as (() => void) | null,
   holdPicker: false,
@@ -28,12 +30,11 @@ const mocks = vi.hoisted(() => ({
   putRecords: [] as Array<{ name: string; desktopRootPath?: string }>,
 }));
 
+vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readPickedFolder: async () => mocks.found,
+}));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
-  listTauriEntryNames: async (rootPath: string, relativePath = '') => {
-    const names = mocks.entries[relativePath ? `${rootPath}/${relativePath}` : rootPath];
-    if (!names) throw new Error(`not a directory: ${rootPath}/${relativePath}`);
-    return names;
-  },
   tauriVaultPathExists: async () => true,
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => ({
@@ -72,12 +73,11 @@ vi.mock('@/entities/local-fs-handle', async () => {
 
 import { useLocalVaultInternal } from './use-local-vault';
 
-const MAP_FILES = ['orders.md', 'billing.md'];
+const PLAIN: PickedFolder = { map: null, isCode: false, atlasTaken: false };
 
 beforeEach(() => {
   mocks.pickedPath = '/Users/dana/my-product';
-  mocks.entries = {};
-  mocks.entries = {};
+  mocks.found = PLAIN;
   mocks.holdPicker = false;
   mocks.releasePicker = null;
   mocks.createdHandles = [];
@@ -86,7 +86,7 @@ beforeEach(() => {
 
 describe('opening a folder: a person who picked a project expects the map inside it', () => {
   it('registers the map inside a project as the vault and says it opened a different folder', async () => {
-    mocks.entries['/Users/dana/my-product/atlas'] = MAP_FILES;
+    mocks.found = { ...PLAIN, map: 'atlas', isCode: true };
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await act(async () => {
@@ -112,7 +112,6 @@ describe('opening a folder: a person who picked a project expects the map inside
   });
 
   it('opens the picked folder as is and gives no notice when there is no map inside', async () => {
-    // No `atlas` listing at all — the picked folder is the vault on its own terms.
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await act(async () => {
@@ -126,19 +125,17 @@ describe('opening a folder: a person who picked a project expects the map inside
     ).toBeNull();
   });
 
-  it('does not switch to a source folder that merely shares the name', async () => {
-    mocks.entries['/Users/dana/my-product/atlas'] = ['index.ts', 'render.ts'];
+  it('keeps a map picked by itself under the name of the project it stands in', async () => {
+    mocks.pickedPath = '/Users/dana/my-product/docs/ontology';
+    mocks.found = { ...PLAIN, map: '' };
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await act(async () => {
       await result.current.open();
     });
 
-    expect(
-      mocks.createdHandles,
-      'opening a source folder as a vault shows an empty map and nobody can tell why',
-    ).not.toContain('/Users/dana/my-product/atlas');
-    expect(result.current.openedInsidePickedFolder).toBeNull();
+    expect(mocks.putRecords.at(-1)?.name).toBe('my-product');
+    expect(result.current.openedInsidePickedFolder, 'the picked folder is the one that opened').toBeNull();
   });
 
   it('registers nothing for a cancelled picker', async () => {
@@ -156,7 +153,7 @@ describe('opening a folder: a person who picked a project expects the map inside
 
 describe('opening a code folder that has no map yet', () => {
   it('opens nothing and asks to confirm a map beside the code', async () => {
-    mocks.entries['/Users/dana/my-product'] = ['package.json', 'src', 'README.md'];
+    mocks.found = { ...PLAIN, isCode: true };
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await act(async () => {
@@ -168,7 +165,7 @@ describe('opening a code folder that has no map yet', () => {
   });
 
   it('never diverts the folder a creation door picked, whose shape the person already chose', async () => {
-    mocks.entries['/Users/dana/my-product'] = ['package.json', 'src'];
+    mocks.found = { ...PLAIN, isCode: true };
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await act(async () => {

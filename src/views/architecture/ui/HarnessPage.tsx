@@ -51,6 +51,7 @@ import {
 } from '@/widgets/harness-scopes';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
+import { HarnessAnotherFolder, type HarnessConnection } from './HarnessAnotherFolder';
 import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
 import { HarnessRebindSource } from './HarnessRebindSource';
@@ -84,9 +85,9 @@ function isRefusedBinding(code: string | null): code is string {
   return code !== null && REFUSED_BINDING_CODES.has(code);
 }
 
-/** The read named no repository the app may read: an ungranted folder or a refused record. */
+/** The read named no repository the app may read: an ungranted folder, one that is gone, or a refused record. */
 function leavesNoReadableRoot(code: string | null) {
-  return code === 'source-root-not-granted' || isRefusedBinding(code);
+  return code === 'source-root-not-granted' || code === 'harness-source-missing' || isRefusedBinding(code);
 }
 
 function failedReasonKey(code: string | null) {
@@ -125,6 +126,7 @@ function readNothing(state: HarnessImproveState | null): boolean {
 
 function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const t = useTranslations('harness');
+  const connect = useTranslations('codeFolder');
   const [reloadNonce, setReloadNonce] = useState(0);
   /* The page keeps the last pick: the read it starts unmounts the stage that made it. */
   const [grantPick, setGrantPick] = useState<string | null>(null);
@@ -138,6 +140,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     setReloadNonce((n) => n + 1);
   }, [scroller]);
   const connected = useCallback(() => {
+    setGrantPick(null);
     replaceSearch((previous) => (previous.view === undefined ? withHarnessView(previous, 'context') : previous));
     rereadHarness();
   }, [replaceSearch, rereadHarness]);
@@ -321,6 +324,12 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const firstNotice = showFirstNotice ? (
     <ImproveFirstCheckNotice onRendered={reportNotice} onOpen={() => replaceSearch((previous) => withHarnessView(previous, 'improve'))} />
   ) : null;
+  /* The connection this page read by, for another folder to take its place where its own cannot be read. */
+  const connection: HarnessConnection | null =
+    (reportState.status === 'failed' || reportState.status === 'ready') && reportState.projectSlug !== '' && localVault.handle
+      ? { vaultHandle: localVault.handle, projectSlug: reportState.projectSlug, docs: localVault.manifest?.docs, onConnected: connected }
+      : null;
+  const another = connection ? <HarnessAnotherFolder connection={connection}>{connect('chooseOther')}</HarnessAnotherFolder> : null;
   const sectionBody = (tab: HarnessSectionTab) =>
     reportState.status === 'ready' && model ? (
       <div className="architecture-result-arrive flex min-h-0 flex-1 flex-col">
@@ -365,9 +374,12 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           </span>
         }
         action={
-          <Button variant="outline" size="lg" data-testid="harness-retry" onClick={() => setReloadNonce((n) => n + 1)}>
-            {t('retry')}
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+            <Button variant="outline" size="lg" data-testid="harness-retry" onClick={() => setReloadNonce((n) => n + 1)}>
+              {t('retry')}
+            </Button>
+            {reportState.code === 'harness-unsupported-platform' ? null : another}
+          </div>
         }
       />
     ) : null;
@@ -376,13 +388,14 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     reportState.status === 'no-source' && localVault.handle ? (
       <HarnessConnectSource
         vaultHandle={localVault.handle}
-        projectSlug={projectSlugs[0] ?? null}
+        projectSlug={reportState.goneProject ?? projectSlugs[0] ?? null}
         docs={localVault.manifest?.docs}
         onConnected={connected}
       />
-    ) : reportState.status === 'failed' && reportState.code === 'source-root-not-granted' ? (
+    ) : connection && reportState.status === 'failed' && reportState.code === 'source-root-not-granted' ? (
       <HarnessGrantSource
         sourceRoot={reportState.sourceRoot}
+        connection={connection}
         lastPick={grantPick}
         onPicked={(path) => {
           setGrantPick(path);
@@ -496,7 +509,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
               onRetry={rereadHarness}
             />
           ) : section === null && improveRoot !== null ? (
-            <HarnessImproveView key={improveRoot} repoRoot={improveRoot} improve={improve} onNoticeRendered={reportNotice} />
+            <HarnessImproveView key={improveRoot} repoRoot={improveRoot} improve={improve} onNoticeRendered={reportNotice} onReadAgain={rereadHarness} another={another} />
           ) : section !== null && reportState.status === 'ready' ? (
             sectionBody(section)
           ) : section !== null ? (

@@ -32,6 +32,7 @@ vi.mock('@/features/harness-report/model/use-harness-report', () => ({
     mocks.bindingCalls.push(slugs);
     return mocks.binding;
   },
+  goneSourceProject: async () => null,
 }));
 vi.mock('@/entities/harness-improve', () => ({
   useHarnessImprove: (root: string | null) => {

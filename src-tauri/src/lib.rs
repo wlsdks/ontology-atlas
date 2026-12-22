@@ -591,6 +591,7 @@ pub fn run() {
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
             open_vault::listed_folder::read_listed_folder,
+            open_vault::picked_folder::read_picked_folder,
             open_vault::session::open_vault_start,
             open_vault::session::open_vault_resync,
             open_vault::session::open_vault_check,

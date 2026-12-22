@@ -60,7 +60,6 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (imp
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-files')>()),
   tauriVaultPathExists: vi.fn(async () => true),
-  listTauriEntryNames: vi.fn(async () => []),
   readTauriVaultTextTail: vi.fn(async () => ''),
 }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
