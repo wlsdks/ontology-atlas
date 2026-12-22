@@ -143,7 +143,7 @@ struct Tally {
     agents_elsewhere: Vec<AgentElsewhere>,
 }
 
-fn add_cpu(total: Option<f64>, more: Option<f64>) -> Option<f64> {
+pub(super) fn add_cpu(total: Option<f64>, more: Option<f64>) -> Option<f64> {
     match (total, more) {
         (Some(total), Some(more)) => Some(total + more),
         (total, None) => total,

@@ -2,7 +2,7 @@
 //! ends on a clock of Rust's own instead of waiting for some later ask.
 
 #![cfg_attr(
-    not(test),
+    not(any(test, target_os = "macos")),
     expect(dead_code, reason = "no read holds memory on a lease yet")
 )]
 

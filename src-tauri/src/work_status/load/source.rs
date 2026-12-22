@@ -1,12 +1,12 @@
 //! The reads one load sample makes, behind one trait so a test can count them. Each read is a
 //! kernel call of macOS's own: no program is spawned, no file opened, and no argument,
-//! environment or open file of any process is read.
+//! environment or open file of any process is read; of its sockets, only listening TCP ports.
 
 use std::path::PathBuf;
 
 use serde::Serialize;
 
-use crate::work_status::agent_processes::ProcessFacts;
+use crate::work_status::agent_processes::Listing;
 
 /// What one process uses now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,10 +64,16 @@ pub(crate) struct LoadAverages {
 
 pub(crate) trait LoadSource {
     /// One listing of the person's own processes; `None` when the kernel refuses it.
-    fn processes(&mut self) -> Option<Vec<ProcessFacts>>;
+    fn processes(&mut self) -> Option<Listing>;
     /// `None` when the process ended since the listing.
     fn usage(&mut self, pid: u32) -> Option<Usage>;
     fn working_folder(&mut self, pid: u32) -> Option<PathBuf>;
+    /// `None` when the kernel does not list the process's descriptors.
+    fn listening_ports(&mut self, pid: u32) -> Option<Vec<u16>>;
+    /// The program file's path, only to name the program.
+    fn executable(&mut self, pid: u32) -> Option<PathBuf>;
+    /// Atlas's own pid.
+    fn atlas_pid(&self) -> u32;
     fn memory(&mut self) -> Option<MacMemory>;
     fn cpu(&mut self) -> Option<CpuTicks>;
     /// The busiest graphics processor's "Device Utilization %"; `None` when macOS reports none.
@@ -85,12 +91,14 @@ mod mac {
     use std::sync::OnceLock;
 
     use super::{CpuTicks, LoadAverages, LoadSource, MacMemory, Pressure, Usage};
-    use crate::work_status::agent_processes::{ProcessFacts, listed_processes, mac_working_folder};
+    use crate::work_status::agent_processes::{
+        Listing, listed_processes, mac_executable, mac_working_folder,
+    };
 
     use crate::system_calls::macos::host::{
         cpu_load_ticks, load_averages, sysctl_number, timebase, vm_statistics,
     };
-    use crate::system_calls::macos::processes::resource_usage_v2;
+    use crate::system_calls::macos::processes::{listening_tcp_ports, resource_usage_v2};
 
     /// `kern.memorystatus_vm_pressure_level` in `<sys/kern_memorystatus.h>`.
     const PRESSURE_NORMAL: i32 = 1;
@@ -120,7 +128,7 @@ mod mac {
     }
 
     impl LoadSource for MacSource {
-        fn processes(&mut self) -> Option<Vec<ProcessFacts>> {
+        fn processes(&mut self) -> Option<Listing> {
             listed_processes()
         }
 
@@ -136,6 +144,18 @@ mod mac {
 
         fn working_folder(&mut self, pid: u32) -> Option<PathBuf> {
             mac_working_folder(pid as libc::pid_t)
+        }
+
+        fn listening_ports(&mut self, pid: u32) -> Option<Vec<u16>> {
+            listening_tcp_ports(libc::pid_t::try_from(pid).ok()?)
+        }
+
+        fn executable(&mut self, pid: u32) -> Option<PathBuf> {
+            mac_executable(libc::pid_t::try_from(pid).ok()?)
+        }
+
+        fn atlas_pid(&self) -> u32 {
+            std::process::id()
         }
 
         fn memory(&mut self) -> Option<MacMemory> {

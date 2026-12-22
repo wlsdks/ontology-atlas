@@ -1,0 +1,160 @@
+//! A machine described by hand, counting each read made of it.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use super::source::{CpuTicks, LoadAverages, LoadSource, MacMemory, Pressure, Usage};
+use crate::child_process::process_key::StartTime;
+use crate::work_status::agent_processes::{AgentTool, Birth, Listing, ProcessFacts};
+
+pub(crate) const MIB: u64 = 1024 * 1024;
+pub(crate) const EPOCH_SECONDS: i64 = 1_700_000_000;
+pub(crate) const PERSON_UID: u32 = 501;
+pub(crate) const ATLAS_PID: u32 = 5;
+
+#[derive(Default)]
+pub(crate) struct FakeMac {
+    pub(crate) processes: Vec<ProcessFacts>,
+    pub(crate) births: HashMap<u32, Birth>,
+    pub(crate) usage: HashMap<u32, Usage>,
+    pub(crate) folders: HashMap<u32, PathBuf>,
+    pub(crate) ports: HashMap<u32, Vec<u16>>,
+    pub(crate) executables: HashMap<u32, PathBuf>,
+    pub(crate) gpu: Option<u8>,
+    pub(crate) refuse_listing: bool,
+    pub(crate) refuse_memory: bool,
+    pub(crate) refuse_ports: bool,
+    pub(crate) cpu_ticks: Option<CpuTicks>,
+    pub(crate) load_averages: Option<LoadAverages>,
+    /// Told each listing's number, from 1, before it is made.
+    pub(crate) before_listing: Option<fn(&mut Self, usize)>,
+    pub(crate) listings: usize,
+    pub(crate) usage_reads: usize,
+    pub(crate) folder_reads: usize,
+    pub(crate) port_reads: usize,
+    pub(crate) executable_reads: usize,
+    pub(crate) mac_reads: usize,
+    pub(crate) load_average_reads: usize,
+}
+
+impl LoadSource for FakeMac {
+    fn processes(&mut self) -> Option<Listing> {
+        self.listings += 1;
+        if let Some(change) = self.before_listing {
+            change(self, self.listings);
+        }
+        (!self.refuse_listing).then(|| Listing {
+            processes: self.processes.clone(),
+            births: self.births.clone(),
+        })
+    }
+    fn usage(&mut self, pid: u32) -> Option<Usage> {
+        self.usage_reads += 1;
+        self.usage.get(&pid).copied()
+    }
+    fn working_folder(&mut self, pid: u32) -> Option<PathBuf> {
+        self.folder_reads += 1;
+        self.folders.get(&pid).cloned()
+    }
+    fn listening_ports(&mut self, pid: u32) -> Option<Vec<u16>> {
+        self.port_reads += 1;
+        (!self.refuse_ports).then(|| self.ports.get(&pid).cloned().unwrap_or_default())
+    }
+    fn executable(&mut self, pid: u32) -> Option<PathBuf> {
+        self.executable_reads += 1;
+        self.executables.get(&pid).cloned()
+    }
+    fn atlas_pid(&self) -> u32 {
+        ATLAS_PID
+    }
+    fn memory(&mut self) -> Option<MacMemory> {
+        self.mac_reads += 1;
+        (!self.refuse_memory).then_some(MacMemory {
+            used_bytes: 30 * 1024 * MIB,
+            total_bytes: 64 * 1024 * MIB,
+            pressure: Some(Pressure::Warning),
+        })
+    }
+    fn cpu(&mut self) -> Option<CpuTicks> {
+        self.mac_reads += 1;
+        self.cpu_ticks
+    }
+    fn gpu_percent(&mut self) -> Option<u8> {
+        self.mac_reads += 1;
+        self.gpu
+    }
+    fn load_averages(&mut self) -> Option<LoadAverages> {
+        self.load_average_reads += 1;
+        self.load_averages
+    }
+}
+
+impl FakeMac {
+    pub(crate) fn with_cpu() -> Self {
+        Self {
+            cpu_ticks: Some(CpuTicks {
+                busy: [100, 50, 0],
+                idle: 850,
+                core_count: 18,
+            }),
+            gpu: Some(31),
+            load_averages: Some(LoadAverages {
+                one_minute: 34.314,
+                five_minutes: 30.006,
+            }),
+            ..Self::default()
+        }
+    }
+
+    /// A process of this user: its parent, kernel name, agent tool, folder and memory. Its program
+    /// file is `/usr/bin/<name>`.
+    pub(crate) fn add(
+        &mut self,
+        pid: u32,
+        parent: u32,
+        name: &str,
+        tool: Option<AgentTool>,
+        folder: &str,
+        memory_mib: u64,
+    ) {
+        self.processes.push(ProcessFacts {
+            pid,
+            parent,
+            started_at: Some(EPOCH_SECONDS - 100),
+            tool,
+            folder: None,
+            name: name.to_string(),
+        });
+        self.births.insert(
+            pid,
+            Birth {
+                started: StartTime::fixture(u64::from(pid)),
+                uid: PERSON_UID,
+            },
+        );
+        self.folders.insert(pid, PathBuf::from(folder));
+        self.executables
+            .insert(pid, PathBuf::from("/usr/bin").join(name));
+        self.usage.insert(
+            pid,
+            Usage {
+                memory_bytes: memory_mib * MIB,
+                cpu_ns: 1_000_000_000,
+            },
+        );
+    }
+
+    pub(crate) fn process(&mut self, pid: u32) -> &mut ProcessFacts {
+        self.processes
+            .iter_mut()
+            .find(|fact| fact.pid == pid)
+            .expect("a process that was added")
+    }
+
+    pub(crate) fn end(&mut self, pid: u32) {
+        self.processes.retain(|fact| fact.pid != pid);
+        self.births.remove(&pid);
+        self.usage.remove(&pid);
+        self.ports.remove(&pid);
+    }
+}

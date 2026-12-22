@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 
 use super::known::{Reading, Why};
+use crate::child_process::process_key::StartTime;
 
 /// A command runs for seconds and the agent thinks between commands; this keeps the worktree
 /// credited through that pause instead of flickering away.
@@ -104,6 +105,49 @@ pub(crate) struct ProcessFacts {
     pub(crate) folder: Option<PathBuf>,
     /// The kernel's short program name (at most 16 bytes), never a path or an argument.
     pub(crate) name: String,
+}
+
+/// What tells a process from a later one with its number: when it started, in the kernel's own
+/// unit, and its user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Birth {
+    pub(crate) started: StartTime,
+    pub(crate) uid: u32,
+}
+
+/// One listing of the person's own processes, without their working folders.
+#[derive(Clone, Default)]
+pub(crate) struct Listing {
+    pub(crate) processes: Vec<ProcessFacts>,
+    /// By pid, for each of `processes`.
+    pub(crate) births: HashMap<u32, Birth>,
+}
+
+impl Listing {
+    pub(crate) fn by_pid(&self) -> HashMap<u32, &ProcessFacts> {
+        self.processes.iter().map(|fact| (fact.pid, fact)).collect()
+    }
+
+    /// Whether the process `pid` that started at `started` still runs.
+    pub(crate) fn has(&self, pid: u32, started: StartTime) -> bool {
+        self.births
+            .get(&pid)
+            .is_some_and(|birth| birth.started == started)
+    }
+}
+
+/// `start` and each process above it that `by_pid` holds, nearest first.
+pub(crate) fn self_and_ancestors<'a>(
+    start: &'a ProcessFacts,
+    by_pid: &HashMap<u32, &'a ProcessFacts>,
+) -> impl Iterator<Item = &'a ProcessFacts> {
+    std::iter::successors(Some(start), |process| {
+        by_pid
+            .get(&process.parent)
+            .copied()
+            .filter(|parent| parent.pid != process.pid)
+    })
+    .take(MAX_ANCESTORS)
 }
 
 /// Claude Code installs as `claude` or as `.../claude/versions/<version>`; Codex as `codex`.
@@ -250,22 +294,7 @@ pub(crate) fn under_agents(facts: &[ProcessFacts]) -> std::collections::HashSet<
     let by_pid: HashMap<u32, &ProcessFacts> = facts.iter().map(|fact| (fact.pid, fact)).collect();
     facts
         .iter()
-        .filter(|start| {
-            let mut current = *start;
-            for _ in 0..MAX_ANCESTORS {
-                if current.tool.is_some() {
-                    return true;
-                }
-                if current.parent == 0 || current.parent == current.pid {
-                    return false;
-                }
-                match by_pid.get(&current.parent) {
-                    Some(parent) => current = parent,
-                    None => return false,
-                }
-            }
-            false
-        })
+        .filter(|start| self_and_ancestors(start, &by_pid).any(|process| process.tool.is_some()))
         .map(|fact| fact.pid)
         .collect()
 }
@@ -432,7 +461,7 @@ pub(crate) fn remember(
 
 #[cfg(target_os = "macos")]
 fn own_processes() -> Vec<ProcessFacts> {
-    let Some(mut facts) = listed_processes() else {
+    let Some(mut facts) = listed_processes().map(|listing| listing.processes) else {
         return vec![];
     };
     // A working folder is a path lookup in the kernel; only an agent's own command tree needs one.
@@ -459,7 +488,7 @@ fn own_processes() -> Vec<ProcessFacts> {
 pub(crate) fn processes_with_folders() -> Option<Vec<ProcessFacts>> {
     #[cfg(target_os = "macos")]
     {
-        let mut facts = listed_processes()?;
+        let mut facts = listed_processes()?.processes;
         for fact in &mut facts {
             fact.folder = mac_working_folder(fact.pid as libc::pid_t);
         }
@@ -479,19 +508,21 @@ pub(crate) fn processes_with_folders() -> Option<Vec<ProcessFacts>> {
 /// per process. The name is checked first, so only an agent-looking process pays for its path
 /// read. `None` when the kernel refuses the listing.
 #[cfg(target_os = "macos")]
-pub(crate) fn listed_processes() -> Option<Vec<ProcessFacts>> {
+pub(crate) fn listed_processes() -> Option<Listing> {
     let pids = crate::system_calls::macos::processes::all_process_ids()?;
     let own_uid = rustix::process::getuid().as_raw();
-    Some(
-        pids.into_iter()
-            .filter(|pid| *pid > 0)
-            .filter_map(|pid| mac_process(pid, own_uid))
-            .collect(),
-    )
+    let mut listing = Listing::default();
+    for pid in pids.into_iter().filter(|pid| *pid > 0) {
+        if let Some((facts, birth)) = mac_process(pid, own_uid) {
+            listing.births.insert(facts.pid, birth);
+            listing.processes.push(facts);
+        }
+    }
+    Some(listing)
 }
 
 #[cfg(target_os = "macos")]
-fn mac_process(pid: libc::pid_t, own_uid: libc::uid_t) -> Option<ProcessFacts> {
+fn mac_process(pid: libc::pid_t, own_uid: libc::uid_t) -> Option<(ProcessFacts, Birth)> {
     let info = crate::system_calls::macos::processes::bsd_info(pid)?;
     if info.pbi_uid != own_uid {
         return None;
@@ -500,7 +531,7 @@ fn mac_process(pid: libc::pid_t, own_uid: libc::uid_t) -> Option<ProcessFacts> {
     let looks_like_agent = name == "claude"
         || name == "codex"
         || (!name.is_empty() && name.chars().all(|c| c.is_ascii_digit() || c == '.'));
-    Some(ProcessFacts {
+    let facts = ProcessFacts {
         pid: pid as u32,
         parent: info.pbi_ppid,
         started_at: Some(info.pbi_start_tvsec as i64),
@@ -510,7 +541,12 @@ fn mac_process(pid: libc::pid_t, own_uid: libc::uid_t) -> Option<ProcessFacts> {
             .and_then(|path| tool_for_executable(&path)),
         folder: None,
         name,
-    })
+    };
+    let birth = Birth {
+        started: StartTime::of_record(&info),
+        uid: info.pbi_uid,
+    };
+    Some((facts, birth))
 }
 
 #[cfg(target_os = "macos")]
@@ -524,7 +560,7 @@ fn c_text(bytes: &[libc::c_char]) -> String {
 }
 
 #[cfg(target_os = "macos")]
-fn mac_executable(pid: libc::pid_t) -> Option<PathBuf> {
+pub(crate) fn mac_executable(pid: libc::pid_t) -> Option<PathBuf> {
     let buffer = crate::system_calls::macos::processes::executable_path(pid)?;
     Some(PathBuf::from(String::from_utf8(buffer).ok()?))
 }
