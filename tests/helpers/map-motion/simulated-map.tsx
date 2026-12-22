@@ -70,7 +70,7 @@ const DOCK_GLIDE_FRAMES = 18;
 /** The map remembers the poses of the folder it last drew (`flat-graph/scene.ts`), so each opening is its own folder, as each page load is a fresh one. */
 let opened = 0;
 
-type DomeState = { yaw: number; pitch: number; ramp: number; entryArmed: boolean; settling: boolean; poseTween: boolean; orbiting: boolean; grip: NeuralGrip };
+type DomeState = { yaw: number; pitch: number; ramp: number; entryArmed: boolean; settling: boolean; poseTween: boolean; orbiting: boolean; lag: Record<string, number>; flight: string | null; grip: NeuralGrip };
 /** The detail panel's way out: the page counts it open until it has left, which Neural waits for. */
 const PANEL_EXIT_MS = 200;
 type HostState = { selected: string | null; panel: boolean; dock: boolean; fits: number; replays: number };
@@ -159,11 +159,11 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
 
   /** Neural's own pose, its assembly and whether it still moves. */
   const dome = () => (probe() as unknown as { dome: () => DomeState | null }).dome();
-  /** Whether the view's own motion rests: Flat's attention, or Neural's assembly, layout, flight and turn. */
+  /** Whether the view's own motion rests: Flat's attention, or Neural's assembly, layout, flight and turn, and the tiers a turn left behind. */
   const viewRests = () => {
     if (!neural) return probe().dialMotionSettled!();
     const d = dome();
-    return d !== null && d.ramp >= 1 && !d.entryArmed && !d.settling && !d.poseTween && !d.orbiting;
+    return d !== null && d.ramp >= 1 && !d.entryArmed && !d.settling && !d.poseTween && !d.orbiting && Object.values(d.lag).every((behind) => behind === 0);
   };
 
   /** Draws until the camera and the attention motion hold still; frame `i` lasts `msOf(i)`. */
@@ -266,8 +266,8 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     /** Calls the map has made on its canvas since the last read. */
     paintCalls: paint.take,
     key: (key: string) => act(() => void fireEvent.keyDown(canvas, { key })),
-    /** Goes to another screen, where the map is not mounted, does `meanwhile` there, and comes back; returns the camera of each frame from the first that drew the map until it rests. */
-    awayAndBack: async (meanwhile: () => void = () => {}): Promise<CameraSample[]> => {
+    /** Goes to another screen, where the map is not mounted, does `meanwhile` there, and comes back; returns what `take` read, the camera unless given, in each frame from the first that drew the map until it rests. */
+    awayAndBack: async <T = CameraSample,>(meanwhile: () => void = () => {}, take: () => T = takeCamera as () => T): Promise<T[]> => {
       away = true;
       view.rerender(host());
       meanwhile();
@@ -275,7 +275,7 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
       view.rerender(host());
       canvas = view.getByTestId("ontology-map-canvas") as HTMLCanvasElement;
       await drawFirstWorld();
-      return [takeCamera(), ...record(takeCamera, () => {})];
+      return [take(), ...record(take, () => {})];
     },
     /** The pointer leaves the map for the page round it. */
     leave: () => act(() => void fireEvent.pointerLeave(canvas, { pointerId: 1, pointerType: "mouse", isPrimary: true })),

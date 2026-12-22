@@ -5,6 +5,7 @@ import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { isMapLayoutMorphArmed } from "@/shared/lib/map-canvas/map-layout-morph-store";
 
 import { untouched, type SelectionCamera } from "../../model/camera/flat-selection-camera";
+import { leftDomeOf } from "../../model/dome-view/left-dome";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
 import type { RealmRuntimeData } from "../world/realm/topology-realm-runtime";
 import type { TopologyWorld } from "../world/topology-world";
@@ -54,7 +55,7 @@ export function useKeptLeftView(dependencies: Dependencies): void {
         userDriven: d.userDrivenCameraRef.current,
         selection: memory && { memory, untouched: untouched(memory, camera, d.cameraGestureRevisionRef.current) },
         leash: d.focusLeashPxRef.current,
-        dome: dome && { ...headingOf(dome), nudgeReturn: dome.nudgeReturn },
+        dome: dome && leftDomeOf(dome, headingOf(dome)),
       });
     };
   }, [latest]);

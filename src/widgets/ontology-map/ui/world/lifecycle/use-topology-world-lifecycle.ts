@@ -10,7 +10,7 @@ import {
   useState,
   type RefObject
 } from "react";
-import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { axesAt, type CameraAxes, type CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { DomeRuntime } from "../../../model/dome-view/runtime";
 import {
   type SpringOffset,
@@ -122,15 +122,6 @@ interface Dependencies {
   cameraGestureRevisionRef: RefObject<number>;
   focusLeashPxRef: RefObject<{ x: number; y: number } | null>;
   canvasRef: RefObject<HTMLCanvasElement | null>;
-}
-
-/** A camera standing still on `target`. */
-function axesAt(target: CameraTarget): CameraAxes {
-  return {
-    x: { value: target.tx, velocity: 0 },
-    y: { value: target.ty, velocity: 0 },
-    scale: { value: target.tscale, velocity: 0 },
-  };
 }
 
 /** The settle after the tier assembly before the drag simulation is built. */

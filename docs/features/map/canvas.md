@@ -48,7 +48,10 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   window size and number of concepts, and otherwise the map fits itself. Hex also keeps the room it
   was fitted and laid out for, so its tiles keep their size and names beside a concept's panel; come
   back with another concept chosen, it starts from where it stood and moves for that concept. A
-  screen is measured with its panels while the shell still prepares it out of sight. Switching to another view or
+  screen is measured with its panels while the shell still prepares it out of sight. Neural also keeps its
+  cloud (`model/dome-view/left-dome.ts`): its place, size, turn and fit, and a flight Escape flies back from.
+  It comes back assembled, over bare ground until Rust answers rather than over the flat map, and the camera
+  is not leashed to the chosen concept again. Switching to another view or
   leaving from inside an opened area forgets it. The Flat picture is laid out for the map without a
   concept's panel, so building it beside an open one places it the same.
 
