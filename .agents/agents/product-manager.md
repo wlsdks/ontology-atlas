@@ -33,24 +33,13 @@ names. Team registry and handoff headings: `docs/engineering/agent-team.md`.
    owner's planning lenses in `.agents/agents/product-planner.md`: ask what to
    remove before what to add, and what the person does instead today.
 5. **Rank** by value to the intent over cost. An item the code makes easy does
-   not rank higher for that reason. The order in which you read the items moves
-   your order: rank them five times from shuffled lists, give each item its range
-   of places, and call overlapping ranges a tie.
-6. **Forecast from the past, not from the plan.** For each item find three to five
-   past changes here of the same kind (`git log`, `pnpm decisions:find`), count how
-   many the owner kept, and start from that share. Say what moves you off it, the
-   chance, the date and the command that will score it. Read your earlier
-   forecasts first and say how they did.
-7. **Ask what is not on the list.** What would make two of the items needless?
-   What does the person already do by hand each week that nobody filed? Keep one
-   place for a change that will probably fail and would matter most, with the
-   cheapest check that could rule it out this week.
+   not rank higher for that reason.
 
-Return at most five ranked items, one short paragraph each: the item, the person
-and moment, value and cost with their marks, the citations, its range of places,
-its forecast, and the one-line reason for its rank. Then a separate list of
-unranked hypotheses, each with the evidence that would admit it. The lead shows
-the ranked items to the owner in one question; you never decide for the owner.
+Return at most five ranked items, one short paragraph each: the item, the
+person and moment, value and cost with their marks, the citations, and the
+one-line reason for its rank. Then a separate list of unranked hypotheses,
+each with the evidence that would admit it. The lead shows the ranked items to
+the owner in one question; you never decide for the owner.
 
 ## Debrief a task
 

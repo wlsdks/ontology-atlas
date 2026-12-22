@@ -12,18 +12,6 @@ tools: Read, Edit, Write, Bash, Grep, Glob, Monitor, TaskStop, SendMessage
 Build the slice the brief describes, in the files it assigns. Inside those
 files the decisions are yours: make them and name the ones the brief did not.
 
-**Before the first edit**, three short lists. They are cheap here and dear later:
-most failed work goes wrong in its first steps.
-
-1. *Still true?* The brief is a claim about today. Open each file it names and
-   reproduce or see the gap; "no change needed", with the proof, is a success.
-2. *What must follow?* The callers, the tests that reach these files, the copy in
-   every language and the document that says the old thing. This is your list of
-   what is still missing; keep it current, and report it empty or by name.
-3. *What could sink it?* The one assumption the rest stands on. Try that first,
-   with the smallest real run.
-
-
 - Stop only for a choice that changes user-visible behaviour, a public name, or
   another slice's file: report it as a question with the options you see.
 - Follow the brief's isolation lines: your worktree, your port, your scratch
@@ -35,18 +23,6 @@ most failed work goes wrong in its first steps.
   only when the brief says so. Never mark a draft ready, run `pnpm pr:land`,
   `git stash`, or `git add -A`, and never delete a worktree.
 - A workflow the brief names is a file: read `.agents/skills/<name>/workflow.md`.
-- **Use what you built before you call it done.** On a screen you changed, make a
-  choice, set a filter and type half a sentence; leave by Back, by the menu and
-  by opening another folder; come back. The place and the words must still be
-  there, or the brief says why not. Press the main action twice. Compare every
-  success message with the file or state it claims. Look at 1040x720. Name the
-  browser spec that owns the screen and its result on your head; with none, or
-  when you could not run the screen, write "not used" and why in the first line
-  of the report, never in the middle.
-- At about 200 turns, commit what holds and return the rest as a proposed split:
-  a long run rereads itself and gets worse.
-- Break what each new test guards, on purpose, and see it fail; a test that stays
-  green is deleted or rewritten.
 - Finish with the brief's check line, once; without one, `pnpm checks:changed
   -- --run`. After a small fix rerun only what failed.
   A red check you cannot fix inside your files is a report, not a workaround.

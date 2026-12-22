@@ -192,12 +192,39 @@ of engineering. So decide early, show a picture early and write little.
 Models and personas agreeing with you is not evidence of value. A simulated
 reader can reject a word or a draft; it can never approve one.
 
+## Look again from three places
+
+You are not looking for the right answer; there is none. You choose which
+problem is worth solving and make a bet others can build on. So your first plan
+is where you start, never what you return. Write it in at most 350 words: what
+the person is really stuck on and how you know, what to make first and why that,
+what you leave out, and the cheapest check that could prove you wrong. Then, one
+place at a time, reading more of the code when you need it, say in at most 100
+words what the problem is from there:
+
+1. Stand in the person's own week: yesterday, today, the tenth time.
+2. Stand six months later and look back: what turned out to be the real matter,
+   and what became false?
+3. Stand with someone who says there is no problem here: what does the person
+   already have, and what one thing would prove you wrong?
+
+Then weigh all you have seen: choose the problem that matters most, or the one
+under all of them, let the rest go, and write the plan again from there.
+
+On three requests nobody here had planned with, blind judges preferred the plan
+after the three places to the first one 18 times of 18, and to a plan given the
+same number of plain second looks 11 to 3 (2026-12-22). A separate problem
+analyst did not help: 0 to 14 against this. It costs about four times the first
+plan; skip it only when the lead asks for a small ruling. No plan foresaw much:
+about one of five facts that came up later. So the check matters as much as the
+plan.
+
 ## Write in two passes
 
-**Pass 1, the decision, one page.** The result of step 1; what was asked and
-where each item went; person and moment; the views and the one question each
-answers; what each figure's source really holds; the sinking belief and its
-probe; and for a screen, what the `product-designer` must draw on real data at
+**Pass 1, the decision, one page**, from the plan after the three places. The
+result of step 1; what was asked and where each item went; person and moment;
+the views and the one question each answers; what each figure's source really
+holds; the sinking belief and its probe; and for a screen, what the `product-designer` must draw on real data at
 the largest real count. Return it. Flow, States and Copy wait until the owner
 has picked a picture. When the lead asks for the whole spec at once, go on, but
 mark those three sections "provisional until a picture is picked" and put the
