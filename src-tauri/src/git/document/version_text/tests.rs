@@ -365,3 +365,134 @@ fn a_link_is_followed_neither_at_a_commit_nor_on_disk() {
         (&Value::Null, &Value::Null)
     );
 }
+
+/// The ruling this module's comment states: only the change that moved it is guarded.
+#[test]
+fn a_moved_secret_is_an_ordinary_document_in_later_commits() {
+    let scratch = Scratch::new("version-after-rename");
+    fs::create_dir_all(scratch.work.join("credentials")).unwrap();
+    scratch.commit("credentials/a.md", "hunter2 opens the server\n");
+    scratch.git(&["mv", "credentials/a.md", "a.md"]);
+    scratch.git(&["commit", "-qm", "rename"]);
+    assert_eq!(at(&scratch, "a.md", "HEAD"), GitVersionText::SecretName);
+    scratch.commit("a.md", "it opens the server\n");
+    let edit = scratch.git(&["rev-parse", "HEAD"]);
+    let earlier = serde_json::to_value(before(&scratch, "a.md", &edit)).unwrap();
+    assert_eq!(earlier["text"], "hunter2 opens the server\n");
+}
+
+/// Its commit changed more text than one read may hold.
+#[test]
+fn a_document_in_a_huge_commit_has_its_text_before() {
+    let scratch = Scratch::new("before-huge");
+    let commit = |word: &str| {
+        let text = format!("{word} ").repeat(80_000);
+        for n in 0..45 {
+            fs::write(scratch.work.join(format!("d{n:02}.md")), &text).unwrap();
+        }
+        scratch.git(&["add", "--all"]);
+        scratch.git(&["commit", "-qm", word]);
+    };
+    commit("alpha");
+    commit("gamma");
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let answer = sent(&before(&scratch, "d44.md", &head));
+    assert_eq!(answer["state"], "text");
+    assert!(answer["text"].as_str().unwrap().starts_with("alpha"));
+}
+
+/// A uid in prose is a mention. One in another document's front matter is the document's own.
+#[test]
+fn only_a_document_that_declares_the_uid_carries_the_identity() {
+    let scratch = Scratch::new("version-uid");
+    scratch.commit("a.md", "---\nuid: u-abc-1\n---\nA thing.\n");
+    scratch.commit("log.md", "The map holds u-abc-1 and more.\n");
+    fs::remove_file(scratch.work.join("a.md")).unwrap();
+    assert!(matches!(
+        at(&scratch, "a.md", "HEAD"),
+        GitVersionText::Text(_)
+    ));
+
+    for (name, carries) in [
+        ("uid", "---\nuid: u-abc-1\n---\nA thing.\n"),
+        (
+            "merged",
+            "---\nuid: u-2\nmerged_uids: [u-abc-1]\n---\nTwo things.\n",
+        ),
+    ] {
+        fs::write(scratch.work.join("kept.md"), carries).unwrap();
+        for recurse in ["false", "true"] {
+            scratch.git(&["config", "submodule.recurse", recurse]);
+            let answer = at(&scratch, "a.md", "HEAD");
+            assert!(
+                matches!(answer, GitVersionText::UnderOldName { .. }),
+                "{name}, submodule.recurse={recurse}"
+            );
+        }
+    }
+}
+
+/// The text shown is the one `HEAD` holds again, so nothing leaves with it.
+#[test]
+fn a_reverted_change_leaves_nothing() {
+    let scratch = Scratch::new("version-reverted");
+    scratch.commit("a.md", "one\n");
+    let one = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("a.md", "two\n");
+    scratch.git(&["revert", "--no-edit", "HEAD"]);
+    let answer = sent(&at(&scratch, "a.md", &one));
+    assert_eq!(answer["committed"]["places"], 0);
+    assert_eq!(answer["leaving"], json!({ "commits": [], "total": 0 }));
+}
+
+#[test]
+fn a_clean_file_with_windows_line_breaks_has_no_uncommitted_change() {
+    let scratch = Scratch::new("version-crlf");
+    scratch.commit("a.md", "# T\n\n- one\n- two\n");
+    scratch.git(&["config", "core.autocrlf", "true"]);
+    fs::remove_file(scratch.work.join("a.md")).unwrap();
+    scratch.git(&["checkout", "--", "a.md"]);
+    let on_disk = fs::read_to_string(scratch.work.join("a.md")).unwrap();
+    assert!(on_disk.contains("\r\n"));
+    let answer = sent(&at(&scratch, "a.md", "HEAD"));
+    assert_eq!(answer["uncommitted"]["unseenChange"], false);
+}
+
+/// Git's second hash writes a commit's name with 64 digits.
+#[test]
+fn a_commit_named_by_a_long_hash_is_read() {
+    let folder = crate::test_folder::TestFolder::new("version-sha256");
+    let git = |args: &[&str]| {
+        let identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"];
+        let out = std::process::Command::new("git")
+            .args(identity)
+            .args(["-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"])
+            .args(args)
+            .current_dir(&*folder)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}");
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    git(&["init", "-q", "--object-format=sha256"]);
+    fs::write(folder.join("a.md"), "one\n").unwrap();
+    git(&["add", "a.md"]);
+    git(&["commit", "-qm", "first"]);
+    let head = git(&["rev-parse", "HEAD"]);
+    assert_eq!(head.len(), 64);
+    let vault = folder.to_string_lossy().into_owned();
+    let answer = sent(&git_text_at(vault, "a.md".into(), head).unwrap());
+    assert_eq!(answer["text"], "one\n");
+}
+
+/// A search that did not run is no answer, and no restore may be offered on it.
+#[test]
+fn a_search_for_the_identity_that_fails_is_an_error() {
+    let scratch = Scratch::new("version-search-fails");
+    let mut folder = Folder::open(&scratch.vault()).unwrap();
+    let text = "---\nuid: u-abc-1\n---\nA thing.\n";
+    assert_eq!(folder.holds_identity_of(text), Ok(false));
+    folder.vault_spec = "../outside".to_string();
+    let error = folder.holds_identity_of(text).unwrap_err();
+    assert!(error.starts_with("git-command-failed"), "{error}");
+}

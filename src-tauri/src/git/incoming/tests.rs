@@ -129,6 +129,26 @@ fn an_incoming_document_that_is_uncommitted_here_is_shared() {
     assert_eq!(shared, [of("docs/new.md"), of("docs/shared.md")]);
 }
 
+/// Pull has to bring the edit here into the document's new name, so its old name is what both share.
+#[test]
+fn a_document_renamed_there_and_edited_here_is_shared() {
+    let (scratch, vault, colleague) = followed("incoming-renamed");
+    colleague.git(&["mv", "docs/shared.md", "docs/named.md"]);
+    colleague.git(&["commit", "-qm", "Rename it"]);
+    colleague.git(&["push", "-q", "origin", "main"]);
+    scratch.git(&["fetch", "-q"]);
+    scratch.commit("docs/shared.md", "ours\n");
+    let shared = git_incoming(vault).unwrap().shared.unwrap();
+    assert_eq!(
+        shared,
+        [SharedDocument {
+            path: "docs/shared.md".to_string(),
+            committed_here: true,
+            uncommitted_here: false,
+        }]
+    );
+}
+
 /// `FETCH_HEAD` is new after any fetch; only one that names the followed branch says how old the
 /// answer about it is.
 #[test]

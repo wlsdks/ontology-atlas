@@ -34,6 +34,7 @@
   "historyEmpty": "このフォルダを含むコミットはまだありません",
   "hashCopy": "コミットハッシュをコピー（{hash}）",
   "diffEmpty": "新しい文書なので、比較できる以前の内容はありません。",
+  "diffWithheld": "対象外 · 機密の可能性",
   "diffTooLarge": "この変更は大きすぎて、行ごとには表示できません。",
   "sessionNodesAdded": "概念を{count}件追加",
   "sessionNodesChanged": "概念を{count}件編集",

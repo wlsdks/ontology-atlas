@@ -15,11 +15,8 @@ use vault_document::{Document, first_heading};
 
 use super::changes::{PorcelainRow, file_time, get_porcelain_status, path_based_slug};
 use super::commits::{LOG_WITH_FILES, log_records};
-use super::document::withheld::{
-    DiffedFile, FileOnDisk, diffed_files, is_secret_name, read_without_links, withheld_in,
-    withheld_names,
-};
-use super::document::{is_inside, staged_text_differs, validate_restore_source};
+use super::document::withheld::{FileOnDisk, GuardedChange, is_secret_name, read_without_links};
+use super::document::{NamedCommit, is_inside, staged_text_differs, validate_restore_source};
 use super::repo::{get_head_hash, require_repo_root, vault_pathspec};
 use super::runner::{run_git, validate_vault_dir};
 use crate::coded_error::coded;
@@ -33,7 +30,7 @@ pub(super) mod words;
 
 use document_change::{DocumentChange, Passage, document_change};
 use renames::renamed_pairs;
-use versions::{MAX_DOCUMENT_BYTES, Text, is_document, texts_at};
+use versions::{MAX_DOCUMENT_BYTES, MAX_READ_BYTES, Text, Wanted, is_document, texts_at};
 use words::WordCounts;
 
 #[cfg(test)]
@@ -140,12 +137,10 @@ pub(super) struct Versions {
 
 /// One commit and the files it changed in the folder, against its first parent.
 pub(super) struct CommitChanges {
-    pub(super) hash: String,
-    pub(super) first_parent: Option<String>,
+    pub(super) commit: NamedCommit,
     /// Of the folder alone, a renamed file as two.
     entries: Vec<(char, String)>,
-    /// Of the whole repository, a renamed file as one.
-    files: Vec<DiffedFile>,
+    guard: GuardedChange,
 }
 
 impl CommitChanges {
@@ -167,54 +162,79 @@ impl CommitChanges {
             return Err(coded("git-command-failed", out.stderr));
         };
         let entries = record.map_or(&[][..], |record| &record.entries);
+        let commit = NamedCommit::new(hash, parents);
         Ok(Self {
-            hash: hash.to_string(),
-            first_parent: parents
-                .split(' ')
-                .next()
-                .filter(|parent| !parent.is_empty())
-                .map(str::to_string),
+            guard: GuardedChange::of_commit(repo_root, vault_spec, &commit)?,
+            commit,
             entries: entries
                 .iter()
                 .filter(|(_, path)| is_inside(path, vault_spec))
                 .filter_map(|&(code, path)| Some((code.chars().next()?, path.to_string())))
                 .collect(),
-            files: files_of_commit(repo_root, hash)?,
         })
     }
 
-    /// At most `limit` files, a renamed document as one.
-    pub(super) fn versions(
+    /// At most `limit` files, a renamed document as one, and how many there are in all. Past the
+    /// limit all are read when some could be one document's two names.
+    fn versions(&self, repo_root: &Path, limit: usize) -> Result<(Vec<Versions>, usize), String> {
+        let has = |wanted: char| self.entries.iter().any(|(status, _)| *status == wanted);
+        let read = if has('A') && has('D') {
+            self.entries.len()
+        } else {
+            limit.min(self.entries.len())
+        };
+        let entries = self.entries.iter().take(read);
+        let versions = self.versions_of(repo_root, entries.collect())?;
+        Ok(within_limit(versions, self.entries.len() - read, limit))
+    }
+
+    /// The change of one document; `None` when the commit did not touch it. No other text is read
+    /// but, for one the commit added, those it could have been renamed from.
+    pub(super) fn version_of(
         &self,
         repo_root: &Path,
-        vault_spec: &str,
-        limit: usize,
-    ) -> Result<Vec<Versions>, String> {
-        let entries: Vec<(char, &str)> = self
-            .entries
-            .iter()
-            .take(limit)
-            .map(|(status, path)| (*status, path.as_str()))
-            .collect();
-        let withheld = withheld_in(&self.files, vault_spec);
-        let commit = CommitEntries {
-            hash: &self.hash,
-            first_parent: self.first_parent.as_deref(),
-            entries,
+        path: &str,
+    ) -> Result<Option<Versions>, String> {
+        let Some(asked) = self.entries.iter().find(|(_, name)| name == path) else {
+            return Ok(None);
         };
-        Ok(commit_versions(repo_root, &[commit], &withheld)?
-            .into_iter()
-            .next()
-            .unwrap_or_default())
+        let mut entries = vec![asked];
+        if asked.0 == 'A' {
+            let old = self.guard.renamed_from(path);
+            let gone = self.entries.iter().filter(|(status, _)| *status == 'D');
+            entries.extend(gone);
+            // Git's own answer first, so it is read however much a read may hold.
+            entries.sort_by_key(|(_, name)| name != path && Some(name.as_str()) != old);
+        }
+        let versions = self.versions_of(repo_root, entries)?;
+        Ok(versions.into_iter().find(|version| version.path == path))
+    }
+
+    fn versions_of(
+        &self,
+        repo_root: &Path,
+        entries: Vec<&(char, String)>,
+    ) -> Result<Vec<Versions>, String> {
+        let commit = CommitEntries {
+            hash: &self.commit.hash,
+            first_parent: self.commit.first_parent.as_deref(),
+            entries: entries
+                .into_iter()
+                .map(|(status, path)| (*status, path.as_str()))
+                .collect(),
+            withheld: self.guard.withheld(),
+        };
+        let read = commit_versions(repo_root, &[commit])?;
+        Ok(read.into_iter().next().unwrap_or_default())
     }
 
     /// Whether the commit names a parent this computer does not hold: `%P` leaves out a parent a
     /// shallow clone cut, and the commit then reads as the first one.
     pub(super) fn is_parent_missing(&self, repo_root: &Path) -> Result<bool, String> {
-        if self.first_parent.is_some() {
+        if self.commit.first_parent.is_some() {
             return Ok(false);
         }
-        let out = run_git(repo_root, &["cat-file", "commit", &self.hash])?;
+        let out = run_git(repo_root, &["cat-file", "commit", &self.commit.hash])?;
         Ok(!out.success
             || out
                 .stdout
@@ -224,10 +244,15 @@ impl CommitChanges {
     }
 }
 
-/// Every file `commit` changed against its first parent.
-pub(super) fn files_of_commit(repo_root: &Path, commit: &str) -> Result<Vec<DiffedFile>, String> {
-    let shown = ["show", "--format=", "--diff-merges=first-parent", commit];
-    diffed_files(repo_root, &shown)
+/// The first `limit` of the `versions` read, and how many there are with the `unread` ones.
+fn within_limit(
+    mut versions: Vec<Versions>,
+    unread: usize,
+    limit: usize,
+) -> (Vec<Versions>, usize) {
+    let count = versions.len() + unread;
+    versions.truncate(limit);
+    (versions, count)
 }
 
 /// A commit's files as [`log_records`] lists them, status and path.
@@ -235,27 +260,32 @@ pub(super) struct CommitEntries<'a> {
     pub(super) hash: &'a str,
     pub(super) first_parent: Option<&'a str>,
     pub(super) entries: Vec<(char, &'a str)>,
+    /// Names whose text this commit's change withholds.
+    pub(super) withheld: &'a BTreeSet<String>,
 }
 
-/// The files of each commit with both texts, all read in one batch, those of `withheld` and of
-/// a secret name unread.
+/// The files of each commit with both texts, all read in one batch, the withheld ones unread.
 pub(super) fn commit_versions(
     repo_root: &Path,
     commits: &[CommitEntries<'_>],
-    withheld: &BTreeSet<String>,
 ) -> Result<Vec<Vec<Versions>>, String> {
     let mut wanted = Vec::new();
     for commit in commits {
         for &(status, path) in &commit.entries {
+            let at = |commit_id| Wanted {
+                commit: commit_id,
+                path,
+                is_withheld: commit.withheld.contains(path),
+            };
             if let Some(parent) = commit.first_parent.filter(|_| status != 'A') {
-                wanted.push((parent, path));
+                wanted.push(at(parent));
             }
             if status != 'D' {
-                wanted.push((commit.hash, path));
+                wanted.push(at(commit.hash));
             }
         }
     }
-    let mut texts = texts_at(repo_root, &wanted, withheld)?.into_iter();
+    let mut texts = texts_at(repo_root, &wanted)?.into_iter();
     Ok(commits
         .iter()
         .map(|commit| {
@@ -300,12 +330,14 @@ fn joined_renames(mut versions: Vec<Versions>) -> Vec<Versions> {
 }
 
 /// The words of one commit's documents, or `None` when one of them could not be compared: a bar
-/// that leaves a document out would be read as a small change.
+/// that leaves a document out would be read as a small change. A withheld file that is no document
+/// has no words to leave out.
 pub(super) fn words_of(versions: &[Versions]) -> Option<WordCounts> {
     let mut words = WordCounts::default();
     for version in versions {
         match version.compared() {
             Ok((old, new)) => words.add(document_change(old, new).words),
+            Err(_) if !is_document(&version.path) => {}
             Err(Content::NotDocument) => {}
             Err(_) => return None,
         }
@@ -377,7 +409,10 @@ fn changed_document(
         Err(refused) => (refused, DocumentChange::default()),
     };
     let named = version.new.as_ref().or(version.old.as_ref());
-    let (kind, slug, title) = named.and_then(Text::as_read).map_or_default(declared_names);
+    let (kind, slug, title) = named
+        .filter(|_| content != Content::SecretName)
+        .and_then(Text::as_read)
+        .map_or_default(declared_names);
     ChangedDocument {
         slug: slug.unwrap_or_else(|| path_based_slug(vault_dir, &repo_root.join(&version.path))),
         path: version.path,
@@ -447,10 +482,8 @@ pub fn git_passages(vault_path: String, commit: Option<String>) -> Result<GitPas
                 parent_not_fetched: true,
             });
         }
-        let versions = changes.versions(&repo_root, &vault_spec, MAX_DOCUMENTS)?;
-        let past_the_limit = changes.entries.len().saturating_sub(MAX_DOCUMENTS);
-        let files = versions.len() + past_the_limit;
-        let outside = changes.files.iter();
+        let (versions, files) = changes.versions(&repo_root, MAX_DOCUMENTS)?;
+        let outside = changes.guard.files.iter();
         let outside = outside.filter(|file| file.is_outside(&vault_spec)).count();
         Ok(GitPassages {
             outside_files: Some(outside),
@@ -482,16 +515,35 @@ fn uncommitted_versions(
             staged_apart: staged_text_differs(row),
         });
     }
-    let past_the_limit = files.len().saturating_sub(MAX_DOCUMENTS);
-    files.truncate(MAX_DOCUMENTS);
+    // As in a commit: one document moved without Git's word is a deleted row and an untracked one.
+    let is_new = |row: &PorcelainRow| matches!(row.index, '?' | 'A');
+    let is_gone = |row: &PorcelainRow| row.index == 'D' || row.worktree == 'D';
+    let found = files.len();
+    if !(rows.iter().any(is_new) && rows.iter().any(is_gone)) {
+        files.truncate(MAX_DOCUMENTS);
+    }
+    let unread = found - files.len();
 
     let head = get_head_hash(repo_root);
-    let wanted: Vec<(&str, &str)> = files
+    let guard = if rows.is_empty() {
+        GuardedChange::default()
+    } else {
+        GuardedChange::uncommitted(repo_root, vault_dir, vault_spec)?
+    };
+    let withheld = guard.withheld();
+    let wanted: Vec<Wanted<'_>> = files
         .iter()
-        .filter_map(|file| Some((head.as_deref()?, file.committed_as?)))
+        .filter_map(|file| {
+            let path = file.committed_as?;
+            Some(Wanted {
+                commit: head.as_deref()?,
+                path,
+                is_withheld: withheld.contains(path),
+            })
+        })
         .collect();
-    let withheld = withheld_uncommitted(repo_root, vault_spec, &rows, head.is_some())?;
-    let mut committed = texts_at(repo_root, &wanted, &withheld)?.into_iter();
+    let mut committed = texts_at(repo_root, &wanted)?.into_iter();
+    let mut held = 0;
     let versions = files
         .into_iter()
         .map(|file| {
@@ -511,35 +563,23 @@ fn uncommitted_versions(
                 read_at: file_time(&on_disk),
                 new: if withheld.contains(file.path) {
                     Some(Text::SecretName)
+                } else if held > MAX_READ_BYTES {
+                    Some(Text::TooLarge)
                 } else {
-                    text_on_disk(&on_disk, file.path, vault_dir)
+                    let text = text_on_disk(&on_disk, file.path, vault_dir);
+                    let read = text.as_ref().and_then(Text::as_read);
+                    held += read.map_or(0, |text| text.len() as u64);
+                    text
                 },
                 staged_apart: file.staged_apart,
             }
         })
         .collect();
-    let versions = joined_renames(versions);
-    let count = versions.len() + past_the_limit;
-    Ok((versions, count))
-}
-
-/// The names of the uncommitted folder that a secret file was renamed from or to. Git reads a rename
-/// only where a new name is staged, so without one there is nothing to ask.
-pub(super) fn withheld_uncommitted(
-    repo_root: &Path,
-    vault_spec: &str,
-    rows: &[PorcelainRow],
-    has_head: bool,
-) -> Result<BTreeSet<String>, String> {
-    let is_new = |state: char| matches!(state, 'A' | 'R' | 'C');
-    if !has_head
-        || !rows
-            .iter()
-            .any(|row| is_new(row.index) || is_new(row.worktree))
-    {
-        return Ok(BTreeSet::new());
-    }
-    withheld_names(repo_root, &["diff", "HEAD"], vault_spec)
+    Ok(within_limit(
+        joined_renames(versions),
+        unread,
+        MAX_DOCUMENTS,
+    ))
 }
 
 struct UncommittedFile<'a> {

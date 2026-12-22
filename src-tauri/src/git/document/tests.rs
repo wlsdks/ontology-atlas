@@ -717,3 +717,23 @@ fn a_document_read_at_a_merge_is_what_it_brought_in() {
     assert!(!read.too_large);
     assert!(read.diff.contains("+two"), "{}", read.diff);
 }
+
+/// Git restores everything below a folder's name, with checks made for one document.
+#[test]
+fn a_folder_is_not_restored_as_a_document() {
+    let scratch = crate::git::test_support::Scratch::new("restore-folder");
+    fs::create_dir_all(scratch.work.join("notes")).unwrap();
+    scratch.commit("notes/b.md", "b\n");
+    fs::write(scratch.work.join("notes/b.md"), "staged only\n").unwrap();
+    scratch.git(&["add", "notes/b.md"]);
+    fs::remove_dir_all(scratch.work.join("notes")).unwrap();
+    let refused = git_restore_file(
+        scratch.vault(),
+        "notes".into(),
+        "HEAD".into(),
+        RestoreOver::Deleted,
+    )
+    .unwrap_err();
+    assert!(refused.starts_with("restore-source-missing"), "{refused}");
+    assert_eq!(scratch.git(&["show", ":notes/b.md"]), "staged only");
+}

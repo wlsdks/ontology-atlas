@@ -1,6 +1,5 @@
 //! The two texts of each changed document, read in one batch however many documents there are.
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use hardened_git::{BlobAt, CommitId, RepoPath};
@@ -12,7 +11,7 @@ use crate::coded_error::coded;
 /// A longer version is named and not compared: 512 KB of English is some 80,000 words.
 pub(super) const MAX_DOCUMENT_BYTES: u64 = 512 * 1024;
 /// What one read may hold of all versions together, under `hardened-git`'s 64 MiB for a batch.
-const MAX_READ_BYTES: u64 = 32 * 1024 * 1024;
+pub(super) const MAX_READ_BYTES: u64 = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Text {
@@ -46,18 +45,23 @@ pub(crate) fn is_document(path: &str) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
 }
 
-/// Each path as it is at its commit, in the order asked, one of `withheld` or of a secret name
-/// unread. Two Git runs for any number of them.
-pub(crate) fn texts_at(
-    repo_root: &Path,
-    wanted: &[(&str, &str)],
-    withheld: &BTreeSet<String>,
-) -> Result<Vec<Text>, String> {
+/// One path at one commit. `is_withheld` when that commit's change says so; a secret name needs no
+/// word from its caller.
+pub(crate) struct Wanted<'a> {
+    pub(crate) commit: &'a str,
+    pub(crate) path: &'a str,
+    pub(crate) is_withheld: bool,
+}
+
+/// Each path as it is at its commit, in the order asked, a withheld one unread. Two Git runs for
+/// any number of them.
+pub(crate) fn texts_at(repo_root: &Path, wanted: &[Wanted<'_>]) -> Result<Vec<Text>, String> {
     let failed = |error| coded("git-command-failed", error);
     let mut texts = vec![Text::NotDocument; wanted.len()];
     let (mut asked, mut blobs) = (Vec::new(), Vec::new());
-    for (at, &(commit, path)) in wanted.iter().enumerate() {
-        let is_secret = is_secret_name(path) || withheld.contains(path);
+    for (at, wanted) in wanted.iter().enumerate() {
+        let (commit, path) = (wanted.commit, wanted.path);
+        let is_secret = wanted.is_withheld || is_secret_name(path);
         if let Some(slot) = texts.get_mut(at).filter(|_| is_secret) {
             *slot = Text::SecretName;
         }

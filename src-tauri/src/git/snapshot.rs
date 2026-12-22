@@ -11,6 +11,7 @@ use super::changes::{
     get_porcelain_status,
 };
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
+use super::document::withheld::GuardedChange;
 use super::repo::{
     get_current_branch, get_head_hash, get_remote_url, get_upstream_ref, is_head_detached,
     require_repo_root, vault_pathspec,
@@ -253,7 +254,8 @@ pub fn git_snapshot(
             });
         }
 
-        let changes = build_change_summary(&rows, &repo_root, &vault_dir);
+        let guard = GuardedChange::uncommitted(&repo_root, &vault_dir, &pathspec)?;
+        let changes = build_change_summary(&rows, &repo_root, &vault_dir, guard.withheld());
         let auto_summary = format_snapshot_summary(&changes);
         let custom = message.as_deref().map(str::trim).filter(|m| !m.is_empty());
         let subject = custom.unwrap_or(&auto_summary).to_string();

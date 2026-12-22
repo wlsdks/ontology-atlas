@@ -503,7 +503,7 @@ fn both_versions_of_this_repositorys_documents_come_back_from_the_segments() {
     for commit in serde_json::to_value(&commits).unwrap().as_array().unwrap() {
         let changes =
             CommitChanges::read(&repo_root, &spec, commit["hash"].as_str().unwrap()).unwrap();
-        for version in changes.versions(&repo_root, &spec, usize::MAX).unwrap() {
+        for version in changes.versions(&repo_root, usize::MAX).unwrap().0 {
             let Ok((old, new)) = version.compared() else {
                 continue;
             };
@@ -589,4 +589,83 @@ fn files_outside_the_folder_are_counted_and_never_named() {
     let answer = folder.passages(Some(&elsewhere));
     assert_eq!((answer.outside_files, answer.document_count), (Some(1), 0));
     assert_eq!(folder.passages(None).outside_files, None);
+
+    // Across the edge, either way: a change of both sides.
+    folder.scratch.git(&["mv", "src/place.txt", "docs/in.txt"]);
+    folder.write("docs/out.txt", &long.replace("line", "row"));
+    folder.commit_all("one in");
+    folder.scratch.git(&["mv", "docs/out.txt", "src/out.txt"]);
+    folder.scratch.git(&["mv", "docs/order.md", "docs/sale.md"]);
+    let out = folder.commit_all("one out");
+    let into = folder.scratch.git(&["rev-parse", "HEAD~1"]);
+    for (commit, documents) in [(into, 2), (out, 2)] {
+        let answer = folder.passages(Some(&commit));
+        assert_eq!(
+            (answer.outside_files, answer.document_count),
+            (Some(1), documents)
+        );
+    }
+}
+
+/// A moved folder is as many documents as it holds, whoever moved it.
+#[test]
+fn the_limit_counts_a_renamed_document_once() {
+    let folder = Folder::new("passages-moved-folder");
+    let count = MAX_DOCUMENTS + 20;
+    for n in 0..count {
+        let text = format!("---\nuid: u-{n}\n---\n\nDocument {n} says a thing.\n");
+        folder.write(&format!("docs/a/d{n:03}.md"), &text);
+    }
+    folder.commit_all("first");
+    let work = &folder.scratch.work;
+    fs::rename(work.join("docs/a"), work.join("docs/z")).unwrap();
+    let expected = |answer: &GitPassages| {
+        assert_eq!(answer.document_count, count);
+        assert_eq!(answer.documents.len(), MAX_DOCUMENTS);
+        let is_renamed = |document: &ChangedDocument| document.status == DocumentStatus::Renamed;
+        assert!(answer.documents.iter().all(is_renamed));
+    };
+    expected(&folder.passages(None));
+    let moved = folder.commit_all("move");
+    expected(&folder.passages(Some(&moved)));
+}
+
+/// Discard takes such a line away too, whatever else it takes.
+#[test]
+fn a_front_matter_line_that_is_no_property_is_shown() {
+    let folder = Folder::new("passages-comment");
+    let text = |line: &str, last: &str| {
+        format!("---\ntitle: T\n{line}kind: capability\n---\n\nOne two {last}.\n")
+    };
+    folder.write("docs/a.md", &text("", "three"));
+    folder.commit_all("first");
+    for line in ["# why: the owner asked", "loose words nobody parses"] {
+        folder.write("docs/a.md", &text(&format!("{line}\n"), "four"));
+        let document = folder.only(None);
+        assert_eq!(document.change.places, 2, "{line}");
+        let shown = &document.change.passages[0];
+        assert_eq!((shown.part, &shown.under), (Part::Property, &None));
+        assert_eq!(both_versions(shown), (String::new(), line.to_string()));
+    }
+    folder.write("docs/a.md", &text("# why\n", "three"));
+    folder.commit_all("comment");
+    folder.write("docs/a.md", &text("# why\n", "four"));
+    let change = &folder.only(None).change;
+    assert_eq!((change.places, change.unseen_change), (1, false));
+}
+
+/// Nothing of the file is told, the names in its front matter neither.
+#[test]
+fn a_withheld_document_tells_its_path_alone() {
+    let folder = Folder::new("passages-withheld-names");
+    folder.write("docs/credentials/a.md", ORDER);
+    folder.commit_all("first");
+    folder
+        .scratch
+        .git(&["mv", "docs/credentials/a.md", "docs/a.md"]);
+    folder.write("docs/a.md", &ORDER.replace("Place", "Make"));
+    let document = folder.only(None);
+    assert_eq!(document.content, Content::SecretName);
+    assert_eq!((&document.kind, &document.title), (&None, &None));
+    assert_eq!(document.slug, "a");
 }

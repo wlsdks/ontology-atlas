@@ -12,6 +12,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use super::base_line;
+use super::document::withheld::GuardedChange;
 use crate::lower_hex::lower_hex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -864,6 +865,12 @@ fn read_patch_identity(
         String::new()
     };
     let from = base.unwrap_or(&empty);
+    let range = base.map_or_else(|| tip.to_string(), |base| format!("{base}..{tip}"));
+    let is_shown = GuardedChange::between(&before.root, from, tip, &range)
+        .is_ok_and(|change| !change.would_print(path));
+    if !is_shown {
+        return ChangeBriefingPatch::unavailable("unavailable");
+    }
     let Ok(out) = read_bounded_git(
         &before.root,
         &[

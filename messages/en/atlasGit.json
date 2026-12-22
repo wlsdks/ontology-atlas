@@ -34,6 +34,7 @@
   "historyEmpty": "No commit holds this folder yet",
   "hashCopy": "Copy commit hash ({hash})",
   "diffEmpty": "This is a new document, so there's nothing earlier to compare.",
+  "diffWithheld": "Left out · may hold secrets",
   "diffTooLarge": "This change is too large to show line by line.",
   "sessionNodesAdded": "{count, plural, one {# concept} other {# concepts}} added",
   "sessionNodesChanged": "{count, plural, one {# concept} other {# concepts}} edited",

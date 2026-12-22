@@ -2103,6 +2103,20 @@ describe("AtlasGitPanel reader states what it renders", () => {
     expect(screen.getByTestId("atlas-git-diff-pre")).not.toHaveTextContent("새로 만든 문서라");
   });
 
+  it.each([
+    ["secretName", "비밀 값 의심"],
+    ["notAFile", "텍스트가 아니어서"],
+  ])("says why an edited file's text is not sent, %s, and never calls it new", async (withheld, words) => {
+    installDesktopGit({
+      diff: { ...DIFF_WITH_CHANGES, diff: "", withheld: ["docs/elements/bar.md"] },
+      documentDiff: (args: Record<string, unknown>) => ({ path: args.relativePath, diff: "", untracked: false, tooLarge: false, withheld }),
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    const reader = await screen.findByTestId("atlas-git-diff-pre");
+    await waitFor(() => expect(reader).toHaveTextContent(words));
+    expect(reader).not.toHaveTextContent("새로 만든 문서라");
+  });
+
   it("says a step's change is too large when that step's diff was dropped", async () => {
     installDesktopGit({
       documentDiff: () => ({ path: "docs/capabilities/foo.md", diff: "", untracked: false, tooLarge: true }),
