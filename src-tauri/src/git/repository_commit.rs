@@ -244,10 +244,14 @@ impl<'a> Press<'a> {
         if listing.branch.is_none() || listing.branch.as_deref() != branch {
             return Ok(GitCommitAnswer::BranchMoved);
         }
-        let chosen = match Chosen::among(&listing, files) {
-            Ok(chosen) => chosen,
-            Err(paths) => return Ok(GitCommitAnswer::Changed { paths }),
-        };
+        let (chosen, mut paths) = Chosen::among(&listing, files);
+        let look = || side_by_side(&chosen.files, |file| look_at(repo_root, file, 0).stamp);
+        // Git would take no file for every file.
+        if chosen.files.is_empty() || !paths.is_empty() {
+            paths.extend(chosen.unlike(&look()?));
+            paths.sort_unstable();
+            return Ok(GitCommitAnswer::Changed { paths });
+        }
         let head = listing.head.as_deref();
         let (judged, index, expected) = std::thread::scope(|scope| {
             let judged = scope.spawn(|| judge(repo_root, &listing, &chosen.files, None));
@@ -261,8 +265,7 @@ impl<'a> Press<'a> {
         }
         // After the ids were taken: a write before this look is refused here, and a later one is
         // found in the commit.
-        let seen = side_by_side(&chosen.files, |file| look_at(repo_root, file, 0).stamp)?;
-        let paths = chosen.unlike(&seen);
+        let paths = chosen.unlike(&look()?);
         if !paths.is_empty() {
             return Ok(GitCommitAnswer::Changed { paths });
         }

@@ -13,7 +13,7 @@ fn edits(label: &str) -> Planted {
 
 /// The end of a hook that takes the lock as soon as the commit gives it back, and lets it go after
 /// `seconds`, or never.
-fn take_the_lock(seconds: Option<&str>) -> String {
+pub(super) fn take_the_lock(seconds: Option<&str>) -> String {
     let then = seconds.map_or_else(String::new, |time| format!("sleep {time}; rm {LOCK}"));
     format!("(while [ -e {LOCK} ]; do :; done; : > {LOCK}; {then}) >/dev/null 2>&1 </dev/null &")
 }

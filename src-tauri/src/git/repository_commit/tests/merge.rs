@@ -1,6 +1,7 @@
 //! A merge that Git stopped, finished through [`commit_stopped_merge`].
 
 use super::hooks::wait_for;
+use super::stopped::without_own_settings;
 use super::*;
 use crate::git::repository_commit::merge::commit_stopped_merge;
 use crate::git::repository_files::look_at;
@@ -195,7 +196,7 @@ fn a_merge_that_cannot_be_signed_named_or_written_stays_stopped() {
     let planted = settled_merge("merge-no-name");
     planted.git(&["config", "--unset", "user.email"]);
     let nobody = json!({ "state": "noIdentity" });
-    planted.stays_stopped(&nobody, || planted.finish());
+    planted.stays_stopped(&nobody, || without_own_settings(|| planted.finish()));
     planted.set_a_name();
 
     planted.git(&["config", "commit.gpgsign", "true"]);

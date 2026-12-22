@@ -17,6 +17,8 @@ mod hooks;
 mod locks;
 #[cfg(unix)]
 mod merge;
+#[cfg(target_os = "macos")]
+mod recorded;
 #[cfg(unix)]
 mod stopped;
 mod unseen;
