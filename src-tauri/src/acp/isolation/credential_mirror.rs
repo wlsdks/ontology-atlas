@@ -3,7 +3,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 #[cfg(target_os = "macos")]
-use super::keychain::{ADD_ITEM, DELETE_ITEM, FIND_ITEM, Lookup, keychain_command, look_up};
+use super::keychain::{ADD_ITEM, FIND_ITEM, Lookup, keychain_command, look_up, tidy_away};
 #[cfg(target_os = "macos")]
 use crate::acp::bounded_command::{KEYCHAIN_PROBE_TIMEOUT, bounded_output, bounded_success};
 #[cfg(any(target_os = "macos", test))]
@@ -446,9 +446,7 @@ fn write_app_item(
     }
     if account != LEGACY_MIRROR_ACCOUNT {
         // The old-account copy is never read and makes unqualified reads ambiguous.
-        let _ = keychain_command()
-            .args([DELETE_ITEM, "-s", &app_service, "-a", LEGACY_MIRROR_ACCOUNT])
-            .output();
+        tidy_away(&["-s", &app_service, "-a", LEGACY_MIRROR_ACCOUNT]);
     }
     Mirrored::InKeychain
 }

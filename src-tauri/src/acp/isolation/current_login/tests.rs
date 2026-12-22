@@ -215,6 +215,18 @@ fn a_login_that_could_not_be_copied_stops_counting_until_one_is() {
     assert_eq!(computer.login(Some(true)), Some(CurrentLogin::Terminal));
 }
 
+/// A busy Mac may refuse one write. A minute later the terminal's sign-in counts again: only a start
+/// repeats the copy, and none is offered to a person who counts as signed out.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_keychain_that_refused_once_is_not_held_against_the_person() {
+    let now = Instant::now();
+    let refused = CopyOutcome::KeychainRefused(now);
+    assert!(refused.failed(now + Duration::from_secs(59)));
+    assert!(!refused.failed(now + Duration::from_mins(1)));
+    assert!(CopyOutcome::NotLinked.failed(now + Duration::from_hours(1)));
+}
+
 /// A terminal manager's profile holds the login while the plain terminal is signed out: a start
 /// copies it, so the person needs no press. A lapsed one that nothing renews does not count.
 #[cfg(target_os = "macos")]

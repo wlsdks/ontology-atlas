@@ -1,9 +1,10 @@
 //! Which sign-in a Claude conversation started now would use, answered by reading alone, so a
 //! screen that opens leaves nothing on this computer.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 #[cfg(target_os = "macos")]
 use super::credential_mirror::claude_credentials_service;
@@ -129,26 +130,55 @@ fn holds_login(config_dir: &Path) -> Option<bool> {
     Some(in_the_folder)
 }
 
-/// The folders the terminal's login could not be copied into since Atlas started: until a copy
-/// works, only the folder itself is asked.
-static COPY_FAILED: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
+/// How a session start's copy of the terminal's login went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum CopyOutcome {
+    Worked,
+    /// The keychain did not take it at this moment; it may a minute later.
+    #[cfg(target_os = "macos")]
+    KeychainRefused(Instant),
+    /// The file could not be linked, which the next start cannot change.
+    NotLinked,
+}
+
+/// How long a keychain's refusal counts. Only a start tries the copy again, and none is offered
+/// while it counts.
+#[cfg(target_os = "macos")]
+const REFUSAL_COUNTS: Duration = Duration::from_mins(1);
+
+impl CopyOutcome {
+    fn failed(
+        self,
+        #[cfg_attr(not(target_os = "macos"), expect(unused_variables))] now: Instant,
+    ) -> bool {
+        match self {
+            Self::Worked => false,
+            #[cfg(target_os = "macos")]
+            Self::KeychainRefused(at) => now.saturating_duration_since(at) < REFUSAL_COUNTS,
+            Self::NotLinked => true,
+        }
+    }
+}
+
+/// The last copy into each folder since Atlas started: while one counts as failed, the terminal's
+/// login does not answer for the folder.
+static COPIES: Mutex<Option<HashMap<PathBuf, CopyOutcome>>> = Mutex::new(None);
 
 fn copy_failed(config_dir: &Path) -> bool {
-    COPY_FAILED
+    COPIES
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .as_ref()
-        .is_some_and(|folders| folders.contains(config_dir))
+        .and_then(|copies| copies.get(config_dir))
+        .is_some_and(|copy| copy.failed(Instant::now()))
 }
 
-pub(super) fn note_copy(config_dir: &Path, worked: bool) {
-    let mut slot = COPY_FAILED.lock().unwrap_or_else(PoisonError::into_inner);
-    let folders = slot.get_or_insert_default();
-    if worked {
-        folders.remove(config_dir);
-    } else {
-        folders.insert(config_dir.to_path_buf());
-    }
+pub(super) fn note_copy(config_dir: &Path, copy: CopyOutcome) {
+    COPIES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get_or_insert_default()
+        .insert(config_dir.to_path_buf(), copy);
 }
 
 #[cfg(all(test, unix))]

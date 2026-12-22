@@ -6,10 +6,11 @@
 #[cfg(target_os = "macos")]
 use crate::acp::bounded_command::{KEYCHAIN_PROBE_TIMEOUT, bounded_exit, bounded_success};
 
-/// A command for the real program; its arguments say which item and what to do with it.
+/// A command for the real program; its arguments say which item and what to do with it. By its whole
+/// path: a program of the same name earlier in the PATH would be handed the login.
 #[cfg(all(target_os = "macos", not(test)))]
 pub(super) fn keychain_command() -> std::process::Command {
-    std::process::Command::new("security")
+    std::process::Command::new("/usr/bin/security")
 }
 
 #[cfg(all(target_os = "macos", test))]
@@ -86,6 +87,17 @@ pub(super) fn delete_items(service: &str) -> Result<(), NotDeleted> {
         Lookup::Absent => Ok(()),
         Lookup::Present => Err(NotDeleted::Refused),
         Lookup::Unanswered => Err(NotDeleted::Unanswered),
+    }
+}
+
+/// Deletes the item `arguments` name where a session start tidies up: nobody waits on the outcome, so
+/// a keychain that asks for a password costs the start no more than one lookup.
+#[cfg(target_os = "macos")]
+pub(super) fn tidy_away(arguments: &[&str]) {
+    let mut delete = keychain_command();
+    delete.arg(DELETE_ITEM).args(arguments);
+    if !bounded_success(delete, KEYCHAIN_PROBE_TIMEOUT) {
+        log::info!("acp keychain: an unused app-scoped item was not deleted");
     }
 }
 

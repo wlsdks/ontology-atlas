@@ -21,8 +21,9 @@ use super::registry::chat_eligible;
 #[cfg(target_os = "macos")]
 use credential_mirror::claude_credentials_service;
 use credential_mirror::{Mirrored, mirror_terminal_login};
+use current_login::{CopyOutcome, note_copy};
 #[cfg(target_os = "macos")]
-use keychain::{DELETE_ITEM, Lookup, keychain_command, look_up};
+use keychain::{Lookup, look_up, tidy_away};
 
 /// Only measured executors: guessed env vars or credential files silently break login.
 #[derive(Debug, Clone, Copy)]
@@ -321,18 +322,26 @@ fn bring_terminal_login(
             if link.is_symlink() {
                 let _ = std::fs::remove_file(&link);
             }
-            current_login::note_copy(dir, true);
+            note_copy(dir, CopyOutcome::Worked);
         }
         _ if source.exists() => {
             let linked = link_credentials(&source, &link);
-            current_login::note_copy(dir, linked.is_ok());
+            note_copy(
+                dir,
+                match linked {
+                    Ok(()) => CopyOutcome::Worked,
+                    Err(_) => CopyOutcome::NotLinked,
+                },
+            );
             linked?;
             // Clear the shadow only once the link exists; otherwise the app-side entry may be
             // the only working login.
             clear_shadowing_credentials(dir, cli, path_env);
         }
         #[cfg(target_os = "macos")]
-        Mirrored::WriteFailed => current_login::note_copy(dir, false),
+        Mirrored::WriteFailed => {
+            note_copy(dir, CopyOutcome::KeychainRefused(std::time::Instant::now()));
+        }
         Mirrored::Nothing => {}
     }
     Ok(())
@@ -362,9 +371,7 @@ fn clear_shadowing_credentials(config_dir: &Path, cli: Option<&Path>, path_env: 
             return;
         }
 
-        let _ = keychain_command()
-            .args([DELETE_ITEM, "-s", &service])
-            .output();
+        tidy_away(&["-s", &service]);
     }
     #[cfg(not(target_os = "macos"))]
     {

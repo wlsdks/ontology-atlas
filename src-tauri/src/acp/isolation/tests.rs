@@ -1,7 +1,10 @@
 use super::*;
 use crate::acp::registry::registry_agent;
 #[cfg(target_os = "macos")]
-use keychain::{FIND_ITEM, test_support::KeychainStandIn};
+use keychain::{
+    DELETE_ITEM, FIND_ITEM,
+    test_support::{Deletion, KeychainStandIn},
+};
 
 /// One keychain call on the app folder's own item, as the stand-in logs it.
 #[cfg(target_os = "macos")]
@@ -430,6 +433,31 @@ fn the_doctor_learns_whether_the_app_item_exists() {
         None,
         "a keychain that does not answer read as one without the item"
     );
+}
+
+/// The deletion of a dead item can raise a dialog nobody answers. The conversation starts without it.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_deletion_that_never_ends_does_not_hold_a_start() {
+    let base = crate::test_folder::TestFolder::new("acp-shadow-stuck");
+    let home = base.join("home");
+    std::fs::create_dir_all(home.join(".claude")).expect("home");
+    std::fs::write(home.join(".claude").join(".credentials.json"), "{}").expect("file");
+    let app_data = base.join("appdata");
+    let service = claude_credentials_service(&app_data.join("agent-config").join("claude-acp"));
+    let cli = base.join("claude");
+    crate::test_program::write_stand_in(&cli, r#"echo '{"loggedIn": false}'"#);
+    let keychain = KeychainStandIn::holding(&service, 1, Deletion::NeverEnds);
+    let started = std::time::Instant::now();
+
+    prepare_isolated_config("claude-acp", &app_data, Some(&home), Some(&cli), "/bin")
+        .expect("prepared");
+
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(30),
+        "the start waited for the deletion"
+    );
+    assert!(keychain.calls().iter().any(|call| call[0] == DELETE_ITEM));
 }
 
 /// An app item shadowing the linked terminal login is deleted only when the folder's own status
