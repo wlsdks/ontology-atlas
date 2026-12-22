@@ -9,6 +9,7 @@ use crate::git::repository_changes::git_repository_changes;
 use crate::git::repository_files::test_support::{Planted, numbered};
 
 mod before;
+mod filtered;
 mod folders;
 #[cfg(unix)]
 mod hooks;
@@ -18,6 +19,7 @@ mod locks;
 mod merge;
 #[cfg(unix)]
 mod stopped;
+mod unseen;
 
 /// What a commit that was not made must leave alone.
 #[derive(Debug, PartialEq, Eq)]
