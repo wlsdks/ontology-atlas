@@ -126,6 +126,20 @@ export function libraryStepStates(
 
 
 /**
+ * What the header says when no step is next. A source still being hashed, one that could not be
+ * opened, and an empty one each keep it from saying that every source is written up.
+ */
+export function libraryRestingLine(
+  states: Pick<LibraryStepStates, "checkingCount" | "unreadableCount">,
+  model: { wikiPages: readonly unknown[]; progress: Pick<LibraryUiModel["progress"], "blank"> },
+): "checking" | "unreadable" | "nothingLeft" | "everySource" | null {
+  if (states.checkingCount > 0) return "checking";
+  if (states.unreadableCount > 0) return "unreadable";
+  if (model.wikiPages.length === 0) return null;
+  return model.progress.blank > 0 ? "nothingLeft" : "everySource";
+}
+
+/**
  * Which coverage sentence the read step prints. `checking`, `partial` and `stale` sources have a
  * page or are about to but are not `compiled`, so the plain count would mislead. The chain names one
  * clause, most specific first.

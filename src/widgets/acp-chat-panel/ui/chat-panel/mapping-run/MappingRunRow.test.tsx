@@ -9,6 +9,8 @@ import { mappingFiguresOf } from '../../../../../../tests/helpers/mapped-share-p
 import type { LimitInForce } from '@/entities/agent-usage';
 import { folderMappingRun, workRuns, type MappingFigures, type MappingRequestEnd, type MappingRun } from '@/features/work-run';
 
+import { MappingRunRequests } from './MappingRunRequests';
+import { MappingRunRequestsDialog } from './MappingRunRequestsDialog';
 import { MappingRunRow } from './MappingRunRow';
 
 const FOLDER = '/Users/probe/launch';
@@ -278,5 +280,20 @@ describe('each end says why and what comes next', () => {
     renderRow(run(), { locale: 'ko' });
     expect(text('mapping-run-title')).toBe('멈춤: 프로젝트 노트에 남은 양이 적혀 있지 않아요');
     expect(text('mapping-run-body')).toBe('마지막으로 120개 중 24개였어요. 이어서 하면 코드를 다시 읽어요.');
+  });
+});
+
+describe('a finished request while the run still sends', () => {
+  it('opens no conversation from its line or from the list, since opening one starts an agent', () => {
+    const onOpen = vi.fn();
+    render(
+      <IntlProvider locale="en" messages={en}>
+        <MappingRunRequests finished={[{ gained: 24, durationMs: 60_000, sessionId: 's-1' }]} shownSession={null} canOpen={false} onOpen={onOpen} onOpenAll={() => {}} />
+        <MappingRunRequestsDialog items={[{ key: 's-1', label: 'Request 1', detail: null, sessionId: 's-1' }]} canOpen={false} onOpen={onOpen} onClose={() => {}} />
+      </IntlProvider>,
+    );
+    fireEvent.click(screen.getByTestId('mapping-run-request'));
+    fireEvent.click(screen.getByTestId('mapping-run-requests-item'));
+    expect(onOpen).not.toHaveBeenCalled();
   });
 });
