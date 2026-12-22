@@ -200,7 +200,7 @@
     "chooseOther": "Choose another repository"
   },
   "cleanup": {
-    "button": "Clean up {count} merged",
+    "button": "{count, plural, =0 {Clean up merged} other {Clean up # merged}}",
     "buttonHint": "Fetches origin, then removes worktrees and branches whose work is already in {base}",
     "first": {
       "title": "Remove what is already in {base}?",

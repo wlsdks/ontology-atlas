@@ -175,6 +175,7 @@ test.describe("Monitor's states", () => {
     await expect(line("feat-export-csv")).toContainText("2 not committed");
     await expect(line("feat-export-csv").getByTestId("worktree-files")).toHaveAttribute("data-shown", "2");
     await expect(line("chore-lint-rules")).toContainText("2 commits, not merged");
+    await expect(page.getByTestId("work-status-cleanup"), "branches alone may still be merged").toHaveText("Clean up merged");
 
     await page.goto("about:blank");
     await openWorkStatus(page, rows, { ...activity, "feat-chart-colors": unread }, { width: 1440, height: 900 });
