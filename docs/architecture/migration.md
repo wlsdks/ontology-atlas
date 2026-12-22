@@ -504,7 +504,7 @@ pass the door (S10).
 | I1, I10, I16, I17 | S05 |
 | I9 | S06 |
 | I4 | S09 |
-| I11 | S04 (the list and its inventory test), complete at S25 (T22) |
+| I11 | S04 (the list and its inventory test), S25 (T22 for the files it owns), complete at S29 (the owners it left) |
 | I2, I5, I6, I14 | S10 |
 | I8 | S16, complete at S18 |
 | I15 | S19 |
