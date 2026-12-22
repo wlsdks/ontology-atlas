@@ -216,9 +216,9 @@ It asks first (`019004eb`). *Changed* means the last commit has the file; *new* 
 - **What can be put back stays reachable for as long as Atlas holds it.** The result with its *Put back* stands until the next act; from then on one line
   above the past commits says how many files can be put back, and a press lists them, each with *Put back*. **With each text Rust keeps which act took it,
   Discard or Abort, and when**; the row says both, with the date when it was another day, and the folder when two names match. One sentence over the list says
-  how long they are kept. No line when nothing is held. Put back writes only while the file is as the act left it; if it changed since, nothing is written,
-  and *Copy the kept text* gives the held text, but not of a withheld file: there the person moves the newer file away and puts back. The same holds for what
-  an aborted merge keeps.
+  how long they are kept. No line when nothing is held. Put back writes only while the file is as the act left it, or when no file stands there; if it changed
+  since, nothing is written, and *Copy the kept text* gives the held text. A withheld file's text is not copied: the sentence says to move the newer file away
+  and press Put back again. The same holds for what an aborted merge keeps.
 - **A new file** goes to the system's Trash, never deleted. If the Trash refuses, the file stays and the row says so. macOS first; elsewhere *Show in folder*.
 - **A rename** is both: the old name comes back, the new file goes to the Trash.
 - **A file whose staged text differs from the one on disk** is refused, whatever it is, as U refuses it for documents: one of the two texts would go.
@@ -389,7 +389,7 @@ Website, every row: `Out of scope — the website opens no folder; it shows toda
 | One worktree of several | Out of scope — as above | the bar names folder and branch; only this folder's changes · the others stand in U Part 3's list |
 | No remote; never pushed; offline; both sides ahead | Out of scope — as above | U Part 1 · as there |
 | Discarded; too large to hold; moved to Trash; Trash refused | Out of scope — as above | the result; the question says it cannot be recovered; the result; the reason · Put back; Cancel; Show in Trash; nothing changed |
-| Something held, after the next act; the file changed since | Out of scope — as above | `held.count` above the past commits, opened: `held.kept`, and on each row `held.discardedAt` or `held.abortedAt`; `held.changedSince` · Put back, one by one; Copy the kept text |
+| Something held, after the next act; the file changed since | Out of scope — as above | `held.count` above the past commits, opened: `held.kept`, and on each row `held.discardedAt` or `held.abortedAt`; `held.changedSince`, or `held.changedSinceSecret` for a withheld file · Put back, one by one; Copy the kept text, or move the file and Put back |
 | Switch asks; refused; an ignored file in the way; agent at work | Out of scope — as above | the question; the files; the file; the agent's name · as chosen; Open that folder |
 | Stash returned; without what was staged; clashed | Out of scope — as above | what returned; `stash.keptStaged`; the files, stash kept · Delete the stash |
 | Opened for Git at the door (1c); hooks not yet run here | Out of scope — as above | `door.openedForGit`, once; `commit.willRunHooks` · Make a map; Commit |
@@ -430,7 +430,8 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | `stopped.body`, `stopped.bodyConflicts`, `stopped.sideHere`, `stopped.sideApplied` | rebase, cherry-pick, revert, bisect stopped | Finish it or abort it in a terminal. · Fix the conflicts and run git add in a terminal, then continue. Or abort. · Already here · Being applied |
 | `stopped.sideHereMore`, `stopped.undoing` | beside the two sides | {name} and {count} {commit/commits} already rebased · The text before {commit} |
 | `discard.toTrash` | after a new file's Discard | Moved {name} to the Trash. |
-| `held.kept`, `held.discardedAt`, `held.abortedAt` | the opened list; its rows | Kept until you close Atlas. If a file has changed since, you can only copy the text. · Discarded {time} · Merge aborted {time} |
+| `held.kept`, `held.discardedAt`, `held.abortedAt` | the opened list; its rows | Kept until you close Atlas. A file that has changed since is not overwritten. · Discarded {time} · Merge aborted {time} |
+| `held.changedSinceSecret` | after a refused Put back of a withheld file, with no copy | Not put back. {name} has newer changes. Move that file somewhere else, then press Put back. |
 | `held.count`, `held.changedSince`, `held.copyText` | above the past commits; after a refused Put back | {count} {file/files} you can put back · Not put back. {name} has newer changes. · Copy the kept text |
 | `discard.body`, `discard.bodyNotHeld`, `discard.bodyUncounted`, `discard.bodyNotHeldUncounted` | question: held; no room; a binary, both | {count} uncommitted {change goes/changes go}. You can put it back until you close Atlas. · … and cannot be recovered: Atlas has no room to keep the text. |
 | `restoreConfirmPendingHeld`, `restoreUndo`, `restoreUndone`; `restoreConfirmPending` | Restore from 1b; when there is no room | {count} uncommitted {change goes/changes go} too. You can put {it/them} back until you close Atlas. · Undo restore · Your uncommitted changes are back. · …, and cannot be recovered. |
@@ -487,6 +488,7 @@ Paths are under `src-tauri/src/git/`.
    | Discard of a new file, staged and unstaged; of a rename with an edit; with a Trash that fails | same bytes in the Trash, the old name back; on failure the file in place |
    | Discard of two texts that do not both fit in 8 MB | the second question says it cannot be recovered; the first can still be put back |
    | Discard, then a commit of other files; the same, with the discarded file edited meanwhile | Put back is still offered and returns the same bytes; nothing is written over the edit, and the held text can be copied |
+   | a discarded `.env`, written anew since; then that file moved away | Put back refuses, offers no copy and says to move it; then it returns the same bytes, and the moved file stands |
    | one file discarded, another held by an aborted merge, two of one name in two folders; then the list is opened | each row names its own act and its time, and the two show their folders; after a restart no line stands |
    | Discard of a file, code too, whose staged text differs from the disk | refused; both texts stand |
 3. **A merge loses nothing it did not name (1a).** Checked: `merge_stop/tests.rs`, `merge.spec.ts`.
@@ -583,4 +585,5 @@ None.
   1b. After a review of the built reads, *What is withheld* says what a renamed secret file is and where that ends. **The 1a part is frozen here**: a change
   goes to the lead first, with its reason and the slices it touches.
 - 2026-12-22, approved by the lead after the freeze: a held text keeps the act that took it and when, and the list shows both. With names alone, none of the
-  designer's three simulated readers knew why a file was there or until when. Slices 5, 6 and 9.
+  designer's three simulated readers knew why a file was there or until when. Put back also writes where no file stands, and a withheld file that changed
+  since has its own sentence. Slices 5, 6 and 9.
