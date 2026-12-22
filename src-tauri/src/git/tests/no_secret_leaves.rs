@@ -16,6 +16,9 @@ use crate::git::document::version_text::{git_text_at, git_text_before};
 use crate::git::incoming::git_incoming;
 use crate::git::passages::git_passages;
 use crate::git::recheck::{RecheckDiffRequest, git_recheck_diffs};
+use crate::git::repository_changes::{
+    FileAsked, git_changed_file_count, git_file_lines, git_repository_changes,
+};
 use crate::git::repository_history::git_repository_history;
 use crate::git::repository_history::opened::git_repository_commit;
 use crate::git::status::git_status;
@@ -91,7 +94,7 @@ fn per_briefed_path(
     asked.paths.iter().map(read).collect()
 }
 
-const READS: [(&str, Read); 14] = [
+const READS: [(&str, Read); 17] = [
     ("git_status", |asked| {
         vec![answered(git_status(asked.vault.clone()))]
     }),
@@ -117,6 +120,27 @@ const READS: [(&str, Read); 14] = [
         commits
             .chain([None])
             .map(|commit| answered(git_passages(asked.vault.clone(), commit)))
+            .collect()
+    }),
+    ("git_repository_changes", |asked| {
+        vec![answered(git_repository_changes(asked.vault.clone()))]
+    }),
+    ("git_changed_file_count", |asked| {
+        vec![answered(Ok(git_changed_file_count(asked.vault.clone())))]
+    }),
+    ("git_file_lines", |asked| {
+        let every: Vec<String> = asked.paths.iter().map(|path| (*path).to_string()).collect();
+        let files: Vec<FileAsked> =
+            serde_json::from_value(every.iter().map(|path| json!({ "path": path })).collect())
+                .unwrap();
+        let commits = asked.commits.iter().cloned().map(Some);
+        commits
+            .chain([None])
+            .flat_map(|commit| files.chunks(20).map(move |files| (commit.clone(), files)))
+            .map(|(commit, files)| {
+                let vault = asked.vault.clone();
+                answered(git_file_lines(vault, commit, files.to_vec(), every.clone()))
+            })
             .collect()
     }),
     ("git_document_diff", |asked| {
@@ -317,10 +341,16 @@ fn an_ordinary_documents_text_is_found_by_the_sweep() {
     let second = commit_all(&scratch, "second");
     write(&scratch, "a.md", "---\nkind: hunter2\n---\nhunter2.\n");
     let mut sent: Vec<&str> = READS.iter().map(|(name, _)| *name).collect();
-    // The rows of the status carry names and states alone.
-    sent.retain(|name| !["git_status", "git_incoming"].contains(name));
-    // Nor do a commit's files: names and counts of lines.
-    sent.retain(|name| !["git_repository_history", "git_repository_commit"].contains(name));
+    // The rows of the status carry names and states alone, the count is a number, and a commit's
+    // files are names and counts of lines.
+    let without_text = [
+        "git_status",
+        "git_incoming",
+        "git_changed_file_count",
+        "git_repository_history",
+        "git_repository_commit",
+    ];
+    sent.retain(|name| !without_text.contains(name));
     // Its folder cannot be planted elsewhere, see `bound_vault`.
     #[cfg(not(unix))]
     sent.retain(|name| *name != "git_change_briefing_patch");

@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::direct_read::read_whole;
 use crate::repo_path::RepoPath;
 use crate::runner::{GitInvocation, GitOutput, GitRunError, run_git};
 use crate::touch_history::{TouchedCommit, parse_touch_history};
@@ -28,6 +29,8 @@ const READ_TIMEOUT: Duration = Duration::from_secs(120);
 /// to list in this time or space is surveyed as if nothing were ignored rather than waited for.
 const IGNORED_PATHS_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_IGNORED_PATHS_OUTPUT: usize = 16 * 1024 * 1024;
+/// The largest list of picks or reverts still to do that is read for its first act.
+const MAX_TODO: u64 = 1024 * 1024;
 /// Paths named in one `status`, so a command line stays under Windows's 32,767 characters.
 const STATUS_PATHS_PER_RUN: usize = 256;
 
@@ -81,13 +84,16 @@ pub struct CommitSummary {
     pub subject: String,
 }
 
-/// A merge, cherry-pick, revert or rebase that is not finished.
+/// What `git` was stopped in the middle of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OperationInProgress {
     Merge,
     CherryPick,
     Revert,
     Rebase,
+    /// Mailed patches being applied (`git am`); `HEAD` stays on its branch.
+    Patches,
+    Bisect,
 }
 
 impl OperationInProgress {
@@ -97,7 +103,49 @@ impl OperationInProgress {
             Self::CherryPick => "cherry-pick",
             Self::Revert => "revert",
             Self::Rebase => "rebase",
+            Self::Patches => "patches",
+            Self::Bisect => "bisect",
         }
+    }
+
+    /// What `git_dir`, a worktree's own Git folder, says is unfinished: the one reader of the
+    /// files `git` leaves there. A rebase comes first because it stops inside a pick or a merge of
+    /// its own, whose files then stand beside it. A pick or revert whose conflict was settled with
+    /// a plain `git commit` leaves only its list of what is still to do.
+    pub fn in_git_dir(git_dir: &Path) -> Option<Self> {
+        let marked = |name: &str| git_dir.join(name).exists();
+        if marked("rebase-apply/applying") && !marked("rebase-merge") {
+            Some(Self::Patches)
+        } else if marked("rebase-merge") || marked("rebase-apply") {
+            Some(Self::Rebase)
+        } else if marked("MERGE_HEAD") {
+            Some(Self::Merge)
+        } else if marked("CHERRY_PICK_HEAD") {
+            Some(Self::CherryPick)
+        } else if marked("REVERT_HEAD") {
+            Some(Self::Revert)
+        } else if let Some(listed) = first_act_to_do(git_dir) {
+            Some(listed)
+        } else if marked("BISECT_LOG") {
+            Some(Self::Bisect)
+        } else {
+            None
+        }
+    }
+}
+
+/// The act the list of a stopped range of picks or reverts starts with.
+fn first_act_to_do(git_dir: &Path) -> Option<OperationInProgress> {
+    let list = read_whole(&git_dir.join("sequencer/todo"), MAX_TODO)?;
+    let list = String::from_utf8_lossy(&list);
+    let first = list
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'))?;
+    match first.split_whitespace().next()? {
+        "pick" | "p" => Some(OperationInProgress::CherryPick),
+        "revert" => Some(OperationInProgress::Revert),
+        _ => None,
     }
 }
 
@@ -307,23 +355,11 @@ impl Repository {
             .flatten())
     }
 
-    /// The merge, cherry-pick, revert or rebase in progress, from the marker files `git` leaves
-    /// in its own folder.
+    /// What is unfinished in this worktree; see [`OperationInProgress::in_git_dir`].
     pub fn operation_in_progress(&self) -> Result<Option<OperationInProgress>, GitReadError> {
         let output = self.succeeded(&["rev-parse".to_string(), "--git-dir".to_string()])?;
         let git_dir = self.folder.join(output.stdout_text().trim());
-        let marked = |name: &str| git_dir.join(name).exists();
-        Ok(if marked("MERGE_HEAD") {
-            Some(OperationInProgress::Merge)
-        } else if marked("CHERRY_PICK_HEAD") {
-            Some(OperationInProgress::CherryPick)
-        } else if marked("REVERT_HEAD") {
-            Some(OperationInProgress::Revert)
-        } else if marked("rebase-merge") || marked("rebase-apply") {
-            Some(OperationInProgress::Rebase)
-        } else {
-            None
-        })
+        Ok(OperationInProgress::in_git_dir(&git_dir))
     }
 
     /// `HEAD` and the changed paths from one `git status`, below `paths` (the whole repository
