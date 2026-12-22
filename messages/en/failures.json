@@ -1,5 +1,5 @@
 {
-  "permission-denied": "This folder refused the write, so nothing changed. Allow Ontology Atlas to reach this folder in System Settings, under Privacy & Security, then try again.",
+  "permission-denied": "Access to this file or folder was refused. Check that your account can open and change it, and on a Mac also allow Ontology Atlas in System Settings, under Privacy & Security. Then try again.",
   "target-missing": "That folder or file is no longer there. It may have moved or been deleted, so open the folder again and retry.",
   "already-exists": "A file of that name is already there, so nothing was overwritten. Check the existing file or use another name, then try again.",
   "app-required": "This action creates a file directly in the folder, so only the desktop app can do it.",
@@ -98,6 +98,7 @@
   "push-tracking-not-set": "The commit was sent, but the branch's remote tracking could not be set. Check the Git connection before sending again.",
   "push-multiple-destinations": "Nothing was sent because this remote has more than one push destination. Choose one destination in Git before trying again.",
   "push-existing-upstream": "Nothing was sent because this branch has a remote configuration that could not be verified. Check its Git remote and fetched branches before trying again.",
+  "push-other-branch": "Nothing was sent: Atlas sends a branch only to the remote branch of the same name, and this one follows a branch with another name. Run git push -u origin HEAD in a terminal (with your remote's name if it is not origin) to create that remote branch; after that you can push from here.",
   "network-local-command-config": "Nothing was sent or received. This repository's own Git settings can start a program during this step, and Atlas does not let them. Run this step in your own terminal, or move the setting to your global Git config.",
   "remote-unreachable": "Could not reach the remote repository. Check that the address is right and that you have access to it.",
   "remote-auth": "The remote turned down the sign-in. Check the credentials this computer is using.",

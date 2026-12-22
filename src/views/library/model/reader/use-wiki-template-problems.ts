@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useTranslations } from "use-intl";
 import { buildWikiShapeFixBrief, isWikiFolderCode, type LibraryUiModel } from "@/features/library";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
 import { revealTauriVaultFile } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { useToast } from "@/shared/ui";
@@ -69,10 +70,8 @@ export function useWikiTemplateProblems({
               "fix",
             );
           } catch (error) {
-            toast.show(
-              t("wiki.compileFailed", { reason: error instanceof Error ? error.message : String(error) }),
-              "error",
-            );
+            reportWebviewError("error", error);
+            toast.show(t("wiki.compileFailed"), "error");
           }
         },
       };

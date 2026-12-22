@@ -61,6 +61,19 @@ describe("DocsVaultViewer", () => {
     expect(anchor.className).toContain("focus-visible:opacity-100");
   });
 
+  it.each([
+    ["No such file or directory (os error 2)", enMessages.failures["target-missing"]],
+    ["made-up: the bundled reader stopped", null],
+  ])("says why a document did not open, with the machine's words folded: %s", async (raw, sentence) => {
+    renderViewer("", { getDocContent: () => Promise.reject(raw) });
+    const failed = await screen.findByTestId("docs-viewer-failed");
+    expect(failed).toHaveTextContent(enMessages.vaultWidgets.viewer.loadFailed);
+    if (sentence) expect(failed).toHaveTextContent(sentence);
+    expect(failed).not.toHaveTextContent(raw);
+    fireEvent.click(within(failed).getByRole("button", { name: enMessages.acpChat.trouble.details }));
+    expect(await within(failed).findByText(raw)).toBeVisible();
+  });
+
   /**
    * A `docs/` document is read here and on GitHub, whose heading-id rules differ (an em dash
    * between spaces), so `docs/DESIGN-SYSTEM.md` contents links must work on both.
@@ -294,7 +307,8 @@ describe("DocsVaultViewer", () => {
       const mark = await screen.findByText("deterministic compile", {
         selector: "mark.docs-match",
       });
-      expect(scrollSpy.mock.contexts).toEqual([mark]);
+      // The scroll runs in the effect after the commit that drew the mark.
+      await vi.waitFor(() => expect(scrollSpy.mock.contexts).toEqual([mark]));
       expect(scrollSpy).toHaveBeenLastCalledWith({ behavior: 'smooth', block: 'center' });
     });
 

@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { HarnessImproveDismissed, HarnessImproveKeptRow, HarnessImproveProposal, HarnessImproveState } from '../../src/shared/lib/harness-improve/tauri-harness-improve';
+import { longQuestion, shortQuestion, type AskedQuestion } from './for-you-documents-fixture';
 import { installDesktopRailRuntime, mountDesktopVault } from './desktop-rail-arrival-harness';
 import { installHarnessRuntime, mountHarnessVault } from './harness-tab-fixture';
+import type { ForYouVaultRows, QuestionRow, RowDocument } from '../../src/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { installLibraryWorkHarness } from './library-work-harness';
 import { openFolderFromFirstRun } from './open-folder';
 import { waitForAnimationsDone } from './settle';
@@ -15,11 +17,12 @@ import { waitForAnimationsDone } from './settle';
 const VAULT_ROWS = {
   kept: [{ slug: 'capabilities/payment', note: null, questions: [{ line: 12, statement: 'Who owns refunds?' }, { line: 14, statement: 'Which currency first?' }], name: 'Payment', domain: 'Checkout' }],
   questions: [{ slug: 'capabilities/catalog', line: 8, statement: 'Is the catalog cached per region?', name: 'Catalog', domain: null }],
+  documents: [],
 };
 
 type CommandLog = { __forYouCommands: string[] };
 
-async function answerVaultRows(page: Page) {
+async function answerVaultRows(page: Page, answer: ForYouVaultRows = VAULT_ROWS) {
   await page.addInitScript((rows) => {
     const internals = (window as unknown as {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
@@ -33,7 +36,7 @@ async function answerVaultRows(page: Page) {
       if (command === 'for_you_row_count') return Promise.resolve(rows.kept.length + rows.questions.length);
       return inner(command, args);
     };
-  }, VAULT_ROWS);
+  }, answer);
 }
 
 test('admits a question and a kept concept, its questions in its detail, and writes nothing', async ({ page }) => {
@@ -78,7 +81,7 @@ test("an Atlas agent's ask stands first, opens its conversation, and leaves once
   await expect(first).toHaveAttribute('data-row-kind', 'ask');
   await expect(first).toContainText('wants to change');
   await expect(first.getByTestId('for-you-age')).toHaveText(/minute/);
-  await expect(page.getByTestId('for-you-evidence')).toContainText('Write the architecture page.');
+  await expect(page.getByTestId('for-you-fact-task')).toContainText('Write the architecture page.');
 
   await page.getByTestId('for-you-action').click();
   await expect(page).toHaveURL(/\/topology\//);
@@ -117,9 +120,10 @@ interface Scene {
   proposals: HarnessImproveProposal[];
   kept?: HarnessImproveKeptRow[];
   dismissed?: HarnessImproveDismissed[];
-  questions?: { slug: string; line: number; statement: string; name: string; domain: string | null }[];
+  questions?: QuestionRow[];
+  documents?: RowDocument[];
   /** Sessions by worktree and state; absent leaves the session list to the runtime. */
-  sessions?: { worktree: string; state: 'waitingApproval' | 'waitingAnswer' | 'working' }[];
+  sessions?: { worktree: string; branch?: string; state: 'waitingApproval' | 'waitingAnswer' | 'working' }[];
   memoryPath?: string | null;
   /** Keep answers Rust's refusal for a file changed since the check, and writes nothing. */
   keepRefused?: boolean;
@@ -155,9 +159,10 @@ async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG
     partial: [],
   };
   const questions = scene.questions ?? [];
+  const documents = scene.documents ?? [];
   const sessions = scene.sessions ?? null;
   const keepRefused = scene.keepRefused ?? false;
-  await page.addInitScript(({ initial, questions, sessions, keepRefused }: { initial: HarnessImproveState; questions: Scene['questions']; sessions: Scene['sessions'] | null; keepRefused: boolean }) => {
+  await page.addInitScript(({ initial, questions, documents, sessions, keepRefused }: { initial: HarnessImproveState; questions: QuestionRow[]; documents: RowDocument[]; sessions: Scene['sessions'] | null; keepRefused: boolean }) => {
     type Internals = { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
     const internals = (window as unknown as { __TAURI_INTERNALS__: Internals }).__TAURI_INTERNALS__;
     const inner = internals.invoke.bind(internals);
@@ -165,10 +170,10 @@ async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG
     const aside = new Map<string, HarnessImproveState['proposals'][number]>();
     const keeps: Record<string, unknown>[] = [];
     (window as unknown as KeepLog).__forYouKeeps = keeps;
-    const worktrees = [...new Set((sessions ?? []).map((session) => session.worktree))].map((name) => ({ id: name, path: `/Users/probe/storefront/.claude/worktrees/${name}` }));
+    const worktrees = [...new Map((sessions ?? []).map((session) => [session.worktree, session.branch ?? null]))].map(([name, branch]) => ({ id: name, branch, path: `/Users/probe/storefront/.claude/worktrees/${name}` }));
     internals.invoke = (command, args = {}) => {
-      if (command === 'for_you_rows') return Promise.resolve({ kept: [], questions });
-      if (command === 'for_you_row_count') return Promise.resolve(questions!.length);
+      if (command === 'for_you_rows') return Promise.resolve({ kept: [], questions, documents });
+      if (command === 'for_you_row_count') return Promise.resolve(questions.length);
       if (sessions && command === 'work_status_read') return Promise.resolve({ status: 'ready', root: '/Users/probe/storefront', repository: 'storefront', host: 'github.com', baseBranch: 'main', agentProcessesRead: { kind: 'known' }, worktrees });
       if (sessions && command === 'work_status_agent_sessions') {
         return Promise.resolve({ status: 'read', readSerial: 1, rows: sessions.map((session, at) => ({ worktreeId: session.worktree, pid: 100 + at, state: session.state })) });
@@ -205,7 +210,7 @@ async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG
       if (command === 'harness_improve_state') return Promise.resolve(structuredClone(held));
       return Promise.resolve(null);
     };
-  }, { initial: state, questions, sessions, keepRefused });
+  }, { initial: state, questions, documents, sessions, keepRefused });
 }
 
 test.describe('a Claude Code memory proposal', () => {
@@ -219,11 +224,10 @@ test.describe('a Claude Code memory proposal', () => {
     await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'rows');
   });
 
-  test('shows its note as a new file, and keeps both answers in view at the end of the stage', async ({ page }) => {
+  test('shows its note as a new file, with both answers in view without scrolling', async ({ page }) => {
     const stage = page.getByTestId('for-you-detail');
     await expect(stage.getByTestId('for-you-rule')).toContainText('/clear');
-    await expect(stage.getByTestId('for-you-new-file')).toHaveText("New file in Claude Code's memory folder");
-    await stage.evaluate((element) => element.parentElement?.scrollTo({ top: element.parentElement.scrollHeight }));
+    await expect(stage.getByTestId('for-you-new-file')).toHaveText("atlas-longSession.md · New file in Claude Code's memory folder");
     await expect(stage.getByTestId('for-you-action')).toBeInViewport();
     await expect(stage.getByTestId('for-you-not-now')).toBeInViewport();
   });
@@ -290,71 +294,254 @@ const kept = (row: Partial<HarnessImproveKeptRow>): HarnessImproveKeptRow => ({
   keepId: 'k1', atMs: NOW - 9 * DAY, kind: 'waitTurns', file: 'atlas-waitTurns.md', before: 6.3, after: 1.8, watching: null,
   verdict: { kind: 'helped', low: 4, high: 8, sessions: 15 }, edited: false, bytesAdded: 120, ...row,
 });
-const question = (slug: string, line: number, statement: string, name: string, domain: string | null) => ({ slug, line, statement, name, domain });
-const WORKING = [{ worktree: 'main-4', state: 'working' as const }, { worktree: 'feat-for-you-rows', state: 'working' as const }, { worktree: 'fix-release-notes', state: 'working' as const }];
-const ORGANIZATION = question('capabilities/organization-folder', 32, 'Do shell commands and agents outside ACP need a judge of their own?', 'Organization', "People's workbench");
-const THREE = [LONG_SESSION, WAIT_TURNS, proposal('overlap', { sessions: 9, minutes: 41, peak: 4 })];
-
-/** The four states the design names: a proposal, a question, stopped agents, and nothing waiting. */
-const SCENES: Record<'four' | 'fourq' | 'busy' | 'calm', { scene: Scene; select?: string }> = {
-  four: { scene: { proposals: THREE, questions: [ORGANIZATION], sessions: WORKING, memoryPath: '/Users/probe/.claude/projects/storefront/memory' }, select: '[data-testid="for-you-row"][data-row-kind="harness"]' },
-  fourq: { scene: { proposals: THREE, questions: [ORGANIZATION], sessions: WORKING } },
-  busy: {
-    scene: {
-      proposals: [LONG_SESSION, proposal('bigOutput', { count: 23, sessions: 7, sizeChars: 48_000, tool: 'Bash' }), WAIT_TURNS, proposal('overlap', { sessions: 9, minutes: 41, peak: 4 }), proposal('repeatCommand', { sessions: 5, minutes: 12 })],
-      questions: Array.from({ length: 31 }, (_, at) => question(`capabilities/question-${String(at).padStart(2, '0')}`, 4 + at, `Does step ${at + 1} need its own check?`, `Step ${at + 1}`, 'Agent access')),
-      sessions: [{ worktree: 'main-4', state: 'waitingApproval' }, { worktree: 'feat-for-you-rows', state: 'waitingAnswer' }, { worktree: 'fix-release-notes', state: 'working' }],
-    },
-  },
-  calm: {
-    scene: {
-      proposals: [],
-      kept: [kept({}), kept({ keepId: 'k2', atMs: NOW - 3 * DAY, kind: 'overlap', before: 12, after: null, verdict: null, watching: 6 })],
-      dismissed: [{ kind: 'bigOutput', mode: 'notNow', atMs: NOW - 11 * DAY, bar: null }],
-      sessions: WORKING,
-    },
-  },
+const step = (at: number): QuestionRow => ({ slug: `capabilities/question-${String(at).padStart(2, '0')}`, line: 4 + at, statement: `Does step ${at + 1} need its own check?`, name: `Step ${at + 1}`, domain: 'Agent access' });
+const WORKING: Scene['sessions'] = [{ worktree: 'main-4', state: 'working' }, { worktree: 'feat-for-you-rows', state: 'working' }, { worktree: 'fix-release-notes', state: 'working' }];
+const evidenceRow = (session8: string, agent: string | null, hoursAgo: number, figure: number) => ({ session8, agent, atMs: NOW - 8 * DAY - hoursAgo * 3_600_000, figure });
+const WIDE_SUBAGENT: HarnessImproveProposal = {
+  ...proposal('wideSubagent', { count: 240, calls: 212, contextTokens: 310_000 }),
+  cost: { tokens: 6_200_000, minutes: null, share: 0.06 },
+  evidence: [
+    evidenceRow('3f2a9c01', 'Explore', 2, 212),
+    evidenceRow('3f2a9c01', 'general-purpose', 6, 174),
+    evidenceRow('81bd02ee', 'general-purpose', 24, 131),
+    evidenceRow('90aa17c4', 'Explore', 35, 118),
+    evidenceRow('90aa17c4', 'general-purpose', 52, 96),
+  ],
 };
+const inMinutes = (kind: HarnessImproveProposal['kind'], problem: Partial<HarnessImproveProposal['problem']>, figure: number): HarnessImproveProposal => ({
+  ...proposal(kind, problem),
+  cost: { tokens: null, minutes: problem.minutes ?? null, share: 0.04 },
+  evidence: [evidenceRow('3f2a9c01', null, 2, figure)],
+});
+const THREE = [WIDE_SUBAGENT, inMinutes('longCall', { count: 980, sessions: 121, minutes: 4_100, longestMinutes: 54 }, 54), inMinutes('overlap', { sessions: 9, minutes: 41, peak: 17 }, 12)];
+const asked = (...rows: AskedQuestion[]) => ({ questions: rows.map((row) => row.question), documents: rows.map((row) => row.document) });
+const ROW = (kind: string) => `[data-testid="for-you-row"][data-row-kind="${kind}"]`;
 
-/** With `FOR_YOU_SHOTS=<dir>`, the four states in both languages at the two widths the design names. */
-const SHOTS = process.env.FOR_YOU_SHOTS;
-test.describe('the four states, captured', () => {
-  test.skip(!SHOTS, 'set FOR_YOU_SHOTS to a folder to capture');
-  test.use({ colorScheme: 'dark' });
-  for (const [name, { scene, select }] of Object.entries(SCENES)) {
-    for (const locale of ['ko', 'en'] as const) {
-      for (const width of [1440, 2400]) {
-        test(`${name} in ${locale} at ${width}`, async ({ page }) => {
-          await page.setViewportSize({ width, height: width === 2400 ? 1350 : 900 });
-          await installHarnessRuntime(page);
-          await installImproveStore(page, scene);
-          await mountHarnessVault(page);
-          await page.goto(`/${locale}/for-you/`);
-          await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', name === 'calm' ? 'calm' : 'rows');
-          if (name === 'calm') await expect(page.getByTestId('for-you-recent')).toBeVisible();
-          else await expect(page.getByTestId('for-you-detail')).toBeVisible();
-          if (name === 'busy') await expect(page.getByTestId('for-you-group-stopped')).toBeVisible();
-          if (select) await page.locator(select).first().click();
-          await page.mouse.move(0, 0);
-          await waitForAnimationsDone(page.locator('body'));
-          await page.screenshot({ path: `${SHOTS}/${locale}_${name}@${width}.png` });
-        });
+type SceneName = 'question' | 'short' | 'proposal' | 'session' | 'busy' | 'calm';
+
+/** Every form the page takes but an Atlas agent's ask, which only a real conversation raises. */
+function sceneOf(name: SceneName, locale: 'ko' | 'en'): { scene: Scene; select?: string } {
+  const memoryPath = '/Users/probe/.claude/projects/storefront/memory';
+  const long = asked(longQuestion(locale));
+  const waiting: Scene['sessions'] = [{ worktree: 'main-4', branch: 'feat/needs-input-layout', state: 'waitingApproval' }, { worktree: 'fix-release-notes', state: 'working' }];
+  switch (name) {
+    case 'question':
+      return { scene: { proposals: THREE, ...long, sessions: WORKING, memoryPath } };
+    case 'short':
+      return { scene: { proposals: THREE, ...asked(shortQuestion(locale)), sessions: WORKING, memoryPath } };
+    case 'proposal':
+      return { scene: { proposals: THREE, ...long, sessions: WORKING, memoryPath }, select: ROW('harness') };
+    case 'session':
+      return { scene: { proposals: THREE, ...long, sessions: waiting, memoryPath }, select: ROW('session') };
+    case 'busy':
+      return {
+        scene: {
+          proposals: [LONG_SESSION, proposal('bigOutput', { count: 23, sessions: 7, sizeChars: 48_000, tool: 'Bash' }), WAIT_TURNS, proposal('overlap', { sessions: 9, minutes: 41, peak: 4 }), proposal('repeatCommand', { sessions: 5, minutes: 12 })],
+          questions: Array.from({ length: 31 }, (_, at) => step(at)),
+          sessions: [...waiting, { worktree: 'feat-for-you-rows', branch: 'feat/for-you-rows', state: 'waitingAnswer' }],
+        },
+      };
+    case 'calm':
+      return {
+        scene: {
+          proposals: [],
+          kept: [kept({}), kept({ keepId: 'k2', atMs: NOW - 3 * DAY, kind: 'overlap', before: 12, after: null, verdict: null, watching: 6 })],
+          dismissed: [{ kind: 'bigOutput', mode: 'notNow', atMs: NOW - 11 * DAY, bar: null }],
+          sessions: WORKING,
+        },
+      };
+  }
+}
+
+async function openScene(page: Page, name: SceneName, locale: 'ko' | 'en') {
+  const { scene, select } = sceneOf(name, locale);
+  await installHarnessRuntime(page);
+  await installImproveStore(page, scene);
+  await mountHarnessVault(page);
+  await page.goto(`/${locale}/for-you/`);
+  await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', name === 'calm' ? 'calm' : 'rows');
+  if (name === 'calm') await expect(page.getByTestId('for-you-recent')).toBeVisible();
+  // Improve and the session list answer after the documents, so the scene has settled once every group stands.
+  else for (const group of ['questions', 'harness', ...(name === 'session' || name === 'busy' ? ['stopped'] : [])]) await expect(page.getByTestId(`for-you-group-${group}`)).toBeVisible();
+  if (select) await page.locator(select).first().click();
+  await expect(page.getByTestId('for-you-detail-leaving')).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await waitForAnimationsDone(page.locator('body'));
+}
+
+/** An Atlas agent stopped on a command, over the conversation that raised it. */
+async function openStoppedAgent(page: Page, locale: 'ko' | 'en') {
+  const harness = await installLibraryWorkHarness(page, { runtimeId: 'codex-acp', permissionCommand: 'pnpm vitest run src/views/for-you' });
+  await answerVaultRows(page, { kept: [], ...asked(longQuestion(locale)) });
+  await openFolderFromFirstRun(page, 'en');
+  await page.goto(`/${locale}/topology/?guides=off`);
+  await page.getByTestId('topology-vault-agent-toggle').click();
+  const chat = page.getByTestId('acp-chat-panel');
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await chat.getByRole('textbox').fill(locale === 'ko' ? '이 화면이 창 높이를 다 쓰게 바꾸고, 바뀐 화면의 테스트를 돌려 줘.' : 'Make this screen use the whole window, then run its tests.');
+  await page.getByTestId('acp-chat-send').click();
+  await harness.read(page);
+  await harness.wait(page);
+  await expect(page.getByTestId('acp-permission-card')).toBeVisible();
+  await page.getByTestId('app-nav-rail-item-forYou').click();
+  await expect(page.getByTestId('for-you-detail')).toHaveAttribute('data-row-kind', 'ask');
+  await page.mouse.move(0, 0);
+  await waitForAnimationsDone(page.locator('body'));
+}
+
+/** The narrowest window the app supports, then the ones the design was drawn at. */
+const WINDOWS = [{ width: 1040, height: 720 }, { width: 1440, height: 900 }, { width: 1728, height: 1084 }, { width: 2400, height: 1350 }];
+
+/** Text that runs past a pane's right edge, and any pane or page wider than its window. */
+const overflowing = (page: Page) =>
+  page.evaluate(() => {
+    const wide: string[] = [];
+    if (document.documentElement.scrollWidth > window.innerWidth) wide.push('page');
+    for (const pane of document.querySelectorAll<HTMLElement>('[data-testid="for-you-stage"], [data-testid="for-you-queue"], [data-pane-scroll]')) {
+      if (pane.scrollWidth > pane.clientWidth) wide.push(`${pane.dataset.testid ?? 'scroller'} ${pane.scrollWidth} > ${pane.clientWidth}`);
+      const edge = pane.getBoundingClientRect().right;
+      for (const element of pane.querySelectorAll('p, h2, h3, li, dd, code, button')) {
+        if (element.getBoundingClientRect().right > edge + 0.5) wide.push(element.textContent!.slice(0, 40));
       }
     }
+    return wide;
+  });
+
+/** Where the first line of an element's text stands: a box with no height sits on the baseline. */
+const baseline = (page: Page, selector: string) =>
+  page.locator(selector).first().evaluate((element) => {
+    const mark = document.createElement('span');
+    mark.style.cssText = 'display:inline-block;width:0;height:0';
+    element.prepend(mark);
+    const { bottom } = mark.getBoundingClientRect();
+    mark.remove();
+    return bottom;
+  });
+
+test.describe('the two panes fill the window', () => {
+  test.use({ colorScheme: 'dark' });
+
+  for (const size of WINDOWS) {
+    test(`at ${size.width}: both reach the foot, their first lines share a baseline, and nothing runs wide`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openScene(page, 'question', 'en');
+      for (const pane of ['for-you-queue', 'for-you-stage']) {
+        const box = (await page.getByTestId(pane).boundingBox())!;
+        expect(Math.abs(box.y + box.height - size.height), pane).toBeLessThanOrEqual(1);
+      }
+      const stageBox = (await page.getByTestId('for-you-stage').boundingBox())!;
+      expect(Math.abs(stageBox.x + stageBox.width - size.width)).toBeLessThanOrEqual(1);
+      const [group, head] = [await baseline(page, '[data-testid="for-you-group-questions"] h2'), await baseline(page, '[data-testid="for-you-who"] b')];
+      expect(Math.abs(group - head)).toBeLessThanOrEqual(1);
+      await expect(page.getByTestId('for-you-sheet')).toBeVisible();
+      await expect(page.getByTestId('for-you-action')).toBeInViewport({ ratio: 1 });
+      expect(await overflowing(page)).toEqual([]);
+
+      await page.locator(ROW('harness')).first().click();
+      await expect(page.getByTestId('for-you-detail-leaving')).toHaveCount(0);
+      await expect(page.getByTestId('for-you-action')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('for-you-not-now')).toBeInViewport({ ratio: 1 });
+      expect(await overflowing(page)).toEqual([]);
+    });
+
+    test(`at ${size.width}: a short question is one card, its free height split two above and three below`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openScene(page, 'short', 'en');
+      const card = (await page.getByTestId('for-you-card').boundingBox())!;
+      const stage = (await page.getByTestId('for-you-stage').boundingBox())!;
+      const [left, right] = [card.x - stage.x, stage.x + stage.width - card.x - card.width];
+      expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+      const [above, below] = [card.y - stage.y, stage.y + stage.height - card.y - card.height];
+      expect(above).toBeGreaterThanOrEqual(16);
+      if (above > 40) expect(below / above).toBeCloseTo(1.5, 0);
+      await expect(page.getByTestId('for-you-action')).toBeInViewport({ ratio: 1 });
+      expect(await overflowing(page)).toEqual([]);
+    });
   }
+
+  test('the last item settled hands the queue its width back to the calm page', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installHarnessRuntime(page);
+    await installImproveStore(page, { proposals: [LONG_SESSION] });
+    await mountHarnessVault(page);
+    await page.goto('/en/for-you/');
+    await expect(page.getByTestId('for-you-row')).toHaveCount(1);
+    await page.keyboard.press('n');
+    await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'calm');
+    await expect(page.getByTestId('for-you-queue')).toHaveCount(0);
+    await waitForAnimationsDone(page.locator('body'));
+    const [work, stage] = [(await page.getByTestId('for-you-work').boundingBox())!, (await page.getByTestId('for-you-stage').boundingBox())!];
+    expect(Math.abs(stage.width - work.width)).toBeLessThanOrEqual(1);
+    expect(await overflowing(page)).toEqual([]);
+  });
+});
+
+/**
+ * Undo stands for ten seconds after a Keep or Not now, while the person is already on the next item,
+ * so the toast covers neither of that item's buttons.
+ */
+test.describe('the Undo toast', () => {
+  test.use({ colorScheme: 'dark' });
+
+  for (const { width, height, next } of [
+    { width: 1040, height: 720, next: 'harness' },
+    { width: 1040, height: 720, next: 'question' },
+    { width: 1440, height: 900, next: 'harness' },
+    { width: 1440, height: 900, next: 'question' },
+    { width: 1728, height: 1084, next: 'question' },
+  ]) {
+    test(`leaves the next ${next}'s buttons clear at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openScene(page, 'proposal', 'ko');
+      await page.getByTestId('for-you-not-now').click();
+      const toast = page.locator('[data-sonner-toast]').first();
+      await expect(toast).toBeVisible();
+      if (next === 'question') await page.locator(ROW('question')).first().click();
+      await expect(page.getByTestId('for-you-detail')).toHaveAttribute('data-row-kind', next);
+      const stage = page.locator('[data-stage-phase]:not([data-stage-phase="leave"])');
+      await waitForAnimationsDone(page.locator('body'));
+      await expect(async () => {
+        const box = (await toast.boundingBox())!;
+        const sheet = (await page.getByTestId('for-you-stage').boundingBox())!;
+        expect(Math.abs(box.x + box.width / 2 - (sheet.x + sheet.width / 2))).toBeLessThanOrEqual(2);
+        for (const button of await stage.getByTestId('for-you-foot').getByRole('button').all()) {
+          const at = (await button.boundingBox())!;
+          const apart = at.y + at.height <= box.y || box.y + box.height <= at.y || at.x + at.width <= box.x || box.x + box.width <= at.x;
+          expect(apart, `${await button.textContent()} under the toast`).toBe(true);
+        }
+      }).toPass({ timeout: 5_000 });
+    });
+  }
+});
+
+/** With `FOR_YOU_SHOTS=<dir>`, every form in both languages at the widths the design names. */
+const SHOTS = process.env.FOR_YOU_SHOTS;
+test.describe('every form, captured', () => {
+  test.skip(!SHOTS, 'set FOR_YOU_SHOTS to a folder to capture');
+  test.use({ colorScheme: 'dark' });
   for (const locale of ['ko', 'en'] as const) {
+    for (const size of WINDOWS) {
+      for (const name of ['question', 'short', 'proposal', 'session', 'busy', 'calm'] as const) {
+        test(`${name} in ${locale} at ${size.width}`, async ({ page }) => {
+          await page.setViewportSize(size);
+          await openScene(page, name, locale);
+          await page.screenshot({ path: `${SHOTS}/${locale}_${name}@${size.width}.png` });
+        });
+      }
+      test(`stopped in ${locale} at ${size.width}`, async ({ page }) => {
+        await page.setViewportSize(size);
+        await openStoppedAgent(page, locale);
+        await page.screenshot({ path: `${SHOTS}/${locale}_stopped@${size.width}.png` });
+      });
+    }
     test(`a Keep's toast in ${locale} at 1440`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await installHarnessRuntime(page);
-      await installImproveStore(page, SCENES.four.scene);
-      await mountHarnessVault(page);
-      await page.goto(`/${locale}/for-you/`);
-      await page.locator('[data-testid="for-you-row"][data-row-kind="harness"]').first().click();
+      await openScene(page, 'proposal', locale);
       await page.getByTestId('for-you-detail').getByTestId('for-you-action').click();
       await expect(page.locator('[data-sonner-toast]')).toBeVisible();
       await page.mouse.move(0, 0);
       await waitForAnimationsDone(page.locator('body'));
-      await page.screenshot({ path: `${SHOTS}/${locale}_four-kept@1440.png` });
+      await page.screenshot({ path: `${SHOTS}/${locale}_kept@1440.png` });
     });
   }
 });

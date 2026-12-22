@@ -74,7 +74,7 @@
   "failedNoResult": "The agent did not finish its reply, so this run left no result.",
   "noAgentReview": "No coding agent was ready on this computer, so this review did not run. Open Agent setup to sign in, then run it again.",
   "openAgents": "Open Agent setup",
-  "failedError": "This run stopped on an error: {detail}. Run it again; if the same error comes back, open the folder again.",
+  "failedError": "This run stopped on an error. Run it again; if it stops again, open Details to see the error.",
   "failedFolderNotRead": "Atlas had not finished reading this folder, so this run checked nothing. Run it again in a moment.",
   "undone": {
     "restored": "Atlas put {page} back as it was before this run.",
@@ -193,7 +193,8 @@
     "heldBranch": "Not run: {branch} is the remote's default branch, and a recheck commits only on a working branch. Switch to a working branch, then run it again.",
     "heldGit": "Not run. {reason}",
     "replyUnreadable": "The agent's reply could not be read, so no document was changed. Run it again.",
-    "commitRefused": "Git refused the commit: {detail}. Atlas put {count, plural, one {# document} other {# documents}} back as before this run and kept the new text in {copy}. Fix what Git reported, then run it again.",
+    "commitRefused": "This run's change was not committed. Atlas put {count, plural, one {# document} other {# documents}} back as before this run and kept the new text in {copy}. Fix what stopped the commit, then run it again.",
+    "commitRefusedUnrestored": "This run's change was not committed. Check the documents in Git and fix what stopped the commit, then run it again.",
     "stopped": "Stopped before it finished. No document was changed.",
     "interrupted": "Atlas closed during this run, so when it opened again it put {count, plural, one {# document} other {# documents}} back as before the run.",
     "viewResults": "View results",
@@ -225,11 +226,11 @@
     "undo": {
       "done": "{count, plural, one {Put # document back as it was before this run and committed that. It counts as a concept whose code changed again.} other {Put # documents back as they were before this run and committed that. They count as concepts whose code changed again.}}",
       "skipped": "{document} changed after this run, so Atlas left it as it is.",
-      "failed": "Git refused the commit for the undo: {detail}. No document was changed. Fix what Git reported, then press Undo again.",
+      "failed": "The undo is not confirmed: some documents may already hold their earlier text. Check them in Git, then undo again if any still need it.",
       "gone": "This run's commit is no longer on this branch, so Atlas cannot undo it here. Open Git to restore a document from its history.",
       "unrecorded": "The run history in .ontology-atlas/rounds-ledger.jsonl could not record this undo, so these documents may still be offered for undo."
     },
-    "heldRefused": "Not run: Git refused this schedule's last commit ({detail}). Fix what Git reported, then press Run now. The schedule runs by the clock again once a run commits.",
+    "heldRefused": "Not run: this schedule's last change could not be committed. Fix what stopped the commit, then press Run now. The schedule runs by the clock again once a run commits.",
     "headMoved": "The repository moved to another commit during this run, so Atlas changed no document. Run it again.",
     "commitHeldBranch": "When the agent finished, {branch} was checked out, and it is the remote's default branch, so Atlas changed no document. Switch to a working branch, then run it again.",
     "commitHeldGit": "Nothing could be committed when the agent finished, so no page was changed. {reason}",
@@ -328,7 +329,7 @@
     "overTime": "Stopped after {minutes, number} minutes, before it finished, so this check does not count. No document was changed. Press Run now to try again.",
     "failed": {
       "folder": "The folder could not be read, so nothing was checked. Check that the folder is where Atlas opened it, then press Run now.",
-      "git": "Git did not answer{hasDetail, select, yes { ({detail})} other {}}, so nothing was compared and this check does not count. Open Git to see what it reports, then press Run now.",
+      "git": "The comparison with Git did not finish, so this check does not count. Open Git to see its state, then press Run now.",
       "record": "The result could not be saved to {file}, so this check does not count. Check that the folder can be written, then press Run now."
     },
     "newUnknown": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} to review. The last check could not be read or left something out, so Atlas cannot say which are new.",
