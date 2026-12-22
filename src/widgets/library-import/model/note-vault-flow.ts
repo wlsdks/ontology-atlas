@@ -7,6 +7,7 @@ import type {
   NoteVaultRow,
   NoteVaultScan,
 } from '@/shared/lib/vault-folder/native-vault/note-vault-protocol';
+import type { DiscoverySkipReason } from '@/shared/lib/vault-folder/native-vault/source-discovery-protocol';
 
 /** A row's key: its folder name, or the empty string for the notes at the top of the vault. */
 export function noteVaultRowKey(row: NoteVaultRow): string {
@@ -48,6 +49,35 @@ export function noteVaultChangeCounts(
   const counts = { new: 0, changed: 0, same: 0, edited: 0 };
   for (const row of tickedRows(scan, ticked)) for (const file of row.files) counts[file.change] += 1;
   return counts;
+}
+
+/** Copies in the ticked rows that somebody edited here, by their paths below the copy folder. */
+export function noteVaultEditedCopies(scan: NoteVaultScan, ticked: ReadonlySet<string>): string[] {
+  return tickedRows(scan, ticked).flatMap((row) =>
+    row.files.filter((file) => file.change === 'edited').map((file) => file.relativePath.split('/').slice(2).join('/')));
+}
+
+const LEFT_OUT_REASONS = ['secretName', 'agentInstructions', 'unread'] as const satisfies readonly DiscoverySkipReason[];
+
+/**
+ * What the walk left out that the person may have meant to bring, by reason. Images and other
+ * files that are no document have their own sentence.
+ */
+export function noteVaultLeftOut(scan: NoteVaultScan) {
+  return LEFT_OUT_REASONS.map((reason) => ({
+    reason,
+    count: scan.skippedCounts[reason],
+    names: scan.skipped.filter((file) => file.reason === reason).map((file) => file.relativePath),
+  })).filter((row) => row.count > 0);
+}
+
+const NAMES_SHOWN = 5;
+
+/** The first names, then how many more there are: `total` counts those the walk did not name. */
+export function namesShown(names: readonly string[], total = names.length): string {
+  const shown = names.slice(0, NAMES_SHOWN).map((name) => name.trim().normalize('NFC'));
+  const more = total - shown.length;
+  return shown.join(', ') + (more > 0 && shown.length > 0 ? ` +${more}` : '');
 }
 
 /** Ticks every row, or none when every row is ticked already. */

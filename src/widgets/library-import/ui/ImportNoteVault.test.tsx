@@ -40,7 +40,7 @@ const scanOf = (rows: NoteVaultRow[], extra: Partial<NoteVaultScan> = {}): NoteV
   inGitWorkTree: false,
   broughtBefore: false,
   rows,
-  gone: 0,
+  nameTaken: false, gone: 0, instructionCopies: [],
   icloudOnly: 0,
   skipped: [],
   skippedCounts: { secretName: 0, licence: 0, notDocument: 0, agentInstructions: 0, unread: 0 },
@@ -106,7 +106,74 @@ describe('the Obsidian tile', () => {
   });
 });
 
+const leftOut = () => screen.getAllByTestId('library-import-note-vault-left-out-row').map((line) => [line.dataset.reason, line.textContent]);
+
+describe('what a vault holds and Atlas will not bring', () => {
+  it('is said before the press, by reason, with the count and the first names', async () => {
+    const secret = Array.from({ length: 7 }, (_, index) => ({ relativePath: `Tokens ${index}/`, reason: 'secretName' as const }));
+    native.scan.mockResolvedValue({
+      ...FIRST,
+      skipped: [...secret, { relativePath: 'CLAUDE.md', reason: 'agentInstructions' }, { relativePath: 'Linked', reason: 'unread' }, { relativePath: 'a.png', reason: 'notDocument' }],
+      skippedCounts: { secretName: 7, licence: 0, notDocument: 1, agentInstructions: 1, unread: 1 },
+    });
+    draw({ droppedNoteVault: VAULT });
+    await confirm();
+    expect(leftOut()).toEqual([
+      ['secretName', 'Named like a password or key file7Tokens 0/, Tokens 1/, Tokens 2/, Tokens 3/, Tokens 4/ +2'],
+      ['agentInstructions', 'Instructions for agents, such as CLAUDE.md1CLAUDE.md'],
+      ['unread', 'Not looked into: no access, a link, or too deep1Linked'],
+    ]);
+  });
+
+  it('is said too when it is all the vault holds', async () => {
+    native.scan.mockResolvedValue(scanOf([], {
+      state: 'empty',
+      skipped: [{ relativePath: 'Design tokens/', reason: 'secretName' }],
+      skippedCounts: { secretName: 1, licence: 0, notDocument: 0, agentInstructions: 0, unread: 0 },
+    }));
+    draw({ droppedNoteVault: VAULT });
+    await confirm();
+    expect(leftOut()).toEqual([['secretName', 'Named like a password or key file1Design tokens/']]);
+  });
+
+  it('is not mentioned when nothing is left out', async () => {
+    native.scan.mockResolvedValue(FIRST);
+    draw({ droppedNoteVault: VAULT });
+    await confirm();
+    expect(screen.queryByTestId('library-import-note-vault-left-out')).toBeNull();
+    expect(screen.queryByTestId('library-import-note-vault-instruction-copies')).toBeNull();
+  });
+});
+
+describe('a vault whose name another vault took', () => {
+  it('says why its folder is numbered', async () => {
+    native.scan.mockResolvedValue({ ...FIRST, landing: 'sources/obsidian/obsidian-vault (2)', nameTaken: true });
+    draw({ droppedNoteVault: VAULT });
+    await confirm();
+    expect(screen.getByTestId('library-import-note-vault-landing')).toHaveTextContent('Another vault with this name was brought before');
+  });
+});
+
 describe('a vault brought again', () => {
+  it('names the copies edited here that it keeps, for the ticked folders alone', async () => {
+    native.scan.mockResolvedValue(scanOf([
+      row(null, [file('Ideas.md', 'edited'), file('Inbox.md', 'changed')], true),
+      row('Projects', [file('Projects/Alpha.md', 'edited')]),
+    ], { broughtBefore: true }));
+    draw({ droppedNoteVault: VAULT });
+    await confirm();
+    expect(leftOut()).toEqual([['edited', 'Edited here since the last bring, so your copy stays1Ideas.md']]);
+    fireEvent.click(rowOf('Projects'));
+    expect(leftOut()).toEqual([['edited', 'Edited here since the last bring, so your copy stays2Ideas.md, Projects/Alpha.md']]);
+  });
+
+  it('names instruction files an earlier bring already copied', async () => {
+    native.scan.mockResolvedValue(scanOf([row(null, [file('Inbox.md', 'same')], true)], { broughtBefore: true, instructionCopies: ['CLAUDE.md'] }));
+    draw({ droppedNoteVault: VAULT });
+    await confirm();
+    expect(screen.getByTestId('library-import-note-vault-instruction-copies')).toHaveTextContent('CLAUDE.md. Delete them from sources/obsidian/obsidian-vault');
+  });
+
   it('never sends a copy somebody edited here', async () => {
     native.scan.mockResolvedValue(scanOf([
       row(null, [file('Ideas.md', 'edited'), file('Inbox.md', 'changed')], true),

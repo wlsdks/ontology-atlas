@@ -379,6 +379,11 @@ first; reverse by ticking all by default if walkers tick every folder 4 of 5 tim
   folders) is counted and named, never called gone; a vault nobody could read is
   `unreadable`, not `empty`. (5) A folder named like a secret, and files agents
   load as instructions (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`), are left out,
-  counted and named in the line after the copy. Still to build: the confirm does
-  not yet name what is left out, count the edited copies it keeps, or say why a
-  folder is numbered.
+  counted and named in the line after the copy.
+- 2026-12-23: the confirm says all of that before the press. Under the folders,
+  **Not brought from this vault** lists each reason with its count and first
+  five names: a secret-like name, instructions for agents, not looked into, and
+  the edited copies of the ticked folders. It also says why a folder is numbered
+  and names the instruction files an earlier bring copied. The secret-name rule
+  stays as wide for folders as for files. Decision: "Bringing a vault again
+  keeps a copy the person edited" (2026-12-23).

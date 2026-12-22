@@ -73,9 +73,18 @@ broughtBefore: boolean,
  */
 rows: Array<NoteVaultRow>,
 /**
+ * Another vault's copies hold this vault's name, so its first copies go to a numbered folder.
+ */
+nameTaken: boolean,
+/**
  * Files in the landing folder no longer in the vault; they stay.
  */
 gone: number,
+/**
+ * Files agents load as instructions that an earlier bring copied to the landing folder, by
+ * their paths below it. Nothing replaces or removes them.
+ */
+instructionCopies: Array<string>,
 /**
  * iCloud placeholders and files whose bytes are not on this Mac, counted and never opened.
  */

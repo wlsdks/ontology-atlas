@@ -746,8 +746,11 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   rows' checkbox column, the heading that takes focus (no ring at rest; the first Tab reaches
   Select all) and the count column's name, then the notes at the top of the vault and each
   first-level folder with its count as a bare number (a folder with nothing to copy is
-  hidden). It ticks nothing; the disabled press reads **Copy notes**. Under the list: what is
-  and is not copied, and what leaves the computer. A
+  hidden). It ticks nothing; the disabled press reads **Copy notes**. Under the list,
+  **Not brought from this vault** gives each reason with its count and first five names
+  (named like a secret, instructions for agents, not looked into, and copies of the ticked
+  folders edited here); then instruction files an earlier bring copied, what is and is not
+  copied, and what leaves the computer. A numbered folder says why. A
   vault that holds no notes, or holds the open folder, says so and offers another folder.
   **Copy N notes** hands the ticked files to the existing copy line (`import_offered_sources`,
   progress and **Stop copying**), bytes and names unchanged; the confirm is the large-copy

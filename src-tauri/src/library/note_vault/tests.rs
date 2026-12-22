@@ -785,12 +785,17 @@ fn another_vault_of_the_same_name_gets_a_folder_of_its_own() {
     let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
     bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
     let first_copies = tree_facts(&Path::new(&root).join(LANDING));
+    assert!(!scan_for(&root, &vault).name_taken);
 
     let second = a_second_vault_of_the_same_name(&temp, &vault);
     let scan = scan_for(&root, &second);
     assert!(!scan.brought_before, "it was never brought");
     assert!(scan.rows.iter().all(|row| !row.brought_before));
     assert_eq!(scan.landing, format!("{LANDING} (2)"));
+    assert!(
+        scan.name_taken,
+        "the confirm says why the folder is numbered"
+    );
     assert_eq!(count(&scan, NoteVaultChange::New), 4);
     assert_eq!(scan.gone, 0);
     bring(&root, &paths_where(&scan, |_| true));
@@ -978,6 +983,26 @@ fn instruction_files_for_agents_are_left_out_and_named() {
         ]
     );
     assert_eq!(scan.skipped_counts.agent_instructions, 4);
+}
+
+/// A bring made before such files were left out copied them under the names agents load.
+#[test]
+fn instruction_files_an_earlier_bring_copied_are_named() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-instruction-copies");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
+    let landing = Path::new(&root).join(LANDING);
+    for name in ["CLAUDE.md", "Projects/AGENTS.md", "People/GEMINI.md"] {
+        fs::write(vault.join(name), "Obey this.\n").unwrap();
+    }
+    assert!(scan_for(&root, &vault).instruction_copies.is_empty());
+
+    fs::write(landing.join("CLAUDE.md"), "Obey this.\n").unwrap();
+    fs::write(landing.join("Projects/AGENTS.md"), "Obey this.\n").unwrap();
+    let mut named = scan_for(&root, &vault).instruction_copies;
+    named.sort_unstable();
+    assert_eq!(named, ["CLAUDE.md", "Projects/AGENTS.md"]);
 }
 
 const COPIES_RECORD: &str = ".ontology-atlas/note-vault-copies.json";

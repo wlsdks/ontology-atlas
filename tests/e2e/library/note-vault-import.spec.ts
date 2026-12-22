@@ -61,7 +61,7 @@ function scanOf({ inGitWorkTree }: { inGitWorkTree: boolean }): { scan: NoteVaul
       inGitWorkTree,
       broughtBefore: false,
       rows: ordered,
-      gone: 0,
+      nameTaken: false, gone: 0, instructionCopies: [],
       icloudOnly: 0,
       skipped: [
         { relativePath: `obsidian/${VAULT.name}/Board.canvas`, reason: "notDocument" },
@@ -164,5 +164,47 @@ test.describe("an Obsidian vault comes in as sources", () => {
     expect(layout.gitRule).toBe("0px");
     expect(layout.above).toBeLessThanOrEqual(2);
     expect(layout.below).toBeLessThanOrEqual(2);
+  });
+
+  test("what the vault holds and Atlas leaves out is named before the press", async ({ page }) => {
+    await openEmptyLibrary(page);
+    const { scan, bodies } = scanOf({ inGitWorkTree: true });
+    const projects = scan.rows.find((row) => row.folder === "Projects")!;
+    projects.broughtBefore = true;
+    projects.files[1].change = "edited";
+    projects.files[2].change = "changed";
+    await offerNoteVault(page, {
+      pick: VAULT,
+      bodies,
+      scan: {
+        ...scan,
+        broughtBefore: true,
+        gone: 1,
+        instructionCopies: ["CLAUDE.md"],
+        skipped: [
+          { relativePath: "Design tokens/", reason: "secretName" },
+          { relativePath: "People/passwords.md", reason: "secretName" },
+          { relativePath: "CLAUDE.md", reason: "agentInstructions" },
+          { relativePath: "Linked", reason: "unread" },
+        ],
+        skippedCounts: { secretName: 2, licence: 0, notDocument: 0, agentInstructions: 1, unread: 1 },
+      },
+    });
+    await dropNoteVaultOnApp(page, VAULT);
+
+    const confirm = page.getByTestId("library-import-note-vault");
+    await expect(confirm).toHaveAttribute("data-state", "ready");
+    const lines = confirm.getByTestId("library-import-note-vault-left-out-row");
+    await expect(lines).toHaveCount(4);
+    await expect(lines.nth(0)).toContainText("Projects/Project Alpha.md");
+    await expect(lines.nth(1)).toContainText("Design tokens/, People/passwords.md");
+    expect(await copiesAsked(page)).toBe(0);
+    if (process.env.NOTE_VAULT_SHOT) {
+      await page.getByTestId("library-import-dialog").screenshot({ path: `${process.env.NOTE_VAULT_SHOT}.png` });
+      await lines.nth(3).scrollIntoViewIfNeeded();
+      await confirm.getByTestId("library-import-note-vault-copy").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.NOTE_VAULT_SHOT}-page.png` });
+    }
+    await expect(confirm.getByTestId("library-import-note-vault-copy")).toHaveText("Bring 2 changes");
   });
 });

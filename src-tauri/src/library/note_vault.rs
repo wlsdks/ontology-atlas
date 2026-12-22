@@ -124,8 +124,13 @@ pub struct NoteVaultScan {
     /// Top-level notes first, then first-level folders by lowercase name; a row with nothing
     /// to copy is left out.
     pub rows: Vec<NoteVaultRow>,
+    /// Another vault's copies hold this vault's name, so its first copies go to a numbered folder.
+    pub name_taken: bool,
     /// Files in the landing folder no longer in the vault; they stay.
     pub gone: usize,
+    /// Files agents load as instructions that an earlier bring copied to the landing folder, by
+    /// their paths below it. Nothing replaces or removes them.
+    pub instruction_copies: Vec<String>,
     /// iCloud placeholders and files whose bytes are not on this Mac, counted and never opened.
     pub icloud_only: usize,
     /// The first 1,000 files and folders left out for each reason, a folder with a `/` at its
@@ -322,7 +327,9 @@ fn scan_vault(
             .any(|folder| fs::symlink_metadata(folder.join(".git")).is_ok()),
         brought_before: false,
         rows: Vec::new(),
+        name_taken: false,
         gone: 0,
+        instruction_copies: Vec::new(),
         icloud_only: 0,
         skipped: Vec::new(),
         skipped_counts: SkippedCounts::default(),
@@ -351,6 +358,10 @@ fn scan_vault(
     let (rows, offers) = offered_rows(compared, &folder, vault, key_prefix);
     report.landing = landing_of(&folder.name);
     report.brought_before = folder.holds_earlier_copies();
+    report.name_taken = folder.standing == Standing::New && folder.name != vault.copy_folder_name();
+    if report.brought_before {
+        report.instruction_copies = folder.instruction_copies(&walk);
+    }
     report.rows = rows;
     // A capped walk did not see every note, so it cannot say which copies are gone.
     if !walk.truncated && report.brought_before {

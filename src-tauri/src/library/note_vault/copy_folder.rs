@@ -6,9 +6,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::super::discovery_rules::DISCOVERY_MAX_DEPTH;
+use super::super::discovery_rules::{DISCOVERY_MAX_DEPTH, SkipReason};
 use super::super::file_hashing::{copy_hashing, hash_path};
-use super::super::import_destination::{SOURCES_DIR, refuse_linked_folder, safe_source_file_name};
+use super::super::import_destination::{
+    SOURCES_DIR, refuse_linked_folder, safe_source_file_name, split_destination,
+};
 use super::super::source_offer::{SourceOffer, open_offered_file};
 use super::copies_record::{RecordedFolder, recorded_folders};
 use super::walk::VaultWalk;
@@ -184,6 +186,24 @@ impl CopyFolder {
                     && fs::symlink_metadata(vault.join(path)).is_err_and(|error| is_absent(&error))
             })
             .count()
+    }
+
+    /// Copies of what the walk now leaves out as instructions for agents.
+    pub(super) fn instruction_copies(&self, walk: &VaultWalk) -> Vec<String> {
+        walk.skipped
+            .iter()
+            .filter(|skipped| skipped.reason == SkipReason::AgentInstructions)
+            .filter_map(|skipped| {
+                let (mut parts, name) = split_destination(&skipped.relative_path)?;
+                parts.push(name);
+                Some(parts.join("/"))
+            })
+            .filter(|below| {
+                let landed = self.at(below);
+                fs::symlink_metadata(&landed).is_ok_and(|copy| copy.is_file())
+                    && !linked_folder_between(&self.path, &landed)
+            })
+            .collect()
     }
 }
 
