@@ -330,12 +330,14 @@ fn joined_renames(mut versions: Vec<Versions>) -> Vec<Versions> {
 }
 
 /// The words of one commit's documents, or `None` when one of them could not be compared: a bar
-/// that leaves a document out would be read as a small change.
+/// that leaves a document out would be read as a small change. A withheld file that is no document
+/// has no words to leave out.
 pub(super) fn words_of(versions: &[Versions]) -> Option<WordCounts> {
     let mut words = WordCounts::default();
     for version in versions {
         match version.compared() {
             Ok((old, new)) => words.add(document_change(old, new).words),
+            Err(_) if !is_document(&version.path) => {}
             Err(Content::NotDocument) => {}
             Err(_) => return None,
         }

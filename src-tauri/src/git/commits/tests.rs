@@ -424,3 +424,23 @@ fn a_renamed_documents_own_history_counts_no_rewrite() {
         assert_eq!(words, serde_json::json!({ "added": 0, "removed": 0 }));
     }
 }
+
+/// A bar without a withheld document would read as a small change; a file that is no document is
+/// not counted, whatever its name says.
+#[test]
+fn only_a_withheld_document_leaves_a_commits_words_uncounted() {
+    let scratch = Scratch::new("history-hidden");
+    fs::create_dir_all(scratch.work.join(".vscode")).unwrap();
+    fs::create_dir_all(scratch.work.join("credentials")).unwrap();
+    let words_with = |path: &str| {
+        fs::write(scratch.work.join(path), "one\n").unwrap();
+        fs::write(scratch.work.join("a.md"), format!("{path}\n")).unwrap();
+        scratch.git(&["add", "-f", "--all"]);
+        scratch.git(&["commit", "-qm", path]);
+        let rows = git_history(scratch.vault(), Some(1), None).unwrap();
+        rows[0].words.is_some()
+    };
+    assert!(words_with(".vscode/settings.json"));
+    assert!(words_with(".env"));
+    assert!(!words_with("credentials/a.md"));
+}

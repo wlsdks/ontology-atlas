@@ -129,27 +129,61 @@ fn an_untracked_link_is_named_and_not_followed() {
     );
 }
 
-/// Git lists a dotfile that holds no secret, and its change stays readable.
+/// The code reader keeps every dotfile it does not know closed. A person reading their own change
+/// is shown it, unless its name says it holds a login.
 #[test]
-fn an_ignore_file_keeps_its_patch() {
-    let scratch = Scratch::new("withheld-ignore-file");
-    scratch.commit(".gitignore", "one\n");
-    fs::write(scratch.work.join(".gitignore"), "one\ntwo\n").unwrap();
-    let answer = git_diff(scratch.vault(), None).unwrap();
-    let answer = serde_json::to_value(answer).unwrap();
-    assert!(answer["diff"].as_str().unwrap().contains("+two"));
-    assert_eq!(answer["withheld"], json!([]));
+fn a_hidden_file_that_is_no_secret_keeps_its_patch() {
+    let paths = [
+        ".github/ISSUE_TEMPLATE/bug.md",
+        ".gitignore",
+        ".husky/pre-commit",
+        ".prettierrc",
+        ".vscode/settings.json",
+    ];
+    let scratch = Scratch::new("withheld-hidden");
+    let write = |text: &str| {
+        for path in paths {
+            let file = scratch.work.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        }
+    };
+    write("one\n");
+    scratch.git(&["add", "-f", "--all"]);
+    scratch.git(&["commit", "-qm", "one"]);
+    write("one\ntwo\n");
+    let all_shown = |answer: Value| {
+        assert_eq!(answer["withheld"], json!([]));
+        let shown = answer["diff"].as_str().unwrap().matches("+two").count();
+        assert_eq!(shown, paths.len());
+    };
+    let document_shown = |source: Option<&str>| {
+        for path in paths {
+            let source = source.map(str::to_string);
+            let answer = git_document_diff(scratch.vault(), path.into(), source, None).unwrap();
+            let answer = sent(answer);
+            assert_eq!(answer["withheld"], Value::Null, "{path}");
+            assert!(answer["diff"].as_str().unwrap().contains("+two"), "{path}");
+        }
+    };
+    all_shown(sent(git_diff(scratch.vault(), None).unwrap()));
+    document_shown(None);
+    scratch.git(&["commit", "-qam", "two"]);
+    let hash = scratch.git(&["rev-parse", "HEAD"]);
+    all_shown(sent(git_commit_diff(scratch.vault(), hash.clone()).unwrap()));
+    document_shown(Some(&hash));
 }
 
-/// Only a dotfile known by name is shown, and none in a folder that says secret.
 #[test]
-fn a_name_the_code_reader_refuses_is_withheld() {
+fn only_a_name_that_says_secret_is_withheld() {
     for shown in [
         "a.md",
         "docs/.gitignore",
-        ".gitattributes",
         ".editorconfig",
-        ".ontology-atlasignore",
+        ".codex/hooks.json",
+        ".claude/settings.json",
+        ".obsidian/app.json",
+        "notes.git/a.md",
     ] {
         assert!(!is_secret_name(shown), "{shown}");
     }
@@ -159,10 +193,13 @@ fn a_name_the_code_reader_refuses_is_withheld() {
         "notes.git/credentials/a.md",
         "credentials/.gitignore",
         ".mcp.json",
+        ".cursor/mcp.json",
         ".codex/config.toml",
         ".docker/config.json",
-        ".kube/config",
+        ".kube/Config",
         ".vault_pass",
+        "vendor.git/config",
+        "..\\.env",
     ] {
         assert!(is_secret_name(withheld), "{withheld}");
     }

@@ -13,6 +13,7 @@ use super::super::changes::get_porcelain_status;
 use super::super::repo::get_head_hash;
 use super::super::runner::{hardened_repository, run_git};
 use super::{NamedCommit, is_inside};
+use crate::code_reader::HIDDEN;
 use crate::code_reader::refusal::path_refusal;
 use crate::coded_error::coded;
 
@@ -32,20 +33,17 @@ const READERS: usize = 12;
 /// The most of one secret file that is compared with a changed one; no key file comes near it.
 const MAX_SECRET_BYTES: u64 = 1024 * 1024;
 
-/// Dotfiles shown by name: settings of Git, an editor or a tool that hold no login. The code
-/// reader refuses every dotfile it does not know.
-const SHOWN_DOTFILES: [&str; 11] = [
-    ".dockerignore",
-    ".editorconfig",
-    ".gitattributes",
-    ".gitignore",
-    ".gitkeep",
-    ".node-version",
-    ".nvmrc",
-    ".ontology-atlasignore",
-    ".prettierignore",
-    ".python-version",
-    ".tool-versions",
+/// Ends of the hidden files that have a place for a login: the servers of an agent, a registry, a
+/// cluster, a vault's password, and a repository's own settings with the address it fetches from.
+const LOGIN_FILES: [&str; 8] = [
+    "mcp.json",
+    ".codex/config.toml",
+    ".docker/config.json",
+    ".kube/config",
+    ".config/gh/hosts.yml",
+    ".vault_pass",
+    ".git/config",
+    ".git/fetch_head",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -56,14 +54,17 @@ pub(in super::super) enum Withheld {
     NotAFile,
 }
 
+/// Whether the name says that the file holds a secret, or cannot be judged. A hidden file that is no
+/// secret is none here: a person reads their own change, where the code reader opens any file.
 pub(in super::super) fn is_secret_name(path: &str) -> bool {
-    if path_refusal(path).is_none() {
-        return false;
+    match path_refusal(path) {
+        None => false,
+        Some(HIDDEN) => {
+            let lower = path.to_ascii_lowercase();
+            LOGIN_FILES.iter().any(|end| lower.ends_with(end))
+        }
+        Some(_) => true,
     }
-    let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
-    let is_shown = SHOWN_DOTFILES.contains(&name)
-        && (folder.is_empty() || path_refusal(&format!("{folder}/file")).is_none());
-    !is_shown
 }
 
 /// One change, a commit's or the uncommitted one, and the names whose text it withholds: a secret
