@@ -6,6 +6,7 @@ import {
   boardAgents,
   plainPushRemote,
   commandsToRead,
+  newestStepOf,
   rememberLoad,
   runningBoardOf,
   stepStartsOf,
@@ -78,40 +79,19 @@ function activity(patch: Partial<WorktreeActivity> = {}): WorktreeActivity {
 const sessionLoad = (patch: Partial<SessionLoad>): SessionLoad => ({ memoryBytes: 1, cpuCores: 1, groups: [{ tool: 'agent', count: 1, memoryBytes: 1, cpuCores: 1 }], ...patch });
 const loadRead = (sessions: Record<string, SessionLoad>): LoadRead => ({ status: 'read', worktrees: {}, outside: [], sessions, mac: null });
 
-describe('row lines', () => {
+describe('the lead\u2019s line', () => {
   const tree = [worktree('a', { agentProcesses: [claude(10)] })];
 
-  it('keeps its line count when a new command replaces the step', () => {
-    const before = only({ worktrees: tree, sessions: [session(10, 'a', [step('cargo test -p x', NOW - 20 * S)])] });
-    const after = only({ worktrees: tree, sessions: [session(10, 'a', [step('cargo test -p x', NOW - 20 * S, NOW - 3 * S), step('cat > pr.md', NOW - 2 * S)])] });
-    expect(before.lines).toBe(1);
-    expect(after.lines).toBe(before.lines);
-    expect(after.line).toMatchObject({ kind: 'step', step: { step: { line: { full: 'cat > pr.md' } }, running: true } });
+  it('names the step now once a new command replaces the last', () => {
+    const agent = only({ worktrees: tree, sessions: [session(10, 'a', [step('cargo test -p x', NOW - 20 * S, NOW - 3 * S), step('cat > pr.md', NOW - 2 * S)])] });
+    expect(agent.line).toMatchObject({ kind: 'step', step: { step: { line: { full: 'cat > pr.md' } }, running: true } });
   });
 
-  it('gives five subagents five lines and folds a sixth into one line naming the longest step', () => {
-    const lead = step('Agent', NOW - 4 * MIN, null, { tool: 'Agent' });
-    const runs = (count: number) => Array.from({ length: count }, (_, index) => subagent(index + 1, [step(`pnpm test ${index + 1}`, NOW - (index + 1) * 10 * S)]));
-    const five = only({ worktrees: tree, sessions: [session(10, 'a', [lead], { subagents: { status: 'read', running: runs(5), unknown: 0 } })] });
-    expect(five.subagents.map(sub => sub.number)).toEqual([1, 2, 3, 4, 5]);
-    expect(five.fold).toBeNull();
-    expect(five.lines).toBe(6);
-    expect(five.line).toMatchObject({ kind: 'waitsForSubagents', count: 5 });
-
-    const six = only({ worktrees: tree, sessions: [session(10, 'a', [lead], { subagents: { status: 'read', running: runs(6), unknown: 0 } })] });
-    expect(six.subagents).toEqual([]);
-    expect(six.fold).toMatchObject({ count: 6, open: false, longest: { number: 6 } });
-    expect(six.lines).toBe(2);
-
-    const opened = only({ worktrees: tree, openFolds: new Set(['agent:10']), sessions: [session(10, 'a', [lead], { subagents: { status: 'read', running: runs(6), unknown: 0 } })] });
-    expect(opened.subagents).toHaveLength(6);
-    expect(opened.lines).toBe(8);
-  });
-
-  it('gives each background command its own line', () => {
-    const row = session(10, 'a', [step('pnpm build', NOW - 10 * S)]);
-    row.steps = { ...row.steps!, background: [step('pnpm dev', NOW - 5 * MIN)] };
-    expect(only({ worktrees: tree, sessions: [row] }).lines).toBe(2);
+  it('waits for its subagents while its own step only started them', () => {
+    const runs = Array.from({ length: 5 }, (_, index) => subagent(index + 1, [step(`pnpm test ${index + 1}`, NOW - (index + 1) * 10 * S)]));
+    const agent = only({ worktrees: tree, sessions: [session(10, 'a', [step('Agent', NOW - 4 * MIN, null, { tool: 'Agent' })], { subagents: { status: 'read', running: runs, unknown: 0 } })] });
+    expect(agent.line).toMatchObject({ kind: 'waitsForSubagents', count: 5 });
+    expect(agent.allSubagents.map(sub => sub.number)).toEqual([1, 2, 3, 4, 5]);
   });
 });
 
@@ -239,15 +219,13 @@ describe('a session with 18 subagents', () => {
   const tree = [worktree('a', { agentProcesses: [claude(10, 'ghostty')] })];
   const agent = only({ worktrees: tree, sessions: [session(10, 'a', [lead], { state: 'waitingApproval', subagents: { status: 'read', running: runs, unknown: 0 } })] });
 
-  it('gives the waiting and the quiet one their own lines without a press, and puts the lead in Needs you', () => {
+  it('lifts the waiting and the quiet one, and puts the lead in Needs you', () => {
     expect(agent.group).toBe('needsYou');
     expect(agent.liftedBy).toMatchObject({ number: 7, state: 'waiting' });
-    expect(agent.subagents.map(sub => [sub.number, sub.state])).toEqual([
+    expect(agent.allSubagents.filter(sub => sub.lifted).map(sub => [sub.number, sub.state])).toEqual([
       [7, 'waiting'],
       [12, 'quiet'],
     ]);
-    expect(agent.fold).toMatchObject({ count: 16, open: false, longest: { number: 18 } });
-    expect(agent.lines).toBe(4);
   });
 
   it('asks where to answer, with the waiting subagent\u2019s command and no answer', () => {
@@ -260,9 +238,60 @@ describe('a session with 18 subagents', () => {
     expect(board.counts).toMatchObject({ agents: 1, subagents: 18 });
   });
 
-  it('lifts a quiet subagent\u2019s lead into Failed or quiet', () => {
+  it('keeps the lead at work while another of its subagents runs a step, and names the quiet one on its own line', () => {
     const working = only({ worktrees: tree, sessions: [session(10, 'a', [lead], { subagents: { status: 'read', running: runs.filter(run => run.number !== 7), unknown: 0 } })] });
-    expect(working).toMatchObject({ group: 'trouble', state: 'quiet', liftedBy: { number: 12 } });
+    expect(working).toMatchObject({ group: 'working', state: 'working' });
+    expect(working.allSubagents.find(run => run.number === 12)).toMatchObject({ state: 'quiet' });
+  });
+});
+
+describe('failed and quiet, judged on the newest step of the session and its subagents', () => {
+  const tree = [worktree('a', { agentProcesses: [claude(10)] })];
+  const lead = step('Agent', NOW - 30 * MIN, null, { tool: 'Agent' });
+  const failedStep = (endedAgo: number) => step('pnpm test', NOW - endedAgo - 5 * S, NOW - endedAgo, { failed: true });
+  const agentOf = (recent: AgentStep[], running: SubagentRun[] = [], patch: Partial<AgentSessionRow> = {}) =>
+    only({ worktrees: tree, sessions: [session(10, 'a', recent, { subagents: { status: 'read', running, unknown: 0 }, ...patch })] });
+
+  it('is failed once a failed step has been the newest for 60 s, not before', () => {
+    expect(agentOf([failedStep(59 * S)]).state).toBe('working');
+    expect(agentOf([failedStep(60 * S)])).toMatchObject({ state: 'failed', group: 'trouble' });
+  });
+
+  it('is not failed when a step followed, in the session or in a subagent', () => {
+    expect(agentOf([failedStep(3 * MIN), step('git status', NOW - 2 * MIN, NOW - 2 * MIN + S)]).state).toBe('working');
+    expect(agentOf([failedStep(3 * MIN)], [subagent(1, [step('ls', NOW - 2 * MIN, NOW - 2 * MIN + S)])]).state).toBe('working');
+  });
+
+  it('is failed when the newest step is a subagent\u2019s and failed', () => {
+    expect(agentOf([lead], [subagent(1, [failedStep(2 * MIN)])]).state).toBe('failed');
+  });
+
+  it('is neither failed nor quiet while a step runs in either', () => {
+    expect(agentOf([failedStep(2 * MIN)], [subagent(1, [step('pnpm build', NOW - 5 * MIN)])]).state).toBe('working');
+    expect(agentOf([step('pnpm build', NOW - 5 * MIN)], [subagent(1, [failedStep(2 * MIN)])]).state).toBe('working');
+    expect(agentOf([lead], [subagent(1, [step('ls', NOW - 20 * MIN, NOW - 19 * MIN)]), subagent(2, [step('pnpm build', NOW - 5 * MIN)])]).state).toBe('working');
+  });
+
+  it('is quiet when no step runs and nothing has moved for ten minutes, and when a step left open gave no sign for as long', () => {
+    expect(agentOf([step('ls', NOW - 12 * MIN, NOW - 11 * MIN)]).state).toBe('quiet');
+    expect(agentOf([lead], [subagent(1, [step('sleep 900', NOW - 11 * MIN)], { startedAtMs: NOW - 12 * MIN })]).state).toBe('quiet');
+  });
+
+  it('is finished, not failed, when the turn ended after a failed step, and at work while a subagent goes on', () => {
+    expect(agentOf([failedStep(2 * MIN)], [], { state: 'replied' }).state).toBe('finished');
+    expect(agentOf([failedStep(2 * MIN)], [subagent(1, [step('pnpm build', NOW - 30 * S)])], { state: 'replied' }).state).toBe('working');
+  });
+});
+
+describe('newestStepOf', () => {
+  it('names the step running last, the lead\u2019s own first, and skips the step that only starts subagents', () => {
+    const tree = [worktree('a', { agentProcesses: [claude(10)] })];
+    const lead = step('Agent', NOW - 4 * MIN, null, { tool: 'Agent' });
+    const withRuns = (recent: AgentStep[], running: SubagentRun[]) => only({ worktrees: tree, sessions: [session(10, 'a', recent, { subagents: { status: 'read', running, unknown: 0 } })] });
+    expect(newestStepOf(withRuns([lead], [subagent(1, [step('pnpm test', NOW - 60 * S)]), subagent(2, [step('ls', NOW - 9 * S, NOW - 8 * S)])]))?.step.line.full).toBe('pnpm test');
+    expect(newestStepOf(withRuns([step('pnpm build', NOW - 2 * MIN)], [subagent(1, [step('pnpm test', NOW - 60 * S)])]))?.step.line.full).toBe('pnpm build');
+    expect(newestStepOf(withRuns([step('git diff', NOW - 40 * S, NOW - 39 * S)], [subagent(1, [step('ls', NOW - 9 * S, NOW - 8 * S)])]))?.step.line.full).toBe('ls');
+    expect(newestStepOf(withRuns([], []))).toBeNull();
   });
 });
 

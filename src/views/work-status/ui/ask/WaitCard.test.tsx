@@ -1,0 +1,159 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import en from '../../../../../messages/en.json';
+
+import { monitorOf } from '../../model/monitor-fixture';
+import type { MonitorActions } from '../../model/monitor-view';
+import type { AtlasAsk } from './ask-words';
+import { ANSWER_GUARD_MS } from './use-answer-guard';
+import { WaitCard } from './WaitCard';
+
+const PUSH = ['git', 'push', '--force', 'origin', 'main'];
+const askOf = (patch: Partial<AtlasAsk> = {}): AtlasAsk => ({
+  kind: 'atlas', waitKey: 's:1', question: { kind: 'command' }, command: PUSH.join(' '), path: null, notCommitted: null,
+  choices: ['allow_once', 'reject_once'], openThere: false, sinceMs: 0,
+  line: { words: PUSH, full: PUSH.join(' '), description: null, scriptLines: null, kind: null },
+  ...patch,
+});
+
+/** A command box of `down` px more text than it shows, or a word `across` px wider than it. */
+function layOut({ down = 0, across = 0 }) {
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40);
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(40 + down);
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360);
+  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(360 + across);
+}
+let top = 0;
+let sent: [string, string][] = [];
+const actionsOf = (patch: Partial<MonitorActions> = {}): MonitorActions => ({ ...monitorOf().actions, onAnswer: (key, choice) => sent.push([key, choice]), ...patch });
+const card = (ask: AtlasAsk, actions = actionsOf()) => (
+  <IntlProvider locale="en" messages={en}>
+    <WaitCard ask={ask} actions={actions} seeCommits={null} />
+  </IntlProvider>
+);
+const allow = () => screen.getByTestId('running-ask-allow');
+const press = (button: HTMLElement) => {
+  fireEvent.pointerDown(button);
+  fireEvent.click(button);
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['performance'] });
+  top = 100;
+  sent = [];
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(20, top, 300, 32));
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe('a press answers only what the person can have seen', () => {
+  it('is ignored under 500 ms after the card appeared, and answers the drawn request once after it', () => {
+    render(card(askOf()));
+    vi.advanceTimersByTime(ANSWER_GUARD_MS - 1);
+    press(allow());
+    expect(sent).toEqual([]);
+    vi.advanceTimersByTime(101);
+    press(allow());
+    expect(sent).toEqual([['s:1', 'allow_once']]);
+  });
+
+  it('is ignored when it began too early, however late it is let go', () => {
+    render(card(askOf()));
+    vi.advanceTimersByTime(400);
+    fireEvent.pointerDown(allow());
+    vi.advanceTimersByTime(1000);
+    fireEvent.click(allow());
+    expect(sent).toEqual([]);
+  });
+
+  it.each<[string, Partial<AtlasAsk>]>([
+    ['another request', { waitKey: 's:2' }],
+    ['another command of the same request', { line: { ...askOf().line!, words: ['git', 'push', 'origin', 'next'] } }],
+    ['another count of files left behind', { question: { kind: 'push', count: 2, remote: 'origin' }, notCommitted: 4 }],
+  ])('waits again under %s on the same button', (_, change) => {
+    const { rerender } = render(card(askOf()));
+    vi.advanceTimersByTime(2000);
+    rerender(card(askOf(change)));
+    press(allow());
+    expect(sent).toEqual([]);
+    vi.advanceTimersByTime(600);
+    press(allow());
+    expect(sent).toEqual([[change.waitKey ?? 's:1', 'allow_once']]);
+  });
+
+  it('waits again when the card moved, also without a new render, and not when it stayed', () => {
+    const { rerender } = render(card(askOf()));
+    vi.advanceTimersByTime(2000);
+    top = 180;
+    press(allow());
+    expect(sent).toEqual([]);
+    vi.advanceTimersByTime(600);
+    rerender(card(askOf()));
+    press(allow());
+    expect(sent).toHaveLength(1);
+  });
+
+  it('takes no key held down from before, and one new press of Enter', () => {
+    render(card(askOf()));
+    fireEvent.keyDown(allow(), { key: 'Enter' });
+    vi.advanceTimersByTime(600);
+    // The browser turns a repeated Enter into a click unless the page prevents it.
+    expect(fireEvent.keyDown(allow(), { key: 'Enter', repeat: true })).toBe(false);
+    expect(sent).toEqual([]);
+    fireEvent.keyDown(allow(), { key: 'Enter' });
+    fireEvent.click(allow());
+    expect(sent).toHaveLength(1);
+  });
+
+  it('waits again when the page itself moved focus to Deny', () => {
+    let free = false;
+    const actions = actionsOf({ claimFocus: () => free });
+    const { rerender } = render(card(askOf({ choices: [], openThere: true }), actions));
+    vi.advanceTimersByTime(2000);
+    free = true;
+    rerender(card(askOf(), actions));
+    const deny = screen.getByTestId('running-ask-deny');
+    expect(document.activeElement).toBe(deny);
+    fireEvent.keyDown(deny, { key: 'Enter' });
+    fireEvent.click(deny);
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('what a card may answer here', () => {
+  it('shows no command text before Rust has read it, so a secret in it never shows', () => {
+    const { container } = render(card(askOf({ line: null, command: "API_TOKEN=marker cat > x <<'E'\nhi\nE", choices: [], openThere: true })));
+    expect(container.innerHTML).not.toContain('marker');
+    expect(screen.queryByTestId('running-ask-allow')).toBeNull();
+    expect(screen.queryByTestId('running-ask-open-there')).not.toBeNull();
+  });
+
+  it('offers Allow for a command it shows to its last word', () => {
+    layOut({});
+    render(card(askOf()));
+    expect(screen.getByTestId('running-ask-command').textContent).toBe(PUSH.join(' '));
+    expect(allow()).not.toBeNull();
+    expect(screen.queryByTestId('running-ask-open-there')).toBeNull();
+  });
+
+  it.each([['the last words of a command', { down: 20 }], ['the end of a long word', { across: 120 }]])('sends a request to its conversation when it hides %s', (_, hidden) => {
+    layOut(hidden);
+    render(card(askOf({ line: null, question: { kind: 'outsideAccess' }, path: '/sample/far/away/notes.txt' })));
+    expect(screen.queryByTestId('running-ask-allow')).toBeNull();
+    expect(screen.queryByTestId('running-ask-deny')).toBeNull();
+    expect(screen.queryByTestId('running-ask-open-there')).not.toBeNull();
+  });
+
+  it('says what an answer did, and offers both again when it could not be sent', () => {
+    const { rerender } = render(card(askOf(), actionsOf({ answers: new Map([['s:1', { choice: 'allow_once', response: 'answeredThere' }]]) })));
+    expect(screen.getByRole('status').textContent).toBe('Already answered in its conversation. Nothing was sent.');
+    expect(screen.queryByTestId('running-ask-allow')).toBeNull();
+    rerender(card(askOf(), actionsOf({ answers: new Map([['s:1', { choice: 'allow_once', response: 'failed' }]]) })));
+    expect(allow()).not.toBeNull();
+  });
+});
