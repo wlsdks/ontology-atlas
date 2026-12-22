@@ -12,6 +12,8 @@ import { blankComments } from "../../../scripts/quality/source-language/inventor
 
 const ROOT = process.cwd();
 
+const NEXT_GIT_PAGE = "the Git page of the next slice reads it";
+
 /** Declared for a reader this scan cannot see. One that gains a reader or goes must leave the list. */
 const READ_ELSEWHERE: Record<string, string> = {
   "--default-transition-duration": "Tailwind's `transition-*` utilities read it",
@@ -19,6 +21,9 @@ const READ_ELSEWHERE: Record<string, string> = {
   "--y": "sonner's own variable, overridden for reduced motion",
   "--overlay-spring-damping": "motion-token-mirror compares the overlay spring in TypeScript with it",
   "--library-spine-collapse-height": "library-spine.spec.ts reads the width its container query repeats",
+  // Temporary: these rows leave as the Git page starts to read each token.
+  "--opacity-stepped-back": NEXT_GIT_PAGE,
+  "--opacity-stale": NEXT_GIT_PAGE,
 };
 
 /** Tailwind's utility stems per theme namespace; a token of one is read by `<stem>-<rest>`. */

@@ -519,6 +519,15 @@
      then arrive in the same frame (total delay cap 112ms). */
   --git-row-stagger: 14ms;
 
+  /*
+   * How far a whole area steps back. `stepped-back`: everything a question is not about, while it
+   * stands. `stale`: an answer that could not be read again; it stays legible because it is still
+   * the last known one. `stale` equals the 55 % of `CONTROL_DISABLED_CLASS` and is not its name:
+   * that one is a control's state and carries more than opacity. Read as `opacity-(--opacity-stale)`.
+   */
+  --opacity-stepped-back: 40%;
+  --opacity-stale: 55%;
+
   /* All tokens below are dark-only; do not use theme-aware branching. */
 
   /* success surface — ONE hue(50,185,125) alpha ladder. Symmetric to danger pattern.
