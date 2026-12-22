@@ -36,6 +36,12 @@ Seconds on the clock, then processor seconds. Old and new ran in turn on one Mac
 | Release facts | 9, 7 | 3, 2.5 |
 | Vault path audit | 3.3, 9.3 | 1, 1 |
 
+The push hook's whole script lane, on the 72 test files a large script change selects, started as the
+hook starts it and run in turn at a load of 24 to 43: 39, 54 and 37 s before; 24, 20 and 28 s after.
+A build ran beside the first two old runs, and a few old cases failed at once for want of a built
+helper, so read it as about 40 %. At four files at once instead of one per core there was no clear
+gain.
+
 One Rust test now reads 400 notes, not 20,000: 28.1 s inside the whole run, 0.19 s alone, so the two
 were measured differently.
 

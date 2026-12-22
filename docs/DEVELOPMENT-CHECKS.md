@@ -71,7 +71,7 @@ step, so the build is an input and not a part to repeat.
 | Crate | its files and those of every workspace crate it depends on; each repository path its Rust names (`../`, `include_str!`, `CARGO_MANIFEST_DIR`); every `Cargo.toml`, `Cargo.lock`, `clippy.toml`, `.cargo/`, `rust-toolchain.toml` and the nextest configuration; the compiler, Cargo, nextest and Git versions; the flags, the target and the variables it reads |
 
 A spec that asks whether a path exists, and a crate that can climb to a folder
-no literal names, are keyed on the whole content tree; one that runs Git there
+that no literal names and nobody declared, are keyed on the whole content tree; one that runs Git there
 also on the commit. Never kept: a spec in `TIMED_SPECS` or one that reads a
 clock, a pass that needed a retry, a pass whose key differs after the run, a
 crate of a failed clippy or a failed build (they name no crate), a spec that
