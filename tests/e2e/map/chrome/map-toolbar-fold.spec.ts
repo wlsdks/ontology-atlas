@@ -6,6 +6,7 @@ import { answerWorkarounds, serveFakeWorkarounds } from "../../fake-workarounds-
 import { SMALLEST_WINDOW } from "../../page-fit";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
+import { waitForAnimationsDone, waitForBoxStill, waitFrames } from "../../settle";
 
 /**
  * The map's toolbar keeps one row at every width the app allows: what you already visited gives way
@@ -61,6 +62,13 @@ async function expectOneRow(page: Page, where: string) {
   return read;
 }
 
+/** The fold is measured in the frames after a resize; its last piece then holds its place. */
+async function toolbarStill(page: Page) {
+  await waitFrames(page, 4);
+  await waitForBoxStill(page.getByTestId("topology-utility-action-lane"));
+  await waitForBoxStill(page.getByTestId("map-legend"));
+}
+
 const chatOf = (read: Awaited<ReturnType<typeof readToolbar>>) => read.pieces.find((piece) => piece.id === "topology-utility-action-lane")!;
 
 for (const locale of ["en", "ko"]) {
@@ -71,7 +79,7 @@ for (const locale of ["en", "ko"]) {
       const before = new Map<number, Awaited<ReturnType<typeof readToolbar>>>();
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 720 });
-        await page.waitForTimeout(400);
+        await toolbarStill(page);
         before.set(width, await expectOneRow(page, `no visit at ${width}`));
       }
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -79,13 +87,13 @@ for (const locale of ["en", "ko"]) {
       await expect(page.getByTestId("topology-trail-chip-trigger")).toBeAttached();
       for (const width of [1440, 1280]) {
         await page.setViewportSize({ width, height: 720 });
-        await page.waitForTimeout(400);
+        await toolbarStill(page);
         await expectOneRow(page, `panel open at ${width}`);
       }
       await page.keyboard.press("Escape");
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 720 });
-        await page.waitForTimeout(400);
+        await toolbarStill(page);
         const after = await expectOneRow(page, `one visit at ${width}`);
         const was = before.get(width)!;
         expect([chatOf(after).left, chatOf(after).top], `Chat did not move at ${width}`).toEqual([chatOf(was).left, chatOf(was).top]);
@@ -123,7 +131,7 @@ async function expectMenuInsidePanel(page: Page, trigger: string, where: string)
   await page.getByTestId(trigger).click();
   const menu = page.getByTestId("map-detail-panel").locator('[role="menu"]');
   await expect(menu).toBeVisible();
-  await page.waitForTimeout(300);
+  await waitForAnimationsDone(menu);
   const [inner, outer] = [(await menu.boundingBox())!, (await page.getByTestId("map-detail-panel").boundingBox())!];
   expect(inner.x, `the menu starts inside the panel, ${where}`).toBeGreaterThanOrEqual(outer.x);
   expect(inner.x + inner.width, `the menu ends inside the panel, ${where}`).toBeLessThanOrEqual(outer.x + outer.width);
@@ -140,7 +148,8 @@ for (const locale of ["en", "ko"]) {
       const expectClearOf = async (panelId: string, where: string) => {
         const panel = page.getByTestId(panelId);
         await expect(panel).toBeVisible();
-        await page.waitForTimeout(500);
+        await waitForBoxStill(panel);
+        await toolbarStill(page);
         const read = await expectOneRow(page, where);
         // Folder, search and View: three segments, each its own press.
         expect(read.segments.length, `every command stands, ${where}`).toBeGreaterThanOrEqual(3);

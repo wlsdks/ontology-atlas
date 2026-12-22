@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { TEXT_SIZE_ROOT_PERCENT, type TextSize } from "../../../../src/shared/lib/preferences/text-size";
 import { installDesktopRailRuntime, listDesktopFiles } from "../../desktop-rail-arrival-harness";
 import { setTextSize, SMALLEST_WINDOW } from "../../page-fit";
+import { waitForBoxStill, waitFrames } from "../../settle";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 
@@ -16,7 +17,8 @@ const TOAST = '[data-sonner-toast][data-front="true"]';
 /** Every control the notice lies over, read from the boxes: the control is what stands right under it. */
 async function coveredByNotice(page: Page): Promise<string[]> {
   // The notice takes its place on the frame after the surface arrives, then glides there.
-  await page.waitForTimeout(700);
+  await waitFrames(page, 4);
+  await waitForBoxStill(page.locator(TOAST));
   await expect(page.locator(TOAST), "the notice still stands, or this reads nothing").toBeVisible();
   return page.evaluate((toast) => {
     const notice = document.querySelector(toast)!.getBoundingClientRect();
