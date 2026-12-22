@@ -236,7 +236,7 @@ describe('the Git picture', () => {
           assert.equal(file.stamp, changes.rows[index].stamp);
         }
 
-        const history = await ask('git_repository_history', { from: null, skip: 0, query: null });
+        const history = await ask('git_repository_history', { from: null, query: null });
         const past = recorded('git_repository_history', ({ commits }) => commits.length > 0);
         assert.deepEqual([keys(history), keys(history.commits[0])], [keys(past), keys(past.commits[0])]);
         const opened = await ask('git_repository_commit', { commit: history.commits[0].hash });
