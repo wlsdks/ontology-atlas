@@ -233,7 +233,7 @@ const DEADLINE_RUN_MAX_OUTPUT: usize = 64 * 1024 * 1024;
 /// run `args`: one to connect, sign in, sign or move large files with, or one that a pull itself
 /// could name on the way. A folder received with its `.git` would choose what runs. The person's own
 /// config keeps working.
-fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), String> {
+pub(super) fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), String> {
     let named =
         hardened_git::repository_network_program(cwd, args, app_environment()).map_err(refused)?;
     match named {

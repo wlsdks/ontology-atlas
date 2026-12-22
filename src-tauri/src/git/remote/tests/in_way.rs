@@ -10,6 +10,9 @@ use serde_json::{Value, json};
 use crate::git::remote::git_pull;
 use crate::git::test_support::Scratch;
 
+#[cfg(unix)]
+mod as_git_merges;
+
 fn git_in(folder: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .args(args)
@@ -106,6 +109,22 @@ impl Pair {
         assert_eq!(answer["ok"], true, "{answer}");
         assert_eq!(answer["changedFiles"], changed, "{answer}");
         assert_eq!(answer["upstream"], "origin/main", "{answer}");
+    }
+
+    /// From here on Atlas runs a Git before 2.38, which has no `merge-tree --write-tree`.
+    #[cfg(unix)]
+    fn with_old_git(&self) -> crate::git::stand_in::Guard {
+        let folder = self.here().with_file_name("old-git");
+        fs::create_dir(&folder).unwrap();
+        let real_path = std::env::var("PATH").unwrap();
+        crate::test_program::write_stand_in(
+            &folder.join("git"),
+            &format!(
+                "for argument in \"$@\"; do [ \"$argument\" = merge-tree ] && exit 129; done\n\
+                 PATH='{real_path}' exec git \"$@\""
+            ),
+        );
+        crate::git::stand_in::install(&folder, std::time::Duration::from_secs(60))
     }
 
     /// The commit, the index, and every file with its bytes.
@@ -439,17 +458,7 @@ fn a_git_that_cannot_merge_into_a_tree_still_stops_the_pull() {
         write(other, ".env", "TOKEN=theirs\n");
         write(other, "new.md", "theirs\n");
     });
-    let folder = pair.here().with_file_name("old-git");
-    fs::create_dir(&folder).unwrap();
-    let real_path = std::env::var("PATH").unwrap();
-    crate::test_program::write_stand_in(
-        &folder.join("git"),
-        &format!(
-            "for argument in \"$@\"; do [ \"$argument\" = merge-tree ] && exit 129; done\n\
-             PATH='{real_path}' exec git \"$@\""
-        ),
-    );
-    let _old = crate::git::stand_in::install(&folder, std::time::Duration::from_secs(60));
+    let _old = pair.with_old_git();
     pair.stops_for(&[".env", "new.md"]);
 }
 

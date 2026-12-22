@@ -13,12 +13,13 @@ use super::repo::{
     require_repo_root,
 };
 use super::runner::{
-    GitRun, StoppableRun, replaces_a_filter, run_git, run_git_until_stopped,
+    GitRun, StoppableRun, refuse_named_program, replaces_a_filter, run_git, run_git_until_stopped,
     run_merge_half_of_pull, run_network_git, validate_vault_dir,
 };
 use crate::coded_error::coded;
 
 mod in_way;
+mod merge_terms;
 #[cfg(test)]
 mod tests;
 
@@ -62,8 +63,8 @@ enum Pull {
 }
 
 /// Receives, then merges what the branch follows, as two runs, so that what the merge would write is
-/// known before it starts. It stops there over a file that is in no commit, with the received
-/// commits kept.
+/// known before it starts. It stops there over a file that is in no commit, and when that cannot be
+/// known, with the received commits kept.
 ///
 /// It never rebases: a branch with commits on both sides merges instead of failing on git's "how to
 /// reconcile" default, and Atlas never rewrites history the user already has.
@@ -79,6 +80,8 @@ fn run_pull(repo_root: &Path) -> Result<Pull, String> {
     if !received.success {
         return Ok(Pull::Ran(received));
     }
+    // Before the look, whose own refusals would hide why this folder is not merged at all.
+    refuse_named_program(repo_root, &PULL)?;
     if is_filtered {
         // `hardened-git` knows this form, and looks at the documents it would write in their
         // stored form before it starts.
