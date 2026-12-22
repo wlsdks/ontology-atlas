@@ -170,7 +170,9 @@ fn a_hidden_file_that_is_no_secret_keeps_its_patch() {
     document_shown(None);
     scratch.git(&["commit", "-qam", "two"]);
     let hash = scratch.git(&["rev-parse", "HEAD"]);
-    all_shown(sent(git_commit_diff(scratch.vault(), hash.clone()).unwrap()));
+    all_shown(sent(
+        git_commit_diff(scratch.vault(), hash.clone()).unwrap(),
+    ));
     document_shown(Some(&hash));
 }
 
@@ -210,8 +212,9 @@ fn only_a_name_that_says_secret_is_withheld() {
 fn a_change_too_large_to_compare_withholds_every_new_text() {
     let file = |code: &str, name: String| DiffedFile {
         code: code.to_string(),
-        old_id: "0".to_string(),
-        new_id: "1".to_string(),
+        old_mode: "100644".to_string(),
+        old_id: "1".to_string(),
+        new_id: "2".to_string(),
         names: vec![name],
     };
     let withheld = |count: usize, gone: &str| {

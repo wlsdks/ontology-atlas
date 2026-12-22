@@ -16,14 +16,17 @@ const LIMIT_OPTION: &str = "-l1000";
 pub(super) const RENAMES: [&str; 2] = ["-M", LIMIT_OPTION];
 /// Renames over a file that was there before, too: Git reads such a file as deleted and written new.
 pub(super) const RENAMES_OVER: [&str; 3] = ["-M", "-B", LIMIT_OPTION];
-/// The deleted files alone, which costs Git no look at any text.
-pub(super) const DELETIONS: [&str; 2] = ["--no-renames", "--diff-filter=D"];
+/// The files whose old text went from under their name, which costs Git no look at any text.
+pub(super) const TEXTS_GONE: [&str; 2] = ["--no-renames", "--diff-filter=DMT"];
+/// The mode of a commit of another repository, which is no text of this one.
+const SUBMODULE: &str = "160000";
 
 /// One file of a diff: its name, or its old and new name when Git reads a rename.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in super::super::super) struct DiffedFile {
     /// Git's status letter, with a likeness for a rename and for a file it read as rewritten.
     pub(super) code: String,
+    pub(super) old_mode: String,
     pub(super) old_id: String,
     pub(super) new_id: String,
     pub(super) names: Vec<String>,
@@ -49,9 +52,11 @@ impl DiffedFile {
         }
     }
 
-    /// The name that no longer stands, of a file deleted or renamed.
+    /// The name that the old text is no longer under: the file went, was renamed, or holds another
+    /// text now, as when a new file took the name of a moved one.
     pub(super) fn name_left(&self) -> Option<&str> {
-        let is_gone = self.code.starts_with(['D', 'R']);
+        let is_gone =
+            self.code.starts_with(['D', 'R', 'M', 'T', 'U']) && self.old_mode != SUBMODULE;
         self.names.first().filter(|_| is_gone).map(String::as_str)
     }
 
@@ -85,8 +90,8 @@ pub(super) fn read_changes(
     }
 }
 
-/// The names of `files`, read with [`RENAMES_OVER`], that hold the text of one that went and was
-/// secret by name or is among `also`: a rename of it, the same bytes under any name, and, when Git
+/// The names of `files`, read with [`RENAMES_OVER`], that hold the old text of one that left its
+/// name ([`DiffedFile::name_left`]), a secret name or one of `also`: a rename of it, the same bytes under any name, and, when Git
 /// had too many files to compare, every new text.
 pub(super) fn moved_names(files: &[DiffedFile], also: &BTreeSet<String>) -> BTreeSet<String> {
     let is_secret = |name: &str| also.contains(name) || is_secret_name(name);
@@ -97,7 +102,10 @@ pub(super) fn moved_names(files: &[DiffedFile], also: &BTreeSet<String>) -> BTre
     if gone.is_empty() {
         return BTreeSet::new();
     }
-    let ids: BTreeSet<&str> = gone.iter().map(|file| file.old_id.as_str()).collect();
+    // Git gives a text it has not stored, as a changed file's on disk, an id of zeros.
+    let is_stored = |id: &&str| id.contains(|digit| digit != '0');
+    let old_ids = gone.iter().map(|file| file.old_id.as_str());
+    let ids: BTreeSet<&str> = old_ids.filter(is_stored).collect();
     let unpaired = |letter: char| {
         files
             .iter()
@@ -135,17 +143,16 @@ fn changes_in(stdout: &str) -> Vec<Change> {
             }
             continue;
         };
-        let mut fields = entry.split(' ').skip(2).map(str::to_string);
-        let (Some(old_id), Some(new_id), Some(code)) =
-            (fields.next(), fields.next(), fields.next())
-        else {
+        let fields: Vec<&str> = entry.split(' ').collect();
+        let &[old_mode, _, old_id, new_id, code] = fields.as_slice() else {
             continue;
         };
         let count = if code.starts_with(['R', 'C']) { 2 } else { 1 };
         let file = DiffedFile {
-            code,
-            old_id,
-            new_id,
+            code: code.to_string(),
+            old_mode: old_mode.to_string(),
+            old_id: old_id.to_string(),
+            new_id: new_id.to_string(),
             names: tokens.by_ref().take(count).map(str::to_string).collect(),
         };
         if changes.is_empty() {

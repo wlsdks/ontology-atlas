@@ -433,3 +433,42 @@ fn a_secret_moved_without_git() {
         assert_eq!(leaking(&asked), [""; 0], "{name}");
     }
 }
+
+/// The bytes are the committed ones: what went is the text and not the name.
+#[test]
+fn a_secret_moved_while_its_name_is_filled_again() {
+    const FILLED: &str = "TOKEN=\nPORT=\nHOST=\n";
+    let new = |scratch: &Scratch| write(scratch, ".env", FILLED);
+    let swapped = |scratch: &Scratch| {
+        move_file(scratch, "settings.md", "aside");
+        move_file(scratch, ".env", "settings.md");
+        move_file(scratch, "aside", ".env");
+    };
+    let mut cases: Vec<(&str, Option<&str>, &dyn Fn(&Scratch))> = vec![
+        ("sweep-filled", None, &new),
+        ("sweep-swapped", Some("An older note.\n"), &swapped),
+    ];
+    #[cfg(unix)]
+    let linked = |scratch: &Scratch| {
+        std::os::unix::fs::symlink("settings.md", scratch.work.join(".env")).unwrap();
+    };
+    #[cfg(unix)]
+    cases.push(("sweep-linked", None, &linked));
+    for (name, before, fill) in cases {
+        let scratch = Scratch::new(name);
+        write(&scratch, ".env", DOTENV);
+        if let Some(before) = before {
+            write(&scratch, "settings.md", before);
+        }
+        commit_all(&scratch, "secret");
+        if before.is_none() {
+            move_file(&scratch, ".env", "settings.md");
+        }
+        fill(&scratch);
+        nothing_leaves(&scratch, &["settings.md"], &[]);
+        stage_all(&scratch);
+        nothing_leaves(&scratch, &["settings.md"], &[]);
+        let commit = commit_all(&scratch, "filled");
+        nothing_leaves(&scratch, &["settings.md"], &[&commit]);
+    }
+}

@@ -22,7 +22,7 @@ mod raw_diff;
 mod tests;
 
 pub(in super::super) use raw_diff::DiffedFile;
-use raw_diff::{DELETIONS, RENAMES, RENAMES_OVER, moved_names, read_changes};
+use raw_diff::{RENAMES, RENAMES_OVER, TEXTS_GONE, moved_names, read_changes};
 
 /// Files named in one run, so a command line stays under Windows's 32,767 characters.
 const FILES_PER_RUN: usize = 128;
@@ -110,6 +110,16 @@ impl GuardedChange {
         })
     }
 
+    /// The secret names that no longer stand over their old text; only then can another file of the
+    /// change hold it.
+    fn secrets_gone(&self) -> BTreeSet<&str> {
+        self.files
+            .iter()
+            .filter_map(DiffedFile::name_left)
+            .filter(|name| is_secret_name(name))
+            .collect()
+    }
+
     /// The name `path` had before this change, as Git pairs them.
     pub(in super::super) fn renamed_from(&self, path: &str) -> Option<&str> {
         self.files.iter().find_map(|file| file.old_name_of(path))
@@ -124,12 +134,7 @@ impl GuardedChange {
         let shown = [&LOG_OF_FILES[..], &["--no-walk"], &RENAMES].concat();
         let read = read_changes(repo_root, &shown, &[&commit.hash], &[])?;
         let mut change = Self::of(read.into_iter().next().unwrap_or_default().files);
-        let took_one_away = change
-            .files
-            .iter()
-            .filter_map(DiffedFile::name_left)
-            .any(is_secret_name);
-        if commit.is_merge || took_one_away {
+        if commit.is_merge || !change.secrets_gone().is_empty() {
             let moved = moved_by_commits(repo_root, vault_spec, std::slice::from_ref(commit))?;
             change.withheld.extend(moved.into_iter().flatten());
         }
@@ -137,7 +142,7 @@ impl GuardedChange {
     }
 
     /// What no commit holds yet. A file is withheld too when Git's index renamed it from a secret
-    /// name, whatever was written since, and when a secret file is gone and it holds its bytes.
+    /// name, whatever was written since, and when it holds the bytes a secret file no longer does.
     pub(in super::super) fn uncommitted(
         repo_root: &Path,
         vault_dir: &Path,
@@ -154,12 +159,7 @@ impl GuardedChange {
             return Ok(Self::of(read(&diff, &[], &[])?));
         };
         let mut change = Self::of(read(&diff, &["HEAD"], &[])?);
-        let gone: BTreeSet<&str> = change
-            .files
-            .iter()
-            .filter_map(DiffedFile::name_left)
-            .filter(|name| is_secret_name(name))
-            .collect();
+        let gone = change.secrets_gone();
         if gone.is_empty() {
             return Ok(change);
         }
@@ -295,7 +295,7 @@ fn read_together<T: Sync, R: Send>(
 }
 
 /// By hash, the names each of the commits `ends` gave a secret file's text, in a range also through
-/// a rename of a rename. Only the commits that take such a file away are read for renames.
+/// a rename of a rename. Only the commits that take such a text from its name are read for renames.
 fn moves_among(
     repo_root: &Path,
     vault_spec: &str,
@@ -303,15 +303,15 @@ fn moves_among(
     is_range: bool,
 ) -> Result<HashMap<String, BTreeSet<String>>, String> {
     let walk: &[&str] = if is_range { &[] } else { &["--no-walk"] };
-    let list = [&LOG_OF_FILES[..], walk, &DELETIONS].concat();
-    let deletions = read_changes(repo_root, &list, ends, &[])?;
+    let list = [&LOG_OF_FILES[..], walk, &TEXTS_GONE].concat();
+    let texts_gone = read_changes(repo_root, &list, ends, &[])?;
     let pair = [&LOG_OF_FILES[..], &["--no-walk"], &RENAMES_OVER].concat();
     let mut read: HashMap<String, Vec<DiffedFile>> = HashMap::new();
     let mut followed = BTreeSet::new();
     loop {
         let mut gone = BTreeSet::new();
         let mut hashes = Vec::new();
-        for change in &deletions {
+        for change in &texts_gone {
             let mut secret = change
                 .files
                 .iter()
@@ -356,8 +356,8 @@ fn paths_with_folder<'a>(gone: &BTreeSet<&'a str>, vault_spec: &'a str) -> Vec<&
     gone.iter().copied().chain([vault_spec]).collect()
 }
 
-/// The folder's changed files that hold exactly the last committed bytes of a file of `gone` that
-/// is missing on disk, as a move Git was not told of leaves them.
+/// The folder's changed files that hold exactly the last committed bytes of a file of `gone`, as a
+/// move Git was not told of leaves them.
 fn moved_on_disk(
     repo_root: &Path,
     vault_dir: &Path,
@@ -366,21 +366,20 @@ fn moved_on_disk(
     gone: &BTreeSet<&str>,
 ) -> Result<BTreeSet<String>, String> {
     let failed = |error| coded("git-command-failed", error);
-    let missing: Vec<BlobAt> = gone
+    let gone: Vec<BlobAt> = gone
         .iter()
-        .filter(|path| fs::symlink_metadata(repo_root.join(path)).is_err())
         .filter_map(|path| {
             let (commit, path) = CommitId::new(head).zip(RepoPath::from_parts(path.split('/')))?;
             Some(BlobAt { commit, path })
         })
         .collect();
     let repository = hardened_repository(repo_root);
-    let sizes = repository.blob_sizes(&missing).map_err(failed)?;
+    let sizes = repository.blob_sizes(&gone).map_err(failed)?;
     let longest = sizes.iter().flatten().copied().max().unwrap_or_default();
     if longest == 0 {
         return Ok(BTreeSet::new());
     }
-    let compared: Vec<BlobAt> = missing
+    let compared: Vec<BlobAt> = gone
         .into_iter()
         .zip(sizes)
         .filter(|(_, size)| size.is_some_and(|size| (1..=MAX_SECRET_BYTES).contains(&size)))
