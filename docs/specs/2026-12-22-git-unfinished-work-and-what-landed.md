@@ -120,7 +120,7 @@ uncommitted file; else 7 when the last commit and edit are over 2 weeks old; els
 | 2 | Failed | session state | 5 |
 | 3 | Only copy: uncommitted files in this folder, or commits only on this computer | Git; processes | 3 |
 | 4 | Idle | session state | 5 |
-| 5 | No word: not in the base, and no open session seen, which only the branch page says | Git | 3 |
+| 5 | *Pushed*, or *only on the remote* without a local branch: not in the base, and no open session seen, which only the branch page says | Git | 3 |
 | 6 | Working; before Part 5, and for Codex: a session is open | processes; session state | 3, 5 |
 | 7 | No commit or edit for 2 weeks | Git | 3 |
 | 8 | Nothing to add to the base | trial merge | 3 |
@@ -349,3 +349,5 @@ None.
 - 2026-12-22: round 5 of the drawing: a refused commit's state, the put-back date, the words of `copy.md` sections 15 and 16; the list's heading carries no count. The lead settled the state words: *needs my answer*, *needs my approval*, *idle*. A branch on a remote and here says no place: a place stands only where work could be lost or is missing here.
 - 2026-12-22: split into slices. A concept's facts and neighbours leave the screen, and Rust answers a version's whole text, what a Restore takes away with its
   commits, and the files a commit changed outside the folder, so the page takes no patch apart.
+- 2026-12-22: the branch page is drawn. Its one button answers the first that holds: a session is there (*Show in Monitor*), commits only on this computer (copy the push
+  command: a clash can wait, the only copy cannot), a clash with another branch, a page on GitHub. A pushed branch says so on its row, as of the last check.
