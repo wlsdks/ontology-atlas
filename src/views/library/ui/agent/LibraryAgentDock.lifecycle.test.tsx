@@ -268,11 +268,14 @@ describe("a dock another screen opens on its own frame", () => {
   it("over the page, focuses the message box once its entrance shows it", async () => {
     narrowViewport();
     let shown = false;
-    Object.defineProperty(HTMLElement.prototype, "checkVisibility", { configurable: true, value: () => shown });
+    const checkVisibility = vi.fn(() => shown);
+    Object.defineProperty(HTMLElement.prototype, "checkVisibility", { configurable: true, value: checkVisibility });
     try {
       const view = render(frameDock(false));
       view.rerender(frameDock(true));
       await waitFor(() => expect(screen.getByTestId("session-enabled")).toHaveTextContent("true"));
+      // The settled frame reaches the page before its effect runs, which tries the box, then listens.
+      await waitFor(() => expect(checkVisibility).toHaveBeenCalled());
       expect(screen.getByRole("textbox")).not.toHaveFocus();
       shown = true;
       fireEvent.animationEnd(screen.getByTestId("dock-surface"));

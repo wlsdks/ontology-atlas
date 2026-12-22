@@ -1,7 +1,7 @@
 {
   "source": "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
   "registryVersion": "1.0.0",
-  "npmDependencyCutoff": "2026-12-21T15:14:06.226Z",
+  "npmDependencyCutoff": "2026-12-22T16:01:08.684Z",
   "agents": [
     {
       "id": "claude-acp",
@@ -15,7 +15,7 @@
       "cli": "claude",
       "launch": {
         "kind": "npx",
-        "package": "@agentclientprotocol/claude-agent-acp@0.119.0",
+        "package": "@agentclientprotocol/claude-agent-acp@0.119.2",
         "args": []
       }
     },
@@ -31,7 +31,7 @@
       "cli": "codex",
       "launch": {
         "kind": "npx",
-        "package": "@agentclientprotocol/codex-acp@2.16.1",
+        "package": "@agentclientprotocol/codex-acp@2.17.0",
         "args": []
       }
     },
@@ -99,7 +99,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@ibm/bob@2.1.0",
+        "package": "@ibm/bob@2.2.0",
         "args": [
           "acp"
         ]
@@ -294,7 +294,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "droid@1.38.0",
+        "package": "droid@1.38.1",
         "args": [
           "exec",
           "--output-format",
@@ -439,7 +439,7 @@
       "cli": "grok",
       "launch": {
         "kind": "npx",
-        "package": "@xai-official/grok@1.0.117",
+        "package": "@xai-official/grok@1.0.118",
         "args": [
           "agent",
           "stdio"
@@ -550,7 +550,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@moonshot-ai/kimi-code@2.10.1",
+        "package": "@moonshot-ai/kimi-code@2.10.2",
         "args": [
           "acp"
         ]
@@ -586,7 +586,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@minimax-ai/code-acp@0.8.9",
+        "package": "@minimax-ai/code-acp@0.9.1",
         "args": [
           "acp"
         ]
@@ -744,7 +744,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@qoder-ai/qodercli@1.2.1",
+        "package": "@qoder-ai/qodercli@1.2.2",
         "args": [
           "--acp"
         ]
