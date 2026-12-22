@@ -110,7 +110,7 @@ fn recorded() -> Vec<Value> {
     });
     let refuse = "echo 'src/app.ts: 1 problem' >&2; echo 'Tests failed.' >&2; exit 1";
     record.state("refused by a hook", |planted| {
-        planted.hook("pre-commit", refuse)
+        planted.hook("pre-commit", refuse);
     });
     record.state("refused, and another Git holds the index", |planted| {
         let hook = format!("{} {refuse}", take_the_lock(None));
