@@ -36,8 +36,9 @@ pub(super) fn unknowns(notes: Vec<(String, String)>) -> Result<RecordedUnknowns,
 pub(super) fn for_you(
     notes: Vec<(String, String)>,
     locale: &str,
+    answered: &[String],
 ) -> Result<ForYouRows, Infallible> {
-    Ok(for_you_rows_in(notes, locale))
+    Ok(for_you_rows_in(notes, locale, answered))
 }
 
 #[expect(

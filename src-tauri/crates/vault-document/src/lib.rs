@@ -75,8 +75,8 @@ pub use document_answers::{
 pub use document_cache::{CacheCounts, DocumentCache};
 pub use evidence_search::{EvidenceHit, EvidenceQuery, MatchedIn, search_evidence};
 pub use for_you::{
-    ConceptLabel, ForYouRows, KeptQuestion, KeptRow, QuestionRow, for_you_row_count, for_you_rows,
-    for_you_rows_in,
+    ANSWERED_DOCUMENTS_MAX, ConceptLabel, ForYouRows, KeptQuestion, KeptRow, QuestionRow,
+    for_you_row_count, for_you_rows, for_you_rows_in,
 };
 pub use kind_census::{KindCensus, KindCounts, kind_census};
 pub use lead_paragraph::{LeadParagraph, lead_paragraph};

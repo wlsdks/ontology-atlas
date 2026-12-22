@@ -98,7 +98,7 @@ fn an_answer_kept_beneath_a_question_leaves_every_list_and_count_as_it_was() {
         "---\nkind: domain\nreview_state: human_decides\n---\n## Uncertainty\n- Who pays?\n",
     );
     let vault = VaultRoot::open(root).expect("vault");
-    let rows = for_you_rows(&vault, "en");
+    let rows = for_you_rows(&vault, "en", &[]);
     let counts = recorded_unknown_counts(&vault);
     assert_eq!((rows.count(), counts.for_you, counts.unread), (2, 3, 0));
 
@@ -106,7 +106,7 @@ fn an_answer_kept_beneath_a_question_leaves_every_list_and_count_as_it_was() {
         let text = fs::read_to_string(root.join(file)).expect("read");
         write(root, file, &format!("{text}{ANSWER}"));
     }
-    assert_eq!(for_you_rows(&vault, "en"), rows);
+    assert_eq!(for_you_rows(&vault, "en", &[]), rows);
     assert_eq!(recorded_unknown_counts(&vault), counts);
     let answers = document_answers(&vault, "domains/shop").expect("a concept");
     assert_eq!(
