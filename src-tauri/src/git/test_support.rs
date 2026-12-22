@@ -27,7 +27,7 @@ impl Scratch {
         scratch.git(&["config", "core.autocrlf", "false"]);
         scratch.commit("one.md", "one");
         let out = Command::new("git")
-            .args(["init", "-q", "--bare"])
+            .args(["init", "-q", "--bare", "-b", "main"])
             .arg(&scratch.origin)
             .output()
             .unwrap();

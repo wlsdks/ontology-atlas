@@ -297,6 +297,9 @@ fn an_ordinary_documents_text_is_found_by_the_sweep() {
     let mut sent: Vec<&str> = READS.iter().map(|(name, _)| *name).collect();
     // The rows of the status carry names and states alone.
     sent.retain(|name| !["git_status", "git_incoming"].contains(name));
+    // Its folder cannot be planted elsewhere, see `bound_vault`.
+    #[cfg(not(unix))]
+    sent.retain(|name| *name != "git_change_briefing_patch");
     assert_eq!(
         leaking(&asked(&scratch, &["a.md"], &[&first, &second])),
         sent

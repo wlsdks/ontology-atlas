@@ -61,6 +61,9 @@ const YEAR: Duration = Duration::from_hours(365 * 24);
 /// The repository's index in a file of its own beside it, taken away when dropped.
 struct IndexCopy {
     path: PathBuf,
+    /// As Git spells it from the top of the repository: it cannot read Windows' long `\\?\C:\…`,
+    /// and would take the copy for an empty index.
+    for_git: PathBuf,
     /// When the index itself was written.
     time: SystemTime,
 }
@@ -69,12 +72,15 @@ impl IndexCopy {
     fn of(repo_root: &Path) -> Result<Self, String> {
         static MADE: AtomicU32 = AtomicU32::new(0);
         let index = run_git(repo_root, &["rev-parse", "--git-path", "index"])?;
-        let index = repo_root.join(index.stdout.trim());
+        let index = PathBuf::from(index.stdout.trim());
         let made = MADE.fetch_add(1, Ordering::Relaxed);
         let name = format!("index.atlas-{}-{made}", std::process::id());
+        let for_git = index.with_file_name(name);
+        let index = repo_root.join(index);
         let time = fs::metadata(&index).and_then(|index| index.modified());
         let copy = Self {
-            path: index.with_file_name(name),
+            path: repo_root.join(&for_git),
+            for_git,
             time: time.map_err(|error| not_copied(&error))?,
         };
         fs::copy(&index, &copy.path).map_err(|error| not_copied(&error))?;
@@ -90,7 +96,7 @@ impl IndexCopy {
     /// What `git` prints when it takes this for the index and reads `stdin`.
     fn answer(&self, repo_root: &Path, args: &[&str], stdin: &[u8]) -> Result<Vec<u8>, String> {
         let mut command = git_command(repo_root, args)?;
-        command.env("GIT_INDEX_FILE", &self.path);
+        command.env("GIT_INDEX_FILE", &self.for_git);
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
         let not_runnable = |error| coded("git-not-runnable", error);
         let mut git = command

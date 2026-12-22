@@ -54,13 +54,22 @@ impl Pair {
         let other = scratch.work.with_file_name("other");
         git_in(
             scratch.work.parent().unwrap(),
-            &["clone", "-q", "--branch", "main", &origin, "other"],
+            // Before the first file is written, or Windows ends its lines another way.
+            &[
+                "clone",
+                "-q",
+                "-c",
+                "core.autocrlf=false",
+                "--branch",
+                "main",
+                &origin,
+                "other",
+            ],
         );
         for (key, value) in [
             ("user.email", "test@example.invalid"),
             ("user.name", "atlas test"),
             ("commit.gpgsign", "false"),
-            ("core.autocrlf", "false"),
         ] {
             git_in(&other, &["config", key, value]);
         }

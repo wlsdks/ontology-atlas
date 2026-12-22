@@ -13,7 +13,7 @@ use hardened_git::{
     Filtered, GitInvocation, GitOutput, GitRunError, HardeningError, checked_output,
     filtered_files, replaces_a_filter, run_git,
 };
-use support::{TempDir, isolated_environment, new_repository, plain_git};
+use support::{TempDir, for_git, isolated_environment, new_repository, plain_git};
 
 const CLEAN: &str = "tr a-z b-za";
 const SMUDGE: &str = "tr b-za a-z";
@@ -220,14 +220,7 @@ fn a_filter_that_changes_nothing_when_a_file_is_written_refuses_no_write() {
         let new = base.join(&format!("tree-{}", settings.len()));
         succeeds(
             &repo,
-            &[
-                "worktree",
-                "add",
-                "-q",
-                "--detach",
-                new.to_str().expect("text"),
-                "HEAD",
-            ],
+            &["worktree", "add", "-q", "--detach", &for_git(&new), "HEAD"],
         );
     }
 }
@@ -248,7 +241,7 @@ fn with_global_config(base: &TempDir, text: &str) -> Environment {
     std::fs::write(&file, text).expect("global config");
     let mut environment = isolated_environment();
     environment.retain(|(name, _)| name != "GIT_CONFIG_GLOBAL");
-    environment.push(("GIT_CONFIG_GLOBAL".into(), file.into()));
+    environment.push(("GIT_CONFIG_GLOBAL".into(), for_git(&file).into()));
     environment
 }
 
@@ -1031,7 +1024,7 @@ fn a_worktree_is_removed_only_by_its_whole_path() {
     let repo = new_repository(&base, "repo");
     commit(&repo, &[("open.md", "open\n")]);
     let new = base.join("new");
-    let path = new.to_str().expect("text");
+    let path = &for_git(&new);
     plain_git(&repo, &["worktree", "add", "-q", "-b", "new", path]);
     for named in ["new", "../new"] {
         let answer = run(&repo, &["worktree", "remove", named]);
