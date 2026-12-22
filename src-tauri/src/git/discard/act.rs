@@ -96,7 +96,7 @@ fn last_commit(
     }
     let path = open.file.path.as_str();
     let aside = if open.is_on_disk {
-        Some(Aside::take(repo_root, path).map_err(not_done)?)
+        Some(Aside::take(repo_root, path, Act::Discard).map_err(not_done)?)
     } else {
         None
     };

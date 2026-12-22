@@ -35,10 +35,10 @@ enum LineKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-struct Piece {
-    text: String,
+pub(in crate::git) struct Piece {
+    pub(in crate::git) text: String,
     /// It is a changed word of a line that is otherwise kept.
-    marked: bool,
+    pub(in crate::git) marked: bool,
 }
 
 /// The lines of `patch`, ending with the changed line that is the `limit`th, and how many changed
@@ -178,21 +178,26 @@ impl Drawing {
             return (whole(before), whole(after));
         }
         self.to_mark -= length;
-        let change = word_change(before, after);
-        let is_kept = |segment: &Segment| segment.kind == SegmentKind::Kept;
-        if !change.segments.iter().any(is_kept) {
-            return (whole(before), whole(after));
-        }
-        let side = |other: SegmentKind| {
-            let of_side = change.segments.iter().filter(|it| it.kind != other);
-            let pieces = of_side.map(|segment| Piece {
-                text: segment.text.clone(),
-                marked: !is_kept(segment),
-            });
-            joined(pieces)
-        };
-        (side(SegmentKind::Added), side(SegmentKind::Removed))
+        words_apart(before, after).unwrap_or_else(|| (whole(before), whole(after)))
     }
+}
+
+/// Two lines as their words, those the other has not marked; `None` when they keep no word.
+pub(in crate::git) fn words_apart(before: &str, after: &str) -> Option<(Vec<Piece>, Vec<Piece>)> {
+    let change = word_change(before, after);
+    let is_kept = |segment: &Segment| segment.kind == SegmentKind::Kept;
+    if !change.segments.iter().any(is_kept) {
+        return None;
+    }
+    let side = |other: SegmentKind| {
+        let of_side = change.segments.iter().filter(|it| it.kind != other);
+        let pieces = of_side.map(|segment| Piece {
+            text: segment.text.clone(),
+            marked: !is_kept(segment),
+        });
+        joined(pieces)
+    };
+    Some((side(SegmentKind::Added), side(SegmentKind::Removed)))
 }
 
 /// The most characters that part two marks and are still drawn as one with them.
@@ -224,7 +229,7 @@ fn joined(pieces: impl Iterator<Item = Piece>) -> Vec<Piece> {
     held
 }
 
-fn whole(text: &str) -> Vec<Piece> {
+pub(in crate::git) fn whole(text: &str) -> Vec<Piece> {
     vec![Piece {
         text: text.to_string(),
         marked: false,

@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::aside::{Aside, Ready, is_free};
-use super::{GitPutBackAnswer, HeldFile, Left, Standing, one_at_a_time, store};
+use super::{Act, GitPutBackAnswer, HeldFile, Left, Standing, one_at_a_time, store};
 use crate::coded_error::coded;
 
 /// What one file needs, out of the store so that nothing waits for the disk.
@@ -98,7 +98,7 @@ fn write(repo_root: &Path, file: &Wanted) -> Result<bool, String> {
         return Ok(false);
     }
     let ready = Ready::beside(&place, &file.was).map_err(failed)?;
-    let replaced = Aside::take(repo_root, &file.path).map_err(failed)?;
+    let replaced = Aside::take(repo_root, &file.path, Act::Discard).map_err(failed)?;
     if !file.left.is_still(&Left::read(repo_root, replaced.path())) {
         replaced.give_back()?;
         return Ok(false);

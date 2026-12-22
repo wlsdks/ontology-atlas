@@ -78,7 +78,7 @@ pub(super) fn pieces(text: &str) -> Vec<&str> {
     found
 }
 
-pub(super) fn word_count(text: &str) -> usize {
+pub(in crate::git) fn word_count(text: &str) -> usize {
     pieces(text)
         .into_iter()
         .filter(|piece| is_word(piece))

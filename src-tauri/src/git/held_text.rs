@@ -37,15 +37,27 @@ pub(super) const MOST_HELD: usize = 8 * 1024 * 1024;
 /// The act that took a text, which the list names it under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "a stopped merge takes a side and aborts")
-)]
 pub(super) enum Act {
     Discard,
     /// A side chosen for a file in conflict that somebody had edited.
     Side,
     Abort,
+}
+
+impl Act {
+    /// The word a file aside is marked with, so that a later run of Atlas knows the act.
+    fn mark(self) -> &'static str {
+        match self {
+            Self::Discard => "discard",
+            Self::Side => "side",
+            Self::Abort => "abort",
+        }
+    }
+
+    fn of_mark(mark: &str) -> Option<Self> {
+        let acts = [Self::Discard, Self::Side, Self::Abort];
+        acts.into_iter().find(|act| act.mark() == mark)
+    }
 }
 
 struct HeldFile {

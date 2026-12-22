@@ -1,0 +1,547 @@
+[
+  {
+    "answer": {
+      "form": "none",
+      "path": ".env",
+      "stamp": "stamp of .env",
+      "why": "secret"
+    },
+    "args": {
+      "path": ".env"
+    },
+    "state": "every shape"
+  },
+  {
+    "answer": {
+      "form": "none",
+      "path": "cover.png",
+      "stamp": "stamp of cover.png",
+      "why": "binary"
+    },
+    "args": {
+      "path": "cover.png"
+    },
+    "state": "every shape"
+  },
+  {
+    "answer": {
+      "form": "sides",
+      "path": "map/orders.md",
+      "places": [
+        {
+          "line": 6,
+          "ours": [
+            {
+              "alike": true,
+              "pieces": [
+                {
+                  "marked": false,
+                  "text": "An order waits for the "
+                },
+                {
+                  "marked": true,
+                  "text": "card"
+                },
+                {
+                  "marked": false,
+                  "text": " payment."
+                }
+              ]
+            }
+          ],
+          "theirs": [
+            {
+              "alike": true,
+              "pieces": [
+                {
+                  "marked": false,
+                  "text": "An order waits for the "
+                },
+                {
+                  "marked": true,
+                  "text": "bank"
+                },
+                {
+                  "marked": false,
+                  "text": " payment."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shown": 2,
+      "stamp": "stamp of map/orders.md",
+      "total": 2
+    },
+    "args": {
+      "path": "map/orders.md"
+    },
+    "state": "every shape"
+  },
+  {
+    "answer": {
+      "form": "sides",
+      "path": "src/both.ts",
+      "places": [
+        {
+          "line": 2,
+          "ours": [
+            {
+              "alike": false,
+              "pieces": [
+                {
+                  "marked": false,
+                  "text": "ours"
+                }
+              ]
+            }
+          ],
+          "theirs": [
+            {
+              "alike": false,
+              "pieces": [
+                {
+                  "marked": false,
+                  "text": "theirs"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shown": 2,
+      "stamp": "stamp of src/both.ts",
+      "total": 2
+    },
+    "args": {
+      "path": "src/both.ts"
+    },
+    "state": "every shape"
+  },
+  {
+    "answer": {
+      "form": "oneSide",
+      "lines": [
+        "one",
+        "theirs",
+        "three"
+      ],
+      "path": "src/ours-gone.ts",
+      "shown": 3,
+      "stamp": "stamp of src/ours-gone.ts",
+      "total": 3
+    },
+    "args": {
+      "path": "src/ours-gone.ts"
+    },
+    "state": "every shape"
+  },
+  {
+    "answer": {
+      "form": "oneSide",
+      "lines": [
+        "one",
+        "ours",
+        "three"
+      ],
+      "path": "src/theirs-gone.ts",
+      "shown": 3,
+      "stamp": "stamp of src/theirs-gone.ts",
+      "total": 3
+    },
+    "args": {
+      "path": "src/theirs-gone.ts"
+    },
+    "state": "every shape"
+  },
+  {
+    "answer": {
+      "form": "none",
+      "path": ".env",
+      "stamp": "stamp of .env",
+      "why": "secret"
+    },
+    "args": {
+      "path": ".env"
+    },
+    "state": "some settled"
+  },
+  {
+    "answer": {
+      "form": "none",
+      "path": "cover.png",
+      "stamp": "stamp of cover.png",
+      "why": "binary"
+    },
+    "args": {
+      "path": "cover.png"
+    },
+    "state": "some settled"
+  },
+  {
+    "answer": {
+      "form": "sides",
+      "path": "map/orders.md",
+      "places": [
+        {
+          "line": 6,
+          "ours": [
+            {
+              "alike": true,
+              "pieces": [
+                {
+                  "marked": false,
+                  "text": "An order waits for the "
+                },
+                {
+                  "marked": true,
+                  "text": "card"
+                },
+                {
+                  "marked": false,
+                  "text": " payment."
+                }
+              ]
+            }
+          ],
+          "theirs": [
+            {
+              "alike": true,
+              "pieces": [
+                {
+                  "marked": false,
+                  "text": "An order waits for the "
+                },
+                {
+                  "marked": true,
+                  "text": "bank"
+                },
+                {
+                  "marked": false,
+                  "text": " payment."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shown": 2,
+      "stamp": "stamp of map/orders.md",
+      "total": 2
+    },
+    "args": {
+      "path": "map/orders.md"
+    },
+    "state": "some settled"
+  },
+  {
+    "answer": {
+      "form": "asItStands",
+      "lines": [
+        "one",
+        "ours",
+        "=======",
+        "theirs",
+        ">>>>>>> side"
+      ],
+      "path": "src/both.ts",
+      "shown": 5,
+      "stamp": "stamp of src/both.ts",
+      "total": 5
+    },
+    "args": {
+      "path": "src/both.ts"
+    },
+    "state": "some settled"
+  },
+  {
+    "answer": {
+      "form": "oneSide",
+      "lines": [
+        "one",
+        "theirs",
+        "three"
+      ],
+      "path": "src/ours-gone.ts",
+      "shown": 3,
+      "stamp": "stamp of src/ours-gone.ts",
+      "total": 3
+    },
+    "args": {
+      "path": "src/ours-gone.ts"
+    },
+    "state": "some settled"
+  },
+  {
+    "answer": {
+      "form": "oneSide",
+      "lines": [
+        "one",
+        "ours",
+        "three"
+      ],
+      "path": "src/theirs-gone.ts",
+      "shown": 3,
+      "stamp": "stamp of src/theirs-gone.ts",
+      "total": 3
+    },
+    "args": {
+      "path": "src/theirs-gone.ts"
+    },
+    "state": "some settled"
+  },
+  {
+    "answer": {
+      "form": "none",
+      "path": ".env",
+      "stamp": "stamp of .env",
+      "why": "secret"
+    },
+    "args": {
+      "path": ".env"
+    },
+    "state": "all settled"
+  },
+  {
+    "answer": {
+      "form": "none",
+      "path": "cover.png",
+      "stamp": "stamp of cover.png",
+      "why": "binary"
+    },
+    "args": {
+      "path": "cover.png"
+    },
+    "state": "all settled"
+  },
+  {
+    "answer": {
+      "form": "asItStands",
+      "lines": [
+        "---",
+        "kind: domain",
+        "title: Orders",
+        "---",
+        "",
+        "An order waits for the payment."
+      ],
+      "path": "map/orders.md",
+      "shown": 6,
+      "stamp": "stamp of map/orders.md",
+      "total": 6
+    },
+    "args": {
+      "path": "map/orders.md"
+    },
+    "state": "all settled"
+  },
+  {
+    "answer": {
+      "form": "asItStands",
+      "lines": [
+        "one",
+        "both",
+        "three"
+      ],
+      "path": "src/both.ts",
+      "shown": 3,
+      "stamp": "stamp of src/both.ts",
+      "total": 3
+    },
+    "args": {
+      "path": "src/both.ts"
+    },
+    "state": "all settled"
+  },
+  {
+    "answer": {
+      "form": "oneSide",
+      "lines": [
+        "one",
+        "theirs",
+        "three"
+      ],
+      "path": "src/ours-gone.ts",
+      "shown": 3,
+      "stamp": "stamp of src/ours-gone.ts",
+      "total": 3
+    },
+    "args": {
+      "path": "src/ours-gone.ts"
+    },
+    "state": "all settled"
+  },
+  {
+    "answer": {
+      "form": "oneSide",
+      "lines": [
+        "one",
+        "ours",
+        "three"
+      ],
+      "path": "src/theirs-gone.ts",
+      "shown": 3,
+      "stamp": "stamp of src/theirs-gone.ts",
+      "total": 3
+    },
+    "args": {
+      "path": "src/theirs-gone.ts"
+    },
+    "state": "all settled"
+  },
+  {
+    "answer": {
+      "form": "asItStands",
+      "lines": [
+        "edited since"
+      ],
+      "path": "a.txt",
+      "shown": 1,
+      "stamp": "stamp of a.txt",
+      "total": 1
+    },
+    "args": {
+      "path": "a.txt"
+    },
+    "state": "a Git before 2.38"
+  },
+  {
+    "answer": {
+      "form": "sides",
+      "path": "shared.txt",
+      "places": [
+        {
+          "line": 2,
+          "ours": [
+            {
+              "alike": false,
+              "pieces": [
+                {
+                  "marked": false,
+                  "text": "theirs"
+                }
+              ]
+            }
+          ],
+          "theirs": [
+            {
+              "alike": false,
+              "pieces": [
+                {
+                  "marked": false,
+                  "text": "ours"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shown": 2,
+      "stamp": "stamp of shared.txt",
+      "total": 2
+    },
+    "args": {
+      "path": "shared.txt"
+    },
+    "state": "rebase"
+  },
+  {
+    "answer": {
+      "form": "sides",
+      "path": "shared.txt",
+      "places": [
+        {
+          "line": 2,
+          "ours": [
+            {
+              "alike": false,
+              "pieces": [
+                {
+                  "marked": false,
+                  "text": "ours"
+                }
+              ]
+            }
+          ],
+          "theirs": [
+            {
+              "alike": false,
+              "pieces": [
+                {
+                  "marked": false,
+                  "text": "theirs"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shown": 2,
+      "stamp": "stamp of shared.txt",
+      "total": 2
+    },
+    "args": {
+      "path": "shared.txt"
+    },
+    "state": "cherry-pick"
+  },
+  {
+    "answer": {
+      "form": "oneSide",
+      "lines": [
+        "one",
+        "ours",
+        "three"
+      ],
+      "path": "shared.txt",
+      "shown": 3,
+      "stamp": "stamp of shared.txt",
+      "total": 3
+    },
+    "args": {
+      "path": "shared.txt"
+    },
+    "state": "revert"
+  },
+  {
+    "answer": {
+      "form": "sides",
+      "path": "shared.txt",
+      "places": [
+        {
+          "line": 2,
+          "ours": [
+            {
+              "alike": false,
+              "pieces": [
+                {
+                  "marked": false,
+                  "text": "ours"
+                }
+              ]
+            }
+          ],
+          "theirs": [
+            {
+              "alike": false,
+              "pieces": [
+                {
+                  "marked": false,
+                  "text": "theirs"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "shown": 2,
+      "stamp": "stamp of shared.txt",
+      "total": 2
+    },
+    "args": {
+      "path": "shared.txt"
+    },
+    "state": "patches"
+  }
+]

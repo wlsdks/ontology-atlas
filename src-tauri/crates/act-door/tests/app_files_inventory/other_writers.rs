@@ -78,7 +78,7 @@ pub const PASSES_ON: [&str; 70] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 35] = [
+pub const NO_APP_FILE: [(&str, &str); 37] = [
     (
         "confined_files::held_folder::delete_on_close",
         "nothing: it deletes",
@@ -146,6 +146,14 @@ pub const NO_APP_FILE: [(&str, &str); 35] = [
     (
         "ontology_atlas::git::identity::own_config::LockedConfig::write_whole",
         "the text those settings had, in that lock, on Undo",
+    ),
+    (
+        "ontology_atlas::git::merge_stop::way_back::IndexBefore::write",
+        "Git's own index as it was before the press, when Git refused to abort",
+    ),
+    (
+        "ontology_atlas::git::merge_stop::way_back::Lock::take",
+        "Git's lock of that index, for the length of that write",
     ),
     (
         "ontology_atlas::git::recheck::Vault::write",
