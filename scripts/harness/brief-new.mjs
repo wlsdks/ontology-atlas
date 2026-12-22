@@ -93,7 +93,7 @@ export function renderBrief({ slug, branch, worktree, shared, owns, read, budget
     `- Worktree: \`${worktree}\`, your own;${sharedNote}. The lead creates it: \`git worktree add ${worktree} -b ${branch}\`.`,
     `- Branch: \`${branch}\`. Before every commit run \`git -C ${worktree} branch --show-current\`; if it does not print \`${branch}\`, do not commit: stop and send \`ESCALATE\` to the lead.`,
     `- Port: ${portLine}`,
-    `- Owned files: ${owns.map((p) => `\`${p}\``).join(', ')}; everything else is read-only. If the slice adds modules loaded at runtime (glob, readdir, dynamic import), it also owns \`scripts/quality/dead-code/\`.`,
+    `- Owned files: ${owns.map((p) => `\`${p}\``).join(', ')}; everything else is read-only, except a call site, type or test that must follow your own change: edit it without asking and list it in the report. If the slice adds modules loaded at runtime (glob, readdir, dynamic import), it also owns \`scripts/quality/dead-code/\`.`,
     '- No `git stash`, no `git add -A`, and no worktree deletion; the lead cleans up.',
     '- Scratch: your session scratchpad only; never ~/scratch or the repository.',
     `- Merge: commit on branch \`${branch}\` in your own worktree; do not push and open no pull request. The lead merges it into the integration branch with \`--no-ff\` as soon as it returns; never squash, rebase or cherry-pick.`,
