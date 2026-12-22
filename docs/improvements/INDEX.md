@@ -116,6 +116,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Agents and MCP
 
+- [An agent uses what it built before it says it is done](agents-and-mcp/a-builder-uses-what-it-built.md): 4 of 4 builders tried the main action twice; without the rule 1 of 9 did (2026-12-22)
 - [A check asked twice does its work once](agents-and-mcp/a-repeated-check-reads-nothing-again.md): 50,000 notes: from 1,150 ms of processor time to about 350 for a repeated check (2026-12-14)
 - [The list of tools an agent reads became a third as long](agents-and-mcp/a-shorter-list-of-tools.md): from 263,560 to 85,784 bytes (2026-11-23)
 - [An agent adds more to the map for less money](agents-and-mcp/an-agent-maps-more-in-fewer-steps.md): from $0.117 to $0.081 for each ability added (2026-11-24)
@@ -168,6 +169,7 @@ What these files are and how to write one: [README.md](README.md).
 ## Ways of working
 
 - [A pull request merges on its own checks when nothing it touches has moved](ways-of-working/a-change-merges-on-its-own-checks.md): half of them merge within 0.4 minutes after CI; in the queue it was 17 (2026-12-11)
+- [Nobody watches a merge that reports its own end](ways-of-working/a-landing-is-not-watched.md): effect not measured yet; watching was about a fifth of what the lead agents cost (2026-12-22)
 - [A merge conflict arrives as one short page](ways-of-working/a-merge-conflict-arrives-as-one-page.md): 39 lines to read in the middle case, not 829 (2026-12-12)
 - [A merged lockfile is installed before its checks run](ways-of-working/a-merged-lockfile-installs-before-its-checks.md): two false failures in one day, each costing a rerun; none since the install step (2026-12-21)
 - [A designer, a planner and a content designer draw a screen before it is built](ways-of-working/design-trio-draws-before-the-build.md): not measured yet; one screen redesigned in four rounds with four relays the trio now sends itself (2026-12-20)
