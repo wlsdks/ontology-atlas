@@ -812,7 +812,7 @@
       "timed-out": "The model did not answer within the time limit. Choose a faster model, or try again.",
       "rate-limited": "The model runner takes no more requests right now. Try again shortly.",
       "rejected": "The model runner refused the request. Check its connection in Agent setup › Models.",
-      "provider-error": "The model runner answered with an error. Try again; if it repeats, what it said is shown below.",
+      "provider-error": "The model runner answered with an error. Try again; if it repeats, open Details to see what it said.",
       "model-unknown": "The model runner does not have this model. Download it to the runner, or choose another model in Agent setup › Models.",
       "key-unreadable": "Nothing was sent: the key could not be read. Unlock the keychain, or save the key again in Agent setup › Models.",
       "model-invalid": "Nothing was sent: the model name is empty or not valid. Fix it in Agent setup › Models.",
