@@ -185,7 +185,8 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "demo:sigma-hub-rail-open:v1", kind: "storage", scope: "global", note: "hub rail open preference" },
   { key: "demo:docs-vault:list-collapsed", kind: "storage", scope: "global", note: "document list collapsed preference" },
   { key: "demo:first-run-starter-dismissed:v1", kind: "storage", scope: "global", note: "first-run card, one time only (session)" },
-  { key: "demo:vault-start-steps-dismissed:v1", kind: "storage", scope: "global", note: "first-steps card, one time only (session); withdrawn once the last step is passed" },
+  { key: "demo:vault-start-steps-dismissed:v1", kind: "storage", scope: "global", note: "first-steps card dismissed (session), one key per folder path; withdrawn once the last step is passed" },
+  { key: "ontology-atlas:start-step:v1", kind: "storage", scope: "global", note: "The step reached on the first-steps card, one map keyed inside by absolute folder path" },
   { key: "vault-open-guide:auto:v1", kind: "storage", scope: "global", note: "open-folder guide, one time only" },
 
   // Things that *define* the scope (they are the answer to "which vault")

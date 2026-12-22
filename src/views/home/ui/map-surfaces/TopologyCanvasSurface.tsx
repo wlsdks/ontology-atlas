@@ -187,6 +187,8 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
             {startStepsVisible ? (
               <SilentSuspense>
                 <VaultStartSteps
+                  key={placeRoot}
+                  folderRoot={placeRoot}
                   agentConnected={agentConnect.status.kind === "connected"}
                   agentPending={acpRuntimesPending}
                   documentCount={plainDocumentCount(vault.manifest)}

@@ -6,7 +6,7 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 
 import { readFirstRunStarterDismissed, writeFirstRunStarterDismissed } from "@/features/first-run-starter";
 import { useSurfaceSwap } from "@/shared/lib/render-timing/use-presence";
-import { VAULT_START_STEPS_DISMISSED_KEY } from "@/widgets/topology-controls";
+import { startStepsDismissedKey } from "@/widgets/topology-controls";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { FLAT_SELECTION_KEEPS_INDEX_FROM_PX, resolveContextualIndexState } from "../../lib/index-panel/resolve-contextual-index-state";
 import { useFlatMapView } from "@/shared/lib/preferences/map-view-preferences";
@@ -24,7 +24,7 @@ interface Options {
   indexState: import("@/widgets/topology-index-panel/lib/index-panel-state").IndexPanelState | null;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "selectedEdge">;
   homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpen" | "vaultAgentOpen">;
-  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight">;
+  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "placeRoot">;
   topologyRouteControls: Pick<
     ReturnType<typeof useTopologyRouteControls>,
     | "setIndexPreference"
@@ -42,7 +42,7 @@ export function useTopologyIndexPresentation({
 }: Options) {
   const { nodePopoverDismissed, nodePopoverPositionerRef, lastCanvasPointerRef } = topologyCanvasFocus;
   const { setIndexPreference, setIndexManualExpandWhileEmpty, baseRenderedIndexState, indexManualExpandWhileEmpty } = topologyRouteControls;
-  const { ontologyInsight } = topologyVaultReadModel;
+  const { ontologyInsight, placeRoot } = topologyVaultReadModel;
   const { acpDockFrameOpen, vaultAgentOpen } = homeWorkbenchController;
   const { canCreateNode, selectedEdge } = topologyAuthoring;
 
@@ -105,14 +105,14 @@ export function useTopologyIndexPresentation({
     acpDockFrameOpen ||
     vaultAgentOpen ||
     Boolean(routeState.askIntent || routeState.askBusinessFlow);
-  const [startStepsDismissed, setStartStepsDismissed] = useState(() =>
-    readFirstRunStarterDismissed(VAULT_START_STEPS_DISMISSED_KEY),
-  );
-  /** Session scoped, so reopening the app shows the guidance again. */
-  const dismissStartSteps = useCallback(() => {
-    writeFirstRunStarterDismissed(VAULT_START_STEPS_DISMISSED_KEY);
-    setStartStepsDismissed(true);
-  }, []);
+  /** Per folder and session, so another folder and a reopened app show the guidance. */
+  const startStepsKey = startStepsDismissedKey(placeRoot);
+  const [dismissedNow, setDismissedNow] = useState<string | null>(null);
+  const startStepsDismissed = dismissedNow === startStepsKey || readFirstRunStarterDismissed(startStepsKey);
+  const dismissStartSteps = () => {
+    writeFirstRunStarterDismissed(startStepsKey);
+    setDismissedNow(startStepsKey);
+  };
 
   const startStepsVisible =
     canCreateNode && !startStepsDismissed && !agentDockRequestedOpen;
