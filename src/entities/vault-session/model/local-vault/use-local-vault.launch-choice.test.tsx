@@ -11,7 +11,7 @@ import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault
 
 const tauri = vi.hoisted(() => ({
   tauriVaultPathExists: vi.fn(async (_path: string) => true),
-  listTauriDirectoryNames: vi.fn<(rootPath: string) => Promise<string[]>>(async () => []),
+  listTauriEntryNames: vi.fn<(rootPath: string) => Promise<string[]>>(async () => []),
   createTauriVaultHandle: vi.fn((rootPath: string) => ({
     kind: 'directory' as const,
     name: rootPath.split('/').pop() ?? rootPath,
@@ -90,7 +90,7 @@ function successfulBuild(slug = 'project', docCount = 2): FakeFolderRead {
 
 beforeEach(() => {
   tauri.tauriVaultPathExists.mockResolvedValue(true);
-  tauri.listTauriDirectoryNames.mockResolvedValue([]);
+  tauri.listTauriEntryNames.mockResolvedValue([]);
   store.getLocalFsHandle.mockResolvedValue(undefined);
   store.listRecentLocalFsHandles.mockResolvedValue([]);
   heldOpens.read.mockResolvedValue(successfulBuild());

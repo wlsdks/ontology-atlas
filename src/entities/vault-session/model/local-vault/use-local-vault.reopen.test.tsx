@@ -17,7 +17,7 @@ import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 
 const tauri = vi.hoisted(() => ({
   tauriVaultPathExists: vi.fn(async () => true),
-  listTauriDirectoryNames: vi.fn<(rootPath: string) => Promise<string[]>>(
+  listTauriEntryNames: vi.fn<(rootPath: string) => Promise<string[]>>(
     async () => [],
   ),
   createTauriVaultHandle: vi.fn((rootPath: string) => ({
@@ -108,7 +108,7 @@ async function mountHook() {
 
 beforeEach(() => {
   tauri.tauriVaultPathExists.mockResolvedValue(true);
-  tauri.listTauriDirectoryNames.mockResolvedValue([]);
+  tauri.listTauriEntryNames.mockResolvedValue([]);
   store.getLocalFsHandle.mockResolvedValue(undefined);
 });
 
@@ -119,7 +119,7 @@ afterEach(() => {
 
 describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
   it('builds only the one atlas child with Markdown even when a recent project root is opened', async () => {
-    tauri.listTauriDirectoryNames.mockImplementation(async (rootPath: string) =>
+    tauri.listTauriEntryNames.mockImplementation(async (rootPath: string) =>
       rootPath.endsWith('/atlas') ? ['project.md'] : [],
     );
     heldOpens.read.mockResolvedValue(successfulBuild());
@@ -146,7 +146,7 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
 
   it('corrects an older project-root record to its atlas child on app start restore and builds only that', async () => {
     store.getLocalFsHandle.mockResolvedValue(projectRootRecord());
-    tauri.listTauriDirectoryNames.mockImplementation(async (rootPath: string) =>
+    tauri.listTauriEntryNames.mockImplementation(async (rootPath: string) =>
       rootPath.endsWith('/atlas') ? ['project.md'] : [],
     );
     heldOpens.read.mockResolvedValue(successfulBuild());

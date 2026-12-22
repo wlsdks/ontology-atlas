@@ -1,6 +1,7 @@
 /**
- * Redirects a picked project root to its `atlas/` map when that child directory holds Markdown.
- * Both are required: otherwise an unrelated `atlas/` module would open an empty vault.
+ * Redirects a picked project root to the map it already holds: `atlas/`, where the app makes one, or
+ * `docs/ontology/`, where a map kept beside a project's documentation lives. A folder of either name
+ * counts only by what is in it: otherwise an unrelated `atlas/` module would open an empty vault.
  * `redirected` exists so the screen says the map was opened.
  */
 import { PROJECT_VAULT_DIR } from '@/shared/lib/vault-folder/project-vault-dir';
@@ -10,9 +11,18 @@ export interface PickedVaultResolution {
   redirected: boolean;
 }
 
+/** Every entry name of a folder, its files included, or `null` when it cannot be read. */
 export type ReadChildNames = (rootPath: string) => Promise<readonly string[] | null>;
 
+/** A map has Markdown at its top level; a source folder named `atlas` normally does not. */
+const holdsMarkdown = (names: readonly string[]) => names.some((name) => name.toLowerCase().endsWith('.md'));
+const KIND_FOLDERS = new Set(['projects', 'domains', 'capabilities', 'elements']);
 
+/** Where a project keeps its map, nearest first. Pages about an ontology also stand in `docs/ontology`, so there a folder of concepts decides. */
+const PLACES: ReadonlyArray<{ path: readonly string[]; isMap: (names: readonly string[]) => boolean }> = [
+  { path: [PROJECT_VAULT_DIR], isMap: holdsMarkdown },
+  { path: ['docs', 'ontology'], isMap: (names) => holdsMarkdown(names) && names.some((name) => KIND_FOLDERS.has(name)) },
+];
 
 export async function resolvePickedVaultFolder(
   pickedRootPath: string,
@@ -22,23 +32,19 @@ export async function resolvePickedVaultFolder(
   const root = pickedRootPath.replace(/[/\\]+$/, '');
   if (!root) return stay;
   const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/';
-  const candidate = `${root}${separator}${PROJECT_VAULT_DIR}`;
-
-  let names: readonly string[] | null = null;
-  try {
-    names = await readChildNames(candidate);
-  } catch {
-    // Unreadable or absent: not a redirect, and not an error either. The person picked a folder that
-    // can be opened on its own terms, and that is what happens.
-    return stay;
+  for (const { path, isMap } of PLACES) {
+    const candidate = [root, ...path].join(separator);
+    let names: readonly string[] | null;
+    try {
+      names = await readChildNames(candidate);
+    } catch {
+      // Unreadable or absent: not a redirect, and not an error either. The person picked a folder
+      // that can be opened on its own terms, and that is what happens.
+      continue;
+    }
+    if (names !== null && isMap(names)) return { rootPath: candidate, redirected: true };
   }
-  if (names === null) return stay;
-  // Markdown is what makes it a map. `.md` at the top level is the cheapest true signal — a vault
-  // always has some, and a source folder named `atlas` normally does not.
-  const holdsMarkdown = names.some((name) => name.toLowerCase().endsWith('.md'));
-  if (!holdsMarkdown) return stay;
-
-  return { rootPath: candidate, redirected: true };
+  return stay;
 }
 
 /** A build manifest in the root: Git alone is not enough, since a vault is often a repository too. */
