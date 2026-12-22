@@ -502,7 +502,16 @@ mod tests {
             .undo("writer", None, &writer(&["\u{acb0}\u{c815}"]))
             .unwrap();
         assert!(held.restored.is_empty());
-        assert_eq!(held.refused.len(), 1);
+        let reasons: Vec<agent_undo::HeldBack> = held
+            .refused
+            .iter()
+            .flat_map(|group| group.files.iter().map(|file| file.reason))
+            .collect();
+        assert_eq!(
+            reasons,
+            [agent_undo::HeldBack::Unsaved],
+            "no one edited the file itself"
+        );
         assert!(vault.join(in_parts).exists() && vault.join("other.md").exists());
 
         let done = store.undo("writer", None, &writer(&[])).unwrap();

@@ -125,7 +125,7 @@ impl UndoStore {
         for file in &group.files {
             let unsaved = || {
                 (file.before.is_none() && writer.holds_unsaved_words(&file.path))
-                    .then_some(HeldBack::Edited)
+                    .then_some(HeldBack::Unsaved)
             };
             if let Some(reason) =
                 held_back(&self.root, state.scan.as_deref(), record, index, file)?.or_else(unsaved)

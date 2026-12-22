@@ -24,7 +24,7 @@ export type UndoFileChange = 'created' | 'modified' | 'deleted';
  * conversation changed it too, or only the letter case of its name changed and this disk opens the
  * file under both spellings.
  */
-export type UndoHeldBack = 'edited' | 'laterWrite' | 'letterCase';
+export type UndoHeldBack = 'edited' | 'unsaved' | 'laterWrite' | 'letterCase';
 
 export interface UndoChangedFile {
   path: string;

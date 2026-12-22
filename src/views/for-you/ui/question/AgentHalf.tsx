@@ -103,7 +103,7 @@ function Passage({ passage, row, code }: { passage: AnswerPassage; row: ForYouQu
   );
 }
 
-const HELD_BACK = { edited: 'refused', laterWrite: 'refusedLaterWrite', letterCase: 'refusedLetterCase' } as const;
+const HELD_BACK = { edited: 'refused', unsaved: 'refusedUnsaved', laterWrite: 'refusedLaterWrite', letterCase: 'refusedLetterCase' } as const;
 
 /** Beside Undo: what it waits for, what stopped it, or the files it puts back besides the question's own document. */
 function UndoSays({ id, row, turn, folder }: { id: string; row: ForYouQuestionRow; turn: AnswerTurn; folder: FolderAgents }) {
