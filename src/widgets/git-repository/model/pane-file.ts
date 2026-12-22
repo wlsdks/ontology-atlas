@@ -1,0 +1,54 @@
+import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
+import type { GitCommitPath } from "@/shared/lib/git/repository/history";
+
+/** One file of the pane: an uncommitted one, with its row, or one a commit changed. */
+export interface PaneFile {
+  path: string;
+  oldPath: string | null;
+  change: GitChangedRow["change"];
+  /** The state the list shows; `null` for a past commit, which does not change. */
+  stamp: string | null;
+  added: number | null;
+  removed: number | null;
+  /** Starts folded: the pane says how many lines changed and shows them on a press. */
+  folded: boolean;
+  /** Atlas reads its lines. Never for a secret name, nor where the row already says all there is. */
+  hasLines: boolean;
+  isSecret: boolean;
+  row: GitChangedRow | null;
+}
+
+/** The changed lines of a commit's file that start folded, as Rust folds an uncommitted one. */
+const FOLDS_OVER = 1_000;
+
+export function fileOfRow(row: GitChangedRow): PaneFile {
+  const isSecret = row.leftOut === "secret";
+  const isListedOnly = row.noTick !== null && row.noTick !== "conflict";
+  return {
+    path: row.path,
+    oldPath: row.oldPath,
+    change: row.change,
+    stamp: row.stamp,
+    added: row.added,
+    removed: row.removed,
+    folded: row.folded,
+    hasLines: row.kind === "text" && !isSecret && !isListedOnly && row.leftOut !== "tooLarge",
+    isSecret,
+    row,
+  };
+}
+
+export function fileOfCommit(file: GitCommitPath): PaneFile {
+  return {
+    path: file.path,
+    oldPath: file.oldPath,
+    change: file.change,
+    stamp: null,
+    added: file.added,
+    removed: file.removed,
+    folded: (file.added ?? 0) + (file.removed ?? 0) > FOLDS_OVER,
+    hasLines: !file.secret,
+    isSecret: file.secret,
+    row: null,
+  };
+}

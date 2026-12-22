@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { installGitBridge } from "./git-bridge";
 import {
-  answerRepository, changesWith, comeToFront, manyRows, nowAnswers, recordedChanges, repositoryCalls, rowLike, type RepositoryAnswers,
+  answerRepository, changesWith, comeToFront, linesLike, manyRows, nowAnswers, recordedChanges, repositoryCalls, rowLike, type RepositoryAnswers,
 } from "./repository-answers";
 
 /** The left column of Repository: what changed, what goes into the next commit, and the past below. */
@@ -130,6 +130,7 @@ test("past commits come a page at a time, name only other people, and answer a s
 
   // The field and the first row stay where they are while somebody types.
   await column.evaluate((el) => el.scrollTo(0, 0));
+  await expect(row.filter({ hasText: "change 450" })).toBeInViewport();
   const search = page.getByTestId("git-commit-search");
   const field = (await search.boundingBox())!;
   const firstRow = (await row.first().boundingBox())!;
@@ -161,4 +162,141 @@ test("the past commits come up on a press and the files come back on the next", 
   await expect(fileRow(page, "src/part-0000/file-00000.ts")).toBeInViewport();
   await expect(press).toBeFocused();
   await expect(press).toHaveAccessibleName("Commit history");
+});
+
+/** The pane's file `path`, and how far its heading stands from the pane's top. */
+const paneFile = (page: Page, path: string) => page.locator(`[data-pane-file="${path}"]`);
+async function fromTop(page: Page, path: string): Promise<number> {
+  const heading = (await paneFile(page, path).locator("[data-file-heading]").boundingBox())!;
+  const pane = (await page.getByTestId("git-lines").boundingBox())!;
+  return heading.y - pane.y;
+}
+const rowInView = (page: Page) => page.locator('[data-testid="git-file-row"] [aria-current="true"]');
+const askedFor = async (page: Page) =>
+  (await repositoryCalls(page, "git_file_lines")).map((call) => (call.files as { path: string }[]).map((file) => file.path));
+
+test("lines are asked for only near the screen, and the list follows the reading", async ({ page }) => {
+  const rows = manyRows(5_000);
+  await openRepository(page, { changes: [changesWith(rows)] });
+  await expect(paneFile(page, rows[0]!.path).locator("[data-line]").first()).toBeVisible();
+  const first = await askedFor(page);
+  expect(first.flat().length).toBeLessThanOrEqual(20);
+  expect(first.every((paths) => paths.length <= 20)).toBe(true);
+
+  // A press brings the file to the top, however far it is, and asks for what is there and not for all between.
+  await page.getByTestId("git-column").evaluate((el) => el.scrollTo(0, 70_000));
+  await expect(fileRow(page, rows[0]!.path)).toHaveCount(0);
+  const far = (await page.getByTestId("git-file-row").nth(20).getAttribute("data-path"))!;
+  await fileRow(page, far).getByRole("button").click();
+  await expect(paneFile(page, far).locator("[data-line]").first()).toBeVisible();
+  expect(await fromTop(page, far)).toBeLessThan(56);
+  await expect(rowInView(page)).toHaveAccessibleName(new RegExp(far.split("/").at(-1)!));
+  const asked = await askedFor(page);
+  expect(asked.every((paths) => paths.length <= 20)).toBe(true);
+  expect(asked.flat().length).toBeLessThan(80);
+
+  // Reading on moves the mark, and brings its row back into sight.
+  await page.getByTestId("git-column").evaluate((el) => el.scrollTo(0, 0));
+  await page.getByTestId("git-lines").hover();
+  await page.mouse.wheel(0, 3_000);
+  await expect(rowInView(page)).not.toHaveAccessibleName(new RegExp(far.split("/").at(-1)!));
+  await expect(rowInView(page)).toBeInViewport();
+});
+
+test("a file with a secret name is never asked for, and says why there is no text", async ({ page }) => {
+  await openRepository(page, { changes: [recordedChanges("every kind")] });
+  await fileRow(page, ".env").getByRole("button").click();
+  await expect(paneFile(page, ".env")).toContainText("May hold secrets");
+  await expect(paneFile(page, ".env").locator("[data-line]")).toHaveCount(0);
+  expect((await askedFor(page)).flat()).not.toContain(".env");
+});
+
+test("a long file waits folded, and says how much is not shown once it is opened", async ({ page }) => {
+  const long = rowLike("src/long.ts", "src/long.ts", { added: 12_480, removed: 9_311 });
+  const cut = linesLike("src/cut.txt", "src/long.ts", { changed: 21_791, shown: 3_000 });
+  await openRepository(page, { changes: [changesWith([long, rowLike("src/app.ts", "src/after.ts")])], lines: [linesLike("src/long.ts", "src/long.ts"), cut] });
+  await expect(commit(page)).toHaveText("Commit 2 files");
+  await paneFile(page, "src/long.ts").getByRole("button", { name: "Show the first 3,000 of 21,791 changed lines" }).click();
+  await expect(paneFile(page, "src/long.ts").locator("[data-line]").first()).toBeVisible();
+  // The press leaves the reader where they were, at the file's first line.
+  expect(await fromTop(page, "src/long.ts")).toBeLessThan(56);
+  await expect(paneFile(page, "src/long.ts")).toContainText("Only the first 3,000 of 21,791 changed lines are shown.");
+  await paneFile(page, "src/long.ts").getByRole("button", { name: "Open the file in your editor" }).click();
+  await expect.poll(() => repositoryCalls(page, "git_open_in_editor")).toHaveLength(1);
+});
+
+test("lines somebody has read stay until they ask for the new ones", async ({ page }) => {
+  const rows = [rowLike("src/app.ts", "src/a.ts"), rowLike("src/app.ts", "src/b.ts")];
+  await openRepository(page, { changes: [changesWith(rows)] });
+  await expect(paneFile(page, "src/a.ts").locator("[data-line]").first()).toBeVisible();
+  await nowAnswers(page, changesWith([{ ...rows[0]!, stamp: "later" }, rows[1]!]));
+  await comeToFront(page);
+  await expect(paneFile(page, "src/a.ts")).toContainText("This file changed after it was shown.");
+  await expect(fileRow(page, "src/a.ts")).toContainText("Read again first");
+  await expect(paneFile(page, "src/b.ts")).not.toContainText("changed after it was shown");
+
+  await paneFile(page, "src/a.ts").getByRole("button", { name: "Read again" }).click();
+  await expect(paneFile(page, "src/a.ts")).not.toContainText("changed after it was shown");
+  await expect(paneFile(page, "src/a.ts").locator("[data-line]").first()).toBeVisible();
+});
+
+test("from the list to the lines and back by keyboard, and to a past commit", async ({ page }) => {
+  const rows = manyRows(60);
+  await openRepository(page, { changes: [changesWith(rows)], commits: commits(30), ownName: "Me" });
+  await fileRow(page, rows[0]!.path).getByRole("button").focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => fromTop(page, rows[2]!.path)).toBeLessThan(56);
+  await page.keyboard.press("Enter");
+  await expect(paneFile(page, rows[2]!.path).locator("[data-file-heading]")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(fileRow(page, rows[2]!.path).getByRole("button")).toBeFocused();
+
+  await page.getByTestId("git-commits-up").click();
+  await page.getByTestId("git-commit-row").nth(3).getByRole("button").click();
+  await expect(page.getByTestId("git-commit-heading")).toContainText("fix(shop): change 27");
+  await expect(rowInView(page)).toHaveCount(0);
+  await page.getByTestId("git-commit-heading").getByRole("button", { name: /shop\.txt/ }).click();
+  await expect(paneFile(page, "src/shop.txt").locator("[data-file-heading]")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("git-commit-row").nth(3).getByRole("button")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(paneFile(page, rows[2]!.path)).toBeVisible();
+});
+
+test("reading upward after a jump, the lines under the eye move only by what was scrolled", async ({ page }) => {
+  const rows = manyRows(20);
+  const plain = linesLike("src/app.ts", "any");
+  const content = plain.content as Extract<typeof plain.content, { form: "lines" }>;
+  // Far more lines than the list's counts let the pane guess, so every file above corrects its height.
+  const long = { form: "lines" as const, lines: Array.from({ length: 15 }, () => content.lines).flat() };
+  await openRepository(page, { changes: [changesWith(rows)], lines: rows.map((row) => linesLike("src/app.ts", row.path, { content: long })) });
+  await fileRow(page, rows[12]!.path).getByRole("button").click();
+  await expect(paneFile(page, rows[12]!.path).locator("[data-line]").first()).toBeVisible();
+  await page.getByTestId("git-lines").hover();
+  await page.evaluate(() => {
+    const read = { line: null as Element | null, top: 0, moves: [] as number[] };
+    const pane = document.querySelector('[data-testid="git-lines"]')!.getBoundingClientRect();
+    const paint = new MessageChannel();
+    // After each paint: where the line held since the last one stands now.
+    paint.port1.onmessage = () => {
+      if (read.line?.isConnected) read.moves.push(Math.round(read.line.getBoundingClientRect().top - read.top));
+      read.line = document.elementFromPoint(pane.left + pane.width / 2, pane.top + pane.height / 2)?.closest("[data-line]") ?? null;
+      read.top = read.line?.getBoundingClientRect().top ?? 0;
+    };
+    const frame = () => {
+      paint.port2.postMessage(null);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    (window as unknown as { __moves: number[] }).__moves = read.moves;
+  });
+  for (let at = 0; at < 60; at += 1) {
+    await page.mouse.wheel(0, -100);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+  }
+  const moves = await page.evaluate(() => (window as unknown as { __moves: number[] }).__moves);
+  expect(moves.filter((by) => by > 0).length).toBeGreaterThan(20);
+  // Two wheel steps may fall into one frame; a wrong correction is hundreds.
+  expect(Math.max(...moves.map(Math.abs))).toBeLessThanOrEqual(300);
 });

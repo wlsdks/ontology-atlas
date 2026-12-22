@@ -35,3 +35,30 @@ export async function gitRepositoryHistory(
 export async function gitCommitAuthorName(vaultPath: string): Promise<string | null> {
   return (await nativeInvoke()?.<{ name: string | null } | null>("git_identity", { vaultPath }))?.name ?? null;
 }
+
+/** Rust `GitCommitPath`. */
+export interface GitCommitPath {
+  path: string;
+  oldPath: string | null;
+  change: "added" | "modified" | "deleted" | "renamed";
+  /** `null` where Git compares no lines, and for a secret name. */
+  added: number | null;
+  removed: number | null;
+  secret: boolean;
+}
+
+/** Rust `GitRepositoryCommit`. */
+export interface GitRepositoryCommit extends GitPastCommit {
+  authorEmail: string;
+  body: string;
+  bodyCut: boolean;
+  coAuthors: string[];
+  /** A shallow clone holds the commit but not what it changed. */
+  parentNotFetched: boolean;
+  paths: GitCommitPath[];
+}
+
+/** One commit with every file it changed; `null` where this repository does not hold it. */
+export async function gitRepositoryCommit(vaultPath: string, commit: string): Promise<GitRepositoryCommit | null> {
+  return (await nativeInvoke()?.<GitRepositoryCommit | null>("git_repository_commit", { vaultPath, commit })) ?? null;
+}

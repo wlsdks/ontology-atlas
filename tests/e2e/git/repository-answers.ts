@@ -3,8 +3,8 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import type { GitChangedRow, GitRepositoryChanges } from "@/shared/lib/git/repository/changes";
-import type { GitPastCommit } from "@/shared/lib/git/repository/history";
+import type { GitChangedRow, GitFileLines, GitRepositoryChanges } from "@/shared/lib/git/repository/changes";
+import type { GitPastCommit, GitRepositoryCommit } from "@/shared/lib/git/repository/history";
 
 /**
  * Git's answers for the Repository tab, laid over the bridge of `git-bridge.ts`. Every shape is one
@@ -50,26 +50,48 @@ export function manyRows(count: number): GitChangedRow[] {
   });
 }
 
+const linesByPath = new Map(
+  recorded("git_file_lines").flatMap((each) => ((each.answer as GitFileLines[] | null) ?? []).map((lines) => [lines.path, lines] as const)),
+);
+
+/** The recorded lines of one file, under another path. */
+export function linesLike(recordedPath: string, at: string, more: Partial<GitFileLines> = {}): GitFileLines {
+  const lines = linesByPath.get(recordedPath);
+  if (!lines) throw new Error(`no recorded lines for "${recordedPath}"`);
+  return { ...structuredClone(lines), path: at, stamp: `stamp of ${at}`, ...more };
+}
+
+/** A recorded commit under another hash, with the files given. */
+export function commitLike(hash: string, more: Partial<GitRepositoryCommit> = {}): GitRepositoryCommit {
+  const found = recorded("git_repository_commit").map((each) => each.answer as GitRepositoryCommit | null).find((each) => each?.body);
+  if (!found) throw new Error("no recorded commit with a body");
+  return { ...structuredClone(found), hash, ...more };
+}
+
 export interface RepositoryAnswers {
   /** One answer a read, the last one repeated; an error's words make the read fail. */
   changes: (GitRepositoryChanges | string)[];
   /** The whole history, newest first; the bridge pages and searches it as Rust does. */
   commits?: GitPastCommit[];
   ownName?: string | null;
+  /** Lines by path; every other file answers the recorded lines of `src/app.ts`. */
+  lines?: GitFileLines[];
+  /** Opened commits; every other one answers a recorded commit. */
+  opened?: GitRepositoryCommit[];
 }
 
 /** Call after `installGitBridge`. */
 export async function answerRepository(page: Page, answers: RepositoryAnswers): Promise<void> {
   const history = answers.commits ?? (recorded("git_repository_history")[1]!.answer as { commits: GitPastCommit[] }).commits;
   await page.addInitScript(
-    ({ changes, commits, ownName }) => {
+    ({ changes, commits, ownName, lines, opened, plainLines, plainCommit }) => {
       const held = window as unknown as {
         __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
-        __repository: { changes: unknown[]; calls: { command: string; args: unknown }[] };
+        __repository: { changes: unknown[]; lines: typeof lines; calls: { command: string; args: unknown }[] };
       };
       const internals = held.__TAURI_INTERNALS__;
       const fallback = internals.invoke.bind(internals);
-      const repository = { changes, calls: [] as { command: string; args: unknown }[] };
+      const repository = { changes, lines, calls: [] as { command: string; args: unknown }[] };
       held.__repository = repository;
       const nowChanges = () => repository.changes[0] as { rows: unknown[]; total: number } | string;
       internals.invoke = async (command, args = {}) => {
@@ -94,6 +116,23 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
             const skip = Number(args.skip);
             return { from: commits[0]?.hash ?? "", commits: found.slice(skip, skip + 200), more: found.length > skip + 200 };
           }
+          case "git_file_lines": {
+            const asked = (args.files as { path: string }[]).map((file) => file.path);
+            const opens = args.open as string[];
+            const listed = (nowChanges() as { rows?: { path: string; stamp: string }[] }).rows ?? [];
+            return asked.map((path) => {
+              const own = repository.lines.filter((each) => each.path === path);
+              const answer = own.find((each) => (each.content.form === "lines") === opens.includes(path)) ?? own[0] ?? { ...plainLines, path };
+              return { ...answer, stamp: args.commit === null ? (listed.find((row) => row.path === path)?.stamp ?? null) : null };
+            });
+          }
+          case "git_repository_commit": {
+            const own = opened.find((each) => each.hash === args.commit);
+            const past = commits.find((each) => each.hash === args.commit);
+            return own ?? (past ? { ...plainCommit, ...past } : null);
+          }
+          case "git_open_in_editor":
+            return null;
           case "git_identity":
             return { name: ownName, email: "me@x.example", source: "person", sourceName: null, draw: false, setTwice: false, mayBeUnsigned: false, settingsElsewhere: null };
           default:
@@ -101,7 +140,8 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
         }
       };
     },
-    { changes: answers.changes, commits: history, ownName: answers.ownName ?? history[0]?.author ?? null },
+    { changes: answers.changes, commits: history, ownName: answers.ownName ?? history[0]?.author ?? null,
+      lines: answers.lines ?? [], opened: answers.opened ?? [], plainLines: linesLike("src/app.ts", "src/app.ts"), plainCommit: commitLike("") },
   );
 }
 

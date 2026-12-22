@@ -315,7 +315,22 @@
     "partlyStagedShort": "partly staged",
     "stagedShort": "staged",
     "secretShort": "may hold secrets",
-    "tooLargeShort": "over {size}"
+    "tooLargeShort": "over {size}",
+    "secretTicked": "Once pushed, everyone who can read this repository can read it.",
+    "filter": "A Git filter changes this file on commit. Commit it in a terminal.",
+    "submoduleInside": "Commit the changes inside it from the submodule.",
+    "capped": "Only the first {shown, number} of {total, number} changed lines are shown.",
+    "openEditor": "Open the file in your editor",
+    "changedSinceBody": "This file changed after it was shown. Read it again to commit.",
+    "showLines": "Show {count, plural, one {# changed line} other {# changed lines}}",
+    "showFirst": "Show the first {shown, number} of {total, number} changed lines",
+    "removedKept": "Removed from Git, still on this computer. Commit it in a terminal.",
+    "gitRefuses": "Git cannot commit this file on its own. Commit it in a terminal.",
+    "ownRepositoryBody": "This is a repository of its own. Open that folder to commit in it.",
+    "unreadable": "Could not read this file's lines",
+    "onlyRenamed": "Only the name changed. It was {path}.",
+    "secret": "May hold secrets, so Atlas does not read it",
+    "noLines": "No lines to show for this file"
   },
   "history": {
     "title": "Commit history",
@@ -324,10 +339,14 @@
     "found": "{count, plural, one {# commit} other {# commits}}",
     "foundMore": "{count, number} commits or more",
     "noCommits": "No commits in this repository yet. {count, plural, one {# change} other {# changes}} to commit.",
-    "backToFiles": "Back to uncommitted changes"
+    "backToFiles": "Back to uncommitted changes",
+    "parentNotFetched": "This copy of the repository does not have what came before this commit, so its changes cannot be shown."
   },
   "stale": {
     "commits": "Could not read this folder's commits again",
     "at": "What you see was read at {time}."
+  },
+  "commit": {
+    "byWith": "{author} · co-authored by {names}"
   }
 }

@@ -315,7 +315,22 @@
     "partlyStagedShort": "일부 스테이징",
     "stagedShort": "스테이징",
     "secretShort": "비밀 값 의심",
-    "tooLargeShort": "{size} 넘음"
+    "tooLargeShort": "{size} 넘음",
+    "secretTicked": "푸시하면 이 저장소를 볼 수 있는 사람 모두가 읽을 수 있어요.",
+    "filter": "커밋할 때 Git 필터가 바꾸는 파일이에요. 터미널에서 커밋하세요.",
+    "submoduleInside": "안의 변경은 서브모듈에서 커밋하세요.",
+    "capped": "바뀐 줄 {total, number}개 중 앞 {shown, number}개만 보여요.",
+    "openEditor": "편집기에서 파일 열기",
+    "changedSinceBody": "화면에 보인 뒤에 파일이 바뀌었어요. 다시 읽어야 커밋할 수 있어요.",
+    "showLines": "바뀐 줄 {count, number}개 보기",
+    "showFirst": "바뀐 줄 {total, number}개 중 앞 {shown, number}개 보기",
+    "removedKept": "Git에서 뺐지만 이 컴퓨터에는 남아 있어요. 터미널에서 커밋하세요.",
+    "gitRefuses": "Git이 이 파일만 따로 커밋하지 못해요. 터미널에서 커밋하세요.",
+    "ownRepositoryBody": "별도 저장소라서 여기서는 커밋할 수 없어요. 그 폴더를 열어서 커밋하세요.",
+    "unreadable": "이 파일의 줄을 읽지 못했어요",
+    "onlyRenamed": "이름만 바뀌었어요. 이전 이름: {path}",
+    "secret": "비밀 값이 있을 수 있어서 Atlas가 읽지 않아요",
+    "noLines": "보여 줄 줄이 없는 파일이에요"
   },
   "history": {
     "title": "커밋 기록",
@@ -324,10 +339,14 @@
     "found": "{count, number}개",
     "foundMore": "{count, number}개 이상",
     "noCommits": "이 저장소의 커밋이 아직 없어요. 커밋할 변경이 {count, number}개 있어요.",
-    "backToFiles": "커밋 안 한 변경으로 돌아가기"
+    "backToFiles": "커밋 안 한 변경으로 돌아가기",
+    "parentNotFetched": "이 저장소 사본에 이 커밋 앞의 내용이 없어서 바뀐 곳을 보여 줄 수 없어요."
   },
   "stale": {
     "commits": "이 폴더의 커밋을 다시 읽지 못했어요",
     "at": "지금 보이는 건 {time}에 읽은 내용이에요."
+  },
+  "commit": {
+    "byWith": "{author} · 공동 작성 {names}"
   }
 }

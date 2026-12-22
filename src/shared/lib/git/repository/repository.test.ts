@@ -3,8 +3,8 @@ import path from "node:path";
 
 import { afterEach, expect, it, vi } from "vitest";
 
-import { gitRepositoryChanges } from "./changes";
-import { gitCommitAuthorName, gitRepositoryHistory } from "./history";
+import { gitFileLines, gitRepositoryChanges } from "./changes";
+import { gitCommitAuthorName, gitRepositoryCommit, gitRepositoryHistory } from "./history";
 
 const app = vi.hoisted(() => ({ invoke: null as ((name: string, args: Record<string, unknown>) => Promise<unknown>) | null }));
 vi.mock("@/shared/lib/desktop-shell/native-invoke", () => ({ nativeInvoke: () => app.invoke }));
@@ -40,6 +40,27 @@ it("asks for a later page of commits from where the first one stood", async () =
   answerFromRecord("git_repository_history");
   const asked = later.args as { from: string; skip: number; query: string | null };
   await expect(gitRepositoryHistory("/repo", asked)).resolves.toEqual(later.answer);
+});
+
+it("asks for a file's lines by the name it has now: Git knows the one before", async () => {
+  const all = recorded("git_file_lines") as { args: { commit: string | null; files: { path: string }[]; open: string[] }; answer: unknown }[];
+  const ofCommit = all.find((each) => each.args.commit !== null)!;
+  const asked: unknown[] = [];
+  app.invoke = async (name, args) => {
+    asked.push([name, args]);
+    return ofCommit.answer;
+  };
+  const { commit, files, open } = ofCommit.args;
+  await expect(gitFileLines("/repo", { commit, paths: files.map((file) => file.path), open })).resolves.toEqual(ofCommit.answer);
+  expect(asked).toEqual([["git_file_lines", { vaultPath: "/repo", commit, files: files.map(({ path: at }) => ({ path: at })), open }]]);
+});
+
+it("opens a commit by its hash, and says null where this repository does not hold it", async () => {
+  answerFromRecord("git_repository_commit");
+  const held = recorded("git_repository_commit").find((each) => each.answer !== null)!;
+  await expect(gitRepositoryCommit("/repo", held.args.commit as string)).resolves.toEqual(held.answer);
+  app.invoke = async () => null;
+  await expect(gitRepositoryCommit("/repo", "0000000")).resolves.toBeNull();
 });
 
 it("reads the name of the next commit, and none in a browser", async () => {

@@ -57,3 +57,46 @@ export interface GitRepositoryChanges {
 export async function gitRepositoryChanges(vaultPath: string): Promise<GitRepositoryChanges | null> {
   return (await nativeInvoke()?.<GitRepositoryChanges | null>("git_repository_changes", { vaultPath })) ?? null;
 }
+
+/** Rust `GitLine`: `gap` stands between two places of a file. */
+export interface GitLine {
+  kind: "same" | "removed" | "added" | "gap";
+  old: number | null;
+  new: number | null;
+  pieces: { text: string; marked: boolean }[];
+}
+
+/** Rust `NoLines`: why a file has no lines to draw. */
+export type GitNoLines =
+  | "secret" | "binary" | "image" | "lfs" | "submodule" | "link" | "permissions" | "folded" | "tooLarge" | "unreadable" | "noTick";
+
+/** Rust `GitFileLines`. */
+export interface GitFileLines {
+  path: string;
+  /** The state these lines are of; `null` for a past commit. */
+  stamp: string | null;
+  /** Changed lines in all, and those in `content`. */
+  changed: number | null;
+  shown: number;
+  content: { form: "lines"; lines: GitLine[] } | { form: "none"; why: GitNoLines };
+}
+
+/** The most files one `gitFileLines` call answers; the rest of a longer list is left out. */
+export const FILES_A_CALL = 20;
+
+/**
+ * The changed lines of `paths`, uncommitted or in `commit` against its first parent, in drawn order.
+ * A folded file answers lines only when it is one of `open`, 3,000 at most.
+ */
+export async function gitFileLines(
+  vaultPath: string,
+  asked: { commit: string | null; paths: readonly string[]; open: readonly string[] },
+): Promise<GitFileLines[] | null> {
+  const files = asked.paths.map((path) => ({ path }));
+  return (await nativeInvoke()?.<GitFileLines[] | null>("git_file_lines", { vaultPath, commit: asked.commit, files, open: asked.open })) ?? null;
+}
+
+/** Opens a changed file in the system's text editor; outside macOS, shows it in its folder. */
+export async function gitOpenInEditor(vaultPath: string, path: string): Promise<void> {
+  await nativeInvoke()?.("git_open_in_editor", { vaultPath, path });
+}

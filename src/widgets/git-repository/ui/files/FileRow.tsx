@@ -31,12 +31,13 @@ export interface FileRowProps {
   tabIndex: number;
   onTick: (path: string, on: boolean) => void;
   onOpen: (index: number) => void;
+  onRead: (index: number) => void;
   onFocus: (index: number) => void;
 }
 
 /** One changed file: its tick, name, what happened to it and its lines, 28 high whatever it says. */
 export const FileRow = memo(function FileRow({
-  row, index, count, top, height, folder, isNameUnique, ticked, late, stale, isInView, room, tabIndex, onTick, onOpen, onFocus,
+  row, index, count, top, height, folder, isNameUnique, ticked, late, stale, isInView, room, tabIndex, onTick, onOpen, onRead, onFocus,
 }: FileRowProps) {
   const t = useTranslations("atlasGit");
   const words = useRowWords()(row, { ticked, late, stale });
@@ -81,9 +82,10 @@ export const FileRow = memo(function FileRow({
         onFocus={() => onFocus(index)}
         onClick={() => onOpen(index)}
         onKeyDown={(event) => {
-          if (event.key !== " ") return;
+          if (event.key === "Enter") onRead(index);
+          else if (event.key === " " && !row.noTick) onTick(row.path, !ticked);
+          else if (event.key !== " ") return;
           event.preventDefault();
-          if (!row.noTick) onTick(row.path, !ticked);
         }}
         className="h-7 min-w-0 flex-1 gap-4 py-0 pr-3 pl-0"
       >

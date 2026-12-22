@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useState, type RefObject } from "react";
+import { useCallback, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 
 import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 
 import { folderBesideName, groupByFolder } from "../../lib/folder-groups";
@@ -14,8 +15,18 @@ import { FileRow } from "./FileRow";
 const NAME_OF = /[^/]*$/;
 const nameOf = (path: string) => NAME_OF.exec(path)?.[0] ?? path;
 
+/** The keys `useRovingRows` moves on: each brings the file it reaches to the top of the lines. */
+const MOVES = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"]);
+
+export interface ListHandle {
+  /** Brings the row into sight when it is out of it. */
+  show: (key: string) => void;
+  focus: (key: string) => void;
+}
+
 /** Every changed file under its folder; only those near the screen are drawn. */
-export function FileList({ rows, ticks, stalePaths, inView, room, floor, scrollRef, onTick, onOpen }: {
+export function FileList({ ref, rows, ticks, stalePaths, inView, room, floor, scrollRef, onTick, onOpen, onRead }: {
+  ref?: Ref<ListHandle>;
   rows: readonly GitChangedRow[];
   ticks: Ticks;
   stalePaths: ReadonlySet<string>;
@@ -26,6 +37,8 @@ export function FileList({ rows, ticks, stalePaths, inView, room, floor, scrollR
   scrollRef: RefObject<HTMLElement | null>;
   onTick: (path: string, on: boolean) => void;
   onOpen: (path: string) => void;
+  /** Enter: the reading goes on from the file's own heading. */
+  onRead: (path: string) => void;
 }) {
   const t = useTranslations("atlasGit");
   const { items, itemOfRow, headingOfRow } = useMemo(() => {
@@ -48,23 +61,48 @@ export function FileList({ rows, ticks, stalePaths, inView, room, floor, scrollR
   const { listRef, height, drawn, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null), floor);
   const showRow = useCallback((index: number) => showItem(itemOfRow[index] ?? 0), [showItem, itemOfRow]);
   const { onKeyDown, onRowFocus, tabIndexOf } = useRovingRows({ count: rows.length, listRef, scrollToRow: showRow, rendered });
+  const movedByKey = useRef(false);
+  const onKey = (event: KeyboardEvent<HTMLElement>) => {
+    movedByKey.current = MOVES.has(event.key);
+    onKeyDown(event);
+  };
   const onFocus = useCallback(
     (index: number) => {
       setFocused(index);
       onRowFocus(index);
+      if (!movedByKey.current) return;
+      movedByKey.current = false;
+      onOpen(rows[index]!.path);
     },
-    [onRowFocus],
+    [onRowFocus, onOpen, rows],
   );
   const open = useCallback((index: number) => onOpen(rows[index]!.path), [onOpen, rows]);
+  const read = useCallback((index: number) => onRead(rows[index]!.path), [onRead, rows]);
+  const intent = useFocusIntent();
+  useImperativeHandle(ref, () => {
+    const placeOf = (path: string) => rows.findIndex((row) => row.path === path);
+    return {
+      show: (path) => {
+        const index = placeOf(path);
+        if (index !== -1) showRow(index);
+      },
+      focus: (path) => {
+        const index = placeOf(path);
+        if (index === -1) return;
+        showRow(index);
+        intent.focus(() => listRef.current?.querySelector<HTMLElement>(`[data-row-index="${index}"]`), { preventScroll: true });
+      },
+    };
+  }, [rows, showRow, listRef, intent]);
 
   return (
     <ul
       ref={listRef}
       aria-label={t("files.title")}
       data-testid="git-files"
-      onKeyDown={onKeyDown}
+      onKeyDown={onKey}
       onBlur={() => setFocused(null)}
-      className="relative"
+      className="relative transition-none"
       style={{ height }}
     >
       {drawn.map(({ item, key, top }) => {
@@ -91,6 +129,7 @@ export function FileList({ rows, ticks, stalePaths, inView, room, floor, scrollR
             tabIndex={tabIndexOf(item.index)}
             onTick={onTick}
             onOpen={open}
+            onRead={read}
             onFocus={onFocus}
           />
         );

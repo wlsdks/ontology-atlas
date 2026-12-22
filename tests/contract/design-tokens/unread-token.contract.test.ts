@@ -23,7 +23,6 @@ const READ_ELSEWHERE: Record<string, string> = {
   "--library-spine-collapse-height": "library-spine.spec.ts reads the width its container query repeats",
   // Temporary: these rows leave as the Git page starts to read each token.
   "--opacity-stepped-back": NEXT_GIT_PAGE,
-  "--opacity-stale": NEXT_GIT_PAGE,
 };
 
 /** Tailwind's utility stems per theme namespace; a token of one is read by `<stem>-<rest>`. */

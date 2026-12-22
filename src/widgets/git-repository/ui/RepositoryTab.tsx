@@ -1,26 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
-import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
+import { gitOpenInEditor, type GitChangedRow } from "@/shared/lib/git/repository/changes";
 import { gitCommitAuthorName } from "@/shared/lib/git/repository/history";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
+import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
+import { useToast } from "@/shared/ui";
 
-import { begin, isTicked, keepListed, NO_TICKS, setTick, toggleAll, type Ticks } from "../model/ticks";
+import { begin, isLate, isTicked, keepListed, NO_TICKS, setTick, toggleAll, type Ticks } from "../model/ticks";
+import { isStale } from "../model/file-lines";
+import { fileOfRow, type PaneFile } from "../model/pane-file";
+import { useFileLines } from "../model/use-file-lines";
 import { usePastCommits } from "../model/use-past-commits";
 import { useRepositoryChanges } from "../model/use-repository-changes";
 import { CommitPlace } from "./CommitPlace";
-import { FileList } from "./files/FileList";
+import { FileList, type ListHandle } from "./files/FileList";
 import { FilesHeading } from "./files/FilesHeading";
 import { ListNotice } from "./files/ListNotice";
+import { useRowWords } from "./files/use-row-words";
 import { CommitList } from "./history/CommitList";
 import { PastCommitsHeading } from "./history/PastCommitsHeading";
+import { CommitPane } from "./pane/CommitPane";
+import { LinesPane, type PaneHandle } from "./pane/LinesPane";
 
 /** The past commits' heading at the foot of the files. */
 const FLOOR = 44;
-const NO_PATHS: ReadonlySet<string> = new Set();
 const DAY_MS = 86_400_000;
 
 /** The whole repository: every changed file with its lines, the next commit, and all past ones. */
@@ -97,8 +105,52 @@ export function RepositoryTab({ vaultPath }: { vaultPath: string }) {
     setSearch(text);
   };
 
-  const [inView, setInView] = useState<string | null>(null);
   const isClean = shown !== null && shown.total === 0;
+  /** The commit beside the list; with nothing uncommitted the newest, until the person opens another. */
+  const commitShown = opened ?? (isClean ? past.newest : null);
+
+  const lines = useFileLines(vaultPath, null, read.shownAtMs);
+  const files = useMemo(() => listed.map(fileOfRow), [listed]);
+  const stalePaths = useMemo(() => new Set(files.filter((file) => isStale(file, lines.state)).map((file) => file.path)), [files, lines.state]);
+  const [inView, setInView] = useArrivalMemory<string | null>(`${vaultPath}:git-in-view`, null);
+  const filesRef = useRef<ListHandle | null>(null);
+  const commitListRef = useRef<Pick<ListHandle, "focus"> | null>(null);
+  const linesRef = useRef<PaneHandle | null>(null);
+  /** The list follows the reading: a row out of sight is brought in, by a jump. */
+  const readOn = useCallback(
+    (path: string) => {
+      setInView(path);
+      filesRef.current?.show(path);
+    },
+    [setInView],
+  );
+  const openFile = useCallback(
+    (path: string) => {
+      setOpened(null);
+      setInView(path);
+      // Not there while a commit is open: it is then drawn with this file at its top.
+      linesRef.current?.jump(path);
+    },
+    [setOpened, setInView],
+  );
+  const intent = useFocusIntent();
+  const readFile = useCallback(
+    (path: string) => {
+      openFile(path);
+      intent.step(() => {
+        linesRef.current?.focusHeading(path);
+        return linesRef.current !== null;
+      });
+    },
+    [openFile, intent],
+  );
+  const wordsOfRow = useRowWords();
+  const toast = useToast();
+  const revealFailure = useRevealFailure();
+  const openInEditor = (path: string) => void gitOpenInEditor(vaultPath, path).catch((error: unknown) => toast.show(revealFailure(error), "error"));
+  const tickOf = (file: PaneFile) => (file.row === null || file.row.noTick ? null : { ticked: isTicked(ticks, file.row), onTick });
+  // A stale file says so in a whole sentence under its heading, so the row's short one stays out.
+  const wordsOf = ({ row }: PaneFile) => wordsOfRow(row!, { ticked: isTicked(ticks, row!), late: isLate(ticks, row!), stale: false });
   const isReading = useDelayedVisible(shown === null && notice === null);
   const time = (atMs: number) =>
     format.dateTime(new Date(atMs), {
@@ -123,7 +175,7 @@ export function RepositoryTab({ vaultPath }: { vaultPath: string }) {
       data-testid="git-repository"
       data-folder={vaultPath}
       // The page's box, so the column starts under the bar's folder name at every width.
-      className="flex min-h-0 flex-1 [--git-edge:max(2.5rem,calc((100cqw-var(--page-max))/2+2.5rem))]"
+      className="flex min-h-0 flex-1 @max-[1036px]/git:[--git-code-gutter:var(--git-code-gutter-narrow)] [--git-edge:max(2.5rem,calc((100cqw-var(--page-max))/2+2.5rem))]"
     >
       <div className="flex w-[calc(var(--git-edge)+var(--git-list-w))] shrink-0 flex-col pl-(--git-edge) @max-[1036px]/git:w-[calc(var(--git-edge)+var(--git-list-w-narrow))] @min-[1636px]/git:w-[calc(var(--git-edge)+var(--git-list-w-wide))]">
         {shown && !isClean ? (
@@ -169,15 +221,17 @@ export function RepositoryTab({ vaultPath }: { vaultPath: string }) {
             <>
               <div onPointerEnter={() => overList(true)} onPointerLeave={() => overList(false)}>
                 <FileList
+                  ref={filesRef}
                   rows={listed}
                   ticks={ticks}
-                  stalePaths={NO_PATHS}
-                  inView={inView}
+                  stalePaths={stalePaths}
+                  inView={commitShown === null ? inView : null}
                   room={room}
                   floor={FLOOR}
                   scrollRef={scrollRef}
                   onTick={onTick}
-                  onOpen={setInView}
+                  onOpen={openFile}
+                  onRead={readFile}
                 />
               </div>
               <div className="sticky bottom-0 z-1 mt-5 flex h-11 items-center gap-2 border-t border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]">
@@ -196,21 +250,46 @@ export function RepositoryTab({ vaultPath }: { vaultPath: string }) {
           <div ref={commitsRef} className="pb-4">
             {past.shown && past.shown.commits.length > 0 ? (
               <CommitList
+                ref={commitListRef}
                 past={past.shown}
                 ownName={ownName}
-                opened={opened}
+                opened={commitShown}
                 scrollRef={scrollRef}
                 onOpen={setOpened}
                 onNearEnd={past.readMore}
+                onEscape={() => {
+                  if (rows.length > 0) setOpened(null);
+                }}
               />
             ) : null}
           </div>
         </div>
       </div>
-      <div
-        data-testid="git-lines"
-        className="min-w-0 flex-1 border-l border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]"
-      />
+      {commitShown !== null ? (
+        <CommitPane
+          vaultPath={vaultPath}
+          hash={commitShown}
+          onEscape={() => commitListRef.current?.focus(commitShown)}
+          onGone={() => setOpened(null)}
+        />
+      ) : files.length > 0 ? (
+        <LinesPane
+          ref={linesRef}
+          label={t("files.title")}
+          files={files}
+          lines={lines}
+          startAt={inView}
+          tickOf={tickOf}
+          wordsOf={wordsOf}
+          onInView={readOn}
+          onEditor={openInEditor}
+          onEscape={() => {
+            if (inView !== null) filesRef.current?.focus(inView);
+          }}
+        />
+      ) : (
+        <div className="min-w-0 flex-1 border-l border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]" />
+      )}
     </section>
   );
 }

@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type Ref, type RefObject } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 
 import { commitItems } from "../../lib/list-items";
 import type { PastCommits } from "../../model/use-past-commits";
+import type { ListHandle } from "../files/FileList";
 import { ListHeading } from "../ListLine";
 import { useListWindow } from "../use-list-window";
 import { CommitRow } from "./CommitRow";
@@ -13,7 +15,8 @@ import { CommitRow } from "./CommitRow";
 const ROWS_AHEAD = 40;
 
 /** The commits that are read, a heading for each day; a search's answer says the date on each row. */
-export function CommitList({ past, ownName, opened, scrollRef, onOpen, onNearEnd }: {
+export function CommitList({ ref, past, ownName, opened, scrollRef, onOpen, onNearEnd, onEscape }: {
+  ref?: Ref<Pick<ListHandle, "focus">>;
   past: PastCommits;
   /** The name this repository commits with: on two hundred rows it says nothing. */
   ownName: string | null;
@@ -21,6 +24,7 @@ export function CommitList({ past, ownName, opened, scrollRef, onOpen, onNearEnd
   scrollRef: RefObject<HTMLElement | null>;
   onOpen: (hash: string) => void;
   onNearEnd: () => void;
+  onEscape: () => void;
 }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
@@ -56,6 +60,16 @@ export function CommitList({ past, ownName, opened, scrollRef, onOpen, onNearEnd
     [onRowFocus],
   );
 
+  const intent = useFocusIntent();
+  useImperativeHandle(ref, () => ({
+    focus: (hash) => {
+      const index = commits.findIndex((commit) => commit.hash === hash);
+      if (index === -1) return;
+      showRow(index);
+      intent.focus(() => listRef.current?.querySelector<HTMLElement>(`[data-row-index="${index}"]`), { preventScroll: true });
+    },
+  }), [commits, showRow, listRef, intent]);
+
   const lastDrawn = drawn.findLast((line) => line.item.kind === "row")?.item;
   const isNearEnd = past.more && lastDrawn?.kind === "row" && lastDrawn.index >= commits.length - ROWS_AHEAD;
   useEffect(() => {
@@ -67,9 +81,12 @@ export function CommitList({ past, ownName, opened, scrollRef, onOpen, onNearEnd
       ref={listRef}
       aria-label={t("history.title")}
       data-testid="git-commits"
-      onKeyDown={onKeyDown}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onEscape();
+        else onKeyDown(event);
+      }}
       onBlur={() => setFocused(null)}
-      className="relative"
+      className="relative transition-none"
       style={{ height }}
     >
       {drawn.map(({ item, key, top }) => {

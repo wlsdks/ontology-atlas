@@ -2,7 +2,10 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
 
-/** One line of a windowed column, placed by its known top. */
+/**
+ * One line of a windowed column, placed by its known top. Its place never eases: reduced motion gives every
+ * element a transition of a moment, which would paint the old place for one frame.
+ */
 export function ListLine({ top, height, className, children, ...rest }: {
   top: number;
   height: number;
@@ -11,7 +14,7 @@ export function ListLine({ top, height, className, children, ...rest }: {
 } & Omit<React.ComponentProps<"li">, "style">) {
   const place: CSSProperties = { height, transform: `translateY(${top}px)` };
   return (
-    <li {...rest} style={place} className={cn("absolute inset-x-0 top-0 flex", className)}>
+    <li {...rest} style={place} className={cn("absolute inset-x-0 top-0 flex transition-none", className)}>
       {children}
     </li>
   );

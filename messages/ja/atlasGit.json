@@ -315,7 +315,22 @@
     "partlyStagedShort": "一部ステージ済み",
     "stagedShort": "ステージ済み",
     "secretShort": "機密の可能性",
-    "tooLargeShort": "{size}超"
+    "tooLargeShort": "{size}超",
+    "secretTicked": "プッシュすると、このリポジトリを閲覧できる人は全員これを読めます。",
+    "filter": "Gitのフィルターがコミット時に変更するファイルです。ターミナルでコミットしてください。",
+    "submoduleInside": "中の変更はサブモジュール側でコミットしてください。",
+    "capped": "変更された{total, number}行のうち、最初の{shown, number}行だけを表示しています。",
+    "openEditor": "エディタでファイルを開く",
+    "changedSinceBody": "表示した後にファイルが変更されました。コミットするには読み直してください。",
+    "showLines": "変更された{count, number}行を表示",
+    "showFirst": "変更された{total, number}行のうち最初の{shown, number}行を表示",
+    "removedKept": "Gitからは外しましたが、このコンピュータには残っています。ターミナルでコミットしてください。",
+    "gitRefuses": "Gitはこのファイルだけをコミットできません。ターミナルでコミットしてください。",
+    "ownRepositoryBody": "独立したリポジトリのため、ここではコミットできません。そのフォルダを開いてコミットしてください。",
+    "unreadable": "このファイルの行を読み込めませんでした",
+    "onlyRenamed": "名前だけが変わりました。以前の名前：{path}",
+    "secret": "秘密の値を含む可能性があるため、Atlasは読み取りません",
+    "noLines": "表示できる行がありません"
   },
   "history": {
     "title": "コミット履歴",
@@ -324,10 +339,14 @@
     "found": "{count, number}件",
     "foundMore": "{count, number}件以上",
     "noCommits": "このリポジトリのコミットはまだありません。コミットする変更が{count, number}件あります。",
-    "backToFiles": "未コミットの変更に戻る"
+    "backToFiles": "未コミットの変更に戻る",
+    "parentNotFetched": "このリポジトリのコピーにはこのコミットより前の内容がないため、変更を表示できません。"
   },
   "stale": {
     "commits": "このフォルダのコミットを読み直せませんでした",
     "at": "表示しているのは{time}に読み取った内容です。"
+  },
+  "commit": {
+    "byWith": "{author} · 共同作成者：{names}"
   }
 }
