@@ -3,7 +3,8 @@
 //!
 //! The limit is what Git does not pair with the file the text came from, whatever its size: a small
 //! or mostly new text once it is committed, an edited one Git was not told of until it is staged,
-//! the second of two edited copies, and a rename made by the merge commit itself.
+//! the second of two edited copies, and a rename made by the merge commit itself. The one diff that
+//! leaves the computer has no such limit: it is searched for the secret files' own lines.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
@@ -23,11 +24,13 @@ use crate::code_reader::refusal::path_refusal;
 use crate::coded_error::coded;
 
 mod raw_diff;
+mod secret_lines;
 #[cfg(test)]
 mod tests;
 
 pub(in super::super) use raw_diff::DiffedFile;
 use raw_diff::{Change, RENAMES, RENAMES_OVER, TEXTS_GONE, UNPAIRED, moved_names, read_changes};
+pub(in super::super) use secret_lines::SecretLines;
 
 /// Files named in one run, so a command line stays under Windows's 32,767 characters.
 const FILES_PER_RUN: usize = 128;
@@ -38,15 +41,29 @@ const READERS: usize = 12;
 /// The most of one secret file that is compared with a changed one; no key file comes near it.
 const MAX_SECRET_BYTES: u64 = 1024 * 1024;
 
-/// Ends of the hidden files that have a place for a login: the servers of an agent, a registry, a
-/// cluster, a vault's password, and a repository's own settings with the address it fetches from.
-const LOGIN_FILES: [&str; 8] = [
+/// Ends of the hidden files that have a place for a login: an agent's servers and environment, a
+/// package registry, a cloud, a cluster or a database, a vault's password, and a repository's own
+/// settings with the address it fetches from.
+const LOGIN_FILES: [&str; 21] = [
     "mcp.json",
+    ".claude.json",
+    ".claude/settings.json",
     ".codex/config.toml",
+    ".gemini/settings.json",
     ".docker/config.json",
     ".kube/config",
     ".config/gh/hosts.yml",
+    ".yarnrc.yml",
+    ".dev.vars",
+    ".m2/settings.xml",
+    ".gradle/gradle.properties",
+    ".terraformrc",
+    ".databrickscfg",
+    ".my.cnf",
+    ".secrets",
+    ".vault-token",
     ".vault_pass",
+    ".vault_pass.txt",
     ".git/config",
     ".git/fetch_head",
 ];
@@ -66,7 +83,7 @@ pub(in super::super) fn is_secret_name(path: &str) -> bool {
         None => false,
         Some(HIDDEN) => {
             let lower = path.to_ascii_lowercase();
-            LOGIN_FILES.iter().any(|end| lower.ends_with(end))
+            LOGIN_FILES.iter().any(|end| lower.ends_with(end)) || lower.contains(".secrets/")
         }
         Some(_) => true,
     }

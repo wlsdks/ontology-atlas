@@ -21,7 +21,7 @@ pub(super) const UNPAIRED: [&str; 1] = ["--no-renames"];
 /// The files whose old text went from under their name, as cheaply.
 pub(super) const TEXTS_GONE: [&str; 2] = ["--no-renames", "--diff-filter=DMT"];
 /// The mode of a commit of another repository, which is no text of this one.
-const SUBMODULE: &str = "160000";
+pub(super) const SUBMODULE: &str = "160000";
 
 /// One file of a diff: its name, or its old and new name when Git reads a rename.
 #[derive(Debug, Clone, PartialEq, Eq)]

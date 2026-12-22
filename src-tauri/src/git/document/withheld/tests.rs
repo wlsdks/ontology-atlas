@@ -1,5 +1,5 @@
 use super::raw_diff::{DiffedFile, moved_names};
-use super::{READERS, is_secret_name, read_together};
+use super::{LOGIN_FILES, READERS, is_secret_name, read_together};
 use crate::git::commits::{git_commit_diff, git_diff};
 use crate::git::document::git_document_diff;
 use crate::git::passages::git_passages;
@@ -183,8 +183,9 @@ fn only_a_name_that_says_secret_is_withheld() {
         "docs/.gitignore",
         ".editorconfig",
         ".codex/hooks.json",
-        ".claude/settings.json",
+        ".claude/agents/writer.md",
         ".obsidian/app.json",
+        "docs/settings.xml",
         "notes.git/a.md",
     ] {
         assert!(!is_secret_name(shown), "{shown}");
@@ -205,6 +206,41 @@ fn only_a_name_that_says_secret_is_withheld() {
     ] {
         assert!(is_secret_name(withheld), "{withheld}");
     }
+}
+
+#[test]
+fn every_hidden_file_with_a_place_for_a_login_is_withheld() {
+    let names = [
+        ".mcp.json",
+        ".claude.json",
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        ".codex/config.toml",
+        ".gemini/settings.json",
+        ".docker/config.json",
+        ".kube/config",
+        ".config/gh/hosts.yml",
+        ".yarnrc.yml",
+        ".dev.vars",
+        ".m2/settings.xml",
+        ".gradle/gradle.properties",
+        ".terraformrc",
+        ".databrickscfg",
+        ".my.cnf",
+        ".secrets",
+        ".secrets/production",
+        ".vault-token",
+        ".vault_pass",
+        ".vault_pass.txt",
+        ".git/config",
+        ".git/FETCH_HEAD",
+    ];
+    let shown = |name: &&str| !is_secret_name(name) || !is_secret_name(&format!("app/{name}"));
+    let shown: Vec<&str> = names.into_iter().filter(shown).collect();
+    assert_eq!(shown, [""; 0]);
+    let unnamed = |end: &&str| !names.iter().any(|name| name.to_lowercase().ends_with(end));
+    let unnamed: Vec<&str> = LOGIN_FILES.into_iter().filter(unnamed).collect();
+    assert_eq!(unnamed, [""; 0], "in the list and not here");
 }
 
 /// Past its limit Git pairs nothing and says nothing, so any new text could be the secret one.
