@@ -519,6 +519,61 @@
      then arrive in the same frame (total delay cap 112ms). */
   --git-row-stagger: 14ms;
 
+  /*
+   * The Git page's columns, from its narrow window (1040) up; `base-responsive.css` widens them in
+   * steps of the page's own box. The day and its counts, the commit's words, the gap before the
+   * changed words, and the widest line of those. At 1040 the row itself leaves the words 536.
+   */
+  --git-col-date: 76px;
+  --git-col-commit: 256px;
+  --git-col-gap: 28px;
+  --git-col-words: 740px;
+
+  /*
+   * The strip of commits over the Git page: one bar a commit, words added up and removed down from
+   * one baseline. Height, baseline and both label lines are fixed, so nothing under the strip moves
+   * when its commits change: 54 leaves the tallest bar (44) 10px of air, and 108 clears a bar of the
+   * same length downward. A dash of 1.5px stays visible beside 8px bars without reading as one.
+   */
+  --git-strip-h: 148px;
+  --git-strip-baseline-y: 54px;
+  --git-strip-day-y: 108px;
+  --git-strip-month-y: 124px;
+  /* The scale's label stands before the first bar. */
+  --git-strip-start: 42px;
+  /* The pending outline's distance from the right end. */
+  --git-strip-end: 20px;
+  --git-strip-fade: 24px;
+  --git-strip-bar-w: 8px;
+  --git-strip-bar-max-h: 44px;
+  /* A one-word commit is still a bar. */
+  --git-strip-bar-min-h: 2px;
+  --git-strip-merge-w: 1.5px;
+  --git-strip-merge-h: 11px;
+  /* Shrinks until 30 days fit; at 11 an 8px bar keeps a 3px gap, and past that the strip scrolls. */
+  --git-strip-step: 18px;
+  --git-strip-step-min: 11px;
+  /* One document has few versions, so each gets room for its own day label. */
+  --git-strip-doc-step: 112px;
+  --git-strip-doc-step-min: 44px;
+  --git-strip-day-gap: 16px;
+  --git-strip-day-label-gap: 24px;
+  /* The commits on screen now: a plate that stands past their bars and over the day label. */
+  --git-strip-view-h: 140px;
+  --git-strip-view-bleed: 6px;
+  /* The dashed 100-word line is a step quieter than the baseline it is read against. */
+  --git-strip-scale-line: color-mix(in srgb, var(--color-border-strong) 70%, transparent);
+  --git-strip-search-w: 132px;
+
+  /*
+   * How far a whole area steps back. `stepped-back`: everything a question is not about, while it
+   * stands. `stale`: an answer that could not be read again; it stays legible because it is still
+   * the last known one. `stale` equals the 55 % of `CONTROL_DISABLED_CLASS` and is not its name:
+   * that one is a control's state and carries more than opacity. Read as `opacity-(--opacity-stale)`.
+   */
+  --opacity-stepped-back: 40%;
+  --opacity-stale: 55%;
+
   /* All tokens below are dark-only; do not use theme-aware branching. */
 
   /* success surface — ONE hue(50,185,125) alpha ladder. Symmetric to danger pattern.
