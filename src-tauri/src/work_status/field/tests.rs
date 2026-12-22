@@ -9,9 +9,11 @@ use base64::engine::general_purpose::STANDARD;
 use super::drawing::{Area, DRAWN, squarified};
 use super::held::{Field, Shape};
 use super::{FieldFolder, FieldRead, FieldStatus, FolderKind};
-use crate::work_status::activity::uncommitted::{Uncommitted, UncommittedFile, UncommittedLists};
+use crate::work_status::activity::uncommitted::{
+    Change, Uncommitted, UncommittedFile, UncommittedLists,
+};
 use crate::work_status::step_trail::OpenedFile;
-use crate::work_status::tracked_files::{Act, Lists};
+use crate::work_status::tracked_files::{Act, Lists, Unlisted};
 
 const SIZE: (u32, u32) = (932, 754);
 
@@ -36,7 +38,7 @@ fn repository() -> Vec<String> {
 fn lists(names: &[String]) -> Lists {
     let main = (PathBuf::from("/repo"), "main".into(), "1".into());
     let csv = (PathBuf::from("/trees/csv"), "csv".into(), "1".into());
-    Lists::default().listing(vec![main, csv], Instant::now(), |_| Some(names.to_vec()))
+    Lists::default().listing(vec![main, csv], Instant::now(), |_| Ok(names.to_vec()))
 }
 
 fn shape((width, height): (u32, u32)) -> Shape {
@@ -262,6 +264,60 @@ fn plates_change_only_when_one_appears_goes_or_drifts_past_a_tenth() {
     assert_eq!(boxes(&field), before);
 }
 
+/// The plates of a field where `folder` holds `files` of its own beside 5,910 others.
+fn plates_with(field: Field, folder: &str, files: usize) -> (Field, Vec<String>) {
+    let mut names = repository();
+    names.extend((0..4000).map(|index| format!("docs/more-{index}.ts")));
+    names.extend((0..files).map(|index| format!("{folder}/own-{index}.ts")));
+    let field = then(field, &names);
+    let plates = field
+        .answer()
+        .folders
+        .into_iter()
+        .map(|plate| plate.path)
+        .collect();
+    (field, plates)
+}
+
+/// `below` and `above` stand on the two sides of a limit, `pooled` and `own` a tenth past it.
+#[test]
+fn a_folder_at_a_limit_keeps_the_way_it_is_drawn_until_a_tenth_past_it() {
+    for (folder, below, above, pooled, own) in [
+        ("tools", 65, 66, 57, 75),
+        ("src/pages", 20, 21, 17, 24),
+        ("tools/inner", 102, 103, 90, 115),
+    ] {
+        let is_drawn = |plates: &[String]| plates.iter().any(|plate| plate == folder);
+        let (field, plates) = plates_with(Field::default(), folder, below);
+        assert!(!is_drawn(&plates), "{folder} first drawn at {below}");
+        let (field, plates) = plates_with(field, folder, above);
+        assert!(!is_drawn(&plates), "{folder} pooled, now {above}");
+        let (field, plates) = plates_with(field, folder, own);
+        assert!(is_drawn(&plates), "{folder} pooled, now {own}");
+        let (field, plates) = plates_with(field, folder, below);
+        assert!(is_drawn(&plates), "{folder} drawn, now {below}");
+        let (_, plates) = plates_with(field, folder, pooled);
+        assert!(!is_drawn(&plates), "{folder} drawn, now {pooled}");
+
+        let (_, plates) = plates_with(Field::default(), folder, above);
+        assert!(is_drawn(&plates), "{folder} first drawn at {above}");
+    }
+}
+
+#[test]
+fn a_repository_that_passes_1200_files_by_a_few_keeps_its_field() {
+    let names: Vec<String> = (0..1210)
+        .map(|index| format!("src/part-{}/file-{index}.ts", index % 400))
+        .collect();
+    let field = field_of(&names[..1195], SIZE);
+    let before = places(&field);
+    let after = places(&then(field, &names));
+    let stayed = before
+        .iter()
+        .filter(|(name, place)| after[*name] == **place);
+    assert_eq!(stayed.count(), before.len());
+}
+
 #[test]
 fn in_a_small_repository_the_next_file_moves_nothing() {
     let mut names: Vec<String> = ["src/a.ts", "src/b.ts", "src/c.ts", "docs/a.md", "README.md"]
@@ -336,7 +392,7 @@ fn a_path_of_very_many_folders_is_one_more_dot() {
 #[test]
 fn names_git_did_not_list_say_so_until_it_does() {
     let main = || vec![(PathBuf::from("/repo"), "main".into(), "1".into())];
-    let failed = Lists::default().listing(main(), Instant::now(), |_| None);
+    let failed = Lists::default().listing(main(), Instant::now(), |_| Err(Unlisted::Failed));
     let mut field = Field::default().followed(failed, Arc::default(), shape(SIZE));
     let read = field.answer();
     assert_eq!((read.status, read.generation), (FieldStatus::Failed, 0));
@@ -362,25 +418,26 @@ fn an_ask_that_finds_nothing_new_lays_nothing_out() {
     assert_eq!(layouts, 1);
     let (field, layouts) = ask(field, &none, SIZE);
     assert_eq!(layouts, 0);
-    let known = uncommitted(&[("main", &[("src/main.ts", Some(9))])]);
+    let known = uncommitted(&[("main", &[("src/main.ts", Change::Edited, Some(9))])]);
     let (field, layouts) = ask(field, &known, SIZE);
     assert_eq!(layouts, 0, "a tracked file was changed");
-    let new = uncommitted(&[("main", &[("src/new.ts", Some(9))])]);
+    let new = uncommitted(&[("main", &[("src/new.ts", Change::Untracked, Some(9))])]);
     let (field, layouts) = ask(field, &new, SIZE);
     assert_eq!(layouts, 1, "a file Git does not track yet takes a dot");
     let (_, layouts) = ask(field, &new, (588, 574));
     assert_eq!(layouts, 1);
 }
 
-type Changed<'a> = (&'a str, &'a [(&'a str, Option<i64>)]);
+type Changed<'a> = (&'a str, &'a [(&'a str, Change, Option<i64>)]);
 
 fn uncommitted(worktrees: &[Changed<'_>]) -> Arc<UncommittedLists> {
     let mut lists = UncommittedLists::default();
     for (id, files) in worktrees {
         let files = files
             .iter()
-            .map(|(path, changed_at_ms)| UncommittedFile {
+            .map(|(path, change, changed_at_ms)| UncommittedFile {
                 path: (*path).into(),
+                change: *change,
                 changed_at_ms: *changed_at_ms,
             })
             .collect();
@@ -405,8 +462,20 @@ fn opened(path: &str, pid: u32, subagent: Option<u32>, act: Act, at_ms: i64) -> 
 #[test]
 fn a_light_says_which_hands_opened_it_and_where_it_is_not_committed() {
     let changed = uncommitted(&[
-        ("main", &[("src/main.ts", Some(50)), ("README.md", None)]),
-        ("csv", &[("src/main.ts", Some(70)), ("drafts/", Some(10))]),
+        (
+            "main",
+            &[
+                ("src/main.ts", Change::Edited, Some(50)),
+                ("README.md", Change::Edited, None),
+            ],
+        ),
+        (
+            "csv",
+            &[
+                ("src/main.ts", Change::Edited, Some(70)),
+                ("drafts/", Change::Untracked, Some(10)),
+            ],
+        ),
     ]);
     let mut field = Field::default().followed(lists(&repository()), changed, shape(SIZE));
     let generation = field.answer().generation;
@@ -450,6 +519,54 @@ fn a_light_says_which_hands_opened_it_and_where_it_is_not_committed() {
     assert!(!main.is_new && !main.is_folder);
     assert!(read.lights[2].is_new && read.lights[2].is_folder);
     assert_eq!(read.lights[3].uncommitted[0].changed_at_ms, None);
+}
+
+#[test]
+fn only_an_untracked_or_added_file_is_new_and_a_worktree_counts_once_a_light() {
+    let mut names = repository();
+    names.push("docs/added.ts".into());
+    let changed = uncommitted(&[
+        (
+            "main",
+            &[
+                ("drafts.md", Change::Untracked, Some(90)),
+                ("docs/added.ts", Change::Added, Some(80)),
+                ("docs/staged-now.ts", Change::Added, Some(70)),
+                ("README.md", Change::Untracked, Some(60)),
+                ("docs/gone.ts", Change::Removed, None),
+                ("docs/file-0001.ts", Change::Removed, None),
+                ("docs/not-listed.ts", Change::Edited, Some(50)),
+            ],
+        ),
+        (
+            "csv",
+            &[
+                ("docs/added.ts", Change::Added, Some(80)),
+                ("src/main.ts", Change::Added, Some(40)),
+                ("src/main.ts", Change::Untracked, Some(40)),
+            ],
+        ),
+    ]);
+    let mut field = Field::default().followed(lists(&names), changed, shape(SIZE));
+    assert!(!places(&field).contains_key("docs/gone.ts"));
+    let generation = field.answer().generation;
+    let read = field.lights(generation, None, &[]);
+    let lights: Vec<_> = read
+        .lights
+        .iter()
+        .map(|light| (light.path.as_str(), light.is_new, light.uncommitted.len()))
+        .collect();
+    assert_eq!(
+        lights,
+        [
+            ("drafts.md", true, 1),
+            ("docs/added.ts", true, 2),
+            ("docs/staged-now.ts", true, 1),
+            // Tracked in `csv`, where it is not a change: some commit holds it.
+            ("README.md", false, 1),
+            ("src/main.ts", false, 1),
+        ]
+    );
 }
 
 #[test]
@@ -522,7 +639,7 @@ fn at_most_two_thousand_files_are_lit_and_a_longer_uncommitted_list_is_left_out(
     let files: Vec<_> = names
         .iter()
         .zip(1..)
-        .map(|(name, at)| (name.as_str(), Some(at)))
+        .map(|(name, at)| (name.as_str(), Change::Edited, Some(at)))
         .collect();
     let mut changed = Arc::unwrap_or_clone(uncommitted(&[("main", &files)]));
     changed
@@ -536,6 +653,21 @@ fn at_most_two_thousand_files_are_lit_and_a_longer_uncommitted_list_is_left_out(
     assert_eq!(read.left_out, ["csv"]);
 }
 
+#[cfg(windows)]
+#[test]
+fn windows_reads_no_names() {
+    use super::{lights, read};
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let made = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(folder.path())
+        .status();
+    assert!(made.expect("git runs").success());
+    assert_eq!(read(folder.path(), &[], 932, 754), None);
+    assert_eq!(lights(folder.path(), 0, None), None);
+}
+
+#[cfg(not(windows))]
 mod planted {
     //! The three reads against a repository of two worktrees, through Git.
 
@@ -544,7 +676,7 @@ mod planted {
 
     use super::*;
     use crate::work_status::activity::read_activity;
-    use crate::work_status::field::held::{forget, lights, names, read};
+    use crate::work_status::field::held::{ASKING, forget_unless_asked, lights, names, read};
     use crate::work_status::tracked_files::current;
 
     fn git(folder: &Path, arguments: &[&str]) {
@@ -643,7 +775,7 @@ mod planted {
         let opened = csv.join("src/file-01.ts");
         assert!(current(&main).resolve(&opened).is_some());
 
-        forget();
+        forget_unless_asked();
         assert!(current(&main).resolve(&opened).is_none());
         assert_eq!(named(0), None);
         let after = lights(&main, field.generation, Some(lit.serial)).expect("answers");
@@ -663,5 +795,44 @@ mod planted {
         let again = read(&main, &ids, 932, 754).expect("the field reads");
         assert_eq!(again.generation, lit.generation);
         assert_eq!(again.files, field.files + 1);
+    }
+
+    #[test]
+    fn a_file_moved_or_only_untracked_again_is_one_light_with_no_ring() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let (main, csv) = plant(folder.path());
+        git(&main, &["rm", "-q", "--cached", "src/file-01.ts"]);
+        git(&main, &["mv", "src/file-02.ts", "src/moved.ts"]);
+        fs::remove_file(main.join("src/file-03.ts")).expect("the file is there");
+        read_activity(&main, "main", None).expect("the main checkout reads");
+        let field = read(&main, &[], 932, 754).expect("the field reads");
+        assert_eq!(field.files, 100, "the moved file's old name has no dot");
+        let lit = lights(&main, field.generation, None).expect("the lights read");
+        let mut lights: Vec<_> = lit
+            .lights
+            .iter()
+            .map(|light| (light.path.as_str(), light.uncommitted.len()))
+            .collect();
+        lights.sort_unstable();
+        assert_eq!(lights, [("src/file-01.ts", 1), ("src/moved.ts", 1)]);
+        assert!(csv.join("src/file-02.ts").exists());
+    }
+
+    #[test]
+    fn while_git_runs_for_one_ask_lights_answers_busy_and_no_name_is_forgotten() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let (main, _) = plant(folder.path());
+        let field = read(&main, &[], 932, 754).expect("the field reads");
+        let asking = ASKING.lock().expect("no other ask");
+        let (send, answered) = std::sync::mpsc::channel();
+        let asked = main.clone();
+        std::thread::spawn(move || send.send(lights(&asked, field.generation, None)));
+        let answer = answered.recv_timeout(std::time::Duration::from_secs(5));
+        assert_eq!(answer.expect("no wait for the other ask"), None);
+        forget_unless_asked();
+        assert!(names(&main, field.generation, 0).is_some());
+        drop(asking);
+        forget_unless_asked();
+        assert_eq!(names(&main, field.generation, 0), None);
     }
 }

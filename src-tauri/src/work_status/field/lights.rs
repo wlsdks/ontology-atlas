@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::{FieldLight, FieldLightHand, FieldUncommitted};
-use crate::work_status::activity::uncommitted::Uncommitted;
+use crate::work_status::activity::uncommitted::{Change, Uncommitted};
 use crate::work_status::step_trail::{HandKey, OpenedFile};
 use crate::work_status::tracked_files::{Act, TrackedFiles};
 
@@ -39,7 +39,7 @@ pub(super) fn lit_files<'a>(
             path: path.to_string(),
             hands: vec![],
             uncommitted: vec![],
-            is_new: !tracked.is_tracked(path),
+            is_new: false,
             is_folder: path.ends_with('/'),
         })
     };
@@ -51,6 +51,7 @@ pub(super) fn lit_files<'a>(
             }
         }
     };
+    let mut stands: HashMap<&str, Standing> = HashMap::new();
     for file in opened {
         light(&file.path, &mut |light| add_act(light, file));
     }
@@ -59,17 +60,25 @@ pub(super) fn lit_files<'a>(
             left_out.push(worktree_id.to_string());
             continue;
         };
-        for file in files {
+        for file in files.iter().filter(|file| file.change != Change::Removed) {
             light(&file.path, &mut |light| {
+                let last = light.uncommitted.last();
+                if last.is_some_and(|last| last.worktree_id == worktree_id) {
+                    return;
+                }
                 light.uncommitted.push(FieldUncommitted {
                     worktree_id: worktree_id.to_string(),
                     changed_at_ms: file.changed_at_ms,
                 });
+                stands.entry(&file.path).or_default().add(file.change);
             });
         }
     }
     let mut lights: Vec<_> = lit.into_values().collect();
     for light in &mut lights {
+        light.is_new = stands.get(light.path.as_str()).is_some_and(|standing| {
+            standing.edited == 0 && tracked.worktrees_tracking(&light.path) <= standing.added
+        });
         light
             .hands
             .sort_by_key(|hand| std::cmp::Reverse(newest_of(hand)));
@@ -88,6 +97,24 @@ pub(super) fn lit_files<'a>(
         lights,
         more,
         left_out,
+    }
+}
+
+/// In how many worktrees a file stands as added, and in how many as edited: one that some worktree
+/// tracks and has not added is in a commit.
+#[derive(Default)]
+struct Standing {
+    added: u32,
+    edited: u32,
+}
+
+impl Standing {
+    fn add(&mut self, change: Change) {
+        match change {
+            Change::Added => self.added += 1,
+            Change::Edited => self.edited += 1,
+            Change::Untracked | Change::Removed => {}
+        }
     }
 }
 
