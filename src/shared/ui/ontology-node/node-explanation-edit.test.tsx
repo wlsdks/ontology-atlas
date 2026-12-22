@@ -162,4 +162,38 @@ describe("NodeExplanationEdit", () => {
     fireEvent.click(screen.getByTestId("node-explanation-save"));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith("mine"));
   });
+
+  it("keeps the conflict when typing passes through the text the person started from", () => {
+    const { rerender } = render(<NodeExplanationEdit value="" onSave={vi.fn()} labels={labels} />);
+    fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
+    const input = screen.getByTestId("node-explanation-input");
+    fireEvent.change(input, { target: { value: "m" } });
+    rerender(<NodeExplanationEdit value="from outside" onSave={vi.fn()} labels={labels} />);
+    fireEvent.change(input, { target: { value: "" } });
+    expect(input).toHaveValue("");
+    expect(screen.getByTestId("node-explanation-conflict")).toHaveTextContent("밖에서 바뀜");
+  });
+
+  it("keeps typed text the file once agreed with when the file changes again", () => {
+    const { rerender } = render(<NodeExplanationEdit value="old" onSave={vi.fn()} labels={labels} />);
+    fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
+    const input = screen.getByTestId("node-explanation-input");
+    fireEvent.change(input, { target: { value: "mine" } });
+    rerender(<NodeExplanationEdit value="mine" onSave={vi.fn()} labels={labels} />);
+    expect(screen.queryByTestId("node-explanation-conflict")).toBeNull();
+    rerender(<NodeExplanationEdit value="third" onSave={vi.fn()} labels={labels} />);
+    expect(input).toHaveValue("mine");
+    expect(screen.getByTestId("node-explanation-conflict")).toHaveTextContent("밖에서 바뀜");
+  });
+
+  it("follows the file again once what was typed is undone", () => {
+    const { rerender } = render(<NodeExplanationEdit value="old" onSave={vi.fn()} labels={labels} />);
+    fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
+    const input = screen.getByTestId("node-explanation-input");
+    fireEvent.change(input, { target: { value: "oldx" } });
+    fireEvent.change(input, { target: { value: "old" } });
+    rerender(<NodeExplanationEdit value="from outside" onSave={vi.fn()} labels={labels} />);
+    expect(input).toHaveValue("from outside");
+    expect(screen.queryByTestId("node-explanation-conflict")).toBeNull();
+  });
 });

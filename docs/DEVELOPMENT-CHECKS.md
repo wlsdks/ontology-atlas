@@ -362,6 +362,22 @@ carries the same line. It still merges: whoever cuts the next stable release
 owns the red, because the release browser gate refuses it until the spec is
 fixed or quarantined with that run as evidence.
 
+Before a landing marks a draft ready or queues a pull request for a train, it
+runs the checks that take seconds on the trial merge with today's `main`, in a
+temporary worktree of its own: `pnpm knip`, judged as Linux judges it, and the
+lanes CI's own plan selects that are only `node --test`. It leaves out the
+lanes that take 10 seconds or more or start a Rust program (`SLOW_LANES`,
+`PROGRAM_LANES` in `scripts/lib/landing/pr-land/fast-checks.mjs`), and no Rust
+build can start there. A check that fails twice there and passes on `main`
+refuses that pull request with its command and last lines; no train opens, no
+CI run fires, and the queue is untouched. A check with no verdict (packages
+missing, no time left, `main` failing it too) is named in one line and left to
+CI. The checks have 45 seconds, a refusal takes a second and third run on top,
+and the line at the end says how long it took. A pass is kept, so the same tree
+on the same `main` is not run again. `--allow-failing="pnpm knip"` leaves a
+named check out. A pull request that is already green and merges directly, or
+is already queued, does not run them.
+
 A red run's failed jobs rerun once on the same head only when the runner, not
 the code, failed them. The verdict reads every job of the red runs: a job that
 only reads other jobs' results (`Required checks`, the one context `main`
@@ -541,9 +557,9 @@ What each contributor command answers, sorted by command.
 | `pnpm perf:meaning-quality` | Recall@8 of the Wiki question desk on the labelled fixture (`tests/fixtures/meaning-search/`, 60 questions): the desk's word search against word plus meaning fused by reciprocal rank, per Ollama embedding model and per subset; word only without Ollama. Passages come from the app's index through the release `vault-index-bench`, which the first run builds; about a minute after that |
 | `pnpm perf:vault-index -- --files=10000 --files=50000 --shape=key --shape=all --check` | The installed app's search index on generated vaults: build, reopen, one-file update, ranked search, size and peak memory against their limits; a few minutes |
 | `pnpm persona:ask -- --image=<png>[,<png>] [--persona=<id,...>\|all] [--ask=<question>] [--model=sonnet] [--budget=0.5] [--out=<dir>]` | Asks the persona panel of `docs/design/persona-panel.md` about screen images: one fresh headless `claude -p` per card, given only its card, the images and the panel's five questions, in a scratch folder outside the repository, with only `Read`. Prints each persona's answers and cost; `--out` also writes them to that folder. The product-designer runs it on its mockups and on the built captures; the answers are evidence about first contact, never the owner's verdict. About $0.03 and 15 s a persona with Sonnet (2026-12-20) |
-| `pnpm pr:ci <n>` | Mark a finished draft ready so its CI runs before `pnpm pr:land` |
+| `pnpm pr:ci <n>` | Mark a finished draft ready so its CI runs before `pnpm pr:land`, once the fast checks pass on the trial merge |
 | `pnpm pr:land --plan <n...>` | Dry-run a merge |
-| `pnpm pr:land <n>` | Merge a pull request on its own CI run. A head behind `main` also merges directly when it shares no file with `main` and every contract and the tests reaching both sides pass on the trial merge; otherwise it takes the train. While `main`'s newest whole browser run is red it names the failing specs and still merges |
+| `pnpm pr:land <n>` | Merge a pull request on its own CI run. Before it fires that run or opens a train, `pnpm knip` and the plan's quick `node --test` lanes run on the trial merge (about 20 s, 45 s at most), and a failure refuses that pull request alone. A head behind `main` also merges directly when it shares no file with `main` and every contract and the tests reaching both sides pass on the trial merge; otherwise it takes the train. While `main`'s newest whole browser run is red it names the failing specs and still merges |
 | `pnpm record:collation` | Writes `src-tauri/crates/answer-format/tests/fixtures/order-<language>.json`: names in the order `Intl.Collator` gives them per app language, which `tests/ko_collation_parity.rs` asks of the Rust collators. |
 | `pnpm record:folder-views:timing-input -- <count> <file>` | Writes a generated folder of `<count>` notes as the input of `cargo run --release -p folder-views --example list_timing -- <file>`. |
 | `pnpm research:check [-- <file>...]` | The files of `docs/research/` (or a draft) against their rules: every source with its terms, none read against them, quotations short and recorded; `pnpm docs:meta` runs it too |
@@ -563,6 +579,7 @@ What each contributor command answers, sorted by command.
 | `pnpm ui:values -- <screenshot.png> [...] [--width=480] [--cuts=60,93]` | Where a screen's weight falls: each screenshot is blurred, reduced to three values (dark, middle, light) and written beside the original as `<name>-values.png`, with the centre of visual weight ringed and the largest light regions boxed; it prints the light share, the centre and those regions. It judges nothing; the designer checks that the light value holds the hero alone |
 | `pnpm unit:durations -- <timings dir>` | Rebalances the Unit · Contract shards from downloaded `vitest-timings-*` artifacts of a full run; keys a file no longer has in its project are dropped, and with no folder it only drops them |
 | `pnpm walk -- <build\|start\|do\|stop\|clean> …` | Uses the real macOS app out of sight, for the `usability-inspector`: `build` copies the source to its own worktree, makes the edits of `scripts/walk/harness/edits.mjs` there and builds "Atlas Walk", which shows no window, takes no focus, opens no file panel or Finder and has its own identity and an empty home per walker; `do` presses, types, takes pictures of the page and checks what a return loses (`trip:`). `pnpm walk` alone prints the steps. The product holds none of it. A build takes minutes; macOS only |
+| `pnpm waste:scan` | What the last seven days spent that left nothing behind, beside the seven days before: decisions undone within three days, fixes that rewrote a fix already on main and the folders where that keeps happening, agent turns past their cap, red runs and reruns. Reads Git, local Claude Code transcripts and `gh run list` in about 80 seconds, and writes nothing. `/cut-waste` starts from it |
 | `pnpm who-catches-what` | For each `fix` change among the 200 merged before `bf6670e469`, whether it corrected lines an earlier change wrote, which change, how long before, and what caught the fault, by the sealed rule in `scripts/records/who-catches-what-rule.md`; then how many concepts in `docs/ontology` are checked, stale or undated by `validate_vault`'s evidence rule. Reads Git, `gh` and the vault (`docs/specs/2026-11-27-when-people-cannot-keep-up.md`, criteria 2 and 3) |
 | `pnpm worktrees:prove-seeding [-- --runs=3 --timing-only]` | Whether a worktree that starts with another one's compiled crates builds and tests the same as an empty one, with real builds: a donor whose own code carries a planted fault is built and deleted, the whole Rust suite runs in both, and each builds the app's program; then that many alternated timings. About an hour on a busy Mac: run it after a new Rust version or a change of the seeding script |
 | `pnpm worktrees:prune-builds [-- --days=7 --only=<worktree> --apply]` | Cargo's build output nobody needs in this clone's worktrees: what nothing built in the last seven days uses, and the whole `src-tauri/target` of a folder under `.claude/worktrees/` that Git no longer lists. Lists by default; `--apply` removes it, and skips a folder a build is using |
