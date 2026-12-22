@@ -13,10 +13,19 @@ mod agent_processes;
 mod agent_sessions;
 pub(crate) mod cleanup;
 mod command_line;
+#[cfg(test)]
+mod contract_samples;
+mod dev_server_stop;
+mod field;
 mod file_pulse;
 mod fingerprint;
 mod git_read;
+mod known;
+mod lease;
 mod load;
+mod process_signal;
+mod step_trail;
+mod tracked_files;
 mod worktrees;
 
 use std::collections::{BTreeMap, HashMap};
@@ -26,6 +35,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::acp::session::AcpSessions;
+use known::Reading;
 use worktrees::WorktreeRow;
 
 #[derive(Debug, Serialize)]
@@ -42,6 +52,9 @@ pub struct WorkStatusSnapshot {
     host: Option<String>,
     /// The branch merged rows are measured against.
     base_branch: Option<String>,
+    /// Whether each worktree's `agentProcesses` is a read or this system has no way to read them,
+    /// in which case an empty list does not mean no agent works there.
+    agent_processes_read: Reading,
     worktrees: Vec<WorktreeRow>,
 }
 
@@ -53,6 +66,7 @@ impl WorkStatusSnapshot {
             repository: String::new(),
             host: None,
             base_branch: None,
+            agent_processes_read: agent_processes::source_reading(),
             worktrees: vec![],
         }
     }
@@ -69,6 +83,15 @@ fn granted_root(repository_path: &str) -> Result<PathBuf, &'static str> {
     })
 }
 
+/// The pid of each running Atlas agent session, which the process reads credit to that session.
+fn acp_pids(sessions: &AcpSessions) -> Vec<u32> {
+    sessions
+        .session_roots()
+        .iter()
+        .map(|(key, _)| key.pid())
+        .collect()
+}
+
 #[tauri::command(async)]
 pub fn work_status_read(
     sessions: State<'_, AcpSessions>,
@@ -80,15 +103,16 @@ pub fn work_status_read(
             Err(status) => return WorkStatusSnapshot::unavailable(status),
         };
         let acp_roots = sessions.session_roots();
-        let acp_pids: Vec<u32> = acp_roots.iter().map(|(pid, _)| *pid).collect();
+        let acp_pids: Vec<u32> = acp_roots.iter().map(|(key, _)| key.pid()).collect();
         let processes = agent_processes::agent_processes(&acp_pids);
-        match worktrees::read_repository(&root, &acp_roots, &processes) {
+        match worktrees::read_repository(&root, &acp_roots, processes.rows()) {
             Ok(read) => WorkStatusSnapshot {
                 status: "ready".into(),
                 root: read.root.to_string_lossy().into_owned(),
                 repository: read.repository,
                 host: read.host,
                 base_branch: read.base_branch,
+                agent_processes_read: processes.reading(),
                 worktrees: read.rows,
             },
             Err(status) => WorkStatusSnapshot::unavailable(status),
@@ -106,12 +130,8 @@ pub fn work_status_fingerprint(
 ) -> Option<String> {
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
-        let acp_pids: Vec<u32> = sessions
-            .session_roots()
-            .iter()
-            .map(|(pid, _)| *pid)
-            .collect();
-        fingerprint::admin_fingerprint(&root, &agent_processes::agent_processes(&acp_pids))
+        let acp_pids = acp_pids(&sessions);
+        fingerprint::admin_fingerprint(&root, agent_processes::agent_processes(&acp_pids).rows())
     })
 }
 
@@ -133,14 +153,10 @@ pub fn work_status_agent_sessions(
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
         let working_folder = app.path().app_data_dir().ok()?;
-        let acp_pids: Vec<u32> = sessions
-            .session_roots()
-            .iter()
-            .map(|(pid, _)| *pid)
-            .collect();
+        let acp_pids = acp_pids(&sessions);
         agent_sessions::sessions_read(
             &root,
-            &agent_processes::agent_processes(&acp_pids),
+            agent_processes::agent_processes(&acp_pids).rows(),
             &working_folder,
             read_serial,
             steps,
@@ -175,6 +191,74 @@ pub fn work_status_activity(
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
         activity::read_activity(&root, &worktree_id, base_branch.as_deref())
+    })
+}
+
+/// The steps of the last 15 minutes that started or changed after the answer of serial `since`, for
+/// every session and subagent; from memory alone. `None` while the steps read is off.
+#[tauri::command(async)]
+pub fn work_status_step_trail(
+    repository_path: String,
+    since: Option<u64>,
+) -> Option<step_trail::StepTrailRead> {
+    crate::blocking::in_place(|| step_trail::read(&granted_root(&repository_path).ok()?, since))
+}
+
+/// Every tracked file of the listed worktrees among `worktree_ids` as one dot, laid out by folder
+/// in `width` by `height` px. Only names of the folders drawn reach the page.
+#[tauri::command(async)]
+pub fn work_status_field(
+    repository_path: String,
+    worktree_ids: Vec<String>,
+    width: u32,
+    height: u32,
+) -> Option<field::FieldRead> {
+    crate::blocking::in_place(|| {
+        let root = granted_root(&repository_path).ok()?;
+        let side = |px: u32| px.clamp(field::MIN_SIDE_PX, field::MAX_SIDE_PX);
+        field::read(&root, &worktree_ids, side(width), side(height))
+    })
+}
+
+/// The names of the files one dot of field `generation` stands for, 8 at most.
+#[tauri::command(async)]
+pub fn work_status_field_names(
+    repository_path: String,
+    generation: u64,
+    dot: u32,
+) -> Option<Vec<String>> {
+    crate::blocking::in_place(|| {
+        field::names(&granted_root(&repository_path).ok()?, generation, dot)
+    })
+}
+
+/// The files sessions opened or left uncommitted that changed after the answer of serial `since`,
+/// on the dots of field `generation`; a join in memory.
+#[tauri::command(async)]
+pub fn work_status_field_lights(
+    repository_path: String,
+    generation: u64,
+    since: Option<u64>,
+) -> Option<field::FieldLightsRead> {
+    crate::blocking::in_place(|| {
+        field::lights(&granted_root(&repository_path).ok()?, generation, since)
+    })
+}
+
+/// Sends one `SIGTERM` to the dev server that offer `offer_id` names, after reading its identity
+/// again, and answers what became of it. The page never names a process.
+#[tauri::command(async)]
+pub fn work_status_stop_server(
+    app: AppHandle,
+    sessions: State<'_, AcpSessions>,
+    repository_path: String,
+    offer_id: u64,
+) -> Option<dev_server_stop::ServerStop> {
+    crate::blocking::in_place(|| {
+        let root = granted_root(&repository_path).ok()?;
+        let log_folder = app.path().app_data_dir().ok()?;
+        let acp_pids = acp_pids(&sessions);
+        dev_server_stop::stop(&root, offer_id, &acp_pids, &log_folder)
     })
 }
 
@@ -253,25 +337,24 @@ pub fn work_status_set_file_pulse(on: bool) {
 
 /// Memory and CPU per worktree and per session the page sends, by tool, and this Mac's memory, CPU
 /// and GPU, sampled at most once in 4 s. For a session whose step start the page sends
-/// (`step_starts_ms`, by pid), also the cores of the programs that step started. `None` while switched off, while a sample runs, and on every platform but macOS.
+/// (`step_starts_ms`, by pid), also the cores of the programs that step started. `None` while
+/// switched off and while a sample runs; where this system has no load source, an unknown answer
+/// with its reason.
 #[tauri::command(async)]
 pub fn work_status_load(
     sessions: State<'_, AcpSessions>,
     repository_path: String,
     session_pids: Option<Vec<u32>>,
     step_starts_ms: Option<HashMap<u32, i64>>,
-) -> Option<load::LoadRead> {
+) -> Option<load::LoadAnswer> {
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
-        let acp_pids: Vec<u32> = sessions
-            .session_roots()
-            .iter()
-            .map(|(pid, _)| *pid)
-            .collect();
+        let acp_pids = acp_pids(&sessions);
         let session_pids = session_pids.unwrap_or_default();
         load::load_read(
             &agent_sessions::worktree_folders(&root),
             load::Asked {
+                root: &root,
                 acp_pids: &acp_pids,
                 session_pids: &session_pids,
                 step_starts_ms: step_starts_ms.as_ref(),
@@ -287,4 +370,25 @@ pub fn work_status_set_load(on: bool) {
     crate::blocking::in_place(|| {
         load::set_reading(on);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unavailable_snapshot_says_what_this_system_can_read() {
+        let sent =
+            serde_json::to_value(WorkStatusSnapshot::unavailable("ungranted")).expect("serializes");
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        assert_eq!(
+            sent["agentProcessesRead"],
+            serde_json::json!({ "kind": "known" })
+        );
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        assert_eq!(
+            sent["agentProcessesRead"],
+            serde_json::json!({ "kind": "unknown", "why": "no-source" })
+        );
+    }
 }

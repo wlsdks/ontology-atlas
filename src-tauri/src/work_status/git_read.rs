@@ -1,39 +1,17 @@
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::path::Path;
-use std::process::Stdio;
 
 /// Administrative files hold one path or one line; anything larger is not Git's.
 const ADMIN_FILE_CAP_BYTES: u64 = 4 * 1024;
 /// A reflog line is two object ids, an identity, a time and a short message.
 const FIRST_LINE_CAP_BYTES: u64 = 1024;
 
-pub(super) enum GitFailure {
-    /// No `git` program on the path.
-    Missing,
-    /// `git` exists but could not be started.
-    Unstartable,
-    /// Git ran and refused.
-    Refused,
-}
+use crate::git::LocalReadFailure;
 
-/// A local read through the hardened runner (no hooks, no fsmonitor, no bare repository planted in
-/// the tree, no lazy fetch or transport, no diff, textconv or signature program the repository
-/// names). A config that cannot be read refuses the read.
-pub(super) fn git_read(cwd: &Path, args: &[&str]) -> Result<String, GitFailure> {
-    let output = crate::git::git_command(cwd, args)
-        .map_err(|_| GitFailure::Refused)?
-        .env("LC_ALL", "C")
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| match error.kind() {
-            std::io::ErrorKind::NotFound => GitFailure::Missing,
-            _ => GitFailure::Unstartable,
-        })?;
-    if !output.status.success() {
-        return Err(GitFailure::Refused);
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+/// A local read through the hardened runner, ended at its deadline.
+pub(super) fn git_read(cwd: &Path, args: &[&str]) -> Result<String, LocalReadFailure> {
+    crate::git::local_git_read(cwd, args)
 }
 
 /// The base branch's reference, read through this module's Git runner (`crate::git::base_line`).
@@ -43,10 +21,7 @@ pub(super) fn base_reference(cwd: &Path, branch: &str) -> Option<String> {
 
 /// Reads a small file without following a link at its last component.
 pub(super) fn read_admin_file(path: &Path) -> Option<String> {
-    let file = open_no_follow(path).ok()?;
-    if !file.metadata().ok()?.is_file() {
-        return None;
-    }
+    let file = open_regular_no_follow(path)?;
     let mut text = String::new();
     file.take(ADMIN_FILE_CAP_BYTES + 1)
         .read_to_string(&mut text)
@@ -56,7 +31,7 @@ pub(super) fn read_admin_file(path: &Path) -> Option<String> {
 
 /// The first line of a log Git appends to, without reading the rest of it.
 pub(super) fn read_first_line(path: &Path) -> Option<String> {
-    let file = open_no_follow(path).ok()?;
+    let file = open_regular_no_follow(path)?;
     let mut head = Vec::new();
     file.take(FIRST_LINE_CAP_BYTES)
         .read_to_end(&mut head)
@@ -65,12 +40,19 @@ pub(super) fn read_first_line(path: &Path) -> Option<String> {
     head.lines().next().map(str::to_string)
 }
 
+/// A regular file, opened without waiting: a pipe planted where Git keeps a file blocks a plain
+/// open until something writes to it, and the read would never return.
+fn open_regular_no_follow(path: &Path) -> Option<File> {
+    let file = open_no_follow(path).ok()?;
+    file.metadata().ok()?.is_file().then_some(file)
+}
+
 #[cfg(unix)]
 fn open_no_follow(path: &Path) -> std::io::Result<File> {
     use std::os::unix::fs::OpenOptionsExt;
     OpenOptions::new()
         .read(true)
-        .custom_flags(libc::O_NOFOLLOW)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(path)
 }
 

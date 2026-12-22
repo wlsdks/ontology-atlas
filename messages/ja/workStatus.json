@@ -138,7 +138,7 @@
     },
     "other": "その他のプログラム",
     "failed": "いまこのコンピュータの負荷を読み取れませんでした。5秒後にもう一度読みます。",
-    "windows": "Windowsではまだこのコンピュータの負荷を読み取らないため、判定しません。ワークツリーとセッションは引き続き表示されます。",
+    "noLoadSource": "Atlasがこのコンピュータの負荷を読み取るのはmacOSだけなので、ここでは判定しません。ワークツリーとセッションは引き続き表示されます。",
     "subagents": {
       "title": "実行中のサブエージェント{count}個",
       "row": "{type} · {model} · {where}",
@@ -248,6 +248,7 @@
     "finished": "{age}前に終了",
     "ran": "{age}前に実行"
   },
+  "noProcessSource": "WindowsではAtlasは実行中のプログラムを読み取りません。",
   "start": {
     "line": "開始できる場所{count}",
     "all": "すべて表示",
@@ -507,8 +508,8 @@
     "gb": "GB",
     "outside": "セッション外",
     "count": "{count}個",
-    "system": "macOSと他のアカウント",
-    "noPorts": "待ち受け中のポートはありません",
+    "system": "macOSとその他すべて",
+    "noPorts": "表示できるポートはありません",
     "rest": "ほか{count}個",
     "small": "小さなプログラム{count}個",
     "outsidePrograms": "セッション外のプログラム",

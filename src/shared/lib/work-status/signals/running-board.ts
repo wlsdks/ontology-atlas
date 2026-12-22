@@ -163,6 +163,8 @@ export interface RunningAgent {
   key: string;
   tool: RunningTool;
   pid: number | null;
+  /** When its program started; an Atlas conversation known only by its request, since that request. */
+  startedAtMs: number | null;
   /** The session's own name; `null` shows its branch. */
   name: string | null;
   branch: string | null;
@@ -218,6 +220,8 @@ export interface RunningWait {
   folderRoot?: string | null;
   ask?: { action: string; target: string | null } | null;
   answer?: ChatWaitAnswer | null;
+  /** The pid of the Atlas agent program that asks; without one the request is its own agent. */
+  agentPid?: number | null;
 }
 
 /** What a session's programs said at the last load samples, kept in page memory. */
@@ -235,6 +239,7 @@ export interface HandSigns {
 
 interface KnownAgent {
   key: string;
+  startedAtMs: number | null;
   tool: RunningTool;
   name: string | null;
   branch: string | null;
@@ -542,12 +547,14 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
     byKey.set(key, { key, tool: 'claudeCode', pid: session.pid, startedAtMs: null, home, worktreeIds: new Set([home.id]), session, wait: null, terminal: null });
   }
   for (const worktree of input.worktrees) {
-    if (worktree.missing || worktree.acpPid === null) continue;
-    const key = `acp:${worktree.acpPid}`;
-    if (!byKey.has(key)) byKey.set(key, { key, tool: 'atlas', pid: worktree.acpPid, startedAtMs: null, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait: null, terminal: null });
+    if (worktree.missing) continue;
+    for (const pid of worktree.acpPids) {
+      const key = `acp:${pid}`;
+      if (!byKey.has(key)) byKey.set(key, { key, tool: 'atlas', pid, startedAtMs: null, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait: null, terminal: null });
+    }
   }
-  // One request per conversation, the oldest; the first conversation in a folder speaks for its
-  // Atlas agent, any other is an agent of its own.
+  // One request per conversation, the oldest. It shows on the card of the Atlas agent program
+  // that asks; a request that names no listed program is an agent of its own.
   const oldest = new Map<string, RunningWait>();
   for (const wait of input.waits) {
     const conversation = conversationOf(wait.key);
@@ -558,7 +565,7 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
   for (const [conversation, wait] of waits) {
     const worktree = worktreeHolding(input.worktrees, waitPath(wait));
     if (!worktree || worktree.missing) continue;
-    const atlas = worktree.acpPid === null ? undefined : byKey.get(`acp:${worktree.acpPid}`);
+    const atlas = wait.agentPid == null ? undefined : byKey.get(`acp:${wait.agentPid}`);
     if (atlas && !atlas.wait) {
       atlas.wait = wait;
       continue;
@@ -664,6 +671,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     key: candidate.key,
     tool: candidate.tool,
     pid: candidate.pid,
+    startedAtMs: candidate.startedAtMs,
     name,
     branch: home.branch,
     worktreeId: home.id,
@@ -691,7 +699,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   };
   return {
     agent,
-    known: { key: agent.key, tool: agent.tool, name, branch: home.branch, worktreeId: home.id, folder: home.path, lastSignAtMs },
+    known: { key: agent.key, startedAtMs: agent.startedAtMs, tool: agent.tool, name, branch: home.branch, worktreeId: home.id, folder: home.path, lastSignAtMs },
     startedAtMs: candidate.startedAtMs,
   };
 }
@@ -757,6 +765,7 @@ function departedAgent(entry: { agent: KnownAgent; endedAtMs: number }, files: C
     key: agent.key,
     tool: agent.tool,
     pid: null,
+    startedAtMs: agent.startedAtMs,
     name: agent.name,
     branch: agent.branch,
     worktreeId: agent.worktreeId,

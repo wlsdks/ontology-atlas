@@ -10,7 +10,7 @@ export const LOAD_SAMPLE_MS = 5000;
 
 /**
  * `failed`: the last sample failed, so no number stands and the header warns of nothing.
- * `unsupported`: this system has no load read, and nothing says so.
+ * `unsupported`: Rust answered that this system has no load source, and it is not asked again while the screen stays visible.
  */
 export type LoadStatus = 'off' | 'pending' | 'read' | 'failed' | 'unsupported';
 
@@ -32,12 +32,9 @@ export interface LoadSampleEvent {
   atMs: number;
 }
 
-/** Null answers in a row, each after telling Rust "on" again, before the screen says nothing. */
-const NULLS_BEFORE_UNSUPPORTED = 3;
-
 const NOT_ASKED: WorktreeLoadState & { root: string | null } = { root: null, status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
 const OFF: WorktreeLoadState = { status: 'off', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
-const PENDING: WorktreeLoadState = { status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
+export const LOAD_PENDING: WorktreeLoadState = { status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
 const NO_PIDS: readonly number[] = [];
 /** A sample that did not arrive, said as Rust says one it could not read. */
 const FAILED_SAMPLE: LoadRead = { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
@@ -75,7 +72,6 @@ export function useWorktreeLoad(
     let busy = false;
     /** Rust last heard "on" from this screen; hiding tells it "off". */
     let toldOn = false;
-    let nullsInARow = 0;
     let sentPids: readonly number[] = NO_PIDS;
     let timer: CancelDelay | undefined;
     const visible = () => document.visibilityState === 'visible';
@@ -83,7 +79,7 @@ export function useWorktreeLoad(
     const sample = async () => {
       timer = undefined;
       if (!visible() || cancelled) return;
-      let answer: LoadRead | null;
+      let answer: Awaited<ReturnType<typeof readLoad>>;
       try {
         if (!toldOn) {
           // Rust refuses a sample while it holds "off", so it hears "on" first.
@@ -101,17 +97,15 @@ export function useWorktreeLoad(
       }
       if (cancelled) return;
       if (answer === null) {
-        // Off or busy in Rust answers null too; only a run of nulls means this system has none.
-        nullsInARow += 1;
-        if (nullsInARow >= NULLS_BEFORE_UNSUPPORTED) {
-          setState({ root, status: 'unsupported', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY });
-          return;
-        }
+        // Rust holds load off or runs another sample: ask again after telling it "on".
         toldOn = false;
         if (visible()) timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
         return;
       }
-      nullsInARow = 0;
+      if ('kind' in answer) {
+        setState({ root, status: 'unsupported', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY });
+        return;
+      }
       const read = answer;
       const atMs = Date.now();
       asked.current.onSample?.({ read, pids: sentPids, atMs });
@@ -162,5 +156,5 @@ export function useWorktreeLoad(
   }, [root, enabled]);
 
   if (!enabled) return OFF;
-  return state.root === root && root !== null ? state : PENDING;
+  return state.root === root && root !== null ? state : LOAD_PENDING;
 }

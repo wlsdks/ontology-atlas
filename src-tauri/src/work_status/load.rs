@@ -15,22 +15,27 @@
     )
 )]
 
-mod attribute;
-mod source;
+pub(super) mod attribute;
+pub(super) mod ports;
+pub(super) mod programs;
+pub(super) mod source;
 #[cfg(test)]
 mod tests;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 
 use attribute::{LoadGroup, Measured, SessionLoad, WorktreeLoad, attribute, by_session};
+use ports::PortRow;
+use programs::OutsidePrograms;
 use source::{CpuTicks, LoadSource, Pressure};
 
 use super::agent_processes::{ProcessFacts, under_agents};
+use super::known::Reading;
 
 /// The page asks every 5 s; an ask sooner than this answers from the last sample.
 const SAMPLE_GAP: Duration = Duration::from_secs(4);
@@ -47,6 +52,9 @@ const STEP_SLACK_MS: i64 = 2_000;
 /// What the page asks one sample about, beside the worktrees.
 #[derive(Clone, Copy)]
 pub(crate) struct Asked<'a> {
+    /// The granted repository the sample and its offers belong to.
+    #[expect(dead_code, reason = "no sample makes an offer yet")]
+    pub(crate) root: &'a Path,
     /// Atlas's own agent sessions.
     pub(crate) acp_pids: &'a [u32],
     /// The sessions the page shows.
@@ -60,6 +68,7 @@ pub(crate) struct Asked<'a> {
 impl<'a> Asked<'a> {
     pub(crate) fn new(acp_pids: &'a [u32], session_pids: &'a [u32]) -> Self {
         Self {
+            root: Path::new("/repo"),
             acp_pids,
             session_pids,
             step_starts_ms: None,
@@ -95,6 +104,27 @@ pub(crate) struct MacLoad {
     pub(crate) load_average_5: Option<f64>,
 }
 
+/// What a load ask answers when it is answered at all: a sample, or that this system has no load
+/// source, which no later ask can change.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum LoadAnswer {
+    Read(Box<LoadRead>),
+    #[cfg_attr(
+        target_os = "macos",
+        allow(dead_code, reason = "only a system without a load source answers it")
+    )]
+    NoSource,
+}
+
+impl Serialize for LoadAnswer {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Read(read) => read.serialize(serializer),
+            Self::NoSource => Reading::NO_SOURCE.serialize(serializer),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LoadRead {
@@ -106,6 +136,10 @@ pub(crate) struct LoadRead {
     /// By session pid, only pids the page sent: each session's own command tree.
     pub(crate) sessions: BTreeMap<u32, SessionLoad>,
     pub(crate) mac: Option<MacLoad>,
+    /// By port; `None`: not read in this sample.
+    pub(crate) ports: Option<Vec<PortRow>>,
+    /// `None`: not read in this sample.
+    pub(crate) outside_programs: Option<OutsidePrograms>,
 }
 
 impl LoadRead {
@@ -116,6 +150,8 @@ impl LoadRead {
             outside: vec![],
             sessions: BTreeMap::new(),
             mac: None,
+            ports: None,
+            outside_programs: None,
         }
     }
 }
@@ -192,6 +228,7 @@ pub(crate) fn sample(
         acp_pids,
         session_pids,
         step_starts_ms,
+        ..
     } = asked;
     let facts = source.processes().ok_or(())?;
     let under = under_agents(&facts);
@@ -290,6 +327,8 @@ pub(crate) fn sample(
             load_average_1: load_averages.map(|averages| rounded(averages.one_minute)),
             load_average_5: load_averages.map(|averages| rounded(averages.five_minutes)),
         }),
+        ports: None,
+        outside_programs: None,
     };
     Ok((
         read,
@@ -387,24 +426,31 @@ impl Sampler {
 
 /// `Sampler::answer` on this Mac; `None` also while another sample runs.
 #[cfg(target_os = "macos")]
-pub(crate) fn load_read(worktrees: &[(PathBuf, String)], asked: Asked<'_>) -> Option<LoadRead> {
+pub(crate) fn load_read(worktrees: &[(PathBuf, String)], asked: Asked<'_>) -> Option<LoadAnswer> {
     let mut guard = SAMPLER.try_lock().ok()?;
     let epoch_seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs() as i64);
-    guard.get_or_insert_with(Sampler::default).answer(
-        &mut source::MacSource,
-        worktrees,
-        asked,
-        Instant::now(),
-        epoch_seconds,
-    )
+    guard
+        .get_or_insert_with(Sampler::default)
+        .answer(
+            &mut source::MacSource,
+            worktrees,
+            asked,
+            Instant::now(),
+            epoch_seconds,
+        )
+        .map(|read| LoadAnswer::Read(Box::new(read)))
 }
 
 /// Load is read on macOS alone.
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn load_read(_worktrees: &[(PathBuf, String)], _asked: Asked<'_>) -> Option<LoadRead> {
-    None
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "macOS answers None while switched off or busy; one signature"
+)]
+pub(crate) fn load_read(_worktrees: &[(PathBuf, String)], _asked: Asked<'_>) -> Option<LoadAnswer> {
+    Some(LoadAnswer::NoSource)
 }
 
 /// Whether the person leaves load on. Off waits out a sample in flight and drops every sample held.

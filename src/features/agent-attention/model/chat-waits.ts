@@ -27,6 +27,8 @@ export interface ChatWait {
   door?: AppAddress | null;
   /** What another screen may answer of it in place; absent or `null` where it may answer nothing. */
   answer?: ChatWaitAnswer | null;
+  /** The pid of the Atlas agent program that asks, which Work status lists it under. */
+  agentPid?: number | null;
 }
 
 /** The only answers another screen may send: never `allow_always`, never a mode change. */

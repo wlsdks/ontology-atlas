@@ -304,7 +304,7 @@ test.describe("the tab row and the rail", () => {
     for (const count of [0, 3]) {
       test(`the Improve tab counts ${count} as the Needs input tile does`, async ({ page }) => {
         await open(page, improveState({ badgeCount: count }));
-        await expect(tab(page, "improve")).toHaveText(count > 0 ? `개선${count}` : "개선");
+        await expect(tab(page, "improve")).toHaveText(count > 0 ? `개선 ${count}` : "개선");
         // The Needs input tile carries Improve's proposals; Harness's own tile shows no count.
         const needsInput = page.getByTestId("app-nav-rail-item-forYou");
         if (count > 0) await expect(needsInput).toContainText(String(count));
@@ -321,7 +321,7 @@ test.describe("the tab row and the rail", () => {
       await tab(page, "context").click();
       // An inventory total is not a thing to act on: Context has no problem, so its tab carries no count.
       await expect(tab(page, "context")).toHaveText("컨텍스트");
-      await expect(tab(page, "guardrails")).toHaveAttribute("aria-label", "가드레일, 고칠 것 1개");
+      await expect(tab(page, "guardrails")).toHaveAttribute("aria-label", "가드레일 1, 고칠 것");
       await expect(tab(page, "guardrails").locator("[data-tab-warning]")).toBeVisible();
       await page.getByTestId("harness-tool-chip").getByRole("combobox").click();
       await page.getByRole("option", { name: "Codex", exact: true }).click();

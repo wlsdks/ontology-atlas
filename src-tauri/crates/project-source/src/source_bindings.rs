@@ -3,11 +3,12 @@
 //! The file holds the absolute folder; the sidecar's own `.gitignore`, which `confined-files` puts
 //! there with the folder, keeps it out of the repository.
 //! A file that does not parse is never treated as empty: replacing it would destroy another
-//! project's measurement.
+//! project's measurement. One of a larger `contractVersion` was written by a newer Atlas and is
+//! never replaced, not even by `repair`.
 
 use std::path::Path;
 
-use confined_files::{Replaces, SidecarError, VaultSidecar};
+use confined_files::{FormatStanding, Replaces, SidecarError, VaultSidecar, format_standing};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -45,6 +46,8 @@ pub enum BindingsRead {
     /// The file is behind a link or a folder that is not the vault's own.
     UnsafePath,
     Malformed,
+    /// A larger `contractVersion`: written by a newer Atlas, and replaced by no write here.
+    Newer,
     Ok(Vec<StoredBinding>),
 }
 
@@ -66,6 +69,7 @@ impl BindingsRead {
             Self::Missing => "missing",
             Self::UnsafePath => "unsafe_path",
             Self::Malformed => "malformed",
+            Self::Newer => "newer",
             Self::Ok(_) => "ok",
         }
     }
@@ -95,15 +99,28 @@ fn read_binding(value: &Value, kept: OrderedJson) -> Option<StoredBinding> {
     })
 }
 
-struct Parsed {
-    bindings: Vec<StoredBinding>,
+enum Parsed {
+    Current(Vec<StoredBinding>),
+    Newer,
+    Malformed,
 }
 
-fn parse_state(text: &str) -> Option<Parsed> {
-    let value: Value = serde_json::from_str(text).ok()?;
-    if value.get("contractVersion")?.as_u64() != Some(u64::from(SOURCE_RECEIPT_VERSION)) {
-        return None;
+fn parse_state(text: &str) -> Parsed {
+    let Ok(value) = serde_json::from_str::<Value>(text) else {
+        return Parsed::Malformed;
+    };
+    match format_standing(&value, "contractVersion", SOURCE_RECEIPT_VERSION.into()) {
+        FormatStanding::Newer => Parsed::Newer,
+        FormatStanding::Own => {
+            current_bindings(&value, text).map_or(Parsed::Malformed, Parsed::Current)
+        }
+        FormatStanding::Absent | FormatStanding::Older | FormatStanding::NotANumber => {
+            Parsed::Malformed
+        }
     }
+}
+
+fn current_bindings(value: &Value, text: &str) -> Option<Vec<StoredBinding>> {
     let listed = value.get("bindings")?.as_array()?;
     let OrderedJson::List(kept) = serde_json::from_str::<OrderedJson>(text)
         .ok()?
@@ -112,12 +129,11 @@ fn parse_state(text: &str) -> Option<Parsed> {
     else {
         return None;
     };
-    let bindings = listed
+    listed
         .iter()
         .zip(kept)
         .map(|(binding, kept)| read_binding(binding, kept))
-        .collect::<Option<Vec<_>>>()?;
-    Some(Parsed { bindings })
+        .collect()
 }
 
 /// The file's text before it is judged, for a reader with its own rule of what it trusts.
@@ -167,8 +183,9 @@ fn snapshot(vault: &Path) -> Snapshot {
         };
     };
     let read = match parse_state(&stored.text) {
-        Some(parsed) => BindingsRead::Ok(parsed.bindings),
-        None => BindingsRead::Malformed,
+        Parsed::Current(bindings) => BindingsRead::Ok(bindings),
+        Parsed::Newer => BindingsRead::Newer,
+        Parsed::Malformed => BindingsRead::Malformed,
     };
     Snapshot {
         read,
@@ -214,6 +231,8 @@ struct State<'a> {
 pub enum BindingWriteFailure {
     UnsafePath,
     Malformed,
+    /// The file was written by a newer Atlas; `repair` does not replace it either.
+    Newer,
     Persistence,
 }
 
@@ -241,7 +260,7 @@ fn commit(
 }
 
 /// Replaces this project's binding and keeps every other. A malformed file blocks the write unless
-/// `repair` states the intent to discard it.
+/// `repair` states the intent to discard it; a newer build's file blocks it always.
 pub fn write_source_binding(
     vault: &Path,
     binding: &NewBinding,
@@ -250,6 +269,7 @@ pub fn write_source_binding(
     let current = snapshot(vault);
     let kept: Vec<&StoredBinding> = match &current.read {
         BindingsRead::UnsafePath => return Err(BindingWriteFailure::UnsafePath),
+        BindingsRead::Newer => return Err(BindingWriteFailure::Newer),
         BindingsRead::Malformed if !repair => return Err(BindingWriteFailure::Malformed),
         BindingsRead::Ok(bindings) => bindings
             .iter()
@@ -280,6 +300,7 @@ pub fn remove_source_bindings(
     let bindings = match &current.read {
         BindingsRead::UnsafePath => return Err(BindingWriteFailure::UnsafePath),
         BindingsRead::Malformed => return Err(BindingWriteFailure::Malformed),
+        BindingsRead::Newer => return Err(BindingWriteFailure::Newer),
         BindingsRead::Missing => return Ok(Removal::NotBound),
         BindingsRead::Ok(bindings) => bindings,
     };
@@ -388,5 +409,33 @@ mod tests {
         );
         write_source_binding(vault.path(), &binding("a"), true).expect("repair writes");
         assert_eq!(read_source_bindings(vault.path()).bound_to("a").len(), 1);
+    }
+
+    const NEWER_SOURCES: &[u8] =
+        include_bytes!("../../../tests/fixtures/format-plus-one/project-sources.json");
+
+    #[test]
+    fn a_newer_project_sources_file_is_kept_as_it_is() {
+        let vault = tempfile::tempdir().expect("vault");
+        let sidecar = vault.path().join(".ontology-atlas");
+        std::fs::create_dir(&sidecar).expect("folder");
+        let path = sidecar.join(SOURCE_STATE_FILENAME);
+        std::fs::write(&path, NEWER_SOURCES).expect("a newer build's bindings");
+        assert!(matches!(
+            read_source_bindings(vault.path()),
+            BindingsRead::Newer
+        ));
+        for repair in [false, true] {
+            assert_eq!(
+                write_source_binding(vault.path(), &binding("a"), repair),
+                Err(BindingWriteFailure::Newer),
+                "repair: {repair}"
+            );
+        }
+        assert_eq!(
+            remove_source_bindings(vault.path(), "atlas"),
+            Err(BindingWriteFailure::Newer)
+        );
+        assert_eq!(std::fs::read(&path).expect("kept"), NEWER_SOURCES);
     }
 }

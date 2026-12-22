@@ -4,7 +4,7 @@
   "viewsAria": "하네스 보기",
   "tabs": {
     "improveAria": "{label}, {count, plural, =0 {리뷰할 제안 없음} other {리뷰할 제안 #개}}",
-    "problemsAria": "{label}, 고칠 것 {problems}개",
+    "problemsAria": "{label} {problems}, 고칠 것",
     "conflictsAria": "{label}, {count, plural, =0 {충돌하는 브랜치 없음} other {충돌하는 브랜치 #쌍}}"
   },
   "views": {

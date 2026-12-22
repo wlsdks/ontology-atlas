@@ -1,0 +1,107 @@
+{
+  "gone": [
+    {
+      "pid": 301,
+      "subagent": 2
+    }
+  ],
+  "hands": [
+    {
+      "firstSeq": -1,
+      "knownSinceMs": 1766399100000,
+      "pid": 301,
+      "steps": [
+        {
+          "endedAtMs": 1766399401000,
+          "failed": false,
+          "files": [
+            {
+              "act": "read",
+              "path": "src/export/rows.ts",
+              "worktreeId": "feat-export-csv"
+            }
+          ],
+          "line": {
+            "description": null,
+            "kind": null,
+            "scriptLines": null,
+            "words": [
+              "src/export/rows.ts"
+            ]
+          },
+          "seq": -1,
+          "startedAtMs": 1766399400000,
+          "tool": "Read"
+        },
+        {
+          "endedAtMs": 1766399881000,
+          "failed": false,
+          "files": [
+            {
+              "act": "change",
+              "path": "src/export/csv.ts",
+              "worktreeId": "feat-export-csv"
+            }
+          ],
+          "line": {
+            "description": null,
+            "kind": null,
+            "scriptLines": null,
+            "words": [
+              "src/export/csv.ts"
+            ]
+          },
+          "seq": 0,
+          "startedAtMs": 1766399880000,
+          "tool": "Edit"
+        },
+        {
+          "endedAtMs": null,
+          "failed": false,
+          "files": [],
+          "line": {
+            "description": "Run the export tests",
+            "kind": "test",
+            "scriptLines": null,
+            "words": [
+              "pnpm",
+              "vitest",
+              "run",
+              "src/export"
+            ]
+          },
+          "seq": 1,
+          "startedAtMs": 1766399955000,
+          "tool": "Bash"
+        }
+      ],
+      "subagent": null
+    },
+    {
+      "firstSeq": 0,
+      "knownSinceMs": 1766399700000,
+      "pid": 301,
+      "steps": [
+        {
+          "endedAtMs": 1766399920000,
+          "failed": true,
+          "files": [],
+          "line": {
+            "description": null,
+            "kind": null,
+            "scriptLines": 12,
+            "words": [
+              "python3"
+            ]
+          },
+          "seq": 0,
+          "startedAtMs": 1766399910000,
+          "tool": "Bash"
+        }
+      ],
+      "subagent": 1
+    }
+  ],
+  "serial": 12,
+  "whole": false
+}

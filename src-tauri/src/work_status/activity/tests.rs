@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::{
-    COMMIT_READS, SUBJECT_MAX_CHARS, activity_stamps, clean_subject, join_git_path, parse_log,
-    parse_status, read_activity,
+    COMMIT_READS, SUBJECT_MAX_CHARS, activity_stamps, clean_subject, exclusively, join_git_path,
+    parse_log, parse_status, read_activity,
 };
 
 /// One read runs at a time across the app, and the commit reads are counted: the tests that
@@ -178,6 +178,7 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
         read.stamp, fresh.stamp,
         "staging and committing move the stamp"
     );
+    assert!(0 < fresh.read_at_ms && fresh.read_at_ms < read.read_at_ms);
 
     let stamps = activity_stamps(&main).expect("stamps read");
     assert_eq!(stamps.get("feat-lines"), Some(&read.stamp));
@@ -272,4 +273,147 @@ fn a_worktree_reads_behind_unpushed_and_committed_files_only_when_its_commits_mo
     for key in ["behind", "unpushed", "committedFiles", "committedCount"] {
         assert!(sent.get(key).is_some(), "{key}");
     }
+}
+
+/// A read that stopped on a panic leaves nothing behind that turns the next read away.
+#[test]
+fn a_read_that_panics_frees_the_next_read() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    assert_eq!(
+        exclusively(|| exclusively(|| 1)),
+        Some(None),
+        "one at a time"
+    );
+    let stopped = std::panic::catch_unwind(|| exclusively(|| panic!("the read stopped")));
+    assert!(stopped.is_err());
+    assert_eq!(exclusively(|| 2), Some(2), "the place is free again");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_git_read_that_never_ends_answers_within_its_deadline_and_the_next_read_still_answers() {
+    use std::time::{Duration, Instant};
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
+    let main = dir.join("main");
+    fs::create_dir_all(&main).unwrap();
+    git(&main, &["init", "-q", "-b", "main"]);
+    git(&main, &["config", "user.email", "test@example.invalid"]);
+    git(&main, &["config", "user.name", "atlas test"]);
+    git(&main, &["config", "commit.gpgsign", "false"]);
+    commit(&main, "base.md", "base");
+    git(
+        &main,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "feat/x",
+            &git_arg(&dir.join("feat")),
+        ],
+    );
+    commit(&dir.join("feat"), "one.md", "feat: one");
+    let stand_ins = dir.join("stand-ins");
+    fs::create_dir_all(&stand_ins).unwrap();
+    crate::git::stand_in::git_that_never_finishes(&stand_ins, "log");
+
+    let deadline = Duration::from_secs(1);
+    let (answers, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _installed = crate::git::stand_in::install(&stand_ins, deadline);
+        for id in ["feat", "feat"] {
+            let started = Instant::now();
+            let read = read_activity(&main, id, Some("main"));
+            if answers.send((read, started.elapsed())).is_err() {
+                return;
+            }
+        }
+    });
+    for round in 1..=2 {
+        let (read, took) = answered
+            .recv_timeout(deadline + Duration::from_secs(5))
+            .unwrap_or_else(|_| panic!("read {round} never answered"));
+        let read = read.unwrap_or_else(|| panic!("read {round} was turned away"));
+        assert_eq!(read.commits, None, "a read that timed out is unknown");
+        assert!(took < deadline + Duration::from_secs(5), "{took:?}");
+    }
+}
+
+#[test]
+fn a_read_past_its_deadline_is_timed_out_and_not_refused() {
+    use super::super::git_read::git_read;
+    use crate::git::LocalReadFailure;
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
+    git(&dir, &["init", "-q", "-b", "main"]);
+    assert!(git_read(&dir, &["rev-parse", "--git-dir"]).is_ok());
+    let _installed = crate::git::stand_in::install(&dir, std::time::Duration::ZERO);
+    assert_eq!(
+        git_read(&dir, &["rev-parse", "--git-dir"]),
+        Err(LocalReadFailure::TimedOut)
+    );
+}
+
+/// A named pipe where Git keeps a file blocks a plain open until something writes to it.
+#[cfg(unix)]
+#[test]
+fn a_pipe_planted_where_a_worktree_record_is_read_is_refused_and_the_next_read_still_answers() {
+    use std::time::Duration;
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
+    let main = dir.join("main");
+    fs::create_dir_all(&main).unwrap();
+    git(&main, &["init", "-q", "-b", "main"]);
+    git(&main, &["config", "user.email", "test@example.invalid"]);
+    git(&main, &["config", "user.name", "atlas test"]);
+    git(&main, &["config", "commit.gpgsign", "false"]);
+    commit(&main, "base.md", "base");
+    git(
+        &main,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "feat/x",
+            &git_arg(&dir.join("feat")),
+        ],
+    );
+    let record = main.join(".git/worktrees/feat/gitdir");
+    fs::remove_file(&record).unwrap();
+    assert!(
+        Command::new("mkfifo")
+            .arg(&record)
+            .status()
+            .expect("mkfifo runs")
+            .success()
+    );
+
+    let (answers, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for id in ["feat", "main"] {
+            if answers
+                .send(read_activity(&main, id, Some("main")))
+                .is_err()
+            {
+                return;
+            }
+        }
+    });
+    let wait = Duration::from_secs(5);
+    let refused = answered
+        .recv_timeout(wait)
+        .expect("the pipe is not waited on");
+    assert_eq!(refused, None, "a pipe is no record");
+    let next = answered.recv_timeout(wait).expect("the next read answers");
+    assert!(next.is_some(), "the next read was turned away");
 }

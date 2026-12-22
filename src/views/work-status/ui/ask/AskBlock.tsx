@@ -1,18 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { ChatWaitResponse } from '@/features/agent-attention';
 import type { RunningAgent, RunningAsk, RunningChoice } from '@/shared/lib/work-status/signals/running-board';
 import { Button } from '@/shared/ui';
 
+import type { AskAnswer } from '../../model/monitor-view';
 import { FolderPath } from '../list/FolderPath';
 import { StepWords } from '../list/StepWords';
-
-/** What a press on a waiting row did, kept until its request leaves the board. */
-export interface AskAnswer {
-  choice: RunningChoice;
-  response: ChatWaitResponse;
-}
 
 export interface AskActions {
   answers: ReadonlyMap<string, AskAnswer>;

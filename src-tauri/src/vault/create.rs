@@ -1,14 +1,14 @@
-#[cfg(not(unix))]
+#[cfg(windows)]
 use super::scope::resolve_write_target_inside;
 #[cfg(unix)]
 use super::scope::{canonical_root, normalize_relative_path, resolve_directory_target_inside};
 use crate::blocking::run_blocking;
 #[cfg(unix)]
 use crate::confined_files;
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
 use std::path::Path;
-#[cfg(any(not(unix), test))]
-use std::time::UNIX_EPOCH;
 
 /// Create-only: existing entries are preserved byte for byte.
 #[tauri::command]
@@ -56,75 +56,22 @@ fn create_vault_text_file_after_validation(
         after_validation();
         confined_files::create_entry_atomically(&parent, &file_name, content, 0o666)
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
+        use std::io::Write;
         let path = resolve_write_target_inside(root_path, relative_path)?;
         after_validation();
-        create_text_exclusively(&path, content)
+        let (folder, file_name) = super::scope::held_parent(&path)?;
+        folder
+            .create_file_with(file_name, |file| file.write_all(content.as_bytes()))
+            .map(|created| created == ::confined_files::Created::New)
+            .map_err(|error| error.to_string())
     }
-}
-
-/// Unsupported hard-link publication fails closed.
-#[cfg(any(not(unix), test))]
-fn create_text_exclusively(path: &Path, content: &str) -> Result<bool, String> {
-    create_text_exclusively_with(path, content, |from, to| fs::hard_link(from, to))
-}
-
-#[cfg(any(not(unix), test))]
-fn create_text_exclusively_with(
-    path: &Path,
-    content: &str,
-    publish: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
-) -> Result<bool, String> {
-    use std::io::Write;
-    static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let parent = path.parent().ok_or("file creation requires a parent")?;
-    let nonce = std::time::SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|error| error.to_string())?
-        .as_nanos();
-    let mut created = None;
-    for _ in 0..64 {
-        let sequence = SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let temporary = parent.join(::confined_files::create_temporary_name(
-            std::process::id(),
-            nonce,
-            sequence,
-        ));
-        match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)
-        {
-            Ok(file) => {
-                created = Some((temporary, file));
-                break;
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(error.to_string()),
-        }
-    }
-    let (temporary, mut file) = created.ok_or("could not reserve a private creation temporary")?;
-    let result = (|| -> std::io::Result<bool> {
-        file.write_all(content.as_bytes())?;
-        file.sync_all()?;
-        drop(file);
-        match publish(&temporary, path) {
-            Ok(()) => Ok(true),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
-            Err(error) => Err(error),
-        }
-    })();
-    fs::remove_file(&temporary).map_err(|error| error.to_string())?;
-    result.map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
 mod create_only_tests {
-    use super::{
-        create_text_exclusively, create_text_exclusively_with,
-        create_vault_text_file_after_validation,
-    };
+    use super::create_vault_text_file_after_validation;
     use std::fs;
 
     fn fixture() -> crate::test_folder::TestFolder {
@@ -263,26 +210,32 @@ mod create_only_tests {
         fs::remove_dir_all(base).unwrap();
     }
 
+    /// A junction swapped in for the note's folder after the check, as on Unix a symlink is:
+    /// the create is refused, and nothing reaches the folder it leads to.
+    #[cfg(windows)]
     #[test]
-    fn portable_publication_preserves_existing_file_and_fails_closed_without_hard_links() {
+    fn on_windows_a_junction_swapped_in_after_the_check_is_refused_outside() {
+        use crate::test_folder::{carried_out, swap_in_junction};
         let base = fixture();
-        let parent = base.join("vault/wiki/answers");
-        let target = parent.join("answer.md");
-        assert!(create_text_exclusively(&target, "original").unwrap());
-        assert!(!create_text_exclusively(&target, "replacement").unwrap());
-        let missing = parent.join("unsupported.md");
-        assert!(
-            create_text_exclusively_with(&missing, "never published", |_, _| {
-                Err(std::io::Error::new(
-                    std::io::ErrorKind::Unsupported,
-                    "exclusive publication unavailable",
-                ))
-            })
-            .is_err()
+        let vault = base.join("vault");
+        let answers = vault.join("wiki/answers");
+        let outside = base.join("outside");
+        fs::create_dir(&outside).unwrap();
+
+        let created = create_vault_text_file_after_validation(
+            &vault.to_string_lossy(),
+            "wiki/answers/answer.md",
+            "must not land",
+            || swap_in_junction(&answers, &vault.join("wiki/parked"), &outside),
         );
-        assert!(!missing.exists());
-        assert_eq!(fs::read_to_string(&target).unwrap(), "original");
-        assert_eq!(fs::read_dir(parent).unwrap().count(), 1);
-        fs::remove_dir_all(base).unwrap();
+
+        assert_eq!(
+            carried_out(&answers, &outside),
+            Vec::<std::ffi::OsString>::new()
+        );
+        assert_eq!(
+            created,
+            Err("resolved path must stay inside the selected vault".to_string())
+        );
     }
 }

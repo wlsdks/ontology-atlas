@@ -95,9 +95,7 @@ pub(crate) use vault::scope::{
     canonical_root, canonical_source_root, resolve_existing_inside, vault_root_rejection,
 };
 #[cfg(not(unix))]
-pub(crate) use vault::scope::{
-    ensure_inside_canonical, resolve_directory_target_inside, resolve_write_target_inside,
-};
+pub(crate) use vault::scope::{resolve_directory_target_inside, resolve_write_target_inside};
 use vault::watch::VaultWatcherState;
 #[cfg(target_os = "macos")]
 use webview_verify::stays_out_of_sight;
@@ -286,6 +284,12 @@ pub fn run() {
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::agent_turn::command::end_window(Some(webview.label()));
+                // Its coding agents lose their screen: one waiting on an answer or idle ends.
+                acp::session::page_gone(
+                    webview.app_handle(),
+                    webview.label(),
+                    acp::session::PageGone::Reloaded,
+                );
                 webview
                     .state::<open_vault::session::HeldFolders>()
                     .forget_window(webview.label());
@@ -671,6 +675,11 @@ pub fn run() {
             work_status::work_status_set_file_pulse,
             work_status::work_status_load,
             work_status::work_status_set_load,
+            work_status::work_status_step_trail,
+            work_status::work_status_field,
+            work_status::work_status_field_names,
+            work_status::work_status_field_lights,
+            work_status::work_status_stop_server,
             work_status::cleanup::work_status_cleanup_plan,
             work_status::cleanup::work_status_cleanup_run,
             work_status::cleanup::work_status_cleanup_put_back,
@@ -787,6 +796,8 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             app_handle
                 .state::<open_vault::search::desk::QuestionDesks>()
                 .forget_window(&label);
+            // No page returns under this label, so every coding agent it started ends.
+            acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
         }
         RunEvent::WindowEvent {
             event: tauri::WindowEvent::DragDrop(drop),

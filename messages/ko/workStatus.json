@@ -138,7 +138,7 @@
     },
     "other": "그 밖의 프로그램",
     "failed": "지금 이 컴퓨터의 부하를 읽지 못했어요. 5초 뒤에 다시 읽어요.",
-    "windows": "Windows에서는 아직 이 컴퓨터의 부하를 읽지 않아서 판단하지 않아요. 워크트리와 세션은 그대로 보여요.",
+    "noLoadSource": "Atlas는 macOS에서만 이 컴퓨터의 부하를 읽어서, 여기서는 판단하지 않아요. 워크트리와 세션은 그대로 보여요.",
     "subagents": {
       "title": "실행 중인 서브에이전트 {count}개",
       "row": "{type} · {model} · {where}",
@@ -248,6 +248,7 @@
     "finished": "{age} 전 끝남",
     "ran": "{age} 전 실행"
   },
+  "noProcessSource": "Windows에서는 Atlas가 실행 중인 프로그램을 읽지 않아요.",
   "start": {
     "line": "시작할 수 있는 곳 {count}",
     "all": "모두 보기",
@@ -507,8 +508,8 @@
     "gb": "GB",
     "outside": "세션 밖",
     "count": "{count}개",
-    "system": "macOS와 다른 계정",
-    "noPorts": "열린 포트가 없어요",
+    "system": "macOS와 그 밖의 모든 것",
+    "noPorts": "보여 줄 포트가 없어요",
     "rest": "그 밖 {count}개",
     "small": "작은 프로그램 {count}개",
     "outsidePrograms": "세션 밖 프로그램",

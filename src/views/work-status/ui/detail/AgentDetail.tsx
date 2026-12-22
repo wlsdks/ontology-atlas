@@ -4,9 +4,10 @@ import { useTranslations } from 'use-intl';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
+import type { MapOfRepository } from '../../model/monitor-view';
 import { StepTime } from '../list/StepTime';
 import { StepWords } from '../list/StepWords';
-import { FilesOnMap, type MapOfRepository } from './FilesOnMap';
+import { FilesOnMap } from './FilesOnMap';
 
 const HEAD_CLASS = 'text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]';
 const ROW_CLASS = 'grid grid-cols-[var(--work-run-time-col)_minmax(0,1fr)] items-center gap-x-4 text-body leading-body';

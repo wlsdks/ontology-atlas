@@ -60,6 +60,8 @@ pub fn body_digest(body: &str) -> String {
 enum StateRead {
     UnsafePath(String),
     Malformed,
+    /// A larger `version`: written by a newer Atlas, and replaced by no write of this build.
+    Newer,
     Missing,
     Current(Vec<MeaningReceipt>),
 }
@@ -139,6 +141,10 @@ fn strict_state(text: &str) -> Option<Vec<MeaningReceipt>> {
     (slugs.len() == receipts.len()).then_some(receipts)
 }
 
+fn is_newer(text: &str) -> bool {
+    confined_files::written_by_newer_atlas(text, "version", RECEIPT_VERSION.into())
+}
+
 fn snapshot(vault: &Path) -> Snapshot {
     let sidecar = VaultSidecar::new(vault.to_path_buf());
     let stored = match sidecar.read_text(MEANING_STATE_FILENAME, STATE_MAX_BYTES) {
@@ -164,6 +170,7 @@ fn snapshot(vault: &Path) -> Snapshot {
     };
     let read = match strict_state(&stored.text) {
         Some(receipts) => StateRead::Current(receipts),
+        None if is_newer(&stored.text) => StateRead::Newer,
         None => StateRead::Malformed,
     };
     Snapshot {
@@ -211,6 +218,11 @@ pub fn finalize_meaning_receipt(
         StateRead::UnsafePath(message) => return Err(ReceiptWriteFailure(message)),
         StateRead::Malformed => {
             return Err(failure("Existing project meaning receipt is malformed"));
+        }
+        StateRead::Newer => {
+            return Err(failure(
+                "Existing project meaning receipt was written by a newer Atlas and is kept as it is",
+            ));
         }
         StateRead::Missing => Vec::new(),
         StateRead::Current(receipts) => receipts,
@@ -284,7 +296,7 @@ pub fn read_meaning_assessment(vault: &Path, project: &AssessedProject<'_>) -> A
         })
     };
     let receipts = match snapshot(vault).read {
-        StateRead::UnsafePath(_) | StateRead::Malformed => {
+        StateRead::UnsafePath(_) | StateRead::Malformed | StateRead::Newer => {
             return judge(Some(&broken_competency(project)));
         }
         StateRead::Missing => Vec::new(),
@@ -370,5 +382,42 @@ mod tests {
         std::fs::create_dir_all(vault.path().join(".ontology-atlas")).expect("folder");
         std::fs::write(vault.path().join(MEANING_STATE), text).expect("file");
         assert!(matches!(snapshot(vault.path()).read, StateRead::Malformed));
+    }
+
+    const NEWER_MEANING: &[u8] =
+        include_bytes!("../../../tests/fixtures/format-plus-one/project-meaning.json");
+
+    #[test]
+    fn a_newer_project_meaning_file_is_kept_as_it_is() {
+        use crate::competency_markdown::{
+            AnswerRow, AnswerStatus, Witnesses, render_competency_markdown,
+        };
+        use crate::meaning_questions::QUESTIONS;
+        let vault = tempfile::tempdir().expect("vault");
+        std::fs::create_dir_all(vault.path().join(".ontology-atlas")).expect("folder");
+        let path = vault.path().join(MEANING_STATE);
+        std::fs::write(&path, NEWER_MEANING).expect("a newer build's receipts");
+        let rows: Vec<AnswerRow> = QUESTIONS
+            .iter()
+            .map(|question| AnswerRow {
+                id: question.id,
+                status: AnswerStatus::Partial,
+                answer: format!("The {} answer.", question.id),
+                witnesses: Witnesses {
+                    concepts: vec!["shop".to_string()],
+                    relations: Vec::new(),
+                    evidence: vec!["README.md".to_string()],
+                    paths: Vec::new(),
+                },
+                gap: Some("not read yet".to_string()),
+            })
+            .collect();
+        let section = render_competency_markdown(&rows).expect("renders");
+        let body = format!("# Shop\n\n{section}");
+        let refused =
+            finalize_meaning_receipt(vault.path(), &subject(&body, "2026-11-28T10:00:00.000Z"))
+                .expect_err("a newer file is not replaced");
+        assert!(refused.0.contains("newer Atlas"), "{}", refused.0);
+        assert_eq!(std::fs::read(&path).expect("kept"), NEWER_MEANING);
     }
 }

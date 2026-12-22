@@ -40,6 +40,7 @@ import { ComputerPanel } from '@/widgets/workshop-tower';
 
 import { closeCleanupDialog, confirmCleanup, hideCleanup, isCleanupBusy, pressCleanup, putBackRemoved, removedCount, useCleanup } from '../model/cleanup-run';
 import { sessionListLine } from '../model/session-list-line';
+import type { AskAnswer, MapOfRepository } from '../model/monitor-view';
 import { useCommandReads } from '../model/use-command-reads';
 import { useFilePulse } from '../model/use-file-pulse';
 import { useRunningBoard } from '../model/use-running-board';
@@ -47,10 +48,8 @@ import { usePageVisible, useReadClock } from '../model/use-visible-clock';
 import { useWorkStatus } from '../model/use-work-status';
 import { useWorktreeActivity } from '../model/use-worktree-activity';
 import { useWorktreeLoad, type LoadSampleEvent } from '../model/use-worktree-load';
-import type { AskAnswer } from './ask/AskBlock';
 import { answersStillOpen } from '../model/answers-still-open';
 import { useRunFigure } from './clock/run-figure';
-import type { MapOfRepository } from './detail/FilesOnMap';
 import type { RowActions } from './list/AgentRow';
 import { nameOf, RunningList } from './list/RunningList';
 import { CleanupDialog, type CleanupDialogActions } from './CleanupDialog';
@@ -72,7 +71,7 @@ const NO_WAIT_KEYS: readonly string[] = [];
 const waitsOf = (waits: ReadonlyMap<string, ChatWait>): readonly RunningWait[] =>
   waits.size === 0
     ? NO_WAITS
-    : [...waits].map(([key, wait]) => ({ key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null }));
+    : [...waits].map(([key, wait]) => ({ key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null, agentPid: wait.agentPid ?? null }));
 
 const trimSlash = (path: string) => path.replace(/[\\/]+$/, '');
 /** Whether the open map is of this repository: the folder it reads lies in one of its worktrees. */
@@ -143,7 +142,7 @@ export function WorkStatusPage() {
     [pulse.worktrees],
   );
   const heldWorktrees = useMemo(
-    () => new Set(worktrees.filter(worktree => worktree.agentProcesses.length > 0 || worktree.acpPid !== null).map(worktree => worktree.id)),
+    () => new Set(worktrees.filter(worktree => worktree.agentProcesses.length > 0 || worktree.acpPids.length > 0).map(worktree => worktree.id)),
     [worktrees],
   );
   const activity = useWorktreeActivity(readyRoot, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, changedAt);
@@ -161,7 +160,7 @@ export function WorkStatusPage() {
   );
   const [loadMemory, setLoadMemory] = useState(EMPTY_RUNNING_MEMORY);
   const [held, setHeld] = useState(false);
-  const board = useRunningBoard(input, loadMemory.hands, held);
+  const { board } = useRunningBoard(input, loadMemory.hands, held);
   const agents = useMemo(() => boardAgents(board), [board]);
   // An Atlas request on the board is answered here: the work card asking the same steps aside.
   const shownWaitKeys = useMemo(() => agents.flatMap(agent => (agent.ask?.kind === 'atlas' ? [agent.ask.waitKey] : [])), [agents]);
@@ -323,6 +322,7 @@ export function WorkStatusPage() {
           hold={hold}
           repo={snapshot?.repository ?? folder}
           reading={snapshot === null || sessionList.status === 'pending'}
+          noProcessSource={snapshot?.agentProcessesRead.kind === 'unknown'}
         />
         <ComputerPanel
           status={load.status}

@@ -8,8 +8,8 @@ const SEAM_X = 196;
 const MAIN_X = 276;
 /** Three worktrees branching from one session: one at work, one past the push seam, one merged. */
 const BRANCHES = [
-  { y: 112, end: 150, ink: 'var(--work-session-1)' },
-  { y: 168, end: 236, ink: 'var(--work-session-1)' },
+  { y: 112, end: 150, ink: 'var(--work-stage-branch)' },
+  { y: 168, end: 236, ink: 'var(--work-stage-branch)' },
   { y: 224, end: MAIN_X, ink: 'var(--work-unheld)' },
 ];
 
@@ -22,10 +22,10 @@ function TracksArtwork({ arriving, engaged, reduced }: FeatureStageMotion) {
         <rect x={SEAM_X} y="40" width={320 - SEAM_X} height="248" rx="10" fill="var(--work-ground-server)" />
         <path d={`M${SEAM_X} 40v248`} stroke="var(--work-seam)" strokeWidth="1" />
         <path d={`M${MAIN_X} 64v208`} stroke="var(--color-text-secondary)" strokeWidth="3" strokeLinecap="round" />
-        <motion.path d={`M${TRUNK_X} 72V212`} stroke="var(--work-session-1)" strokeWidth="2"
+        <motion.path d={`M${TRUNK_X} 72V212`} stroke="var(--work-stage-branch)" strokeWidth="2"
           initial={reduced ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={draw} />
         <FeatureStagePulse d={`M${TRUNK_X} 72V212`} delay={MOTION.choreography.duration} engaged={engaged} reduced={reduced} />
-        <circle cx={TRUNK_X} cy="72" r="7" fill="var(--color-canvas)" stroke="var(--work-session-1)" strokeWidth="3" />
+        <circle cx={TRUNK_X} cy="72" r="7" fill="var(--color-canvas)" stroke="var(--work-stage-branch)" strokeWidth="3" />
         {BRANCHES.map((branch, index) => (
           <motion.path key={branch.y} d={`M${TRUNK_X} ${branch.y - 12}q0 12 12 12H${branch.end}`} stroke={branch.ink} strokeWidth="2" strokeLinecap="round"
             initial={reduced ? false : { pathLength: 0 }} animate={{ pathLength: 1 }}

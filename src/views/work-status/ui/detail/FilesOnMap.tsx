@@ -4,8 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useOpenFolderManifest } from '@/entities/vault-session';
 import { useCitingCapabilities } from '@/features/vault-ontology';
 
-/** Whether the open folder's map is of this repository, of another one, or missing. */
-export type MapOfRepository = 'same' | 'other' | 'none';
+import type { MapOfRepository } from '../../model/monitor-view';
 
 const NO_PATHS: readonly string[] = [];
 const NOTE_CLASS = 'text-body leading-body text-[color:var(--color-text-tertiary)]';

@@ -7,7 +7,7 @@ use analysis_archive_format::{
 use serde::Serialize;
 use std::fs;
 use std::io::{Read, Write};
-#[cfg(not(unix))]
+#[cfg(windows)]
 use std::path::Path;
 
 fn validate_file_name(name: &str) -> Result<(), String> {
@@ -208,14 +208,13 @@ fn append_after_open(
         publish_exclusively(&parent, &name, content)?
     };
 
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     let created = {
         let directory = super::resolve_directory_target_inside(root_path, ARCHIVE_DIRECTORY)?;
-        fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-        super::ensure_inside_canonical(root_path, &directory)?;
-        after_open();
+        crate::vault::scope::create_directory_inside(root_path, &directory)?;
         let target = super::resolve_write_target_inside(root_path, &relative)?;
-        publish_portable(&target, content)?
+        after_open();
+        publish_held(&target, content)?
     };
 
     Ok(AppendResult { file_name, created })
@@ -297,45 +296,33 @@ fn publish_exclusively(
 }
 
 /// The vault-open sweep removes a leftover only under a name it recognises.
+#[cfg(any(unix, test))]
 fn temporary_name() -> String {
     ::confined_files::next_create_temporary_name()
 }
 
-#[cfg(not(unix))]
-fn publish_portable(target: &Path, contents: &str) -> Result<bool, String> {
-    use std::fs::OpenOptions;
-    let temporary = target.with_file_name(temporary_name());
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temporary)
+/// Windows lacks `openat`: the record's folder is held open and checked on its handle, and the
+/// record is created through it, never over a name already taken, so a junction swapped in after
+/// the path was resolved carries nothing out of the vault. A taken name is read while the folder
+/// is held, so it cannot be moved away meanwhile.
+#[cfg(windows)]
+fn publish_held(target: &Path, contents: &str) -> Result<bool, String> {
+    let (folder, name) = crate::vault::scope::held_parent(target)?;
+    let created = folder
+        .create_file_with(name, |file| file.write_all(contents.as_bytes()))
         .map_err(|error| error.to_string())?;
-    let result = (|| -> Result<bool, String> {
-        file.write_all(contents.as_bytes())
-            .map_err(|error| error.to_string())?;
-        file.sync_all().map_err(|error| error.to_string())?;
-        match fs::hard_link(&temporary, target) {
-            Ok(()) => Ok(true),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                let metadata = fs::symlink_metadata(target).map_err(|error| error.to_string())?;
-                if !metadata.is_file() || metadata.len() as usize != contents.len() {
-                    return Err(
-                        "analysis identity conflict; the existing record was preserved".into(),
-                    );
-                }
-                if fs::read_to_string(target).map_err(|error| error.to_string())? != contents {
-                    return Err(
-                        "analysis identity conflict; the existing record was preserved".into(),
-                    );
-                }
-                Ok(false)
-            }
-            Err(error) => Err(error.to_string()),
-        }
-    })();
-    drop(file);
-    fs::remove_file(temporary).map_err(|error| error.to_string())?;
-    result
+    if created == ::confined_files::Created::New {
+        return Ok(true);
+    }
+    let metadata = fs::symlink_metadata(target).map_err(|error| error.to_string())?;
+    if !metadata.is_file()
+        || metadata.len() as usize != contents.len()
+        || fs::read_to_string(target).map_err(|error| error.to_string())? != contents
+    {
+        return Err("analysis identity conflict; the existing record was preserved".into());
+    }
+    drop(folder);
+    Ok(false)
 }
 
 #[cfg(test)]
@@ -521,5 +508,31 @@ mod tests {
         assert!(!outside.join(name).exists());
         assert_eq!(fs::read_dir(moved).unwrap().count(), 0);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A junction swapped in for the archive folder after its path was checked: the append is
+    /// refused, and nothing reaches the folder the junction leads to.
+    #[cfg(windows)]
+    #[test]
+    fn on_windows_a_junction_swapped_in_after_the_check_is_refused_outside() {
+        use crate::test_folder::{carried_out, swap_in_junction};
+        let (root, name, body) = fixture();
+        let archive = root.join(ARCHIVE_DIRECTORY);
+        let outside = root.join("outside");
+        fs::create_dir_all(&archive).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+
+        let result = append_after_open(root.to_string_lossy().as_ref(), name, &body, || {
+            swap_in_junction(&archive, &root.join("original-analyses"), &outside);
+        });
+
+        assert_eq!(
+            carried_out(&archive, &outside),
+            Vec::<std::ffi::OsString>::new()
+        );
+        assert_eq!(
+            result.map(|appended| appended.created),
+            Err("resolved path must stay inside the selected vault".to_string())
+        );
     }
 }

@@ -304,6 +304,7 @@ fn improve_state_round_trips_with_camel_case_names() {
             done: 3,
             total: 9,
             checked_at_ms: Some(500),
+            off_reason: None,
         },
         notice_shown: true,
         managed: false,

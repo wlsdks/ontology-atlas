@@ -18,6 +18,7 @@ use std::time::SystemTime;
 
 use serde::Serialize;
 
+use super::file_pulse::now_ms;
 use super::fingerprint::common_dir;
 use super::git_read::{base_reference, git_read, read_admin_file};
 use super::worktrees::{is_plain_ref_name, points_back};
@@ -81,6 +82,8 @@ pub(crate) struct WorktreeActivity {
     pub(crate) latest_file: Option<String>,
     /// The uncommitted files, last changed first, at most `FILES_LISTED`.
     pub(crate) files: Vec<ChangedFile>,
+    /// When Git was asked for them.
+    pub(crate) read_at_ms: i64,
     /// Commits on the base branch not in `HEAD`; `None` when the base is unknown or unread.
     pub(crate) behind: Option<u32>,
     /// Commits of `HEAD` on no remote-tracking branch; `None` when unread.
@@ -134,12 +137,35 @@ pub(super) fn read_activity(
     id: &str,
     base_branch: Option<&str>,
 ) -> Option<WorktreeActivity> {
-    if READING.swap(true, Ordering::Acquire) {
-        return None;
+    exclusively(|| read_worktree(root, id, base_branch))?
+}
+
+/// Runs `read` unless another read runs, and frees the place however `read` ends.
+fn exclusively<T>(read: impl FnOnce() -> T) -> Option<T> {
+    let _reading = Reading::take()?;
+    Some(read())
+}
+
+/// The one place for a read; dropping it, on a panic too, frees the place. It stays on the thread
+/// that took it.
+struct Reading(std::marker::PhantomData<*const ()>);
+
+impl Reading {
+    fn take() -> Option<Self> {
+        (!READING.swap(true, Ordering::Acquire)).then_some(Self(std::marker::PhantomData))
     }
+}
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        READING.store(false, Ordering::Release);
+    }
+}
+
+fn read_worktree(root: &Path, id: &str, base_branch: Option<&str>) -> Option<WorktreeActivity> {
     let base_branch =
         base_branch.filter(|branch| is_plain_ref_name(branch) && !branch.starts_with('-'));
-    let read = resolve(root, id).map(|(admin, folder)| {
+    resolve(root, id).map(|(admin, folder)| {
         let on_base = base_branch.is_some_and(|branch| stands_on(&admin, branch));
         // One base reference serves the log and the commit facts.
         let base = std::cell::OnceCell::new();
@@ -166,9 +192,7 @@ pub(super) fn read_activity(
             committed_count: facts.committed_count,
             ..uncommitted(&folder)
         }
-    });
-    READING.store(false, Ordering::Release);
-    read
+    })
 }
 
 /// Whether the worktree's `HEAD` is attached to this branch.
@@ -445,6 +469,7 @@ fn is_hidden_format(c: char) -> bool {
 }
 
 fn uncommitted(folder: &Path) -> WorktreeActivity {
+    let read_at_ms = now_ms();
     let status = git_read(
         folder,
         &[
@@ -466,6 +491,7 @@ fn uncommitted(folder: &Path) -> WorktreeActivity {
         uncommitted: status.map(|_| u32::try_from(paths.len()).unwrap_or(u32::MAX)),
         latest_file: files.first().map(|file| file.path.clone()),
         files,
+        read_at_ms,
         behind: None,
         unpushed: None,
         committed_files: vec![],
