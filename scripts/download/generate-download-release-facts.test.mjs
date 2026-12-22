@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 
 const SCRIPT = path.resolve('scripts/download/generate-download-release-facts.mjs');
 const WINDOWS_NAME = 'ontology-atlas_1.2.3_windows_x64-setup.exe';
@@ -14,6 +14,34 @@ const LINUX_FILES = [
   { id: 4, format: 'rpm', name: 'ontology-atlas-1.2.3-1.x86_64.rpm', size: 40, hash: 'd'.repeat(64) },
   { id: 5, format: 'appimage', name: 'ontology-atlas_1.2.3_amd64.AppImage', size: 50, hash: 'e'.repeat(64) },
 ];
+
+// One fake for every case: it prints the files in the `answers` folder of the release root it is run in.
+const FAKE_BIN = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-fake-gh-'));
+fs.writeFileSync(
+  path.join(FAKE_BIN, 'gh'),
+  `#!/bin/sh
+cd answers || exit 2
+case "$*" in
+  # The release list, newest first, from which --check picks the newest stable release.
+  *'/releases?per_page='*) exec cat releases ;;
+  */releases/tags/*) exec cat release ;;
+  */attestations/sha256:*)
+    hash="\${2##*sha256:}"
+    state=none
+    [ ! -f "record-$hash" ] || read -r state < "record-$hash" || true
+    case "$state" in
+      recorded) echo 1; exit 0 ;;
+      none) printf 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
+      *) printf 'gh: Bad Gateway (HTTP 502)' >&2; exit 1 ;;
+    esac ;;
+  */assets/*) [ ! -f "asset-\${2##*/}" ] || exec cat "asset-\${2##*/}" ;;
+esac
+printf 'unexpected fake gh request: %s' "$*" >&2
+exit 2
+`,
+  { mode: 0o755 },
+);
+after(() => fs.rmSync(FAKE_BIN, { recursive: true, force: true }));
 
 function fakeReleaseRoot(
   windowsChecksumFilename,
@@ -30,8 +58,6 @@ function fakeReleaseRoot(
   } = {},
 ) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-release-facts-'));
-  const bin = path.join(root, 'bin');
-  fs.mkdirSync(bin, { recursive: true });
   fs.mkdirSync(path.join(root, 'src/views/download/model'), { recursive: true });
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version: '1.2.3' }));
 
@@ -60,40 +86,18 @@ function fakeReleaseRoot(
       ]),
     ],
   };
-  const checksumBodies = Object.fromEntries(
-    linuxFiles.map((file) => [file.id + 100, `${file.hash}  ${file.checksumName ?? file.name}\n`]),
-  );
-  const fakeGh = `#!/usr/bin/env node
-const request = process.argv.slice(2).join(' ');
-const checksumBodies = ${JSON.stringify(checksumBodies)};
-const assetId = request.match(/\\/assets\\/(\\d+)\\b/)?.[1];
-if (request.includes('/releases?per_page=')) {
-  // The release list, newest first, from which --check picks the newest stable release.
-  process.stdout.write(${JSON.stringify(JSON.stringify(releaseList))});
-} else if (request.includes('/releases/tags/')) {
-  process.stdout.write(${JSON.stringify(JSON.stringify(release))});
-} else if (request.includes('/attestations/sha256:')) {
-  const answer = ${JSON.stringify(JSON.stringify(buildRecords))};
-  const state = JSON.parse(answer)[request.match(/sha256:([0-9a-f]+)/)[1]] ?? 'none';
-  if (state === 'recorded') process.stdout.write('1\\n');
-  else {
-    process.stderr.write(state === 'none' ? 'gh: Not Found (HTTP 404)' : 'gh: Bad Gateway (HTTP 502)');
-    process.exit(1);
-  }
-} else if (request.includes('/assets/101')) {
-  process.stdout.write(${'`'}${'a'.repeat(64)}  ${dmgName}\\n${'`'});
-} else if (request.includes('/assets/102')) {
-  process.stdout.write(${'`'}${'b'.repeat(64)}  ${windowsChecksumFilename}\\n${'`'});
-} else if (assetId && Object.hasOwn(checksumBodies, assetId)) {
-  process.stdout.write(checksumBodies[assetId]);
-} else {
-  process.stderr.write('unexpected fake gh request: ' + request);
-  process.exit(2);
-}
-`;
-  const ghPath = path.join(bin, 'gh');
-  fs.writeFileSync(ghPath, fakeGh, { mode: 0o755 });
-  return { root, bin };
+  const answers = {
+    releases: JSON.stringify(releaseList),
+    release: JSON.stringify(release),
+    'asset-101': `${'a'.repeat(64)}  ${dmgName}\n`,
+    'asset-102': `${'b'.repeat(64)}  ${windowsChecksumFilename}\n`,
+    ...Object.fromEntries(linuxFiles.map((file) => [`asset-${file.id + 100}`, `${file.hash}  ${file.checksumName ?? file.name}\n`])),
+    ...Object.fromEntries(Object.entries(buildRecords).map(([hash, state]) => [`record-${hash}`, state])),
+  };
+  const answersDir = path.join(root, 'answers');
+  fs.mkdirSync(answersDir);
+  for (const [name, body] of Object.entries(answers)) fs.writeFileSync(path.join(answersDir, name), body);
+  return { root, bin: FAKE_BIN };
 }
 
 function runGenerator(root, bin, args = ['--tag=v1.2.3']) {

@@ -149,6 +149,7 @@ async function waitForPainterIdle(page: Page): Promise<void> {
 }
 
 test("the WebGL painter draws no frame while Neural rests", async ({ page }) => {
+  await page.clock.install();
   await openNeural(page, "&neuralgl=force");
   await expect.poll(() => painter(page)).toBe("webgl");
   await waitForMapStill(page);
@@ -156,8 +157,8 @@ test("the WebGL painter draws no frame while Neural rests", async ({ page }) => 
   const frames = () => page.evaluate(() => (window as unknown as MapWindow).__atlasMapNeuralGl.frames());
   const before = await frames();
   expect(before).toBeGreaterThan(0);
-  // measurement window: a map at rest draws no frame, so the painter's count must hold across one second.
-  await page.waitForTimeout(1_000);
+  // A map at rest draws no frame, so the painter's count holds across one second of the page's clock.
+  await page.clock.runFor(1_000);
   expect(await frames()).toBe(before);
 });
 

@@ -72,11 +72,11 @@ fn a_background_command_runs_until_its_notification() {
     );
     assert!(trail.steps(true).background.is_empty());
 
-    for index in 0..BACKGROUND_KEPT + 2 {
+    for index in (0_i64..).take(BACKGROUND_KEPT + 2) {
         take(
             &mut trail,
             uses(
-                AT + index as i64,
+                AT + index,
                 json!([tool(
                     &format!("toolu_b{index}"),
                     "Bash",
@@ -147,11 +147,11 @@ fn an_open_question_is_the_leads_until_answered() {
 #[test]
 fn the_last_eight_steps_are_kept_with_the_newest_context_size() {
     let mut trail = Trail::default();
-    for index in 0..RECENT_KEPT + 3 {
+    for index in (0_i64..).take(RECENT_KEPT + 3) {
         take(
             &mut trail,
             uses(
-                AT + index as i64 * 1000,
+                AT + index * 1000,
                 json!([tool(
                     &format!("toolu_{index}"),
                     "Read",
@@ -273,7 +273,7 @@ fn records(values: &[Value]) -> Vec<super::Record> {
 #[test]
 fn step_201_pushes_out_the_oldest_and_what_is_known_moves_on() {
     let mut trail = Trail::default();
-    for index in 0..STEPS_KEPT as i64 {
+    for index in (0_i64..).take(STEPS_KEPT) {
         take(
             &mut trail,
             read_step(&format!("toolu_{index}"), AT + index * 1000),
@@ -294,7 +294,7 @@ fn a_step_leaves_15_minutes_after_it_ended_and_one_still_running_stays() {
     take(&mut trail, read_step("toolu_done", AT));
     take(&mut trail, result(AT + 1000, "toolu_done", false));
     take(&mut trail, read_step("toolu_running", AT + 2000));
-    for index in 0..RECENT_KEPT as i64 {
+    for index in (0_i64..).take(RECENT_KEPT) {
         take(
             &mut trail,
             read_step(&format!("toolu_{index}"), AT + 3000 + index * 1000),

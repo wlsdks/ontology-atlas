@@ -51,6 +51,8 @@ members = [
   "crates/folder-answers",
   "crates/folder-views",
   "crates/workaround-count",
+  "crates/atlas-contract",
+  "crates/act-door",
 ]
 
 [workspace.package]
@@ -70,15 +72,6 @@ must_use_candidate = "allow"
 missing_errors_doc = "allow"
 # Non-test code may not panic (`unwrap_used`, `panic` below), so there is no panic to document.
 missing_panics_doc = "allow"
-# Until each narrowing or rounding cast outside map-layout takes `TryFrom`, `From` or one named
-# helper; map-layout expects both lints itself, since its float math casts on purpose.
-cast_possible_truncation = "allow"
-cast_precision_loss = "allow"
-# Until the follow-up fixes each site (rust-followup-lints): signed casts take `TryFrom` or a
-# type that cannot be negative, and similar names are renamed or expected at the site.
-cast_sign_loss = "allow"
-cast_possible_wrap = "allow"
-similar_names = "allow"
 # `write!` into a String returns a Result that cannot fail, so every site would gain an ignored one.
 format_push_string = "allow"
 format_collect = "allow"
@@ -96,12 +89,14 @@ float_cmp = "allow"
 redundant_clone = "warn"
 use_self = "warn"
 or_fun_call = "warn"
-unwrap_used = "warn"
-indexing_slicing = "warn"
-panic = "warn"
+unwrap_used = "warn" # [R-ERR-7]
+indexing_slicing = "warn" # [R-ERR-7]
+panic = "warn" # [R-ERR-7]
+# Clippy's default level, written out so the rule it holds has a line.
+too_many_arguments = "warn" # [R-SIZE-3]
 # Every `unsafe` block says why its call is sound, so a reviewer checks a claim instead of
 # re-deriving it.
-undocumented_unsafe_blocks = "deny"
+undocumented_unsafe_blocks = "deny" # [R-DOC-4]
 
 # Inside an `unsafe fn` each unsafe operation still needs its own block and its own reason.
 [workspace.lints.rust]
@@ -112,7 +107,7 @@ workspace = true
 
 [lib]
 name = "ontology_atlas_lib"
-# No library here builds doc-tests; `tests/contract/ci-gates/rust-doc-tests.contract.test.ts` says why.
+# This library builds no doc-tests; `tests/contract/ci-gates/rust-doc-tests.contract.test.ts` says why.
 doctest = false
 # The desktop program and the tests link this alone. A static and a dynamic library, which only a
 # phone app loads, would triple what every build writes; there is no phone app.
@@ -140,6 +135,9 @@ folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
 # `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
 # TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+# The operations the page transport's tests declare (`transports/page/tests.rs`); already linked
+# through `act-door`, so no new crate.
+atlas-contract = { path = "crates/atlas-contract" }
 
 [dependencies]
 # 2.13 is the floor: the tray's `icon_templated` arrives there. Before 2.11.6 another webview could
@@ -211,6 +209,8 @@ tauri-plugin-window-state = "2.5.1"
 # directly adds zero new supply-chain surface (same rationale as objc2).
 log = "0.4"
 vault-index = { path = "crates/vault-index" }
+# The catalogue the page's calls are asked of before the command list (`src/transports/page.rs`).
+act-door = { path = "crates/act-door" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
 rayon = "1"
@@ -423,6 +423,16 @@ opt-level = 3
 # under one optimised; the tests that send them run in the dev profile.
 [profile.dev.package.map-layout]
 opt-level = 3
+
+# Programs that stay on this computer or in a CI job: the tests' `site-data` and the MCP server an
+# agent runs from a checkout. The shipping link took 300 s after a one-line edit where this takes 4
+# to 9 s (`docs/improvements/checks/helper-programs-skip-the-shipping-link.md`). Its builds land in
+# `target/local`, so none is taken for a program that ships.
+[profile.local]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
 
 # macOS rejects some stripped proc-macro dylibs (rust-lang/rust#157750).
 [profile.release.build-override]

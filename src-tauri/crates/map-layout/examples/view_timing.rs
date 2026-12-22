@@ -24,8 +24,8 @@ struct Generated {
 /// One project, `√n / 3` domains and 15 % capabilities; element `i` sits in capability `i²·C / E²`,
 /// so few hold many, and one element in twenty sits nowhere.
 fn generated(concepts: usize) -> Generated {
-    let domains = ((concepts as f64).sqrt() / 3.0).round() as usize;
-    let capabilities = (concepts as f64 * 0.15).round() as usize;
+    let domains = ((4 * concepts).isqrt() + 3) / 6;
+    let capabilities = (concepts * 15 + 50) / 100;
     let elements = concepts - 1 - domains - capabilities;
     let mut graph = Generated {
         ids: vec!["project".to_string()],

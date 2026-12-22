@@ -103,6 +103,10 @@ impl Keys {
 
 /// One code unit as the keys that type it: a syllable becomes initial, medial and final with
 /// clusters split; anything else stays itself, so the comparison degrades to plain equality.
+#[expect(
+    clippy::similar_names,
+    reason = "jung and jong are what Hangul calls the medial and the final"
+)]
 fn keys_of(unit: u16) -> Keys {
     let mut keys = Keys {
         units: [0; 6],
@@ -139,13 +143,11 @@ fn first_key(unit: u16) -> u16 {
 pub fn to_chosung(value: &str) -> String {
     value
         .chars()
-        .map(|character| {
-            let code = u32::from(character);
-            if is_syllable(code) {
-                char::from_u32(u32::from(cho_of(code as u16))).unwrap_or(character)
-            } else {
-                character
+        .map(|character| match u16::try_from(character) {
+            Ok(unit) if is_syllable_unit(unit) => {
+                char::from_u32(u32::from(cho_of(unit))).unwrap_or(character)
             }
+            _ => character,
         })
         .collect()
 }

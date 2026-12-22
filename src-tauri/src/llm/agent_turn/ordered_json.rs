@@ -7,6 +7,7 @@
 //! number is the text `JSON.stringify` prints for it. Tool arguments are run, shown and gated in
 //! that form, which is what the person's folder has always received.
 
+use answer_format::number;
 use std::fmt::Write as _;
 
 /// A JSON value with its object keys in order and its numbers as text.
@@ -335,7 +336,7 @@ fn array_index(key: &str) -> Option<u32> {
 pub(crate) fn js_normalized(value: &Json) -> Json {
     match value {
         Json::Number(text) => match text.parse::<f64>() {
-            Ok(number) if number.is_finite() => Json::Number(js_number(number)),
+            Ok(number) if number.is_finite() => Json::Number(number::text(number)),
             _ => Json::Null,
         },
         Json::Array(items) => Json::Array(items.iter().map(js_normalized).collect()),
@@ -356,43 +357,6 @@ pub(crate) fn js_normalized(value: &Json) -> Json {
             Json::Object(indexed)
         }
         other => other.clone(),
-    }
-}
-
-/// `Number.prototype.toString` for a finite number: the shortest digits that read back to the
-/// same double, placed as ECMAScript's `Number::toString` places them.
-pub(crate) fn js_number(number: f64) -> String {
-    if number == 0.0 {
-        return "0".to_string();
-    }
-    if number < 0.0 {
-        return format!("-{}", js_number(-number));
-    }
-    let scientific = format!("{number:e}");
-    let (mantissa, exponent) = scientific
-        .split_once('e')
-        .unwrap_or((scientific.as_str(), "0"));
-    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
-    let exponent: i64 = exponent.parse().unwrap_or(0);
-    let count = digits.len() as i64;
-    let point = exponent + 1;
-    let zeros = |n: i64| "0".repeat(usize::try_from(n).unwrap_or(0));
-    if count <= point && point <= 21 {
-        format!("{digits}{}", zeros(point - count))
-    } else if 0 < point && point <= 21 {
-        let (whole, fraction) = digits.split_at(usize::try_from(point).unwrap_or(0));
-        format!("{whole}.{fraction}")
-    } else if -6 < point && point <= 0 {
-        format!("0.{}{digits}", zeros(-point))
-    } else {
-        let shown = point - 1;
-        let sign = if shown >= 0 { '+' } else { '-' };
-        let (first, rest) = digits.split_at(1.min(digits.len()));
-        if rest.is_empty() {
-            format!("{first}e{sign}{}", shown.abs())
-        } else {
-            format!("{first}.{rest}e{sign}{}", shown.abs())
-        }
     }
 }
 

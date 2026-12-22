@@ -1,0 +1,199 @@
+//! The writers no line of `app-files.toml` names: those that write the path their caller gives,
+//! whose callers are looked at in their place, and those that write no file of the app's own; and the
+//! file names a writer spells without writing that file.
+
+/// Each writes the path it is given, so a call of it is a write call.
+pub const PASSES_ON: [&str; 67] = [
+    "agent_undo::durable_write::write_durably",
+    "agent_undo::undo_store::write_json",
+    "confined_files::atomic_write::StagedFile::beside",
+    "confined_files::atomic_write::StagedFile::take_place",
+    "confined_files::atomic_write::write_atomically",
+    "confined_files::durable_write::create_temporary",
+    "confined_files::durable_write::write_file_durably",
+    "confined_files::durable_write::write_file_durably_with",
+    "confined_files::held_folder::HeldFolder::create_file_with",
+    "confined_files::held_folder::HeldFolder::create_new",
+    "confined_files::held_folder::HeldFolder::create_temporary",
+    "confined_files::held_folder::HeldFolder::publish",
+    "confined_files::held_folder::HeldFolder::write_file_with",
+    "confined_files::held_folder::create_new_in",
+    "confined_files::held_folder::open_relative",
+    "confined_files::held_folder::rename_within",
+    "confined_files::held_folder::set_rename",
+    "confined_files::plain_file::create_append",
+    "confined_files::plain_file::create_new",
+    "confined_files::plain_file::open_append",
+    "confined_files::plain_file::platform::create_append",
+    "confined_files::plain_file::platform::create_new",
+    "confined_files::plain_file::platform::open_append",
+    "confined_files::set_aside::set_aside",
+    "confined_files::vault_sidecar::VaultSidecar::append_line",
+    "confined_files::vault_sidecar::VaultSidecar::create_text_exclusive",
+    "confined_files::vault_sidecar::VaultSidecar::replace_text",
+    "confined_files::write_plan::apply_all_or_nothing",
+    "confined_files::write_plan::apply_with_rollback",
+    "ontology_atlas::acp::install::node::download_with_progress",
+    "ontology_atlas::acp::install::setup::commands::AppEffects::download",
+    "ontology_atlas::acp::isolation::link_credentials",
+    "ontology_atlas::agent_setup::stable_copy::fill_temp",
+    "ontology_atlas::agent_setup::stable_copy::replace",
+    "ontology_atlas::agent_setup::stable_copy::write_then_rename",
+    "ontology_atlas::analysis_archive::publish_exclusively",
+    "ontology_atlas::analysis_archive::publish_held",
+    "ontology_atlas::confined_files::create_entry_atomically",
+    "ontology_atlas::confined_files::create_first_free_entry_with",
+    "ontology_atlas::confined_files::write_entry_atomically_with_guard",
+    "ontology_atlas::directory_handles::create_new_file_at",
+    "ontology_atlas::directory_handles::link_at",
+    "ontology_atlas::git::recheck::Vault::keep_undone",
+    "ontology_atlas::git::recheck::Vault::write_over",
+    "ontology_atlas::harness_improve::runtime::store::write_json",
+    "ontology_atlas::llm::embed::builtin::convert::convert",
+    "ontology_atlas::llm::embed::builtin::disk::open_for_sync",
+    "ontology_atlas::llm::embed::builtin::disk::write_synced",
+    "ontology_atlas::llm::embed::builtin::download::open_part",
+    "ontology_atlas::llm_audit::log_file::open_audit_file",
+    "ontology_atlas::llm_audit::log_file::windows::open_audit_file",
+    "ontology_atlas::meaning_transition_archive::confined::publish_confined",
+    "ontology_atlas::meaning_transition_archive::confined::publish_in_open_parent",
+    "ontology_atlas::vault::grants::read_persisted",
+    "ontology_atlas::vault::grants::set_aside_damaged",
+    "ontology_atlas::vault::grants::write_record",
+    "ontology_atlas::vault::write::write_noting_conflict",
+    "ontology_atlas::vault::write::write_vault_bytes_after_validation",
+    "ontology_atlas::vault::write::write_vault_bytes_blocking",
+    "ontology_atlas::vault::write::write_vault_text_file_blocking",
+    "ontology_atlas::vault::write::write_vault_text_file_checked",
+    "vault_index::lifecycle::create_private_file",
+    "vault_index::lifecycle::discard_file",
+    "vault_index::lifecycle::empty_rows_in_place",
+    "vault_index::lifecycle::reset_in_place",
+    "vault_index::lifecycle::retire_unattached",
+    "vault_index::lifecycle::set_aside_file",
+];
+
+/// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
+/// chose the place of, or none.
+pub const NO_APP_FILE: [(&str, &str); 23] = [
+    (
+        "confined_files::held_folder::delete_on_close",
+        "nothing: it deletes",
+    ),
+    (
+        "confined_files::held_folder::name_is_held",
+        "nothing: it looks for a name",
+    ),
+    (
+        "confined_files::held_folder::open_or_create_folder_in",
+        "a folder",
+    ),
+    (
+        "confined_files::write_plan::put_back",
+        "a note a failed plan had changed",
+    ),
+    (
+        "mcp_server::write_checkpoint::Permit::apply",
+        "notes, from an agent",
+    ),
+    (
+        "ontology_atlas::agent_undo::PersonWriter::write",
+        "the person's own version of a note, on undo",
+    ),
+    (
+        "ontology_atlas::app_shell::save_text_file::fill",
+        "the file the person chose in the save panel",
+    ),
+    (
+        "ontology_atlas::app_shell::save_text_file::write_text",
+        "the file the person chose in the save panel",
+    ),
+    (
+        "ontology_atlas::git::recheck::Vault::write",
+        "a note of the recheck, over the text it was read with",
+    ),
+    (
+        "ontology_atlas::harness_improve::memory::writes::keep_with",
+        "a note of the agent's memory folder, on Keep",
+    ),
+    (
+        "ontology_atlas::harness_improve::memory::writes::swap_index",
+        "the index of the agent's memory folder, on Keep",
+    ),
+    (
+        "ontology_atlas::library::source_copy::copy_source_into",
+        "a source the person adds to the vault",
+    ),
+    (
+        "ontology_atlas::library::source_copy::create_copy",
+        "a source the person adds to the vault",
+    ),
+    (
+        "ontology_atlas::library::source_copy::place_source_at",
+        "a source the person adds to the vault",
+    ),
+    (
+        "ontology_atlas::llm::embed::builtin::disk::sync_file",
+        "nothing: Windows flushes only a handle that may write",
+    ),
+    ("ontology_atlas::organization::hand::write_one", "a note"),
+    ("ontology_atlas::organization::write_prepared", "a note"),
+    (
+        "ontology_atlas::update_install::StagedPackage::create",
+        "the downloaded update, in Downloads",
+    ),
+    (
+        "ontology_atlas::update_install::folder_is_writable",
+        "an empty probe beside the AppImage, removed at once",
+    ),
+    (
+        "ontology_atlas::update_install::keep_verified_package",
+        "the downloaded update, in Downloads",
+    ),
+    (
+        "ontology_atlas::update_install::write_new_copy",
+        "the downloaded update, in Downloads",
+    ),
+    (
+        "ontology_atlas::vault::create::create_vault_text_file_after_validation",
+        "a note",
+    ),
+    (
+        "ontology_atlas::vault::write::write_vault_text_file",
+        "the path the page names: a note, or a file whose line a page file owns",
+    ),
+];
+
+/// A writer, a file name it spells, and what it does with that file in place of writing it.
+pub const NAMED_ONLY: [(&str, &str, &str); 6] = [
+    (
+        "ontology_atlas::acp::isolation::credential_mirror::mirror_terminal_login",
+        ".credentials.json",
+        "reads the one in the person's home folder",
+    ),
+    (
+        "ontology_atlas::llm_audit::log_file::open_audit_file",
+        "llm-audit.jsonl",
+        "names it below the folder `llm_audit::reserve` gives, which its line lists",
+    ),
+    (
+        "ontology_atlas::run",
+        "granted-source-roots.json",
+        "gives its path to `vault::grants`",
+    ),
+    (
+        "ontology_atlas::run",
+        "granted-vault-roots.json",
+        "gives its path to `vault::grants`",
+    ),
+    (
+        "ontology_atlas::run",
+        "last-places.json",
+        "gives the path a build before format folders kept to `vault::last_place`",
+    ),
+    (
+        "vault_index::lifecycle::delete_locked",
+        "index.lock",
+        "removes it",
+    ),
+];

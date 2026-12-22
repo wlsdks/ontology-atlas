@@ -56,7 +56,10 @@ impl CpuTicks {
             .map(|(now, then)| u64::from(now.wrapping_sub(*then)))
             .sum();
         let total = busy + u64::from(self.idle.wrapping_sub(earlier.idle));
-        (total > 0).then(|| busy as f64 / total as f64 * f64::from(self.core_count))
+        (total > 0).then(|| {
+            answer_format::number::nearest(busy) / answer_format::number::nearest(total)
+                * f64::from(self.core_count)
+        })
     }
 }
 
@@ -143,7 +146,8 @@ mod mac {
             let (numer, denom) = timebase();
             let nanoseconds = |user: u64, system: u64| {
                 let units = user.saturating_add(system);
-                (u128::from(units) * u128::from(numer) / u128::from(denom)) as u64
+                let nanoseconds = u128::from(units) * u128::from(numer) / u128::from(denom);
+                u64::try_from(nanoseconds).unwrap_or(u64::MAX)
             };
             Some(Usage {
                 memory_bytes: info.ri_phys_footprint,

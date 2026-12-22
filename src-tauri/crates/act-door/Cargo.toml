@@ -1,0 +1,34 @@
+[package]
+name = "act-door"
+version = "0.1.0"
+description = "The catalogue of operations and the one dispatcher that answers every caller from it"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[lib]
+doctest = false
+
+[dependencies]
+atlas-contract = { path = "../atlas-contract" }
+serde = "1"
+serde_json = "1.0.157"
+thiserror = "2"
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+# Parses the shipped Rust `tests/app_files_inventory.rs` searches for write calls: modules, `cfg` and
+# the function around a call. Tauri's macros already bring this version; MIT OR Apache-2.0. The app
+# ships without it.
+syn = { version = "2.0.119", features = ["full", "visit"] }
+# Reads `app-files.toml` and the workspace's manifests in the same test. Tauri already brings this
+# version; MIT OR Apache-2.0. A test dependency only.
+toml = "1.2.3"
+
+[lints]
+workspace = true

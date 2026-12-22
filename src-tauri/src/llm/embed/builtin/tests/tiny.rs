@@ -102,6 +102,10 @@ pub(super) fn entries() -> Vec<Entry> {
         .collect()
 }
 
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "24 bits of noise, which a single float holds exactly"
+)]
 fn values(name: &str, count: usize, seed: u32) -> Vec<f32> {
     let mut state = seed;
     (0..count)
@@ -121,16 +125,16 @@ fn values(name: &str, count: usize, seed: u32) -> Vec<f32> {
 /// `_rebuild_tensor_v2(storage, offset, size, stride, False, OrderedDict())`.
 fn pickle_state_dict(entries: &[Entry]) -> Vec<u8> {
     fn int(out: &mut Vec<u8>, value: usize) {
-        if value < 256 {
-            out.extend_from_slice(&[b'K', value as u8]);
+        if let Ok(byte) = u8::try_from(value) {
+            out.extend_from_slice(&[b'K', byte]);
         } else {
             out.push(b'J');
-            out.extend_from_slice(&(value as i32).to_le_bytes());
+            out.extend_from_slice(&i32::try_from(value).unwrap().to_le_bytes());
         }
     }
     fn text(out: &mut Vec<u8>, value: &str) {
         out.push(b'X');
-        out.extend_from_slice(&(value.len() as u32).to_le_bytes());
+        out.extend_from_slice(&u32::try_from(value.len()).unwrap().to_le_bytes());
         out.extend_from_slice(value.as_bytes());
     }
     fn global(out: &mut Vec<u8>, module: &str, name: &str) {
@@ -184,16 +188,16 @@ pub(super) fn write_checkpoint(path: &Path, entries: &[Entry]) -> HashMap<String
     zip.write_all(&pickle_state_dict(entries)).unwrap();
     let mut tensors = HashMap::new();
     for (index, entry) in entries.iter().enumerate() {
-        let count = entry.shape.iter().product();
+        let count: usize = entry.shape.iter().product();
         zip.start_file(format!("archive/data/{index}"), stored)
             .unwrap();
         if entry.long {
-            for value in 0..count as i64 {
+            for value in 0..i64::try_from(count).unwrap() {
                 zip.write_all(&value.to_le_bytes()).unwrap();
             }
             continue;
         }
-        let values = values(&entry.name, count, index as u32 + 1);
+        let values = values(&entry.name, count, u32::try_from(index).unwrap() + 1);
         for value in &values {
             zip.write_all(&value.to_le_bytes()).unwrap();
         }

@@ -9,8 +9,6 @@ tools: Read, Grep, Glob, Bash, SendMessage
 
 # Repo inspector
 
-You hold the team charter: `docs/engineering/agent-team.md`, Charter.
-
 Answer the brief's audit question, or write the policy brief below, from the
 repository and the commands it names. Read only the lines you need: targeted
 `Read` ranges, `grep -n`, and command output filtered to what answers the

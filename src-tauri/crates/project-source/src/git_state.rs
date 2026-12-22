@@ -246,13 +246,13 @@ pub fn inspect_git_state(
         remaining: SOURCE_INVENTORY_MAX_HASH_BYTES,
         truncated: false,
     };
-    let mut changed: Vec<String> = changes
+    let mut edited: Vec<String> = changes
         .iter()
         .filter(|change| change.changed_in_work_tree)
         .map(|change| change.path.clone())
         .collect();
-    changed.sort_by_cached_key(|path| composed(path));
-    for path in &changed {
+    edited.sort_by_cached_key(|path| composed(path));
+    for path in &edited {
         hash_changed_file(folder, path, &mut changed_hash, &mut budget)?;
     }
 

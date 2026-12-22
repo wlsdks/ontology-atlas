@@ -120,15 +120,15 @@ fn fill_temp(
         Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
         _ => {}
     }
-    let mut file = OpenOptions::new()
+    let mut copy = OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(mode)
         .open(temp)?;
-    fill(&mut file)?;
+    fill(&mut copy)?;
     // The creation mode passes through the umask; the copy must stay runnable by its agent.
-    file.set_permissions(fs::Permissions::from_mode(mode))?;
-    file.sync_all()
+    copy.set_permissions(fs::Permissions::from_mode(mode))?;
+    copy.sync_all()
 }
 
 fn same_bytes(left: &Path, right: &Path) -> io::Result<bool> {

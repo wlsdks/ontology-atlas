@@ -1,8 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+
+import { repositoryFiles } from "../../helpers/repository-files";
+import { MAY_WALK, verdictOn, walksIn } from "./repository-walks";
 
 /**
  * A unit test that fails only because the computer is busy is a defect in the test
@@ -19,6 +22,7 @@ import { describe, expect, it } from "vitest";
  * | Real sleep | the same, where no fake clock runs (the case, a setup hook of its suite, or the file) | `new Promise((resolve) => setTimeout(resolve, n))` or `setTimeout(() => resolve(), n)` with `n` anything but `0`, and `node:timers/promises`' `setTimeout(n)` no abort signal ends |
  * | Own wait limit | the same | `waitFor`, `vi.waitUntil`, `findBy*` or `expect.poll` given its own `timeout` |
  * | Own timeout | the same, ratcheted | a case, suite or hook given its own time limit, or `vi.setConfig` changing one |
+ * | Walk over output | the same, the browser specs and every module under `tests/` | a walk of every folder under one that also holds build output or installed packages (`src-tauri`, `mcp`, the root), whose cost and answer are what the computer has built; `repositoryFiles` asks Git instead |
  *
  * A measurement belongs in the `perf` project (`*.perf.test.*`, `pnpm test:perf`), which runs alone
  * and never on pre-push. A wait is a condition (`waitFor`, `findBy*`, `expect.poll`) or a fake clock
@@ -39,15 +43,16 @@ const TEST_ROOTS: ReadonlyArray<readonly [string, RegExp]> = [
 ];
 const PERF_FILE = /\.perf\.test\.(?:tsx?|mjs)$/;
 
-function walk(dir: string, testFile: RegExp): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) return entry.name === "node_modules" ? [] : walk(path, testFile);
-    return testFile.test(entry.name) && !PERF_FILE.test(entry.name) ? [path] : [];
-  });
-}
+const TEST_FILES = TEST_ROOTS.flatMap(([root, testFile]) => repositoryFiles(root).filter((path) => testFile.test(path) && !PERF_FILE.test(path))).sort();
 
-const TEST_FILES = TEST_ROOTS.flatMap(([root, testFile]) => walk(root, testFile)).sort();
+/** Every file whose walk runs in a test: the above, the measurements, the browser specs and what they share. */
+const WALKERS = [...new Set([...TEST_FILES, ...repositoryFiles(["src", "tests"]).filter((path) => PERF_FILE.test(path) || /^tests\/(?!fixtures\/).*\.(?:ts|mjs)$/.test(path))])];
+
+/** What the computer builds or installs inside the repository: beside each package and the Rust workspace. */
+const OUTPUTS = [
+  ...repositoryFiles(["package.json", ":(glob)*/package.json"]).map((path) => path.replace("package.json", "node_modules")),
+  ...repositoryFiles(":(glob)**/Cargo.lock").map((path) => path.replace("Cargo.lock", "target")),
+];
 
 export interface Finding {
   path: string;
@@ -387,6 +392,26 @@ const KNOWN_WIDENED: Readonly<Record<"wall" | "sleep" | "wait", Readonly<Record<
   wait: {},
 };
 
+/**
+ * Walks whose folder the source does not write out, each looked up by hand. A new one is refused, so a
+ * walk of the whole repository cannot hide behind a variable.
+ */
+const KNOWN_UNTOLD: Readonly<Record<string, { count: number; starts: string }>> = {
+  "scripts/ci/classify-change.test.mjs": { count: 1, starts: "the test patterns package.json hands to node --test" },
+  "scripts/docs-vault/build-docs-vault.test.mjs": { count: 1, starts: "samples/storefront and its Korean copy" },
+  "tests/contract/analysis/domain-flow-parity.contract.test.ts": { count: 1, starts: "docs/ontology and samples/storefront" },
+  "tests/contract/architecture/page-mint-taken-once.contract.test.ts": { count: 1, starts: "src-tauri/src and each crate's src" },
+  "tests/contract/ci-gates/rust-doc-tests.contract.test.ts": { count: 1, starts: "the src folder of each workspace member" },
+  "tests/contract/ci-gates/unread-rust-code.contract.test.ts": { count: 1, starts: "the src, benches and examples of each workspace member" },
+  "tests/contract/design/workshop-text-ink.contract.test.ts": { count: 1, starts: "Workshop's folders under src" },
+  "tests/contract/lib/probe-selectors.ts": { count: 1, starts: "src and app" },
+  "tests/contract/release/release-asset-paths.contract.test.ts": { count: 2, starts: "a temporary folder" },
+  "tests/differential/support/source-snapshot.mjs": { count: 1, starts: "a case's copy in a temporary folder" },
+  "tests/differential/support/vault-fixtures.mjs": { count: 1, starts: "a case's copy in a temporary folder" },
+  "tests/helpers/read-acp-rust.ts": { count: 1, starts: "src-tauri/src/acp" },
+  "tests/helpers/translation-reads.ts": { count: 1, starts: "a route folder" },
+};
+
 /** The findings of each file that grew past its row in `known`. */
 function ratchet(findings: Finding[], known: Readonly<Record<string, { count: number }>>) {
   const counts = new Map<string, Finding[]>();
@@ -446,6 +471,67 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
       + "limit only hides that until the machine is busier. Shrink its fixture, share its setup, count its "
       + "work, or move it to the perf project.",
     ).toEqual([]);
+  });
+
+  it("no test walks a folder that also holds build output or installed packages", () => {
+    expect(OUTPUTS, "the output folders judged against").toEqual(expect.arrayContaining(["node_modules", "mcp/node_modules", "src-tauri/target"]));
+    const walks = WALKERS.flatMap((path) => {
+      const text = read(path);
+      return MAY_WALK.test(text) ? walksIn(parse(path, text)) : [];
+    });
+    expect(walks.length, "walks found").toBeGreaterThan(80);
+    const over = walks.filter((walk) => verdictOn(walk, OUTPUTS) === "over output");
+    expect(
+      listed(over),
+      "This walk also lists build output or installed packages (over 130,000 entries under src-tauri), so it is slow "
+      + "where the app was built and may answer differently there. Ask Git for the files: "
+      + "repositoryFiles(\"src-tauri\") from tests/helpers/repository-files.ts.",
+    ).toEqual([]);
+    const { grown } = ratchet(walks.filter((walk) => verdictOn(walk, OUTPUTS) === "untold"), KNOWN_UNTOLD);
+    expect(
+      grown,
+      "The source does not say which folder this walk starts at. Write the folder where the walk is called, or ask Git "
+      + "for the files with repositoryFiles(folder) from tests/helpers/repository-files.ts.",
+    ).toEqual([]);
+  });
+
+  it("probe: a walk over output is told from one beside it, however it is written", () => {
+    const outputs = ["node_modules", "mcp/node_modules", "src-tauri/target"];
+    const at = "tests/contract/area/probe.contract.test.ts";
+    const judged = (text: string) => walksIn(parse(at, text)).map((walk) => verdictOn(walk, outputs));
+    const over = [
+      // The two walks that listed src-tauri/target until this rule: a list of roots, and one shared walker.
+      "const ROOT = process.cwd(); function filesUnder(dir: string): string[] { return readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? filesUnder(`${dir}/${e.name}`) : [e.name]); } ['src', 'src-tauri', 'tests'].flatMap(filesUnder);",
+      "const SKIP = new Set(['node_modules', 'target']); const walk = (dir: string): string[] => readdirSync(dir).filter((n) => !SKIP.has(n)).flatMap((n) => statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [n]); for (const root of ['src-tauri', 'scripts']) walk(join(process.cwd(), root));",
+      "readdirSync('mcp', { recursive: true });",
+      "readdirSync(join(__dirname, '..', '..', '..'), { recursive: true, encoding: 'utf8' });",
+      "const ROOT = fileURLToPath(new URL('../../..', import.meta.url)); await readdir(path.join(ROOT, 'src-tauri'), { recursive: true });",
+      "const REPO = resolve(import.meta.dirname, '../../..'); const at = (p: string) => join(REPO, p); readdirSync(at('src-tauri'), { recursive: true });",
+      "readdirSync('src-tauri/target/debug', { recursive: true });",
+      "globSync('**/*.rs');",
+      "globSync('**/*.rs', { cwd: 'src-tauri', exclude: ['target/**'] });",
+      "globSync(['src/**/*.ts', 'src-tauri/**/*.rs']);",
+      "const stack = [process.cwd()]; function scan() { while (stack.length) { const dir = stack.pop()!; for (const n of readdirSync(dir)) stack.push(join(dir, n)); } }",
+      "const ROOTS: ReadonlyArray<readonly [string, RegExp]> = [['src', /a/], ['mcp', /b/]]; function walk(d: string, r: RegExp): string[] { return readdirSync(d).flatMap((n) => walk(join(d, n), r)); } ROOTS.flatMap(([root, r]) => walk(root, r));",
+    ];
+    for (const text of over) expect(judged(text), text).toEqual(["over output"]);
+    const clear = [
+      "readdirSync('src-tauri/src', { recursive: true });",
+      "readdirSync(join(process.cwd(), 'mcp/src'), { recursive: true });",
+      "const root = mkdtempSync(join(tmpdir(), 'x-')); readdirSync(root, { recursive: true });",
+      "for (const crate of readdirSync('src-tauri/crates')) readdirSync(join('src-tauri/crates', crate, 'src'), { recursive: true });",
+      "globSync('src/**/*.tsx');",
+      "function walk(d: string): string[] { return readdirSync(d).flatMap((n) => walk(join(d, n))); } walk('src'); walk('docs/features');",
+    ];
+    for (const text of clear) expect(new Set(judged(text)), text).toEqual(new Set(["clear"]));
+    const untold = [
+      "export function walk(d: string): string[] { return readdirSync(d).flatMap((n) => walk(join(d, n))); }",
+      "for (const name of readdirSync('.')) readdirSync(name, { recursive: true });",
+      "readdirSync(join('src-tauri', process.env.PART!), { recursive: true });",
+    ];
+    for (const text of untold) expect(judged(text), text).toEqual(["untold"]);
+    // One folder listed once is no walk, whatever it holds.
+    expect(judged("readdirSync('src-tauri'); readdirSync('.', { withFileTypes: true }); globSync('*.json');")).toEqual(["clear"]);
   });
 
   it("probe: each planted shape comes back red, and its load-safe form does not", () => {

@@ -23,10 +23,7 @@ const PID: u32 = 41;
 const MINUTE_MS: i64 = 60_000;
 
 fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .expect("a clock after 1970")
-        .as_millis() as i64
+    ::confined_files::epoch_milliseconds(SystemTime::now())
 }
 
 fn stamp(ms: i64) -> String {
@@ -158,8 +155,10 @@ fn set_modified(path: &Path, at_ms: i64) {
         .append(true)
         .open(path)
         .expect("file");
-    file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_millis(at_ms as u64))
-        .expect("modified time set");
+    file.set_modified(
+        SystemTime::UNIX_EPOCH + Duration::from_millis(u64::try_from(at_ms).expect("after 1970")),
+    )
+    .expect("modified time set");
 }
 
 /// The 2026-11-27 plants: two config homes, one shaped as a terminal profile's, each with a
@@ -1417,7 +1416,7 @@ fn the_first_reads_of_a_60_mb_file_take_8_mib_at_most_and_2_mib_each() {
     let starts = lead.file.trail.starts();
     assert_eq!(lead.file.known_from_ms(), starts.first().copied());
     assert_eq!(starts.last(), Some(&((plants.now_ms - 5000) / 1000 * 1000)));
-    assert!(starts.len() > 60 && starts.len() < steps as usize);
+    assert!(starts.len() > 60 && starts.len() < usize::try_from(steps).expect("a count"));
     assert!(
         starts.is_sorted(),
         "steps found later stand before the ones read first"
@@ -1430,8 +1429,8 @@ fn a_session_covered_again_has_the_whole_allowance_again() {
     let plants = plant("allowance");
     let mut follower = Follower::default();
     let taken = |follower: &Follower| {
-        let followed = follower.sessions.values().next().expect("the session");
-        followed.first_reads_bytes
+        let session = follower.sessions.values().next().expect("the session");
+        session.first_reads_bytes
     };
     let filler = line(json!({"type": "user", "message": {"content": "p".repeat(10_000)}}));
     let stretch = |at_ms: i64, lines: usize| {
@@ -1625,7 +1624,8 @@ fn all_sessions_together_hold_at_most_5000_steps() {
             &subagents.join(format!("agent-{id}.meta.json")),
             &meta("type-s", json!({})),
         );
-        let records: String = (0..STEPS_KEPT as i64)
+        let records: String = (0_i64..)
+            .take(STEPS_KEPT)
             .map(|step| {
                 let at_ms = plants.now_ms - (800 - step * 4) * 1000 + agent;
                 let input = json!({"file_path": format!("f{step}")});

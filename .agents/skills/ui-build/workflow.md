@@ -9,12 +9,10 @@ when choosing clearance, scrolling and the proof surface.
 
 ## 0-P. Design with the trio
 
-The owner asked for this on 2026-12-13 and widened it on 2026-12-20, after a
-destination shipped that its designer first saw built: design work is a
-conversation of three agents before anyone builds, not a solo build and not a
-review afterwards. It applies to any change a person will see in a screen or
-a flow; code with no visible result skips it, and a words-only change needs
-only the content-designer.
+Design work is a conversation of three agents before anyone builds, not a solo
+build and not a review afterwards (owner, 2026-12-20). It applies to any change
+a person will see in a screen or a flow; code with no visible result skips it,
+and a words-only change needs only the content-designer.
 
 - **product-designer** draws: the picture, its sizes, the screen patterns.
 - **product-planner** rules: who meets the screen at which moment, the flow,
@@ -182,36 +180,10 @@ colour and tracking remain contextual because the inventory found sixty colour
 combinations with no majority. Passing geometry through `className` defeats the
 primitive.
 
-### Complete form example
-
-```tsx
-<Dialog open={open} onClose={close} labelledBy="new-project-title" size="sm">
-  <h2 id="new-project-title" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-    Create project
-  </h2>
-  <div className="mt-4 flex flex-col gap-3">
-    <Input label="Name" className="w-full" value={name}
-      onChange={(e) => setName(e.target.value)}
-      error={submitted && !name.trim() ? 'Enter a name' : undefined} />
-    <Textarea label="Description" className="w-full" rows={3}
-      hint="You can change this later" value={desc}
-      onChange={(e) => setDesc(e.target.value)} />
-    <Checkbox label="Publish immediately" checked={isPublic}
-      onChange={(e) => setPublic(e.target.checked)} />
-  </div>
-  <div className="mt-4 flex justify-end gap-2">
-    <Button variant="ghost" onClick={close}>Cancel</Button>
-    <Button variant="primary" onClick={submit}>Create</Button>
-  </div>
-</Dialog>
-```
-
-The title is `text-title`/strong and connected by `labelledBy`; error/hint are
-props; footer is right-aligned with cancel before the primary action; field and
-section rhythm is `gap-3` and `mt-4`.
-
 `className` may carry only placement, width, and order. Shape, size, and colour
-belong to the primitive/ramp interface.
+belong to the primitive/ramp interface. A dialog title is `text-title` and
+connected by `labelledBy`; its footer is right-aligned, cancel before the
+primary action.
 
 ## 2. Appearing surfaces
 
@@ -228,50 +200,11 @@ hand-built dialog, tab or radiogroup role.
 Popover origin follows the invoking control; a centre-origin popover is grounds
 for rejection.
 
-## 3. Values
+## 3. After building
 
-| Value | Authority |
-|---|---|
-| Type | named type ramp; unknown names silently render root 16px |
-| Leading | matching `--leading-*` pair |
-| Radius | micro/chip/card/panel/sheet |
-| Shadow | elevation-1/2/3, dock, or control-press |
-| Colour | `--color-*`; a new hue is a new system |
-| Duration | the `--motion-*` ramp: fast feedback, base movement, settle completion, slow travel, expressive entrance, choreography ceiling |
-
-## 4. Motion
-
-- One input is one event; related stages begin in one frame.
-- The user-invoked surface moves first, not only its background.
-- Smoothness first: animate compositor properties, keep every frame interval
-  under 50 ms, and let the next input settle the motion (`docs/DESIGN-SYSTEM.md`,
-  "Smoothness first"). Run it headed with `MAP_PERF_BARS=1` for the 50 ms bar
-  (`docs/engineering/motion-recording.md`).
-- Global CSS already handles reduced motion; do not create a conflicting local
-  `!important` branch.
-
-## 5. Measure after building
-
-Prove it with `/ui-proof` for the classes its table lists. The final proof
-points to the §0-B baseline, material checkpoints, and final capture.
-
-`motion` always includes the `motion-verify` step against a real macOS screen recording.
-Static screenshots, duration tokens, and headless frames do not replace it.
-`responsive` measures affected bands; `topology-gesture` uses `map-perf`;
-`desktop-shell` proves the touched installed-app state. Combine facts when more
-than one failure mode changed.
-
-## 6. Gates that will stop the change
-
-- `contrast-ratchet`
-- `a11y-ratchet`
-- `disabled-affordance`
-- `control-class`
-
-Follow their diagnosis; do not route around them.
-
-## 7. A new specification ships with a gate
-
-Inventory current violations before enabling anything. A rule that creates
-hundreds of warnings is noise; the raw shadow ban once raised 144 to 548. Use
-`/gate-probe` to prove one violation fails and one valid form passes.
+Values and motion follow `.claude/rules/design.md`; Codex reads it before a UI
+edit. Prove the result with `/ui-proof` for the classes its table lists, citing
+the §0-B baseline, material checkpoints and final capture. The gates that most
+often stop a UI change are `contrast-ratchet`, `a11y-ratchet`,
+`disabled-affordance` and `control-class`; follow their diagnosis, never route
+around them. A new rule or gate goes through `/gate-probe`.

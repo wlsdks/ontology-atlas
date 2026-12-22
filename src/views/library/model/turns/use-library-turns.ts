@@ -519,10 +519,8 @@ export function useLibraryTurns({
           "propose",
         );
       } catch (error) {
-        toast.show(
-          t("wiki.compileFailed", { reason: error instanceof Error ? error.message : String(error) }),
-          "error",
-        );
+        reportWebviewError("error", error);
+        toast.show(t("wiki.compileFailed"), "error");
       }
     },
     [agent, locale, nativeVaultRootPath, t, toast],
@@ -542,12 +540,8 @@ export function useLibraryTurns({
         "lint",
       );
     } catch (error) {
-      toast.show(
-        t("wiki.compileFailed", {
-          reason: error instanceof Error ? error.message : String(error),
-        }),
-        "error",
-      );
+      reportWebviewError("error", error);
+      toast.show(t("wiki.compileFailed"), "error");
     }
   }, [agent, locale, model.verdicts, model.wikiPages, nativeVaultRootPath, t, toast]);
 

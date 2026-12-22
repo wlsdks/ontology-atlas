@@ -18,6 +18,7 @@ test("after a rename, no warning appears and the address points at the new name"
     void d.dismiss();
   });
   await page.setViewportSize({ width: 1512, height: 900 });
+  await page.clock.install();
   await installDesktopRailRuntime(page, VAULT, undefined, { replaceFixture: true, writable: true });
   await mountDesktopVault(page, "ko");
   /*
@@ -54,15 +55,12 @@ test("after a rename, no warning appears and the address points at the new name"
   await page.getByTestId("docs-rename-confirm").click();
   await expect(page.getByTestId("docs-rename-dialog")).toBeHidden({ timeout: 20_000 });
 
-  // A **watch window**, not a wait: the claim is that the banner never appears across
-  // the manifest-refresh gap (web polling at 1.5s/5s), and a single frame during that
-  // gap is already a false warning. Six seconds of real time is the subject of the
-  // claim, so it is spent deliberately.
+  // The claim is that the banner never appears while the folder is read again, and one frame of it
+  // is already a false warning. Six seconds pass on the page's clock, looked at ten times in each.
   const banner = page.getByText(/못 찾았어요/);
-  for (let i = 0; i < 12; i += 1) {
-    // measurement window: the banner must stay absent across the whole manifest-refresh gap.
-    await page.waitForTimeout(500);
-    expect(await banner.count(), `false not-found warning ${(i + 1) * 0.5}s after the rename`).toBe(0);
+  for (let i = 1; i <= 60; i += 1) {
+    await page.clock.runFor(100);
+    expect(await banner.count(), `false not-found warning ${i / 10}s after the rename`).toBe(0);
   }
 
   // The address points at the new name, and the document is still open.
@@ -79,6 +77,7 @@ test("after a delete, no warning appears and the address does not point at the d
     void d.dismiss();
   });
   await page.setViewportSize({ width: 1512, height: 900 });
+  await page.clock.install();
   await installDesktopRailRuntime(page, VAULT, undefined, { replaceFixture: true, writable: true });
   await mountDesktopVault(page, "ko");
   /*
@@ -110,10 +109,9 @@ test("after a delete, no warning appears and the address does not point at the d
   await expect(page.getByTestId("docs-delete-confirm")).toBeHidden({ timeout: 20_000 });
 
   const banner = page.getByText(/못 찾았어요/);
-  for (let i = 0; i < 12; i += 1) {
-    // measurement window: the banner must stay absent across the whole manifest-refresh gap.
-    await page.waitForTimeout(500);
-    expect(await banner.count(), `false not-found warning ${(i + 1) * 0.5}s after the delete`).toBe(0);
+  for (let i = 1; i <= 60; i += 1) {
+    await page.clock.runFor(100);
+    expect(await banner.count(), `false not-found warning ${i / 10}s after the delete`).toBe(0);
   }
   expect(page.url()).not.toContain("slug=capabilities%2Fcart");
   expect(nativeDialogs, "the delete opened a browser confirm dialog").toEqual([]);

@@ -5,11 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 
+import '../lib/test-git/own-git-config.mjs';
 import { buildMessages, composeAll, composeIfStale, composeLocale, splitComposite } from './build-messages.mjs';
-
-// Under a Git hook, GIT_DIR and friends point at the real repository, so fixture commands would
-// rewrite it instead of the temp repository. The fixtures own their repositories.
-for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete process.env[key];
 
 const SOURCE = new URL('../..', import.meta.url).pathname;
 const SCRIPT = join(SOURCE, 'scripts/i18n/build-messages.mjs');
@@ -122,9 +119,6 @@ test('two branches editing different namespaces merge without conflict and the m
   const repo = fixture({ hooks: true });
   try {
     git(repo, 'init', '-q', '-b', 'main');
-    git(repo, 'config', 'user.email', 'test@example.com');
-    git(repo, 'config', 'user.name', 'Messages Probe');
-    git(repo, 'config', 'commit.gpgsign', 'false');
     git(repo, 'config', 'core.hooksPath', '.githooks');
     git(repo, 'add', '.gitignore', '.githooks', 'scripts', 'messages/en', 'messages/ko');
     git(repo, 'commit', '-qm', 'base');
@@ -175,9 +169,6 @@ test('--adopt carries a pre-split branch edit onto the parts after merging the s
       { namespace: 'beta', text: `{\n  "title": "${beta}"\n}\n` },
     ]);
     git(repo, 'init', '-q', '-b', 'main');
-    git(repo, 'config', 'user.email', 'test@example.com');
-    git(repo, 'config', 'user.name', 'Messages Probe');
-    git(repo, 'config', 'commit.gpgsign', 'false');
     put(repo, 'messages/en.json', catalogue('en', 'a', 'b'));
     put(repo, 'messages/ko.json', catalogue('ko', 'a', 'b'));
     git(repo, 'add', 'messages');

@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultActions } from '@/entities/vault-session';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import {
@@ -79,7 +80,9 @@ export function useAddValue({
       for (const slug of marked) unmarkSelfWrite(slug);
       forget();
       const refusal = readValueRefusal(error, { undo: true });
-      toast.show(t(refusal.key as 'map.hand.refusal.general'), 'error', undefined, refusal.code ? { description: t('map.hand.codeLabel', { code: refusal.code }) } : undefined);
+      // A toast has no Details: a refusal without a sentence of its own is kept in the app log.
+      if (refusal.code) reportWebviewError('error', error);
+      toast.show(t(refusal.key as 'map.hand.refusal.general'), 'error');
       return;
     }
     forget();

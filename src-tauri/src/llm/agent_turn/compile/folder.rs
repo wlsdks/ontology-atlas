@@ -86,7 +86,7 @@ impl<'a> VaultFolder<'a> {
         let parts = PlainParts::new(&parts).map_err(|_| Unreadable)?;
         match self.pages_root.read_repository_file(&parts, FILE_MAX_BYTES) {
             Ok(file) => Ok(Some(PageSnapshot {
-                mtime: i64::try_from(file.stamp.modified_whole_milliseconds()).unwrap_or_default(),
+                mtime: file.stamp.modified_whole_milliseconds(),
                 text: as_web_text(file.bytes),
             })),
             Err(RepositoryFileRefusal::NotFound) => Ok(None),
@@ -149,7 +149,7 @@ impl Surroundings for VaultFolder<'_> {
     }
 
     fn now_ms(&self) -> i64 {
-        i64::try_from(whole_milliseconds_since_epoch(SystemTime::now())).unwrap_or_default()
+        whole_milliseconds_since_epoch(SystemTime::now())
     }
 
     fn receipt(&mut self) -> String {

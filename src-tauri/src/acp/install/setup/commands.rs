@@ -528,7 +528,7 @@ mod tests {
         let job = SetupJob::default();
         let stop = Arc::new(AtomicBool::new(false));
         let pressed = Arc::clone(&stop);
-        let presser = std::thread::spawn(move || {
+        let person = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(300));
             pressed.store(true, Ordering::SeqCst);
         });
@@ -539,7 +539,7 @@ mod tests {
             Duration::from_secs(60),
             &|_| {},
         );
-        presser.join().unwrap();
+        person.join().unwrap();
         assert_eq!(outcome, Err("stopped".to_string()));
     }
 }
@@ -581,7 +581,7 @@ mod windows_tests {
         let job = SetupJob::default();
         let stop = Arc::new(AtomicBool::new(false));
         let pressed = Arc::clone(&stop);
-        let presser = std::thread::spawn(move || {
+        let person = std::thread::spawn(move || {
             let ran = wait_for(&running, Duration::from_secs(20));
             pressed.store(true, Ordering::SeqCst);
             ran
@@ -591,7 +591,7 @@ mod windows_tests {
         let ended_at = Instant::now();
 
         assert!(
-            presser.join().unwrap(),
+            person.join().unwrap(),
             "the grandchild never ran, so the test proves nothing"
         );
         assert_eq!(outcome, Err("stopped".to_string()));

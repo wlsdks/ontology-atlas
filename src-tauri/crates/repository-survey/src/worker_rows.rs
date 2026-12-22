@@ -257,10 +257,10 @@ pub fn worker_rows(
                 owner = Some((None, name, false));
             }
         }
-        let Some((class, name, test)) = owner else {
+        let Some((class, name, is_test)) = owner else {
             continue;
         };
-        if name == "main" || TEST_NAME.is_match(&name) || test {
+        if name == "main" || TEST_NAME.is_match(&name) || is_test {
             continue;
         }
         let row_name = class.clone().unwrap_or_else(|| name.clone());

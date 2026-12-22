@@ -9,6 +9,7 @@ import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-org
 import { Button, Dialog, DialogFooter, Textarea } from '@/shared/ui';
 import { fieldLabel } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { HowYouKnowFields, type HandRole } from '@/widgets/organization-map';
 
 import { valueDraftReady, type ValueDraft, type ValueField, type ValueRefusal } from '../model/value-form';
@@ -56,6 +57,7 @@ export function AddValueDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('organization');
+  const tFailure = useTranslations('acpChat.trouble');
   const titleId = useId();
   const valueId = useId();
   const valueLabelId = useId();
@@ -110,16 +112,7 @@ export function AddValueDialog({
 
   const refusalAt = (field: ValueField) => {
     if (!refusal || refusal.field !== field) return undefined;
-    return (
-      <span data-testid="measure-add-value-refusal" data-field={field} className="flex flex-col items-start gap-1">
-        <span>{t(refusal.key as 'map.hand.refusal.general')}</span>
-        {refusal.code ? (
-          <span data-testid="measure-add-value-refusal-code" className="break-all text-caption leading-caption text-[color:var(--color-text-tertiary)]">
-            {t('map.hand.codeLabel', { code: refusal.code })}
-          </span>
-        ) : null}
-      </span>
-    );
+    return <span data-testid="measure-add-value-refusal" data-field={field}>{t(refusal.key as 'map.hand.refusal.general')}</span>;
   };
   const fieldAlert = (field: ValueField) => {
     const text = refusalAt(field);
@@ -235,7 +228,12 @@ export function AddValueDialog({
           className="w-full"
         />
 
-        {fieldAlert('general')}
+        {refusal?.field === 'general' ? (
+          <div className="flex min-w-0 flex-col gap-1">
+            {fieldAlert('general')}
+            <FailureDetails label={tFailure('details')} raw={refusal.code} />
+          </div>
+        ) : null}
 
         <DialogFooter>
           <Button variant="ghost" size="sm" onClick={onClose} data-testid="measure-add-value-cancel">

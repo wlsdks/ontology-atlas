@@ -6,6 +6,7 @@
   "build": {
     "beforeDevCommand": "pnpm dev",
     "beforeBuildCommand": "pnpm build:app",
+    "beforeBundleCommand": "node scripts/packaging/check-shipped-program.mjs",
     "devUrl": "http://127.0.0.1:3000",
     "frontendDist": "target/desktop-frontend"
   },

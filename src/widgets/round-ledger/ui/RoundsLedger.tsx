@@ -7,8 +7,10 @@ import { undoneReasonKey } from "@/features/library-rounds";
 import { Link } from '@/shared/ui/routing/link';
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
+import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { badgeClass } from "@/shared/ui/badge-class";
 import { controlClass } from "@/shared/ui/control-class";
+import { FailureDetails } from "@/shared/ui/status/failure-details";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Checkbox, Chip } from "@/shared/ui";
 
@@ -100,6 +102,8 @@ const staleNotRedrafted = (entry: RoundPassEntry) => {
   const redrafted = new Set(pagesWritten(entry).map((path) => path.replace(/\.md$/, "")));
   return entry.stale.filter((slug) => !redrafted.has(slug));
 };
+/** A failed pass's own words, for its Details; `no-manifest` is a code this list words itself. */
+const failureWords = (entry: RoundPassEntry) => (entry.outcome === "failed" && entry.summary && entry.summary !== "no-manifest" ? entry.summary : null);
 const sourcesWritten = (entry: RoundPassEntry) => entry.written.filter((path) => !path.startsWith("wiki/"));
 
 export interface RunningPass {
@@ -173,8 +177,10 @@ export function RoundsLedger({
 }) {
   const t = useTranslations("library.rounds");
   const tAutomations = useTranslations("automations");
+  const tFailure = useTranslations("acpChat.trouble");
   const landOn = useLandOnce();
   const durationWords = useDurationWords();
+  const failureSentence = useFailureSentence();
   const [showSleep, setShowSleep] = useState(false);
   const sleepCount = entries.filter((entry) => entry.outcome === "asleep").length;
   const visibleEntries = showSleep ? entries : entries.filter((entry) => entry.outcome !== "asleep");
@@ -287,9 +293,10 @@ export function RoundsLedger({
                         </div>
                         <p className="mt-1 text-body leading-body text-[color:var(--color-text-tertiary)]">
                           {entry.outcome === "failed" && entry.summary
-                            ? entry.summary === "no-manifest" ? t("ledger.failedFolderNotRead") : t("ledger.failedError", { detail: entry.summary })
+                            ? entry.summary === "no-manifest" ? t("ledger.failedFolderNotRead") : failureSentence(entry.summary, t("ledger.failedError"), "other-program").sentence
                             : <>{t("ledger.checked", { count: entry.checked })}{entry.summary ? ` · ${entry.summary}` : null}</>}
                         </p>
+                        <FailureDetails label={tFailure("details")} raw={failureWords(entry)} className="mt-1" />
                         {entry.undone?.length ? (
                           <p data-testid="round-ledger-undone" className="mt-2 text-body leading-body text-[color:var(--color-amber-source-a90)]">
                             {entry.undone.map((item) => `${item.action === "left" ? t("ledger.leftAsIs", { page: item.path }) : t(`ledger.undone.${item.action}`, { page: item.path })} ${t(`ledger.undoneReason.${undoneReasonKey(item.reason)}`, { key: item.key ?? "" })}${item.copy ? ` ${t("ledger.undoneCopy", { copy: item.copy })}` : ""}`).join(" ")}

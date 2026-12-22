@@ -18,16 +18,7 @@ use crate::dispatch::CallContext;
 use crate::error::ToolError;
 use crate::surface::Surface;
 
-const MAX_FILES_MAX: f64 = 50_000.0;
-
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "the number was checked to be a whole number between one and its maximum"
-)]
-fn count(number: f64) -> usize {
-    number as usize
-}
+const MAX_FILES_MAX: usize = 50_000;
 
 /// The profile `profile_slug` names, or the only one the vault holds. Refuses with a repair hint
 /// when there is none, the name is unknown, or several exist and none was named.
@@ -82,8 +73,7 @@ fn measured_stamp(root: &Path) -> Result<Option<MeasuredStamp>, ToolError> {
 pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutput, ToolError> {
     let root_path = optional_non_blank_text(arguments, "rootPath")?;
     let profile_slug = optional_non_blank_text(arguments, "profileSlug")?;
-    let max_files =
-        optional_positive_integer(arguments, "maxFiles", Some(MAX_FILES_MAX))?.map(count);
+    let max_files = optional_positive_integer(arguments, "maxFiles", Some(MAX_FILES_MAX))?;
     let target = ScanTarget::allow(context, root_path.as_deref())?;
 
     let read = read_vault(context)?;

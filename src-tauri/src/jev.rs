@@ -258,7 +258,7 @@ where
         .total(JUDGE_TIMEOUT);
     let started = Instant::now();
     let echo = send(&call);
-    let duration_ms = started.elapsed().as_millis() as u64;
+    let duration_ms = llm_audit::elapsed_ms(started);
     let (status, body) = match &echo {
         Ok((status, body)) => (Some(*status), body.as_str()),
         Err(_) => (None, ""),

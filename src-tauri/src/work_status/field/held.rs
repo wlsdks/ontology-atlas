@@ -218,7 +218,7 @@ impl Field {
             .files()
             .filter_map(|((grid, slot), file)| {
                 let first_dot = self.drawing.leaves.get(grid)?.first_dot;
-                let dot = first_dot + slot as u32 / self.drawing.files_per_dot;
+                let dot = first_dot + u32::try_from(slot).ok()? / self.drawing.files_per_dot;
                 Some((Arc::clone(file), dot))
             })
             .collect()
@@ -249,7 +249,7 @@ impl Field {
         FieldRead {
             status: FieldStatus::Read,
             generation: self.generation,
-            files: self.dots.len() as u32,
+            files: u32::try_from(self.dots.len()).unwrap_or(u32::MAX),
             files_per_dot: self.drawing.files_per_dot,
             folders: self.drawing.folders.clone(),
             leaves: self.drawing.leaves.clone(),

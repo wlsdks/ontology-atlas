@@ -217,6 +217,7 @@ test.describe("the Library guide opens only from its door", () => {
         }
       }
     }, FIRST_RUN_SEEN_ENTRIES);
+    await page.clock.install();
     await installDesktopBridge(page);
     await page.goto("/en/");
     await page.waitForLoadState("networkidle");
@@ -225,8 +226,8 @@ test.describe("the Library guide opens only from its door", () => {
     await door.first().click();
     await page.getByTestId("library-wiki").waitFor({ timeout: 30_000 });
 
-    // measurement window: the old guide raised itself after the home drew; its absence needs time to be true.
-    await page.waitForTimeout(2_000);
+    // The old guide raised itself after the home drew, so its absence is judged two seconds later.
+    await page.clock.runFor(2_000);
     const guide = page.getByTestId("library-guide-popover");
     await expect(guide).toHaveCount(0);
 

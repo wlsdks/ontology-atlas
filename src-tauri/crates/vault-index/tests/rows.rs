@@ -173,7 +173,7 @@ fn a_child_killed_during_a_row_batch_leaves_the_next_open_equal_to_a_build_from_
     // Half the files change between opens, so each batch rewrites rows that would otherwise be
     // stale and is long enough for a kill to land inside it.
     let edit_half = |round: u64, rng: &mut Lcg| {
-        let start = (round as usize * 997) % files.len();
+        let start = (usize::try_from(round).unwrap() * 997) % files.len();
         for step in 0..files.len() / 2 {
             let path = &files[(start + step) % files.len()];
             let mut text = std::fs::read_to_string(vault.root.join(path)).unwrap();
@@ -212,7 +212,7 @@ fn a_child_killed_during_a_row_batch_leaves_the_next_open_equal_to_a_build_from_
             "round {round}"
         );
         let mut child = spawn_put(&put_body(&vault.root, NS, &opened.misses));
-        let kill_after = batch.mul_f64((rng.next() % 1000) as f64 / 1000.0);
+        let kill_after = rng.part_of(batch);
         std::thread::sleep(kill_after);
         if child.try_wait().unwrap().is_none() {
             interrupted += 1;

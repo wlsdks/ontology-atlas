@@ -83,7 +83,7 @@ jobs:
         id: program
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: src-tauri/target/release/site-data
+          path: src-tauri/target/local/site-data
           key: site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.digest }}
 
       - name: Install the pinned Rust toolchain
@@ -98,7 +98,7 @@ jobs:
       # A restored program is older than the checkout's files; touching it is what the build does.
       - name: Mark the restored program current
         if: steps.program.outputs.cache-hit == 'true'
-        run: chmod +x src-tauri/target/release/site-data && touch src-tauri/target/release/site-data
+        run: chmod +x src-tauri/target/local/site-data && touch src-tauri/target/local/site-data
 
       # No `pnpm install` — both scripts below only import node builtins +
       # scripts/lib, so the whole job stays install-free.

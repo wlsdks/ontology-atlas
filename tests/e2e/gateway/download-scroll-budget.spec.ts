@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { seedFirstRunSeen } from "../first-run-seed";
+import { waitForPageSettled } from "../settle";
 
 /**
  * Scroll budget at DPR 2: ≤ 2% dropped frames, nothing over 50 ms. Local only
@@ -98,9 +99,7 @@ async function openPage(page: Page, viewport: { width: number; height: number })
   await seedFirstRunSeen(page);
   await page.goto("/en/overview/?guides=off", { waitUntil: "load" });
   await expect(page.getByTestId("gateway-hero")).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  // measurement window: part of the leg
-  await page.waitForTimeout(3000);
+  await waitForPageSettled(page);
   await page.mouse.move(viewport.width / 2, viewport.height / 2);
 }
 

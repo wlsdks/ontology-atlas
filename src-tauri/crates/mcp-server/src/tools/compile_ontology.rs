@@ -11,25 +11,16 @@ use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "each number was checked to be a whole number that is not negative"
-)]
-fn count(number: f64) -> usize {
-    number as usize
-}
-
 pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutput, ToolError> {
-    let page_max = Some(COMPILE_PAGE_MAX as f64);
+    let page_max = Some(COMPILE_PAGE_MAX);
     let request = CompileRequest {
         include_indexes: optional_boolean(arguments, "includeIndexes")?,
         summary: optional_boolean(arguments, "summary")?,
         full: optional_boolean(arguments, "full")?,
-        nodes_limit: optional_positive_integer(arguments, "nodesLimit", page_max)?.map(count),
-        nodes_offset: optional_non_negative_integer(arguments, "nodesOffset", None)?.map(count),
-        edges_limit: optional_positive_integer(arguments, "edgesLimit", page_max)?.map(count),
-        edges_offset: optional_non_negative_integer(arguments, "edgesOffset", None)?.map(count),
+        nodes_limit: optional_positive_integer(arguments, "nodesLimit", page_max)?,
+        nodes_offset: optional_non_negative_integer(arguments, "nodesOffset", None)?,
+        edges_limit: optional_positive_integer(arguments, "edgesLimit", page_max)?,
+        edges_offset: optional_non_negative_integer(arguments, "edgesOffset", None)?,
     };
     let graph = context.compiled_graph().read(context)?;
     ToolOutput::json(&compile_answer(&graph, &request))

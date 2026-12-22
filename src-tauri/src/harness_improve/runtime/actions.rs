@@ -21,7 +21,7 @@ use std::io;
 use std::path::Path;
 
 /// Fewer starting-point sessions than this read Not enough history for good.
-const MIN_STARTING_SESSIONS: u32 = 3;
+const MIN_STARTING_SESSIONS: usize = 3;
 
 /// `notice.firstCheck` rendered for `root`: from now on the thread may check it. The notice is the
 /// consent that turns checks on, unless the person already chose (R-CFG-3).

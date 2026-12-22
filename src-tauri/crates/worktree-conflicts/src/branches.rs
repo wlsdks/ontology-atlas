@@ -2,6 +2,7 @@
 //! files the base branch touched since then. A rename is two names, the old one deleted.
 
 use std::collections::BTreeSet;
+use std::num::IntErrorKind;
 
 use hardened_git::CommitId;
 
@@ -55,11 +56,18 @@ pub(crate) fn branch_changes(git: &Git, base: &CommitId, head: &CommitId) -> Opt
     })
 }
 
-/// The commit's time in milliseconds and its short hash.
+/// The commit's time in milliseconds, the last one 64 bits hold for a date past it, and its short
+/// hash.
 pub(crate) fn commit_facts(git: &Git, commit: &CommitId) -> Option<(i64, String)> {
     let printed = git.text(&["log", "-1", "--format=%ct %h", commit.as_str(), "--"])?;
     let (seconds, short) = printed.trim().split_once(' ')?;
-    Some((seconds.parse::<i64>().ok()? * 1000, short.to_string()))
+    let seconds = seconds
+        .parse::<i64>()
+        .or_else(|refused| match refused.kind() {
+            IntErrorKind::PosOverflow => Ok(i64::MAX),
+            _ => Err(refused),
+        });
+    Some((seconds.ok()?.saturating_mul(1000), short.to_string()))
 }
 
 fn changed_between(git: &Git, from: &CommitId, to: &CommitId) -> Option<Changes> {

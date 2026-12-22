@@ -128,7 +128,7 @@ pub(super) fn vector_of(text: &str) -> Vec<f32> {
         acc.wrapping_mul(31).wrapping_add(u32::from(byte))
     });
     let mut vector: Vec<f32> = (0..DIMENSIONS)
-        .map(|i| ((seed >> (i % 16)) & 0xff) as f32 + 1.0)
+        .map(|i| f32::from((seed >> (i % 16)).to_le_bytes()[0]) + 1.0)
         .collect();
     let norm = vector.iter().map(|v| v * v).sum::<f32>().sqrt();
     for v in &mut vector {
@@ -299,8 +299,8 @@ impl ScriptedLaunch {
         let hello = encode_reply(&Reply::Hello {
             protocol: PROTOCOL.into(),
         });
-        let mut framed = (hello.len() as u32).to_le_bytes().to_vec();
-        framed.extend(hello);
+        let mut framed = Vec::new();
+        write_frame(&mut framed, &hello).unwrap();
         Self {
             hello: framed,
             answer,

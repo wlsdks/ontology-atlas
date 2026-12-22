@@ -7,36 +7,44 @@ area: harness
 
 # Agent model and effort routing
 
-Owner rule (2026-11-27, amended 2026-12-11): every agent that judges or
-builds runs on Opus: specs, slice plans, builds, reviews, research and design
-verdicts. Lookups that only locate or fetch run on a cheaper model, set on the
-call: Explore with `model: sonnet`, web-fetch with `model: haiku`; a lookup
-that needs judgment goes to a judging agent instead. `citation-checker` is a
-lookup too: it compares a claim with the page it cites and decides nothing
-([why a cheaper model](../research/2026-12-19-how-to-build-a-research-agent.md)). Fable runs only with the owner's
-yes for one task: when the lead or an agent judges a task too complex for Opus,
-it asks the owner first, naming the task and why Opus is not enough, and waits.
-This replaces the 2026-11-12 split (Opus builds, Fable judges). Owner rule
-(2026-11-27): each agent's name says what it does, and each agent has one role.
+Every agent that judges or builds runs on Opus (owner, 2026-12-11); the
+`opus` alias is Opus 5.6 from Claude Code 2.1.354. Two lookups run cheaper
+because they decide nothing: Explore, with `model: sonnet` on the call, since a
+built-in agent otherwise runs on the lead's model, and `citation-checker`
+([why](../research/2026-12-19-how-to-build-a-research-agent.md)). A lookup that
+needs judgment goes to a judging agent. Fable runs only with the owner's yes for
+one task: ask first, naming the task and why Opus is not enough. Each agent's
+name says what it does, and each has one role (owner, 2026-11-27).
 
-Effort follows Anthropic's Fable 5.2 prompting guide
-(<https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2>):
-`high` is the level for hard coding, agentic work and long unattended runs,
-and most of the model's gain arrives there; `xhigh` costs far more tokens for
-a small gain and belongs where that gain was measured. The code-reviewer and
-the bug-fixer keep `xhigh` because one missed defect or wrong root cause costs
-more than the run; no comparison has been made for either yet.
+An effort level is calibrated per model, so a level chosen on an older model is
+a guess on the next one. Anthropic's
+[Opus 5.6 guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6)
+says to start at `medium` and compare levels on your own tasks;
+[Claude Code's](https://code.claude.com/docs/en/model-config) gives `medium` to
+work with a clear scope and `high` to work where verification matters or edge
+cases are likely.
+
+Compared here on 2026-12-22 on the planted-fault bars
+([post](../experiments/2026-12-22-effort-levels-on-opus-5-6.md)): the
+`code-reviewer` caught 6 of 6 with no false alarm at `xhigh` and at `high`, and
+`high` cost about a quarter less, so it runs at `high`. The `implementer` left
+no more planted faults at `medium` than at `high` and its build cost 18% less,
+so it runs at `medium`. The other levels were set on earlier models and are not
+measured on Opus 5.6.
+
+The same guide says its prompt snippets are for applications that call the API
+and are not needed in Claude Code, so none is copied into a brief or a rule.
 
 | Task | Agent | Model · effort | Turn cap |
 |---|---|---|---|
 | decide, plan small changes, talk to the owner | lead session | the owner's choice · high from `.claude/settings.json` | none |
-| build one slice from `/delegate`, deciding inside its owned files | `implementer` | Opus · high | 300 |
+| build one slice from `/delegate`, deciding inside its owned files | `implementer` | Opus · medium | 300 |
 | root cause of a reproduced failure or flake, then the fix | `bug-fixer` | Opus · xhigh | 250 |
 | the product spec: person and moment, problem, patterns that already worked, options, first slice and its acceptance; and the design partner for a screen or flow change | `product-planner` | Opus · high | 250 |
 | who a page or feature is for and what Atlas should be remembered for: segment, target, persona, journey stage, one-sentence message; never edits | `marketer` | Opus · high | 150 |
 | split a decided change into slices: file ownership, cross-slice decisions, order, acceptance | `work-splitter` | Opus · high | 200 |
 | the engineering design of a change: data structure and complexity at real input size, types, errors, crates, boundaries; settles a contested design by building and measuring the alternatives; never writes a slice's branch | `principal-engineer` | Opus · high | 200 |
-| independent review of a diff or a routed decision: correctness, security, contracts; never edits | `code-reviewer` | Opus · xhigh | 150 |
+| independent review of a diff or a routed decision: correctness, security, contracts; never edits | `code-reviewer` | Opus · high | 150 |
 | what a tab, screen, action and state are called in en and ko, the screen's lead sentence and its place in the nav; works with the product-planner; never edits | `content-designer` | Opus · high | 120 |
 | draws a screen from real data with the design trio, writes the scale sheet, keeps the screen-pattern layer, judges the build; mockups never committed; never edits product code | `product-designer` | Opus · high | 300 |
 | one research question from public sources it is allowed to read, a ranked short answer and a draft for [`docs/research/`](../research/README.md); never edits | `web-researcher` | Opus · high | 150 |
@@ -47,24 +55,19 @@ more than the run; no comparison has been made for either yet.
 | rank the next work for the owner's intent, each item cited and each value marked measured or guessed; the debrief's brief diffs; never edits | `product-manager` | Opus · high | 120 |
 | the permanent record of finished work, called last: experiment posts in `docs/experiments/` with sourced metrics, and a feat pull request's change record; never judges or edits code, specs, decisions or existing posts | `tech-writer` | Opus · high | 120 |
 | locate files or symbols | Explore | Sonnet (`model: sonnet` on the call) | none |
-| read one public page and answer about it | web-fetch | Haiku (`model: haiku` on the call) | none |
 
-A mechanical slice (a fixture swap, a deletion, a move, a rename, a test
-split with the assertions kept) runs at `medium`: the lead passes
-`effort: medium` on the Agent call (owner approval, 2026-12-11). Judgment
-work keeps the agent's own level.
+A slice whose mistake is costly (what is written to disk, a permission or
+security path, concurrency) or whose design is still open runs at `high`: the
+lead passes `effort: high` on the Agent call.
 
-Who owns what, which roles run together for each task class, and how they
-message each other: [agent-team.md](agent-team.md).
+Which roles run together for each task class, and how they message each other:
+[agent-team.md](agent-team.md).
 
 The correction the owner picks after a design verdict goes to `implementer`.
 Sealed-probe grading and five-second tests stay on `general-purpose`.
 
 The Agent tool's `model` and `effort` arguments override an agent's own for
-one call, for example a simple review at `high`. Built-in agents (Explore,
-general-purpose, Plan) run on the lead's model even with
-`CLAUDE_CODE_SUBAGENT_MODEL` set (measured 2026-10-09: Explore stayed on
-Opus). Lookups go to Explore with `model: opus` on the call.
+one call.
 
 ## Token budget
 
@@ -73,18 +76,16 @@ Three settings bound it; `pnpm harness:tokens` measures them from the local
 transcripts.
 
 - `autoCompactWindow: 400000` in `.claude/settings.json`, the owner's choice
-  over 200K for answer quality. Opus 5.5 otherwise compacts near 967K; on
-  2026-09-26..10-04 bug-fixers re-read 415K tokens per turn and the lead 511K.
-- `maxTurns` per agent (table above), from the same runs: above the p90 for
-  implementer, code-reviewer and product-planner, and below the longest
-  work-splitter, bug-fixer and design-reviewer runs (then named planner,
-  investigator and design-guardian; the design-reviewer is now the
-  product-designer), which were missions outside the role.
-  The web-researcher, qa-tester, product-manager and tech-writer caps are first
-  settings with no runs behind them yet; so is the usability-inspector's 300.
-  At the cap the agent returns a partial result the lead can resume. The
-  implementer cap rose to 300 after five slices hit 150 on 2026-11-18/19
-  (CI gates, build tuning, dependency audit, construction depth).
+  over 200K for answer quality. Claude Code's own default is now 400K too; the
+  setting still holds it for a resumed or scheduled session, which otherwise
+  runs to 1M, and a subagent inherits it.
+- `maxTurns` per agent (table above): above the p90 of the implementer,
+  code-reviewer and product-planner runs measured on 2026-10-04, and below the
+  runs that were missions outside the role. The web-researcher, qa-tester,
+  product-manager, tech-writer and usability-inspector caps are first settings
+  with no runs behind them. At the cap the agent stops with
+  what it has: the lead starts a fresh agent from a handoff file, because a
+  resumed one re-reads its whole context.
 - A `tools:` allowlist on every agent. Without one an agent also loads the skill
   listing and every deferred tool, about 23K tokens per turn: implementers and
   bug-fixers started at about 50.5K tokens against a code-reviewer's 27.5K. A workflow
@@ -97,12 +98,15 @@ feature and redesign missions, not failures. Those go to `work-splitter`, then
 
 ## Where the tokens go
 
-Measured 2026-12-11 over 20 local runs, weighting cache writes 1.25, cache
-reads 0.1 and output 5: the lead session was 56% of the cost, 70% of that
-cache reads, because every turn re-reads the whole context; one 222-turn lead
-(peak 355K) was about 30% alone. `general-purpose` started at 35K tokens and
-`implementer` at 19K (the tools allowlist). Cache rebuilds were 14 of 1,017
-turns, none after an idle gap, so cache expiry is not a cost here.
+Measured 2026-12-22 over 482 subagent runs since 2026-12-11, weighting cache
+writes 1.25, cache reads 0.05 and output 5 (Opus 5.6 prices): `implementer` was
+58% of the subagent cost and `code-reviewer` 10%. The lead took 33% of all
+context tokens (`pnpm harness:tokens`). Nearly all of these runs were on Opus
+5.5.
+
+A one-hour cache for subagents (`subagentPromptCacheTtl`) would have cost 3.3%
+more over the same runs, because few of their pauses pass five minutes, so the
+five-minute default stays.
 
 - Keep the lead small: delegate wide reads, filter command output to the lines
   needed (`grep`, `tail`, `jq`), never print whole workflows, logs or files,
@@ -111,6 +115,8 @@ turns, none after an idle gap, so cache expiry is not a cost here.
   not `general-purpose`, which carries every tool and skill into every turn.
 - One agent per independent question; fold small lookups that read the same
   files into one brief, since each agent pays its start context every turn.
+- `omitClaudeMd: true` starts the `web-researcher` and the `citation-checker`
+  without this repository's instructions, which neither uses.
 - Do not fork a large lead: a fork starts with the lead's whole context.
 
 ## Steps
@@ -119,9 +125,9 @@ turns, none after an idle gap, so cache expiry is not a cost here.
    (`effortLevel`). A model cannot raise its own effort; the owner raises one
    session with `/effort` when a task warrants it.
 2. Do not export `CLAUDE_CODE_EFFORT_LEVEL`. It outranks every agent's
-   `effort:` line, so implementers would run at max as well.
+   `effort:` line.
 3. Delegate by agent type; the type sets the default effort. The Agent tool's
-   `effort` argument lowers it for one call (mechanical slices, above); in a
+   `effort` argument changes it for one call (costly slices, above); in a
    Workflow script pass `effort` to `agent()`.
 4. `/tasks` shows each running agent's model and effort. Afterwards, each
    subagent's transcript under `~/.claude/projects/<project>/<session>/subagents/`

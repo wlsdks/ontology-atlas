@@ -157,7 +157,7 @@ struct CurrentFile {
 fn read_current(root: &SourceRoot, relative: &str) -> Option<CurrentFile> {
     let parts: Vec<&str> = relative.split('/').collect();
     let file = root
-        .read_repository_file(&PlainParts::new(&parts).ok()?, MAX_FILE_BYTES)
+        .read_repository_file(&PlainParts::new(&parts).ok()?, MAX_FILE_BYTES as u64)
         .ok()?;
     let text = decode_source(&file.bytes)?;
     Some(CurrentFile {
@@ -344,11 +344,11 @@ mod tests {
     )]
     fn served_range() -> (tempfile::TempDir, ReadRange) {
         let base = tempfile::tempdir().expect("temp dir");
-        let real = std::fs::canonicalize(base.path()).expect("real");
-        std::fs::write(real.join("a.ts"), "export const a = 1;\n").expect("file");
-        let root = ScanRoots::new(real.clone(), real.clone())
+        let folder = std::fs::canonicalize(base.path()).expect("real");
+        std::fs::write(folder.join("a.ts"), "export const a = 1;\n").expect("file");
+        let root = ScanRoots::new(folder.clone(), folder.clone())
             .expect("roots")
-            .allow(&real, "rootPath")
+            .allow(&folder, "rootPath")
             .expect("allowed");
         let selectors = parse_source_reads(
             &serde_json::json!([{ "path": "a.ts", "startLine": 1, "maxLines": 1 }]),

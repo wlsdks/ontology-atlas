@@ -40,18 +40,22 @@ pub(super) fn parse_embeddings(
         if slot.is_some() {
             return Err(EmbedError::ResponseInvalid("index"));
         }
-        *slot = Some(
-            row.embedding
-                .into_iter()
-                .map(|value| value as f32)
-                .collect(),
-        );
+        *slot = Some(row.embedding.into_iter().map(single).collect());
     }
     check_vectors(
         slots.into_iter().flatten().collect(),
         count,
         expected_dimensions,
     )
+}
+
+/// The single float nearest `value`, infinite past what one holds.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "vectors are kept in single floats, and an infinite one is refused"
+)]
+fn single(value: f64) -> f32 {
+    value as f32
 }
 
 /// One finite vector per input, all of one length.

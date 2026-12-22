@@ -46,11 +46,7 @@ pub(crate) fn now_ms() -> i64 {
     if let Some(pinned) = crate::pinned_inputs::clock_ms() {
         return pinned;
     }
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| {
-            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
-        })
+    confined_files::epoch_milliseconds(std::time::SystemTime::now()).max(0)
 }
 
 impl AuditLog {

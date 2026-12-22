@@ -382,12 +382,12 @@ fn inspect_project_source_uses_git_visible_files_instead_of_ignored_inventory_no
 fn inspect_project_source_is_registered_with_the_tauri_invoke_handler() {
     let source = include_str!("../lib.rs");
     let handler = source
-        .split(".invoke_handler(tauri::generate_handler![")
+        .split("tauri::generate_handler![")
         .nth(1)
         .and_then(|rest| rest.split("])").next())
         .expect("Tauri invoke handler");
 
-    assert!(handler.contains("inspect_project_source"));
+    assert!(handler.contains("project_source::inspect_project_source,"));
 }
 
 #[test]

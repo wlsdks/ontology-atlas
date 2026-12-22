@@ -91,7 +91,7 @@ pub(super) fn lit_files<'a>(
             .cmp(&newest_act(a))
             .then_with(|| a.path.cmp(&b.path))
     });
-    let more = lights.len().saturating_sub(LIT_MOST) as u32;
+    let more = u32::try_from(lights.len().saturating_sub(LIT_MOST)).unwrap_or(u32::MAX);
     lights.truncate(LIT_MOST);
     LitFiles {
         lights,

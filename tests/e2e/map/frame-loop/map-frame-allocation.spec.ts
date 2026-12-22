@@ -2,7 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { AtlasMapProbe } from "../../atlas-map-probe";
 import { installDesktopRailRuntime, mountDesktopVault } from "../../desktop-rail-arrival-harness";
-import { waitForMapSettled } from "../../settle";
+import { waitForMapSettled, waitFrames } from "../../settle";
+
+/** Enough frames for the sampler to see what each one allocates; three seconds of them at 60 a second. */
+const HOVERED_FRAMES = 180;
 
 async function kilobytesPerFrame(page: Page, concepts: number): Promise<number> {
   await page.goto(`/ko/topology?synth=${concepts}&guides=off&e2e=1`);
@@ -35,8 +38,7 @@ async function kilobytesPerFrame(page: Page, concepts: number): Promise<number> 
       includeObjectsCollectedByMajorGC: true,
       includeObjectsCollectedByMinorGC: true,
     });
-    // measurement window: 3 s of hovered frames.
-    await page.waitForTimeout(3_000);
+    await waitFrames(page, HOVERED_FRAMES);
     const { profile } = await cdp.send("HeapProfiler.stopSampling");
     const frames = (await page.evaluate(() => (window as unknown as { __rafFrames: number }).__rafFrames)) - framesBefore;
     let bytes = 0;

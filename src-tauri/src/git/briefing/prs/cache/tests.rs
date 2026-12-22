@@ -114,7 +114,7 @@ fn bounded_store_evicts_old_reads_keeps_whole_entries_and_rejects_excess_deseria
         .map(|n| {
             let mut value = original(n, "원문");
             value.fetched_at =
-                crate::rfc3339::Timestamp::from_unix_seconds(1_790_000_000 + n as i64)
+                crate::rfc3339::Timestamp::from_unix_seconds(1_790_000_000 + n.cast_signed())
                     .unwrap()
                     .to_text();
             value

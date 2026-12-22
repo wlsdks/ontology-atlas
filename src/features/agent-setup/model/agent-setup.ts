@@ -95,9 +95,9 @@ export type SetupError =
   | { code: 'offline'; size: number }
   | { code: 'disk'; size: number; free: number }
   | { code: 'hashMismatch' | 'network' | 'unsupported' | 'stopped' | 'planChanged' }
-  | { code: 'installFailed'; reason: string };
+  | { code: 'installFailed'; raw: string };
 
-/** Reads a Rust code; anything unknown is an install failure that names what Rust said. */
+/** Reads a Rust code; anything else is an install failure that keeps what Rust said, whole. */
 export function setupErrorOf(error: unknown): SetupError {
   const raw = typeof error === 'string' ? error : error instanceof Error ? error.message : String(error);
   const [code, ...rest] = raw.split(':');
@@ -116,10 +116,8 @@ export function setupErrorOf(error: unknown): SetupError {
       return { code: 'stopped' };
     case 'plan-changed':
       return { code: 'planChanged' };
-    case 'install-failed':
-      return { code: 'installFailed', reason: rest.join(':') || raw };
     default:
-      return { code: 'installFailed', reason: raw };
+      return { code: 'installFailed', raw };
   }
 }
 

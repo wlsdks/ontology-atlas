@@ -53,7 +53,7 @@ Ordered by how early each is settled. "Settled by" names a check that can fail.
 | **Hook words sent while the app was down are gone** | they cannot be read again | the status says unknown until the next word or a level source speaks |
 | **The list of operations becomes the file every change touches** | one list line per operation is the price of a catalogue with no link-time collection | each domain has its own list in its own crate; a change rewrites only its own domain's generated files (Q37) |
 | **Indirection slows a person reading the code** (SOURCE styles S24 reports it of boundary work) | one place and one shape per kind of thing is worth one hop | `pnpm catalogue:find`; an operation is one file; a failing test names the fix |
-| **Twenty-eight slices is a long road** | each ships alone and keeps every feature | the two fixes that stop real faults come first (S01, S02), and every ratchet moves one way only |
+| **Twenty-nine slices is a long road** | each ships alone and keeps every feature | the two fixes that stop real faults come first (S01, S02), and every ratchet moves one way only |
 
 ## 3. What would prove a decision wrong
 

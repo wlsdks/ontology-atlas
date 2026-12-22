@@ -173,7 +173,7 @@ impl KeptRows {
     /// The kept row of `path` when its file, stamped now, is the version the row was made from.
     pub fn row(&self, path: &str, stamp: FileStamp) -> Option<Arc<DocumentRow>> {
         let row = self.hits.get(path)?;
-        (i128::from(row.mtime) == stamp.modified_whole_milliseconds()).then(|| Arc::clone(row))
+        (row.mtime == stamp.modified_whole_milliseconds()).then(|| Arc::clone(row))
     }
 
     /// The value to keep for a row read now, when the lookup gave its file a token.

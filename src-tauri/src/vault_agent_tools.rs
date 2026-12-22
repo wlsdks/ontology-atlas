@@ -152,7 +152,7 @@ fn client_name(agent: Option<&str>) -> String {
 pub(crate) fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
     let path = crate::agent_setup::resolve_bundled_binary()
         .map_err(|error| coded("tools-unavailable", error))?;
-    if !path.is_file() {
+    if !crate::agent_setup::is_built(&path) {
         return Err(coded(
             "tools-unavailable",
             "the bundled MCP server is missing",

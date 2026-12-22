@@ -58,8 +58,9 @@ function tauriConfig() {
   return {
     identifier: PERF_APP_IDENTIFIER,
     productName: PERF_APP_NAME,
-    build: { beforeBuildCommand: 'node --version', frontendDist: 'target/perf-frontend' },
-    bundle: { createUpdaterArtifacts: false },
+    build: { beforeBuildCommand: 'node --version', beforeBundleCommand: 'node --version', frontendDist: 'target/perf-frontend' },
+    // No run of the perf app measures the MCP program, so it carries the local one.
+    bundle: { createUpdaterArtifacts: false, externalBin: ['binaries/local/ontology-atlas-mcp'] },
     app: { windows },
     plugins: { 'deep-link': { desktop: { schemes: ['ontology-atlas-perf'] } } },
   };
@@ -83,6 +84,8 @@ export function ensurePerfApp({ reportDir, rebuild = false }) {
     // Tauri embeds frontendDist in the executable; removing it forces the relink that re-embeds.
     rmSync(join(ROOT, 'src-tauri', 'target', 'release', 'ontology-atlas'), { force: true });
     rmSync(BUNDLE, { recursive: true, force: true });
+    const program = spawnSync('pnpm', ['mcp:build-local'], { cwd: ROOT, stdio: 'inherit' });
+    if (program.status !== 0) throw new Error('the MCP program the perf app carries did not build');
     const build = spawnSync('pnpm', ['tauri', 'build', '--bundles', 'app', '--config', JSON.stringify(tauriConfig())], { cwd: ROOT, stdio: 'inherit' });
     if (build.status !== 0) throw new Error('tauri build of the perf app failed');
     // No Dock icon from the first instant; a visible run asks for one itself once it is up.

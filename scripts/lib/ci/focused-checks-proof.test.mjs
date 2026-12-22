@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import '../test-git/own-git-config.mjs';
 import { contentTree, covers, proofFile, proofToRecord, recordProof, treeOf } from './focused-checks-proof.mjs';
 
 const edge = (from, to) => ({ from, to, at: 'now' });

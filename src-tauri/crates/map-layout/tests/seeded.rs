@@ -38,7 +38,7 @@ fn the_seeded_placement_places_every_concept_of_the_settled_layout_in_its_order(
         assert_eq!(ids, expected, "{name}: concepts or their order");
         for (id, p) in &layout.positions {
             assert!(
-                (p.x as f32).is_finite() && (p.y as f32).is_finite(),
+                p.x.abs().max(p.y.abs()) <= f64::from(f32::MAX),
                 "{name}: {id}"
             );
         }

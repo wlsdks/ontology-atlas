@@ -11,6 +11,7 @@
 )]
 
 use std::ffi::OsString;
+use std::fmt::Display;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -45,7 +46,7 @@ pub fn as_git_prints(path: &Path) -> String {
 }
 
 /// The plain `git`, as the person or an agent runs it.
-pub fn plain(folder: &Path, at_s: i64, args: &[&str], stdin: &[u8]) -> Output {
+pub fn plain(folder: &Path, at_s: impl Display, args: &[&str], stdin: &[u8]) -> Output {
     let mut child = Command::new("git")
         .args(args)
         .current_dir(folder)
@@ -176,12 +177,18 @@ impl Repository {
         self.commit_at(branch, files, subject, COMMITTED_S);
     }
 
-    pub fn commit_at(&self, branch: &str, files: &[(&str, &str)], subject: &str, at_s: i64) {
+    pub fn commit_at(
+        &self,
+        branch: &str,
+        files: &[(&str, &str)],
+        subject: &str,
+        at_s: impl Display,
+    ) {
         self.write(branch, files);
         self.commit_all(branch, subject, at_s);
     }
 
-    pub fn commit_all(&self, branch: &str, subject: &str, at_s: i64) {
+    pub fn commit_all(&self, branch: &str, subject: &str, at_s: impl Display) {
         git(&self.at(branch), &["add", "--all"]);
         let made = plain(
             &self.at(branch),
