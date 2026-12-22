@@ -36,7 +36,7 @@ fn a_whole_number_the_file_would_change_is_refused_wherever_it_lies() {
     ] {
         let answer = patch(&mut vault, &frontmatter);
         assert!(
-            answer.contains("Send it as text"),
+            answer.contains("send its digits as text"),
             "{frontmatter}: {answer}"
         );
     }
@@ -46,7 +46,7 @@ fn a_whole_number_the_file_would_change_is_refused_wherever_it_lies() {
         "expected_mtime": vault.modified_ms("vault/notes.md"),
     }]});
     let answer = format!("{:?}", vault.call("patch_concept", &batch));
-    assert!(answer.contains("Send it as text"), "{answer}");
+    assert!(answer.contains("send its digits as text"), "{answer}");
     assert_eq!(vault.file("vault/notes.md").as_deref(), Some(NOTES));
 }
 
@@ -65,4 +65,26 @@ fn the_same_digits_as_text_and_every_exact_number_are_kept() {
     ] {
         assert!(note.contains(kept), "{kept}: {answer}\n{note}");
     }
+}
+
+#[test]
+fn a_note_that_holds_a_long_number_keeps_it_until_someone_deletes_it() {
+    let held = NOTES.replace("title: Notes", "title: Notes\nticket: 12345678901234567891");
+    let mut vault = Vault::start(&[("notes.md", &held)], &[]);
+
+    let as_read = json!({"ticket": 12_345_678_901_234_567_000_u64, "status": "done"});
+    let answer = patch(&mut vault, &as_read);
+    assert!(
+        answer.contains("leave ticket: out of the patch to keep it"),
+        "{answer}"
+    );
+    assert_eq!(vault.file("vault/notes.md"), Some(held));
+
+    patch(&mut vault, &json!({"status": "done"}));
+    let note = vault.file("vault/notes.md").expect("the note");
+    assert!(note.contains("ticket: 12345678901234567891\n") && note.contains("status: done"));
+
+    patch(&mut vault, &json!({"ticket": null}));
+    let note = vault.file("vault/notes.md").expect("the note");
+    assert!(!note.contains("ticket"), "{note}");
 }

@@ -83,7 +83,7 @@ pub fn require_valid_frontmatter_patch(members: &[(String, Setting)]) -> Result<
         }
         if holds_inexact_number(value) {
             return Err(ToolError::invalid(format!(
-                "frontmatter.{key} holds a whole number past 9007199254740991, which a vault file would keep as another number. Send it as text, in quotes."
+                "frontmatter.{key} holds a number past 9007199254740991, which a vault file may keep as another number. If you read it from the note, it is already rounded: leave {key}: out of the patch to keep it. Otherwise send its digits as text, in quotes."
             )));
         }
         if !GRAPH_ARRAY_KEYS.contains(&key.as_str()) || matches!(value, Setting::Null) {
