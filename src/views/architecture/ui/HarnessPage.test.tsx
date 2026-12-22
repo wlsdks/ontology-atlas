@@ -582,7 +582,7 @@ describe('the Conflicts tab', () => {
     state.conflicts = { answer: { state: 'failed', repository: 'repo' }, count: 2, drawn: true };
     await mount();
     expect(state.conflictsRoot).toBe('/repo');
-    expect(screen.getAllByRole('tab').at(-1)).toHaveAccessibleName('충돌, 충돌하는 브랜치 2쌍');
+    expect(screen.getAllByRole('tab').at(-1)).toHaveAccessibleName('충돌 2, 충돌하는 브랜치 쌍');
   });
 
   it('hides a count of zero: no pair to settle is nothing to act on', async () => {
