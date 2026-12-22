@@ -310,6 +310,8 @@ export async function installLibraryWorkHarness(
     permissionKind?: 'wiki' | 'ontology-patch';
     /** The ask is this shell command, run in the vault, instead of a write. */
     permissionCommand?: string;
+    /** `false` leaves out the folder the command runs in, as Claude Code does. */
+    permissionNamesFolder?: boolean;
     /** Past conversations `session/list` answers with; their folder is filled in by the harness. */
     pastSessions?: ReadonlyArray<{ sessionId: string; title?: string; updatedAt?: string }>;
     /**
@@ -329,7 +331,7 @@ export async function installLibraryWorkHarness(
   const modes = options.modes ?? [{ id: "default", name: "Default" }];
   const currentModeId = options.currentModeId ?? modes[0]?.id ?? "default";
   await page.addInitScript(
-    ({ initialFiles, initialScenario, vaultRoot, runtimes, modes, currentModeId, architecturePage, permissionFile, permissionText, permissionInput, permissionKind, permissionCommand, writeMode, filePermission, askBeforeEveryWrite, mcpBinary, localTurn, storedKeys, pastSessions, listsConversations, slashCommands, startError, vectors }) => {
+    ({ initialFiles, initialScenario, vaultRoot, runtimes, modes, currentModeId, architecturePage, permissionFile, permissionText, permissionInput, permissionKind, permissionCommand, permissionNamesFolder, writeMode, filePermission, askBeforeEveryWrite, mcpBinary, localTurn, storedKeys, pastSessions, listsConversations, slashCommands, startError, vectors }) => {
       const fixtureWindow = window as unknown as HarnessWindow;
       const record = (value: unknown): JsonRecord | null => typeof value === "object" && value !== null && !Array.isArray(value)
         ? value as JsonRecord
@@ -436,7 +438,7 @@ export async function installLibraryWorkHarness(
          * existing: every assertion written against it passed for the wrong reason.
          */
         if (permissionCommand) {
-          const shellCall = { toolCallId: "write-architecture", title: permissionCommand, kind: "execute", rawInput: { command: permissionCommand, cwd: vaultRoot } };
+          const shellCall = { toolCallId: "write-architecture", title: permissionCommand, kind: "execute", rawInput: { command: permissionCommand, ...(permissionNamesFolder ? { cwd: vaultRoot } : {}) } };
           update({ sessionUpdate: "tool_call", status: "pending", ...shellCall });
           permissionId = 902;
           acp({ jsonrpc: "2.0", id: permissionId, method: "session/request_permission", params: { sessionId, options: [{ kind: "reject_once", optionId: "reject", name: "Reject" }, { kind: "allow_once", optionId: "allow", name: "Allow once" }], toolCall: shellCall } });
@@ -686,7 +688,7 @@ export async function installLibraryWorkHarness(
         window.setTimeout(tick, 0);
       }, vectorStream: () => ({ ...vectorStreamProgress }), setVectorFound: (found: VectorFound) => { currentFound = found; }, snapshot: () => ({ files: { ...files }, writes: [...writes], calls: [...calls], rustReads: [...rustReads], events: [...events], scenario: initialScenario }) };
     },
-    { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, modes, currentModeId, architecturePage: ARCHITECTURE_PAGE, permissionFile: options.permissionFile, permissionText: options.permissionText, permissionInput: options.permissionInput, permissionKind: options.permissionKind ?? 'wiki', permissionCommand: options.permissionCommand, writeMode: options.writeMode ?? 'ask', filePermission: options.filePermission ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, mcpBinary: LIBRARY_WORK_MCP_BINARY, localTurn: options.localTurn, storedKeys: [...(options.storedKeys ?? [])], pastSessions: options.pastSessions ?? [], listsConversations: options.listsConversations ?? false, slashCommands: options.slashCommands ?? [], startError: options.startError, vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
+    { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, modes, currentModeId, architecturePage: ARCHITECTURE_PAGE, permissionFile: options.permissionFile, permissionText: options.permissionText, permissionInput: options.permissionInput, permissionKind: options.permissionKind ?? 'wiki', permissionCommand: options.permissionCommand, permissionNamesFolder: options.permissionNamesFolder ?? true, writeMode: options.writeMode ?? 'ask', filePermission: options.filePermission ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, mcpBinary: LIBRARY_WORK_MCP_BINARY, localTurn: options.localTurn, storedKeys: [...(options.storedKeys ?? [])], pastSessions: options.pastSessions ?? [], listsConversations: options.listsConversations ?? false, slashCommands: options.slashCommands ?? [], startError: options.startError, vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
   );
   if (options.localTurn) await installCompileTurnPlayer(page, options.localTurn);
   await answerSourceText(page);

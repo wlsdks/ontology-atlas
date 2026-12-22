@@ -396,8 +396,8 @@ async function answerCommandRead(page: Page, whole: boolean) {
 const CHAINED_COMMAND = 'pnpm build && for width in 1040 1440 1728; do\n  node scripts/design/ui-look.mjs --route=/ko/for-you/ --widths=$width --out=shots/$width\ndone';
 
 /** An Atlas agent stopped on a command, over the conversation that raised it. */
-async function openStoppedAgent(page: Page, locale: 'ko' | 'en', whole = true) {
-  const harness = await installLibraryWorkHarness(page, { runtimeId: 'codex-acp', permissionCommand: whole ? 'pnpm vitest run src/views/for-you' : CHAINED_COMMAND });
+async function openStoppedAgent(page: Page, locale: 'ko' | 'en', whole = true, permissionNamesFolder = true) {
+  const harness = await installLibraryWorkHarness(page, { runtimeId: 'codex-acp', permissionCommand: whole ? 'pnpm vitest run src/views/for-you' : CHAINED_COMMAND, permissionNamesFolder });
   await answerVaultRows(page, { kept: [], ...asked(longQuestion(locale)) });
   await answerCommandRead(page, whole);
   await openFolderFromFirstRun(page, 'en');
@@ -443,6 +443,13 @@ test.describe("an Atlas agent's command answered on its card", () => {
     await expect(page.locator(ROW('ask'))).toHaveCount(0);
     await expect(page.getByText('Denied. The agent does not do this.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  });
+
+  test('a command whose folder the agent did not name says so beside its buttons', async ({ page }) => {
+    await openStoppedAgent(page, 'en', true, false);
+    await expect(page.getByTestId('for-you-detail')).toContainText('The agent did not say which folder this runs in.');
+    await expect(page.getByTestId('for-you-deny')).toBeVisible();
+    if (process.env.WORDS_SHOT) await page.screenshot({ path: `${process.env.WORDS_SHOT}-folder.png` });
   });
 
   test('a command Rust cut offers no Allow, only its conversation', async ({ page }) => {

@@ -380,6 +380,51 @@ test.describe('a question answered where it is read', () => {
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
   });
 
+  test('keeps the words typed for a question that is reworded, until the person discards them', async ({ page }) => {
+    const { harness, documents } = await openNeedsYou(page);
+    await rowOf(page, LONG).click();
+    await field(page).fill(LONG.typed);
+    await rowOf(page, SHORT).click();
+
+    const reworded = LONG.text.replace(LONG.question, 'Is this asked in other words now?');
+    documents.texts.set(LONG.slug, reworded);
+    await harness.mutateSource(page, `${LONG.slug}.md`, reworded);
+    await expect(page.locator('[data-testid="for-you-row"]').filter({ hasText: 'Is this asked in other words now?' })).toHaveCount(1);
+    await expect(rowOf(page, LONG)).toHaveCount(1);
+    await rowOf(page, LONG).click();
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await expect(stageOf(page)).toContainText('This question is no longer open here, so your answer cannot be sent.');
+    await field(page).press('ControlOrMeta+Enter');
+    expect(await prompts(harness, page)).toBe(0);
+    if (process.env.WORDS_SHOT) await page.screenshot({ path: `${process.env.WORDS_SHOT}-gone.png` });
+
+    // Left and come back to, the words are still there.
+    await leave(page);
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await rowOf(page, LONG).click();
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await stageOf(page).getByTestId('for-you-discard').click();
+    await expect(rowOf(page, LONG)).toHaveCount(0);
+  });
+
+  test('cannot be undone while an agent works in the folder, and can once it ends', async ({ page }) => {
+    const opened = await openNeedsYou(page);
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await page.getByTestId('app-nav-rail-item-map').or(page.getByTestId('app-nav-rail-item-topology')).first().click();
+    await askOnMap(page, opened, 'Tidy the map.');
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await rowOf(page, LONG).click();
+    const undo = stageOf(page).getByTestId('for-you-undo');
+    await expect(undo).toBeDisabled();
+    await expect(stageOf(page)).toContainText('You can undo when the agent finishes.');
+    if (process.env.WORDS_SHOT) await page.screenshot({ path: `${process.env.WORDS_SHOT}-undo.png` });
+    await opened.harness.answer(page, 'Done.');
+    await expect(undo).toBeEnabled();
+    await expect(stageOf(page)).not.toContainText('You can undo when the agent finishes.');
+  });
+
   test('cannot be sent while an agent is stopped in the map, whose request stays open', async ({ page }) => {
     const opened = await openNeedsYou(page, [LONG], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
     await page.goto('/en/topology/?guides=off');
