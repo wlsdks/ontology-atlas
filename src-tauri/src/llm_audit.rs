@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::time::Instant;
 
 use crate::coded_error::coded;
 
@@ -132,6 +133,11 @@ pub struct AuditOutcome {
     pub http_status: Option<u16>,
     pub response_chars: usize,
     pub duration_ms: u64,
+}
+
+/// `duration_ms` of a send begun at `started`, in whole milliseconds.
+pub(crate) fn elapsed_ms(started: Instant) -> u64 {
+    u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
 #[derive(Debug)]

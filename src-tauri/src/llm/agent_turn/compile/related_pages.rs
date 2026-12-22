@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use answer_format::collation::compare_text;
+use answer_format::number;
 use answer_format::utf16;
 use answer_format::whitespace::trim;
 use icu_normalizer::ComposingNormalizerBorrowed;
@@ -256,7 +257,8 @@ impl PageIndex {
                         let (term, weight) = page.weights.get_key_value(term)?;
                         let asked = query.weights.get(term)?;
                         let in_pages = self.frequencies.get(term).copied().unwrap_or(1);
-                        let rarity = (1.0 + total as f64 / in_pages as f64).ln();
+                        let rarity =
+                            (1.0 + number::of_count(total) / number::of_count(in_pages)).ln();
                         Some((term.as_str(), asked * weight * rarity))
                     })
                     .collect();
@@ -266,7 +268,7 @@ impl PageIndex {
                     page,
                     same_source: page.sources.iter().any(|source| source == source_path),
                     matched,
-                    score: sum / (page.weights.len().max(16) as f64).sqrt(),
+                    score: sum / number::of_count(page.weights.len().max(16)).sqrt(),
                 }
             })
             .filter(|ranked| ranked.same_source || ranked.score > 0.0)

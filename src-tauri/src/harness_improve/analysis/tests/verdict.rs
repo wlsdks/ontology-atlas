@@ -11,7 +11,13 @@ const CYCLE: [f64; 5] = [8.0, 12.0, 10.0, 9.0, 11.0];
 
 fn session(index: usize, started_at_ms: u64, value: f64) -> SessionRow {
     let mut row = row(&format!("{index:08x}"), started_at_ms);
-    set(&mut row, KIND, Some(value), usize::from(value > 20.0), value);
+    set(
+        &mut row,
+        KIND,
+        Some(value),
+        usize::from(value > 20.0),
+        value,
+    );
     row
 }
 

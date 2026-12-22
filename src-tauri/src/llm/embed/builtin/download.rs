@@ -224,7 +224,7 @@ impl Downloader<'_> {
                         Some(report.bytes_received),
                         Some(ended),
                     ),
-                    opened.started.elapsed().as_millis() as u64,
+                    crate::llm_audit::elapsed_ms(opened.started),
                     &report.hosts,
                 )
                 .and_then(|()| remove_if_present(&self.dir.join(OPEN_RUN)))
