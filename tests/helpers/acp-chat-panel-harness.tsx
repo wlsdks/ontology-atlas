@@ -18,6 +18,8 @@ const bridge = vi.hoisted(() => ({
   verdict: 'ask' as 'ask' | 'allow-inside-vault',
   verdictCalls: [] as Array<{ sessionId: string; filePath: string | null }>,
   stopped: [] as string[],
+  /** Holds the end of an agent process; null ends it at once. */
+  stopping: null as Promise<void> | null,
   /** So a test can make the adapter process die. */
   exit: null as ((code: number | null) => void) | null,
   /** Notices from the Rust side — the first-download indicator arrives this way. */
@@ -45,6 +47,7 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
   stopAcpSession: async (id: string) => {
     bridge.stopped.push(id);
+    await bridge.stopping;
   },
   acpPermissionVerdict: async (sessionId: string, filePath: string | null) => {
     bridge.verdictCalls.push({ sessionId, filePath });
@@ -238,6 +241,7 @@ export function resetPanelHarness() {
   bridge.stderr = null;
   bridge.verdict = 'ask';
   bridge.stopped = [];
+  bridge.stopping = null;
   bridge.activeSessionId = null;
   bridge.starts = 0;
   bridge.hangStart = false;

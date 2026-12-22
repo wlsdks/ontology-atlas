@@ -29,6 +29,8 @@ const bridge = vi.hoisted(() => ({
   sessionModels: null as unknown,
   permissionVerdict: 'ask' as 'ask' | 'allow-inside-vault' | 'allow-inside-vault-hidden' | 'allow-inside-code-folder',
   stopped: [] as string[],
+  /** Holds the end of the old agent; null ends it at once. */
+  stopping: null as Promise<void> | null,
   /** The requests we sent — the only window onto "what did we put on the wire". */
   sent: [] as Array<{ id?: number; method?: string; params?: unknown }>,
   holdPrompt: false,
@@ -119,6 +121,7 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
   stopAcpSession: async (id: string) => {
     bridge.stopped.push(id);
+    await bridge.stopping;
   },
   acpPermissionVerdict: async () => bridge.permissionVerdict,
   acpFixAgentStart: async () => bridge.fixAgentStart,
@@ -207,6 +210,7 @@ afterEach(() => {
   window.localStorage.clear();
   bridge.permissionVerdict = 'ask';
   bridge.stopped = [];
+  bridge.stopping = null;
   bridge.sent = [];
   bridge.holdPrompt = false;
   bridge.pendingPrompt = null;
@@ -828,6 +832,49 @@ describe('a fix session: commands in the agent\'s own sandbox, or each asks', ()
     expect(result.current.error).toContain('fix-mode-failed:default');
     expect(asks()).toHaveLength(0);
     await act(async () => { await result.current.stop(); });
+  });
+});
+
+describe('a switch while the old agent is still stopping', () => {
+  const switchWhileStopping = async () => {
+    const hook = renderHook(() => useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/vault' }));
+    const first = hook.result.current.start();
+    await waitFor(() => expect(bridge.starts).toBe(1));
+    await act(async () => {
+      bridge.release?.();
+      await first;
+    });
+    let stopped = () => {};
+    bridge.stopping = new Promise((resolve) => {
+      stopped = resolve;
+    });
+    let switching = Promise.resolve();
+    act(() => {
+      switching = hook.result.current.switchSession(null);
+    });
+    return { ...hook, stopped, switching };
+  };
+
+  it('is starting at once, so a request pressed then waits for the new conversation', async () => {
+    const { result, stopped, switching } = await switchWhileStopping();
+    expect(result.current.status).toBe('starting');
+    stopped();
+    await waitFor(() => expect(bridge.starts).toBe(2));
+    await act(async () => {
+      bridge.release?.();
+      await switching;
+    });
+    expect(result.current.status).toBe('ready');
+    await act(async () => result.current.stop());
+  });
+
+  it('starts no agent once its screen is gone', async () => {
+    const { unmount, stopped } = await switchWhileStopping();
+    unmount();
+    stopped();
+    // Not awaited: a start would hold the switch until `release`.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(bridge.starts).toBe(1);
   });
 });
 

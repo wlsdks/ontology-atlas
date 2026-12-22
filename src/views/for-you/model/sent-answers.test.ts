@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
 import { draftAfter } from './answer-draft-return';
+import { conversationDoorOf } from './conversation-door';
 import { asksQuestion, forYouRowKey, type ForYouQuestionRow } from './for-you-row';
-import { folderAnswersOf } from './sent-answers';
+import { folderAnswersOf, KEPT_ANSWERS, keepSentRow } from './sent-answers';
 import { answeredSince } from './use-for-you-count';
 import { shownRunOwner } from './use-shown-work';
 
 const turn = (next: Partial<AnswerTurn>): AnswerTurn => ({
-  key: 'k', rootPath: '/v', slug: 'q', statement: 'Shared?', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 10, endedAt: 20,
+  key: 'k', rootPath: '/v', slug: 'q', statement: 'Shared?', keepKey: 'dock', sessionId: 's-1', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 10, endedAt: 20,
   waitKey: null, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...next,
 });
 const row: ForYouQuestionRow = { kind: 'question', slug: 'q', line: 4, statement: 'Shared?', name: null, domain: null, document: null };
@@ -46,6 +47,17 @@ describe('the answers of the open folder', () => {
     expect([...answers.sent.values()]).toEqual([row]);
   });
 
+  it('holds the latest answers sent, and lets the oldest go past that many', () => {
+    const keys = Array.from({ length: KEPT_ANSWERS + 1 }, (_, at) => `k${at}`);
+    for (const key of keys) keepSentRow(key, { ...row, slug: key });
+    // Sent again, the second is among the newest.
+    keepSentRow('k1', { ...row, slug: 'k1' });
+    keepSentRow('last', { ...row, slug: 'last' });
+    const held = [...folderAnswersOf(new Map([...keys, 'last'].map((key) => [key, turn({ key, slug: key })])), '/v').sent.values()].map((kept) => kept.slug);
+    expect(held).toHaveLength(KEPT_ANSWERS);
+    expect(held).toEqual([...keys.filter((key) => key !== 'k0' && key !== 'k2'), 'last']);
+  });
+
   it('changes its stamp when an answer settles or is undone, not while it is written', () => {
     const stamp = (next: Partial<AnswerTurn>) => folderAnswersOf(new Map([['a', turn({ key: 'a', ...next })]]), '/v').stamp;
     expect(stamp({ phase: 'writing' })).toBe(stamp({ phase: 'reading' }));
@@ -80,5 +92,15 @@ describe('the run card this page stands in for', () => {
     expect(shownRunOwner(runs({ startedAt: 10 }, { startedAt: 30, door: 'settle' }), shown)).toBeNull();
     expect(shownRunOwner(runs({ startedAt: 10 }, { startedAt: 30, owner: 'library' }), shown)).toBe('unknowns:/v:claude');
     expect(shownRunOwner(runs({ startedAt: 10 }), null)).toBeNull();
+  });
+
+  it("has a door to the answer's conversation while a run of its dock is left, and none to another tool's", () => {
+    const own = 'unknowns:/v:claude';
+    const held = runs({ startedAt: 10 }, { startedAt: 30 }, { startedAt: 40, owner: 'library' });
+    held.runs.forEach((entry, key) => Object.assign(entry.run, { id: Number(key.split(':')[1]) }));
+    expect(conversationDoorOf(held.runs, turn({ keepKey: own }), own)).toEqual({ turnId: 1, kind: 'conversation' });
+    expect(conversationDoorOf(held.runs, turn({ keepKey: own }), 'unknowns:/v:codex')).toBeNull();
+    expect(conversationDoorOf(held.runs, turn({ keepKey: own, sessionId: null }), own)).toBeNull();
+    expect(conversationDoorOf(new Map(), turn({ keepKey: own }), own)).toBeNull();
   });
 });

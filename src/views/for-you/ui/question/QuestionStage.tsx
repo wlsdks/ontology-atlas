@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 import type { AnswerSendResult, AnswerTurn } from '@/widgets/acp-chat-panel';
 
-import { addedWords, answerStageOf, isPaired, isQuestionGone, isUnderWay, questionStandingOf } from '../../model/answer-turn';
+import { addedWords, answerStageOf, canLetGo, isPaired, isQuestionGone, isResultHeld, isUnderWay, questionStandingOf } from '../../model/answer-turn';
 import { conceptNameOf, opensAsSheet, type ForYouQuestionRow } from '../../model/for-you-row';
 import { documentSays, DocumentSections } from '../DocumentText';
 import { conceptLineOf } from '../ForYouQueue';
@@ -31,11 +31,16 @@ export interface ForYouAnswers {
   refusedOf?: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => SendRefusal | null;
   onDraft: (row: ForYouQuestionRow, text: string) => void;
   onSend: (row: ForYouQuestionRow) => void;
+  /** The person went on to the next item from this one: its result, if it has one, is done with. */
+  onMoveOn: (row: ForYouQuestionRow) => void;
+  /** Lets go of the row's result at once, where no next item can be gone on to. */
+  onDone: (row: ForYouQuestionRow) => void;
   onCancel: (turn: AnswerTurn) => void;
   onStop: (turn: AnswerTurn) => void;
   onUndo: (turn: AnswerTurn) => void;
   onOpenDocument: (row: ForYouQuestionRow) => void;
-  onOpenConversation: (row: ForYouQuestionRow) => void;
+  /** Opens the conversation the row's answer went through; `null` when it cannot be opened. */
+  conversationDoorOf: (row: ForYouQuestionRow) => (() => void) | null;
   onConnect: () => void;
 }
 
@@ -48,6 +53,10 @@ export interface QuestionStageProps {
   onLeaveField: () => void;
   /** Opens the next row; `null` on the last. */
   onNext: (() => void) | null;
+  /** Ends the last row's result, which has no next item; `null` on every other row. */
+  onDone: (() => void) | null;
+  /** The item is fading out: it stays as it last stood, though its result is gone already. */
+  leaving?: boolean;
   /** Selects the permission request a turn stands on; `null` when no row here holds it. */
   onSeeRequest: (turn: AnswerTurn) => (() => void) | null;
 }
@@ -59,23 +68,39 @@ function useSwapped(key: string): string | undefined {
   return held.swapped ? 'motion-swap-in' : undefined;
 }
 
+/** What `now` was when the item began to leave, and `now` itself until then. */
+function useAsItStood<T>(leaving: boolean, now: T): T {
+  const [stood, setStood] = useState(now);
+  if (!leaving && !Object.is(stood, now)) setStood(now);
+  return leaving ? stood : now;
+}
+
 const ACTS = 'flex min-h-8 items-center self-start gap-4 text-body leading-body';
-const RULE = 'border-t border-[color:var(--color-border-strong)] pt-3';
+const RULE = 'border-t border-[color:var(--color-border-strong)] pt-2';
 /** Halves share three rows: captions, bodies, actions, each level with the other's. */
 const HALF = 'row-span-3 grid min-w-0 grid-rows-subgrid';
+/**
+ * The bodies' row keeps one height and the actions' row holds two lines, whatever is typed and through
+ * every stage: a planned line that wraps, or a turn that starts, must not move the document under the
+ * reader's eyes. What is longer scrolls inside its half.
+ */
+const HALVES = 'grid grid-cols-2 grid-rows-[auto_9.5rem_minmax(3.375rem,auto)]';
+/** Over the document the agent's half holds room for a planned answer of three lines, for the same reason. */
+const OVER_FLOOR = 'min-h-43';
 
 /**
  * A question and where it is answered: the question, the answer and the agent's half stay in view
  * while the document scrolls. In a narrow pane or a card the agent's half goes over the document
  * instead, until the answer is written and the two are one pair.
  */
-export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeRequest }: QuestionStageProps) {
+export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone, leaving = false, onSeeRequest }: QuestionStageProps) {
   const t = useTranslations('forYou');
   const tAnswer = useTranslations('unknowns');
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
-  const turn = answers.turnOf(row);
+  const turn = useAsItStood(leaving, answers.turnOf(row));
+  const last = useAsItStood(leaving, onNext === null);
   const stage = answerStageOf(turn);
   const underWay = isUnderWay(turn);
   const draft = answers.draftOf(row);
@@ -144,15 +169,21 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
   if (answers.folder !== 'free') sendSays = t(`blocked.${answers.folder}`);
   else if (refused) sendSays = t(`blocked.${refused}`);
   else if (answers.agent !== null) sendSays = t('answer.does', { agent: answers.agent });
-  const next = onNext ? (
-    <Button variant="outline" size="sm" className={cn(KEYED, QUIET_BUTTON)} data-testid="for-you-next" onClick={onNext}>
-      {t('turn.next')}
+  const goOn = (does: 'next' | 'done', press: (() => void) | null, disabled = false) => (
+    <Button variant="outline" size="sm" className={cn(KEYED, QUIET_BUTTON)} data-testid={`for-you-${does}`} disabled={disabled} onClick={press ?? undefined}>
+      {t(`turn.${does}`)}
       <KeyMark>J</KeyMark>
     </Button>
-  ) : null;
+  );
+  const done = last && turn !== null && isResultHeld(row, turn) ? goOn('done', onDone, !canLetGo(turn)) : null;
   let personActs: ReactNode;
   if (paired) {
-    personActs = <>{next}{stage === 'written' ? <Says>{t('turn.leaves')}</Says> : null}</>;
+    personActs = (
+      <>
+        {last ? done : goOn('next', onNext)}
+        {stage === 'written' ? <Says>{t('turn.leaves')}{turn.undo === 'none' ? null : ` ${t(last ? 'turn.undoUntilDone' : 'turn.undoHere')}`}</Says> : null}
+      </>
+    );
   } else if (underWay) {
     personActs = stage === 'asking' ? null : <Says>{t('turn.meanwhile')}</Says>;
   } else if (answers.agent === null && !answers.checking) {
@@ -169,6 +200,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
           {tAnswer('answerAction')}
           <KeyMark>{ANSWER_SEND_KEY.mark}</KeyMark>
         </Button>
+        {done}
         <Says id={`${id}-send`} live>{sendSays}</Says>
       </>
     );
@@ -180,7 +212,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
     onUndo: () => turn && answers.onUndo(turn),
     onSeeRequest: turn ? onSeeRequest(turn) : null,
     onOpenDocument: () => answers.onOpenDocument(row),
-    onOpenConversation: () => answers.onOpenConversation(row),
+    onOpenConversation: answers.conversationDoorOf(row),
   };
   const agentCaption = <AgentCaption row={row} stage={stage} turn={turn} swap={swap} />;
   const agentBody = <div key={`body-${bodyKey}`} id={`${id}-agent`} className={swap}><AgentBody row={row} stage={stage} turn={turn} answer={draft} /></div>;
@@ -190,23 +222,23 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
   let answerBand: ReactNode;
   if (beside) {
     answerBand = (
-      <div className="grid grid-cols-2 grid-rows-[auto_minmax(0,1fr)_auto] gap-x-[var(--for-you-halves)] [--for-you-halves:2.5rem] @min-[1421px]/for-you:[--for-you-halves:3.5rem] @min-[2000px]/for-you:grid-cols-[33rem_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className={cn(HALVES, 'gap-x-[var(--for-you-halves)] [--for-you-halves:2.5rem] @min-[1421px]/for-you:[--for-you-halves:3.5rem] @min-[2000px]/for-you:grid-cols-[33rem_minmax(0,1fr)_minmax(0,1fr)]')}>
         <div data-testid="for-you-person" className={HALF}>
           <HalfCaption className="mb-2">{paired ? t('answer.yours') : tAnswer('answerLabel')}</HalfCaption>
           {paired ? (
             // One line runs over both halves and the space between them.
-            <div className={cn(RULE, 'relative min-h-32 before:absolute before:-top-px before:left-full before:w-[var(--for-you-halves)] before:border-t before:border-[color:var(--color-border-strong)]', swap)}>
-              <PaneScroll focusable className="max-h-48">{typed}</PaneScroll>
+            <div className={cn(RULE, 'relative flex min-h-0 flex-col before:absolute before:-top-px before:left-full before:w-[var(--for-you-halves)] before:border-t before:border-[color:var(--color-border-strong)]', swap)}>
+              <PaneScroll focusable>{typed}</PaneScroll>
             </div>
           ) : (
-            <div className="flex min-h-32 flex-col">{field}</div>
+            <div className="flex min-h-0 flex-col">{field}</div>
           )}
           <div className={cn(ACTS, 'mt-3.5')}>{personActs}</div>
         </div>
         <div data-testid="for-you-agent" className={HALF}>
           {agentCaption}
-          <div className={cn(RULE, 'min-h-32')}><PaneScroll focusable className="max-h-56">{agentBody}</PaneScroll></div>
-          {agentActs('mt-3.5')}
+          <div className={cn(RULE, 'flex min-h-0 flex-col')}><PaneScroll focusable>{agentBody}</PaneScroll></div>
+          {agentActs('mt-3.5 self-start')}
         </div>
       </div>
     );
@@ -218,7 +250,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
         <HalfCaption className="mt-3 mb-0.5">{t('answer.yours')}</HalfCaption>
         <PaneScroll focusable className="max-h-24">{typed}</PaneScroll>
         {agentActs('mt-3')}
-        {next || stage === 'written' ? <div className={cn(ACTS, 'mt-2')}>{personActs}</div> : null}
+        <div className={cn(ACTS, 'mt-2')}>{personActs}</div>
       </div>
     );
   } else {
@@ -247,7 +279,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
           {agentOver ? (
             <div data-testid="for-you-agent" className={says ? 'mb-7' : undefined}>
               {agentCaption}
-              <div className="pt-1">{agentBody}</div>
+              <div className={cn(OVER_FLOOR, 'pt-1')}>{agentBody}</div>
               {agentActs('mt-2.5')}
             </div>
           ) : null}

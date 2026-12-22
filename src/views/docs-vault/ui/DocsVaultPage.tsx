@@ -247,9 +247,11 @@ function DocsVaultContent({
       onFire: () => setPaletteQuery(''),
     },
   ]);
+  const [paintedBody, setPaintedBody] = useState<{ doc: string; titled: boolean } | null>(null);
   const { outlineHeadings, showOutlineRail, handleHeadingNavigate } = useDocOutline({
     docHeadings: selectedDetail?.headings,
     setActiveHeadingSlug,
+    paintedDoc: paintedBody?.doc ?? null,
   });
   const { commands } = useDocsVaultCommands({
     src,
@@ -281,7 +283,6 @@ function DocsVaultContent({
     void openLocalVault();
   }, [openLocalVault]);
 
-  const [paintedBody, setPaintedBody] = useState<{ doc: string; titled: boolean } | null>(null);
   const paintedDoc = selectedDoc?.slug ?? null;
   const reportPaintedBody = useCallback((doc: string, body: { titled: boolean } | null) => {
     const titled = body?.titled ?? false;

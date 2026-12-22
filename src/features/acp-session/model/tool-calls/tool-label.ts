@@ -75,6 +75,9 @@ export interface ToolLabel {
   kind: 'known' | 'kind' | 'raw';
 }
 
+/** An agent's lookup of its own tools, by the names Claude and Codex give it: it reads and changes nothing of the person's. */
+export const TOOL_LOOKUPS: ReadonlySet<string> = new Set(['ToolSearch', 'tool_search']);
+
 const ACP_TOOL_KIND_WORDS = ['read', 'edit', 'delete', 'move', 'search', 'execute', 'fetch'] as const;
 
 /**
