@@ -511,3 +511,22 @@ fn a_merge_stopped_on_another_file() {
         (json!([".env", "settings.md"]), names(&open))
     );
 }
+
+/// macOS has Git compose a name it is asked for, so the other form of a withheld one is that file.
+#[test]
+fn a_withheld_name_in_its_other_unicode_form() {
+    const COMPOSED: &str = "\u{c124}\u{c815}.md";
+    const LOOSE: &str = "\u{1109}\u{1165}\u{11af}\u{110c}\u{1165}\u{11bc}.md";
+    let folder = "cafe\u{301}";
+    let scratch = Scratch::new("sweep-unicode");
+    write(&scratch, ".env", DOTENV);
+    write(&scratch, "caf\u{e9}/.env", DOTENV);
+    write(&scratch, COMPOSED, "An older note.\n");
+    let first = commit_all(&scratch, "first");
+    scratch.git(&["mv", "-f", ".env", COMPOSED]);
+    write(&scratch, "caf\u{e9}/.env", &format!("{DOTENV}MORE=1\n"));
+    let paths = [LOOSE, folder];
+    nothing_leaves(&scratch, &paths, &[]);
+    let commit = commit_all(&scratch, "second");
+    nothing_leaves(&scratch, &paths, &[&first, &commit]);
+}

@@ -90,12 +90,16 @@ fn diff_at_commit(
     commit: &str,
 ) -> Result<GitDocumentDiffResult, String> {
     let commit = NamedCommit::read(repo_root, &validate_restore_source(commit)?)?;
-    if GuardedChange::of_commit(repo_root, vault_spec, &commit)?.would_print(&repo_rel) {
+    let guard = GuardedChange::of_commit(repo_root, vault_spec, &commit)?;
+    if guard.would_print(&repo_rel) {
         return Ok(GitDocumentDiffResult::withheld(
             repo_rel,
             false,
             Withheld::SecretName,
         ));
+    }
+    if !guard.holds(&repo_rel) {
+        return Ok(cap_document_diff(repo_rel, String::new(), false));
     }
     // As `git_commit_diff`: a clean merge's combined diff is empty.
     let mut args = vec!["show", "--format=", "--diff-merges=first-parent"];
@@ -174,6 +178,10 @@ pub fn git_document_diff(
             }
             return Ok(cap_document_diff(repo_rel, diff, true));
         }
+        if !guard.holds(&repo_rel) {
+            return Ok(cap_document_diff(repo_rel, String::new(), false));
+        }
+        let previous_rel = previous_rel.filter(|name| guard.holds(name));
         let mut args: Vec<&str> = vec!["diff", WHOLE, "--no-color", "HEAD", "--", &repo_rel];
         if let Some(previous) = previous_rel.as_deref() {
             args.push(previous);
@@ -189,9 +197,8 @@ pub fn git_document_diff(
             run_git(&repo_root, &staged).map_or_default(|o| o.stdout)
         };
         // A pure rename has no content lines, so the document itself is returned under a
-        // header that already says the name changed. A clean document has nothing to show.
+        // header that already says the name changed.
         if previous_rel.is_some()
-            && !rows.is_empty()
             && !diff
                 .lines()
                 .any(|line| line.starts_with('+') || line.starts_with('-'))

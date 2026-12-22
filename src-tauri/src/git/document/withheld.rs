@@ -140,6 +140,13 @@ impl GuardedChange {
         })
     }
 
+    /// Whether the change holds a file of exactly this name. Git is asked for no other: macOS has
+    /// it compose a name it is given, so another spelling could be a withheld file's.
+    pub(in super::super) fn holds(&self, path: &str) -> bool {
+        let mut names = self.files.iter().flat_map(|file| &file.names);
+        names.any(|name| name == path)
+    }
+
     /// The secret names that no longer stand over their old text; only then can another file of the
     /// change hold it.
     fn secrets_gone(&self) -> BTreeSet<&str> {
