@@ -5,17 +5,19 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use confined_files::sha256_hex;
-use hardened_git::CommitId;
+use hardened_git::{CommitId, OperationInProgress};
 use serde::Serialize;
 
 use super::entries::{Entry, Sides};
 use super::marks::Marks;
+use super::other_side::applied_commit;
 use super::stopped::{Conflict, InIndex, Stopped};
 use crate::coded_error::coded;
+use crate::git::document::NamedCommit;
 use crate::git::document::withheld::{
     FileOnDisk, GuardedChange, is_secret_name, read_without_links,
 };
-use crate::git::held_files::HeldFiles;
+use crate::git::held_files::{HeldFiles, readable};
 use crate::git::held_text::Left;
 use crate::git::repository_changes::{Kind, binary_kind};
 use crate::git::repository_files::{Listing, joined, look_at, printed};
@@ -79,18 +81,26 @@ pub(super) fn conflicts(repo_root: &Path, stopped: &Stopped) -> Result<Vec<GitCo
         return Ok(Vec::new());
     }
     let names: Vec<&str> = stopped.conflicts.keys().map(String::as_str).collect();
-    let (guard, listing, marks, blobs) = std::thread::scope(|scope| {
+    let (guard, applied, listing, marks, blobs) = std::thread::scope(|scope| {
         let guard = scope.spawn(|| GuardedChange::uncommitted(repo_root, repo_root, "."));
+        let applied = scope.spawn(|| Applied::read(repo_root, stopped));
         let listing = scope.spawn(|| Listing::read(repo_root));
         let marks = scope.spawn(|| Marks::of_files(repo_root, &names));
         let blobs = Blobs::read(repo_root, stopped.conflicts.values());
-        (joined(guard), joined(listing), joined(marks), blobs)
+        (
+            joined(guard),
+            joined(applied),
+            joined(listing),
+            joined(marks),
+            blobs,
+        )
     });
     let look = Look {
         repo_root,
         stopped,
         held: HeldFiles::of(repo_root),
         guard: guard??,
+        applied: applied??,
         listing: listing??,
         marks: marks??,
         blobs: blobs?,
@@ -107,11 +117,52 @@ pub(super) fn is_withheld(guard: &GuardedChange, path: &str) -> bool {
     names.any(|name| is_secret_name(name) || guard.withheld().contains(name))
 }
 
+/// What the commit being applied brings, which no name in the index or on disk may say: a file that it
+/// renamed from a secret one.
+enum Applied {
+    /// Of a merge, whose commits the uncommitted change knows.
+    Known,
+    Change(Box<GuardedChange>),
+    /// A mailed patch, of whose commit nothing is here. Beside a secret file any other could hold its
+    /// text.
+    Untold {
+        has_secret: bool,
+    },
+}
+
+impl Applied {
+    fn read(repo_root: &Path, stopped: &Stopped) -> Result<Self, String> {
+        if stopped.operation == OperationInProgress::Merge {
+            return Ok(Self::Known);
+        }
+        if let Some(id) = applied_commit(repo_root, stopped.operation)? {
+            let parents = printed(repo_root, &["log", "-1", "--format=%P", &id, "--"], b"")?;
+            let commit = NamedCommit::new(&id, &readable(&parents));
+            let change = GuardedChange::of_commit(repo_root, ".", &commit)?;
+            return Ok(Self::Change(Box::new(change)));
+        }
+        let change = GuardedChange::uncommitted(repo_root, repo_root, ".")?;
+        let mut conflicts = stopped.conflicts.keys();
+        let has_secret =
+            !change.withheld().is_empty() || conflicts.any(|name| is_secret_name(name));
+        Ok(Self::Untold { has_secret })
+    }
+
+    fn withholds(&self, path: &str) -> bool {
+        match self {
+            Self::Known => false,
+            Self::Change(change) => is_withheld(change, path),
+            Self::Untold { has_secret } => *has_secret,
+        }
+    }
+}
+
 struct Look<'a> {
     repo_root: &'a Path,
     stopped: &'a Stopped,
     held: HeldFiles<'a>,
     guard: GuardedChange,
+    applied: Applied,
     listing: Listing,
     marks: HashMap<String, Marks>,
     blobs: Blobs,
@@ -127,7 +178,7 @@ impl Look<'_> {
             _ => None,
         };
         let shape = self.shape(conflict, marks);
-        let is_withheld = is_withheld(&self.guard, path);
+        let is_withheld = is_withheld(&self.guard, path) || self.applied.withholds(path);
         let sizes = if is_withheld {
             Sizes::default()
         } else {

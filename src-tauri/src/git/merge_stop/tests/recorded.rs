@@ -59,6 +59,26 @@ impl Recorder {
     }
 }
 
+/// The answers of Finish, on a merge of its own.
+fn finishes(recorder: &mut Recorder) {
+    let planted = usual("recorded-finish");
+    planted.git(&["config", "user.name", "Mina"]);
+    planted.git(&["config", "user.email", "mina@example.invalid"]);
+    let mut press = |state: &str, stamp: Option<&str>| {
+        let now = file(&planted, "a.txt");
+        let stamp = stamp.unwrap_or_else(|| now["stamp"].as_str().unwrap());
+        let shown = json!({ "path": "a.txt", "stamp": stamp });
+        let files = vec![serde_json::from_value(shown).unwrap()];
+        let answer = json!(git_merge_finish(planted.vault(), files).unwrap());
+        let args = json!({ "files": [{ "path": "a.txt", "stamp": "stamp of a.txt" }] });
+        recorder.note("git_merge_finish", state, args, &answer);
+    };
+    press("a conflict is open", None);
+    planted.write("a.txt", "one\nboth\nthree\n");
+    press("a file changed since", Some("another"));
+    press("all settled", None);
+}
+
 fn steady(value: &mut Value) {
     let path = value["path"].as_str().map(str::to_string);
     match value {
@@ -69,6 +89,10 @@ fn steady(value: &mut Value) {
                         let of = path.clone().unwrap_or_default();
                         *field = json!(format!("stamp of {of}"));
                     }
+                    "hash" if field.as_str().is_some_and(|hash| hash.len() == 40) => {
+                        *field = json!("0123456789012345678901234567890123456789");
+                    }
+                    "file" => *field = json!("/work/shop/.git/index.lock"),
                     "question" => *field = json!("question"),
                     "putBack" if field.is_u64() => *field = json!(1),
                     _ => steady(field),
@@ -172,6 +196,11 @@ fn refused(recorder: &mut Recorder) {
         let _refusing = with_git(&planted, "2.54.0", refuses);
         recorder.aborts(&planted, "Git refuses");
     }
+    planted.write(".git/index.lock", "");
+    let state = "another Git holds the lock";
+    recorder.settles(&planted, state, "a.txt", ("ours", Choice::Ours));
+    recorder.aborts(&planted, state);
+    planted.remove(".git/index.lock");
     fill_the_store(&planted);
     recorder.settles(
         &planted,
@@ -237,6 +266,7 @@ fn the_recorded_answers_are_what_the_commands_give() {
     recorder.note("git_stopped", "outside a repository", json!({}), &answer);
     merge(&mut recorder);
     refused(&mut recorder);
+    finishes(&mut recorder);
     other_acts(&mut recorder);
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/git-screen");
     for (command, calls) in recorder.calls {

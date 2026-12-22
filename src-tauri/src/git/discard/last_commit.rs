@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use crate::coded_error::coded;
 use crate::git::classify::first_nonempty_line;
-use crate::git::held_text::{Aside, Left};
+use crate::git::held_text::{Act, Aside, Left};
 use crate::git::repository_files::printed;
 use crate::git::runner::run_git;
 
@@ -75,7 +75,7 @@ fn failed(said: &str) -> String {
     coded("git-discard-failed", said.unwrap_or_default())
 }
 
-/// What stands at `path` when it is the version of `head`, and [`Left::Unknown`] when it is not or
+/// What stands at `path` when it is the version of `head`, or of the index for `:0`, and [`Left::Unknown`] when it is not or
 /// somebody writes it meanwhile.
 pub(super) fn left(repo_root: &Path, head: &str, path: &str) -> Left {
     let before = Left::read(repo_root, path);
@@ -107,7 +107,7 @@ pub(super) fn clear(repo_root: &Path, head: &str, path: &str) {
     if written == Left::Unknown {
         return;
     }
-    let Ok(aside) = Aside::take(repo_root, path) else {
+    let Ok(aside) = Aside::take(repo_root, path, Act::Discard) else {
         return;
     };
     if written.is_still(&Left::read(repo_root, aside.path())) {

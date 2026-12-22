@@ -54,13 +54,10 @@ impl GitStoppedSides {
 
     /// `None` where no commit is applied: a merge, a bisect, mailed patches, or a list alone.
     pub(super) fn read(repo_root: &Path, stopped: &Stopped) -> Result<Option<Self>, String> {
-        let (applied, undone) = match stopped.operation {
-            OperationInProgress::Rebase => return rebase(repo_root, stopped).map(Some),
-            OperationInProgress::CherryPick => ("CHERRY_PICK_HEAD", false),
-            OperationInProgress::Revert => ("REVERT_HEAD", true),
-            _ => return Ok(None),
-        };
-        let Some(id) = commit(repo_root, applied)? else {
+        if stopped.operation == OperationInProgress::Rebase {
+            return rebase(repo_root, stopped).map(Some);
+        }
+        let Some(id) = applied_commit(repo_root, stopped.operation)? else {
             return Ok(None);
         };
         Ok(Some(Self {
@@ -72,7 +69,7 @@ impl GitStoppedSides {
             applied: BeingApplied {
                 name: None,
                 commit: named(repo_root, &id)?,
-                undone,
+                undone: stopped.operation == OperationInProgress::Revert,
             },
         }))
     }
@@ -109,7 +106,7 @@ fn rebase(repo_root: &Path, stopped: &Stopped) -> Result<GitStoppedSides, String
     let moved = moved.as_deref().filter(|name| name.starts_with("refs/"));
     let range = format!("{onto}..{}", stopped.head);
     let already = printed(repo_root, &["rev-list", "--count", &range, "--"], b"")?;
-    let applied = commit(repo_root, "REBASE_HEAD")?;
+    let applied = applied_commit(repo_root, stopped.operation)?;
     Ok(GitStoppedSides {
         here: AlreadyHere {
             name: goes_onto(repo_root, &onto, moved)?,
@@ -133,8 +130,17 @@ fn short(reference: &str) -> String {
     short.unwrap_or(reference).to_string()
 }
 
-/// The commit a name of Git's own stands for, `None` when Git has no such name now.
-fn commit(repo_root: &Path, name: &str) -> Result<Option<String>, String> {
+/// The commit that is being applied, or undone; `None` where Git has no name for one now.
+pub(super) fn applied_commit(
+    repo_root: &Path,
+    operation: OperationInProgress,
+) -> Result<Option<String>, String> {
+    let name = match operation {
+        OperationInProgress::Rebase => "REBASE_HEAD",
+        OperationInProgress::CherryPick => "CHERRY_PICK_HEAD",
+        OperationInProgress::Revert => "REVERT_HEAD",
+        _ => return Ok(None),
+    };
     let of = format!("{name}^{{commit}}");
     let run = run_git(repo_root, &["rev-parse", "--verify", "--quiet", &of])?;
     let id = run.stdout.lines().next().map(str::to_string);

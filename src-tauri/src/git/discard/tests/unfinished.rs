@@ -4,7 +4,7 @@ use std::process::Command;
 
 use super::*;
 use crate::git::discard::last_commit::write;
-use crate::git::held_text::{git_held_text, git_held_texts};
+use crate::git::held_text::{Act, git_held_text, git_held_texts};
 
 const PLANTED: &str = "ATLAS_TEST_ENDS_IN";
 
@@ -16,7 +16,7 @@ fn ends_in_the_middle() {
     };
     let mut asked = asked.split('|');
     let (work, path) = (PathBuf::from(asked.next().unwrap()), asked.next().unwrap());
-    let _aside = Aside::take(&work, path).unwrap();
+    let _aside = Aside::take(&work, path, Act::Discard).unwrap();
     if asked.next() == Some("written") {
         write(&work, "HEAD", path, true).unwrap();
     }
@@ -120,7 +120,7 @@ fn a_file_there_is_no_room_for_stays_aside_whole() {
 #[test]
 fn a_file_that_a_running_atlas_has_aside_is_not_touched() {
     let planted = repository(&[("a.txt", "one\n")]);
-    let aside = Aside::take(&planted.work, "a.txt").unwrap();
+    let aside = Aside::take(&planted.work, "a.txt", Act::Discard).unwrap();
     assert!(Aside::unfinished(&planted.work).is_empty());
     assert!(planted.exists(aside.path()));
     aside.give_back().unwrap();
@@ -140,7 +140,7 @@ fn another_programs_git_add_takes_nothing_of_a_file_aside() {
     planted.write("conf/.gitignore", "!*\n");
     for path in ["conf/key.txt", ".env", "plain.txt", "conf/.gitignore"] {
         planted.write(path, "!*\n");
-        let aside = Aside::take(&planted.work, path).unwrap();
+        let aside = Aside::take(&planted.work, path, Act::Discard).unwrap();
         planted.git(&["add", "--all"]);
         let names = planted.git(&["ls-files"]);
         assert!(!names.contains("atlas-aside"), "{path}: {names}");

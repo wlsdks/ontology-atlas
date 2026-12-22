@@ -25,14 +25,20 @@ pub(in super::super) fn take_up_unfinished(repo_root: &Path, _only_act: &MutexGu
             aside.throw_away();
             continue;
         }
-        let mut taking = Taking::begin(Act::Discard, repo_root);
+        let mut taking = Taking::begin(aside.act(), repo_root);
         let is_held = Standing::read(repo_root, aside.path())
             .is_some_and(|was| taking.hold(&was_at, was, is_withheld(repo_root, &was_at)));
         if !is_held {
             log::warn!("git: a file stays aside: there is no room to hold it");
             continue;
         }
-        taking.finish_at(aside.taken_at(), |path| left(repo_root, "HEAD", path));
+        // What the act had written there: Git's index has a side that was chosen, and the text that
+        // an abort puts back before Git takes it.
+        let written = match aside.act() {
+            Act::Discard => "HEAD",
+            Act::Side | Act::Abort => ":0",
+        };
+        taking.finish_at(aside.taken_at(), |path| left(repo_root, written, path));
         aside.throw_away();
     }
 }

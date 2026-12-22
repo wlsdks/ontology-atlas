@@ -136,6 +136,14 @@ pub const NO_APP_FILE: [(&str, &str); 32] = [
         "Git's ignore rule for the file aside, removed with the act",
     ),
     (
+        "ontology_atlas::git::merge_stop::way_back::IndexBefore::write",
+        "Git's own index as it was before the press, when Git refused to abort",
+    ),
+    (
+        "ontology_atlas::git::merge_stop::way_back::Lock::take",
+        "Git's lock of that index, for the length of that write",
+    ),
+    (
         "ontology_atlas::git::recheck::Vault::write",
         "a note of the recheck, over the text it was read with",
     ),

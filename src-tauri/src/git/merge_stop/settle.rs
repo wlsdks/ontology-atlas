@@ -121,7 +121,7 @@ impl Press<'_> {
                 return Ok(GitSettleAnswer::Asks);
             }
         }
-        let mut aside = SetAside::default();
+        let mut aside = SetAside::of(Act::Side);
         if stands && !aside.take(repo_root, path, &self.as_seen)? {
             aside.give_back(repo_root)?;
             return Ok(GitSettleAnswer::Changed);

@@ -240,18 +240,12 @@ impl Reading<'_> {
             if is_folder.is_ok_and(|stands| stands.is_dir()) && !committed.is_repository() {
                 let spelled = readable(&self.held.on_disk(path.as_bytes()));
                 let mut below = Vec::new();
-                files_below(self.repo_root, spelled.clone(), &mut below);
+                files_below(self.repo_root, spelled, &mut below);
                 for name in below {
                     if !is_held(&name)? {
                         found.insert(name);
                     }
                 }
-                // One that has to be set aside stays in the folder, and Git needs the place.
-                let below = format!("{spelled}/");
-                let unstaged = self.plan.kept.iter().filter(|kept| kept.is_unstaged);
-                let unstaged = unstaged.map(|kept| &kept.path);
-                let edited = unstaged.chain(&self.plan.edited_again);
-                found.extend(edited.filter(|name| name.starts_with(&below)).cloned());
             }
         }
         self.plan.waits.extend(found);

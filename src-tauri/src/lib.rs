@@ -685,6 +685,7 @@ pub fn run() {
             git::merge_stop::git_conflict_lines,
             git::merge_stop::git_conflict_image,
             git::merge_stop::git_conflict_settle,
+            git::merge_stop::git_merge_finish,
             git::merge_stop::git_merge_abort_ask,
             git::merge_stop::git_merge_abort,
             git::incoming::git_incoming,

@@ -1,0 +1,184 @@
+//! Atlas ends in the middle of a press, and what the next one finds. Another process of these tests
+//! presses and is killed there, so nothing of it is dropped.
+
+use std::process::Command;
+
+use super::*;
+use crate::git::held_text::{git_held_text, git_held_texts};
+
+const PLANTED: &str = "ATLAS_TEST_ENDS_IN_A_MERGE";
+
+/// Does nothing in an ordinary run.
+#[test]
+fn ends_in_the_middle() {
+    let Ok(asked) = std::env::var(PLANTED) else {
+        return;
+    };
+    let asked: Vec<&str> = asked.split('|').collect();
+    let [vault, act, step, when] = asked[..] else {
+        panic!("{asked:?}");
+    };
+    let first = if when == "after" { "git \"$@\";" } else { "" };
+    let ends = format!("case \" $* \" in *' {step} '*) {first} kill -9 $PPID; exit 1;; esac");
+    let work = std::path::PathBuf::from(vault);
+    let _ending = git_first_in_the_path(&work, "2.54.0", &ends);
+    if act == "abort" {
+        let question = json!(git_merge_abort_ask(vault.to_string()).unwrap());
+        let question = question["question"].as_str().unwrap().to_string();
+        let _ = git_merge_abort(vault.to_string(), question);
+    } else {
+        let stopped = json!(git_stopped(vault.to_string()).unwrap());
+        let files = stopped["files"].as_array().unwrap();
+        let file = files.iter().find(|file| file["path"] == act).unwrap();
+        let stamp = file["stamp"].as_str().unwrap().to_string();
+        let path = act.to_string();
+        let _ = git_conflict_settle(vault.to_string(), path, stamp, Choice::Theirs, None);
+    }
+    unreachable!("it was ended at {step}");
+}
+
+/// Presses `act` in another process, which ends right before or after the Git command `step`.
+fn atlas_ends(planted: &Planted, act: &str, when: &str, step: &str) {
+    let test = "git::merge_stop::tests::unfinished::ends_in_the_middle";
+    let mut run = Command::new(std::env::current_exe().unwrap());
+    run.args([test, "--exact", "--nocapture"]);
+    run.env(PLANTED, format!("{}|{act}|{step}|{when}", planted.vault()));
+    let output = run.output().unwrap();
+    let said = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(
+        !output.status.success() && !said.contains("panicked"),
+        "{said}"
+    );
+}
+
+/// The folders of files aside.
+fn asides(planted: &Planted) -> usize {
+    let entries = fs::read_dir(&planted.work).unwrap().flatten();
+    let names = entries.map(|entry| entry.file_name().to_string_lossy().into_owned());
+    names.filter(|name| name.starts_with(".atlas-")).count()
+}
+
+fn held(planted: &Planted) -> Value {
+    json!(git_held_texts(planted.vault()).unwrap())
+}
+
+/// An edit on top of the merge, a settled file edited again, and the person's own staged file.
+fn edited(label: &str) -> Planted {
+    let planted = usual(label);
+    choose(&planted, "a.txt", Choice::Theirs);
+    planted.write("a.txt", "edited again\n");
+    planted.write("brought.txt", "edited\n");
+    planted.write("mine.txt", "mine\n");
+    planted.git(&["add", "mine.txt"]);
+    planted
+}
+
+/// Every file is aside, and Git was about to write the staged text.
+#[test]
+fn an_abort_that_ends_with_the_files_aside_is_undone_by_the_next_question() {
+    let planted = edited("ends-aside");
+    let before = Whole::of(&planted);
+    atlas_ends(&planted, "abort", "before", "restore");
+    assert_eq!(asides(&planted), 2);
+    assert_eq!(text(&planted, "brought.txt"), None);
+    asked(&planted);
+    assert_eq!(asides(&planted), 0);
+    assert_eq!(Whole::of(&planted), before);
+    assert_eq!(held(&planted), json!([]));
+}
+
+/// The staged texts stand in the places, and the index has or has not let go of the person's file.
+#[test]
+fn an_abort_that_ends_before_git_did_it_holds_the_edits_as_its_own() {
+    for (step, is_unstaged) in [("update-index", false), ("--abort", true)] {
+        let planted = edited("ends-written");
+        let before = Whole::of(&planted);
+        atlas_ends(&planted, "abort", "before", step);
+        assert_eq!(asides(&planted), 2);
+        let after = Whole::of(&planted);
+        assert_eq!(after.head, before.head);
+        assert_eq!(after.merge_head, before.merge_head);
+        assert_eq!(after.files["mine.txt"], before.files["mine.txt"]);
+        let is_staged = after.index.contains("mine.txt");
+        assert_eq!(is_staged, !is_unstaged, "{step}");
+
+        let listed = held(&planted);
+        assert_eq!(asides(&planted), 0);
+        let acts = listed.as_array().unwrap();
+        assert_eq!(acts.len(), 2);
+        for act in acts {
+            assert_eq!(act["act"], "abort");
+            let file = &act["files"][0];
+            let path = file["path"].as_str().unwrap();
+            let number = u32::try_from(file["putBack"].as_u64().unwrap()).unwrap();
+            let kept = git_held_text(planted.vault(), number).unwrap().unwrap();
+            assert_eq!(kept.as_bytes(), before.files[path].0, "{path}");
+            let back = git_put_back(planted.vault(), number).unwrap();
+            assert_eq!(json!(back), json!({"state": "back"}), "{path}");
+        }
+        assert_eq!(Whole::of(&planted).texts(), before.texts());
+    }
+}
+
+/// Git had aborted, and only Atlas had not come to its end.
+#[test]
+fn an_abort_that_ends_after_git_did_it_holds_the_edits_too() {
+    let planted = edited("ends-aborted");
+    atlas_ends(&planted, "abort", "after", "--abort");
+    assert_eq!(asides(&planted), 2);
+    assert!(!planted.work.join(".git/MERGE_HEAD").exists());
+    let listed = held(&planted);
+    assert_eq!(asides(&planted), 0);
+    assert_eq!(text(&planted, "brought.txt").as_deref(), Some("old\n"));
+    for act in listed.as_array().unwrap() {
+        assert_eq!(act["act"], "abort");
+        assert_eq!(put_back(&planted, act), json!({"state": "back"}));
+    }
+    assert_eq!(text(&planted, "brought.txt").as_deref(), Some("edited\n"));
+    assert_eq!(text(&planted, "a.txt").as_deref(), Some("edited again\n"));
+    assert_eq!(text(&planted, "mine.txt").as_deref(), Some("mine\n"));
+}
+
+#[test]
+fn a_settle_that_ends_with_the_file_aside_is_undone_by_the_next_read() {
+    let sides = Sides {
+        before: &[("a.png", "\0one")],
+        ours: &[Write("a.png", b"\0ours")],
+        theirs: &[Write("a.png", b"\0theirs")],
+    };
+    // Before the index has the side, and after it.
+    for step in ["update-index", "restore"] {
+        let planted = sides.stop("ends-settle");
+        planted.write("a.png", b"\0by hand");
+        let before = Whole::of(&planted);
+        atlas_ends(&planted, "a.png", "before", step);
+        assert_eq!(asides(&planted), 1);
+        // Nothing stands in its place yet, so it goes back there.
+        assert_eq!(held(&planted), json!([]));
+        assert_eq!(asides(&planted), 0);
+        assert_eq!(Whole::of(&planted).texts(), before.texts());
+        assert_eq!(settled(&planted, "a.png"), Value::Null);
+        let answer = choose(&planted, "a.png", Choice::Theirs);
+        assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+        assert_eq!(Whole::of(&planted).texts(), before.texts());
+    }
+}
+
+/// The side stands in the place, and the edit is still aside.
+#[test]
+fn a_settle_that_ends_after_the_side_was_written_holds_the_edit_as_a_side() {
+    let sides = Sides {
+        before: &[("a.png", "\0one")],
+        ours: &[Write("a.png", b"\0ours")],
+        theirs: &[Write("a.png", b"\0theirs")],
+    };
+    let planted = sides.stop("ends-settled");
+    planted.write("a.png", "by hand");
+    atlas_ends(&planted, "a.png", "after", "restore");
+    let listed = held(&planted);
+    assert_eq!(asides(&planted), 0);
+    assert_eq!(listed[0]["act"], "side");
+    assert_eq!(settled(&planted, "a.png"), "theirs");
+    assert_eq!(put_back(&planted, &listed[0]), json!({"state": "back"}));
+    assert_eq!(text(&planted, "a.png").as_deref(), Some("by hand"));
+}

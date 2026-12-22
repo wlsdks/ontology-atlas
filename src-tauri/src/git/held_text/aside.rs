@@ -3,13 +3,13 @@
 //! ever written over a file that appeared in the meantime.
 
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use confined_files::next_unguessable_temporary_name;
 
-use super::Standing;
+use super::{Act, Standing};
 use crate::coded_error::coded;
 
 /// Whether nothing stands at `path` of the repository and nothing on the way to it but folders.
@@ -46,18 +46,20 @@ pub(in super::super) struct Aside {
     file: PathBuf,
     /// Where it is, from the top of the repository.
     path: String,
+    act: Act,
     /// Locked for as long as this process is at it.
     mark: Option<fs::File>,
     is_over: bool,
 }
 
 impl Aside {
-    pub(in super::super) fn take(repo_root: &Path, path: &str) -> io::Result<Self> {
+    /// Takes the file at `path` out of its place for `act`.
+    pub(in super::super) fn take(repo_root: &Path, path: &str, act: Act) -> io::Result<Self> {
         let folder_name = format!("{FOLDER}{}", uuid::Uuid::new_v4().simple());
         let folder = repo_root.join(&folder_name);
         fs::create_dir(&folder)?;
-        let moved = mark_folder(&folder).and_then(|mark| {
-            let aside = Self::in_folder(repo_root, &folder_name, path.to_string(), mark);
+        let moved = mark_folder(&folder, act).and_then(|mark| {
+            let aside = Self::in_folder(repo_root, &folder_name, path.to_string(), act, mark);
             if let Some(parent) = aside.file.parent() {
                 fs::create_dir_all(parent)?;
             }
@@ -71,7 +73,13 @@ impl Aside {
         moved
     }
 
-    fn in_folder(repo_root: &Path, folder_name: &str, was_at: String, mark: fs::File) -> Self {
+    fn in_folder(
+        repo_root: &Path,
+        folder_name: &str,
+        was_at: String,
+        act: Act,
+        mark: fs::File,
+    ) -> Self {
         let path = format!("{folder_name}/{FILES}/{was_at}");
         Self {
             place: repo_root.join(&was_at),
@@ -79,6 +87,7 @@ impl Aside {
             file: repo_root.join(&path),
             was_at,
             path,
+            act,
             mark: Some(mark),
             is_over: false,
         }
@@ -101,7 +110,8 @@ impl Aside {
                     remove_without_file(&folder);
                     return None;
                 };
-                Some(Self::in_folder(repo_root, &name, was_at, mark))
+                let act = act_of(&mark);
+                Some(Self::in_folder(repo_root, &name, was_at, act, mark))
             })
             .collect()
     }
@@ -114,6 +124,11 @@ impl Aside {
     /// Where it was.
     pub(in super::super) fn was_at(&self) -> &str {
         &self.was_at
+    }
+
+    /// The act it was taken for.
+    pub(in super::super) fn act(&self) -> Act {
+        self.act
     }
 
     pub(in super::super) fn taken_at(&self) -> SystemTime {
@@ -165,12 +180,20 @@ impl Drop for Aside {
     }
 }
 
-fn mark_folder(folder: &Path) -> io::Result<fs::File> {
+fn mark_folder(folder: &Path, act: Act) -> io::Result<fs::File> {
     let mut mark = fs::File::create_new(folder.join(OUT_OF_GIT))?;
-    mark.write_all(b"*\n")?;
+    mark.write_all(format!("*\n# {}\n", act.mark()).as_bytes())?;
     // On a disk without locks nobody can say later that this run has ended, and the file stays.
     let _ = mark.try_lock();
     Ok(mark)
+}
+
+/// The act that [`mark_folder`] noted.
+fn act_of(mut mark: &fs::File) -> Act {
+    let mut said = String::new();
+    let _ = mark.read_to_string(&mut said);
+    let noted = said.lines().find_map(|line| line.strip_prefix("# "));
+    noted.and_then(Act::of_mark).unwrap_or(Act::Discard)
 }
 
 /// The path of the one file below `folder`.

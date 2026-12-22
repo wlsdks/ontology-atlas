@@ -275,10 +275,10 @@ fn a_withheld_text_is_not_copied_and_comes_back_once_the_newer_file_is_moved_awa
 #[test]
 fn a_file_taken_aside_and_left_there_goes_back_unless_another_took_its_place() {
     let planted = planted("held-aside");
-    drop(Aside::take(&planted.work, "notes/b.txt").unwrap());
+    drop(Aside::take(&planted.work, "notes/b.txt", Act::Discard).unwrap());
     assert_eq!(text(&planted, "notes/b.txt"), "one\n");
     assert_eq!(entries(&planted.work.join("notes")), ["b.txt"]);
-    let aside = Aside::take(&planted.work, "notes/b.txt").unwrap();
+    let aside = Aside::take(&planted.work, "notes/b.txt", Act::Discard).unwrap();
     let kept = aside.path().to_string();
     planted.write("notes/b.txt", "newer\n");
     let error = aside.give_back().unwrap_err();

@@ -14,12 +14,15 @@ use crate::git::repository_files::test_support::Planted;
 
 mod abort;
 mod abort_refused;
+mod finish;
 mod lines;
 mod other_acts;
 mod reading;
 #[cfg(target_os = "macos")]
 mod recorded;
 mod settle;
+#[cfg(unix)]
+mod unfinished;
 
 /// Everything of a repository that an act may not change unsaid.
 #[derive(Debug, PartialEq, Eq)]
@@ -253,7 +256,12 @@ fn fill_the_store(planted: &Planted) {
 /// merge into a tree. `also` runs before the real one, in a shell.
 #[cfg(unix)]
 fn with_git(planted: &Planted, version: &str, also: &str) -> crate::git::stand_in::Guard {
-    let folder = planted.work.with_file_name("programs");
+    git_first_in_the_path(&planted.work, version, also)
+}
+
+#[cfg(unix)]
+fn git_first_in_the_path(work: &Path, version: &str, also: &str) -> crate::git::stand_in::Guard {
+    let folder = work.with_file_name("programs");
     fs::create_dir_all(&folder).unwrap();
     let path = std::env::var("PATH").unwrap().replace('\'', "'\\''");
     let knows_no_tree = if version == "2.37.7" { "exit 129" } else { ":" };

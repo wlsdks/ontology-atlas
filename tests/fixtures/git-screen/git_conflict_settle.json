@@ -60,6 +60,18 @@
   },
   {
     "answer": {
+      "file": "/work/shop/.git/index.lock",
+      "state": "locked"
+    },
+    "args": {
+      "choice": "ours",
+      "path": "a.txt",
+      "stamp": "stamp of a.txt"
+    },
+    "state": "another Git holds the lock"
+  },
+  {
+    "answer": {
       "state": "asks"
     },
     "args": {

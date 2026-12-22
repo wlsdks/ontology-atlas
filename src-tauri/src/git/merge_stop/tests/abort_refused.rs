@@ -310,8 +310,14 @@ mod on_unix {
         let lock = planted.work.join(".git/index.lock");
         fs::write(&lock, "").unwrap();
         let before = Whole::of(&planted);
-        let question = question["question"].as_str().unwrap().to_string();
-        assert!(git_merge_abort(planted.vault(), question).is_err());
+        let answer = aborted(&planted, &question);
+        assert_eq!(answer["state"], "locked");
+        assert!(
+            answer["file"]
+                .as_str()
+                .unwrap()
+                .ends_with("/work/.git/index.lock")
+        );
         assert!(lock.exists());
         assert_eq!(Whole::of(&planted), before);
     }

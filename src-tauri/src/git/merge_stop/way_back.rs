@@ -8,7 +8,7 @@ use std::time::SystemTime;
 
 use super::entries::{Index, when_free};
 use crate::coded_error::coded;
-use crate::git::held_text::{Aside, Left};
+use crate::git::held_text::{Act, Aside, Left};
 
 /// The index file before the press, so that a press Git refuses leaves every entry and every mark on
 /// it as they were. Atlas writes it back as Git writes one: under Git's own lock, whole.
@@ -107,10 +107,10 @@ fn not_kept(error: &std::io::Error) -> String {
     coded("git-command-failed", format!("index: {error}"))
 }
 
-/// The files a press took out of their places. Each stands in a hidden folder beside its place, so
-/// one that Atlas cannot give back, because it ended first or another file took the place, is found.
-#[derive(Default)]
+/// The files a press took out of their places. One that Atlas cannot give back, because it ended first
+/// or another file took the place, is found by the next question or list of held texts.
 pub(super) struct SetAside {
+    act: Act,
     files: Vec<OneAside>,
 }
 
@@ -122,6 +122,13 @@ struct OneAside {
 }
 
 impl SetAside {
+    pub(super) fn of(act: Act) -> Self {
+        Self {
+            act,
+            files: Vec::new(),
+        }
+    }
+
     /// Takes the file at `path` away, and says whether it is still `as_seen`. One that is not goes
     /// back with the others.
     pub(super) fn take(
@@ -130,7 +137,7 @@ impl SetAside {
         path: &str,
         as_seen: &Left,
     ) -> Result<bool, String> {
-        let aside = Aside::take(repo_root, path);
+        let aside = Aside::take(repo_root, path, self.act);
         let aside =
             aside.map_err(|error| coded("git-command-failed", format!("{path}: {error}")))?;
         let is_as_seen = as_seen.is_still(&Left::read(repo_root, aside.path()));
@@ -159,7 +166,7 @@ impl SetAside {
             written,
         } in self.files
         {
-            take_away(repo_root, &path, &written);
+            take_away(repo_root, &path, self.act, &written);
             failed.extend(aside.give_back().err());
         }
         failed.into_iter().next().map_or(Ok(()), Err)
@@ -174,11 +181,11 @@ impl SetAside {
 }
 
 /// Removes what stands at `path` when it is what Git wrote there.
-fn take_away(repo_root: &Path, path: &str, written: &Left) {
+fn take_away(repo_root: &Path, path: &str, act: Act, written: &Left) {
     if *written == Left::Nothing {
         return;
     }
-    if let Ok(copy) = Aside::take(repo_root, path)
+    if let Ok(copy) = Aside::take(repo_root, path, act)
         && written.is_still(&Left::read(repo_root, copy.path()))
     {
         copy.throw_away();

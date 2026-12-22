@@ -87,6 +87,18 @@
   },
   {
     "answer": {
+      "conflicted": [
+        "a.txt"
+      ],
+      "kept": [],
+      "question": "question",
+      "state": "asks"
+    },
+    "args": {},
+    "state": "another Git holds the lock"
+  },
+  {
+    "answer": {
       "paths": [
         "brought.txt"
       ],

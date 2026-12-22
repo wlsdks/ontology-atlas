@@ -46,7 +46,7 @@ pub(in super::super) fn abort(
         merged,
         plan,
         index: IndexBefore::read(repo_root, &stopped.git_dir)?,
-        aside: SetAside::default(),
+        aside: SetAside::of(Act::Abort),
         seen: BTreeMap::new(),
     };
     let mut taking = Taking::begin(Act::Abort, repo_root);

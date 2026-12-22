@@ -294,3 +294,35 @@ fn git_2_38_offers_the_abort() {
     assert_eq!(stopped(&planted)["abort"], "offered");
     assert_eq!(asked(&planted)["state"], "asks");
 }
+
+/// A pull is the one merge Atlas starts, and Git writes over an ignored file without a word.
+#[test]
+fn a_pull_brings_nothing_over_an_ignored_and_a_new_file() {
+    let planted = Planted::new("merge-pull", &[("a.txt", "one\n"), ("b.txt", COMMON)]);
+    planted.git(&["switch", "-qc", "theirs"]);
+    planted.write("made.log", "theirs\n");
+    make(&planted, &[Move("b.txt", "new.txt")]);
+    planted.commit_all("theirs");
+    planted.git(&["switch", "-q", "main"]);
+    planted.write("a.txt", "ours\n");
+    planted.commit_all("ours");
+    let origin = planted.work.with_file_name("origin.git");
+    let place = "../origin.git";
+    planted.git(&["init", "-q", "--bare", "-b", "main", place]);
+    planted.git(&["remote", "add", "origin", place]);
+    planted.git(&["push", "-q", "origin", "theirs:main"]);
+    planted.git(&["fetch", "-q"]);
+    planted.git(&["branch", "-q", "--set-upstream-to=origin/main"]);
+    planted.write(".git/info/exclude", "*.log\n");
+    planted.write("made.log", "mine\n");
+    planted.write("new.txt", "mine too\n");
+    let before = Whole::of(&planted);
+    let answer = json!(crate::git::remote::git_pull(planted.vault()).unwrap());
+    assert_eq!(
+        answer,
+        json!({"ok": false, "inWay": ["made.log", "new.txt"]})
+    );
+    assert_eq!(Whole::of(&planted), before);
+    assert_eq!(stopped(&planted), Value::Null);
+    assert!(origin.exists());
+}

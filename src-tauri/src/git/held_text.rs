@@ -44,6 +44,22 @@ pub(super) enum Act {
     Abort,
 }
 
+impl Act {
+    /// The word a file aside is marked with, so that a later run of Atlas knows the act.
+    fn mark(self) -> &'static str {
+        match self {
+            Self::Discard => "discard",
+            Self::Side => "side",
+            Self::Abort => "abort",
+        }
+    }
+
+    fn of_mark(mark: &str) -> Option<Self> {
+        let acts = [Self::Discard, Self::Side, Self::Abort];
+        acts.into_iter().find(|act| act.mark() == mark)
+    }
+}
+
 struct HeldFile {
     /// What Put back is asked with for this file alone.
     number: u32,

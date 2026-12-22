@@ -330,7 +330,7 @@ mod on_unix {
             .to_string();
         let path = "a.png".to_string();
         let answer = git_conflict_settle(planted.vault(), path, stamp, Choice::Theirs, None);
-        assert!(answer.is_err());
+        assert_eq!(json!(answer.unwrap())["state"], "locked");
         assert!(lock.exists());
         assert_eq!(Whole::of(&planted), before);
         std::thread::scope(|scope| {

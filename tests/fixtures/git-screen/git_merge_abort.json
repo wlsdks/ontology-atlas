@@ -30,5 +30,15 @@
       "question": "question"
     },
     "state": "Git refuses"
+  },
+  {
+    "answer": {
+      "file": "/work/shop/.git/index.lock",
+      "state": "locked"
+    },
+    "args": {
+      "question": "question"
+    },
+    "state": "another Git holds the lock"
   }
 ]

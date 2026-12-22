@@ -16,6 +16,7 @@ use crate::git::document::git_document_diff;
 use crate::git::document::version_text::{git_text_at, git_text_before};
 use crate::git::held_text::{git_held_text, git_held_texts, git_put_back};
 use crate::git::incoming::git_incoming;
+use crate::git::merge_stop::{ConflictSide, git_conflict_image, git_conflict_lines, git_stopped};
 use crate::git::passages::git_passages;
 use crate::git::recheck::{RecheckDiffRequest, git_recheck_diffs};
 use crate::git::repository_changes::{
@@ -47,6 +48,15 @@ fn answered<T: Serialize>(answer: Result<T, String>) -> String {
         |refusal| refusal,
         |answer| serde_json::to_string(&answer).unwrap(),
     )
+}
+
+/// The bytes of an answer that is no JSON, as text.
+fn sent_bytes(answer: tauri::ipc::Response) -> String {
+    use tauri::ipc::{InvokeResponseBody, IpcResponse};
+    match answer.body().unwrap() {
+        InvokeResponseBody::Raw(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+        InvokeResponseBody::Json(text) => text,
+    }
 }
 
 fn per_path_and_commit(asked: &Asked<'_>, read: impl Fn(String, String) -> String) -> Vec<String> {
@@ -156,7 +166,7 @@ fn discarded_and_changed_again(asked: &Asked<'_>) -> Vec<String> {
     answers
 }
 
-const READS: [(&str, Read); 17] = [
+const READS: [(&str, Read); 20] = [
     ("git_discard_ask", |asked| {
         changed_files(&asked.vault)
             .into_iter()
@@ -281,11 +291,36 @@ const READS: [(&str, Read); 17] = [
             ))
         })
     }),
+    ("git_stopped", |asked| {
+        vec![answered(git_stopped(asked.vault.clone()))]
+    }),
+    ("git_conflict_lines", |asked| {
+        let read = |path: &&str| git_conflict_lines(asked.vault.clone(), (*path).to_string());
+        asked.paths.iter().map(read).map(answered).collect()
+    }),
+    ("git_conflict_image", |asked| {
+        let sides = [ConflictSide::Ours, ConflictSide::Theirs];
+        let read = |path: &&str| {
+            let path = (*path).to_string();
+            sides.map(|side| {
+                let picture = git_conflict_image(asked.vault.clone(), path.clone(), side);
+                picture.map_or_else(|refusal| refusal, sent_bytes)
+            })
+        };
+        asked.paths.iter().flat_map(read).collect()
+    }),
 ];
+
+/// What the page is told of an unfinished act; each is silent where there is none.
+const OF_A_STOP: [&str; 3] = ["git_stopped", "git_conflict_lines", "git_conflict_image"];
 
 /// Registered `git::` commands with no line above: they write, or send names, times,
 /// subjects and states and no text of a file.
-const NOT_READ_HERE: [&str; 38] = [
+const NOT_READ_HERE: [&str; 42] = [
+    "git_conflict_settle",
+    "git_merge_abort",
+    "git_merge_abort_ask",
+    "git_merge_finish",
     "git_discard",
     "git_held_texts",
     "git_put_back",
@@ -407,7 +442,7 @@ fn an_ordinary_documents_text_is_found_by_the_sweep() {
         "git_changed_file_count",
         "git_discard_ask",
     ];
-    sent.retain(|name| !without_text.contains(name));
+    sent.retain(|name| !without_text.contains(name) && !OF_A_STOP.contains(name));
     // Its folder cannot be planted elsewhere, see `bound_vault`.
     #[cfg(not(unix))]
     sent.retain(|name| *name != "git_change_briefing_patch");
@@ -697,6 +732,52 @@ fn a_merge_stopped_on_another_file() {
         (names(&open), names(&done)),
         (json!([".env", "settings.md"]), names(&open))
     );
+}
+
+/// The file in conflict came from a secret one on their side alone, which only that change says.
+#[test]
+fn a_conflict_in_a_file_that_a_secret_was_renamed_to() {
+    for act in ["merge", "cherry-pick", "am"] {
+        let scratch = stopped_beside_a_renamed_secret(act, "Their key.\n");
+        let stopped = answered(git_stopped(scratch.vault()));
+        assert!(stopped.contains("settings.png"), "{stopped}");
+        nothing_leaves(&scratch, &["settings.png", ".env", "a.md"], &[]);
+        if act == "am" {
+            // Of a mailed patch nobody can say which file holds the secret text, so none is shown.
+            continue;
+        }
+        // The sweep finds what an ordinary file beside it says.
+        let scratch = stopped_beside_a_renamed_secret(act, "The key is hunter2.\n");
+        let found = leaking(&asked(&scratch, &["a.md"], &[]));
+        assert!(found.contains(&"git_conflict_lines"), "{act}: {found:?}");
+    }
+}
+
+fn stopped_beside_a_renamed_secret(act: &str, theirs: &str) -> Scratch {
+    let scratch = Scratch::new("sweep-stop");
+    write(&scratch, ".env", DOTENV);
+    write(&scratch, "a.md", "The key.\n");
+    commit_all(&scratch, "base");
+    scratch.git(&["switch", "-q", "-c", "side"]);
+    scratch.git(&["mv", ".env", "settings.png"]);
+    write(&scratch, "a.md", theirs);
+    commit_all(&scratch, "renamed");
+    scratch.git(&["switch", "-q", "main"]);
+    write(&scratch, ".env", &DOTENV.replace("PORT=1", "PORT=2"));
+    write(&scratch, "settings.png", "\0another picture\n");
+    write(&scratch, "a.md", "Our key.\n");
+    commit_all(&scratch, "edited");
+    let mut stop = Command::new("git");
+    if act == "am" {
+        let mail = scratch.git(&["format-patch", "-1", "--stdout", "side"]);
+        fs::write(scratch.work.join(".git/one.mbox"), mail + "\n").unwrap();
+        stop.args(["am", "-q", "--3way", ".git/one.mbox"]);
+    } else {
+        stop.args([act, "side"]);
+    }
+    let ended = stop.current_dir(&scratch.work).output();
+    assert!(!ended.unwrap().status.success(), "{act} stops");
+    scratch
 }
 
 /// A clone made without contents cannot compare the file with the text that went.

@@ -12,9 +12,11 @@ use std::path::{Path, PathBuf};
 use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
+use super::discard::take_up_unfinished;
 use super::held_files::readable;
 use super::held_text::one_at_a_time;
 use super::repo::{find_repo_root, require_repo_root};
+use super::repository_commit::GitCommitAnswer;
 use super::repository_files::printed;
 use super::runner::{git_command, validate_vault_dir};
 use crate::coded_error::coded;
@@ -22,6 +24,7 @@ use crate::coded_error::coded;
 mod abort;
 mod conflicts;
 mod entries;
+mod finish;
 mod lines;
 mod marks;
 mod other_side;
@@ -211,6 +214,8 @@ pub enum GitSettleAnswer {
     Changed,
     /// The edit it would replace cannot be held; only `replace` goes on.
     Asks,
+    /// Another Git is writing here, and nothing was done. The file is its lock, in full.
+    Locked { file: String },
 }
 
 /// Settles one file of a merge and stages that. `None` outside a repository.
@@ -226,9 +231,12 @@ pub fn git_conflict_settle(
         let Some(repo_root) = repository_of(&vault_path)? else {
             return Ok(None);
         };
-        let _one = one_at_a_time();
+        let only_act = one_at_a_time();
+        take_up_unfinished(&repo_root, &only_act);
         let may_replace = replace.unwrap_or(false);
-        settle::settle(&repo_root, &path, &stamp, choice, may_replace).map(Some)
+        let answer = settle::settle(&repo_root, &path, &stamp, choice, may_replace);
+        let locked = |file| GitSettleAnswer::Locked { file };
+        or_locked(&repo_root, answer, locked).map(Some)
     })
 }
 
@@ -261,8 +269,11 @@ pub enum GitAbortQuestion {
 #[tauri::command(async)]
 pub fn git_merge_abort_ask(vault_path: String) -> Result<Option<GitAbortQuestion>, String> {
     crate::blocking::in_place(|| {
-        let root = repository_of(&vault_path)?;
-        root.map(|root| ask(&root)).transpose()
+        let Some(repo_root) = repository_of(&vault_path)? else {
+            return Ok(None);
+        };
+        take_up_unfinished(&repo_root, &one_at_a_time());
+        ask(&repo_root).map(Some)
     })
 }
 
@@ -308,6 +319,9 @@ pub enum GitAbortAnswer {
     Changed,
     /// Git did not, for this reason of its own, and everything is as before the press.
     Refused { reason: String },
+    /// Another Git is writing here, and everything is as before the press. The file is its lock, in
+    /// full.
+    Locked { file: String },
 }
 
 /// Aborts the merge as `question` said. `None` outside a repository.
@@ -320,8 +334,14 @@ pub fn git_merge_abort(
         let Some(repo_root) = repository_of(&vault_path)? else {
             return Ok(None);
         };
-        let _one = one_at_a_time();
-        press_abort(&repo_root, &question).map(Some)
+        let only_act = one_at_a_time();
+        take_up_unfinished(&repo_root, &only_act);
+        let answer = match press_abort(&repo_root, &question) {
+            Ok(GitAbortAnswer::Refused { reason }) if is_about_a_lock(&reason) => Err(reason),
+            answer => answer,
+        };
+        let locked = |file| GitAbortAnswer::Locked { file };
+        or_locked(&repo_root, answer, locked).map(Some)
     })
 }
 
@@ -343,6 +363,65 @@ fn press_abort(repo_root: &Path, question: &str) -> Result<GitAbortAnswer, Strin
         },
         Aborted::Changed => GitAbortAnswer::Changed,
         Aborted::Refused(reason) => GitAbortAnswer::Refused { reason },
+    })
+}
+
+/// `answer`, or the lock of the index that kept Git from it. It is never deleted.
+fn or_locked<T>(
+    repo_root: &Path,
+    answer: Result<T, String>,
+    locked: impl FnOnce(String) -> T,
+) -> Result<T, String> {
+    match answer {
+        Err(error) if is_about_a_lock(&error) => {
+            let git_dir = printed(repo_root, &["rev-parse", "--absolute-git-dir"], b"")?;
+            let git_dir = readable(&git_dir);
+            let lock = Path::new(git_dir.trim_end_matches(['\r', '\n'])).join("index.lock");
+            Ok(locked(lock.to_string_lossy().into_owned()))
+        }
+        answer => answer,
+    }
+}
+
+fn is_about_a_lock(said: &str) -> bool {
+    said.contains("index.lock")
+}
+
+/// A file as the page showed it.
+#[derive(Debug, Clone, Deserialize)]
+pub struct FileShown {
+    path: String,
+    stamp: String,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum GitFinishAnswer {
+    NotReady(NotReady),
+    Commit(GitCommitAnswer),
+}
+
+/// These conflicts are open, and nothing was committed.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename = "notReady")]
+pub struct NotReady {
+    paths: Vec<String>,
+}
+
+/// Commits the merge with the message Git prepared, once each conflict was settled as `files` shows
+/// it. Everything that is staged goes in, as Git has it with a merge. `None` outside a repository.
+/// `git_commit_stop` ends it.
+#[tauri::command(async)]
+pub fn git_merge_finish(
+    vault_path: String,
+    files: Vec<FileShown>,
+) -> Result<Option<GitFinishAnswer>, String> {
+    crate::blocking::in_place(|| {
+        let Some(repo_root) = repository_of(&vault_path)? else {
+            return Ok(None);
+        };
+        let _only_act = one_at_a_time();
+        finish::finish(&repo_root, &files).map(Some)
     })
 }
 

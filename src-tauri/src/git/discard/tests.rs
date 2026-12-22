@@ -79,7 +79,7 @@ impl Planted {
     }
 
     /// Without the first space, which `git` here cuts off.
-    fn status(&self) -> String {
+    fn git_status(&self) -> String {
         self.git(&["status", "--porcelain"])
     }
 
@@ -114,7 +114,7 @@ impl Planted {
     }
 
     /// The press after the question, as the page sends it.
-    fn press(&self, path: &str) -> Result<GitDiscardAnswer, String> {
+    fn press_discard(&self, path: &str) -> Result<GitDiscardAnswer, String> {
         let GitDiscardQuestion::Asks { held, instead, .. } = self.question(path) else {
             panic!("{path} is not asked about: {:?}", self.question(path));
         };
@@ -132,7 +132,7 @@ impl Planted {
 
     /// The press that is only held; answers the number for Put back.
     fn discarded(&self, path: &str) -> u32 {
-        match self.press(path).unwrap() {
+        match self.press_discard(path).unwrap() {
             GitDiscardAnswer::Done {
                 put_back: Some(number),
                 trashed: None,
@@ -177,10 +177,10 @@ fn a_changed_file_goes_back_to_the_last_commit_and_its_text_can_be_put_back() {
     assert_eq!(question, asks(Goes::LastCommit, Some(2), true));
     let number = planted.discarded("src/a.txt");
     assert_eq!(planted.text("src/a.txt"), committed);
-    assert_eq!(planted.status(), "M b.txt");
+    assert_eq!(planted.git_status(), "M b.txt");
     assert_eq!(planted.put_back(number)["state"], "back");
     assert_eq!(planted.text("src/a.txt"), mine);
-    assert_eq!(planted.status(), "M b.txt\n M src/a.txt");
+    assert_eq!(planted.git_status(), "M b.txt\n M src/a.txt");
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn a_file_staged_whole_leaves_the_index_with_the_last_commit() {
     planted.git(&["add", "a.txt"]);
     let number = planted.discarded("a.txt");
     assert_eq!(planted.text("a.txt"), "one\n");
-    assert_eq!(planted.status(), "");
+    assert_eq!(planted.git_status(), "");
     assert_eq!(planted.put_back(number)["state"], "back");
     assert_eq!(planted.text("a.txt"), "two\n");
 }
@@ -224,7 +224,7 @@ fn a_deleted_file_comes_back_and_put_back_deletes_it_again() {
     let (unstaged, staged) = (planted.discarded("a.txt"), planted.discarded("b/c.txt"));
     assert_eq!(planted.text("a.txt"), "one\n");
     assert_eq!(planted.text("b/c.txt"), "two\n");
-    assert_eq!(planted.status(), "");
+    assert_eq!(planted.git_status(), "");
     assert_eq!(planted.put_back(unstaged)["state"], "back");
     assert!(!planted.exists("a.txt"));
     planted.write("b/c.txt", "newer\n");
@@ -241,7 +241,7 @@ fn a_new_file_goes_to_the_trash_and_leaves_the_index() {
             planted.git(&[act, path]);
         }
         assert_eq!(planted.question(path), asks(Goes::Trash, None, false));
-        let answer = planted.press(path).unwrap();
+        let answer = planted.press_discard(path).unwrap();
         let GitDiscardAnswer::Done {
             put_back: None,
             trashed: Some(number),
@@ -257,7 +257,7 @@ fn a_new_file_goes_to_the_trash_and_leaves_the_index() {
         );
         assert_eq!(planted.trashed(path), "mine\n");
         assert!(!planted.exists(path));
-        assert_eq!(planted.status(), "");
+        assert_eq!(planted.git_status(), "");
     }
 }
 
@@ -267,7 +267,7 @@ fn a_new_secret_file_goes_to_the_trash_and_the_question_tells_nothing_of_it() {
     let planted = repository(&[("a.txt", "one\n")]);
     planted.write(".env", "TOKEN=hunter2\n");
     assert_eq!(planted.question(".env"), asks(Goes::Trash, None, false));
-    planted.press(".env").unwrap();
+    planted.press_discard(".env").unwrap();
     assert_eq!(planted.trashed(".env"), "TOKEN=hunter2\n");
 }
 
@@ -277,9 +277,9 @@ fn a_new_file_before_the_first_commit_goes_to_the_trash() {
     install(StandIn::Folder(planted.beside("trash")));
     planted.write("a.txt", "mine\n");
     planted.git(&["add", "a.txt"]);
-    planted.press("a.txt").unwrap();
+    planted.press_discard("a.txt").unwrap();
     assert_eq!(planted.trashed("a.txt"), "mine\n");
-    assert_eq!(planted.status(), "");
+    assert_eq!(planted.git_status(), "");
 }
 
 #[test]
@@ -298,13 +298,13 @@ fn a_renamed_file_goes_to_the_trash_and_its_old_name_comes_back() {
             planted.question("new.txt"),
             asks(Goes::Both, changes, false)
         );
-        let answer = planted.press("new.txt").unwrap();
+        let answer = planted.press_discard("new.txt").unwrap();
         assert!(
             matches!(answer, GitDiscardAnswer::Done { put_back: None, trashed: Some(_), ref still_staged } if still_staged.is_empty())
         );
         assert_eq!(planted.text("old.txt"), committed);
         assert_eq!(planted.trashed("new.txt"), mine);
-        assert_eq!(planted.status(), "");
+        assert_eq!(planted.git_status(), "");
     }
 }
 
@@ -328,7 +328,7 @@ fn a_link_and_a_mode_go_back_and_come_back() {
     assert!(!runs(&script));
     let end = || fs::read_link(planted.work.join("link")).unwrap();
     assert_eq!(end(), Path::new("real.txt"));
-    assert_eq!(planted.status(), "");
+    assert_eq!(planted.git_status(), "");
     assert_eq!(planted.put_back(mode)["state"], "back");
     assert_eq!(planted.put_back(link)["state"], "back");
     assert!(runs(&script));
@@ -416,7 +416,7 @@ fn a_text_there_is_no_room_for_goes_to_the_trash_first() {
         panic!("it is asked");
     };
     assert_eq!((held, instead), (false, Some(Instead::Trash)));
-    let answer = planted.press("a.txt").unwrap();
+    let answer = planted.press_discard("a.txt").unwrap();
     assert!(matches!(
         answer,
         GitDiscardAnswer::Done {
@@ -427,7 +427,7 @@ fn a_text_there_is_no_room_for_goes_to_the_trash_first() {
     ));
     assert_eq!(planted.trashed("a.txt"), mine);
     assert_eq!(planted.text("a.txt"), "one\n");
-    assert_eq!(planted.status(), "");
+    assert_eq!(planted.git_status(), "");
 }
 
 #[test]
@@ -461,7 +461,7 @@ fn a_secret_file_there_is_no_room_for_is_never_copied_to_the_trash() {
         trashed: None,
         still_staged: Vec::new(),
     };
-    assert_eq!(planted.press(".env"), Ok(done));
+    assert_eq!(planted.press_discard(".env"), Ok(done));
     assert_eq!(planted.text(".env"), "TOKEN=\n");
     assert!(!planted.beside("trash").exists());
 }
@@ -480,7 +480,7 @@ fn a_trash_that_refuses_changes_nothing() {
         let refused = GitDiscardAnswer::TrashFailed {
             reason: "the Trash refuses".into(),
         };
-        assert_eq!(planted.press(path), Ok(refused), "{path}");
+        assert_eq!(planted.press_discard(path), Ok(refused), "{path}");
         assert_eq!(planted.world(), before, "{path}");
     }
 }
@@ -494,7 +494,10 @@ fn a_system_without_a_trash_keeps_new_files_and_says_what_cannot_be_recovered() 
     install(StandIn::Missing);
     let before = planted.world();
     for path in ["new.txt", "moved.txt"] {
-        assert_eq!(planted.press(path), Ok(GitDiscardAnswer::Unsupported));
+        assert_eq!(
+            planted.press_discard(path),
+            Ok(GitDiscardAnswer::Unsupported)
+        );
         assert_eq!(planted.world(), before, "{path}");
     }
     let GitDiscardQuestion::Asks { held, instead, .. } = planted.question("large.txt") else {
@@ -599,7 +602,7 @@ fn a_lock_that_stands_is_named_and_left_and_nothing_changes() {
     planted.write(".git/index.lock", "");
     let before = planted.world();
     for path in ["a.txt", "new.txt"] {
-        let answer = planted.press(path).unwrap();
+        let answer = planted.press_discard(path).unwrap();
         let GitDiscardAnswer::Locked { file } = answer else {
             panic!("{answer:?}");
         };
