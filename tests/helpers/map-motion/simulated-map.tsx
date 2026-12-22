@@ -8,6 +8,7 @@ import chromeRecord from "../../fixtures/map-vault/flat-map-chrome.json";
 import type { AtlasMapProbe, NeuralGrip } from "../../e2e/atlas-map-probe";
 import { readAtlasMapPose } from "../../e2e/gesture-kit/map-pose";
 import type { DialProbe } from "../../../src/widgets/ontology-map/dial/dial-shapes";
+import type { HeldMapCamera } from "../../../src/widgets/ontology-map/ui/camera/held-camera";
 import type { CameraSample } from "./camera-motion-judge";
 import { FROZEN_GRAPH } from "./frozen-graph";
 import { countingContext } from "./silent-canvas";
@@ -77,14 +78,14 @@ type HostState = { selected: string | null; panel: boolean; dock: boolean; fits:
 const kindOf = (id: string | null) => (id === null ? "rest" : id.startsWith("domain:") ? "domain" : "capability");
 
 /** The map as `HomePage` mounts it on Flat, beside the chrome of the state it is in. */
-function Host({ graph, neural, state, folder, around, onSelect, onReplaying }: { graph: typeof FROZEN_GRAPH; neural: boolean; state: HostState; folder: string; around: ChromeState; onSelect: (id: string | null) => void; onReplaying: (running: boolean) => void }) {
+function Host({ graph, neural, stored, state, folder, around, onSelect, onReplaying }: { graph: typeof FROZEN_GRAPH; neural: boolean; stored: HeldMapCamera | null; state: HostState; folder: string; around: ChromeState; onSelect: (id: string | null) => void; onReplaying: (running: boolean) => void }) {
   return (
     <>
       <div data-map-box=""><OntologyMap
         nodes={graph.nodes} edges={graph.edges} dialLabels={DIAL_LABELS} view3d={neural} neuralLabels={NEURAL_LABELS} domeEvidence={NO_EVIDENCE} focus={{ selectedSlug: state.selected }}
         dataSourceKey={folder} assembleOnOpen={false} fitViewToken={state.fits} relayoutToken={0} canvasLabel="Map"
         growthReplayToken={state.replays} onGrowthReplayingChange={onReplaying}
-        onSelect={onSelect} onPaneClick={() => onSelect(null)} detailPanelVisible={state.panel}
+        onSelect={onSelect} onPaneClick={() => onSelect(null)} detailPanelVisible={state.panel} heldCamera={stored}
       /></div>
       <Chrome boxes={around.boxes} />
     </>
@@ -93,8 +94,8 @@ function Host({ graph, neural, state, folder, around, onSelect, onReplaying }: {
 
 export type SimulatedMap = Awaited<ReturnType<typeof openSimulatedMap>>;
 
-/** Opens `graph`, the frozen vault unless given, on Flat, or on Neural when `neural`, in a window of `room`, settled, as a returning person finds it. */
-export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = false, dock = false, reducedMotion = false }: { room: Room; graph?: typeof FROZEN_GRAPH; neural?: boolean; dock?: boolean; reducedMotion?: boolean }) {
+/** Opens `graph`, the frozen vault unless given, on Flat, or on Neural when `neural`, in a window of `room`, settled, as a returning person finds it; `stored` is the camera the last run left. */
+export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = false, stored = null, dock = false, reducedMotion = false }: { room: Room; graph?: typeof FROZEN_GRAPH; neural?: boolean; stored?: HeldMapCamera | null; dock?: boolean; reducedMotion?: boolean }) {
   /** How much wider and taller the window is than the recorded one. */
   let grown = { x: 0, y: 0 };
   let indexFolded = false;
@@ -128,7 +129,7 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
 
   const folder = `folder-${(opened += 1)}`;
   let away = false;
-  const host = () => away ? <></> : <Host graph={graph} neural={neural} state={state} folder={folder} around={around(state)} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; }} />;
+  const host = () => away ? <></> : <Host graph={graph} neural={neural} stored={stored} state={state} folder={folder} around={around(state)} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; }} />;
   const view = render(host());
   function show(next: Partial<HostState>): void {
     const { left } = around(state).lanes;

@@ -51,7 +51,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   screen is measured with its panels while the shell still prepares it out of sight. Neural also keeps its
   cloud (`model/dome-view/left-dome.ts`): its place, size, turn and fit, and a flight Escape flies back from.
   It comes back assembled, over bare ground until Rust answers rather than over the flat map, and the camera
-  is not leashed to the chosen concept again. Switching to another view or
+  is not leashed to the chosen concept again. The view left in this run comes before the camera the last run
+  stored; letting go of the concept still returns to that camera. Switching to another view or
   leaving from inside an opened area forgets it. The Flat picture is laid out for the map without a
   concept's panel, so building it beside an open one places it the same.
 

@@ -37,7 +37,7 @@ export interface HeldCameraSeam {
   neural(): NeuralCamera | null;
   /** Lets the view drawn go: the person moved it, or it showed nothing. */
   letGo(): void;
-  /** How the person left this map for another screen, until they move it or select anew; null while a held camera stands. */
+  /** How the person left this map for another screen, until they move it or select anew: newer than a held camera, so it comes first. */
   left(): LeftCanvasView | null;
   forgetLeft(): void;
 }
@@ -65,7 +65,7 @@ export function useHeldCamera(held: HeldMapCamera | null, view3dRef: RefObject<b
       heldRef.current = withoutHeldView(heldRef.current, view3dRef.current);
       leftRef.current = null;
     },
-    left: () => (heldTargetOf(heldRef.current, view3dRef.current) === null ? leftRef.current ?? null : null),
+    left: () => leftRef.current ?? null,
     forgetLeft: () => {
       leftRef.current = null;
     },

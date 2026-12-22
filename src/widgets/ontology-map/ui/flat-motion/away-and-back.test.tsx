@@ -22,6 +22,48 @@ const stand = () => {
 const strayed = (frames: readonly CameraSample[], at: { x: number; y: number; zoom: number }) =>
   frames.filter((f) => Math.hypot(f.x - at.x, f.y - at.y) * at.zoom > 0.5 || Math.abs(f.zoom / at.zoom - 1) > 1e-3);
 
+describe.each([["Flat", false], ["Neural", true]] as const)("leaving %s for another screen and coming back", (_, neural) => {
+  it("draws the camera the person left from the first frame", async () => {
+    map = await openSimulatedMap({ room: ROOM, neural });
+    map.key("+");
+    map.key("+");
+    map.settle();
+    const left = stand();
+    expect(strayed(await map.awayAndBack(), left)).toEqual([]);
+  });
+
+  it("draws the selection where it stood from the first frame, and letting go of it still returns the view before it", async () => {
+    map = await openSimulatedMap({ room: ROOM, neural });
+    const before = stand();
+    map.press(neural ? map.probe().nodes().find((n) => !n.hidden && n.x > map.canvasWidth() * 0.6)!.id : DOMAIN);
+    map.settle();
+    const left = stand();
+    expect(left).not.toEqual(before);
+    expect(strayed(await map.awayAndBack(), left)).toEqual([]);
+    map.deselect();
+    map.settle();
+    expect(strayed([{ t: 0, ...stand() }], before)).toEqual([]);
+  });
+});
+
+describe.each([["Flat", false], ["Neural", true]] as const)("coming back to %s in a run that reopened it on a stored camera", (_, neural) => {
+  it("draws the selection where it stood from the first frame, and letting go of it returns to the stored camera", async () => {
+    const at = { x: -300, y: -60, scale: 0.6 };
+    map = await openSimulatedMap({ room: ROOM, neural, stored: { flat: at, neural: { ...at, yaw: 1.2, pitch: 0.7 } } });
+    const reopened = stand();
+    expect(reopened).toEqual({ x: at.x, y: at.y, zoom: at.scale });
+    // In Neural a concept the panel will cover, so choosing it moves the map.
+    map.press(neural ? map.probe().nodes().find((n) => n.x > map.canvasWidth() * 0.8 && n.x < map.canvasWidth() - 40 && n.y > 80 && n.y < 700)!.id : DOMAIN);
+    map.settle();
+    const left = stand();
+    expect(left).not.toEqual(reopened);
+    expect(strayed(await map.awayAndBack(), left)).toEqual([]);
+    map.deselect();
+    map.settle();
+    expect(strayed([{ t: 0, ...stand() }], reopened)).toEqual([]);
+  });
+});
+
 describe("coming back to Flat", () => {
   it("fits the overview again when the person left it at rest and the window has grown since", async () => {
     map = await openSimulatedMap({ room: ROOM });

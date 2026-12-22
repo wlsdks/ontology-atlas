@@ -331,7 +331,7 @@ export function useTopologyWorldLifecycle({
       hasInitializedRef.current = true;
       return;
     }
-    // A reopened map opens on the camera the person left, and so does one they come back to.
+    // A map the person comes back to opens on the camera they left, and one reopened on its stored camera.
     const left = heldCamera.left();
     const back = left !== null && leftViewStands(left, { width, height, concepts: world.nodes.length }) ? left : null;
     if (back === null) heldCamera.forgetLeft();
@@ -347,7 +347,7 @@ export function useTopologyWorldLifecycle({
       measuredTokens,
       world.nodes.length,
       dialFit);
-    const target = heldThatShows(world, width, height) ?? back?.camera ?? overview;
+    const target = back?.camera ?? heldThatShows(world, width, height) ?? overview;
     cameraRef.current = axesAt(target);
     cameraTargetRef.current = target;
     userDrivenCameraRef.current = back?.userDriven ?? false;
