@@ -24,7 +24,7 @@ only the content-designer.
 The base persona is every developer. A screen spends one hero, draws a
 quantity, comparison or time as a small figure rather than a sentence when
 that is faster to read, and carries no more than its first five seconds need
-(`.claude/agents/product-designer.md` › The person and the bar).
+(`.claude/agents/product-designer.md` › Before you draw).
 Every draft and build answers `docs/design/screen-judgement.md` first.
 
 1. **Capture today with real data.** Give the trio the owner's words, a
@@ -40,17 +40,22 @@ Every draft and build answers `docs/design/screen-judgement.md` first.
    runs `pnpm persona:ask` on its draft (`docs/design/persona-panel.md`) and
    redraws before anyone critiques a draft the panel misread. Then the
    planner and the content-designer each write a critique before reading the
-   other's, each point naming the goal it serves. The designer merges, and the loop runs again while a critique still
-   names a goal the picture misses; the round cap in
+   other's, each point naming the goal it serves. Each
+   question has one owner who decides it (the planner what is true and needed,
+   the content-designer the words, the designer the picture); nobody averages.
+   The loop runs again while a critique still names a goal the picture misses; the round cap in
    `docs/engineering/agent-team.md` › Messages holds, and the owner's words
    decide what the trio cannot settle.
-4. **Hand off the build sheet.** The merged mockups for every touched state
-   at 1440 and 2400, the scale sheet, the motion per state, the copy table,
+4. **Hand off the build sheet.** The chosen mockups for every touched state
+   at 1512, 1728 and 2400, the scale sheet, the motion per state, the copy table,
    and which parts are buildable now. The implementer builds from it without
    choosing a value.
 5. **After building**, the designer compares the captures with its mockups
-   at the same widths, runs the persona panel on them and walks the screen end
-   to end; the planner judges it as the person would. Fix what they find before the owner looks.
+   at the same widths, runs the persona panel on them and walks the screen in the
+   app with real data at the person's window size; the planner judges it as the
+   person would. Then a fresh `product-designer` that did not draw it, given only
+   the running screen, `docs/design/screen-judgement.md` and the owner's earlier
+   words about this screen, tries to refuse it. Fix what they find before the owner looks.
 6. Put the agreed intent, the mockup paths (attached, never committed), what
    each agent changed and any open disagreement in the pull request.
 
