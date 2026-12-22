@@ -39,10 +39,11 @@ The design and its evidence: [the one-team spec](../specs/2026-12-19-agent-one-t
    fresh context gets only the plan and says what it silently takes to be true
    and which of that, if false, makes the result mean something else: at most
    three, each with the cheapest change that removes it. The plan's writer
-   answers each in one line. It asked the question that voided five plans of
-   2026-12-22 in 15 of 15 readings, for a few cents each; whoever wrote them had
-   not seen it. It also found something in both sound plans, so it asks and does
-   not veto.
+   answers each in one line. It named the wrong premise of five plans of
+   2026-12-22 in 15 of 15 readings, for a few cents each; their writer had not
+   seen it. It also objected to both sound plans every time, which failed the rule
+   we had set for it, so it asks and never vetoes
+   ([post](../experiments/2026-12-22-asking-what-a-plan-takes-for-granted.md)).
 8. **A judge is tested before it judges.** It must refuse a hollow copy that
    keeps the form, call the same thing in another shape equal, and be asked what
    people would choose, not what it likes: on 120 public headline tests that

@@ -153,3 +153,5 @@ count.
 Written with AI agents; edited by the maintainer.
 
 Text CC BY 4.0; code MIT.
+
+Follow-up (2026-12-22): the planner's and the repo-inspector's scores above are withdrawn: the answer keys paid the rewritten brief's own rules and took past deletions for the truth. On a judge that passed a test of its own, the old planner brief was chosen 8 times and the new one 6 [newer post](2026-12-22-a-ruler-that-paid-obedience.md).
