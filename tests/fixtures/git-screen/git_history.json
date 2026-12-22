@@ -1,0 +1,597 @@
+[
+  {
+    "answer": [
+      {
+        "author": "Mina",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": null,
+            "path": "map/credentials/keys.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "credentials/keys",
+            "status": "added"
+          },
+          {
+            "kind": null,
+            "path": "map/notes/old-plan.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "notes/old-plan",
+            "status": "deleted"
+          }
+        ],
+        "firstParent": "ff737f984eb91f6c1e1de3d859202c09d6ec62d9",
+        "hash": "2b82a16cbe6ea2d09f4d50a8c12a837ab6ff605b",
+        "isMerge": false,
+        "isoTime": "2026-12-22T11:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "2b82a16",
+        "subject": "Drop the old plan and note where the keys are",
+        "words": null
+      },
+      {
+        "author": "Mina",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": null,
+            "path": "map/domains/orders.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "domains/orders",
+            "status": "deleted"
+          },
+          {
+            "kind": "domain",
+            "path": "map/domains/sales.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "domains/sales",
+            "status": "added"
+          }
+        ],
+        "firstParent": "3afdc9134fdfcae0a5b0f9dafdc6804be4def0b2",
+        "hash": "ff737f984eb91f6c1e1de3d859202c09d6ec62d9",
+        "isMerge": false,
+        "isoTime": "2026-12-22T06:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "ff737f9",
+        "subject": "Call the area Sales",
+        "words": {
+          "added": 3,
+          "removed": 3
+        }
+      },
+      {
+        "author": "Jun",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": "capability",
+            "path": "map/capabilities/cancel-an-order.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "capabilities/cancel-an-order",
+            "status": "added"
+          }
+        ],
+        "firstParent": "35aee887b1f54402a0f107b03d4acf92a084af3e",
+        "hash": "3afdc9134fdfcae0a5b0f9dafdc6804be4def0b2",
+        "isMerge": false,
+        "isoTime": "2026-12-21T10:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "3afdc91",
+        "subject": "주문 취소 문서를 더한다",
+        "words": {
+          "added": 24,
+          "removed": 0
+        }
+      },
+      {
+        "author": "Mina",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": "capability",
+            "path": "map/capabilities/refund-an-order.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "capabilities/refund-an-order",
+            "status": "modified"
+          }
+        ],
+        "firstParent": "510f0c42e3f22cc39690584eb9984ab9c1115556",
+        "hash": "35aee887b1f54402a0f107b03d4acf92a084af3e",
+        "isMerge": true,
+        "isoTime": "2026-12-21T05:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "35aee88",
+        "subject": "Merge branch 'refund-rules'",
+        "words": {
+          "added": 7,
+          "removed": 0
+        }
+      },
+      {
+        "author": "Mina",
+        "body": "Two customers bought the last item in one minute. The number now\ncomes after the stock is held, so the second one is told.",
+        "bodyCut": false,
+        "coAuthors": [
+          "Claude"
+        ],
+        "files": [
+          {
+            "kind": "capability",
+            "path": "map/capabilities/place-an-order.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "capabilities/place-an-order",
+            "status": "modified"
+          }
+        ],
+        "firstParent": "ea090509a9662cfdd769a21748622637c2609c8b",
+        "hash": "510f0c42e3f22cc39690584eb9984ab9c1115556",
+        "isMerge": false,
+        "isoTime": "2026-12-21T00:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "510f0c4",
+        "subject": "Hold the stock before the order number",
+        "words": {
+          "added": 12,
+          "removed": 2
+        }
+      },
+      {
+        "author": "Jun",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": "capability",
+            "path": "map/capabilities/refund-an-order.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "capabilities/refund-an-order",
+            "status": "modified"
+          }
+        ],
+        "firstParent": "ea090509a9662cfdd769a21748622637c2609c8b",
+        "hash": "42d2e3cbad35725ad3fd2884c94cbb254017c2b0",
+        "isMerge": false,
+        "isoTime": "2026-12-20T19:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "42d2e3c",
+        "subject": "Say who may refund an order",
+        "words": {
+          "added": 7,
+          "removed": 0
+        }
+      },
+      {
+        "author": "Mina",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": "capability",
+            "path": "map/capabilities/place-an-order.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "capabilities/place-an-order",
+            "status": "added"
+          },
+          {
+            "kind": "capability",
+            "path": "map/capabilities/refund-an-order.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "capabilities/refund-an-order",
+            "status": "added"
+          },
+          {
+            "kind": null,
+            "path": "map/domains/orders.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "domains/orders",
+            "status": "added"
+          },
+          {
+            "kind": null,
+            "path": "map/notes/old-plan.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "notes/old-plan",
+            "status": "added"
+          }
+        ],
+        "firstParent": null,
+        "hash": "ea090509a9662cfdd769a21748622637c2609c8b",
+        "isMerge": false,
+        "isoTime": "2026-12-20T14:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "ea09050",
+        "subject": "Start the map",
+        "words": {
+          "added": 100,
+          "removed": 0
+        }
+      }
+    ],
+    "args": {
+      "limit": 60,
+      "path": null
+    }
+  },
+  {
+    "answer": [
+      {
+        "author": "Jun",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": "capability",
+            "path": "map/capabilities/cancel-an-order.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "capabilities/cancel-an-order",
+            "status": "added"
+          }
+        ],
+        "firstParent": "35aee887b1f54402a0f107b03d4acf92a084af3e",
+        "hash": "3afdc9134fdfcae0a5b0f9dafdc6804be4def0b2",
+        "isMerge": false,
+        "isoTime": "2026-12-21T10:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "3afdc91",
+        "subject": "주문 취소 문서를 더한다",
+        "words": {
+          "added": 24,
+          "removed": 0
+        }
+      }
+    ],
+    "args": {
+      "limit": 60,
+      "path": "map/capabilities/cancel-an-order.md"
+    }
+  },
+  {
+    "answer": [
+      {
+        "author": "Mina",
+        "body": "Two customers bought the last item in one minute. The number now\ncomes after the stock is held, so the second one is told.",
+        "bodyCut": false,
+        "coAuthors": [
+          "Claude"
+        ],
+        "files": [
+          {
+            "kind": "capability",
+            "path": "map/capabilities/place-an-order.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "capabilities/place-an-order",
+            "status": "modified"
+          }
+        ],
+        "firstParent": "ea090509a9662cfdd769a21748622637c2609c8b",
+        "hash": "510f0c42e3f22cc39690584eb9984ab9c1115556",
+        "isMerge": false,
+        "isoTime": "2026-12-21T00:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "510f0c4",
+        "subject": "Hold the stock before the order number",
+        "words": {
+          "added": 12,
+          "removed": 2
+        }
+      },
+      {
+        "author": "Mina",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": "capability",
+            "path": "map/capabilities/place-an-order.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "capabilities/place-an-order",
+            "status": "added"
+          }
+        ],
+        "firstParent": null,
+        "hash": "ea090509a9662cfdd769a21748622637c2609c8b",
+        "isMerge": false,
+        "isoTime": "2026-12-20T14:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "ea09050",
+        "subject": "Start the map",
+        "words": {
+          "added": 29,
+          "removed": 0
+        }
+      }
+    ],
+    "args": {
+      "limit": 60,
+      "path": "map/capabilities/place-an-order.md"
+    }
+  },
+  {
+    "answer": [
+      {
+        "author": "Jun",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": "capability",
+            "path": "map/capabilities/refund-an-order.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "capabilities/refund-an-order",
+            "status": "modified"
+          }
+        ],
+        "firstParent": "ea090509a9662cfdd769a21748622637c2609c8b",
+        "hash": "42d2e3cbad35725ad3fd2884c94cbb254017c2b0",
+        "isMerge": false,
+        "isoTime": "2026-12-20T19:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "42d2e3c",
+        "subject": "Say who may refund an order",
+        "words": {
+          "added": 7,
+          "removed": 0
+        }
+      },
+      {
+        "author": "Mina",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": "capability",
+            "path": "map/capabilities/refund-an-order.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "capabilities/refund-an-order",
+            "status": "added"
+          }
+        ],
+        "firstParent": null,
+        "hash": "ea090509a9662cfdd769a21748622637c2609c8b",
+        "isMerge": false,
+        "isoTime": "2026-12-20T14:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "ea09050",
+        "subject": "Start the map",
+        "words": {
+          "added": 34,
+          "removed": 0
+        }
+      }
+    ],
+    "args": {
+      "limit": 60,
+      "path": "map/capabilities/refund-an-order.md"
+    }
+  },
+  {
+    "answer": [],
+    "args": {
+      "limit": 60,
+      "path": "map/capabilities/track-an-order.md"
+    }
+  },
+  {
+    "answer": [
+      {
+        "author": "Mina",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": null,
+            "path": "map/credentials/keys.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "credentials/keys",
+            "status": "added"
+          }
+        ],
+        "firstParent": "ff737f984eb91f6c1e1de3d859202c09d6ec62d9",
+        "hash": "2b82a16cbe6ea2d09f4d50a8c12a837ab6ff605b",
+        "isMerge": false,
+        "isoTime": "2026-12-22T11:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "2b82a16",
+        "subject": "Drop the old plan and note where the keys are",
+        "words": null
+      }
+    ],
+    "args": {
+      "limit": 60,
+      "path": "map/credentials/keys.md"
+    }
+  },
+  {
+    "answer": [
+      {
+        "author": "Mina",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": null,
+            "path": "map/domains/orders.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "domains/orders",
+            "status": "deleted"
+          }
+        ],
+        "firstParent": "3afdc9134fdfcae0a5b0f9dafdc6804be4def0b2",
+        "hash": "ff737f984eb91f6c1e1de3d859202c09d6ec62d9",
+        "isMerge": false,
+        "isoTime": "2026-12-22T06:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "ff737f9",
+        "subject": "Call the area Sales",
+        "words": {
+          "added": 0,
+          "removed": 30
+        }
+      },
+      {
+        "author": "Mina",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": null,
+            "path": "map/domains/orders.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "domains/orders",
+            "status": "added"
+          }
+        ],
+        "firstParent": null,
+        "hash": "ea090509a9662cfdd769a21748622637c2609c8b",
+        "isMerge": false,
+        "isoTime": "2026-12-20T14:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "ea09050",
+        "subject": "Start the map",
+        "words": {
+          "added": 30,
+          "removed": 0
+        }
+      }
+    ],
+    "args": {
+      "limit": 60,
+      "path": "map/domains/orders.md"
+    }
+  },
+  {
+    "answer": [
+      {
+        "author": "Mina",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": "domain",
+            "path": "map/domains/sales.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "domains/sales",
+            "status": "added"
+          }
+        ],
+        "firstParent": "3afdc9134fdfcae0a5b0f9dafdc6804be4def0b2",
+        "hash": "ff737f984eb91f6c1e1de3d859202c09d6ec62d9",
+        "isMerge": false,
+        "isoTime": "2026-12-22T06:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "ff737f9",
+        "subject": "Call the area Sales",
+        "words": {
+          "added": 3,
+          "removed": 3
+        }
+      }
+    ],
+    "args": {
+      "limit": 60,
+      "path": "map/domains/sales.md"
+    }
+  },
+  {
+    "answer": [
+      {
+        "author": "Mina",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": null,
+            "path": "map/notes/old-plan.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "notes/old-plan",
+            "status": "deleted"
+          }
+        ],
+        "firstParent": "ff737f984eb91f6c1e1de3d859202c09d6ec62d9",
+        "hash": "2b82a16cbe6ea2d09f4d50a8c12a837ab6ff605b",
+        "isMerge": false,
+        "isoTime": "2026-12-22T11:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "2b82a16",
+        "subject": "Drop the old plan and note where the keys are",
+        "words": {
+          "added": 0,
+          "removed": 7
+        }
+      },
+      {
+        "author": "Mina",
+        "body": "",
+        "bodyCut": false,
+        "coAuthors": [],
+        "files": [
+          {
+            "kind": null,
+            "path": "map/notes/old-plan.md",
+            "readAt": null,
+            "renamedFrom": null,
+            "slug": "notes/old-plan",
+            "status": "added"
+          }
+        ],
+        "firstParent": null,
+        "hash": "ea090509a9662cfdd769a21748622637c2609c8b",
+        "isMerge": false,
+        "isoTime": "2026-12-20T14:00:00+09:00",
+        "relativeTime": "2 days ago",
+        "shortHash": "ea09050",
+        "subject": "Start the map",
+        "words": {
+          "added": 7,
+          "removed": 0
+        }
+      }
+    ],
+    "args": {
+      "limit": 60,
+      "path": "map/notes/old-plan.md"
+    }
+  }
+]

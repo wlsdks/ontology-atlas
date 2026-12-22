@@ -31,6 +31,17 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
         return classify_commit_error(&text, first_line);
     }
 
+    // `ssh` lists the ways it tried, `(publickey)`, and Git then adds that it could not read from the
+    // remote. The remote was reached and refused the key. First, because an agent that does not use a
+    // key says before it that "signing failed".
+    if text.contains("permission denied (") {
+        return GitErrorInfo {
+            code: "remote-auth",
+            note: first_line,
+            guidance: None,
+        };
+    }
+
     if text.contains("non-fast-forward")
         || text.contains("updates were rejected")
         || (text.contains("[rejected]") && text.contains("fetch first"))
@@ -42,9 +53,13 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
         };
     }
 
-    if text.contains("gpg failed to sign")
-        || text.contains("signing failed")
-        || (text.contains("gpg") && text.contains("sign"))
+    // `ssh` says this of one key and may still sign in with the next: no commit was signed there.
+    let of_commits = |line: &&str| !line.contains("sign_and_send_pubkey");
+    let signing = text.lines().filter(of_commits).collect::<Vec<_>>();
+    let signing = signing.join("\n");
+    if signing.contains("gpg failed to sign")
+        || signing.contains("signing failed")
+        || (signing.contains("gpg") && signing.contains("sign"))
     {
         return GitErrorInfo {
             code: "gpg-sign-failed",

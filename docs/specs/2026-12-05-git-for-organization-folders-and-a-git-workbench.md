@@ -9,6 +9,9 @@ decisions: [4a783c06]
 
 # Git in an organization folder, and a Git workbench
 
+**Part 2 is replaced** by [the 2026-12-22 Git spec](2026-12-22-git-unfinished-work-and-what-landed.md). Part 1 stands and
+waits, by the owner's direction of 2026-12-22.
+
 ## One-minute summary
 
 The owner said two things about the Git tab on 2026-12-05: in an organization folder it
@@ -278,3 +281,4 @@ would need an account).
   `changes.rs` does; the uncommitted work is 43 chips of file names with the upgraded
   template first, where the person wants "roles 10, work 12, decisions 5" by title; and
   the commit button's count reads as a count of commits.
+- 2026-12-22: Part 2 replaced by the 2026-12-22 Git spec.

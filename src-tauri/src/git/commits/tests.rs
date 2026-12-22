@@ -1,6 +1,5 @@
 use super::*;
 use crate::git::test_support::Scratch;
-use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -38,13 +37,22 @@ fn log_records_reads_fields_by_count_and_entries_by_pair() {
     let first = "a".repeat(40);
     let second = "b".repeat(40);
     let out = format!(
-        "\0{first}\0aaaaaaa\0\0now\0iso\0p\0\nA\0docs/a.md\0M\0docs/b c.md\0\0{second}\0bbbbbbb\0subject\0now\0iso\0p q\0"
+        "\0{first}\0aaaaaaa\0\0now\0iso\0p\0Mina\0one\n\ntwo\0\nA\0docs/a.md\0M\0docs/b c.md\0\0{second}\0bbbbbbb\0subject\0now\0iso\0p q\0Jun\0\0"
     );
     let records = log_records(&out, HISTORY_FIELDS);
     assert_eq!(records.len(), 2);
     assert_eq!(
         records[0].fields,
-        vec![first.as_str(), "aaaaaaa", "", "now", "iso", "p"]
+        vec![
+            first.as_str(),
+            "aaaaaaa",
+            "",
+            "now",
+            "iso",
+            "p",
+            "Mina",
+            "one\n\ntwo"
+        ]
     );
     assert_eq!(
         records[0].entries,
@@ -118,9 +126,13 @@ fn the_diff_reply_carries_the_summary_and_counts_of_its_own_files() {
 
 #[test]
 fn a_tree_diff_past_the_cap_is_dropped_whole_and_says_so() {
-    let small = diff_result(Vec::new(), "+small\n".to_string());
+    let small = diff_result(Vec::new(), "+small\n".to_string(), BTreeSet::new());
     assert_eq!((small.diff.as_str(), small.too_large), ("+small\n", false));
-    let huge = diff_result(Vec::new(), "+line\n".repeat(MAX_TREE_DIFF_BYTES / 6 + 1));
+    let huge = diff_result(
+        Vec::new(),
+        "+line\n".repeat(MAX_TREE_DIFF_BYTES / 6 + 1),
+        BTreeSet::new(),
+    );
     assert_eq!((huge.diff.as_str(), huge.too_large), ("", true));
 }
 
@@ -152,7 +164,7 @@ fn a_merge_lists_and_diffs_what_it_brought_in() {
     let fields: Vec<&String> = reply.as_object().unwrap().keys().collect();
     assert_eq!(
         fields,
-        ["diff", "tooLarge"],
+        ["diff", "tooLarge", "withheld"],
         "only what the commit's patch says, no counts of an empty list"
     );
 }
@@ -356,4 +368,141 @@ fn the_merge_read_refuses_an_option_shaped_hash() {
         fs::read_to_string(&marker).is_err(),
         "the merge read wrote the marker"
     );
+}
+
+/// The reason stays whole, blank lines and all; the trailers are read, not shown, and no address
+/// leaves with a name.
+#[test]
+fn a_history_row_carries_the_reason_and_who_wrote_it() {
+    let scratch = Scratch::new("history-body");
+    let vault = docs_vault(&scratch);
+    let body = "The card came first.\n\nNot-tested: refunds abroad\n\nFixes: #12";
+    let message = format!(
+        "Pay by card\n\n{body}\n\nCo-Authored-By: Claude Opus <noreply@example.invalid>\nco-authored-by: 김민아 <mina@example.invalid>\nCo-authored-by: atlas test <test@example.invalid>\nCo-authored-by: <only@example.invalid>\nSigned-off-by: Jun <jun@example.invalid>\nClaude-Session: https://example.invalid/s"
+    );
+    fs::write(scratch.work.join("docs/base.md"), "base by card").unwrap();
+    scratch.git(&["commit", "-qam", &message]);
+
+    let rows = git_history(vault, Some(10), None).unwrap();
+    assert_eq!(rows[0].body, body);
+    assert!(!rows[0].body_cut);
+    assert_eq!(rows[0].author, "atlas test");
+    assert_eq!(rows[0].co_authors, ["Claude Opus", "김민아"]);
+    assert_eq!(rows[0].first_parent.as_deref(), Some(rows[1].hash.as_str()));
+    let words = rows[0].words.unwrap();
+    assert_eq!((words.added, words.removed), (2, 0));
+    let sent = serde_json::to_string(&rows).unwrap();
+    assert!(!sent.contains("example.invalid>"), "{sent}");
+}
+
+#[test]
+fn a_long_body_is_cut_and_says_so() {
+    let long = "가".repeat(10_000);
+    let read = MessageBody::read(&long, "Mina");
+    assert!(read.cut);
+    assert!(long.starts_with(&read.text) && read.text.len() > 16_000);
+    assert_eq!(
+        MessageBody::read("\n\nCo-authored-by: Jun <j@x>\n", "Mina"),
+        MessageBody {
+            text: String::new(),
+            cut: false,
+            co_authors: vec!["Jun".to_string()],
+        }
+    );
+}
+
+/// The list of the whole folder pairs the two names; one document's own list has only the new one.
+#[test]
+fn a_renamed_documents_own_history_counts_no_rewrite() {
+    let scratch = Scratch::new("history-one-renamed");
+    scratch.commit("a.md", "one two three four five six\n");
+    scratch.git(&["mv", "a.md", "b.md"]);
+    scratch.git(&["commit", "-qm", "rename"]);
+    for path in [Some("b.md".to_string()), None] {
+        let rows = git_history(scratch.vault(), Some(1), path).unwrap();
+        let words = serde_json::to_value(&rows).unwrap()[0]["words"].clone();
+        assert_eq!(words, serde_json::json!({ "added": 0, "removed": 0 }));
+    }
+}
+
+/// A bar without a withheld document would read as a small change; a file that is no document is
+/// not counted, whatever its name says.
+#[test]
+fn only_a_withheld_document_leaves_a_commits_words_uncounted() {
+    let scratch = Scratch::new("history-hidden");
+    fs::create_dir_all(scratch.work.join(".vscode")).unwrap();
+    fs::create_dir_all(scratch.work.join("credentials")).unwrap();
+    let words_with = |path: &str| {
+        fs::write(scratch.work.join(path), "one\n").unwrap();
+        fs::write(scratch.work.join("a.md"), format!("{path}\n")).unwrap();
+        scratch.git(&["add", "-f", "--all"]);
+        scratch.git(&["commit", "-qm", path]);
+        let rows = git_history(scratch.vault(), Some(1), None).unwrap();
+        rows[0].words.is_some()
+    };
+    assert!(words_with(".vscode/settings.json"));
+    assert!(words_with(".env"));
+    assert!(!words_with("credentials/a.md"));
+}
+
+/// Git reads two texts to pair a rename, and this clone holds neither.
+#[test]
+fn a_clone_without_all_contents_keeps_its_rows() {
+    let scratch = Scratch::new("history-partial");
+    let commit_all = |message: &str| {
+        scratch.git(&["add", "-f", "--all"]);
+        scratch.git(&["commit", "-qm", message]);
+    };
+    let write = |path: &str, text: &str| fs::write(scratch.work.join(path), text).unwrap();
+    write("a.md", "---\nkind: element\n---\none\n");
+    write(".env", "TOKEN=1\nPORT=1\n");
+    write(".prettierrc", "{}\n");
+    let lines: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    write("old.md", &lines);
+    commit_all("first");
+    scratch.git(&["switch", "-q", "-c", "side"]);
+    scratch.git(&["rm", "-q", ".env"]);
+    write("b.md", "b\n");
+    commit_all("the key goes");
+    scratch.git(&["switch", "-q", "main"]);
+    scratch.git(&["rm", "-q", ".prettierrc"]);
+    write("c.md", "c\n");
+    commit_all("settings go");
+    scratch.git(&["merge", "-q", "--no-ff", "-m", "merge", "side"]);
+    for path in ["b.md", "c.md"] {
+        write(path, "---\nkind: element\n---\nlast\n");
+    }
+    commit_all("last");
+    scratch.git(&["mv", "old.md", "new.md"]);
+    write("new.md", &format!("{lines}one more\n"));
+    commit_all("renamed");
+    scratch.git(&["config", "uploadpack.allowFilter", "true"]);
+    let clone = scratch.work.parent().unwrap().join("clone");
+    let origin = format!("file://{}", scratch.work.to_string_lossy());
+    let to = clone.to_string_lossy().into_owned();
+    scratch.git(&["clone", "-q", "--filter=blob:none", &origin, &to]);
+
+    let rows = git_history(to.clone(), Some(20), None).unwrap();
+    let row = |subject: &str| rows.iter().find(|row| row.subject == subject).unwrap();
+    assert_eq!(rows.len(), 7);
+    let kinds = |subject: &str| -> Vec<Option<&str>> {
+        let files = row(subject).files.iter();
+        files
+            .filter(|file| file.path.ends_with("b.md") || file.path.ends_with("c.md"))
+            .map(|file| file.kind.as_deref())
+            .collect()
+    };
+    for withheld in ["the key goes", "merge"] {
+        assert_eq!(kinds(withheld), [None], "{withheld}");
+        assert!(row(withheld).words.is_none(), "{withheld}");
+        let diff = git_commit_diff(to.clone(), row(withheld).hash.clone()).unwrap();
+        assert!(diff.withheld.contains("b.md"), "{withheld}");
+    }
+    assert_eq!(kinds("settings go"), [Some("element")]);
+    let settings = git_commit_diff(to.clone(), row("settings go").hash.clone()).unwrap();
+    assert!(settings.withheld.is_empty());
+    git_diff(to.clone(), None).unwrap();
+    // Unpaired, the renamed document would read as written new.
+    let own = git_history(to, Some(1), Some("new.md".into())).unwrap();
+    assert!(own[0].words.is_none());
 }

@@ -159,10 +159,10 @@ fn is_git_folder(part: &str) -> bool {
     part.to_ascii_lowercase().ends_with(".git")
 }
 
-/// Why the reader will not open `path`, or none. A name that holds keys is `SECRET`; a Git
-/// folder and a dot path the Harness read does not show as plain text are `HIDDEN`; a path that
-/// leaves the folder is `OUTSIDE`. Dot files the Harness read projects (`.mcp.json`) are refused
-/// rather than shown raw.
+/// Why the reader will not open `path`, or none. A name that holds keys is `SECRET`, in a Git
+/// folder too; a Git folder and a dot path the Harness read does not show as plain text are
+/// `HIDDEN`; a path that leaves the folder is `OUTSIDE`. Dot files the Harness read projects
+/// (`.mcp.json`) are refused rather than shown raw.
 pub(crate) fn path_refusal(path: &str) -> Option<&'static str> {
     if path.is_empty() || path.len() > PATH_MAX_BYTES || path.contains('\0') || path.contains('\\')
     {
@@ -181,14 +181,18 @@ pub(crate) fn path_refusal(path: &str) -> Option<&'static str> {
     let Some((name, folders)) = parts.split_last() else {
         return Some(OUTSIDE);
     };
-    if folders.iter().any(|part| is_git_folder(part)) || name.eq_ignore_ascii_case(".git") {
-        return Some(HIDDEN);
-    }
-    if parts.iter().any(|part| is_denied_name(part))
+    // `.git` itself is among the denied names, and is a hidden folder here.
+    let is_dot_git = |part: &str| part.eq_ignore_ascii_case(".git");
+    if parts
+        .iter()
+        .any(|part| is_denied_name(part) && !is_dot_git(part))
         || folders.iter().any(|part| is_secret_folder(part))
         || holds_keys_by_name(name)
     {
         return Some(SECRET);
+    }
+    if folders.iter().any(|part| is_git_folder(part)) || is_dot_git(name) {
+        return Some(HIDDEN);
     }
     if parts.iter().any(|part| part.starts_with('.'))
         && read_class(&parts.join("/")) != ReadClass::Text

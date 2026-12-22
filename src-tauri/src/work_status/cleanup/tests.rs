@@ -519,6 +519,80 @@ fn dropping_any_guard_lets_its_planted_item_go_or_changes_its_reason() {
     );
 }
 
+/// As a tool that encrypts files in Git leaves it, with letters shifted instead. Put back would
+/// have to write the file, which Atlas refuses, so the worktree is not offered for removal.
+#[test]
+fn a_worktree_with_a_file_only_the_repository_filters_stays_edited_or_not() {
+    let repo = Repo::new("filtered");
+    repo.git(&["config", "filter.shift.clean", "tr a-z b-za"]);
+    repo.git(&["config", "filter.shift.smudge", "tr b-za a-z"]);
+    let other = repo.merged_worktree("feat/before");
+    fs::write(repo.main.join(".gitattributes"), "*.secret filter=shift\n").unwrap();
+    repo.git(&["add", ".gitattributes"]);
+    repo.commit_in(&repo.main, "plan.secret");
+    repo.push();
+    let path = repo.merged_worktree("feat/filtered");
+    let kept = Some(KeptReason::Filtered {
+        paths: vec!["plan.secret".into()],
+        more: 0,
+    });
+    for text in ["plan.secret", "edited"] {
+        fs::write(path.join("plan.secret"), text).unwrap();
+        let plan = plan::plan(&repo.main, &census(&repo), fetched());
+        let now = verdicts(&plan);
+        assert_eq!(now.get("branch:feat/filtered"), Some(&kept), "{now:?}");
+        assert_eq!(now.get("branch:feat/before"), Some(&None), "{now:?}");
+    }
+    assert!(other.exists());
+}
+
+/// Removing the worktree, or putting it back, would have Git read settings nobody read for it. The
+/// branch without a worktree needs neither.
+#[test]
+fn a_worktree_stays_while_the_repositorys_settings_hold_under_a_condition() {
+    let repo = Repo::new("conditional");
+    let path = repo.merged_worktree("feat/kept");
+    repo.branch_only("feat/alone");
+    let setting = "includeIf.gitdir:**/worktrees/**.path";
+    repo.git(&["config", setting, "absent.cfg"]);
+    let plan = plan::plan(&repo.main, &census(&repo), fetched());
+    let now = verdicts(&plan);
+    let kept = Some(KeptReason::Settings);
+    assert_eq!(now.get("branch:feat/kept"), Some(&kept), "{now:?}");
+    assert_eq!(now.get("branch:feat/alone"), Some(&None), "{now:?}");
+    assert!(path.exists());
+}
+
+/// Git looks for changes in the worktree by that worktree's own settings.
+#[test]
+fn a_removed_worktree_starts_no_program_that_only_its_own_settings_name() {
+    let repo = Repo::new("own-settings");
+    fs::write(repo.main.join(".gitattributes"), "* filter=mark\n").unwrap();
+    repo.git(&["add", ".gitattributes"]);
+    repo.git(&["commit", "-qm", "attributes"]);
+    repo.push();
+    let path = repo.merged_worktree("feat/kept");
+    let mark = repo.main.join(".git/ran");
+    repo.git(&["config", "extensions.worktreeConfig", "true"]);
+    let program = format!("touch '{}'; cat", arg(&mark).replace('\\', "/"));
+    git_in(
+        &path,
+        &["config", "--worktree", "filter.mark.clean", &program],
+    );
+    let attributes = path.join(".gitattributes");
+    fs::write(&attributes, "* filter=mark\n").unwrap();
+    git_in(&path, &["status"]);
+    assert!(mark.exists(), "a terminal starts it");
+    fs::remove_file(&mark).unwrap();
+    fs::write(&attributes, "* filter=mark\n").unwrap();
+
+    let plan = plan::plan(&repo.main, &census(&repo), fetched());
+    assert_eq!(verdicts(&plan).get("branch:feat/kept"), Some(&None));
+    run_plan(&repo, &plan, true);
+    assert!(!path.exists());
+    assert!(!mark.exists(), "the program ran");
+}
+
 #[test]
 fn an_act_whose_log_line_cannot_be_written_does_not_run() {
     let repo = Repo::new("log-first");

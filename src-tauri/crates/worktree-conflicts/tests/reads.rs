@@ -765,10 +765,10 @@ fn a_file_its_branch_gives_a_merge_program_or_calls_binary_shows_no_lines() {
     );
 }
 
-/// A driver that only answers "merged" stays on, and so does the person's own; the repository's is
-/// replaced, also by the person's of the same name.
+/// A driver that only answers "merged" stays on. Any other program does not run, whoever names it,
+/// so what it would make of the file is not known.
 #[test]
-fn only_a_replaced_program_is_called_the_repositorys_own() {
+fn a_file_whose_merge_program_did_not_run_is_told_apart() {
     let drivers = |scope: &str, keep: &str| {
         let person = if scope == "repository" {
             ""
@@ -797,7 +797,7 @@ fn only_a_replaced_program_is_called_the_repositorys_own() {
     let own = Some(ConflictFileKind::OwnProgram);
     assert_eq!(drivers("repository", "exit 1"), own);
     assert_eq!(drivers("both", "false"), own);
-    assert_eq!(drivers("person", ""), Some(ConflictFileKind::Text));
+    assert_eq!(drivers("person", ""), own);
     assert_eq!(drivers("repository", "true"), None);
     // Git cannot start a lone `:`, in a terminal either, and stops with the file's lines.
     let text = Some(ConflictFileKind::Text);

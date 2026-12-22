@@ -222,7 +222,7 @@ Namespace `harnessConflicts` unless the key names another. Korean, Japanese and 
 | `hunk.line` / `.before` / `.why` | detail | Line {line} / Before both / Why {branch} changed it |
 | `file.deleted` / `.binary` | detail | {branch} deleted this file; {other} changed it. / Both changed this file, and Git cannot compare it by line. |
 | `file.otherName` | detail | The two branches disagree on this file's name or place. One moved or renamed it or its folder, or made a folder with the same name. |
-| `file.ownProgram` | detail | This repository names its own program for merging this file. Atlas does not run programs a repository names, only the ones in your own Git settings, so the real merge may not conflict. |
+| `file.ownProgram` | detail | A Git setting names its own program for merging this file. Atlas does not start that program to compare branches, so the real merge may not conflict. |
 | `file.tooLarge` | detail | Both changes to this file collide. It is too large for Atlas to show the lines. |
 | `file.hidden` | detail | Both changed this file. Its name looks like it holds secrets, so Atlas does not show its text. |
 | `copy.action` / `.failed` | button | Copy note for {branch} / Could not copy. Open the note below and copy its text. |
@@ -346,3 +346,6 @@ None. The owner delegated the two open choices on 2026-12-12; record `ded93434` 
   as changed by both and not comparable by line, which nobody had done. It has its own kind,
   `otherName`, and its own sentence. The lead and the note's opening no longer say "the same lines",
   which a moved folder or a deleted file makes false.
+- 2026-12-22: a merge driver of the person's own Git settings no longer runs for the comparison
+  either, against "Today": a driver for lock files writes the real file in the folder. A file it
+  covers that both sides changed is `ownProgram`, and the sentence no longer says such programs run.

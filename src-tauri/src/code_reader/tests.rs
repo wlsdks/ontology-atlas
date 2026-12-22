@@ -174,6 +174,8 @@ fn refuses_secret_names_git_internals_and_unlisted_dot_folders() {
         (".git/config", HIDDEN),
         (".GIT/HEAD", HIDDEN),
         ("vendor.git/config", HIDDEN),
+        ("vendor.git/.env", SECRET),
+        ("vendor.git/credentials/a.md", SECRET),
         (".vscode/settings.json", HIDDEN),
         (".mcp.json", HIDDEN),
         (".claude/settings.json", HIDDEN),
