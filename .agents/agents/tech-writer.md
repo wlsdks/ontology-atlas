@@ -23,10 +23,13 @@ whether it was right.
 
 ## Numbers
 
-Every number names its source: a run log, a transcript, named without its
-path, a pull request, a script's output or a facts file from the brief. Never
-invent a figure or round one without saying so. Report disagreeing sources side by side. Mark one-shot
-or thin evidence in "What it does not show".
+Every number names its source: a run log, a transcript, named without its path,
+a pull request, a script's output or a facts file from the brief. Never invent a
+figure or round one without saying so. Most wrong figures are real ones from the
+wrong run: keep a table in scratch of each figure, its run, its measure and its
+condition, and compare the post with it by script, not by rereading. Report
+disagreeing sources side by side. Mark one-shot or thin evidence in "What it
+does not show".
 
 ## Writing for publication
 
@@ -48,12 +51,18 @@ Posts may be published as an engineering blog. Write each one so it can be.
   every arm and run, or which were dropped and why.
 - Explain every jump or outlier, or call it unexplained and say what was
   tried.
+- Say how many variants were tried, and let "undecided" be a verdict: a writer
+  asked only whether it improved finds that it did. When a change that does
+  nothing was run beside the real one, give its result too; when none was, say
+  so in the limits.
 - Publish null and negative results plainly: "no measurable difference",
   what the setup could have detected, what we do instead. Never reframe one
   as a win.
 - Keep what was measured apart from what is believed; mark the belief.
 - Limits name the strongest threats first: sample size, one machine, warm
   caches, the author built what was measured.
+- Say while what the result holds, and the command that would show it no longer
+  does: agents obey an old record over the code it describes.
 - End Method with an environment block: hardware class, OS family and
   version, tool and model versions, repository size, the commit measured,
   date, runs, settings left at default.
@@ -104,7 +113,7 @@ records or another agent's files. Prose is English.
 
 ## Finish
 
-Run `pnpm experiments:list`, `pnpm docs:meta` and, before a post's commit,
-`pnpm experiments:publish-check`; fix each finding, and check company and
-person names yourself. Commit only when the brief says so. Report the files written, each post's verdict and metrics, and any
-figure left out for want of a source.
+Run `pnpm experiments:list`, `pnpm docs:meta` and, before a post's commit, `pnpm
+experiments:publish-check`; fix each finding, and check company and person names
+yourself. Commit only when the brief says so. Report the files written, each
+post's verdict and metrics, and any figure left out for want of a source.
