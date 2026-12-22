@@ -8,7 +8,7 @@ import { AcpChatPanel, AgentDockFrame, useUnverifiedDockProps } from '@/widgets/
 import type { UnknownsOpeningRequest } from '../model/use-unknowns-agent';
 
 type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
-type PageReports = Required<Pick<AcpChatPanelProps, 'onTurnStarted' | 'onOpeningRequestUnsent' | 'onTurnWorkChange' | 'onTerminalToolObservation'>>;
+type PageReports = Required<Pick<AcpChatPanelProps, 'onTurnStarted' | 'onOpeningRequestUnsent' | 'onTurnWorkChange' | 'onTerminalToolObservation' | 'onTurnEnded'>>;
 
 /**
  * The page's reports with the conversation's own, which follow an answer sent from Needs you; neither
@@ -16,7 +16,7 @@ type PageReports = Required<Pick<AcpChatPanelProps, 'onTurnStarted' | 'onOpening
  * undo store announces the turn's record a moment later.
  */
 function useBothReports(conversation: PageReports, page: PageReports): PageReports {
-  const { onTurnStarted, onOpeningRequestUnsent, onTurnWorkChange, onTerminalToolObservation } = page;
+  const { onTurnStarted, onOpeningRequestUnsent, onTurnWorkChange, onTerminalToolObservation, onTurnEnded } = page;
   return useMemo(() => ({
     onTurnStarted: (start) => {
       const ends = [conversation.onTurnStarted(start), onTurnStarted(start)];
@@ -36,7 +36,11 @@ function useBothReports(conversation: PageReports, page: PageReports): PageRepor
       conversation.onTerminalToolObservation(event);
       onTerminalToolObservation(event);
     },
-  }), [conversation, onOpeningRequestUnsent, onTerminalToolObservation, onTurnStarted, onTurnWorkChange]);
+    onTurnEnded: (end) => {
+      conversation.onTurnEnded(end);
+      onTurnEnded(end);
+    },
+  }), [conversation, onOpeningRequestUnsent, onTerminalToolObservation, onTurnEnded, onTurnStarted, onTurnWorkChange]);
 }
 
 /** The conversation docked beside Unknowns, where the settle and answer turns run and are undone. */
@@ -55,6 +59,7 @@ export function UnknownsAgentDock({
   onOpeningRequestUnsent,
   onTurnWorkChange,
   onTerminalToolObservation,
+  onTurnEnded,
   chatWidth,
 }: {
   open: boolean;
@@ -72,7 +77,7 @@ export function UnknownsAgentDock({
 } & PageReports) {
   const t = useTranslations('unknowns');
   const conversation = useUnverifiedDockProps({ rootPath: vaultRoot, runtime, runtimes, onRuntimeChange, mcpServers, sessionEnabled: false });
-  const reports = useBothReports(conversation, { onTurnStarted, onOpeningRequestUnsent, onTurnWorkChange, onTerminalToolObservation });
+  const reports = useBothReports(conversation, { onTurnStarted, onOpeningRequestUnsent, onTurnWorkChange, onTerminalToolObservation, onTurnEnded });
   return (
     <AgentDockFrame
       open={open}

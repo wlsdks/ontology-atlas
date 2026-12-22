@@ -19,6 +19,10 @@ export interface KeptPanel {
    * then the panel is not busy, yet it holds the folder and stays with no screen.
    */
   withdraw: (() => void) | null;
+  /** Set from a throw until the panel reports again, with the request it had then. */
+  broke: { nonce: number | null } | null;
+  /** How many times a new request has rebuilt a panel that threw. */
+  round: number;
 }
 
 export type BusyReporter = (
@@ -100,6 +104,13 @@ function withoutRivals(key: string, props: AcpChatPanelProps): readonly KeptPane
   });
 }
 
+/** A screen's new request rebuilds a panel that threw: nothing else would send it. A held one keeps the failure. */
+function rebuiltFor(panel: KeptPanel, props: AcpChatPanelProps): Partial<KeptPanel> {
+  const nonce = props.openingRequest?.nonce;
+  if (!panel.broke || panel.withdraw !== null || nonce === undefined || nonce === panel.broke.nonce) return {};
+  return { broke: null, round: panel.round + 1 };
+}
+
 /** A request held for a connecting agent goes on under a dock whose own session is not on yet. */
 function propsFor(panel: KeptPanel, props: AcpChatPanelProps): AcpChatPanelProps {
   return panel.withdraw === null ? props : { ...props, sessionEnabled: true };
@@ -111,6 +122,7 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
   node.dataset.keptAgentPanel = key;
   return {
     key, props, node, seated, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false, withdraw: null,
+    broke: null, round: 0,
   };
 }
 
@@ -191,7 +203,7 @@ export const keptPanels = {
   },
   update(key: string, props: AcpChatPanelProps) {
     const rest = withoutRivals(key, props);
-    publish(rest.map((panel) => (panel.key === key ? { ...panel, props: propsFor(panel, props) } : panel)));
+    publish(rest.map((panel) => (panel.key === key ? { ...panel, ...rebuiltFor(panel, props), props: propsFor(panel, props) } : panel)));
   },
   leave(key: string) {
     const panel = panels.find((candidate) => candidate.key === key);
@@ -216,6 +228,7 @@ export const keptPanels = {
       reporter = (busy, readOnly = false, outlives = false, stop = null, waiting = false) => {
         const before = panels.find((panel) => panel.key === key);
         patch(key, {
+          broke: null,
           busy,
           readOnly: busy && readOnly,
           outlives: busy && outlives,
@@ -244,8 +257,9 @@ export const keptPanels = {
   crashed(key: string) {
     const panel = panels.find((candidate) => candidate.key === key);
     if (!panel) return;
-    if (panel.busy || panel.withdraw) panel.props.onTurnEnded?.({ ended: 'failed', agentText: '', panelGone: true });
-    patch(key, { busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false, withdraw: null });
+    const request = panel.props.openingRequest;
+    if (panel.busy || panel.withdraw || request) panel.props.onTurnEnded?.({ ended: 'failed', agentText: '', panelGone: true });
+    patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false, withdraw: null });
     prune();
   },
   reset() {
