@@ -62,9 +62,9 @@ computer can use it, and said yes on 2026-12-22. The form states that cost every
 *Save* makes `~/.ssh/atlas_<label>_ed25519` and its `.pub`, readable only by the person; the label is cut to letters, digits and hyphens for it. It never
 writes over a file: a taken name gets a number. Atlas reads **only a `.pub` it made itself**, and only on the press *Copy key and open GitHub*, which copies
 it and opens the host's page for adding a key. *Save* leaves the clipboard alone. The press stays, after a refusal and a restart too. Where Atlas does not
-know the host's page it is *Copy key*; for a key the person picked it is *Open GitHub*, since Atlas does not read that key's files. Removing the account
-leaves both files and says where. With Git Credential Manager as the person's helper, *A sign-in already saved* may open that program's own browser sign-in;
-this was not tested.
+know the host's page it is *Copy key*; for a key the person picked it is *Open GitHub*, since Atlas does not read that key's files. In Settings no repository
+names a host, so an account with a key Atlas made offers *Copy key* there, right after *Save* and later too. Removing the account leaves both files and says
+where. With Git Credential Manager as the person's helper, *A sign-in already saved* may open that program's own browser sign-in; this was not tested.
 
 ### Register once
 
@@ -84,15 +84,16 @@ email or key offers those the same way. The list is a preference on this compute
 
 ### Choose for a project
 
-The commit form's line of landing 1a stands always once one account is saved beside this computer's default. *Change* opens the short list, this computer's
-default first. **One press chooses.** So what will be true stands **above the rows**, where a long list cannot push it out of sight: the chosen email goes on
-commits here, Push, Pull and Fetch try that account first, and terminals and agents here do the same; and unpushed commits, counted, keep the email they have.
-*Try first* and not *sign in as*, since a key set for the host may sign in after it. Each row holds only its own facts: label, email, how it signs in, and
-that the remote's address changes when it does. Where the sign-in stays as it is whichever row is pressed (an address with a password, an alias host, a
-`pushurl`), the sentence says that instead, with the reason.
+The commit form's line of landing 1a stands always once one account is saved beside this computer's default, and then names the account too, since the email
+alone does not say which one signs in. *Change* opens the short list, this computer's default first. **One press chooses.** So what will be true stands
+**above the rows**, where a long list cannot push it out of sight: the chosen email goes on commits here, Push, Pull and Fetch try that account first, and
+terminals and agents here do the same; and unpushed commits, counted, keep the email they have. *Try first* and not *sign in as*, since a key set for the host
+may sign in after it. Each row holds only its own facts: label, email, how it signs in, and that the remote's address changes when it does. Where the sign-in
+stays as it is whichever row is pressed (an address with a password, an alias host, a `pushurl`), the sentence says that instead, with the reason.
 
 The add form and the proposal speak of one account, so they carry its full sentence (`account.effect`, `effectKey` or `effectNameOnly`), **and the changed
-address and the unpushed commits whenever those are true**. *Show what changes* holds the exact lines. Undo stands beside the result and restores every value.
+address and the unpushed commits whenever those are true**. In the form these lines stand with the press and never scroll away from it; the fields scroll.
+*Show what changes* holds the exact lines. Undo stands beside the result and restores every value.
 
 **A new repository.** Atlas remembers which account was chosen for a remote's host and owner. In another repository of that owner the line reads *You use Work
 for github.com/acme* · *Use it here*. Another owner at that host is proposed only while every choice at the host was one account. Nothing is written unasked,
@@ -232,7 +233,7 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
    | `origin` as `https://kim:token@…` | the address is unchanged, and the token is in no payload, log or preference |
    | *Check*, for each answer in its table | told as there; a refused key is never "could not reach"; the remote's refs are byte-identical |
    | making a key twice; a label `../x`; the form with *Make a new key* chosen | the first is unchanged, and nothing is written outside `~/.ssh`; no payload, log or Atlas file holds a private key's text; the warning stands before *Save*, and *Save* leaves the clipboard as it was |
-   | *Change* with eight accounts, at 1040 by 720; an HTTPS remote, a key account and 2 unpushed commits, in *Change*, the add form and the proposal | what a press does is on screen without scrolling; all three name the changed address and the 2 commits before the press |
+   | *Change* with eight accounts, at 1040 by 720; an HTTPS remote, a key account and 2 unpushed commits, in *Change*, the add form and the proposal | what a press does is on screen without scrolling; all three name the changed address and the 2 commits before the press; the form too, with every way to sign in open |
    | a refused key Atlas made, after a restart; a refused key the person picked | *Copy key and open* copies that `.pub`; for the picked one no file of the key is read |
 
 ## Risks
@@ -257,5 +258,6 @@ None.
 - 2026-12-22: written as a part of the screen's spec, first with a list and a terminal for signing in; then to the owner's bar: register once, choose, done.
 - 2026-12-22, after an independent review: the longer fixed form; Rust keeps an acceptance; host names, key paths and addresses are narrowed; a shipped host
   key is written only when it equals the one presented. Made its own spec the same day. The owner allowed making a key; it is a normal part of 1d.
-- 2026-12-22, from the designer's drawings: one sentence above the list in place of one per account; this computer's default is a row and is never saved; copying
-  the key and opening the host's page are one press, so *Save* leaves the clipboard alone; unpushed commits are told before the press.
+- 2026-12-22, from the designer's drawings: one sentence above the list in place of one per account; this computer's default is a row and is never saved;
+  copying the key and opening the host's page are one press, so *Save* leaves the clipboard alone; unpushed commits are told before the press. After all
+  states were looked at: the line names the account, what a press does stays beside it, and Settings offers *Copy key*.
