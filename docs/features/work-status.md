@@ -246,24 +246,43 @@ End jump, Escape lets go. **Show as table** gives the same values a minute a row
 Two bars, cores and memory, each session's part by number and what is free; each
 adds up to the computer's own figure. When the computer is busy or overloaded the
 bar it concerns says why (**16.6 of 18 cores in use**, **Memory pressure is high**).
-Then the ports: listening TCP only, of this account only, one row for each port
-and holder, sessions' first. A program's kind comes from a closed list by its
-name, so a dev server reads Node.js, never Vite: no command line is read. Then
-the programs of each session, and last the largest outside sessions by name, with
-what no name covers as **macOS and everything else**. A port or program under an
-agent this page does not list has no row, count or name.
+
+Then the ports: listening TCP only, of this account only. A row is one server,
+with every port it listens on, and says four things. What: for a Node.js or Python
+program the file name of the script it runs (`vite.js`), or the name it gave itself
+(`next-server`), and **Node.js** or **Python** when there is none to tell
+(`python -m`, `node -e`, an option Atlas does not know); else the program's or app's
+name. Where: the last name of the folder it runs in, after its
+worktree's (`main-5/web`), and after a folder above it when two rows would read
+alike (`shop/web`, `blog/web`); the home folder, `/`, a temporary folder itself
+and a name that looks like a secret show nothing. Whose: a session, **Agent
+outside this repository** when the agent's own folder lies in no worktree of this
+one, **An agent** for any other this page does not list, **macOS**, or **Outside
+sessions**. How long the program has run, from a day on in whole days. Sessions
+stand first, then agents outside, programs with a folder, apps and macOS. Rows
+get lower so that the list ends on the page; past eight ports a row counts the
+rest. A program's child that listens on the same port has no row of its own.
+Programs outside sessions that run one script in one folder for one holder, started
+within a minute, share a row that counts them (**2 programs**) and gives the older time.
+
+Then the programs of each session, and last the largest outside sessions by name,
+with what no name covers as **macOS and everything else**. A program under an
+agent this page does not list has no name there. Why: the decisions on [where and whose](../records/decisions/2026-12-22-port-rows-say-where-and-whose-05d8f261-26c0-49ca-923d-1d5a82cedc63.md)
+and on [the script's name](../records/decisions/2026-12-22-monitor-names-a-servers-script-f3b4bb8a-7185-4d25-bdf8-9e7413c0339d.md).
 
 **Stop server** stands on a port only when a session's agent started the server
 through a shell, and it is Node.js, Python or Java; never under an Atlas
-conversation. The row itself then asks **Stop the server on :3000?** and says what
+conversation, or under an agent outside this repository. The row itself then asks
+**Stop the server on :4400, :24678?**, naming every port, and says what
 stops, that the session goes on and may start it again, its running step and the
 memory when read, with the focus on Cancel; a press in its first half second does
 nothing. Yes is sent once, for the server the question was drawn from: Atlas
-looks again, sends one `SIGTERM` when nothing about it changed, and else says that
-nothing was stopped. The row then says stopped, still running (anything of this
-account still listens there), or started again, for 60 seconds. Hiding the page
+looks again, sends one `SIGTERM` when nothing about it changed, one port more or
+fewer included, and else says that nothing was stopped. The row then says
+stopped, still running (anything of this account still listens on one of its
+ports), or started again, for 60 seconds. Hiding the page
 closes the question. Each stop adds a line to `<app data>/server-stop.log`: time,
-port, kind and result, no path or name, the last 1,000. Why:
+ports, kind and result, no path or name, the last 1,000. Why:
 [the decision](../records/decisions/2026-12-22-ports-and-programs-outside-sessions-e161d909-8221-4ae8-8873-0b795a8863bf.md).
 
 ## Worktrees
@@ -330,15 +349,20 @@ memory 10 seconds after the last ask. Windows reads none.
 
 On macOS, every five seconds while Monitor is visible and load is on, the app
 reads memory, CPU time, name and listening TCP ports of each of the person's own
-processes, the working folder of a server that may be stopped and of its session, the
-program path of one outside every agent, of which only a name is kept, and for
-the whole Mac memory in use, macOS's pressure level, CPU in use, its 1-minute
-load average and the GPU's busy percentage. The time of a program that started and
-ended between two samples counts for the program that ran it. It never reads a command line, the environment or
-an open file, spawns no program and needs no administrator rights. Samples and
-the offers of a stop leave memory 10 seconds after the last ask; ports and names
-of programs outside sessions also leave the page 10 seconds after it hides, while
-the totals stay. Where the system has no load source (Windows, Linux) the load answer is
+processes; the working folder of one that listens on a port and of the agent it runs
+for, once in its life, and again that of a server that may be stopped and of its
+session; the program path of one outside every agent or listening, of which only a
+name is kept; and for the whole Mac memory in use, macOS's pressure level, CPU in use,
+its 1-minute load average and the GPU's busy percentage. The time of a
+program that started and ended between two samples counts for the program that ran it.
+For a Node.js or Python
+program that listens, macOS hands over its whole command line and environment, once in
+its life: Atlas keeps the script's file name and erases the rest at once. It asks for
+no other program's, opens no file, starts no program and needs no administrator rights.
+Samples, the folders, script names and the offers of a stop leave memory 10 seconds
+after the last ask; ports with their folders, and names of programs outside sessions,
+also leave the page 10 seconds after it hides, while the totals stay.
+Where the system has no load source (Windows, Linux) the load answer is
 `{ "kind": "unknown", "why": "no-source" }`, which the page takes at once as
 unsupported and does not ask again while the screen stays visible (hiding and showing it asks once more);
 `null` still means Rust holds load off or another sample runs, and the page asks

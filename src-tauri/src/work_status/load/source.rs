@@ -1,12 +1,14 @@
 //! The reads one load sample makes, behind one trait so a test can count them. Each read is a
-//! kernel call of macOS's own: no program is spawned, no file opened, and no argument,
-//! environment or open file of any process is read; of its sockets, only listening TCP ports.
+//! kernel call of macOS's own: no program is spawned and no file opened; of a process's sockets, only
+//! listening TCP ports are read, and of its arguments only the script name `script_name` takes.
 
 use std::path::PathBuf;
 
 use serde::Serialize;
 
+use super::attribute::ToolGroup;
 use crate::work_status::agent_processes::Listing;
+use crate::work_status::agent_sessions::plain_text::PlainText;
 
 /// What one process uses now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,8 +68,13 @@ pub(crate) trait LoadSource {
     fn working_folder(&mut self, pid: u32) -> Option<PathBuf>;
     /// `None` when the kernel does not list the process's descriptors.
     fn listening_ports(&mut self, pid: u32) -> Option<Vec<u16>>;
-    /// The program file's path, only to name the program.
+    /// The program file's path, only to name the program and to tell macOS's own.
     fn executable(&mut self, pid: u32) -> Option<PathBuf>;
+    /// The file name of the script a Node.js or Python program was started with; `None` when it
+    /// has none to tell.
+    fn script_name(&mut self, pid: u32, kind: ToolGroup) -> Option<PlainText>;
+    /// The person's home folder, only so it is never named.
+    fn home_folder(&self) -> Option<PathBuf>;
     /// Atlas's own pid.
     fn atlas_pid(&self) -> u32;
     fn memory(&mut self) -> Option<MacMemory>;
@@ -87,7 +94,8 @@ mod mac {
     use std::path::PathBuf;
     use std::sync::OnceLock;
 
-    use super::{CpuTicks, LoadSource, MacMemory, Pressure, Usage};
+    use super::super::script_name::script_name;
+    use super::{CpuTicks, LoadSource, MacMemory, PlainText, Pressure, ToolGroup, Usage};
     use crate::work_status::agent_processes::{
         Listing, listed_processes, mac_executable, mac_working_folder,
     };
@@ -96,6 +104,7 @@ mod mac {
         cpu_load_ticks, load_averages, sysctl_number, timebase, vm_statistics,
     };
     use crate::system_calls::macos::processes::{listening_tcp_ports, resource_usage_v2};
+    use crate::system_calls::macos::program_arguments::program_arguments;
 
     /// `kern.memorystatus_vm_pressure_level` in `<sys/kern_memorystatus.h>`.
     const PRESSURE_NORMAL: i32 = 1;
@@ -153,6 +162,15 @@ mod mac {
 
         fn executable(&mut self, pid: u32) -> Option<PathBuf> {
             mac_executable(libc::pid_t::try_from(pid).ok()?)
+        }
+
+        fn script_name(&mut self, pid: u32, kind: ToolGroup) -> Option<PlainText> {
+            let pid = libc::pid_t::try_from(pid).ok()?;
+            script_name(kind, |block| program_arguments(pid, block))
+        }
+
+        fn home_folder(&self) -> Option<PathBuf> {
+            crate::home::home_folder()
         }
 
         fn atlas_pid(&self) -> u32 {

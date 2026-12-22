@@ -9,7 +9,7 @@ import { ANSWER_STANDS_MS, askToStop, confirmStop, forgetPorts, standingOutcome,
 
 vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({ stopServer: vi.fn() }));
 
-const line = (id: number | null): PortLine => ({ key: '3000:k1', port: 3000, session: sessionOf(1), tool: 'node', name: null, memoryBytes: null, offer: id === null ? null : { id } });
+const line = (id: number | null): PortLine => ({ key: '3000:k1', ports: [3000], session: sessionOf(1), holder: 'session', tool: 'node', name: null, script: null, processes: 1, folder: null, startedAtMs: null, memoryBytes: null, offer: id === null ? null : { id } });
 const answer = (outcome: ServerStop) => ({ question: { line: line(1), offer: { id: 1 }, sessionNumber: 1, step: null, notStopped: false }, outcome, atMs: 0 });
 const stopped = answer({ status: 'stopped', memoryBytes: null });
 
@@ -38,15 +38,15 @@ describe('an answer in its row', () => {
 
 describe('what is kept once a yes is given', () => {
   const session = sessionOf(1, { name: 'NAMED', branch: 'feat/a', recent: [{ tool: 'PLANTED' }] as never }, { name: 'NAMED' });
-  const question = () => ({ line: { ...line(1), session }, offer: { id: 1 }, sessionNumber: 1, step: 'PLANTED', notStopped: false });
+  const question = () => ({ line: { ...line(1), session, name: 'NAMED', script: 'NAMED.js', folder: 'NAMED/web' }, offer: { id: 1 }, sessionNumber: 1, step: 'PLANTED', notStopped: false });
   const held = () => renderHook(() => useStopRun('/repo')).result.current;
 
-  it('is no command and no name of the session', async () => {
+  it('is no command and no name of the session, the program, its script or its folder', async () => {
     vi.mocked(stopServer).mockResolvedValueOnce({ status: 'stopped', memoryBytes: null });
     const asked = question();
     askToStop('/repo', asked);
     await confirmStop(asked);
-    expect(held().answers).toMatchObject([{ question: { sessionNumber: 1, line: { port: 3000, session: { key: 'k1', number: 1 } } } }]);
+    expect(held().answers).toMatchObject([{ question: { sessionNumber: 1, line: { ports: [3000], session: { key: 'k1', number: 1 } } } }]);
     expect(JSON.stringify(held())).not.toMatch(/PLANTED|NAMED/);
     forgetPorts();
   });
