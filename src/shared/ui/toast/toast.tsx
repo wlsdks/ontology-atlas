@@ -143,9 +143,11 @@ export function ToastProvider({
    * English default still leaves no unnamed region.
    */
   notificationsLabel = 'Notifications',
+  closeLabel = 'Close notification',
 }: {
   children: ReactNode;
   notificationsLabel?: string;
+  closeLabel?: string;
 }) {
   const [anchor, setAnchor] = useState<ToastAnchor>(DEFAULT_ANCHOR);
   const claim = useCallback((next: ToastAnchor | null) => {
@@ -199,6 +201,7 @@ export function ToastProvider({
         }}
         toastOptions={{
           unstyled: true,
+          closeButtonAriaLabel: closeLabel,
           classNames: {
             toast:
               'app-toast group inset-x-0 mx-auto flex w-fit max-w-full items-center data-[x-position=right]:mr-0 gap-2.5 rounded-[var(--radius-card)] border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] py-2.5 pl-3 pr-11 text-body leading-body text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-1)] [@media(pointer:coarse)]:pr-14',

@@ -141,5 +141,6 @@
       "display": "表示"
     }
   },
-  "notificationsAriaLabel": "通知"
+  "notificationsAriaLabel": "通知",
+  "notificationCloseAriaLabel": "通知を閉じる"
 }

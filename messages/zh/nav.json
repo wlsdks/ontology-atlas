@@ -141,5 +141,6 @@
       "display": "显示"
     }
   },
-  "notificationsAriaLabel": "通知"
+  "notificationsAriaLabel": "通知",
+  "notificationCloseAriaLabel": "关闭通知"
 }
