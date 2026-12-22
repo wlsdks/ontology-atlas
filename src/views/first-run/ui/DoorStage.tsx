@@ -243,8 +243,8 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
   const counted = !unreached && drawnConcepts && !vacant && typeof record.countedAt === 'number' ? computeEditAge(record.countedAt, nowMs) : null;
   const lastMap = counted ? t('stage.lastMap', { when: tSwitch(`age.${counted.key}`, { count: counted.count }) }) : null;
   const state = unreached ? 'unreached' : vacant ? 'empty' : picture ? 'map' : 'placeholder';
-  /* A customer folder draws no concepts, so the stage says what it does hold. */
-  const organizationNote = !unreached && record.folderKind === 'fde' ? folderCountsLabel(countsOfFolder(record), tSwitch) : null;
+  /* A customer folder without a concept map says what it does hold; one with a map keeps the map's legend. */
+  const organizationNote = !unreached && state !== 'map' && record.folderKind === 'fde' ? folderCountsLabel(countsOfFolder(record), tSwitch) : null;
   const footnote =
     organizationNote ??
     (state === 'empty'
