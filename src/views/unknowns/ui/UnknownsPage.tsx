@@ -335,9 +335,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
 
   // A panel that threw reports nothing more: a turn ends as failed, a request not yet started is given back.
   const runtimeId = agent.runtime?.id;
-  const handlePanelEnded = useCallback(({ panelGone }: { panelGone?: true }) => {
-    if (!panelGone) return;
-    brokenDocks.add(owner);
+  const failBrokenRequest = useCallback(() => {
     const pending = startingRef.current;
     if (!pending || openingNonce === null || !runtimeId) return;
     giveBackRequest(openingNonce);
@@ -347,7 +345,16 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
       ? t('recordedOpen', { concept: labelOf(labels, pending.answered.slug).title })
       : t('lastTurnParts', { gone: 0, asked: 0, run: 0, same: pending.sent.length });
     setOutcome({ rootPath: pending.rootPath, text });
-  }, [beginRun, giveBackRequest, labels, openingNonce, owner, runtimeId, t]);
+  }, [beginRun, giveBackRequest, labels, openingNonce, runtimeId, t]);
+  const handlePanelEnded = useCallback(({ panelGone }: { panelGone?: true }) => {
+    if (!panelGone) return;
+    brokenDocks.add(owner);
+    failBrokenRequest();
+  }, [failBrokenRequest, owner]);
+  const handleRequestUnsent = useCallback((nonce: number, panelGone?: true) => {
+    if (panelGone && nonce === openingNonce) failBrokenRequest();
+    else giveBackRequest(nonce);
+  }, [failBrokenRequest, giveBackRequest, openingNonce]);
 
   const handleTurnStarted = useCallback((start: AcpTurnStart) => {
     brokenDocks.delete(owner);
@@ -602,7 +609,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
           onClose={closeDock}
           onTurnStarted={handleTurnStarted}
           onTurnEnded={handlePanelEnded}
-          onOpeningRequestUnsent={giveBackRequest}
+          onOpeningRequestUnsent={handleRequestUnsent}
           onTurnWorkChange={observeWork}
           onTerminalToolObservation={observeTool}
           chatWidth={chatWidth}

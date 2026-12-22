@@ -244,3 +244,43 @@ describe('kept agent panels', () => {
     expect(keptAwayRuntimeId()).toBe('codex');
   });
 });
+
+describe('a panel that threw', () => {
+  const heard = () => {
+    const host = { onOpeningRequestUnsent: vi.fn(), onTurnEnded: vi.fn(), onOpeningRequestSent: vi.fn() };
+    keptPanels.seat('map:a', props('/a', { ...host, openingRequest: { text: 'find', nonce: 7 } }));
+    return host;
+  };
+
+  it('reports a request still waiting as unsent', () => {
+    const host = heard();
+    keptPanels.crashed('map:a');
+    expect(host.onOpeningRequestUnsent.mock.calls).toEqual([[7, true]]);
+    expect(host.onTurnEnded).not.toHaveBeenCalled();
+  });
+
+  it('ends a busy or held panel as a failed turn, not as an unsent request', () => {
+    const busy = heard();
+    keptPanels.busyReporter('map:a')(true);
+    keptPanels.crashed('map:a');
+    keptPanels.reset();
+    const held = heard();
+    keptPanels.hold('map:a', keptPanels.read()[0]!.props, () => {});
+    keptPanels.crashed('map:a');
+    for (const host of [busy, held]) {
+      expect(host.onOpeningRequestUnsent).not.toHaveBeenCalled();
+      expect(host.onTurnEnded).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('tells nobody anything once the request was sent and its turn ended', () => {
+    const host = heard();
+    keptPanels.sentReporter('map:a')(7);
+    keptPanels.busyReporter('map:a')(true);
+    keptPanels.busyReporter('map:a')(false);
+    keptPanels.crashed('map:a');
+    expect(host.onOpeningRequestSent.mock.calls).toEqual([[7]]);
+    expect(host.onOpeningRequestUnsent).not.toHaveBeenCalled();
+    expect(host.onTurnEnded).not.toHaveBeenCalled();
+  });
+});

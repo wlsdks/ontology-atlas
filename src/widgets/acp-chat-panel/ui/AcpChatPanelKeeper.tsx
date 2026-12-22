@@ -94,6 +94,7 @@ export function AcpChatPanelKeeper() {
                   load={load}
                   {...(panel.seated ? panel.props : awayProps(panel.props))}
                   onBusyChange={keptPanels.busyReporter(panel.key)}
+                  onOpeningRequestSent={keptPanels.sentReporter(panel.key)}
                 />
               )}
             </ErrorBoundary>

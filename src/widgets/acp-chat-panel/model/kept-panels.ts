@@ -47,10 +47,15 @@ let panels: readonly KeptPanel[] = NONE;
 let parking: HTMLElement | null = null;
 const listeners = new Set<() => void>();
 const busyReporters = new Map<string, BusyReporter>();
+const sentReporters = new Map<string, (nonce: number) => void>();
+/** The request whose turn each panel has started; a host may go on passing it. */
+const sentNonces = new Map<string, number>();
 
 function publish(next: readonly KeptPanel[]) {
   panels = next;
-  for (const key of busyReporters.keys()) if (!next.some((panel) => panel.key === key)) busyReporters.delete(key);
+  for (const map of [busyReporters, sentReporters, sentNonces]) {
+    for (const key of map.keys()) if (!next.some((panel) => panel.key === key)) map.delete(key);
+  }
   listeners.forEach((listener) => listener());
 }
 
@@ -250,15 +255,32 @@ export const keptPanels = {
     }
     return reporter;
   },
+  sentReporter(key: string) {
+    let reporter = sentReporters.get(key);
+    if (!reporter) {
+      reporter = (nonce) => {
+        sentNonces.set(key, nonce);
+        panels.find((panel) => panel.key === key)?.props.onOpeningRequestSent?.(nonce);
+      };
+      sentReporters.set(key, reporter);
+    }
+    return reporter;
+  },
   /**
    * A panel's body threw: its process ends with it and nothing in it reports again, so its turn, or
-   * the request it was held for, ends here as failed. A screen that shows it keeps the failure.
+   * the request it was held for, ends here as failed; a request it had not sent yet is reported
+   * unsent, marked for the one screen that shows that failure. A screen that shows the panel keeps it.
    */
   crashed(key: string) {
     const panel = panels.find((candidate) => candidate.key === key);
     if (!panel) return;
     const request = panel.props.openingRequest;
-    if (panel.busy || panel.withdraw || request) panel.props.onTurnEnded?.({ ended: 'failed', agentText: '', panelGone: true });
+    if (panel.busy || panel.withdraw) {
+      panel.props.onTurnEnded?.({ ended: 'failed', agentText: '', panelGone: true });
+    } else if (request && request.nonce !== sentNonces.get(key)) {
+      const unsent: ((nonce: number, panelGone: true) => void) | undefined = panel.props.onOpeningRequestUnsent;
+      unsent?.(request.nonce, true);
+    }
     patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false, withdraw: null });
     prune();
   },
@@ -266,6 +288,8 @@ export const keptPanels = {
     const connecting = panels.flatMap((panel) => panel.withdraw ?? []);
     for (const panel of panels) panel.node.remove();
     busyReporters.clear();
+    sentReporters.clear();
+    sentNonces.clear();
     publish(NONE);
     connecting.forEach((withdraw) => withdraw());
   },

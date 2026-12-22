@@ -8,7 +8,10 @@ import { AcpChatPanel, AgentDockFrame, useUnverifiedDockProps } from '@/widgets/
 import type { UnknownsOpeningRequest } from '../model/use-unknowns-agent';
 
 type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
-type PageReports = Required<Pick<AcpChatPanelProps, 'onTurnStarted' | 'onOpeningRequestUnsent' | 'onTurnWorkChange' | 'onTerminalToolObservation' | 'onTurnEnded'>>;
+type PageReports = Required<Pick<AcpChatPanelProps, 'onTurnStarted' | 'onTurnWorkChange' | 'onTerminalToolObservation' | 'onTurnEnded'>> & {
+  /** `panelGone` when the panel threw with the request still waiting, not when its session refused it. */
+  onOpeningRequestUnsent: (nonce: number, panelGone?: true) => void;
+};
 
 /**
  * The page's reports with the conversation's own, which follow an answer sent from Needs you; neither
@@ -24,9 +27,9 @@ function useBothReports(conversation: PageReports, page: PageReports): PageRepor
         await Promise.all(ends.map((end) => end?.(completion)));
       };
     },
-    onOpeningRequestUnsent: (nonce) => {
+    onOpeningRequestUnsent: (nonce, panelGone) => {
       conversation.onOpeningRequestUnsent(nonce);
-      onOpeningRequestUnsent(nonce);
+      onOpeningRequestUnsent(nonce, panelGone);
     },
     onTurnWorkChange: (work) => {
       conversation.onTurnWorkChange(work);
