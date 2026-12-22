@@ -35,7 +35,7 @@ Read it with the slice's entry in `migration.md` section 3 and nothing more.
 | S02 | A reload or a closed window ends the agents whose questions no screen can answer: waiting and idle sessions end, a mid-prompt one ends when its prompt is answered. A start that races a reload is orphaned (`page-gone`). `acp/session.rs` is split into `acp/session/{registry,ending,requests,send,stream}.rs`. | wave 1 |
 | S25 | A file a newer Atlas wrote is kept as it is, in six owners (Improve settings, recheck journal, undo record, last places, project sources, project meaning), and the person is told "written by a newer Atlas". Derived files (the index, last places) live in a folder per format number; another format's folder goes after 30 days unopened. | wave 1 |
 | S27 | On Windows, a Git run and an agent start suspended inside a `KILL_ON_JOB_CLOSE` job, so a timeout or End takes the whole tree; `taskkill` is gone. A vault write goes through confined-files `HeldFolder`, which checks the final path on the folder handle and creates and renames relative to it. | wave 1 |
-| S04 | The catalogue, the dispatcher, the first typed queries | **next**, brief in section 4 |
+| S04 | The catalogue, the dispatcher, the first typed queries | parts 1 and 3a are built (the crates, the composed handler, `app-files.toml`, `pnpm architecture:check`); parts 2 and 3b remain, section 7 |
 | S28 | The page's own vault files move behind Rust | after S04 and S25, brief in section 5 |
 | S05–S24 | Facts, the act door, the turn engine, runs, bots | in `migration.md` order. S20 and S21 wait for their measured trigger. |
 
@@ -308,6 +308,47 @@ by name before trusting S27.
   only, never deletion", and a narrowing on a full disk applies in memory, saying so. This was
   reported to the owner.
 
+## 7. The remaining list, in order
+
+Written when wave 2's session stopped. Wave 2 (`integration/refactor-wave-2-2026-12-22`) holds S04
+parts 1 and 3a, the five Clippy lints that were still allowed, the first two slices of the failure
+sentences, the slow tests, the local build of the helper programs and the refusal of long whole
+numbers.
+
+1. **S04 part 2: Running's reads as fetches, with generated types** (section 4, commit 2). It replaces
+   the hand-written types of `src/shared/lib/work-status/tauri-work-status.ts`. `feat/port-rows` was
+   changing that file and `src-tauri/src/work_status/load/`; start after it is on `main`.
+2. **S04 part 3b:** `pnpm operation:new`, `catalogue:find`, `catalogue:check`; tests T1 to T6, T15 to
+   T18 and T20; the ratchets R1, R2 and R11; `scripts/harness/weakened-checks.mjs` sees `#[expect]`.
+3. **S28** (section 5), then **S29**, which keeps the files a newer Atlas wrote for the owners S25
+   left: the consent files and the undo store first. Then S05 onward, in `migration.md` order.
+4. **Failure sentences, slice 3**
+   ([spec](2026-12-22-failure-sentences-raw-sites.md)): the last 19 places that show raw text, and the
+   gate that closes the list, in `tests/contract/` `no-raw-error-copy.contract.test.ts`. It waits for
+   `integration/second-use-walk-2026-12-22` and `fix/walk-seams`. It also:
+   - separates the undo answers `gone` and `nothing` from `undoRefused` (`recheck-settle.ts`);
+   - deletes the banner nothing shows in `TopologyInspectorSurfaces.tsx`;
+   - replaces `organization.map.hand.codeLabel`, which `use-hand-writes.ts` reads.
+5. **Processor use while the app is idle.** The cause is found and the measuring tool is repaired on
+   the local branch `fix/idle-cpu-window` (`705fddf993`, not pushed). On a quiet computer run
+   `pnpm perf:app-open -- --files=2000 --shape=key --check` in its worktree
+   `ontology-atlas-idle-window`, record the figures in `docs/improvements/`, then land it.
+6. **Tests of an odd shape that are left:**
+   - three Rust tests wait ten real seconds: the hook deadline in `git/snapshot`, and two in
+     `work_status/agent_sessions`;
+   - one case of the graph selection zoom test takes 6.3 s;
+   - about ten tests leave temporary folders behind;
+   - a `sonner` timer sometimes fires after `LibraryPage.conversation-answer.test.tsx` has ended.
+7. **`main`'s whole browser suite** was red on 2026-12-22 (run 50948552884). Another session repairs it
+   on `fix/red-browser-specs`. A stable release waits for it.
+8. **Worth doubting next:** the same checks run for a slice, again for the integration branch and again
+   in CI; and whether fat link-time optimisation earns its minutes in a release, now that a build
+   without it answered as fast (`docs/improvements/checks/helper-programs-skip-the-shipping-link.md`).
+
+No release was cut. Ask the owner before cutting one.
+
 ## Revisions
+
+- 2026-12-22: section 7 added when wave 2's session stopped: what it built and what remains.
 
 - 2026-12-22: written at the end of wave 1, for the session that takes wave 2.
