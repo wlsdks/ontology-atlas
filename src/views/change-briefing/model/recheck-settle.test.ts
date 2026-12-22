@@ -103,4 +103,12 @@ describe('Still true on Recheck', () => {
     expect(await settleStillTrue(bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'edited', edited: ['pay'], unread: [] });
     expect(calls).toHaveLength(0);
   });
+
+  it('names a document a Git hook altered in the commit, beside the mark it kept', async () => {
+    const { bridge } = folder({ 'capabilities/pay.md': text('pay') });
+    const commit = bridge.commit;
+    bridge.commit = async (input) => ({ ...(await commit(input))!, rewritten: ['capabilities/pay.md'] });
+    const outcome = await settleStillTrue(bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p');
+    expect(outcome).toMatchObject({ kind: 'settled', rewritten: ['pay'], press: { rows: [{ key: 'pay' }] } });
+  });
 });

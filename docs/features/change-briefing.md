@@ -90,7 +90,8 @@ kept in sight. For 0.6 seconds after the rows change no press there counts, so a
 never marks the concept that has just come into the first one's place. A group settled in part or whole
 keeps its place, with one line and one Undo for each press, and an undone row is listed again at once. A settled row stays
 away only for the reason and the change it was settled for: a later change of its code, or a decision
-raised on it, lists the part again. A group beyond the seven named
+raised on it, lists the part again. When a Git hook altered a marked document in the commit, the
+press says so beside its Undo. A group beyond the seven named
 ones stands under **Other changes**; the pane still names the change behind each of its rows. What a
 press or its Undo writes is the app's own write, so no notice calls it a change made outside.
 

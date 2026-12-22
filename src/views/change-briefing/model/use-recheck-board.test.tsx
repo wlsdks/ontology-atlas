@@ -113,7 +113,7 @@ describe('useRecheckBoard', () => {
   it('lists an undone row at once, before the folder is read again, and once the reading lists it too', async () => {
     git.causes.mockImplementation(named);
     git.state.mockResolvedValue({ repository: true, head: 'd'.repeat(40), hold: null });
-    git.commit.mockResolvedValue({ outcome: 'committed', commit: C, changedMeanwhile: [], written: ['capabilities/a.md'], restored: [], detail: null, hold: null });
+    git.commit.mockResolvedValue({ outcome: 'committed', commit: C, changedMeanwhile: [], written: ['capabilities/a.md'], restored: [], rewritten: [], detail: null, hold: null });
     git.undo.mockResolvedValue({ outcome: 'undone', commit: C, undone: ['capabilities/a.md'], skipped: [], detail: null });
     const { result, rerender } = renderHook(({ list }) => useRecheckBoard(list, reviews), { initialProps: { list: listOf(SHA) } });
     await waitFor(() => expect(groupsOf(result.current)).toEqual(['change a']));
@@ -135,7 +135,7 @@ describe('useRecheckBoard', () => {
     const { result } = renderHook(() => useRecheckBoard(list, reviews));
     const rows = list.groups.flatMap((group) => group.rows);
     const during: string[][] = [];
-    const answer = { commit: C, changedMeanwhile: ['capabilities/b.md'], written: ['capabilities/a.md'], restored: [], detail: null, hold: null };
+    const answer = { commit: C, changedMeanwhile: ['capabilities/b.md'], written: ['capabilities/a.md'], restored: [], rewritten: [], detail: null, hold: null };
     git.commit.mockImplementation(async () => {
       during.push([...own.marked]);
       return { ...answer, outcome: 'committed' };
@@ -164,7 +164,7 @@ describe('useRecheckBoard', () => {
   it('keeps the name of a row whose document could not be read, while it marks the others', async () => {
     git.causes.mockImplementation(named);
     git.state.mockResolvedValue({ repository: true, head: 'd'.repeat(40), hold: null });
-    git.commit.mockResolvedValue({ outcome: 'committed', commit: C, changedMeanwhile: [], written: ['capabilities/a.md'], restored: [], detail: null, hold: null });
+    git.commit.mockResolvedValue({ outcome: 'committed', commit: C, changedMeanwhile: [], written: ['capabilities/a.md'], restored: [], rewritten: [], detail: null, hold: null });
     disk.read.mockImplementation(async (_root, path) => {
       if (path === 'capabilities/b.md') throw new Error('unreadable');
       return '# note';

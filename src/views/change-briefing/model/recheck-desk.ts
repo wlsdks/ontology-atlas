@@ -18,6 +18,8 @@ export interface ScopedPress extends SettledPress {
   /** The row or group it was pressed on; one may be pressed more than once. */
   scope: string;
   names: string[];
+  /** Of those, the ones whose document a Git hook altered in the commit. */
+  rewritten: string[];
   /** The rows it settled, so its Undo lists them at once. */
   listed: readonly RecheckRow[];
   place: PressPlace;

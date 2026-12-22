@@ -21,6 +21,8 @@ const CARD = 'overflow-hidden rounded-card border border-[color:var(--color-bord
 /** Name, reason, press; below `xl` the reason stands under the name, where one line holds it. */
 const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 xl:grid-cols-[minmax(7.5rem,12.5rem)_minmax(0,40ch)_auto]';
 
+const NOTICE = 'px-3 pb-2 pl-9';
+
 export const singleScope = (row: RecheckRow) => `row:${rowKey(row)}`;
 
 export interface TierProps {
@@ -76,7 +78,11 @@ function DoneLines({ presses, board, under }: { presses: Presses; board: Recheck
 
 function PressNotices({ presses, board, also }: { presses: Presses; board: RecheckBoard; also?: string }) {
   const scopes = new Set([...presses.flatMap(([id, press]) => [id, press.scope]), ...(also === undefined ? [] : [also])]);
-  return [...scopes].map((scope) => <NoticeFor key={scope} notice={board.notices[scope]} />);
+  const rewritten = presses.flatMap(([, press]) => press.rewritten);
+  return <>
+    {rewritten.length > 0 ? <NoticeLine notice={{ kind: 'rewritten', names: rewritten }} className={NOTICE} /> : null}
+    {[...scopes].map((scope) => <NoticeFor key={scope} notice={board.notices[scope]} />)}
+  </>;
 }
 
 function useGroupMeta(): (group: TriageGroup) => string {
@@ -190,5 +196,5 @@ function DoneLine({ id, press, board, title, meta }: { id: string; press: Scoped
 
 function NoticeFor({ notice }: { notice: BoardNotice | undefined }) {
   if (!notice) return null;
-  return <NoticeLine notice={notice} className="px-3 pb-2 pl-9" />;
+  return <NoticeLine notice={notice} className={NOTICE} />;
 }

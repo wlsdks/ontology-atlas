@@ -23,7 +23,8 @@ export interface SettledPress {
 }
 
 export type SettleOutcome =
-  | { kind: 'settled'; press: SettledPress; edited: string[]; unread: string[] }
+  /** `rewritten`: the marked rows whose document a Git hook altered in the commit. */
+  | { kind: 'settled'; press: SettledPress; edited: string[]; unread: string[]; rewritten: string[] }
   | { kind: 'edited'; edited: string[]; unread: string[] }
   | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
   | { kind: 'head-moved' }
@@ -98,7 +99,7 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
   for (const path of result.changedMeanwhile ?? []) edited.push(keyByPath.get(path)!);
   switch (result.outcome) {
     case 'committed':
-      return { kind: 'settled', edited, unread, press: { commit: result.commit ?? head, rows: result.written.map((path) => ({ key: keyByPath.get(path)!, path })) } };
+      return { kind: 'settled', edited, unread, rewritten: result.rewritten.map((path) => keyByPath.get(path)!), press: { commit: result.commit ?? head, rows: result.written.map((path) => ({ key: keyByPath.get(path)!, path })) } };
     case 'nothing':
       return { kind: 'edited', edited, unread };
     case 'held':

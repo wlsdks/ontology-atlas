@@ -194,13 +194,14 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       const byKey = new Map(waiting.map((row) => [rowKey(row), row]));
       const id = newPassId();
       const outcome = await settleStillTrue(bridge, targets, id);
+      const named = (keys: readonly string[]) => keys.flatMap((key) => byKey.get(key)?.name ?? []);
       if (outcome.kind === 'settled') {
         const listed = outcome.press.rows.flatMap(({ key }) => byKey.get(key) ?? []);
-        const press = { ...outcome.press, names: listed.map((row) => row.name), listed, scope, place };
+        const press = { ...outcome.press, names: listed.map((row) => row.name), rewritten: named(outcome.rewritten), listed, scope, place };
         desk.change((now) => ({ presses: { ...now.presses, [id]: press } }));
       }
       if (outcome.kind === 'settled' || outcome.kind === 'edited') {
-        const unread = outcome.unread.flatMap((key) => byKey.get(key)?.name ?? []);
+        const unread = named(outcome.unread);
         tell(desk, scope, outcome.edited.length + unread.length > 0 ? { kind: 'edited', keys: outcome.edited, unread } : null);
       } else tell(desk, scope, outcome);
     });
