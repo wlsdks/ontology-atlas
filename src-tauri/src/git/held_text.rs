@@ -18,6 +18,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
+use super::discard::take_up_unfinished;
 use super::repo::find_repo_root;
 use super::runner::validate_vault_dir;
 
@@ -147,7 +148,16 @@ impl Taking {
 
     /// The act is done, and `left` says what it left at each path. The number puts all the files
     /// back; `None` when it held none.
-    pub(super) fn finish(mut self, left: impl Fn(&str) -> Left) -> Option<u32> {
+    pub(super) fn finish(self, left: impl Fn(&str) -> Left) -> Option<u32> {
+        self.finish_at(SystemTime::now(), left)
+    }
+
+    /// As [`Taking::finish`], of an act at another time.
+    pub(super) fn finish_at(
+        mut self,
+        taken_at: SystemTime,
+        left: impl Fn(&str) -> Left,
+    ) -> Option<u32> {
         let mut files = std::mem::take(&mut self.files);
         if files.is_empty() {
             return None;
@@ -162,7 +172,7 @@ impl Taking {
         store.acts.push(HeldAct {
             number,
             act: self.act,
-            taken_at: SystemTime::now(),
+            taken_at,
             repo_root: std::mem::take(&mut self.repo_root),
             files,
         });
@@ -203,12 +213,16 @@ pub struct GitHeldFile {
 }
 
 /// What can be put back in the repository around the open folder, the latest act first; `None`
-/// outside one.
+/// outside one. A file that an earlier run of Atlas left in the middle of an act is put back in its
+/// place, or is among them.
 #[tauri::command(async)]
 pub fn git_held_texts(vault_path: String) -> Result<Option<Vec<GitHeldAct>>, String> {
     crate::blocking::in_place(|| {
-        let root = repository_of(&vault_path)?;
-        Ok(root.map(|root| listed(&root)))
+        let Some(root) = repository_of(&vault_path)? else {
+            return Ok(None);
+        };
+        take_up_unfinished(&root, &one_at_a_time());
+        Ok(Some(listed(&root)))
     })
 }
 

@@ -26,6 +26,9 @@ mod case;
 mod last_commit;
 #[cfg(test)]
 mod tests;
+mod unfinished;
+
+pub(super) use unfinished::take_up_unfinished;
 
 use case::{Asked, Case, Goes, Instead, Why};
 
@@ -104,6 +107,7 @@ pub fn git_discard_ask(
             old_path,
             stamp,
         };
+        take_up_unfinished(&root, &one_at_a_time());
         let trash = of_this_computer();
         let case = Case::read(&root, &asked, trash.is_here())?;
         Ok(Some(match case {
@@ -140,7 +144,8 @@ pub fn git_discard(
             stamp,
         };
         let trash = of_this_computer();
-        let _only_act = one_at_a_time();
+        let only_act = one_at_a_time();
+        take_up_unfinished(&root, &only_act);
         let answer = match Case::read(&root, &asked, trash.is_here())? {
             Case::Changed => GitDiscardAnswer::Changed,
             Case::Refused(why) => GitDiscardAnswer::Refused { why },

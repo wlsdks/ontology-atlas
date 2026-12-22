@@ -116,16 +116,12 @@ pub const NO_APP_FILE: [(&str, &str); 31] = [
         "the person's file, out of the Trash again when Git could not write the other",
     ),
     (
-        "ontology_atlas::git::held_text::aside::Aside::drop",
-        "the person's file, back where it stood",
-    ),
-    (
-        "ontology_atlas::git::held_text::aside::Aside::give_back",
+        "ontology_atlas::git::held_text::aside::Aside::move_back",
         "the person's file, back where it stood",
     ),
     (
         "ontology_atlas::git::held_text::aside::Aside::take",
-        "the person's file, moved into a folder beside it for the length of one act",
+        "the person's file, moved aside for the length of one act",
     ),
     (
         "ontology_atlas::git::held_text::aside::Ready::beside",
@@ -134,6 +130,10 @@ pub const NO_APP_FILE: [(&str, &str); 31] = [
     (
         "ontology_atlas::git::held_text::aside::Ready::place",
         "that text, into the file",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::mark_folder",
+        "Git's ignore rule for the file aside, removed with the act",
     ),
     (
         "ontology_atlas::git::recheck::Vault::write",

@@ -54,26 +54,28 @@ impl Recorder {
         }
     }
 
-    fn ask(&mut self, planted: &Planted, state: &str, path: &str) {
+    /// Answers what was asked with, and the question.
+    fn ask(&mut self, planted: &Planted, state: &str, path: &str) -> (Asked, Value) {
         let asked = planted.asked(path);
-        let args =
-            json!({ "path": path, "oldPath": asked.old_path, "stamp": format!("stamp of {path}") });
-        let answer = json!(planted.question(path));
-        self.note("git_discard_ask", state, &args, &answer);
+        let question = git_discard_ask(
+            planted.vault(),
+            path.into(),
+            asked.old_path.clone(),
+            asked.stamp.clone(),
+        );
+        let question = json!(question.unwrap());
+        self.note("git_discard_ask", state, &steady_args(&asked), &question);
+        (asked, question)
     }
 
     /// The question and the press after it; answers the press.
     fn press(&mut self, planted: &Planted, state: &str, path: &str) -> Value {
-        self.ask(planted, state, path);
-        let asked = planted.asked(path);
-        let question = json!(planted.question(path));
-        let is_asked = question["state"] == "asks";
-        let mut args =
-            json!({ "path": path, "oldPath": asked.old_path, "stamp": format!("stamp of {path}") });
-        args["held"] = json!(is_asked && question["held"] == true);
+        let (asked, question) = self.ask(planted, state, path);
+        let mut args = steady_args(&asked);
+        let held = question["held"] == true;
+        args["held"] = json!(held);
         args["instead"] = question["instead"].clone();
         let instead = (question["instead"] == "trash").then_some(Instead::Trash);
-        let held = args["held"] == true;
         let answer = git_discard(
             planted.vault(),
             asked.path,
@@ -82,8 +84,8 @@ impl Recorder {
             held,
             instead,
         );
-        let mut told = json!(answer.unwrap());
-        let answer = told.clone();
+        let answer = json!(answer.unwrap());
+        let mut told = answer.clone();
         if let Some(file) = told["file"].as_str() {
             told["file"] = json!(file.replace(&planted.vault(), "/work/shop"));
         }
@@ -112,6 +114,11 @@ impl Recorder {
             &answer,
         );
     }
+}
+
+fn steady_args(asked: &Asked) -> Value {
+    let stamp = format!("stamp of {}", asked.path);
+    json!({ "path": asked.path, "oldPath": asked.old_path, "stamp": stamp })
 }
 
 fn number_of(value: &Value) -> u32 {

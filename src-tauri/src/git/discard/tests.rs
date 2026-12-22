@@ -16,6 +16,7 @@ use crate::git::repository_files::test_support::{Planted, numbered};
 #[cfg(target_os = "macos")]
 mod recorded;
 mod refusals;
+mod unfinished;
 
 /// Everything that a press may not change, but what it says it does.
 #[derive(Debug, PartialEq, Eq)]
@@ -645,16 +646,6 @@ fn an_index_that_is_locked_once_the_file_is_gone_is_told() {
     assert_eq!(trash.taken.get(), 1);
     assert_eq!(planted.trashed("new.txt"), "new\n");
     assert!(planted.exists(".git/index.lock"));
-}
-
-/// What stands aside is the only copy for a moment, and a stop in it must not be swept away.
-#[test]
-fn a_file_aside_has_no_name_that_a_sweep_takes() {
-    let planted = repository(&[("a.txt", "one\n")]);
-    let aside = Aside::take(&planted.work, "a.txt").unwrap();
-    assert!(!aside.path().contains("oatlas-tmp"));
-    assert!(planted.exists(aside.path()));
-    aside.give_back().unwrap();
 }
 
 #[test]
