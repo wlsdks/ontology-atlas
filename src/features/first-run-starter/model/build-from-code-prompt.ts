@@ -18,21 +18,21 @@ export function isBuildFromCodePrompt(text: string): boolean {
 export function buildFromCodePrompt(
   rootPath: string | null,
   folderName: string | null,
-  /** The opened folder when it is the code folder itself; omitted, the vault is `<rootPath>/atlas`. */
-  vaultPath?: string | null,
+  /** The opened folder: the code folder itself, or the map inside it. */
+  vaultPath: string | null,
   /** The app's locale: the agent answers in its language, which an English turn would not set. */
   locale?: string,
 ): string {
   const codeFolder = rootPath === null ? null : quotedLine(rootPath);
   const target = codeFolder ?? (folderName ? `the folder named ${quotedLine(folderName)}` : 'this folder');
-  // With the vault at `<project>/atlas` the survey target is its parent, or an agent surveys only
-  // the files Atlas just seeded.
+  // With the vault inside the project the survey target is the project, or an agent surveys only the
+  // files Atlas just seeded.
   const vaultIsTheCodeFolder = Boolean(rootPath && vaultPath && vaultPath === rootPath);
-  const codeRoot = !rootPath
+  const codeRoot = !rootPath || !vaultPath
     ? target
     : vaultIsTheCodeFolder
       ? `${codeFolder} (the vault is this folder too: write only its Markdown, never its code)`
-      : `${codeFolder} (the vault sits inside it, at ${quotedLine(`${rootPath}/atlas`)})`;
+      : `${codeFolder} (the vault sits inside it, at ${quotedLine(vaultPath)})`;
   const readInside = codeFolder ?? 'that folder';
   return [
     `${FIRST_MAP_OPENING}${codeRoot}.`,
