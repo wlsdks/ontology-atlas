@@ -6,16 +6,12 @@ use std::time::{Duration, Instant};
 use crate::coded_error::coded;
 use crate::git::classify::first_nonempty_line;
 use crate::git::held_text::{Act, Aside, Left};
-use crate::git::repository_files::printed;
+use crate::git::repository_files::{AS_SPELLED, printed};
 use crate::git::runner::run_git;
 
 /// Another Git's index lock that comes up in the middle of an act is waited for this long.
 const LOCK_WAIT: Duration = Duration::from_secs(1);
 const LOCK_LOOK: Duration = Duration::from_millis(50);
-
-/// With the setting on, Git on a Mac composes the letters of its arguments, and then finds no name
-/// that a commit or the index has with its letters apart. It leaves the names on its input alone.
-const AS_SPELLED: [&str; 2] = ["-c", "core.precomposeUnicode=false"];
 
 /// The lock of this worktree's index, while another Git holds it.
 pub(super) fn index_lock(repo_root: &Path) -> Result<Option<PathBuf>, String> {
@@ -43,7 +39,7 @@ pub(super) fn write(
         args.push("--staged");
     }
     args.extend(["--", path]);
-    let run = run_git(repo_root, &args)?;
+    let run = run_git(repo_root, &[&AS_SPELLED, &args[..]].concat())?;
     if run.success {
         return Ok(());
     }
@@ -60,7 +56,7 @@ pub(super) fn unstage(repo_root: &Path, head: Option<&str>, paths: &[&str]) -> R
         Some(source) => vec!["restore", source.as_str(), "--staged"],
         None => before_the_first.to_vec(),
     };
-    let args = [&command[..], &["--"], paths].concat();
+    let args = [&AS_SPELLED, &command[..], &["--"], paths].concat();
     let started = Instant::now();
     loop {
         let run = run_git(repo_root, &args)?;

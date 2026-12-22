@@ -723,3 +723,25 @@ fn outside_a_repository_there_is_nothing_to_discard() {
     let answer = git_discard(vault, "a.txt".into(), None, stamp, true, None);
     assert_eq!(answer, Ok(None));
 }
+
+/// Git on a Mac composes the letters of a name it is given, and finds no such name then.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_name_committed_with_its_letters_apart_goes_back_to_the_last_commit() {
+    let apart = "\u{110c}\u{1175}\u{1103}\u{1169}.txt";
+    let planted = Planted::unborn("discard-letters-apart");
+    install(StandIn::Folder(planted.beside("trash")));
+    planted.git(&["config", "core.precomposeUnicode", "false"]);
+    planted.write(apart, "one\n");
+    planted.commit_all("first");
+    planted.git(&["config", "core.precomposeUnicode", "true"]);
+    for is_staged in [false, true] {
+        planted.write(apart, "two\n");
+        if is_staged {
+            planted.git(&["-c", "core.precomposeUnicode=false", "add", "--", apart]);
+        }
+        planted.discarded(apart);
+        assert_eq!(planted.text(apart), "one\n");
+        assert_eq!(planted.git(&["diff", "--name-only", "HEAD"]), "");
+    }
+}
