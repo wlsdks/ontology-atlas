@@ -61,6 +61,12 @@
     "live": {
       "label": "What each agent is doing",
       "caption": "Shows each agent's and subagent's step now, how long it has run, and its last steps."
+    },
+    "turnOn": "Turn on",
+    "files": {
+      "label": "File names",
+      "caption": "Draws one dot for each file of this repository.",
+      "status": "While Monitor is open, Atlas asks Git for the names of the files it tracks in this repository. It opens none of them, keeps the names in memory only and sends nothing."
     }
   },
   "names": {
@@ -233,7 +239,14 @@
     "shares": "Shares its folder with {who}",
     "seen": "Seen",
     "sub": "sub {number}",
-    "notCommitted": "{count} not committed"
+    "notCommitted": "{count} not committed",
+    "running": "running {age}",
+    "justStarted": "just started",
+    "uncommitted": "{count, plural, one {# file not committed} other {# files not committed}}",
+    "seeCommits": "{count, plural, one {See # commit} other {See # commits}}",
+    "noFiles": "No step in this time named a file of this repository.",
+    "finished": "finished {age} ago",
+    "ran": "ran {age} ago"
   },
   "start": {
     "line": "{count, plural, one {# place to start} other {# places to start}}",
@@ -262,11 +275,16 @@
       "result": "{gone} quit · {memory} came back"
     },
     "devServer": {
-      "button": "Stop",
+      "button": "Stop server",
       "what": "{agent}'s dev server",
-      "ask": "Stop {kind} on port {port}? The {agent} session keeps running. About {memory} comes back.",
-      "result": "{kind} on port {port} stopped · {memory} came back",
-      "stillRunning": "{kind} on port {port} did not quit and is still running. Stop it in {agent}'s terminal."
+      "ask": "Stop the server on :{port}?",
+      "result": "Stopped · {memory} came back",
+      "stillRunning": "Still running. Stop it in the terminal of session {number}.",
+      "memory": "About {memory} comes back.",
+      "step": "Session {number} is running {command} now.",
+      "stopping": "Stopping…",
+      "again": "Session {number} started it again.",
+      "body": "localhost:{port} closes. Session {number} keeps working."
     },
     "expected": "−{memory} expected",
     "returned": "−{memory} returned",
@@ -412,5 +430,106 @@
     "waitingApproval": "Waiting for your approval",
     "waitingAnswer": "Waiting for your answer",
     "failed": "Failed"
+  },
+  "tab": {
+    "label": "Views of Monitor",
+    "sessions": "Sessions",
+    "timeline": "Timeline",
+    "resources": "Resources",
+    "worktrees": "Worktrees"
+  },
+  "bar": {
+    "cpu": "CPU <figure>{used}</figure> / {total} <unit>cores</unit>",
+    "memory": "Memory <figure>{used}</figure> / {total} GB",
+    "ports": "Ports",
+    "portCount": "Ports {count}",
+    "more": "+{count}",
+    "open": "Open Resources",
+    "wait": "{session} · Needs you · {age}",
+    "off": "{what} off",
+    "unread": "{what} not read"
+  },
+  "list": {
+    "calm": "No session needs you",
+    "newSteps": "{count, plural, one {# new step} other {# new steps}}"
+  },
+  "field": {
+    "label": "{files} files; {read} read and {changed} not committed by agents at work",
+    "oneFile": "One dot is one file",
+    "manyFiles": "One dot is {count} files",
+    "window": "last {minutes} minutes",
+    "knownFrom": "steps known from {time}",
+    "recent": "Last minute",
+    "read": "Read",
+    "changed": "Not committed",
+    "other": "Other",
+    "moreFiles": "and {count} more",
+    "newFile": "new, not in Git yet",
+    "reading": "Listing file names",
+    "failed": "Git could not list the file names. Atlas tries again when a file changes.",
+    "heading": "Files the sessions work in",
+    "number": "Session number",
+    "twice": "Changed in two worktrees",
+    "seeTwice": "{count, plural, one {See # file} other {See # files}}",
+    "stepsOff": "Only files not committed: Atlas does not read what each agent is doing.",
+    "twiceShort": "{count, plural, one {# file in two worktrees} other {# files in two worktrees}}"
+  },
+  "timeline": {
+    "cpu": "CPU",
+    "memory": "Memory",
+    "range": "{minutes} min",
+    "unitCores": "Cores in use / {total}",
+    "unitMemory": "Memory in use / {total} GB",
+    "tools": "Tool uses <unit>per 20 s</unit>",
+    "failed": "Failed",
+    "commit": "Commit",
+    "wait": "Needs you",
+    "recordedFrom": "Recorded from {time}",
+    "first": "The first figure comes in about 5 seconds.",
+    "running": "running",
+    "peak": "High {value}",
+    "summary": "Now {now} · high {high} · {time}",
+    "asTable": "Show as table",
+    "asChart": "Show as chart",
+    "time": "Time",
+    "toolsColumn": "Tool uses",
+    "command": "Running then"
+  },
+  "resources": {
+    "cpu": "CPU {total} cores",
+    "memory": "Memory {total} GB",
+    "freeCores": "{value} cores free",
+    "freeMemory": "{value} GB free",
+    "ports": "Ports",
+    "programs": "Programs",
+    "cores": "Cores",
+    "gb": "GB",
+    "outside": "Outside sessions",
+    "count": "×{count}",
+    "system": "macOS and other accounts",
+    "noPorts": "No program is listening on a port",
+    "rest": "{count} more",
+    "small": "{count, plural, one {# small program} other {# small programs}}",
+    "outsidePrograms": "Programs outside sessions",
+    "under": "under {value}"
+  },
+  "trees": {
+    "unfinished": "Unfinished",
+    "unchanged": "No changes",
+    "merged": "Merged",
+    "uncommitted": "<figure>{count}</figure> not committed",
+    "ahead": "{count, plural, one {# commit, not merged} other {# commits, not merged}}",
+    "behind": "{count} behind {base}",
+    "lastCommit": "last commit {age}",
+    "subagent": "{session}, subagent",
+    "read": "read {age}",
+    "onlyMain": "Only the main checkout is here"
+  },
+  "platform": {
+    "windows": "On Windows, Atlas reads worktrees only: it does not read running programs.",
+    "linux": "On Linux, Atlas reads which agent works in which worktree, and no steps, CPU, memory or ports."
+  },
+  "say": {
+    "waits": "{session} needs you: {question}"
   }
 }

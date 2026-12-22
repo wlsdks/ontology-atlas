@@ -61,6 +61,12 @@
     "live": {
       "label": "每个代理在做什么",
       "caption": "显示智能体和子智能体当前的步骤、已用时间和最近的步骤。"
+    },
+    "turnOn": "打开",
+    "files": {
+      "label": "文件名",
+      "caption": "为这个仓库的每个文件画一个点。",
+      "status": "工作状态页面打开期间，Atlas 向 Git 询问它在这个仓库中跟踪的文件名。它不打开任何文件，名称只保存在内存中，不发送任何内容。"
     }
   },
   "names": {
@@ -233,7 +239,14 @@
     "shares": "与 {who} 共用文件夹",
     "seen": "已查看",
     "sub": "子 {number}",
-    "notCommitted": "未提交 {count}"
+    "notCommitted": "未提交 {count}",
+    "running": "已运行 {age}",
+    "justStarted": "刚开始",
+    "uncommitted": "未提交文件 {count}",
+    "seeCommits": "查看 {count} 个提交",
+    "noFiles": "这段时间的步骤没有打开这个仓库的文件。",
+    "finished": "{age} 前结束",
+    "ran": "{age} 前运行"
   },
   "start": {
     "line": "可开始的位置 {count}",
@@ -262,11 +275,16 @@
       "result": "{gone} 个已退出 · 收回 {memory}"
     },
     "devServer": {
-      "button": "停止",
+      "button": "停止服务器",
       "what": "{agent} 的开发服务器",
-      "ask": "要停止端口 {port} 上的 {kind} 吗？{agent} 会话会继续运行。约可收回 {memory}。",
-      "result": "已停止端口 {port} 上的 {kind} · 收回 {memory}",
-      "stillRunning": "端口 {port} 上的 {kind} 没有退出，仍在运行。请在 {agent} 的终端里停止它。"
+      "ask": "要停止 :{port} 上的服务器吗？",
+      "result": "已停止 · 收回 {memory}",
+      "stillRunning": "仍在运行。请在会话 {number} 的终端里停止它。",
+      "memory": "约可收回 {memory}。",
+      "step": "会话 {number} 正在运行：{command}",
+      "stopping": "正在停止…",
+      "again": "会话 {number} 又启动了它。",
+      "body": "localhost:{port} 会关闭。会话 {number} 继续工作。"
     },
     "expected": "预计 −{memory}",
     "returned": "已收回 −{memory}",
@@ -412,5 +430,106 @@
     "waitingApproval": "等待批准",
     "waitingAnswer": "等待回答",
     "failed": "失败了"
+  },
+  "tab": {
+    "label": "工作状态视图",
+    "sessions": "会话",
+    "timeline": "图表",
+    "resources": "资源",
+    "worktrees": "工作树"
+  },
+  "bar": {
+    "cpu": "CPU <figure>{used}</figure> / {total} <unit>核</unit>",
+    "memory": "内存 <figure>{used}</figure> / {total} GB",
+    "ports": "端口",
+    "portCount": "端口 {count}",
+    "more": "+{count}",
+    "open": "打开资源",
+    "wait": "{session} · 等你决定 · {age}",
+    "off": "{what} 已关闭",
+    "unread": "{what} 未读取"
+  },
+  "list": {
+    "calm": "没有等你决定的会话",
+    "newSteps": "{count} 个新步骤"
+  },
+  "field": {
+    "label": "共 {files} 个文件，智能体读过 {read} 个，未提交 {changed} 个",
+    "oneFile": "一个点是一个文件",
+    "manyFiles": "一个点是 {count} 个文件",
+    "window": "最近 {minutes} 分钟",
+    "knownFrom": "{time} 起的步骤",
+    "recent": "最近 1 分钟",
+    "read": "已读取",
+    "changed": "未提交",
+    "other": "其他",
+    "moreFiles": "另有 {count} 个",
+    "newFile": "新文件，尚未加入 Git",
+    "reading": "正在列出文件名",
+    "failed": "无法从 Git 列出文件名。文件变化时 Atlas 会再试。",
+    "heading": "会话正在处理的文件",
+    "number": "会话编号",
+    "twice": "两个工作树都有改动",
+    "seeTwice": "查看 {count} 个文件",
+    "stepsOff": "仅显示未提交文件。Atlas 不读取智能体在做什么。",
+    "twiceShort": "两个工作树的文件 {count} 个"
+  },
+  "timeline": {
+    "cpu": "CPU",
+    "memory": "内存",
+    "range": "{minutes} 分钟",
+    "unitCores": "使用中的核 / {total}",
+    "unitMemory": "使用中的内存 / {total} GB",
+    "tools": "工具使用 <unit>每 20 秒</unit>",
+    "failed": "失败",
+    "commit": "提交",
+    "wait": "等你决定",
+    "recordedFrom": "从 {time} 开始记录",
+    "first": "约 5 秒后显示第一个数值。",
+    "running": "运行中",
+    "peak": "最高 {value}",
+    "summary": "现在 {now} · 最高 {high} · {time}",
+    "asTable": "以表格显示",
+    "asChart": "以图表显示",
+    "time": "时间",
+    "toolsColumn": "工具使用",
+    "command": "当时在运行"
+  },
+  "resources": {
+    "cpu": "CPU {total} 核",
+    "memory": "内存 {total} GB",
+    "freeCores": "剩余 {value} 核",
+    "freeMemory": "剩余 {value} GB",
+    "ports": "端口",
+    "programs": "程序",
+    "cores": "核",
+    "gb": "GB",
+    "outside": "会话之外",
+    "count": "{count} 个",
+    "system": "macOS 和其他账户",
+    "noPorts": "没有程序在监听端口",
+    "rest": "其余 {count} 个",
+    "small": "{count} 个占用很小的程序",
+    "outsidePrograms": "会话之外的程序",
+    "under": "不到 {value}"
+  },
+  "trees": {
+    "unfinished": "未完成",
+    "unchanged": "没有改动",
+    "merged": "已合并",
+    "uncommitted": "<figure>{count}</figure> 未提交文件",
+    "ahead": "{count} 个提交，未合并",
+    "behind": "落后 {base} {count} 个提交",
+    "lastCommit": "最近提交 {age}",
+    "subagent": "{session}，子智能体",
+    "read": "{age}读取",
+    "onlyMain": "目前只有主检出"
+  },
+  "platform": {
+    "windows": "在 Windows 上，Atlas 只读取工作树，不读取正在运行的程序。",
+    "linux": "在 Linux 上，Atlas 只读取哪个智能体在哪个工作树中，不读取步骤、CPU、内存和端口。"
+  },
+  "say": {
+    "waits": "{session}，等你决定：{question}"
   }
 }

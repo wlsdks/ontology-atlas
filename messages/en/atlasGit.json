@@ -235,5 +235,6 @@
     "mergeWait": "Waits until the merge is finished",
     "rebaseWait": "Waits until the rebase is finished",
     "unpushedUnknown": "not known if pushed"
-  }
+  },
+  "monitorWorktrees": "{count, plural, one {# merged worktree left} other {# merged worktrees left}}. Clean up in Monitor"
 }

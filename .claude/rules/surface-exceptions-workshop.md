@@ -9,11 +9,12 @@ paths:
   - "src/widgets/app-settings-menu/ui/panes/WorkshopPane.tsx"
   - "docs/features/work-status.md"
   - "docs/specs/*workshop*.md"
+  - "docs/specs/*work-monitor*.md"
 ---
 
 # Workshop's written exceptions to local-first reads
 
-Six of Workshop's sections of `surface-exceptions.md`, which owns the order,
+Seven of Workshop's sections of `surface-exceptions.md`, which owns the order,
 the other exceptions and the rule for adding one; numbering and meaning are its.
 
 ## Reading the person's own agent processes
@@ -29,8 +30,8 @@ The third, for Work status only:
 | Platforms | macOS and Linux for the agent processes; the load read on macOS only; Windows reads none |
 | Kept by the page | 15 minutes of the returned load figures in memory (180 samples a series), gone on reload, a repository change or 15 minutes after its row left, never written |
 | Gate | `src-tauri/src/work_status/worktrees/tests.rs` (with its `terminal` tests); the short record's test in `src-tauri/src/system_calls/macos/processes.rs`; for load, the tests under `src-tauri/src/work_status/load/` (with `step_cpu`); for the CPU history, `src/shared/lib/work-status/signals/cpu-history.test.ts` |
-| Specified, not built | each listening TCP port under the tree of a pid the page sent that Rust's own listing names as Claude Code or Codex, nothing else of its sockets, not only under a hosted one, returned the same way (`docs/specs/2026-12-09-workshop-tower.md`) |
-| Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43`; ports: `01b5d13d`; any listed session, the hour: `80f8a6cb`; step CPU, terminal, 15 minutes: `236a2b21` |
+| Specified, not built | each listening TCP port under the tree of a pid the page sent that Rust's own listing names as Claude Code or Codex, nothing else of its sockets, not only under a hosted one, returned the same way (`docs/specs/2026-12-09-workshop-tower.md`). For `docs/specs/2026-12-22-work-monitor.md`, with each load sample, of the person's own processes outside every agent's tree too: memory, CPU time, listening TCP ports, and the executable path, turned in Rust into a name (the outermost `.app`'s, else the file's; cleaned as a session's name, 40 characters); returned for at most 40 names and one rest: name, count, memory, CPU, ports, and that no session holds it; never a path, folder, argument, pid, address, connected socket or another account's process, and no act on one. An agent program's own ports are left out |
+| Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43`; ports: `01b5d13d`; any listed session, the hour: `80f8a6cb`; step CPU, terminal, 15 minutes: `236a2b21`; outside programs and ports: `e161d909` |
 
 A new field, a signal or a send needs a record.
 
@@ -49,11 +50,12 @@ The fifth, for Work status and For you:
 | Session files | with each list, for each session joined to a listed worktree, in `~/.claude`, a visible `CLAUDE_CONFIG_DIR` and Orca profile homes: the onward read of `projects/<cwd>/<sessionId>.jsonl`, opened without following a link (the whole lines appended since the last read, 256 KiB per file and about 1 MiB per session read, its own file first, then its subagents' most recently active first; when more was appended, or on the first read, only the last 256 KiB; a line still being written is left and read whole the next time, and no whole line twice; a cursor and its counts kept for an hour after the session or subagent leaves the list; a missing file is no error): its `cwd` (a listed worktree, else the file is never read again); the `model` of its latest assistant record (40 characters, control characters removed, else none); each tool-use record's time, returned as counts per 20 s for the last hour; `<task-notification>` ids and statuses of the user's own text; under Steps below, what it names. Never a tool result's content or `toolUseResult`, message text, an input field outside Steps (Write `content`, Edit's strings, a `prompt`); with the steps read off, never a tool's name, input, result or `description` |
 | Subagents | in the same homes, `projects/<cwd>/<sessionId>/subagents/`: from `agent-*.meta.json` (64 KiB at most, no link), only the 21 key names measured on 2026-12-10 (another key: unknown) and only the values of `agentType`, `model`, `worktreePath` and the boolean `finished` (`true`: finished, whatever the notifications say); file times; from a running subagent's `agent-<id>.jsonl`, read as the session's, its tool-use times as the same counts and its first and last record times; one quiet since before the first read's tail of the session's file, whose meta does not say `finished`, counts as unknown; the page gets type, model, worktree id or none, start and last record times, counts, or unknown, and its number in start order (its meta file's time, then its id; from 1, never changed). Under Steps below, the meta's `description` as its task and its steps; no other text (`67a26c36`, `845f421c`, widened by `a4745bcf`). A session whose root is a hosted session's root (thirteenth exception) is skipped: its `.jsonl`, `agent-*.meta.json` and `agent-*.jsonl` are never opened (`d3de3e43`) |
 | Steps | read while a Running ask (one that says `steps`; Needs input's never does) came within the last 10 s and the steps read (its own switch, on by default, held in Rust memory) and the session-list switch are both on; only such an ask gets them, another gets its rows without them and leaves what is held. Ten seconds with no Running ask, or the switch going off, and every step held leaves memory at once. For a session and each running subagent: each tool use's id (kept in Rust), name and, of its input, only Bash `command`, `description`, `run_in_background`; Read, Edit, Write, MultiEdit `file_path`; NotebookEdit `notebook_path`; Grep, Glob `pattern`; WebFetch `url`; WebSearch `query`; Task, Agent `subagent_type` and `description`; AskUserQuestion's first `question`; each tool result's `tool_use_id` and `is_error`; a notification's `<tool-use-id>`; the newest assistant record's input and cache token counts. Returned: the last 8 steps, each its tool (40 characters), its line, start and end times and failed mark; up to 4 background commands still running; a lead's open question, masked and cleaned as a name, 200 characters; the context size; a subagent's task, masked, 80 characters. A line follows the one rule of `src-tauri/src/work_status/command_line.rs`, which also answers `work_status_command_line` for an Atlas conversation's command: lead-in dropped, whole arguments to 160 characters, never cut inside a character, secret-named values and token-shaped words `••••`, the whole command masked to 4,096, a description masked and cut to 80, a script's line count, a kind when certain, an explicit `git push`'s remote and refspecs. Held in Rust memory and dropped when the steps read goes off or 10 s pass with no Running ask; it reaches what a name never reaches only as a name may, the page drawing it as plain text |
+| Specified, not built | (`docs/specs/2026-12-22-work-monitor.md`) in place of the last 8 steps, those of the last 15 minutes, at most 200 per session or subagent and 5,000 in all, and since when they are known; in place of only the last 256 KiB, a session's first reads go back until 15 minutes are covered, 8 MiB at most with its subagents, 2 MiB a read; per step, under Monitor's file names below, the tracked files it certainly opened. Fields, masks, switch, pace and what is never read stay as above |
 | Never read | a session's `id`; `sessionId` stays in Rust; any field outside the documented ones makes its entry unknown |
 | Platforms | macOS; no other platform runs it |
 | Gate | `src-tauri/src/work_status/agent_sessions/tests.rs` (`the_program_cannot_open_a_connection`, `no_ask_runs_no_program`, the planted-name tests and the 5 s pace); the tests under `src-tauri/src/work_status/agent_sessions/session_files/` (the planted cases A to G, no planted string, session id or path in a payload, the planted steps, the steps read off, no result, message or written content in a step); `src-tauri/src/work_status/command_line/tests.rs`; `src/shared/lib/work-status/signals/running-board.test.ts` |
 | Built | TW-18, the step each agent is on (`docs/specs/2026-12-09-workshop-tower.md`), widened to Steps above |
-| Record | `929c2179`; names: `3c8614d6`; model, tool use: `80f8a6cb`; meta keys, `finished`: `845f421c`; For you: `37ad7ca2`; steps, the 5 s pace, task, question, context: `a4745bcf` |
+| Record | `929c2179`; names: `3c8614d6`; model, tool use: `80f8a6cb`; meta keys, `finished`: `845f421c`; For you: `37ad7ca2`; steps, the 5 s pace, task, question, context: `a4745bcf`; 15 minutes, first reads: `4d90ba17` |
 
 Another program, argument or variable, or a run without the sandbox, needs a
 new decision record.
@@ -150,3 +152,22 @@ The fourteenth, `hosted-worktree-facts`, Terminal seat only, specified, not buil
 | Gate, record | terminals spec criteria 5, 7; `01b5d13d`; macOS only |
 
 Another folder, act or timer needs a record.
+
+## Monitor: names of the repository's files
+
+The twentieth, `monitor-file-names`, for the page at `/work-status`, specified,
+not built (`docs/specs/2026-12-22-work-monitor.md`):
+
+| | |
+|---|---|
+| Run, read | via `runner.rs`, one at a time: `git ls-files -z` in each listed worktree with a session, once and again when its stamp moves (100,000 names at most); the uncommitted names the activity read already gets from `git status` |
+| When | only for an ask of that page while it is visible; the list leaves memory 10 s after the last ask or on a repository change |
+| Kept in Rust | the names and each one's place on the field |
+| A step's file | only a literal path that is a tracked file of a listed worktree, given to Read, Edit, Write, MultiEdit, NotebookEdit, or to `cat`, `head`, `tail`, `sed`, `nl`, `wc`, `grep`, `rg`; a variable, wildcard, loop, heredoc, folder or failed step names none; follows the steps switch |
+| Returned | positions; names of the folders drawn, of files a step opened or that are not committed, and of the one dot asked for; per such file, which sessions read or changed it, when, and the worktrees where it is not committed; at most 500 uncommitted names a worktree |
+| Never | a file opened; the whole list, an untracked path a step named, or a path outside the listed worktrees returned; a name in a log, file, storage, URL or the network |
+| Said on screen | under What this screen reads; no switch, since it is a Git read like the worktree list |
+| Platforms | macOS and Linux; Windows reads none |
+| Gate, record | the spec's criterion 5; `d1ed501c` |
+
+Another command that names a file, or a file's content, needs a record.
