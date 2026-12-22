@@ -294,17 +294,31 @@ fn history_change_entry(
 
 /// What the patch of the folder is asked for: the folder, or its other changed documents when some
 /// pass through a filter Atlas does not run, whose lines would be the stored form against the
-/// document's own.
-fn patch_paths<'a>(read: &'a FolderChanges, pathspec: &'a str) -> Vec<&'a str> {
+/// document's own. One list per run: Windows starts no program with a longer command line than
+/// 32,767 characters.
+fn patch_paths<'a>(read: &'a FolderChanges, pathspec: &'a str) -> Vec<Vec<&'a str>> {
+    const LONGEST: usize = 16 * 1024;
     if read.filtered.is_empty() && read.uncompared.is_empty() {
-        return vec![pathspec];
+        return vec![vec![pathspec]];
     }
-    read.rows
-        .iter()
-        .filter(|row| read.filtered.binary_search(&row.path).is_err())
-        .flat_map(|row| std::iter::once(&row.path).chain(&row.renamed_from))
-        .map(String::as_str)
-        .collect()
+    let mut runs: Vec<Vec<&str>> = Vec::new();
+    let mut length = LONGEST;
+    for row in &read.rows {
+        if read.filtered.binary_search(&row.path).is_ok() {
+            continue;
+        }
+        let paths = || std::iter::once(&row.path).chain(&row.renamed_from);
+        let more: usize = paths().map(|path| path.len() + 3).sum();
+        if length + more > LONGEST {
+            runs.push(Vec::new());
+            length = 0;
+        }
+        length += more;
+        if let Some(run) = runs.last_mut() {
+            run.extend(paths().map(String::as_str));
+        }
+    }
+    runs
 }
 
 #[tauri::command(async)]
@@ -321,14 +335,15 @@ pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDi
             String::new()
         } else {
             // Falls back to the index when there is no HEAD.
-            let paths = patch_paths(&read, &pathspec);
+            let runs = patch_paths(&read, &pathspec);
             let patch = |before: &[&str]| {
-                let mut args = before.to_vec();
-                args.extend(&paths);
-                run_git(&repo_root, &args)
-                    .ok()
-                    .filter(|out| out.success && !paths.is_empty())
-                    .map(|out| out.stdout)
+                let patches = runs.iter().map(|paths| {
+                    run_git(&repo_root, &[before, paths].concat())
+                        .ok()
+                        .filter(|out| out.success)
+                        .map(|out| out.stdout)
+                });
+                patches.collect::<Option<String>>()
             };
             patch(&["diff", "HEAD", "--"])
                 .or_else(|| patch(&["diff", "--"]))

@@ -371,7 +371,7 @@ describe("AtlasGitPanel desktop", () => {
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
     expect(await screen.findByTestId("atlas-git-uncompared")).toHaveTextContent(
-      "a.secret.md, b.secret.md, c.secret.md, +1: 바뀌었는지 Atlas가 알 수 없어요.",
+      "a.secret.md, b.secret.md, c.secret.md, +1: 바뀌었는지 Atlas가 알 수 없어서, 여기서는 커밋하지 않아요.",
     );
   });
 

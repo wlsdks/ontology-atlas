@@ -445,6 +445,47 @@ fn a_pull_that_would_keep_an_unsaved_edit_unfiltered_is_refused_and_stores_nothi
     assert!(!objects.contains(&plain), "the edit is in no object");
 }
 
+/// Git merges no two histories without a common commit, so it cannot say what the merge would write.
+#[test]
+fn a_pull_git_cannot_foresee_says_so_and_changes_nothing() {
+    let planted = Encrypted::new("filter-pull-unforeseen");
+    planted.scratch.add_origin();
+    planted.scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    let tree = planted.scratch.git(&["rev-parse", "HEAD^{tree}"]);
+    let other = planted.scratch.git(&["commit-tree", &tree, "-m", "other"]);
+    let there = format!("+{other}:refs/heads/main");
+    planted.scratch.git(&["push", "-q", "origin", &there]);
+    let before = planted.records();
+    let refusal = git_pull(planted.scratch.vault()).err();
+    assert_eq!(refusal.as_deref(), Some("git-filters-unread"));
+    assert_eq!(planted.records(), before);
+}
+
+/// Their names are longer together than one run may be given on Windows.
+#[test]
+fn a_patch_beside_a_filtered_document_holds_every_other_document_once() {
+    let planted = Encrypted::new("filter-patch-many");
+    let long = "n".repeat(180);
+    let names: Vec<String> = (0..200).map(|at| format!("{long}-{at:03}.md")).collect();
+    for name in &names {
+        planted.write(name, "one\n");
+    }
+    planted.scratch.git(&["add", "."]);
+    planted.scratch.git(&["commit", "-qm", "many"]);
+    planted.settle();
+    for name in &names {
+        planted.write(name, "two words\n");
+    }
+    planted.write("plan.secret.md", "an edit that is longer\n");
+    let diff = super::commits::git_diff(planted.scratch.vault(), None).unwrap();
+    let diff = serde_json::to_value(diff).unwrap();
+    let patch = diff["diff"].as_str().unwrap();
+    for name in &names {
+        assert_eq!(patch.matches(&format!("+++ b/{name}\n")).count(), 1);
+    }
+    assert!(!patch.contains("plan.secret.md"));
+}
+
 /// Only what is committed is sent, so a document Atlas cannot compare holds no push.
 #[test]
 fn a_push_of_recorded_steps_goes_beside_an_uncompared_document() {

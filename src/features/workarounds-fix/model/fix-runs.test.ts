@@ -70,6 +70,15 @@ describe('a fix run', () => {
     expect(run().conversations.checking).toBeUndefined();
   });
 
+  it('gives its own reason when a file of the fix passes through a program first', async () => {
+    const { store, run } = started();
+    bridge.prepareWorkaroundFixCheck.mockRejectedValueOnce('fix-not-committed:filtered:a.key');
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+    await settle();
+    expect(run().verdict).toEqual({ kind: 'notRun', reason: 'notCommittedFiltered' });
+  });
+
   it('keeps the settings paths the commit left out on the run, until the next check', async () => {
     const { store, run } = started();
     bridge.prepareWorkaroundFixCheck.mockResolvedValueOnce({ fixId: FIX, baseWorktree: '/w/base', worktree: '/w/fix', checkFiles: ['a.test.ts'], brief: 'Check it.', leftOut: ['.claude/settings.json'] });

@@ -31,7 +31,7 @@
   "pushDone": "Committed {count} and pushed to {upstream}",
   "pushFailed": "Couldn't reach {remote}. Your commit is still on this computer.",
   "stagedOutsideNotice": "{count, plural, one {# change staged outside this folder is} other {# changes staged outside this folder are}} left alone.",
-  "uncomparedNotice": "Atlas cannot tell whether {paths} changed. This repository's own Git settings pass {count, plural, one {it} other {them}} through a program Atlas does not start. Check with Git in your own terminal.",
+  "uncomparedNotice": "Atlas cannot tell whether {paths} changed, so it commits nothing here. This repository's own Git settings pass {count, plural, one {it} other {them}} through a program Atlas does not start. Check and commit with Git in your own terminal.",
   "historyEmpty": "No commit holds this folder yet",
   "hashCopy": "Copy commit hash ({hash})",
   "diffEmpty": "This is a new document, so there's nothing earlier to compare.",

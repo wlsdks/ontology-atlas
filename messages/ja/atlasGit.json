@@ -31,7 +31,7 @@
   "pushDone": "{count}件をコミットし、{upstream}にプッシュしました",
   "pushFailed": "{remote}に接続できませんでした。コミットはこのコンピュータに残っています。",
   "stagedOutsideNotice": "このフォルダの外でステージされた変更{count}件には手を加えません。",
-  "uncomparedNotice": "{paths}：変更されたかどうか、Atlasにはわかりません。このリポジトリのGit設定が通すプログラムを、Atlasは起動しません。ご自分のターミナルのGitで確認してください。",
+  "uncomparedNotice": "{paths}：変更されたかどうかAtlasにはわからないため、ここではコミットしません。このリポジトリのGit設定はこの文書をプログラムに通しますが、Atlasはそのプログラムを起動しません。ご自分のターミナルのGitで確認し、コミットしてください。",
   "historyEmpty": "このフォルダを含むコミットはまだありません",
   "hashCopy": "コミットハッシュをコピー（{hash}）",
   "diffEmpty": "新しい文書なので、比較できる以前の内容はありません。",

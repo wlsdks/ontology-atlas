@@ -104,6 +104,7 @@ fn refused(error: hardened_git::HardeningError) -> String {
     match error {
         hardened_git::HardeningError::FilterReplaced(documents) => filter_refusal(&documents),
         hardened_git::HardeningError::ConditionalSettings => CONDITIONAL_SETTINGS.to_string(),
+        hardened_git::HardeningError::FilteredFilesUnread => FILTERS_UNREAD.to_string(),
         error => coded("git-command-failed", error),
     }
 }
@@ -114,10 +115,12 @@ pub(crate) const REPOSITORY_FILTER: &str = "git-repository-filter";
 /// The code of a refusal to make or remove a worktree where some settings of the repository's own
 /// hold only under a condition: nobody read what they would name there.
 pub(crate) const CONDITIONAL_SETTINGS: &str = "git-conditional-settings";
+/// The code of a refusal where Git could not say which documents such a program covers.
+const FILTERS_UNREAD: &str = "git-filters-unread";
 
 /// Whether the repository's own settings are why a run was refused, which the page has words for.
 pub(crate) fn is_refused_by_settings(error: &str) -> bool {
-    [REPOSITORY_FILTER, CONDITIONAL_SETTINGS]
+    [REPOSITORY_FILTER, CONDITIONAL_SETTINGS, FILTERS_UNREAD]
         .iter()
         .any(|code| error.starts_with(code))
 }
