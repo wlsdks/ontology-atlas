@@ -42,7 +42,8 @@ export interface AnswerTurn {
   undo: 'none' | 'ready' | 'running' | { refused: UndoHeldBack } | { failed: string };
 }
 
-export type AnswerSendResult = 'sent' | 'gone' | 'working' | 'stopped' | 'noAgent';
+/** `unread`: the document could not be read, so nothing started; the same press may work later. */
+export type AnswerSendResult = 'sent' | 'gone' | 'unread' | 'working' | 'stopped' | 'noAgent';
 
 export interface AnswerSend {
   /** `useUnverifiedConversation`'s answer: the one conversation both screens send through. */
@@ -81,7 +82,6 @@ export function answerTurnKey(rootPath: string, slug: string, statement: string)
 const READ_RETRY_MS = [1_000, 3_000] as const;
 /** The panel connects once more by itself after a first failure, so the second is the last. */
 const CONNECT_ATTEMPTS = 2;
-const NO_ANSWERS: DocumentAnswers = { questions: [], passages: [] };
 
 /** The turn a conversation is on, from the press until its result is read. */
 interface Running {
@@ -186,23 +186,28 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     remove(turn.key);
   };
 
-  const readAfter = async (rootPath: string, slug: string): Promise<DocumentAnswers | null> => {
-    for (const gap of [...READ_RETRY_MS, null]) {
-      try {
-        // No document any more: neither the question nor an answer stands in it.
-        return await answers.read(rootPath, slug) ?? NO_ANSWERS;
-      } catch {
-        if (gap === null) break;
-        await new Promise<void>((resolve) => {
-          const cancel = pollAgain(() => {
-            rereads.delete(cancel);
-            resolve();
-          }, gap);
-          rereads.add(cancel);
-        });
-      }
+  /** Rejects or null alike: a document not read says nothing of the answer, least of all that it is lost. */
+  const readOnce = async (rootPath: string, slug: string): Promise<DocumentAnswers | null> => {
+    try {
+      return await answers.read(rootPath, slug);
+    } catch {
+      return null;
     }
-    return null;
+  };
+
+  const readAfter = async (rootPath: string, slug: string): Promise<DocumentAnswers | null> => {
+    for (const gap of READ_RETRY_MS) {
+      const after = await readOnce(rootPath, slug);
+      if (after) return after;
+      await new Promise<void>((resolve) => {
+        const cancel = pollAgain(() => {
+          rereads.delete(cancel);
+          resolve();
+        }, gap);
+        rereads.add(cancel);
+      });
+    }
+    return readOnce(rootPath, slug);
   };
 
   const settle = async (turn: Running, ended: AcpTurnCompletion['outcome'], wrote: boolean, groups: readonly string[]) => {
@@ -361,7 +366,12 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       const first = blocked();
       if (first !== 'free') return first;
       const openRoot = workRuns.read().folderRoot;
-      const before = await answers.read(rootPath, slug);
+      let before: DocumentAnswers | null;
+      try {
+        before = await answers.read(rootPath, slug);
+      } catch {
+        return 'unread';
+      }
       if (!before?.questions.some((question) => question.statement === statement)) return 'gone';
       // Another folder was opened meanwhile: the question is no longer in front of the person.
       if (workRuns.read().folderRoot !== openRoot) return 'gone';

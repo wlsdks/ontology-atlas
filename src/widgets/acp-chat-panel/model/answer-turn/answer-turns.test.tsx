@@ -193,6 +193,17 @@ describe('sending an answer', () => {
     expect(turns.read().size).toBe(0);
   });
 
+  it('answers unread, and takes nothing, when the document cannot be read; the next press sends', async () => {
+    read.mockRejectedValueOnce(new Error('vault-root-not-granted'));
+    expect(await turns.send(answer())).toBe('unread');
+    expect(held.size).toBe(0);
+    expect(turns.read().size).toBe(0);
+    expect(conversationRequests.read(ROOT)).toBeNull();
+    expect(workRuns.activeTurn('folder-a')).toBeNull();
+    expect(await turns.send(answer())).toBe('sent');
+    expect(held.size).toBe(1);
+  });
+
   it('says there is no agent before it reads anything', async () => {
     const sent = answer();
     expect(await turns.send({ ...sent, conversation: { ...sent.conversation, route: 'unavailable' } })).toBe('noAgent');
@@ -282,12 +293,15 @@ describe('the result', () => {
     expect(turnNow()).toMatchObject({ phase: 'settled', outcome: expected, passage: after.passages[0] ?? null, said: 'Done, I wrote it.' });
   });
 
-  it('has no outcome when the document cannot be read after the turn', async () => {
+  it.each([
+    ['refuses the read', () => read.mockRejectedValue(new Error('vault-root-not-granted'))],
+    ['does not list the document', () => read.mockResolvedValue(null)],
+  ])('has no outcome, rather than a lost answer, when the folder %s after the turn', async (_how, fail) => {
     vi.useFakeTimers();
     try {
       await turns.send(answer());
       const ends = await agentStarts();
-      read.mockRejectedValue(new Error('vault-root-not-granted'));
+      fail();
       const ended = ends();
       await vi.advanceTimersByTimeAsync(5_000);
       await ended;
