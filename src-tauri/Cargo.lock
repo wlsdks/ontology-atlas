@@ -4073,11 +4073,13 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 name = "ontology-atlas"
 version = "2.17.13"
 dependencies = [
+ "act-door",
  "agent-file-scan",
  "agent-undo",
  "analysis-archive-format",
  "answer-format",
  "apple-native-keyring-store",
+ "atlas-contract",
  "automation-flow",
  "base64 0.23.1",
  "candle-core",

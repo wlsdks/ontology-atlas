@@ -142,6 +142,9 @@ folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
 # `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
 # TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+# The operations the page transport's tests declare (`transports/page/tests.rs`); already linked
+# through `act-door`, so no new crate.
+atlas-contract = { path = "crates/atlas-contract" }
 
 [dependencies]
 # 2.13 is the floor: the tray's `icon_templated` arrives there. Before 2.11.6 another webview could
@@ -213,6 +216,8 @@ tauri-plugin-window-state = "2.5.1"
 # directly adds zero new supply-chain surface (same rationale as objc2).
 log = "0.4"
 vault-index = { path = "crates/vault-index" }
+# The catalogue the page's calls are asked of before the command list (`src/transports/page.rs`).
+act-door = { path = "crates/act-door" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
 rayon = "1"

@@ -274,8 +274,8 @@ budgets for memory and CPU. Its problem definition
 (`docs/specs/2026-12-01-atlas-core-slices.md`) order the work; Workshop's agent
 terminals come first (decision
 `docs/records/decisions/2026-12-01-atlas-core-architecture-b6aa98bb-dbd1-4ab4-9d92-86d7fcd5e2e5.md`).
-Nothing in it is built yet; where it and the code differ, the code is today's
-truth.
+Of it, the crate kinds and the catalogue below are built; where it and the code
+differ, the code is today's truth.
 
 ### Crates: three kinds, and the register
 
@@ -301,8 +301,19 @@ A domain is one of the architecture's thirteen (`vault`, `library`,
 `connected-source`, `repository`, `hosted-sessions`, `machine`,
 `conversations`, `standing-work`, `agent-setup`, `harness`,
 `consent-and-settings`, `record`, `shell`) or `shared`, for a crate that serves
-every domain and owns none of their facts. The page calls the app through Tauri
-commands typed where they are; no dispatcher stands in front of them.
+every domain and owns none of their facts.
+
+The page calls the app by name through Tauri's `invoke`. The app's one invoke
+handler (`src-tauri/src/transports/page.rs`) asks the catalogue of typed
+operations first (`Catalogue::dispatch` in `act-door`, over the traits of
+`atlas-contract`); a name the catalogue does not hold goes on, unread, to the
+list of Tauri commands in `src-tauri/src/lib.rs`, which answers as if nothing
+stood before it. A query is answered on the calling thread, a fetch on the
+blocking pool, and a panic in either fails that one call. The page receives the
+value alone, or the failure's code as the rejection, as a command sends them. The
+app's catalogue is empty today, so every command is still answered by the list
+(design: `docs/architecture/acts.md`, section 2).
+
 `src-tauri/crates/confined-files/tests/family_boundary.rs` reads kinds, domains
 and edges from `cargo metadata`, fails for a crate with no kind or domain and
 for every edge its kinds forbid, and writes the register below, which a hand
