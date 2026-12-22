@@ -43,6 +43,7 @@ mod review;
 pub mod schema;
 mod search_needle;
 mod search_text;
+mod section_items;
 mod slug_list;
 mod slug_resolution;
 pub mod starter_body;
