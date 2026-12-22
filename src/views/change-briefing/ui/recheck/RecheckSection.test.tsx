@@ -11,7 +11,7 @@ vi.mock('@/shared/ui/routing/link', () => ({
 import { LocalVaultProvider } from '@/entities/vault-session';
 import type { MapCheckRecheck } from '@/features/library-rounds';
 import { buildRecheck, type Recheck } from '../../model/recheck';
-import { rowKey, rowStand, triageRecheck, type RecheckCauseInfo } from '../../model/recheck-triage';
+import { rowKey, rowStand, triageRecheck, type ChangesBehind, type RecheckCauseInfo } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
 import { RecheckSection } from './RecheckSection';
@@ -40,7 +40,7 @@ const standsOf = (recheck: Recheck, keys: readonly string[]) => new Set(recheck.
 
 const everyStand = (recheck: Recheck) => new Set(recheck.groups.flatMap((group) => group.rows).map(rowStand));
 
-const allTidied = (recheck: Recheck) => new Map([...everyStand(recheck)].map((stand) => [stand, { onlyTidied: true, untidy: null }]));
+const allTidied = (recheck: Recheck) => new Map<string, ChangesBehind>([...everyStand(recheck)].map((stand) => [stand, { onlyTidied: true, untidy: null }]));
 
 const NOW = new Date('2026-12-17T09:00:00Z');
 
@@ -310,7 +310,7 @@ describe('Recheck', () => {
     const recheck = stalePage();
     const schema = recheck.groups[0].rows.find((row) => row.name === 'schema')!;
     const untidy = { commit: SHA, ...FEAT, path: 'src-tauri/crates/vault-index/src/tables.rs' };
-    const triage = triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', { behind: new Map([...allTidied(recheck), [rowStand(schema), { onlyTidied: false, untidy }]]) });
+    const triage = triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', { behind: allTidied(recheck).set(rowStand(schema), { onlyTidied: false, untidy }) });
     render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { triage })));
     const first = screen.getByTestId('recheck-tier-first');
     expect(within(first).getAllByTestId('recheck-group-title').map((title) => title.textContent)).toEqual(['compute only what a save changed']);
