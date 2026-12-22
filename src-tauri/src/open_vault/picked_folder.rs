@@ -71,22 +71,20 @@ mod tests {
         let project = base.join("shop");
         let map = project.join("atlas");
         std::fs::create_dir_all(&map).unwrap();
-        std::fs::write(
-            map.join("shop.md"),
-            "---\nkind: project\ntitle: Shop\n---\n",
-        )
-        .unwrap();
         let project_of =
             |path: &std::path::Path| opened_folder(&path.to_string_lossy()).unwrap().project_root;
-
-        let map_only = EnforcedScope::granting(std::slice::from_ref(&map));
-        assert_eq!(project_of(&map), None);
-        drop(map_only);
-
-        let _whole = EnforcedScope::granting(std::slice::from_ref(&project));
         let named = Some(project.to_string_lossy().into_owned());
+
+        let whole = EnforcedScope::granting(std::slice::from_ref(&project));
+        assert_eq!(project_of(&map), named, "the empty map Create opens");
+        let note = "---\nkind: project\ntitle: Shop\n---\n";
+        std::fs::write(map.join("shop.md"), note).unwrap();
         assert_eq!(project_of(&map), named);
         assert_eq!(project_of(&project), named, "the map inside is what opens");
+        drop(whole);
+
+        let _map_only = EnforcedScope::granting(std::slice::from_ref(&map));
+        assert_eq!(project_of(&map), None);
     }
 
     #[test]

@@ -71,6 +71,11 @@ it('knows the project around a map only by the app\'s answer for the map that op
   expect(openedProjectOf('/work/nested/atlas')).toBeNull();
 });
 
+it('knows the project of a map Create has just made, before its first note', async () => {
+  await picked('/work/new-shop/atlas', { map: null, projectRoot: '/work/new-shop' });
+  expect(openedProjectOf('/work/new-shop/atlas')).toBe('/work/new-shop');
+});
+
 it('forgets the project of a folder that can no longer be read', async () => {
   await picked('/work/gone/atlas', { map: '', projectRoot: '/work/gone' });
   installInvoke(tauriApiMock, () => {
