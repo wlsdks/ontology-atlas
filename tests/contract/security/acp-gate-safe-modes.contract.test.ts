@@ -168,11 +168,12 @@ const TRANSCRIBED_FROM = {
    */
   claude: '@agentclientprotocol/claude-agent-acp@0.119.2',
   /**
-   * 2.16.1 keeps 2.15.0's five mode definitions and leaves readOnly untouched. Its workspace-write
+   * 2.16.1 keeps 2.15.0's mode definitions and leaves readOnly untouched. Its workspace-write
    * and agent modes now take the writable roots and network access of the person's own
    * `sandbox_workspace_write`, and Atlas offers neither: a workspaceWrite sandbox permits edits
-   * before an approval. 2.17.0 leaves all five as they were and adds `external-sandbox`, listed
-   * only when `CODEX_ACP_EXTERNAL_SANDBOX` is `true` (last checked 2026-12-23).
+   * before an approval. 2.17.0 leaves its four modes as they were and adds
+   * `external-sandbox`, listed only when `CODEX_ACP_EXTERNAL_SANDBOX` is `true`, a variable the
+   * app does not hand on (`runtime_environment.rs`, last checked 2026-12-23).
    */
   codexLaunch: '@agentclientprotocol/codex-acp@2.17.0',
 };
