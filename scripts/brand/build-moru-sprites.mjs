@@ -221,7 +221,11 @@ export function ivoryFringe(data, size) {
     }
     for (let p = 0; p < total; p++) if (member[p] === 2) out.set([...IVORY, 255], p * 4);
   };
-  const stoneMask = () => Uint8Array.from({ length: total }, (_, p) => colourAt(p) === stone ? 1 : 0);
+  const stoneMask = () => {
+    const mask = new Uint8Array(total);
+    for (let p = 0; p < total; p++) if (colourAt(p) === stone) mask[p] = 1;
+    return mask;
+  };
   const thin = stoneMask();
   for (let y = 0; y + FRINGE_REACH <= size; y++) for (let x = 0; x + FRINGE_REACH <= size; x++) {
     let solid = true;
