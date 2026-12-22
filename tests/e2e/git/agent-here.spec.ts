@@ -1,0 +1,235 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { expect, test, type Page } from "@playwright/test";
+
+import { mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { FIT_LOCALES } from "../locales";
+import { installGitBridge, ORDER_EDITED, type GitAnswers } from "./git-bridge";
+
+/**
+ * The line beside the branch that says a Claude Code session is in this folder: what it says for each
+ * answer Rust recorded, that it never covers or cuts anything in the bar, where it leads, and that
+ * Rust is asked nothing while the window is hidden, another screen is open or the read is switched off.
+ */
+
+interface Answer {
+  readSerial: number;
+  sessions?: { state: string; worktreeId: string }[];
+}
+
+const RECORDED = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../fixtures/git-screen/git_agents_here.json"), "utf8")) as { case: string; answer: Answer | null }[];
+
+const recorded = (name: string): Answer | null => {
+  const found = RECORDED.find((call) => call.case === name);
+  if (!found) throw new Error(`no recorded answer called ${name}`);
+  return found.answer;
+};
+
+const SESSION_LIST_READ = "atlas.workStatus.sessionListRead";
+const LONG_BRANCH = "feature/checkout-settlement-report-with-a-very-long-name-that-goes-on-and-on-2026-12-22";
+
+interface AgentWindow {
+  __agentAnswer: Answer | null | "refused";
+  __agentAsks: { vaultPath: string; readSerial: number | null }[];
+  __sessionSwitches: { command: string; on: boolean }[];
+}
+
+/** Rust's side of the line: `git_agents_here` answers what the test set last, and every ask and switch is kept. */
+async function installAgents(page: Page, first: Answer | null, git: GitAnswers = {}): Promise<void> {
+  await installGitBridge(page, { ...git, status: { branch: "fix/walk-seams", ahead: 99, changedCount: 1, changes: ORDER_EDITED, ...git.status } });
+  await page.addInitScript((answer) => {
+    const held = window as unknown as AgentWindow;
+    held.__agentAnswer = answer;
+    held.__agentAsks = [];
+    held.__sessionSwitches = [];
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: unknown): Promise<unknown> } }).__TAURI_INTERNALS__;
+    const fallback = internals.invoke.bind(internals);
+    internals.invoke = async (command, args) => {
+      if (command === "git_agents_here") {
+        held.__agentAsks.push(args as AgentWindow["__agentAsks"][number]);
+        if (held.__agentAnswer === "refused") throw new Error("the runtime refused the ask");
+        return held.__agentAnswer;
+      }
+      if (command.startsWith("work_status_set_")) {
+        held.__sessionSwitches.push({ command, on: (args as { on: boolean }).on });
+        return null;
+      }
+      return fallback(command, args);
+    };
+  }, first);
+}
+
+async function openGit(page: Page, locale = "en"): Promise<void> {
+  await mountDesktopVault(page, locale);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await page.getByTestId("git-bar").waitFor({ timeout: 60_000 });
+  await page.waitForFunction(() => !document.documentElement.classList.contains("route-crossfade"));
+}
+
+const line = (page: Page) => page.getByTestId("git-agent-here");
+const asks = (page: Page) => page.evaluate(() => (window as unknown as AgentWindow).__agentAsks);
+const switches = (page: Page) => page.evaluate(() => (window as unknown as AgentWindow).__sessionSwitches);
+const answerWith = (page: Page, answer: Answer | null | "refused") =>
+  page.evaluate((next) => {
+    (window as unknown as AgentWindow).__agentAnswer = next;
+  }, answer);
+const hide = (page: Page, hidden: boolean) =>
+  page.evaluate((isHidden) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (isHidden ? "hidden" : "visible") });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+
+test("each answer is said in its own words, and none seen, an ended session or a refused ask says nothing", async ({ page }) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installAgents(page, recorded("working"));
+  await openGit(page);
+  await expect(line(page)).toHaveText("Claude Code is working in this folder");
+  const said: [string, string][] = [
+    ["waiting", "Claude Code is waiting for you in this folder"],
+    ["waiting for an answer", "Claude Code is waiting for you in this folder"],
+    ["replied", "Claude Code is open in this folder"],
+    ["failed", "Claude Code is open in this folder"],
+    ["several", "3 agent sessions in this folder"],
+  ];
+  const top = (await line(page).boundingBox())!.y;
+  for (const [name, words] of said) {
+    await answerWith(page, recorded(name));
+    await page.clock.runFor(2_500);
+    await expect(line(page), name).toHaveText(words);
+    // With a dot or without one, the words stay on the branch's line.
+    expect((await line(page).boundingBox())!.y, name).toBeCloseTo(top, 1);
+  }
+  // An answer that nothing changed, or none because a read runs, leaves the words standing.
+  for (const name of ["unchanged", "switched off, or another read runs"]) {
+    await answerWith(page, recorded(name));
+    await page.clock.runFor(2_500);
+    await expect(line(page), name).toHaveText("3 agent sessions in this folder");
+  }
+  for (const gone of [recorded("ended"), "refused"] as const) {
+    await answerWith(page, recorded("working"));
+    await page.clock.runFor(2_500);
+    await expect(line(page)).toBeVisible();
+    await answerWith(page, gone);
+    await page.clock.runFor(2_500);
+    await expect(line(page)).toHaveCount(0);
+  }
+});
+
+test("a press opens Monitor, and the keyboard hears what Atlas cannot see", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installAgents(page, recorded("waiting"));
+  await openGit(page);
+  // Chromium shows focus rings, and so the hint, only after a key was the last input.
+  await page.keyboard.press("Tab");
+  await line(page).focus();
+  await expect(page.getByRole("tooltip").filter({ hasText: "Others may be working here too." }).first()).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/en\/work-status\/$/);
+});
+
+test("nothing is asked while the window is hidden, or once another screen is open", async ({ page }) => {
+  await page.clock.install();
+  await installAgents(page, recorded("working"));
+  await openGit(page);
+  await expect(line(page)).toBeVisible();
+  const first = (await asks(page))[0];
+  expect(first).toEqual({ vaultPath: expect.any(String), readSerial: null });
+
+  await hide(page, true);
+  const whenHidden = (await asks(page)).length;
+  await page.clock.runFor(60_000);
+  expect(await asks(page), "asked while hidden").toHaveLength(whenHidden);
+
+  await hide(page, false);
+  await expect.poll(async () => (await asks(page)).length).toBeGreaterThan(whenHidden);
+  expect((await asks(page)).at(-1), "an ask says which answer it holds").toMatchObject({ readSerial: recorded("working")!.readSerial });
+
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(page.getByTestId("git-bar")).toHaveCount(0);
+  const whenLeft = (await asks(page)).length;
+  await page.clock.runFor(60_000);
+  expect(await asks(page), "asked from another screen").toHaveLength(whenLeft);
+});
+
+test("with the read switched off nothing is asked, and no switch but its own is told", async ({ page }) => {
+  await page.clock.install();
+  await installAgents(page, recorded("working"));
+  await page.addInitScript((key) => localStorage.setItem(key, "off"), SESSION_LIST_READ);
+  await openGit(page);
+  await page.clock.runFor(60_000);
+  expect(await asks(page)).toEqual([]);
+  await expect(line(page)).toHaveCount(0);
+  expect(await switches(page)).toEqual([{ command: "work_status_set_agent_sessions_read", on: false }]);
+});
+
+for (const width of [1040, 1100, 1440, 2400]) {
+  for (const locale of FIT_LOCALES) {
+    test(`the line, the branch and every fact stand whole and apart (${locale}, ${width})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await installAgents(page, recorded("waiting"), { prePushHook: true, fetchedMinutesAgo: 12, status: { branch: LONG_BRANCH } });
+      await openGit(page, locale);
+      await expect(line(page)).toBeVisible();
+      const read = await page.evaluate(() => {
+        const shown = (el: Element) => el.getClientRects().length > 0;
+        const parts = [
+          ...document.querySelectorAll('[data-page-title], [data-testid="git-branch"], [data-testid="git-agent-here"], [data-testid="git-bar-facts"] > li, [data-testid="git-sync"], [data-testid="git-tabs"] [role="tab"]'),
+        ].filter(shown);
+        const boxes = parts.map((el) => el.getBoundingClientRect());
+        const covered = boxes.flatMap((one, at) =>
+          boxes.slice(at + 1).flatMap((two, after) =>
+            one.left < two.right - 0.5 && two.left < one.right - 0.5 && one.top < two.bottom - 0.5 && two.top < one.bottom - 0.5
+              ? [`${parts[at]!.textContent} / ${parts[at + 1 + after]!.textContent}`]
+              : [],
+          ),
+        );
+        const agent = document.querySelector('[data-testid="git-agent-here"]')!;
+        const branch = document.querySelector('[data-testid="git-branch"]')!;
+        return {
+          covered,
+          cut: [agent, ...document.querySelectorAll('[data-testid="git-bar-facts"] > li')].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
+          past: boxes.filter((box) => box.right > innerWidth).length,
+          afterBranch: agent.getBoundingClientRect().left - branch.getBoundingClientRect().right,
+          facts: [...document.querySelectorAll('[data-testid="git-bar-facts"] > li')].filter(shown).map((el) => (el as HTMLElement).dataset.fact),
+        };
+      });
+      expect(read.covered, "one part of the bar covers another").toEqual([]);
+      expect(read.cut, "words are cut off").toEqual([]);
+      expect(read.past, "parts past the window's edge").toBe(0);
+      expect(read.afterBranch).toBeCloseTo(16, 0);
+      // Under 1100 the last fetch gives way first, then the pre-push line; the number never does.
+      expect(read.facts).toEqual(width < 1100 ? ["to-push"] : ["to-push", "last-fetch", "skips-hook"]);
+    });
+  }
+}
+
+test("a session that comes and goes moves nothing but the end of the branch name", async ({ page }) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await installAgents(page, recorded("ended"), { prePushHook: true, status: { branch: LONG_BRANCH } });
+  await openGit(page);
+  const places = () =>
+    page.evaluate(() =>
+      ['[data-testid="git-sync"]', '[data-fact="to-push"]', '[data-testid="git-tab-repository"]'].map((part) => {
+        const box = document.querySelector(part)!.getBoundingClientRect();
+        return [box.left, box.top];
+      }),
+    );
+  const tabs = async () => (await places())[2];
+  const before = await places();
+  await answerWith(page, recorded("waiting"));
+  await page.clock.runFor(2_500);
+  await expect(line(page)).toBeVisible();
+  expect(await tabs()).toEqual(before[2]);
+  expect((await places())[0]).toEqual(before[0]);
+  const branch = page.getByTestId("git-branch");
+  expect((await branch.boundingBox())!.width, "the name is cut").toBeLessThan(200);
+  await expect(branch).toHaveAttribute("title", new RegExp(`^${LONG_BRANCH}`));
+  // Spoken as one name: the two drawn pieces alone would put a space inside it.
+  expect(await page.locator("[data-page-header-meta]").ariaSnapshot()).toContain(`text: ${LONG_BRANCH}\n`);
+  await answerWith(page, { ...recorded("ended")!, readSerial: 99 });
+  await page.clock.runFor(2_500);
+  await expect(line(page)).toHaveCount(0);
+  expect(await places()).toEqual(before);
+});

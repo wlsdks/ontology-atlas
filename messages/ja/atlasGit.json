@@ -223,5 +223,12 @@
       "patches": "パッチの適用"
     }
   },
-  "remoteFetch": "Fetch"
+  "remoteFetch": "Fetch",
+  "agent": {
+    "working": "このフォルダで{agent}が作業中",
+    "waiting": "このフォルダの{agent}が入力を待っています",
+    "open": "このフォルダで{agent}が開いています",
+    "several": "このフォルダのエージェントセッション{count, number}件",
+    "hint": "Atlasに見えるのは、このフォルダで開始したClaude Codeのセッションだけです。ほかのエージェントも作業中の可能性があります。"
+  }
 }

@@ -223,5 +223,12 @@
       "patches": "应用补丁"
     }
   },
-  "remoteFetch": "Fetch"
+  "remoteFetch": "Fetch",
+  "agent": {
+    "working": "{agent} 正在此文件夹中工作",
+    "waiting": "此文件夹中的 {agent} 正在等你回应",
+    "open": "{agent} 已在此文件夹中打开",
+    "several": "此文件夹中有 {count, number} 个智能体会话",
+    "hint": "Atlas 只能看到在此文件夹中启动的 Claude Code 会话。其他智能体也可能正在这里工作。"
+  }
 }
