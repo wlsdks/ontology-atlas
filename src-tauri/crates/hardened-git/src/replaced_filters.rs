@@ -1,26 +1,27 @@
 //! Files whose filter does not run here, and the runs that must leave them alone.
 //!
 //! A filter that only the repository's own config names never runs (`crate::config_overrides`). A
-//! run that compares can take the content as it is. One that stores or writes files cannot: a tool
-//! that encrypts files in `git` registers its filter in just that place, so `git` would store plain
-//! text, or write the encrypted form over the document. Two guards keep such a run away from them:
+//! run that stores or writes files cannot do without it: a tool that encrypts files in `git`
+//! registers its filter in just that place, so `git` would store plain text, or write the encrypted
+//! form over the document. Two guards keep such a run away from them:
 //!
 //! - before it starts, `git` says which of the files it would store or write carry such a filter
 //!   (`git check-attr`), and with any the run is refused with their names ([`refuse_filtered_files`]);
-//! - its filter value makes `git` stop ([`ContentUse`]), for a file that changed since that answer
-//!   and for a `git` that a hook starts, which inherits the value.
+//! - what stands in for the filter makes `git` stop (`crate::filter_values`), for a file that
+//!   changed since that answer and for a `git` that a hook starts, which inherits it.
 //!
 //! A verb this module does not know gets both, so a command added later is covered as it is.
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fs::Metadata;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::HardeningError;
-use crate::argv::{subcommand_at, subcommand_of};
+use crate::argv::subcommand_at;
 use crate::config_overrides::config_overrides_for;
+use crate::filter_values::{paths_of, takes_the_index};
 use crate::named_programs::{CONFIG_OUTPUT_LIMIT, ClaimedNames, End};
 use crate::pre_read::{Environment, Place, printed_path};
 use crate::runner::{GitInvocation, GitOutput, run_git};
@@ -40,98 +41,13 @@ impl ReplacedFilters {
         }
     }
 
+    pub(crate) fn is_at_both_ends(&self, filter: &str) -> bool {
+        self.clean.contains(filter) && self.smudge.contains(filter)
+    }
+
     fn is_empty(&self) -> bool {
         self.clean.is_empty() && self.smudge.is_empty()
     }
-}
-
-/// These only look at files, so a filter that does not run passes the content on.
-const COMPARING: [&str; 2] = ["diff", "status"];
-
-/// These store no file of the working tree themselves, but compare them, and a merge first has
-/// another `git` store the person's unsaved edits.
-const LOOKING: [&str; 5] = ["checkout", "merge", "pull", "restore", "worktree"];
-
-/// A clean filter for `git`'s own look at a file it does not store. A `git` started by a hook or by
-/// a merge is given `GIT_INDEX_FILE`, which this crate takes from every run it starts, so what that
-/// one would store is refused.
-const OWN_LOOK: &str = "test -z \"$GIT_INDEX_FILE\" && cat";
-
-/// A filter value is one argument, and Linux allows one 128 KiB.
-const VALUE_LIMIT: usize = 64 * 1024;
-
-/// What a run does with the content of files whose filter does not run.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum ContentUse {
-    Compares,
-    /// Stores or writes. The value is what a replaced clean filter is given; an empty one starts
-    /// nothing, at which `git` stops when the filter is required.
-    Changes {
-        clean: String,
-    },
-}
-
-impl ContentUse {
-    pub(crate) fn of<S: AsRef<str>>(cwd: &Path, args: &[S]) -> Self {
-        let clean = match subcommand_of(args) {
-            Some(verb) if COMPARING.contains(&verb) => return Self::Compares,
-            Some(verb) if LOOKING.contains(&verb) => OWN_LOOK.to_string(),
-            Some("commit") => clean_outside(cwd, &paths_of(args)).unwrap_or_default(),
-            _ => String::new(),
-        };
-        Self::Changes { clean }
-    }
-
-    /// The value at which `git` stops instead of passing content through `end` of a filter that
-    /// does not run; `None` where it may pass.
-    pub(crate) fn stops(&self, end: End) -> Option<&str> {
-        match (self, end) {
-            (Self::Compares, _) => None,
-            (Self::Changes { clean }, End::Clean) => Some(clean),
-            (Self::Changes { .. }, End::Smudge) => Some(""),
-        }
-    }
-}
-
-/// The clean filter of a commit of `paths`: `git` compares every file of the repository on the way,
-/// so [`OWN_LOOK`] for one outside them, and a failure for one the commit would store. `None` when
-/// the paths are not relative to the top, as what `git` calls a file (`%f`) is.
-///
-/// A file lies below a path when one of its folders is that file on disk (`-ef`), whatever the
-/// spelling: on macOS `git` composes a name saved letter by letter, for the index and for `%f`, and
-/// a file system may tell no case apart. The names are compared as well, for one that is gone.
-fn clean_outside(cwd: &Path, paths: &[&str]) -> Option<String> {
-    let is_plain = |path: &&str| {
-        let mut parts = Path::new(path).components();
-        !path.is_empty() && parts.all(|part| matches!(part, Component::Normal(_)))
-    };
-    if paths.is_empty() || !paths.iter().all(is_plain) || !cwd.join(".git").exists() {
-        return None;
-    }
-    let quoted: Vec<String> = paths
-        .iter()
-        .map(|path| {
-            // In quotes the shell takes every other sign as it is; `git` reads `%%` as `%`.
-            let path = path.trim_end_matches('/').replace('\'', "'\\''");
-            format!("'{}'", path.replace('%', "%%"))
-        })
-        .collect();
-    let value = format!(
-        "f=%f; while :; do \
-         for p in {}; do if [ \"$f\" = \"$p\" ] || [ \"$f\" -ef \"$p\" ]; then exit 1; fi; done; \
-         case $f in */*) f=${{f%%/*}};; *) break;; esac; done; {OWN_LOOK}",
-        quoted.join(" ")
-    );
-    (value.len() <= VALUE_LIMIT).then_some(value)
-}
-
-/// What follows `--`.
-fn paths_of<S: AsRef<str>>(args: &[S]) -> Vec<&str> {
-    args.iter()
-        .map(AsRef::as_ref)
-        .skip_while(|arg| *arg != "--")
-        .skip(1)
-        .collect()
 }
 
 /// These write no file of the working tree, and store one only through a filter that stops them.
@@ -197,7 +113,7 @@ impl<'a> Touched<'a> {
         let paths = paths_of(args);
         let last = rest.last().copied().unwrap_or_default();
         match *verb {
-            verb if WRITES_NO_FILE.contains(&verb) => Self::None,
+            verb if WRITES_NO_FILE.contains(&verb) || takes_the_index(args) => Self::None,
             "add" => Self::Stored { paths, new: true },
             "commit" => Self::Stored { paths, new: false },
             "restore" | "checkout" if !paths.is_empty() => {
@@ -642,7 +558,8 @@ mod tests {
                 vec!["commit", "-m", "x", "--", "."],
                 stored(vec!["."], false),
             ),
-            (vec!["commit", "-m", "x"], stored(vec![], false)),
+            (vec!["commit", "-am", "x"], stored(vec![], false)),
+            (vec!["commit", "-m", "x"], Touched::None),
             (
                 vec!["restore", "--source=HEAD", "--staged", "--", "a"],
                 written(Some("HEAD"), vec!["a"]),
@@ -666,7 +583,7 @@ mod tests {
     }
 
     #[test]
-    fn a_verb_nobody_listed_may_touch_any_file_and_store_none() {
+    fn a_verb_nobody_listed_may_touch_any_file() {
         for args in [
             vec!["pull", "--no-rebase"],
             vec!["checkout", "main"],
@@ -679,26 +596,5 @@ mod tests {
         ] {
             assert_eq!(Touched::by(&args), Touched::Any, "{args:?}");
         }
-        let later = ContentUse::of(Path::new("."), &["a-later-verb"]);
-        assert_eq!(later.stops(End::Clean), Some(""));
-        assert_eq!(later.stops(End::Smudge), Some(""));
-    }
-
-    #[test]
-    fn a_commit_passes_only_files_outside_its_paths_to_gits_own_look() {
-        let folder = tempfile::tempdir().expect("folder");
-        std::fs::create_dir(folder.path().join(".git")).expect("git folder");
-        let clean = |paths: &[&str]| clean_outside(folder.path(), paths);
-        let value = clean(&["docs/", "it's 100%"]).expect("a filter");
-        assert!(
-            value.contains(r"for p in 'docs' 'it'\''s 100%%'; do"),
-            "{value}"
-        );
-        assert!(value.ends_with(OWN_LOOK), "{value}");
-        let long = "x".repeat(VALUE_LIMIT);
-        for paths in [&[][..], &["."], &["../a"], &["/a"], &["a", ""], &[&long]] {
-            assert_eq!(clean(paths), None, "{paths:?}");
-        }
-        assert_eq!(clean_outside(&folder.path().join("below"), &["a"]), None);
     }
 }

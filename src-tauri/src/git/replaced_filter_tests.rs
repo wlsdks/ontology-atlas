@@ -471,3 +471,71 @@ fn a_long_list_of_refused_documents_is_counted_past_the_first() {
     let named = first.chain(["+2".to_string()]).collect::<Vec<_>>();
     planted.refuses(&named.join(", "), || planted.snapshot(false));
 }
+
+/// A tool that takes the output out of a notebook as it is stored: `nbstripout` leaves such a
+/// filter, whose other end is `cat`.
+fn strips_notebooks(scratch: &Scratch) {
+    scratch.git(&["config", "filter.strip.clean", "sed /output/d"]);
+    scratch.git(&["config", "filter.strip.smudge", "cat"]);
+}
+
+/// Git reads a file again on every run when it is not older than the index, as the files a pull
+/// just wrote are. A time ahead of any index holds that state for every run of a press.
+fn keep_as_new_as_the_index(scratch: &Scratch, name: &str) {
+    let ahead = std::time::SystemTime::now() + std::time::Duration::from_secs(3600);
+    let file = fs::File::options()
+        .append(true)
+        .open(scratch.work.join(name))
+        .unwrap();
+    file.set_modified(ahead).unwrap();
+    scratch.git(&["update-index", "-q", "--refresh"]);
+}
+
+/// The notebook came with Atlas's own Pull and nobody touched it.
+#[test]
+fn a_commit_goes_past_an_unedited_notebook_a_pull_just_brought() {
+    let scratch = Scratch::new("filter-notebook");
+    scratch.commit(".gitattributes", "*.ipynb filter=strip\n");
+    scratch.commit("a.md", "one\n");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    scratch.commit("brought.ipynb", "code\n");
+    scratch.git(&["push", "-q"]);
+    scratch.git(&["reset", "-q", "--keep", "HEAD~1"]);
+    strips_notebooks(&scratch);
+    git_pull(scratch.vault()).expect("the pull brings the notebook");
+    for step in ["two", "three", "four"] {
+        keep_as_new_as_the_index(&scratch, "brought.ipynb");
+        fs::write(scratch.work.join("a.md"), step).unwrap();
+        fs::write(scratch.work.join(format!("{step}.md")), step).unwrap();
+        let answer = git_snapshot(scratch.vault(), None, None, None).expect("the commit goes on");
+        assert_eq!(serde_json::to_value(answer).unwrap()["committed"], true);
+        assert_eq!(scratch.git(&["show", "HEAD:a.md"]), step);
+        assert_eq!(scratch.git(&["show", "HEAD:brought.ipynb"]), "code");
+    }
+    assert_eq!(scratch.git(&["status", "--porcelain"]), "");
+}
+
+/// The encrypted document lies outside the folder Atlas opened. It was just checked out, so Git
+/// reads it again on the way, and only its filter could say that nobody touched it.
+#[test]
+fn a_commit_of_a_folder_goes_past_a_filtered_document_outside_it() {
+    let planted = Encrypted::new("filter-outside-new");
+    fs::create_dir(planted.scratch.work.join("docs")).unwrap();
+    planted.scratch.commit("docs/a.md", "one\n");
+    let vault = planted.scratch.work.join("docs");
+    let vault = vault.to_string_lossy();
+    let stored = planted.stored("HEAD:plan.secret.md");
+    for step in ["two", "three", "four"] {
+        keep_as_new_as_the_index(&planted.scratch, "plan.secret.md");
+        planted.forget_runs();
+        planted.write("docs/a.md", step);
+        planted.write(&format!("docs/{step}.md"), step);
+        git_snapshot(vault.to_string(), None, None, None).expect("the commit goes on");
+        assert!(!planted.ran.exists(), "the repository's program ran");
+        assert_eq!(planted.scratch.git(&["show", "HEAD:docs/a.md"]), step);
+        assert_eq!(planted.stored("HEAD:plan.secret.md"), stored);
+        assert_eq!(planted.stored(":plan.secret.md"), stored);
+    }
+    assert_eq!(planted.scratch.git(&["status", "--porcelain"]), "");
+}

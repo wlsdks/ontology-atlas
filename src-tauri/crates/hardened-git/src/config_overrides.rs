@@ -10,13 +10,14 @@ use std::path::Path;
 
 use crate::HardeningError;
 use crate::argv::subcommand_of;
+use crate::filter_values::{ContentUse, Guard};
 use crate::late_config::setting_read_late;
 use crate::named_programs::{
     CONFIG_OUTPUT_LIMIT, ClaimedNames, End, LFS, NamedPrograms, ReadRepository,
 };
 use crate::nested_repositories::{NESTED_LIMIT, Reach, programs_in_reach, reach_of};
 use crate::pre_read::{Environment, Place};
-use crate::replaced_filters::{ContentUse, ReplacedFilters};
+use crate::replaced_filters::ReplacedFilters;
 
 /// The `-c` pairs that turn a repository's programs off.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -109,8 +110,8 @@ fn push_pair(pairs: &mut Vec<String>, pair: impl Into<String>) {
 
 /// The pairs for one filter a repository names. Where the person's own config gives it a program,
 /// that program is the value: their LFS still stores what it stored. An end without one passes the
-/// content on as it is where the run only compares, and stops `git` where the run would store or
-/// write it (`crate::replaced_filters`).
+/// content on as it is where the run only compares; where the run would store or write files, what
+/// stands in for it stores nothing new and stops `git` (`crate::filter_values`).
 fn push_filter(
     pairs: &mut Vec<String>,
     replaced: &mut ReplacedFilters,
@@ -120,31 +121,45 @@ fn push_filter(
 ) {
     let process = format!("filter.{name}.process");
     // No value takes a `process` back, and beside an empty one `git` starts no other program.
-    let process_value = claimed
+    let mut process_value = claimed
         .persons(&process)
         .or_else(|| has_process.then_some(""));
     let process_emptied = process_value.is_some_and(str::is_empty);
-    let mut is_stopped = false;
-    for end in [End::Clean, End::Smudge] {
+    let is_replaced =
+        [End::Clean, End::Smudge].map(|end| claimed.is_replaced(name, end, process_emptied));
+    let guard = content.guard(name).filter(|_| is_replaced != [false; 2]);
+    for (end, is_replaced) in [End::Clean, End::Smudge].into_iter().zip(is_replaced) {
         let key = end.key(name);
         let mut value = claimed.persons(&key).unwrap_or("cat");
-        if claimed.is_replaced(name, end, process_emptied) {
+        if is_replaced {
             replaced.at(end).insert(name.clone());
-            if let Some(stop) = content.stops(end) {
-                value = stop;
-                is_stopped = true;
+            if let Some(guard) = &guard {
+                value = guard.at(end);
             }
         }
         push_pair(pairs, format!("{key}={value}"));
+    }
+    if let (Some(guard), true) = (&guard, process_emptied) {
+        process_value = Some(&guard.process);
     }
     if let Some(value) = process_value {
         push_pair(pairs, format!("{process}={value}"));
     }
     // `git` stops at a required filter that started nothing or failed, and passes the content on at
     // any other.
-    if is_stopped || process_emptied {
-        push_pair(pairs, format!("filter.{name}.required={is_stopped}"));
+    if guard.is_some() || process_emptied {
+        push_pair(pairs, format!("filter.{name}.required={}", guard.is_some()));
     }
+}
+
+/// The pairs that keep the person's own `git-lfs` from being asked at all: it stops at an extension
+/// it cannot start, also for a file `git` only looks at.
+fn push_guard(pairs: &mut Vec<String>, name: &str, guard: &Guard) {
+    for end in [End::Clean, End::Smudge] {
+        push_pair(pairs, format!("{}={}", end.key(name), guard.at(end)));
+    }
+    push_pair(pairs, format!("filter.{name}.process={}", guard.process));
+    push_pair(pairs, format!("filter.{name}.required=true"));
 }
 
 /// One value serves every repository a run enters, so a name a submodule claims is overridden in
@@ -190,11 +205,16 @@ fn overrides_for(
         let mut value = claimed.persons(key).unwrap_or("cat");
         if claimed.is_extension_replaced(key) {
             overrides.replaced.at(end).insert(LFS.to_string());
-            if content.stops(end).is_some() {
+            if *content != ContentUse::Compares {
                 value = "false";
             }
         }
         push_pair(every_verb, format!("{key}={value}"));
+    }
+    if overrides.replaced.is_at_both_ends(LFS)
+        && let Some(guard) = content.guard(LFS)
+    {
+        push_guard(every_verb, LFS, &guard);
     }
     for name in drivers {
         let key = format!("merge.{name}.driver");

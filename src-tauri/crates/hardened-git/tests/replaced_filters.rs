@@ -437,6 +437,195 @@ fn an_edited_file_marked_as_left_out_of_the_checkout_is_neither_stored_nor_refus
     );
 }
 
+/// `git` reads a file again on every run when it is not older than the index, as a pull or a
+/// checkout leaves the files it wrote in that same second. A time ahead of any index holds that
+/// state for good, so no test meets it by luck.
+fn keep_as_new_as_the_index(repo: &Path) {
+    let ahead = std::time::SystemTime::now() + std::time::Duration::from_secs(3600);
+    for name in plain_git(repo, &["ls-files", "-z"]).split_terminator('\0') {
+        set_time(repo, name, ahead);
+    }
+    plain_git(repo, &["update-index", "-q", "--refresh"]);
+}
+
+/// A tool that takes the output out of a notebook before it is stored.
+const STRIPS: &str = "sed /output/d";
+
+/// Each kind of filter a tool leaves behind, and whether `git` can store an unedited file without
+/// it as it is stored already.
+fn kinds() -> Vec<(&'static str, Vec<(&'static str, &'static str)>, bool)> {
+    vec![
+        ("strips", vec![("clean", STRIPS)], true),
+        (
+            "strips, writes as it is",
+            vec![("clean", STRIPS), ("smudge", "cat"), ("required", "true")],
+            true,
+        ),
+        ("encrypts", ENCRYPTS.to_vec(), false),
+        (
+            "encrypts, long running",
+            [&ENCRYPTS[..], &[("process", "a-program")]].concat(),
+            false,
+        ),
+    ]
+}
+
+/// A repository whose `plan.secret` was stored through a filter of this kind, with `docs` beside it.
+fn repository_of(base: &TempDir, settings: &[(&str, &str)]) -> PathBuf {
+    let at_first: Vec<_> = settings
+        .iter()
+        .filter(|(key, _)| *key != "process")
+        .copied()
+        .collect();
+    let repo = repository(base, &at_first);
+    commit(&repo, &[("docs/open.md", "open\n")]);
+    keep_as_new_as_the_index(&repo);
+    for (key, value) in settings {
+        plain_git(&repo, &["config", &format!("filter.shift.{key}"), value]);
+    }
+    repo
+}
+
+#[test]
+fn a_file_as_new_as_the_index_stops_no_run_beside_it() {
+    for (kind, settings, _) in kinds() {
+        let base = TempDir::new("filter-new-beside");
+        let repo = repository_of(&base, &settings);
+        let stored = plain_git(&repo, &["rev-parse", "HEAD:plan.secret"]);
+        for step in ["one", "two", "three"] {
+            let new = format!("docs/{step}.md");
+            write(&repo, &new, step);
+            succeeds(&repo, &["add", "--", &new]);
+            write(&repo, "docs/open.md", step);
+            succeeds(&repo, &["commit", "-qm", step, "--", "docs"]);
+            // As a fix is committed: its bytes go into the index, and the commit takes the index.
+            let id = plain_git(&repo, &["hash-object", "-w", &new]);
+            let entry = format!("100644,{},open.md", id.trim());
+            succeeds(&repo, &["update-index", "--cacheinfo", &entry]);
+            let commit = ["commit", "--quiet", "--no-verify", "--message", step];
+            succeeds(&repo, &commit);
+            assert_eq!(plain_git(&repo, &["show", "HEAD:open.md"]), step, "{kind}");
+        }
+        let after = plain_git(&repo, &["rev-parse", "HEAD:plan.secret"]);
+        assert_eq!(after, stored, "{kind}");
+        assert_eq!(text(&repo, "plan.secret"), PLAIN, "{kind}");
+    }
+}
+
+/// The folder itself holds the file: one the filter leaves as it is commits, and one that cannot be
+/// compared is named.
+#[test]
+fn a_file_as_new_as_the_index_stops_a_commit_of_its_folder_only_when_it_cannot_be_compared() {
+    for (kind, settings, is_stored_as_it_is) in kinds() {
+        let base = TempDir::new("filter-new-inside");
+        let repo = repository_of(&base, &settings);
+        write(&repo, "docs/open.md", "open two\n");
+        let press = ["commit", "-qm", "x", "--", "."];
+        if is_stored_as_it_is {
+            succeeds(&repo, &press);
+            assert_eq!(
+                plain_git(&repo, &["show", "HEAD:docs/open.md"]),
+                "open two\n",
+                "{kind}"
+            );
+        } else {
+            refused(&repo, &press, &["plan.secret"]);
+        }
+    }
+}
+
+/// Line ends and an encoding are not the filter's: they change what is on disk, not what is stored.
+#[test]
+fn a_file_written_with_other_line_ends_or_another_encoding_is_as_unedited_as_it_was() {
+    let base = TempDir::new("filter-line-ends");
+    let repo = repository(&base, &[("clean", STRIPS), ("required", "true")]);
+    plain_git(&repo, &["config", "core.autocrlf", "true"]);
+    let attributes = "*.secret filter=shift\nwide.secret working-tree-encoding=UTF-16LE\n";
+    let wide: String = "wide\r\n".chars().flat_map(|sign| [sign, '\0']).collect();
+    commit(
+        &repo,
+        &[
+            (".gitattributes", attributes),
+            ("written.secret", "one\r\ntwo\r\n"),
+            ("kept.secret", "one\ntwo\n"),
+            ("wide.secret", &wide),
+        ],
+    );
+    keep_as_new_as_the_index(&repo);
+    write(&repo, "open.md", "open two\n");
+    succeeds(&repo, &["commit", "-qm", "x", "--", "."]);
+    assert_eq!(plain_git(&repo, &["show", "HEAD:open.md"]), "open two\n");
+    assert_eq!(plain_git(&repo, &["status", "--porcelain"]), "");
+}
+
+/// `git` keeps what it was told of a file it looked at. An edit must not end up as "unchanged".
+#[test]
+fn an_edit_beside_the_run_is_still_one_to_the_persons_own_git() {
+    for (kind, settings, _) in kinds() {
+        let base = TempDir::new("filter-edit-beside");
+        let repo = repository_of(&base, &settings);
+        // The size stays, or `git` would not read it.
+        write(&repo, "plan.secret", "terces\n");
+        write(&repo, "docs/open.md", "open two\n");
+        succeeds(&repo, &["commit", "-qm", "x", "--", "docs"]);
+        if settings.iter().any(|(key, _)| *key == "process") {
+            plain_git(&repo, &["config", "--unset", "filter.shift.process"]);
+        }
+        let status = plain_git(&repo, &["status", "--porcelain"]);
+        assert_eq!(status, " M plan.secret\n", "{kind}");
+    }
+}
+
+/// A merge with an unsaved edit elsewhere has another `git` look at every file, and one that brings
+/// a new version of the file first asks whether this one is unedited.
+#[test]
+fn a_file_as_new_as_the_index_stops_no_pull() {
+    for (_, settings, _) in kinds().into_iter().filter(|(_, _, as_it_is)| *as_it_is) {
+        let base = TempDir::new("filter-new-pull");
+        let repo = repository_of(&base, &settings);
+        plain_git(&repo, &["switch", "-qc", "theirs"]);
+        commit(&repo, &[("plan.secret", "theirs\n")]);
+        plain_git(&repo, &["switch", "-q", "-"]);
+        plain_git(&repo, &["commit", "-qm", "ours", "--allow-empty"]);
+        write(&repo, "docs/open.md", "unsaved\n");
+        keep_as_new_as_the_index(&repo);
+        write(&repo, "docs/open.md", "unsaved\n");
+        let pull = ["pull", "-q", "--no-rebase", ".", "refs/heads/theirs"];
+        succeeds(&repo, &pull);
+        assert_eq!(text(&repo, "plan.secret"), "theirs\n");
+        assert_eq!(text(&repo, "docs/open.md"), "unsaved\n");
+    }
+}
+
+/// The person's own `git-lfs` stops at an extension it cannot start, so with one that only the
+/// repository names it is not asked at all. The stand-in runs what the setting holds.
+#[test]
+fn a_large_file_as_new_as_the_index_stops_no_run_beside_it() {
+    let base = TempDir::new("filter-new-extension");
+    let own = "[filter \"lfs\"]\n\tclean = sh -c \\\"$(git config lfs.extension.x.clean)\\\"\n\
+               \tsmudge = sh -c \\\"$(git config lfs.extension.x.smudge)\\\"\n\trequired = true\n";
+    let environment = with_global_config(&base, own);
+    let repo = new_repository(&base, "repo");
+    commit(
+        &repo,
+        &[("large.bin", "large\n"), ("docs/open.md", "open\n")],
+    );
+    commit(&repo, &[(".gitattributes", "*.bin filter=lfs\n")]);
+    keep_as_new_as_the_index(&repo);
+    plain_git(&repo, &["config", "lfs.extension.x.clean", CLEAN]);
+    plain_git(&repo, &["config", "lfs.extension.x.smudge", SMUDGE]);
+    let run = |args: &[&str]| run_in(&repo, args, environment.clone());
+    write(&repo, "large.bin", "egral\n");
+    write(&repo, "docs/open.md", "open two\n");
+    let output = run(&["commit", "-qm", "x", "--", "docs"]).expect("git starts");
+    assert!(output.success(), "{}", output.stderr_text());
+    let answer = run(&["commit", "-qm", "x", "--", "."]);
+    assert!(
+        matches!(&answer, Err(GitRunError::Hardening(HardeningError::FilterReplaced(names))) if names == &["large.bin"]),
+        "{answer:?}"
+    );
+}
+
 /// The merge itself stores an unsaved edit, as a stash commit it can go back to.
 #[test]
 fn a_merge_that_would_stash_an_edited_filtered_file_does_not_start() {

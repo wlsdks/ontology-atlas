@@ -15,6 +15,7 @@ mod argv;
 mod config_overrides;
 mod direct_read;
 mod environment;
+mod filter_values;
 mod git_folder;
 mod history_state;
 mod late_config;
