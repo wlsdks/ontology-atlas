@@ -69,8 +69,14 @@ describe('decideGate', () => {
     expect(decision.answer).toEqual({ kind: 'write', apply: false, mayPreview: false });
   });
 
+  it.each([{}, { confirm: false }, { confirm: true }, { rootPath: null }, { rootPath: null, confirm: true }])(
+    'neither previews nor applies a binding that names no folder (%j)', async (left) => {
+      const decision = await decideGate(toolCall('connect_project_source', { projectSlug: 'projects/app', ...left }, 'write', true), CONTEXT);
+      expect(decision.answer).toEqual({ kind: 'write', apply: false, mayPreview: false });
+    });
+
   it('never applies a preview the model asked for, and asks the policy nothing', async () => {
-    const decision = await decideGate(toolCall('connect_project_source', { projectSlug: 'projects/app', confirm: false }, 'write', true), { ...CONTEXT, askEveryWrite: true });
+    const decision = await decideGate(toolCall('connect_project_source', { projectSlug: 'projects/app', rootPath: '/vault', confirm: false }, 'write', true), { ...CONTEXT, askEveryWrite: true });
     expect(decision).toEqual({ answer: { kind: 'write', apply: false, mayPreview: true }, heldBecause: null });
   });
 });

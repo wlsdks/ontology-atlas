@@ -19,7 +19,7 @@ use super::provider::{
 use super::scope::{ScopeCount, SendScope, counted_chars};
 use super::tool_branches::{
     CallEnd, CallPorts, GateQuestion, HeldWrite, ServerReply, ToolBranches, ToolExecution,
-    failed_execution,
+    failed_execution, naming_its_folder,
 };
 
 /// Rounds an ordinary turn may take: the structural ceiling on autonomous runaway.
@@ -89,6 +89,8 @@ pub(crate) trait Server {
     fn tools(&self) -> Vec<AgentTool>;
     /// `Err` carries the failure text; only its leading code reaches the model.
     fn call(&mut self, name: &str, args: &Json) -> Result<ServerReply, String>;
+    /// The project the vault stands in, when the person opened that too.
+    fn opened_project(&self) -> Option<String>;
 }
 
 /// The panel's answer to each gated call. `None` means the turn was cancelled while it waited;
@@ -443,6 +445,7 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
             if stop.is_requested() {
                 break;
             }
+            let call = naming_its_folder(call, || server.opened_project());
             let execution: ToolExecution = if index >= AGENT_TOOL_CALLS_PER_ROUND {
                 failed_execution(&call.name, "too_many_tool_calls_this_round")
             } else {
@@ -451,7 +454,7 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
                     gate: &mut *gate,
                     events: &mut events,
                 };
-                match branches.run(call, &mut site) {
+                match branches.run(&call, &mut site) {
                     CallEnd::Done(execution) => execution,
                     CallEnd::Failed(message) => failed_execution(
                         &call.name,

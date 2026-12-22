@@ -60,6 +60,10 @@ impl Server for Folder {
             is_error: false,
         })
     }
+
+    fn opened_project(&self) -> Option<String> {
+        None
+    }
 }
 
 struct SendEveryRead;

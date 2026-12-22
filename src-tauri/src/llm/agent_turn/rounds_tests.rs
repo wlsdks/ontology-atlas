@@ -198,6 +198,10 @@ impl Server for Fakes<'_, '_> {
             is_error: matches!(step.get("isError"), Some(Json::Bool(true))),
         })
     }
+
+    fn opened_project(&self) -> Option<String> {
+        None
+    }
 }
 
 /// The next scripted answer; an unscripted question answers yes.

@@ -183,6 +183,12 @@ pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     .then(|| parent.to_path_buf())
 }
 
+/// `project_root` of a vault by the path the page holds, as a call names a folder.
+pub(crate) fn opened_project(vault_path: &str) -> Option<String> {
+    let root = project_root(&vault_root(vault_path).ok()?)?;
+    Some(root.to_string_lossy().into_owned())
+}
+
 /// A repository that is itself called `atlas`, opened as it is: the folder above is not its code.
 fn is_code_itself(vault: &Path) -> bool {
     confined_files::VaultRoot::open(vault)

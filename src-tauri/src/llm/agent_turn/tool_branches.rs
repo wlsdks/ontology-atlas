@@ -3,6 +3,8 @@
 //! the write gate and either goes at once, runs a preview the model asked for, or waits on the
 //! person's card with the server's own preview or its exact arguments. Nothing here writes a file.
 
+use std::borrow::Cow;
+
 use super::ordered_json::{self, Json};
 use super::protocol::{GateAnswer, ShownKind, ToolGate, ToolOutcome};
 use super::provider::{AgentTool, NormalizedToolCall};
@@ -11,6 +13,37 @@ use super::scope::counted_chars;
 const UNTRUSTED_OPEN: &str = "<untrusted_vault_content>\n";
 const UNTRUSTED_CLOSE: &str = "\n</untrusted_vault_content>";
 const HELD_MESSAGE: &str = "Nothing was written yet. The person sees this change on a card when your turn ends and decides. Do not send it again.";
+
+const CONNECT_TOOL: &str = "connect_project_source";
+
+/// A binding that leaves its folder to the server, which may infer any folder above the vault.
+fn binds_unnamed_folder(name: &str, args: &Json) -> bool {
+    name == CONNECT_TOOL
+        && match args.get("rootPath") {
+            None | Some(Json::Null) => true,
+            Some(Json::String(path)) => super::js_text::trim(path).is_empty(),
+            Some(_) => false,
+        }
+}
+
+/// The call as it is judged, shown and sent: a binding that names no folder names the project the
+/// person opened, when there is one.
+pub(crate) fn naming_its_folder(
+    call: &NormalizedToolCall,
+    opened_project: impl FnOnce() -> Option<String>,
+) -> Cow<'_, NormalizedToolCall> {
+    if call.args_invalid || !call.args.is_object() || !binds_unnamed_folder(&call.name, &call.args)
+    {
+        return Cow::Borrowed(call);
+    }
+    match opened_project() {
+        Some(project) => Cow::Owned(NormalizedToolCall {
+            args: call.args.with_key("rootPath", Json::String(project)),
+            ..call.clone()
+        }),
+        None => Cow::Borrowed(call),
+    }
+}
 
 /// Folder prose stays visibly untrusted when it is sent back to a model.
 pub(crate) fn wrap_untrusted(text: &str) -> String {
@@ -288,6 +321,10 @@ impl<'a> ToolBranches<'a> {
         // An answer of the other kind fails closed: nothing is read, previewed or applied.
         let (send, apply, may_preview) = match answer {
             GateAnswer::Read { send } if tool.read_only => (send, false, false),
+            // Nobody can judge a folder the call does not name, so the person's card does.
+            GateAnswer::Write { .. } if binds_unnamed_folder(&call.name, args) => {
+                (false, false, false)
+            }
             GateAnswer::Write { apply, may_preview } if !tool.read_only => {
                 (false, apply, may_preview)
             }
