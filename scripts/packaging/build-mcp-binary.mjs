@@ -6,7 +6,11 @@
  *   node scripts/packaging/build-mcp-binary.mjs                     # host target
  *   node scripts/packaging/build-mcp-binary.mjs --target x86_64-apple-darwin
  *   node scripts/packaging/build-mcp-binary.mjs --skip-verify       # build only
+ *   node scripts/packaging/build-mcp-binary.mjs --local             # `pnpm mcp:build-local`
  *   node scripts/packaging/build-mcp-binary.mjs --debug             # CI test jobs only, see below
+ *
+ * `--local` builds the program agents and tests start from a checkout, without the shipping link
+ * (`scripts/lib/unshipped-release.mjs`); the app and the bundle refuse it.
  *
  * `--debug` places a debug build instead. A CI job that only runs the Rust tests or `cargo clippy`
  * needs the file to exist, because Tauri's `externalBin` makes every cargo call on the app check for
@@ -25,7 +29,8 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { programKey, restoreProgram, storeProgram } from '../mcp/server-build/program-cache.mjs';
+import { UNSHIPPED_RELEASE } from '../lib/unshipped-release.mjs';
+import { localProgramKey, programKey, restoreProgram, storeProgram } from '../mcp/server-build/program-cache.mjs';
 import { replacePlacedProgram } from './replace-placed-program.mjs';
 import { verifyMcpBinary, verifyMcpExactCase } from './verify-mcp-binary.mjs';
 import {
@@ -58,10 +63,11 @@ function flagValue(name) {
 if (argv.includes('--help') || argv.includes('-h')) {
   console.log(
     [
-      'Usage: node scripts/packaging/build-mcp-binary.mjs [--target <triple>] [--skip-verify] [--debug]',
+      'Usage: node scripts/packaging/build-mcp-binary.mjs [--target <triple>] [--skip-verify] [--local | --debug]',
       '',
       `  --target        ${PROGRAM_TARGET_TRIPLES.join(' | ')} (default: host)`,
       '  --skip-verify   build without spawning the result',
+      '  --local         build for this computer only, without the shipping link',
       '  --debug         place a debug build, for CI jobs that only run the Rust tests or clippy',
     ].join('\n'),
   );
@@ -91,7 +97,9 @@ if (notice) console.warn(`⚠ ${notice}`);
 const profile = argv.includes('--debug') ? 'debug' : 'release';
 const usesStore =
   profile === 'release' && triple === hostTriple && !process.env.CI && process.env.OATLAS_MCP_PROGRAM_STORE !== '0';
-const storeKey = usesStore ? programKey(root) : null;
+const local = argv.includes('--local');
+if (local && profile === 'debug') fail('--local and --debug are two builds; choose one');
+const storeKey = usesStore ? (local ? localProgramKey(root) : programKey(root)) : null;
 if (storeKey && restoreProgram(root, { key: storeKey }) === 'restored') {
   console.log(`✔ ${path.relative(root, sidecarPath(root, triple))} — placed from this clone's verified build of the same sources`);
   process.exit(0);
@@ -107,7 +115,11 @@ const cargoArgs = [
   ...(triple === hostTriple ? [] : ['--target', triple]),
 ];
 console.log(`▸ cargo ${cargoArgs.join(' ')}`);
-const built = spawnSync('cargo', cargoArgs, { stdio: 'inherit', cwd: root });
+const built = spawnSync('cargo', cargoArgs, {
+  stdio: 'inherit',
+  cwd: root,
+  env: local ? { ...process.env, ...UNSHIPPED_RELEASE } : process.env,
+});
 if (built.status !== 0) fail(`cargo build failed with exit ${built.status}`);
 
 const compiled = cargoProgramPath(root, triple, hostTriple, profile, process.env);

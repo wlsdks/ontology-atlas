@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ontology-atlas-mcp from a source checkout. The server is the Rust program `pnpm mcp:build-binary`
+ * ontology-atlas-mcp from a source checkout. The server is the Rust program `pnpm mcp:build-local`
  * builds into `src-tauri/binaries/`; this file only starts it, so every agent config that names
  * `node <checkout>/mcp/src/index.js` keeps working. It holds no server logic and imports nothing
  * from this package: a checkout that has not built the program must still be able to say so.
@@ -51,7 +51,7 @@ function say(...lines) {
   }
 }
 
-const BUILD_ADVICE = 'Run `pnpm mcp:build-binary` in the checkout, then restart your agent.';
+const BUILD_ADVICE = 'Run `pnpm mcp:build-local` in the checkout, then restart your agent.';
 
 /** The crate folders `crate` is built from: itself and every crate its manifests name by `path`. */
 function crateFolders(workspace, crate, found = new Set()) {

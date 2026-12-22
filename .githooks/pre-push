@@ -100,7 +100,7 @@ if [ -f "$TMP/asks-program" ]; then
   fi
   # A program older than its sources is refused by its launcher, and the check that starts it then
   # timed out with nothing naming why (2026-11-29). A stale one is built here under the heavy-job
-  # lock; a failed build stops the push and names `pnpm mcp:build-binary`.
+  # lock; a failed build stops the push and names `pnpm mcp:build-local`.
   if [ -f scripts/mcp/server-build/build-stale-server.mjs ]; then
     node scripts/mcp/server-build/build-stale-server.mjs || exit 1
   fi

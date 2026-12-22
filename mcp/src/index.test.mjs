@@ -36,13 +36,13 @@ const programName = `ontology-atlas-mcp-${TRIPLES[`${process.platform} ${process
 
 const NOT_BUILT = [
   '[ontology-atlas-mcp] The MCP server is now a compiled program, and this checkout has not built it.',
-  '[ontology-atlas-mcp] Run `pnpm mcp:build-binary` in the checkout, then restart your agent.',
+  '[ontology-atlas-mcp] Run `pnpm mcp:build-local` in the checkout, then restart your agent.',
   '[ontology-atlas-mcp] Your agent config is unchanged and will work after the build.',
   '',
 ].join('\n');
 const STALE = [
   '[ontology-atlas-mcp] The built MCP server is older than this checkout, so it was not started.',
-  '[ontology-atlas-mcp] Run `pnpm mcp:build-binary` in the checkout, then restart your agent.',
+  '[ontology-atlas-mcp] Run `pnpm mcp:build-local` in the checkout, then restart your agent.',
   '',
 ].join('\n');
 
@@ -177,7 +177,7 @@ test('a current program receives the arguments, environment and input, and its e
 test('the built program of this checkout lists the tools the generated surface record declares', (t) => {
   const program = path.join(repository, 'src-tauri', 'binaries', programName);
   if (!existsSync(program)) {
-    t.skip(`${programName} is not built here; run pnpm mcp:build-binary`);
+    t.skip(`${programName} is not built here; run pnpm mcp:build-local`);
     return;
   }
   const request = (id, method, params) => `${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`;
@@ -190,7 +190,7 @@ test('the built program of this checkout lists the tools the generated surface r
     timeout: 25_000,
   });
   if (result.stderr.startsWith('[ontology-atlas-mcp] The built MCP server is older')) {
-    t.skip('the built program is older than the crates; run pnpm mcp:build-binary');
+    t.skip('the built program is older than the crates; run pnpm mcp:build-local');
     return;
   }
   const answer = result.stdout

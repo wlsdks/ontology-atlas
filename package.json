@@ -76,6 +76,7 @@
     "notice:check": "node scripts/licenses/build-notice.mjs --check",
     "licenses:check": "node scripts/licenses/check-licenses.mjs",
     "mcp:build-binary": "node scripts/packaging/build-mcp-binary.mjs",
+    "mcp:build-local": "node scripts/packaging/build-mcp-binary.mjs --local",
     "mcp:build-bundle": "node scripts/packaging/build-mcp-bundle.mjs",
     "mcp:registry": "node scripts/packaging/build-server-json.mjs",
     "mcp:registry:check": "node scripts/packaging/build-server-json.mjs --check",

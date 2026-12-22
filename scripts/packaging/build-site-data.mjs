@@ -28,6 +28,8 @@ import { existsSync, readdirSync, readFileSync, statSync, utimesSync } from 'nod
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { UNSHIPPED_RELEASE } from '../lib/unshipped-release.mjs';
+
 export const SITE_DATA_BUILD_COMMAND = 'node scripts/packaging/build-site-data.mjs';
 
 const PROGRAM_CRATE = 'site-data';
@@ -70,10 +72,11 @@ export function siteDataBuildInputs(root) {
   return files.filter((file) => existsSync(file));
 }
 
-/** One SHA-256 over the build inputs, the pinned toolchain and this script, each by path and content. */
+/** One SHA-256 over the build inputs, the pinned toolchain, the release settings and this script, each by path and content. */
 export function siteDataInputsDigest(root) {
   const digest = createHash('sha256');
-  const files = [...siteDataBuildInputs(root), path.join(root, 'rust-toolchain.toml'), fileURLToPath(import.meta.url)];
+  const settings = fileURLToPath(new URL('../lib/unshipped-release.mjs', import.meta.url));
+  const files = [...siteDataBuildInputs(root), path.join(root, 'rust-toolchain.toml'), settings, fileURLToPath(import.meta.url)];
   const named = files.map((file) => [path.relative(root, file).split(path.sep).join('/'), file]);
   for (const [name, file] of named.sort(([left], [right]) => (left < right ? -1 : 1))) {
     digest.update(`${name}\0${createHash('sha256').update(readFileSync(file)).digest('hex')}\n`);
@@ -119,7 +122,7 @@ function build(root, { restoreSiteData, siteDataKey, siteDataStore, storeSiteDat
   const cargoArgs = [...SITE_DATA_CARGO_BUILD, '--manifest-path', manifest];
   console.log(`▸ cargo ${cargoArgs.join(' ')}`);
   // The program's callers look for it in the checkout's own target folder.
-  const env = { ...process.env };
+  const env = { ...process.env, ...UNSHIPPED_RELEASE };
   delete env.CARGO_TARGET_DIR;
   const built = spawnSync('cargo', cargoArgs, { stdio: 'inherit', cwd: root, env });
   if (built.error) throw new Error(`cargo could not start: ${built.error.message}; install Rust with rustup`);

@@ -83,7 +83,11 @@ export function ensurePerfApp({ reportDir, rebuild = false }) {
     // Tauri embeds frontendDist in the executable; removing it forces the relink that re-embeds.
     rmSync(join(ROOT, 'src-tauri', 'target', 'release', 'ontology-atlas'), { force: true });
     rmSync(BUNDLE, { recursive: true, force: true });
-    const build = spawnSync('pnpm', ['tauri', 'build', '--bundles', 'app', '--config', JSON.stringify(tauriConfig())], { cwd: ROOT, stdio: 'inherit' });
+    const build = spawnSync('pnpm', ['tauri', 'build', '--bundles', 'app', '--config', JSON.stringify(tauriConfig())], {
+      cwd: ROOT,
+      stdio: 'inherit',
+      env: { ...process.env, ATLAS_UNSHIPPED_BUILD: '1' },
+    });
     if (build.status !== 0) throw new Error('tauri build of the perf app failed');
     // No Dock icon from the first instant; a visible run asks for one itself once it is up.
     execFileSync(MACOS_TOOL.plistBuddy, ['-c', 'Add :LSUIElement bool true', join(BUNDLE, 'Contents', 'Info.plist')]);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Called by the `post-merge` and `post-checkout` Git hooks. When the pull, merge or branch switch
- * changed a file the MCP program is built from, it starts `pnpm mcp:build-binary` in the background
+ * changed a file the MCP program is built from, it starts `pnpm mcp:build-local` in the background
  * and prints one line naming the log, so an agent's Atlas tools come back without anyone remembering
  * to build. It never waits for the build and never fails the Git command. The build runs in a
  * detached child, `scripts/mcp/server-build/run-server-build.mjs`, that writes the log.

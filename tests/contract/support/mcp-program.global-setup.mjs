@@ -15,7 +15,7 @@ import { buildStaleServer } from '../../../scripts/mcp/server-build/build-stale-
 import { waitForServerBuild } from '../../../scripts/mcp/server-build/wait-for-server-build.mjs';
 
 const checkout = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const ADVICE = 'run `pnpm mcp:build-binary`, then the tests again';
+const ADVICE = 'run `pnpm mcp:build-local`, then the tests again';
 
 /** The shared scripts speak as the push hook; here they speak for the test run. */
 function sayFor(lines) {

@@ -27,7 +27,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { hostProgramTriple, sidecarPath } from '../packaging/rust-mcp-program.mjs';
+import { hostProgramTriple, sidecarPath, unshippedProblem } from '../packaging/rust-mcp-program.mjs';
 import { generateScaleVault } from './gen-scale-vault.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -39,6 +39,9 @@ const check = args.includes('--check');
 const files = Number(flag('files', check ? '50000' : '10000'));
 const explicitServer = flag('server', null);
 const server = explicitServer ? resolve(explicitServer) : builtBinary();
+// A local build is slower and larger than the shipped program the budgets were set for.
+const notShipped = check ? unshippedProblem(server) : null;
+if (notShipped) usage(notShipped);
 const baseDir = resolve(flag('dir', join(tmpdir(), 'atlas-mcp-scale')));
 const maxCpuMs = Number(flag('max-cpu-ms', '600'));
 const maxFootprintMb = Number(flag('max-footprint-mb', '185'));

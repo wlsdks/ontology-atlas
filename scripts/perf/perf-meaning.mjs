@@ -279,6 +279,7 @@ function builtinRun(options, vault, indexDir) {
       CARGO_TARGET_DIR: join(ROOT, 'src-tauri/target/perf-builtin-model'),
       CARGO_PROFILE_RELEASE_LTO: 'false',
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16',
+      ATLAS_UNSHIPPED_BUILD: '1',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

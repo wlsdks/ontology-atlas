@@ -25,7 +25,7 @@ import {
   bundleProgramProblems,
   bundleProvenance,
 } from '../lib/packaging/mcp-bundle.mjs';
-import { PROGRAM_TARGET_TRIPLES, hostProgramTriple, programRunsOnHost, sidecarPath } from './rust-mcp-program.mjs';
+import { PROGRAM_TARGET_TRIPLES, hostProgramTriple, programRunsOnHost, sidecarPath, unshippedProblem } from './rust-mcp-program.mjs';
 import { verifyMcpBinary } from './verify-mcp-binary.mjs';
 
 const ROOT = process.cwd();
@@ -99,7 +99,11 @@ function main() {
   const programs = programsToBundle();
   const problems = bundleProgramProblems(programs.map(({ triple }) => triple));
   if (problems.length > 0) fail(problems.join('\n  '));
-  for (const { file } of programs) if (!statSync(file, { throwIfNoEntry: false })?.isFile()) fail(`program is missing: ${file}`);
+  for (const { file } of programs) {
+    if (!statSync(file, { throwIfNoEntry: false })?.isFile()) fail(`program is missing: ${file}`);
+    const problem = unshippedProblem(file);
+    if (problem) fail(problem);
+  }
   if (!statSync(VERIFY_VAULT, { throwIfNoEntry: false })?.isDirectory()) fail(`verification vault is missing: ${path.relative(ROOT, VERIFY_VAULT)}`);
   if (checkOnly) {
     console.log(`[mcp-bundle] inputs current · ${programs.length} program(s) · v${pkg.version} ✓`);

@@ -5,7 +5,7 @@
  * every check that starts it, and the push then failed on a check timing out (`docs:surface:check`)
  * with nothing naming the cause. So a missing or stale program is built here, by the same command
  * and in a heavy slot like the build after a pull (`buildCommand`), and the push goes on
- * with a current one. A build that fails stops the push with one line naming `pnpm mcp:build-binary`
+ * with a current one. A build that fails stops the push with one line naming `pnpm mcp:build-local`
  * and its log. A build after a pull that is still running is left to finish, never raced.
  *
  *   node scripts/mcp/server-build/build-stale-server.mjs
@@ -44,13 +44,13 @@ export function buildStaleServer(checkout, { env = process.env, say = console.er
   const log = path.join(mkdtempSync(path.join(tmpdir(), 'atlas-mcp-build-')), 'build.log');
   say(
     `[pre-push] The MCP program is ${state === 'missing' ? 'not built' : 'older than its sources'}, so checks would be refused; ` +
-      `building it${locked ? ' in a heavy slot' : ''} (pnpm mcp:build-binary, log: ${log}).`,
+      `building it${locked ? ' in a heavy slot' : ''} (pnpm mcp:build-local, log: ${log}).`,
   );
   const output = openSync(log, 'w');
   const build = spawnSync(command, args, { cwd: checkout, env, stdio: ['ignore', output, output], shell, windowsHide: true });
   closeSync(output);
   if (build.status === 0 && programState(checkout) === 'current') return 'built';
-  say(`[pre-push] Building the MCP program failed; run \`pnpm mcp:build-binary\` and push again (log: ${log}).`);
+  say(`[pre-push] Building the MCP program failed; run \`pnpm mcp:build-local\` and push again (log: ${log}).`);
   return 'failed';
 }
 

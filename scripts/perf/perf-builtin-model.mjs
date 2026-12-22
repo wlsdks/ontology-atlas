@@ -98,6 +98,7 @@ function rustStep(step, env) {
       CARGO_TARGET_DIR: join(ROOT, 'src-tauri/target/perf-builtin-model'),
       CARGO_PROFILE_RELEASE_LTO: 'false',
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16',
+      ATLAS_UNSHIPPED_BUILD: '1',
     },
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,

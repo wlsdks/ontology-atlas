@@ -127,7 +127,7 @@ server; every agent read and write goes through that server.
 
 The MCP server is the Rust program `ontology-atlas-mcp`, the crate
 `src-tauri/crates/mcp-server`. It is one compiled program for every channel: the
-macOS app and the Windows installer carry it, `pnpm mcp:build-binary` places it
+macOS app and the Windows installer carry it, `pnpm mcp:build-local` places it
 in `src-tauri/binaries/` for a source checkout, and the `.mcpb` bundle and the
 container image are built from the same crate. There is no JavaScript server and
 no Node or Bun runtime behind it.
