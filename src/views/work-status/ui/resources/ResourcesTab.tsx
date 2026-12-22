@@ -57,7 +57,7 @@ export function ResourcesTab({ monitor }: { monitor: Monitor }) {
   const cause = useCause(load, latest);
   useEffect(() => leaveQuestion, []);
 
-  const pageClass = cn('min-h-0 flex-1 overflow-y-auto pb-[var(--page-bottom-breath)] pr-5 pt-3.5', wide ? 'pl-18' : 'pl-10');
+  const pageClass = cn('min-h-0 flex-1 overflow-y-auto pb-2 pr-5 pt-3.5', wide ? 'pl-18' : 'pl-10');
   if (load.status === 'off') {
     return (
       <div data-testid="monitor-resources" className={pageClass}>

@@ -463,3 +463,8 @@ place of the picture's "can be removed", and one number from which colour stops 
   they left with it; only a step whose end was never read goes. Linux is told by the snapshot, so its words stand with load
   switched off too. Load answers no longer carry sums by worktree, programs outside by kind, or the 5-minute average, which
   no tab read; a working folder is read only for a server that may be stopped and its session.
+- 2026-12-22: ports read apart, on the owner's word. A port of a Node.js or Python program names its script, its folder and
+  whose it is, out of the one read the decision `f3b4bb8a` allows; a port under an agent the page does not list shows
+  without its name (`05d8f261`). This replaces "never vite" and "not shown, counted or hinted at" under Resources for ports.
+- 2026-12-22: after a day on real work: the processor time of a program that ended between two samples counts for the program
+  that ran it; the five programs named outside sessions are the largest by cores or memory.

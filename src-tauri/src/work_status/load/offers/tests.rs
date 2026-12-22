@@ -21,7 +21,7 @@ fn target(pid: u32) -> StopTarget {
         parent: 21,
         name: "node".into(),
         folder: PathBuf::from(ROOT),
-        port: 5173,
+        ports: vec![5173],
         kind: ToolGroup::Node,
         session_pid: 20,
         session_birth: birth(20),

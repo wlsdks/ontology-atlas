@@ -15,6 +15,7 @@ const SHELL: u32 = 21;
 const SERVER: u32 = 22;
 const NEXT_SERVER: u32 = 23;
 const PORT: u16 = 5173;
+const HMR_PORT: u16 = 24_678;
 const PLANTED: &str = "atlas-planted-7f3c";
 
 /// Notes what the log said at the moment of each signal.
@@ -48,7 +49,7 @@ fn mac() -> FakeMac {
     );
     mac.add(SHELL, SESSION, "zsh", None, "/repo", 1);
     mac.add(SERVER, SHELL, "node", None, &folder, 200);
-    mac.ports.insert(SERVER, vec![PORT]);
+    mac.ports.insert(SERVER, vec![PORT, HMR_PORT]);
     mac
 }
 
@@ -60,7 +61,7 @@ fn offered(mac: &mut FakeMac) -> StopTarget {
         worktrees: &worktrees(),
         acp_pids: &[],
     }
-    .stop_target(mac, SERVER, PORT)
+    .stop_target(mac, SERVER)
     .expect("a server a shell started")
 }
 
@@ -133,11 +134,11 @@ fn the_log_line_is_written_before_the_signal_and_completed_with_the_result() {
     };
     assert_eq!(
         logged(at_signal),
-        [serde_json::json!({ "port": PORT, "kind": "node" })]
+        [serde_json::json!({ "ports": [PORT, HMR_PORT], "kind": "node" })]
     );
     assert_eq!(
         logged(&stopped.log),
-        [serde_json::json!({ "port": PORT, "kind": "node", "result": "stopped" })]
+        [serde_json::json!({ "ports": [PORT, HMR_PORT], "kind": "node", "result": "stopped" })]
     );
     assert!(!stopped.log.contains(PLANTED));
 }
@@ -152,7 +153,7 @@ fn a_server_that_stays_is_still_running_after_the_whole_wait() {
 }
 
 #[test]
-fn another_server_of_the_session_on_the_port_reads_again() {
+fn another_server_of_the_session_on_either_port_reads_again() {
     let folder = tempfile::tempdir().expect("a temporary folder");
     let again = stop(folder.path(), |mac, listing| {
         if listing == LISTINGS_UP_TO_THE_SIGNAL + 1 {
@@ -160,7 +161,7 @@ fn another_server_of_the_session_on_the_port_reads_again() {
         }
         if listing == LISTINGS_UP_TO_THE_SIGNAL + 3 {
             mac.add(NEXT_SERVER, SHELL, "node", None, "/repo", 90);
-            mac.ports.insert(NEXT_SERVER, vec![PORT]);
+            mac.ports.insert(NEXT_SERVER, vec![HMR_PORT]);
         }
     });
     assert_eq!(again.answer, Some(ServerStop::Again));
@@ -172,6 +173,7 @@ fn a_port_kept_open_outside_the_session_is_still_running() {
     let folder = tempfile::tempdir().expect("a temporary folder");
     for (port, answer) in [
         (PORT, ServerStop::StillRunning),
+        (HMR_PORT, ServerStop::StillRunning),
         (
             PORT + 1,
             ServerStop::Stopped {
@@ -204,7 +206,7 @@ fn the_look_before_the_signal_comes_after_the_line_is_on_disk() {
     });
     assert_eq!(
         logged(&log_at_look.borrow()),
-        [serde_json::json!({ "port": PORT, "kind": "node" })]
+        [serde_json::json!({ "ports": [PORT, HMR_PORT], "kind": "node" })]
     );
 }
 
@@ -220,7 +222,7 @@ fn a_server_that_changed_since_its_offer_gets_no_signal_and_the_log_says_so() {
     assert!(changed.log_at_signal.is_empty());
     assert_eq!(
         logged(&changed.log),
-        [serde_json::json!({ "port": PORT, "kind": "node", "result": "changed" })]
+        [serde_json::json!({ "ports": [PORT, HMR_PORT], "kind": "node", "result": "changed" })]
     );
 }
 
@@ -280,9 +282,8 @@ mod on_this_mac {
 
     use super::super::{LOOK_GAP, ServerStop, StopLog, stop_offered};
     use crate::child_process::signal::{Signal, exit_uncollected, signal_group};
-    use crate::work_status::agent_processes::{Listing, self_and_ancestors};
     use crate::work_status::load::offers::Offers;
-    use crate::work_status::load::source::{CpuTicks, LoadSource, MacMemory, MacSource, Usage};
+    use crate::work_status::load::stand_ins::StandInsOnly;
     use crate::work_status::load::{Asked, sample};
     use crate::work_status::process_signal::KernelSignals;
 
@@ -290,58 +291,6 @@ mod on_this_mac {
     const ROLE: &str = "ATLAS_STOP_TEST_ROLE";
     const PORT_FILE: &str = "ATLAS_STOP_TEST_PORT_FILE";
     const HANG_LIMIT: Duration = Duration::from_secs(60);
-
-    /// This Mac with every process but the stand-in agent's tree left out, so nothing else can be
-    /// offered or signalled.
-    struct StandInsOnly {
-        agent: u32,
-    }
-
-    impl LoadSource for StandInsOnly {
-        fn processes(&mut self) -> Option<Listing> {
-            let whole = MacSource.processes()?;
-            let by_pid = whole.by_pid();
-            let processes = whole
-                .processes
-                .iter()
-                .filter(|process| {
-                    self_and_ancestors(process, &by_pid).any(|above| above.pid == self.agent)
-                })
-                .cloned()
-                .collect();
-            Some(Listing {
-                processes,
-                births: whole.births.clone(),
-            })
-        }
-        fn usage(&mut self, pid: u32) -> Option<Usage> {
-            MacSource.usage(pid)
-        }
-        fn working_folder(&mut self, pid: u32) -> Option<PathBuf> {
-            MacSource.working_folder(pid)
-        }
-        fn listening_ports(&mut self, pid: u32) -> Option<Vec<u16>> {
-            MacSource.listening_ports(pid)
-        }
-        fn executable(&mut self, pid: u32) -> Option<PathBuf> {
-            MacSource.executable(pid)
-        }
-        fn atlas_pid(&self) -> u32 {
-            MacSource.atlas_pid()
-        }
-        fn memory(&mut self) -> Option<MacMemory> {
-            MacSource.memory()
-        }
-        fn cpu(&mut self) -> Option<CpuTicks> {
-            MacSource.cpu()
-        }
-        fn gpu_percent(&mut self) -> Option<u8> {
-            None
-        }
-        fn load_average(&mut self) -> Option<f64> {
-            None
-        }
-    }
 
     struct KilledWithItsGroup(Child);
 
@@ -428,7 +377,8 @@ mod on_this_mac {
         let port = port_told_in(&port_file);
 
         let mut stand_ins = StandInsOnly {
-            agent: agent.0.id(),
+            root: agent.0.id(),
+            keeps_beside: |_| false,
         };
         let worktrees = [(repository.clone(), "main".to_string())];
         let mut offers = Offers::default();
@@ -444,7 +394,7 @@ mod on_this_mac {
         let [row] = rows.as_slice() else {
             panic!("one row, not {}", rows.len());
         };
-        assert_eq!(row.port, port);
+        assert_eq!(row.ports, [port]);
         let offer = row.stop.expect("a server that may be stopped");
         let offered = offers.find(&repository, offer.id, now).expect("held");
 

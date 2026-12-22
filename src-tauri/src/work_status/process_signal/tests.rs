@@ -12,6 +12,7 @@ const NPM: u32 = 22;
 const SH: u32 = 23;
 const VITE: u32 = 24;
 const PORT: u16 = 5173;
+const HMR_PORT: u16 = 24_678;
 
 /// Keeps each signal in place of sending it.
 #[derive(Default)]
@@ -44,7 +45,7 @@ fn dev_server_mac() -> FakeMac {
     mac.add(NPM, ZSH, "node", None, "/repo", 40);
     mac.add(SH, NPM, "sh", None, "/repo", 1);
     mac.add(VITE, SH, "node", None, "/repo", 200);
-    mac.ports.insert(VITE, vec![PORT]);
+    mac.ports.insert(VITE, vec![PORT, HMR_PORT]);
     mac
 }
 
@@ -56,7 +57,7 @@ fn target(mac: &mut FakeMac, pid: u32, acp_pids: &[u32]) -> Option<StopTarget> {
         worktrees: &worktrees(),
         acp_pids,
     }
-    .stop_target(mac, pid, PORT)
+    .stop_target(mac, pid)
 }
 
 /// The signals sent for the server offered on `dev_server_mac`, once `change` has happened.
@@ -91,7 +92,7 @@ type Change = (&'static str, fn(&mut FakeMac));
 
 #[test]
 fn each_fact_that_changes_alone_leaves_the_server_unsignalled() {
-    let changes: [Change; 17] = [
+    let changes: [Change; 20] = [
         ("the process ended", |mac| mac.end(VITE)),
         ("it started one microsecond later", |mac| {
             let birth = mac.births.get_mut(&VITE).expect("a birth");
@@ -110,10 +111,19 @@ fn each_fact_that_changes_alone_leaves_the_server_unsignalled() {
         ("its working folder is refused", |mac| {
             mac.folders.remove(&VITE);
         }),
-        ("the port it listens on", |mac| {
-            mac.ports.insert(VITE, vec![PORT + 1]);
+        ("one of the ports it listens on", |mac| {
+            mac.ports.insert(VITE, vec![PORT + 1, HMR_PORT]);
         }),
-        ("the port is refused", |mac| mac.refuse_ports = true),
+        ("it listens on one more port", |mac| {
+            mac.ports.insert(VITE, vec![PORT, HMR_PORT, HMR_PORT + 1]);
+        }),
+        ("it listens on one port fewer", |mac| {
+            mac.ports.insert(VITE, vec![PORT]);
+        }),
+        ("it listens on no port", |mac| {
+            mac.ports.insert(VITE, vec![]);
+        }),
+        ("its ports are refused", |mac| mac.refuse_ports = true),
         ("the shell above it ended, its own parent the same", |mac| {
             mac.end(ZSH);
             mac.process(NPM).parent = 1;
@@ -145,6 +155,37 @@ fn each_fact_that_changes_alone_leaves_the_server_unsignalled() {
         .map(|(change, _)| change)
         .collect();
     assert_eq!(signalled_despite, [] as [&str; 0]);
+}
+
+/// Over IPv4 and IPv6 a port is listened on twice, and nothing promises the order of a read.
+#[test]
+fn the_same_ports_in_another_order_or_twice_are_the_same_server() {
+    let signals = signals_after(|mac| {
+        mac.ports.insert(VITE, vec![HMR_PORT, PORT, HMR_PORT]);
+    });
+    assert_eq!(signals, [(VITE, StartTime::fixture(u64::from(VITE)))]);
+}
+
+/// No offer is made without a port; one that had none would still not match what listens nowhere.
+#[test]
+fn a_server_without_a_port_is_no_target_and_an_empty_target_matches_nothing() {
+    for ports_now in [vec![PORT], vec![]] {
+        let mut mac = dev_server_mac();
+        let offered = StopTarget {
+            ports: vec![],
+            ..target(&mut mac, VITE, &[]).expect("a server a shell started")
+        };
+        mac.ports.insert(VITE, ports_now);
+        let mut recorder = Recorder::default();
+        assert!(!terminate_if_unchanged(
+            &mut mac,
+            &mut recorder,
+            &offered,
+            &worktrees(),
+            &[]
+        ));
+        assert_eq!(recorder.0, []);
+    }
 }
 
 /// The session worked in this repository when the offer was made and in another now.

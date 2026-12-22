@@ -8,6 +8,7 @@ use super::source::{CpuTicks, Pressure};
 use super::{
     Asked, LoadAnswer, LoadRead, LoadStatus, MAX_SESSION_PIDS, SAMPLE_GAP, Sampler, sample,
 };
+use crate::child_process::process_key::StartTime;
 use crate::work_status::agent_processes::AgentTool;
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
@@ -510,6 +511,131 @@ fn only_switching_off_drops_the_offers() {
     assert!(sampler.offers.find(asked.root, id, now).is_none());
 }
 
+/// A server outside, one under a session and one under an agent the page did not send, with its
+/// agent: four folders, and none of a program that does not listen.
+#[test]
+fn a_folder_is_read_once_in_a_processs_life_and_held_no_longer_than_the_sample() {
+    let mut mac = FakeMac::with_cpu();
+    mac.add(20, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 300);
+    mac.add(22, 20, "node", None, "/repo", 200);
+    mac.ports.insert(22, vec![5173]);
+    mac.add(30, 1, "codex", Some(AgentTool::Codex), "/elsewhere", 300);
+    mac.add(31, 30, "ruby", None, "/elsewhere", 90);
+    mac.ports.insert(31, vec![8080]);
+    mac.add(40, 1, "node", None, "/base", 90);
+    mac.ports.insert(40, vec![3000]);
+    mac.add(41, 1, "Safari", None, "/", 90);
+    let mut sampler = Sampler::default();
+    let start = Instant::now();
+    let ask = |sampler: &mut Sampler, mac: &mut FakeMac, sample: u32| {
+        let at = start + Duration::from_secs(5) * sample;
+        sampler.answer(mac, &worktrees(), Asked::new(&[], &[20]), at, EPOCH_SECONDS);
+        mac.folder_reads
+    };
+    // The last two are the check of whether the session's server may be stopped, made each time.
+    let each_time = 2;
+    for sample in 0..20 {
+        let expected = 4 + each_time * (sample as usize + 1);
+        assert_eq!(ask(&mut sampler, &mut mac, sample), expected);
+    }
+    let after_twenty = mac.folder_reads;
+    mac.births.get_mut(&40).expect("a birth").started = StartTime::fixture(1);
+    assert_eq!(
+        ask(&mut sampler, &mut mac, 20),
+        after_twenty + each_time + 1
+    );
+    sampler.switch(false);
+    assert!(sampler.previous.is_none() && sampler.last.is_none());
+    let before = mac.folder_reads;
+    assert_eq!(ask(&mut sampler, &mut mac, 21), before);
+}
+
+/// Of a session's server, one outside and one under another agent; never of an app, an agent
+/// program, a program with no port, macOS's own or a worker on its server's port.
+#[test]
+fn a_script_is_read_once_in_a_programs_life_and_only_of_node_and_python_with_a_port() {
+    let mut mac = FakeMac::with_cpu();
+    mac.add(20, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 300);
+    mac.add(21, 20, "node", None, "/repo", 40);
+    mac.add(22, 20, "node", None, "/repo", 200);
+    mac.add(23, 22, "node", None, "/repo", 50);
+    mac.add(30, 1, "codex", Some(AgentTool::Codex), "/elsewhere", 300);
+    mac.add(31, 30, "python3", None, "/elsewhere", 90);
+    mac.add(40, 1, "node", None, "/base", 90);
+    mac.add(41, 1, "ollama", None, "/", 90);
+    mac.add(42, 1, "Python", None, "/", 90);
+    mac.executables
+        .insert(42, "/System/Library/Frameworks/Python".into());
+    // An Atlas conversation's adapter.
+    mac.add(50, 1, "node", None, "/repo", 90);
+    for (pid, port) in [
+        (20, 1),
+        (22, 2),
+        (23, 2),
+        (30, 3),
+        (31, 4),
+        (40, 5),
+        (41, 6),
+        (42, 7),
+        (50, 8),
+    ] {
+        mac.ports.insert(pid, vec![port]);
+    }
+    let mut sampler = Sampler::default();
+    let start = Instant::now();
+    let ask = |sampler: &mut Sampler, mac: &mut FakeMac, sample: u32| {
+        let at = start + Duration::from_secs(5) * sample;
+        let asked = Asked::new(&[50], &[20]);
+        sampler.answer(mac, &worktrees(), asked, at, EPOCH_SECONDS);
+        std::mem::take(&mut mac.script_reads)
+    };
+    let mut first = ask(&mut sampler, &mut mac, 0);
+    first.sort_unstable();
+    assert_eq!(first, [22, 31, 40]);
+    for sample in 1..20 {
+        assert_eq!(ask(&mut sampler, &mut mac, sample), [0; 0], "{sample}");
+    }
+    mac.births.get_mut(&40).expect("a birth").started = StartTime::fixture(1);
+    assert_eq!(ask(&mut sampler, &mut mac, 20), [40]);
+    sampler.switch(false);
+    assert_eq!(ask(&mut sampler, &mut mac, 21), [0; 0]);
+}
+
+/// macOS hands over a process's arguments and environment in one block. One function asks for it and
+/// one place calls that function, for the file that takes a script's name.
+#[test]
+fn one_place_asks_for_a_programs_arguments() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut unread = vec![source.clone()];
+    let mut files = 0;
+    let (mut asking, mut calling) = (vec![], vec![]);
+    while let Some(path) = unread.pop() {
+        if path.is_dir() {
+            let entries = std::fs::read_dir(&path).expect("a source folder");
+            unread.extend(entries.map(|entry| entry.expect("an entry").path()));
+            continue;
+        }
+        if path.extension().is_none_or(|extension| extension != "rs") {
+            continue;
+        }
+        files += 1;
+        let text = std::fs::read_to_string(&path).expect("a source file");
+        let name = path.strip_prefix(&source).expect("below the source");
+        let name = name.to_string_lossy().replace('\\', "/");
+        if text.to_lowercase().contains(&["proc", "args"].concat()) {
+            asking.push(name.clone());
+        }
+        if text.contains(&["program_", "arguments("].concat()) && !name.ends_with("tests.rs") {
+            calling.push(name);
+        }
+    }
+    assert!(files > 200, "only {files} files were read");
+    let asks = "system_calls/macos/program_arguments.rs";
+    assert_eq!(asking, [asks]);
+    calling.sort_unstable();
+    assert_eq!(calling, [asks, "work_status/load/source.rs"]);
+}
+
 /// The real kernel reads on this Mac.
 #[cfg(target_os = "macos")]
 mod on_this_mac {
@@ -522,11 +648,10 @@ mod on_this_mac {
     use std::time::{Duration, Instant};
 
     use super::super::attribute::SessionLoad;
+    use super::super::fake_mac::FakeMac;
     use super::super::offers::Offers;
-    use super::super::source::MacSource;
-    use super::super::{
-        Asked, forget, holds_a_sample, leased_read, load_read, sample, set_reading,
-    };
+    use super::super::stand_ins::StandInsOnly;
+    use super::super::{Asked, LEASE, forget, holds_a_sample, leased_read, sample, set_reading};
     use super::{MIB, PLANTED};
 
     /// Children to kill with their trees, and the group of a shell that left a detached sleeper.
@@ -655,7 +780,10 @@ mod on_this_mac {
         let deadline = Instant::now() + Duration::from_secs(30);
         let read = loop {
             let (read, _) = sample(
-                &mut MacSource,
+                &mut StandInsOnly {
+                    root: session,
+                    keeps_beside: |process| process.name == "sleep",
+                },
                 &worktrees,
                 Asked::new(&[], &[session]),
                 None,
@@ -710,11 +838,15 @@ mod on_this_mac {
     fn switched_off_load_holds_no_sample_and_answers_nothing() {
         let _alone = SHARED_SAMPLER.lock().expect("no test failed holding it");
         set_reading(true);
-        assert!(load_read(&[], Asked::new(&[], &[])).is_some());
+        let read = || {
+            let mut mac = FakeMac::with_cpu();
+            leased_read(&LEASE, &mut mac, &[], Asked::new(&[], &[]))
+        };
+        assert!(read().is_some());
         assert!(holds_a_sample());
         set_reading(false);
         assert!(!holds_a_sample());
-        assert!(load_read(&[], Asked::new(&[], &[])).is_none());
+        assert!(read().is_none());
         assert!(!holds_a_sample());
         set_reading(true);
     }
@@ -725,7 +857,7 @@ mod on_this_mac {
         static SHORT: Lease = Lease::new(Duration::from_millis(1), forget);
         let _alone = SHARED_SAMPLER.lock().expect("no test failed holding it");
         set_reading(true);
-        assert!(leased_read(&SHORT, &[], Asked::new(&[], &[])).is_some());
+        assert!(leased_read(&SHORT, &mut FakeMac::with_cpu(), &[], Asked::new(&[], &[])).is_some());
         let deadline = Instant::now() + Duration::from_secs(60);
         while holds_a_sample() {
             assert!(Instant::now() < deadline, "the sample stayed");

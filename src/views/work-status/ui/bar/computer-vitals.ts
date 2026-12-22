@@ -86,10 +86,10 @@ function partsOf(sessions: readonly MonitorSession[], used: number, total: numbe
 function portsOf(rows: readonly PortRow[] | null | undefined, sessions: readonly MonitorSession[]): PortsVital {
   if (!rows) return { kind: 'unread' };
   const pids = new Set(sessions.map(session => session.agent.pid));
-  const held = rows.flatMap(row => (row.holder.kind === 'session' && pids.has(row.holder.pid) ? [row.port] : []));
+  const held = rows.flatMap(row => (row.holder.kind === 'session' && pids.has(row.holder.pid) ? row.ports : []));
   return held.length > 0
     ? { kind: 'ports', held: [...new Set(held)].sort((a, b) => a - b) }
-    : { kind: 'count', count: new Set(rows.map(row => row.port)).size };
+    : { kind: 'count', count: new Set(rows.flatMap(row => row.ports)).size };
 }
 
 /**

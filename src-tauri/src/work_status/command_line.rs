@@ -130,6 +130,11 @@ pub(crate) fn masked_line(text: &str, max_chars: usize) -> Option<PlainText> {
     PlainText::line(&shown_text(cut_bytes(text, INPUT_MAX_BYTES)), max_chars)
 }
 
+/// Whether the rule hides any of `text`.
+pub(crate) fn would_mask(text: &str) -> bool {
+    mask_secrets(text) != text
+}
+
 /// `text` with each run of white space one space: how the shown words are held against what was
 /// written.
 fn single_spaced(text: &str) -> String {

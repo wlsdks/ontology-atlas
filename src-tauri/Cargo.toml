@@ -296,6 +296,10 @@ url = "2"
 # The model worker finds the model where the app keeps it, by the rule Tauri's
 # `app_data_dir` uses; the same dirs 7 tauri already resolves.
 dirs = "7"
+# Erases the arguments and environment of another program after its script's name is taken
+# (`work_status/load/script_name.rs`), in writes the compiler may not drop. Already linked through
+# rustls; Apache-2.0 OR MIT.
+zeroize = { version = "1", default-features = false }
 
 # Unix process-group termination also clears descendants of failed ACP probes.
 # libc is already in the resolved dependency graph.
