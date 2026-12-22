@@ -61,7 +61,9 @@ export function answerOutcome({ before, after, statement, ended, wrote }: Answer
   }
   if (beneath.length > 0) return { outcome: 'keptOpen', passage };
   if (added.length === 0) return { outcome: stillAsked ? 'notWritten' : 'lost', passage: null };
-  if (stillAsked) return { outcome: 'partly', passage };
+  // An answer on the question's own line ends the line, so the reader lists no question there; it still stands.
+  const joined = added.some(({ text }) => text.startsWith(statement));
+  if (stillAsked || joined) return { outcome: 'partly', passage };
   const underNewQuestion = passage?.under != null && !before.questions.some((question) => question.statement === passage.under);
   return { outcome: underNewQuestion ? 'keptOpen' : 'written', passage };
 }

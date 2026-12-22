@@ -90,6 +90,11 @@ describe('answerOutcome', () => {
     expect(outcome(doc([ASKED]), doc(['Does a declined card retry?'], [beneath]))).toEqual({ outcome: 'keptOpen', passage: beneath });
   });
 
+  it('is partly changed, not written, when the answer was added on the question\'s own line', () => {
+    const joined = passage(`${ASKED} Yes, once.`);
+    expect(outcome(doc([ASKED, OTHER]), doc([OTHER], [joined]))).toEqual({ outcome: 'partly', passage: joined });
+  });
+
   it('counts one of two identical questions as answered when one is gone', () => {
     expect(outcome(doc([ASKED, ASKED]), doc([ASKED], [RETRY])).outcome).toBe('written');
   });
