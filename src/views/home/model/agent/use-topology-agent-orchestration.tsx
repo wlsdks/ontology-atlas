@@ -30,6 +30,7 @@ import type { AnswererFocusRequest } from "./answerer-focus";
 import { heldChatDelivery, isHeldChatRequestForOpenFolder } from "./held-chat-request";
 import { planRouteAskDockSync, type RouteAskDockRequest } from "./route-ask-dock-sync";
 import { useConversationStow } from "./use-conversation-stow";
+import { useHeldPromptGivenBack } from "./use-map-requests-given-back";
 import type { CodeReaderRoom } from "../inspector/use-code-reader-room";
 /** The coding-agent dock's picker value for a tool. */
 const RUNTIME_VALUE_PREFIX = "runtime:";
@@ -382,6 +383,10 @@ export function useTopologyAgentOrchestration({
   // opens it.
   const pendingAgentChatVaultRootRef = useRef<string | null>(null);
   const pendingAgentChatModeRef = useRef<AgentChatIntentMode>("send");
+  useHeldPromptGivenBack({
+    held: pendingAgentChatRuntimeId !== undefined, promptRef: pendingAgentChatPromptRef, modeRef: pendingAgentChatModeRef,
+    nameOf: (prompt) => firstMapShown(prompt) ?? prompt,
+  });
   useEffect(() => {
     const accept = (runtimeId: string | null, prompt: string | null, vaultRoot: string | null, mode: AgentChatIntentMode) => {
       const target = runtimeId ?? acpRuntime?.id ?? null;

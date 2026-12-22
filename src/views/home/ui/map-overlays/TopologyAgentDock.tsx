@@ -15,13 +15,14 @@ import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface, WidgetErrorFallback } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
-import { AcpChatPanel, AcpChatResizeHandle, dockReflowRunning } from "@/widgets/acp-chat-panel";
+import { AcpChatPanel, AcpChatResizeHandle, dockReflowRunning, settleRequest } from "@/widgets/acp-chat-panel";
 import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
 import { useLayoutEffect, useMemo, useRef, useState, lazy } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { useTranslations } from 'use-intl';
 import { subjectSuggestions } from "@/features/acp-session";
 import { createChatDraftStore, reportChatDraftPresence, type ChatDraftPresence } from "../../model/agent/chat-draft-store";
+import { useMapRequestsGivenBack } from "../../model/agent/use-map-requests-given-back";
 import { focusAnswererPicker } from "../../model/agent/answerer-focus";
 import { directAnswererValue } from "@/shared/ui/agent-dock/answerer-picker";
 import { useShownFixConversation } from "@/features/workarounds-fix";
@@ -144,6 +145,10 @@ export function TopologyAgentDock({
     [chatSuggestions, composerSubject, subjectRef],
   );
   const { chatKnownSlugs, chatKnownRelations, handleChatHoverSlug } = topologyCanvasFocus;
+  useMapRequestsGivenBack({
+    vaultRoot: gitVaultPath, runtimeId: acpRuntime?.id ?? null, fixKey: fixConversation?.conversation.key ?? null,
+    request: agentOpeningRequest, setRequest: setAgentOpeningRequest,
+  });
 
   // The frame's width transition starts the session at its end; with none running it starts now.
   const dockFrameRef = useRef<HTMLDivElement | null>(null);
@@ -299,8 +304,8 @@ export function TopologyAgentDock({
                   openingRequest={agentOpeningRequest}
                   requestScopeKey={JSON.stringify([gitVaultPath, 'meaning'])}
                   draftStore={draftStore}
-                  onOpeningRequestSent={(nonce) => {setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(false);}}
-                  onOpeningRequestRejected={(nonce) => {setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(true);}}
+                  onOpeningRequestSent={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(false);}}
+                  onOpeningRequestRejected={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(true);}}
                   suggestions={dockSuggestions}
                   composerSubject={composerSubject}
                   onDraftPresenceChange={handleDraftPresence}
