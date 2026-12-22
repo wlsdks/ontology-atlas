@@ -444,3 +444,65 @@ fn only_a_withheld_document_leaves_a_commits_words_uncounted() {
     assert!(words_with(".env"));
     assert!(!words_with("credentials/a.md"));
 }
+
+/// Git reads two texts to pair a rename, and this clone holds neither.
+#[test]
+fn a_clone_without_all_contents_keeps_its_rows() {
+    let scratch = Scratch::new("history-partial");
+    let commit_all = |message: &str| {
+        scratch.git(&["add", "-f", "--all"]);
+        scratch.git(&["commit", "-qm", message]);
+    };
+    let write = |path: &str, text: &str| fs::write(scratch.work.join(path), text).unwrap();
+    write("a.md", "---\nkind: element\n---\none\n");
+    write(".env", "TOKEN=1\nPORT=1\n");
+    write(".prettierrc", "{}\n");
+    let lines: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    write("old.md", &lines);
+    commit_all("first");
+    scratch.git(&["switch", "-q", "-c", "side"]);
+    scratch.git(&["rm", "-q", ".env"]);
+    write("b.md", "b\n");
+    commit_all("the key goes");
+    scratch.git(&["switch", "-q", "main"]);
+    scratch.git(&["rm", "-q", ".prettierrc"]);
+    write("c.md", "c\n");
+    commit_all("settings go");
+    scratch.git(&["merge", "-q", "--no-ff", "-m", "merge", "side"]);
+    for path in ["b.md", "c.md"] {
+        write(path, "---\nkind: element\n---\nlast\n");
+    }
+    commit_all("last");
+    scratch.git(&["mv", "old.md", "new.md"]);
+    write("new.md", &format!("{lines}one more\n"));
+    commit_all("renamed");
+    scratch.git(&["config", "uploadpack.allowFilter", "true"]);
+    let clone = scratch.work.parent().unwrap().join("clone");
+    let origin = format!("file://{}", scratch.work.to_string_lossy());
+    let to = clone.to_string_lossy().into_owned();
+    scratch.git(&["clone", "-q", "--filter=blob:none", &origin, &to]);
+
+    let rows = git_history(to.clone(), Some(20), None).unwrap();
+    let row = |subject: &str| rows.iter().find(|row| row.subject == subject).unwrap();
+    assert_eq!(rows.len(), 7);
+    let kinds = |subject: &str| -> Vec<Option<&str>> {
+        let files = row(subject).files.iter();
+        files
+            .filter(|file| file.path.ends_with("b.md") || file.path.ends_with("c.md"))
+            .map(|file| file.kind.as_deref())
+            .collect()
+    };
+    for withheld in ["the key goes", "merge"] {
+        assert_eq!(kinds(withheld), [None], "{withheld}");
+        assert!(row(withheld).words.is_none(), "{withheld}");
+        let diff = git_commit_diff(to.clone(), row(withheld).hash.clone()).unwrap();
+        assert!(diff.withheld.contains("b.md"), "{withheld}");
+    }
+    assert_eq!(kinds("settings go"), [Some("element")]);
+    let settings = git_commit_diff(to.clone(), row("settings go").hash.clone()).unwrap();
+    assert!(settings.withheld.is_empty());
+    git_diff(to.clone(), None).unwrap();
+    // Unpaired, the renamed document would read as written new.
+    let own = git_history(to, Some(1), Some("new.md".into())).unwrap();
+    assert!(own[0].words.is_none());
+}

@@ -17,7 +17,6 @@ use super::passages::words::WordCounts;
 use super::passages::{CommitEntries, commit_versions, words_of};
 use super::repo::{get_head_hash, require_repo_root, vault_pathspec};
 use super::runner::{hardened_repository, run_git, validate_vault_dir};
-use crate::coded_error::coded;
 
 mod message;
 #[cfg(test)]
@@ -196,14 +195,27 @@ pub(super) fn read_history(
         let withheld = moved_by_commits(repo_root, &vault_spec, &named);
         (withheld, uncommitted.join())
     });
-    let withheld = withheld?;
-    let uncommitted =
-        uncommitted.map_err(|_| coded("git-command-failed", "a reader stopped"))??;
-    withhold_names(repo_root, vault_dir, &mut commits, &withheld, &uncommitted);
+    // What a partial clone cannot tell is withheld, and the rows stay.
+    let withheld: Vec<BTreeSet<String>> = withheld
+        .into_iter()
+        .zip(&commits)
+        .map(|(names, commit)| {
+            let every = || commit.files.iter().map(|file| file.path.clone());
+            names.unwrap_or_else(|| every().collect())
+        })
+        .collect();
+    let uncommitted = uncommitted.ok().and_then(Result::ok);
+    withhold_names(
+        repo_root,
+        vault_dir,
+        &mut commits,
+        &withheld,
+        uncommitted.as_ref(),
+    );
     let old_names = if pathspec == vault_spec {
-        vec![None; commits.len()]
+        vec![OldName::None; commits.len()]
     } else {
-        old_names(repo_root, &vault_spec, &commits, &named)?
+        old_names(repo_root, &vault_spec, &commits, &named)
     };
     count_words(repo_root, &mut commits, &withheld, &old_names);
     Ok(commits)
@@ -216,21 +228,32 @@ fn withhold_names(
     vault_dir: &Path,
     commits: &mut [GitCommitInfo],
     withheld: &[BTreeSet<String>],
-    uncommitted: &GuardedChange,
+    uncommitted: Option<&GuardedChange>,
 ) {
+    let is_moved_now =
+        |path: &String| uncommitted.is_none_or(|change| change.withheld().contains(path));
     let mut last_change: HashMap<String, bool> = HashMap::new();
     for (commit, withheld) in commits.iter_mut().zip(withheld) {
         for file in &mut commit.files {
             let is_withheld = withheld.contains(&file.path);
             let was_last = *last_change
                 .entry(file.path.clone())
-                .or_insert_with(|| is_withheld || uncommitted.withheld().contains(&file.path));
+                .or_insert_with(|| is_withheld || is_moved_now(&file.path));
             if is_withheld || was_last {
                 file.kind = None;
                 file.slug = path_based_slug(vault_dir, &repo_root.join(&file.path));
             }
         }
     }
+}
+
+/// The name a document had where a commit renamed it.
+#[derive(Clone)]
+enum OldName {
+    None,
+    Known(String),
+    /// Git could not pair the commit's files, so the words of the document are not counted.
+    Unread,
 }
 
 /// Where a rename gave one document its name in the folder, the name it had, for each of `commits`.
@@ -240,22 +263,24 @@ fn old_names(
     vault_spec: &str,
     commits: &[GitCommitInfo],
     named: &[NamedCommit],
-) -> Result<Vec<Option<String>>, String> {
+) -> Vec<OldName> {
     commits
         .iter()
         .zip(named)
         .map(|(commit, named)| {
             let [file] = commit.files.as_slice() else {
-                return Ok(None);
+                return OldName::None;
             };
             if file.status != "added" {
-                return Ok(None);
+                return OldName::None;
             }
-            let change = GuardedChange::of_commit(repo_root, vault_spec, named)?;
-            let old = change.renamed_from(&file.path);
-            Ok(old
-                .filter(|old| is_inside(old, vault_spec))
-                .map(str::to_string))
+            match GuardedChange::of_commit(repo_root, vault_spec, named) {
+                Ok(change) if !change.is_unpaired => change
+                    .renamed_from(&file.path)
+                    .filter(|old| is_inside(old, vault_spec))
+                    .map_or(OldName::None, |old| OldName::Known(old.to_string())),
+                _ => OldName::Unread,
+            }
         })
         .collect()
 }
@@ -266,7 +291,7 @@ fn count_words(
     repo_root: &Path,
     commits: &mut [GitCommitInfo],
     withheld: &[BTreeSet<String>],
-    old_names: &[Option<String>],
+    old_names: &[OldName],
 ) {
     let listed: Vec<CommitEntries<'_>> = commits
         .iter()
@@ -279,7 +304,10 @@ fn count_words(
                 .files
                 .iter()
                 .map(|file| (status_letter(&file.status), file.path.as_str()))
-                .chain(old_name.as_deref().map(|old| ('D', old)))
+                .chain(match old_name {
+                    OldName::Known(old) => Some(('D', old.as_str())),
+                    OldName::None | OldName::Unread => None,
+                })
                 .collect(),
             withheld,
         })
@@ -292,8 +320,10 @@ fn count_words(
     let Ok(versions) = commit_versions(repo_root, &listed) else {
         return;
     };
-    for (commit, versions) in commits.iter_mut().zip(versions) {
-        commit.words = words_of(&versions).filter(|_| !is_shallow || commit.first_parent.is_some());
+    for ((commit, versions), old_name) in commits.iter_mut().zip(versions).zip(old_names) {
+        let is_whole = !is_shallow || commit.first_parent.is_some();
+        let is_paired = !matches!(old_name, OldName::Unread);
+        commit.words = words_of(&versions).filter(|_| is_whole && is_paired);
     }
 }
 

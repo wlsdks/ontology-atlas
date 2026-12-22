@@ -10,7 +10,7 @@ use hardened_git::{BlobAt, CommitId, RepoPath};
 use serde::Serialize;
 
 use super::super::briefing::valid_hash;
-use super::super::changes::get_porcelain_status;
+use super::super::changes::{PorcelainRow, get_porcelain_status};
 use super::super::repo::get_head_hash;
 use super::super::runner::{hardened_repository, run_git};
 use super::{NamedCommit, is_inside};
@@ -23,7 +23,7 @@ mod raw_diff;
 mod tests;
 
 pub(in super::super) use raw_diff::DiffedFile;
-use raw_diff::{RENAMES, RENAMES_OVER, TEXTS_GONE, moved_names, read_changes};
+use raw_diff::{Change, RENAMES, RENAMES_OVER, TEXTS_GONE, UNPAIRED, moved_names, read_changes};
 
 /// Files named in one run, so a command line stays under Windows's 32,767 characters.
 const FILES_PER_RUN: usize = 128;
@@ -77,6 +77,8 @@ pub(in super::super) struct GuardedChange {
     /// in from outside as new, and would not see the name it came from.
     pub(in super::super) files: Vec<DiffedFile>,
     withheld: BTreeSet<String>,
+    /// Git could not pair the renames, so a renamed file is two of `files`.
+    pub(in super::super) is_unpaired: bool,
 }
 
 impl GuardedChange {
@@ -86,7 +88,34 @@ impl GuardedChange {
             .filter(|file| file.names.iter().any(|name| is_secret_name(name)))
             .flat_map(|file| file.names.clone())
             .collect();
-        Self { files, withheld }
+        Self {
+            files,
+            withheld,
+            is_unpaired: false,
+        }
+    }
+
+    /// The one change that `args` print, `ends` its commits. Git reads two texts to pair a rename;
+    /// where this computer does not hold them, a partial clone, the files stay unpaired.
+    fn read(repo_root: &Path, args: &[&str], ends: &[&str]) -> Result<Self, String> {
+        let read = |options: &[&str]| {
+            let changes = read_changes(repo_root, &[args, options].concat(), ends, &[])?;
+            Ok::<_, String>(changes.into_iter().next().unwrap_or_default().files)
+        };
+        if let Ok(files) = read(&RENAMES) {
+            return Ok(Self::of(files));
+        }
+        Ok(Self {
+            is_unpaired: true,
+            ..Self::of(read(&UNPAIRED)?)
+        })
+    }
+
+    /// Withholds the names that `moved` found, and every file when it could not be told.
+    fn withhold(&mut self, moved: Option<BTreeSet<String>>) {
+        let every = || self.files.iter().flat_map(|file| file.names.clone());
+        self.withheld
+            .extend(moved.unwrap_or_else(|| every().collect()));
     }
 
     /// Repository-relative.
@@ -132,12 +161,11 @@ impl GuardedChange {
         vault_spec: &str,
         commit: &NamedCommit,
     ) -> Result<Self, String> {
-        let shown = [&LOG_OF_FILES[..], &["--no-walk"], &RENAMES].concat();
-        let read = read_changes(repo_root, &shown, &[&commit.hash], &[])?;
-        let mut change = Self::of(read.into_iter().next().unwrap_or_default().files);
+        let shown = [&LOG_OF_FILES[..], &["--no-walk"]].concat();
+        let mut change = Self::read(repo_root, &shown, &[&commit.hash])?;
         if commit.is_merge || !change.secrets_gone().is_empty() {
-            let moved = moved_by_commits(repo_root, vault_spec, std::slice::from_ref(commit))?;
-            change.withheld.extend(moved.into_iter().flatten());
+            let moved = moved_by_commits(repo_root, vault_spec, std::slice::from_ref(commit));
+            change.withhold(moved.into_iter().next().flatten());
         }
         Ok(change)
     }
@@ -150,34 +178,26 @@ impl GuardedChange {
         vault_dir: &Path,
         vault_spec: &str,
     ) -> Result<Self, String> {
-        let read = |options: &[&str], ends: &[&str], paths: &[&str]| {
-            let change = read_changes(repo_root, options, ends, paths)?
-                .into_iter()
-                .next();
-            Ok::<_, String>(change.unwrap_or_default().files)
-        };
-        let diff = [&["diff"], &RENAMES[..]].concat();
         let Some(head) = get_head_hash(repo_root) else {
-            return Ok(Self::of(read(&diff, &[], &[])?));
+            return Self::read(repo_root, &["diff"], &[]);
         };
-        let mut change = Self::of(read(&diff, &["HEAD"], &[])?);
+        let mut change = Self::read(repo_root, &["diff"], &["HEAD"])?;
         for branch in branches_being_merged(repo_root)? {
             let brought_in = format!("{head}..{branch}");
-            let moved = moves_among(repo_root, vault_spec, &[&brought_in], true)?;
-            change.withheld.extend(moved.into_values().flatten());
+            let moved = moves_among(repo_root, vault_spec, &[&brought_in], true);
+            change.withhold(moved.ok().and_then(|moved| all_of(moved.into_values())));
         }
         let gone = change.secrets_gone();
         if gone.is_empty() {
             return Ok(change);
         }
-        let paths = paths_with_folder(&gone, vault_spec);
-        let mut moved = moved_on_disk(repo_root, vault_dir, vault_spec, &head, &gone)?;
-        for options in [&["diff"][..], &["diff", "--cached"]] {
-            let options = [options, &RENAMES_OVER].concat();
-            let files = read(&options, &["HEAD"], &paths)?;
-            moved.extend(moved_names(&files, &BTreeSet::new()));
-        }
-        change.withheld.extend(moved);
+        let in_index = moved_in_index(repo_root, vault_spec, &gone);
+        let rows = get_porcelain_status(repo_root, vault_spec)?;
+        let on_disk = moved_on_disk(repo_root, vault_dir, &rows, &head, &gone);
+        // Untracked files are in no diff, so the rows name them when nothing can be told.
+        let every = || -> BTreeSet<String> { rows.iter().map(|row| row.path.clone()).collect() };
+        change.withheld.extend(on_disk.unwrap_or_else(|_| every()));
+        change.withhold(in_index);
         Ok(change)
     }
 
@@ -231,13 +251,20 @@ const LOG_OF_FILES: [&str; 5] = [
     "--format=%x00%H",
 ];
 
+/// All the names, or `None` when one of the reads could not tell.
+fn all_of(read: impl Iterator<Item = Option<BTreeSet<String>>>) -> Option<BTreeSet<String>> {
+    let read: Option<Vec<_>> = read.collect();
+    Some(read?.into_iter().flatten().collect())
+}
+
 /// For each commit, the names of the folder that it gave a secret file's text. A merge's are also
-/// those of the commits it brought in, whose renames its own diff shows as new files.
+/// those of the commits it brought in, whose renames its own diff shows as new files. `None` where
+/// Git could not tell, as when a partial clone lacks a text it compares.
 pub(in super::super) fn moved_by_commits(
     repo_root: &Path,
     vault_spec: &str,
     commits: &[NamedCommit],
-) -> Result<Vec<BTreeSet<String>>, String> {
+) -> Vec<Option<BTreeSet<String>>> {
     let brought_in = |commit: &NamedCommit| {
         let first_parent = commit.first_parent.as_ref()?;
         commit
@@ -263,22 +290,23 @@ pub(in super::super) fn moved_by_commits(
         .enumerate()
         .map(|(at, commit)| (commit.hash.as_str(), at))
         .collect();
-    let mut moved = vec![BTreeSet::new(); commits.len()];
-    for read in read_together(&asked, |(merge, ends)| {
-        Ok((
-            *merge,
-            moves_among(repo_root, vault_spec, ends, merge.is_some())?,
-        ))
-    }) {
-        let (merge, by_hash) = read?;
-        for (hash, names) in by_hash {
+    let mut moved = vec![Some(BTreeSet::new()); commits.len()];
+    let read = read_together(&asked, |(merge, ends)| {
+        moves_among(repo_root, vault_spec, ends, merge.is_some())
+    });
+    for ((merge, ends), read) in asked.iter().zip(read) {
+        let read = read.unwrap_or_else(|_| {
+            let unread = ends.iter().map(|end| ((*end).to_string(), None));
+            unread.collect()
+        });
+        for (hash, names) in read {
             let place = merge.or_else(|| places.get(hash.as_str()).copied());
             if let Some(commit) = place.and_then(|at| moved.get_mut(at)) {
-                commit.extend(names);
+                *commit = all_of([commit.take(), names].into_iter());
             }
         }
     }
-    Ok(moved)
+    moved
 }
 
 /// The commits that a merge which has not ended brings in.
@@ -319,18 +347,19 @@ fn read_together<T: Sync, R: Send>(
 }
 
 /// By hash, the names each of the commits `ends` gave a secret file's text, in a range also through
-/// a rename of a rename. Only the commits that take such a text from its name are read for renames.
+/// a rename of a rename; `None` where Git could not pair the files. Only the commits that take such
+/// a text from its name are read for renames.
 fn moves_among(
     repo_root: &Path,
     vault_spec: &str,
     ends: &[&str],
     is_range: bool,
-) -> Result<HashMap<String, BTreeSet<String>>, String> {
+) -> Result<HashMap<String, Option<BTreeSet<String>>>, String> {
     let walk: &[&str] = if is_range { &[] } else { &["--no-walk"] };
     let list = [&LOG_OF_FILES[..], walk, &TEXTS_GONE].concat();
     let texts_gone = read_changes(repo_root, &list, ends, &[])?;
     let pair = [&LOG_OF_FILES[..], &["--no-walk"], &RENAMES_OVER].concat();
-    let mut read: HashMap<String, Vec<DiffedFile>> = HashMap::new();
+    let mut read: HashMap<String, Option<Vec<DiffedFile>>> = HashMap::new();
     let mut followed = BTreeSet::new();
     loop {
         let mut gone = BTreeSet::new();
@@ -350,23 +379,39 @@ fn moves_among(
         let paths = paths_with_folder(&gone, vault_spec);
         for hashes in hashes.chunks(COMMITS_PER_RUN) {
             // One that Git leaves out holds nothing of the folder, and is asked no second time.
-            read.extend(hashes.iter().map(|hash| ((*hash).to_string(), Vec::new())));
-            let changes = read_changes(repo_root, &pair, hashes, &paths)?;
             read.extend(
-                changes
-                    .into_iter()
-                    .map(|change| (change.hash, change.files)),
+                hashes
+                    .iter()
+                    .map(|hash| ((*hash).to_string(), Some(Vec::new()))),
             );
+            let changes = read_changes(repo_root, &pair, hashes, &paths);
+            let paired = |change: Change| (change.hash, Some(change.files));
+            if let Ok(changes) = changes {
+                read.extend(changes.into_iter().map(paired));
+                continue;
+            }
+            // One text that is not on this computer fails them all.
+            for hash in hashes {
+                match read_changes(repo_root, &pair, &[hash], &paths) {
+                    Ok(changes) => read.extend(changes.into_iter().map(paired)),
+                    Err(_) => {
+                        read.insert((*hash).to_string(), None);
+                    }
+                }
+            }
         }
         let known = followed.len();
         if is_range {
-            for files in read.values() {
+            for files in read.values().flatten() {
                 followed.extend(moved_names(files, &followed));
             }
         }
         if hashes.is_empty() && followed.len() == known {
-            let moved = |(hash, files): (String, Vec<_>)| (hash, moved_names(&files, &followed));
-            return Ok(read.into_iter().map(moved).collect());
+            let moved = |files: Vec<_>| moved_names(&files, &followed);
+            return Ok(read
+                .into_iter()
+                .map(|(hash, files)| (hash, files.map(moved)))
+                .collect());
         }
     }
 }
@@ -380,12 +425,29 @@ fn paths_with_folder<'a>(gone: &BTreeSet<&'a str>, vault_spec: &'a str) -> Vec<&
     gone.iter().copied().chain([vault_spec]).collect()
 }
 
-/// The folder's changed files that hold exactly the last committed bytes of a file of `gone`, as a
-/// move Git was not told of leaves them.
+/// The names that Git's index or the files on disk gave the text of one of `gone`, as Git pairs
+/// them.
+fn moved_in_index(
+    repo_root: &Path,
+    vault_spec: &str,
+    gone: &BTreeSet<&str>,
+) -> Option<BTreeSet<String>> {
+    let paths = paths_with_folder(gone, vault_spec);
+    let read = [&["diff"][..], &["diff", "--cached"]].map(|options| {
+        let options = [options, &RENAMES_OVER].concat();
+        let changes = read_changes(repo_root, &options, &["HEAD"], &paths).ok()?;
+        let files = changes.into_iter().next().unwrap_or_default().files;
+        Some(moved_names(&files, &BTreeSet::new()))
+    });
+    all_of(read.into_iter())
+}
+
+/// The changed files `rows` that hold exactly the last committed bytes of a file of `gone`, as a
+/// move Git was not told of leaves them. An error when those bytes are not on this computer.
 fn moved_on_disk(
     repo_root: &Path,
     vault_dir: &Path,
-    vault_spec: &str,
+    rows: &[PorcelainRow],
     head: &str,
     gone: &BTreeSet<&str>,
 ) -> Result<BTreeSet<String>, String> {
@@ -399,6 +461,9 @@ fn moved_on_disk(
         .collect();
     let repository = hardened_repository(repo_root);
     let sizes = repository.blob_sizes(&gone).map_err(failed)?;
+    if sizes.contains(&None) {
+        return Err(coded("git-command-failed", "a text is not here"));
+    }
     let longest = sizes.iter().flatten().copied().max().unwrap_or_default();
     if longest == 0 {
         return Ok(BTreeSet::new());
@@ -418,7 +483,7 @@ fn moved_on_disk(
         .collect();
 
     let mut moved = BTreeSet::new();
-    for row in get_porcelain_status(repo_root, vault_spec)? {
+    for row in rows {
         // Every line may have gained a carriage return on its way to the disk.
         let most = longest.min(MAX_SECRET_BYTES) * 2;
         let file = repo_root.join(&row.path);
@@ -429,7 +494,7 @@ fn moved_on_disk(
             FileOnDisk::Missing | FileOnDisk::NotAFile | FileOnDisk::Unreadable => false,
         };
         if holds_secret {
-            moved.insert(row.path);
+            moved.insert(row.path.clone());
         }
     }
     Ok(moved)
