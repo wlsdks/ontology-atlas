@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::{
-    COMMIT_READS, SUBJECT_MAX_CHARS, activity_stamps, clean_subject, exclusively, join_git_path,
-    parse_log, parse_status, read_activity,
+    COMMIT_READS, SUBJECT_MAX_CHARS, Uncommitted, activity_stamps, clean_subject, exclusively,
+    join_git_path, last_changed_first, parse_log, parse_status, read_activity,
 };
 
 /// One read runs at a time across the app, and the commit reads are counted: the tests that
@@ -76,6 +76,22 @@ fn a_git_path_joins_by_component_and_never_climbs_out() {
         join_git_path(folder, "src/ui/a.ts").file_name().unwrap(),
         "a.ts"
     );
+}
+
+#[test]
+fn a_worktree_with_more_than_five_thousand_uncommitted_files_holds_none_of_them() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    fs::write(folder.path().join("file-3.ts"), "x").unwrap();
+    for (counted, is_held) in [(5000, true), (5001, false)] {
+        let paths: Vec<_> = (0..counted)
+            .map(|index| format!("file-{index}.ts"))
+            .collect();
+        let files = last_changed_first(folder.path(), &paths);
+        assert_eq!(files[0].path, "file-3.ts", "a deleted file comes last");
+        assert_eq!(files[1].changed_at_ms, None);
+        let list = Uncommitted::of(files, counted);
+        assert_eq!(matches!(list, Uncommitted::Files(_)), is_held, "{counted}");
+    }
 }
 
 /// Git cannot take a Windows verbatim path (`\\?\C:\...`) as an argument.

@@ -1,21 +1,31 @@
 //! The names Git tracks in each listed worktree, so a step's path can be told from any other path
 //! without opening it.
 
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "no read lists or resolves tracked names yet")
-)]
-
+mod lists;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use serde::Serialize;
 
+#[cfg_attr(
+    not(test),
+    expect(unused_imports, reason = "no step's path is resolved yet")
+)]
+pub(super) use lists::current;
+pub(super) use lists::{Lists, forget, held, hold};
+
+/// The most worktrees listed; the bits of a mask in `TrackedFiles::names`.
+const WORKTREES_LISTED: usize = u64::BITS as usize;
+
 /// What a step did to a file it opened.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "no step names the files it opened yet")
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Act {
@@ -23,6 +33,10 @@ pub(crate) enum Act {
     Change,
 }
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "no step's path is resolved yet")
+)]
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct TrackedPath {
     pub(super) worktree_id: String,
@@ -42,41 +56,110 @@ impl std::fmt::Debug for TrackedPath {
 struct Worktree {
     folder: PathBuf,
     id: String,
-    names: HashSet<String>,
+    /// The worktree's own bit in the masks of `TrackedFiles::names`.
+    bit: u64,
+}
+
+/// What a new `TrackedFiles` takes for one worktree.
+pub(super) enum Names {
+    Read(Vec<String>),
+    /// Those the `TrackedFiles` before it holds for this worktree's id.
+    Kept,
 }
 
 #[derive(Default)]
 pub(super) struct TrackedFiles {
     /// Deepest folder first, so the first that holds a path is the one it belongs to.
     worktrees: Vec<Worktree>,
+    /// Each name once, however many worktrees track it, with a bit per worktree that does.
+    names: HashMap<Arc<str>, u64>,
 }
 
 impl TrackedFiles {
     /// Each worktree's folder, id and tracked names, as Git spells them.
+    #[cfg(test)]
     pub(super) fn from_names(worktrees: Vec<(PathBuf, String, Vec<String>)>) -> Self {
-        let mut worktrees: Vec<_> = worktrees
-            .into_iter()
-            .map(|(folder, id, names)| Worktree {
-                folder,
-                id,
-                names: names.into_iter().collect(),
-            })
+        Self::default().followed_by(
+            worktrees
+                .into_iter()
+                .map(|(folder, id, names)| (folder, id, Names::Read(names)))
+                .collect(),
+        )
+    }
+
+    /// The first `WORKTREES_LISTED` of these worktrees. O(names held × worktrees + names read).
+    fn followed_by(&self, worktrees: Vec<(PathBuf, String, Names)>) -> Self {
+        let mut kept_bits = Vec::new();
+        let mut read = Vec::new();
+        let mut listed = Vec::new();
+        for (index, (folder, id, names)) in worktrees.into_iter().take(WORKTREES_LISTED).enumerate()
+        {
+            let bit = 1_u64 << index;
+            match names {
+                Names::Read(names) => read.push((bit, names)),
+                Names::Kept => kept_bits.extend(
+                    self.worktrees
+                        .iter()
+                        .find(|held| held.id == id)
+                        .map(|held| (held.bit, bit)),
+                ),
+            }
+            listed.push(Worktree { folder, id, bit });
+        }
+        let kept = |held: u64| {
+            kept_bits
+                .iter()
+                .filter(|(before, _)| held & before != 0)
+                .fold(0, |bits, (_, now)| bits | now)
+        };
+        let mut names: HashMap<Arc<str>, u64> = self
+            .names
+            .iter()
+            .map(|(name, held)| (Arc::clone(name), kept(*held)))
             .collect();
-        worktrees
+        for (bit, read) in read {
+            for name in read {
+                if let Some(bits) = names.get_mut(name.as_str()) {
+                    *bits |= bit;
+                } else {
+                    names.insert(name.into(), bit);
+                }
+            }
+        }
+        names.retain(|_, bits| *bits != 0);
+        names.shrink_to_fit();
+        listed
             .sort_by_cached_key(|worktree| std::cmp::Reverse(worktree.folder.components().count()));
-        Self { worktrees }
+        Self {
+            worktrees: listed,
+            names,
+        }
+    }
+
+    /// Every name some listed worktree tracks, once, in no order.
+    pub(super) fn names(&self) -> impl Iterator<Item = &Arc<str>> {
+        self.names.keys()
+    }
+
+    pub(super) fn is_tracked(&self, name: &str) -> bool {
+        self.names.contains_key(name)
     }
 
     /// The tracked file `absolute` names in the deepest listed worktree, never one of a worktree
     /// around it; a path that climbs with `..` names none, since a link may stand before it.
-    /// O(worktrees) folder comparisons and one set lookup. Never opens it.
+    /// O(worktrees) folder comparisons and one map lookup. Never opens it.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "no step's path is resolved yet")
+    )]
     pub(super) fn resolve(&self, absolute: &Path) -> Option<TrackedPath> {
         let (worktree, relative) = self.worktrees.iter().find_map(|worktree| {
             let relative = absolute.strip_prefix(&worktree.folder).ok()?;
             Some((worktree, relative))
         })?;
         let path = git_spelling(relative)?;
-        worktree.names.contains(&path).then(|| TrackedPath {
+        let bits = self.names.get(path.as_str())?;
+        (bits & worktree.bit != 0).then(|| TrackedPath {
             worktree_id: worktree.id.clone(),
             path,
         })
@@ -92,10 +175,4 @@ fn git_spelling(relative: &Path) -> Option<String> {
         })
         .collect();
     Some(names?.join("/"))
-}
-
-/// The lists held now; empty until read, and 10 s after the last ask.
-#[expect(dead_code, reason = "no read lists tracked names yet")]
-pub(super) fn current(_root: &Path) -> Arc<TrackedFiles> {
-    Arc::default()
 }

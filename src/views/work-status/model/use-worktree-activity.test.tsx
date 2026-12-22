@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
-import { ACTIVITY_BEAT_MS, ACTIVITY_MIN_GAP_MS, activityDue, beatFor, useWorktreeActivity } from './use-worktree-activity';
+import { ACTIVITY_BEAT_MS, ACTIVITY_MIN_GAP_MS, READS_A_MINUTE, activityDue, beatFor, nextToRead, useWorktreeActivity } from './use-worktree-activity';
 
 const native = vi.hoisted(() => ({ readActivityStamps: vi.fn(), readWorktreeActivity: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
@@ -9,26 +9,48 @@ vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
 describe('activityDue', () => {
   const read = { atMs: 0, stamp: 's1', unanswered: false };
 
-  it('reads a worktree first, then only when its stamp moves or its beat comes', () => {
-    expect(activityDue(undefined, 's1', null, 0)).toBe(true);
-    expect(activityDue(read, 's1', null, ACTIVITY_BEAT_MS * 10)).toBe(false);
-    expect(activityDue(read, 's2', null, ACTIVITY_MIN_GAP_MS)).toBe(true);
-    expect(activityDue(read, 's1', ACTIVITY_BEAT_MS, ACTIVITY_BEAT_MS)).toBe(true);
-    expect(activityDue(read, 's1', ACTIVITY_BEAT_MS, ACTIVITY_BEAT_MS - 1)).toBe(false);
+  it('is due again only when its stamp moves or its beat comes', () => {
+    expect(activityDue(read, 's1', null, ACTIVITY_BEAT_MS * 10)).toBeNull();
+    expect(activityDue(read, 's2', null, ACTIVITY_MIN_GAP_MS)).toBe('changed');
+    expect(activityDue(read, 's1', beatFor(2), beatFor(2))).toBe('beat');
+    expect(activityDue(read, 's1', beatFor(2), beatFor(2) - 1)).toBeNull();
   });
 
   it('never reads one worktree twice within ten seconds, however its stamp moves', () => {
-    expect(activityDue(read, 's2', ACTIVITY_BEAT_MS, ACTIVITY_MIN_GAP_MS - 1)).toBe(false);
+    expect(activityDue(read, 's2', ACTIVITY_BEAT_MS, ACTIVITY_MIN_GAP_MS - 1)).toBeNull();
   });
 
-  it('reads a worktree again once a file change is counted after its last read, still not within ten seconds', () => {
-    expect(activityDue(read, 's1', null, ACTIVITY_MIN_GAP_MS, 1)).toBe(true);
-    expect(activityDue(read, 's1', null, ACTIVITY_MIN_GAP_MS, 0)).toBe(false);
-    expect(activityDue(read, 's1', null, ACTIVITY_MIN_GAP_MS - 1, 1)).toBe(false);
+  it('is due once a file change is counted after its last read, still not within ten seconds', () => {
+    expect(activityDue(read, 's1', null, ACTIVITY_MIN_GAP_MS, 1)).toBe('changed');
+    expect(activityDue(read, 's1', null, ACTIVITY_MIN_GAP_MS, 0)).toBeNull();
+    expect(activityDue(read, 's1', null, ACTIVITY_MIN_GAP_MS - 1, 1)).toBeNull();
   });
 
-  it('shares about four beat reads a minute across every running worktree', () => {
-    for (const running of [1, 6, 40]) expect(running * (60_000 / beatFor(running))).toBeLessThanOrEqual(4);
+  it('gives every running worktree its beat within six reads a minute', () => {
+    for (const running of [1, 6, 12, 40]) expect(running * (60_000 / beatFor(running))).toBeLessThanOrEqual(READS_A_MINUTE);
+  });
+});
+
+describe('nextToRead', () => {
+  const NOW = 100_000;
+  const visits = new Map(['a', 'b', 'c', 'd'].map((key, index) => [key, { atMs: index * 1000, stamp: 's1', unanswered: false }]));
+  const due = (byKey: Record<string, 'changed' | 'beat'>) => (key: string) => byKey[key] ?? null;
+
+  it('reads one never read first, even past the minute\u2019s reads', () => {
+    const reads = Array.from({ length: READS_A_MINUTE }, () => NOW);
+    expect(nextToRead(['a', 'new', 'newer'], visits, reads, due({ a: 'changed' }), NOW)).toBe('new');
+  });
+
+  it('puts one that changed before a beat, and the one read longest ago first', () => {
+    expect(nextToRead(['a', 'd', 'c', 'b'], visits, [], due({ a: 'beat', d: 'changed', c: 'changed' }), NOW)).toBe('c');
+    expect(nextToRead(['d', 'b'], visits, [], due({ b: 'beat', d: 'beat' }), NOW)).toBe('b');
+    expect(nextToRead(['a', 'b'], visits, [], due({}), NOW)).toBeUndefined();
+  });
+
+  it('waits once the last minute held six reads', () => {
+    const reads = Array.from({ length: READS_A_MINUTE }, (_, index) => NOW - 59_999 + index);
+    expect(nextToRead(['a'], visits, reads, due({ a: 'changed' }), NOW)).toBeUndefined();
+    expect(nextToRead(['a'], visits, reads, due({ a: 'changed' }), NOW + 1)).toBe('a');
   });
 });
 
@@ -55,7 +77,7 @@ describe('useWorktreeActivity', () => {
     await settle(0);
     expect(result.current.get('feat-a')).toMatchObject({ commits: null, uncommitted: null, files: [] });
 
-    await settle(beatFor(0));
+    await settle(beatFor(0) + 4_000);
     expect(native.readWorktreeActivity).toHaveBeenCalledTimes(2);
     expect(result.current.get('feat-a')).toBe(READ);
   });
@@ -66,5 +88,42 @@ describe('useWorktreeActivity', () => {
     expect(result.current.get('feat-a')).toBe(READ);
     await settle(beatFor(0) * 4);
     expect(native.readWorktreeActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads twelve worktrees at once, then at most six a minute though all keep changing', async () => {
+    const keys = Array.from({ length: 12 }, (_, index) => `tree-${index}`);
+    let stamp = 0;
+    native.readActivityStamps.mockImplementation(() => {
+      stamp += 1;
+      return Promise.resolve(Object.fromEntries(keys.map(key => [key, `s${stamp}`])));
+    });
+    renderHook(() => useWorktreeActivity('/repo', 'main', keys, NONE_RUNNING));
+    await settle(0);
+    expect(native.readWorktreeActivity).toHaveBeenCalledTimes(12);
+    native.readWorktreeActivity.mockClear();
+
+    await settle(10 * 60_000);
+    expect(native.readWorktreeActivity.mock.calls.length).toBeLessThanOrEqual(10 * READS_A_MINUTE);
+    expect(new Set(native.readWorktreeActivity.mock.calls.map(call => call[1])).size, 'none waits forever').toBe(12);
+  });
+
+  it('reads a quiet worktree again after a hide that outlived the lists Rust holds', async () => {
+    const { result } = renderHook(() => useWorktreeActivity('/repo', 'main', KEYS, NONE_RUNNING));
+    await settle(0);
+    const show = async (state: DocumentVisibilityState) => {
+      vi.mocked(Object.getOwnPropertyDescriptor(document, 'visibilityState')!.get!).mockReturnValue(state);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settle(0);
+    };
+    await show('hidden');
+    await settle(9_000);
+    await show('visible');
+    expect(native.readWorktreeActivity).toHaveBeenCalledTimes(1);
+
+    await show('hidden');
+    await settle(10_000);
+    expect(result.current.get('feat-a'), 'the page keeps what it shows').toBe(READ);
+    await show('visible');
+    expect(native.readWorktreeActivity).toHaveBeenCalledTimes(2);
   });
 });
