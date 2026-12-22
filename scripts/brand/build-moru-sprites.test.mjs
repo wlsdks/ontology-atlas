@@ -18,9 +18,19 @@ function canvas(size) {
   return { data, paint, at };
 }
 
-async function frameOf(file, frame, size) {
-  return sharp(file).extract({ left: frame * size, top: 0, width: size, height: size }).ensureAlpha().raw().toBuffer();
+/** A sheet decoded once: cutting a cell through the image library decodes the whole sheet for every cell. */
+async function decoded(file) {
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return { data, width: info.width, height: info.height };
 }
+/** The square cell at a column and row of a decoded sheet. */
+function cellOf({ data, width, height }, size, column, row = 0) {
+  assert.ok((column + 1) * size <= width && (row + 1) * size <= height, `no ${size}px cell at ${column},${row} of a ${width}×${height} sheet`);
+  const cell = Buffer.alloc(size * size * 4);
+  for (let y = 0; y < size; y++) data.copy(cell, y * size * 4, ((row * size + y) * width + column * size) * 4, ((row * size + y) * width + (column + 1) * size) * 4);
+  return cell;
+}
+const frameOf = async (file, frame, size) => cellOf(await decoded(file), size, frame);
 
 for (const name of ['moru-companion', 'moru-reactions']) test(`the shipped ${name} retains native facial pixels and a matching cache identity`, async () => {
   const source = JSON.parse(await readFile('assets/brand/moru/moru.json', 'utf8'));
@@ -31,12 +41,13 @@ for (const name of ['moru-companion', 'moru-reactions']) test(`the shipped ${nam
   assert.equal(meta.width, playback.columns * source.nativeCell);
   assert.equal(meta.height, playback.rows * source.nativeCell);
   assert.equal(playback.digest, createHash('sha256').update(file).digest('hex').slice(0, 12));
+  const page = await decoded(file);
   for (const [id, clip] of Object.entries(playback.clips)) {
+    const strip = await decoded(`assets/brand/moru/${source.clips[id].sprite}`);
     for (let frame = 0; frame < source.clips[id].frames; frame++) {
       const cell = source.nativeCell, index = clip.firstFrame + frame;
-      const original = await sharp(`assets/brand/moru/${source.clips[id].sprite}`).extract({ left: frame * cell, top: 0, width: cell, height: cell }).raw().toBuffer();
-      const shipped = await sharp(file).extract({ left: index % playback.columns * cell, top: Math.floor(index / playback.columns) * cell, width: cell, height: cell }).raw().toBuffer();
-      assert.deepEqual(shipped, original, `${id} frame ${frame} lost native face detail during runtime export`);
+      const shipped = cellOf(page, cell, index % playback.columns, Math.floor(index / playback.columns));
+      assert.ok(shipped.equals(cellOf(strip, cell, frame)), `${id} frame ${frame} lost native face detail during runtime export`);
     }
   }
 });
@@ -141,11 +152,10 @@ test('the soft nod keeps its rounded body instead of flattening during the greet
   const { clips } = JSON.parse(await readFile('assets/brand/moru/moru.json', 'utf8'));
   const clip = clips['soft-bow'];
   for (const [file, size] of [[clip.sprite64, 64], [clip.sprite, 128]]) {
-    const strip = sharp(`assets/brand/moru/${file}`);
+    const strip = await decoded(`assets/brand/moru/${file}`);
     const areas = [];
     for (let frame = 0; frame < clip.frames; frame++) {
-      const data = await strip.clone().extract({ left: frame * size, top: 0, width: size, height: size }).ensureAlpha().raw().toBuffer();
-      areas.push(moruBodyAnchor(data, size).area);
+      areas.push(moruBodyAnchor(cellOf(strip, size, frame), size).area);
     }
     assert.ok(Math.min(...areas) >= areas[0] * 0.9, `${size}px nod lost more than a tenth of its body volume`);
     assert.ok(Math.max(...areas) <= areas[0] * 1.1, `${size}px nod inflated its body`);
@@ -661,12 +671,12 @@ test('a resting clip refuses a pose that lost an eye to its outline', () => {
 test('between its first and last pose the blink changes only its facial marks, and both eyes close', async () => {
   const { clips } = JSON.parse(await readFile('assets/brand/moru/moru.json', 'utf8'));
   for (const [file, size] of [[clips.blink.sprite64, 64], [clips.blink.sprite, 128]]) {
-    const resting = await frameOf(`assets/brand/moru/${file}`, 0, size);
+    const strip = await decoded(`assets/brand/moru/${file}`), resting = cellOf(strip, size, 0);
     const restingMarks = enclosedInk(resting, size), eyeHeight = Math.max(...restingMarks.map(mark => mark.height));
     const restingInk = new Set(restingMarks.flatMap(mark => mark.pixels));
     let closedPoses = 0;
     for (let frame = 1; frame < clips.blink.frames - 1; frame++) {
-      const pose = await frameOf(`assets/brand/moru/${file}`, frame, size), marks = enclosedInk(pose, size);
+      const pose = cellOf(strip, size, frame), marks = enclosedInk(pose, size);
       const poseInk = new Set(marks.flatMap(mark => mark.pixels));
       for (let p = 0; p < size * size; p++) {
         if (pose.compare(resting, p * 4, p * 4 + 4, p * 4, p * 4 + 4) === 0) continue;
@@ -686,8 +696,8 @@ test('a clip that stays on the ground keeps the body on one floor line', async (
   const grounded = spec.authored.filter(clip => !clip.scene && !clip.airborne);
   assert.ok(grounded.length > 30, 'the grounded inventory is nearly empty');
   for (const clip of grounded) {
-    const bottoms = [];
-    for (let frame = 0; frame < clip.frames; frame++) bottoms.push(moruBodyAnchor(await frameOf(`${root}/${clips[clip.id].sprite}`, frame, 128), 128).bottom);
+    const strip = await decoded(`${root}/${clips[clip.id].sprite}`);
+    const bottoms = Array.from({ length: clip.frames }, (_, frame) => moruBodyAnchor(cellOf(strip, 128, frame), 128).bottom);
     // Two native pixels: a breath or a squash moves the belly edge that far.
     assert.ok(Math.max(...bottoms) - Math.min(...bottoms) <= 2, `${clip.id} leaves the floor: body bottoms ${Math.min(...bottoms)}–${Math.max(...bottoms)}`);
   }
