@@ -510,6 +510,8 @@ describe('focused check suggestions', () => {
       'pnpm docs:language',
       'pnpm docs:links',
       'pnpm docs:meta && pnpm docs:move -- --check',
+      'pnpm architecture:check',
+      'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory',
       'pnpm test:desktop:check',
       'pnpm test:desktop:runtime',
       'pnpm test:desktop:bridge',
