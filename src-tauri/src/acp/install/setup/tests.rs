@@ -68,14 +68,20 @@ impl Computer {
             login_ok: &login,
         };
         let path_env = std::env::join_paths([&self.system_bin]).unwrap();
-        let answer = move |_: &Path, _: &str| signed_in;
+        let answer = move |_: &Path, _: &str| {
+            if signed_in {
+                CurrentLogin::Terminal
+            } else {
+                CurrentLogin::SignedOut
+            }
+        };
         plan(&Inputs {
             runtime_id,
             home: Some(&self.home),
             path_env: Some(&path_env),
             app_data: &self.app_data,
             probe: &probe,
-            signed_in: &answer,
+            sign_in: &answer,
             node_artifact: artifact,
         })
     }
@@ -331,7 +337,9 @@ fn node_already_here_leaves_the_program_its_connector_and_the_sign_in() {
         kinds(&plan),
         vec![StepKind::Cli, StepKind::Connector, StepKind::SignIn]
     );
-    assert!(!plan.facts.program && plan.facts.runtime && !plan.facts.signed_in);
+    assert!(
+        !plan.facts.program && plan.facts.runtime && plan.facts.sign_in == CurrentLogin::SignedOut
+    );
 }
 
 #[test]
@@ -351,7 +359,9 @@ fn everything_here_and_signed_in_plans_nothing_to_install() {
         .plan("claude-acp", node::MANAGED_NODE, true)
         .unwrap();
     assert!(plan.steps.is_empty(), "{:?}", kinds(&plan));
-    assert!(plan.facts.program && plan.facts.runtime && plan.facts.signed_in);
+    assert!(
+        plan.facts.program && plan.facts.runtime && plan.facts.sign_in == CurrentLogin::Terminal
+    );
 }
 
 #[test]

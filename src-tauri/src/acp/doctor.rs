@@ -168,30 +168,7 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
     let Some(spec) = acp::isolation::isolation_for(ctx.runtime_id) else {
         return finish(out);
     };
-    let dir = spec.dir(ctx.app_data_dir);
-    out.push(if dir.join(spec.settings_file).is_file() {
-        AcpCheck::ok("config-dir", Some(dir.display().to_string()))
-    } else {
-        AcpCheck::problem("config-dir", true, Some(dir.display().to_string()))
-    });
-
-    // Claude Code on macOS reads the app's keychain item first, so once the app mirrors the
-    // terminal login there, the link is taken down on purpose (`prepare_isolated_config`).
-    let mirrored = spec.id == "claude-acp" && ctx.shadow_present == Some(true);
-    if let Some(home) = ctx.home {
-        let source = home.join(spec.user_config_dir).join(spec.credentials_file);
-        let link = dir.join(spec.credentials_file);
-        out.push(if mirrored {
-            AcpCheck::ok("credentials-link", Some("keychain".into()))
-        } else if !source.exists() {
-            // Never logged in from the terminal: nothing to link, not a broken link.
-            AcpCheck::unknown("credentials-link", None)
-        } else if std::fs::read_link(&link).ok().as_deref() == Some(source.as_path()) {
-            AcpCheck::ok("credentials-link", Some(link.display().to_string()))
-        } else {
-            AcpCheck::problem("credentials-link", true, Some(link.display().to_string()))
-        });
-    }
+    folder_checks(ctx, spec, &mut out);
 
     // Only Claude Code keeps a login in a keychain item named after the folder. The item is
     // the app's own mirror of the terminal login; it blocks only when it no longer signs in
@@ -222,6 +199,46 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
     });
 
     finish(out)
+}
+
+/// The settings and the login link of the app's own folder.
+fn folder_checks(
+    ctx: &DoctorContext<'_>,
+    spec: &acp::isolation::IsolationSpec,
+    out: &mut Vec<AcpCheck>,
+) {
+    let dir = spec.dir(ctx.app_data_dir);
+    let link = dir.join(spec.credentials_file);
+    let has_settings = dir.join(spec.settings_file).is_file();
+    // Every conversation starts by preparing the folder, so one never prepared is not broken.
+    let unprepared = !has_settings && !link.exists() && !acp::isolation::signed_in_here(&dir);
+    out.push(if has_settings {
+        AcpCheck::ok("config-dir", Some(dir.display().to_string()))
+    } else if unprepared {
+        AcpCheck::ok("config-dir", Some("not-prepared".into()))
+    } else {
+        AcpCheck::problem("config-dir", true, Some(dir.display().to_string()))
+    });
+
+    let Some(home) = ctx.home else {
+        return;
+    };
+    // Claude Code on macOS reads the app's keychain item first, so once the app mirrors the
+    // terminal login there, the link is taken down on purpose (`prepare_isolated_config`).
+    let mirrored = spec.id == "claude-acp" && ctx.shadow_present == Some(true);
+    let source = home.join(spec.user_config_dir).join(spec.credentials_file);
+    out.push(if mirrored {
+        AcpCheck::ok("credentials-link", Some("keychain".into()))
+    } else if !source.exists() {
+        // Never logged in from the terminal: nothing to link, not a broken link.
+        AcpCheck::unknown("credentials-link", None)
+    } else if std::fs::read_link(&link).ok().as_deref() == Some(source.as_path()) {
+        AcpCheck::ok("credentials-link", Some(link.display().to_string()))
+    } else if unprepared {
+        AcpCheck::ok("credentials-link", Some("not-prepared".into()))
+    } else {
+        AcpCheck::problem("credentials-link", true, Some(link.display().to_string()))
+    });
 }
 
 /// An unlisted id would leave the screen with no wording, so output is bound to the list.
@@ -291,14 +308,8 @@ pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), Stri
                 .filter(|_| SIGNS_IN_FOR_A_FOLDER.contains(&ctx.runtime_id))
                 .ok_or_else(|| "repair-failed:no-sign-in".to_string())?;
             // The folder must exist and carry its gate before the login lands in it.
-            let dir = acp::isolation::prepare_isolated_config(
-                ctx.runtime_id,
-                ctx.app_data_dir,
-                ctx.home,
-                ctx.cli,
-                ctx.path_env,
-            )
-            .map_err(|reason| format!("repair-failed:{reason}"))?;
+            let dir = acp::isolation::prepare_for_sign_in(ctx.runtime_id, ctx.app_data_dir)
+                .map_err(|reason| format!("repair-failed:{reason}"))?;
             acp::isolation::sign_in_isolated(cli, &dir, ctx.path_env)
         }
         "npx-cache" => {
@@ -390,6 +401,36 @@ mod tests {
         }
     }
 
+    /// A folder that was prepared once and lost its settings: the login's mark is still there.
+    fn folder_without_settings(app_data: &Path) {
+        let dir = app_data.join("agent-config").join("claude-acp");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".atlas-signed-in-here"), b"").unwrap();
+    }
+
+    /// A conversation start prepares the folder, so before the first one, and after Remove left only
+    /// the past chats, nothing is broken.
+    #[test]
+    fn a_folder_no_conversation_prepared_yet_is_not_a_problem() {
+        let (_base, home, app) = fresh_dirs("unprepared");
+        std::fs::create_dir_all(home.join(".claude")).unwrap();
+        std::fs::write(home.join(".claude").join(".credentials.json"), "{}").unwrap();
+        for left in [None, Some("projects")] {
+            if let Some(left) = left {
+                let dir = app.join("agent-config").join("claude-acp");
+                std::fs::create_dir_all(dir.join(left)).unwrap();
+            }
+            let checks = diagnose(&ctx(&app, Some(&home)));
+            for id in ["config-dir", "credentials-link"] {
+                let check = state_of(&checks, id).unwrap();
+                assert_eq!(
+                    (check.state, check.detail.as_deref()),
+                    ("ok", Some("not-prepared"))
+                );
+            }
+        }
+    }
+
     #[test]
     fn downstream_repairs_survive_when_prerequisites_are_fine() {
         let base_temp = tempfile::tempdir().expect("a temporary folder");
@@ -401,6 +442,7 @@ mod tests {
         std::fs::write(&tool, "").unwrap();
 
         let app_data = base.join("appdata");
+        folder_without_settings(&app_data);
         let mut c = ctx(&app_data, Some(&home));
         c.cli = Some(&tool);
         c.launcher = Some(&tool);
@@ -659,6 +701,7 @@ mod tests {
         let home = base.join("home");
         std::fs::create_dir_all(&home).unwrap();
 
+        folder_without_settings(&app_data);
         // Prerequisites stand so the downstream repair is not blocked.
         let tool = base.join("fake-cli");
         std::fs::write(&tool, "").unwrap();
@@ -670,7 +713,7 @@ mod tests {
         let cfg = before.iter().find(|c| c.id == "config-dir").unwrap();
         assert_eq!(
             cfg.state, "problem",
-            "a missing config folder is not reported as a problem"
+            "missing settings are not reported as a problem"
         );
         assert!(cfg.fixable);
 
@@ -708,10 +751,11 @@ mod tests {
         let base = base_temp.path().join("atlas-doctor-f");
         let home = base.join("home");
         std::fs::create_dir_all(home.join(".claude")).unwrap();
-        std::fs::write(home.join(".claude").join(".credentials.json"), "{}").unwrap();
-
         let app_data = base.join("appdata");
         let c = ctx(&app_data, Some(&home));
+        prepare_for_test(&c);
+        // The person signed in in the terminal after the folder was prepared.
+        std::fs::write(home.join(".claude").join(".credentials.json"), "{}").unwrap();
         assert_eq!(
             diagnose(&c)
                 .iter()

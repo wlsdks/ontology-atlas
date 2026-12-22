@@ -13,6 +13,16 @@ fn app_item_call(verb: &str, config_dir: &Path) -> Vec<String> {
     ]
 }
 
+/// The calls that ask about or delete the app folder's item as a whole, apart from the copy of the
+/// terminal's login, which names an account.
+#[cfg(target_os = "macos")]
+fn app_item_calls(keychain: &KeychainStandIn, config_dir: &Path) -> Vec<Vec<String>> {
+    let service = claude_credentials_service(config_dir);
+    let mut calls = keychain.calls();
+    calls.retain(|call| call.len() == 3 && call[2] == service);
+    calls
+}
+
 /// A stand-in keychain holding the app folder's own item: a lookup prints its attributes, as
 /// `security find-generic-password` does, and a delete succeeds.
 #[cfg(target_os = "macos")]
@@ -291,7 +301,7 @@ fn prepare_isolated_config_writes_our_settings_and_links_credentials() {
     #[cfg(target_os = "macos")]
     {
         let find = app_item_call(FIND_ITEM, &dir);
-        assert_eq!(keychain.calls(), [find.clone(), find]);
+        assert_eq!(app_item_calls(&keychain, &dir), [find.clone(), find]);
     }
 }
 
@@ -454,6 +464,10 @@ fn a_shadowing_item_is_deleted_only_once_the_folder_says_it_is_signed_out() {
         if deleted {
             expected.push(app_item_call(DELETE_ITEM, &dir));
         }
-        assert_eq!(keychain.calls(), expected, "status {status:?}");
+        assert_eq!(
+            app_item_calls(&keychain, &dir),
+            expected,
+            "status {status:?}"
+        );
     }
 }

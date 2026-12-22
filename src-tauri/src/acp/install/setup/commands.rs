@@ -7,6 +7,7 @@
 )]
 
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -19,6 +20,7 @@ use super::run::{Effects, Progress, run_plan};
 use super::{Facts, Plan, StepKind, StepSize};
 use crate::acp;
 use crate::acp::install::adapter::{self, AdapterFetches, CacheCheck, FetchPlan};
+use crate::acp::isolation::{ClaudeFolder, CurrentLogin};
 use crate::acp::session::agent_process::read_bounded_line;
 use crate::child_process::process_key::ProcessKey;
 
@@ -152,41 +154,53 @@ fn plan_for(app: &tauri::AppHandle, runtime_id: &str) -> Result<Plan, String> {
         .path()
         .app_data_dir()
         .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
-    let (is_executable, list_dir, read_text, _) = acp::detection::login_probe::real_probe();
-    let skip_login = |_: &str, _: &Path, _: &[&str], _: &str| None;
+    read_plan(
+        runtime_id,
+        &app_data,
+        home_dir().as_deref(),
+        std::env::var_os("PATH").as_deref(),
+    )
+}
+
+/// The plan for this computer as it is now. Reads only.
+fn read_plan(
+    runtime_id: &str,
+    app_data: &Path,
+    home: Option<&Path>,
+    path_env: Option<&OsStr>,
+) -> Result<Plan, String> {
+    let (is_executable, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
     let probe = acp::detection::command_lookup::FsProbe {
         is_executable: &is_executable,
         list_dir: &list_dir,
         read_text: &read_text,
-        login_ok: &skip_login,
+        login_ok: &login_ok,
     };
-    let home = home_dir();
-    // The same question detection asks: the app's folder gets what a session start gives it,
-    // then that folder is asked whether it is signed in.
-    let signed_in = |cli: &Path, path_env: &str| {
-        acp::isolation::prepare_isolated_config(
-            runtime_id,
-            &app_data,
-            home.as_deref(),
-            Some(cli),
+    let sign_in = |cli: &Path, path_env: &str| {
+        let terminal = || {
+            let args = acp::detection::login_probe::login_probe_args(runtime_id)?;
+            login_ok(runtime_id, cli, args, path_env)
+        };
+        ClaudeFolder {
+            cli,
+            app_data_dir: app_data,
             path_env,
-        )
-        .is_ok_and(|folder| {
-            acp::isolation::probe_isolated_logged_out(cli, &folder, path_env) == Some(false)
-        })
+        }
+        .current_login(home, terminal)
+        .unwrap_or(CurrentLogin::SignedOut)
     };
     super::plan(&super::Inputs {
         runtime_id,
-        home: home.as_deref(),
-        path_env: std::env::var_os("PATH").as_deref(),
-        app_data: &app_data,
+        home,
+        path_env,
+        app_data,
         probe: &probe,
-        signed_in: &signed_in,
+        sign_in: &sign_in,
         node_artifact: acp::install::node::MANAGED_NODE,
     })
 }
 
-/// Reads only, apart from preparing the app's agent folder as detection does.
+/// Reads only: a screen that opens draws this, and leaves nothing on this computer.
 #[tauri::command(async)]
 pub(crate) fn acp_setup_plan(
     app: tauri::AppHandle,
@@ -250,6 +264,65 @@ pub(crate) fn acp_setup_stop(app: tauri::AppHandle, runtime_id: String) {
     {
         job.stop();
     }
+}
+
+/// Whether Atlas's own folder is signed in now. The card asks this after a sign-in press, where the
+/// terminal's login would answer for a sign-in that never finished.
+#[tauri::command(async)]
+pub(crate) fn acp_setup_signed_in(
+    app: tauri::AppHandle,
+    runtime_id: String,
+) -> Result<bool, String> {
+    crate::blocking::in_place(|| {
+        let app_data = app
+            .path()
+            .app_data_dir()
+            .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
+        folder_signed_in(
+            &runtime_id,
+            &app_data,
+            home_dir().as_deref(),
+            std::env::var_os("PATH").as_deref(),
+        )
+    })
+}
+
+fn folder_signed_in(
+    runtime_id: &str,
+    app_data: &Path,
+    home: Option<&Path>,
+    path_env: Option<&OsStr>,
+) -> Result<bool, String> {
+    if !super::SETS_UP_IN_APP.contains(&runtime_id) {
+        return Err("unsupported".to_string());
+    }
+    let (is_executable, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+    let probe = acp::detection::command_lookup::FsProbe {
+        is_executable: &is_executable,
+        list_dir: &list_dir,
+        read_text: &read_text,
+        login_ok: &login_ok,
+    };
+    let dirs = acp::detection::command_lookup::candidate_bin_dirs(
+        home,
+        path_env,
+        &probe,
+        Some(&acp::install::cli::managed_cli_bin_dir(app_data)),
+        acp::install::node::managed_node_bin_dir(app_data).as_deref(),
+    );
+    let Some(cli) = acp::registry::registry_agent(runtime_id)
+        .and_then(|agent| agent.cli.as_deref())
+        .and_then(|name| acp::detection::command_lookup::resolve_command(name, &dirs, &probe))
+    else {
+        return Ok(false);
+    };
+    let path_env = acp::detection::search_path::joined_without_unjoinable(dirs.iter());
+    let folder = ClaudeFolder {
+        cli: &cli,
+        app_data_dir: app_data,
+        path_env: &path_env.to_string_lossy(),
+    };
+    Ok(folder.signed_in() == Some(true))
 }
 
 /// Ends a sign-in still waiting on the browser, so "Open the sign-in page again" can start a new one.
@@ -521,6 +594,61 @@ mod tests {
         );
         assert_eq!(outcome, Ok(()));
         assert!(started.elapsed() < Duration::from_secs(20));
+    }
+
+    /// Opening the map or the Agents page reads the plan and asks detection. With the terminal
+    /// signed in, both call Claude ready, and neither makes a folder, file, link or keychain item;
+    /// the card's own check is not taken in by the terminal's sign-in.
+    #[test]
+    fn a_screen_that_opens_leaves_nothing_on_this_computer() {
+        let base = crate::test_folder::TestFolder::new("setup-reads");
+        let (home, bin, app_data) = (base.join("home"), base.join("bin"), base.join("app"));
+        std::fs::create_dir_all(home.join(".claude")).unwrap();
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(home.join(".claude").join(".credentials.json"), "{}").unwrap();
+        for name in ["node", "npm", "npx"] {
+            crate::test_program::write_stand_in(&bin.join(name), "exit 0");
+        }
+        crate::test_program::write_stand_in(
+            &bin.join("claude"),
+            "[ -z \"$CLAUDE_CONFIG_DIR\" ] || { mkdir -p \"$CLAUDE_CONFIG_DIR\"; exit 1; }",
+        );
+        #[cfg(target_os = "macos")]
+        let keychain = crate::acp::isolation::test_keychain::KeychainStandIn::install(&[]);
+        let path_env = Some(bin.as_os_str());
+
+        let plan = read_plan("claude-acp", &app_data, Some(&home), path_env).unwrap();
+        assert_eq!(plan.facts.sign_in, CurrentLogin::Terminal);
+        assert!(!plan.facts.atlas_installed);
+
+        let (is_executable, list_dir, read_text, login_ok) =
+            acp::detection::login_probe::real_probe();
+        let probe = acp::detection::command_lookup::FsProbe {
+            is_executable: &is_executable,
+            list_dir: &list_dir,
+            read_text: &read_text,
+            login_ok: &login_ok,
+        };
+        let runtimes =
+            acp::detection::detect_for_app(Some(&home), path_env, &probe, Some(&app_data));
+        let claude = runtimes.iter().find(|runtime| runtime.id == "claude-acp");
+        assert_eq!(claude.map(|claude| claude.state.as_str()), Some("ready"));
+
+        assert_eq!(
+            folder_signed_in("claude-acp", &app_data, Some(&home), path_env),
+            Ok(false)
+        );
+
+        assert!(!app_data.exists(), "a read left Atlas's folder behind");
+        #[cfg(target_os = "macos")]
+        assert!(
+            keychain
+                .calls()
+                .iter()
+                .all(|call| call[0].starts_with("find-")),
+            "a read changed the keychain: {:?}",
+            keychain.calls()
+        );
     }
 
     #[test]

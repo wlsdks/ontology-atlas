@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 /// A browser sign-in a person completes by hand; past this the attempt is abandoned.
@@ -12,8 +12,70 @@ const SIGN_IN_POLL: Duration = Duration::from_millis(200);
 /// mirror leaves that login alone; reset deletes the folder and the mark with it.
 const SIGNED_IN_HERE_MARK: &str = ".atlas-signed-in-here";
 
-/// The attempt in flight, so a second press is refused and app exit can end it.
-static RUNNING: Mutex<Option<Arc<Mutex<Child>>>> = Mutex::new(None);
+/// How long a stop waits for the attempt it ended to be over; the attempt looks at its process
+/// every `SIGN_IN_POLL`.
+const STOP_WAIT: Duration = Duration::from_secs(2);
+
+/// The attempt in flight, so a second press is refused, app exit and Remove can end it, and nothing
+/// copies another login over it.
+static RUNNING: Mutex<Option<Arc<Attempt>>> = Mutex::new(None);
+static ENDED: Condvar = Condvar::new();
+
+struct Attempt {
+    config_dir: PathBuf,
+    child: Mutex<Child>,
+}
+
+impl Attempt {
+    fn child(&self) -> MutexGuard<'_, Child> {
+        self.child.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn end(&self) {
+        let mut child = self.child();
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+/// Keeps the attempt in `RUNNING` until its outcome, the mark included, is on disk.
+struct InFlight(Arc<Attempt>);
+
+impl InFlight {
+    fn begin(command: &mut Command, config_dir: &Path) -> Result<Self, String> {
+        let mut slot = running();
+        if slot.is_some() {
+            return Err("repair-failed:sign-in-running".to_string());
+        }
+        let child = command
+            .spawn()
+            .map_err(|_| "repair-failed:sign-in".to_string())?;
+        let attempt = Arc::new(Attempt {
+            config_dir: config_dir.to_path_buf(),
+            child: Mutex::new(child),
+        });
+        *slot = Some(Arc::clone(&attempt));
+        Ok(Self(attempt))
+    }
+}
+
+impl Drop for InFlight {
+    fn drop(&mut self) {
+        *running() = None;
+        ENDED.notify_all();
+    }
+}
+
+fn running() -> MutexGuard<'static, Option<Arc<Attempt>>> {
+    RUNNING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Whether a sign-in started here is being made for `config_dir` now.
+pub(super) fn is_running(config_dir: &Path) -> bool {
+    running()
+        .as_ref()
+        .is_some_and(|attempt| attempt.config_dir == config_dir)
+}
 
 pub(crate) fn signed_in_here(config_dir: &Path) -> bool {
     mark_path(config_dir).is_file()
@@ -35,19 +97,24 @@ pub(crate) fn sign_in_isolated(
     config_dir: &Path,
     path_env: &str,
 ) -> Result<(), String> {
-    sign_in_with(sign_in_command(cli, config_dir, path_env), SIGN_IN_TIMEOUT)?;
-    std::fs::write(mark_path(config_dir), b"").map_err(|err| format!("repair-failed:mark:{err}"))
+    sign_in_with(
+        sign_in_command(cli, config_dir, path_env),
+        config_dir,
+        SIGN_IN_TIMEOUT,
+    )
 }
 
-/// Ends an attempt still waiting on the browser; called on app exit.
+/// Ends an attempt still waiting on the browser and returns once it is over: one that had just
+/// succeeded has then written its mark, and no login of it arrives later.
 pub(crate) fn stop_sign_in() {
-    let running = RUNNING.lock().ok().and_then(|mut slot| slot.take());
-    if let Some(child) = running
-        && let Ok(mut child) = child.lock()
-    {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
+    let Some(attempt) = running().clone() else {
+        return;
+    };
+    attempt.end();
+    let _over = ENDED.wait_timeout_while(running(), STOP_WAIT, |slot| {
+        slot.as_ref()
+            .is_some_and(|held| Arc::ptr_eq(held, &attempt))
+    });
 }
 
 /// Claude Code's arguments for a subscription sign-in in a browser.
@@ -75,55 +142,41 @@ pub(crate) fn sign_in_command(cli: &Path, config_dir: &Path, path_env: &str) -> 
     command
 }
 
-fn sign_in_with(mut command: Command, limit: Duration) -> Result<(), String> {
-    let child = {
-        let mut slot = RUNNING
-            .lock()
-            .map_err(|_| "repair-failed:sign-in".to_string())?;
-        if slot.is_some() {
-            return Err("repair-failed:sign-in-running".to_string());
-        }
-        let child = command
-            .spawn()
-            .map_err(|_| "repair-failed:sign-in".to_string())?;
-        let child = Arc::new(Mutex::new(child));
-        *slot = Some(Arc::clone(&child));
-        child
-    };
+fn sign_in_with(mut command: Command, config_dir: &Path, limit: Duration) -> Result<(), String> {
+    let in_flight = InFlight::begin(&mut command, config_dir)?;
+    let attempt = &in_flight.0;
     let started = Instant::now();
-    let outcome = loop {
-        let polled = child.lock().map(|mut child| child.try_wait());
+    loop {
+        let polled = attempt.child().try_wait();
         match polled {
-            Ok(Ok(Some(status))) => {
+            Ok(Some(status)) => {
                 log::info!(
                     "acp sign-in: exit={:?} duration_ms={}",
                     status.code(),
                     started.elapsed().as_millis()
                 );
-                break status.success();
-            }
-            Ok(Ok(None)) if started.elapsed() >= limit => {
-                if let Ok(mut child) = child.lock() {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                if !status.success() {
+                    break;
                 }
-                log::info!("acp sign-in: abandoned after {}s", limit.as_secs());
-                break false;
+                return std::fs::write(mark_path(config_dir), b"")
+                    .map_err(|err| format!("repair-failed:mark:{err}"));
             }
-            Ok(Ok(None)) => std::thread::sleep(SIGN_IN_POLL),
-            _ => break false,
-        }
-    };
-    if let Ok(mut slot) = RUNNING.lock() {
-        // Only this attempt's entry; app exit may already have taken it.
-        if slot.as_ref().is_some_and(|held| Arc::ptr_eq(held, &child)) {
-            *slot = None;
+            Ok(None) if started.elapsed() >= limit => {
+                attempt.end();
+                log::info!("acp sign-in: abandoned after {}s", limit.as_secs());
+                break;
+            }
+            Ok(None) => std::thread::sleep(SIGN_IN_POLL),
+            Err(_) => break,
         }
     }
-    outcome
-        .then_some(())
-        .ok_or_else(|| "repair-failed:sign-in".to_string())
+    Err("repair-failed:sign-in".to_string())
 }
 
+/// One test at a time holds an attempt: they share the one slot, and `cargo test` runs them on
+/// threads of one process.
 #[cfg(all(test, unix))]
-mod tests;
+pub(super) static TEST_ATTEMPTS: Mutex<()> = Mutex::new(());
+
+#[cfg(all(test, unix))]
+pub(super) mod tests;

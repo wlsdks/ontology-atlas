@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 
 use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
 use crate::acp::install::{cli, node};
+use crate::acp::isolation::CurrentLogin;
 use crate::acp::launch::AcpLaunch;
 
 /// The runtimes Atlas sets up from nothing: it installs them and signs them in for the app's
@@ -92,18 +93,15 @@ impl Step {
     }
 }
 
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each flag is an independent fact the answer reports, not a state of one machine"
-)]
 /// What the card says is on this computer, each found or not yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Facts {
     pub program: bool,
     pub runtime: bool,
-    pub signed_in: bool,
-    /// Something Atlas set up is in its folders, so Remove has something to delete.
+    pub sign_in: CurrentLogin,
+    /// Something Atlas set up is on this computer, a copied login included, so Remove has something
+    /// to delete.
     pub atlas_installed: bool,
 }
 
@@ -155,8 +153,8 @@ pub(crate) struct Inputs<'a> {
     pub path_env: Option<&'a OsStr>,
     pub app_data: &'a Path,
     pub probe: &'a FsProbe<'a>,
-    /// Asked only when the program is already here: whether the app's folder is signed in.
-    pub signed_in: &'a dyn Fn(&Path, &str) -> bool,
+    /// Asked only when the program is already here: the sign-in a conversation started now would use.
+    pub sign_in: &'a dyn Fn(&Path, &str) -> CurrentLogin,
     /// `node::MANAGED_NODE` in the app.
     pub node_artifact: Option<node::ManagedNodeArtifact>,
 }
@@ -390,10 +388,10 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
     }
 
     let config_dir = app_data.join("agent-config").join(runtime_id);
-    let signed_in = cli_now
-        .as_deref()
-        .is_some_and(|cli| (inputs.signed_in)(cli, &path_env));
-    if !signed_in {
+    let sign_in = cli_now.as_deref().map_or(CurrentLogin::SignedOut, |cli| {
+        (inputs.sign_in)(cli, &path_env)
+    });
+    if sign_in == CurrentLogin::SignedOut {
         let cli = cli_now
             .clone()
             .or_else(|| resolve_command(cli_name, &dirs_after, &after))
@@ -416,13 +414,13 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
         .is_some_and(|artifact| node::managed_node_present_for(app_data, &artifact))
         || managed_bin.join(exe(cli_name)).exists()
         || managed_bin.join(cli_name).exists()
-        || crate::acp::isolation::signed_in_here(&config_dir);
+        || crate::acp::isolation::holds_app_login(runtime_id, app_data);
     Ok(Plan {
         runtime_id: runtime_id.to_string(),
         facts: Facts {
             program: cli_now.is_some(),
             runtime: node_found,
-            signed_in,
+            sign_in,
             atlas_installed,
         },
         steps,

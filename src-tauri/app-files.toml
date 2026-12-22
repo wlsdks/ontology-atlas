@@ -294,7 +294,7 @@ format_of = "Node.js"
 place = "app-data"
 path = "agent-config/claude-acp/settings.json"
 owner = "ontology_atlas::acp::isolation"
-written_by = ["prepare_isolated_config"]
+written_by = ["prepare_folder"]
 kind = "derived"
 format_of = "Claude Code"
 
@@ -302,7 +302,7 @@ format_of = "Claude Code"
 place = "app-data"
 path = "agent-config/claude-acp/.credentials.json"
 owner = "ontology_atlas::acp::isolation"
-written_by = ["prepare_isolated_config"]
+written_by = ["bring_terminal_login"]
 kind = "derived"
 format_of = "Claude Code"
 
@@ -310,7 +310,7 @@ format_of = "Claude Code"
 place = "app-data"
 path = "agent-config/claude-acp/.claude.json"
 owner = "ontology_atlas::acp::isolation::credential_mirror"
-written_by = ["mirror_terminal_login"]
+written_by = ["carry_account_name"]
 kind = "derived"
 format_of = "Claude Code"
 
@@ -318,14 +318,14 @@ format_of = "Claude Code"
 place = "app-data"
 path = "agent-config/claude-acp/.atlas-signed-in-here"
 owner = "ontology_atlas::acp::isolation::sign_in"
-written_by = ["sign_in_isolated"]
+written_by = ["sign_in_with"]
 kind = "record"
 
 [[file]]
 place = "app-data"
 path = "agent-config/codex-acp/config.toml"
 owner = "ontology_atlas::acp::isolation"
-written_by = ["prepare_isolated_config"]
+written_by = ["prepare_folder"]
 kind = "derived"
 format_of = "Codex"
 
@@ -333,7 +333,7 @@ format_of = "Codex"
 place = "app-data"
 path = "agent-config/codex-acp/auth.json"
 owner = "ontology_atlas::acp::isolation"
-written_by = ["prepare_isolated_config"]
+written_by = ["bring_terminal_login"]
 kind = "derived"
 format_of = "Codex"
 

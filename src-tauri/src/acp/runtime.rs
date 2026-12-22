@@ -33,58 +33,12 @@ pub(crate) fn acp_detect_runtimes(
         };
         let home = crate::home::home_folder();
         let path = std::env::var_os("PATH");
-        // Include app installs, or the screen still says installation is required.
-        let app_data_for_paths = app.path().app_data_dir().ok();
-        let managed_bin = app_data_for_paths
-            .as_deref()
-            .map(acp::install::cli::managed_cli_bin_dir);
-        let managed_node_bin = app_data_for_paths
-            .as_deref()
-            .and_then(acp::install::node::managed_node_bin_dir);
-        let mut runtimes = acp::detection::detect_runtimes(
+        acp::detection::detect_for_app(
             home.as_deref(),
             path.as_deref(),
             &probe,
-            managed_bin.as_deref(),
-            managed_node_bin.as_deref(),
-        );
-        // Sessions run in the app's own folder, not the terminal's default one. A signed-out default
-        // folder is therefore not the answer: the folder gets what a session start gives it (the
-        // terminal login copied in, or the person's own sign-in kept), then that folder is asked.
-        if let Some(app_data) = app_data_for_paths.as_deref() {
-            let folder = app_data.join("agent-config").join("claude-acp");
-            let dirs = acp::detection::command_lookup::candidate_bin_dirs(
-                home.as_deref(),
-                path.as_deref(),
-                &probe,
-                managed_bin.as_deref(),
-                managed_node_bin.as_deref(),
-            );
-            let path_env = std::env::join_paths(dirs.iter())
-                .map_or_default(|joined| joined.to_string_lossy().to_string());
-            for runtime in &mut runtimes {
-                if runtime.id != "claude-acp" || runtime.state != "login-needed" {
-                    continue;
-                }
-                let Some(cli) = runtime.cli_path.as_deref().map(std::path::Path::new) else {
-                    continue;
-                };
-                let prepared = acp::isolation::prepare_isolated_config(
-                    "claude-acp",
-                    app_data,
-                    home.as_deref(),
-                    Some(cli),
-                    &path_env,
-                );
-                let signed_in = prepared.is_ok()
-                    && acp::isolation::probe_isolated_logged_out(cli, &folder, &path_env)
-                        == Some(false);
-                if signed_in {
-                    runtime.state = "ready".to_string();
-                }
-            }
-        }
-        runtimes
+            app.path().app_data_dir().ok().as_deref(),
+        )
     })
 }
 
@@ -571,18 +525,15 @@ fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDocto
             .1;
         login_ok(runtime_id, path, args, &path_env)
     });
-    // Ask against the app-owned folder the session actually uses. Only Claude Code answers
-    // for a folder; Codex's folder links the terminal's login file, so it signs in as the terminal does.
     let isolated = app_data_dir.join("agent-config").join(runtime_id);
-    let isolated_logged_out = match runtime_id {
-        "claude-acp" => cli
-            .as_deref()
-            .and_then(|path| acp::isolation::probe_isolated_logged_out(path, &isolated, &path_env)),
-        _ if acp::isolation::config_env_for(runtime_id).is_some() => {
-            terminal_logged_in.map(|signed_in| !signed_in)
-        }
-        _ => None,
-    };
+    let isolated_logged_out = isolated_logged_out(
+        runtime_id,
+        cli.as_deref(),
+        home.as_deref(),
+        &app_data_dir,
+        &path_env,
+        terminal_logged_in,
+    );
     let shadow_present = acp::isolation::shadow_credentials_present(&isolated);
 
     Ok(OwnedDoctorContext {
@@ -599,6 +550,34 @@ fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDocto
             .try_state::<AdapterFetches>()
             .is_some_and(|fetches| fetches.is_fetching(runtime_id)),
     })
+}
+
+/// Asks the app-owned folder a session uses. Only Claude Code answers for a folder; Codex's links
+/// the terminal's login file, so it signs in as the terminal does. Before the first conversation the
+/// folder holds no login yet, and the one a start would copy into it answers.
+fn isolated_logged_out(
+    runtime_id: &str,
+    cli: Option<&std::path::Path>,
+    home: Option<&std::path::Path>,
+    app_data_dir: &std::path::Path,
+    path_env: &str,
+    terminal_logged_in: Option<bool>,
+) -> Option<bool> {
+    acp::isolation::isolation_for(runtime_id)?;
+    if runtime_id != "claude-acp" {
+        return terminal_logged_in.map(|signed_in| !signed_in);
+    }
+    let folder = acp::isolation::ClaudeFolder {
+        cli: cli?,
+        app_data_dir,
+        path_env,
+    };
+    if acp::isolation::holds_app_login(runtime_id, app_data_dir) {
+        return folder.signed_in().map(|signed_in| !signed_in);
+    }
+    folder
+        .current_login(home, || terminal_logged_in)
+        .map(|login| login == acp::isolation::CurrentLogin::SignedOut)
 }
 
 #[cfg(test)]

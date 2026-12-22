@@ -1,7 +1,7 @@
 use super::*;
 use std::os::unix::fs::PermissionsExt;
 
-fn fake_cli(dir: &Path, body: &str) -> PathBuf {
+pub(in crate::acp::isolation) fn fake_cli(dir: &Path, body: &str) -> PathBuf {
     let path = dir.join("claude");
     std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("fake cli is written");
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
@@ -9,15 +9,15 @@ fn fake_cli(dir: &Path, body: &str) -> PathBuf {
     path
 }
 
-fn wait_until_running() {
-    while RUNNING.lock().expect("slot lock").is_none() {
+pub(in crate::acp::isolation) fn wait_until_running() {
+    while running().is_none() {
         std::thread::yield_now();
     }
 }
 
-/// One test, because every attempt shares the one in-flight slot.
 #[test]
 fn a_sign_in_runs_alone_in_a_cleared_environment_and_marks_only_a_success() {
+    let _one = TEST_ATTEMPTS.lock().unwrap_or_else(PoisonError::into_inner);
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let base = base_temp.path().join("atlas-sign-in");
     let config = base.join("agent-config").join("claude-acp");
@@ -64,5 +64,31 @@ fn a_sign_in_runs_alone_in_a_cleared_environment_and_marks_only_a_success() {
 
     let mut sleeper = Command::new("/bin/sleep");
     sleeper.arg("30");
-    assert!(sign_in_with(sleeper, Duration::from_millis(300)).is_err());
+    assert!(sign_in_with(sleeper, &config, Duration::from_millis(300)).is_err());
+}
+
+/// Remove stops the attempt and then deletes: once the stop returns, nothing of the attempt, its
+/// mark included, may still be written, even when it was finishing at that moment.
+#[test]
+fn a_stop_returns_only_once_the_attempt_wrote_all_it_will() {
+    let _one = TEST_ATTEMPTS.lock().unwrap_or_else(PoisonError::into_inner);
+    for body in ["exec /bin/sleep 30", "exit 0"] {
+        let base = crate::test_folder::TestFolder::new("sign-in-stop");
+        let config = base.join("claude-acp");
+        std::fs::create_dir_all(&config).expect("config folder");
+        let cli = fake_cli(&base, body);
+        let attempt = {
+            let config = config.clone();
+            std::thread::spawn(move || sign_in_isolated(&cli, &config, "/bin"))
+        };
+        while !is_running(&config) && !attempt.is_finished() {
+            std::thread::yield_now();
+        }
+        stop_sign_in();
+        assert!(!is_running(&config), "the attempt outlived its stop");
+        let mark = signed_in_here(&config);
+        let outcome = attempt.join().expect("attempt thread");
+        assert_eq!(signed_in_here(&config), mark, "a mark came after the stop");
+        assert_eq!(outcome.is_ok(), mark);
+    }
 }

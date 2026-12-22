@@ -1,8 +1,10 @@
 mod credential_mirror;
+mod current_login;
 mod keychain;
 mod removal;
 mod sign_in;
 
+pub(crate) use current_login::{ClaudeFolder, CurrentLogin, holds_app_login};
 #[cfg(all(target_os = "macos", test))]
 pub(crate) use keychain::test_support as test_keychain;
 pub(crate) use removal::{clear_app_folder, gone, remove_app_login};
@@ -16,7 +18,7 @@ use super::bounded_command::{LOGIN_PROBE_TIMEOUT, bounded_output};
 use super::registry::chat_eligible;
 #[cfg(target_os = "macos")]
 use credential_mirror::claude_credentials_service;
-use credential_mirror::mirror_terminal_login;
+use credential_mirror::{Mirrored, mirror_terminal_login};
 #[cfg(target_os = "macos")]
 use keychain::{DELETE_ITEM, Lookup, keychain_command, look_up};
 
@@ -246,6 +248,32 @@ pub(crate) fn prepare_isolated_config(
     cli: Option<&Path>,
     path_env: &str,
 ) -> Result<PathBuf, String> {
+    let (spec, dir) = prepare_folder(runtime_id, app_data_dir)?;
+    if let Some(home) = home {
+        bring_terminal_login(spec, &dir, home, cli, path_env)?;
+    }
+    Ok(dir)
+}
+
+/// The folder for a sign-in the person is about to make in it: the gate is in place, the terminal's
+/// login is not copied, and a link to the terminal's file is taken down so the new sign-in is not
+/// written through it.
+pub(crate) fn prepare_for_sign_in(
+    runtime_id: &str,
+    app_data_dir: &Path,
+) -> Result<PathBuf, String> {
+    let (spec, dir) = prepare_folder(runtime_id, app_data_dir)?;
+    let file = dir.join(spec.credentials_file);
+    if file.is_symlink() {
+        std::fs::remove_file(&file).map_err(|err| format!("credentials-link-failed:{err}"))?;
+    }
+    Ok(dir)
+}
+
+fn prepare_folder(
+    runtime_id: &str,
+    app_data_dir: &Path,
+) -> Result<(&'static IsolationSpec, PathBuf), String> {
     // Unmeasured executors report not isolated: a guessed env var silently breaks login.
     let spec =
         isolation_for(runtime_id).ok_or_else(|| format!("isolation-unsupported:{runtime_id}"))?;
@@ -261,25 +289,49 @@ pub(crate) fn prepare_isolated_config(
     std::fs::write(dir.join(spec.settings_file), settings)
         .map_err(|err| format!("settings-write-failed:{err}"))?;
 
-    if let Some(home) = home {
-        let mirrored = spec.id == "claude-acp" && mirror_terminal_login(&dir, home);
-        let source = home.join(spec.user_config_dir).join(spec.credentials_file);
-        let link = dir.join(spec.credentials_file);
-        if mirrored {
+    Ok((spec, dir))
+}
+
+/// Copies the terminal's login into the folder, or links its file. Not while a sign-in started
+/// here runs for the folder: the person is replacing that login.
+fn bring_terminal_login(
+    spec: &IsolationSpec,
+    dir: &Path,
+    home: &Path,
+    cli: Option<&Path>,
+    path_env: &str,
+) -> Result<(), String> {
+    if sign_in::is_running(dir) {
+        return Ok(());
+    }
+    let mirrored = if spec.id == "claude-acp" {
+        mirror_terminal_login(dir, home)
+    } else {
+        Mirrored::Nothing
+    };
+    let source = home.join(spec.user_config_dir).join(spec.credentials_file);
+    let link = dir.join(spec.credentials_file);
+    match mirrored {
+        Mirrored::InKeychain => {
             // Once the keychain carries the login, the symlink comes down, or Claude Code
             // migrates the linked file over the mirror. Only a symlink is removed, never a real file.
-            if std::fs::symlink_metadata(&link).is_ok_and(|meta| meta.file_type().is_symlink()) {
+            if link.is_symlink() {
                 let _ = std::fs::remove_file(&link);
             }
-        } else if source.exists() {
-            link_credentials(&source, &link)?;
+            current_login::note_copy(dir, true);
+        }
+        Mirrored::WriteFailed | Mirrored::Nothing if source.exists() => {
+            let linked = link_credentials(&source, &link);
+            current_login::note_copy(dir, linked.is_ok());
+            linked?;
             // Clear the shadow only once the link exists; otherwise the app-side entry may be
             // the only working login.
-            clear_shadowing_credentials(&dir, cli, path_env);
+            clear_shadowing_credentials(dir, cli, path_env);
         }
+        Mirrored::WriteFailed => current_login::note_copy(dir, false),
+        Mirrored::Nothing => {}
     }
-
-    Ok(dir)
+    Ok(())
 }
 
 /// Claude Code reads the keychain before the linked file, so an app-folder item

@@ -173,12 +173,7 @@ pub const NO_APP_FILE: [(&str, &str); 25] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 6] = [
-    (
-        "ontology_atlas::acp::isolation::credential_mirror::mirror_terminal_login",
-        ".credentials.json",
-        "reads the one in the person's home folder",
-    ),
+pub const NAMED_ONLY: [(&str, &str, &str); 5] = [
     (
         "ontology_atlas::llm_audit::log_file::open_audit_file",
         "llm-audit.jsonl",

@@ -3,7 +3,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 #[cfg(target_os = "macos")]
-use super::keychain::{ADD_ITEM, DELETE_ITEM, FIND_ITEM, keychain_command};
+use super::keychain::{ADD_ITEM, DELETE_ITEM, FIND_ITEM, Lookup, keychain_command, look_up};
 #[cfg(target_os = "macos")]
 use crate::acp::bounded_command::{KEYCHAIN_PROBE_TIMEOUT, bounded_output, bounded_success};
 #[cfg(any(target_os = "macos", test))]
@@ -196,151 +196,273 @@ fn merge_oauth_account(
     Some(document)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "kept whole until the function-size follow-up splits it"
-)]
-/// Mirrors the terminal's login into the app-scoped keychain item before every
-/// session, because that item shadows the linked file. Failure is silent.
-/// The secret rides one `security` argv, as when Claude Code writes the item itself; only its digest is logged.
-pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
-    // A login the person made for this folder is theirs; copying or linking the terminal's over
-    // it would undo the sign-in. Reset removes the mark and returns the folder to the mirror.
-    if crate::acp::isolation::signed_in_here(config_dir) {
-        log::info!("acp login kept: signed in for the app's folder");
-        return true;
-    }
-    #[allow(unused_mut, reason = "only macOS mirrors a login")]
-    let mut mirrored = false;
-    #[cfg(target_os = "macos")]
-    {
-        // Only the real home has a terminal login; tests would leave keychain litter.
-        if crate::home::home_folder().as_deref() != Some(home) {
-            return false;
-        }
+/// Whether a session start left the terminal's login in the app's folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Mirrored {
+    /// The app's keychain item holds it, or the person's own sign-in, which is left alone.
+    InKeychain,
+    /// The terminal has a login and writing the app's item failed.
+    WriteFailed,
+    /// No terminal login to copy, or several that disagree.
+    Nothing,
+}
 
-        let app_service = claude_credentials_service(config_dir);
+/// The terminal's logins as found, each carrier with the secret and the account document beside it.
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct TerminalLogins {
+    carriers: Vec<CredentialCarrier>,
+    held: Vec<HeldLogin>,
+}
 
-        // The file counts as a carrier beside the keychain items.
-        let mut secrets: Vec<String> = Vec::new();
-        let mut carriers: Vec<CredentialCarrier> = Vec::new();
-        let mut documents: Vec<PathBuf> = Vec::new();
+#[cfg(target_os = "macos")]
+struct HeldLogin {
+    secret: String,
+    /// The `.claude.json` that names the login's account.
+    document: PathBuf,
+}
+
+#[cfg(target_os = "macos")]
+impl TerminalLogins {
+    /// Reads each keychain item a terminal's Claude could use, and its file; nothing is written.
+    fn read(home: &Path) -> Self {
+        let mut logins = Self::default();
         for (service, document) in terminal_login_services(home) {
             let mut read = keychain_command();
             read.args([FIND_ITEM, "-s", &service, "-w"]);
             let Some(secret) = bounded_output(read, KEYCHAIN_PROBE_TIMEOUT) else {
                 continue;
             };
-            let secret = secret.trim_end_matches(['\n', '\r']).to_string();
-            if secret.is_empty() {
-                continue;
-            }
             let mut show = keychain_command();
             show.args([FIND_ITEM, "-s", &service]);
-            let attributes = bounded_output(show, KEYCHAIN_PROBE_TIMEOUT);
-            let written = attributes.as_deref().and_then(parse_keychain_written);
-            let account = attributes.as_deref().and_then(parse_keychain_account);
-            carriers.push(CredentialCarrier {
-                label: service,
-                digest: credential_digest(&secret),
-                written,
-                account,
-                expires_at_ms: login_expires_at_ms(&secret),
-            });
-            secrets.push(secret);
-            documents.push(document);
-        }
-        let terminal_file = home.join(".claude").join(".credentials.json");
-        if let Ok(secret) = std::fs::read_to_string(&terminal_file) {
-            let secret = secret.trim_end_matches(['\n', '\r']).to_string();
-            if !secret.is_empty() {
-                carriers.push(CredentialCarrier {
-                    label: terminal_file.to_string_lossy().to_string(),
-                    digest: credential_digest(&secret),
-                    written: file_written(&terminal_file),
-                    account: None,
-                    expires_at_ms: login_expires_at_ms(&secret),
-                });
-                secrets.push(secret);
-                documents.push(home.join(".claude.json"));
-            }
-        }
-
-        let chosen_at = choose_terminal_credential(&carriers);
-        let chosen = chosen_at.and_then(|at| Some((carriers.get(at)?, secrets.get(at)?)));
-        if let Some((carrier, chosen_secret)) = chosen {
-            let account = mirror_account(&carriers, home);
-            // Skip when identical so a locked keychain is not prompted. Reads are
-            // account-qualified, or `security` answers with whichever item it reaches first.
-            let mut read_app = keychain_command();
-            read_app.args([FIND_ITEM, "-s", &app_service, "-a", &account, "-w"]);
-            let installed = bounded_output(read_app, KEYCHAIN_PROBE_TIMEOUT)
-                .map(|secret| credential_digest(secret.trim_end_matches(['\n', '\r'])));
-            if installed.as_deref() == Some(carrier.digest.as_str()) {
-                log::info!("acp login already matches {}", carrier.label);
-                mirrored = true;
-            } else {
-                let mut write = keychain_command();
-                write.args([
-                    ADD_ITEM,
-                    "-U",
-                    "-s",
-                    &app_service,
-                    "-a",
-                    &account,
-                    "-w",
-                    chosen_secret,
-                ]);
-                // Only the exit status proves the write; a false yes would take down the symlink below.
-                if bounded_success(write, KEYCHAIN_PROBE_TIMEOUT) {
-                    log::info!(
-                        "acp login mirrored from {} into the app-scoped keychain item for {account}",
-                        carrier.label
-                    );
-                    mirrored = true;
-                } else {
-                    log::warn!(
-                        "acp login not mirrored: writing the app-scoped keychain item for {account} failed"
-                    );
+            let attributes = || bounded_output(show, KEYCHAIN_PROBE_TIMEOUT);
+            logins.add(&secret, document, |digest, expires_at_ms| {
+                let attributes = attributes();
+                CredentialCarrier {
+                    label: service,
+                    digest,
+                    written: attributes.as_deref().and_then(parse_keychain_written),
+                    account: attributes.as_deref().and_then(parse_keychain_account),
+                    expires_at_ms,
                 }
-            }
-            if mirrored && account != LEGACY_MIRROR_ACCOUNT {
-                // The old-account copy is never read and makes unqualified reads ambiguous.
-                let _ = keychain_command()
-                    .args([DELETE_ITEM, "-s", &app_service, "-a", LEGACY_MIRROR_ACCOUNT])
-                    .output();
-            }
-        } else if !carriers.is_empty() {
-            // Never install a guess.
-            log::info!(
-                "acp login left alone: {} terminal carriers disagree and none is newest",
-                carriers.len()
+            });
+        }
+        let file = terminal_login_file(home);
+        if let Ok(secret) = std::fs::read_to_string(&file) {
+            logins.add(
+                &secret,
+                home.join(".claude.json"),
+                |digest, expires_at_ms| CredentialCarrier {
+                    label: file.to_string_lossy().to_string(),
+                    digest,
+                    written: file_written(&file),
+                    account: None,
+                    expires_at_ms,
+                },
             );
         }
+        logins
+    }
 
-        let terminal_document_path = chosen_at
-            .and_then(|at| documents.get(at).cloned())
-            .unwrap_or_else(|| home.join(".claude.json"));
-        let terminal_document = std::fs::read_to_string(terminal_document_path)
-            .ok()
-            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
-        if let Some(terminal_document) = terminal_document {
-            let app_path = config_dir.join(".claude.json");
-            let app_document = std::fs::read_to_string(&app_path)
-                .ok()
-                .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
-            if let Some(merged) = merge_oauth_account(app_document, &terminal_document)
-                && let Ok(text) = serde_json::to_string_pretty(&merged)
-            {
-                let _ = ::confined_files::write_file_durably(&app_path, text.as_bytes());
-            }
+    fn add(
+        &mut self,
+        secret: &str,
+        document: PathBuf,
+        carrier: impl FnOnce(String, Option<i64>) -> CredentialCarrier,
+    ) {
+        let secret = secret.trim_end_matches(['\n', '\r']);
+        if secret.is_empty() {
+            return;
         }
+        self.carriers.push(carrier(
+            credential_digest(secret),
+            login_expires_at_ms(secret),
+        ));
+        self.held.push(HeldLogin {
+            secret: secret.to_owned(),
+            document,
+        });
+    }
+
+    /// The login a session start copies.
+    fn chosen(&self) -> Option<(&CredentialCarrier, &HeldLogin)> {
+        let at = choose_terminal_credential(&self.carriers)?;
+        self.carriers.get(at).zip(self.held.get(at))
+    }
+}
+
+fn terminal_login_file(home: &Path) -> std::path::PathBuf {
+    home.join(".claude").join(".credentials.json")
+}
+
+/// Whether a session start would find the login the terminal's own `claude` uses and copy or link
+/// it: its file, or on macOS its keychain item. `None` when the keychain does not answer. Reads
+/// only, and never a secret: a terminal signed in some other way (an API key) keeps neither.
+pub(super) fn terminal_login_is_copyable(home: &Path) -> Option<bool> {
+    if terminal_login_file(home).exists() {
+        return Some(true);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let lookups = [
+            DEFAULT_CLAUDE_CREDENTIALS_SERVICE,
+            &claude_credentials_service(&home.join(".claude")),
+        ]
+        .map(look_up);
+        if lookups.contains(&Lookup::Present) {
+            return Some(true);
+        }
+        if lookups.contains(&Lookup::Unanswered) {
+            return None;
+        }
+    }
+    Some(false)
+}
+
+/// Whether the login a session start would copy is a terminal profile's and can still sign in, for
+/// a person whose plain terminal is signed out. The login itself says so: asking the profile's
+/// `claude` would rewrite the person's own item.
+pub(super) fn a_profile_login_would_be_copied(home: &Path) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        let logins = TerminalLogins::read(home);
+        logins.chosen().is_some_and(|(_, login)| {
+            login.document != home.join(".claude.json")
+                && login_can_sign_in(&login.secret, time::OffsetDateTime::now_utc())
+        })
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (config_dir, home);
+        let _ = home;
+        false
     }
-    mirrored
+}
+
+/// An access token that has not lapsed, or one a refresh token can renew.
+#[cfg(any(target_os = "macos", test))]
+fn login_can_sign_in(secret: &str, now: time::OffsetDateTime) -> bool {
+    let Ok(login) = serde_json::from_str::<serde_json::Value>(secret) else {
+        return false;
+    };
+    let holds = |token: &str| {
+        login
+            .get("claudeAiOauth")
+            .and_then(|login| login.get(token)?.as_str())
+            .is_some_and(|token| !token.is_empty())
+    };
+    let lapses_later = login_expires_at_ms(secret)
+        .is_some_and(|at| i128::from(at) > now.unix_timestamp_nanos() / 1_000_000);
+    holds("accessToken") && (lapses_later || holds("refreshToken"))
+}
+
+/// Mirrors the terminal's login into the app-scoped keychain item before every
+/// session, because that item shadows the linked file. Failure is silent.
+/// The secret rides one `security` argv, as when Claude Code writes the item itself; only its digest is logged.
+pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> Mirrored {
+    // A login the person made for this folder is theirs; copying or linking the terminal's over
+    // it would undo the sign-in. Reset removes the mark and returns the folder to the mirror.
+    if crate::acp::isolation::signed_in_here(config_dir) {
+        log::info!("acp login kept: signed in for the app's folder");
+        return Mirrored::InKeychain;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let logins = TerminalLogins::read(home);
+        let chosen = logins.chosen();
+        let mirrored = if let Some((carrier, login)) = chosen {
+            write_app_item(config_dir, home, &logins.carriers, carrier, &login.secret)
+        } else {
+            if !logins.carriers.is_empty() {
+                // Never install a guess.
+                log::info!(
+                    "acp login left alone: {} terminal carriers disagree and none is newest",
+                    logins.carriers.len()
+                );
+            }
+            Mirrored::Nothing
+        };
+        let document = chosen.map_or_else(
+            || home.join(".claude.json"),
+            |(_, login)| login.document.clone(),
+        );
+        carry_account_name(config_dir, &document);
+        mirrored
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = home;
+        Mirrored::Nothing
+    }
+}
+
+/// Writes the chosen login as the app's own item, under the account Claude Code reads.
+#[cfg(target_os = "macos")]
+fn write_app_item(
+    config_dir: &Path,
+    home: &Path,
+    carriers: &[CredentialCarrier],
+    chosen: &CredentialCarrier,
+    secret: &str,
+) -> Mirrored {
+    let app_service = claude_credentials_service(config_dir);
+    let account = mirror_account(carriers, home);
+    // Skip when identical so a locked keychain is not prompted. Reads are
+    // account-qualified, or `security` answers with whichever item it reaches first.
+    let mut read_app = keychain_command();
+    read_app.args([FIND_ITEM, "-s", &app_service, "-a", &account, "-w"]);
+    let installed = bounded_output(read_app, KEYCHAIN_PROBE_TIMEOUT)
+        .map(|secret| credential_digest(secret.trim_end_matches(['\n', '\r'])));
+    if installed.as_deref() == Some(chosen.digest.as_str()) {
+        log::info!("acp login already matches {}", chosen.label);
+    } else {
+        let mut write = keychain_command();
+        write.args([
+            ADD_ITEM,
+            "-U",
+            "-s",
+            &app_service,
+            "-a",
+            &account,
+            "-w",
+            secret,
+        ]);
+        // Only the exit status proves the write; a false yes would take down the symlink.
+        if !bounded_success(write, KEYCHAIN_PROBE_TIMEOUT) {
+            log::warn!(
+                "acp login not mirrored: writing the app-scoped keychain item for {account} failed"
+            );
+            return Mirrored::WriteFailed;
+        }
+        log::info!(
+            "acp login mirrored from {} into the app-scoped keychain item for {account}",
+            chosen.label
+        );
+    }
+    if account != LEGACY_MIRROR_ACCOUNT {
+        // The old-account copy is never read and makes unqualified reads ambiguous.
+        let _ = keychain_command()
+            .args([DELETE_ITEM, "-s", &app_service, "-a", LEGACY_MIRROR_ACCOUNT])
+            .output();
+    }
+    Mirrored::InKeychain
+}
+
+/// The account's name and plan, which Claude Code shows from the folder's own `.claude.json`.
+#[cfg(target_os = "macos")]
+fn carry_account_name(config_dir: &Path, terminal_document: &Path) {
+    let read = |path: &Path| {
+        let text = std::fs::read_to_string(path).ok()?;
+        serde_json::from_str::<serde_json::Value>(&text).ok()
+    };
+    let Some(terminal_document) = read(terminal_document) else {
+        return;
+    };
+    let app_path = config_dir.join(".claude.json");
+    if let Some(merged) = merge_oauth_account(read(&app_path), &terminal_document)
+        && let Ok(text) = serde_json::to_string_pretty(&merged)
+    {
+        let _ = ::confined_files::write_file_durably(&app_path, text.as_bytes());
+    }
 }
 
 /// Kept only to clear the unread legacy copy.
