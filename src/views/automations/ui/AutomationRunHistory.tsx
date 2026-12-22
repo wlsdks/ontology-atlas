@@ -169,11 +169,12 @@ function RunFrame({ run, outcome, named, latest, landOn, children }: RunPlace & 
 }
 
 function MapCheckRunEntry({ run, ...place }: RunPlace & { run: MapCheckRun }) {
+  const tFailure = useTranslations('acpChat.trouble');
   const said = useMapCheckSentences()(selectMapCheckOutcome(run));
   return (
     <RunFrame run={run} outcome={said.outcome} {...place}>
       <p className="break-words text-body text-[color:var(--color-text-secondary)]">{said.result}</p>
-      <FailureDetails raw={said.raw} className="mt-1" />
+      <FailureDetails label={tFailure('details')} raw={said.raw} className="mt-1" />
       {said.notes.map((note) => <p key={note} className="mt-1 break-words text-body text-[color:var(--color-text-tertiary)]">{note}</p>)}
     </RunFrame>
   );
@@ -185,6 +186,7 @@ function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: RunPl
   onUndoRecheck?: RoundsRunnerValue['undoRecheck'];
 }) {
   const t = useTranslations('automations');
+  const tFailure = useTranslations('acpChat.trouble');
   const locale = useLocale();
   const outcomeLabel = useOutcomeLabel();
   const lead = useRunLead()(entry);
@@ -194,7 +196,7 @@ function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: RunPl
   return (
     <RunFrame run={entry} outcome={outcomeLabel(entry.outcome)} named={named} latest={latest} landOn={landOn}>
       <p data-run-note={lead.note ?? undefined} className={cn('break-words text-body', lead.warning ? WARNING_INK : 'text-[color:var(--color-text-secondary)]')}>{lead.text}</p>
-      <FailureDetails raw={lead.raw} className="mt-1" />
+      <FailureDetails label={tFailure('details')} raw={lead.raw} className="mt-1" />
       {entry.recheck ? <RecheckRunLines recheck={entry.recheck} /> : null}
       {entry.recheck && onUndoRecheck ? <RecheckResults entry={entry} recheck={entry.recheck} ledger={ledger} onUndo={onUndoRecheck} /> : null}
       {entry.leftAsIs?.length ? <p data-testid="automations-left-as-is" className="mt-2 break-words text-body text-[color:var(--color-text-tertiary)]">

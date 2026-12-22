@@ -42,6 +42,7 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   const t = useTranslations('analysisWorkbench');
   const saveTextFile = useSaveTextFile();
   const tKinds = useTranslations('kinds');
+  const tFailure = useTranslations('acpChat.trouble');
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const takesFocusOnOpenRef = useLatestRef(takesFocusOnOpen);
@@ -124,13 +125,13 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
     />
     {error ? <div data-testid="analysis-workbench-error" className="flex flex-col gap-1">
       <InlineAlert>{error.sentence}</InlineAlert>
-      <FailureDetails raw={error.detail} />
+      <FailureDetails label={tFailure('details')} raw={error.detail} />
     </div> : null}
     {conversation ? <div className="flex min-h-0 flex-1 flex-col">{conversation}</div> : null}
     {saved && saved.status !== 'saved' ? <div role="status" data-testid="analysis-workbench-save" className="flex shrink-0 flex-wrap items-center gap-2 text-caption text-[color:var(--color-text-secondary)]">
       <span className="min-w-0 break-keep">{t(`save.${saved.status}`)}</span>
       {saved.status === 'error' ? <>
-        <FailureDetails raw={saved.error} />
+        <FailureDetails label={tFailure('details')} raw={saved.error} />
         {saved.record ? <>
           {writable && !saved.record.qualification.reasons.includes('turn_origin_mismatch') ? <Chip size="lg" onClick={() => retrySave({ ...saved, record: saved.record! })}>{t('retrySave')}</Chip> : null}
           <Chip size="lg" onClick={() => exportMarkdown(serializeAnalysisRecord(saved.record!), saved.record!.id)}>{t('export')}</Chip>

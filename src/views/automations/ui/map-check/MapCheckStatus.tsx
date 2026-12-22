@@ -14,6 +14,7 @@ import { useMapCheckSentences } from './use-map-check-sentences';
  * what the check is doing now, else what the last one found, with the way to the findings.
  */
 export function MapCheckStatus({ row }: { row: MapCheckRow }) {
+  const tFailure = useTranslations('acpChat.trouble');
   const t = useTranslations('automations');
   const sentences = useMapCheckSentences();
   const unrecordedText = useUnrecordedText();
@@ -34,7 +35,7 @@ export function MapCheckStatus({ row }: { row: MapCheckRow }) {
             <p className={`break-words text-body ${WARNING_INK}`}>{unrecordedText({ endedAt: last.endedAt, files: row.unrecordedFiles })}</p>
           ) : null}
         </div>
-        {inProgress === null ? <FailureDetails raw={said?.raw} /> : null}
+        {inProgress === null ? <FailureDetails label={tFailure('details')} raw={said?.raw} /> : null}
       </div>
       {found ? (
         <Link {...DESTINATION_ADDRESS.changes} data-testid="map-check-open-changes"

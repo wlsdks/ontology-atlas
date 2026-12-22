@@ -90,6 +90,7 @@ export function AgentSetupCard({
 
 function RemoveBlock({ onRemove, removing, error }: { onRemove: () => void; removing: boolean; error: string | null }) {
   const t = useTranslations('agentSetup.remove');
+  const tFailure = useTranslations('acpChat.trouble');
   const failureSentence = useFailureSentence();
   return (
     <>
@@ -99,7 +100,7 @@ function RemoveBlock({ onRemove, removing, error }: { onRemove: () => void; remo
           <p role="alert" data-testid="agent-setup-remove-error" className="break-keep text-label leading-prose text-[color:var(--color-text-secondary)]">
             {failureSentence(error, t('failed'), 'other-program').sentence}
           </p>
-          <FailureDetails raw={error} />
+          <FailureDetails label={tFailure('details')} raw={error} />
         </div>
       ) : null}
       <div>
@@ -140,6 +141,7 @@ function Facts({ plan }: { plan: SetupPlan }) {
 
 function Next({ phase, setup }: { phase: SetupPhase; setup: ReturnType<typeof useAgentSetup> }) {
   const t = useTranslations('agentSetup');
+  const tFailure = useTranslations('acpChat.trouble');
   const action = (label: string, onClick: () => void, variant: 'primary' | 'outline' = 'primary') => (
     <div className="flex flex-wrap items-center gap-2 pt-1">
       <Button size="md" variant={variant} data-testid="agent-setup-action" onClick={onClick}>
@@ -185,7 +187,7 @@ function Next({ phase, setup }: { phase: SetupPhase; setup: ReturnType<typeof us
         <>
           <div className="grid min-w-0 gap-1">
             {line(<ErrorLine error={phase.error} />, true)}
-            <FailureDetails raw={phase.error.code === 'installFailed' ? phase.error.raw : null} />
+            <FailureDetails label={tFailure('details')} raw={phase.error.code === 'installFailed' ? phase.error.raw : null} />
           </div>
           {action(t('error.tryAgain'), setup.tryAgain)}
         </>

@@ -177,6 +177,7 @@ export function RoundsLedger({
 }) {
   const t = useTranslations("library.rounds");
   const tAutomations = useTranslations("automations");
+  const tFailure = useTranslations("acpChat.trouble");
   const landOn = useLandOnce();
   const durationWords = useDurationWords();
   const failureSentence = useFailureSentence();
@@ -295,7 +296,7 @@ export function RoundsLedger({
                             ? entry.summary === "no-manifest" ? t("ledger.failedFolderNotRead") : failureSentence(entry.summary, t("ledger.failedError"), "other-program").sentence
                             : <>{t("ledger.checked", { count: entry.checked })}{entry.summary ? ` · ${entry.summary}` : null}</>}
                         </p>
-                        <FailureDetails raw={failureWords(entry)} className="mt-1" />
+                        <FailureDetails label={tFailure("details")} raw={failureWords(entry)} className="mt-1" />
                         {entry.undone?.length ? (
                           <p data-testid="round-ledger-undone" className="mt-2 text-body leading-body text-[color:var(--color-amber-source-a90)]">
                             {entry.undone.map((item) => `${item.action === "left" ? t("ledger.leftAsIs", { page: item.path }) : t(`ledger.undone.${item.action}`, { page: item.path })} ${t(`ledger.undoneReason.${undoneReasonKey(item.reason)}`, { key: item.key ?? "" })}${item.copy ? ` ${t("ledger.undoneCopy", { copy: item.copy })}` : ""}`).join(" ")}

@@ -89,6 +89,7 @@ export function DocsVaultViewer({
 }: Props) {
   const t = useTranslations('vaultWidgets.viewer');
   const libraryT = useTranslations('library');
+  const tFailure = useTranslations('acpChat.trouble');
   const reducedMotion = usePrefersReducedMotion();
   /*
    * A body already read once arrives painted: the memory key carries mtime
@@ -239,7 +240,7 @@ export function DocsVaultViewer({
       <div data-testid="docs-viewer-failed" className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
         <p className="text-body text-[color:var(--color-text-secondary)]">{t('loadFailed')}</p>
         {read.code !== null ? <p className="max-w-prose text-balance break-keep text-body text-[color:var(--color-text-tertiary)]">{read.sentence}</p> : null}
-        <FailureDetails raw={toErrorMessage(error.thrown)} className="max-w-prose" />
+        <FailureDetails label={tFailure('details')} raw={toErrorMessage(error.thrown)} className="max-w-prose" />
       </div>
     );
   }

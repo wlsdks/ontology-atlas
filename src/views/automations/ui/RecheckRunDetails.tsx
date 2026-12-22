@@ -105,6 +105,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
 }) {
   const t = useTranslations('automations.recheck');
   const close = useTranslations('automations');
+  const tFailure = useTranslations('acpChat.trouble');
   const locale = useLocale();
   const vault = useLocalVaultState('manifest');
   const titleId = useId();
@@ -228,7 +229,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
       {answer || undoable.length > 0 ? <DialogFooter>
         {answer ? <div className="mr-auto min-w-0 space-y-1">
           <p role="status" data-testid="recheck-undo-answer" className={cn('break-words text-body', answer.warning ? WARNING : 'text-[color:var(--color-text-secondary)]')}>{answer.text}</p>
-          <FailureDetails raw={answer.raw} />
+          <FailureDetails label={tFailure('details')} raw={answer.raw} />
         </div> : null}
         {undoable.length > 0 ? (
           <Button variant="outline" disabled={pending !== null} data-testid="recheck-undo-run"
