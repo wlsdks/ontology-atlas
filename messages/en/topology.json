@@ -235,18 +235,7 @@
     "noMatchesBody": "Search, depth, or hub filters are hiding every concept and project.",
     "sparseFilterTitle": "Filters are hiding the relations",
     "sparseFilterBody": "The current filters leave too few concepts or projects to draw a connected map.",
-    "clearFilters": "Clear filters",
-    "kicker": "Map · {count, plural, one {# concept} other {# concepts}}",
-    "titleNoProjects": "This folder is still empty",
-    "titleAgentBuilding": "An agent is drawing the first map",
-    "bodyNoProjectsPicker": "Create one yourself, or let a coding agent read your code and fill it in one go.",
-    "bodyAgentBuilding": "Concepts appear on this map as the agent reads the code and writes them. Follow along in the conversation on the right.",
-    "ctaCreateNode": "Start by hand",
-    "ctaBuildFromCode": "Read the code and build the map",
-    "ctaOpenVaultPicker": "Open ontology folder",
-    "titleDocuments": "{count, plural, one {# document is here} other {# documents are here}}",
-    "bodyDocuments": "You can read them now. None is on the map yet: the map draws only documents that state a kind, such as project or capability.",
-    "ctaOpenDocuments": "Open documents"
+    "clearFilters": "Clear filters"
   },
   "errorBanner": {
     "retry": "Retry"
@@ -368,9 +357,6 @@
     "packetUndocumented": "No document yet (it exists only as a reference). add_concepts can create it.",
     "packetPathHint": "Check the path between the first and last concepts:"
   },
-  "startChecklist": {
-    "scaffoldToast": "Created {concepts, plural, one {# concept document} other {# concept documents}} and {configs, plural, one {# agent connection file} other {# agent connection files}}"
-  },
   "recentChangesNeedsVault": {
     "eyebrow": "Recent changes",
     "title": "Open your ontology folder to turn this on",
@@ -391,51 +377,6 @@
     "body": "You're looking at the sample map, so it can't be edited. Open your ontology folder and you can create concepts right here: each one is saved as a Markdown file in that folder.",
     "action": "Open ontology folder",
     "close": "Close"
-  },
-  "startSteps": {
-    "title": "Getting started",
-    "progress": "{current} / {total}",
-    "skip": "Skip",
-    "back": "Back",
-    "organizationAsk": "Notes and documents from a customer organization, not code?",
-    "organizationUse": "Use as an organization folder",
-    "organizationFailed": "The folder could not be made an organization folder. Check that it can be written to.",
-    "agent": {
-      "title": "Connect a coding agent",
-      "cta": "Open MCP",
-      "body": "Connect the agent you run in a terminal first, so it can use this folder's tools. Follow the steps for your agent in MCP, then come back here."
-    },
-    "analyze": {
-      "title": "Let an agent map your code",
-      "bodyAgent": "The agent reads the project’s code and documents and draws the whole map without stopping to ask. What it writes is Markdown in this folder, never your code, and you can undo it afterwards.",
-      "bodyCopy": "Start the agent you connected again, then paste the prompt. It reads the code and documents and draws the map. What it writes is Markdown in this folder, never your code.",
-      "ctaAgent": "Ask agent",
-      "ctaCopy": "Copy prompt",
-      "ctaCopied": "Copied. Paste it into your agent",
-      "ctaFailed": "Copy failed. Try again"
-    },
-    "starter": {
-      "title": "Create the starter documents",
-      "body": "Use this to start without an agent. Atlas creates five starter documents and the agent settings files in this folder. You can edit or delete them later.",
-      "cta": "Create starter documents",
-      "ctaBusy": "Creating…",
-      "failedTitle": "Starter documents could not be finished",
-      "failedBody": "Saved files are kept. Check the folder’s write permissions and available disk space, then try again. Existing files will not be overwritten.",
-      "ctaRetry": "Try again"
-    },
-    "manual": {
-      "title": "Start by hand",
-      "body": "You can start without an agent. Create your first project and the map grows from there.",
-      "cta": "Create the first project"
-    },
-    "next": "Next",
-    "documents": {
-      "title": "{count, plural, one {# document is here} other {# documents are here}}",
-      "body": "You can read them now. None is on the map yet: the map draws only documents that state a kind, such as project or capability.",
-      "cta": "Open documents"
-    },
-    "checking": "Checking which agents are on this computer…",
-    "byHand": "Start by hand"
   },
   "manualWrite": {
     "undo": "Undo",

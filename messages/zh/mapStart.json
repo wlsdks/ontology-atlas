@@ -1,0 +1,61 @@
+{
+  "pictureCode": "{name} 的文件夹",
+  "pictureNotes": "{name} 的文档文件夹",
+  "titleCode": "用代码创建第一张地图",
+  "titleNotes": "用 {count} 篇文档创建第一张地图",
+  "bodyCode": "{agent} 会读取代码，把有哪些功能、彼此如何相连画成地图。",
+  "bodyCodeAnyone": "智能体会读取代码，把有哪些功能、彼此如何相连画成地图。",
+  "bodyNotes": "{agent} 会读取文档，把讲了什么、彼此如何相连画成地图。",
+  "bodyNotesAnyone": "智能体会读取文档，把讲了什么、彼此如何相连画成地图。",
+  "goes": "读取的内容会发送到 {agent} 使用的 AI 服务，地图保存在 {place}。",
+  "goesHere": "读取的内容会发送到 {agent} 使用的 AI 服务，地图保存在此文件夹。",
+  "build": "创建地图",
+  "byHand": "不用智能体，自己创建",
+  "openDocuments": "打开文档",
+  "openConversation": "打开对话",
+  "organizationAsk": "是客户组织的文档吗？",
+  "organizationUse": "用作组织文件夹",
+  "checking": "正在检查智能体…",
+  "connecting": "正在连接 {agent}…",
+  "queued": "智能体完成当前工作后就会开始。",
+  "settingUp": "请先在右侧准备好 Claude，然后在这里创建地图。",
+  "noAgent": {
+    "bodyCode": "准备好 Claude 后，它会读取代码，把有哪些功能、彼此如何相连画成地图。",
+    "bodyNotes": "准备好 Claude 后，它会读取文档，把讲了什么、彼此如何相连画成地图。",
+    "account": "需要 Claude 付费方案或 Console 账户。",
+    "action": "准备 Claude",
+    "copy": "复制给智能体的提示词",
+    "copied": "已复制。请粘贴到终端里的智能体中。第一次使用时，请先连接 MCP。",
+    "openMcp": "打开 MCP 连接",
+    "copyFailed": "复制失败，请重试"
+  },
+  "drawing": {
+    "title": "正在创建第一张地图",
+    "reading": "正在读取 <code>{path}</code>",
+    "code": "正在读取代码",
+    "notes": "正在读取文档",
+    "minutes": "已用 {minutes} 分钟",
+    "stop": "停止",
+    "stopping": "正在停止…",
+    "stopKeeps": "停止后，已写入的文件会保留。"
+  },
+  "asking": {
+    "title": "{agent} 正在等你回答",
+    "body": "在对话中回答后，会继续创建地图。",
+    "action": "去回答"
+  },
+  "ended": {
+    "stoppedTitle": "已停止",
+    "stoppedBody": "地图上还什么都没有。",
+    "title": "没有创建出地图就结束了",
+    "body": "进展到哪一步，对话里都有。",
+    "again": "重新创建"
+  },
+  "nothing": {
+    "title": "创建第一个项目",
+    "body": "项目就是地图要描述的产品或系统。如果有代码，也可以选择代码文件夹。",
+    "action": "创建项目",
+    "chooseFolder": "选择代码文件夹"
+  },
+  "organizationFailed": "未能将其设为组织文件夹。请检查该文件夹是否可写入。"
+}

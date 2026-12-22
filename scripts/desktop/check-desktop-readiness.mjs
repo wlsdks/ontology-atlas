@@ -152,7 +152,7 @@ const docsVaultPageFiles = [
 const ontologyStarterVerifyPrompt = readText("src/features/docs-vault-local/lib/starter-verify-prompt.ts");
 const docsVaultCommands = readText("src/views/docs-vault/model/use-docs-vault-commands.tsx");
 const docsVaultPage = docsVaultPageFiles.map(readText).join("\n");
-const topologyEmptyState = readText("src/widgets/topology-controls/ui/TopologyEmptyState.tsx");
+const mapStartSurface = readText("src/views/home/ui/map-surfaces/MapStartSurface.tsx");
 const vaultAgentSetupPanel = readText("src/widgets/app-settings-menu/ui/agent-setup/VaultAgentSetupPanel.tsx");
 const vaultAgentSetupCopySources = [
   "src/widgets/app-settings-menu/model/agent-setup/agent-setup-packets.ts",
@@ -780,16 +780,16 @@ if (
 }
 
 if (
-  // The hub is the map: both `/` and `/ontology` converge on this empty state.
+  // The hub is the map: both `/` and `/ontology` converge on this start screen.
   // Measure the destination, not the formatting.
   // A typed `to` names the route below the language (`/$locale/docs/`).
-  /['"](?:\/\$locale)?\/docs\/['"]/.test(topologyEmptyState) &&
-  !topologyEmptyState.includes("/download")
+  /['"](?:\/\$locale)?\/docs\/['"]/.test(mapStartSurface) &&
+  !mapStartSurface.includes("/download")
 ) {
-  pass("the topology empty state sends folder work to /docs/ and never offers the app's own download");
+  pass("the map's start screen sends folder work to /docs/ and never offers the app's own download");
 } else {
   fail(
-    "The topology empty state must route local folder work to /docs/ and must not link /download: the installed app never offers its own download",
+    "The map's start screen must route local folder work to /docs/ and must not link /download: the installed app never offers its own download",
   );
 }
 

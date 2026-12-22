@@ -1,0 +1,61 @@
+{
+  "pictureCode": "{name}のフォルダ",
+  "pictureNotes": "{name}の文書フォルダ",
+  "titleCode": "コードから最初のマップを作る",
+  "titleNotes": "文書{count}件から最初のマップを作る",
+  "bodyCode": "{agent}がコードを読み、どんな機能があり、どうつながっているかをマップにします。",
+  "bodyCodeAnyone": "エージェントがコードを読み、どんな機能があり、どうつながっているかをマップにします。",
+  "bodyNotes": "{agent}が文書を読み、何が書かれ、どうつながっているかをマップにします。",
+  "bodyNotesAnyone": "エージェントが文書を読み、何が書かれ、どうつながっているかをマップにします。",
+  "goes": "読んだ内容は{agent}が使うAIサービスへ送り、マップは{place}に保存します。",
+  "goesHere": "読んだ内容は{agent}が使うAIサービスへ送り、マップはこのフォルダに保存します。",
+  "build": "マップを作る",
+  "byHand": "エージェントなしで作る",
+  "openDocuments": "文書を開く",
+  "openConversation": "会話を開く",
+  "organizationAsk": "顧客組織の文書ですか？",
+  "organizationUse": "組織フォルダとして使う",
+  "checking": "エージェントを確認中…",
+  "connecting": "{agent}に接続中…",
+  "queued": "エージェントの今の作業が終わりしだい始めます。",
+  "settingUp": "右側でClaudeを準備してください。終わったら、ここでマップを作れます。",
+  "noAgent": {
+    "bodyCode": "Claudeを準備すると、コードを読み、どんな機能があり、どうつながっているかをマップにします。",
+    "bodyNotes": "Claudeを準備すると、文書を読み、何が書かれ、どうつながっているかをマップにします。",
+    "account": "Claudeの有料プランかConsoleアカウントが必要です。",
+    "action": "Claudeを準備する",
+    "copy": "プロンプトをコピー",
+    "copied": "コピーしました。ターミナルのエージェントに貼り付けてください。初めてなら、先にMCPを接続します。",
+    "openMcp": "MCP接続を開く",
+    "copyFailed": "コピーできませんでした。もう一度お試しください"
+  },
+  "drawing": {
+    "title": "最初のマップを作っています",
+    "reading": "<code>{path}</code>を読んでいます",
+    "code": "コードを読んでいます",
+    "notes": "文書を読んでいます",
+    "minutes": "{minutes}分経過",
+    "stop": "停止",
+    "stopping": "停止しています…",
+    "stopKeeps": "停止しても、すでに書いたファイルは残ります。"
+  },
+  "asking": {
+    "title": "{agent}が回答を待っています",
+    "body": "会話で答えると、マップ作りが続きます。",
+    "action": "答えに行く"
+  },
+  "ended": {
+    "stoppedTitle": "停止しました",
+    "stoppedBody": "マップにはまだ何もありません。",
+    "title": "マップができないまま終わりました",
+    "body": "どこまで進んだかは会話にあります。",
+    "again": "もう一度作る"
+  },
+  "nothing": {
+    "title": "最初のプロジェクトを作る",
+    "body": "プロジェクトは、マップが説明する製品やシステムです。コードがあるなら、そのフォルダを選んでもかまいません。",
+    "action": "プロジェクトを作成",
+    "chooseFolder": "コードフォルダを選ぶ"
+  },
+  "organizationFailed": "組織フォルダにできませんでした。フォルダに書き込めるか確認してください。"
+}
