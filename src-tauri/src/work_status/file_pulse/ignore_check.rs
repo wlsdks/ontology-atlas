@@ -115,9 +115,10 @@ fn run_capped(
         let _ = error_to.send(bytes);
     });
     let deadline = Instant::now() + limit;
+    // Read without collecting the child, so its group keeps its number until it is killed.
     let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
+        match crate::child_process::signal::exit_uncollected(&child) {
+            Ok(Some(exit)) => break Some(exit),
             Ok(None) if Instant::now() < deadline => std::thread::sleep(EXIT_POLL),
             _ => break None,
         }
@@ -128,7 +129,9 @@ fn run_capped(
         crate::child_process::signal::Signal::KILL,
     );
     let _ = child.wait();
-    let code = status?.code()?;
+    let crate::child_process::signal::Exit::Code(code) = status? else {
+        return None;
+    };
     let left = deadline.saturating_duration_since(Instant::now());
     let printed = printed.recv_timeout(left).ok()?;
     let error = error.recv_timeout(left).unwrap_or_default();

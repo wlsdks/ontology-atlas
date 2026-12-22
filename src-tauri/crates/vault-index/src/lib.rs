@@ -2,6 +2,7 @@
 //! The files are the only truth: every row carries the stamp of its file, and deleting the index changes no answer.
 
 mod confine;
+mod formats;
 mod lifecycle;
 mod location;
 mod passage;
@@ -953,16 +954,24 @@ pub fn delete(root: Option<&Path>) -> Result<()> {
         Some(root) => lifecycle::count_deletion(Some(&dir_for(root)?)),
         None => lifecycle::count_deletion(None),
     }
-    let folders = if let Some(root) = root {
-        vec![dir_for(root)?]
-    } else {
-        let indexes = indexes_root()?;
-        let mut folders = lifecycle::index_folders(&indexes);
-        folders.extend(lifecycle::key_folders(&indexes));
-        folders.sort();
-        folders.dedup();
-        folders
+    let top = location::indexes_top()?;
+    let mut folders = match root {
+        Some(root) => {
+            let dir = dir_for(root)?;
+            dir.file_name()
+                .map_or_default(|key| formats::every_copy(&top, key))
+        }
+        None => formats::every_parent(&top)
+            .iter()
+            .flat_map(|parent| {
+                let mut found = lifecycle::index_folders(parent);
+                found.extend(lifecycle::key_folders(parent));
+                found
+            })
+            .collect(),
     };
+    folders.sort();
+    folders.dedup();
     let mut kept = Vec::new();
     for folder in &folders {
         if !folder.exists() {
@@ -989,8 +998,11 @@ pub fn delete(root: Option<&Path>) -> Result<()> {
         lifecycle::delete_locked(folder, lock)?;
     }
     if root.is_none() {
-        // Removed only when nothing else was left in it.
-        let _ = std::fs::remove_dir(indexes_root()?);
+        // Each removed only when nothing else was left in it.
+        for format_folder in formats::format_folders(&top) {
+            formats::remove_if_emptied(&format_folder);
+        }
+        let _ = std::fs::remove_dir(&top);
     }
     if kept.is_empty() {
         Ok(())
@@ -1003,35 +1015,37 @@ pub fn delete(root: Option<&Path>) -> Result<()> {
 }
 
 /// Bytes on disk for one vault's index, or for every vault's when `root` is `None`, counting every
-/// index that answers searches, deletable or not.
+/// index that answers searches, deletable or not, in every build's folder.
 pub fn stored_bytes(root: Option<&Path>) -> Result<u64> {
-    Ok(match root {
-        Some(root) => {
-            let dir = dir_for(root)?;
-            if lifecycle::holds_index(&dir) {
-                lifecycle::folder_bytes(&dir)
-            } else {
-                0
-            }
-        }
-        None => lifecycle::key_folders(&indexes_root()?)
+    let top = location::indexes_top()?;
+    let folders: Vec<PathBuf> = match root {
+        Some(root) => dir_for(root)?
+            .file_name()
+            .map_or_default(|key| formats::every_copy(&top, key))
+            .into_iter()
+            .filter(|dir| lifecycle::holds_index(dir))
+            .collect(),
+        None => formats::every_parent(&top)
             .iter()
-            .map(|dir| lifecycle::folder_bytes(dir))
-            .sum(),
-    })
+            .flat_map(|parent| lifecycle::key_folders(parent))
+            .collect(),
+    };
+    Ok(folders.iter().map(|dir| lifecycle::folder_bytes(dir)).sum())
 }
 
-/// Vault folders with an index on this computer.
+/// Vault folders with an index on this computer, in any build's folder.
 pub fn stored_vaults() -> Result<usize> {
-    Ok(lifecycle::key_folders(&indexes_root()?).len())
+    let keys: HashSet<std::ffi::OsString> = formats::every_parent(&location::indexes_top()?)
+        .iter()
+        .flat_map(|parent| lifecycle::key_folders(parent))
+        .filter_map(|dir| dir.file_name().map(std::ffi::OsStr::to_os_string))
+        .collect();
+    Ok(keys.len())
 }
 
 /// Deletes the index of every vault whose folder is gone or that was not opened for fourteen days.
 pub fn sweep_orphans() -> Result<usize> {
-    Ok(lifecycle::sweep_orphans(
-        &indexes_root()?,
-        SystemTime::now(),
-    ))
+    Ok(formats::sweep_orphans(&indexes_root()?, SystemTime::now()))
 }
 
 #[cfg(test)]

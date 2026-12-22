@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
+use super::known::{Reading, Why};
+
 /// A command runs for seconds and the agent thinks between commands; this keeps the worktree
 /// credited through that pause instead of flickering away.
 const RECENT_GRACE: Duration = Duration::from_secs(90);
@@ -277,9 +279,50 @@ type HopCache = HashMap<(u32, Option<i64>), Option<(u32, String)>>;
 #[cfg(target_os = "macos")]
 static HOPS: Mutex<Option<HopCache>> = Mutex::new(None);
 
+/// What the agent-process read answered: the agents at work, or that this system has no source to
+/// read them from, which is not the same as no agent at work.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ProcessesRead {
+    Known(Vec<AgentProcess>),
+    Unknown(Why),
+}
+
+impl ProcessesRead {
+    /// The agents found; none when this system has no source, which is not the same as no agent.
+    pub(crate) fn rows(&self) -> &[AgentProcess] {
+        match self {
+            Self::Known(rows) => rows,
+            Self::Unknown(_) => &[],
+        }
+    }
+
+    pub(crate) fn reading(&self) -> Reading {
+        match self {
+            Self::Known(_) => Reading::Known,
+            Self::Unknown(why) => Reading::Unknown { why: *why },
+        }
+    }
+}
+
 /// Agents at work now, plus folders an agent that still runs worked in within `RECENT_GRACE`.
-pub(crate) fn agent_processes(acp_pids: &[u32]) -> Vec<AgentProcess> {
-    let facts = own_processes();
+pub(crate) fn agent_processes(acp_pids: &[u32]) -> ProcessesRead {
+    read_agent_processes(system_processes(), acp_pids)
+}
+
+/// What a read on this system answers before any is made: whether it has a source at all.
+pub(crate) const fn source_reading() -> Reading {
+    if cfg!(any(target_os = "macos", target_os = "linux")) {
+        Reading::Known
+    } else {
+        Reading::NO_SOURCE
+    }
+}
+
+/// `own` is the person's processes, or `None` on a system with no way to list them.
+fn read_agent_processes(own: Option<Vec<ProcessFacts>>, acp_pids: &[u32]) -> ProcessesRead {
+    let Some(facts) = own else {
+        return ProcessesRead::Unknown(Why::NoSource);
+    };
     let live = credited_with_terminals(&facts, acp_pids);
     let alive: HashMap<u32, Option<i64>> = facts
         .iter()
@@ -287,11 +330,15 @@ pub(crate) fn agent_processes(acp_pids: &[u32]) -> Vec<AgentProcess> {
         .map(|fact| (fact.pid, fact.started_at))
         .collect();
     let Ok(mut recent) = RECENT.lock() else {
-        return live;
+        return ProcessesRead::Known(live);
     };
-    remember(&mut recent, live, &alive, Instant::now(), |folder| {
-        folder.exists()
-    })
+    ProcessesRead::Known(remember(
+        &mut recent,
+        live,
+        &alive,
+        Instant::now(),
+        Path::exists,
+    ))
 }
 
 /// `credit_with_hop` with the kernel's short record as the hop, read once per agent pid and start.
@@ -538,8 +585,45 @@ fn own_processes() -> Vec<ProcessFacts> {
         .collect()
 }
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "Windows has no process source; one signature"
+)]
+fn system_processes() -> Option<Vec<ProcessFacts>> {
+    Some(own_processes())
+}
+
 /// Windows has no supported way to read another process's working folder.
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn own_processes() -> Vec<ProcessFacts> {
-    vec![]
+fn system_processes() -> Option<Vec<ProcessFacts>> {
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_system_with_no_process_source_answers_unknown_no_source_not_an_empty_list() {
+        let read = read_agent_processes(None, &[]);
+        assert_eq!(read, ProcessesRead::Unknown(Why::NoSource));
+        assert!(read.rows().is_empty());
+        assert_eq!(
+            serde_json::to_value(read.reading()).expect("serializes"),
+            serde_json::json!({ "kind": "unknown", "why": "no-source" })
+        );
+        let known_and_empty = read_agent_processes(Some(vec![]), &[]);
+        assert_eq!(known_and_empty, ProcessesRead::Known(vec![]));
+        assert_eq!(
+            serde_json::to_value(known_and_empty.reading()).expect("serializes"),
+            serde_json::json!({ "kind": "known" })
+        );
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[test]
+    fn this_system_has_no_process_source() {
+        assert_eq!(agent_processes(&[]), ProcessesRead::Unknown(Why::NoSource));
+    }
 }

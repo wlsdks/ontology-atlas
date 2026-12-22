@@ -291,7 +291,9 @@ pub fn read_source_view(
 ) -> SourceView {
     let bindings = match read_source_bindings(vault) {
         BindingsRead::Missing => return unbound(project_slug),
-        BindingsRead::UnsafePath | BindingsRead::Malformed => return malformed(project_slug, 0),
+        BindingsRead::UnsafePath | BindingsRead::Malformed | BindingsRead::Newer => {
+            return malformed(project_slug, 0);
+        }
         read @ BindingsRead::Ok(_) => read,
     };
     let held: Vec<&StoredBinding> = bindings.bound_to(project_slug);
