@@ -124,16 +124,21 @@ pub(crate) const REPOSITORY_FILTER: &str = "git-repository-filter";
 /// A refusal names this many documents and counts the rest.
 const DOCUMENTS_NAMED: usize = 5;
 
-fn filter_refusal(documents: &[String]) -> String {
-    let mut named = documents
+/// The first of `files`, and how many more there are, as the detail of a refusal.
+pub(super) fn named_in_refusal(files: &[String]) -> String {
+    let mut named = files
         .iter()
         .take(DOCUMENTS_NAMED)
         .cloned()
         .collect::<Vec<_>>();
-    if documents.len() > DOCUMENTS_NAMED {
-        named.push(format!("+{}", documents.len() - DOCUMENTS_NAMED));
+    if files.len() > DOCUMENTS_NAMED {
+        named.push(format!("+{}", files.len() - DOCUMENTS_NAMED));
     }
-    coded(REPOSITORY_FILTER, named.join(", "))
+    named.join(", ")
+}
+
+fn filter_refusal(documents: &[String]) -> String {
+    coded(REPOSITORY_FILTER, named_in_refusal(documents))
 }
 
 /// The files `question` asks for, from the top of the repository at `repo_root`.

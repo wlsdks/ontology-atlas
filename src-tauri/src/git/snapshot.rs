@@ -11,12 +11,14 @@ use super::changes::{
     get_full_porcelain_status, get_porcelain_status,
 };
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
+use super::held_files::{HeldFiles, readable};
 use super::repo::{
     get_current_branch, get_head_hash, get_remote_url, get_upstream_ref, is_head_detached,
     require_repo_root, vault_pathspec,
 };
 use super::runner::{
-    GitRun, refuse_filtered, run_git, run_git_with_deadline, run_network_git, validate_vault_dir,
+    GitRun, file_names, named_in_refusal, refuse_filtered, run_git, run_git_with_deadline,
+    run_network_git, validate_vault_dir,
 };
 use crate::coded_error::coded;
 
@@ -218,11 +220,52 @@ pub struct GitSnapshotResult {
     push: Option<PushOutcome>,
 }
 
+/// Refuses when a file below `pathspec` was taken out of Git and is still on this computer
+/// (`git rm --cached`). `git commit -- <pathspec>` reads each file of the last commit from the disk
+/// again, ignored or not, so it would record the text the person just took out. Only a commit of the
+/// index alone records such a removal, and that is a terminal's.
+fn refuse_removed_but_kept(repo_root: &Path, pathspec: &str) -> Result<(), String> {
+    let removed = file_names(
+        repo_root,
+        &[
+            "diff",
+            "--cached",
+            "--name-only",
+            "-z",
+            // Beside a new file with the same text, Git calls the removal a rename.
+            "--no-renames",
+            "--diff-filter=D",
+            "--ignore-submodules=none",
+            "--",
+            pathspec,
+        ],
+    )?;
+    let held = HeldFiles::of(repo_root);
+    let mut kept = Vec::new();
+    for name in removed {
+        let path = held.path(&name);
+        let stands = std::fs::symlink_metadata(&path).is_ok_and(|stands| {
+            // Of a folder in a file's place Git commits nothing under that name, unless it is a
+            // repository.
+            !stands.is_dir() || path.join(".git").exists()
+        });
+        // On a disk that folds letter case the old name still finds a file that was only renamed.
+        if stands && !held.holds(&name)? {
+            kept.push(readable(&name));
+        }
+    }
+    if kept.is_empty() {
+        return Ok(());
+    }
+    Err(coded("commit-removed-kept", named_in_refusal(&kept)))
+}
+
 /// Adds and commits only the vault scope. No changes is `reason:"no-changes"` and
 /// a requested push still goes. `set_upstream` is the explicit "send this branch"
 /// press and is never implied by `push`. Refused whole when one of the changed documents passes
 /// through a filter only the repository's own config names: Atlas does not start it, and what it
-/// encrypts would be stored, and then sent, as plain text.
+/// encrypts would be stored, and then sent, as plain text. Refused whole as well over a file taken
+/// out of Git and kept on this computer ([`refuse_removed_but_kept`]).
 #[tauri::command(async)]
 pub fn git_snapshot(
     vault_path: String,
@@ -240,6 +283,7 @@ pub fn git_snapshot(
         // The whole folder or nothing: leaving these out would record a step the person did not ask
         // for. Before the `add` below, so a refused press leaves the index as it was.
         refuse_filtered(&read.unstorable())?;
+        refuse_removed_but_kept(&repo_root, &pathspec)?;
         let rows = read.rows;
         if rows.is_empty() {
             // A requested push still sends already recorded steps when nothing is new.

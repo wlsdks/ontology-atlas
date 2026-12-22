@@ -4,6 +4,8 @@ use crate::git::status::git_status;
 use crate::git::test_support::Scratch;
 use std::fs;
 
+mod kept_on_disk;
+
 #[test]
 fn push_only_does_not_record_an_unseen_change() {
     for kind in ["untracked", "modified", "deleted", "staged"] {

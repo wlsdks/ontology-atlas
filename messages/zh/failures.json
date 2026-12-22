@@ -105,6 +105,7 @@
   "remote-auth": "远程拒绝了登录。请检查这台电脑正在使用的凭据。",
   "pre-commit-hook": "提交钩子阻止了提交。请先处理钩子报告的问题，再重新提交。",
   "commit-rejected": "提交被拒绝，可能是提交钩子拦下了它。",
+  "commit-removed-kept": "未提交。这些文件已从 Git 中移除，但仍在这台电脑上，提交此文件夹会把它们重新加入。请在终端中提交。",
   "remote-url-empty": "请填写要推送到的仓库地址。",
   "remote-url-leading-dash": "地址不能以短横线开头。请只粘贴仓库地址。",
   "remote-url-has-whitespace": "地址里有空格。请只粘贴仓库地址。",
