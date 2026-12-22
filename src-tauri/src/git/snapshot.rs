@@ -84,6 +84,9 @@ pub fn git_push_only(
             {
                 return Err(coded("push-state-changed", ""));
             }
+            if goes_to_another_branch(&expected_branch, &target) {
+                return Err(coded("push-other-branch", ""));
+            }
             (remote, target)
         } else if set_upstream && get_remote_url(&repo_root, "origin").is_some() {
             // A missing tracking ref may mean the configured destination was not fetched.
@@ -170,6 +173,13 @@ pub fn git_push_only(
             guidance: None,
         })
     })
+}
+
+/// Whether `target`, a branch's configured upstream, is a branch of another name. Creating a branch
+/// from `origin/main` leaves `main` as its upstream, so sending there would skip every review of it;
+/// plain `git push` refuses the same under its default setting.
+fn goes_to_another_branch(branch: &str, target: &str) -> bool {
+    target.strip_prefix("refs/heads/") != Some(branch)
 }
 
 fn single_git_config(repo_root: &Path, key: &str) -> Result<String, String> {
@@ -324,6 +334,23 @@ fn run_push(repo_root: &Path, set_upstream: bool) -> PushOutcome {
                 remote_url: None,
                 message: Some(message),
                 guidance: Some(guidance),
+            };
+        }
+    } else {
+        // Asked here too: `push.default` may be set to follow the upstream whatever its name.
+        let branch = get_current_branch(repo_root).unwrap_or_default();
+        let target = single_git_config(repo_root, &format!("branch.{branch}.merge"));
+        let refusal = match target {
+            Ok(target) if !goes_to_another_branch(&branch, &target) => None,
+            Ok(_) => Some(coded("push-other-branch", "")),
+            Err(unreadable) => Some(unreadable),
+        };
+        if let Some(message) = refusal {
+            return PushOutcome {
+                pushed: false,
+                remote_url: None,
+                message: Some(message),
+                guidance: Some("git push -u origin HEAD".to_string()),
             };
         }
     }

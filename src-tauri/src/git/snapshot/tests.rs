@@ -119,6 +119,56 @@ fn push_only_first_send_sets_upstream_after_sending() {
     );
 }
 
+/// `git switch -c fix/x origin/main` leaves the new branch tracking `main`. Its upstream is then
+/// where it came from, not where it goes: a push by that setting would land it on `main`.
+#[test]
+fn a_branch_that_tracks_another_name_is_not_sent_there() {
+    let scratch = Scratch::new("push-other-name");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    let sent = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.git(&["switch", "-q", "-c", "fix/x", "--track", "origin/main"]);
+    // The setting under which plain `git push` would go to the upstream too.
+    scratch.git(&["config", "push.default", "upstream"]);
+    scratch.commit("one.md", "unreviewed");
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+
+    let refused = git_push_only(
+        scratch.vault(),
+        "fix/x".into(),
+        head,
+        Some("origin/main".into()),
+        false,
+    );
+    assert_eq!(scratch.origin_main().as_deref(), Some(sent.as_str()));
+    let refused = refused.unwrap_err();
+    assert!(refused.starts_with("push-other-branch"), "{refused}");
+
+    fs::write(scratch.work.join("one.md"), "more").unwrap();
+    let recorded = git_snapshot(scratch.vault(), None, Some(true), None).unwrap();
+    assert_eq!(scratch.origin_main().as_deref(), Some(sent.as_str()));
+    assert!(recorded.committed);
+    let push = recorded.push.unwrap();
+    assert!(!push.pushed);
+    let message = push.message.unwrap();
+    assert!(message.starts_with("push-other-branch"), "{message}");
+
+    // The way out the message names.
+    scratch.git(&["push", "-q", "-u", "origin", "HEAD"]);
+    scratch.commit("one.md", "again");
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let done = git_push_only(
+        scratch.vault(),
+        "fix/x".into(),
+        head,
+        Some("origin/fix/x".into()),
+        false,
+    )
+    .unwrap();
+    assert!(done.pushed);
+    assert_eq!(scratch.origin_main().as_deref(), Some(sent.as_str()));
+}
+
 #[test]
 fn push_only_does_not_replace_an_unfetched_configured_upstream() {
     let scratch = Scratch::new("push-unfetched-upstream");
