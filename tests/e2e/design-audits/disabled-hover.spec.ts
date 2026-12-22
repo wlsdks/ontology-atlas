@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { controlClass } from '../../../src/shared/ui/control-class';
 import { buttonVariants } from '../../../src/shared/ui/controls/button';
+import { installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 
 /**
  * A disabled control looks the same with and without the pointer over it. The rule is the stylesheet's
@@ -24,6 +25,7 @@ const CONTROLS = {
 };
 
 test('a disabled control does not answer the pointer, and an enabled one does', async ({ page }) => {
+  await installDesktopRailRuntime(page);
   await page.goto('/en/?guides=off');
   await page.evaluate((controls) => {
     const board = document.createElement('div');
