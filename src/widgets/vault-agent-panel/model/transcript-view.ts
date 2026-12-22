@@ -110,6 +110,20 @@ export function readCharsOf(turn: AgentTurn): number {
   return turn.events.reduce((sum, event) => (event.kind === 'toolLine' ? sum + event.call.sentChars : sum), 0);
 }
 
+export const FINALIZE_TOOL = 'finalize_project_meaning';
+
+/**
+ * Whether a Build from code ended with its map unfinished, whatever ended it. The server finalizes
+ * only a checked map whose code is connected, so a finalize that went through is what finished means.
+ */
+export function endedUnfinished(turn: AgentTurn): boolean {
+  if (!turn.construction || turn.finalizeApplied) return false;
+  if (turn.status === 'sending' || turn.status === 'running') return false;
+  return !turn.events.some(
+    (event) => event.kind === 'toolLine' && !event.running && event.call.name === FINALIZE_TOOL && event.call.outcome === 'ok',
+  );
+}
+
 /** A turn's events with consecutive tool lines gathered into one run, in order. */
 export type TranscriptPiece =
   | { kind: 'event'; event: Exclude<AgentEvent, ToolLine>; index: number }

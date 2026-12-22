@@ -9,10 +9,11 @@ use super::protocol::{
 };
 use super::provider::AgentTool;
 use super::rounds::{
-    AGENT_TURN_VAULT_CHAR_CAP, Echo, Gate, Outbound, OutboundSend, Ports, SendFailure, Server,
-    Sink, StopFlag, run_turn,
+    AGENT_TOOL_CALLS_PER_ROUND, AGENT_TURN_VAULT_CHAR_CAP, CONSTRUCTION_ROUND_CAP, Echo, Gate,
+    Outbound, OutboundSend, Ports, SendFailure, Server, Sink, StopFlag, run_turn,
 };
 use super::tool_branches::{GateQuestion, ServerReply};
+use crate::vault_agent_tools::REVISION_REPLY_CHAR_CAP;
 
 /// Answers each send with the next scripted body, and keeps every body it was sent.
 struct Provider {
@@ -85,6 +86,15 @@ struct Ran {
 }
 
 fn run(provider: ProviderName, answers: Vec<String>, reply: &str) -> Ran {
+    run_turn_of(provider, false, answers, reply)
+}
+
+fn run_turn_of(
+    provider: ProviderName,
+    construction: bool,
+    answers: Vec<String>,
+    reply: &str,
+) -> Ran {
     let request = AgentTurnRequest {
         conversation_id: "conversation-1".into(),
         vault_path: "/vault".into(),
@@ -94,7 +104,7 @@ fn run(provider: ProviderName, answers: Vec<String>, reply: &str) -> Ran {
         system: "system".into(),
         question: "Summarise these notes.".into(),
         screen_context_block: "<screen_context>\n</screen_context>".into(),
-        construction: false,
+        construction,
     };
     let mut outbound = Provider {
         answers,
@@ -116,9 +126,10 @@ fn run(provider: ProviderName, answers: Vec<String>, reply: &str) -> Ran {
         },
         &StopFlag::default(),
     );
-    assert!(
-        outbound.answers.is_empty(),
-        "a scripted answer was never asked for"
+    assert_eq!(
+        outbound.answers.len(),
+        0,
+        "scripted answers never asked for"
     );
     Ran {
         events: events.0,
@@ -259,6 +270,28 @@ fn reads_past_the_folder_budget_are_answered_from_once_more_without_tools() {
     );
     assert_eq!(notice_code(ending[n - 2]), Some(NoticeCode::RoundCap));
     assert_eq!(ending[n - 1], &AgentTurnEventBody::Done);
+}
+
+#[test]
+fn a_build_runs_every_round_with_full_replies_before_it_closes() {
+    let rounds = CONSTRUCTION_ROUND_CAP as usize;
+    let mut answers: Vec<String> = (0..rounds)
+        .map(|round| {
+            let calls: Vec<_> = (0..AGENT_TOOL_CALLS_PER_ROUND)
+                .map(|call| read_call(&format!("c{round}-{call}")))
+                .collect();
+            anthropic(&json!(calls), "tool_use")
+        })
+        .collect();
+    answers.push(anthropic(
+        &json!([{"type": "text", "text": "The shipping domain is still missing."}]),
+        "end_turn",
+    ));
+    let full_reply = "a".repeat(REVISION_REPLY_CHAR_CAP);
+    let ran = run_turn_of(ProviderName::Anthropic, true, answers, &full_reply);
+    assert_eq!(ran.server_calls, rounds * AGENT_TOOL_CALLS_PER_ROUND);
+    assert_eq!(ran.tool_lists.last(), Some(&false), "the last one closes");
+    assert_eq!(ran.events.last().unwrap(), &AgentTurnEventBody::Done);
 }
 
 #[test]

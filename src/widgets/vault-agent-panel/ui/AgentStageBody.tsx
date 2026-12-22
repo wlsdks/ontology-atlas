@@ -117,6 +117,7 @@ export function AgentStageBody({
               names={names}
               headerSubject={headerSubject}
               destination={destination}
+              writesWaiting={agent.approval?.status === 'pending' || agent.approval?.status === 'applying'}
               onFocusNode={onFocusNode}
               onHoverSlug={onHoverSlug}
               onPrefill={onPrefill}

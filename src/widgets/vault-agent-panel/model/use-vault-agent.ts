@@ -25,6 +25,7 @@ import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secre
 import { applyHeldWrite, closeVaultAgentTools } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 
 import { endsTurn, foldTurnEvent, redrawsAfter, type VaultAgentNotices } from './turn-events';
+import { FINALIZE_TOOL } from './transcript-view';
 import { decideGate } from './write-gate';
 import { conversationResourceKey } from './conversation-resource';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
@@ -253,6 +254,12 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
   /** Build from code: one fixed request, run as an ordinary turn with more rounds. */
   const buildFromCode = useCallback((request: string) => sendTurn(request, { construction: true }), [sendTurn]);
 
+  /** The card belongs to the last turn: a new one answers it first. */
+  const markFinalizeApplied = useCallback(() => {
+    setTurns((current) => current.map((turn, index) =>
+      index === current.length - 1 && turn.construction ? { ...turn, finalizeApplied: true } : turn));
+  }, []);
+
   /** Sends the card's writes, in order, exactly as the app held them, as one undo turn of their own. */
   const apply = useCallback(async () => {
     const vaultPath = args.vaultPath;
@@ -281,7 +288,10 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         if (!reply) failures.push({ id: call.id, text: 'desktop_bridge_unavailable', from: 'app' });
         else if ('rejected' in reply) failures.push({ id: call.id, text: reply.rejected, from: 'app' });
         else if (reply.isError) failures.push({ id: call.id, text: reply.text, from: 'tool' });
-        else addToSummary(countWrite(call.name, call.args));
+        else {
+          addToSummary(countWrite(call.name, call.args));
+          if (call.name === FINALIZE_TOOL) markFinalizeApplied();
+        }
       }
     } finally {
       if (undoTaken) await endUndoTurn(conversationId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
@@ -291,7 +301,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         : latest);
       void vault.refresh();
     }
-  }, [approval, args.vaultPath, args.provider, conversationId, addToSummary, vault]);
+  }, [approval, args.vaultPath, args.provider, conversationId, addToSummary, markFinalizeApplied, vault]);
 
   const cancelApproval = useCallback(() => {
     setApproval((current) => (current && current.status === 'pending' ? { ...current, status: 'cancelled' } : current));

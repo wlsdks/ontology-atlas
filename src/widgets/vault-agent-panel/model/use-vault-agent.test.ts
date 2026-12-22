@@ -423,6 +423,15 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
     });
   });
 
+  it('knows a build was finished once its held finalize is applied, and not before', async () => {
+    runner.streams.push(writeTurn('finalize_project_meaning', { projectSlug: 'projects/p' }, 'held'));
+    const { result } = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await result.current.buildFromCode('Build the map'); });
+    expect(result.current.turns[0]?.finalizeApplied).toBeUndefined();
+    await act(async () => { await result.current.apply(); });
+    expect(result.current.turns[0]?.finalizeApplied).toBe(true);
+  });
+
   it('says which applied write the server refused', async () => {
     undo.ready = false;
     runner.streams = [writeTurn('patch_concept', PATCH_ARGS, 'held')];
