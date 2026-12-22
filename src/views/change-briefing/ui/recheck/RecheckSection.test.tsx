@@ -360,6 +360,23 @@ describe('Recheck', () => {
     expect(within(tidy).getByTestId('recheck-notice')).toHaveTextContent('Not marked: schema could not be read.');
   });
 
+  it('names on a closed group, and past its sixth row, why some of its parts were left', () => {
+    const { recheck, causes } = tenChanges();
+    const shared = recheck.groups[0].rows.map((row, at) => (at === 0 ? row : { ...row, commit: TIDY }));
+    const whole = { ...recheck, groups: [{ ...recheck.groups[0], rows: shared }] };
+    const notices = { [TIDY_GROUP]: { kind: 'edited' as const, keys: ['capability:p1', 'capability:p8'], unread: [] }, 'row:capability:p2': { kind: 'code-moved' as const, name: 'part 2' }, 'row:capability:p9': { kind: 'code-moved' as const, name: 'part 9' } };
+    render(view({ recheck: whole, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(whole, { notices }, new Map([...causes, [TIDY, STYLE]]))));
+    const tidy = screen.getByTestId('recheck-tier-tidy');
+    const said = (text: string) => [...tidy.querySelectorAll('p')].map((line) => line.textContent ?? '').filter((line) => line.includes(text));
+    expect(said('This document changed after')).toEqual([expect.stringMatching(/^part 1, part 8: This document/)]);
+    expect(said('the code of')).toEqual([expect.stringContaining('the code of part 2, part 9 changed')]);
+    fireEvent.click(within(tidy).getAllByRole('button', { expanded: false })[0]);
+    expect(said('This document changed after')).toEqual([expect.stringMatching(/^part 8: This document/), expect.stringMatching(/^This document/)]);
+    expect(said('the code of')).toEqual([expect.stringContaining('the code of part 9 changed'), expect.stringContaining('the code of part 2 changed')]);
+    fireEvent.click(within(tidy).getByRole('button', { name: /more/i }));
+    expect(said('This document changed after')).toEqual([expect.stringMatching(/^This document/), expect.stringMatching(/^This document/)]);
+  });
+
   it('says what a hook added to the commit, and points to Undo only where Undo works', () => {
     const recheck = stalePage();
     const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }], names: ['schema'], rewritten: [], diskDiffers: ['schema'], alsoCommitted: ['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts', 'src/e.ts'], listed: [], scope: TIDY_GROUP, place: { groupKey: TIDY_GROUP, tier: 'tidy' as const, title: 'let chains', meta: '' } };

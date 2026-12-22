@@ -382,6 +382,20 @@ describe('what a mark covers', () => {
     await waitFor(() => expect(Object.values(result.current.presses)).toMatchObject([{ rewritten: ['a'], diskDiffers: ['b'], alsoCommitted: ['src/pay.ts'] }]));
   });
 
+  it('forgets why a row was left once a later press on its group marks it', async () => {
+    const list = partsAt({ a: ONE, b: ONE });
+    const [a] = staleRows(list);
+    const { result } = board(list);
+    await steadied(result);
+    git.commit.mockImplementationOnce(async (input) => committed([], { outcome: 'nothing', commit: null, codeMoved: pathsOf(input) }));
+    press(result, 'row:capability:a', [a]);
+    await waitFor(() => expect(result.current.notices).toEqual({ 'row:capability:a': { kind: 'code-moved', name: 'a' } }));
+    await steadied(result);
+    git.commit.mockImplementationOnce(async () => committed(['capabilities/a.md'], { codeMoved: ['capabilities/b.md'] }));
+    press(result, ONE, staleRows(list));
+    await waitFor(() => expect(result.current.notices).toEqual({ 'row:capability:b': { kind: 'code-moved', name: 'b' } }));
+  });
+
   it('keeps the first press on a group, its count and its Undo, when the group is pressed again', async () => {
     const list = partsAt({ a: ONE, b: ONE });
     const [a, b] = staleRows(list);

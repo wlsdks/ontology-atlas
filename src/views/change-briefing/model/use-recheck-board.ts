@@ -264,9 +264,11 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (outcome.kind === 'settled') {
         const listed = rowsBy(outcome.press.rows.map((row) => row.key));
         const press = { ...outcome.press, names: listed.map((row) => row.name), rewritten: named(outcome.rewritten), diskDiffers: named(outcome.diskDiffers), alsoCommitted: outcome.alsoCommitted, listed, scope, place };
+        const answered = new Set(listed.map(rowScope));
         desk.change((now) => ({
           presses: { ...now.presses, [id]: press },
           hidden: new Set([...now.hidden, ...listed.map(rowStand)]),
+          notices: Object.fromEntries(Object.entries(now.notices).filter(([of]) => !answered.has(of))),
         }));
       }
       if (outcome.kind === 'settled' || outcome.kind === 'edited') {
