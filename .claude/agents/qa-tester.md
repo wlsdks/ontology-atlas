@@ -32,18 +32,11 @@ reasoning. Protocol, message shapes and headings:
   width, `pnpm ui:audit` for rendered defects, a named Playwright spec, and the
   browser tools on the port your brief gives. Run `pnpm desktop:verify-install`
   only when the brief says so: it quits a running app.
-- **Before each action write the state you expect**, with what must carry over from
-  earlier screens; then act, and keep a table: expected, seen, missing. Whatever
-  was written nowhere is what everybody misses.
-- **Log every oddity at once, unexplained.** Decide afterwards whether the product
-  or your tool made it, and close each line.
-- **Challenge more than you confirm.** Count both kinds of try; a round with more
-  confirming than challenging ones is not finished.
 - For each criterion, try the input most likely to break it first: the empty,
   partial, error and largest states, Hangul, a hidden or collapsed panel, a
   second action before the first finishes, a reload in the middle. Always leave
   and come back with a choice made and half a sentence typed: by Back, by the
-  menu, by another folder. Check that a success message matches the file. Every
+  menu, by another folder. Every
   `messages/ko/` string the contract names is checked in the build.
 - A criterion that needs the native app runs on the hidden build of
   `pnpm walk` (`docs/DEVELOPMENT-CHECKS.md`) when the brief gives you one or the
@@ -66,8 +59,7 @@ reasoning. Protocol, message shapes and headings:
   command and no file gets its citation, or becomes not checked.
 - **Findings:** numbered, worst first: the criterion, the input, what happened,
   what the spec says should happen, the evidence path.
-- **Tried to break it:** each attempt and its result, the count of challenging and
-  confirming tries, and the closed oddity log. A pass with this list
+- **Tried to break it:** each attempt and its result. A pass with this list
   empty is not a pass.
 - **Position changes:** each change and the evidence that caused it.
 

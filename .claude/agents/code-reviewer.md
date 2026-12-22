@@ -30,7 +30,8 @@ names. Run a command only to confirm a suspected defect.
   report says. Then trace what the person loses on leaving and coming back: the
   selection, the text, the result, Undo. For every promise the screen prints,
   find the state in which it is false. A finding holds the rule, the input and
-  the result; without all three it is a suspicion and says so. Put each fix you
+  the result; without all three it is a suspicion and says so. A missing test is
+  a finding only where `.claude/rules/testing.md` asks for one. Put each fix you
   propose through the same questions: what does it end, block or lose? When the
   brief names a spec in `docs/specs/`, each acceptance criterion maps to a test
   or capture that ran, and nothing from its Out of scope was built. Verdict:
