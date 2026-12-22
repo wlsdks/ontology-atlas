@@ -1,0 +1,72 @@
+{
+  "generation": 3,
+  "gone": [
+    "src/export/rows.ts"
+  ],
+  "leftOut": [
+    "chore-lint-rules"
+  ],
+  "lights": [
+    {
+      "dot": 0,
+      "hands": [
+        {
+          "changedAtMs": 1766399881000,
+          "pid": 301,
+          "readAtMs": 1766399800000,
+          "subagent": null
+        },
+        {
+          "changedAtMs": null,
+          "pid": 301,
+          "readAtMs": 1766399760000,
+          "subagent": 1
+        }
+      ],
+      "isFolder": false,
+      "isNew": false,
+      "path": "src/export/csv.ts",
+      "uncommitted": [
+        {
+          "changedAtMs": 1766399881000,
+          "worktreeId": "feat-export-csv"
+        },
+        {
+          "changedAtMs": 1766399300000,
+          "worktreeId": "fix-date-format"
+        }
+      ]
+    },
+    {
+      "dot": 4,
+      "hands": [
+        {
+          "changedAtMs": null,
+          "pid": 302,
+          "readAtMs": 1766399600000,
+          "subagent": null
+        }
+      ],
+      "isFolder": false,
+      "isNew": false,
+      "path": "src/dates/format.ts",
+      "uncommitted": []
+    },
+    {
+      "dot": 11,
+      "hands": [],
+      "isFolder": true,
+      "isNew": true,
+      "path": "notes/",
+      "uncommitted": [
+        {
+          "changedAtMs": null,
+          "worktreeId": "feat-export-csv"
+        }
+      ]
+    }
+  ],
+  "more": 0,
+  "serial": 7,
+  "whole": false
+}

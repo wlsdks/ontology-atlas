@@ -27,13 +27,20 @@ mod tests;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+#[cfg(target_os = "macos")]
+use std::sync::TryLockError;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
+use super::activity::main_folder;
 use super::agent_processes::{AgentProcess, AgentTool};
 use super::fingerprint::common_dir;
+#[cfg(target_os = "macos")]
+use super::lease::Lease;
+#[cfg(target_os = "macos")]
+use super::step_trail;
 use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
 use pace::{Pace, RecordsPace, SeenSession};
 use parse::{ListedSession, SessionState};
@@ -106,6 +113,16 @@ pub(crate) struct SessionsRead {
     rows: Option<Vec<SessionRow>>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum StepsRead {
+    /// No steps ask came, or `STEPS` ended it.
+    #[default]
+    NotAsked,
+    Asked,
+    /// By the person: no ask reads steps, whatever it says.
+    SwitchedOff,
+}
+
 #[derive(Default)]
 struct Reader {
     /// The person switched the read off: no ask starts the program, whoever sends it.
@@ -115,10 +132,11 @@ struct Reader {
     pace: Pace,
     /// The session files' own pace, kept for steps asks.
     records_pace: RecordsPace,
-    /// The person switched the steps read off: no ask reads steps, whatever it says.
-    steps_switched_off: bool,
-    /// Until when the files are read with steps: `STEPS_LEASE` after Running's last steps ask.
-    steps_lease_until: Option<Instant>,
+    steps: StepsRead,
+    /// The repository of the last steps ask: no other's steps are held.
+    steps_root: Option<PathBuf>,
+    /// The files were forgotten since the last ask, so the next one reads them again at once.
+    files_forgotten: bool,
     status: ReadStatus,
     listed: Vec<ListedSession>,
     #[cfg(target_os = "macos")]
@@ -144,9 +162,31 @@ pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(10);
 /// read leaves no rows, so rooms keep the words they had. An ask holding the current serial gets
 /// no rows.
 /// Steps are read while an ask that says `steps` (Running's) came within `STEPS_LEASE` and the
-/// person leaves the steps read on; only such an ask gets them. Another ask in that time gets rows
-/// without steps and leaves what is held; once the lease runs out, every step held goes at once.
+/// person leaves the steps read on; only such an ask gets them, and the step trail answers from
+/// what it read. Another ask in that time gets rows without steps and leaves what is held; once the
+/// lease runs out, with an ask or without, every step held goes at once.
 pub(super) fn sessions_read(
+    root: &Path,
+    processes: &[AgentProcess],
+    working_folder: &Path,
+    held_serial: Option<u64>,
+    steps_ask: bool,
+) -> Option<SessionsRead> {
+    #[cfg(target_os = "macos")]
+    if steps_ask {
+        STEPS.renew();
+    }
+    let read = read_held(root, processes, working_folder, held_serial, steps_ask);
+    // Counts from the end of a read that took longer than the lease.
+    #[cfg(target_os = "macos")]
+    if steps_ask {
+        STEPS.renew();
+    }
+    read
+}
+
+/// `sessions_read` with the reader held.
+fn read_held(
     root: &Path,
     processes: &[AgentProcess],
     working_folder: &Path,
@@ -170,11 +210,12 @@ pub(super) fn sessions_read(
     // The files follow the last list's sessions with each list read and, for a steps ask, on
     // their own pace. Rows some home gave are followed even when another home's call failed.
     #[cfg(target_os = "macos")]
-    let (with_steps, steps_changed) = reader.steps_for_ask(steps_ask, Instant::now());
+    let (with_steps, steps_changed) = reader.steps_for_ask(steps_ask.then_some(root));
     #[cfg(not(target_os = "macos"))]
     let _ = steps_ask;
     #[cfg(target_os = "macos")]
     if !sessions.is_empty()
+        && !reader.reads_steps_elsewhere(root)
         && files_due(
             list_read,
             steps_changed,
@@ -199,12 +240,37 @@ pub(super) fn sessions_read(
         #[cfg(target_os = "macos")]
         reader.follower.read(&[], &[], &worktrees, now_ms());
     }
+    // Whichever ask read the files: another page's stepless one may take every turn of their pace.
+    #[cfg(target_os = "macos")]
+    if with_steps && steps_ask {
+        let joined = joined(&reader.listed, &sessions, &worktrees);
+        step_trail::publish(root, known_hands(&joined, &reader.follower), now_ms());
+    }
     Some(reader.answer(&sessions, &worktrees, held_serial, steps_ask))
 }
 
 /// How long one steps ask keeps the files read with steps: two of its 5 s paces, so an ask that
 /// comes every 2 s, or one late, never lets them go, and another page's stepless ask never does.
-pub(crate) const STEPS_LEASE: Duration = Duration::from_secs(10);
+#[cfg(target_os = "macos")]
+const STEPS_LEASE: Duration = Duration::from_secs(10);
+/// Ends the steps on its own clock, so a page that asks nothing more leaves none held.
+#[cfg(target_os = "macos")]
+static STEPS: Lease = Lease::trying(STEPS_LEASE, end_steps);
+
+/// `STEPS_LEASE` passed with no steps ask: every step held leaves memory. `false` while a read
+/// holds the reader.
+#[cfg(target_os = "macos")]
+fn end_steps() -> bool {
+    let mut guard = match READER.try_lock() {
+        Ok(guard) => guard,
+        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+        Err(TryLockError::WouldBlock) => return false,
+    };
+    if let Some(reader) = guard.as_mut() {
+        reader.end_steps();
+    }
+    true
+}
 
 #[expect(
     clippy::fn_params_excessive_bools,
@@ -217,41 +283,71 @@ fn files_due(list_read: bool, steps_changed: bool, with_steps: bool, records_due
 }
 
 impl Reader {
-    /// Whether the files are read with steps at this ask: a steps ask while the switch is on
-    /// renews the lease, and any ask within it keeps them; a stepless ask alone never ends it. A
-    /// change forgets every session followed, so no step outlives the lease, and raises the
-    /// serial. Whether they are read with steps, and whether that changed.
+    /// Whether the files are read with steps at this ask: a steps ask, which names its repository,
+    /// starts it while the switch is on, and any ask keeps it until `end_steps`. Whether they are
+    /// read with steps, and whether the files must be read again at once, because that changed or
+    /// they were forgotten: all that was held of another repository is.
     #[cfg(target_os = "macos")]
-    fn steps_for_ask(&mut self, steps_ask: bool, now: Instant) -> (bool, bool) {
-        if self.steps_switched_off {
-            self.steps_lease_until = None;
-        } else if steps_ask {
-            self.steps_lease_until = Some(now + STEPS_LEASE);
+    fn steps_for_ask(&mut self, steps_ask: Option<&Path>) -> (bool, bool) {
+        if let Some(root) = steps_ask
+            && self.steps != StepsRead::SwitchedOff
+        {
+            self.steps = StepsRead::Asked;
+            if self.reads_steps_elsewhere(root) {
+                self.end_reading_steps();
+            }
+            self.steps_root = Some(root.to_path_buf());
         }
-        let with_steps = self.steps_lease_until.is_some_and(|until| now < until);
-        if !with_steps {
-            self.steps_lease_until = None;
-        }
-        let changed = self.follower.set_steps(with_steps);
-        if changed {
-            self.serial += 1;
-            self.records_pace.forget();
-        }
-        (with_steps, changed)
+        let with_steps = self.steps == StepsRead::Asked;
+        self.read_steps(with_steps);
+        (with_steps, std::mem::take(&mut self.files_forgotten))
     }
 
-    /// The person's steps switch: off ends the lease and drops every step held at once.
-    fn switch_steps(&mut self, on: bool) {
-        self.steps_switched_off = !on;
-        if on {
-            return;
-        }
-        self.steps_lease_until = None;
-        #[cfg(target_os = "macos")]
-        if self.follower.set_steps(false) {
+    /// Whether steps are read of a repository other than `root`, whose files then wait: they would
+    /// be read with steps nobody asked for.
+    #[cfg(target_os = "macos")]
+    fn reads_steps_elsewhere(&self, root: &Path) -> bool {
+        self.steps == StepsRead::Asked
+            && self.steps_root.as_deref().is_some_and(|read| read != root)
+    }
+
+    /// A change forgets every session followed, so no step outlives it, and raises the serial.
+    #[cfg(target_os = "macos")]
+    fn read_steps(&mut self, on: bool) {
+        if self.follower.set_steps(on) {
             self.serial += 1;
             self.records_pace.forget();
+            self.files_forgotten = true;
         }
+    }
+
+    /// Drops every step held at once, here and in the step trail.
+    #[cfg(target_os = "macos")]
+    fn end_steps(&mut self) {
+        if self.steps == StepsRead::Asked {
+            self.steps = StepsRead::NotAsked;
+        }
+        self.steps_root = None;
+        self.end_reading_steps();
+    }
+
+    #[cfg(target_os = "macos")]
+    fn end_reading_steps(&mut self) {
+        self.read_steps(false);
+        step_trail::clear();
+    }
+
+    /// The person's steps switch: off drops every step held at once.
+    fn switch_steps(&mut self, on: bool) {
+        if on {
+            if self.steps == StepsRead::SwitchedOff {
+                self.steps = StepsRead::NotAsked;
+            }
+            return;
+        }
+        #[cfg(target_os = "macos")]
+        self.end_steps();
+        self.steps = StepsRead::SwitchedOff;
     }
 
     /// Holds a read's status and list, raising the serial when either changed.
@@ -289,7 +385,7 @@ impl Reader {
             read_serial: self.serial,
             rows: (held_serial != Some(self.serial)).then(|| {
                 let rows = self.rows(&joined);
-                if steps_ask && !self.steps_switched_off {
+                if steps_ask && self.steps != StepsRead::SwitchedOff {
                     rows
                 } else {
                     rows.into_iter().map(SessionRow::without_steps).collect()
@@ -314,7 +410,7 @@ impl Reader {
     }
 }
 
-fn now_ms() -> i64 {
+pub(super) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_millis() as i64)
@@ -335,7 +431,10 @@ pub(super) fn set_reading(on: bool) {
     reader.off = !on;
     reader.listed.clear();
     #[cfg(target_os = "macos")]
-    reader.follower.clear();
+    {
+        reader.follower.clear();
+        step_trail::clear();
+    }
     reader.status = ReadStatus::default();
     reader.serial += 1;
     reader.pace.expect_change();
@@ -553,17 +652,17 @@ pub(crate) fn worktree_folders(root: &Path) -> Vec<(PathBuf, String)> {
     let Some(common) = common_dir(root) else {
         return vec![];
     };
-    let Some(main) = common
-        .parent()
-        .map(|folder| normalize(&folder.to_string_lossy()))
-    else {
-        return vec![];
-    };
+    // A bare repository has no main checkout: its parent is any folder of the person's.
+    let main = main_folder(&common).map(|folder| normalize(&folder.to_string_lossy()));
     let linked = admin_ids_by_worktree(&common)
         .into_iter()
-        .filter(|(folder, id)| folder.starts_with(&main) || points_back(folder, &common, id))
+        .filter(|(folder, id)| {
+            main.as_ref().is_some_and(|main| folder.starts_with(main))
+                || points_back(folder, &common, id)
+        })
         .collect::<Vec<_>>();
-    std::iter::once((main, MAIN_CHECKOUT_ID.to_string()))
+    main.map(|main| (main, MAIN_CHECKOUT_ID.to_string()))
+        .into_iter()
         .chain(linked)
         .collect()
 }
@@ -611,6 +710,19 @@ pub(crate) fn targets<'a>(joined: &'a [(&'a ListedSession, String)]) -> Vec<Targ
                 worktree_id,
             })
         })
+        .collect()
+}
+
+/// The steps of every joined session and its running subagents, for the step trail.
+#[cfg(target_os = "macos")]
+fn known_hands(
+    joined: &[(&ListedSession, String)],
+    follower: &Follower,
+) -> Vec<step_trail::KnownHand> {
+    joined
+        .iter()
+        .filter_map(|(entry, _)| Some(follower.known_hands(entry.key.as_ref()?, entry.pid)))
+        .flatten()
         .collect()
 }
 

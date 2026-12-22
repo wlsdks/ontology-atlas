@@ -70,6 +70,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A save updates only the files it touched](app-speed/a-save-changes-only-its-own-rows.md): 50,000 files: from 350 to 470 ms of processor time a save to 5 to 7 ms (2026-11-19, replaced)
 - [A command that waits no longer holds up the others](app-speed/a-waiting-command-hands-its-worker-on.md): in a stand-alone model with 4 threads and 4 waiting commands: other work stood still for 403 ms, now 7 ms (2026-12-21)
 - [An agent program starts directly and not through its installer](app-speed/an-agent-starts-without-its-wrapper.md): start from 2.4 to 3.9 s to 0.5 to 0.8 s, with 60 MB less memory (2026-09-28)
+- [Git is asked about worktrees only when its records moved](app-speed/ask-git-only-about-heads-that-moved.md): 46 worktrees under busy agents: from about 23 Git processes a second to between 0.2 and 2.4 (2026-12-22)
 - [Asking when a file changed no longer fetches its text](app-speed/asking-for-a-date-does-not-fetch-the-text.md): one changed file among 71: from 71 file reads to 1 (2026-08-09)
 - [A year of changes is sorted into groups through a list of paths](app-speed/changes-are-sorted-through-an-index.md): from 3.7 s to 17 ms (2026-11-29)
 - [Dates from Git are read again only when the history changed](app-speed/commit-dates-are-kept-until-history-changes.md): a repeated health question went from 1,030 to 118 ms (2026-12-16)

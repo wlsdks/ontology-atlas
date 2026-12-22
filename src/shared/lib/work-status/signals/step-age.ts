@@ -1,7 +1,10 @@
 import type { AgentActivity } from './running-board';
 
+/** How far back Monitor looks: fifteen minutes. */
+export const RUN_CLOCK_SPAN_S = 900;
+
 /**
- * The one time a Running line shows: how long what it names has been so. Seconds only in an
+ * The one time a line shows: how long what it names has been so. Seconds only in an
  * active row's first minute; from then whole minutes, then hours, each changing at most once a
  * minute, so a number never ticks faster than a reader can use it.
  */

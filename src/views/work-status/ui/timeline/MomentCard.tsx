@@ -1,0 +1,67 @@
+import type { ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import type { MonitorSession } from '../../model/monitor-view';
+import { SessionTile } from '../SessionTile';
+import type { PlotFrame } from './timeline-layout';
+import { NAMED_FROM, type Moment, type Unit } from './timeline-series';
+import { totalOf } from './timeline-work';
+import { clock, figure } from './timeline-words';
+
+const WIDTH = 264;
+const SESSIONS_NAMED = 5;
+
+function Line({ mark, name, value }: { mark?: ReactNode; name: string; value: string }) {
+  return (
+    <div className="flex h-6 items-center gap-2">
+      {mark}
+      <dt className="min-w-0 flex-1 truncate text-[color:var(--color-text-secondary)]">{name}</dt>
+      <dd className="tabular-nums text-[color:var(--color-text-primary)]">{value}</dd>
+    </div>
+  );
+}
+
+interface MomentCardProps {
+  moment: Moment;
+  x: number;
+  frame: PlotFrame;
+  unit: Unit;
+  /** In the order of the moment's parts. */
+  sessions: readonly MonitorSession[];
+  single: boolean;
+  /** `null`: not read. */
+  toolUses: number | null;
+}
+
+/** What was in use at the crosshair, and by whom. */
+export function MomentCard({ moment, x, frame, unit, sessions, single, toolUses }: MomentCardProps) {
+  const t = useTranslations('workStatus');
+  const used = sessions
+    .map((session, index) => ({ session, value: moment.parts[index]! }))
+    .filter(({ value }) => value >= NAMED_FROM)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, SESSIONS_NAMED);
+  const left = x + WIDTH + 20 > frame.right ? x - WIDTH - 14 : x + 14;
+  return (
+    <div
+      aria-hidden
+      data-testid="timeline-card"
+      className="pointer-events-none absolute z-10 rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] px-3 pb-2 pt-2.5 text-body leading-body shadow-[var(--shadow-elevation-2)]"
+      style={{ left: Math.max(frame.left, left), top: frame.top + 8, width: WIDTH }}
+    >
+      <p className="mb-1.5 flex justify-between gap-3 tabular-nums">
+        <span className="text-[color:var(--color-text-tertiary)]">{clock(moment.atMs)}</span>
+        <b className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+          {unit === 'cpu' ? t.rich('computer.rowCores', { cores: figure(moment.value), value: words => words, unit: words => words }) : t.rich('computer.rowMemory', { gb: figure(moment.value), value: words => words, unit: words => words })}
+        </b>
+      </p>
+      <dl>
+        {used.map(({ session, value }) => (
+          <Line key={session.key} mark={<SessionTile number={session.number} hue={session.hue} size={16} />} name={session.name} value={figure(value)} />
+        ))}
+        {single ? null : <Line mark={<i className="size-4 rounded-chip bg-[color:var(--work-unheld)]" />} name={t('resources.outsidePrograms')} value={figure(Math.max(0, moment.value - totalOf(moment.parts)))} />}
+        {toolUses === null ? null : <Line name={t('timeline.toolsColumn')} value={t('timeline.uses', { count: toolUses })} />}
+      </dl>
+    </div>
+  );
+}

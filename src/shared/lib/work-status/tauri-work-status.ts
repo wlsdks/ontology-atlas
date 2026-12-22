@@ -73,8 +73,10 @@ export interface WorktreeActivity {
   uncommitted: number | null;
   /** The uncommitted path that changed last, relative to the worktree, in Git's `/` spelling. */
   latestFile: string | null;
-  /** The uncommitted files, last changed first, at most sixty. */
+  /** The uncommitted files, last changed first, at most 500. */
   files: ChangedFile[];
+  /** When Git was asked. */
+  readAtMs?: number;
   /** Commits on the base branch not in `HEAD`. */
   behind: number | null;
   /** Commits of `HEAD` on no remote-tracking branch (`rev-list HEAD --not --remotes`). */
@@ -170,6 +172,55 @@ export interface ToolUseStep {
   count: number;
 }
 
+/** One hand: a session's lead (`subagent: null`) or a subagent by its number. */
+export interface HandKey {
+  pid: number;
+  subagent: number | null;
+}
+
+/** A tracked file a step certainly opened. */
+export interface StepFile {
+  worktreeId: string;
+  /** Relative to that worktree, in Git's `/` spelling. */
+  path: string;
+  act: 'read' | 'change';
+}
+
+/** `StepLine` without `full`: a trail never carries a whole command. */
+export type TrailLine = Omit<StepLine, 'full'>;
+
+export interface TrailStep {
+  /** Record order in its hand, stable; an earlier stretch read later takes lower, also negative, numbers. */
+  seq: number;
+  tool: string;
+  line: TrailLine;
+  startedAtMs: number;
+  endedAtMs: number | null;
+  failed: boolean;
+  /** At most 20; empty while it runs, when it failed, and when it named none for certain. */
+  files: StepFile[];
+}
+
+export interface StepTrailHand extends HandKey {
+  /** The hand's steps are complete from here. Moves back while the first reads go on, forward after a cut. */
+  knownSinceMs: number;
+  /** Lowest `seq` still kept: the page drops every lower one. */
+  firstSeq: number;
+  /** Oldest first. Those started or changed after `since`; all of them when the answer is `whole`. */
+  steps: TrailStep[];
+}
+
+/** The page also drops a step that ended over 15 minutes ago; one still running stays, whatever its age. */
+export interface StepTrailRead {
+  serial: number;
+  /** `since` was not usable: replace everything held. */
+  whole: boolean;
+  /** Only hands with something new. */
+  hands: StepTrailHand[];
+  /** Hands to drop: replaced, or ended and past 15 minutes. One also in `hands` comes anew. */
+  gone: HandKey[];
+}
+
 /** One running subagent of a session. `type` and `model` are plain text from the person's own tool. */
 export interface SubagentRun {
   /** At most 40 characters. */
@@ -232,6 +283,8 @@ export interface WorkStatusSnapshot {
    * not mean no agent works there.
    */
   agentProcessesRead: { kind: 'known' } | UnknownReading;
+  /** `unknown`: this system has no load source, told also while load is switched off. */
+  loadRead: { kind: 'known' } | UnknownReading;
   worktrees: WorktreeRow[];
 }
 
@@ -301,6 +354,14 @@ export async function setSessionNamesRead(on: boolean): Promise<void> {
   await sendSwitch('work_status_set_session_names', { on });
 }
 
+/**
+ * Every session's and subagent's steps of the last 15 minutes that started or changed after the
+ * answer of serial `since`; `null`: not now, so the caller keeps what it had.
+ */
+export async function readStepTrail(repositoryPath: string, since: number | null): Promise<StepTrailRead | null> {
+  return isWorkStatusAvailable() ? invoke<StepTrailRead | null>('work_status_step_trail', { repositoryPath, since }) : null;
+}
+
 /** Counted file changes in one 10-second step: `atMs` is the step's start, `count` at most 99. */
 export interface PulseStep {
   atMs: number;
@@ -362,7 +423,7 @@ export async function setFilePulseRead(on: boolean): Promise<void> {
 }
 
 /** The tool groups load is said in, by program name; a program outside the closed list is `other`. */
-export type LoadTool = 'agent' | 'node' | 'rust' | 'java' | 'gradleDaemon' | 'xcode' | 'python' | 'git' | 'other';
+export type LoadTool = 'agent' | 'node' | 'rust' | 'java' | 'xcode' | 'python' | 'git' | 'other';
 
 /** The processes of one tool group: how many, their memory and their CPU. */
 export interface LoadGroup {
@@ -371,22 +432,6 @@ export interface LoadGroup {
   memoryBytes: number;
   /** Cores busy over the sample: 1.0 is one core for the whole sample; `null` on the first sample. */
   cpuCores: number | null;
-}
-
-/** An agent program whose commands run in this worktree, while the program itself counts for another. */
-export interface AgentElsewhere {
-  /** The agent program's pid, one the snapshot already holds. */
-  pid: number;
-  worktreeId: string;
-}
-
-/** What one worktree's processes hold: each counts once, for the worktree its folder, or its nearest ancestor's, lies in. */
-export interface WorktreeLoad {
-  memoryBytes: number;
-  cpuCores: number | null;
-  /** Every group with a process here; the page shows the five largest. */
-  groups: LoadGroup[];
-  agentsElsewhere: AgentElsewhere[];
 }
 
 /** One session's own command tree, whichever folders it works in. */
@@ -415,19 +460,60 @@ export interface MacLoad {
   gpuPercent: number | null;
   /** macOS's 1-minute load average; absent or `null` until a read fills it. */
   loadAverage1?: number | null;
-  /** macOS's 5-minute load average; absent or `null` until a read fills it. */
-  loadAverage5?: number | null;
+}
+
+export type PortHolder = { kind: 'session'; pid: number } | { kind: 'outside' };
+
+/**
+ * Names one offer Rust holds, never reused in an app run: the same process and port keep their id from
+ * sample to sample. The page sends the id its question was drawn from.
+ */
+export interface ServerStopOffer {
+  id: number;
+}
+
+/** One row a port and holder. A port under an agent the page did not send is left out, never shown as outside. */
+export interface PortRow {
+  port: number;
+  holder: PortHolder;
+  /** The closed list; a dev server under Node reads `node`. */
+  tool: LoadTool;
+  /** The program's name for an outside holder; `null` for a session's. */
+  name: string | null;
+  /** The listening process's own memory; `null` when not read. */
+  memoryBytes: number | null;
+  /** `null`: no Stop for this one. */
+  stop: ServerStopOffer | null;
+}
+
+export interface ProgramSum {
+  count: number;
+  cpuCores: number | null;
+  memoryBytes: number;
+}
+
+export interface OutsideProgram extends ProgramSum {
+  name: string;
+}
+
+/** A program under an agent the page did not send is left out, so it falls into the page's remainder. */
+export interface OutsidePrograms {
+  /** Largest memory first, at most 40. */
+  programs: OutsideProgram[];
+  /** Those past 40 as one sum; `null` when none. */
+  rest: ProgramSum | null;
 }
 
 /** One load sample. `failed`: a read of this sample failed, and no number in it stands. */
 export interface LoadRead {
   status: 'read' | 'failed';
-  worktrees: Record<string, WorktreeLoad>;
-  /** Groups whose processes lie in no worktree, such as a Gradle daemon. */
-  outside: LoadGroup[];
   /** By session pid: only pids the page sent, each with a process credited to it. */
   sessions: Record<string, SessionLoad>;
   mac: MacLoad | null;
+  /** By port, one row a port and holder. `null` or absent: not read in this sample; `[]`: none listens. */
+  ports?: PortRow[] | null;
+  /** `null` or absent: not read in this sample. */
+  outsidePrograms?: OutsidePrograms | null;
 }
 
 /** Session pids one ask sends at most, as Rust caps them. */
@@ -465,3 +551,16 @@ export async function setLoadRead(on: boolean): Promise<void> {
   await sendSwitch('work_status_set_load', { on });
 }
 
+export type ServerStop =
+  /** `memoryBytes`: what the process held just before the signal. */
+  | { status: 'stopped'; memoryBytes: number | null }
+  | { status: 'stillRunning' }
+  /** Another process under the same session listens on the port. */
+  | { status: 'again' }
+  /** The offer is gone or its process is not the same any more, so nothing was sent. */
+  | { status: 'changed' };
+
+/** Asks Rust to stop the one server `offer` names, with one `SIGTERM`. `null`: not now, nothing was sent. */
+export async function stopServer(repositoryPath: string, offer: ServerStopOffer): Promise<ServerStop | null> {
+  return isWorkStatusAvailable() ? invoke<ServerStop | null>('work_status_stop_server', { repositoryPath, offerId: offer.id }) : null;
+}

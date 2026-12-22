@@ -53,7 +53,7 @@ function ReadRow({
 }
 
 /**
- * The reads Running runs, as its own header switches set them, under a door to Running itself.
+ * The reads Monitor runs, as its own switches set them, under a door to Monitor itself.
  */
 export function WorkshopPane({ onClose }: { onClose: () => void }) {
   const t = useTranslations('settingsGathered');

@@ -1,0 +1,107 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import type { RunningAsk } from '@/shared/lib/work-status/signals/running-board';
+import { Button } from '@/shared/ui';
+
+import type { MonitorActions } from '../../model/monitor-view';
+import { askTarget, useAnswerSaid, useAskQuestion, useAskWhere, type AtlasAsk, type OutsideAsk } from './ask-words';
+import { FolderPath } from './FolderPath';
+import { useAnswerGuard } from './use-answer-guard';
+import { useHidesPart } from './use-hides-part';
+
+/** A command takes at most two lines, broken after a space or a slash, so no argument is split unseen. */
+const COMMAND_CLASS = 'mt-1.5 max-h-10 min-h-5 overflow-hidden font-mono [font-variant-ligatures:none] text-body leading-body text-[color:var(--color-text-primary)]';
+const BUTTON_CLASS = 'rounded-card font-[var(--font-weight-emphasis)]';
+
+function Breakable({ text }: { text: string }) {
+  return text.split(/(?<=[ /])/).map((part, index) => (
+    <span key={index}>
+      <span className="whitespace-nowrap">{part.trimEnd()}</span>
+      {part.endsWith(' ') ? ' ' : <wbr />}
+    </span>
+  ));
+}
+
+function AtlasAnswer({ ask, question, actions, seeCommits }: { ask: AtlasAsk; question: string; actions: MonitorActions; seeCommits: ReactNode }) {
+  const t = useTranslations('workStatus.ask');
+  const card = useTranslations('acpChat.permission');
+  const answerSaid = useAnswerSaid();
+  const deny = useRef<HTMLButtonElement>(null);
+  const { claimFocus } = actions;
+  const answer = actions.answers.get(ask.waitKey) ?? null;
+  // A command shows only as Rust reduced it (masked, cut between whole arguments); never as sent.
+  const shown = ask.line?.words.join(' ') ?? askTarget(ask) ?? '';
+  const push = ask.question.kind === 'push' ? ask.question : null;
+  const consequence = push && ask.notCommitted !== null ? t('pushConsequence', { commits: push.count, files: ask.notCommitted }) : null;
+
+  const [commandRef, hidesPart] = useHidesPart<HTMLElement>();
+  const unanswered = ask.choices.length > 0 && (answer === null || answer.response === 'failed');
+  // Allow approves only what the card shows whole; what it cannot fit is answered there.
+  const canAnswer = unanswered && !hidesPart;
+  const { ref, press, restart } = useAnswerGuard(JSON.stringify([ask.waitKey, question, shown, consequence]));
+  useEffect(() => {
+    if (!canAnswer || !claimFocus(ask.waitKey)) return;
+    restart();
+    deny.current?.focus({ preventScroll: true });
+  }, [ask.waitKey, canAnswer, claimFocus, restart]);
+
+  return (
+    <>
+      <code ref={commandRef} data-testid="running-ask-command" className={`block ${COMMAND_CLASS}`} title={ask.line?.full ?? shown}>
+        <Breakable text={shown} />
+      </code>
+      {consequence ? <p data-testid="running-ask-consequence" className="mt-1.5 truncate text-body leading-body text-[color:var(--color-text-secondary)]">{consequence}</p> : null}
+      <div ref={ref} className="mt-3.5 flex h-8 items-center gap-2 text-body leading-body">
+        {canAnswer ? (
+          <>
+            <Button size="sm" variant="primary" data-testid="running-ask-allow" className={BUTTON_CLASS} {...press(() => actions.onAnswer(ask.waitKey, 'allow_once'))}>
+              {card('allowOnce')}
+            </Button>
+            <Button ref={deny} size="sm" variant="ghost" data-testid="running-ask-deny" className={`${BUTTON_CLASS} bg-[color:var(--color-overlay-3)]`} {...press(() => actions.onAnswer(ask.waitKey, 'reject_once'))}>
+              {card('reject')}
+            </Button>
+          </>
+        ) : answer === null || answer.response === 'failed' ? (
+          <>
+            <Button size="sm" variant="ghost" data-testid="running-ask-open-there" className={`flex-none ${BUTTON_CLASS} bg-[color:var(--color-overlay-3)]`} onClick={() => actions.onOpenThere(ask.waitKey)}>
+              {t('openThere')}
+            </Button>
+            {ask.question.kind === 'card' ? <span className="min-w-0 truncate text-[color:var(--color-text-secondary)]">{t('reviewThere')}</span> : null}
+          </>
+        ) : null}
+        {answer ? (
+          <span role="status" className={`min-w-0 truncate ${answer.response === 'failed' ? 'text-[color:var(--color-status-warning)]' : 'text-[color:var(--color-text-secondary)]'}`} title={answerSaid(answer)}>
+            {answerSaid(answer)}
+          </span>
+        ) : push ? seeCommits : null}
+      </div>
+    </>
+  );
+}
+
+/** An agent started outside Atlas: its command, and where to answer it. No button, and nothing is sent to it. */
+function OutsideAnswer({ ask, question }: { ask: OutsideAsk; question: string }) {
+  const where = useAskWhere()(ask);
+  const shown = ask.step?.step.line.words.join(' ') ?? '';
+  return (
+    <>
+      {shown ? <code data-testid="running-ask-command" className={`line-clamp-2 ${COMMAND_CLASS}`} title={ask.step?.step.line.full ?? shown}><Breakable text={shown} /></code> : null}
+      <div data-testid="running-ask-where" className="mt-1.5 grid text-body leading-body text-[color:var(--color-text-secondary)]">
+        {question === where ? null : <p className="truncate">{where}</p>}
+        <FolderPath path={ask.folder} className="text-[color:var(--color-text-tertiary)]" />
+      </div>
+    </>
+  );
+}
+
+/** A request in full: its question, the command as written, what a yes does, and the two answers. */
+export function WaitCard({ ask, actions, seeCommits }: { ask: RunningAsk; actions: MonitorActions; seeCommits: ReactNode }) {
+  const question = useAskQuestion()(ask);
+  return (
+    <div className="px-3 pb-4.5 pt-2.5">
+      <p data-testid="running-ask-question" className="line-clamp-2 text-title leading-title tracking-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]" title={question}>{question}</p>
+      {ask.kind === 'atlas' ? <AtlasAnswer ask={ask} question={question} actions={actions} seeCommits={seeCommits} /> : <OutsideAnswer ask={ask} question={question} />}
+    </div>
+  );
+}
