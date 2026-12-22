@@ -45,7 +45,10 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   then returns to the view before the selection as if the person had never left. The map widget keeps
   one such view per folder for the run (`ui/camera/left-view.ts`, in the route arrival memory). It is
   used only for the same view and the same selection; a camera no hand moved also needs the same
-  window size and number of concepts, and otherwise the map fits itself. Switching to another view or
+  window size and number of concepts, and otherwise the map fits itself. Hex also keeps the room it
+  was fitted and laid out for, so its tiles keep their size and names beside a concept's panel; come
+  back with another concept chosen, it starts from where it stood and moves for that concept. A
+  screen is measured with its panels while the shell still prepares it out of sight. Switching to another view or
   leaving from inside an opened area forgets it. The Flat picture is laid out for the map without a
   concept's panel, so building it beside an open one places it the same.
 

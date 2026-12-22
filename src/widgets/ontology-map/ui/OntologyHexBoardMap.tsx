@@ -46,6 +46,7 @@ import { HexBoardFooter } from "./hex-board/HexBoardFooter";
 import type { HexBoardLabels } from "./hex-board/hex-board-labels";
 import { HexTileList } from "./hex-board/HexTileList";
 import { keepLeftView, leftBoardViewOf } from "./camera/left-view";
+import { layoutSizeOf } from "./camera/use-topology-viewport-lifecycle";
 import { useHeldLayout } from "./use-held-layout";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
@@ -148,6 +149,7 @@ export function OntologyHexBoardMap({
   /** The cell size last drawn, rounded — mirrored onto the root for measurement. */
   const [drawnR, setDrawnR] = useState<number | null>(null);
   const selectedRef = useRef(selectedId);
+  const arrivalKeyRef = useLatestRef(arrivalKey);
   const camRef = useRef<Camera | null>(null);
   const restRef = useRef<Camera | null>(null);
   /** The reopened camera, until the person moves the board or presses Fit (`heldCamera`). */
@@ -339,17 +341,28 @@ export function OntologyHexBoardMap({
     [clampCamera, roomCentre],
   );
 
-  /** Where the person left this board for another screen, with the selection it holds; null when they left it elsewhere, or at rest. */
+  /** The selection and size the board came back to as it was left: it already stands clear of its panel, so nothing moves it. */
+  const standsForRef = useRef<{ selectedId: string; size: { w: number; h: number }; relief: boolean } | null>(null);
+
+  /**
+   * Where the person left this board for another screen, or null for the rest. Come back with another
+   * concept chosen, the board starts from there and moves for it; with none, it stands where letting go
+   * would have left it.
+   */
   const backToLeft = useCallback(
     (rest: Camera): Camera | null => {
-      const left = arrivalKey === null || heldRef.current ? null : leftBoardViewOf(arrivalKey, selectedRef.current);
+      const left = arrivalKey === null ? null : leftBoardViewOf(arrivalKey);
       const centre = roomCentre();
       if (!left || !size || !centre) return null;
-      if (left.size.w !== size.w || left.size.h !== size.h) return clampCamera(cameraOfKept(left.kept, rest, centre));
-      selectionMoveRef.current = left.selection;
+      const selected = selectedRef.current;
+      heldRef.current = null;
+      if (left.size.w !== size.w || left.size.h !== size.h) return left.atRest ? null : clampCamera(cameraOfKept(left.kept, rest, centre));
+      if (selected === null && left.selection) return left.selection.atRest ? rest : left.selection.before;
+      if (selected !== null) selectionMoveRef.current = left.selection;
+      if (selected !== null && left.slug === selected) standsForRef.current = { selectedId: selected, size, relief };
       return left.camera;
     },
-    [arrivalKey, clampCamera, roomCentre, size],
+    [arrivalKey, clampCamera, relief, roomCentre, size],
   );
 
   /** The person moved the board to `to`: a reopened camera goes, and the move is reported. */
@@ -608,14 +621,16 @@ export function OntologyHexBoardMap({
     const read = () => {
       const chrome = mapChromeOf(canvasRef.current);
       chromeRef.current = chrome;
-      const r = wrap.getBoundingClientRect();
-      setSize((previous) => (previous && previous.w === r.width && previous.h === r.height ? previous : { w: r.width, h: r.height }));
+      const { width, height } = layoutSizeOf(wrap);
+      setSize((previous) => (previous && previous.w === width && previous.h === height ? previous : { w: width, h: height }));
       readFooter();
       if (selectedRef.current && roomTakenRef.current !== "none") return;
+      const left = roomTakenRef.current === "none" && arrivalKeyRef.current !== null ? leftBoardViewOf(arrivalKeyRef.current) : null;
+      const known = left && left.size.w === width && left.size.h === height ? left.room : null;
       roomTakenRef.current = selectedRef.current ? "selection" : "rest";
-      const next = readHexRoom(canvasRef.current, r.width, r.height, wrap);
+      const next = known ?? readHexRoom(canvasRef.current, width, height, wrap);
       setRoom((previous) => (roomMovesRest(previous, next) ? next : previous));
-      setAspect((previous) => previous ?? next.width / Math.max(1, next.height));
+      setAspect((previous) => previous ?? left?.aspect ?? next.width / Math.max(1, next.height));
     };
     read();
     const ro = new ResizeObserver(read);
@@ -754,12 +769,20 @@ export function OntologyHexBoardMap({
       // camera did not move: lay the routes in the free map as it is now.
       else frameRoutes(animRef.current?.to ?? cam);
     };
+    const stands = standsForRef.current;
+    if (stands?.selectedId === selectedId && stands.size === size && stands.relief === relief) {
+      const layRoutes = () => frameRoutes(animRef.current?.to ?? camRef.current);
+      layRoutes();
+      return whenChromeSettles(layRoutes);
+    }
+    // Before there is a board there is nothing to have come back to yet.
+    if (layout) standsForRef.current = null;
     // Once with the chrome as this commit placed it, and again where its entrance comes to rest.
     makeRoom();
     return whenChromeSettles(makeRoom);
     // `focus.lit` follows `selectedId`; reading it here must not re-run on hover.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, staleOnly, layout, clampCamera, moveCamera, requestDraw, frameRoutes, viewOf, liftPx, restOrHeld]);
+  }, [selectedId, staleOnly, layout, size, relief, clampCamera, moveCamera, requestDraw, frameRoutes, viewOf, liftPx, restOrHeld]);
 
   useEffect(() => {
     if (!layout) return;
@@ -767,20 +790,18 @@ export function OntologyHexBoardMap({
   }, [layout, onDrawnCountChange]);
 
 
-  const arrivalKeyRef = useLatestRef(arrivalKey);
   const snapshotRef = useRef<() => void>(() => {});
-  /** Keeps how the board stands as the person leaves the map's screen; a board at rest with nothing selected fits itself again. */
+  /** Keeps how the board stands as the person leaves the map's screen. */
   const keepRef = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     keepRef.current = () => {
       const camera = animRef.current?.to ?? camRef.current;
       const rest = restRef.current;
       const centre = roomCentre();
-      if (arrivalKey === null || !camera || !rest || !centre || !size) return;
-      const asFitted = selectedId === null && sameHexCamera(camera, rest);
-      keepLeftView(arrivalKey, asFitted ? null : { view: "hex", slug: selectedId, size, camera, kept: keptOfCamera(camera, rest, centre), selection: selectionMoveRef.current });
+      if (arrivalKey === null || !camera || !rest || !centre || !size || !room || aspect === null) return;
+      keepLeftView(arrivalKey, { view: "hex", slug: selectedId, size, room, aspect, camera, kept: keptOfCamera(camera, rest, centre), selection: selectionMoveRef.current, atRest: selectedId === null && sameHexCamera(camera, rest) });
     };
-  }, [arrivalKey, roomCentre, selectedId, size]);
+  }, [arrivalKey, aspect, room, roomCentre, selectedId, size]);
   useLayoutEffect(() => {
     snapshotRef.current = () => {
       const T = readHexBoardTokensOrNull();
