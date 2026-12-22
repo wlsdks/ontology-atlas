@@ -217,7 +217,7 @@ export interface GitDiffResult {
   summary: string;
   /** `files` by status, from the same reply. */
   counts: GitChangeCounts;
-  /** Files `diff` leaves out because a name, old or new, says they hold a secret. */
+  /** Files `diff` leaves out: a name says secret, or the file holds what such a file held. */
   withheld?: string[];
 }
 
@@ -297,7 +297,7 @@ export interface GitDocumentDiffResult {
   untracked: boolean;
   /** `true` when the document is too long to send whole; the caller falls back to its hunks. */
   tooLarge: boolean;
-  /** Why the text is not sent, a name that says secret or a link; `diff` is then empty. */
+  /** Why the text is not sent: a secret name or what such a file held, or a link; `diff` is then empty. */
   withheld?: 'secretName' | 'notAFile' | null;
 }
 

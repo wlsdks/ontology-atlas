@@ -34,6 +34,7 @@
   "historyEmpty": "还没有包含此文件夹的提交",
   "hashCopy": "复制提交哈希（{hash}）",
   "diffEmpty": "这是新文档，没有更早的版本可比较。",
+  "diffWithheld": "未包含 · 可能含机密",
   "diffTooLarge": "此更改过大，无法逐行显示。",
   "sessionNodesAdded": "新增 {count} 个概念",
   "sessionNodesChanged": "编辑 {count} 个概念",
