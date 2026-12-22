@@ -143,31 +143,7 @@ pub enum DocDatesQuestion {
         /// The reader's clock, in milliseconds since 1970.
         #[cfg_attr(feature = "typescript", ts(type = "number"))]
         now_ms: i64,
-        dated_by: DatedBy,
     },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(TS))]
-#[serde(rename_all = "kebab-case")]
-pub enum DatedBy {
-    /// Its last commit, or its file when no commit dates it.
-    Commit,
-    /// When its file was written; this asks no Git.
-    File,
-}
-
-impl DocDatesQuestion {
-    /// Whether the answer depends on what Git says.
-    pub fn asks_git(&self) -> bool {
-        !matches!(
-            self,
-            Self::RecentNotes {
-                dated_by: DatedBy::File,
-                ..
-            }
-        )
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -237,12 +213,9 @@ impl EvidenceRows {
         }
     }
 
-    /// The path of every note with a kind, which Git is asked to date.
+    /// The path of every note, which Git is asked to date.
     pub fn documents(&self) -> impl Iterator<Item = &str> {
-        self.notes
-            .iter()
-            .filter(|note| kind_of(note).is_some())
-            .map(|note| &*note.path)
+        self.notes.iter().map(|note| &*note.path)
     }
 
     /// Every note's cited code. A note is listed by its file's name and by the `slug` it states.

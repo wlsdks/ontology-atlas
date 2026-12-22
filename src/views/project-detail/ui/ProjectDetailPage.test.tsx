@@ -94,6 +94,17 @@ describe("ProjectDetailPage", () => {
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 
+  it("dates the project by Git, and says no date while Git is asked", () => {
+    mocks.docDates = { reading: true, index: new Map() };
+    const { unmount } = renderPage();
+    expect(screen.getByTestId("project-detail-updated")).toBeEmptyDOMElement();
+    unmount();
+
+    mocks.docDates = { reading: false, index: new Map([["project", "2025-03-04T12:00:00.000Z"]]) };
+    renderPage();
+    expect(screen.getByTestId("project-detail-updated")).toHaveTextContent("Mar 4, 2025");
+  });
+
   it("opens this project's own document from the menu, or the folder's documents when none is known", () => {
     mocks.insightNodes = BASE_NODES;
     mocks.insightEdges = BASE_EDGES;

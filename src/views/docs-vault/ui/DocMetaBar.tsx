@@ -4,6 +4,7 @@ import { isWikiPage, type FolderProject, type VaultDoc } from "@/entities/docs-v
 import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 import { topologyAddressForDoc } from "../lib/doc-addresses/topology-address-for-doc";
 import { useDocumentDetail } from "@/features/document-detail";
+import { useVaultDocDates } from "@/features/vault-ontology";
 import { LOCALE_META, type LocaleMeta } from "@/i18n/locales";
 import { Link } from '@/shared/ui/routing/link';
 import { READING_TIME_MIN_WORDS, estimateReadingMinutes } from "./reading-minutes";
@@ -43,9 +44,12 @@ export function DocMetaBar({
   const locale = useLocale();
   const numberLocale = (LOCALE_META as Record<string, LocaleMeta>)[locale]?.intlTag ?? "en-US";
   const wordCount = useDocumentDetail(doc)?.wordCount;
-  const updated = new Date(doc.updatedAt);
-  // Two clocks, one row: `reviewed_at` is meaning time (a person judged it right), `updatedAt`
-  // record time (bytes last written). One date alone cannot tell an approval from a save.
+  const dates = useVaultDocDates();
+  // Nothing while Git is asked: a fresh clone's file date says today, whatever the document's age.
+  const changedAt = dates.index.get(doc.slug) ?? (dates.reading ? null : doc.updatedAt);
+  const updated = changedAt === null ? null : new Date(changedAt);
+  // Two clocks, one row: `reviewed_at` is meaning time (a person judged it right), `updated`
+  // record time (the last commit, or the file when it changed since). One date alone cannot tell an approval from a save.
   const reviewedAtRaw = doc.frontmatter?.reviewed_at;
   const reviewedAt =
     typeof reviewedAtRaw === "string" && !Number.isNaN(Date.parse(reviewedAtRaw))
@@ -164,12 +168,14 @@ export function DocMetaBar({
               {tReview("reviewedOn", { date: formatDay(reviewedAt, reviewedZone) })}
             </span>
           ) : null}
-          <span
-            data-testid="doc-record-time"
-            title={t("recordTimeTitle", { at: updated.toLocaleString(numberLocale) })}
-          >
-            {formatDay(updated)}
-          </span>
+          {updated ? (
+            <span
+              data-testid="doc-record-time"
+              title={t("recordTimeTitle", { at: updated.toLocaleString(numberLocale) })}
+            >
+              {formatDay(updated)}
+            </span>
+          ) : null}
           {doc.revision ? (
             <span data-testid="doc-revision" title={t("revisionTitle", { count: doc.revision })}>
               {t("revisionLabel", { count: doc.revision })}

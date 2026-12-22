@@ -63,9 +63,7 @@ days: number | null, } | { "ask": "recent-notes",
 /**
  * The reader's clock, in milliseconds since 1970.
  */
-nowMs: number, datedBy: DatedBy, };
-
-export type DatedBy = "commit" | "file";
+nowMs: number, };
 
 export type DocDatesReply = { "answer": "dates", commits: Array<DatedNotes>, } | { "answer": "recent", windowDays: number, concepts: Array<RecentConcept>, } | { "answer": "recent-notes", notes: Array<number>, } | { "answer": "history-moving" };
 

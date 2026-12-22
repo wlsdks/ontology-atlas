@@ -5,8 +5,8 @@
 use std::path::Path;
 
 use folder_answers::evidence::{
-    ChangedConcept, DatedBy, DatedNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion,
-    EvidenceReply, MovedCode, RecentConcept, StaleNote,
+    ChangedConcept, DatedNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply,
+    MovedCode, RecentConcept, StaleNote,
 };
 use ts_rs::{Config, TS};
 
@@ -33,7 +33,6 @@ fn generated_bindings() -> String {
         declaration::<StaleNote>(&config),
         declaration::<MovedCode>(&config),
         declaration::<DocDatesQuestion>(&config),
-        declaration::<DatedBy>(&config),
         declaration::<DocDatesReply>(&config),
         declaration::<DatedNotes>(&config),
         declaration::<RecentConcept>(&config),

@@ -318,8 +318,9 @@ export function ProjectDetailPage({
   );
 
   // After the guards, so the Git walk and the review reads run only for a found project.
-  function renderProject(project: FolderProject, { evidence, recentChanges, review, conceptGaps }: ProjectNowFacts) {
+  function renderProject(project: FolderProject, { evidence, recentChanges, review, conceptGaps, docDates }: ProjectNowFacts) {
     const projectDoc = noteOfProject(project, vaultDocs);
+    const changedAt = docDates.index.get(project.noteSlug) ?? (docDates.reading ? null : project.updatedAt);
     const composition = holdings?.composition ?? NO_DOMAINS;
     const domainsOverlap =
       holdings !== null && composition.reduce((sum, row) => sum + row.total, 0) > holdings.capabilities + holdings.elements;
@@ -437,7 +438,7 @@ export function ProjectDetailPage({
           name={projectName}
           description={description.text}
           descriptionEditable={canManageProject && description.editable}
-          updated={t("heroUpdatedAt", { date: formatUpdatedDate(project.updatedAt, locale, new Date(nowMs)) })}
+          updated={changedAt && t("heroUpdatedAt", { date: formatUpdatedDate(new Date(changedAt), locale, new Date(nowMs)) })}
           editable={canManageProject}
           onSaveName={(next) => saveProjectField("name", next)}
           onSaveDescription={(next) => saveProjectField("description", next)}
