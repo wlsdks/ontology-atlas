@@ -78,7 +78,6 @@
       "node": "Node.js",
       "rust": "Rust build",
       "java": "Java",
-      "gradleDaemon": "Gradle daemon",
       "xcode": "Xcode build",
       "python": "Python",
       "git": "Git",

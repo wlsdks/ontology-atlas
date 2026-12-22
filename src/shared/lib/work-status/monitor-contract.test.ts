@@ -139,13 +139,11 @@ const LIGHTS: FieldLightsRead = {
 
 const LOAD: LoadRead = {
   status: 'read',
-  worktrees: {},
-  outside: [],
   sessions: {
     301: { memoryBytes: 3 * GIB, cpuCores: 2.25, groups: [{ tool: 'node', count: 4, memoryBytes: 3 * GIB, cpuCores: 2.25 }], stepCpuCores: 1.75 },
   },
   mac: {
-    memoryUsedBytes: 24 * GIB, memoryTotalBytes: 32 * GIB, pressure: 'normal', cpuCores: 4.5, coreCount: 12, gpuPercent: 12, loadAverage1: 5.25, loadAverage5: 4.75,
+    memoryUsedBytes: 24 * GIB, memoryTotalBytes: 32 * GIB, pressure: 'normal', cpuCores: 4.5, coreCount: 12, gpuPercent: 12, loadAverage1: 5.25,
   },
   ports: [
     { port: 3000, holder: { kind: 'session', pid: 301 }, tool: 'node', name: null, memoryBytes: 512 * MIB, stop: { id: 4 } },

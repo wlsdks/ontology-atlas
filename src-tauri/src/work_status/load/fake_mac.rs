@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use super::source::{CpuTicks, LoadAverages, LoadSource, MacMemory, Pressure, Usage};
+use super::source::{CpuTicks, LoadSource, MacMemory, Pressure, Usage};
 use crate::child_process::process_key::StartTime;
 use crate::work_status::agent_processes::{AgentTool, Birth, Listing, ProcessFacts};
 
@@ -27,7 +27,7 @@ pub(crate) struct FakeMac {
     pub(crate) refuse_memory: bool,
     pub(crate) refuse_ports: bool,
     pub(crate) cpu_ticks: Option<CpuTicks>,
-    pub(crate) load_averages: Option<LoadAverages>,
+    pub(crate) load_average: Option<f64>,
     /// Told each listing's number, from 1, before it is made.
     pub(crate) before_listing: Option<BeforeListing>,
     pub(crate) listings: usize,
@@ -86,9 +86,9 @@ impl LoadSource for FakeMac {
         self.mac_reads += 1;
         self.gpu
     }
-    fn load_averages(&mut self) -> Option<LoadAverages> {
+    fn load_average(&mut self) -> Option<f64> {
         self.load_average_reads += 1;
-        self.load_averages
+        self.load_average
     }
 }
 
@@ -101,10 +101,7 @@ impl FakeMac {
                 core_count: 18,
             }),
             gpu: Some(31),
-            load_averages: Some(LoadAverages {
-                one_minute: 34.314,
-                five_minutes: 30.006,
-            }),
+            load_average: Some(34.314),
             ..Self::default()
         }
     }

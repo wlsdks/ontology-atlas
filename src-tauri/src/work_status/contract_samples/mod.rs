@@ -325,8 +325,6 @@ fn the_lights_answer_as_their_sample() {
 fn a_load_sample_answers_ports_and_programs_as_its_sample() {
     let answer = LoadRead {
         status: LoadStatus::Read,
-        worktrees: BTreeMap::new(),
-        outside: vec![],
         sessions: BTreeMap::from([(
             301,
             SessionLoad {
@@ -349,7 +347,6 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
             core_count: 12,
             gpu_percent: Some(12),
             load_average_1: Some(5.25),
-            load_average_5: Some(4.75),
         }),
         ports: Some(vec![
             PortRow {

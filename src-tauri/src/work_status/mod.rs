@@ -337,8 +337,8 @@ pub fn work_status_set_file_pulse(on: bool) {
     });
 }
 
-/// Memory and CPU per worktree and per session the page sends, by tool, and this Mac's memory, CPU
-/// and GPU, sampled at most once in 4 s. For a session whose step start the page sends
+/// Memory and CPU per session the page sends, by tool, and this Mac's memory, CPU and GPU, sampled at
+/// most once in 4 s. For a session whose step start the page sends
 /// (`step_starts_ms`, by pid), also the cores of the programs that step started. `None` while
 /// switched off and while a sample runs; where this system has no load source, an unknown answer
 /// with its reason.

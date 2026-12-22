@@ -51,14 +51,12 @@ export function loadAt(agoS: number, samples: readonly SampleSession[] = FIVE): 
   const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
   return {
     status: "read",
-    worktrees: {},
-    outside: [],
     sessions: Object.fromEntries(samples.map(({ pid }, index) => [String(pid), { cpuCores: cores[index]!, memoryBytes: memory[index]! * GB, groups: [] }])),
     mac: { cpuCores: sum(cores) + at(OUTSIDE, agoS), coreCount: 18, memoryUsedBytes: (sum(memory) + at(OUTSIDE_MEMORY, agoS)) * GB, memoryTotalBytes: 64 * GB, pressure: "normal", gpuPercent: 12 },
     ports: [],
   };
 }
-export const failedLoad: LoadRead = { status: "failed", worktrees: {}, outside: [], sessions: {}, mac: null };
+export const failedLoad: LoadRead = { status: "failed", sessions: {}, mac: null };
 
 /** Real time the page may take to open: the clock runs on until it is paused, and is never turned back. */
 const OPENS_WITHIN_MS = 30_000;

@@ -327,10 +327,10 @@ memory 10 seconds after the last ask. Windows reads none.
 
 On macOS, every five seconds while Monitor is visible and load is on, the app
 reads memory, CPU time, name and listening TCP ports of each of the person's own
-processes, the working folder of one under an agent program or named `java`, the
+processes, the working folder of a server that may be stopped and of its session, the
 program path of one outside every agent, of which only a name is kept, and for
-the whole Mac memory in use, macOS's pressure level, CPU in use, its load average
-and the GPU's busy percentage. It never reads a command line, the environment or
+the whole Mac memory in use, macOS's pressure level, CPU in use, its 1-minute
+load average and the GPU's busy percentage. It never reads a command line, the environment or
 an open file, spawns no program and needs no administrator rights. Samples and
 the offers of a stop leave memory 10 seconds after the last ask; ports and names
 of programs outside sessions also leave the page 10 seconds after it hides, while
@@ -340,10 +340,8 @@ unsupported and does not ask again while the screen stays visible (hiding and sh
 another sample runs, and the page asks again. Why:
 [the decision](../records/decisions/2026-11-25-work-status-load-read-43842310-f121-42ab-973d-4b72806a0f94.md).
 
-A process counts once: for the worktree its working folder lies in, else for
-its nearest ancestor's. Programs are grouped by name: agent programs, Node.js,
-Rust build, Java (a Gradle daemon when its folder gives it away), Xcode build,
-Python, Git, and other programs. CPU is said in cores. GPU use is the whole
+Programs are grouped by name: agent programs, Node.js, Rust build, Java, Xcode
+build, Python, Git, and other programs. CPU is said in cores. GPU use is the whole
 Mac's, since macOS names no program for it without administrator rights. A
 failed sample says so in the panel; a Mac that reports no GPU figure shows none.
 

@@ -42,7 +42,7 @@ type LastSample = Omit<WorktreeLoadState, 'history'> & { root: string | null };
 const NOT_ASKED: LastSample = { root: null, status: 'pending', sample: null, namesGone: false, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
 const NO_PIDS: readonly number[] = [];
 /** A sample that did not arrive, said as Rust says one it could not read. */
-const FAILED_SAMPLE: LoadRead = { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
+const FAILED_SAMPLE: LoadRead = { status: 'failed', sessions: {}, mac: null };
 
 /** Beside the page, so the record outlives a visit elsewhere; one repository's at a time. */
 let kept: { root: string | null; history: LoadHistory } = { root: null, history: EMPTY_LOAD_HISTORY };

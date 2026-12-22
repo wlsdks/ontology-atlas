@@ -117,7 +117,7 @@ test.describe("Monitor's states", () => {
   });
 
   test("a failed read: words, one spoken line, and the figures return with the next sample", async ({ page }) => {
-    const four = await openFour(page, { load: { status: "failed", worktrees: {}, outside: [], sessions: {}, mac: null } });
+    const four = await openFour(page, { load: { status: "failed", sessions: {}, mac: null } });
     await expect(vitals(page)).toHaveText("CPU not readMemory not readPorts not read");
     await setLoad(page, four.load);
     await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(/4\.5\s*\/\s*12/, { timeout: 15_000 });
@@ -316,7 +316,7 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("monitor-cause")).toHaveText("16.6 of 18 cores in use");
     const ink = () => page.getByTestId("monitor-cause").evaluate((words) => getComputedStyle(words).color);
     const calm = await ink();
-    await setLoad(page, { ...LOADED, mac: { ...LOADED.mac!, cpuCores: 17.8, loadAverage1: 58, loadAverage5: 55 } });
+    await setLoad(page, { ...LOADED, mac: { ...LOADED.mac!, cpuCores: 17.8, loadAverage1: 58} });
     await expect(cpu).toContainText("Overloaded", { timeout: 40_000 });
     await expect(page.getByTestId("monitor-cause")).toHaveText("3.2 times more work than cores");
     expect(await ink()).not.toBe(calm);

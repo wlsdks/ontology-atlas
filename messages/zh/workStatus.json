@@ -78,7 +78,6 @@
       "node": "Node.js",
       "rust": "Rust 构建",
       "java": "Java 程序",
-      "gradleDaemon": "Gradle 守护进程",
       "xcode": "Xcode 构建",
       "python": "Python 程序",
       "git": "Git",

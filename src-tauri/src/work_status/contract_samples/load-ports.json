@@ -4,12 +4,10 @@
     "cpuCores": 4.5,
     "gpuPercent": 12,
     "loadAverage1": 5.25,
-    "loadAverage5": 4.75,
     "memoryTotalBytes": 34359738368,
     "memoryUsedBytes": 25769803776,
     "pressure": "normal"
   },
-  "outside": [],
   "outsidePrograms": {
     "programs": [
       {
@@ -71,6 +69,5 @@
       "stepCpuCores": 1.75
     }
   },
-  "status": "read",
-  "worktrees": {}
+  "status": "read"
 }

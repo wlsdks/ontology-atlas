@@ -39,8 +39,6 @@ const SMALLER = Array.from({ length: 14 }, (_, index) => [`Sample Helper ${index
 /** This computer calm: one session at a build, 2.6 of 18 cores. */
 export const CALM: LoadRead = {
   status: "read",
-  worktrees: {},
-  outside: [],
   sessions: {
     501: programs(["node", 10, 0.5, 0.01], ["agent", 1, 0.27, 0.02], ["git", 4, 0.03, 0]),
     502: programs(["rust", 1, 0.9, 0.6], ["node", 26, 0.8, 0.2], ["agent", 2, 0.45, 0.1], ["other", 28, 0.05, 0]),
@@ -48,7 +46,7 @@ export const CALM: LoadRead = {
     504: programs(["node", 11, 0.6, 0.03], ["agent", 1, 0.26, 0.01], ["other", 14, 0.04, 0]),
     505: programs(["node", 9, 0.4, 0.01], ["agent", 1, 0.3, 0.01]),
   },
-  mac: { memoryUsedBytes: 31 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 2.6, coreCount: 18, gpuPercent: 9, loadAverage1: 3.2, loadAverage5: 3.4 },
+  mac: { memoryUsedBytes: 31 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 2.6, coreCount: 18, gpuPercent: 9, loadAverage1: 3.2},
   ports: PORTS,
   outsidePrograms: { programs: [...OUTSIDE, ...SMALLER].map(([name, count, gb, cpuCores]) => ({ name, count, memoryBytes: gb * GB, cpuCores })), rest: null },
 };
@@ -61,7 +59,7 @@ export const LOADED: LoadRead = {
     501: programs(["node", 15, 1.9, 6.7], ["agent", 1, 0.35, 0.1], ["git", 66, 0.05, 0]),
     502: programs(["node", 18, 2.1, 4.1], ["rust", 9, 1.2, 3], ["agent", 2, 0.45, 0.1], ["other", 25, 0.05, 0]),
   },
-  mac: { ...CALM.mac!, memoryUsedBytes: 34 * GB, cpuCores: 14.4, loadAverage1: 14, loadAverage5: 11 },
+  mac: { ...CALM.mac!, memoryUsedBytes: 34 * GB, cpuCores: 14.4, loadAverage1: 14},
 };
 
 /** Twelve sessions, two of them with next to nothing. */

@@ -144,7 +144,7 @@ test.describe("Monitor's tabs", () => {
 /** Four sessions under one load sample of this computer. */
 const sampleWith = (load: LoadRead, mac: Partial<NonNullable<LoadRead["mac"]>>): LoadRead => ({
   ...load,
-  mac: { memoryUsedBytes: 41 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 5.9, coreCount: 12, gpuPercent: 31, loadAverage1: 4.1, loadAverage5: 3.2, ...mac },
+  mac: { memoryUsedBytes: 41 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 5.9, coreCount: 12, gpuPercent: 31, loadAverage1: 4.1, ...mac },
 });
 
 /** Each text in the toolbar that is cut, leaves the window, stands on another or is under 11.5 px. */
@@ -281,7 +281,7 @@ test.describe("Monitor's toolbar", () => {
 
   test("follows each sample, marks an overload, and opens Resources from a figure or a port", async ({ page }) => {
     const four = await openMonitorFour(page);
-    await setLoad(page, sampleWith(four.load, { cpuCores: 11.6, loadAverage1: 34, loadAverage5: 34 }));
+    await setLoad(page, sampleWith(four.load, { cpuCores: 11.6, loadAverage1: 34}));
     const cpu = vitals(page).locator('[data-vital="cpu"]');
     await expect(cpu).toContainText("11.6Overloaded", { timeout: 15_000 });
 

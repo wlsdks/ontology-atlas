@@ -55,13 +55,6 @@ impl CpuTicks {
     }
 }
 
-/// Running and runnable threads averaged over the last minute and the last five, for the Mac.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct LoadAverages {
-    pub(crate) one_minute: f64,
-    pub(crate) five_minutes: f64,
-}
-
 pub(crate) trait LoadSource {
     /// One listing of the person's own processes; `None` when the kernel refuses it.
     fn processes(&mut self) -> Option<Listing>;
@@ -78,8 +71,9 @@ pub(crate) trait LoadSource {
     fn cpu(&mut self) -> Option<CpuTicks>;
     /// The busiest graphics processor's "Device Utilization %"; `None` when macOS reports none.
     fn gpu_percent(&mut self) -> Option<u8>;
-    /// The whole Mac's 1- and 5-minute load averages: one system call, never one per process.
-    fn load_averages(&mut self) -> Option<LoadAverages>;
+    /// Running and runnable threads averaged over the last minute, for the whole Mac: one system
+    /// call, never one per process.
+    fn load_average(&mut self) -> Option<f64>;
 }
 
 #[cfg(target_os = "macos")]
@@ -90,7 +84,7 @@ mod mac {
     use std::path::PathBuf;
     use std::sync::OnceLock;
 
-    use super::{CpuTicks, LoadAverages, LoadSource, MacMemory, Pressure, Usage};
+    use super::{CpuTicks, LoadSource, MacMemory, Pressure, Usage};
     use crate::work_status::agent_processes::{
         Listing, listed_processes, mac_executable, mac_working_folder,
     };
@@ -201,12 +195,9 @@ mod mac {
             crate::system_calls::macos::accelerator::device_utilization_percent()
         }
 
-        fn load_averages(&mut self) -> Option<LoadAverages> {
-            let [one_minute, five_minutes] = load_averages()?;
-            Some(LoadAverages {
-                one_minute,
-                five_minutes,
-            })
+        fn load_average(&mut self) -> Option<f64> {
+            let [one_minute, _] = load_averages()?;
+            Some(one_minute)
         }
     }
 }

@@ -421,7 +421,7 @@ export async function setFilePulseRead(on: boolean): Promise<void> {
 }
 
 /** The tool groups load is said in, by program name; a program outside the closed list is `other`. */
-export type LoadTool = 'agent' | 'node' | 'rust' | 'java' | 'gradleDaemon' | 'xcode' | 'python' | 'git' | 'other';
+export type LoadTool = 'agent' | 'node' | 'rust' | 'java' | 'xcode' | 'python' | 'git' | 'other';
 
 /** The processes of one tool group: how many, their memory and their CPU. */
 export interface LoadGroup {
@@ -430,22 +430,6 @@ export interface LoadGroup {
   memoryBytes: number;
   /** Cores busy over the sample: 1.0 is one core for the whole sample; `null` on the first sample. */
   cpuCores: number | null;
-}
-
-/** An agent program whose commands run in this worktree, while the program itself counts for another. */
-export interface AgentElsewhere {
-  /** The agent program's pid, one the snapshot already holds. */
-  pid: number;
-  worktreeId: string;
-}
-
-/** What one worktree's processes hold: each counts once, for the worktree its folder, or its nearest ancestor's, lies in. */
-export interface WorktreeLoad {
-  memoryBytes: number;
-  cpuCores: number | null;
-  /** Every group with a process here; the page shows the five largest. */
-  groups: LoadGroup[];
-  agentsElsewhere: AgentElsewhere[];
 }
 
 /** One session's own command tree, whichever folders it works in. */
@@ -474,8 +458,6 @@ export interface MacLoad {
   gpuPercent: number | null;
   /** macOS's 1-minute load average; absent or `null` until a read fills it. */
   loadAverage1?: number | null;
-  /** macOS's 5-minute load average; absent or `null` until a read fills it. */
-  loadAverage5?: number | null;
 }
 
 export type PortHolder = { kind: 'session'; pid: number } | { kind: 'outside' };
@@ -523,9 +505,6 @@ export interface OutsidePrograms {
 /** One load sample. `failed`: a read of this sample failed, and no number in it stands. */
 export interface LoadRead {
   status: 'read' | 'failed';
-  worktrees: Record<string, WorktreeLoad>;
-  /** Groups whose processes lie in no worktree, such as a Gradle daemon. */
-  outside: LoadGroup[];
   /** By session pid: only pids the page sent, each with a process credited to it. */
   sessions: Record<string, SessionLoad>;
   mac: MacLoad | null;

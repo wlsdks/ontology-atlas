@@ -153,7 +153,7 @@ test.describe("Monitor's sessions", () => {
     ];
     const session = (stepCpuCores: number, groups: ReturnType<typeof loadGroup>[]) => ({ memoryBytes: GB, cpuCores: 1, groups, stepCpuCores });
     const agentProgram = loadGroup("agent", 1, 300 * MB, 0.05);
-    const loadWith = (building: ReturnType<typeof session>) => ({ status: "read", worktrees: {}, outside: [], mac: null, sessions: { 311: session(0, [loadGroup("agent", 1, 600 * MB, 1), loadGroup("node", 2, 400 * MB, 0.9)]), 312: building } });
+    const loadWith = (building: ReturnType<typeof session>) => ({ status: "read", mac: null, sessions: { 311: session(0, [loadGroup("agent", 1, 600 * MB, 1), loadGroup("node", 2, 400 * MB, 0.9)]), 312: building } });
     const building = (cores: number) => session(cores, [agentProgram, loadGroup("rust", 1, 2 * GB, cores)]);
     await openSessions(page, samples, { nowMs: startMs, load: loadWith(building(0.2)) });
     let atMs = startMs + 30_000;

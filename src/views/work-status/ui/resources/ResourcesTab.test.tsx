@@ -12,7 +12,7 @@ import { ResourcesTab } from './ResourcesTab';
 
 const GB = 1024 ** 3;
 const SAMPLE: LoadRead = {
-  status: 'read', worktrees: {}, outside: [], sessions: {}, outsidePrograms: null,
+  status: 'read', sessions: {}, outsidePrograms: null,
   mac: { memoryUsedBytes: 31 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', cpuCores: 9, coreCount: 18, gpuPercent: null },
   ports: [{ port: 8080, holder: { kind: 'outside' }, tool: 'node', name: 'Sample Server', memoryBytes: null, stop: null }],
 };

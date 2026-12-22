@@ -12,7 +12,7 @@ const MAC: MacLoad = { memoryUsedBytes: 31.4 * GB, memoryTotalBytes: 64 * GB, pr
 const own = (cpuCores: number, gb: number) => ({ cpuCores, memoryBytes: gb * GB, groups: [] });
 const port = (number: number, pid: number | null): PortRow => ({ port: number, holder: pid === null ? { kind: 'outside' } : { kind: 'session', pid }, tool: 'node', name: null, memoryBytes: null, stop: null });
 const sampleOf = (mac: Partial<MacLoad> | null, over: Partial<LoadRead> = {}): LoadRead =>
-  ({ status: 'read', worktrees: {}, outside: [], sessions: {}, mac: mac && { ...MAC, ...mac }, ports: [], ...over });
+  ({ status: 'read', sessions: {}, mac: mac && { ...MAC, ...mac }, ports: [], ...over });
 
 const sessions = [sessionOf(1), sessionOf(2)];
 /** The toolbar on one sample `ageMs` old, unless `held` says what came before it. */

@@ -97,7 +97,7 @@ describe('the table', () => {
     const GB = 1024 ** 3;
     let history = EMPTY_LOAD_HISTORY;
     for (const [agoS, cores, gb] of [[50, 3, 31], [30, 16.2, 34.4], [0, 14.4, 33]] as const) {
-      history = withLoadSample(history, { status: 'read', worktrees: {}, outside: [], sessions: { 301: { cpuCores: cores / 2, memoryBytes: gb * GB / 4, groups: [] } }, mac: { cpuCores: cores, coreCount: 18, memoryUsedBytes: gb * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', gpuPercent: null } }, NOW - agoS * S);
+      history = withLoadSample(history, { status: 'read', sessions: { 301: { cpuCores: cores / 2, memoryBytes: gb * GB / 4, groups: [] } }, mac: { cpuCores: cores, coreCount: 18, memoryUsedBytes: gb * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', gpuPercent: null } }, NOW - agoS * S);
     }
     const five = { fromMs: NOW - 5 * MIN, toMs: NOW };
     const steps = stepsOf([session], handsOf([session, [step('pnpm vitest', 30, 10)]]));

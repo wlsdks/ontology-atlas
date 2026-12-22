@@ -1,8 +1,8 @@
-//! Load: how much memory and CPU each agent's command tree uses, summed per worktree and named by
-//! tool, and how busy this Mac's memory, CPU and GPU are and how much work waits for its cores. One
-//! sample is one process listing, for each process one read of its usage and one of the TCP ports it
-//! listens on, a working folder for those under an agent (and each `java`), a program path for those
-//! outside, and four reads for the Mac. The last two samples and the offers of a stop are kept, in
+//! Load: how much memory and CPU each session's command tree uses, summed by tool, and how busy this
+//! Mac's memory, CPU and GPU are and how much work waits for its cores. One sample is one process
+//! listing, for each process one read of its usage and one of the TCP ports it listens on, a program
+//! path for those outside, and four reads for the Mac; the working folder is asked only for a server
+//! that may be stopped and its session. The last two samples and the offers of a stop are kept, in
 //! memory, until ten seconds after the last ask; arguments, environment and open files are never
 //! read, and no path reaches the page; a session's figure goes only to a pid the page sent.
 //! For a session whose step start the page sends, the cores of the programs that step started
@@ -35,7 +35,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Serialize, Serializer};
 
-use attribute::{LoadGroup, Measured, SessionLoad, WorktreeLoad, attribute, by_session};
+use attribute::{Measured, SessionLoad, by_session};
 use holder::{Holder, holder_of};
 use offers::Offers;
 use ports::{PortRow, port_rows};
@@ -110,9 +110,6 @@ pub(crate) struct MacLoad {
     /// The Mac's 1-minute load average; `None` when macOS refuses it, leaving the rest standing.
     #[serde(rename = "loadAverage1")]
     pub(crate) load_average_1: Option<f64>,
-    /// The Mac's 5-minute load average, read with the 1-minute one.
-    #[serde(rename = "loadAverage5")]
-    pub(crate) load_average_5: Option<f64>,
 }
 
 /// What a load ask answers when it is answered at all: a sample, or that this system has no load
@@ -140,10 +137,6 @@ impl Serialize for LoadAnswer {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LoadRead {
     pub(crate) status: LoadStatus,
-    /// By worktree id: each worktree with a process counted in it.
-    pub(crate) worktrees: BTreeMap<String, WorktreeLoad>,
-    /// Load running outside every room, by group.
-    pub(crate) outside: Vec<LoadGroup>,
     /// By session pid, only pids the page sent: each session's own command tree.
     pub(crate) sessions: BTreeMap<u32, SessionLoad>,
     pub(crate) mac: Option<MacLoad>,
@@ -157,8 +150,6 @@ impl LoadRead {
     fn failed() -> Self {
         Self {
             status: LoadStatus::Failed,
-            worktrees: BTreeMap::new(),
-            outside: vec![],
             sessions: BTreeMap::new(),
             mac: None,
             ports: None,
@@ -280,10 +271,10 @@ fn observe<'a>(
         .collect()
 }
 
-/// The processes whose load is placed in a worktree, a session or a group outside: each under an
-/// agent program, and each `java`.
+/// The processes credited to a session the page sent, each under an agent program. An Atlas session
+/// owns its whole tree, so an agent inside it has no figure of its own. O(processes × ancestor
+/// chain).
 fn measure(
-    source: &mut impl LoadSource,
     observed: &[Observed<'_>],
     by_pid: &HashMap<u32, &ProcessFacts>,
     asked: Asked<'_>,
@@ -291,28 +282,21 @@ fn measure(
     let sent: HashSet<u32> = asked.session_pids.iter().copied().collect();
     observed
         .iter()
+        .filter(|process| {
+            self_and_ancestors(process.fact, by_pid).any(|above| above.tool.is_some())
+        })
         .filter_map(|process| {
             let fact = process.fact;
-            let under_agent = self_and_ancestors(fact, by_pid).any(|above| above.tool.is_some());
-            if !under_agent && fact.name != "java" {
-                return None;
-            }
             let usage = process.usage?;
-            let acp_session = acp_session_of(fact, by_pid, asked.acp_pids);
-            // An Atlas session owns its whole tree, so an agent inside it has no figure of its own.
-            let session = match acp_session {
+            let session = match acp_session_of(fact, by_pid, asked.acp_pids) {
                 Some(acp) => sent.contains(&acp).then_some(acp),
                 None => sent_session_of(fact, by_pid, &sent),
-            };
+            }?;
             Some(Measured {
                 pid: fact.pid,
                 started_at: fact.started_at,
-                parent: fact.parent,
                 tool: fact.tool,
                 name: fact.name.clone(),
-                folder: source.working_folder(fact.pid),
-                under_agent,
-                under_acp_session: acp_session.is_some(),
                 session,
                 memory_bytes: usage.memory_bytes,
                 cpu_cores: process.cpu_cores,
@@ -339,18 +323,12 @@ pub(crate) fn sample(
     let previous =
         previous.filter(|earlier| now.saturating_duration_since(earlier.at) <= RATE_LAPSE);
     let observed = observe(source, &listing, &by_pid, asked, previous, now);
-    let measured = measure(source, &observed, &by_pid, asked);
+    let measured = measure(&observed, &by_pid, asked);
     let memory = source.memory().ok_or(())?;
     let mac_cpu = source.cpu().ok_or(())?;
     let gpu_percent = source.gpu_percent();
-    let load_averages = source.load_averages();
+    let load_average = source.load_average();
 
-    let (mut rooms, mut outside) = attribute(&measured, worktrees);
-    for room in rooms.values_mut() {
-        room.cpu_cores = room.cpu_cores.map(rounded);
-        round_groups(&mut room.groups);
-    }
-    round_groups(&mut outside);
     let surroundings = Surroundings {
         by_pid: &by_pid,
         births: &listing.births,
@@ -365,8 +343,6 @@ pub(crate) fn sample(
     });
     let read = LoadRead {
         status: LoadStatus::Read,
-        worktrees: rooms,
-        outside,
         sessions: session_loads(&measured, asked, previous.is_some()),
         mac: Some(MacLoad {
             memory_used_bytes: memory.used_bytes,
@@ -377,8 +353,7 @@ pub(crate) fn sample(
                 .map(rounded),
             core_count: mac_cpu.core_count,
             gpu_percent,
-            load_average_1: load_averages.map(|averages| rounded(averages.one_minute)),
-            load_average_5: load_averages.map(|averages| rounded(averages.five_minutes)),
+            load_average_1: load_average.map(rounded),
         }),
         ports,
         outside_programs: outside_programs(&observed),
@@ -401,23 +376,18 @@ pub(crate) fn sample(
     ))
 }
 
-fn round_groups(groups: &mut [LoadGroup]) {
-    for group in groups {
-        group.cpu_cores = group.cpu_cores.map(rounded);
-    }
-}
-
 /// Each sent session's load, with its step's cores when the page asked for them and `has_rates`.
 fn session_loads(
     measured: &[Measured],
     asked: Asked<'_>,
     has_rates: bool,
 ) -> BTreeMap<u32, SessionLoad> {
-    let sent: HashSet<u32> = asked.session_pids.iter().copied().collect();
-    let mut sessions = by_session(measured, &sent);
+    let mut sessions = by_session(measured);
     for (pid, session) in &mut sessions {
         session.cpu_cores = session.cpu_cores.map(rounded);
-        round_groups(&mut session.groups);
+        for group in &mut session.groups {
+            group.cpu_cores = group.cpu_cores.map(rounded);
+        }
         session.step_cpu_cores = asked.step_starts_ms.map(|starts| {
             let start_ms = starts.get(pid)?;
             has_rates
@@ -436,7 +406,7 @@ fn step_cores(measured: &[Measured], pid: u32, step_start_ms: i64) -> Option<f64
     let from_ms = step_start_ms - STEP_SLACK_MS;
     measured
         .iter()
-        .filter(|process| process.session == Some(pid) && process.pid != pid)
+        .filter(|process| process.session == pid && process.pid != pid)
         .filter(|process| process.tool.is_none())
         // A start is told in whole seconds: it may lie anywhere in that second.
         .filter(|process| {
@@ -467,7 +437,7 @@ struct Sampler {
 static SAMPLER: Mutex<Option<Sampler>> = Mutex::new(None);
 
 impl Sampler {
-    /// The load of each worktree in `worktrees`, of each of the first `MAX_SESSION_PIDS` of
+    /// The load of each of the first `MAX_SESSION_PIDS` of
     /// `session_pids` and of this Mac. Samples when `SAMPLE_GAP` has passed or another repository
     /// or other sessions are asked about, else answers with the last sample; `None` while load is
     /// switched off.

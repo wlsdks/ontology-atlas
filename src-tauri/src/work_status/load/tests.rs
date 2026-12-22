@@ -6,11 +6,13 @@ use super::fake_mac::{EPOCH_SECONDS, FakeMac, MIB};
 use super::offers::Offers;
 use super::source::{CpuTicks, Pressure};
 use super::{
-    Asked, LoadAnswer, LoadRead, LoadStatus, MAX_SESSION_PIDS, SAMPLE_GAP, Sample, Sampler, sample,
+    Asked, LoadAnswer, LoadRead, LoadStatus, MAX_SESSION_PIDS, SAMPLE_GAP, Sampler, sample,
 };
 use crate::work_status::agent_processes::AgentTool;
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
+/// The agent of `agent_tree`.
+const AGENT: u32 = 10;
 
 fn worktrees() -> Vec<(PathBuf, String)> {
     vec![
@@ -19,113 +21,18 @@ fn worktrees() -> Vec<(PathBuf, String)> {
     ]
 }
 
-fn first_sample(mac: &mut FakeMac) -> (LoadRead, Sample) {
-    sample(
-        mac,
-        &worktrees(),
-        Asked::new(&[], &[]),
-        None,
-        &mut Offers::default(),
-        Instant::now(),
-        EPOCH_SECONDS,
-    )
-    .expect("a sample")
-}
-
-/// An agent started outside every worktree; its child works in worktree A with 200 MiB, and the
-/// child's own child works in a temporary folder.
+/// An agent whose child holds 200 MiB, and that child's own child works in a temporary folder.
 fn agent_tree(mac: &mut FakeMac) {
     mac.add(
-        10,
+        AGENT,
         1,
         "2.1.330",
         Some(AgentTool::ClaudeCode),
         "/Users/me/elsewhere",
         300,
     );
-    mac.add(11, 10, "node", None, "/repo/.worktrees/a/web", 200);
+    mac.add(11, AGENT, "node", None, "/repo/.worktrees/a/web", 200);
     mac.add(12, 11, "python3", None, "/tmp/scratch", 5);
-}
-
-#[test]
-fn a_child_and_its_child_count_for_the_worktree_and_an_unrelated_process_for_none() {
-    let mut mac = FakeMac::with_cpu();
-    agent_tree(&mut mac);
-    mac.add(99, 1, "sleep", None, "/repo/.worktrees/a", 50);
-    let (read, _) = first_sample(&mut mac);
-    let a = read.worktrees.get("a").expect("worktree a has load");
-    assert!(a.memory_bytes >= 150 * MIB);
-    assert_eq!(a.memory_bytes, 205 * MIB);
-    let tools: Vec<(ToolGroup, u32)> = a
-        .groups
-        .iter()
-        .map(|group| (group.tool, group.count))
-        .collect();
-    assert_eq!(tools, [(ToolGroup::Node, 1), (ToolGroup::Python, 1)]);
-    // The agent itself was started outside every worktree, so it is named nowhere in A.
-    assert_eq!(a.agents_elsewhere, []);
-    assert!(!read.worktrees.contains_key("main"));
-    assert_eq!(
-        read.outside
-            .iter()
-            .map(|group| (group.tool, group.memory_bytes))
-            .collect::<Vec<_>>(),
-        [(ToolGroup::Agent, 300 * MIB)]
-    );
-    // The first sample has no rate to give.
-    assert_eq!(a.cpu_cores, None);
-    assert_eq!(read.mac.as_ref().and_then(|mac| mac.cpu_cores), None);
-}
-
-#[test]
-fn an_agent_counted_in_another_worktree_is_named_by_the_pid_the_page_holds() {
-    let mut mac = FakeMac::with_cpu();
-    mac.add(20, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 300);
-    // A `claude` the session runs for a moment: its command still counts toward pid 20.
-    mac.add(21, 20, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 40);
-    mac.add(22, 21, "cargo", None, "/repo/.worktrees/a", 80);
-    let (read, _) = first_sample(&mut mac);
-    let a = read.worktrees.get("a").expect("worktree a");
-    let elsewhere: Vec<(u32, &str)> = a
-        .agents_elsewhere
-        .iter()
-        .map(|agent| (agent.pid, agent.worktree_id.as_str()))
-        .collect();
-    assert_eq!(elsewhere, [(20, "main")]);
-    assert_eq!(
-        read.worktrees.get("main").map(|main| main.memory_bytes),
-        Some(340 * MIB)
-    );
-}
-
-/// Under an Atlas agent session the adapter runs Codex; the page shows that session by its own
-/// pid, so Codex's pid must never be sent as the agent counted elsewhere.
-#[test]
-fn an_agent_under_an_atlas_session_is_never_named_elsewhere() {
-    let mut mac = FakeMac::with_cpu();
-    mac.add(5, 1, "ontology-atlas", None, "/Applications", 100);
-    mac.add(6, 5, "node", None, "/repo", 50);
-    mac.add(7, 6, "codex", Some(AgentTool::Codex), "/repo", 40);
-    mac.add(8, 7, "cargo", None, "/repo/.worktrees/a", 80);
-    let mut elsewhere = |acp_pids: &[u32]| {
-        let (read, _) = sample(
-            &mut mac,
-            &worktrees(),
-            Asked::new(acp_pids, &[]),
-            None,
-            &mut Offers::default(),
-            Instant::now(),
-            EPOCH_SECONDS,
-        )
-        .expect("a sample");
-        let a = read.worktrees.get("a").cloned().expect("worktree a");
-        a.agents_elsewhere
-            .iter()
-            .map(|agent| agent.pid)
-            .collect::<Vec<u32>>()
-    };
-    assert_eq!(elsewhere(&[]), [7]);
-    assert_eq!(elsewhere(&[6]), Vec::<u32>::new());
 }
 
 fn sessions_sent(mac: &mut FakeMac, acp_pids: &[u32], sent: &[u32]) -> LoadRead {
@@ -174,8 +81,6 @@ fn a_session_sums_its_own_tree_and_only_a_sent_pid_comes_back() {
 
     let both = sessions_sent(&mut mac, &[], &[20, 30]);
     assert_eq!(both.sessions[&30].memory_bytes, 260 * MIB);
-    // The shared folder keeps its own total; neither session's figure is a share of it.
-    assert_eq!(both.worktrees["main"].memory_bytes, 600 * MIB);
     assert!(sessions_sent(&mut mac, &[], &[]).sessions.is_empty());
 }
 
@@ -287,43 +192,29 @@ fn an_ask_past_the_session_cap_answers_only_the_first_pids() {
 }
 
 #[test]
-fn program_names_fall_in_a_closed_list_and_a_gradle_daemon_is_placed_by_its_folder() {
+fn a_program_is_named_from_a_closed_list() {
     let mut mac = FakeMac::with_cpu();
-    mac.add(
-        30,
-        1,
-        "codex",
-        Some(AgentTool::Codex),
-        "/repo/.worktrees/a",
-        10,
-    );
-    mac.add(31, 30, PLANTED, None, "/repo/.worktrees/a", 10);
-    mac.add(32, 30, "clang", None, "/repo/.worktrees/a", 10);
-    // Idle daemon in Gradle's own folder; a building daemon and its worker in worktree A.
-    mac.add(40, 1, "java", None, "/Users/me/.gradle/daemon/9.2.1", 400);
-    mac.add(41, 1, "java", None, "/repo/.worktrees/a", 500);
-    mac.add(42, 41, "java", None, "/repo/.worktrees/a", 60);
-    mac.add(43, 1, "java", None, "/Users/me/tools", 70);
-    let (read, _) = first_sample(&mut mac);
-    let a = read.worktrees.get("a").expect("worktree a");
-    let tools: Vec<(ToolGroup, u32)> = a
+    mac.add(30, 1, "codex", Some(AgentTool::Codex), "/repo", 10);
+    mac.add(31, 30, PLANTED, None, "/repo", 20);
+    mac.add(32, 30, "clang", None, "/repo", 30);
+    mac.add(33, 30, "java", None, "/repo", 40);
+    let read = sessions_sent(&mut mac, &[], &[30]);
+    let tools: Vec<ToolGroup> = read.sessions[&30]
         .groups
         .iter()
-        .map(|group| (group.tool, group.count))
+        .map(|group| group.tool)
         .collect();
     assert_eq!(
         tools,
         [
-            (ToolGroup::Java, 2),
-            (ToolGroup::Agent, 1),
-            (ToolGroup::Xcode, 1),
-            (ToolGroup::Other, 1)
+            ToolGroup::Java,
+            ToolGroup::Xcode,
+            ToolGroup::Other,
+            ToolGroup::Agent
         ]
     );
-    let outside: Vec<ToolGroup> = read.outside.iter().map(|group| group.tool).collect();
-    assert_eq!(outside, [ToolGroup::GradleDaemon, ToolGroup::Java]);
     let sent = serde_json::to_string(&read).expect("serializes");
-    assert!(!sent.contains(PLANTED) && !sent.contains("/repo") && !sent.contains(".gradle"));
+    assert!(!sent.contains(PLANTED) && !sent.contains("/repo"));
 }
 
 #[test]
@@ -334,36 +225,31 @@ fn one_sample_makes_one_listing_one_load_average_read_and_one_read_of_each_kind_
         for pid in 0..others {
             mac.add(1_000 + pid, 1, "Safari", None, "/", 10);
         }
-        let _ = first_sample(&mut mac);
+        let _ = sessions_sent(&mut mac, &[], &[AGENT]);
         assert_eq!(mac.listings, 1, "{others} others");
         assert_eq!(mac.usage_reads, 3 + others as usize, "{others} others");
         assert_eq!(mac.port_reads, 3 + others as usize, "{others} others");
         assert_eq!(mac.executable_reads, others as usize, "{others} others");
-        assert_eq!(mac.folder_reads, 3, "{others} others");
+        assert_eq!(mac.folder_reads, 0, "{others} others");
         assert_eq!(mac.mac_reads, 3, "{others} others");
         assert_eq!(mac.load_average_reads, 1, "{others} others");
     }
 }
 
 #[test]
-fn the_load_averages_ride_the_sample_rounded_and_a_refused_one_leaves_the_rest() {
+fn the_load_average_rides_the_sample_rounded_and_a_refused_one_leaves_the_rest() {
     let mut mac = FakeMac::with_cpu();
     agent_tree(&mut mac);
-    let (read, _) = first_sample(&mut mac);
-    let numbers = read.mac.expect("the Mac's numbers");
-    assert_eq!(numbers.load_average_1, Some(34.31));
-    assert_eq!(numbers.load_average_5, Some(30.01));
+    let numbers = sessions_sent(&mut mac, &[], &[AGENT]).mac;
+    assert_eq!(numbers.expect("the Mac").load_average_1, Some(34.31));
 
-    mac.load_averages = None;
-    let (read, _) = first_sample(&mut mac);
+    mac.load_average = None;
+    let read = sessions_sent(&mut mac, &[], &[AGENT]);
     assert_eq!(read.status, LoadStatus::Read);
     let numbers = read.mac.expect("the Mac's numbers without a load average");
-    assert_eq!(
-        (numbers.load_average_1, numbers.load_average_5),
-        (None, None)
-    );
+    assert_eq!(numbers.load_average_1, None);
     assert_eq!(numbers.core_count, 18);
-    assert!(read.worktrees.contains_key("a"));
+    assert!(read.sessions.contains_key(&AGENT));
 }
 
 #[test]
@@ -371,16 +257,18 @@ fn the_second_sample_gives_cores_and_a_rate_after_a_pause_is_withheld() {
     let mut mac = FakeMac::with_cpu();
     agent_tree(&mut mac);
     let start = Instant::now();
-    let (_, first) = sample(
+    let (unrated, first) = sample(
         &mut mac,
         &worktrees(),
-        Asked::new(&[], &[]),
+        Asked::new(&[], &[AGENT]),
         None,
         &mut Offers::default(),
         start,
         EPOCH_SECONDS,
     )
     .expect("first");
+    assert_eq!(unrated.sessions[&AGENT].cpu_cores, None);
+    assert_eq!(unrated.mac.and_then(|mac| mac.cpu_cores), None);
     // Two more CPU seconds for the child over five seconds: 0.4 cores.
     if let Some(usage) = mac.usage.get_mut(&11) {
         usage.cpu_ns += 2_000_000_000;
@@ -394,29 +282,28 @@ fn the_second_sample_gives_cores_and_a_rate_after_a_pause_is_withheld() {
     let (read, _) = sample(
         &mut mac,
         &worktrees(),
-        Asked::new(&[], &[]),
+        Asked::new(&[], &[AGENT]),
         Some(&first),
         &mut Offers::default(),
         later,
         EPOCH_SECONDS + 5,
     )
     .expect("second");
-    let a = read.worktrees.get("a").expect("worktree a");
-    assert_eq!(a.cpu_cores, Some(0.4));
+    assert_eq!(read.sessions[&AGENT].cpu_cores, Some(0.4));
     assert_eq!(read.mac.as_ref().and_then(|mac| mac.cpu_cores), Some(6.0));
 
     let paused = start + Duration::from_secs(60);
     let (read, _) = sample(
         &mut mac,
         &worktrees(),
-        Asked::new(&[], &[]),
+        Asked::new(&[], &[AGENT]),
         Some(&first),
         &mut Offers::default(),
         paused,
         EPOCH_SECONDS + 60,
     )
     .expect("third");
-    assert_eq!(read.worktrees.get("a").and_then(|a| a.cpu_cores), None);
+    assert_eq!(read.sessions[&AGENT].cpu_cores, None);
 }
 
 #[test]
@@ -439,12 +326,12 @@ fn no_gpu_figure_leaves_the_rest_and_a_failed_read_fails_the_sample_only() {
     let mut mac = FakeMac::with_cpu();
     mac.gpu = None;
     agent_tree(&mut mac);
-    let (read, _) = first_sample(&mut mac);
+    let read = sessions_sent(&mut mac, &[], &[AGENT]);
     let numbers = read.mac.expect("the Mac's numbers");
     assert_eq!(numbers.gpu_percent, None);
     assert_eq!(numbers.pressure, Pressure::Warning);
     assert_eq!(numbers.core_count, 18);
-    assert!(read.worktrees.contains_key("a"));
+    assert!(read.sessions.contains_key(&AGENT));
 
     for refuse in ["listing", "memory", "cpu"] {
         let mut mac = FakeMac::with_cpu();
@@ -470,7 +357,7 @@ fn no_gpu_figure_leaves_the_rest_and_a_failed_read_fails_the_sample_only() {
     let failed = serde_json::to_value(LoadRead::failed()).expect("serializes");
     assert_eq!(
         failed,
-        serde_json::json!({"status": "failed", "worktrees": {}, "outside": [], "sessions": {}, "mac": null, "ports": null, "outsidePrograms": null})
+        serde_json::json!({"status": "failed", "sessions": {}, "mac": null, "ports": null, "outsidePrograms": null})
     );
     assert_eq!(
         serde_json::to_value(LoadStatus::Read).expect("serializes"),
@@ -499,15 +386,6 @@ fn the_payload_speaks_the_page_contract() {
         })
     );
     assert_eq!(
-        sent["worktrees"]["a"],
-        serde_json::json!({
-            "memoryBytes": 2 * MIB,
-            "cpuCores": null,
-            "groups": [{"tool": "node", "count": 1, "memoryBytes": 2 * MIB, "cpuCores": null}],
-            "agentsElsewhere": [{"pid": 20, "worktreeId": "main"}]
-        })
-    );
-    assert_eq!(
         sent["mac"],
         serde_json::json!({
             "memoryUsedBytes": 30 * 1024 * MIB,
@@ -516,8 +394,7 @@ fn the_payload_speaks_the_page_contract() {
             "cpuCores": null,
             "coreCount": 18,
             "gpuPercent": 31,
-            "loadAverage1": 34.31,
-            "loadAverage5": 30.01
+            "loadAverage1": 34.31
         })
     );
 }
@@ -644,6 +521,7 @@ mod on_this_mac {
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
+    use super::super::attribute::SessionLoad;
     use super::super::offers::Offers;
     use super::super::source::MacSource;
     use super::super::{
@@ -770,6 +648,7 @@ mod on_this_mac {
             .expect("an unrelated process");
         let unrelated = ProcessKey::of_child(&shell).expect("the shell's start");
         shell.wait().expect("the shell ends");
+        let session = spawned.id();
         let _guard = Killed(vec![spawned], unrelated);
 
         let worktrees = vec![(worktree, "a".to_string())];
@@ -778,44 +657,50 @@ mod on_this_mac {
             let (read, _) = sample(
                 &mut MacSource,
                 &worktrees,
-                Asked::new(&[], &[]),
+                Asked::new(&[], &[session]),
                 None,
                 &mut Offers::default(),
                 Instant::now(),
                 0,
             )
             .expect("a sample");
-            let enough = read.worktrees.get("a").is_some_and(|a| {
-                a.memory_bytes >= 150 * MIB
-                    && a.groups.iter().map(|group| group.count).sum::<u32>() >= 2
-            });
+            let enough = read
+                .sessions
+                .get(&session)
+                .is_some_and(|load| load.memory_bytes >= 150 * MIB && processes(load) >= 3);
             if enough || Instant::now() > deadline {
                 break read;
             }
             std::thread::sleep(Duration::from_millis(200));
         };
-        let a = read.worktrees.get("a").expect("worktree a has load");
-        assert!(a.memory_bytes >= 150 * MIB, "{} bytes", a.memory_bytes);
-        // The child and the grandchild; the unrelated sleeper has no agent above it.
-        assert_eq!(a.groups.iter().map(|group| group.count).sum::<u32>(), 2);
+        let load = read.sessions.get(&session).expect("the session has load");
+        assert!(
+            load.memory_bytes >= 150 * MIB,
+            "{} bytes",
+            load.memory_bytes
+        );
+        // The agent, the child and the grandchild; the unrelated sleeper has no agent above it.
+        assert_eq!(processes(load), 3);
         let mac = read.mac.as_ref().expect("the Mac's numbers");
         assert!(mac.memory_total_bytes > 0 && mac.core_count > 0);
-        // A Mac running this test has work in its run queue, so both averages are read and above 0.
+        // A Mac running this test has work in its run queue.
         assert!(mac.load_average_1.is_some_and(|load| load > 0.0));
-        assert!(mac.load_average_5.is_some_and(|load| load > 0.0));
         println!(
-            "mac: used {} MiB of {} MiB, {:?}, {} cores, GPU {:?}%, load {:?} / {:?}",
+            "mac: used {} MiB of {} MiB, {:?}, {} cores, GPU {:?}%, load {:?}",
             mac.memory_used_bytes / MIB,
             mac.memory_total_bytes / MIB,
             mac.pressure,
             mac.core_count,
             mac.gpu_percent,
-            mac.load_average_1,
-            mac.load_average_5
+            mac.load_average_1
         );
         let sent = serde_json::to_string(&read).expect("serializes");
         assert!(!sent.contains(PLANTED));
         assert!(!sent.contains(&*base.to_string_lossy()));
+    }
+
+    fn processes(load: &SessionLoad) -> u32 {
+        load.groups.iter().map(|group| group.count).sum()
     }
 
     /// Held by each test on the sampler the commands share.

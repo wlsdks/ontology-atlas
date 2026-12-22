@@ -9,12 +9,12 @@ const GB = 1024 ** 3;
 const at = (times: number, patch: Partial<MacLoad> = {}): LoadRead => {
   const mac: MacLoad = {
     memoryUsedBytes: 30 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', cpuCores: 4, coreCount: CORES, gpuPercent: null,
-    loadAverage1: times * CORES, loadAverage5: times * CORES, ...patch,
+    loadAverage1: times * CORES, ...patch,
   };
-  return { status: 'read', worktrees: {}, outside: [], sessions: {}, mac };
+  return { status: 'read', sessions: {}, mac };
 };
 const withPressure = (times: number, pressure: MemoryPressure) => at(times, { pressure });
-const FAILED: LoadRead = { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
+const FAILED: LoadRead = { status: 'failed', sessions: {}, mac: null };
 
 /** Every verdict along `reads`, the first judged from `from`. */
 function verdicts(reads: readonly LoadRead[], from: ComputerJudgement = FIRST_JUDGEMENT, gpuHeld = false): ComputerVerdict[] {
@@ -59,7 +59,7 @@ describe('nextJudgement, the first sample', () => {
   });
 
   it('judges from pressure alone when macOS gave no load average', () => {
-    expect(nextJudgement(FIRST_JUDGEMENT, at(0, { loadAverage1: null, loadAverage5: null }), false)).toMatchObject({ verdict: 'calm', queueTimes: null });
+    expect(nextJudgement(FIRST_JUDGEMENT, at(0, { loadAverage1: null}), false)).toMatchObject({ verdict: 'calm', queueTimes: null });
   });
 });
 

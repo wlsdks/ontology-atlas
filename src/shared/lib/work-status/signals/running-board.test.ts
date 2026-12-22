@@ -78,7 +78,7 @@ function activity(patch: Partial<WorktreeActivity> = {}): WorktreeActivity {
 }
 
 const sessionLoad = (patch: Partial<SessionLoad>): SessionLoad => ({ memoryBytes: 1, cpuCores: 1, groups: [{ tool: 'agent', count: 1, memoryBytes: 1, cpuCores: 1 }], ...patch });
-const loadRead = (sessions: Record<string, SessionLoad>): LoadRead => ({ status: 'read', worktrees: {}, outside: [], sessions, mac: null });
+const loadRead = (sessions: Record<string, SessionLoad>): LoadRead => ({ status: 'read', sessions, mac: null });
 
 describe('the lead\u2019s line', () => {
   const tree = [worktree('a', { agentProcesses: [claude(10)] })];

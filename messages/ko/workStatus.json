@@ -78,7 +78,6 @@
       "node": "Node.js",
       "rust": "Rust 빌드",
       "java": "Java 프로그램",
-      "gradleDaemon": "Gradle 데몬",
       "xcode": "Xcode 빌드",
       "python": "Python 프로그램",
       "git": "Git",
