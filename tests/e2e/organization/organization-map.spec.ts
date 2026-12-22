@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { clippedText, setTextSize, SMALLEST_WINDOW } from "../page-fit";
 import { FIXTURE_MAP_GRAPH, FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
 import { AGENT_RUNTIME } from "./organization-screen-harness";
 
@@ -423,4 +424,15 @@ test.describe("organization map", () => {
       await expect(documents.filter({ hasText: /^Refund threshold,/ })).toBeFocused();
     });
   });
+});
+
+test("Flow names each lane whole in the smallest window with larger text", async ({ page }) => {
+  await page.setViewportSize(SMALLEST_WINDOW);
+  await setTextSize(page, "larger");
+  await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
+  await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
+  await mountDesktopVault(page);
+  await page.goto("/en/flow/");
+  await expect(page.getByTestId("flow-row").first()).toBeVisible({ timeout: 30_000 });
+  expect((await clippedText(page)).filter((line) => line.includes("[flow-row]"))).toEqual([]);
 });
