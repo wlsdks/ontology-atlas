@@ -502,3 +502,42 @@ test("a switch opens the next folder at its own place: none of the last folder's
   await expect.poll(() => search(page).get("p"), { message: "the first folder opens on the concept chosen in it", timeout: 30_000 }).toBe(chosen);
   await expect(page.getByText(/Concept not found/)).toHaveCount(0);
 });
+
+test("from the menu's Map, a switch and a switch back each open the folder where it was left, whatever screen it was made on", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1400, height: 860 });
+  await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, {
+    replaceFixture: true,
+    folders: { [DESKTOP_VAULT_ROOT]: storefrontSampleFiles(), [SECOND_ROOT]: SECOND_FOLDER },
+  });
+  await preferView(page, "hex");
+  await mountDesktopVault(page, "en");
+  const map = page.getByTestId("app-nav-rail-item-map");
+  const elsewhere = page.getByTestId("app-nav-rail-item-projects");
+  const open = async (root: string, name: string) => {
+    await chooseDesktopFolder(page, root);
+    await page.getByTestId("vault-switch-chip").click();
+    await page.getByTestId("vault-switch-pick-other").click();
+    await expect(page.getByTestId("vault-switch-chip")).toContainText(name, { timeout: 30_000 });
+  };
+  await elsewhere.click();
+  await map.click();
+  await expect(page).toHaveURL(/\/topology\//);
+  await page.getByTestId("topology-index-row").nth(1).click();
+  await expect.poll(() => search(page).get("p"), { timeout: 15_000 }).not.toBeNull();
+  const chosen = search(page).get("p");
+
+  await open(SECOND_ROOT, "second-folder");
+  await expect.poll(() => search(page).get("p"), { timeout: 30_000 }).toBeNull();
+  await page.getByTestId("topology-index-row").first().click();
+  await expect.poll(() => search(page).get("p"), { timeout: 15_000 }).not.toBeNull();
+  const second = search(page).get("p");
+  await elsewhere.click();
+  await open(DESKTOP_VAULT_ROOT, "atlas");
+  await map.click();
+  await expect.poll(() => search(page).get("p"), { message: "the first folder's concept", timeout: 30_000 }).toBe(chosen);
+
+  await open(SECOND_ROOT, "second-folder");
+  await expect.poll(() => search(page).get("p"), { message: "the second folder's concept", timeout: 30_000 }).toBe(second);
+  await expect(page.getByText(/Concept not found/)).toHaveCount(0);
+});

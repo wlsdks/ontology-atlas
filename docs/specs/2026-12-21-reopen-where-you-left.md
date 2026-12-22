@@ -331,4 +331,5 @@ Later 2 and reverses this choice by adding the destination to the same record.
   its own (`docs/architecture/detail/persistence.md` 2.1).
 - 2026-12-22: a folder returned to in the same run opens where this run left it, not on the overview;
   its place is applied at each arrival, not once per run. A switch drops every place key the last
-  folder put on the address, its lens and mode included, and keeps a link pressed in the new folder.
+  folder put on the address, its lens and mode included, and keeps a link pressed in the new folder. The rule holds on
+  `/` and on the menu's Map alike, and `view` and `index` on an address no longer count as asking.
