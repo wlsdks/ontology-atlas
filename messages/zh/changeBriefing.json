@@ -3,6 +3,7 @@
   "digestTitle": "已合并的变更",
   "tabs": {
     "recheck": "待审阅 · {count}",
+    "recheckUncounted": "待审阅",
     "unverified": "未验证 · {count}",
     "unverifiedUncounted": "未验证",
     "merged": "已合并的变更",
@@ -26,6 +27,7 @@
     "areaBehindHeader": "说明落后于它包含的内容 · {count}",
     "areaBehind": "说明最后一次写成 {days, number} 天后，其中的概念列表发生了变化",
     "newSinceCheck": "上次检查后新出现",
+    "listReading": "正在读取待审阅的内容…",
     "checkReading": "正在读取上次检查的结果…",
     "checkNone": "这个文件夹还没有完成过检查。上面的列表来自 Git；提到已删除文件的文档和落后的说明，会在第一次检查后出现。",
     "scheduleCheck": "安排每晚检查",

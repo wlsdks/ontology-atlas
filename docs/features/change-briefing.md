@@ -103,6 +103,9 @@ looked for in. When more concepts miss their file than have it and no code folde
 section first asks whether this is the right folder, with **Open another folder**: the files are looked
 for in the repository that holds the map, so opening the right folder is what changes the answer.
 
+Until the folder has opened and its reviews and its Git have answered for the first time, the tab stands
+without a number and the section says only that it is reading.
+
 With nothing due the section says so. While no concept names a code file it says that and opens the map;
 where Git cannot be read it says so and offers another folder.
 The map's top chrome counts the first four groups in one line that opens this page

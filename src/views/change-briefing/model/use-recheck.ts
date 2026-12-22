@@ -24,7 +24,9 @@ export interface RecheckReading {
   unreached: readonly CodeSource[];
   /** Concepts whose cited files were all found and unmoved. */
   intact: number;
-  /** True until the first review read of this folder, and of its last map check, answers. */
+  /** The rows are not known yet: the folder is still opening, or its reviews or its Git were never answered. */
+  unread: boolean;
+  /** `unread`, or the last map check's result is still being read. */
   reading: boolean;
   /** Null where no check belongs: the example, a folder without concepts, one outside Git that never had a check. */
   mapCheck: RecheckMapCheck | null;
@@ -49,7 +51,7 @@ function standingReviews(docs: readonly VaultDoc[], waiting: readonly ReviewQueu
  * screen names the same concepts, with what the last finished map check alone can find.
  */
 export function useRecheck(runner: SchedulesRunnerValue | null, marks: ReviewMarks): RecheckReading {
-  const vault = useLocalVaultState('example', 'manifest');
+  const vault = useLocalVaultState('example', 'isReloadingSameVault', 'manifest', 'status');
   const docs = vault.manifest?.docs ?? NO_DOCS;
   const { insight } = useOntologyInsight();
   const evidence = useMapEvidenceStates({ nodes: insight?.nodes, enabled: true });
@@ -80,5 +82,8 @@ export function useRecheck(runner: SchedulesRunnerValue | null, marks: ReviewMar
     for (const { gone, source } of evidence.stalePaths.values()) if (gone) byRoot.set(source.root, source);
     return [...byRoot.values()];
   }, [evidence.stalePaths]);
-  return { recheck, availability: evidence.availability, searched, unreached: evidence.unreached, intact, reading: review.reading || mapCheck?.found.state === 'reading', mapCheck };
+  // Until the folder has opened it seems to hold no concepts, which reads as nothing to review.
+  const isOpening = !vault.isReloadingSameVault && (vault.status === 'loading' || (vault.status === 'opening' && vault.manifest === null));
+  const unread = isOpening || review.reading || evidence.availability === 'reading';
+  return { recheck, availability: evidence.availability, searched, unreached: evidence.unreached, intact, unread, reading: unread || mapCheck?.found.state === 'reading', mapCheck };
 }

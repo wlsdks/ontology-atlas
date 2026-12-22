@@ -1,6 +1,7 @@
 import { useLocale, useNow, useTranslations } from 'use-intl';
 import type { RecheckRow } from '../../model/recheck';
 import type { TriageGroup } from '../../model/recheck-triage';
+import type { RecheckReading } from '../../model/use-recheck';
 
 /** Commit types the digest names a kind of work for; any other reads as Other. */
 const NAMED_KINDS = new Set(['feat', 'fix', 'docs', 'chore', 'refactor', 'perf', 'test', 'style', 'design', 'build', 'ci', 'revert']);
@@ -34,6 +35,12 @@ export function shortDate(locale: string, at: Date): string {
 /** The day a review names (`2026-12-19`), which is that day in every time zone. */
 export function checkedDay(locale: string, day: string): string {
   return shortDate(locale, new Date(`${day.slice(0, 10)}T00:00`));
+}
+
+/** The tab's name with how many rows it lists, or the name alone until they are known: never a 0 nobody counted. */
+export function useRecheckTabLabel({ unread }: Pick<RecheckReading, 'unread'>, total: number): string {
+  const t = useTranslations('changeBriefing.tabs');
+  return unread ? t('recheckUncounted') : t('recheck', { count: total });
 }
 
 export function useKindLabel(): (type: string | null | undefined) => string {

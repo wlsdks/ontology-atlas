@@ -3,6 +3,7 @@
   "digestTitle": "머지된 변경",
   "tabs": {
     "recheck": "리뷰할 것 · {count}",
+    "recheckUncounted": "리뷰할 것",
     "unverified": "미검증 · {count}",
     "unverifiedUncounted": "미검증",
     "merged": "머지된 변경",
@@ -26,6 +27,7 @@
     "areaBehindHeader": "설명이 담고 있는 것보다 뒤처짐 · {count}",
     "areaBehind": "설명을 마지막으로 쓴 지 {days, number}일 뒤에 그 안의 개념 목록이 바뀌었어요",
     "newSinceCheck": "지난 점검 뒤 새로 생김",
+    "listReading": "리뷰할 것을 읽는 중…",
     "checkReading": "지난 점검 결과를 읽는 중…",
     "checkNone": "이 폴더에서 끝난 점검이 아직 없어요. 위 목록은 Git으로 찾은 것이고, 지워진 파일을 언급한 문서와 뒤처진 설명은 첫 점검 뒤에 나와요.",
     "scheduleCheck": "매일 밤 점검 예약하기",

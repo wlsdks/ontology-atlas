@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,7 @@ import { triageRecheck, type RecheckCauseInfo } from '../../model/recheck-triage
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
 import { RecheckSection } from './RecheckSection';
+import { useRecheckTabLabel } from './recheck-copy';
 
 const nodes = [
   { id: 'capability:refund', title: 'Refund', kind: 'capability', projectIds: [], evidenceIds: ['capabilities/refund'] },
@@ -42,10 +43,10 @@ function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: R
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
 const onOpenFolder = vi.fn();
-const view = (reading: Omit<RecheckReading, 'intact' | 'searched' | 'unreached'> & Partial<RecheckReading>, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
+const view = (reading: Omit<RecheckReading, 'intact' | 'searched' | 'unreached' | 'unread'> & Partial<RecheckReading>, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
   <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} now={NOW} timeZone="UTC">
     <LocalVaultProvider>
-      <RecheckSection reading={{ intact: 0, searched: [AROUND], unreached: [], ...reading }} board={board} onOpenFolder={onOpenFolder} onSeeMerged={onSeeMerged} />
+      <RecheckSection reading={{ unread: false, intact: 0, searched: [AROUND], unreached: [], ...reading }} board={board} onOpenFolder={onOpenFolder} onSeeMerged={onSeeMerged} />
     </LocalVaultProvider>
   </IntlProvider>
 );
@@ -169,6 +170,27 @@ describe('Recheck', () => {
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
     rerender(view({ recheck: none, availability: 'measured', reading: false, mapCheck: null }));
     expect(screen.getByTestId('recheck-empty')).toHaveTextContent('Nothing to review.');
+  });
+
+  it.each(['en', 'ko'] as const)('in %s, while the list is read says so, with no number, no all-clear and no word on checks', (locale) => {
+    const copy = { en, ko }[locale];
+    const none = buildRecheck({ locale: 'en', nodes: [], reviewRows: [], stalePaths: new Map() });
+    const mapCheck = { found: { state: 'none' }, scheduleId: null } as const;
+    const { rerender } = render(view({ recheck: none, availability: 'reading', unread: true, reading: true, mapCheck }, locale));
+    const section = screen.getByTestId('recheck-section');
+    expect(section).toHaveTextContent(`${copy.changeBriefing.recheck.title}${copy.changeBriefing.recheck.listReading}`);
+    expect(section.textContent).not.toMatch(/\d/);
+    expect(section).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByTestId('recheck-map-check')).not.toBeInTheDocument();
+    rerender(view({ recheck: none, availability: 'measured', reading: false, mapCheck }, locale));
+    expect(screen.queryByTestId('recheck-unread')).not.toBeInTheDocument();
+    expect(screen.getByTestId('recheck-map-check')).toHaveTextContent(copy.changeBriefing.recheck.checkNone);
+
+    const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale={locale} messages={copy}>{children}</IntlProvider>;
+    const label = renderHook(({ unread }) => useRecheckTabLabel({ unread }, unread ? 0 : 66), { wrapper, initialProps: { unread: true } });
+    expect(label.result.current).toBe(copy.changeBriefing.tabs.recheckUncounted);
+    label.rerender({ unread: false });
+    expect(label.result.current).toBe(`${copy.changeBriefing.tabs.recheckUncounted} · 66`);
   });
 
   const withCheck = (found: MapCheckRecheck, scheduleId: string | null = null, locale: 'en' | 'ko' = 'en') =>

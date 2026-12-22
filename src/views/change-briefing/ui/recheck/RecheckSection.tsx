@@ -16,7 +16,7 @@ import { RecheckDetailPane } from './RecheckDetailPane';
 import { shortDate, useGroupTitle, useKindLabel } from './recheck-copy';
 import { TriageTierSection } from './TriageTiers';
 
-/** Why no comparison was made, for the states that have a next step; `reading` waits and `app-only` has no Git. */
+/** Why no comparison was made, for the states that have a next step; `app-only` has no Git. */
 const UNMEASURED: Partial<Record<MapEvidenceAvailability, 'unmeasured' | 'unmeasuredNoGit'>> = { 'no-paths': 'unmeasured', unreadable: 'unmeasuredNoGit' };
 const OPEN_MAP = controlClass({ shape: 'chip', size: 'md', hoverSurface: 'lift', hoverInk: 'strong', className: 'flex-none border-[color:var(--color-border-soft)]' });
 const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
@@ -45,7 +45,7 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
   const unmeasured = unreached.length > 0 ? undefined : UNMEASURED[availability];
   const remaining = triage.total;
   const allSettled = !busy && remaining === 0 && settled > 0;
-  const nothingIsDue = !busy && remaining === 0 && settled === 0 && !unmeasured && unreached.length === 0 && availability !== 'reading' && mapCheck?.found.state !== 'failed';
+  const nothingIsDue = !busy && remaining === 0 && settled === 0 && !unmeasured && unreached.length === 0 && mapCheck?.found.state !== 'failed';
   const [chosen, setChosen] = useArrivalMemory<string | null>(`${useVaultSessionIdentityScope()}:recheck-chosen`, null);
   const list = useRef<HTMLDivElement>(null);
   const moveOnTo = useCallback((key: string) => {
@@ -63,6 +63,10 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
     : gone > 0 ? t('ledeWhyMixed', { gone })
       : moved === remaining ? t('ledeWhy') : null;
   const checkGroups = recheck.groups.filter(isCheckGroup);
+  if (reading.unread) return <section aria-labelledby={headingId} aria-busy data-testid="recheck-section" className="pt-6">
+    <h2 id={headingId} className="sr-only">{t('title')}</h2>
+    <p role="status" data-testid="recheck-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('listReading')}</p>
+  </section>;
   return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className="space-y-6 pt-6">
     {remaining > 0 || allSettled ? <header className="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1">

@@ -3,6 +3,7 @@
   "digestTitle": "Merged",
   "tabs": {
     "recheck": "To review · {count}",
+    "recheckUncounted": "To review",
     "unverified": "Unverified · {count}",
     "unverifiedUncounted": "Unverified",
     "merged": "Merged",
@@ -26,6 +27,7 @@
     "areaBehindHeader": "Description is behind what it holds · {count}",
     "areaBehind": "Its list of concepts changed {days, plural, one {# day} other {# days}} after its description was last written",
     "newSinceCheck": "New since the last check",
+    "listReading": "Reading what is to review…",
     "checkReading": "Reading the last check…",
     "checkNone": "No check has run in this folder yet. Missing files here come from Git; documents that mention a deleted file and descriptions that fell behind appear after the first check.",
     "scheduleCheck": "Schedule the nightly check",

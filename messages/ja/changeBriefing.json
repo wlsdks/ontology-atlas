@@ -3,6 +3,7 @@
   "digestTitle": "マージ済みの変更",
   "tabs": {
     "recheck": "レビューするもの · {count}",
+    "recheckUncounted": "レビューするもの",
     "unverified": "未検証 · {count}",
     "unverifiedUncounted": "未検証",
     "merged": "マージ済みの変更",
@@ -26,6 +27,7 @@
     "areaBehindHeader": "説明が中身より遅れている · {count}",
     "areaBehind": "説明を最後に書いてから{days, number}日後に、中の概念の一覧が変わりました",
     "newSinceCheck": "前回の点検から新しい",
+    "listReading": "レビューするものを読み込み中…",
     "checkReading": "前回の点検結果を読み込み中…",
     "checkNone": "このフォルダでは点検がまだ終わっていません。上の一覧はGitで見つけたもので、削除されたファイルに触れている文書と古くなった説明は、最初の点検のあとに出ます。",
     "scheduleCheck": "毎晩の点検を予約",
