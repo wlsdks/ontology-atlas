@@ -86,6 +86,7 @@
     "gone": "{count, plural, other {보관함에서 사라진 노트 #개가 여기 남아 있어요. 직접 지우기 전까지 그대로예요.}}",
     "bringChanges": "{count, plural, =0 {새로 가져올 것이 없어요} other {바뀐 것 #개 가져오기}}",
     "empty": "{name}에는 복사할 노트가 없어요. 노트가 있는 폴더를 고르세요. Obsidian에서는 안에 .obsidian 폴더가 있는 폴더예요.",
+    "unreadable": "Atlas가 {name}이나 그 안의 폴더를 읽지 못해서 노트가 있는지 알 수 없어요. 폴더를 열 수 있는지 확인한 뒤 다시 고르세요.",
     "holdsOpenFolder": "{name} 안에 Atlas가 연 폴더가 있어서 아무것도 복사하지 않았어요. 그 밖의 폴더를 고르세요.",
     "chooseAnother": "다른 폴더 고르기",
     "icloud": "{count, plural, other {노트 #개는 iCloud에만 있고 아직 이 Mac에 없어요. Obsidian에서 보관함을 열어 내려받은 뒤 다시 가져오세요.}}",

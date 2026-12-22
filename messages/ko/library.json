@@ -326,7 +326,9 @@
       "same": "이미 넣은 자료와 같은 파일",
       "notDocument": "문서가 아닌 파일(이미지, 프로그램 파일 등)",
       "secretName": "비밀번호나 키 파일로 보이는 이름",
-      "licence": "라이선스·안내 파일"
+      "licence": "라이선스·안내 파일",
+      "agentInstructions": "CLAUDE.md처럼 에이전트에게 주는 지시 파일",
+      "unread": "열어 보지 못함(권한 없음, 링크, 너무 깊은 폴더)"
     },
     "reasonCount": "{reason}: {count, number}개",
     "skippedShow": "복사하지 않은 파일 보기",
@@ -336,6 +338,7 @@
     "skippedUnlisted": "여기 적지 않은 {count, number}개가 더 있어요",
     "failureReasons": {
       "sourceChanged": "끌어다 놓은 뒤 파일이 바뀌었어요",
+      "copyChanged": "여기 있는 복사본이 바뀌어 있어 그대로 두었어요",
       "sourceMissing": "파일이 그 자리에 없어요",
       "sourceUnreadable": "파일을 읽을 수 없어요",
       "notOffered": "그 뒤에 끌어다 놓은 파일이 이 목록을 대신했어요",

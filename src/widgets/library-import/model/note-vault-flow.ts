@@ -33,18 +33,19 @@ function tickedRows(scan: NoteVaultScan, ticked: ReadonlySet<string>): NoteVault
 
 /**
  * What the press copies: every new or changed file of the ticked rows. An unchanged copy is not
- * sent again, and a file of an unticked row never reaches Rust.
+ * sent again, nor is one somebody edited here, which Rust would refuse to replace; and a file of an
+ * unticked row never reaches Rust.
  */
 export function noteVaultFilesToCopy(scan: NoteVaultScan, ticked: ReadonlySet<string>): NoteVaultFile[] {
-  return tickedRows(scan, ticked).flatMap((row) => row.files.filter((file) => file.change !== 'same'));
+  return tickedRows(scan, ticked).flatMap((row) => row.files.filter((file) => file.change === 'new' || file.change === 'changed'));
 }
 
-/** New, changed and unchanged files of the ticked rows, for the bring-again summary. */
+/** New, changed, unchanged and edited files of the ticked rows, for the bring-again summary. */
 export function noteVaultChangeCounts(
   scan: NoteVaultScan,
   ticked: ReadonlySet<string>,
-): { new: number; changed: number; same: number } {
-  const counts = { new: 0, changed: 0, same: 0 };
+): Record<NoteVaultFile['change'], number> {
+  const counts = { new: 0, changed: 0, same: 0, edited: 0 };
   for (const row of tickedRows(scan, ticked)) for (const file of row.files) counts[file.change] += 1;
   return counts;
 }

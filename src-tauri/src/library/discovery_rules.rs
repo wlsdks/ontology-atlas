@@ -164,6 +164,12 @@ pub(crate) enum SkipReason {
     SecretName,
     Licence,
     NotDocument,
+    /// A file coding agents load as their instructions (`CLAUDE.md`), which a copy would leave
+    /// live under `sources/`. Only a note vault's walk names it.
+    AgentInstructions,
+    /// Not looked into: a file or folder that could not be read, a link, or a folder below the
+    /// deepest one walked. Only a note vault's walk names it.
+    Unread,
 }
 
 fn file_stem<'a>(lowered: &'a str, extension: &str) -> &'a str {

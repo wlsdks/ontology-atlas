@@ -19,7 +19,7 @@ name: string, };
 /**
  * A note against its copy at the same path under the landing folder.
  */
-export type NoteVaultChange = "new" | "changed" | "same";
+export type NoteVaultChange = "new" | "changed" | "same" | "edited";
 
 export type NoteVaultFile = {
 /**
@@ -37,10 +37,11 @@ relativePath: string, size: number, change: NoteVaultChange, };
 export type NoteVaultRow = { folder: string | null,
 /**
  * A copy of one of its files is already there, so a second bring starts with it ticked.
+ * Never in a folder only recognised by its bytes: the person then ticks anew.
  */
 broughtBefore: boolean, files: Array<NoteVaultFile>, };
 
-export type NoteVaultScanState = "ready" | "empty" | "holdsOpenFolder";
+export type NoteVaultScanState = "ready" | "empty" | "unreadable" | "holdsOpenFolder";
 
 export type NoteVaultScanProgress = {
 /**
@@ -54,7 +55,8 @@ export type NoteVaultScan = {
  */
 vault: string,
 /**
- * `sources/obsidian/<vault>`, relative to the open folder.
+ * `sources/obsidian/<vault>`, relative to the open folder; `<vault> (2)` when another
+ * vault's copies hold that name.
  */
 landing: string, state: NoteVaultScanState,
 /**
@@ -62,7 +64,7 @@ landing: string, state: NoteVaultScanState,
  */
 inGitWorkTree: boolean,
 /**
- * The landing folder already exists.
+ * The landing folder holds this vault's earlier copies.
  */
 broughtBefore: boolean,
 /**
@@ -79,9 +81,10 @@ gone: number,
  */
 icloudOnly: number,
 /**
- * The first 1,000 files not copied; `skippedCounts` counts them all.
+ * The first 1,000 files and folders left out for each reason, a folder with a `/` at its
+ * end; `skippedCounts` counts them all.
  */
-skipped: Array<{ relativePath: string, reason: DiscoverySkipReason, }>, skippedCounts: { secretName: number, licence: number, notDocument: number, },
+skipped: Array<{ relativePath: string, reason: DiscoverySkipReason, }>, skippedCounts: { secretName: number, licence: number, notDocument: number, agentInstructions: number, unread: number, },
 /**
  * The walk stopped at 20,000 files or 200,000 entries.
  */

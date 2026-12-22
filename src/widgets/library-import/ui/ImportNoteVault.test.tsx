@@ -43,7 +43,7 @@ const scanOf = (rows: NoteVaultRow[], extra: Partial<NoteVaultScan> = {}): NoteV
   gone: 0,
   icloudOnly: 0,
   skipped: [],
-  skippedCounts: { secretName: 0, licence: 0, notDocument: 0 },
+  skippedCounts: { secretName: 0, licence: 0, notDocument: 0, agentInstructions: 0, unread: 0 },
   truncated: false,
   ...extra,
 });
@@ -107,6 +107,24 @@ describe('the Obsidian tile', () => {
 });
 
 describe('a vault brought again', () => {
+  it('never sends a copy somebody edited here', async () => {
+    native.scan.mockResolvedValue(scanOf([
+      row(null, [file('Ideas.md', 'edited'), file('Inbox.md', 'changed')], true),
+    ], { broughtBefore: true }));
+    const { onCopyNoteVault } = draw({ droppedNoteVault: VAULT });
+    await confirm();
+    expect(copyButton()).toHaveTextContent('Bring 1 change');
+    fireEvent.click(copyButton());
+    expect(onCopyNoteVault).toHaveBeenCalledWith(expect.anything(), [file('Inbox.md', 'changed')]);
+  });
+
+  it('says when a vault could not be read instead of calling it empty', async () => {
+    native.scan.mockResolvedValue(scanOf([], { state: 'unreadable' }));
+    draw({ droppedNoteVault: VAULT });
+    expect((await confirm()).dataset.state).toBe('unreadable');
+    expect(screen.getByTestId('library-import-note-vault-unreadable')).toHaveTextContent('Atlas could not read obsidian-vault');
+  });
+
   it('starts with the rows brought before and brings only new and changed notes', async () => {
     const again = scanOf([
       row(null, [file('Ideas.md', 'changed'), file('Inbox.md', 'same')], true),

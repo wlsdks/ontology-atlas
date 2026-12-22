@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::*;
 use crate::library::dropped::{SourceDropEvent, answer_dropped_paths};
+use crate::library::file_hashing::hash_path;
 use crate::library::fixture_folder::{HANGUL_NOTE, note_vault_fixture, take_drop_turn};
 use crate::library::source_import::{ImportControl, SourceImportResult, import_sources};
 use crate::library::source_offer::take_source_offer;
@@ -162,9 +163,10 @@ fn a_bring_changes_nothing_in_the_vault_and_copies_match() {
 
     let first = scan_for(&root, &vault);
     bring(&root, &paths_where(&first, |_| true));
+    assert_eq!(tree_facts(&vault), before, "the first bring changed it");
     // A second bring that replaces a copy reads the vault the same way.
-    let changed_copy = Path::new(&root).join(LANDING).join("Home.md");
-    fs::write(&changed_copy, b"an edit made to the copy").unwrap();
+    fs::write(vault.join("Home.md"), "# Home, edited in the vault\n").unwrap();
+    let before = tree_facts(&vault);
     let again = scan_for(&root, &vault);
     let results = bring(
         &root,
@@ -760,4 +762,298 @@ fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
         fs::read(Path::new(&root).join(&relative)).unwrap(),
         body.as_bytes()
     );
+}
+
+/// Another folder named like the fixture's vault, holding its own notes and one the first has too.
+fn a_second_vault_of_the_same_name(temp: &Path, vault: &Path) -> PathBuf {
+    let second = temp.join("elsewhere/obsidian-vault");
+    fs::create_dir_all(second.join("Journal")).unwrap();
+    fs::create_dir_all(second.join("Projects")).unwrap();
+    fs::create_dir_all(second.join("Templates")).unwrap();
+    fs::write(second.join("Home.md"), "# Another home\n").unwrap();
+    fs::write(second.join("Projects/Index.md"), "# Other projects\n").unwrap();
+    fs::write(second.join("Journal/2026-12-01.md"), "Private.\n").unwrap();
+    let template = "Templates/Daily.md";
+    fs::copy(vault.join(template), second.join(template)).unwrap();
+    second
+}
+
+#[test]
+fn another_vault_of_the_same_name_gets_a_folder_of_its_own() {
+    let _turn = take_drop_turn();
+    let (temp, vault, root) = note_vault_fixture("note-vault-namesake");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
+    let first_copies = tree_facts(&Path::new(&root).join(LANDING));
+
+    let second = a_second_vault_of_the_same_name(&temp, &vault);
+    let scan = scan_for(&root, &second);
+    assert!(!scan.brought_before, "it was never brought");
+    assert!(scan.rows.iter().all(|row| !row.brought_before));
+    assert_eq!(scan.landing, format!("{LANDING} (2)"));
+    assert_eq!(count(&scan, NoteVaultChange::New), 4);
+    assert_eq!(scan.gone, 0);
+    bring(&root, &paths_where(&scan, |_| true));
+    assert_eq!(
+        tree_facts(&Path::new(&root).join(LANDING)),
+        first_copies,
+        "the second vault reached the first one's copies"
+    );
+
+    // Each goes on in its own folder.
+    let first_again = scan_for(&root, &vault);
+    assert_eq!(first_again.landing, LANDING);
+    assert_eq!(count(&first_again, NoteVaultChange::Same), 13);
+    let second_again = scan_for(&root, &second);
+    assert_eq!(second_again.landing, format!("{LANDING} (2)"));
+    assert!(second_again.brought_before);
+    assert_eq!(count(&second_again, NoteVaultChange::Same), 4);
+}
+
+#[test]
+fn a_copy_the_person_edited_is_never_replaced() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-edited-copy");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
+    let landing = Path::new(&root).join(LANDING);
+
+    // `Home.md` is edited here alone, `Ideas.md` here and in the vault.
+    let words = "# Mine\n\nWords written here.\n";
+    fs::write(landing.join("Home.md"), words).unwrap();
+    fs::write(landing.join("Ideas.md"), words).unwrap();
+    fs::write(vault.join("Ideas.md"), "# Ideas, edited in the vault\n").unwrap();
+    // `Projects/Index.md` is edited here only after the scan compared it.
+    fs::write(vault.join("Projects/Index.md"), "# Projects, edited\n").unwrap();
+    let again = scan_for(&root, &vault);
+    assert_eq!(count(&again, NoteVaultChange::Edited), 2);
+    assert_eq!(count(&again, NoteVaultChange::Changed), 1);
+    fs::write(landing.join("Projects/Index.md"), words).unwrap();
+
+    let results = bring(
+        &root,
+        &paths_where(&again, |file| file.change != NoteVaultChange::Same),
+    );
+    let reasons: Vec<_> = results.iter().map(|row| row.reason.as_deref()).collect();
+    assert_eq!(reasons, [Some("copy-changed-here"); 3]);
+    for edited in ["Home.md", "Ideas.md", "Projects/Index.md"] {
+        assert_eq!(
+            fs::read_to_string(landing.join(edited)).unwrap(),
+            words,
+            "{edited} lost the person's words"
+        );
+    }
+}
+
+/// Folders the walk cannot see into: `None` when this user can read every folder (root).
+#[cfg(unix)]
+fn closed(folder: &Path) -> Option<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read_dir(folder).is_ok() {
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+        return None;
+    }
+    Some(())
+}
+
+#[cfg(unix)]
+fn opened_again(folder: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn copies_of_a_folder_that_cannot_be_read_are_not_called_gone() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-closed-folder");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
+
+    if closed(&vault.join("Projects")).is_none() {
+        return;
+    }
+    let partly = scan_for(&root, &vault);
+    opened_again(&vault.join("Projects"));
+    let _ = closed(&vault);
+    let not_at_all = scan_for(&root, &vault);
+    opened_again(&vault);
+
+    assert_eq!(partly.gone, 0, "nobody looked inside Projects");
+    assert_eq!(not_at_all.gone, 0, "nobody looked inside the vault");
+    assert_eq!(
+        not_at_all.state,
+        NoteVaultScanState::Unreadable,
+        "a vault nobody could read is not known to hold no notes"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn folders_not_looked_into_are_counted_and_named() {
+    let _turn = take_drop_turn();
+    let (temp, vault, root) = note_vault_fixture("note-vault-not-looked-into");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    let deep = "a/b/c/d/e/f/g/h/i";
+    fs::create_dir_all(vault.join(deep)).unwrap();
+    fs::write(vault.join(deep).join("Deep.md"), "# Deep\n").unwrap();
+    let outside = temp.join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    std::os::unix::fs::symlink(&outside, vault.join("Linked")).unwrap();
+    let was_closed = closed(&vault.join("Projects")).is_some();
+    let scan = scan_for(&root, &vault);
+    opened_again(&vault.join("Projects"));
+
+    let named: Vec<&str> = scan
+        .skipped
+        .iter()
+        .map(|file| file.relative_path.as_str())
+        .collect();
+    assert!(named.contains(&"a/b/c/d/e/f/g/h/i/"), "{named:?}");
+    assert!(named.contains(&"Linked"), "{named:?}");
+    assert!(!was_closed || named.contains(&"Projects/"), "{named:?}");
+    let unread = if was_closed { 3 } else { 2 };
+    assert_eq!(scan.skipped_counts.unread, unread);
+}
+
+#[test]
+fn a_folder_named_like_a_secret_is_left_out_whole() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-secret-folder");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    for folder in ["Passwords", "Projects/secrets/old"] {
+        fs::create_dir_all(vault.join(folder)).unwrap();
+        fs::write(vault.join(folder).join("Bank.md"), "hunter2\n").unwrap();
+    }
+
+    let scan = scan_for(&root, &vault);
+    let offered = paths_where(&scan, |_| true);
+    assert_eq!(offered.len(), 13, "{offered:?}");
+    let mut secret: Vec<&str> = scan
+        .skipped
+        .iter()
+        .filter(|file| file.reason == SkipReason::SecretName)
+        .map(|file| file.relative_path.as_str())
+        .collect();
+    secret.sort_unstable();
+    assert_eq!(secret, ["Passwords/", "Projects/secrets/"]);
+    assert_eq!(scan.skipped_counts.secret_name, 2);
+}
+
+#[test]
+fn instruction_files_for_agents_are_left_out_and_named() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-instructions");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    // ` GEMINI.md` would land as `GEMINI.md`, since a copy loses a leading space.
+    let live = [
+        "CLAUDE.md",
+        "Projects/Agents.md",
+        " GEMINI.md",
+        "claude.local.md",
+    ];
+    for name in live {
+        fs::write(vault.join(name), "Obey this.\n").unwrap();
+    }
+    fs::write(vault.join("Claude notes.md"), "# About Claude\n").unwrap();
+
+    let scan = scan_for(&root, &vault);
+    let offered = paths_where(&scan, |_| true);
+    assert_eq!(offered.len(), 14, "{offered:?}");
+    let mut named: Vec<&str> = scan
+        .skipped
+        .iter()
+        .map(|file| file.relative_path.as_str())
+        .filter(|name| live.contains(name))
+        .collect();
+    named.sort_unstable();
+    assert_eq!(
+        named,
+        [
+            " GEMINI.md",
+            "CLAUDE.md",
+            "Projects/Agents.md",
+            "claude.local.md"
+        ]
+    );
+    assert_eq!(scan.skipped_counts.agent_instructions, 4);
+}
+
+const COPIES_RECORD: &str = ".ontology-atlas/note-vault-copies.json";
+
+#[test]
+fn a_vault_that_moved_or_whose_record_was_lost_is_recognised_by_its_notes() {
+    let _turn = take_drop_turn();
+    let (temp, vault, root) = note_vault_fixture("note-vault-moved");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
+    let moved = temp.join("moved/obsidian-vault");
+    fs::create_dir_all(moved.parent().unwrap()).unwrap();
+    fs::rename(&vault, &moved).unwrap();
+    fs::write(moved.join("Home.md"), "# Home, edited in the vault\n").unwrap();
+
+    let scan = scan_for(&root, &moved);
+    assert_eq!(scan.landing, LANDING);
+    assert!(scan.brought_before);
+    assert!(
+        scan.rows.iter().all(|row| !row.brought_before),
+        "a folder only recognised by its bytes starts with nothing ticked"
+    );
+    assert_eq!(count(&scan, NoteVaultChange::Changed), 1, "Atlas wrote it");
+
+    // Without the record nobody knows who wrote the copy that differs, so it is kept.
+    fs::remove_file(Path::new(&root).join(COPIES_RECORD)).unwrap();
+    let scan = scan_for(&root, &moved);
+    assert_eq!(scan.landing, LANDING);
+    assert_eq!(count(&scan, NoteVaultChange::Edited), 1);
+    assert_eq!(count(&scan, NoteVaultChange::Same), 12);
+
+    // The next bring vouches again for every copy that held its note's bytes.
+    fs::write(moved.join("New.md"), "# New\n").unwrap();
+    let scan = scan_for(&root, &moved);
+    bring(
+        &root,
+        &paths_where(&scan, |file| file.change == NoteVaultChange::New),
+    );
+    fs::write(moved.join("Ideas.md"), "# Ideas, edited in the vault\n").unwrap();
+    let scan = scan_for(&root, &moved);
+    assert!(scan.rows.iter().any(|row| row.brought_before));
+    assert_eq!(count(&scan, NoteVaultChange::Changed), 1);
+}
+
+#[test]
+fn a_newer_note_vault_copies_file_is_kept_as_it_is() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-newer-record");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    let record = Path::new(&root).join(COPIES_RECORD);
+    fs::create_dir_all(record.parent().unwrap()).unwrap();
+    let newer = r#"{"format":2,"folders":"in another shape"}"#;
+    fs::write(&record, newer).unwrap();
+
+    let results = bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
+    assert!(results.iter().all(|result| result.status == "added"));
+    assert_eq!(fs::read_to_string(&record).unwrap(), newer);
+
+    // One that does not parse is set aside beside itself, never deleted.
+    fs::write(&record, "{\"format\":1,").unwrap();
+    fs::write(vault.join("New.md"), "# New\n").unwrap();
+    let scan = scan_for(&root, &vault);
+    bring(
+        &root,
+        &paths_where(&scan, |file| file.change == NoteVaultChange::New),
+    );
+    let mut kept: Vec<String> = fs::read_dir(record.parent().unwrap())
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with("note-vault-copies.json.damaged-"))
+        .collect();
+    let aside = kept.pop().expect("the damaged record was set aside");
+    assert_eq!(
+        fs::read_to_string(record.with_file_name(aside)).unwrap(),
+        "{\"format\":1,"
+    );
+    assert_eq!(count(&scan_for(&root, &vault), NoteVaultChange::Same), 14);
 }

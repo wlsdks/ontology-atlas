@@ -7,7 +7,7 @@ describe("a drop becomes a copy request", () => {
     const request = requestFromNativeOffer("/vault", {
       files: [],
       skipped: [{ relativePath: "keys/a.pem", reason: "secretName" }],
-      skippedCounts: { secretName: 1_200, licence: 0, notDocument: 3 },
+      skippedCounts: { secretName: 1_200, licence: 0, notDocument: 3, agentInstructions: 0, unread: 0 },
       totalBytes: 0,
       truncated: false,
       holdsOpenFolder: [],
@@ -22,7 +22,7 @@ describe("a note-vault confirm becomes a copy request", () => {
       "/vault",
       {
         skipped: [{ relativePath: "obsidian/notes/Board.canvas", reason: "notDocument" }],
-        skippedCounts: { secretName: 0, licence: 0, notDocument: 2 },
+        skippedCounts: { secretName: 0, licence: 0, notDocument: 2, agentInstructions: 0, unread: 0 },
         truncated: false,
       },
       [{ path: "/notes/Projects/Alpha.md", size: 120 }, { path: "/notes/Ideas.md", size: 30 }],

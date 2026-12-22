@@ -67,7 +67,7 @@ function scanOf({ inGitWorkTree }: { inGitWorkTree: boolean }): { scan: NoteVaul
         { relativePath: `obsidian/${VAULT.name}/Board.canvas`, reason: "notDocument" },
         { relativePath: `obsidian/${VAULT.name}/Attachments/architecture.png`, reason: "notDocument" },
       ],
-      skippedCounts: { secretName: 0, licence: 0, notDocument: 2 },
+      skippedCounts: { secretName: 0, licence: 0, notDocument: 2, agentInstructions: 0, unread: 0 },
       truncated: false,
     },
   };

@@ -3,7 +3,7 @@
 //! under note rules and offers its files; the page sends back only those offers. The vault is
 //! opened to read, never written.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -11,18 +11,18 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::canonical_root;
 
-use super::discovery_rules::{DISCOVERY_MAX_DEPTH, SkipReason};
+use super::discovery_rules::SkipReason;
 use super::dropped::{SkippedCounts, SkippedFile};
-use super::file_hashing::{copy_hashing, hash_path};
-use super::import_destination::{
-    SOURCES_DIR, refuse_linked_folder, safe_source_file_name, split_destination,
-};
-use super::source_offer::{
-    SourceOffer, forget_source_offers, open_offered_file, remember_source_offer,
-};
+use super::import_destination::{SOURCES_DIR, safe_source_file_name, split_destination};
+use super::source_offer::{SourceOffer, forget_source_offers, remember_source_offer};
 
+mod copies_record;
+mod copy_folder;
 mod walk;
 
+use copies_record::NoteVaultBring;
+pub(crate) use copies_record::{BroughtCopies, NoteVaultCopy};
+use copy_folder::{Comparison, CopyFolder, Note, Standing};
 use walk::{VaultWalk, WalkLimits, walk_vault};
 
 /// The folder under `sources/` every note vault's copy lands in, one folder per vault. On-disk
@@ -52,9 +52,13 @@ pub struct NoteVaultPick {
 pub enum NoteVaultChange {
     /// No copy yet.
     New,
-    /// The copy holds other bytes, or the note could not be read to tell.
+    /// The copy is as Atlas wrote it and the note now holds other bytes, or one of the two could
+    /// not be read to tell.
     Changed,
     Same,
+    /// The copy holds bytes Atlas has no record of writing there, so it may hold the person's
+    /// words: no bring replaces it.
+    Edited,
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -77,6 +81,7 @@ pub struct NoteVaultFile {
 pub struct NoteVaultRow {
     pub folder: Option<String>,
     /// A copy of one of its files is already there, so a second bring starts with it ticked.
+    /// Never in a folder only recognised by its bytes: the person then ticks anew.
     pub brought_before: bool,
     pub files: Vec<NoteVaultFile>,
 }
@@ -88,6 +93,8 @@ pub enum NoteVaultScanState {
     Ready,
     /// Nothing to copy and nothing waiting in iCloud.
     Empty,
+    /// Nothing to copy was found, but the vault or a part of it was not looked into.
+    Unreadable,
     /// The vault is, or holds, the folder Atlas has open; nothing was walked.
     HoldsOpenFolder,
 }
@@ -106,12 +113,13 @@ pub struct NoteVaultScanProgress {
 pub struct NoteVaultScan {
     /// The vault folder's name.
     pub vault: String,
-    /// `sources/obsidian/<vault>`, relative to the open folder.
+    /// `sources/obsidian/<vault>`, relative to the open folder; `<vault> (2)` when another
+    /// vault's copies hold that name.
     pub landing: String,
     pub state: NoteVaultScanState,
     /// A `.git` entry sits in the open folder or a folder above it.
     pub in_git_work_tree: bool,
-    /// The landing folder already exists.
+    /// The landing folder holds this vault's earlier copies.
     pub brought_before: bool,
     /// Top-level notes first, then first-level folders by lowercase name; a row with nothing
     /// to copy is left out.
@@ -120,7 +128,8 @@ pub struct NoteVaultScan {
     pub gone: usize,
     /// iCloud placeholders and files whose bytes are not on this Mac, counted and never opened.
     pub icloud_only: usize,
-    /// The first 1,000 files not copied; `skippedCounts` counts them all.
+    /// The first 1,000 files and folders left out for each reason, a folder with a `/` at its
+    /// end; `skippedCounts` counts them all.
     #[cfg_attr(test, ts(inline))]
     pub skipped: Vec<SkippedFile>,
     #[cfg_attr(test, ts(inline))]
@@ -134,6 +143,13 @@ struct RememberedVault {
     key: String,
     canonical: PathBuf,
     name: String,
+}
+
+impl RememberedVault {
+    /// The name its copy folder takes when no other vault's copies hold it.
+    fn copy_folder_name(&self) -> String {
+        safe_source_file_name(&self.name).unwrap_or_else(|| self.name.clone())
+    }
 }
 
 /// The one vault a scan may walk; the next pick or vault drop replaces it.
@@ -286,10 +302,6 @@ pub(crate) fn scan_remembered_vault(
 
 type Offers = Vec<(String, SourceOffer)>;
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "kept whole until the function-size follow-up splits it"
-)]
 /// The scan and the offers it makes, or `None` when it was stopped. Each offer's key starts with
 /// `key_prefix`, so a Find-documents or drop offer of the same file, keyed by its bare path, never
 /// takes a vault offer's place, nor a vault offer its.
@@ -300,29 +312,15 @@ fn scan_vault(
     stop: &AtomicBool,
     progress: &dyn Fn(usize),
 ) -> Option<(NoteVaultScan, Offers)> {
-    let landing_name = safe_source_file_name(&vault.name).unwrap_or_else(|| vault.name.clone());
-    let landing_within = format!("{NOTE_VAULT_SOURCES_FOLDER}/{landing_name}");
-    let landing = root.join(SOURCES_DIR).join(&landing_within);
-    // A link or a file at `sources/`, `sources/obsidian/` or the copy folder would lead the
-    // comparison outside the open folder; then nothing there counts as a copy, and the copy
-    // itself refuses the path and says so.
-    let sources = root.join(SOURCES_DIR);
-    let comparable = [
-        sources.as_path(),
-        &sources.join(NOTE_VAULT_SOURCES_FOLDER),
-        &landing,
-    ]
-    .into_iter()
-    .all(|folder| refuse_linked_folder(folder).is_ok());
+    let landing_of = |name: &str| format!("{SOURCES_DIR}/{NOTE_VAULT_SOURCES_FOLDER}/{name}");
     let mut report = NoteVaultScan {
         vault: vault.name.clone(),
-        landing: format!("{SOURCES_DIR}/{landing_within}"),
+        landing: landing_of(&vault.copy_folder_name()),
         state: NoteVaultScanState::HoldsOpenFolder,
         in_git_work_tree: root
             .ancestors()
             .any(|folder| fs::symlink_metadata(folder.join(".git")).is_ok()),
-        brought_before: comparable
-            && fs::symlink_metadata(&landing).is_ok_and(|metadata| metadata.is_dir()),
+        brought_before: false,
         rows: Vec::new(),
         gone: 0,
         icloud_only: 0,
@@ -336,7 +334,7 @@ fn scan_vault(
     let mut walk = walk_vault(
         &vault.canonical,
         &WalkLimits {
-            landing: &landing,
+            copies: &root.join(SOURCES_DIR).join(NOTE_VAULT_SOURCES_FOLDER),
             stop,
             progress,
         },
@@ -344,89 +342,26 @@ fn scan_vault(
     if walk.stopped {
         return None;
     }
-    let mut rows: BTreeMap<Option<(String, String)>, NoteVaultRow> = BTreeMap::new();
-    let mut offers = Vec::with_capacity(walk.files.len());
-    let mut destinations = Vec::with_capacity(walk.files.len());
-    for file in std::mem::take(&mut walk.files) {
-        let relative = format!("{landing_within}/{}", file.within);
-        match split_destination(&relative) {
-            Some(destination) => destinations.push((file, relative, destination)),
-            None => walk.skip(file.within, SkipReason::NotDocument),
-        }
-    }
-    // Names that lose a leading dot or space can meet at one copy path (`Note.md`, ` Note.md`);
-    // the file whose name lands unchanged takes it, and the other is not copied, so the two never
-    // replace each other bring after bring.
-    let unchanged = |relative: &str, (folders, name): &(Vec<String>, String)| {
-        folders
-            .iter()
-            .chain(std::iter::once(name))
-            .eq(relative.split('/'))
-    };
-    destinations.sort_by_cached_key(|(file, relative, destination)| {
-        (!unchanged(relative, destination), file.within.clone())
-    });
-    let mut taken = std::collections::HashSet::new();
-    for (file, relative, (folders, name)) in destinations {
-        let Some(offer) = SourceOffer::of_note_vault_file(file.path.clone(), relative.clone())
-        else {
-            continue;
-        };
-        // Where the copy lands, should a name lose a leading dot or space on the way.
-        let landed = folders
-            .iter()
-            .chain(std::iter::once(&name))
-            .fold(root.join(SOURCES_DIR), |path, segment| path.join(segment));
-        if !taken.insert(landed.clone()) {
-            walk.skip(file.within, SkipReason::NotDocument);
-            continue;
-        }
-        if let Ok(below) = landed.strip_prefix(&landing) {
-            walk.present
-                .insert(below.to_string_lossy().replace('\\', "/"));
-        }
-        let change = if comparable {
-            change_against_copy(&landing, &landed, &offer)
-        } else {
-            NoteVaultChange::New
-        };
-        let folder = file
-            .within
-            .split_once('/')
-            .map(|(folder, _)| (folder.to_lowercase(), folder.to_string()));
-        let row = rows
-            .entry(folder)
-            .or_insert_with_key(|folder| NoteVaultRow {
-                folder: folder.as_ref().map(|(_, name)| name.clone()),
-                brought_before: false,
-                files: Vec::new(),
-            });
-        row.brought_before |= change != NoteVaultChange::New;
-        let key = format!("{key_prefix}{}", file.path.to_string_lossy());
-        row.files.push(NoteVaultFile {
-            path: key.clone(),
-            relative_path: relative,
-            size: offer.length(),
-            change,
-        });
-        offers.push((key, offer));
-    }
-    report.rows = rows
-        .into_values()
-        .map(|mut row| {
-            row.files
-                .sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
-            row
-        })
+    let notes = notes_with_a_place(&mut walk);
+    let folder = CopyFolder::of_vault(root, vault, &notes);
+    let compared = notes
+        .into_iter()
+        .map(|note| (folder.compare(&note), note))
         .collect();
+    let (rows, offers) = offered_rows(compared, &folder, vault, key_prefix);
+    report.landing = landing_of(&folder.name);
+    report.brought_before = folder.holds_earlier_copies();
+    report.rows = rows;
     // A capped walk did not see every note, so it cannot say which copies are gone.
     if !walk.truncated && report.brought_before {
-        report.gone = copies_gone_from(&landing, &vault.canonical, &walk);
+        report.gone = folder.copies_gone_from(&vault.canonical, &walk);
     }
-    report.state = if report.rows.is_empty() && walk.icloud_only == 0 {
-        NoteVaultScanState::Empty
-    } else {
+    report.state = if !report.rows.is_empty() || walk.icloud_only > 0 {
         NoteVaultScanState::Ready
+    } else if walk.skipped_counts.unread > 0 {
+        NoteVaultScanState::Unreadable
+    } else {
+        NoteVaultScanState::Empty
     };
     report.icloud_only = walk.icloud_only;
     report.skipped = walk.skipped;
@@ -435,88 +370,102 @@ fn scan_vault(
     Some((report, offers))
 }
 
-/// The note against its copy at `landed`. A note that cannot be read to compare is `changed`,
-/// so the copy step says why it failed. Only a path that is absent, or has a file where a folder
-/// on its way should be, holds no copy: any other failure to look is `changed`, never `new`. A
-/// copy reached through a linked folder below `landing` is never read: `changed`, and the copy
-/// refuses the link.
-fn change_against_copy(landing: &Path, landed: &Path, offer: &SourceOffer) -> NoteVaultChange {
-    match fs::symlink_metadata(landed) {
-        Err(error)
-            if matches!(
-                error.kind(),
-                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-            ) =>
-        {
-            NoteVaultChange::New
-        }
-        Ok(copy) if copy.is_file() && copy.len() == offer.length() => {
-            if linked_folder_between(landing, landed) {
-                return NoteVaultChange::Changed;
+/// The walked files that can be copied, one to a copy path. Names that lose a leading dot or space
+/// can meet at one path (`Note.md`, ` Note.md`); the file whose name lands unchanged takes it, and
+/// the other is not copied, so the two never replace each other bring after bring.
+fn notes_with_a_place(walk: &mut VaultWalk) -> Vec<Note> {
+    let mut placed = Vec::with_capacity(walk.files.len());
+    for file in std::mem::take(&mut walk.files) {
+        match split_destination(&file.within) {
+            Some((mut parts, name)) => {
+                parts.push(name);
+                placed.push((file, parts.join("/")));
             }
-            let note = open_offered_file(offer).ok().and_then(|mut file| {
-                copy_hashing(&mut file, &mut std::io::sink())
-                    .ok()
-                    .map(|(hash, _)| hash)
-            });
-            match (note, hash_path(landed)) {
-                (Some(note), Ok(copy)) if note == copy => NoteVaultChange::Same,
-                _ => NoteVaultChange::Changed,
-            }
+            None => walk.skip(file.within, SkipReason::NotDocument),
         }
-        _ => NoteVaultChange::Changed,
     }
-}
-
-/// A folder below `landing` on the way to `landed` is a link.
-fn linked_folder_between(landing: &Path, landed: &Path) -> bool {
-    landed.starts_with(landing)
-        && landed
-            .ancestors()
-            .skip(1)
-            .take_while(|folder| *folder != landing)
-            .any(|folder| fs::symlink_metadata(folder).is_ok_and(|kind| kind.is_symlink()))
-}
-
-/// Regular files in the copy folder whose path the vault no longer holds. Links are not
-/// followed and dot entries are not the vault's. A path the walk did not meet by its bytes is
-/// looked up in the vault, so a folder renamed only in letter case, or a name whose Unicode
-/// form the disk changed, is found where a file system that folds them finds it.
-fn copies_gone_from(landing: &Path, vault: &Path, walk: &VaultWalk) -> usize {
-    let mut gone = 0;
-    let mut folders = vec![(landing.to_path_buf(), String::new(), 0)];
-    while let Some((folder, within, depth)) = folders.pop() {
-        let Ok(entries) = fs::read_dir(&folder) else {
+    placed.sort_by_cached_key(|(file, below)| (*below != file.within, file.within.clone()));
+    let mut taken = HashSet::new();
+    let mut notes = Vec::with_capacity(placed.len());
+    for (file, below) in placed {
+        if !taken.insert(below.clone()) {
+            walk.skip(file.within, SkipReason::NotDocument);
             continue;
-        };
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if name.starts_with('.') {
-                continue;
-            }
-            let below = if within.is_empty() {
-                name
-            } else {
-                format!("{within}/{name}")
-            };
-            match entry.file_type() {
-                Ok(kind) if kind.is_dir() && depth < DISCOVERY_MAX_DEPTH => {
-                    folders.push((entry.path(), below, depth + 1));
-                }
-                Ok(kind) if kind.is_file() && !walk.present.contains(&below) => {
-                    let in_vault = entry
-                        .path()
-                        .strip_prefix(landing)
-                        .is_ok_and(|path| fs::symlink_metadata(vault.join(path)).is_ok());
-                    if !in_vault {
-                        gone += 1;
-                    }
-                }
-                _ => {}
-            }
+        }
+        walk.present.insert(below.clone());
+        match SourceOffer::of_file(file.path, below.clone()) {
+            Some(offer) => notes.push(Note {
+                within: file.within,
+                below,
+                offer,
+            }),
+            None => walk.skip(file.within, SkipReason::Unread),
         }
     }
-    gone
+    notes
+}
+
+/// The rows the page shows and the offers behind them, all of one bring.
+fn offered_rows(
+    compared: Vec<(Comparison, Note)>,
+    folder: &CopyFolder,
+    vault: &RememberedVault,
+    key_prefix: &str,
+) -> (Vec<NoteVaultRow>, Offers) {
+    let mut known = folder.recorded.clone();
+    known.extend(
+        compared.iter().filter_map(|(comparison, note)| {
+            Some((note.below.clone(), comparison.vouched.clone()?))
+        }),
+    );
+    let bring = Arc::new(NoteVaultBring {
+        vault: vault.key.clone(),
+        folder: folder.name.clone(),
+        known,
+    });
+    let mut rows: BTreeMap<Option<(String, String)>, NoteVaultRow> = BTreeMap::new();
+    let mut offers = Vec::with_capacity(compared.len());
+    for (comparison, note) in compared {
+        let first_folder = note
+            .within
+            .split_once('/')
+            .map(|(folder, _)| (folder.to_lowercase(), folder.to_string()));
+        let row = rows
+            .entry(first_folder)
+            .or_insert_with_key(|folder| NoteVaultRow {
+                folder: folder.as_ref().map(|(_, name)| name.clone()),
+                brought_before: false,
+                files: Vec::new(),
+            });
+        row.brought_before |=
+            folder.standing == Standing::Ours && comparison.change != NoteVaultChange::New;
+        let relative = format!(
+            "{NOTE_VAULT_SOURCES_FOLDER}/{}/{}",
+            folder.name, note.within
+        );
+        let key = format!("{key_prefix}{}", note.offer.canonical.to_string_lossy());
+        row.files.push(NoteVaultFile {
+            path: key.clone(),
+            relative_path: relative.clone(),
+            size: note.offer.length(),
+            change: comparison.change,
+        });
+        let copy = NoteVaultCopy {
+            bring: bring.clone(),
+            below: note.below,
+            replaces: comparison.vouched,
+        };
+        offers.push((key, note.offer.into_note_vault_copy(relative, copy)));
+    }
+    let rows = rows
+        .into_values()
+        .map(|mut row| {
+            row.files
+                .sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
+            row
+        })
+        .collect();
+    (rows, offers)
 }
 
 #[cfg(test)]

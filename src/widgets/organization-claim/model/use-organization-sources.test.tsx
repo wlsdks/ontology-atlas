@@ -47,7 +47,7 @@ const SCAN: NoteVaultScan = {
   gone: 0,
   icloudOnly: 0,
   skipped: [],
-  skippedCounts: { secretName: 0, licence: 0, notDocument: 0 },
+  skippedCounts: { secretName: 0, licence: 0, notDocument: 0, agentInstructions: 0, unread: 0 },
   truncated: false,
 };
 

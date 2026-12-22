@@ -734,11 +734,13 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   dropping one vault folder on the empty stage opens the same confirm. Rust walks the vault
   without writing to it (`scan_note_vault`, **Back** stops it with `stop_note_vault_scan`)
   under note rules: Markdown and the allowed document formats at any size, no folder or
-  notice name pruned; never a dot entry, so `.obsidian/` is never opened; names that read
-  like a password or key file refused; images, canvases and other files counted as not
-  copied; notes only in iCloud counted and never opened, since opening one starts a
-  download. The confirm says the notes land in `sources/obsidian/<vault>/`, where the Wiki
-  reads them as sources; above the list, that the copies will be in the next commit when the
+  notice name pruned; never a dot entry, so `.obsidian/` is never opened; files and folders
+  whose names read like a password or key refused, and the files agents load as instructions
+  (`CLAUDE.md`); images, canvases and other files counted as not copied, and so is what the
+  walk did not look into (no access, a link, too deep), whose copies are never called gone;
+  notes only in iCloud counted and never opened, since opening one starts a download. The
+  confirm says the notes land in `sources/obsidian/<vault>/`, where the Wiki reads them as
+  sources; above the list, that the copies will be in the next commit when the
   open folder is in a Git work tree (read by looking for a `.git` entry, never by running
   Git), as a quiet inset. The list is one bordered table: a header row with Select all in the
   rows' checkbox column, the heading that takes focus (no ring at rest; the first Tab reaches
@@ -752,9 +754,11 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   question, so the 500-file ask does not repeat. Bringing the same vault again ticks the
   folders brought before and counts new, changed and unchanged notes by path and the
   copies whose note left the vault; **Bring N changes** copies new notes and replaces
-  changed copies (`replaced`, counted as added), and gone ones stay. Only offers from a
-  note-vault scan replace a file or skip the sha256 refusal; an absent file gets that one
-  name, never `(2)`, so a stopped bring finishes next time. Atlas parses no link into an
+  changed copies (`replaced`, counted as added), and gone ones stay. A copy edited here is
+  never replaced, and another vault of the same name gets `<vault> (2)/`: which vault a folder
+  came from and what Atlas wrote there are in `.ontology-atlas/note-vault-copies.json`. Only
+  offers from a note-vault scan replace a file or skip the sha256 refusal; an absent file
+  gets that one name, never `(2)`, so a stopped bring finishes next time. Atlas parses no link into an
   edge: the notes are raw sources, and Compile's brief gains a paragraph on how Obsidian
   links read when a waiting source sits under `sources/obsidian/`.
 - **Compile** — starts one in-app ACP turn whose brief embeds `wiki/_template.md`
