@@ -63,8 +63,8 @@ export interface RecheckInput {
   stalePaths: ReadonlyMap<string, { path: string; gone: boolean; commit?: string | null; changedAt?: string | null; source?: Pick<CodeSource, 'root' | 'connected'> }>;
   /** The day of each standing review: confirmed, and the document unchanged since. */
   reviewedOn?: ReadonlyMap<string, string>;
-  /** Documents whose review was written in this run of the app, so after everything listed here. */
-  reviewedNow?: ReadonlySet<string>;
+  /** By document whose review was written in this run of the app: when the code it answered had last moved. */
+  reviewedNow?: ReadonlyMap<string, string | null>;
   /** What the last finished map check found; null where no check belongs, as in the example folder. */
   mapCheck?: MapCheckRecheck | null;
   locale: string;
@@ -76,12 +76,12 @@ const localDay = (iso: string) => new Date(iso).toLocaleDateString('sv-SE');
 /**
  * The day `docSlug` was checked, or null when that review came before its code moved. A review holds
  * only its day: on the day of the move, a deleted file counts as seen and a changed one does not,
- * unless the review was written here.
+ * unless the review was written here and the code has not moved again.
  */
 function checkedAfter(input: RecheckInput, docSlug: string | null, stale: { gone: boolean; changedAt?: string | null }): string | null {
   const day = docSlug === null ? undefined : input.reviewedOn?.get(docSlug);
   if (day === undefined || docSlug === null) return null;
-  if (input.reviewedNow?.has(docSlug) || !stale.changedAt) return day;
+  if (!stale.changedAt || input.reviewedNow?.get(docSlug) === stale.changedAt) return day;
   const moved = localDay(stale.changedAt);
   return day > moved || (stale.gone && day === moved) ? day : null;
 }
