@@ -225,6 +225,36 @@ describe('what a mark covers', () => {
     expect(result.current.triage.first.groups.map((group) => group.reason), 'a decision').toEqual(['raised']);
   });
 
+  it('has a second press wait until the first has committed', async () => {
+    const list = partsAt({ a: ONE, b: ONE });
+    const [a, b] = staleRows(list);
+    const { result } = board(list);
+    await steadied(result);
+    let running = false;
+    git.commit.mockImplementation(async (input) => {
+      if (running) return committed([], { outcome: 'refused', commit: null, detail: 'recheck-journal-unrecovered' });
+      running = true;
+      await Promise.resolve();
+      running = false;
+      return committed(pathsOf(input));
+    });
+    press(result, 'row:a', [a]);
+    press(result, 'row:b', [b]);
+    await waitFor(() => expect(result.current.busy.size).toBe(0));
+    expect(result.current.notices).toEqual({});
+    expect(Object.values(result.current.presses).flatMap((kept) => kept.names)).toEqual(['a', 'b']);
+  });
+
+  it('marks a part once when it is pressed by itself and then with its group', async () => {
+    const list = partsAt({ a: ONE, b: ONE });
+    const { result } = board(list);
+    await steadied(result);
+    press(result, 'row:a', staleRows(list).slice(0, 1));
+    press(result, ONE, staleRows(list));
+    await waitFor(() => expect(result.current.busy.size).toBe(0));
+    expect(git.commit.mock.calls.map(([input]) => pathsOf(input))).toEqual([['capabilities/a.md'], ['capabilities/b.md']]);
+  });
+
   it.each(['before', 'after'] as const)('shows a mark that committed %s the person came back', async (landed) => {
     const list = partsAt({ a: ONE });
     let land = () => undefined as void;

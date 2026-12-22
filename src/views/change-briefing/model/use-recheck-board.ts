@@ -67,6 +67,14 @@ function useStoodStill(list: string): boolean {
   return stood === list;
 }
 
+/** The rows the presses settled and no Undo took back, as they were listed. */
+function settledRowsOf(presses: DeskState['presses']): RecheckRow[] {
+  return Object.values(presses).flatMap(({ listed, rows }) => {
+    const marked = new Set(rows.map((row) => row.key));
+    return listed.filter((row) => marked.has(rowKey(row)));
+  });
+}
+
 function without<Value>(record: Readonly<Record<string, Value>>, key: string): Record<string, Value> {
   const { [key]: _dropped, ...rest } = record;
   return rest;
@@ -76,11 +84,12 @@ function tell(desk: RecheckDesk, scope: string, notice: BoardNotice | null): voi
   desk.change(({ notices }) => ({ notices: notice ? { ...notices, [scope]: notice } : without(notices, scope) }));
 }
 
+/** Each commit moves `HEAD`, which the next one names, so the presses of one folder wait for each other. */
 async function run(desk: RecheckDesk, scope: string, work: () => Promise<void>): Promise<void> {
   if (desk.read().busy.has(scope)) return;
   desk.change(({ busy }) => ({ busy: new Set(busy).add(scope) }));
   try {
-    await work();
+    await desk.inTurn(work);
   } finally {
     desk.change(({ busy }) => ({ busy: new Set([...busy].filter((other) => other !== scope)) }));
   }
@@ -146,10 +155,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   // What was read here is not told again on the next visit; what comes in the meantime is.
   useEffect(() => () => desk.change(() => ({ notices: {} })), [desk]);
 
-  const settledRows = useMemo(() => Object.values(presses).flatMap(({ listed, rows }) => {
-    const marked = new Set(rows.map((row) => row.key));
-    return listed.filter((row) => marked.has(rowKey(row)));
-  }), [presses]);
+  const settledRows = useMemo(() => settledRowsOf(presses), [presses]);
   const hidden = useMemo(() => new Set(settledRows.map(rowStand)), [settledRows]);
   const settledIn = useMemo(() => {
     const counts = new Map<string, number>();
@@ -179,9 +185,12 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
 
   const settle = useCallback((scope: string, rows: readonly RecheckRow[], place: PressPlace) => {
     if (!bridge || !steadyNow.current) return;
-    const targets = rows.filter((row) => row.docSlug !== null).map((row) => ({ key: rowKey(row), docSlug: row.docSlug! }));
-    const byKey = new Map(rows.map((row) => [rowKey(row), row]));
     void run(desk, scope, async () => {
+      const settled = new Set(settledRowsOf(desk.read().presses).map(rowStand));
+      const waiting = rows.filter((row) => row.docSlug !== null && !settled.has(rowStand(row)));
+      if (waiting.length === 0) return;
+      const targets = waiting.map((row) => ({ key: rowKey(row), docSlug: row.docSlug! }));
+      const byKey = new Map(waiting.map((row) => [rowKey(row), row]));
       const outcome = await settleStillTrue(bridge, targets, newPassId());
       if (outcome.kind === 'settled') {
         const listed = outcome.press.rows.flatMap(({ key }) => byKey.get(key) ?? []);

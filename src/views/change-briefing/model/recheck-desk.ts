@@ -34,7 +34,7 @@ export type BoardNotice =
 export interface DeskState {
   presses: Readonly<Record<string, ScopedPress>>;
   notices: Readonly<Record<string, BoardNotice>>;
-  /** Scopes whose press or Undo is running. */
+  /** Scopes whose press or Undo is running or waits for its turn. */
   busy: ReadonlySet<string>;
   /** Rows an Undo brought back that the last reading may not list yet. */
   returned: readonly RecheckRow[];
@@ -44,14 +44,22 @@ export interface RecheckDesk {
   read: () => DeskState;
   change: (next: (now: DeskState) => Partial<DeskState>) => void;
   subscribe: (listener: () => void) => () => void;
+  /** Runs `work` once everything asked before it on this folder has ended. */
+  inTurn: (work: () => Promise<void>) => Promise<void>;
 }
 
 const NOTHING_PRESSED: DeskState = { presses: {}, notices: {}, busy: new Set(), returned: [] };
 
 function newDesk(): RecheckDesk {
   let state = NOTHING_PRESSED;
+  let last = Promise.resolve();
   const listeners = new Set<() => void>();
   return {
+    inTurn: (work) => {
+      const turn = last.then(work, work);
+      last = turn;
+      return turn;
+    },
     read: () => state,
     change: (next) => {
       state = { ...state, ...next(state) };
