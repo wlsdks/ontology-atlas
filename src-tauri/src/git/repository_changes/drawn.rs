@@ -211,7 +211,7 @@ fn joined(pieces: impl Iterator<Item = Piece>) -> Vec<Piece> {
                 .last()
                 .is_some_and(|gap| !gap.marked && is_slight(&gap.text))
         {
-            let gap = held.pop().map(|gap| gap.text).unwrap_or_default();
+            let gap = held.pop().map_or_default(|gap| gap.text);
             if let Some(mark) = held.last_mut() {
                 mark.text.push_str(&gap);
             }
