@@ -141,7 +141,7 @@ branch afterwards.
 There is no commit during a merge, rebase or the like, or with no branch checked
 out; the page says so.
 
-**Name and email.** The form says whom the commit is by when neither is set,
+**Name and email.** The form says whom the commit is by when one is missing,
 when this repository sets its own, or when none of its last 200 commits carries
 that address. *Change* writes both into this repository's settings, where
 terminals and agents use them too, and *Undo* takes that back. The global

@@ -19,12 +19,7 @@ const WORDS = {
     fee: ["Applying the free-shipping threshold and the surcharge for remote areas.", "Applying the free-shipping threshold, and the surcharge for remote areas even when shipping is free."],
     subject: "Add the remote-area surcharge",
   },
-  ko: {
-    first: "가게가 하는 일 적기",
-    commits: ["탭을 닫아도 장바구니 남기기", "장바구니에 담은 상품이 남는지 테스트하기", "테스트 실행 방법 적기"],
-    fee: ["무료 배송 기준과 먼 지역의 추가 요금을 적용하는 일.", "무료 배송 기준을 적용하고, 먼 지역은 무료 배송이어도 추가 요금을 받는 일."],
-    subject: "먼 지역에 추가 요금 받기",
-  },
+  ko: JSON.parse(readFileSync(new URL("./git-store-ko.json", import.meta.url), "utf8")),
 };
 
 const CART_KEPT = `  lines(): OrderLine[] {
