@@ -196,6 +196,7 @@ impl Server for Fakes<'_, '_> {
         Ok(ServerReply {
             text: text(step, "text"),
             is_error: matches!(step.get("isError"), Some(Json::Bool(true))),
+            wrote_nothing: false,
         })
     }
 

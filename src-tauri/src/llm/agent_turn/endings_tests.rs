@@ -58,6 +58,7 @@ impl Server for Folder {
         Ok(ServerReply {
             text: self.reply.clone(),
             is_error: false,
+            wrote_nothing: false,
         })
     }
 

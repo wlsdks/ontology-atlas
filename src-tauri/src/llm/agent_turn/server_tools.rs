@@ -60,6 +60,7 @@ impl Server for BridgeServer<'_> {
         Ok(ServerReply {
             text: reply.text,
             is_error: reply.is_error,
+            wrote_nothing: reply.wrote_nothing,
         })
     }
 

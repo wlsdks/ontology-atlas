@@ -162,6 +162,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       const undoTaken = { value: false };
       const held: WaitingToolCall[] = [];
       let writesSent = 0;
+      /** A write let through the gate whose result has not landed. */
+      let writeOut = false;
       let reason: AgentToolApproval['reason'] = 'policy';
 
       // Everything below runs in try/finally: the turn reaches the app's bridge, which can reject,
@@ -196,9 +198,10 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           },
           async onEvent(event) {
             folded = foldTurnEvent(folded, event, args.notices);
-            if (event.kind === 'toolResult' && event.applied) {
+            if (event.kind === 'toolResult' && writeOut) {
+              writeOut = false;
               closeUndoGroup(conversationId);
-              if (event.outcome !== 'error') addToSummary(countWrite(event.name, event.args as Record<string, unknown>));
+              if (event.applied && event.outcome !== 'error') addToSummary(countWrite(event.name, event.args as Record<string, unknown>));
             }
             if (event.kind === 'writeHeld') held.push(waitingCall(event));
             // A turn's words and totals are drawn with the tool row that follows them, as they always were.
@@ -211,6 +214,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
             if (decision.answer.kind === 'write' && decision.answer.apply) {
               noteUndoToolStarted(conversationId);
               writesSent += 1;
+              writeOut = true;
             }
             return decision.answer;
           },

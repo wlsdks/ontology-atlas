@@ -424,9 +424,10 @@
           "name": "connect_project_source",
           "args": {
             "projectSlug": "projects/ontology-atlas",
-            "rootPath": "/Users/person/elsewhere"
+            "rootPath": "/Users/person/elsewhere",
+            "confirm": true
           },
-          "shown": "{\n  \"projectSlug\": \"projects/ontology-atlas\",\n  \"rootPath\": \"/Users/person/elsewhere\"\n}",
+          "shown": "{\n  \"projectSlug\": \"projects/ontology-atlas\",\n  \"rootPath\": \"/Users/person/elsewhere\",\n  \"confirm\": true\n}",
           "shownKind": "arguments"
         },
         {

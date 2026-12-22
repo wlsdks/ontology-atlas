@@ -723,6 +723,54 @@ fn a_handler_that_stopped_unexpectedly_on_apply_is_unconfirmed_and_a_refusal_is_
 }
 
 #[test]
+fn a_held_write_the_server_answered_without_writing_is_not_applied() {
+    let long_title = "x".repeat(REPLY_CHAR_CAP);
+    let nothing = [
+        json!({"ok": true, "changed": false, "confirmed": false}).to_string(),
+        json!({"ok": true, "slug": "elements/a", "changed": false}).to_string(),
+        json!({"concepts": [{"slug": "elements/a", "ok": false, "error": long_title}]}).to_string(),
+        json!({"relations": [{"ok": true, "alreadyExists": true, "changed": false}, {"ok": false}]})
+            .to_string(),
+        json!({"concepts": []}).to_string(),
+    ];
+    let written = [
+        json!({"ok": true, "changed": true, "confirmed": true}).to_string(),
+        json!({"concepts": [{"ok": false}, {"ok": true, "changed": true}]}).to_string(),
+        json!({"ok": true, "patches": [{"ok": true, "changed": true}]}).to_string(),
+        "Bound it.".to_string(),
+    ];
+    let vault = temp_dir("nothing-written");
+    let replies: Vec<Value> = nothing
+        .iter()
+        .chain(&written)
+        .map(|text| json!({"text": text}))
+        .collect();
+    std::fs::write(
+        vault.join(SCRIPTED_REPLIES),
+        Value::Array(replies).to_string(),
+    )
+    .unwrap();
+    let conversations = Conversations::default();
+    let vault_path = vault.to_string_lossy().into_owned();
+    let apply = || {
+        conversations.hold("main", "c1", &vault, "h", "patch_concept", "{}".into());
+        conversations.apply_held(fake_program, "main", "c1", &vault_path, "h")
+    };
+    for text in &nothing {
+        let refused = apply().map(|reply| reply.text);
+        assert_eq!(
+            refused,
+            Err("tools-wrote-nothing: patch_concept".to_string()),
+            "{text:.80}"
+        );
+    }
+    for text in &written {
+        assert!(apply().is_ok(), "{text}");
+    }
+    conversations.close("main", "c1");
+}
+
+#[test]
 fn a_vault_path_that_does_not_resolve_is_coded_before_a_child_starts() {
     let vault = temp_dir("unresolvable");
     let missing = vault.join("gone");

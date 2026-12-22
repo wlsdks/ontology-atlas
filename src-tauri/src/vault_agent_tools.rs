@@ -73,6 +73,8 @@ pub struct VaultAgentTool {
 pub struct VaultAgentToolReply {
     pub text: String,
     pub is_error: bool,
+    /// The server said it changed no file: it previewed, or found nothing to change.
+    pub wrote_nothing: bool,
 }
 
 static TOOLS: LazyLock<Vec<VaultAgentTool>> = LazyLock::new(load_tools);
@@ -273,6 +275,24 @@ fn stopped_unexpectedly(name: &str, reply: &VaultAgentToolReply) -> bool {
         && reply
             .text
             .starts_with(&format!("Error: Tool \"{name}\" stopped unexpectedly: "))
+}
+
+/// Whether a write's answer says no file changed: `changed` for the call, or for every row of a
+/// batch. An answer that says neither is not read as one or the other.
+fn says_nothing_was_written(text: &str) -> bool {
+    let Ok(answer) = serde_json::from_str::<Value>(text) else {
+        return false;
+    };
+    let changed = |row: &Value| row.get("changed").and_then(Value::as_bool);
+    changed(&answer).map_or_else(
+        || {
+            ["concepts", "relations", "patches"]
+                .iter()
+                .find_map(|rows| answer.get(rows)?.as_array())
+                .is_some_and(|rows| rows.iter().all(|row| changed(row) != Some(true)))
+        },
+        |changed| !changed,
+    )
 }
 
 /// One running server for one conversation and one vault.
@@ -589,10 +609,12 @@ impl Conversations {
             }
         };
         drop(held);
-        let (text, _) = cut_reply(&reply_text(&result));
+        let whole = reply_text(&result);
+        let (text, _) = cut_reply(&whole);
         self.remember(&key, name, &text);
         Ok(VaultAgentToolReply {
             is_error: result.get("isError").and_then(Value::as_bool) == Some(true),
+            wrote_nothing: says_nothing_was_written(&whole),
             text,
         })
     }
@@ -700,6 +722,9 @@ impl Conversations {
         )?;
         if stopped_unexpectedly(&write.name, &reply) {
             return Err(coded("tools-ended", "the tool stopped unexpectedly"));
+        }
+        if reply.wrote_nothing && !reply.is_error {
+            return Err(coded("tools-wrote-nothing", &write.name));
         }
         Ok(reply)
     }

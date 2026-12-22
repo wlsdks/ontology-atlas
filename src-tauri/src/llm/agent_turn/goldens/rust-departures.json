@@ -818,6 +818,26 @@
       ]
     },
     {
+      "file": "turns.json",
+      "case": "anthropic / write-held-arguments",
+      "fix": "i",
+      "reason": "A held connection without `confirm` went out as the model wrote it, so Apply only had the server preview it; the held call now carries `confirm: true` and the card shows it.",
+      "changes": [
+        {
+          "path": "heldWrites[1].args",
+          "value": {
+            "projectSlug": "projects/ontology-atlas",
+            "rootPath": "/Users/person/elsewhere",
+            "confirm": true
+          }
+        },
+        {
+          "path": "heldWrites[1].shown",
+          "value": "{\n  \"projectSlug\": \"projects/ontology-atlas\",\n  \"rootPath\": \"/Users/person/elsewhere\",\n  \"confirm\": true\n}"
+        }
+      ]
+    },
+    {
       "file": "compile-endings.json",
       "case": "status-404",
       "fix": "h",

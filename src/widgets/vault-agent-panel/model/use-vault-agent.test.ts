@@ -75,6 +75,7 @@ vi.mock('@/shared/lib/agent-undo', () => ({
   closeUndoGroup: () => { undo.calls.push('close'); },
 }));
 
+import { approvalOutcome } from './approval-outcome';
 import { useVaultAgent, type UseVaultAgentArgs } from './use-vault-agent';
 import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context.fixture';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -430,6 +431,26 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
     expect(result.current.turns[0]?.finalizeApplied).toBeUndefined();
     await act(async () => { await result.current.apply(); });
     expect(result.current.turns[0]?.finalizeApplied).toBe(true);
+  });
+
+  it('counts nothing for a write the server answered without writing, and still closes its undo step', async () => {
+    undo.ready = true;
+    runner.streams.push(writeTurn('patch_concept', PATCH_ARGS, 'applied').map((event) => (event.kind === 'toolResult' ? { ...event, applied: false } : event)));
+    const { result } = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await result.current.send('Fix it'); });
+    expect(result.current.sessionSummary).toEqual({ concepts: 0, relations: 0 });
+    expect(undo.calls).toEqual(['begin', 'note', 'close', 'end']);
+  });
+
+  it('never says applied when the server answered that it wrote nothing', async () => {
+    bridge.rejection = 'tools-wrote-nothing: patch_concept';
+    runner.streams.push(writeTurn('patch_concept', PATCH_ARGS, 'held'));
+    const { result } = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await result.current.send('Fix it'); });
+    await act(async () => { await result.current.apply(); });
+    expect(result.current.approval?.status).toBe('failed');
+    expect(approvalOutcome(result.current.approval?.failures, { lookup: () => undefined, callFailed: 'failed' })).toMatchObject({ notWritten: 1, unconfirmed: 0 });
+    expect(result.current.sessionSummary).toEqual({ concepts: 0, relations: 0 });
   });
 
   it('says which applied write the server refused', async () => {

@@ -78,7 +78,7 @@ pub(crate) struct ToolExecution {
     pub read_slugs: Vec<String>,
     /// Characters of folder content this result carries.
     pub vault_chars: usize,
-    /// A write sent without a card that the server answered.
+    /// A write sent without a card that the server answered, unless it said it wrote nothing.
     pub applied: bool,
 }
 
@@ -86,6 +86,8 @@ pub(crate) struct ToolExecution {
 pub(crate) struct ServerReply {
     pub text: String,
     pub is_error: bool,
+    /// The server said it changed no file.
+    pub wrote_nothing: bool,
 }
 
 /// A write that waits for the person, with the exact text the card shows.
@@ -353,7 +355,7 @@ impl<'a> ToolBranches<'a> {
         if !asks_preview && apply {
             return match ports.call_server(&call.name, args) {
                 Ok(reply) => CallEnd::Done(ToolExecution {
-                    applied: true,
+                    applied: !reply.wrote_nothing,
                     ..answered(&call.name, args, &reply)
                 }),
                 Err(message) => CallEnd::Failed(message),
@@ -386,11 +388,17 @@ impl<'a> ToolBranches<'a> {
                 shown_kind: ShownKind::Preview,
             }
         } else {
+            // Without `confirm: true` the server would only preview what the person applied.
+            let args = if tool.previews {
+                args.with_key("confirm", Json::Bool(true))
+            } else {
+                args.clone()
+            };
             HeldWrite {
                 held_id,
                 name: call.name.clone(),
-                args: args.clone(),
-                shown: ordered_json::to_pretty_text(args),
+                shown: ordered_json::to_pretty_text(&args),
+                args,
                 shown_kind: ShownKind::Arguments,
             }
         };
