@@ -321,6 +321,16 @@ describe('a Library that stays while its agent is starting', () => {
     await waitFor(() => expect(prompts(page)).toHaveLength(1));
   });
 
+  it('gives the first typed request back to the composer when a second is sent, and sends the second', async () => {
+    const { page, agent } = await pressEarly(() => typeRequest('First request'));
+    await typeHere('Second request');
+    expect(await composer()).toHaveValue('First request');
+    await agent.connect();
+    await waitFor(() => expect(prompts(page)).toHaveLength(1));
+    expect(JSON.stringify(prompts(page))).toContain('Second request');
+    expect(await composer()).toHaveValue('First request');
+  });
+
   it.each([
     ['a door', pressCompile, en.library.stage.compile.title, ''],
     ['a typed request', () => typeRequest(LINES), TYPED, LINES],

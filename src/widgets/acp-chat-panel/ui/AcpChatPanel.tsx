@@ -464,12 +464,13 @@ export function AcpChatPanelBody({
     setDraft('');
     setSeatedDetail(null);
     if (plan.hold) {
+      returnHeld();
       setHeldRequest({ text: plan.text, lead: plan.lead, seatedDetail, runtimeId, vaultRoot });
       return;
     }
     setNextStepsDismissed(false);
     sendAsPerson(plan.text);
-  }, [connecting, draft, runtimeId, seatedDetail, sendAsPerson, setHeldRequest, setNextStepsDismissed, setSeatedDetail, status, vaultRoot]);
+  }, [connecting, draft, returnHeld, runtimeId, seatedDetail, sendAsPerson, setHeldRequest, setNextStepsDismissed, setSeatedDetail, status, vaultRoot]);
 
   const busy = status === 'thinking';
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
