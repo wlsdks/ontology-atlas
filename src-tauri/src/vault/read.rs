@@ -187,8 +187,9 @@ fn read_stamped_bytes(path: &Path) -> Result<Vec<u8>, String> {
     let modified = metadata.modified().map_err(|err| err.to_string())?;
     let last_modified = i64::try_from(whole_milliseconds_since_epoch(modified))
         .map_err(|_| String::from("the file's modification time is out of range"))?;
-    let mut stamped = Vec::with_capacity(8 + metadata.len() as usize);
-    stamped.extend_from_slice(&last_modified.to_le_bytes());
+    let mut stamped = last_modified.to_le_bytes().to_vec();
+    // `read_to_end` makes room for the file's own size and answers an error when there is none,
+    // where a `Vec` made that large up front would end the app.
     file.read_to_end(&mut stamped)
         .map_err(|err| err.to_string())?;
     Ok(stamped)
@@ -211,6 +212,25 @@ mod tests {
         assert_eq!(bytes, body.as_slice());
         let expected = crate::vault::walk::metadata_mtime_ms(&file).unwrap() as i64;
         assert_eq!(i64::from_le_bytes(stamp.try_into().unwrap()), expected);
+    }
+
+    /// A sparse file can claim any size, and room no allocator gives must be a refusal: asked for
+    /// without one, it ends the whole app and everything unsaved with it.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_file_larger_than_memory_can_be_is_refused_and_the_app_goes_on() {
+        let dir_temp = tempfile::tempdir().expect("a temporary folder");
+        let file = dir_temp.path().join("sparse.png");
+        let hundred_terabytes = 100 << 40;
+        std::fs::File::create(&file)
+            .unwrap()
+            .set_len(hundred_terabytes)
+            .unwrap();
+
+        assert_eq!(
+            super::read_stamped_bytes(&file).unwrap_err(),
+            "out of memory"
+        );
     }
 
     /// The note a screen shows comes only from the folder it opened: a name that climbs out, a
