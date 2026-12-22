@@ -1,5 +1,5 @@
 import { notFound } from '@tanstack/react-router';
-import { PenLine, Plus } from 'lucide-react';
+import { PanelLeftOpen, PenLine, Plus } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
@@ -12,7 +12,7 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import type { Basis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
-import { Button, controlClass, useToast, WaitStage } from '@/shared/ui';
+import { ChromeTile, Tooltip, Button, controlClass, useToast, WaitStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { OrganizationMap, TypeGlyphSvg, wayCardSide, type CaptionWords, type MapPicking, type MapPosition, type MapWays, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType, type WayCardSide } from '@/widgets/organization-map';
 
@@ -33,6 +33,7 @@ import { MapFind } from './MapFind';
 import { WayCard } from './WayCard';
 import { RelationDialog, type RelationSubmission } from './RelationDialog';
 import { MapZoomControls } from './MapZoomControls';
+import { useMapRoom } from '../model/use-map-room';
 import { MapKey, KEY_INSET_PX } from './MapKey';
 import { LIST_PANEL_INSET_PX, LIST_PANEL_WIDTH_PX, MapListPanel } from './MapListPanel';
 import { useFolderCrumb } from '@/shared/ui/layout/folder-crumb';
@@ -40,14 +41,14 @@ import { TitleBarDragStrip } from '@/shared/ui/layout/title-bar-drag-strip';
 
 type MapState = 'loading' | 'failed' | 'empty' | 'ready';
 
-/** The panel's width (24rem) and its inset (1rem), which a selection pans clear of. */
-const PANEL_INSET_PX = 24 * 16 + 16;
 /** The gap (1rem) between the map's edge, or the panel, and the zoom tiles. */
 const EDGE_INSET_PX = 16;
 /** The way card's offset from the stage's edge it docks to (1rem), which the camera keeps clear with the card. */
 const CARD_EDGE_PX = 16;
 /** What the floating list covers at the stage's left: its width and its inset. */
 const LIST_COVER_PX = LIST_PANEL_INSET_PX + LIST_PANEL_WIDTH_PX;
+/** The tile that opens the folded list again. */
+const LIST_TILE_PX = 36;
 /** The zoom tiles' column at the stage's right (a tile and its inset), which a card docked at the bottom stops short of. */
 const ZOOM_COLUMN_PX = 36 + 16;
 
@@ -224,17 +225,25 @@ export function OrganizationMapPage() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [docked, setDocked] = useState<{ answer: unknown; side: WayCardSide } | null>(null);
   const cardSide: WayCardSide = docked && docked.answer === wayAnswer ? docked.side : 'top';
-  const rightCover = selectedDocument ? PANEL_INSET_PX : 0;
+  // Picking a way's other end is typed in Find, so the list stands while one is picked.
+  const { rightCover, tight, listShown, reopenList } = useMapRoom(selectedSlug, way.pickingFrom !== null);
+  const listCover = listShown ? LIST_COVER_PX : 0;
+  /** Where the free map's top line starts: past the list, or past the tile that opens it. */
+  const topLineLeft = (listShown ? LIST_COVER_PX : LIST_PANEL_INSET_PX + LIST_TILE_PX) + CARD_EDGE_PX;
+  const openFind = () => {
+    reopenList();
+    intent.focus(findRef, { preventScroll: true });
+  };
   useLayoutEffect(() => {
     if (!wayAnswer || !cardElement || docked?.answer === wayAnswer) return;
     const stage = stageRef.current?.getBoundingClientRect();
     if (!stage) return;
     const slugs = new Set<string>([wayAnswer.from, wayAnswer.to]);
     for (const each of wayAnswer.answer.ways) for (const hop of each.hops) slugs.add(hop.from).add(hop.to);
-    const free = { left: LIST_COVER_PX, top: 0, right: stage.width - rightCover, bottom: stage.height - KEY_INSET_PX };
+    const free = { left: listCover, top: 0, right: stage.width - rightCover, bottom: stage.height - KEY_INSET_PX };
     const height = cardElement.getBoundingClientRect().height + CARD_EDGE_PX;
     setDocked({ answer: wayAnswer, side: wayCardSide(free, controls.current?.screenBox(slugs) ?? null, height) });
-  }, [cardElement, docked, rightCover, wayAnswer]);
+  }, [cardElement, docked, listCover, rightCover, wayAnswer]);
   const captionWords = useMemo<CaptionWords>(
     () => ({
       count: (type, count) => t('map.caption.count', { type: t(`types.${type}`), count }),
@@ -275,6 +284,7 @@ export function OrganizationMapPage() {
       disabled: !findOpen,
       onFire: () => {
         if (window.document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
+        if (!listShown) return openFind();
         // A query left from before is selected, so the first key typed replaces it.
         findRef.current?.focus({ preventScroll: true });
         findRef.current?.select();
@@ -395,7 +405,7 @@ export function OrganizationMapPage() {
             typeLabel={typeLabel}
             label={t('map.label', { count: read.value.map.documents.length })}
             rightInsetPx={rightCover}
-            leftInsetPx={LIST_COVER_PX}
+            leftInsetPx={listCover}
             bottomInsetPx={KEY_INSET_PX + (wayCard && cardElement && cardSide === 'bottom' ? cardHeight + CARD_EDGE_PX : 0)}
             captionWords={captionWords}
             onLitChange={setMapLit}
@@ -409,7 +419,7 @@ export function OrganizationMapPage() {
           />
           {/* The band over the ground moves the window, as every page's title bar does; the map pans from below it. */}
           <TitleBarDragStrip place="map" />
-          <MapListPanel
+          {listShown ? <MapListPanel
             documents={read.value.map.documents}
             onShowUnit={(slug) => controls.current?.showUnit(slug)}
             find={(
@@ -423,10 +433,16 @@ export function OrganizationMapPage() {
                 inputRef={findRef}
               />
             )}
-          />
+          /> : (
+            <div className="absolute top-4 z-20 flex" style={{ left: LIST_PANEL_INSET_PX }}>
+              <Tooltip content={t('map.stage.showList')} side="bottom">
+                <ChromeTile icon={<PanelLeftOpen />} title="" aria-label={t('map.stage.showList')} onClick={openFind} data-testid="organization-map-show-list" />
+              </Tooltip>
+            </div>
+          )}
           {/* The map has no title bar, so the open folder's switcher leads the free map's top line; below `lg` no chrome names the folder. */}
           {folderChip ? (
-            <div data-testid="organization-map-folder-chip" className="pointer-events-auto absolute top-4 z-20" style={{ left: LIST_COVER_PX + CARD_EDGE_PX }}>
+            <div data-testid="organization-map-folder-chip" className="pointer-events-auto absolute top-4 z-20" style={{ left: topLineLeft }}>
               {folderChip}
             </div>
           ) : null}
@@ -439,7 +455,7 @@ export function OrganizationMapPage() {
               data-side={cardSide}
               className={`pointer-events-none absolute z-20 flex justify-center ${cardSide === 'top' ? 'items-start' : 'items-end'}`}
               style={{
-                left: LIST_COVER_PX + CARD_EDGE_PX,
+                left: topLineLeft,
                 right: rightCover + EDGE_INSET_PX + (cardSide === 'bottom' ? ZOOM_COLUMN_PX : 0),
                 top: CARD_EDGE_PX,
                 bottom: KEY_INSET_PX,
@@ -495,8 +511,9 @@ export function OrganizationMapPage() {
               </p>
             </div>
           ) : null}
-          <MapKey lit={mapLit} leftPx={LIST_COVER_PX} rightPx={rightCover + ZOOM_COLUMN_PX} />
-          <MapZoomControls controls={controls} rightPx={(selectedDocument ? PANEL_INSET_PX : 0) + EDGE_INSET_PX} />
+          {/* The list opened again beside the panel takes the key's room. */}
+          {tight && listShown ? null : <MapKey lit={mapLit} leftPx={listCover} rightPx={rightCover + ZOOM_COLUMN_PX} />}
+          <MapZoomControls controls={controls} rightPx={rightCover + EDGE_INSET_PX} />
           {selectedDocument ? (
             <DocumentPanel
               key={selectedDocument.slug}

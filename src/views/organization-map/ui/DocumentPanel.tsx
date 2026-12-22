@@ -10,6 +10,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Link } from '@/shared/ui/routing/link';
 import { BasisStrokeSample, DiffersMark, TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organization-map';
 
+import { DOCUMENT_PANEL_INSET_REM, DOCUMENT_PANEL_WIDTH_REM } from '../model/use-map-room';
 import { documentPanelModel, readableQuote, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
 
 /** A row that selects the document at a line's other end; its inset sits in the margin, so its text lines up with the text around it. */
@@ -87,7 +88,8 @@ export function DocumentPanel({
       ref={panelRef}
       data-testid="organization-map-panel"
       aria-label={mapDocument.title}
-      className="absolute bottom-4 right-4 top-4 flex w-[min(24rem,calc(100%-2rem))] flex-col overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)]"
+      style={{ right: `${DOCUMENT_PANEL_INSET_REM}rem`, width: `min(${DOCUMENT_PANEL_WIDTH_REM}rem, calc(100% - ${2 * DOCUMENT_PANEL_INSET_REM}rem))` }}
+      className="absolute bottom-4 top-4 flex flex-col overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)]"
     >
       <header className="flex items-start gap-3 px-4 pb-2 pt-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">

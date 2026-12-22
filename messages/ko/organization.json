@@ -671,6 +671,7 @@
     },
     "stage": {
       "purpose": "이 조직에서 누가 무엇을 정하고, 맡고, 약속하는지 자료에서 읽은 대로 그린 지도예요.",
+      "showList": "목록 보기",
       "listLabel": "지도 목록",
       "unitsLabel": "조직 단위",
       "showUnit": "지도에서 {title} 보기, 문서 {count}개"

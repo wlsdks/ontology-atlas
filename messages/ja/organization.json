@@ -671,6 +671,7 @@
     },
     "stage": {
       "purpose": "この組織で誰が何を決め、担い、約束しているかを、資料から読んだとおりに描いた地図です。",
+      "showList": "一覧を表示",
       "listLabel": "地図の一覧",
       "unitsLabel": "組織単位",
       "showUnit": "地図で{title}を表示、文書{count}件"

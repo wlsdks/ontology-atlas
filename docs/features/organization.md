@@ -336,7 +336,12 @@ count, and a visually hidden list of the documents as buttons selects as a
 press does. A choice by keyboard (that list or a line in the panel) moves the
 focus to the panel's title, so Tab walks the panel's own controls next;
 closing the panel from inside it returns the focus to the document's button,
-or to the canvas once the document is gone. A folder with no documents shows a
+or to the canvas once the document is gone. The panel grows with the
+text size, and Add, the zoom tiles and the key stand clear of its real width.
+Where the window is too small for the list and the panel (below 1280 px, more
+at a larger text size) an open document folds the list, as on the code map: a
+tile at the top left or `/` opens it again for that document, in the key's
+room, and closing the panel brings it back. A folder with no documents shows a
 start stage; a folder that cannot be read says so in one sentence with Read
 again (the reason is not shown), and a re-read that fails keeps the last map
 on screen without saying so;

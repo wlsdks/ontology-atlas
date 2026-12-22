@@ -671,6 +671,7 @@
     },
     "stage": {
       "purpose": "Who decides, does and promises what in this organization, drawn from your sources.",
+      "showList": "Show the list",
       "listLabel": "Map list",
       "unitsLabel": "Units",
       "showUnit": "Show {title} on the map, {count, plural, one {# document} other {# documents}}"

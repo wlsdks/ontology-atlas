@@ -671,6 +671,7 @@
     },
     "stage": {
       "purpose": "这张地图按来源所写，画出这个组织里谁决定、负责和承诺什么。",
+      "showList": "显示列表",
       "listLabel": "地图列表",
       "unitsLabel": "组织单位",
       "showUnit": "在地图上显示 {title}，文档 {count} 份"
