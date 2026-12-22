@@ -4,6 +4,7 @@ import { focusMapCanvasWhenReady } from '../map-canvas/focus-map-canvas';
 import { readCrossfadeBudgetMs } from './route-crossfade';
 import { afterPaint } from '@/shared/lib/scheduling/after-paint';
 import { deadline, holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { hasUnsavedText } from './unsaved-text';
 
 interface MapNavigationPending {
   id: number;
@@ -27,7 +28,13 @@ export function useMapNavigationPending() {
   return useSyncExternalStore(subscribe, readMapNavigationPending, () => null);
 }
 
-export function beginMapNavigation(navigate: () => void, from: string, focusCanvas = false) {
+export function beginMapNavigation(navigate: () => void, from: string, focusCanvas = false): number | null {
+  // The leave question answers first, over the text it asks about: a cover would hide that text, and
+  // would stay up for a move the person took back.
+  if (hasUnsavedText()) {
+    navigate();
+    return null;
+  }
   if (current) {
     if (focusCanvas && !current.focusCanvas) { current = { ...current, focusCanvas: true }; emit(); }
     return current.id;
