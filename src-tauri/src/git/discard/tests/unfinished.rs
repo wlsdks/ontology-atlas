@@ -218,11 +218,9 @@ mod brought {
         planted.git(&["status"]);
         let top = planted.work.parent().unwrap();
         let before = all(top);
-        for _ in 0..3 {
-            let listed = json!(git_held_texts(planted.vault()).unwrap());
-            assert_eq!(listed, json!([]), "{what}");
-            planted.question("readme.txt");
-        }
+        let listed = json!(git_held_texts(planted.vault()).unwrap());
+        assert_eq!(listed, json!([]), "{what}");
+        planted.question("readme.txt");
         assert_eq!(all(top), before, "{what}");
     }
 

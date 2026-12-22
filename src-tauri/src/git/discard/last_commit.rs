@@ -106,7 +106,7 @@ fn is_committed(repo_root: &Path, head: &str, path: &str) -> bool {
 }
 
 /// Takes the version of `head` away from `path` again; anything else there stands.
-pub(super) fn clear(repo_root: &Path, head: &str, path: &str) {
+pub(in super::super) fn clear(repo_root: &Path, head: &str, path: &str) {
     let written = left(repo_root, head, path);
     if written == Left::Unknown {
         return;

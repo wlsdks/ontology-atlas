@@ -6,11 +6,11 @@ use std::path::Path;
 use hardened_git::OperationInProgress;
 use serde::Deserialize;
 
-use super::GitSettleAnswer;
 use super::conflicts::{GitConflict, Shape, conflicts};
 use super::entries::{Entry, put, when_free};
 use super::stopped::{Conflict, Stopped};
 use super::way_back::{IndexBefore, SetAside, clear_folders};
+use super::{GitSettleAnswer, words};
 use crate::git::discard::left;
 use crate::git::document::withheld::is_reached_without_links;
 use crate::git::held_files::{bytes_of, readable};
@@ -129,15 +129,24 @@ impl Press<'_> {
         };
         let mut aside = SetAside::of(Act::Side);
         if stands && !aside.take(repo_root, path, &self.as_seen)? {
-            aside.give_back(repo_root)?;
-            return Ok(GitSettleAnswer::Changed);
+            return Ok(match aside.give_back(repo_root) {
+                paths if paths.is_empty() => GitSettleAnswer::Changed,
+                paths => GitSettleAnswer::NotBack {
+                    paths,
+                    reason: String::new(),
+                },
+            });
         }
         if let Err(error) = write(repo_root, path, entry, &mut index) {
-            aside.note(repo_root);
-            let index = index.put_back(known);
-            aside.give_back(repo_root)?;
-            index?;
-            return Err(error);
+            aside.note(repo_root, &[path]);
+            let mut paths = index.give_back(known);
+            paths.extend(aside.give_back(repo_root));
+            if paths.is_empty() {
+                return Err(error);
+            }
+            paths.dedup();
+            let reason = words(&error);
+            return Ok(GitSettleAnswer::NotBack { paths, reason });
         }
         let put_back = taking.finish(|path| written(repo_root, path, entry));
         aside.throw_away();

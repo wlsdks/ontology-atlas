@@ -28,7 +28,7 @@ mod last_commit;
 mod tests;
 mod unfinished;
 
-pub(super) use last_commit::left;
+pub(super) use last_commit::{clear, left};
 pub(super) use unfinished::{take_up_unfinished, take_up_when_idle};
 
 use case::{Asked, Case, Goes, Instead, Why};

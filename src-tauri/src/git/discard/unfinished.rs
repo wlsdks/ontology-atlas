@@ -3,9 +3,12 @@
 
 use std::path::Path;
 
-use super::last_commit::left;
+use hardened_git::OperationInProgress;
+
+use super::last_commit::{clear, left};
 use crate::git::document::withheld::{GuardedChange, is_secret_name};
 use crate::git::held_text::{Act, Aside, Left, OnlyAct, Standing, Taking, is_free};
+use crate::git::runner::hardened_repository;
 
 /// As [`take_up_unfinished`], unless an act runs in the repository: its commit's hooks can last for
 /// minutes, and the next question finds what is left of an earlier one just as well.
@@ -16,11 +19,16 @@ pub(in super::super) fn take_up_when_idle(repo_root: &Path) {
 }
 
 /// Where nothing stands at its place, the act had not come to its end: the file goes back, and is
-/// among the changed files again. Else the act was done, and its text is held as it would have been.
-/// With no room for it the file stays aside.
+/// among the changed files again. So it does over what an abort wrote, while the merge stands. Else
+/// the act was done, and its text is held as it would have been. With no room for it the file stays
+/// aside.
 pub(in super::super) fn take_up_unfinished(repo_root: &Path, _only_act: &OnlyAct) {
     for aside in Aside::unfinished(repo_root) {
         let was_at = aside.was_at().to_string();
+        if aside.act() == Act::Abort && is_merge_unfinished(repo_root) {
+            clear(repo_root, ":0", &was_at);
+            clear(repo_root, "HEAD", &was_at);
+        }
         if is_free(repo_root, &was_at) {
             if let Err(error) = aside.give_back() {
                 log::warn!("git: a file stays aside: {error}");
@@ -39,15 +47,19 @@ pub(in super::super) fn take_up_unfinished(repo_root: &Path, _only_act: &OnlyAct
             log::warn!("git: a file stays aside: there is no room to hold it");
             continue;
         }
-        // What the act had written there: Git's index has a side that was chosen, and the text that
-        // an abort puts back before Git takes it.
+        // What the act had written there; Git's index has a side that was chosen.
         let written = match aside.act() {
-            Act::Discard => "HEAD",
-            Act::Side | Act::Abort => ":0",
+            Act::Discard | Act::Abort => "HEAD",
+            Act::Side => ":0",
         };
         taking.finish_at(aside.taken_at(), |path| left(repo_root, written, path));
         aside.throw_away();
     }
+}
+
+fn is_merge_unfinished(repo_root: &Path) -> bool {
+    let operation = hardened_repository(repo_root).operation_in_progress();
+    operation.is_ok_and(|operation| operation == Some(OperationInProgress::Merge))
 }
 
 fn is_withheld(repo_root: &Path, path: &str) -> bool {

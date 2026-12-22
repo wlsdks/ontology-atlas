@@ -6,7 +6,7 @@ use std::path::Path;
 
 use hardened_git::OperationInProgress;
 
-use super::{Kept, Plan};
+use super::{Kept, Plan, undo::take_back};
 use crate::coded_error::coded;
 use crate::git::classify::first_nonempty_line;
 use crate::git::document::withheld::GuardedChange;
@@ -16,6 +16,7 @@ use crate::git::merge_stop::entries::{Entries, Index, tree};
 use crate::git::merge_stop::settle::write_staged;
 use crate::git::merge_stop::stopped::{Merged, Stopped, edited};
 use crate::git::merge_stop::way_back::{IndexBefore, SetAside};
+use crate::git::merge_stop::words;
 use crate::git::runner::{git_command, hardened_repository, run_git};
 
 pub(in super::super) const ABORT: [&str; 2] = ["merge", "--abort"];
@@ -29,6 +30,11 @@ pub(in super::super) enum Aborted {
     Changed,
     /// Why Git did not.
     Refused(String),
+    /// It did not happen, and these are not as they were.
+    NotBack {
+        paths: Vec<String>,
+        reason: String,
+    },
 }
 
 pub(in super::super) fn abort(
@@ -54,17 +60,25 @@ pub(in super::super) fn abort(
         index,
         aside: SetAside::of(Act::Abort),
         seen: BTreeMap::new(),
+        has_git_run: false,
     };
     let mut taking = Taking::begin(Act::Abort, repo_root);
     let ended = press.run(&mut taking, &withheld);
     if ended != Ok(Ended::Aborted) {
-        let index = press.index.put_back(known);
-        press.aside.give_back(repo_root)?;
-        index?;
-        return ended.map(|ended| match ended {
-            Ended::Refused(reason) => Aborted::Refused(reason),
-            Ended::Aborted | Ended::Changed => Aborted::Changed,
-        });
+        let paths = press.undo();
+        return if paths.is_empty() {
+            ended.map(|ended| match ended {
+                Ended::Refused(reason) => Aborted::Refused(reason),
+                Ended::Aborted | Ended::Changed => Aborted::Changed,
+            })
+        } else {
+            let reason = match ended {
+                Ok(Ended::Refused(reason)) => reason,
+                Ok(_) => String::new(),
+                Err(error) => words(&error),
+            };
+            Ok(Aborted::NotBack { paths, reason })
+        };
     }
     let after = After::read(repo_root, &stopped.head, &plan.kept);
     let put_back = taking.finish(|path| {
@@ -92,6 +106,7 @@ struct Press<'a> {
     aside: SetAside,
     /// What stands at each named place until Git takes it.
     seen: BTreeMap<&'a str, Left>,
+    has_git_run: bool,
 }
 
 impl Press<'_> {
@@ -109,6 +124,7 @@ impl Press<'_> {
         if !self.is_as_planned()? {
             return Ok(Ended::Changed);
         }
+        self.has_git_run = true;
         let run = run_git(self.repo_root, &ABORT)?;
         let operation = hardened_repository(self.repo_root)
             .operation_in_progress()
@@ -140,17 +156,49 @@ impl Press<'_> {
         asked == self.question
     }
 
+    /// Everything as it was before the press, and the names of what is not.
+    fn undo(self) -> Vec<String> {
+        let Self {
+            repo_root,
+            stopped,
+            plan,
+            index,
+            aside,
+            has_git_run,
+            ..
+        } = self;
+        let mut paths: BTreeSet<String> = index.give_back(&stopped.index).into_iter().collect();
+        let own: BTreeSet<String> = plan.named().map(str::to_string).collect();
+        let own: BTreeSet<String> = own.into_iter().filter(|path| aside.has(path)).collect();
+        paths.extend(aside.give_back(repo_root));
+        if has_git_run {
+            let taken_back = take_back(repo_root, stopped, plan, |path| own.contains(path));
+            match taken_back {
+                Ok(others) => paths.extend(others),
+                Err(error) => {
+                    log::warn!("git: nobody can say what an abort left: {error}");
+                    paths.extend(plan.named().map(str::to_string));
+                }
+            }
+        }
+        paths.into_iter().collect()
+    }
+
     /// Puts each edit that Git would refuse to abort over aside, and the staged text in its place.
+    /// The files in conflict go too: Git takes those without asking, and it can end half way.
     fn set_aside(&mut self) -> Result<bool, String> {
         let kept = self.plan.kept.iter().filter(|kept| kept.is_unstaged);
         let kept = kept.map(|kept| &kept.path);
         let mut taken = Vec::new();
-        for path in self.plan.edited_again.iter().chain(kept) {
+        let open = self.plan.open.iter();
+        for path in self.plan.edited_again.iter().chain(kept).chain(open) {
             let Some(seen) = self.seen.get(path.as_str()) else {
                 continue;
             };
-            // Git aborts over a file that is only gone.
-            if *seen == Left::Nothing {
+            // Git aborts over a file that is only gone, and writes no file in the place of a folder
+            // that is another repository's.
+            let is_a_folder = || self.repo_root.join(path).is_dir();
+            if *seen == Left::Nothing || *seen == Left::Unknown && is_a_folder() {
                 continue;
             }
             if !self.aside.take(self.repo_root, path, seen)? {
@@ -165,7 +213,7 @@ impl Press<'_> {
             return Ok(true);
         }
         let written = write_staged(self.repo_root, &taken);
-        self.aside.note(self.repo_root);
+        self.aside.note(self.repo_root, &taken);
         written.map(|()| true)
     }
 
@@ -179,7 +227,9 @@ impl Press<'_> {
             return Ok(false);
         }
         let plan = Plan::read(self.repo_root, &now, self.merged)?;
-        let is_nothing_new = plan.unstaged.is_empty() && plan.waits.is_empty();
+        let is_nothing_new = self.aside.are_as_written(self.repo_root)
+            && plan.unstaged.is_empty()
+            && plan.waits.is_empty();
         let mut named = plan.named();
         let is_staged_as_before =
             |path: &str| now.index.entries.get(path) == self.stopped.index.entries.get(path);

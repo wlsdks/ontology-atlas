@@ -311,6 +311,15 @@ fn reads_modes(repo_root: &Path) -> Result<bool, String> {
 
 /// The names whose file on disk differs from the index. A file only touched does not.
 pub(super) fn edited(repo_root: &Path) -> Result<BTreeSet<String>, String> {
+    differ_on_disk(repo_root, &[])
+}
+
+/// Of the files in the index, the names of those whose file on disk is not the last commit's.
+pub(super) fn unlike_the_last_commit(repo_root: &Path) -> Result<BTreeSet<String>, String> {
+    differ_on_disk(repo_root, &["HEAD"])
+}
+
+fn differ_on_disk(repo_root: &Path, from: &[&str]) -> Result<BTreeSet<String>, String> {
     let differ = [
         "-c",
         "diff.autoRefreshIndex=true",
@@ -320,7 +329,7 @@ pub(super) fn edited(repo_root: &Path) -> Result<BTreeSet<String>, String> {
         "--no-renames",
         "--ignore-submodules=all",
     ];
-    let names = printed(repo_root, &differ, b"")?;
+    let names = printed(repo_root, &[&differ[..], from].concat(), b"")?;
     let names = names.split(|byte| *byte == 0);
     Ok(names
         .filter(|name| !name.is_empty())

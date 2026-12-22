@@ -216,6 +216,8 @@ pub enum GitSettleAnswer {
     Asks,
     /// Another Git is writing here, and nothing was done. The file is its lock, in full.
     Locked { file: String },
+    /// As [`GitAbortAnswer::NotBack`].
+    NotBack { paths: Vec<String>, reason: String },
 }
 
 /// Settles one file of a merge and stages that. `None` outside a repository.
@@ -322,6 +324,10 @@ pub enum GitAbortAnswer {
     /// Another Git is writing here, and everything is as before the press. The file is its lock, in
     /// full.
     Locked { file: String },
+    /// The press did not happen, and not everything could be put back: the text of these files, or
+    /// what Git has of them in its index, is not as it was. The reason is what stopped the press, in
+    /// Git's words or the system's; it is empty where another program's write did.
+    NotBack { paths: Vec<String>, reason: String },
 }
 
 /// Aborts the merge as `question` said. `None` outside a repository.
@@ -361,6 +367,7 @@ fn press_abort(repo_root: &Path, question: &str) -> Result<GitAbortAnswer, Strin
             },
             Aborted::Changed => GitAbortAnswer::Changed,
             Aborted::Refused(reason) => GitAbortAnswer::Refused { reason },
+            Aborted::NotBack { paths, reason } => GitAbortAnswer::NotBack { paths, reason },
         },
     )
 }
@@ -380,6 +387,12 @@ fn or_locked<T>(
         }
         answer => answer,
     }
+}
+
+/// What a coded error says after its code.
+fn words(error: &str) -> String {
+    let said = error.split_once(": ").map_or("", |(_, said)| said);
+    said.to_string()
 }
 
 fn is_about_a_lock(said: &str) -> bool {

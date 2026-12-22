@@ -286,7 +286,11 @@ mod on_unix {
                 aborted(&planted, &question)
             };
             if written == "a.txt" {
-                assert_eq!(answer, json!({"state": "changed"}));
+                let paths = json!(["a.txt"]);
+                assert_eq!(
+                    answer,
+                    json!({"state": "notBack", "paths": paths, "reason": ""})
+                );
                 let after = Whole::of(&planted);
                 assert_eq!(after.index, before.index);
                 assert_eq!(after.merge_head, before.merge_head);
@@ -296,6 +300,8 @@ mod on_unix {
                     Some(&b"agent\n"[..])
                 );
                 assert_eq!(texts, before.texts());
+                // The text that the agent wrote over is held.
+                assert_eq!(held(&planted), 1);
             } else {
                 assert_eq!(answer["state"], "aborted");
             }

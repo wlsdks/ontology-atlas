@@ -9,7 +9,8 @@ use std::time::SystemTime;
 
 use super::entries::{Entry, Index, put, put_as_in, when_free};
 use crate::coded_error::coded;
-use crate::git::held_text::{Act, Aside, Left};
+use crate::git::discard::clear;
+use crate::git::held_text::{Act, Aside, Left, is_free};
 
 /// The index file before the press, so that a press Git refuses leaves every entry and every mark on
 /// it as they were. Atlas writes it back as Git writes one: under Git's own lock, whole.
@@ -72,24 +73,43 @@ impl<'a> IndexBefore<'a> {
         put(self.repo_root, entries)
     }
 
+    /// The entries as `known` again, and the names of those that are not.
+    pub(super) fn give_back(&self, known: &Index) -> Vec<String> {
+        let Err(error) = self.put_back(known) else {
+            return Vec::new();
+        };
+        log::warn!("git: the index is not as before a press: {error}");
+        // Nobody can say what it has now, so it has what the press gave it.
+        let now = Index::read(self.repo_root);
+        let now = now.as_ref().unwrap_or(&self.after);
+        let names = self.changed(known).into_iter();
+        names
+            .filter(|name| !now.is_same_at(name, known))
+            .map(str::to_string)
+            .collect()
+    }
+
+    /// The names that the press gave other entries than the `known` ones.
+    fn changed<'k>(&'k self, known: &'k Index) -> BTreeSet<&'k str> {
+        let names = self.after.entries.keys().chain(known.entries.keys());
+        names
+            .chain(known.unmerged.keys())
+            .map(String::as_str)
+            .filter(|name| !self.after.is_same_at(name, known))
+            .collect()
+    }
+
     /// An entry that another program made since stands.
-    pub(super) fn put_back(&self, known: &Index) -> Result<(), String> {
+    fn put_back(&self, known: &Index) -> Result<(), String> {
         if self.after == *known || self.put_whole_back(known)? {
             return Ok(());
         }
         let now = Index::read(self.repo_root)?;
-        let names = self.after.entries.keys().chain(known.entries.keys());
-        let names: BTreeSet<&str> = names
-            .chain(known.unmerged.keys())
-            .map(String::as_str)
-            .filter(|name| !self.after.is_same_at(name, known))
+        let names = self.changed(known).into_iter();
+        let names: Vec<&str> = names
             .filter(|name| self.after.is_same_at(name, &now))
             .collect();
-        put_as_in(
-            self.repo_root,
-            &names.into_iter().collect::<Vec<_>>(),
-            known,
-        )
+        put_as_in(self.repo_root, &names, known)
     }
 
     /// `false` when it is no longer as the press made it.
@@ -197,17 +217,29 @@ impl SetAside {
         Ok(is_as_seen)
     }
 
-    /// Notes what stands in the places now.
-    pub(super) fn note(&mut self, repo_root: &Path) {
-        for file in &mut self.files {
+    /// Notes what the press wrote in the places of `paths`.
+    pub(super) fn note(&mut self, repo_root: &Path, paths: &[&str]) {
+        let written = self.files.iter_mut();
+        for file in written.filter(|file| paths.contains(&file.path.as_str())) {
             file.written = Left::read(repo_root, &file.path);
         }
     }
 
-    /// Every file back in its place. One whose place somebody else took stays aside, and the error
-    /// names where.
-    pub(super) fn give_back(self, repo_root: &Path) -> Result<(), String> {
-        let mut failed = Vec::new();
+    /// Whether nobody wrote in the places since.
+    pub(super) fn are_as_written(&self, repo_root: &Path) -> bool {
+        let mut files = self.files.iter();
+        files.all(|file| file.written == Left::read(repo_root, &file.path))
+    }
+
+    pub(super) fn has(&self, path: &str) -> bool {
+        self.files.iter().any(|file| file.path == path)
+    }
+
+    /// Every file back in its place, over what the press wrote there and what Git did before it gave
+    /// an abort up. One whose place somebody else took stays aside, and is named; the next question
+    /// or list of held texts finds it.
+    pub(super) fn give_back(self, repo_root: &Path) -> Vec<String> {
+        let mut not_back = Vec::new();
         for OneAside {
             path,
             aside,
@@ -215,9 +247,26 @@ impl SetAside {
         } in self.files
         {
             take_away(repo_root, &path, self.act, &written);
-            failed.extend(aside.give_back().err());
+            if self.act == Act::Abort && Left::read(repo_root, &path) != Left::Nothing {
+                clear(repo_root, "HEAD", &path);
+            }
+            if let Err(error) = aside.give_back() {
+                log::warn!("git: a file stays aside: {error}");
+                not_back.push(path);
+            }
         }
-        failed.into_iter().next().map_or(Ok(()), Err)
+        not_back
+    }
+
+    /// Lets each file go where another stands in its place now, and gives the rest back.
+    pub(super) fn throw_away_where_replaced(self, repo_root: &Path) {
+        for OneAside { path, aside, .. } in self.files {
+            if !is_free(repo_root, &path) {
+                aside.throw_away();
+            } else if let Err(error) = aside.give_back() {
+                log::warn!("git: a file stays aside: {error}");
+            }
+        }
     }
 
     /// The press is done, and what the person was told of goes.
