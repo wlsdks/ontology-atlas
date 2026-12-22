@@ -14,8 +14,8 @@ use serde::Serialize;
 #[cfg(test)]
 pub(super) use lists::Unlisted;
 #[cfg_attr(
-    not(test),
-    expect(unused_imports, reason = "no step's path is resolved yet")
+    not(any(test, target_os = "macos")),
+    expect(unused_imports, reason = "only macOS reads steps")
 )]
 pub(super) use lists::current;
 pub(super) use lists::{Lists, forget, held, hold};

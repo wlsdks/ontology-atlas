@@ -28,19 +28,16 @@ enum End {
 }
 
 impl Lease {
-    #[cfg_attr(
-        all(not(test), target_os = "macos"),
-        expect(
-            dead_code,
-            reason = "the tracked names and the field still hold nothing"
-        )
-    )]
     pub(super) const fn new(quiet: Duration, end: fn()) -> Self {
         Self::ending(quiet, End::Runs(end))
     }
 
     /// For an end that needs a lock a long read holds: `end` tries it and gives `false` when it is
     /// held, and is tried again until it ran or a `renew` came, which it never keeps waiting.
+    #[cfg_attr(
+        not(any(test, target_os = "macos")),
+        expect(dead_code, reason = "only macOS reads steps")
+    )]
     pub(super) const fn trying(quiet: Duration, end: fn() -> bool) -> Self {
         Self::ending(quiet, End::Tries(end))
     }
