@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 use windows_sys::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows_sys::Wdk::Storage::FileSystem::{
-    FILE_CREATE, FILE_DIRECTORY_FILE, FILE_INFORMATION_CLASS, FILE_NON_DIRECTORY_FILE,
+    FILE_CREATE, FILE_DIRECTORY_FILE, FILE_INFORMATION_CLASS, FILE_NON_DIRECTORY_FILE, FILE_OPEN,
     FILE_OPEN_IF, FILE_OPEN_REPARSE_POINT, FILE_RENAME_INFORMATION, FILE_RENAME_POSIX_SEMANTICS,
     FILE_RENAME_REPLACE_IF_EXISTS, FILE_SYNCHRONOUS_IO_NONALERT, FileRenameInformation,
     FileRenameInformationEx, NTCREATEFILE_CREATE_DISPOSITION, NTCREATEFILE_CREATE_OPTIONS,
@@ -34,8 +34,8 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Storage::FileSystem::{
     DELETE, FILE_ACCESS_RIGHTS, FILE_ADD_FILE, FILE_ADD_SUBDIRECTORY, FILE_ATTRIBUTE_NORMAL,
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_DISPOSITION_INFO, FILE_FLAG_BACKUP_SEMANTICS,
-    FILE_GENERIC_WRITE, FILE_READ_ATTRIBUTES, FILE_SHARE_MODE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    FILE_TRAVERSE, FileDispositionInfo, SYNCHRONIZE, SetFileInformationByHandle,
+    FILE_GENERIC_WRITE, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_MODE, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, FILE_TRAVERSE, FileDispositionInfo, SYNCHRONIZE, SetFileInformationByHandle,
 };
 use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
 
@@ -225,7 +225,7 @@ fn name_units(name: &OsStr) -> io::Result<Vec<u16>> {
 /// or a junction included, which is never followed. Nobody else may open it while it is written,
 /// and the handle may rename and delete it.
 fn create_new_in(folder: &File, name: &OsStr) -> io::Result<File> {
-    open_relative(
+    let created = open_relative(
         folder,
         name,
         Relative {
@@ -234,7 +234,31 @@ fn create_new_in(folder: &File, name: &OsStr) -> io::Result<File> {
             disposition: FILE_CREATE,
             options: FILE_NON_DIRECTORY_FILE,
         },
+    );
+    match created {
+        Err(error)
+            if error.kind() != io::ErrorKind::AlreadyExists && name_is_held(folder, name) =>
+        {
+            Err(io::Error::from(io::ErrorKind::AlreadyExists))
+        }
+        created => created,
+    }
+}
+
+/// Whether anything holds `name` in `folder`. A junction there refuses a file create with access
+/// denied rather than a name collision, and a caller passes over a taken name.
+fn name_is_held(folder: &File, name: &OsStr) -> bool {
+    open_relative(
+        folder,
+        name,
+        Relative {
+            access: FILE_READ_ATTRIBUTES,
+            share: FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            disposition: FILE_OPEN,
+            options: 0,
+        },
     )
+    .is_ok()
 }
 
 /// Opens the folder `name` in `folder`, creating it when nothing holds the name. A link or a

@@ -118,11 +118,17 @@ pub(crate) fn swap_in_junction(folder: &Path, parked: &Path, outside: &Path) {
     crate::child_process::no_console::hide_console(&mut mklink);
     let made = mklink
         .args(["/C", "mklink", "/J"])
-        .arg(folder)
-        .arg(outside)
+        .arg(backslashed(folder))
+        .arg(backslashed(outside))
         .output()
         .expect("mklink ran");
     assert!(made.status.success(), "{made:?}");
+}
+
+/// `path` with Windows separators: `cmd` reads a `/` inside an argument as the start of a switch.
+#[cfg(windows)]
+fn backslashed(path: &Path) -> std::ffi::OsString {
+    path.as_os_str().to_string_lossy().replace('/', "\\").into()
 }
 
 /// The names in `outside` once the junction at `folder` is gone: what a write carried there.
