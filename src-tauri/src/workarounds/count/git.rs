@@ -10,11 +10,12 @@ use crate::coded_error::coded;
 
 /// One read's standard output; a refusal is `git-command-failed` with what Git said.
 fn git_bytes(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    let output = crate::git::git_command(root, args)?
-        .env("LC_ALL", "C")
-        .stdin(Stdio::null())
+    let mut command = crate::git::git_command(root, args)?;
+    command.env("LC_ALL", "C").stdin(Stdio::null());
+    let output = command
         .output()
         .map_err(|error| coded("git-not-runnable", error))?;
+    let output = crate::git::checked_output(&command, output)?;
     if !output.status.success() {
         return Err(coded(
             "git-command-failed",

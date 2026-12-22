@@ -7,15 +7,18 @@ use std::fs;
 use std::path::Path;
 use vault_document::Document;
 
-use super::changes::{PorcelainRow, classify_change, file_time, get_porcelain_status};
+use super::changes::{FolderChanges, PorcelainRow, classify_change, file_time, get_folder_changes};
 use super::classify::first_nonempty_line;
 use super::recheck::operation_in_progress;
 use super::repo::{require_repo_root, vault_pathspec};
-use super::runner::{run_git, validate_vault_dir};
+use super::runner::{filtered_files, refuse_filtered, run_git, validate_vault_dir};
 use crate::coded_error::coded;
+use withheld::{FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without_links};
 
 #[cfg(test)]
 mod tests;
+pub(crate) mod version_text;
+pub(super) mod withheld;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,6 +30,20 @@ pub struct GitDocumentDiffResult {
     untracked: bool,
     /// `diff` is then empty.
     too_large: bool,
+    /// Why the text is not sent; `diff` is then empty.
+    withheld: Option<Withheld>,
+}
+
+impl GitDocumentDiffResult {
+    fn withheld(path: String, untracked: bool, reason: Withheld) -> Self {
+        Self {
+            path,
+            diff: String::new(),
+            untracked,
+            too_large: false,
+            withheld: Some(reason),
+        }
+    }
 }
 
 /// The reader draws one element per line without windowing; past this ceiling
@@ -41,6 +58,7 @@ fn cap_document_diff(path: String, diff: String, untracked: bool) -> GitDocument
             diff: String::new(),
             untracked,
             too_large: true,
+            withheld: None,
         };
     }
     GitDocumentDiffResult {
@@ -48,7 +66,49 @@ fn cap_document_diff(path: String, diff: String, untracked: bool) -> GitDocument
         diff,
         untracked,
         too_large: false,
+        withheld: None,
     }
+}
+
+/// Context enough to send a document whole.
+const WHOLE: &str = "-U1000000";
+
+/// The file as text, empty when it is not there or is no text.
+fn text_in_folder(vault_dir: &Path, repo_root: &Path, repo_rel: &str) -> Result<String, Withheld> {
+    match read_without_links(vault_dir, &repo_root.join(repo_rel), u64::MAX) {
+        FileOnDisk::Read(bytes) => Ok(String::from_utf8(bytes).unwrap_or_default()),
+        FileOnDisk::NotAFile => Err(Withheld::NotAFile),
+        FileOnDisk::Missing | FileOnDisk::TooLarge | FileOnDisk::Unreadable => Ok(String::new()),
+    }
+}
+
+/// What `commit` changed in one document, against its first parent.
+fn diff_at_commit(
+    repo_root: &Path,
+    vault_spec: &str,
+    repo_rel: String,
+    commit: &str,
+) -> Result<GitDocumentDiffResult, String> {
+    let commit = NamedCommit::read(repo_root, &validate_restore_source(commit)?)?;
+    let guard = GuardedChange::of_commit(repo_root, vault_spec, &commit)?;
+    if guard.would_print(&repo_rel) {
+        return Ok(GitDocumentDiffResult::withheld(
+            repo_rel,
+            false,
+            Withheld::SecretName,
+        ));
+    }
+    if !guard.holds(&repo_rel) {
+        return Ok(cap_document_diff(repo_rel, String::new(), false));
+    }
+    // As `git_commit_diff`: a clean merge's combined diff is empty.
+    let mut args = vec!["show", "--format=", "--diff-merges=first-parent"];
+    args.extend([&commit.hash, WHOLE, "--no-color", "--", &repo_rel]);
+    let out = run_git(repo_root, &args)?;
+    if !out.success {
+        return Err(coded("restore-source-missing", ""));
+    }
+    Ok(cap_document_diff(repo_rel, out.stdout, false))
 }
 
 #[tauri::command(async)]
@@ -59,8 +119,6 @@ pub fn git_document_diff(
     previous_path: Option<String>,
 ) -> Result<GitDocumentDiffResult, String> {
     crate::blocking::in_place(|| {
-        const WHOLE: &str = "-U1000000";
-
         let vault_dir = validate_vault_dir(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let vault_spec = vault_pathspec(&repo_root, &vault_dir);
@@ -75,35 +133,45 @@ pub fn git_document_diff(
             Some(previous) => Some(vault_document_path(previous, &vault_spec)?),
             None => None,
         };
-
-        if let Some(hash) = source.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            let src = validate_restore_source(hash)?;
-            let out = run_git(
-                &repo_root,
-                &[
-                    "show",
-                    WHOLE,
-                    "--no-color",
-                    "--format=",
-                    // As `git_commit_diff`: a clean merge's combined diff is empty.
-                    "--diff-merges=first-parent",
-                    &src,
-                    "--",
-                    &repo_rel,
-                ],
-            )?;
-            if !out.success {
-                return Err(coded("restore-source-missing", ""));
-            }
-            return Ok(cap_document_diff(repo_rel, out.stdout, false));
+        let is_secret =
+            is_secret_name(&repo_rel) || previous_rel.as_deref().is_some_and(is_secret_name);
+        if is_secret {
+            return Ok(GitDocumentDiffResult::withheld(
+                repo_rel,
+                false,
+                Withheld::SecretName,
+            ));
         }
 
-        let rows = get_porcelain_status(&repo_root, &repo_rel)?;
+        if let Some(hash) = source.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            return diff_at_commit(&repo_root, &vault_spec, repo_rel, hash);
+        }
+
+        let FolderChanges {
+            rows,
+            filtered,
+            uncompared,
+        } = get_folder_changes(&repo_root, &repo_rel)?;
         let untracked = rows
             .iter()
             .any(|r| r.path == repo_rel && r.index == '?' && r.worktree == '?');
+        let guard = GuardedChange::uncommitted(&repo_root, &vault_dir, &vault_spec)?;
+        let is_withheld =
+            guard.would_print(&repo_rel) || previous_rel.iter().any(|name| guard.would_print(name));
+        if is_withheld {
+            return Ok(GitDocumentDiffResult::withheld(
+                repo_rel,
+                untracked,
+                Withheld::SecretName,
+            ));
+        }
         if untracked {
-            let raw = fs::read_to_string(repo_root.join(&repo_rel)).unwrap_or_default();
+            let raw = match text_in_folder(&vault_dir, &repo_root, &repo_rel) {
+                Ok(raw) => raw,
+                Err(reason) => {
+                    return Ok(GitDocumentDiffResult::withheld(repo_rel, true, reason));
+                }
+            };
             let mut diff = format!(
                 "diff --git a/{repo_rel} b/{repo_rel}\n--- /dev/null\n+++ b/{repo_rel}\n@@ -0,0 +1 @@\n"
             );
@@ -114,6 +182,12 @@ pub fn git_document_diff(
             }
             return Ok(cap_document_diff(repo_rel, diff, true));
         }
+        // The stored form against the document's own text would show every line as changed.
+        refuse_filtered(&[filtered, uncompared].concat())?;
+        if !guard.holds(&repo_rel) {
+            return Ok(cap_document_diff(repo_rel, String::new(), false));
+        }
+        let previous_rel = previous_rel.filter(|name| guard.holds(name));
         let mut args: Vec<&str> = vec!["diff", WHOLE, "--no-color", "HEAD", "--", &repo_rel];
         if let Some(previous) = previous_rel.as_deref() {
             args.push(previous);
@@ -135,7 +209,12 @@ pub fn git_document_diff(
                 .lines()
                 .any(|line| line.starts_with('+') || line.starts_with('-'))
         {
-            let raw = fs::read_to_string(repo_root.join(&repo_rel)).unwrap_or_default();
+            let raw = match text_in_folder(&vault_dir, &repo_root, &repo_rel) {
+                Ok(raw) => raw,
+                Err(reason) => {
+                    return Ok(GitDocumentDiffResult::withheld(repo_rel, false, reason));
+                }
+            };
             let mut context = format!("diff --git a/{repo_rel} b/{repo_rel}\n@@ -1,1 +1,1 @@\n");
             for line in raw.lines() {
                 context.push(' ');
@@ -234,26 +313,82 @@ pub(super) fn vault_document_path(relative_path: &str, vault_spec: &str) -> Resu
         parts.push(segment);
     }
     let normalized = parts.join("/");
-    let inside = vault_spec == "." || normalized.starts_with(&format!("{vault_spec}/"));
-    if !inside {
+    if !is_inside(&normalized, vault_spec) {
         return Err(coded("restore-path-invalid", ""));
     }
     Ok(normalized)
 }
 
+/// Whether a repository-relative name lies in the folder `vault_spec` names.
+pub(super) fn is_inside(path: &str, vault_spec: &str) -> bool {
+    vault_spec == "."
+        || path
+            .strip_prefix(vault_spec)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+
 /// Refs, ranges and options never reach git.
-fn validate_restore_source(source: &str) -> Result<String, String> {
+pub(super) fn validate_restore_source(source: &str) -> Result<String, String> {
     let trimmed = source.trim();
     if trimmed == "HEAD" {
         return Ok(trimmed.into());
     }
-    let hex =
-        trimmed.len() >= 7 && trimmed.len() <= 40 && trimmed.chars().all(|c| c.is_ascii_hexdigit());
+    // A repository of Git's second hash names a commit with 64 digits.
+    let hex = (7..=64).contains(&trimmed.len()) && trimmed.chars().all(|c| c.is_ascii_hexdigit());
     if hex {
         Ok(trimmed.to_ascii_lowercase())
     } else {
         Err(coded("restore-source-invalid", ""))
     }
+}
+
+/// A commit this computer holds. An id that names a file or a folder is none: `git show` prints
+/// such an object whole, whatever path it is asked for.
+#[derive(Debug, Clone)]
+pub(super) struct NamedCommit {
+    pub(super) hash: String,
+    /// `None` for a first commit, and for one whose parent a shallow clone left out.
+    pub(super) first_parent: Option<String>,
+    pub(super) is_merge: bool,
+}
+
+impl NamedCommit {
+    /// `parents` as `%P` gives them.
+    pub(super) fn new(hash: &str, parents: &str) -> Self {
+        let mut parents = parents.split_whitespace().map(str::to_string);
+        Self {
+            hash: hash.to_string(),
+            first_parent: parents.next(),
+            is_merge: parents.next().is_some(),
+        }
+    }
+
+    /// `name` is hexadecimal or `HEAD`: the caller checked it.
+    pub(super) fn read(repo_root: &Path, name: &str) -> Result<Self, String> {
+        let commit = format!("{name}^{{commit}}");
+        let args = ["log", "--no-walk", "--format=%H %P", "--end-of-options"];
+        let out = run_git(repo_root, &[&args[..], &[&commit, "--"]].concat())?;
+        match out.stdout.trim_end().split_once(' ') {
+            Some((hash, parents)) if out.success => Ok(Self::new(hash, parents)),
+            None if out.success => Ok(Self::new(out.stdout.trim_end(), "")),
+            _ => Err(coded("restore-source-missing", "")),
+        }
+    }
+}
+
+/// Whether `commit` holds a plain file at `path`, not a link, a folder or another repository;
+/// `None` when it holds nothing there.
+pub(super) fn is_file_at(
+    repo_root: &Path,
+    commit: &str,
+    path: &str,
+) -> Result<Option<bool>, String> {
+    let list = ["ls-tree", "--full-tree", "-z", commit, "--", path];
+    let listed = run_git(repo_root, &list)?;
+    if !listed.success {
+        return Err(coded("git-command-failed", listed.stderr));
+    }
+    Ok((!listed.stdout.is_empty()).then(|| listed.stdout.starts_with("100")))
 }
 
 /// What the page showed of the document when the person confirmed that its content goes: git keeps
@@ -276,6 +411,12 @@ fn is_unmerged(row: &PorcelainRow) -> bool {
         || matches!((row.index, row.worktree), ('A', 'A') | ('D', 'D'))
 }
 
+/// Staged, then changed again: the index holds a text that is neither the committed nor the file's.
+pub(super) fn staged_text_differs(row: &PorcelainRow) -> bool {
+    let changed = |state: char| !matches!(state, ' ' | '?' | '!');
+    changed(row.index) && changed(row.worktree)
+}
+
 /// Whether an empty status means `repo_rel` has no change. It does not for an ignored document, or
 /// one marked assume-unchanged (a lowercase tag) or skip-worktree (`S`): Git never compared those.
 fn status_watches(repo_root: &Path, repo_rel: &str) -> Result<bool, String> {
@@ -286,9 +427,11 @@ fn status_watches(repo_root: &Path, repo_rel: &str) -> Result<bool, String> {
 /// Restores one document to `source`, uncommitted. Refuses an untracked path
 /// (restoring would delete it), a missing source, a changed `uid`/`slug`/`merged_uids`,
 /// an unreadable file, since `git restore` is identity-blind, a file that is no longer
-/// what `over` says, a file whose changes Git was told not to look at, and any document while Git is
+/// what `over` says, a file whose changes Git was told not to look at, a file whose staged text is
+/// not its own, and any document while Git is
 /// stopped in a merge, rebase, cherry-pick or revert or this one is in conflict, whose incoming
-/// side a restore would drop. Confirm-button only.
+/// side a restore would drop, and one a filter only the repository's own config names would have to
+/// write. Confirm-button only.
 #[tauri::command(async)]
 pub fn git_restore_file(
     vault_path: String,
@@ -308,10 +451,21 @@ pub fn git_restore_file(
         {
             return Err(coded("restore-during-operation", operation));
         }
+        // First, because the checks below would read the stored form as another document.
+        let name = std::slice::from_ref(&repo_rel);
+        refuse_filtered(&filtered_files(
+            &repo_root,
+            &[],
+            hardened_git::Filtered::Written(name),
+        )?)?;
         let file = repo_root.join(&repo_rel);
         let read_at = file_time(&file);
 
-        let rows = get_porcelain_status(&repo_root, &repo_rel)?;
+        let FolderChanges {
+            rows, uncompared, ..
+        } = get_folder_changes(&repo_root, &repo_rel)?;
+        // No row, yet it may hold an edit no commit has.
+        refuse_filtered(&uncompared)?;
         let row = rows.iter().find(|r| r.path == repo_rel);
         // A squash merge, `cherry-pick -n` or stash pop stops on a conflict without a marker file.
         if row.is_some_and(is_unmerged) {
@@ -327,9 +481,16 @@ pub fn git_restore_file(
         {
             return Err(coded("restore-untracked", ""));
         }
+        // The restore replaces the index and the file; the page shows only the file's text.
+        if row.is_some_and(staged_text_differs) {
+            return Err(coded("restore-staged-differs", ""));
+        }
 
+        // Git restores everything below a folder's name, past the checks made for one document.
+        let is_file =
+            is_file_at(&repo_root, &src, &repo_rel).is_ok_and(|found| found == Some(true));
         let show = run_git(&repo_root, &["show", &format!("{src}:{repo_rel}")])?;
-        if !show.success {
+        if !is_file || !show.success {
             return Err(coded("restore-source-missing", ""));
         }
         match fs::read_to_string(&file) {

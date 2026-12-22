@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use hardened_git::{CommitId, GitOutput};
+use hardened_git::{CommitId, GitOutput, only_answers_yes};
 
 use crate::git::{Git, NoAnswer};
 use crate::hunks::{Change, cut, hunks};
@@ -234,8 +234,8 @@ fn apply_attributes(
     Ok(())
 }
 
-/// The merge programs the repository names that did not run, and the name the config gives files
-/// without the attribute. A program of the person's own ran, as in their terminal.
+/// The merge programs a config names, whosever, that `hardened-git` did not start, and the name the
+/// config gives files without the attribute.
 #[derive(Debug, Default)]
 pub(crate) struct MergeDrivers {
     replaced: BTreeSet<String>,
@@ -245,22 +245,11 @@ pub(crate) struct MergeDrivers {
 impl MergeDrivers {
     pub(crate) fn read(git: &Git) -> Result<Self, NoAnswer> {
         let keys = "^merge\\.(default|.*\\.driver)$";
-        let args = [
-            "config",
-            "-z",
-            "--show-scope",
-            "--includes",
-            "--get-regexp",
-            keys,
-        ];
-        let output = git.run(&args, None)?;
+        let output = git.run(&["config", "-z", "--includes", "--get-regexp", keys], None)?;
         let mut drivers = Self::default();
-        let mut of_repository = BTreeSet::new();
-        // Exits 1 when no key matches. The scope and `<key>\n<value>` per setting, each ended by a
-        // NUL, the one in force last. `hardened-git` replaces a program as a setting of the command.
-        let printed = output.stdout_text();
-        let mut fields = printed.split('\0');
-        while let (Some(scope), Some(setting)) = (fields.next(), fields.next()) {
+        // Exits 1 when no key matches. `<key>\n<value>` per setting, each ended by a NUL, the one in
+        // force last.
+        for setting in output.stdout_text().split_terminator('\0') {
             let (key, value) = setting.split_once('\n').unwrap_or((setting, ""));
             if key == "merge.default" {
                 drivers.for_unnamed = Some(value.to_string());
@@ -268,9 +257,9 @@ impl MergeDrivers {
                 .strip_prefix("merge.")
                 .and_then(|rest| rest.strip_suffix(".driver"))
             {
-                if matches!(scope, "local" | "worktree") {
-                    of_repository.insert(name.to_string());
-                } else if scope == "command" && of_repository.contains(name) {
+                if only_answers_yes(value.as_bytes()) {
+                    drivers.replaced.remove(name);
+                } else {
                     drivers.replaced.insert(name.to_string());
                 }
             }

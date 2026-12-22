@@ -18,6 +18,24 @@ fn hardened(cwd: &Path, args: &[&str]) -> GitOutput {
     run_git(invocation).expect("hardened git runs")
 }
 
+/// The run does not start, and names `files`: only the repository's own config names their filter.
+#[cfg(unix)]
+#[track_caller]
+fn assert_filter_refused(cwd: &Path, args: &[&str], files: &[&str]) {
+    let owned: Vec<String> = args.iter().map(ToString::to_string).collect();
+    let mut invocation = GitInvocation::new(cwd, &owned);
+    invocation.environment = Some(isolated_environment());
+    let refused = run_git(invocation);
+    assert!(
+        matches!(
+            &refused,
+            Err(GitRunError::Hardening(hardened_git::HardeningError::FilterReplaced(names)))
+                if names == files
+        ),
+        "{args:?}: {refused:?}"
+    );
+}
+
 #[cfg(unix)]
 mod executing_config {
     use super::support::{plain_git, seed_identity};
@@ -103,7 +121,7 @@ mod executing_config {
     }
 
     #[test]
-    fn a_hostile_clean_filter_fires_on_an_unhardened_add_and_not_on_a_hardened_one() {
+    fn a_hostile_clean_filter_fires_on_an_unhardened_add_and_a_hardened_one_is_refused() {
         let weapon = TempDir::new("filter-weapon");
         let weapon_marker = weapon.join("CLEAN_FILTER_EXECUTED");
         let weapon_repo = clean_filter_repository(&weapon, &weapon_marker);
@@ -116,21 +134,14 @@ mod executing_config {
         let base = TempDir::new("filter-fix");
         let marker = base.join("CLEAN_FILTER_EXECUTED");
         let repo = clean_filter_repository(&base, &marker);
-        let added = hardened(&repo, &["add", "-A", "--", "."]);
-        assert!(
-            added.success(),
-            "add still succeeds: {}",
-            added.stderr_text()
-        );
+        let staged = || hardened(&repo, &["diff", "--cached", "--name-only"]).stdout_text();
+        let before = staged();
+        assert_filter_refused(&repo, &["add", "-A", "--", "."], &["note.md"]);
         assert!(
             !marker.exists(),
             "a repo-local clean filter must not run under the hardened run"
         );
-        let staged = hardened(&repo, &["diff", "--cached", "--name-only"]);
-        assert!(
-            staged.stdout_text().contains("note.md"),
-            "the file is still staged"
-        );
+        assert_eq!(staged(), before, "nothing is staged");
     }
 
     #[test]
@@ -204,12 +215,8 @@ mod executing_config {
         }
         std::fs::write(repo.join("note.md"), "# two changed\n").expect("edit");
 
-        let added = hardened(&repo, &["add", "-A", "--", "."]);
-        assert!(
-            added.success(),
-            "add still succeeds: {}",
-            added.stderr_text()
-        );
+        assert_filter_refused(&repo, &["add", "-A", "--", "."], &["note.md"]);
+        assert!(hardened(&repo, &["status", "--porcelain"]).success());
         assert!(
             !marker.exists(),
             "a {scope}-scoped filter must be neutralised"
@@ -224,24 +231,6 @@ mod executing_config {
     #[test]
     fn a_filter_reachable_only_through_worktree_config_is_still_neutralised() {
         hidden_filter_scenario("worktree");
-    }
-
-    #[test]
-    fn a_required_filter_still_lets_a_hardened_add_succeed() {
-        let base = TempDir::new("required");
-        let repo = new_repository(&base, "repo");
-        std::fs::write(repo.join(".gitattributes"), "*.md filter=keep\n").expect("attributes");
-        commit_note(&repo);
-        plain_git(&repo, &["config", "filter.keep.clean", "sh -c 'cat'"]);
-        plain_git(&repo, &["config", "filter.keep.required", "true"]);
-        std::fs::write(repo.join("note.md"), "# two changed\n").expect("edit");
-
-        let added = hardened(&repo, &["add", "-A", "--", "."]);
-        assert!(
-            added.success(),
-            "a required filter must still let add succeed: {}",
-            added.stderr_text()
-        );
     }
 
     /// A partial clone fetches a missing object through the transport its own config names, here
@@ -796,12 +785,12 @@ mod processes_git_leaves {
         let mut invocation = GitInvocation::new(&repo, &args);
         invocation.environment = Some(isolated_environment());
         invocation.timeout = Some(Duration::from_secs(5));
-        let kill_group = |group: u32| {
+        let end_group = |git: &mut std::process::Child| {
             let _ = Command::new("kill")
-                .args(["-KILL", "--", &format!("-{group}")])
+                .args(["-KILL", "--", &format!("-{}", git.id())])
                 .status();
         };
-        invocation.kill_group = Some(&kill_group);
+        invocation.end_group = Some(&end_group);
 
         assert!(matches!(run_git(invocation), Err(GitRunError::TimedOut)));
         let hook = written_pid(&repo, "hook");

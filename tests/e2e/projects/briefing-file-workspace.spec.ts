@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { mountDesktopVault } from '../desktop-rail-arrival-harness';
 import { gotoOriginals, installBriefingRuntime, openChangesFromRail, setBriefingMode } from './change-briefing-fixture';
+import { waitFrames } from '../settle';
 
 /*
  * The Changes page's file workspace where only a laid-out page can answer: container widths, list
@@ -113,6 +114,8 @@ test('moves focus out of the comparison when the file list becomes the only pane
   await row.click();
   await page.getByRole('button', { name: 'Back to files', exact: true }).click();
   await page.setViewportSize({ width: 1440, height: 900 });
+  // The page learns its width when it draws: narrowed again before that, it never had two panes.
+  await waitFrames(page);
   await page.getByRole('button', { name: 'Next file', exact: true }).focus();
   await page.setViewportSize({ width: 800, height: 900 });
   await expect(row).toBeFocused();

@@ -27,7 +27,7 @@ impl Scratch {
         scratch.git(&["config", "core.autocrlf", "false"]);
         scratch.commit("one.md", "one");
         let out = Command::new("git")
-            .args(["init", "-q", "--bare"])
+            .args(["init", "-q", "--bare", "-b", "main"])
             .arg(&scratch.origin)
             .output()
             .unwrap();
@@ -85,6 +85,16 @@ impl Scratch {
             );
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
+    }
+
+    /// The locks a `git` that ended without cleaning up left in `.git`.
+    #[cfg(unix)]
+    pub(super) fn locks(&self) -> Vec<String> {
+        fs::read_dir(self.work.join(".git"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| PathBuf::from(name).extension() == Some("lock".as_ref()))
+            .collect()
     }
 
     pub(super) fn add_origin(&self) {

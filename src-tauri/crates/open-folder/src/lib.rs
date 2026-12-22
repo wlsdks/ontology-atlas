@@ -35,7 +35,7 @@ pub use message::{
     FolderEvent, FolderFailure, FolderMessage, KeyedSplice, RowChanges, RowsPart, SavedTime, Splice,
 };
 // A note read for one answer, its saved text or a draft, is read by the rules its row is made by.
-pub use note::{document_row, excerpt};
+pub use note::{DefinitionPlace, document_row, excerpt};
 pub use open::{Cancellation, OpenFolder, Receiver};
 pub use producer::{ROW_MAKERS, producer_name};
 pub use rows::{

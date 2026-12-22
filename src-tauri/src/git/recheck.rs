@@ -7,17 +7,20 @@
 )]
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
 use super::code_sources::CodeSources;
+use super::document::withheld::{GuardedChange, SecretLines};
 use super::repo::{find_repo_root, get_head_hash, vault_pathspec};
 use super::runner::{
-    hardened_repository, run_git, run_git_read_lines_bounded, run_git_with_deadline,
-    validate_vault_dir,
+    filtered_files, hardened_repository, run_git, run_git_read_lines_bounded,
+    run_git_with_deadline, validate_vault_dir,
 };
+use super::unseen_edits::unseen_edits;
 use crate::code_reader::refusal::path_refusal;
 use crate::vault::save_over::Over;
 use crate::vault::scope::{normalize_relative_path, resolve_existing_inside};
@@ -43,6 +46,8 @@ const COMMIT_DEADLINE: Duration = Duration::from_secs(60);
 const MARKS_MAX: usize = 4096;
 const DOCUMENT_MAX_BYTES: u64 = 1024 * 1024;
 const EVIDENCE_CHECKED_KEY: &str = "evidence_checked:";
+/// A hold the page has a sentence for (`use-git-hold-sentence.ts`).
+const FILTER_HOLD: &str = "a filter only this repository's own config names";
 /// The journal format this build writes; a journal names it in `format`, and one without it is 1.
 const JOURNAL_FORMAT: u32 = 1;
 const NEWER_JOURNAL: &str = "recheck-journal-newer: a run journal written by a newer Atlas is kept \
@@ -197,7 +202,8 @@ pub struct RecheckDiff {
     commit: String,
     path: String,
     /// The code reader refuses this path (a name that holds keys, a Git or hidden folder, or a
-    /// path out of the folder); nothing of it was read.
+    /// path out of the folder), or its diff would print a file that is secret by name or holds
+    /// what one held; nothing of it is sent.
     refused: bool,
     /// `git diff -w <commit> HEAD -- <path>`, cut to `max_lines`; `None` when refused or unreadable.
     diff: Option<String>,
@@ -216,10 +222,11 @@ pub fn git_recheck_diffs(
 ) -> Result<Vec<RecheckDiff>, String> {
     crate::blocking::in_place(|| {
         let code = CodeRoots::of(&vault_path)?;
+        let mut read: HashMap<PathBuf, CodeSince> = HashMap::new();
         Ok(requests
             .into_iter()
             .take(DIFF_REQUEST_MAX)
-            .map(|request| cited_diff(&code, request, max_lines))
+            .map(|request| cited_diff(&code, &mut read, request, max_lines))
             .collect())
     })
 }
@@ -247,7 +254,69 @@ impl CodeRoots {
     }
 }
 
-fn cited_diff(code: &CodeRoots, request: RecheckDiffRequest, max_lines: usize) -> RecheckDiff {
+/// One repository's changes up to its `HEAD`, by the commit each document is compared from. The diffs
+/// of a brief go to the agent's provider, so what may hold a secret stays out.
+struct CodeSince {
+    root: PathBuf,
+    /// One commit for the check and the read, though the branch moves between them.
+    head: String,
+    /// `None` when Git could not say.
+    changes: HashMap<String, Option<GuardedChange>>,
+    /// The lines of the secret files, `None` when they cannot be read.
+    secrets: HashMap<String, Option<SecretLines>>,
+}
+
+impl CodeSince {
+    fn of(root: PathBuf) -> Self {
+        Self {
+            head: get_head_hash(&root).unwrap_or_else(|| "HEAD".into()),
+            root,
+            changes: HashMap::new(),
+            secrets: HashMap::new(),
+        }
+    }
+
+    /// Whether the diff of the cited path would print a file that is secret by name or holds what
+    /// one held, or that cannot be told.
+    fn may_hold_secret(&mut self, cited: &RecheckDiff) -> bool {
+        let (root, head) = (&self.root, &self.head);
+        let change = self.changes.entry(cited.commit.clone()).or_insert_with(|| {
+            let range = format!("{}..{head}", cited.commit);
+            GuardedChange::between(root, &cited.commit, head, &range).ok()
+        });
+        let Ok(path) = normalize_relative_path(&cited.path) else {
+            return true;
+        };
+        // Git reads `./keys/` as `keys`; its own names have forward slashes on Windows too.
+        let path = path.to_string_lossy().replace('\\', "/");
+        // Another Unicode spelling of a name the change holds is that file to Git on macOS.
+        let is_as_spelled = |change: &GuardedChange| path.is_ascii() || change.reaches(&path);
+        change
+            .as_ref()
+            .is_none_or(|change| change.would_print(&path) || !is_as_spelled(change))
+    }
+
+    /// Whether the diff holds a line of a secret-named file, moved or copied in whatever way, or
+    /// that cannot be told.
+    fn holds_secret_line(&mut self, commit: &str, diff: &str) -> bool {
+        if diff.is_empty() {
+            return false;
+        }
+        let (root, head) = (&self.root, &self.head);
+        self.secrets
+            .entry(commit.to_string())
+            .or_insert_with(|| SecretLines::between(root, commit, head).ok())
+            .as_ref()
+            .is_none_or(|lines| lines.are_in(diff))
+    }
+}
+
+fn cited_diff(
+    code: &CodeRoots,
+    read: &mut HashMap<PathBuf, CodeSince>,
+    request: RecheckDiffRequest,
+    max_lines: usize,
+) -> RecheckDiff {
     let refused = path_refusal(&request.path).is_some();
     let mut answer = RecheckDiff {
         commit: request.commit,
@@ -263,6 +332,13 @@ fn cited_diff(code: &CodeRoots, request: RecheckDiffRequest, max_lines: usize) -
     let Some(repo_root) = code.root(request.source.as_deref()) else {
         return answer;
     };
+    let since = read
+        .entry(repo_root.clone())
+        .or_insert_with(|| CodeSince::of(repo_root.clone()));
+    if since.may_hold_secret(&answer) {
+        answer.refused = true;
+        return answer;
+    }
     let Ok(out) = run_git_read_lines_bounded(
         &repo_root,
         &[
@@ -272,7 +348,7 @@ fn cited_diff(code: &CodeRoots, request: RecheckDiffRequest, max_lines: usize) -
             "-w",
             "--no-color",
             &answer.commit,
-            "HEAD",
+            &since.head,
             "--",
             &answer.path,
         ],
@@ -283,6 +359,10 @@ fn cited_diff(code: &CodeRoots, request: RecheckDiffRequest, max_lines: usize) -
         return answer;
     };
     if !out.success {
+        return answer;
+    }
+    if since.holds_secret_line(&answer.commit, &out.kept) {
+        answer.refused = true;
         return answer;
     }
     answer.lines = out.lines;
@@ -426,10 +506,12 @@ fn uncommitted_in(repo_root: &Path, wanted: Vec<(String, String)>) -> Result<Vec
         return Err(short_detail(&out.stderr));
     }
     let rows = parse_porcelain(&out.stdout);
+    let unseen = unseen_edits(repo_root, ".")?;
     let changed: std::collections::HashSet<&str> = rows
         .iter()
         .flat_map(|row| std::iter::once(&row.path).chain(&row.renamed_from))
         .map(String::as_str)
+        .chain(unseen.iter().filter_map(|name| str::from_utf8(name).ok()))
         .collect();
     Ok(wanted
         .into_iter()
@@ -592,7 +674,8 @@ impl Vault {
     }
 
     /// Git's own answer to "is this document at `HEAD` exactly as on disk": tracked in `HEAD`
-    /// and with no staged, unstaged or untracked change, line-ending rules applied.
+    /// and with no staged, unstaged or untracked change, line-ending rules applied. An edit status
+    /// does not show counts as one, since the commit would store it.
     fn clean_at_head(&self, repo_path: &str) -> bool {
         let tracked = run_git(
             &self.repo_root,
@@ -614,10 +697,26 @@ impl Vault {
                 ],
             )
             .is_ok_and(|out| out.success && out.stdout.is_empty())
+            && unseen_edits(&self.repo_root, repo_path).is_ok_and(|edited| edited.is_empty())
     }
 
     fn head(&self) -> Option<String> {
         get_head_hash(&self.repo_root)
+    }
+
+    /// Why no commit can hold one of these documents, asked before any is rewritten: only the
+    /// repository's own config names its filter, so its plain text would be stored.
+    fn filter_hold(&self, repo_paths: &[String]) -> Option<RecheckHold> {
+        let stored = hardened_git::Filtered::Stored(repo_paths);
+        let detail = match filtered_files(&self.repo_root, &[], stored) {
+            Ok(documents) if documents.is_empty() => return None,
+            Ok(_) => FILTER_HOLD.to_string(),
+            Err(error) => short_detail(&error),
+        };
+        Some(RecheckHold {
+            reason: "git",
+            detail,
+        })
     }
 
     /// The commit only when `HEAD` is still `expected_head` and Git may commit here now.
@@ -791,6 +890,12 @@ fn commit_documents(
         result.outcome = "nothing";
         return Ok(result);
     }
+    let repo_paths: Vec<String> = taken.iter().map(|(_, path)| path.clone()).collect();
+    if let Some(hold) = vault.filter_hold(&repo_paths) {
+        result.outcome = "held";
+        result.hold = Some(hold);
+        return Ok(result);
+    }
     vault.write_pending(&PendingRun {
         round_id: round_id.to_string(),
         pass_id: pass_id.to_string(),
@@ -806,7 +911,6 @@ fn commit_documents(
         }
     }
     before_commit();
-    let repo_paths: Vec<String> = taken.iter().map(|(_, path)| path.clone()).collect();
     match vault.commit_checked(Some(expected_head), message, &repo_paths) {
         Ok(()) => {
             vault.remove_pending();
@@ -996,12 +1100,22 @@ fn undo_run(
             ..RecheckUndo::default()
         });
     }
+    let repo_paths = paths
+        .iter()
+        .map(|path| vault.repo_path(path))
+        .collect::<Result<Vec<_>, _>>()?;
+    if let Some(hold) = vault.filter_hold(&repo_paths) {
+        return Ok(RecheckUndo {
+            outcome: "refused",
+            detail: Some(hold_detail(&hold)),
+            ..RecheckUndo::default()
+        });
+    }
     let mut result = RecheckUndo::default();
     // Per document: the vault path, Git's path, the text on disk before the undo and the text written.
     let mut written: Vec<(String, String, String, String)> = Vec::new();
     let parent = format!("{run_commit}^");
-    for path in paths {
-        let repo_path = vault.repo_path(&path)?;
+    for (path, repo_path) in paths.into_iter().zip(repo_paths) {
         let (Some(at_run), Some(before_run), Some(on_disk)) = (
             vault.committed(run_commit, &repo_path),
             vault.committed(&parent, &repo_path),

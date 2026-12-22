@@ -5,6 +5,7 @@ use std::path::Path;
 
 use crate::HardeningError;
 use crate::config_overrides::config_overrides_for;
+use crate::replaced_filters::refuse_filtered_files;
 
 /// `safe.bareRepository=explicit` refuses a bare or embedded repository committed as tracked files
 /// (which would also deliver that repository's config); `core.fsmonitor=false` blocks the
@@ -79,8 +80,13 @@ const NETWORK_SUBCOMMANDS: [&str; 5] = ["fetch", "pull", "push", "clone", "ls-re
 
 /// The first token that is not an option: the `git` subcommand. `-c key=value` pairs are skipped.
 pub fn subcommand_of<S: AsRef<str>>(args: &[S]) -> Option<&str> {
+    args.get(subcommand_at(args)?).map(AsRef::as_ref)
+}
+
+/// Where [`subcommand_of`] is; the options before it are `git`'s own.
+pub(crate) fn subcommand_at<S: AsRef<str>>(args: &[S]) -> Option<usize> {
     let mut skip_value = false;
-    for arg in args {
+    for (at, arg) in args.iter().enumerate() {
         let arg = arg.as_ref();
         if skip_value {
             skip_value = false;
@@ -93,7 +99,7 @@ pub fn subcommand_of<S: AsRef<str>>(args: &[S]) -> Option<&str> {
         if arg.starts_with('-') {
             continue;
         }
-        return Some(arg);
+        return Some(at);
     }
     None
 }
@@ -139,13 +145,16 @@ pub fn with_diff_family_guard<S: AsRef<str>>(args: &[S]) -> Vec<String> {
 /// The full argument list for a hardened `git` run against `cwd`. `args` is the subcommand and its
 /// arguments, without a leading `-C`; `environment` is the one the run starts from, so the config
 /// pre-read finds the same `git` and the same global config. Fails when the repository's config
-/// cannot be read in time or cannot be read at all.
-pub fn hardened_git_argv<S: AsRef<str>>(
+/// cannot be read in time or cannot be read at all, and when the run would store or write a file
+/// whose filter only that config names (`crate::replaced_filters`). Beside it, whether the run has
+/// to say how deep each `git` is nested (`crate::environment::show_nesting`): without that, `git`
+/// stops at a file it could pass over.
+pub(crate) fn hardened_git_argv<S: AsRef<str>>(
     cwd: &Path,
     args: &[S],
     network: bool,
     environment: &[(OsString, OsString)],
-) -> Result<Vec<OsString>, HardeningError> {
+) -> Result<(Vec<OsString>, bool), HardeningError> {
     let subcommand = subcommand_of(args);
     let is_network = network || subcommand.is_some_and(|name| NETWORK_SUBCOMMANDS.contains(&name));
     let mut command_line: Vec<OsString> = Vec::with_capacity(args.len() + 16);
@@ -154,7 +163,8 @@ pub fn hardened_git_argv<S: AsRef<str>>(
         command_line.push(OsString::from(LITERAL_PATHSPECS));
     }
     command_line.extend(READ_HARDENING.iter().map(OsString::from));
-    let overrides = config_overrides_for(cwd, subcommand, environment)?;
+    let overrides = config_overrides_for(cwd, args, environment)?;
+    refuse_filtered_files(cwd, args, &overrides.replaced, environment)?;
     if subcommand != Some("commit") {
         command_line.extend(HOOKS_HARDENING.iter().map(OsString::from));
         command_line.extend(overrides.hooks_off.iter().map(OsString::from));
@@ -170,7 +180,7 @@ pub fn hardened_git_argv<S: AsRef<str>>(
             .to_os_string(),
     );
     command_line.extend(with_diff_family_guard(args).into_iter().map(OsString::from));
-    Ok(command_line)
+    Ok((command_line, overrides.asks_who_looks))
 }
 
 #[cfg(test)]
@@ -183,7 +193,7 @@ mod tests {
         network: bool,
     ) -> Result<Vec<OsString>, HardeningError> {
         let environment: Vec<(OsString, OsString)> = std::env::vars_os().collect();
-        hardened_git_argv(cwd, args, network, &environment)
+        hardened_git_argv(cwd, args, network, &environment).map(|(argv, _)| argv)
     }
 
     fn strings(argv: &[OsString]) -> Vec<String> {

@@ -2,6 +2,8 @@ use super::*;
 use crate::git::repo::find_repo_root;
 use std::collections::HashMap;
 
+mod until_stopped;
+
 #[test]
 fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
     let scratch = crate::git::test_support::Scratch::new("drains-large-output");
@@ -335,20 +337,21 @@ fn a_hostile_clean_filter_is_neutralised_on_add() {
     );
     fs::remove_file(&marker).unwrap();
 
-    // The hardened helper discovers the repo-local filter and redirects it to an
-    // identity passthrough, so the add stages the file without running the command.
-    let run = run_git(&repo, &["add", "-A", "--", "."]).unwrap();
-    assert!(run.success, "add still succeeds: {}", run.stderr);
+    // The hardened helper discovers the repo-local filter. Nothing else can store the file as the
+    // person's own Git would, so the add is refused.
+    let staged = || {
+        run_git(&repo, &["diff", "--cached", "--name-only"])
+            .unwrap()
+            .stdout
+    };
+    let before = staged();
+    let refused = run_git(&repo, &["add", "-A", "--", "."]).err();
+    assert_eq!(refused.as_deref(), Some("git-repository-filter: note.md"));
     assert!(
         !marker.exists(),
         "a repo-local clean filter must not run under the hardened helper"
     );
-    let staged = run_git(&repo, &["diff", "--cached", "--name-only"]).unwrap();
-    assert!(
-        staged.stdout.contains("note.md"),
-        "the file is still staged: {:?}",
-        staged.stdout
-    );
+    assert_eq!(staged(), before, "nothing is staged");
 }
 
 // Writing an executable hook needs the unix mode bit; the runtime hooks
@@ -473,40 +476,18 @@ fn a_filter_hidden_behind_include_path_or_worktree_config_is_still_neutralised()
         }
         fs::write(repo.join("note.md"), b"# two changed\n").unwrap();
 
-        let run = run_git(&repo, &["add", "-A", "--", "."]).unwrap();
-        assert!(run.success, "{scope}: add still succeeds: {}", run.stderr);
+        let refused = run_git(&repo, &["add", "-A", "--", "."]).err();
+        assert_eq!(
+            refused.as_deref(),
+            Some("git-repository-filter: note.md"),
+            "{scope}"
+        );
         assert!(
             !marker.exists(),
             "{scope}: a filter reachable only through {scope} scope must be neutralised"
         );
         let _ = fs::remove_dir_all(&base);
     }
-}
-
-#[test]
-fn a_required_filter_still_lets_a_snapshot_succeed() {
-    let base_temp = tempfile::tempdir().expect("a temporary folder");
-    let base = base_temp.path().join("atlas-sec-required");
-    let repo = base.join("repo");
-    fs::create_dir_all(&repo).unwrap();
-    plain_git(&repo, &["init", "-q"]);
-    seed_identity(&repo);
-    fs::write(repo.join(".gitattributes"), b"*.md filter=keep\n").unwrap();
-    fs::write(repo.join("note.md"), b"# one\n").unwrap();
-    plain_git(&repo, &["add", "-A"]);
-    plain_git(&repo, &["commit", "-qm", "one"]);
-    // A required clean filter (as git-crypt configures): the override must satisfy
-    // it, not empty its process and make `add` fail.
-    plain_git(&repo, &["config", "filter.keep.clean", "sh -c 'cat'"]);
-    plain_git(&repo, &["config", "filter.keep.required", "true"]);
-    fs::write(repo.join("note.md"), b"# two changed\n").unwrap();
-
-    let run = run_git(&repo, &["add", "-A", "--", "."]).unwrap();
-    assert!(
-        run.success,
-        "a required filter must still let add succeed: {}",
-        run.stderr
-    );
 }
 
 #[test]
