@@ -25,7 +25,7 @@ path: string, gone: boolean,
  */
 firstPath: string | null,
 /**
- * When `path` moved; `null` for one gone.
+ * When `path` moved or was deleted; `null` for one Git never held.
  */
 changedAt: string | null,
 /**
@@ -63,9 +63,7 @@ days: number | null, } | { "ask": "recent-notes",
 /**
  * The reader's clock, in milliseconds since 1970.
  */
-nowMs: number, datedBy: DatedBy, };
-
-export type DatedBy = "commit" | "file";
+nowMs: number, };
 
 export type DocDatesReply = { "answer": "dates", commits: Array<DatedNotes>, } | { "answer": "recent", windowDays: number, concepts: Array<RecentConcept>, } | { "answer": "recent-notes", notes: Array<number>, } | { "answer": "history-moving" };
 

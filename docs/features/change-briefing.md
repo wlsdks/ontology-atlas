@@ -75,8 +75,21 @@ compares nothing, it offers none. Each group draws 40 rows and adds 40 at a pres
 the first one added; the section's total counts each concept once across all groups.
 
 Each row names the concept and offers **Open document** (the Documents view) and **Show on map**
-(the map focused on that concept with its compact panel). With nothing due the section says so;
-while no code was compared (no cited paths, or Git unreadable) it says code is not compared yet.
+(the map focused on that concept with its compact panel). The pane's one filled press answers the row:
+**Still true** where code moved, **Mark as checked** where a person was asked or the cited file is gone.
+Mark as checked is the Documents view's own press (`useReviewMark`): it says what it did, with Undo in the
+message and, while the review stands as written, on the pane. A concept whose file is gone stays listed,
+last in its group with the day it was checked, and counts as settled; a review made before the file was
+deleted does not count. A concept whose code moved and whose document was checked since, without a commit,
+says it leaves the list once the document is committed.
+
+When every row is there only for a missing file, the headline says so and names the Git repository the
+files were looked for in. When more concepts miss their file than have it, the section first asks whether
+this is the right folder, with **Open another folder**: the files are looked for in the repository that
+holds the map, so opening the right folder is what changes the answer.
+
+With nothing due the section says so. While no concept names a code file it says that and opens the map;
+where Git cannot be read it says so and offers another folder.
 The map's top chrome counts the first four groups in one line that opens this page
 ([`map/canvas.md`](map/canvas.md)); it does not read the map check's file, and the Domains page's To check and the
 Documents review queue each became one counted row that opens it. The section stays above the

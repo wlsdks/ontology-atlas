@@ -256,11 +256,10 @@ export function DocsSidebarBody({
   const orderIsDefault =
     sort === DEFAULT_DOCS_TREE_SORT && group === DEFAULT_DOCS_TREE_GROUP;
   const orderSummary = `${t("orderMenuLabel")} · ${t(`orderSort.${sort}`)} · ${t(`orderGroup.${group}`)}`;
-  // By file, not by commit: the strip is what was written here lately, also in a folder without Git.
-  const recentNotes = useRecentNotes("file");
+  const recentNotes = useRecentNotes();
   const recentlyChangedDocs = useMemo(
-    () => recentNotes.flatMap((slug) => docsBySlug.get(slug) ?? []),
-    [recentNotes, docsBySlug],
+    () => recentNotes.flatMap((slug) => (visibleDocSlugs.has(slug) ? docsBySlug.get(slug) ?? [] : [])),
+    [recentNotes, docsBySlug, visibleDocSlugs],
   );
   const [recentlyChangedOpen, setRecentlyChangedOpen] = useState(false);
   const isSearching = treeQuery.trim() !== "";

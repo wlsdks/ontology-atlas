@@ -19,36 +19,6 @@
     "digestKindOther": "其他 {count} 项",
     "digestKindPlain": "{count}",
     "digestKindJoin": " · ",
-    "digestJoin": "、",
-    "outside": "在外部更改：{changes}",
-    "open": "打开文档"
-  },
-  "starterCta": {
-    "errorFallback": "创建起步文件失败",
-    "emptyAriaLabel": "本体起步种子",
-    "emptyEyebrow": "还没有本体",
-    "emptyTitle": "创建本体起步文件",
-    "emptyBodyLine1": "会创建五个 Markdown 起步文件：项目、领域、能力、组件和 README。同时还会创建 <code>.mcp.json</code> 和 <code>.codex/config.toml</code>。",
-    "emptyBodyLine2": "按你的项目修改每个文件的 frontmatter，Atlas 会据此更新目录树、地图和编辑器。",
-    "definitionLabel": "本体记录什么",
-    "definitionBody": "用 Markdown 记录这个文件夹构建了什么、依赖什么，以及一次改动会影响什么。项目、领域、能力、组件及其关系共同构成本体。",
-    "proofLocalLabel": "文件留在本地",
-    "proofLocalBody": "Markdown 文件就是数据库。无需账号和服务器，Atlas 直接读写文件夹。",
-    "proofGraphLabel": "关联有检查",
-    "proofGraphBody": "Atlas 会检查概念与关系是否构成一致的图。",
-    "proofAgentLabel": "智能体先读",
-    "proofAgentBody": "Claude Code、Cursor 和 Codex 在编辑前先读同一个文件夹。",
-    "verifyAriaLabel": "起步文件包含 AI 智能体验证步骤",
-    "verifyStepFiles": "为 Claude Code、Cursor 和 Codex 创建智能体配置。",
-    "verifyStepMcp": "README 要求编辑前先运行 validate_vault、workspace_brief 和 agent_brief。",
-    "copyPromptLabel": "复制验证提示词",
-    "copyPromptCopied": "提示词已复制",
-    "copyPromptFailed": "复制失败",
-    "emptyBusy": "正在创建…",
-    "emptyCta": "创建起步种子",
-    "secondaryTitle": "添加 5 个本体起步文件和智能体验证指引（已有文件保持不动）",
-    "secondaryCopyTitle": "复制先读取的 MCP 验证提示词，不添加起步文件",
-    "secondaryBusy": "正在添加…",
-    "secondaryLabel": "添加本体起步文件"
+    "digestJoin": "、"
   }
 }

@@ -33,17 +33,19 @@ const recheck = buildRecheck({
   stalePaths: new Map([['capability:parser', { path: 'src/parse.rs', gone: false, commit: SHA, changedAt: '2026-12-16T05:02:00Z' }]]),
 });
 
+const reviews = { busy: false, marks: {}, confirm: vi.fn(), release: vi.fn(), undo: vi.fn(), undoable: () => false };
+
 describe('useRecheckBoard', () => {
   it('says the commits behind the rows could not be read, instead of rows that simply have none', async () => {
     git.causes.mockRejectedValue(new Error('git refused'));
-    const { result } = renderHook(() => useRecheckBoard(recheck));
+    const { result } = renderHook(() => useRecheckBoard(recheck, reviews));
     await waitFor(() => expect(result.current.readingCauses).toBe(false));
     expect(result.current.causesUnread).toBe(true);
   });
 
   it('reads as known once Git answers', async () => {
     git.causes.mockResolvedValue([{ commit: SHA, subject: 'feat: parse', committedAt: '2026-12-16T05:02:00Z' }]);
-    const { result } = renderHook(() => useRecheckBoard(recheck));
+    const { result } = renderHook(() => useRecheckBoard(recheck, reviews));
     await waitFor(() => expect(result.current.readingCauses).toBe(false));
     expect(result.current.causesUnread).toBe(false);
   });

@@ -154,12 +154,18 @@ fn changed_concept(
         }
     }
     let Some((newest, _)) = newest else {
+        let path = judged.gone.into_iter().next()?;
+        // Its last commit is the one that deleted it.
+        let changed_at = git
+            .cited
+            .get(&path)
+            .and_then(|change| change.last_changed_at.clone());
         return Some(ChangedConcept {
             concept: at,
-            path: judged.gone.into_iter().next()?,
+            path,
             gone: true,
             first_path: None,
-            changed_at: None,
+            changed_at,
             commit: None,
             document_changed_at,
         });

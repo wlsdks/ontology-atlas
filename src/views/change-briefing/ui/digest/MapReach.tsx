@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { docsVaultAddress } from '@/entities/docs-vault';
+import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { cn } from '@/shared/lib/cn';
 import { Button, RowButton } from '@/shared/ui';
@@ -55,7 +55,7 @@ export function MapReach({ reach, conceptTitle, conceptDomain, formatTime, onRev
           <ChangeLines changes={changes} formatTime={formatTime} onReveal={onReveal} />
           <div className="mt-auto flex flex-wrap gap-2 pt-4">
             <Link {...topologyReturnAddress(id)} aria-label={t('reach.showOnMapLabel', { concept: title })} className={ACTION}>{t('reach.showOnMap')}</Link>
-            <Link {...docsVaultAddress({ slug: id })} aria-label={t('reach.openDocumentLabel', { concept: title })} className={ACTION}>{t('reach.openDocument')}</Link>
+            <Link {...docsVaultAddress({ slug: id, via: OPENED_FROM_REVIEW })} aria-label={t('reach.openDocumentLabel', { concept: title })} className={ACTION}>{t('reach.openDocument')}</Link>
           </div>
         </li>;
       })}

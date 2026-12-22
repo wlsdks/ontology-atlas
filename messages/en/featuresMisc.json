@@ -19,36 +19,6 @@
     "digestKindOther": "{count} other",
     "digestKindPlain": "{count}",
     "digestKindJoin": " · ",
-    "digestJoin": ", ",
-    "outside": "Changed outside: {changes}",
-    "open": "Open document"
-  },
-  "starterCta": {
-    "errorFallback": "Starter files were not created. Try again.",
-    "emptyAriaLabel": "Starter files",
-    "emptyEyebrow": "No ontology yet",
-    "emptyTitle": "Create starter files",
-    "emptyBodyLine1": "Creates five Markdown starter files: project, domain, capability, component, and README. It also creates <code>.mcp.json</code> and <code>.codex/config.toml</code>.",
-    "emptyBodyLine2": "Edit each file's frontmatter to match your project; Atlas updates the tree, map, and editor from those files.",
-    "definitionLabel": "What an ontology records",
-    "definitionBody": "A record in Markdown of what this folder builds, what it depends on, and what a change affects. Projects, domains, capabilities, components, and their relations make up the ontology.",
-    "proofLocalLabel": "Files stay local",
-    "proofLocalBody": "Markdown files are the database. No account or server; Atlas reads and writes this folder.",
-    "proofGraphLabel": "Links are checked",
-    "proofGraphBody": "Atlas checks that concepts and relations form a consistent graph.",
-    "proofAgentLabel": "Agents read first",
-    "proofAgentBody": "Claude Code, Cursor, and Codex read the same folder before editing.",
-    "verifyAriaLabel": "Starter includes AI agent verification steps",
-    "verifyStepFiles": "Creates agent configs for Claude Code, Cursor, and Codex.",
-    "verifyStepMcp": "README requires validate_vault, workspace_brief, and agent_brief before edits.",
-    "copyPromptLabel": "Copy verification prompt",
-    "copyPromptCopied": "Prompt copied",
-    "copyPromptFailed": "Copy failed",
-    "emptyBusy": "Creating…",
-    "emptyCta": "Create starter files",
-    "secondaryTitle": "Adds 5 starter files plus agent verification guidance (existing files are left untouched)",
-    "secondaryCopyTitle": "Copy the read-first MCP verification prompt without adding starter files",
-    "secondaryBusy": "Adding…",
-    "secondaryLabel": "Add starter files"
+    "digestJoin": ", "
   }
 }

@@ -15,13 +15,14 @@ export function projectFactsDouble(nodes: readonly KnowledgeGraphNode[], edges: 
   const elementsOf = (positions: readonly number[]) => positions.filter((position) => kindOf(position) === "element");
   const members = [...nodes.keys()].filter((position) => nodes[position]!.projectIds.includes(project));
   const memberIds = new Set(members.map((position) => nodes[position]!.id));
+  const inProject = (edge: KnowledgeGraphEdge) => [edge.from, edge.to].filter((id) => memberIds.has(id)).length + ([edge.from, edge.to].includes(`project:${project}`) ? 1 : 0) === 2;
   const count = (kind: string) => members.filter((position) => kindOf(position) === kind).length;
   return {
     domains: count("domain"),
     capabilities: count("capability"),
     elements: count("element"),
     documents: count("document"),
-    relations: edges.filter((edge) => memberIds.has(edge.from) && memberIds.has(edge.to)).length,
+    relations: edges.filter(inProject).length,
     composition: members
       .filter((position) => kindOf(position) === "domain")
       .map((concept) => {

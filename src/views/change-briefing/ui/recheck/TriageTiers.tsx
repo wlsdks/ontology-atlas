@@ -73,8 +73,10 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
   const tDigest = useTranslations('changeDigest');
   const rowLine = useRowLine(board.areaOf);
   const listId = useId();
-  const [open, setOpen] = useState(defaultOpen);
-  const [showAll, setShowAll] = useState(false);
+  // A row chosen before a visit elsewhere is in sight on the way back, wherever its group ends.
+  const chosenAt = useState(() => group.rows.findIndex((row) => rowKey(row) === selectedKey))[0];
+  const [open, setOpen] = useState(defaultOpen || chosenAt >= 0);
+  const [showAll, setShowAll] = useState(chosenAt >= ROWS_SHOWN);
   const place: PressPlace = { groupKey: group.key, tier, title, meta };
   const markable = group.rows.filter(canMarkStillTrue);
   const bulk = tier === 'tidy' && markable.length > 0 && board.canWrite;

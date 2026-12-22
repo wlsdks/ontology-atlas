@@ -22,6 +22,8 @@ const BASE = {
 } as const;
 /** More rows of domains than this read as a list, not a map; the rest fold. */
 const MAX_ROWS = 4;
+/** A domain names at least this many concepts, or all of them, wherever the page can give it the height. */
+const NAMED_AT_LEAST = 6;
 /** One pixel of slack, so rounding an edge never leaves a tile under its floor. */
 const ROUNDING_PX = 1;
 
@@ -97,7 +99,7 @@ export interface GroupLayout {
   hiddenElements: number;
 }
 
-/** What a domain had no room to draw, standing as one "+N" whose N is the concepts it holds. */
+/** What a domain had no room to draw, standing as one chip that says how many concepts it holds. */
 export interface FoldedConceptsLayout {
   kind: "folded";
   id: string;
@@ -185,10 +187,10 @@ const groupHeight = (rows: number, mode: TileMode, metrics: CompositionMetrics) 
  * The project's map: domains as columns, as wide as their share of the concepts, in up to four rows,
  * every concept one tile of one size, so counting tiles counts concepts. A capability's tile spans
  * its group, its elements' tiles sit under it. When the window is short, tiles first drop their fact
- * line (chips); then each domain folds what it cannot draw into one "+N", and a row folds domains
+ * line (chips); then each domain folds what it cannot draw into one chip, and a row folds domains
  * narrower than the floor into "+N domains" (`fitTreemap` on a one-row strip). The arrangement
- * drawing the most concepts (a domain's own header counting as one) wins, then tiles over chips,
- * then fewer rows.
+ * leaving the fewest domains under `NAMED_AT_LEAST` names wins, then the one drawing the most
+ * concepts (a domain's own header counting as one), then tiles over chips, then fewer rows.
  * O(R · (D log² D + T·k·log T)) for R ≤ 4 row counts, D domains, T tiles and k columns per domain.
  */
 export function layoutComposition(
@@ -198,32 +200,77 @@ export function layoutComposition(
   metrics: CompositionMetrics = compositionMetrics(),
 ): CompositionLayout {
   if (domains.length === 0 || area.width <= 0) return { blocks: [], height: 0, mode: "tiles" };
-  const sorted = domains
-    .map((domain): TreemapItem<DomainEntry> => ({ value: domainWeight(domain), key: `${domain.title}\u0000${domain.id}`, data: { domain } }))
-    .sort(compareTreemapItems);
+  const sorted = sortedDomains(domains);
   const cellsById = new Map(domains.map((domain) => [domain.id, compositionCells(domain, looseTitle)] as const));
 
-  let best: { hidden: number; modeRank: number; rows: number; build: () => CompositionLayout } | null = null;
+  let best: { unnamed: number; hidden: number; modeRank: number; build: () => CompositionLayout } | null = null;
   for (let rowCount = 1; rowCount <= Math.min(MAX_ROWS, sorted.length); rowCount += 1) {
     const room = area.height - (rowCount - 1) * metrics.domainGap;
     if (rowCount > 1 && room < rowCount * metrics.rowFloor) break;
-    const perRow = Math.max(1, Math.floor((area.width + metrics.domainGap) / (metrics.domainFloor.width + metrics.domainGap)));
-    const rows = chunkRows(sorted, rowCount, perRow).map((row, index) => stripColumns(row, area.width, index, metrics));
+    const rows = domainRows(sorted, rowCount, area.width, metrics);
     for (const [modeRank, mode] of MODES.entries()) {
-      const needs = rows.map((row) => Math.max(...row.map((column) => columnNeed(column, cellsById, mode, metrics))));
+      const needs = rowNeeds(rows, cellsById, mode, metrics);
       const fits = sum(needs) <= room;
       const isLast = modeRank === MODES.length - 1;
       if (!fits && !isLast) continue;
-      const heights = fits ? needs : shareHeights(needs, room, metrics.rowFloor);
+      const naming = rowNeeds(rows, cellsById, mode, metrics, NAMED_AT_LEAST);
+      const floors = sum(naming) <= room ? naming : naming.map(() => metrics.rowFloor);
+      const heights = fits ? needs : shareHeights(needs, floors, room);
       const build = () => buildLayout(rows, heights, cellsById, mode, metrics);
-      const hidden = hiddenConcepts(build());
-      const candidate = { hidden, modeRank, rows: rowCount, build };
-      if (!best || candidate.hidden < best.hidden || (candidate.hidden === best.hidden && candidate.modeRank < best.modeRank)) best = candidate;
+      const drawn = build();
+      const candidate = { unnamed: unnamedDomains(drawn), hidden: hiddenConcepts(drawn), modeRank, build };
+      if (!best || (candidate.unnamed - best.unnamed || candidate.hidden - best.hidden || candidate.modeRank - best.modeRank) < 0) best = candidate;
       break;
     }
   }
   return best!.build();
 }
+
+/**
+ * The smallest height at which every domain the width has room for names `NAMED_AT_LEAST` concepts,
+ * or all of them when it holds fewer, on chips. O(R · D · T·k) as `layoutComposition`.
+ */
+export function namingHeight(domains: readonly DomainCompositionRow[], width: number, looseTitle: string, metrics: CompositionMetrics = compositionMetrics()): number {
+  if (domains.length === 0 || width <= 0) return 0;
+  const sorted = sortedDomains(domains);
+  const cellsById = new Map(domains.map((domain) => [domain.id, compositionCells(domain, looseTitle)] as const));
+  let best: { folded: number; height: number } | null = null;
+  for (let rowCount = 1; rowCount <= Math.min(MAX_ROWS, sorted.length); rowCount += 1) {
+    const rows = domainRows(sorted, rowCount, width, metrics);
+    const folded = sum(rows.flat().map((column) => ("folded" in column.item.data ? column.item.data.folded.length : 0)));
+    const height = sum(rowNeeds(rows, cellsById, "chips", metrics, NAMED_AT_LEAST)) + (rowCount - 1) * metrics.domainGap;
+    if (!best || (folded - best.folded || height - best.height) < 0) best = { folded, height };
+  }
+  return best!.height;
+}
+
+/** The domains the layout names fewer than `NAMED_AT_LEAST` concepts of, and not all, a folded domain included. O(blocks + tiles). */
+export function unnamedDomains(layout: CompositionLayout): number {
+  let unnamed = 0;
+  for (const block of layout.blocks) {
+    if (block.kind === "folded-domains") {
+      unnamed += block.domains.length;
+      continue;
+    }
+    const named = sum(block.slots.map((slot) => (slot.kind === "group" ? slot.tiles.length : 0)));
+    if (named < NAMED_AT_LEAST && block.slots.some((slot) => slot.kind === "folded")) unnamed += 1;
+  }
+  return unnamed;
+}
+
+const sortedDomains = (domains: readonly DomainCompositionRow[]) =>
+  domains
+    .map((domain): TreemapItem<DomainEntry> => ({ value: domainWeight(domain), key: `${domain.title}\u0000${domain.id}`, data: { domain } }))
+    .sort(compareTreemapItems);
+
+function domainRows(sorted: readonly TreemapItem<DomainEntry>[], rowCount: number, width: number, metrics: CompositionMetrics): Column[][] {
+  const perRow = Math.max(1, Math.floor((width + metrics.domainGap) / (metrics.domainFloor.width + metrics.domainGap)));
+  return chunkRows(sorted, rowCount, perRow).map((row, index) => stripColumns(row, width, index, metrics));
+}
+
+/** Each row's height with every concept drawn, or with `named` per domain and the rest in its fold. */
+const rowNeeds = (rows: readonly Column[][], cellsById: ReadonlyMap<string, CompositionCell[]>, mode: TileMode, metrics: CompositionMetrics, named = Number.POSITIVE_INFINITY) =>
+  rows.map((row) => Math.max(...row.map((column) => columnNeed(column, cellsById, mode, metrics, named))));
 
 /** Every concept a fold stands for, a folded domain itself included, summed over the layout. O(blocks + slots). */
 export function hiddenConcepts(layout: CompositionLayout): number {
@@ -266,30 +313,29 @@ function stripColumns(row: readonly TreemapItem<DomainEntry>[], width: number, r
   return fitted.rects.map(({ item, box }) => ({ item, x: box.x, width: box.width }));
 }
 
-function columnNeed(column: Column, cellsById: ReadonlyMap<string, CompositionCell[]>, mode: TileMode, metrics: CompositionMetrics): number {
+function columnNeed(column: Column, cellsById: ReadonlyMap<string, CompositionCell[]>, mode: TileMode, metrics: CompositionMetrics, named: number): number {
   if ("folded" in column.item.data) return metrics.rowFloor;
   const inner = innerWidth(column.width, metrics);
-  const packed = packDomain(cellsById.get(column.item.data.domain.id)!, { x: 0, y: 0, width: inner }, Number.POSITIVE_INFINITY, mode, metrics, "");
-  return Math.max(metrics.rowFloor, Math.ceil(metrics.domainTop + packed.height + metrics.domainBottom));
+  const height = packedHeight(cellsById.get(column.item.data.domain.id)!, inner, mode, metrics, named);
+  return Math.max(metrics.rowFloor, Math.ceil(metrics.domainTop + height + metrics.domainBottom));
 }
 
 const innerWidth = (columnWidth: number, metrics: CompositionMetrics) => Math.max(0, columnWidth - 2 * metrics.domainPadX);
 
 /**
- * Row heights that fit `room`: rows under an even share keep their need, the rest share what is
- * left equally, none under the floor. O(r log r).
+ * Row heights that fit `room`: each between its floor and its need, all at the one level that fills
+ * the room, so a row that needs less leaves the rest to the others. O(r log room).
  */
-function shareHeights(needs: readonly number[], room: number, floor: number): number[] {
-  const order = needs.map((need, index) => ({ need, index })).sort((a, b) => a.need - b.need);
-  const heights = new Array<number>(needs.length);
-  let left = room;
-  for (let position = 0; position < order.length; position += 1) {
-    const share = Math.floor(left / (order.length - position));
-    const height = Math.max(floor, Math.min(order[position].need, share));
-    heights[order[position].index] = height;
-    left -= height;
+function shareHeights(needs: readonly number[], floors: readonly number[], room: number): number[] {
+  const at = (level: number) => needs.map((need, index) => Math.max(floors[index], Math.min(need, level)));
+  let low = 0;
+  let high = Math.max(...needs);
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (sum(at(middle)) <= room) low = middle;
+    else high = middle - 1;
   }
-  return heights;
+  return at(low);
 }
 
 function buildLayout(
@@ -329,7 +375,7 @@ interface Packed {
 /**
  * A domain's groups on a skyline of `k` columns: each group, in the domain's order, takes the span
  * its elements fill and the columns where that span's skyline is lowest. Within `limit`, the most
- * concepts that leave room for the "+N" are drawn, found by a binary search over the concept budget
+ * concepts that leave room for the fold are drawn, found by a binary search over the concept budget
  * verified downwards (feasibility is nearly monotone). A fold always holds two or more concepts.
  * O(T·k·log T) for T tiles.
  */
@@ -341,13 +387,46 @@ function packDomain(
   metrics: CompositionMetrics,
   foldId: string,
 ): Packed {
+  const { total, attempt } = domainPacking(cells, inner, mode, metrics, foldId);
+  const fits = (packed: Packed) => packed.height <= limit + 0.5;
+  const whole = attempt(total);
+  if (total < 2 || fits(whole)) return whole;
+  // Budgets that leave a fold of two or more: 0 … total − 2.
+  let high = total - 2;
+  let low = Math.min(NAMED_AT_LEAST, high);
+  if (!fits(attempt(low))) low = 0;
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    if (fits(attempt(middle))) low = middle;
+    else high = middle - 1;
+  }
+  for (let budget = low; budget > 0; budget -= 1) {
+    const packed = attempt(budget);
+    if (fits(packed)) return packed;
+  }
+  return attempt(0);
+}
+
+/** A domain's height with `named` concepts drawn and the rest folded, or with all when a fold would hold one. */
+function packedHeight(cells: readonly CompositionCell[], width: number, mode: TileMode, metrics: CompositionMetrics, named: number): number {
+  const { total, attempt } = domainPacking(cells, { x: 0, y: 0, width }, mode, metrics, "");
+  return attempt(named > total - 2 ? total : named).height;
+}
+
+/** The skyline packing of one domain, for any budget of concepts drawn. */
+function domainPacking(
+  cells: readonly CompositionCell[],
+  inner: { x: number; y: number; width: number },
+  mode: TileMode,
+  metrics: CompositionMetrics,
+  foldId: string,
+): { total: number; attempt: (budget: number) => Packed } {
   const columnUnit = metrics.tileMinWidth + 2 * metrics.groupPad + ROUNDING_PX;
   const k = Math.max(1, Math.floor((inner.width + metrics.columnGap) / (columnUnit + metrics.columnGap)));
   const columnWidth = (inner.width - (k - 1) * metrics.columnGap) / k;
   const total = sum(cells.map(tilesOf));
-  const foldHeight = groupHeight(1, mode, metrics);
 
-  const attempt = (budget: number): Packed & { fits: boolean } => {
+  const attempt = (budget: number): Packed => {
     const skyline = new Array<number>(k).fill(0);
     const slots: GroupSlot[] = [];
     const hiddenCells: CompositionCell[] = [];
@@ -375,28 +454,18 @@ function packDomain(
     let height = Math.max(0, Math.max(...skyline) - metrics.groupGap);
     if (budget < total) {
       const { offset, top } = lowestRun(skyline, 1);
-      const box: Box = { x: inner.x + offset * (columnWidth + metrics.columnGap), y: inner.y + top, width: columnWidth, height: foldHeight };
+      const box: Box = {
+        x: inner.x + offset * (columnWidth + metrics.columnGap) + metrics.groupPad,
+        y: inner.y + top + metrics.groupPad,
+        width: columnWidth - 2 * metrics.groupPad,
+        height: metrics.tileHeight[mode],
+      };
       slots.push({ kind: "folded", id: foldId, box: snap(box), cells: hiddenCells, concepts: total - budget });
-      height = Math.max(height, top + foldHeight);
+      height = Math.max(height, top + groupHeight(1, mode, metrics));
     }
-    return { slots, height, fits: height <= limit + 0.5 };
+    return { slots, height };
   };
-
-  const whole = attempt(total);
-  if (whole.fits || total < 2) return whole;
-  // Budgets that leave a fold of two or more: 0 … total − 2.
-  let low = 0;
-  let high = total - 2;
-  while (low < high) {
-    const middle = (low + high + 1) >> 1;
-    if (attempt(middle).fits) low = middle;
-    else high = middle - 1;
-  }
-  for (let budget = low; budget > 0; budget -= 1) {
-    const packed = attempt(budget);
-    if (packed.fits) return packed;
-  }
-  return attempt(0);
+  return { total, attempt };
 }
 
 /** The leftmost run of `span` columns whose highest skyline is lowest. O(k·span). */

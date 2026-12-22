@@ -33,17 +33,27 @@ const QUESTIONS: RecordedUnknown[] = [
   { slug: 'capabilities/checkout', line: 9, statement: 'Who owns the currency table?', state: 'question', paths: [] },
 ];
 
-async function openUnknowns(root: string) {
+const UNREAD: RecordedUnknown[] = [
+  { slug: 'capabilities/invoice', line: 20, statement: 'The retry count was not traced.', state: 'unread', paths: [] },
+  { slug: 'capabilities/invoice', line: 21, statement: 'The rounding rule was not traced.', state: 'unread', paths: [] },
+];
+
+/** One open folder keeps one handle while the person moves between screens. */
+const handles = new Map<string, ReturnType<typeof createTauriVaultHandle>>();
+
+async function openUnknowns(root: string, rows: RecordedUnknown[] = QUESTIONS) {
   bridge.invoke.mockImplementation(async (command: string) => {
-    if (command === 'recorded_unknowns') return { rows: QUESTIONS, documentsRead: 2, documentsUnreadable: 0 };
+    if (command === 'recorded_unknowns') return { rows, documentsRead: 2, documentsUnreadable: 0 };
     return null;
   });
+  const handle = handles.get(root) ?? createTauriVaultHandle(root);
+  handles.set(root, handle);
   const manifest = { docs: [], tree: [], backlinks: {}, backlinkSources: {} };
   await renderInAppRouter(
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <ToastProvider notificationsLabel="Notifications">
         <TooltipProvider>
-          <FixedLocalVault vault={{ status: 'loaded', handle: createTauriVaultHandle(root), manifest: manifest as never, example: false, fileHandles: new Map() }}>
+          <FixedLocalVault vault={{ status: 'loaded', handle, manifest: manifest as never, example: false, fileHandles: new Map() }}>
             <UnknownsPage frame={{ title: 'Review', tabs: null, hidden: false }} />
           </FixedLocalVault>
         </TooltipProvider>
@@ -51,7 +61,7 @@ async function openUnknowns(root: string) {
     </IntlProvider>,
     { address: '/en/changes/' },
   );
-  await screen.findByTestId('unknowns-answer');
+  await screen.findByTestId('unknowns-list');
 }
 
 const answerField = () => screen.getByTestId('unknowns-answer');
@@ -82,4 +92,37 @@ it('keeps a half-written answer for a person who leaves the screen and comes bac
   await openUnknowns('/vault/two');
   select(QUESTIONS[0].statement);
   expect(answerField()).toHaveValue('Yes, as a credit note.');
+});
+
+const shownQuestion = () => screen.getByTestId('unknowns-detail-statement');
+
+it('opens on what a person decides, and on the row the person chose when they come back', async () => {
+  await openUnknowns('/vault/three', [...UNREAD, ...QUESTIONS]);
+  expect(shownQuestion()).toHaveTextContent(QUESTIONS[0].statement);
+  select(UNREAD[1].statement);
+  cleanup();
+  await openUnknowns('/vault/three', [...UNREAD, ...QUESTIONS]);
+  expect(shownQuestion()).toHaveTextContent(UNREAD[1].statement);
+  expect(screen.getByTestId('unknowns')).toHaveAttribute('data-unknowns-figure', 'unread');
+  cleanup();
+  // The chosen row was answered elsewhere, so the list's own first stands again.
+  await openUnknowns('/vault/three', [UNREAD[0], ...QUESTIONS]);
+  expect(shownQuestion()).toHaveTextContent(QUESTIONS[0].statement);
+});
+
+it('keeps an empty figure the person opened, and says it holds nothing', async () => {
+  await openUnknowns('/vault/four', QUESTIONS);
+  fireEvent.click(screen.getByTestId('unknowns-figure-needsRun'));
+  cleanup();
+  await openUnknowns('/vault/four', QUESTIONS);
+  expect(screen.getByTestId('unknowns-figure-empty')).toHaveTextContent('No line is under Needs a run now.');
+});
+
+it('goes to a domain\'s first line from the menu of what is not checked', async () => {
+  await openUnknowns('/vault/five', [...QUESTIONS, ...UNREAD]);
+  fireEvent.click(screen.getByTestId('unknowns-figure-unread'));
+  const domain = await screen.findByRole('menuitem', { name: /No domain/ });
+  expect(domain).toHaveTextContent('2');
+  fireEvent.click(domain);
+  expect(shownQuestion()).toHaveTextContent(UNREAD[0].statement);
 });

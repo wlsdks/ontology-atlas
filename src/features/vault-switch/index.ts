@@ -4,4 +4,4 @@ export { DoorRecentVaultList } from './ui/DoorRecentVaultList';
 export { SwitcherHeaderFactContext, VaultSwitchChip } from './ui/VaultSwitchChip';
 export { FolderPathLine } from './ui/FolderPathLine';
 export { folderCountsLabel } from './ui/folder-counts-label';
-export { countsOfFolder, recentVaultRowKey } from './lib/recent-vault-row';
+export { countsOfFolder, displayFolderPath, recentVaultRowKey } from './lib/recent-vault-row';

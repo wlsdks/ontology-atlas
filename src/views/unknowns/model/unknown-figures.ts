@@ -23,7 +23,7 @@ export interface ConceptUnknowns {
   rows: RecordedUnknown[];
 }
 
-/** One figure's rows by concept, concepts and rows in the reader's order; one pass, O(rows). */
+/** One figure's rows by concept, concepts and rows in the order given; one pass, O(rows). */
 export function figureGroups(rows: readonly RecordedUnknown[], figure: UnknownFigure): ConceptUnknowns[] {
   const groups = new Map<string, ConceptUnknowns>();
   for (const row of rows) {
@@ -35,10 +35,6 @@ export function figureGroups(rows: readonly RecordedUnknown[], figure: UnknownFi
   return [...groups.values()];
 }
 
-/** The figure selected on arrival: For you when a person has anything to decide, else Not read yet. */
-export function arrivalFigure(rows: readonly RecordedUnknown[]): UnknownFigure {
-  return rows.some((row) => figureOf(row.state) === 'forYou') ? 'forYou' : 'unread';
-}
 
 /** The list's sections in reading order: what a person decides, what needs a run, then what no one has read. */
 const LIST_FIGURE_ORDER: readonly UnknownFigure[] = ['forYou', 'needsRun', 'unread'];

@@ -40,7 +40,7 @@ import {
   useVaultDocs,
   useVaultManifest,
 } from "@/features/project-data-source";
-import { docsVaultAddress, countWikiPages, noteOfProject, type FolderProject } from "@/entities/docs-vault";
+import { docsVaultAddress, openedFromProject, countWikiPages, noteOfProject, type FolderProject } from "@/entities/docs-vault";
 import { VaultConflictError, useLocalVaultState } from "@/entities/vault-session";
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
@@ -78,7 +78,6 @@ import { useOpenWhereWaiting } from "@/features/agent-attention";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 
 const NO_DOMAINS: readonly DomainCompositionRow[] = [];
-const NO_IDS: ReadonlySet<string> = new Set();
 const NO_STALE_PATHS: ReadonlyMap<string, StaleEvidencePath> = new Map();
 /** Connected projects the menu names; the map holds the rest. */
 const CONNECTED_IN_MENU = 3;
@@ -318,22 +317,18 @@ export function ProjectDetailPage({
   );
 
   // After the guards, so the Git walk and the review reads run only for a found project.
-  function renderProject(project: FolderProject, { evidence, recentChanges, review, conceptGaps }: ProjectNowFacts) {
+  function renderProject(project: FolderProject, { evidence, recentChanges, review, conceptGaps, docDates }: ProjectNowFacts) {
     const projectDoc = noteOfProject(project, vaultDocs);
+    const changedAt = docDates.index.get(project.noteSlug) ?? (docDates.reading ? null : project.updatedAt);
     const composition = holdings?.composition ?? NO_DOMAINS;
     const domainsOverlap =
       holdings !== null && composition.reduce((sum, row) => sum + row.total, 0) > holdings.capabilities + holdings.elements;
     // Sources and wiki pages are the folder's; nothing ties a file to one project.
     const hasLibrary = (vaultManifest?.sources?.length ?? 0) + countWikiPages(vaultDocs) > 0;
-    const projectCapabilities = insightNodes.filter((node) => node.kind === "capability" && isProjectConcept(node, project.slug));
-    // Only capabilities the walk could compare count; when none of this project's can be, it has no paths.
-    const comparedCapabilities = projectCapabilities.filter((node) => evidence.states.has(node.id)).length;
-    const evidenceAvailability =
-      evidence.availability === "measured" && comparedCapabilities === 0 ? "no-paths" : evidence.availability;
+    // When the walk could compare none of this project's concepts, the project has no paths.
+    const compared = insightNodes.some((node) => evidence.states.has(node.id) && isProjectConcept(node, project.slug));
+    const evidenceAvailability = evidence.availability === "measured" && !compared ? "no-paths" : evidence.availability;
     const evidenceMeasured = evidenceAvailability === "measured";
-    const staleIds = evidenceMeasured
-      ? new Set(projectCapabilities.filter((node) => evidence.states.get(node.id) === "stale").map((node) => node.id))
-      : NO_IDS;
     const domainNameById = new Map<string, string>();
     for (const domain of composition) {
       domainNameById.set(domain.id, domain.title);
@@ -389,7 +384,7 @@ export function ProjectDetailPage({
     );
     // The project's own address as text, the form a `returnTo` query carries back here.
     const projectReturnTo = textOfAddress(projectDetailAddress(project.slug));
-    const documentAddress = docsVaultAddress({ slug: projectDoc?.slug });
+    const documentAddress = docsVaultAddress({ slug: projectDoc?.slug, via: openedFromProject(project.slug) });
     const briefIsStructured = splitProjectBrief(dedupedBodyContent).sections.length > 0;
     const projectName = displayName ?? project.name;
     const buildPrompt = t("emptyBuildPrompt", { slug: quotedLine(project.slug) });
@@ -437,7 +432,7 @@ export function ProjectDetailPage({
           name={projectName}
           description={description.text}
           descriptionEditable={canManageProject && description.editable}
-          updated={t("heroUpdatedAt", { date: formatUpdatedDate(project.updatedAt, locale, new Date(nowMs)) })}
+          updated={changedAt && t("heroUpdatedAt", { date: formatUpdatedDate(new Date(changedAt), locale, new Date(nowMs)) })}
           editable={canManageProject}
           onSaveName={(next) => saveProjectField("name", next)}
           onSaveDescription={(next) => saveProjectField("description", next)}
@@ -470,7 +465,7 @@ export function ProjectDetailPage({
         <CompositionLegend
           counts={holdings}
           overlapNote={domainsOverlap ? t("domainOverlapNote") : null}
-          stale={evidenceMeasured ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
+          toReview={evidenceMeasured || toCheck.reviewIds.size > 0 ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
           showMarks={!noDomains}
         />
 
@@ -506,7 +501,7 @@ export function ProjectDetailPage({
           <ProjectOverviewBody
             domains={composition}
             relations={buildDomainRelations(insightNodes, insightEdges, composition)}
-            marks={{ staleIds, changedIds: changed.changedIds }}
+            marks={{ reviewIds: toCheck.reviewIds, changedIds: changed.changedIds }}
             toCheck={toCheck}
             availability={evidenceAvailability}
             toCheckBusy={review.reading || evidenceAvailability === "reading"}
@@ -514,6 +509,7 @@ export function ProjectDetailPage({
             windowDays={recentChanges.windowDays}
             changedReading={recentChanges.reading}
             docs={vaultDocs}
+            projectSlug={project.slug}
             nowMs={nowMs}
           />
         )}
