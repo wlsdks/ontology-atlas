@@ -111,9 +111,9 @@ struct Press<'a> {
     committed: &'a Entries,
     index: IndexBefore<'a>,
     aside: SetAside,
-    /// What stood at each named place before the press.
+    /// What stood at the place of each planned file before the press.
     seen: BTreeMap<&'a str, Left>,
-    /// Those of them that are not aside.
+    /// The named ones that are not aside.
     in_place: BTreeSet<&'a str>,
     /// The other files of the merge, once Git has run.
     brought: Option<Brought>,
@@ -148,9 +148,10 @@ impl Press<'_> {
     }
 
     fn hold(&mut self, taking: &mut Taking, withheld: &BTreeSet<String>) -> bool {
-        for path in self.plan.named() {
+        self.in_place = self.plan.named().collect();
+        let unstaged = self.plan.unstaged.iter().map(|(path, _)| path.as_str());
+        for path in self.plan.named().chain(unstaged) {
             self.seen.insert(path, Left::read(self.repo_root, path));
-            self.in_place.insert(path);
         }
         for Kept { path, .. } in &self.plan.kept {
             let is_held = Standing::read(self.repo_root, path)
@@ -278,11 +279,9 @@ impl Brought {
     fn look(press: &Press<'_>) -> Self {
         let entries = &press.stopped.index.entries;
         let names = press.committed.keys().chain(entries.keys());
-        let is_unstaged = |path: &str| press.plan.unstaged.iter().any(|(own, _)| own == path);
         let names = names.filter(|path| {
             entries.get(*path) != press.committed.get(*path)
                 && !press.seen.contains_key(path.as_str())
-                && !is_unstaged(path)
         });
         let stamps = names.map(|path| (path.clone(), stamp(press.repo_root, path)));
         Self(stamps.collect())
