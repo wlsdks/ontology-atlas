@@ -79,6 +79,7 @@ pub(crate) enum Reason {
     DoesNotStart {
         program: Program,
     },
+    #[serde(rename = "installFailed")]
     Failed,
 }
 
@@ -114,8 +115,8 @@ impl InstallError {
         Self::new(Reason::Failed, detail)
     }
 
-    /// A file of Atlas's own could not be written.
-    pub(crate) fn writing(err: &std::io::Error) -> Self {
+    /// `path`, a file or folder of Atlas's own, could not be written.
+    pub(crate) fn writing(path: &std::path::Path, err: &std::io::Error) -> Self {
         use std::io::ErrorKind::{
             PermissionDenied, QuotaExceeded, ReadOnlyFilesystem, StorageFull,
         };
@@ -124,7 +125,7 @@ impl InstallError {
             PermissionDenied | ReadOnlyFilesystem => Reason::NoPermission,
             _ => Reason::Failed,
         };
-        Self::new(reason, err.to_string())
+        Self::new(reason, format!("{}: {err}", path.display()))
     }
 
     /// npm or npx ended without finishing.
@@ -166,16 +167,17 @@ impl std::fmt::Display for InstallError {
     }
 }
 
-/// npm prints its error code first and a log path last; the first two error lines are the guidance.
-pub(crate) fn npm_text(lines: &[String]) -> String {
+/// npm's error lines without its closing note on a log file, else the last line of all.
+fn npm_text(lines: &[String]) -> String {
     let errors: Vec<&str> = lines
         .iter()
         .map(|line| line.trim())
-        .filter(|line| npm_error(line).is_some())
-        .take(2)
+        .filter(|line| {
+            npm_error(line).is_some_and(|said| !said.contains("complete log of this run"))
+        })
         .collect();
     if !errors.is_empty() {
-        return errors.join(" · ");
+        return errors.join("\n");
     }
     lines
         .iter()
@@ -337,7 +339,26 @@ mod tests {
             Reason::Failed
         );
         let lines: Vec<String> = script.iter().map(|line| (*line).to_string()).collect();
-        assert_eq!(npm_text(&lines), "npm error code 1 · npm error path /app/x");
+        assert_eq!(npm_text(&lines), script.join("\n"));
+    }
+
+    #[test]
+    fn details_hold_what_npm_said_and_not_where_it_logged_it() {
+        let text = |lines: &[&str]| {
+            let lines: Vec<String> = lines.iter().map(|line| (*line).to_string()).collect();
+            npm_text(&lines)
+        };
+        assert_eq!(
+            text(&[
+                "npm warn deprecated something",
+                "npm error code EACCES",
+                "npm error path /Users/me/.npm",
+                "npm error A complete log of this run can be found in: /Users/me/.npm/_logs/x.log",
+            ]),
+            "npm error code EACCES\nnpm error path /Users/me/.npm"
+        );
+        assert_eq!(text(&["  killed  "]), "killed");
+        assert_eq!(text(&[]), "exit-without-output");
     }
 
     /// The shape `agent-setup.ts` reads.
@@ -367,7 +388,9 @@ mod tests {
 
     #[test]
     fn a_full_disk_is_told_from_a_folder_atlas_may_not_write() {
-        let of = |kind: std::io::ErrorKind| InstallError::writing(&kind.into()).reason;
+        let of = |kind: std::io::ErrorKind| {
+            InstallError::writing(std::path::Path::new("/app"), &kind.into()).reason
+        };
         assert_eq!(of(std::io::ErrorKind::StorageFull), Reason::DiskFull);
         assert_eq!(
             of(std::io::ErrorKind::PermissionDenied),

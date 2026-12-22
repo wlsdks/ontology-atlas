@@ -226,7 +226,7 @@ impl AdapterFetches {
                 job.publish(outcome);
             })
             .map(|_| ())
-            .map_err(|err| InstallError::writing(&err))
+            .map_err(|err| InstallError::failed(format!("no thread for the download: {err}")))
     }
 }
 

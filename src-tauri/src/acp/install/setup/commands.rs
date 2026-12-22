@@ -366,9 +366,7 @@ pub(crate) fn run_doctor_install(
                 program: Program::Cli,
             }));
         }
-        package
-            .finished()
-            .map_err(|err| InstallError::writing(&err))?;
+        super::run::finished(&package)?;
         package.keep();
         Ok(())
     })

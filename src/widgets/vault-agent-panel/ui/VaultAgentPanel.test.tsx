@@ -112,7 +112,7 @@ vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOrig
 /** Rust's plan for a Mac with neither Node.js nor Claude Code. */
 const FROM_NOTHING = {
   runtimeId: 'claude-acp',
-  facts: { program: false, runtime: false, signIn: 'signed-out', atlasInstalled: false },
+  facts: { program: false, runtime: 'missing', signIn: 'signed-out', atlasInstalled: false },
   steps: [
     { kind: 'node', version: 'v24.22.1', size: { download: 53_062_778, disk: 209_072_128 }, commands: ['download https://nodejs.org/dist/v24.22.1/node-v24.22.1-darwin-arm64.tar.gz /app/runtimes/node/node.tar.gz'] },
     { kind: 'cli', version: '2.1.237', size: { download: 90_236_363, disk: 317_283_538 }, commands: ['/app/npm install --prefix /app/managed-node --global @anthropic-ai/claude-code@2.1.237'] },
@@ -121,6 +121,7 @@ const FROM_NOTHING = {
   downloadBytes: 143_299_141,
   diskBytes: 669_655_007,
   running: false,
+  lastFailure: null,
 };
 
 /** Whether the folder's audit log exists yet; a fresh folder has none. */

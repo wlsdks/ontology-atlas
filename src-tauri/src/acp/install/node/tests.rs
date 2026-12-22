@@ -154,8 +154,10 @@ fn a_download_that_ends_early_says_why() {
 fn a_server_that_refuses_the_archive_is_named_with_its_status() {
     use crate::llm::http::{Flow, Receive};
     let folder = tempfile::tempdir().unwrap();
+    let dest = folder.path().join("archive");
     let mut writer = ArchiveWriter {
-        file: std::fs::File::create(folder.path().join("archive")).unwrap(),
+        dest: &dest,
+        file: std::fs::File::create(&dest).unwrap(),
         written: 0,
         total: 1,
         reported: std::time::Instant::now(),
@@ -194,7 +196,7 @@ fn put_node(app_data: &Path) {
 }
 
 fn empty_download(_: &str, to: &Path, _: &AtomicBool) -> Result<(), InstallError> {
-    std::fs::write(to, b"").map_err(|err| InstallError::writing(&err))
+    std::fs::write(to, b"").map_err(|err| InstallError::writing(to, &err))
 }
 
 fn install(

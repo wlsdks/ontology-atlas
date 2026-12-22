@@ -330,7 +330,7 @@ fn install_node_steps(
     let root = managed_node_root(app_data_dir);
     // What a run that never ended left half-made.
     remove_node_files(app_data_dir, artifact);
-    std::fs::create_dir_all(&root).map_err(|err| InstallError::writing(&err))?;
+    std::fs::create_dir_all(&root).map_err(|err| InstallError::writing(&root, &err))?;
     let archive = archive_path(app_data_dir, artifact);
 
     fetch(&download_url(artifact), &archive, stop)?;
@@ -361,8 +361,8 @@ fn install_node_steps(
     let target = managed_node_install_dir(app_data_dir, artifact);
     if unpacked.exists() {
         std::fs::create_dir_all(target.parent().unwrap_or(&root))
-            .map_err(|err| InstallError::writing(&err))?;
-        std::fs::rename(&unpacked, &target).map_err(|err| InstallError::writing(&err))?;
+            .map_err(|err| InstallError::writing(&target, &err))?;
+        std::fs::rename(&unpacked, &target).map_err(|err| InstallError::writing(&target, &err))?;
     }
 
     if !managed_node_present_for(app_data_dir, artifact) {
@@ -430,6 +430,7 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 
 /// Writes each piece of the archive to `dest` as it arrives and reports its size so far.
 struct ArchiveWriter<'r> {
+    dest: &'r Path,
     file: std::fs::File,
     written: u64,
     total: u64,
@@ -455,7 +456,7 @@ impl crate::llm::http::Receive for ArchiveWriter<'_> {
     fn chunk(&mut self, bytes: &[u8]) -> crate::llm::http::Flow {
         use std::io::Write;
         if let Err(err) = self.file.write_all(bytes) {
-            self.failure = Some(InstallError::writing(&err));
+            self.failure = Some(InstallError::writing(self.dest, &err));
             return crate::llm::http::Flow::Done;
         }
         self.written += bytes.len() as u64;
@@ -510,9 +511,10 @@ pub(crate) fn download_with_progress(
     report: NodeProgress<'_>,
 ) -> Result<(), InstallError> {
     use crate::llm::http::{self, Stop};
-    let file = std::fs::File::create(dest).map_err(|err| InstallError::writing(&err))?;
+    let file = std::fs::File::create(dest).map_err(|err| InstallError::writing(dest, &err))?;
     report("downloading", Some(0), Some(total));
     let mut writer = ArchiveWriter {
+        dest,
         file,
         written: 0,
         total,
@@ -534,7 +536,7 @@ pub(crate) fn download_with_progress(
     writer
         .file
         .sync_all()
-        .map_err(|err| InstallError::writing(&err))?;
+        .map_err(|err| InstallError::writing(dest, &err))?;
     report("downloading", Some(total), Some(total));
     Ok(())
 }

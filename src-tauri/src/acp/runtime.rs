@@ -392,7 +392,9 @@ fn prepare_adapter(app: &tauri::AppHandle, runtime_id: &str) -> Result<AdapterRe
         )
         .map_err(|InstallError { reason, detail }| {
             let said = detail.unwrap_or_else(|| format!("{reason:?}"));
-            format!("adapter-fetch-failed:{said}")
+            // One line: the chat's Details quotes the code and what follows it.
+            let lines: Vec<&str> = said.lines().take(2).collect();
+            format!("adapter-fetch-failed:{}", lines.join(" · "))
         })
 }
 

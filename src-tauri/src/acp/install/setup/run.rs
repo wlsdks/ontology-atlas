@@ -240,13 +240,20 @@ fn run_cli(
         })
         .map_err(InstallError::npm)?;
     starts(effects, &package.program_path(), Program::Cli)?;
-    package
-        .finished()
-        .map_err(|err| InstallError::writing(&err))
+    finished(package)
 }
 
 pub(super) fn begin(package: AgentPackage) -> Result<UnfinishedPackage, InstallError> {
-    package.begin().map_err(|err| InstallError::writing(&err))
+    let program = package.program_path();
+    package
+        .begin()
+        .map_err(|err| InstallError::writing(&program, &err))
+}
+
+pub(super) fn finished(package: &UnfinishedPackage) -> Result<(), InstallError> {
+    package
+        .finished()
+        .map_err(|err| InstallError::writing(&package.program_path(), &err))
 }
 
 fn run_connector(

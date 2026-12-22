@@ -3,8 +3,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Instant;
 
-use crate::acp::install::failure::npm_text;
-
 fn npx_launch(args: &[&str]) -> AcpLaunch {
     AcpLaunch {
         program: PathBuf::from("/usr/local/bin/npx"),
@@ -283,24 +281,6 @@ fn only_a_download_or_a_healed_entry_asks_for_a_fetch() {
 }
 
 #[test]
-fn a_failure_names_npm_s_error_not_its_log_path() {
-    let lines: Vec<String> = [
-        "npm warn exec The following package was not found and will be installed",
-        "npm error code ENOTFOUND",
-        "npm error network request to https://registry.npmjs.org/x failed",
-        "npm error A complete log of this run can be found in: /Users/x/.npm/_logs/1.log",
-    ]
-    .map(String::from)
-    .to_vec();
-    assert_eq!(
-        npm_text(&lines),
-        "npm error code ENOTFOUND · npm error network request to https://registry.npmjs.org/x failed"
-    );
-    assert_eq!(npm_text(&["  killed  ".to_string()]), "killed");
-    assert_eq!(npm_text(&[]), "exit-without-output");
-}
-
-#[test]
 fn readiness_reaches_the_screen_under_its_serialized_name() {
     assert_eq!(
         serde_json::to_value(AdapterReadiness::NotApplicable).unwrap(),
@@ -359,7 +339,7 @@ fn the_runner_passes_the_fetch_arguments_and_reports_npm_s_failure() {
             Reason::NotFound {
                 server: crate::acp::install::failure::Server::Npm
             },
-            "npm error code E404 · npm error A complete log"
+            "npm error code E404\nnpm error A complete log"
         ))
     );
     assert_eq!(

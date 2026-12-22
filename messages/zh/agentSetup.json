@@ -44,11 +44,28 @@
     "copied": "这里的对话使用终端中 Claude 登录的副本。"
   },
   "error": {
-    "hashMismatch": "下载的 Node.js 与发布的文件不一致，Atlas 已将其删除。没有安装任何内容。请重试。",
-    "network": "连接中断，下载已停止。没有安装任何内容。联网后请重试。",
-    "offline": "这台电脑处于离线状态。准备 Claude 需要下载约 {size}。联网后请重试。",
-    "disk": "准备需要 {size}，而这个磁盘上只剩 {free}。请释放一些空间后重试。",
-    "installFailed": "未能准备好 Claude。请按“重试”。",
+    "servers": {
+      "nodejs": "nodejs.org",
+      "npm": "npm 软件源"
+    },
+    "offline": "无法连接到 {server}，没有新安装任何内容。请检查这台电脑是否联网；如果该服务器需要 VPN，请确认 VPN 已打开。",
+    "dropped": "从 {server} 下载时连接中断，没有新安装任何内容。请先换到更稳定的网络。",
+    "timedOut": "从 {server} 下载的时间过长，已停止，没有新安装任何内容。请先换到更快的网络。",
+    "refusedSignIn": "{server} 要求登录（HTTP {status}），没有新安装任何内容。请先在终端运行 npm login。",
+    "refusedNotAllowed": "{server} 拒绝了下载（HTTP {status}），没有新安装任何内容。请联系管理网络或该服务器的人允许下载。",
+    "refusedBusy": "{server} 自身出现问题（HTTP {status}），没有新安装任何内容。请等待几分钟。",
+    "notFound": "{server} 上没有 Atlas 要安装的版本，没有新安装任何内容。请联系管理该服务器的人添加它。",
+    "certificate": "无法确认与 {server} 的安全连接，没有新安装任何内容。请询问管理网络的人这台电脑需要哪个证书。",
+    "proxy": "这台电脑使用的代理没有放行来自 {server} 的下载，没有新安装任何内容。请检查代理的地址和登录。",
+    "hashMismatch": "从 {server} 下载的文件与发布的文件不一致，已将其删除，没有新安装任何内容。当前网络可能改动了下载内容，请换用其他网络。",
+    "disk": "准备需要 {size}，而 Atlas 文件夹所在的磁盘只剩 {free}。没有安装任何内容。请先在该磁盘上释放空间。",
+    "diskNpmCache": "连接工具需要 {size}，而 npm 缓存所在的磁盘只剩 {free}。没有安装任何内容。请先在该磁盘上释放空间。",
+    "diskFull": "安装过程中磁盘已满，Atlas 已删除它添加的内容。请先释放一些空间。",
+    "noPermission": "你的账户无法写入安装所需的文件夹，没有新安装任何内容。请打开“详情”查看是哪个文件夹，并授予写入权限。",
+    "programDoesNotStart": "Claude Code 已安装但无法启动，Atlas 已将其删除。请检查安全软件或 npm 的 ignore-scripts 设置是否阻止了它。",
+    "nodeDoesNotStart": "Node.js 已安装但无法启动，Atlas 已将其删除。请检查这台电脑上的安全软件是否阻止了它。",
+    "installFailed": "未能准备好 Claude，没有新安装任何内容。请打开“详情”查看原因。",
+    "runtimeUpdate": "Node.js（Claude Code 运行所需）：需要安全更新",
     "unsupported": "Atlas 暂时无法在这类电脑上准备 Claude。其他回答方式仍可使用。",
     "tryAgain": "重试"
   },

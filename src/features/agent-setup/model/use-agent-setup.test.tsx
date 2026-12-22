@@ -9,7 +9,7 @@ import ja from '../../../../messages/ja.json';
 import ko from '../../../../messages/ko.json';
 import zh from '../../../../messages/zh.json';
 import { AgentSetupCard } from '../ui/AgentSetupCard';
-import type { SetupPlan } from './agent-setup';
+import type { SetupError, SetupPlan } from './agent-setup';
 import { SIGN_IN_POLL_MS, useAgentSetup, type AgentSetupDeps } from './use-agent-setup';
 
 /** The app's command channel, for what the card asks Rust when nothing stands in for it. */
@@ -18,16 +18,17 @@ vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({ nativeInvoke: () =>
 
 const signInOnly: SetupPlan = {
   runtimeId: 'claude-acp',
-  facts: { program: true, runtime: true, signIn: 'signed-out', atlasInstalled: true },
+  facts: { program: true, runtime: 'found', signIn: 'signed-out', atlasInstalled: true },
   steps: [{ kind: 'sign-in', version: null, size: null, commands: ['claude auth login --claudeai'] }],
   downloadBytes: 0,
   diskBytes: 0,
   running: false,
+  lastFailure: null,
 };
 
 const fromNothing: SetupPlan = {
   ...signInOnly,
-  facts: { program: false, runtime: false, signIn: 'signed-out', atlasInstalled: false },
+  facts: { program: false, runtime: 'missing', signIn: 'signed-out', atlasInstalled: false },
   steps: [
     { kind: 'node', version: 'v24.22.1', size: { download: 53_062_778, disk: 209_072_128 }, commands: ['download …', 'sha256 …', 'tar …'] },
     { kind: 'cli', version: '2.1.237', size: { download: 90_236_363, disk: 317_283_538 }, commands: ['npm install …'] },
@@ -120,13 +121,13 @@ describe('useAgentSetup', () => {
 
   it('says what failed, and Try again runs the same plan without a second sheet', async () => {
     const { deps } = fakeComputer(fromNothing);
-    vi.mocked(deps.run).mockRejectedValueOnce('hash-mismatch');
+    vi.mocked(deps.run).mockRejectedValueOnce({ code: 'hashMismatch', server: 'nodejs', detail: null });
     const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
     await settle();
     act(() => result.current.install());
     await settle();
     await settle();
-    expect(result.current.phase).toEqual({ kind: 'failed', error: { code: 'hashMismatch' } });
+    expect(result.current.phase).toEqual({ kind: 'failed', error: { code: 'hashMismatch', server: 'nodejs', detail: null } });
 
     act(() => result.current.tryAgain());
     await settle();
@@ -140,7 +141,7 @@ describe('useAgentSetup', () => {
     vi.mocked(deps.plan).mockRejectedValueOnce('install-failed:could not read the app folder');
     const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
     await settle();
-    expect(result.current.phase).toEqual({ kind: 'failed', error: { code: 'installFailed', raw: 'install-failed:could not read the app folder' } });
+    expect(result.current.phase).toEqual({ kind: 'failed', error: { code: 'installFailed', detail: 'install-failed:could not read the app folder' } });
   });
 
   /** Remove ends a sign-in that waits on the browser. That ending is Remove's, so nothing says "Claude is installed". */
@@ -255,6 +256,51 @@ describe('AgentSetupCard, stopped', () => {
       expect(screen.getByText(raw)).toBeInTheDocument();
     });
 
+  /** A person who left comes back to the reason, whole under Details, and Try again shows the steps before it runs. */
+  it.each(LANGUAGES.map((language) => [language[0], language] as const))('says in %s what stopped an install that failed while nobody looked', async (_, language) => {
+    const lastFailure = { code: 'refused', server: 'npm', status: 403, detail: 'npm error code E403' } as const;
+    const { deps } = fakeComputer({ ...fromNothing, lastFailure });
+    for (let visit = 0; visit < 2; visit += 1) {
+      const shown = showCard(deps, language);
+      await settle();
+      const words = language[1].agentSetup.error;
+      expect(screen.getByRole('alert')).toHaveTextContent(words.refusedNotAllowed.replace('{server}', words.servers.npm).replace('{status}', '403'));
+      expect(screen.getByTestId('agent-setup-action')).toHaveTextContent(words.tryAgain);
+      fireEvent.click(screen.getByRole('button', { name: language[1].acpChat.trouble.details }));
+      expect(screen.getByText('npm error code E403')).toBeInTheDocument();
+      if (visit === 0) shown.unmount();
+    }
+    fireEvent.click(screen.getByTestId('agent-setup-action'));
+    await settle();
+    expect(deps.run).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('says that an older Node.js of Atlas\'s own needs a security update', async () => {
+    const { deps } = fakeComputer({ ...fromNothing, facts: { ...fromNothing.facts, runtime: 'update' } });
+    const { container } = showCard(deps, LANGUAGES[0]);
+    await settle();
+    const row = container.querySelector('[data-fact="runtime"]');
+    expect(row).toHaveTextContent(en.agentSetup.error.runtimeUpdate);
+    expect(row).toHaveAttribute('data-found', 'false');
+  });
+
+  it('draws a moving bar, and no number, for a step that counts no bytes', async () => {
+    const { deps } = fakeComputer(fromNothing);
+    vi.mocked(deps.run).mockReturnValueOnce(new Promise(() => undefined));
+    vi.mocked(deps.listen).mockImplementation(async (_, onProgress) => {
+      onProgress({ runtimeId: 'claude-acp', job: 'setup', received: null, total: 253_494_318, step: 2, steps: 3, stepKind: 'cli' });
+      return () => undefined;
+    });
+    showCard(deps, LANGUAGES[0]);
+    await settle();
+    fireEvent.click(screen.getByTestId('agent-setup-action'));
+    fireEvent.click(screen.getByRole('button', { name: en.agentSetup.sheet.install }));
+    await settle();
+    expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
+    expect(screen.getByTestId('agent-setup-progress')).not.toHaveTextContent('MB');
+  });
+
   it('says what a failed Remove left, never the operating system\'s words, and still does on the card that replaces it', async () => {
     const raw = 'left-behind:/app/runtimes/node: Permission denied (os error 13)';
     const { state, deps } = fakeComputer(signInOnly);
@@ -320,7 +366,7 @@ describe('AgentSetupCard, stopped', () => {
   });
 
   it('draws nothing for a ready agent Atlas holds nothing of', async () => {
-    const { deps } = fakeComputer({ ...signInOnly, steps: [], facts: { program: true, runtime: true, signIn: 'app', atlasInstalled: false } });
+    const { deps } = fakeComputer({ ...signInOnly, steps: [], facts: { program: true, runtime: 'found', signIn: 'app', atlasInstalled: false } });
     const { container } = render(
       <IntlProvider locale="en" messages={en}>
         <AgentSetupCard runtimeId="claude-acp" removeOnly deps={deps} />
@@ -335,4 +381,40 @@ describe('AgentSetupCard, stopped', () => {
 it.each(Object.entries({ en, ja, ko, zh }))('promises no Console sign-in and names where signing in goes, in %s', (_, words) => {
   expect(JSON.stringify([words.agentSetup, words.mapStart])).not.toContain('Console');
   expect(words.agentSetup.sheet.leaves).toContain('Anthropic');
+});
+
+/** Every reason Rust sends has its own sentence in every language, each value filled in, and none names the button below it. */
+describe.each(Object.entries({ en, ja, ko, zh }))('the reasons of a failed install in %s', (locale, words) => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const servers = ['nodejs', 'npm'] as const;
+  const reasons: SetupError[] = [
+    ...(['diskFull', 'noPermission', 'installFailed'] as const).map((code) => ({ code, detail: 'x' })),
+    ...(['app', 'npm-cache'] as const).map((disk) => ({ code: 'noRoom' as const, need: 2 ** 31, free: 2 ** 20, disk, detail: null })),
+    ...servers.flatMap((server) =>
+      (['offline', 'notFound', 'timedOut', 'dropped', 'certificate', 'proxy', 'hashMismatch'] as const).map((code) => ({ code, server, detail: 'x' })),
+    ),
+    ...[401, 403, 503].map((status) => ({ code: 'refused' as const, server: 'npm' as const, status, detail: 'x' })),
+    ...(['node', 'cli'] as const).map((program) => ({ code: 'doesNotStart' as const, program, detail: 'x' })),
+  ];
+
+  it('are all different', async () => {
+    const said = new Set<string>();
+    for (const lastFailure of reasons) {
+      const { deps } = fakeComputer({ ...fromNothing, lastFailure });
+      const shown = render(
+        <IntlProvider locale={locale} messages={words}>
+          <AgentSetupCard runtimeId="claude-acp" deps={deps} />
+        </IntlProvider>,
+      );
+      await settle();
+      const sentence = screen.getByRole('alert').textContent ?? '';
+      expect(sentence).not.toMatch(/[{}]|agentSetup/);
+      expect(sentence).not.toContain(words.agentSetup.error.tryAgain);
+      said.add(sentence);
+      shown.unmount();
+    }
+    expect(said.size).toBe(reasons.length);
+  });
 });

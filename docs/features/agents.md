@@ -72,11 +72,32 @@ lines: Rust builds one plan (`src-tauri/src/acp/install/setup.rs`) that both the
 and the installer come from, refuses a command that differs from its line, and refuses the run
 when the plan changed since the sheet. Node.js and Claude Code land in the app's folder, pinned,
 Node.js hash-checked (decisions 88 and 89); the connection tool lands in npm's cache. The card follows the run as step n of m with the megabytes of
-the whole download and a Stop. When it ends it starts the browser sign-in itself, so Install is
+the whole download while Node.js arrives, a moving bar with no number while npm works, since npm
+reports no bytes, and a Stop. When it ends it starts the browser sign-in itself, so Install is
 the last press in Atlas; while the browser is open the card asks every 3 seconds whether the
-sign-in landed, and opens the chat when it did. Offline or short of disk is said before the
-first byte; a failed or stopped run removes everything it added and names what failed, with Try
-again. Codex keeps its guide, because its sign-in still needs the terminal.
+sign-in landed, and opens the chat when it did. Short of disk is said before the first byte, for
+the disk of Atlas's folder and the disk of npm's cache apart; offline is said by the download
+itself, so a proxy or a private registry works. Codex keeps its guide, because its sign-in still
+needs the terminal.
+
+**When an install fails.** A failed, stopped or cut-off run takes away what it added: its own
+package and programs, and the Node.js it installed unless another agent has come to use it.
+Nothing of another agent goes, and quitting waits up to 3 seconds for this. A run that never ended
+leaves a note beside its program, so the next start does not count that program as installed and
+the next Install starts clean. The card then says what happened, what is on the computer and the
+one thing to do, with the program's own words under Details: no room, a disk that filled up,
+offline, refused with its HTTP status, not found, too slow, dropped, a certificate, a proxy, a
+closed folder, a file that differs from the published one, or a program that does not start. The
+reason stays with the card until the next Install or until nothing is left to install, so a person
+who was away reads it; it is kept in memory only. Codes: `src-tauri/src/acp/install/failure.rs`.
+
+**What counts as installed.** `claude` counts when `claude --version` answers, and `node` when its
+version is at least the one the pinned Claude Code and connector state in `engines.node`. A
+program that gives no answer in 15 seconds still counts and is asked again after 5 minutes; a
+usable one is asked again only when its file changes. An unusable Node.js gives its place on the
+search path to the first usable one, Atlas's own included. When the pin moved and only Atlas's
+older Node.js is here, the card says that Node.js needs a security update. One Node.js install
+runs at a time, from the setup or from Check connection, and the second finds the first's.
 
 **Whose sign-in.** Opening a screen only reads. Claude counts as signed in when Atlas's own folder
 is, or when the terminal has a login that starting a chat would copy; the start copies it, and
