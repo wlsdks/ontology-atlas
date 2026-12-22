@@ -100,7 +100,6 @@ function runMeasurement(folder) {
       CARGO_TARGET_DIR: join(ROOT, 'src-tauri/target/benchmark-source-search'),
       CARGO_PROFILE_RELEASE_LTO: 'false',
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16',
-      ATLAS_UNSHIPPED_BUILD: '1',
     },
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit'],

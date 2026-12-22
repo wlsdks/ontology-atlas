@@ -992,7 +992,7 @@ test('every lane that lays the map out takes the layout program from one job by 
     const next = text.indexOf('\n      - ', at + 1);
     return text.slice(at, next < 0 ? text.length : next);
   };
-  const program = 'src-tauri/target/release/site-data';
+  const program = 'src-tauri/target/local/site-data';
   const checks = read('checks');
   for (const name of ['layout_program', 'gates_needs_layout_program', 'perf_needs_layout_program']) {
     assert.ok(job(checks, 'plan').includes(`      ${name}: \${{ steps.impact.outputs.${name} }}\n`), name);
@@ -1022,7 +1022,7 @@ test('every lane that lays the map out takes the layout program from one job by 
     if (key === 'unit') assert.match(step(lane, 'Download the layout program'), /if: env\.ACTIVE == 'true'$/m);
     else assert.ok(lane.includes(`NEED_LAYOUT: \${{ needs.plan.outputs.${key}_needs_layout_program }}`), key);
     assert.match(step(lane, 'Wait for the layout program'), /--artifact=layout-program --job="Layout program"/);
-    assert.match(step(lane, 'Download the layout program'), /name: layout-program\n {10}path: src-tauri\/target\/release$/m);
+    assert.match(step(lane, 'Download the layout program'), /name: layout-program\n {10}path: src-tauri\/target\/local$/m);
     assert.match(step(lane, 'Make the layout program runnable after the checkout'), new RegExp(`chmod \\+x ${program} && touch ${program}`));
     const order = ['Checkout', 'Wait for the layout program', 'Download the layout program', 'Make the layout program runnable after the checkout', run]
       .map((name) => lane.indexOf(`      - name: ${name}`));

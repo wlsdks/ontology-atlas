@@ -25,7 +25,7 @@ import {
   bundleProgramProblems,
   bundleProvenance,
 } from '../lib/packaging/mcp-bundle.mjs';
-import { PROGRAM_TARGET_TRIPLES, hostProgramTriple, programRunsOnHost, sidecarPath, unshippedProblem } from './rust-mcp-program.mjs';
+import { PROGRAM_TARGET_TRIPLES, hostProgramTriple, programRunsOnHost, sidecarPath } from './rust-mcp-program.mjs';
 import { verifyMcpBinary } from './verify-mcp-binary.mjs';
 
 const ROOT = process.cwd();
@@ -51,6 +51,12 @@ function headCommit() {
   return result.status === 0 ? result.stdout.trim() : 'unknown';
 }
 
+/** An empty file is the stand-in a debug build of the app leaves for Tauri. */
+function isProgram(file) {
+  const found = statSync(file, { throwIfNoEntry: false });
+  return found?.isFile() === true && found.size > 0;
+}
+
 /** `{ triple, file }` for each program: the `--program` flags, else every program `mcp:build-binary` placed. */
 function programsToBundle() {
   const given = argv.filter((arg) => arg.startsWith('--program=')).map((arg) => arg.slice('--program='.length));
@@ -61,7 +67,7 @@ function programsToBundle() {
       return { triple: entry.slice(0, split), file: path.resolve(entry.slice(split + 1)) };
     });
   }
-  return PROGRAM_TARGET_TRIPLES.map((triple) => ({ triple, file: sidecarPath(ROOT, triple) })).filter(({ file }) => existsSync(file));
+  return PROGRAM_TARGET_TRIPLES.map((triple) => ({ triple, file: sidecarPath(ROOT, triple) })).filter(({ file }) => isProgram(file));
 }
 
 function stage(programs, pkg) {
@@ -99,11 +105,7 @@ function main() {
   const programs = programsToBundle();
   const problems = bundleProgramProblems(programs.map(({ triple }) => triple));
   if (problems.length > 0) fail(problems.join('\n  '));
-  for (const { file } of programs) {
-    if (!statSync(file, { throwIfNoEntry: false })?.isFile()) fail(`program is missing: ${file}`);
-    const problem = unshippedProblem(file);
-    if (problem) fail(problem);
-  }
+  for (const { file } of programs) if (!isProgram(file)) fail(`program is missing: ${file}`);
   if (!statSync(VERIFY_VAULT, { throwIfNoEntry: false })?.isDirectory()) fail(`verification vault is missing: ${path.relative(ROOT, VERIFY_VAULT)}`);
   if (checkOnly) {
     console.log(`[mcp-bundle] inputs current · ${programs.length} program(s) · v${pkg.version} ✓`);

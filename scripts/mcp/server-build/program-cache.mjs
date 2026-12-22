@@ -8,11 +8,10 @@
  * freshness by modification time; a restored program is written now, so it is current against
  * sources whose content it was built from.
  *
- * The store is `<git common dir>/atlas-mcp-programs/` and keeps the newest `KEEP` programs. Only a
- * verified release build for the host is stored.
+ * The store is `<git common dir>/atlas-mcp-programs/` and keeps the newest `KEEP` programs. It
+ * holds only verified `pnpm mcp:build-local` programs: a program that ships is always compiled.
  */
 import { programPath, serverBuildInputs } from '../../../mcp/src/index.js';
-import { unshippedReleasePart } from '../../lib/unshipped-release.mjs';
 import { buildKey, restoreStored, run, storeBuilt, storeFolder as sharedStoreFolder } from '../../lib/program-store.mjs';
 
 export { KEEP } from '../../lib/program-store.mjs';
@@ -25,23 +24,16 @@ export function storeFolder(checkout, git = run) {
 }
 
 /** The program's key, or null when the compiler cannot be asked (then nothing is shared). */
-export function programKey(checkout, { env = process.env, rustc = run, parts = [] } = {}) {
+export function programKey(checkout, { env = process.env, rustc = run } = {}) {
+  const parts = [['profile', 'local']];
   return buildKey(checkout, { program: programPath(checkout), inputs: serverBuildInputs(checkout), parts, env, rustc });
 }
 
 /**
- * The key of `pnpm mcp:build-local`'s program. It differs from the shipping program's, so a build
- * that packages the app never takes a local one from the store.
- */
-export function localProgramKey(checkout, options = {}) {
-  return programKey(checkout, { ...options, parts: [unshippedReleasePart()] });
-}
-
-/**
- * Places the stored program for this checkout's sources, the local build unless `key` names another. Returns 'restored', or 'miss' when none is
+ * Places the stored program for this checkout's sources. Returns 'restored', or 'miss' when none is
  * stored, its checksum does not match, or the store cannot be read, so the caller builds.
  */
-export function restoreProgram(checkout, { key = localProgramKey(checkout), store = storeFolder(checkout) } = {}) {
+export function restoreProgram(checkout, { key = programKey(checkout), store = storeFolder(checkout) } = {}) {
   return restoreStored({ key, store, placed: programPath(checkout) });
 }
 

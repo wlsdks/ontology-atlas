@@ -22,11 +22,12 @@ the file is missing. No test and no lint starts that file.
 ## What we did
 
 - A test or lint build of the app puts an empty file where the MCP server is missing, as CI already
-  did. It is dated 1970, so the launcher takes it for a stale program.
-- `site-data` and `pnpm mcp:build-local` build in the release profile without link-time optimisation,
-  with sixteen units and incremental compilation. The Git hooks use the local command.
-- The local MCP server carries a mark in its bytes. A release build of the app, the MCP bundle and
-  the shipped server's speed gate refuse a program with the mark, and an empty one.
+  did. A release build of the app refuses an empty one, and nothing takes it for a program.
+- `site-data` and `pnpm mcp:build-local` build in a Cargo profile of their own, `local`: optimised, but
+  without link-time optimisation, with sixteen units and incremental compilation. The Git hooks use
+  the local command.
+- The local MCP server lies in a folder of its own. The app is packaged from another one, so no local
+  build can reach a program that ships.
 
 ## What it saved
 
@@ -49,6 +50,10 @@ runs each, first calls took 370 to 400 ms against 380 ms, and memory was 38 to 4
 The profile without optimisation. It built `site-data` in 13 s and 5 s after an edit, no faster. The
 968 map tests, which start the program many times, used 138 s and 143 s of processor time with the
 shipping build, 147 s and 148 s with the new one and 152 s and 161 s without optimisation.
+
+A mark inside the local server that the app's build refuses, in one shared place. A review found that
+the Windows linker drops the mark, and that a background build could replace the file after it was
+checked. Two places need neither the mark nor the check.
 
 ## What it can miss, and when to go back
 

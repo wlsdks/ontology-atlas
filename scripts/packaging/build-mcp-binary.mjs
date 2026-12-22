@@ -10,7 +10,7 @@
  *   node scripts/packaging/build-mcp-binary.mjs --debug             # CI test jobs only, see below
  *
  * `--local` builds the program agents and tests start from a checkout, without the shipping link
- * (`scripts/lib/unshipped-release.mjs`); the app and the bundle refuse it.
+ * (`[profile.local]` in `src-tauri/Cargo.toml`), and places it apart from the one the app is packaged from.
  *
  * `--debug` places a debug build instead. A CI job that only runs the Rust tests or `cargo clippy`
  * needs the file to exist, because Tauri's `externalBin` makes every cargo call on the app check for
@@ -20,7 +20,7 @@
  * Fail-closed: right after the build, the placed program is spawned for an `initialize`,
  * `tools/list` and `get_concepts` round trip, so a program that cannot boot is caught here.
  *
- * A release build for the host first looks in the clone's store of verified programs
+ * A local build first looks in the clone's store of verified programs
  * (`scripts/mcp/server-build/program-cache.mjs`): when one was built from the same sources and
  * compiler, it is placed instead of compiling, and a verified build is stored for the next worktree.
  * CI never uses the store, and `OATLAS_MCP_PROGRAM_STORE=0` turns it off.
@@ -29,8 +29,8 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { UNSHIPPED_RELEASE } from '../lib/unshipped-release.mjs';
-import { localProgramKey, programKey, restoreProgram, storeProgram } from '../mcp/server-build/program-cache.mjs';
+import { programPath } from '../../mcp/src/index.js';
+import { programKey, restoreProgram, storeProgram } from '../mcp/server-build/program-cache.mjs';
 import { replacePlacedProgram } from './replace-placed-program.mjs';
 import { verifyMcpBinary, verifyMcpExactCase } from './verify-mcp-binary.mjs';
 import {
@@ -94,19 +94,20 @@ const notice = toolchainNotice(
 );
 if (notice) console.warn(`⚠ ${notice}`);
 
-const profile = argv.includes('--debug') ? 'debug' : 'release';
-const usesStore =
-  profile === 'release' && triple === hostTriple && !process.env.CI && process.env.OATLAS_MCP_PROGRAM_STORE !== '0';
 const local = argv.includes('--local');
-if (local && profile === 'debug') fail('--local and --debug are two builds; choose one');
-const storeKey = usesStore ? (local ? localProgramKey(root) : programKey(root)) : null;
+if (local && argv.includes('--debug')) fail('--local and --debug are two builds; choose one');
+const profile = local ? 'local' : argv.includes('--debug') ? 'debug' : 'release';
+if (local && triple !== hostTriple) fail('--local builds for this computer only; drop --target');
+const placed = local ? programPath(root) : sidecarPath(root, triple);
+const usesStore = local && !process.env.CI && process.env.OATLAS_MCP_PROGRAM_STORE !== '0';
+const storeKey = usesStore ? programKey(root) : null;
 if (storeKey && restoreProgram(root, { key: storeKey }) === 'restored') {
-  console.log(`✔ ${path.relative(root, sidecarPath(root, triple))} — placed from this clone's verified build of the same sources`);
+  console.log(`✔ ${path.relative(root, placed)} — placed from this clone's verified build of the same sources`);
   process.exit(0);
 }
 const cargoArgs = [
   'build',
-  ...(profile === 'release' ? ['--release'] : []),
+  ...{ release: ['--release'], local: ['--profile', 'local'], debug: [] }[profile],
   '--locked',
   '-p',
   CARGO_PACKAGE,
@@ -115,11 +116,7 @@ const cargoArgs = [
   ...(triple === hostTriple ? [] : ['--target', triple]),
 ];
 console.log(`▸ cargo ${cargoArgs.join(' ')}`);
-const built = spawnSync('cargo', cargoArgs, {
-  stdio: 'inherit',
-  cwd: root,
-  env: local ? { ...process.env, ...UNSHIPPED_RELEASE } : process.env,
-});
+const built = spawnSync('cargo', cargoArgs, { stdio: 'inherit', cwd: root });
 if (built.status !== 0) fail(`cargo build failed with exit ${built.status}`);
 
 const compiled = cargoProgramPath(root, triple, hostTriple, profile, process.env);
@@ -130,7 +127,6 @@ if (!existsSync(compiled)) fail(`cargo reported success but ${compiled} is missi
  * hold, and macOS caches a signature by file, so overwriting the bytes in place can get the new
  * program killed on its first start. A rename gives it a new file.
  */
-const placed = sidecarPath(root, triple);
 mkdirSync(path.dirname(placed), { recursive: true });
 const staging = `${placed}.new`;
 copyFileSync(compiled, staging);

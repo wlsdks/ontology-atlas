@@ -8,7 +8,6 @@
  * The store is `<git common dir>/atlas-site-data-programs/` and keeps the newest eight programs. CI
  * never uses it, and `OATLAS_SITE_DATA_STORE=0` turns it off.
  */
-import { unshippedReleasePart } from '../lib/unshipped-release.mjs';
 import { buildKey, restoreStored, storeBuilt, storeFolder } from '../lib/program-store.mjs';
 import { SITE_DATA_CARGO_BUILD, siteDataBuildInputs, siteDataProgramPath } from './build-site-data.mjs';
 
@@ -19,7 +18,7 @@ const STORE = 'atlas-site-data-programs';
  * flags (`buildKey`); null when the compiler cannot be asked.
  */
 export function siteDataKey(root, { env = process.env, rustc } = {}) {
-  const parts = [['cargo', SITE_DATA_CARGO_BUILD.join(' ')], unshippedReleasePart()];
+  const parts = [['cargo', SITE_DATA_CARGO_BUILD.join(' ')]];
   return buildKey(root, { program: siteDataProgramPath(root), inputs: siteDataBuildInputs(root), parts, env, rustc });
 }
 

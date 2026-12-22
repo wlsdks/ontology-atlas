@@ -6,7 +6,6 @@ import { spawnSync } from 'node:child_process';
 import {
   constants,
   copyFileSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -19,6 +18,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { spawnWithInput } from '../../scripts/lib/spawn-with-input.mjs';
+import { builtProgram } from './index.js';
 
 const launcherSource = path.join(import.meta.dirname, 'index.js');
 const repository = path.resolve(import.meta.dirname, '..', '..');
@@ -117,6 +117,23 @@ test('a platform with no build target is told it is unsupported, with the suppor
   assert.equal(pretended.stdout, '');
 });
 
+test('an empty stand-in is no program, and the newer of the local and the packaged program starts', (t) => {
+  const checkout = makeCheckout(t, { builtAtMs: Date.now() - hour });
+  const packaged = path.join(checkout.workspace, 'binaries', programName);
+  const local = path.join(checkout.workspace, 'binaries', 'local', programName);
+  write(local, '', Date.now());
+  assert.deepEqual(builtProgram(checkout.root)?.program, packaged, 'an empty newer file is passed over');
+  write(local, 'program', Date.now());
+  assert.deepEqual(builtProgram(checkout.root)?.program, local);
+  touch(packaged, Date.now() + hour);
+  assert.deepEqual(builtProgram(checkout.root)?.program, packaged);
+  write(packaged, '', Date.now());
+  rmSync(local);
+  const result = launch(checkout);
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, NOT_BUILT);
+});
+
 test('a program older than a crate it is built from is not started', (t) => {
   const checkout = makeCheckout(t, { builtAtMs: Date.now() - hour });
   write(path.join(checkout.crates, 'shared-rules', 'src', 'lib.rs'), 'pub fn changed() {}\n', Date.now());
@@ -175,8 +192,7 @@ test('a current program receives the arguments, environment and input, and its e
 });
 
 test('the built program of this checkout lists the tools the generated surface record declares', (t) => {
-  const program = path.join(repository, 'src-tauri', 'binaries', programName);
-  if (!existsSync(program)) {
+  if (builtProgram(repository) === null) {
     t.skip(`${programName} is not built here; run pnpm mcp:build-local`);
     return;
   }

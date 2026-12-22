@@ -4,7 +4,6 @@
  * image builders share these; the launcher `mcp/src/index.js` repeats the sidecar path rule because
  * it imports nothing, and `rust-mcp-program.test.mjs` holds the two equal.
  */
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { MCP_BINARY_NAME, MCP_BINARY_OUTPUT_DIR } from '../lib/packaging/mcp-binary.mjs';
@@ -79,15 +78,4 @@ export function reportedToolchain(rustcVersionOutput) {
 export function toolchainNotice(pinned, found) {
   if (found === pinned) return null;
   return `Built with Rust ${found ?? '(unknown)'}. Atlas is tested with Rust ${pinned}; install it with rustup to build the tested program.`;
-}
-
-/** Spelled in `crates/mcp-server/src/main.rs` and `src-tauri/build.rs` too; a test compares them. */
-export const UNSHIPPED_MARK = 'ontology-atlas-mcp:unshipped-build';
-
-/** Why the program at `file` must not ship or be measured as the shipped one, or null. */
-export function unshippedProblem(file) {
-  const bytes = readFileSync(file);
-  if (bytes.length === 0) return `${file} is an empty stand-in; run \`pnpm mcp:build-binary\``;
-  if (bytes.includes(UNSHIPPED_MARK)) return `${file} is a local build without the shipping settings; run \`pnpm mcp:build-binary\``;
-  return null;
 }

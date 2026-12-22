@@ -618,7 +618,7 @@ describe('focused check suggestions', () => {
     ]);
     assert.deepEqual(crateTests(['src-tauri/src/git/briefing/tests.rs']), [
       'pnpm rust:test -p ontology-atlas',
-    ], 'the app builds the MCP sidecar first');
+    ]);
     for (const path of ['src-tauri/crates/vault-index/README.md', 'src-tauri/crates/vault-index/clippy.toml', 'src-tauri/tauri.conf.json', 'src/shared/lib/cn.ts']) {
       assert.deepEqual(crateTests([path]), [], path);
     }

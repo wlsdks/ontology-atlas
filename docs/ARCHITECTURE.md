@@ -128,12 +128,12 @@ server; every agent read and write goes through that server.
 The MCP server is the Rust program `ontology-atlas-mcp`, the crate
 `src-tauri/crates/mcp-server`. It is one compiled program for every channel: the
 macOS app and the Windows installer carry it, `pnpm mcp:build-local` places it
-in `src-tauri/binaries/` for a source checkout, and the `.mcpb` bundle and the
+in `src-tauri/binaries/local/` for a source checkout, and the `.mcpb` bundle and the
 container image are built from the same crate. There is no JavaScript server and
 no Node or Bun runtime behind it.
 
 `mcp/src/index.js` is only the source launcher. It starts the program built into
-`src-tauri/binaries/ontology-atlas-mcp-<triple>`, passes arguments, environment
+`src-tauri/binaries/local/ontology-atlas-mcp-<triple>`, passes arguments, environment
 and the standard streams through, and refuses with the reason when the program is
 missing, older than the checkout, or still being built. The `post-merge` and
 `post-checkout` Git hooks start that build in the background when a pull or a

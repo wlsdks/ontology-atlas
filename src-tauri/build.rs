@@ -3,14 +3,10 @@ use std::{
     fs::{self, File},
     io::ErrorKind,
     path::{Path, PathBuf},
-    time::SystemTime,
+    time::{Duration, SystemTime},
 };
 
-/// What the MCP program carries when it was built to stay on this computer.
-const UNSHIPPED_MARK: &str = "ontology-atlas-mcp:unshipped-build";
-
 fn main() {
-    println!("cargo::rerun-if-env-changed=ATLAS_UNSHIPPED_BUILD");
     let mut attributes = tauri_build::Attributes::new();
     if targets_windows_msvc() {
         attributes = attributes
@@ -19,43 +15,37 @@ fn main() {
     }
     if env::var("PROFILE").is_ok_and(|profile| profile == "debug") {
         place_mcp_stand_in();
-    } else if env::var_os("ATLAS_UNSHIPPED_BUILD").is_none() {
-        refuse_unshipped_mcp_program();
+    } else {
+        refuse_mcp_stand_in();
     }
     tauri_build::try_build(attributes).expect("failed to run tauri-build");
 }
 
 /// tauri-build refuses to compile the app while the file `externalBin` names is missing, and no test
-/// or lint starts that file, so a debug build puts an empty one where there is none. It is dated
-/// 1970: the launcher and the push hook then take it for a stale program and build a real one.
+/// or lint starts that file, so a debug build puts an empty one where there is none.
 fn place_mcp_stand_in() {
     let program = mcp_program();
     if let Some(folder) = program.parent() {
         fs::create_dir_all(folder).expect("the folder of the MCP program");
     }
     match File::create_new(program) {
+        // Dated just before this script started: a later release build sees a changed file and asks
+        // `refuse_mcp_stand_in`, while the next debug build does not compile the app again.
         Ok(stand_in) => stand_in
-            .set_modified(SystemTime::UNIX_EPOCH)
+            .set_modified(SystemTime::now() - Duration::from_secs(5))
             .expect("the date of the MCP program's stand-in"),
         Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
         Err(error) => panic!("cannot place a stand-in for the MCP program: {error}"),
     }
 }
 
-/// The app ships the MCP program lying beside it, whoever put it there. An empty stand-in, or the
-/// quick build agents run from a checkout (`UNSHIPPED_MARK` in `crates/mcp-server/src/main.rs`),
-/// stops the build here. A measuring run that sets
-/// `ATLAS_UNSHIPPED_BUILD` ships nothing and is not asked.
-fn refuse_unshipped_mcp_program() {
+/// tauri-build names the file when it is missing, but would package an empty one.
+fn refuse_mcp_stand_in() {
     let program = mcp_program();
-    // tauri-build names the file when it is missing.
-    let Ok(bytes) = fs::read(&program) else {
-        return;
-    };
-    let mark = UNSHIPPED_MARK.as_bytes();
+    let empty = fs::metadata(&program).is_ok_and(|file| file.len() == 0);
     assert!(
-        !bytes.is_empty() && !bytes.windows(mark.len()).any(|part| part == mark),
-        "{} is not a program to ship; run `pnpm mcp:build-binary` first",
+        !empty,
+        "{} is an empty stand-in; run `pnpm mcp:build-binary` first",
         program.display()
     );
 }

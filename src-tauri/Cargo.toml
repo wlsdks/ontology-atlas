@@ -429,6 +429,16 @@ opt-level = 3
 [profile.dev.package.map-layout]
 opt-level = 3
 
+# Programs that stay on this computer or in a CI job: the tests' `site-data` and the MCP server an
+# agent runs from a checkout. The shipping link took 300 s after a one-line edit where this takes 4
+# to 9 s (`docs/improvements/checks/helper-programs-skip-the-shipping-link.md`). Its builds land in
+# `target/local`, so none is taken for a program that ships.
+[profile.local]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
 # macOS rejects some stripped proc-macro dylibs (rust-lang/rust#157750).
 [profile.release.build-override]
 strip = "none"

@@ -10,7 +10,7 @@
  *                              places this clone's stored build of the same sources, if there is one,
  *                              and builds nothing; the `post-checkout` hook runs it for a new worktree
  *
- * The program is Cargo's own release output, `src-tauri/target/release/site-data`. Its callers
+ * The program is Cargo's own output, `src-tauri/target/local/site-data`. Its callers
  * refuse it when it is older than a file it is built from (`siteDataRefusal`), so after a
  * successful build its time is set to now: Cargo leaves a program it did not need to relink with
  * its old time, and an edit to a file Cargo does not read (a manifest comment) would otherwise be
@@ -28,17 +28,15 @@ import { existsSync, readdirSync, readFileSync, statSync, utimesSync } from 'nod
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { UNSHIPPED_RELEASE } from '../lib/unshipped-release.mjs';
-
 export const SITE_DATA_BUILD_COMMAND = 'node scripts/packaging/build-site-data.mjs';
 
 const PROGRAM_CRATE = 'site-data';
 /** The Cargo command that builds the program, without the manifest path; part of its store key. */
-export const SITE_DATA_CARGO_BUILD = Object.freeze(['build', '--release', '--locked', '-p', PROGRAM_CRATE]);
+export const SITE_DATA_CARGO_BUILD = Object.freeze(['build', '--profile', 'local', '--locked', '-p', PROGRAM_CRATE]);
 
 /** Where the built program is in the checkout at `root`. */
 export function siteDataProgramPath(root, platform = process.platform) {
-  return path.join(root, 'src-tauri', 'target', 'release', `site-data${platform === 'win32' ? '.exe' : ''}`);
+  return path.join(root, 'src-tauri', 'target', 'local', `site-data${platform === 'win32' ? '.exe' : ''}`);
 }
 
 /** The crate folders `crate` is built from: itself and every crate its manifests name by `path`. */
@@ -72,11 +70,10 @@ export function siteDataBuildInputs(root) {
   return files.filter((file) => existsSync(file));
 }
 
-/** One SHA-256 over the build inputs, the pinned toolchain, the release settings and this script, each by path and content. */
+/** One SHA-256 over the build inputs, the pinned toolchain and this script, each by path and content. */
 export function siteDataInputsDigest(root) {
   const digest = createHash('sha256');
-  const settings = fileURLToPath(new URL('../lib/unshipped-release.mjs', import.meta.url));
-  const files = [...siteDataBuildInputs(root), path.join(root, 'rust-toolchain.toml'), settings, fileURLToPath(import.meta.url)];
+  const files = [...siteDataBuildInputs(root), path.join(root, 'rust-toolchain.toml'), fileURLToPath(import.meta.url)];
   const named = files.map((file) => [path.relative(root, file).split(path.sep).join('/'), file]);
   for (const [name, file] of named.sort(([left], [right]) => (left < right ? -1 : 1))) {
     digest.update(`${name}\0${createHash('sha256').update(readFileSync(file)).digest('hex')}\n`);
@@ -122,7 +119,7 @@ function build(root, { restoreSiteData, siteDataKey, siteDataStore, storeSiteDat
   const cargoArgs = [...SITE_DATA_CARGO_BUILD, '--manifest-path', manifest];
   console.log(`▸ cargo ${cargoArgs.join(' ')}`);
   // The program's callers look for it in the checkout's own target folder.
-  const env = { ...process.env, ...UNSHIPPED_RELEASE };
+  const env = { ...process.env };
   delete env.CARGO_TARGET_DIR;
   const built = spawnSync('cargo', cargoArgs, { stdio: 'inherit', cwd: root, env });
   if (built.error) throw new Error(`cargo could not start: ${built.error.message}; install Rust with rustup`);

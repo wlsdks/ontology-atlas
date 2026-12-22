@@ -11,23 +11,23 @@
  *   node scripts/mcp/server-build/build-stale-server.mjs
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdtempSync, openSync, statSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { programPath, runningBuildLog, serverBuildInputs } from '../../../mcp/src/index.js';
+import { builtProgram, programPath, runningBuildLog, serverBuildInputs } from '../../../mcp/src/index.js';
 import { buildCommand } from './build-command.mjs';
 import { restoreProgram } from './program-cache.mjs';
 
 /** 'current', 'stale', 'missing', or 'unsupported' (a platform Atlas builds no program for), as the launcher judges it. */
 export function programState(checkout) {
-  const program = programPath(checkout);
-  if (program === null) return 'unsupported';
-  if (!existsSync(program)) return 'missing';
+  if (programPath(checkout) === null) return 'unsupported';
+  const built = builtProgram(checkout);
+  if (built === null) return 'missing';
   const inputs = serverBuildInputs(checkout);
   const newestMs = Math.max(0, ...inputs.map((file) => statSync(file).mtimeMs));
-  return statSync(program).mtimeMs >= newestMs ? 'current' : 'stale';
+  return built.builtMs >= newestMs ? 'current' : 'stale';
 }
 
 /**

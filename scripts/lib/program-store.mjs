@@ -19,7 +19,7 @@
  * miss, so the caller builds and stores a good program over the bad one.
  *
  * A store is `<git common dir>/<name>/`, beside the clone's objects, and keeps the newest `KEEP`
- * programs. Only a successful release build for the host is stored.
+ * programs. Only a successful build for the host is stored.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -42,7 +42,7 @@ import path from 'node:path';
 import { replacePlacedProgram } from '../packaging/replace-placed-program.mjs';
 
 export const KEEP = 8;
-const RUST_FLAG_ENV = /^(?:RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS|CARGO_PROFILE_RELEASE_\w+|CARGO_BUILD_\w+)$/;
+const RUST_FLAG_ENV = /^(?:RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS|CARGO_PROFILE_\w+|CARGO_BUILD_\w+)$/;
 const NOT_IN_BYTES = new Set(['CARGO_BUILD_JOBS']);
 const CHECKSUM = '.sha256';
 
