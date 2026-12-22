@@ -15,7 +15,8 @@
       "three": "{a}、{b}と{c}"
     },
     "oldest": "最も古いものは{age}前",
-    "none": "待っているものはありません"
+    "none": "待っているものはありません",
+    "unread": "読めなかったものがあります"
   },
   "watch": "Claude Code {running}件が作業中 · 止まっているものはありません",
   "groupStopped": "止まって待っているエージェント",
@@ -26,6 +27,8 @@
   "ago": "{age}前",
   "stoppedFor": "停止から{age}",
   "stoppedForAtLeast": "停止から{age}以上",
+  "stoppedJustSeen": "停止しているのをいま確認しました",
+  "ageAtLeast": "{age}以上",
   "ask": {
     "execute": "{agent}がコマンドを実行しようとしています",
     "edit": "{agent}が{target}を変更しようとしています",
@@ -37,7 +40,7 @@
   "session": {
     "approval": "{worktree}でClaude Codeが承認を待っています",
     "answer": "{worktree}でClaude Codeが回答を待っています",
-    "unread": "Atlasはセッションが尋ねている内容を読みません。セッションが動いているターミナルかアプリで答えてください。",
+    "unread": "Atlasはセッションが尋ねている内容を読みません。",
     "waits": {
       "approval": "{worktree}で承認を待っています",
       "answer": "{worktree}で答えを待っています"
@@ -63,8 +66,8 @@
     "newFile": "Claude Codeのメモリフォルダーに新しいファイル"
   },
   "consequence": {
-    "keep": "次のセッションから、Claude Codeは開始時にこのメモを読みます。元に戻せます。",
-    "improve": "改善で適用すると、次のセッションからClaude Codeがこのメモを読みます。",
+    "keep": "次のセッションから、Claude Codeは開始時にこのメモの1行の要約を読み、必要なときにメモを開きます。元に戻せます。",
+    "improve": "改善で適用すると、次のセッションからClaude Codeが開始時にこのメモの1行の要約を読みます。",
     "notNow": "この割合が今の1.5倍以上に大きくなったときだけ再び表示します。",
     "answer": "レビューで答えを書くと、エージェントがドキュメントに書き込み、この質問を消します。",
     "allow": {
@@ -73,9 +76,9 @@
     },
     "reject": {
       "when": "拒否すると",
-      "then": "{agent}はこれを使わずに別の方法を探すか、もう一度尋ねます。"
+      "then": "{agent}はこれを行いません。"
     },
-    "workshop": "このセッションのターミナルで許可または拒否します"
+    "workshop": "実行中画面が開きます。回答はこのセッションが動いているターミナルかアプリで行います。"
   },
   "document": {
     "includes": "扱うこと",
@@ -122,7 +125,7 @@
     "title": "いま見ているもの",
     "working": "Claude Code <b>{running}件</b>が作業中で、止まっているものはありません",
     "questions": "このフォルダーのドキュメント{read}件に、未解決の質問は<b>{open}件</b>です",
-    "checked": "Claude Codeのセッションを最後に確認したのは<b>{when}</b>です",
+    "checked": "メモリの提案を探す点検を最後に行ったのは<b>{when}</b>です",
     "todayAt": "今日{time}"
   },
   "recent": "最近決めたメモ",

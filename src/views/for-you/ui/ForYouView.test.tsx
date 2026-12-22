@@ -119,6 +119,26 @@ describe('For you', () => {
     expect(shownRows()[0]).toHaveAttribute('aria-current', 'true');
   });
 
+  it("claims no more about a session's wait than Atlas saw: no age in its first minute, then over it", () => {
+    const seen = (ago: number): ForYouSourceReads => ({
+      ...calm,
+      sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', branch: null, path: null, state: 'answer', firstSeenMs: ago }] },
+    });
+    const first = renderView(seen(NOW - 20_000));
+    expect(screen.queryByTestId('for-you-age')).toBeNull();
+    first.unmount();
+    renderView(seen(Date.now()));
+    expect(screen.getByTestId('for-you-stop-clock')).toHaveTextContent(enMessages.forYou.stoppedJustSeen);
+    cleanup();
+    renderView(seen(NOW - 180_000));
+    expect(screen.getByTestId('for-you-age')).toHaveTextContent('over 3 minutes');
+  });
+
+  it('does not say nothing waits while a source could not be read', () => {
+    renderView({ ...calm, vault: { status: 'failed' } });
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.unread);
+  });
+
   it('names three proposals by their own kind, each with its own fact, and says their shared age once', () => {
     renderView({ ...calm, harness: { status: 'ready', rows: [longSession, waitTurns, overlap] } });
     expect(rowTitles()).toEqual([
@@ -211,7 +231,7 @@ describe('For you', () => {
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('May it run this command?');
     expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent('/repo/app$pnpm checks:changed');
     expect(within(stage()).getByTestId('for-you-fact-task')).toHaveTextContent('The taskTidy the docs');
-    expect(within(stage()).getByTestId('for-you-fact-reject')).toHaveTextContent('Claude looks for another way or asks again.');
+    expect(within(stage()).getByTestId('for-you-fact-reject')).toHaveTextContent('Claude does not do this.');
     expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.conversation);
     // Its card answers it, so nothing here allows or rejects.
     expect(within(stage()).getAllByRole('button')).toHaveLength(1);
@@ -336,7 +356,7 @@ describe('For you with nothing waiting', () => {
     expect(screen.getByTestId('for-you-calm-working')).toHaveTextContent('1 Claude Code session is working, and none is stoppedmain-4');
     expect(screen.getByTestId('for-you-calm-working').querySelector('[data-state-dot]')).toHaveAttribute('data-state-dot', 'live');
     expect(screen.getByTestId('for-you-calm-questions')).toHaveTextContent("This folder's 214 documents hold 0 open questions");
-    expect(screen.getByTestId('for-you-calm-checked')).toHaveTextContent('Claude Code sessions were last checked today at 11:30');
+    expect(screen.getByTestId('for-you-calm-checked')).toHaveTextContent('The last check for memory proposals was today at 11:30');
     // The figure in each sentence is the one word set stronger.
     expect(screen.getByTestId('for-you-calm-checked').querySelector('b')).toHaveTextContent('today at 11:30');
     expect(screen.getByTestId('for-you-privacy')).toHaveTextContent(enMessages.forYou.privacy);

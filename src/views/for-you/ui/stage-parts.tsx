@@ -16,7 +16,13 @@ export const PRIMARY = 'text-[color:var(--color-text-primary)]';
 export const MONO = 'font-mono text-label leading-label';
 
 /** Stands in for the age while a sentence is split around it, so the age alone can wear its ink. */
-const AGE_SLOT = '\u0000';
+export const AGE_SLOT = '\u0000';
+
+/** A sentence written around `AGE_SLOT`, with the age drawn in its place. */
+export function AroundAge({ sentence, children }: { sentence: string; children: ReactNode }) {
+  const [before = '', after = ''] = sentence.split(AGE_SLOT);
+  return <>{before}{children}{after}</>;
+}
 
 /**
  * A pane's one scroll area, which fades the edge that hides more. One whose content is text with no
@@ -184,7 +190,7 @@ export const KEYED = 'flex-none gap-2.5';
 /**
  * How long the agent has been stopped, in whole minutes, its figure in amber, moving once a minute
  * while the stage shows it. A Claude Code session's start is when Atlas first saw it waiting, so it
- * says "over" that.
+ * says "over" that, and no age in the first minute.
  */
 export function StopClock({ since, atLeast = false }: { since: number; atLeast?: boolean }) {
   const t = useTranslations('forYou');
@@ -192,14 +198,17 @@ export function StopClock({ since, atLeast = false }: { since: number; atLeast?:
   const [now, setNow] = useState(() => Date.now());
   useTimeout(() => setNow(Date.now()), { at: now + 60_000 - (Math.max(0, now - since) % 60_000) });
   const waited = Math.max(0, now - since);
-  const [before = '', after = ''] = t(atLeast ? 'stoppedForAtLeast' : 'stoppedFor', { age: AGE_SLOT }).split(AGE_SLOT);
+  // Under a minute, what is known is only that Atlas has just seen the session waiting.
+  const justSeen = atLeast && waited < 60_000;
   return (
     <span data-testid="for-you-stop-clock" className="flex flex-none items-baseline gap-2">
       <span aria-hidden className="size-2 self-center rounded-full bg-[color:var(--workshop-watch)]" />
       <span className="whitespace-pre">
-        {before}
-        <AgeFigure minutes={waited / 60_000} label={waitAge(waited, locale)} tone="watch" className="text-body-lg leading-body font-[var(--font-weight-emphasis)]" />
-        {after}
+        {justSeen ? t('stoppedJustSeen') : (
+          <AroundAge sentence={t(atLeast ? 'stoppedForAtLeast' : 'stoppedFor', { age: AGE_SLOT })}>
+            <AgeFigure minutes={waited / 60_000} label={waitAge(waited, locale)} tone="watch" className="text-body-lg leading-body font-[var(--font-weight-emphasis)]" />
+          </AroundAge>
+        )}
       </span>
     </span>
   );

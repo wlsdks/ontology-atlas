@@ -266,7 +266,7 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, initialKey
           meta={state === 'ready' ? (
             <span data-testid="for-you-head" className="flex items-center gap-2 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
               {groups.stopped.length ? <span aria-hidden data-testid="for-you-head-stopped" className="size-2 flex-none rounded-full bg-[color:var(--workshop-watch)]" /> : null}
-              {calm ? t('head.none') : headLineOf(t, head, locale)}
+              {calm ? t(notRead ? 'head.unread' : 'head.none') : headLineOf(t, head, locale)}
             </span>
           ) : null}
         />

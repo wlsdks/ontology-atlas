@@ -9,6 +9,7 @@ import { AgeFigure } from '@/shared/ui/measure';
 import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedSince, waitAge, waitWeight, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
 import { kindTitle, subLineOf } from './harness-text';
 import { useRowPresence, type RowPhase } from './row-presence';
+import { AGE_SLOT, AroundAge } from './stage-parts';
 
 /** Each group draws this many rows, and this many more at each press. */
 export const GROUP_PAGE = 40;
@@ -194,6 +195,15 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, onSelect }: { row:
   const since = forYouWaitingSince(row);
   const waited = since === null ? null : Math.max(0, nowMs - since);
   const weight = waitWeight(row, waited);
+  // A session's age counts from when Atlas first saw it waiting: "over" that, and nothing in the first minute.
+  const age = waited === null || !weight || (row.kind === 'session' && waited < 60_000) ? null : (
+    <AgeFigure
+      minutes={waited / 60_000}
+      label={waitAge(waited, locale)}
+      tone={weight === 'stopped' ? 'watch' : 'quiet'}
+      className={cn('text-body-lg leading-body-lg', AGE_INK[weight])}
+    />
+  );
   return (
     <RowButton
       data-testid="for-you-row"
@@ -215,15 +225,9 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, onSelect }: { row:
           <span className={cn('mt-1 text-label leading-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]', sub.mono ? 'font-mono' : 'tabular-nums')}>{sub.text}</span>
         ) : null}
       </span>
-      {waited !== null && weight && !ageOnGroup ? (
-        // A session's age counts from when Atlas first saw it waiting, so it stopped at least that long ago.
-        <span data-testid="for-you-age" title={row.kind === 'session' ? t('stoppedForAtLeast', { age: waitAge(waited, locale) }) : undefined} className="text-right whitespace-nowrap">
-          <AgeFigure
-            minutes={waited / 60_000}
-            label={waitAge(waited, locale)}
-            tone={weight === 'stopped' ? 'watch' : 'quiet'}
-            className={cn('text-body-lg leading-body-lg', AGE_INK[weight])}
-          />
+      {age && !ageOnGroup ? (
+        <span data-testid="for-you-age" className="text-right text-label leading-label whitespace-pre text-[color:var(--color-text-tertiary)]">
+          {row.kind === 'session' ? <AroundAge sentence={t('ageAtLeast', { age: AGE_SLOT })}>{age}</AroundAge> : age}
         </span>
       ) : (
         <span />

@@ -15,7 +15,8 @@
       "three": "{a}、{b} 和 {c}"
     },
     "oldest": "最早的是 {age} 前",
-    "none": "没有在等待的"
+    "none": "没有在等待的",
+    "unread": "有内容无法读取"
   },
   "watch": "{running} 个 Claude Code 会话在工作 · 没有停下的",
   "groupStopped": "停下来等你的智能体",
@@ -26,6 +27,8 @@
   "ago": "{age} 前",
   "stoppedFor": "已停 {age}",
   "stoppedForAtLeast": "已停超过 {age}",
+  "stoppedJustSeen": "刚看到它停下",
+  "ageAtLeast": "超过 {age}",
   "ask": {
     "execute": "{agent} 想运行一条命令",
     "edit": "{agent} 想修改 {target}",
@@ -37,7 +40,7 @@
   "session": {
     "approval": "Claude Code 正在 {worktree} 等你批准",
     "answer": "Claude Code 正在 {worktree} 等你回答",
-    "unread": "Atlas 不读取会话问的内容。请在运行它的终端或应用中回答。",
+    "unread": "Atlas 不读取会话问的内容。",
     "waits": {
       "approval": "正在 {worktree} 等你批准",
       "answer": "正在 {worktree} 等你回答"
@@ -63,8 +66,8 @@
     "newFile": "Claude Code 记忆文件夹中的新文件"
   },
   "consequence": {
-    "keep": "从下一个会话起，Claude Code 在开始时会读这条备注。可以撤销。",
-    "improve": "在改进中保留后，Claude Code 从下一个会话起会读这条备注。",
+    "keep": "从下一个会话起，Claude Code 在开始时会读这条备注的一行摘要，需要时再打开备注。可以撤销。",
+    "improve": "在改进中保留后，从下一个会话起，Claude Code 在开始时会读这条备注的一行摘要。",
     "notNow": "只有这个占比增长到现在的 1.5 倍以上时才会再次出现。",
     "answer": "在审阅中写下答案，智能体会把它写进文档并删除这个问题。",
     "allow": {
@@ -73,9 +76,9 @@
     },
     "reject": {
       "when": "拒绝后",
-      "then": "{agent} 会另找办法，或再次询问。"
+      "then": "{agent} 不会做这件事。"
     },
-    "workshop": "在这个会话的终端中允许或拒绝"
+    "workshop": "会打开运行中页面。请在运行这个会话的终端或应用中回答。"
   },
   "document": {
     "includes": "涵盖",
@@ -122,7 +125,7 @@
     "title": "正在关注的内容",
     "working": "<b>{running}</b> 个 Claude Code 会话在工作，没有停下的",
     "questions": "这个文件夹的 {read} 篇文档中有 <b>{open}</b> 个未决问题",
-    "checked": "上次检查 Claude Code 会话是在 <b>{when}</b>",
+    "checked": "上次查找记忆提议是在 <b>{when}</b>",
     "todayAt": "今天 {time}"
   },
   "recent": "最近决定的备注",

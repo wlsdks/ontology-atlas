@@ -155,7 +155,7 @@ Needs input), and the waiting count stays on its tile.
   Undo, Keep by Enter with its toast and Undo, a refused Keep's reason, Open
   in Improve where Keep is not offered, no key in a field or mid-composition, J/K and Enter, the watch line,
   a failed Harness read and its recovery, the selection after a row leaves,
-  the session tally and its sentence past 24 sessions, three questions then
+  what a session's age may claim, the head line over a failed read, three questions then
   forty more, the calm sentences and the ledger's
   verdict words and sentences.
 - `src/views/for-you/model/improve-offers-keep.test.ts`: Keep offered only

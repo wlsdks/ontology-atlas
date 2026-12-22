@@ -15,7 +15,8 @@
       "three": "{a}, {b} and {c}"
     },
     "oldest": "the oldest from {age} ago",
-    "none": "Nothing waiting"
+    "none": "Nothing waiting",
+    "unread": "Some of it could not be read"
   },
   "watch": "{running, plural, one {# Claude Code session working} other {# Claude Code sessions working}} · none stopped",
   "groupStopped": "Agents stopped for you",
@@ -26,6 +27,8 @@
   "ago": "{age} ago",
   "stoppedFor": "Stopped {age}",
   "stoppedForAtLeast": "Stopped over {age}",
+  "stoppedJustSeen": "Seen stopped just now",
+  "ageAtLeast": "over {age}",
   "ask": {
     "execute": "{agent} wants to run a command",
     "edit": "{agent} wants to change {target}",
@@ -37,7 +40,7 @@
   "session": {
     "approval": "Claude Code waits for your approval in {worktree}",
     "answer": "Claude Code waits for your answer in {worktree}",
-    "unread": "Atlas does not read what the session asks. Answer it in the terminal or app it runs in.",
+    "unread": "Atlas does not read what the session asks.",
     "waits": {
       "approval": "Waiting for approval in {worktree}",
       "answer": "Waiting for an answer in {worktree}"
@@ -63,8 +66,8 @@
     "newFile": "New file in Claude Code's memory folder"
   },
   "consequence": {
-    "keep": "From the next session, Claude Code reads this note when it starts. You can undo it.",
-    "improve": "Keep it in Improve and Claude Code reads this note from the next session.",
+    "keep": "From the next session, Claude Code reads this note's one-line summary when it starts and opens the note when it needs it. You can undo it.",
+    "improve": "Keep it in Improve and Claude Code reads this note's one-line summary when it starts, from the next session.",
     "notNow": "Shown again only if this share grows to 1.5 times what it is now.",
     "answer": "Write the answer in Review; your agent puts it in the document and removes this question.",
     "allow": {
@@ -72,10 +75,10 @@
       "then": "{agent} does this once and goes on with its work."
     },
     "reject": {
-      "when": "Reject it",
-      "then": "{agent} looks for another way or asks again."
+      "when": "Deny it",
+      "then": "{agent} does not do this."
     },
-    "workshop": "Allow or reject it in this session's terminal"
+    "workshop": "Opens Running. Answer in the terminal or app this session runs in."
   },
   "document": {
     "includes": "Covers",
@@ -99,7 +102,7 @@
     "sessions": "{count} of {total, plural, one {# session} other {# sessions}}",
     "subagents": "{count} of {total, plural, one {# subagent} other {# subagents}}"
   },
-  "askInCard": "Allow or reject it on the conversation's permission card",
+  "askInCard": "Allow or deny it on the conversation's permission card",
   "action": {
     "conversation": "Open the conversation",
     "workshop": "Show in Running",
@@ -122,7 +125,7 @@
     "title": "What Atlas is watching",
     "working": "<b>{running}</b> Claude Code {running, plural, one {session is} other {sessions are}} working, and none is stopped",
     "questions": "This folder's {read} documents hold <b>{open, plural, one {# open question} other {# open questions}}</b>",
-    "checked": "Claude Code sessions were last checked <b>{when}</b>",
+    "checked": "The last check for memory proposals was <b>{when}</b>",
     "todayAt": "today at {time}"
   },
   "recent": "Recently decided notes",
