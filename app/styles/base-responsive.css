@@ -50,10 +50,11 @@
 
   /*
    * The rail stays 64px at every text size, and its longest English words ("Organization",
-   * "Deliverables") have no place to break: at 11px they fill it, past that both ends are cut.
+   * "Deliverables") have no place to break and fill it at the ramp's own size, so English labels
+   * keep that size.
    */
   html:lang(en) {
-    --app-nav-rail-label-size: calc(min(var(--text-caption), 11px) * var(--topology-ui-scale-factor));
+    --app-nav-rail-label-size: calc(min(var(--text-caption), 10.5px) * var(--topology-ui-scale-factor));
   }
 
   /*
