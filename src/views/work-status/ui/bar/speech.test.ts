@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RunningAsk } from '@/shared/lib/work-status/signals/running-board';
 
-import { sessionOf } from '../../model/monitor-fixture';
+import { sessionOf } from '../../model/monitor.fixture';
 import { askedAbout, nextSpeech, SILENT } from './speech';
 
 const outside = (sinceMs: number | null, question: string | null = null): RunningAsk =>
@@ -22,11 +22,15 @@ describe('nextSpeech', () => {
     expect(nextSpeech(answered, [waiting(1, 300), waiting(2, 200)], 'read').now).toMatchObject({ sessions: [{ key: 'k1' }] });
   });
 
-  it('says a failed load read once until it is read again', () => {
+  it('says a failed load read once, and once that it is read again', () => {
     const failed = nextSpeech(SILENT, [], 'failed');
     expect(failed.now).toEqual({ kind: 'loadFailed' });
     expect(nextSpeech(failed, [], 'failed')).toBe(failed);
-    expect(nextSpeech(nextSpeech(failed, [], 'read'), [], 'failed').now).toEqual({ kind: 'loadFailed' });
+    const back = nextSpeech(nextSpeech(failed, [], 'pending'), [], 'read');
+    expect(back.now).toEqual({ kind: 'loadBack' });
+    expect(nextSpeech(back, [], 'read')).toBe(back);
+    expect(nextSpeech(back, [], 'failed').now).toEqual({ kind: 'loadFailed' });
+    expect(nextSpeech(failed, [], 'off').now).toBeNull();
   });
 });
 

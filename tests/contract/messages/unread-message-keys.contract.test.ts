@@ -16,40 +16,6 @@ const ROOT = process.cwd();
 const SPECIFIED: Record<string, readonly string[]> = {
   'docs/specs/2026-12-09-workshop-tower.md': [
     'workStatus.act.leftover.button', 'workStatus.act.leftover.what', 'workStatus.act.leftover.ask', 'workStatus.act.leftover.result',
-    'workStatus.act.devServer.button', 'workStatus.act.devServer.what', 'workStatus.act.devServer.ask', 'workStatus.act.devServer.result',
-    'workStatus.act.devServer.stillRunning', 'workStatus.act.expected', 'workStatus.act.returned', 'workStatus.act.confirm',
-    'workStatus.act.cancel', 'workStatus.act.stopping', 'workStatus.act.changed', 'workStatus.axis.agents', 'workStatus.axis.now',
-    'workStatus.foot.ago', 'workStatus.foot.cadence', 'workStatus.foot.failed', 'workStatus.foot.merged', 'workStatus.foot.worktrees',
-    'workStatus.path.back', 'workStatus.path.computer',
-    'workStatus.path.worktrees', 'workStatus.roster.title',
-    'workStatus.row.live.ask', 'workStatus.row.subagent.ended', 'workStatus.row.subagent.quiet',
-    'workStatus.tower.other', 'workStatus.tower.pressure.critical', 'workStatus.tower.pressure.normal',
-    'workStatus.tower.pressure.warning', 'workStatus.tower.subagents.quiet', 'workStatus.tower.subagents.row',
-    'workStatus.tower.subagents.title', 'workStatus.tower.subagents.unknown', 'workStatus.waits.none',
-  ],
-  'docs/specs/2026-12-22-work-monitor.md': [
-    'workStatus.tab.label', 'workStatus.tab.sessions', 'workStatus.tab.timeline', 'workStatus.tab.resources', 'workStatus.tab.worktrees',
-    'workStatus.bar.cpu', 'workStatus.bar.memory', 'workStatus.bar.ports', 'workStatus.bar.portCount',
-    'workStatus.bar.more', 'workStatus.bar.open', 'workStatus.bar.wait', 'workStatus.list.calm',
-    'workStatus.row.justStarted', 'workStatus.row.seeCommits', 'workStatus.field.label',
-    'workStatus.field.oneFile', 'workStatus.field.manyFiles', 'workStatus.field.window', 'workStatus.field.knownFrom', 'workStatus.field.recent',
-    'workStatus.field.read', 'workStatus.field.changed', 'workStatus.field.other', 'workStatus.field.moreFiles', 'workStatus.field.newFile',
-    'workStatus.field.reading', 'workStatus.field.failed', 'workStatus.reads.turnOn', 'workStatus.timeline.cpu', 'workStatus.timeline.memory',
-    'workStatus.timeline.range', 'workStatus.timeline.unitCores', 'workStatus.timeline.unitMemory', 'workStatus.timeline.tools',
-    'workStatus.timeline.failed', 'workStatus.timeline.commit', 'workStatus.timeline.wait', 'workStatus.timeline.recordedFrom',
-    'workStatus.timeline.first', 'workStatus.timeline.running', 'workStatus.resources.cpu', 'workStatus.resources.memory',
-    'workStatus.resources.ports', 'workStatus.resources.programs',
-    'workStatus.resources.cores', 'workStatus.resources.gb', 'workStatus.resources.outside', 'workStatus.resources.count',
-    'workStatus.resources.system', 'workStatus.resources.noPorts', 'workStatus.trees.unfinished', 'workStatus.trees.unchanged',
-    'workStatus.trees.merged', 'workStatus.trees.uncommitted', 'workStatus.trees.ahead', 'workStatus.trees.behind', 'workStatus.trees.lastCommit',
-    'workStatus.trees.subagent', 'workStatus.trees.read', 'workStatus.trees.onlyMain', 'workStatus.platform.windows', 'workStatus.platform.linux',
-    'atlasGit.monitorWorktrees', 'workStatus.bar.off', 'workStatus.bar.unread', 'workStatus.list.newSteps',
-    'workStatus.say.waits', 'workStatus.field.heading', 'workStatus.field.headingOne', 'workStatus.field.number', 'workStatus.field.twice',
-    'workStatus.field.seeTwice', 'workStatus.field.twiceShort', 'workStatus.field.stepsOff', 'workStatus.reads.files.label', 'workStatus.reads.files.caption',
-    'workStatus.reads.files.status', 'workStatus.timeline.peak', 'workStatus.timeline.summary', 'workStatus.timeline.asTable',
-    'workStatus.timeline.asChart', 'workStatus.timeline.time', 'workStatus.timeline.toolsColumn', 'workStatus.timeline.command',
-    'workStatus.resources.rest', 'workStatus.resources.small', 'workStatus.resources.under', 'workStatus.resources.outsidePrograms',
-    'workStatus.act.devServer.memory', 'workStatus.act.devServer.step', 'workStatus.act.devServer.stopping', 'workStatus.act.devServer.again',
   ],
   'docs/specs/2026-12-19-fixed-later.md': [
     'harness.checks.missed.cameBack', 'harness.checks.missed.checking', 'harness.checks.missed.column.kind',
@@ -63,12 +29,6 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'harness.checks.missed.unreadable', 'harness.checks.missed.zone',
   ],
 };
-
-/**
- * Temporary, ends with slice Z of the Monitor build (`docs/specs/2026-12-22-work-monitor.md`): its
- * slices start and stop reading these keys in parallel, so either way passes until the last one.
- */
-const READ_OR_NOT_WHILE_MONITOR_IS_BUILT = /^(?:workStatus\.|atlasGit\.monitorWorktrees$)/;
 
 function filesUnder(dir: string, wanted: RegExp): string[] {
   return readdirSync(path.join(ROOT, dir), { recursive: true, encoding: 'utf8' })
@@ -168,8 +128,7 @@ describe('a message no code asks for', () => {
     }
     expect(sources.length, 'the scan read no source files').toBeGreaterThan(1000);
     expect(words.composed.size, 'the scan read no composed keys').toBeGreaterThan(200);
-    const settled = (keys: string[]) => keys.filter((key) => !READ_OR_NOT_WHILE_MONITOR_IS_BUILT.test(key)).sort();
-    expect(settled(unreadKeys(catalog, words))).toEqual(settled(Object.values(SPECIFIED).flat()));
+    expect(unreadKeys(catalog, words).sort()).toEqual(Object.values(SPECIFIED).flat().sort());
     for (const spec of Object.keys(SPECIFIED)) {
       expect(readFileSync(path.join(ROOT, spec), 'utf8'), `${spec} is still to build`).toMatch(/^status: draft$/m);
     }

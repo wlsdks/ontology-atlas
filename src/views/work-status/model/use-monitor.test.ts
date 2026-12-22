@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sessionOf } from './monitor-fixture';
+import { sessionOf } from './monitor.fixture';
 import { mapOfRepository, platformOf, waitingSessions } from './use-monitor';
 
 const waiting = (number: number, sinceMs: number | null, endedAtMs: number | null = null) =>

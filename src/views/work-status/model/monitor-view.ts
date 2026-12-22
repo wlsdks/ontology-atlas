@@ -44,8 +44,8 @@ export interface MonitorGo {
   openTab(tab: MonitorTab, to?: { session?: string | null; at?: number | null; port?: number }): void;
   /** Replaces the entry. */
   select(session: string | null): void;
-  /** Replaces the entry. */
-  setTimeline(patch: Partial<Pick<MonitorAddress, 'unit' | 'span' | 'at'>>): void;
+  /** Replaces the entry; what `patch` leaves out stays. */
+  setTimeline(patch: Partial<Omit<MonitorAddress, 'tab'>>): void;
 }
 
 export interface MonitorActions {
@@ -93,7 +93,8 @@ export interface Monitor {
   sessions: readonly MonitorSession[];
   address: MonitorAddress;
   selected: MonitorSession | null;
-  focusPort: number | null;
+  /** The port pressed in the toolbar; each press is an object of its own, so the same port can be asked for again. */
+  focusPort: { port: number } | null;
   worktrees: readonly WorktreeRow[];
   activity: ReadonlyMap<string, WorktreeActivity>;
   pulse: Readonly<Record<string, WorktreePulse>> | null;

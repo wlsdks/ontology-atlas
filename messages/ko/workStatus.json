@@ -7,15 +7,7 @@
     "unknown": "에이전트"
   },
   "session": {
-    "name": "{tool} {number}",
-    "none": "세션 없음",
-    "ended": "세션 끝남",
-    "started": "{time} 시작",
-    "worktrees": "워크트리 {count}",
-    "waiting": "내 차례 {count}",
-    "cleanup": "정리 필요 {count}",
-    "onStage": "무대 {count}",
-    "below": "아래 {count}"
+    "name": "{tool} {number}"
   },
   "sessions": {
     "chip": {
@@ -74,15 +66,6 @@
     "off": "Atlas가 세션 이름을 읽지 않아요. 방은 세션을 {example}처럼 도구와 번호로 불러요.",
     "needsList": "세션 이름은 세션 목록에서 읽는데, 세션 목록이 꺼져 있어요."
   },
-  "bySession": {
-    "none": {
-      "title": "{repo}에서 작업 중인 에이전트 세션이 없어요",
-      "body": "Claude Code, Codex, Atlas 안의 Claude Agent가 이 저장소의 폴더에서 작업하면 여기에 나와요. 폴더별 보기에는 모든 워크트리가 나와요."
-    }
-  },
-  "stage": {
-    "label": "작업 중인 워크트리"
-  },
   "pulse": {
     "status": "작업 현황 화면이 열려 있는 동안 이 저장소의 워크트리에서 파일이 바뀔 때마다 macOS가 Atlas에 알려 주고, Atlas는 바뀐 횟수를 세요. 파일을 열지 않고 파일 이름도 남기지 않아요. .git 안의 변경과 Git이 무시하는 파일의 변경은 세지 않아요. 센 횟수는 1시간 동안 메모리에만 있어요.",
     "off": "Atlas가 파일 변경을 지켜보지 않아요. 워크트리의 변경은 Atlas가 다음에 Git을 읽을 때 보여요."
@@ -109,12 +92,7 @@
     "action": "저장소 폴더 고르기"
   },
   "empty": {
-    "title": "지금은 <code>{branch}</code> 하나뿐이에요",
     "body": "{repo}의 폴더에서 Claude Code나 Codex를 시작하세요. 하는 일이 여기 보여요."
-  },
-  "quiet": {
-    "title": "{repo}에서 작업 중인 곳이 없어요",
-    "body": "머지됐거나 오래 그대로인 워크트리는 아래 선반에 있어요."
   },
   "notRepository": "{folder} 폴더는 Git 저장소가 아니에요",
   "notRepositoryBody": "프로젝트의 .git이 있는 폴더를 고르세요.",
@@ -127,55 +105,20 @@
   "panel": {
     "commitsTitle": "커밋"
   },
-  "about": {
-    "body": "방 하나가 워크트리 하나예요. 워크트리는 이 저장소에서 브랜치 하나를 작업하는 별도 폴더예요. 방의 화면에는 브랜치, 최근 커밋, 바꿨지만 아직 커밋하지 않은 파일이 나와요. 에이전트 세션이 작업 중인 방은 불이 켜져 있어요. 방을 누르면 나머지를 볼 수 있어요."
-  },
   "tower": {
-    "pressure": {
-      "normal": "보통",
-      "warning": "높음",
-      "critical": "위험"
-    },
-    "other": "그 밖의 프로그램",
-    "failed": "지금 이 컴퓨터의 부하를 읽지 못했어요. 5초 뒤에 다시 읽어요.",
-    "noLoadSource": "Atlas는 macOS에서만 이 컴퓨터의 부하를 읽어서, 여기서는 판단하지 않아요. 워크트리와 세션은 그대로 보여요.",
-    "subagents": {
-      "title": "실행 중인 서브에이전트 {count}개",
-      "row": "{type} · {model} · {where}",
-      "quiet": "{minutes}분째 조용함",
-      "unknown": "서브에이전트 알 수 없음"
-    }
-  },
-  "waits": {
-    "none": "내 답을 기다리는 에이전트가 없어요."
+    "failed": "지금 이 컴퓨터의 부하를 읽지 못했어요. 5초 뒤에 다시 읽어요."
   },
   "age": {
     "minutes": "{minutes}분",
-    "underMinute": "1분 미만",
     "hours": "{minutes, plural, =0 {{hours}시간} other {{hours}시간 {minutes}분}}",
-    "about": "약 {age}",
     "ago": "{age} 전",
     "for": "{age}째",
     "seconds": "{seconds}초"
-  },
-  "path": {
-    "computer": "이 컴퓨터",
-    "worktrees": "워크트리",
-    "back": "관제탑"
-  },
-  "keys": {
-    "back": "관제탑으로 돌아가기"
-  },
-  "axis": {
-    "agents": "에이전트 {running} / {limit}",
-    "now": "지금"
   },
   "computer": {
     "name": "이 컴퓨터",
     "verdict": {
       "first": "읽는 중",
-      "calm": "여유",
-      "busy": "바쁨",
       "over": "과부하",
       "unread": "읽지 못함"
     },
@@ -186,30 +129,12 @@
       "pressureCritical": "메모리 압박이 위험 단계예요",
       "gpu": "GPU가 30초째 90%를 넘어요"
     },
-    "queue": "대기열 ×{times}",
     "gap": "화면을 닫아 둔 동안 기록 없음",
-    "title": "이 컴퓨터",
-    "cores": "<figure>{used}</figure> / {total}코어",
-    "memory": "<figure>{used}</figure> / {total} GB",
     "rowCores": "<value>{cores}</value> <unit>코어</unit>",
-    "recorded": "{age} 기록",
-    "holder": {
-      "none": "에이전트 없음",
-      "unknown": "누가 열었는지 몰라요"
-    },
-    "keep": {
-      "inUse": "에이전트가 쓰는 중",
-      "agent": "에이전트 본체",
-      "notAgents": "에이전트가 안 띄움"
-    },
-    "worktrees": "워크트리 {count}",
-    "worktreesSummary": "에이전트 없는 것 {free}, 머지된 것 {merged}",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
-    "recording": "지금부터 기록하는 중"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
   },
   "group": {
     "working": "작업 중",
-    "resting": "쉬는 중",
     "needsYou": "내 차례",
     "trouble": "실패했거나 멈춤",
     "finished": "끝남, 아직 안 봄",
@@ -217,56 +142,28 @@
   },
   "row": {
     "commits": "커밋 {count}",
-    "live": {
-      "ask": "실행할까요? {command}"
-    },
     "subagent": {
       "quiet": "조용한 지 {age}",
       "ended": "{age} 전 끝남"
     },
-    "noStep": "{age}째 실행 중인 단계 없음",
     "noCpu": "{age}째 CPU 안 씀",
-    "still": "움직임 없음, CPU 안 씀",
-    "endedWithWork": "{age} 전에 끝남, 커밋 안 한 파일 {files}개",
-    "moreFiles": "+{count}",
     "script": "스크립트, {count}줄",
     "programs": "{programs} 실행 중",
     "stepFailed": "실패",
-    "subagents": "가장 오래 도는 것",
-    "foldClose": "서브에이전트 {count}개 접기",
     "waitsForSubagents": "서브에이전트 {count}개를 기다려요",
-    "subagentWaits": "서브에이전트가 기다려요: {name}",
     "shares": "{who}와 폴더를 함께 써요",
-    "seen": "봤어요",
-    "sub": "서브 {number}",
-    "notCommitted": "커밋 안 함 {count}",
     "running": "실행 {age}째",
     "justStarted": "방금 시작",
     "uncommitted": "커밋 안 한 파일 {count}",
     "seeCommits": "커밋 {count}개 보기",
-    "noFiles": "이 시간의 단계 중 이 저장소의 파일을 연 것이 없어요.",
     "finished": "{age} 전 끝남",
-    "ran": "{age} 전 실행"
+    "ran": "{age} 전 실행",
+    "failed": "{age} 전 실패"
   },
-  "noProcessSource": "Windows에서는 Atlas가 실행 중인 프로그램을 읽지 않아요.",
   "start": {
-    "line": "시작할 수 있는 곳 {count}",
-    "all": "모두 보기",
-    "ahead": "앞선 커밋 {count}",
     "none": {
-      "title": "실행 중인 에이전트가 없어요",
-      "body": "터미널에서 이 워크트리 중 하나에 Claude Code나 Codex를 시작하면 여기에 나와요."
+      "title": "실행 중인 에이전트가 없어요"
     }
-  },
-  "foot": {
-    "cadence": "5초마다 읽음",
-    "ago": "{seconds}초 전",
-    "failed": "읽지 못함",
-    "worktrees": "워크트리 {count}",
-    "merged": "머지됨 {count}"
-  },
-  "roster": {
-    "title": "에이전트"
   },
   "act": {
     "leftover": {
@@ -277,7 +174,6 @@
     },
     "devServer": {
       "button": "서버 끄기",
-      "what": "{agent}의 개발 서버",
       "ask": ":{port} 서버를 끌까요?",
       "result": ":{port} 꺼졌어요 · {memory} 돌아옴",
       "stopped": ":{port} 꺼졌어요",
@@ -287,13 +183,9 @@
       "step": "세션 {number}번이 지금 실행 중인 것: {command}",
       "stopping": "끄는 중…",
       "again": ":{port} 세션 {number}번이 다시 켰어요.",
-      "body": "localhost:{port} 주소가 닫혀요. 세션 {number}번은 계속 일하고, 다시 켤 수도 있어요."
+      "body": "세션 {number}번이 localhost:{port}에 켠 서버가 꺼져요. 세션은 계속 일하고, 다시 켤 수도 있어요."
     },
-    "expected": "−{memory} 예상",
-    "returned": "−{memory} 돌려받음",
-    "confirm": "멈추기",
     "cancel": "취소",
-    "stopping": "멈추는 중…",
     "changed": "아무것도 끄지 않았어요. 그사이 서버가 바뀌었을 수 있으니 목록을 확인해 주세요."
   },
   "live": {
@@ -308,7 +200,7 @@
     "chooseOther": "다른 저장소 고르기"
   },
   "cleanup": {
-    "button": "머지된 것 정리",
+    "button": "머지된 {count}개 정리",
     "buttonHint": "origin을 가져온 뒤, 작업이 이미 {base}에 들어간 워크트리와 브랜치를 지워요",
     "first": {
       "title": "이미 {base}에 들어간 것을 지울까요?",
@@ -347,7 +239,7 @@
       "inOther": "{branch}에 들어갔지만 그 브랜치가 아직 {base}에 없음",
       "uncommitted": "커밋하지 않은 변경 있음",
       "agent": "에이전트가 작업 중",
-      "terminal": "이 폴더에 터미널이 열려 있어요. 닫은 뒤 머지된 것 정리를 다시 누르세요.",
+      "terminal": "이 폴더에 터미널이 열려 있어요. 닫은 뒤 다시 정리해 주세요.",
       "program": "이 폴더에서 프로그램이 돌고 있음",
       "liveLock": "실행 중인 세션이 잠가 둠",
       "files": "메인 체크아웃에 없는 무시된 파일이 있음: {paths}",
@@ -368,21 +260,10 @@
       "running": "정리 중 · {total}개 중 {done}개"
     },
     "cancel": "취소",
-    "failed": "이 저장소의 워크트리를 읽지 못했어요. 머지된 것 정리를 다시 누르세요."
+    "failed": "이 저장소의 워크트리를 읽지 못했어요. 다시 정리해 주세요."
   },
   "head": {
-    "agents": "에이전트 {count}",
-    "subagents": "서브에이전트 {count}",
-    "worktrees": "워크트리 {count}"
-  },
-  "clock": {
-    "start": "15분 전",
-    "mark": "{minutes}분",
-    "now": "지금",
-    "keyLabel": "시계가 보여 주는 것",
-    "keyHands": "동시에 일한 수",
-    "keyNow": "지금 하는 일",
-    "keyDone": "끝난 단계"
+    "subagents": "서브에이전트 {count}"
   },
   "ask": {
     "push": "커밋 {count}개를 {remote}에 올릴까요?",
@@ -404,34 +285,16 @@
     "kitty": "kitty",
     "alacritty": "Alacritty"
   },
-  "kind": {
-    "test": "테스트",
-    "build": "빌드",
-    "compiling": "컴파일",
-    "typecheck": "타입 검사",
-    "lint": "린트",
-    "install": "설치"
-  },
   "side": {
     "steps": "최근 단계",
     "files": "파일",
     "jobs": "백그라운드",
     "context": "컨텍스트 {tokens, number}토큰"
   },
-  "onMap": {
-    "none": "열린 지도에서 이 파일을 인용하는 개념이 없어요.",
-    "noMap": "열린 지도가 없어서 파일만 보여요.",
-    "otherRepository": "열린 지도는 다른 저장소의 지도라서 파일만 보여요."
-  },
   "worktree": {
-    "ahead": "커밋 {count}개 앞섬",
-    "merged": "머지됨",
-    "missing": "폴더 없음",
-    "noCommits": "커밋 없음"
+    "missing": "폴더 없음"
   },
   "state": {
-    "waitingApproval": "허락을 기다려요",
-    "waitingAnswer": "답을 기다려요",
     "failed": "실패했어요"
   },
   "tab": {
@@ -469,14 +332,16 @@
     "moreFiles": "외 {count}개",
     "newFile": "새 파일, 아직 Git에 없음",
     "reading": "파일 이름을 읽는 중",
-    "failed": "Git에서 파일 이름을 읽지 못했어요. 파일이 바뀌면 다시 읽어요.",
+    "failed": "Git에서 파일 이름을 읽지 못했어요. 파일이 바뀌거나 1분이 지나면 다시 읽어요.",
     "heading": "세션이 일하는 파일",
     "number": "세션 번호",
     "twice": "두 워크트리에서 바뀜",
     "seeTwice": "파일 {count}개 보기",
     "stepsOff": "커밋 안 한 파일만 보여요. 에이전트가 하는 일은 읽지 않아요.",
     "twiceShort": "두 워크트리 파일 {count}개",
-    "headingOne": "세션 {number}번이 일하는 파일"
+    "headingOne": "세션 {number}번이 일하는 파일",
+    "leftOut": "워크트리 {count}개는 파일이 너무 많아 다 그리지 못했어요.",
+    "changedAgo": "{age} 전 바뀜"
   },
   "timeline": {
     "cpu": "CPU",
@@ -534,6 +399,7 @@
     "linux": "Linux에서는 어느 워크트리에 에이전트가 있는지만 읽고, 단계, CPU, 메모리, 포트는 읽지 않아요."
   },
   "say": {
-    "waits": "{session}, 내 차례: {question}"
+    "waits": "{session}, 내 차례: {question}",
+    "loadBack": "이 컴퓨터의 부하를 다시 읽고 있어요."
   }
 }

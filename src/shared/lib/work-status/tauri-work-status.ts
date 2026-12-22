@@ -197,7 +197,7 @@ export interface TrailStep {
   startedAtMs: number;
   endedAtMs: number | null;
   failed: boolean;
-  /** At most 20; empty when it named none, or none for certain, or it failed. */
+  /** At most 20; empty while it runs, when it failed, and when it named none for certain. */
   files: StepFile[];
 }
 

@@ -49,10 +49,12 @@ export function openedFiles(agent: Pick<RunningAgent, 'pid' | 'worktreeId'>, act
   const changed = new Set(uncommitted.map(file => file.key));
   const read = new Map<string, OpenedFile>();
   for (const step of handsOf(trail, agent.pid).flatMap(hand => hand.steps)) {
+    // As the field says it: a step's files are known when it ends.
+    const atMs = step.endedAtMs ?? step.startedAtMs;
     for (const file of step.files) {
       const key = `${file.worktreeId}:${file.path}`;
-      if (changed.has(key) || (read.get(key)?.atMs ?? 0) >= step.startedAtMs) continue;
-      read.set(key, { key, path: file.path, uncommitted: false, atMs: step.startedAtMs });
+      if (changed.has(key) || (read.get(key)?.atMs ?? 0) >= atMs) continue;
+      read.set(key, { key, path: file.path, uncommitted: false, atMs });
     }
   }
   return { uncommitted, uncommittedCount: activity?.uncommitted ?? null, read: [...read.values()].sort(newestFirst) };

@@ -16,6 +16,7 @@ import { useField, type FieldState } from '../../../model/use-field';
 import { fitPath } from '../fit-words';
 import { PROBE, useCodeAdvance } from '../use-code-advance';
 import { useFrozen } from '../use-frozen';
+import { stepsKnownFromMs } from '../../../model/steps-known';
 import { FieldCanvas } from './FieldCanvas';
 import { FileCard, TwiceFiles } from './FieldCards';
 import { FieldLegend } from './FieldLegend';
@@ -110,10 +111,10 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
   // Tags stand still under the hand: which file each one names waits until the pointer has left.
   const now = useMemo(() => ({
     generation: geometry.generation,
-    targets: tagTargets(marks, sessions, trail, nowMs),
+    targets: tagTargets(marks, sessions, nowMs),
     twice: sessions.length <= LABELS_UP_TO_SESSIONS && waits.length === 0 ? marks.filter(mark => mark.twice) : [],
     lit: marks,
-  }), [geometry.generation, marks, sessions, trail, nowMs, waits.length]);
+  }), [geometry.generation, marks, sessions, nowMs, waits.length]);
   const [kept] = useFrozen(now, isInside);
   const { targets, twice, lit } = kept.generation === now.generation ? kept : now;
   // A pointer on a tag hides the others and moves none: only a session chosen otherwise is placed alone.
@@ -146,15 +147,16 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
 
   const onField = new Set(shown.flatMap(mark => mark.parts.flatMap(part => (part.session ? [part.session.key] : []))));
   const { read, changed } = useMemo(() => litFiles(marks), [marks]);
+  const knownMs = steps === 'read' ? stepsKnownFromMs(sessions, trail.hands, nowMs - RUN_CLOCK_SPAN_S * 1000) : null;
   // Something was left out, so the picture may not be called every file.
-  const isWhole = state.field!.leftOut.length === 0 && state.lights.leftOut.length === 0;
+  const leftOut = new Set([...state.field!.leftOut, ...state.lights.leftOut]).size;
 
   const card = pointer.pointed?.isLit ? (shown.find(mark => mark.dot === pointer.pointed!.dot) ?? null) : null;
   const pressable = card?.parts.find(part => part.session !== null) ?? null;
   const ringed = card?.dot ?? byPath.get(pointed.focused ?? marked ?? '')?.dot ?? null;
 
   return (
-    <section aria-label={isWhole ? t('field.label', { files: geometry.files, read, changed }) : t('field.heading')} data-testid="field" className="absolute inset-0" data-generation={geometry.generation} data-only={only ?? undefined}>
+    <section aria-label={leftOut === 0 ? t('field.label', { files: geometry.files, read, changed }) : t('field.heading')} data-testid="field" className="absolute inset-0" data-generation={geometry.generation} data-only={only ?? undefined}>
       <span ref={bodyProbe} aria-hidden className={cn(PROBE_CLASS, 'text-body')}>{PROBE}</span>
       <span ref={labelProbe} aria-hidden className={cn(PROBE_CLASS, 'text-label')}>{PROBE}</span>
       <div className="absolute left-3 right-3 top-2">
@@ -164,8 +166,9 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
           only={sessions.find(session => session.key === only) ?? null}
           hasSessions={sessions.length > 0}
           steps={steps}
-          knownFrom={steps === 'read' ? knownFrom(sessions, trail, nowMs) : null}
+          knownFrom={knownMs === null ? null : clockTime(knownMs)}
           more={state.lights.more}
+          leftOut={leftOut}
           twice={{ count: only === null ? twiceFiles.length : 0, open: isTwiceOpen, onToggle: () => setTwiceOpen(open => !open), panelId: twicePanel }}
           twiceDoor={twiceDoor}
           pointing={pointing}
@@ -216,14 +219,6 @@ function Field({ monitor, pointing, state, geometry, size }: FieldProps) {
 }
 
 const clockTime = (atMs: number) => new Date(atMs).toTimeString().slice(0, 5);
-
-/** The time from which every session's steps are known, when some are known for less than the window they ran in. */
-function knownFrom(sessions: readonly MonitorSession[], trail: Monitor['trail'], nowMs: number): string | null {
-  const spanStartMs = nowMs - RUN_CLOCK_SPAN_S * 1000;
-  const startOf = new Map(sessions.map(({ agent }) => [agent.pid, agent.startedAtMs ?? 0]));
-  const late = [...trail.hands.values()].filter(hand => hand.subagent === null && hand.knownSinceMs > Math.max(spanStartMs, startOf.get(hand.pid) ?? Infinity)).map(hand => hand.knownSinceMs);
-  return late.length > 0 ? clockTime(Math.max(...late)) : null;
-}
 
 function Ring({ field, dot }: { field: FieldGeometry; dot: number }) {
   const { x, y } = pointOf(field, dot);

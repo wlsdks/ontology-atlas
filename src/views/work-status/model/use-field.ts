@@ -18,7 +18,7 @@ export interface FieldLights {
   byPath: ReadonlyMap<string, FieldLight>;
   /** Lit files past those sent. */
   more: number;
-  /** Worktrees with too many uncommitted files to be lit. */
+  /** Worktrees that are not lit: too many uncommitted files, or past the 64 read. */
   leftOut: readonly string[];
 }
 
@@ -41,7 +41,7 @@ const NOTHING: FieldState = { field: null, lights: NO_LIGHTS };
 
 /** `held` with one answer worked in: all of it when it is whole, else only what changed since; itself when nothing did. */
 export function withLights(held: FieldLights, answer: FieldLightsRead): FieldLights {
-  if (!answer.whole && answer.serial === held.serial) return held;
+  if (!answer.whole && answer.serial === held.serial && answer.more === held.more && answer.leftOut.join() === held.leftOut.join()) return held;
   const byPath = new Map(answer.whole ? [] : held.byPath);
   for (const path of answer.gone) byPath.delete(path);
   for (const light of answer.lights) byPath.set(light.path, light);

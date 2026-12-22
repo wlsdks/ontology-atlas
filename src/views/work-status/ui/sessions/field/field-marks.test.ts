@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
-import { sessionOf } from '../../../model/monitor-fixture';
-import { lightOf, openedBy } from './field-fixture';
+import { sessionOf } from '../../../model/monitor.fixture';
+import { lightOf, openedBy } from './field.fixture';
 import { lightAlike, litFiles, marksOf, onlyOf, ownersOf } from './field-marks';
 
 const session = (number: number, worktreeId: string, patch: Partial<RunningAgent> = {}) => sessionOf(number, { pid: 100 + number, worktreeId, ...patch });

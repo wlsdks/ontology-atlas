@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { sessionOf } from '../../../model/monitor-fixture';
-import { lightOf, openedBy } from './field-fixture';
+import { sessionOf } from '../../../model/monitor.fixture';
+import { lightOf, openedBy } from './field.fixture';
 import { GLOW_MS, glowAt, nextGlowAtMs, risenWith } from './field-glow';
 import { marksOf } from './field-marks';
 

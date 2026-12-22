@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ServerStop } from '@/shared/lib/work-status/tauri-work-status';
 
-import { sessionOf } from '../../model/monitor-fixture';
+import { sessionOf } from '../../model/monitor.fixture';
 import type { PortLine } from './port-lines';
 import { ANSWER_STANDS_MS, standingOutcome } from './stop-run';
 

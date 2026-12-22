@@ -6,7 +6,7 @@ import { stopServer, type ServerStop } from '@/shared/lib/work-status/tauri-work
 
 import en from '../../../../../messages/en.json';
 
-import { FIXTURE_NOW_MS, sessionOf } from '../../model/monitor-fixture';
+import { FIXTURE_NOW_MS, sessionOf } from '../../model/monitor.fixture';
 import { ANSWER_GUARD_MS } from '../ask/use-answer-guard';
 import type { PortLine } from './port-lines';
 import { PortList } from './PortList';
@@ -18,9 +18,9 @@ const stop = vi.mocked(stopServer);
 const ROOT = '/sample/repo';
 const line = (port: number, number: number, id: number): PortLine => ({ key: `${port}:k${number}`, port, session: sessionOf(number), tool: 'node', name: null, memoryBytes: 0.4 * 1024 ** 3, offer: { id } });
 const LINES = [line(3000, 1, 11), line(5173, 2, 12)];
-const list = (lines = LINES, offersStand = true) => (
+const list = (lines = LINES, offersStand = true, focusPort: { port: number } | null = null) => (
   <IntlProvider locale="en" messages={en}>
-    <PortList root={ROOT} lines={lines} notRead="" size="m" selected={null} focusPort={null} offersStand={offersStand} dim={false} nowMs={FIXTURE_NOW_MS} />
+    <PortList root={ROOT} lines={lines} notRead="" size="m" selected={null} focusPort={focusPort} offersStand={offersStand} dim={false} nowMs={FIXTURE_NOW_MS} />
   </IntlProvider>
 );
 const buttons = () => screen.getAllByTestId('monitor-stop-server');
@@ -48,6 +48,21 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+describe('a port pressed in the toolbar', () => {
+  it('takes focus on every press, the second of the same port too, and on no read between', () => {
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    const first = { port: 5173 };
+    const { rerender } = render(list(LINES, true, first));
+    const row = screen.getAllByTestId('monitor-port')[1]!;
+    expect(document.activeElement).toBe(row);
+    row.blur();
+    rerender(list([...LINES], true, first));
+    expect(document.activeElement).toBe(document.body);
+    rerender(list(LINES, true, { port: 5173 }));
+    expect(document.activeElement).toBe(row);
+  });
 });
 
 describe('a yes to a stop', () => {

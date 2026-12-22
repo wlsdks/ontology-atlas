@@ -1,6 +1,7 @@
 import type { LoadRead, PortRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { Monitor, MonitorSession, SessionHue } from '../../model/monitor-view';
+import { withoutNames } from '../../model/use-worktree-load';
 
 /** macOS counts memory in binary gigabytes, so a 64 GB Mac reads 64. */
 const BYTES_PER_GB = 1024 ** 3;
@@ -46,7 +47,7 @@ export interface Vitals {
 /** The last sample that carried each figure, with when it came, so a figure outlives a hidden page. */
 export interface HeldSamples {
   latest: { sample: LoadRead; atMs: number } | null;
-  /** The first sample after the page was hidden carries no cores. */
+  /** The first sample after the page was hidden carries no cores. Held for its cores alone, so without ports or outside names. */
   withCores: { sample: LoadRead; atMs: number } | null;
 }
 
@@ -59,7 +60,7 @@ export function heldSamples(held: HeldSamples, sample: LoadRead | null, nowMs: n
   // Its ports taken away, a sample is still the reading it was.
   const known = sample.mac !== null && held.latest?.sample.mac === sample.mac;
   const latest = { sample, atMs: known ? held.latest!.atMs : nowMs };
-  return { latest, withCores: (sample.mac?.cpuCores ?? null) === null ? held.withCores : latest };
+  return { latest, withCores: (sample.mac?.cpuCores ?? null) === null ? held.withCores : { ...latest, sample: withoutNames(sample) } };
 }
 
 /** Each session's share by number, then what no session holds; nothing under a pixel's worth of the meter. */

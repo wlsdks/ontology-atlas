@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { closedAt, EMPTY_LOAD_HISTORY, withLoadSample, type LoadHistory } from '@/shared/lib/work-status/signals/load-history';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 
-import { FIXTURE_NOW_MS as NOW, sessionOf } from '../../model/monitor-fixture';
+import { FIXTURE_NOW_MS as NOW, sessionOf } from '../../model/monitor.fixture';
 import { holdersOf, momentAt, momentsIn, movedTo, peaksOf, recordOf, scaleOf, windowOf, type Moment } from './timeline-series';
 
 const S = 1000;

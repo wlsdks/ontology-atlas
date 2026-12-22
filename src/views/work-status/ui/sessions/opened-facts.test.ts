@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
-import { sessionOf } from '../../model/monitor-fixture';
+import { sessionOf } from '../../model/monitor.fixture';
 import type { StepTrailState } from '../../model/monitor-view';
 import { firstFiles, heldInPlace, openedFiles, openedSteps } from './opened-facts';
 
@@ -33,11 +33,11 @@ describe('openedSteps', () => {
 });
 
 describe('openedFiles', () => {
-  it('lists a file once, as not committed when it is, and dates a read one by its newest step', () => {
+  it('lists a file once, as not committed when it is, and dates a read one by when its newest step ended', () => {
     const files = openedFiles(agent, activityOf([['a.ts', 1], ['b.ts', 5]], 9), trailOf({ pid, subagent: null, steps: [step(0, 1000, ['a.ts', 'c.ts']), step(1, 3000, ['c.ts'])] }));
     expect(files.uncommitted.map(file => file.path)).toEqual(['b.ts', 'a.ts']);
     expect(files.uncommittedCount).toBe(9);
-    expect(files.read).toEqual([{ key: `${home}:c.ts`, path: 'c.ts', uncommitted: false, atMs: 3000 }]);
+    expect(files.read).toEqual([{ key: `${home}:c.ts`, path: 'c.ts', uncommitted: false, atMs: 3001 }]);
   });
 
   it('shows five uncommitted and three read of many, and fills the room when one kind is short', () => {

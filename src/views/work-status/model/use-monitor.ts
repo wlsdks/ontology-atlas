@@ -93,14 +93,14 @@ function useSessionRegistry(root: string, agents: readonly RunningAgent[], read:
 }
 
 /** Pushes on a tab change, replaces for everything within a tab. */
-function useMonitorGo(address: MonitorAddress, setFocusPort: (port: number | null) => void): MonitorGo {
+function useMonitorGo(address: MonitorAddress, setFocusPort: (pressed: Monitor['focusPort']) => void): MonitorGo {
   const navigate = useNavigate({ from: '/$locale/work-status' });
   const replaceSearch = useReplaceSearch<MonitorSearch>();
   return useMemo(() => {
     const replace = (next: MonitorAddress) => replaceSearch(previous => searchWith(previous, next));
     return {
       openTab(tab, to) {
-        setFocusPort(to?.port ?? null);
+        setFocusPort(to?.port === undefined ? null : { port: to.port });
         void navigate({ to: '/$locale/work-status/', search: previous => searchWith(previous, addressOnTab(address, tab, to)), resetScroll: false });
       },
       select: session => replace({ ...address, session }),
@@ -229,7 +229,7 @@ export function useMonitor({ root, snapshot, vaultRoot, search }: MonitorRead): 
   const map = useMemo(() => mapOfRepository(vaultRoot, worktrees.map(worktree => worktree.path)), [vaultRoot, worktrees]);
   const platform = platformOf(snapshot?.agentProcessesRead, load.status);
   const reading = snapshot === null || sessionList.status === 'pending';
-  const [focusPort, setFocusPort] = useState<number | null>(null);
+  const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);
   const go = useMonitorGo(address, setFocusPort);
   useAddressCorrections(address, search, { reading, sessions, platform }, go);
 

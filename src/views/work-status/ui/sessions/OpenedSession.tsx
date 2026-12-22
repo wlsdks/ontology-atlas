@@ -18,6 +18,7 @@ import { RunningBar } from './StateWord';
 import { StepLine } from './StepLine';
 import { useAgeWords } from './use-age';
 import { useFrozen } from './use-frozen';
+import { stepsKnownFromMs } from '../../model/steps-known';
 
 const LINE_CLASS = 'flex h-5.5 min-w-0 items-center gap-2.5';
 const TIME_CLASS = 'flex-none tabular-nums text-[color:var(--color-text-tertiary)]';
@@ -134,8 +135,7 @@ function Steps({ row, room, shown, nowMs, held, scrolled, trail }: { row: ListRo
   const newest = kept[0]?.step.startedAtMs ?? -Infinity;
   const waiting = latest.filter(each => each.step.startedAtMs > newest).length;
   if (steps.length === 0) return null;
-  const spanStartMs = nowMs - RUN_CLOCK_SPAN_S * 1000;
-  const knownSinceMs = Math.max(0, ...[...trail.hands.values()].filter(hand => hand.pid === agent.pid).map(hand => hand.knownSinceMs));
+  const knownMs = stepsKnownFromMs([row], trail.hands, nowMs - RUN_CLOCK_SPAN_S * 1000);
   return (
     <Part
       title={t('side.steps')}
@@ -157,8 +157,8 @@ function Steps({ row, room, shown, nowMs, held, scrolled, trail }: { row: ListRo
           </div>
         );
       })}
-      {all && knownSinceMs > spanStartMs && (agent.startedAtMs ?? 0) < knownSinceMs ? (
-        <p className="mt-1 text-[color:var(--color-text-tertiary)]">{t('field.knownFrom', { time: clockTime(knownSinceMs).slice(0, 5) })}</p>
+      {all && knownMs !== null ? (
+        <p className="mt-1 text-[color:var(--color-text-tertiary)]">{t('field.knownFrom', { time: clockTime(knownMs).slice(0, 5) })}</p>
       ) : null}
     </Part>
   );

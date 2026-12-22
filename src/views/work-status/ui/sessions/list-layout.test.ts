@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RunningAgent, RunningSubagent } from '@/shared/lib/work-status/signals/running-board';
 
-import { monitorOf, sessionOf } from '../../model/monitor-fixture';
+import { monitorOf, sessionOf } from '../../model/monitor.fixture';
 import type { MonitorSession } from '../../model/monitor-view';
 import { inOrderOf, listRowsOf, shownSubagents } from './list-layout';
 

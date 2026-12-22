@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import type { ServerStop } from '@/shared/lib/work-status/tauri-work-status';
 import { Button, LiveAnnouncer } from '@/shared/ui';
 
-import type { MonitorSession } from '../../model/monitor-view';
+import type { Monitor, MonitorSession } from '../../model/monitor-view';
 import { sessionColour } from '../bar/session-colour';
 import { SessionTile } from '../SessionTile';
 import { useFrozen } from '../sessions/use-frozen';
@@ -63,8 +63,7 @@ export function PortList({ root, lines, notRead, size, selected, focusPort, offe
   notRead: string;
   size: ResourceSize;
   selected: MonitorSession | null;
-  /** The port pressed in the toolbar. */
-  focusPort: number | null;
+  focusPort: Monitor['focusPort'];
   /** The offers in `lines` can still be taken up. */
   offersStand: boolean;
   /** The rows are from an earlier sample; a stop still answers for the server as it is now. */
@@ -116,8 +115,8 @@ export function PortList({ root, lines, notRead, size, selected, focusPort, offe
     if (personMovedOn || button || offersStand) returnTo.current = null;
   });
 
-  const arrivedAt = useRef<number | null>(null);
-  const arrives = shown?.find(line => line.port === focusPort)?.key ?? null;
+  const arrivedAt = useRef<Monitor['focusPort']>(null);
+  const arrives = shown?.find(line => line.port === focusPort?.port)?.key ?? null;
   useLayoutEffect(() => {
     if (arrives === null || arrivedAt.current === focusPort) return;
     arrivedAt.current = focusPort;
