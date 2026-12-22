@@ -221,8 +221,8 @@ safety review of 2026-12-22 is worked into R1, R4 and R7 to R9. All run only whi
 
 | Read | Page asks → Rust answers | Limits | Never leaves Rust | Cost at 20,000 files, 12 sessions |
 |---|---|---|---|---|
-| **R1 Steps, 15 min** | `work_status_step_trail(since)` → `serial`; per hand: pid, subagent number, `knownSinceMs`, steps started or changed after `since`; hands gone | 15 min and 200 steps a hand (*measured* most: 133 over 226 hands), 5,000 in all, oldest first out; a cut moves `knownSinceMs`; the line masked as today, and also the value after `curl -u` or `--user` and a bare `eyJ` token; the home folder reads `~` | tool-use ids, folders, results, message text | about 2 MB held; an answer carries changes only |
-| **R2 Deeper first read** | none new: the first reads of a session go back until 15 min are covered, and again after every hide longer than 10 s, since the steps have left memory | 8 MB a session with its subagents, 2 MiB per 5 s read | as today | *measured*: 15 min is 1.1 MB at the median, 4.2 at the 90th percentile; 12 at the cap is 96 MB over 20 s, about 0.12 s of CPU at 837 MB/s, each time |
+| **R1 Steps, 15 min** | `work_status_step_trail(since)` → `serial`; per hand: pid, subagent number, `knownSinceMs`, steps started or changed after `since`; hands gone | 15 min and 200 steps a hand (*measured* most: 133 over 226 hands), 5,000 in all, oldest first out; a cut moves `knownSinceMs`; the line masked as today, and also what the fifth exception now lists; the home folder reads `~` | tool-use ids, folders, results, message text | about 2 MB held; an answer carries changes only |
+| **R2 Reading back** | none new: a session is read back until 15 min are covered: at its first reads, after every hide longer than 10 s, since the steps have left memory, and over a stretch skipped because more than 256 KiB arrived between two reads | 8 MiB a session with its subagents, given anew once every hand of it is covered back to 15 min; 2 MiB per 5 s read, always | as today | *measured*: 15 min is 1.1 MB at the median, 4.2 at the 90th percentile; 12 at the cap is 96 MB over 20 s, about 0.12 s of CPU at 837 MB/s, each time; all 12 at the rate limit without a pause would be about 0.6 % of one core (estimate) |
 | **R3 Files of a step** | in R1 per step: worktree id, path in it, read or change | a tracked file named exactly by Read, Edit, Write, MultiEdit, NotebookEdit, or by `cat head tail sed nl wc grep rg` with a literal path; a leading `cd` to a literal path counts; a variable, wildcard, loop, heredoc or folder makes that step uncertain; a failed step names none; 20 a step | in these fields, a path outside a listed worktree or not tracked; the step's folder. The step's line may name any path, as today | one set lookup a path |
 | **R4 The field** | `work_status_field(width, height)` → generation, files a dot, folder names with boxes, positions as 16-bit pairs; `work_status_field_names(generation, dot)` → that dot's names, 8 at most | `git ls-files -z` through the hardened runner, once per worktree with a session and for the main checkout, session or not; again when its stamp moves, at most once per worktree in 10 s; 64 worktrees; Git's output is read no further than 100,000 names; a file keeps its place while its folder holds | the whole list: the page gets the names of folders drawn, of lit files and of the dot under the pointer | *measured* 21 ms and 748 KB for 12,934 files; about 33 ms a worktree, 80 KB to the page |
 | **R5 Lights** | `work_status_field_lights(generation, since)` → per dot: path, hands with read or change and time, worktrees where it is not committed | 2,000, newest first; pairs come from the full uncommitted lists, 5,000 a worktree, else that worktree is left out and said | the uncommitted list beyond the cap | a join in memory, under 5 ms |
@@ -237,7 +237,8 @@ Git read like the worktree list and is described under What this screen reads. P
 load figures and the session registry across tabs and tiles. No read is stored; a Stop writes one line, below.
 
 **What leaves memory, in Rust and on the page.** Steps go when their switch goes off, on a repository change and 10 s after
-the page hides; `useStepTrail` clears its hands at the same three moments. File names, the last load sample and the offers
+the page hides; `useStepTrail` clears its hands at the same three moments. A new conversation in the same process
+replaces the old one's steps. File names, the last load sample and the offers
 go 10 s after the last ask. A load sample belongs to its ask: it is dropped when the repository or the set of sent pids
 changes. A Rust type that holds a name, a path or a line prints none of it in `Debug`.
 
@@ -336,7 +337,8 @@ The product designer's section. Pictures: files named `<tab>-<state>-<width>.png
 - **A worktree removed while selected**: its rows leave with the next read; the selection stays on the session.
 - **Two sessions in one worktree**: uncommitted files belong to neither and their squares are grey. A file two sessions read
   takes the newest one's colour; its card names both.
-- **The repository changes**: the registry, history, selection and address are cleared.
+- **The repository changes**: the registry, history, selection and address are cleared, and every held step, in Rust too.
+- **A new conversation in the same process**: its steps replace the old one's; none of the old ones shows under it.
 - **The same port on two addresses**: one row for one holder; two holders give two rows, each with its own Stop or none. **A name in Hangul, or over 60 characters**: cut whole, as today.
 - **Offline**: nothing here uses the network except Clean up merged, whose words stand. **1040 x 720**: figures stay, bars go.
 
@@ -364,9 +366,11 @@ New e2e specs stand on `tests/e2e/work-status-bridge.ts`.
    switched-off, failed, first or non-macOS read; a wait, the person's own result and a failed read are each announced once, no step, time or
    figure ever; a session whose subagent runs a step is neither failed nor quiet; the rename has no leftover. Checked: `tests/e2e/monitor-states.spec.ts`,
    `rail-name-in-docs.contract.test.ts`.
-4. **Fifteen minutes, bounded and private.** Given a 60 MB session file, the first reads take 8 MB at most, 2 MiB each, and
+4. **Fifteen minutes, bounded and private.** Given a 60 MB session file, reading back takes 8 MiB at most, 2 MiB a read, and
    `knownSinceMs` is the oldest step kept; step 201 pushes out the oldest; planted markers in a result, message, Write
-   content, `API_TOKEN=`, `curl -u name:password`, `--user` and a bare `eyJ` token reach no payload, and the home folder reads `~`;
+   content, `API_TOKEN=` and each form the fifth exception masks reach no payload, and the home folder reads `~`; a stretch of over
+   256 KiB between two reads is read back, and a session covered to 15 minutes may read back 8 MiB again; a new conversation in the
+   same process shows none of the old one's steps;
    with the switch off, after a repository change or 10 s after the page hides, neither Rust nor the page holds a step, and
    a return reads the 15 minutes again. Checked: tests under `src-tauri/src/work_status/agent_sessions/session_files/`,
    `src-tauri/src/work_status/command_line/tests.rs`, `src/views/work-status/model/use-step-trail.test.tsx`.
@@ -448,3 +452,6 @@ place of the picture's "can be removed", and one number from which colour stops 
   after one fresh check of every fact, with a log line; TW-12 and TW-14 are changed; the page clears its steps as Rust does;
   a return after 10 s hidden reads the 15 minutes again; two more secret forms are masked. `resources.noPorts` and
   `load.status` were reworded, because a left-out port and the log made them untrue.
+- 2026-12-22: after the review of the built steps slice: a skipped stretch is read back too, and a covered session gets its
+  8 MiB again, at the same 2 MiB a read; a repository change clears the steps in Rust as well; a new conversation in the same
+  process replaces the old steps; the masked forms are listed in the fifth exception.

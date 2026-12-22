@@ -14,8 +14,8 @@ use serde::Serialize;
 #[cfg(test)]
 pub(super) use lists::Unlisted;
 #[cfg_attr(
-    not(test),
-    expect(unused_imports, reason = "no step's path is resolved yet")
+    not(any(test, target_os = "macos")),
+    expect(unused_imports, reason = "only macOS reads steps")
 )]
 pub(super) use lists::current;
 pub(super) use lists::{Lists, forget, held, hold};
@@ -25,8 +25,8 @@ const WORKTREES_LISTED: usize = u64::BITS as usize;
 
 /// What a step did to a file it opened.
 #[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "no step names the files it opened yet")
+    not(any(test, target_os = "macos")),
+    expect(dead_code, reason = "only macOS reads steps")
 )]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,8 +36,8 @@ pub(crate) enum Act {
 }
 
 #[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "no step's path is resolved yet")
+    not(any(test, target_os = "macos")),
+    expect(dead_code, reason = "only macOS reads steps")
 )]
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct TrackedPath {
@@ -151,8 +151,8 @@ impl TrackedFiles {
     /// around it; a path that climbs with `..` names none, since a link may stand before it.
     /// O(worktrees) folder comparisons and one map lookup. Never opens it.
     #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "no step's path is resolved yet")
+        not(any(test, target_os = "macos")),
+        expect(dead_code, reason = "only macOS reads steps")
     )]
     pub(super) fn resolve(&self, absolute: &Path) -> Option<TrackedPath> {
         let (worktree, relative) = self.worktrees.iter().find_map(|worktree| {

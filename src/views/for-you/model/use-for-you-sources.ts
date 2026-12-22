@@ -80,6 +80,8 @@ export function askRowsOf(waits: ReadonlyMap<string, ChatWait>, rootPath: string
           agent: wait.agent ?? '',
           action: wait.ask.action,
           target: wait.ask.target,
+          command: wait.answer?.kind === 'command' ? wait.answer.command : null,
+          cwd: wait.answer?.kind === 'command' ? wait.answer.cwd : null,
           request: wait.request ?? null,
           since: wait.since,
           door: wait.door,
@@ -99,11 +101,18 @@ export function useAskRows(rootPath: string | null): readonly ForYouAskRow[] {
   return useMemo(() => askRowsOf(waits, rootPath), [waits, rootPath]);
 }
 
-/** S1's rows as the page's: a kept document's questions are its detail, in line order. */
+/** S1's rows as the page's, each with its document: a kept document's questions are its detail, in line order. */
 export function vaultRowsOf(read: ForYouVaultRows): (ForYouKeptRow | ForYouQuestionRow)[] {
+  const documents = new Map(read.documents.map((document) => [document.slug, document]));
+  const shared = (row: { slug: string; name: string | null; domain: string | null }) => ({
+    slug: row.slug,
+    name: row.name ?? null,
+    domain: row.domain ?? null,
+    document: documents.get(row.slug) ?? null,
+  });
   return [
-    ...read.kept.map((row): ForYouKeptRow => ({ kind: 'kept', slug: row.slug, note: row.note, questions: row.questions.map((question) => question.statement), name: row.name ?? null, domain: row.domain ?? null })),
-    ...read.questions.map((row): ForYouQuestionRow => ({ kind: 'question', slug: row.slug, line: row.line, statement: row.statement, name: row.name ?? null, domain: row.domain ?? null })),
+    ...read.kept.map((row): ForYouKeptRow => ({ kind: 'kept', ...shared(row), note: row.note, questions: row.questions })),
+    ...read.questions.map((row): ForYouQuestionRow => ({ kind: 'question', ...shared(row), line: row.line, statement: row.statement })),
   ];
 }
 
@@ -153,7 +162,7 @@ export function sessionRowsOf(rows: readonly AgentSessionRow[], worktrees: WorkS
     waiting.add(id);
     if (!seen.has(id)) seen.set(id, nowMs);
     const worktree = worktrees.find((candidate) => candidate.id === row.worktreeId);
-    return [{ kind: 'session', worktreeId: row.worktreeId, worktree: worktree ? folderName(worktree.path) : row.worktreeId, state, firstSeenMs: seen.get(id)! }];
+    return [{ kind: 'session', worktreeId: row.worktreeId, worktree: worktree ? folderName(worktree.path) : row.worktreeId, branch: worktree?.branch ?? null, path: worktree?.path ?? null, state, firstSeenMs: seen.get(id)! }];
   });
   for (const id of seen.keys()) if (!waiting.has(id)) seen.delete(id);
   return out;

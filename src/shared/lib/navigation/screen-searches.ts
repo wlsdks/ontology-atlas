@@ -227,3 +227,26 @@ const measuresFields = {
 export type MeasuresSearch = ScreenSearch<typeof measuresFields>;
 
 export const measuresSearch = screenSearch(measuresFields);
+
+/** Monitor's tabs an address names; Sessions is the plain address. */
+export const MONITOR_VIEWS = ["timeline", "resources", "worktrees"] as const;
+
+/** A session's key in Monitor's own registry, never a pid, a name or a session id. */
+const monitorSessionKey: SearchField<string> = (text) => (/^k\d{1,9}$/.test(text) ? text : undefined);
+const epochMs: SearchField<string> = (text) => (/^\d{1,15}$/.test(text) ? text : undefined);
+
+const monitorFields = {
+  view: oneOf(MONITOR_VIEWS),
+  session: monitorSessionKey,
+  unit: oneOf(["memory"]),
+  span: oneOf(["5", "15"]),
+  at: epochMs,
+};
+
+/**
+ * Monitor's query: the tab, the selected session, and for Timeline the unit (absent: CPU), the
+ * minutes shown and the moment the crosshair holds.
+ */
+export type MonitorSearch = ScreenSearch<typeof monitorFields>;
+
+export const monitorSearch = screenSearch(monitorFields);

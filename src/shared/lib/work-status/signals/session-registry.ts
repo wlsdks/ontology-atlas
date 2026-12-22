@@ -1,0 +1,86 @@
+import type { RunningAgent } from './running-board';
+import { compareText } from '../../locale-text/text-order';
+
+/**
+ * The number, colour and key each session keeps on every tab of Monitor. A session takes the lowest
+ * free number when it is first seen and holds it until 15 minutes after it ended, so nobody is ever
+ * renumbered or recoloured. The key is a counter of its own: it says nothing about the session.
+ */
+
+/** Sessions with a colour of their own; a higher number is neutral. */
+const COLOURED_SESSIONS = 5;
+export const NUMBER_KEPT_MS = 15 * 60_000;
+
+export interface RegisteredSession {
+  key: string;
+  number: number;
+  hue: 1 | 2 | 3 | 4 | 5 | null;
+  /** As last read; for a session that left, what it last said. */
+  agent: RunningAgent;
+  name: string;
+  endedAtMs: number | null;
+}
+
+export interface SessionRegistry {
+  /** The next key's counter: it only rises, so a key is never given twice in an app run. */
+  readonly next: number;
+  /** By number. */
+  readonly sessions: readonly RegisteredSession[];
+}
+
+export const EMPTY_SESSION_REGISTRY: SessionRegistry = { next: 1, sessions: [] };
+
+/** The same counter with nobody in it, for another repository. */
+export const forgetSessions = (registry: SessionRegistry): SessionRegistry => ({ next: registry.next, sessions: [] });
+
+const nameOf = (agent: RunningAgent): string => agent.name ?? agent.branch ?? agent.folder ?? agent.key;
+
+const endOf = (agent: RunningAgent): number | null => (agent.line.kind === 'ended' ? agent.line.endedAtMs : null);
+
+/** Whether `agent` is the session held: the same key, and not a later program that took its pid. */
+function isSame(held: RegisteredSession, agent: RunningAgent): boolean {
+  if (held.agent.key !== agent.key) return false;
+  const before = held.agent.startedAtMs;
+  return before === null || agent.startedAtMs === null || before === agent.startedAtMs;
+}
+
+const byStart = (a: RunningAgent, b: RunningAgent) =>
+  (a.startedAtMs ?? Number.POSITIVE_INFINITY) - (b.startedAtMs ?? Number.POSITIVE_INFINITY) || compareText(a.key, b.key);
+
+function lowestFree(taken: ReadonlySet<number>): number {
+  let number = 1;
+  while (taken.has(number)) number += 1;
+  return number;
+}
+
+/**
+ * The registry after one read. `registry` itself when nothing changed. A session still drawn keeps
+ * its number however long ago it ended. O(sessions x agents), both a few dozen at most.
+ */
+export function registerSessions(registry: SessionRegistry, agents: readonly RunningAgent[], nowMs: number): SessionRegistry {
+  const waiting = new Set(agents);
+  const kept: RegisteredSession[] = [];
+  for (const held of registry.sessions) {
+    const agent = agents.find(candidate => isSame(held, candidate));
+    if (agent) {
+      waiting.delete(agent);
+      const endedAtMs = endOf(agent);
+      kept.push(agent === held.agent && endedAtMs === held.endedAtMs ? held : { ...held, agent, name: nameOf(agent), endedAtMs });
+      continue;
+    }
+    const endedAtMs = held.endedAtMs ?? nowMs;
+    if (nowMs - endedAtMs >= NUMBER_KEPT_MS) continue;
+    kept.push(endedAtMs === held.endedAtMs ? held : { ...held, endedAtMs });
+  }
+  if (waiting.size === 0 && kept.length === registry.sessions.length && kept.every((session, at) => session === registry.sessions[at])) return registry;
+
+  const taken = new Set(kept.map(session => session.number));
+  let { next } = registry;
+  for (const agent of [...waiting].sort(byStart)) {
+    const number = lowestFree(taken);
+    taken.add(number);
+    kept.push({ key: `k${next}`, number, hue: number <= COLOURED_SESSIONS ? (number as 1 | 2 | 3 | 4 | 5) : null, agent, name: nameOf(agent), endedAtMs: endOf(agent) });
+    next += 1;
+  }
+  return { next, sessions: kept.sort((a, b) => a.number - b.number) };
+}

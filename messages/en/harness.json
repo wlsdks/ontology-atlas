@@ -275,7 +275,7 @@
       "twoFilesCodexPartHint": "The {tools} part is in both {files}. Codex can run it twice for one event.",
       "needsReview": "Needs approval",
       "workStatus": "Added by Atlas to show your agents",
-      "workStatusHint": "Atlas added this hook so Running can show what the agent is doing.",
+      "workStatusHint": "Atlas added this hook so Monitor can show what the agent is doing.",
       "typeOnly": "This is a {type} hook. Atlas shows that it exists and not what it sends."
     },
     "reading": "Reading {file}",

@@ -23,7 +23,7 @@ export const DESTINATION_IDS = [
   'measures',
   // What the engineer sends, drafted from the organization folder; only an organization folder shows it.
   'deliverables',
-  // What waits for a person, from every agent and screen (Needs input); first on a codebase rail, which alone shows it.
+  // What waits for a person, from every agent and screen (Needs you); first on a codebase rail, which alone shows it.
   'forYou',
   'map',
   'architecture',
@@ -49,7 +49,7 @@ export type DestinationId = (typeof DESTINATION_IDS)[number] | 'docs' | 'mcp' | 
 /**
  * The rail's order: an organization folder's own screens, then what an agent works from and what
  * reads a code folder (Map, Harness, Domains, Wiki), then after a gap the loop of one piece of work
- * in time order (Needs input, the board, Review, Git: what waits on you, an agent works, you review,
+ * in time order (Needs you, the board, Review, Git: what waits on you, an agent works, you review,
  * you commit), then after another gap what is set up once (Agents,
  * and Automations last so its tile coming and going moves no other). `RAIL_GROUP` names each group.
  * Every id in `DESTINATION_IDS`, once.

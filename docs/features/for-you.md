@@ -12,19 +12,18 @@ For you lists, in one place, what only the person can decide in the open
 folder, and opens the screen where each is decided. It decides nothing itself.
 The plan and its acceptance criteria live in
 [the spec](../specs/2026-12-19-for-you-tab.md); the route is decision
-`5439c250`. Since 2026-12-20 its tile and page title read **Needs input** (in all four locales;
-decision "Workshop is renamed Agents and Your turn reads Needs input"; Agents has since become
-Running), and the waiting
-count stays on its tile.
+`5439c250`. Its tile and page title read **Needs you** (decision `6dbe4b61`; before 2026-12-22
+Needs input), and the waiting count stays on its tile.
 
 ## What you can do
 
 - Press the first tile of the rail's work group on a code folder, or `g y`.
-  The page is called Your turn. The title bar says in a sentence what waits,
+  The title bar says in a sentence what waits,
   by kind: stopped agents first, then questions, documents to decide and
   memory proposals, and how long ago the oldest decision began when no agent
   is stopped and a row's source says when it began.
-- Read the queue on the left (27rem), in three groups with their counts:
+- Read the queue on the left, from the title bar to the window's foot, in three groups with their
+  counts:
   **Agents stopped for you**, the longest wait first (an agent in one of
   Atlas's docks stopped on a permission card, and a Claude Code session
   waiting for approval or an answer in a worktree of the folder's
@@ -38,28 +37,24 @@ count stays on its tile.
   every proposal came from a check on one day, the group's line says that age
   once and the rows carry none. Questions carry no age; the group draws three
   of them, then forty more at each press. With no agent stopped and Claude
-  Code sessions working, the queue's top line says how many work.
-- Move with J and K, Up and Down, or a click. The stage on the right shows one
-  decision: who and how long (a stopped agent's age in whole minutes, moving
-  each minute; a Claude Code session's says "over", since Atlas only knows
-  when it first saw it waiting), the ask in one line, the thing that would
-  change as its one surface (a proposal's note in large type, named as a new
-  file in Claude Code's memory folder; a question quoted under its document
-  and line; a command or file an agent asked for; a kept concept's note and
-  questions), what yes and no each do with each button under its own
-  consequence, and one evidence line (a long session finding as a tally, one
-  square per session, the long ones first in amber, up to 24 sessions, with
-  a caption quoting Improve's condition for a long session; any other
-  finding, or more sessions, in one sentence; it opens to the whole finding, what the note adds to every session
-  start, and up to five sessions; a question's document; the task an agent
-  was given; for a Claude Code session, that Atlas does not read what it
-  asks). A Claude Code session's stage holds only what the session list
-  says: its worktree, the tool, what it waits for and how long, and what
-  opening it in Workshop or leaving it does. An Atlas agent's stage puts its one button first, with the
-  note that the answer is given on the conversation's card, and the two
-  outcomes under it as description. A stopped agent's age is amber in the
-  queue and on the stage. From 1100 px of the page's width the stage stands
-  beside the queue; below, it opens under its row.
+  Code sessions working, the queue's foot says how many work, above the line that the page sends
+  nothing off this Mac.
+- Move with J and K, Up and Down, or a click. The selected row opens into a grey sheet that fills
+  the rest of the window, beside the queue at every app width; each side scrolls on its own and the
+  button stays in view. A long question runs from the top of the sheet in columns. Everything
+  short (a proposal, a stopped agent, a session, a question whose document holds 1,300 characters
+  or fewer) is one centred card with its button inside.
+- A question or a kept concept shows what its document says, whole: the definition, what it leaves
+  out, its unverified lines, what it covers and the code file it starts in. A part the document
+  lacks draws nothing. Its place on the map opens from beside its path.
+- A memory proposal shows its note with the file it would go into, then its evidence at once: the
+  whole finding, up to five sessions and what the note adds to every session start.
+- A stopped Atlas agent shows the whole command and the folder it runs in, or the file it asked
+  for, the task it was given and what allowing or rejecting does. Its age moves each minute, in
+  amber here and in the queue. The answer is given on the conversation's card.
+- A Claude Code session shows its worktree with branch and folder, what it waits for and for how
+  long ("over", since Atlas only knows when it first saw it waiting). Atlas does not read what it
+  asks.
 - Press Enter or Keep on a memory proposal's stage to keep it: Improve's own
   Keep (`harness_improve_keep`, the kind and the locale only) writes the note
   and its index line, the row leaves, and a toast says
@@ -71,7 +66,7 @@ count stays on its tile.
   Decision `e454cf78`.
 - Press Enter or the stage's first button on any other row to open where it
   is decided: the conversation on the screen that holds the card, the
-  document, Review's Unverified tab, or Workshop. A question's second button shows its
+  document, Review's Unverified tab, or Monitor. A question's second button shows its
   concept on the map. A row settled elsewhere before the press opens nothing,
   says so in a toast and is read again. A document's row is read again before
   it opens; leaving the page or pressing another row meanwhile cancels it.
@@ -106,7 +101,8 @@ count stays on its tile.
   are listed.
 - Documents' rows: `for_you_rows` and the counts-only `for_you_row_count`
   (`src-tauri/crates/vault-document/src/for_you.rs`), read again when the
-  folder changes on disk.
+  folder changes on disk. What a row's document says comes with the rows, once per document
+  (`row_document.rs`); the count reads none of it.
 - Claude Code sessions: `useAgentSessions`
   (`src/shared/lib/work-status/use-agent-sessions.ts`), asked only while the
   page is visible and the session-list switch is on, under the fifth exception
@@ -124,13 +120,15 @@ count stays on its tile.
 
 ## Limits
 
+- A question is not answered here yet: the button opens Review, where the answer is written and
+  the agent puts it in the document.
 - A Claude Code row has only the age since this page first saw it waiting,
-  and that clock is For you's own: Workshop's wait clock (`session-watch.ts`)
+  and that clock is For you's own: Monitor's wait clock
   does not continue across the two pages. Atlas never reads what the session
   asks.
 - The rail's count leaves Claude Code sessions out, since their list is read
-  only while For you or Workshop is visible; the page's head counts them.
-- Sessions open Workshop without pointing at the room: Workshop takes no
+  only while For you or Monitor is visible; the page's head counts them.
+- Sessions open Monitor without pointing at the row: Monitor takes no
   address for one yet. A question opens Review's Unverified tab at its line
   (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)).
 - An agent card in the Agents page's API-key panel publishes no wait, so it
@@ -157,7 +155,7 @@ count stays on its tile.
   Undo, Keep by Enter with its toast and Undo, a refused Keep's reason, Open
   in Improve where Keep is not offered, no key in a field or mid-composition, J/K and Enter, the watch line,
   a failed Harness read and its recovery, the selection after a row leaves,
-  the session tally and its sentence past 24 sessions, three questions then
+  what a session's age may claim, the head line over a failed read, three questions then
   forty more, the calm sentences and the ledger's
   verdict words and sentences.
 - `src/views/for-you/model/improve-offers-keep.test.ts`: Keep offered only

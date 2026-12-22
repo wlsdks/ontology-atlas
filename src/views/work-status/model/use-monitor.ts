@@ -1,0 +1,261 @@
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+
+import { chatWaits, type ChatWait } from '@/features/agent-attention';
+import { useWaitsStage } from '@/features/work-run';
+import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import { useFilePulseEnabled, useLoadReadEnabled, useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
+import {
+  boardAgents,
+  commandsToRead,
+  EMPTY_RUNNING_MEMORY,
+  rememberLoad,
+  runningSeen,
+  stepStartsOf,
+  type RunningAgent,
+  type RunningBoardInput,
+  type RunningChoice,
+  type RunningWait,
+} from '@/shared/lib/work-status/signals/running-board';
+import { EMPTY_SESSION_REGISTRY, forgetSessions, registerSessions, type SessionRegistry } from '@/shared/lib/work-status/signals/session-registry';
+import type { WorkStatusSnapshot, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
+import { useAgentSessions } from '@/shared/lib/work-status/use-agent-sessions';
+import { useStepsReadEnabled, useStepsReadSwitch } from '@/shared/lib/work-status/use-steps-read';
+import { folderName } from '@/shared/lib/work-status/work-tracks';
+
+import { answersStillOpen } from './answers-still-open';
+import { addressOf, addressOnTab, searchWith } from './monitor-address';
+import type { AskAnswer, MapOfRepository, Monitor, MonitorActions, MonitorAddress, MonitorGo, MonitorSession } from './monitor-view';
+import { useCommandReads } from './use-command-reads';
+import { useFilePulse } from './use-file-pulse';
+import { useRunningBoard } from './use-running-board';
+import { useStepTrail } from './use-step-trail';
+import { usePageVisible, useReadClock } from './use-visible-clock';
+import { useWorktreeActivity } from './use-worktree-activity';
+import { useWorktreeLoad, type LoadSampleEvent, type LoadStatus } from './use-worktree-load';
+
+const NO_WAITS: readonly RunningWait[] = [];
+const NO_WAIT_KEYS: readonly string[] = [];
+const NO_WORKTREES: readonly WorktreeRow[] = [];
+
+const waitsOf = (waits: ReadonlyMap<string, ChatWait>): readonly RunningWait[] =>
+  waits.size === 0
+    ? NO_WAITS
+    : [...waits].map(([key, wait]) => ({ key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null, agentPid: wait.agentPid ?? null }));
+
+const trimSlash = (path: string) => path.replace(/[\\/]+$/, '');
+/** Whether the open map is of this repository: the folder it reads lies in one of its worktrees. */
+export function mapOfRepository(vaultRoot: string | null, worktreePaths: readonly string[]): MapOfRepository {
+  if (!vaultRoot) return 'none';
+  const vault = trimSlash(vaultRoot);
+  return worktreePaths.some(path => {
+    const root = trimSlash(path);
+    return vault === root || vault.startsWith(`${root}/`);
+  })
+    ? 'same'
+    : 'other';
+}
+
+/** What this system can read, told by what the reads answered: Windows lists no program, Linux has no load source. */
+export function platformOf(agentProcessesRead: WorkStatusSnapshot['agentProcessesRead'] | undefined, load: LoadStatus): Monitor['platform'] {
+  if (agentProcessesRead?.kind === 'unknown') return 'windows';
+  return load === 'unsupported' ? 'linux' : 'macos';
+}
+
+const waitingSinceMs = (session: MonitorSession) => session.agent.ask?.sinceMs ?? Number.POSITIVE_INFINITY;
+
+/** The sessions that need the person now, the one that has waited longest first. */
+export function waitingSessions(sessions: readonly MonitorSession[]): MonitorSession[] {
+  return sessions
+    .filter(session => session.endedAtMs === null && session.agent.group === 'needsYou')
+    .sort((a, b) => (waitingSinceMs(a) === waitingSinceMs(b) ? a.number - b.number : waitingSinceMs(a) - waitingSinceMs(b)));
+}
+
+/** Whether a request may take focus now: nothing else holds it, so the person was not about to type or press elsewhere. */
+const focusIsFree = () => {
+  const active = document.activeElement;
+  return active === null || active === document.body || active.id === 'main';
+};
+
+/** Kept beside the page, so numbers and colours survive leaving it; one repository's at a time. */
+let keptSessions: { root: string | null; registry: SessionRegistry } = { root: null, registry: EMPTY_SESSION_REGISTRY };
+
+/** Every session of the repository at `root` with the number and colour it keeps; nothing is numbered before a read. */
+function useSessionRegistry(root: string, agents: readonly RunningAgent[], read: boolean, nowMs: number): readonly MonitorSession[] {
+  const [registry, setRegistry] = useState(() => (keptSessions.root === root ? keptSessions.registry : forgetSessions(keptSessions.registry)));
+  const current = read ? registerSessions(registry, agents, nowMs) : registry;
+  if (current !== registry) setRegistry(current);
+  useEffect(() => {
+    keptSessions = { root, registry: current };
+  }, [root, current]);
+  return current.sessions;
+}
+
+/** Pushes on a tab change, replaces for everything within a tab. */
+function useMonitorGo(address: MonitorAddress, setFocusPort: (port: number | null) => void): MonitorGo {
+  const navigate = useNavigate({ from: '/$locale/work-status' });
+  const replaceSearch = useReplaceSearch<MonitorSearch>();
+  return useMemo(() => {
+    const replace = (next: MonitorAddress) => replaceSearch(previous => searchWith(previous, next));
+    return {
+      openTab(tab, to) {
+        setFocusPort(to?.port ?? null);
+        void navigate({ to: '/$locale/work-status/', search: previous => searchWith(previous, addressOnTab(address, tab, to)), resetScroll: false });
+      },
+      select: session => replace({ ...address, session }),
+      setTimeline: patch => replace({ ...address, ...patch }),
+    };
+  }, [address, navigate, replaceSearch, setFocusPort]);
+}
+
+/** An unknown session leaves the address once the sessions are read, and Windows arrives on its one full tab. */
+function useAddressCorrections(address: MonitorAddress, search: MonitorSearch, monitor: Pick<Monitor, 'reading' | 'sessions' | 'platform'>, go: MonitorGo) {
+  const { reading, sessions, platform } = monitor;
+  const unknown = !reading && address.session !== null && !sessions.some(session => session.key === address.session);
+  useEffect(() => {
+    if (unknown) go.select(null);
+  }, [unknown, go]);
+  const replaceSearch = useReplaceSearch<MonitorSearch>();
+  const arrived = useRef(false);
+  const named = search.view !== undefined;
+  useEffect(() => {
+    if (reading || arrived.current) return;
+    arrived.current = true;
+    if (platform === 'windows' && !named) replaceSearch(previous => ({ ...previous, view: 'worktrees' }));
+  }, [reading, platform, named, replaceSearch]);
+}
+
+export interface MonitorRead {
+  /** The repository as asked for; the page is another one for another repository. */
+  root: string;
+  /** `null` until the first read. */
+  snapshot: WorkStatusSnapshot | null;
+  /** The open folder, whose map may be of this repository. */
+  vaultRoot: string | null;
+  search: MonitorSearch;
+}
+
+/** Every read, held answer and move of Monitor for one repository: what its four tabs draw from. */
+export function useMonitor({ root, snapshot, vaultRoot, search }: MonitorRead): Monitor {
+  const navigate = useNavigate({ from: '/$locale' });
+  const address = useMemo(() => addressOf(search), [search]);
+  const visible = usePageVisible();
+  const nowMs = useReadClock();
+  const readyRoot = snapshot?.root ?? null;
+  const worktrees = snapshot?.worktrees ?? NO_WORKTREES;
+  const worktreeIds = useMemo(() => worktrees.map(worktree => worktree.id), [worktrees]);
+
+  const list = useSessionListReadEnabled();
+  const names = useSessionNamesEnabled();
+  const pulseOn = useFilePulseEnabled();
+  const loadOn = useLoadReadEnabled();
+  const steps = useStepsReadEnabled();
+  useStepsReadSwitch(steps);
+  const sessionList = useAgentSessions(readyRoot, list, names, undefined, steps);
+  const pulse = useFilePulse(readyRoot, worktreeIds, pulseOn);
+  const pulseRecord = useMemo<Readonly<Record<string, WorktreePulse>> | null>(
+    () => (pulse.status === 'read' ? Object.fromEntries(pulse.worktrees) : null),
+    [pulse.status, pulse.worktrees],
+  );
+  const changedAt = useMemo(
+    () => new Map([...pulse.worktrees].flatMap(([key, worktree]) => (worktree.lastChangeAtMs === null ? [] : [[key, worktree.lastChangeAtMs] as const]))),
+    [pulse.worktrees],
+  );
+  const heldWorktrees = useMemo(
+    () => new Set(worktrees.filter(worktree => worktree.agentProcesses.length > 0 || worktree.acpPids.length > 0).map(worktree => worktree.id)),
+    [worktrees],
+  );
+  const activity = useWorktreeActivity(readyRoot, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, changedAt);
+  const trail = useStepTrail(readyRoot, steps && list);
+
+  const chatWaitMap = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
+  const chatAsks = useMemo(() => waitsOf(chatWaitMap), [chatWaitMap]);
+  // NUL never occurs in a command, so a heredoc's own lines survive the round trip.
+  const commandsKey = commandsToRead(chatAsks, sessionList.rows).join('\0');
+  const commands = useMemo(() => (commandsKey ? commandsKey.split('\0') : []), [commandsKey]);
+  const commandReads = useCommandReads(commands, visible);
+  const seen = useSyncExternalStore(runningSeen.subscribe, runningSeen.read, runningSeen.read);
+  const input = useMemo<RunningBoardInput>(
+    () => ({ nowMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, commandReads, seen }),
+    [nowMs, worktrees, sessionList.rows, activity, pulseRecord, chatAsks, commandReads, seen],
+  );
+  const [loadMemory, setLoadMemory] = useState(EMPTY_RUNNING_MEMORY);
+  const [held, setHeld] = useState(false);
+  // The list is what a hand holds: on another tab nothing is held, however the person left it.
+  if (held && address.tab !== 'sessions') setHeld(false);
+  const { board, fresh } = useRunningBoard(input, loadMemory.hands, held);
+  const agents = useMemo(() => boardAgents(fresh), [fresh]);
+  const sessions = useSessionRegistry(root, agents, snapshot !== null, nowMs);
+  const waits = useMemo(() => waitingSessions(sessions), [sessions]);
+
+  // A request drawn in the list is answered there: the work card asking the same steps aside.
+  const shownWaitKeys = useMemo(() => boardAgents(board).flatMap(agent => (agent.ask?.kind === 'atlas' ? [agent.ask.waitKey] : [])), [board]);
+  useWaitsStage(visible && address.tab === 'sessions' ? shownWaitKeys : NO_WAIT_KEYS);
+
+  const pids = useMemo(() => [...new Set(agents.flatMap(agent => (agent.pid === null ? [] : [agent.pid])))].sort((a, b) => a - b), [agents]);
+  const pidsKey = pids.join(',');
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the same pids in a new array ask nothing new
+  const stablePids = useMemo(() => pids, [pidsKey]);
+  const stepStarts = useMemo(() => stepStartsOf(sessionList.rows), [sessionList.rows]);
+  const onSample = useCallback((sample: LoadSampleEvent) => setLoadMemory(memory => rememberLoad(memory, sample)), []);
+  const load = useWorktreeLoad(readyRoot, loadOn, stablePids, stepStarts, onSample);
+
+  const [answers, setAnswers] = useState<ReadonlyMap<string, AskAnswer>>(() => new Map());
+  // A press is kept while its request is open or its row still shows what came of it; then it leaves.
+  const openAnswers = answersStillOpen(answers, chatWaitMap, shownWaitKeys);
+  if (openAnswers !== answers) setAnswers(openAnswers);
+  const claimed = useRef(new Set<string>());
+  const claimFocus = useCallback((waitKey: string) => {
+    if (claimed.current.has(waitKey)) return false;
+    claimed.current.add(waitKey);
+    return focusIsFree();
+  }, []);
+  const actions = useMemo<MonitorActions>(() => ({
+    answers,
+    claimFocus,
+    onAnswer: (waitKey: string, choice: RunningChoice) => {
+      const response = chatWaits.respond(waitKey, choice);
+      setAnswers(current => new Map(current).set(waitKey, { choice, response }));
+    },
+    onOpenThere: (waitKey: string) => {
+      const door = chatWaits.read().get(waitKey)?.door;
+      if (door) void navigate(door);
+    },
+    onSeen: runningSeen.mark,
+    hold: setHeld,
+  }), [answers, claimFocus, navigate]);
+
+  const map = useMemo(() => mapOfRepository(vaultRoot, worktrees.map(worktree => worktree.path)), [vaultRoot, worktrees]);
+  const platform = platformOf(snapshot?.agentProcessesRead, load.status);
+  const reading = snapshot === null || sessionList.status === 'pending';
+  const [focusPort, setFocusPort] = useState<number | null>(null);
+  const go = useMonitorGo(address, setFocusPort);
+  useAddressCorrections(address, search, { reading, sessions, platform }, go);
+
+  return {
+    nowMs,
+    visible,
+    reading,
+    root: readyRoot ?? root,
+    repository: snapshot?.repository ?? folderName(root),
+    baseBranch: snapshot?.baseBranch ?? null,
+    map,
+    platform,
+    switches: { list, names, steps, pulse: pulseOn, load: loadOn },
+    sessionList: sessionList.status,
+    board,
+    waits,
+    sessions,
+    address,
+    selected: sessions.find(session => session.key === address.session) ?? null,
+    focusPort: address.tab === 'resources' ? focusPort : null,
+    worktrees,
+    activity,
+    pulse: pulseRecord,
+    load,
+    trail,
+    go,
+    actions,
+  };
+}

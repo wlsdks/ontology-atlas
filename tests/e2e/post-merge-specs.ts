@@ -67,7 +67,6 @@ export const TIMED_SPECS = [
   // Placement, widths and motion of single screens
   "app-shell/rail-stays-painted.spec.ts",
   "code-reader-motion.spec.ts",
-  "work-status-pulse.spec.ts",
 ] as const;
 
 
