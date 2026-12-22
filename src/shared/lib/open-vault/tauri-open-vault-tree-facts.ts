@@ -7,7 +7,9 @@ import type {
   ConceptIndex,
   FolderOrder,
   ListedFolder,
+  OutlineOf,
   PickedFolder,
+  ProjectOutline,
   ProjectFacts,
   ReaderLanguage,
   RealmFacts,
@@ -86,4 +88,13 @@ export function readListedFolder(rootPath: string): Promise<ListedFolder> {
 export function readPickedFolder(rootPath: string): Promise<PickedFolder> {
   if (!isTauri()) return Promise.reject(codedFailure('no-runtime'));
   return invoke('read_picked_folder', { rootPath });
+}
+
+/**
+ * The folders that hold a project's source, or a notes folder's notes, fullest first. Rejects with
+ * `source-root-not-granted` for a project the person gave no access to, or `folder-unreadable`.
+ */
+export function readProjectOutline(rootPath: string, of: OutlineOf): Promise<ProjectOutline> {
+  if (!isTauri()) return Promise.reject(codedFailure('no-runtime'));
+  return invoke('read_project_outline', { rootPath, of });
 }

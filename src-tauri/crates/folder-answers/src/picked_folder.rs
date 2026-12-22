@@ -183,7 +183,7 @@ fn holds_map_notes<'a>(root: &VaultRoot, folders: impl Iterator<Item = (&'a str,
                 if deep && !is_map_place_of_another(&path) {
                     pending.push_back((path, true));
                 }
-            } else if has_extension(&entry.name, &["md"]) {
+            } else if is_note_file(&entry.name) {
                 notes_left -= 1;
                 if is_map_note(root, &path) {
                     return true;
@@ -249,7 +249,7 @@ fn is_code(root: &VaultRoot, top: &[ListedName]) -> bool {
             let name = entry.name.as_str();
             if !entry.is_folder {
                 sources += usize::from(name == PACKAGE_LIST || is_source_file(name));
-                notes += usize::from(has_extension(name, &["md"]));
+                notes += usize::from(is_note_file(name));
                 continue;
             }
             if holds_own_work(&folder, name) {
@@ -267,7 +267,16 @@ pub(crate) fn is_source_file(name: &str) -> bool {
 /// Whether source files under `name`, standing in `folder`, are the project's own work.
 pub(crate) fn holds_own_work(folder: &str, name: &str) -> bool {
     let is_documents = folder.is_empty() && DOCUMENT_FOLDERS.contains(&name);
-    !is_documents && !BORROWED_FOLDERS.contains(&name)
+    !is_documents && !is_borrowed(name)
+}
+
+/// Whether a folder of this name holds other people's code.
+pub(crate) fn is_borrowed(name: &str) -> bool {
+    BORROWED_FOLDERS.contains(&name)
+}
+
+pub(crate) fn is_note_file(name: &str) -> bool {
+    has_extension(name, &["md"])
 }
 
 /// The names a map could be read from, in name order: nothing hidden, and no folder a package
