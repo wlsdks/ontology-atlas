@@ -1,6 +1,7 @@
 //! Commit dates of paths, kept while the history they were read from stands.
 //!
-//! Dating is one `git log` per 512 paths, over as many as 3,000 commits. It reads committed history
+//! Dating is one `git log` per 512 paths, over as many as 3,000 commits, or one for a folder that
+//! holds more of them than that. It reads committed history
 //! only, so a date holds until [`HistoryState`] changes: the MCP server's rule
 //! (`crates/vault-validation/src/kept_history.rs`). Dates are kept per path and not per request,
 //! because the page asks for new paths alone. A walk starts at the commit its state names and not at
@@ -13,7 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use confined_files::FileStamp;
 use hardened_git::{CommitId, GitReadError, GitRunError, HistoryState, RepoPath, Repository};
-use source_scan::{Dating, DatingCommit, MAX_DATED_PATHS, WantedPath};
+use source_scan::{Dating, DatingCommit, MAX_DATED_PATHS, WantedPath, date_crowded_folders};
 use vault_validation::EvidencePair;
 
 #[cfg(test)]
@@ -164,7 +165,7 @@ impl KeptDates {
             .filter(|(_, date)| date.is_none())
             .map(|(path, _)| path.clone())
             .collect();
-        let walked = walk_in_chunks(repository, state.head(), &missing, walk)?;
+        let walked = walk_every(repository, state.head(), &missing, walk)?;
         if !missing.is_empty() && repository.history_state().ok().as_ref() != Some(&state) {
             return Ok(None);
         }
@@ -305,7 +306,7 @@ fn without_history(
     walk: Walk<'_>,
 ) -> Result<DatesUnder, GitReadError> {
     let dates = if let Ok(Some(head)) = repository.head() {
-        walk_in_chunks(repository, &head, wanted, walk)?
+        walk_every(repository, &head, wanted, walk)?
             .into_iter()
             .map(|date| date.flatten().map(Arc::new))
             .collect()
@@ -316,6 +317,41 @@ fn without_history(
         history: None,
         dates,
     })
+}
+
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
+/// Asks a crowded folder as a folder and walks for the rest of `wanted` 512 at a time. A path whose walk did not
+/// finish is `None`; `Err` only when `git` cannot start.
+fn walk_every(
+    repository: &Repository,
+    from: &CommitId,
+    wanted: &[WantedPath],
+    walk: Walk<'_>,
+) -> Result<Vec<Option<Option<DatingCommit>>>, GitReadError> {
+    let crowded = match date_crowded_folders(repository, from, wanted) {
+        Ok(crowded) => crowded,
+        Err(GitReadError::Run(GitRunError::Spawn(cause))) => {
+            return Err(GitReadError::Run(GitRunError::Spawn(cause)));
+        }
+        Err(_) => return walk_in_chunks(repository, from, wanted, walk),
+    };
+    let paths: Vec<WantedPath> = crowded
+        .open
+        .iter()
+        .filter_map(|place| wanted.get(*place).cloned())
+        .collect();
+    let walked = walk_in_chunks(repository, from, &paths, walk)?;
+    let mut dates: Vec<Option<Option<DatingCommit>>> =
+        crowded.dates.into_iter().map(Some).collect();
+    for (place, date) in crowded.open.into_iter().zip(walked) {
+        if let Some(slot) = dates.get_mut(place) {
+            *slot = date;
+        }
+    }
+    Ok(dates)
 }
 
 #[expect(

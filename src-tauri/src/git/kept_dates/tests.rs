@@ -59,7 +59,7 @@ fn the_kept_paths_of_all_repositories_stay_under_both_bounds_and_every_path_is_s
         let under = kept
             .dates_under(
                 &Repository::at(&scratch.work),
-                &many("src", count),
+                &spread(count),
                 &one_commit_dates_all,
             )
             .unwrap()
@@ -111,13 +111,52 @@ fn a_fifth_repository_takes_the_place_of_the_one_asked_longest_ago() {
     assert_eq!(ask(&folders[0]), 1, "the oldest was gone");
 }
 
+/// `count` files, no folder of which holds more than one walk takes.
+fn spread(count: usize) -> Vec<WantedPath> {
+    (0..count)
+        .map(|number| code(&format!("src/{:02}/{number:04}.ts", number / 250)))
+        .collect()
+}
+
+/// By name, each of these costs its square: git compares every file of a changed folder with every
+/// name it is asked about.
+#[test]
+fn a_folder_that_holds_more_notes_than_one_walk_takes_is_asked_as_a_folder() {
+    for folder in ["notes/", ""] {
+        let scratch = Scratch::new("kept-crowded");
+        std::fs::create_dir_all(scratch.work.join(folder)).unwrap();
+        let names: Vec<String> = (0..=MAX_DATED_PATHS)
+            .map(|number| format!("{folder}{number}.md"))
+            .collect();
+        for name in &names {
+            std::fs::write(scratch.work.join(name), name).unwrap();
+        }
+        scratch.git(&["add", "."]);
+        scratch.git(&["commit", "-qm", "notes"]);
+        let written = scratch.git(&["rev-parse", "HEAD"]);
+        scratch.commit("other.ts", "one");
+        let notes: Vec<WantedPath> = names.iter().map(|name| code(name)).collect();
+        let under = KeptDates::default()
+            .dates_under(&Repository::at(&scratch.work), &notes, &|_, _, page| {
+                panic!("{} notes were asked by name", page.len())
+            })
+            .unwrap()
+            .unwrap();
+        let dated = |date: &KeptDate| {
+            date.as_ref()
+                .is_some_and(|by| by.commit.as_str() == written)
+        };
+        assert!(under.dates.iter().all(dated));
+    }
+}
+
 #[test]
 fn a_large_ask_is_walked_512_at_a_time_on_at_most_four_threads_and_answered_in_order() {
     let scratch = Scratch::new("kept-chunks");
     let running = AtomicUsize::new(0);
     let most = AtomicUsize::new(0);
     let walks = AtomicUsize::new(0);
-    let wanted = many("src", 5_000);
+    let wanted = spread(5_000);
     let under = KeptDates::default()
         .dates_under(&Repository::at(&scratch.work), &wanted, &|_, _, chunk| {
             assert!(chunk.len() <= MAX_DATED_PATHS);
@@ -126,7 +165,8 @@ fn a_large_ask_is_walked_512_at_a_time_on_at_most_four_threads_and_answered_in_o
             let dates = chunk
                 .iter()
                 .map(|path| {
-                    let number = path.key.trim_start_matches("src/").trim_end_matches(".ts");
+                    let (_, name) = path.key.rsplit_once('/').unwrap();
+                    let number = name.trim_end_matches(".ts");
                     dated_by(number.parse().unwrap())
                 })
                 .collect();

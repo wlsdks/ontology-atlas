@@ -87,6 +87,8 @@
     "toCheckMarkNoDefinition": "No definition",
     "toCheckActionOpenDocument": "Open the document",
     "moreDomains": "{count, plural, one {# more domain} other {# more domains}}: {names}",
+    "unheld": "These counts leave out {count, plural, one {# concept linked to no project, and its relations} other {# concepts linked to no project, and their relations}}:",
+    "unheldMore": "and {count} more",
     "legendDomains": "Domains",
     "legendCapabilities": "Capabilities",
     "legendElements": "Components",

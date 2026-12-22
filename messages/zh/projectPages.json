@@ -87,6 +87,8 @@
     "toCheckMarkNoDefinition": "没有定义",
     "toCheckActionOpenDocument": "打开文档",
     "moreDomains": "另有 {count} 个领域：{names}",
+    "unheld": "上面的数字不含未连接到任何项目的 {count} 个概念及其关系：",
+    "unheldMore": "等另外 {count} 个",
     "legendDomains": "领域",
     "legendCapabilities": "能力",
     "legendElements": "组件",

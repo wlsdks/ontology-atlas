@@ -39,5 +39,6 @@ export function projectFactsDouble(nodes: readonly KnowledgeGraphNode[], edges: 
         };
       })
       .sort((a, b) => b.capabilities + b.elements - (a.capabilities + a.elements)),
+    unheld: [...nodes.keys()].filter((position) => nodes[position]!.projectIds.length === 0 && ["domain", "capability", "element"].includes(kindOf(position))),
   };
 }

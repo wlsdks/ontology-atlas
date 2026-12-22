@@ -87,6 +87,8 @@
     "toCheckMarkNoDefinition": "定義なし",
     "toCheckActionOpenDocument": "文書を開く",
     "moreDomains": "ほかのドメイン{count}件：{names}",
+    "unheld": "どのプロジェクトにもつながっていない概念{count}件とその関係は、上の数に入っていません：",
+    "unheldMore": "ほか{count}件",
     "legendDomains": "ドメイン",
     "legendCapabilities": "ケイパビリティ",
     "legendElements": "コンポーネント",

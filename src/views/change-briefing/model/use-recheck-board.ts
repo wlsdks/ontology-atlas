@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 import type { VaultDoc } from '@/entities/docs-vault';
-import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { ownWrite, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import type { useReviewMark } from '@/features/vault-ontology';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 import { gitRecheckCauses, gitRecheckCommit, gitRecheckState, gitRecheckUndo } from '@/shared/lib/git/tauri-recheck';
 import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { Recheck, RecheckRow } from './recheck';
 import { rowKey, triageRecheck, type RecheckCauseInfo, type RecheckTriage, type TierName } from './recheck-triage';
@@ -14,6 +16,11 @@ import { domainTitles } from './use-change-digest';
 
 const NO_DOCS: readonly VaultDoc[] = [];
 const NO_CAUSES: ReadonlyMap<string, RecheckCauseInfo> = new Map();
+/**
+ * How long the list stands still before a press in it counts: longer than a double press takes, so
+ * the second one never marks the row that has just come into the first one's place.
+ */
+const STANDS_FOR_MS = 600;
 const NO_PRESSES: Record<string, ScopedPress> = {};
 
 /** Where a press was made, so its line and Undo stay there after its rows leave the list. */
@@ -45,8 +52,10 @@ export interface RecheckBoard {
   settled: number;
   /** Rows a person checked that stay listed: their file is still gone, or their document is not committed yet. */
   checked: number;
-  /** Causes are being read: until then every row stands in the first tier. */
+  /** The causes of some rows are being read: until then those stand in the first tier, under Other changes. */
   readingCauses: boolean;
+  /** No cause is known yet, so the rows have no groups to stand in. */
+  ungrouped: boolean;
   /** Git refused the read of the commits behind the rows: they stand without their subjects. */
   causesUnread: boolean;
   areaOf: (row: RecheckRow) => string | null;
@@ -55,6 +64,8 @@ export interface RecheckBoard {
   /** Scopes whose press or Undo is running. */
   busy: ReadonlySet<string>;
   canWrite: boolean;
+  /** The rows have stood as they are for long enough to be read. Until then `settle` and `check` do nothing. */
+  steady: boolean;
   settle: (scope: string, rows: readonly RecheckRow[], place: PressPlace) => void;
   undo: (scope: string) => void;
   /** Writes the person's review of the row's document; `message` says what that changes here. */
@@ -68,9 +79,29 @@ function newPassId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+const rowsOf = ({ first, tidy }: RecheckTriage) => [first, tidy].flatMap((tier) => tier.groups.flatMap((group) => group.rows));
+
+function useStoodStill(list: string): boolean {
+  const [stood, setStood] = useState(list);
+  // Rows that come where none stood replace nothing.
+  if (stood === '' && list !== '') setStood(list);
+  useEffect(() => (stood === list ? undefined : holdFor(() => setStood(list), STANDS_FOR_MS)), [list, stood]);
+  return stood === list;
+}
+
+/** What is known of the changes behind the rows, for one open folder. */
+interface KnownCauses {
+  root: string | null;
+  map: ReadonlyMap<string, RecheckCauseInfo>;
+  /** The commits Git was last asked for and could not name; asked again only once they differ. */
+  unnamed: string;
+}
+const NOTHING_KNOWN: KnownCauses = { root: null, map: NO_CAUSES, unnamed: '' };
+const unnamedOf = (commits: readonly string[], map: ReadonlyMap<string, RecheckCauseInfo>) => commits.filter((commit) => !map.has(commit)).join(',');
+
 /**
  * Recheck's state over the folder's recheck list: the change behind each stale concept, read once
- * per set of commits; the two tiers; and the presses of Still true made here, kept for the session so
+ * per commit; the two tiers; and the presses of Still true made here, kept for the session so
  * their Undo and the progress survive a visit to a document.
  */
 export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof useReviewMark>): RecheckBoard {
@@ -85,26 +116,33 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     for (const group of recheck.groups) for (const row of group.rows) if (row.commit) named.add(row.commit);
     return [...named].sort();
   }, [recheck]);
-  const commitsKey = rootPath ? `${rootPath}\0${commits.join(',')}` : '';
-  const [causes, setCauses] = useState<{ key: string; map: ReadonlyMap<string, RecheckCauseInfo>; unread?: boolean }>({ key: '', map: NO_CAUSES });
+  const [held, setHeld] = useArrivalMemory(`${identity}:recheck-causes`, NOTHING_KNOWN);
+  const heldNow = useLatestRef(held);
+  /** The commits Git refused to name; a later visit asks for them again. */
+  const [refused, setRefused] = useState('');
+  const known = held.root === rootPath ? held : NOTHING_KNOWN;
+  // A commit never changes, so what is known of it stays, and only the ones not known are asked for.
+  const unnamed = unnamedOf(commits, known.map);
+  const readingCauses = rootPath !== null && unnamed !== '' && unnamed !== known.unnamed && unnamed !== refused;
+  const causesUnread = unnamed !== '' && unnamed === refused;
   useEffect(() => {
-    if (!rootPath || commits.length === 0) return;
+    if (!rootPath || !readingCauses) return;
     let live = true;
-    void gitRecheckCauses(rootPath, commits).then(
-      (answer) => {
-        if (live) setCauses({ key: commitsKey, map: new Map((answer ?? []).map((cause) => [cause.commit, { subject: cause.subject, committedAt: cause.committedAt }])) });
-      },
-      () => {
-        if (live) setCauses({ key: commitsKey, map: NO_CAUSES, unread: true });
-      },
-    );
+    const asked = unnamed.split(',');
+    void gitRecheckCauses(rootPath, asked).then((answer) => {
+      if (!live) return;
+      const previous = heldNow.current;
+      const map = new Map(previous.root === rootPath ? previous.map : NO_CAUSES);
+      for (const { commit, subject, committedAt } of answer ?? []) map.set(commit, { subject, committedAt });
+      setHeld({ root: rootPath, map, unnamed: unnamedOf(asked, map) });
+    }, () => {
+      if (live) setRefused(unnamed);
+    });
     return () => {
       live = false;
     };
-  }, [commits, commitsKey, rootPath]);
-  const causeMap = causes.key === commitsKey ? causes.map : NO_CAUSES;
-  const readingCauses = commits.length > 0 && rootPath !== null && causes.key !== commitsKey;
-  const causesUnread = causes.key === commitsKey && causes.unread === true;
+  }, [heldNow, readingCauses, rootPath, setHeld, unnamed]);
+  const causeMap = known.map;
 
   const [presses, setPresses] = useArrivalMemory<Record<string, ScopedPress>>(`${identity}:recheck-presses`, NO_PRESSES);
   const pressesRef = useRef(presses);
@@ -117,6 +155,9 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const hidden = useMemo(() => new Set(Object.values(presses).flatMap((press) => press.rows.map((row) => row.key))), [presses]);
   const triage = useMemo(() => triageRecheck(recheck, causeMap, locale, hidden), [recheck, causeMap, locale, hidden]);
 
+  const steady = useStoodStill(useMemo(() => rowsOf(triage).map(rowKey).join('\0'), [triage]));
+  const steadyNow = useLatestRef(steady);
+
   const areaBySlug = useMemo(() => {
     const slugs = new Map<string, string>();
     for (const group of recheck.groups) for (const row of group.rows) if (row.docSlug) slugs.set(row.docSlug, row.name);
@@ -124,12 +165,14 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   }, [docs, locale, recheck]);
   const areaOf = useCallback((row: RecheckRow) => (row.docSlug ? (areaBySlug.get(row.docSlug) ?? null) : null), [areaBySlug]);
 
+  const { markSelfWrite, unmarkSelfWrite } = useLocalVaultActions();
+  const ledger = useMemo(() => ({ markSelfWrite, unmarkSelfWrite }), [markSelfWrite, unmarkSelfWrite]);
   const bridge = useMemo<SettleBridge | null>(() => (rootPath ? {
     state: () => gitRecheckState(rootPath),
     read: (path) => readTauriVaultText(rootPath, path),
-    commit: (input) => gitRecheckCommit({ vaultPath: rootPath, ...input }),
-    undo: (input) => gitRecheckUndo({ vaultPath: rootPath, ...input }),
-  } : null), [rootPath]);
+    commit: (input) => ownWrite(ledger, input.documents.map((document) => document.path), () => gitRecheckCommit({ vaultPath: rootPath, ...input }), (result) => result && [...result.written, ...result.restored]),
+    undo: (input) => ownWrite(ledger, input.paths, () => gitRecheckUndo({ vaultPath: rootPath, ...input }), (result) => result?.undone),
+  } : null), [ledger, rootPath]);
 
   const running = useRef(new Set<string>());
   const run = useCallback(async (scope: string, work: () => Promise<void>) => {
@@ -151,7 +194,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   }, []);
 
   const settle = useCallback((scope: string, rows: readonly RecheckRow[], place: PressPlace) => {
-    if (!bridge) return;
+    if (!bridge || !steadyNow.current) return;
     const targets = rows.filter((row) => row.docSlug !== null).map((row) => ({ key: rowKey(row), docSlug: row.docSlug! }));
     const nameOf = new Map(rows.map((row) => [rowKey(row), row.name]));
     void run(scope, async () => {
@@ -164,7 +207,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (outcome.kind === 'settled' || outcome.kind === 'edited') notice(scope, edited.length > 0 ? { kind: 'edited', keys: edited } : null);
       else notice(scope, outcome);
     });
-  }, [bridge, notice, run, setPresses]);
+  }, [bridge, notice, run, setPresses, steadyNow]);
 
   const undo = useCallback((scope: string) => {
     const press = pressesRef.current[scope];
@@ -185,18 +228,18 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const docOf = useCallback((row: RecheckRow) => (row.docSlug === null ? undefined : docs.find((doc) => doc.slug === row.docSlug)), [docs]);
   const { confirm, undo: undoReview, undoable, marks } = reviews;
   const check = useCallback((row: RecheckRow, message?: string) => {
-    const doc = docOf(row);
+    const doc = steadyNow.current ? docOf(row) : undefined;
     if (doc) void confirm(doc, { waited: row.reason !== 'stale', message, name: row.name });
-  }, [confirm, docOf]);
+  }, [confirm, docOf, steadyNow]);
   const uncheckOf = useCallback((row: RecheckRow) => {
     const doc = docOf(row);
     return doc && undoable(doc) ? () => void undoReview(doc.slug) : null;
   }, [docOf, undoReview, undoable]);
   const { checked, listed } = useMemo(() => {
-    const rows = [triage.first, triage.tidy].flatMap((tier) => tier.groups.flatMap((group) => group.rows));
+    const rows = rowsOf(triage);
     return { checked: rows.filter((row) => row.checkedOn !== undefined).length, listed: new Set(rows.map((row) => row.docSlug)) };
   }, [triage]);
   const reviewedAway = Object.entries(marks).filter(([slug, mark]) => mark.settled && !listed.has(slug)).length;
 
-  return { triage, settled: hidden.size + reviewedAway, checked, check, uncheckOf, checking: reviews.busy, readingCauses, causesUnread, areaOf, presses, notices, busy, canWrite: bridge !== null, settle, undo };
+  return { triage, settled: hidden.size + reviewedAway, checked, check, uncheckOf, checking: reviews.busy, readingCauses, ungrouped: readingCauses && causeMap.size === 0, causesUnread, areaOf, presses, notices, busy, canWrite: bridge !== null, steady, settle, undo };
 }

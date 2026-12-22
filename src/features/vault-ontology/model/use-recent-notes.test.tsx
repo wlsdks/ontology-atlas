@@ -25,7 +25,7 @@ const committed = (daysAgo: number) => {
 const note = (title: string) => `---\nkind: capability\ntitle: ${title}\n---\n`;
 
 function Recent() {
-  return <p data-testid="recent">{useRecentNotes().join('+')}</p>;
+  return <p data-testid="recent">{useRecentNotes()?.join('+') ?? 'reading'}</p>;
 }
 
 let folder: HeldVaultThroughRust;

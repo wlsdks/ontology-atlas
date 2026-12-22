@@ -33,6 +33,8 @@ interface Options {
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "selectedProject">;
 }
+const NO_NOTES: readonly string[] = [];
+
 export function useTopologyVaultReadModel({
   recentWindow, pathSourceSlug, pathTargetSlug, expandedParents, realmSlug, expandAllActive, setRouteState, setFitViewToken,
   selectedSlug, projectsQuery, toast, topologyRouteControls, topologyPreferences
@@ -116,7 +118,7 @@ export function useTopologyVaultReadModel({
     return resolveTopologySelectedOntologyNode(selectedSlug, ontologyInsight.nodes);
   }, [selectedSlug, selectedProject, ontologyInsight]);
   // Only the selected concept's panel and its Ask button read these two.
-  const recentNotes = useRecentNotes(foundOntologyNode !== null);
+  const recentNotes = useRecentNotes(foundOntologyNode !== null) ?? NO_NOTES;
   const vaultConceptGaps = useVaultConceptGaps(foundOntologyNode !== null);
   // The one place `?p=` resolves, so the one place that reports a miss, once per distinct
   // slug. `resolveDeeplinkMissDecision` decides when: a bare slug waits for projects, but

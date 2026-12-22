@@ -45,8 +45,8 @@ import { BriefingOverview } from './BriefingOverview';
 import { CommitInventory } from './CommitInventory';
 import { BriefingRepositoryStage } from './BriefingRepositoryStage';
 import { RecheckSection } from './recheck/RecheckSection';
+import { useRecheckTabLabel } from './recheck/recheck-copy';
 import { useRecheck } from '../model/use-recheck';
-import { staleParts } from '../model/recheck-triage';
 import { useRecheckBoard } from '../model/use-recheck-board';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
@@ -137,6 +137,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const reviews = useReviewMark();
   const recheck = useRecheck(runner, reviews.marks);
   const board = useRecheckBoard(recheck.recheck, reviews);
+  const recheckTab = useRecheckTabLabel(recheck, board.triage.total);
   /*
    * The page opens on To review (decision 11505f44); Merged is the evidence behind it, two tabs over.
    * With nothing listed once the list is read, and no tab chosen, it opens on Merged instead. An
@@ -164,7 +165,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       return true;
     });
   }
-  const listRead = !recheck.reading && !board.readingCauses && recheck.availability !== 'reading';
+  const listRead = !recheck.reading && !board.readingCauses;
   const nothingListedNow = recheck.recheck.total === 0 && board.settled === 0;
   /* While the list is read again on a return, the last reading decides, so the open tab does not flip. */
   const [nothingListedLast, setNothingListedLast] = useArrivalMemory(`${identity}:changes-nothing-listed`, false);
@@ -202,9 +203,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const releases = useReleaseReading(root, readProject, byRelease, memory);
   const source = historySource({ picked, vault: vaultPath, project: boundSlug, enclosing, readStatus: byRelease ? releases.list?.status : dated.data?.status });
   const resolving = source.kind === 'resolving';
-  /* Which repository was searched is named only where a file was not found. */
-  const namesSearched = showsRecheck && listRead && staleParts(board.triage).gone > 0;
-  useEffect(() => { if (resolving || namesSearched) askEnclosing(); }, [resolving, namesSearched, askEnclosing]);
+  useEffect(() => { if (resolving) askEnclosing(); }, [resolving, askEnclosing]);
   const data = byRelease ? releases.span : dated.data;
   const loading = byRelease ? releases.spanLoading : dated.loading;
   const error = byRelease ? releases.spanError : dated.error;
@@ -501,7 +500,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const tabs = hasTabs ? <nav data-testid="changes-tabs" className="flex self-stretch">
     <TabBar placement="toolbar" idPrefix="changes" ariaLabel={t('tabs.label')} activeKey={tab} onSelect={key => chooseTab(key === 'merged' || key === 'unverified' ? key : 'recheck')}
       items={[
-        { key: 'recheck', label: t('tabs.recheck', { count: board.triage.total }), testId: 'changes-tab-recheck' },
+        { key: 'recheck', label: recheckTab, testId: 'changes-tab-recheck' },
         { key: 'unverified', label: unverified.count === null ? t('tabs.unverifiedUncounted') : t('tabs.unverified', { count: unverified.count }), testId: 'changes-tab-unverified' },
         { key: 'merged', label: t('tabs.merged'), testId: 'changes-tab-merged' },
       ]} />
@@ -512,7 +511,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   /* The Unverified tab stands first in one fragment, so switching tabs never remounts it. */
   const withUnverified = (briefing: ReactNode) => <>{unverifiedTab}{showsUnverified ? null : briefing}</>;
   const recheckPanel = <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
-    <RecheckSection reading={recheck} board={board} searched={enclosing ?? null} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
+    <RecheckSection reading={recheck} board={board} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
   </div>;
   /* Merged's panel, named by its tab only when the page has tabs. */
   const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};

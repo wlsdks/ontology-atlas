@@ -1,7 +1,10 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { topologyFocusAddress } from "@/entities/project";
 import { OntologyMapKindGlyph } from "@/shared/ui";
+import { Link } from "@/shared/ui/routing/link";
 import { cn } from "@/shared/lib/cn";
+import type { ProjectHoldings } from "../../model/domain-composition";
 import { ReviewFold } from "./ReviewFold";
 
 export interface LegendCounts {
@@ -29,6 +32,30 @@ function Count({ glyph, label, value, testId }: { glyph: ReactNode; label: strin
       {label}
       <b className="font-mono text-body leading-body font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">{value}</b>
     </span>
+  );
+}
+
+/** Names the line below the counts says before it only counts the rest. */
+const UNHELD_NAMED = 3;
+
+/** What the map draws and these counts do not, each name a way to it on the map; nothing when they agree. */
+export function UnheldConcepts({ concepts }: { concepts: ProjectHoldings["unheld"] }) {
+  const t = useTranslations("projectPages.detail");
+  if (concepts.length === 0) return null;
+  const more = concepts.length - UNHELD_NAMED;
+  return (
+    <p data-testid="project-detail-unheld" className="mt-2 text-label leading-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]">
+      {t("unheld", { count: concepts.length })}{" "}
+      {concepts.slice(0, UNHELD_NAMED).map((concept, at) => (
+        <Fragment key={concept.id}>
+          {at > 0 ? ", " : null}
+          <Link {...topologyFocusAddress(concept.id)} className="touch-hit-expand text-[color:var(--color-text-secondary)] underline decoration-[color:var(--color-border-strong)] underline-offset-2 hover:text-[color:var(--color-text-primary)]">
+            {concept.title}
+          </Link>
+        </Fragment>
+      ))}
+      {more > 0 ? ` ${t("unheldMore", { count: more })}` : null}
+    </p>
   );
 }
 

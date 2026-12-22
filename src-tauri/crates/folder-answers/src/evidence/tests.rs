@@ -3,8 +3,8 @@ use std::collections::{HashMap, HashSet};
 use vault_validation::PathChange;
 
 use super::{
-    CitingNotes, DocDatesQuestion, DocDatesReply, EvidenceReply, EvidenceRows, GitFacts, cited_by,
-    doc_dates,
+    AROUND, CitingNotes, CodeFacts, CodeSource, DocDatesQuestion, DocDatesReply, EvidenceReply,
+    EvidenceRows, GitFacts, SourceChoice, cited_by, doc_dates,
 };
 use crate::tree_facts::tests::held;
 
@@ -34,6 +34,26 @@ fn gone() -> PathChange {
     }
 }
 
+fn code(root: &str, connected: bool, cited: &[(&str, PathChange)]) -> CodeFacts {
+    CodeFacts {
+        source: CodeSource {
+            root: root.to_string(),
+            connected,
+            reached: true,
+            cited: false,
+        },
+        cited: cited
+            .iter()
+            .map(|(path, change)| ((*path).to_string(), change.clone()))
+            .collect(),
+        baselines: None,
+    }
+}
+
+fn around() -> SourceChoice {
+    SourceChoice::default()
+}
+
 /// Every note is dated [`DOC`]; `cited` says the rest.
 fn git(rows: &EvidenceRows, cited: &[(&str, PathChange)]) -> GitFacts {
     GitFacts {
@@ -41,10 +61,7 @@ fn git(rows: &EvidenceRows, cited: &[(&str, PathChange)]) -> GitFacts {
             .documents()
             .map(|path| (path.to_string(), dated(Some(DOC))))
             .collect(),
-        cited: cited
-            .iter()
-            .map(|(path, change)| ((*path).to_string(), change.clone()))
-            .collect(),
+        code: vec![code("/map", false, cited)],
         uncommitted: Some(HashSet::new()),
     }
 }
@@ -105,8 +122,9 @@ fn slug_at(rows: &EvidenceRows, at: u32) -> &str {
 fn a_concept_is_current_changed_or_in_neither_list() {
     let rows = rows(&CITING);
     let git = citing_history(&rows);
-    let EvidenceReply::Measured { current, changed } =
-        CitingNotes::of_concepts(&rows).states(&git, &HashSet::new())
+    let EvidenceReply::Measured {
+        current, changed, ..
+    } = CitingNotes::of_concepts(&rows, &around()).states(&git, &[HashSet::new()])
     else {
         panic!("a measured answer");
     };
@@ -148,9 +166,9 @@ fn a_gone_file_is_dated_by_the_commit_that_deleted_it() {
         exists: false,
         ..dated(Some(NEWEST))
     };
-    git.cited.insert("src/gone.ts".to_string(), deleted);
+    git.code[0].cited.insert("src/gone.ts".to_string(), deleted);
     let EvidenceReply::Measured { changed, .. } =
-        CitingNotes::of_concepts(&rows).states(&git, &HashSet::new())
+        CitingNotes::of_concepts(&rows, &around()).states(&git, &[HashSet::new()])
     else {
         panic!("a measured answer");
     };
@@ -165,12 +183,12 @@ fn a_gone_file_is_dated_by_the_commit_that_deleted_it() {
 fn a_file_that_changed_in_comments_alone_leaves_its_concept_current() {
     let rows = rows(&CITING);
     let git = citing_history(&rows);
-    let citing = CitingNotes::of_concepts(&rows);
+    let citing = CitingNotes::of_concepts(&rows, &around());
     let moved = citing.moved_pairs(&git);
     let pair = |path: &str| (COMMIT.to_string(), path.to_string());
-    assert_eq!(moved, [pair("src/late.ts"), pair("src/moved.ts")]);
+    assert_eq!(moved, [[pair("src/late.ts"), pair("src/moved.ts")]]);
     let EvidenceReply::Measured { current, .. } =
-        citing.states(&git, &HashSet::from([pair("src/late.ts")]))
+        citing.states(&git, &[HashSet::from([pair("src/late.ts")])])
     else {
         panic!("a measured answer");
     };
@@ -186,7 +204,7 @@ fn a_recheck_takes_stale_notes_and_neither_projects_nor_notes_whose_code_is_gone
     let rows = rows(&CITING);
     let git = citing_history(&rows);
     let EvidenceReply::StaleNotes { notes } =
-        CitingNotes::of_rechecked(&rows).stale_notes(&git, &HashSet::new())
+        CitingNotes::of_rechecked(&rows, &around()).stale_notes(&git, &[HashSet::new()])
     else {
         panic!("stale notes");
     };
@@ -209,8 +227,70 @@ fn an_element_entry_that_is_a_path_is_cited_code_as_validate_vault_reads_it() {
         "---\nkind: capability\ntitle: Pay\nelements: [src/pay/card.ts, elements/unwritten]\n---\n",
     )]);
     assert_eq!(
-        CitingNotes::of_concepts(&rows).cited_paths(),
+        CitingNotes::of_concepts(&rows, &around()).cited_paths(AROUND),
         ["src/pay/card.ts"]
+    );
+}
+
+/// Two projects cite one relative path, and only one has its own code folder.
+#[test]
+fn each_note_is_judged_by_the_files_of_its_own_project_s_code_folder() {
+    let capability = "---\nkind: capability\ntitle: C\npath: src/a.ts\n---\n";
+    let rows = rows(&[
+        ("capabilities/loose.md", capability),
+        ("capabilities/near.md", capability),
+        ("capabilities/shop.md", capability),
+        (
+            "near.md",
+            "---\nkind: project\ntitle: Near\ncontains: [capabilities/near]\n---\n",
+        ),
+        (
+            "shop.md",
+            "---\nkind: project\ntitle: Shop\ncontains: [capabilities/shop]\n---\n",
+        ),
+    ]);
+    let choice = SourceChoice::new(HashMap::from([("shop".to_string(), 1)]), AROUND);
+    let citing = CitingNotes::of_concepts(&rows, &choice);
+    let facts = GitFacts {
+        code: vec![
+            code("/map", false, &[("src/a.ts", gone())]),
+            code("/shop", true, &[("src/a.ts", dated(Some(OLDER)))]),
+        ],
+        ..git(&rows, &[])
+    };
+    let EvidenceReply::Measured {
+        current, changed, ..
+    } = citing.states(&facts, &[])
+    else {
+        panic!("a measured answer");
+    };
+    let slugs =
+        |at: Vec<u32>| -> Vec<&str> { at.into_iter().map(|at| slug_at(&rows, at)).collect() };
+    assert_eq!(slugs(current), ["capabilities/shop"]);
+    assert!(
+        changed
+            .iter()
+            .all(|changed| changed.gone && changed.source == 0)
+    );
+    assert_eq!(
+        slugs(changed.iter().map(|changed| changed.concept).collect()),
+        ["capabilities/loose", "capabilities/near"]
+    );
+}
+
+#[test]
+fn a_concept_no_project_lists_yet_is_looked_for_in_the_only_project_s_folder() {
+    let files = [
+        (
+            "capabilities/new.md",
+            "---\nkind: capability\ntitle: New\npath: src/a.ts\n---\n",
+        ),
+        ("shop.md", "---\nkind: project\ntitle: Shop\n---\n"),
+    ];
+    let choice = SourceChoice::new(HashMap::from([("shop".to_string(), 1)]), AROUND);
+    assert_eq!(
+        CitingNotes::of_concepts(&rows(&files), &choice).cited_paths(1),
+        ["src/a.ts"]
     );
 }
 

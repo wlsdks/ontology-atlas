@@ -48,6 +48,8 @@ export interface ProjectHoldings {
   documents: number;
   relations: number;
   composition: DomainCompositionRow[];
+  /** Concepts the map draws and no project holds, so the counts above leave them out. */
+  unheld: { id: string; title: string }[];
 }
 
 /** Rust's facts in the names of `nodes`, the list they were answered about. O(what the domains list). */
@@ -58,6 +60,7 @@ export function projectHoldings(nodes: readonly KnowledgeGraphNode[], facts: Pro
   };
   return {
     ...facts,
+    unheld: facts.unheld.map(elementAt).map(({ id, title }) => ({ id, title })),
     composition: facts.composition.map((domain) => {
       const node = nodes[domain.concept]!;
       return {

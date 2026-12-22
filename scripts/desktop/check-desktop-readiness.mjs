@@ -149,6 +149,8 @@ const docsVaultPageFiles = [
     .sort()
     .map((name) => `src/views/docs-vault/model/${name}`),
 ];
+const ontologyStarterVerifyPrompt = readText("src/features/docs-vault-local/lib/starter-verify-prompt.ts");
+const docsVaultCommands = readText("src/views/docs-vault/model/use-docs-vault-commands.tsx");
 const docsVaultPage = docsVaultPageFiles.map(readText).join("\n");
 const topologyEmptyState = readText("src/widgets/topology-controls/ui/TopologyEmptyState.tsx");
 const vaultAgentSetupPanel = readText("src/widgets/app-settings-menu/ui/agent-setup/VaultAgentSetupPanel.tsx");
@@ -161,7 +163,6 @@ const vaultAgentSetupCopySources = [
 const appSettingsMenu = readText("src/widgets/app-settings-menu/ui/AppSettingsMenu.tsx");
 const workspacePane = readText("src/widgets/app-settings-menu/ui/panes/WorkspacePane.tsx");
 // The settings sheet's workspace group carries recent-vault recovery, copy path and open in Finder.
-const docsVaultCommands = readText("src/views/docs-vault/model/use-docs-vault-commands.tsx");
 const localFsHandleStore = readText("src/entities/local-fs-handle/api/store.ts");
 const vaultChoiceHook = readText("src/entities/vault-session/model/local-vault/use-vault-choice.ts");
 const vaultSidecars = readText("src/entities/vault-session/model/local-vault/vault-sidecars.ts");
@@ -1604,6 +1605,7 @@ if (
 }
 
 if (
+  ontologyStarterVerifyPrompt.includes("vaultPath ?") &&
   docsVaultCommands.includes("buildOntologyStarterAgentVerifyPrompt(") &&
   docsVaultCommands.includes("getTauriVaultRootPath(localVault.handle)") &&
   vaultAgentSetupPanel.includes("getTauriVaultRootPath(localVault.handle)")

@@ -77,6 +77,19 @@ impl<T> SharedReads<T> {
             .and_then(|(.., shared)| shared.get().cloned())
     }
 
+    /// Waits for the window's read for `look` when one is running; never starts one.
+    pub(super) async fn wait_for_running(&self, window: &str, look: Look) {
+        let running = {
+            let windows = self.windows.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut held = windows.iter();
+            held.find(|(held, held_look, _)| held == window && *held_look == look)
+                .map(|(.., shared)| Arc::clone(shared))
+        };
+        if let Some(running) = running {
+            let _ = running.get_or_try_init(|| async { Err(()) }).await;
+        }
+    }
+
     /// The window's read for `look`, in place of the one it had for another.
     fn shared(&self, window: &str, look: Look) -> Shared<T> {
         let mut windows = self.windows.lock().unwrap_or_else(PoisonError::into_inner);
@@ -112,6 +125,13 @@ mod tests {
         };
         let read = tauri::async_runtime::block_on(reads.read(window, look, reading));
         read.unwrap().map(|read| *read)
+    }
+
+    #[test]
+    fn waiting_where_nothing_runs_returns_at_once() {
+        let reads = SharedReads::<u32>::default();
+        tauri::async_runtime::block_on(reads.wait_for_running("main", FIRST));
+        assert!(reads.finished("main", FIRST).is_none());
     }
 
     #[test]
@@ -158,7 +178,12 @@ mod tests {
             let second = threads.spawn(|| {
                 tauri::async_runtime::block_on(reads.read("main", FIRST, async { Ok(Some(8)) }))
             });
+            let waiting = threads.spawn(|| {
+                tauri::async_runtime::block_on(reads.wait_for_running("main", FIRST));
+                reads.finished("main", FIRST).map(|read| *read)
+            });
             release.send(()).unwrap();
+            assert_eq!(waiting.join().unwrap(), Some(7));
             for asked in [first, second] {
                 assert_eq!(*asked.join().unwrap().unwrap().unwrap(), 7);
             }

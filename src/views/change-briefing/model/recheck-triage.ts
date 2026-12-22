@@ -22,17 +22,21 @@ export interface RecheckCauseInfo {
 /** A person's or a reader's reason, a file that is gone, one change, or the rest of a tier. */
 export type TriageGroupKind = 'reason' | 'gone' | 'change' | 'other';
 
-export interface TriageGroup {
+/** The change that last moved a row's cited file, as its group and its details name it. */
+export interface TriageChange {
+  commit: string;
+  /** The change's title without its type, label or merge wrapper. */
+  title: string;
+  /** The commit's type as written, lower case; null when it has none. */
+  type: string | null;
+  committedAt: string;
+}
+
+export interface TriageGroup extends Partial<TriageChange> {
   /** `reason:<reason>`, `gone`, the commit's name, or `other:<tier>`. */
   key: string;
   kind: TriageGroupKind;
   reason?: RecheckReason;
-  commit?: string;
-  /** The change's title without its type, label or merge wrapper. */
-  title?: string;
-  /** The commit's type as written, lower case; null when it has none. */
-  type?: string | null;
-  committedAt?: string | null;
   /** How many changes an Other group holds. */
   changes?: number;
   rows: RecheckRow[];
@@ -49,6 +53,8 @@ export interface TriageTier {
 export interface RecheckTriage {
   first: TriageTier;
   tidy: TriageTier;
+  /** The known change behind each listed row, by its commit, whichever group the row stands in. */
+  changes: ReadonlyMap<string, TriageChange>;
   /** Distinct concepts in both tiers; the tab's count. */
   total: number;
 }
@@ -104,6 +110,7 @@ export function triageRecheck(
   const firstChanges = new Map<string, TriageGroup>();
   const tidyChanges = new Map<string, TriageGroup>();
   const unnamed: RecheckRow[] = [];
+  const changes = new Map<string, TriageChange>();
   for (const reason of PLACING_ORDER) {
     const rows: RecheckRow[] = [];
     for (const row of rowsByReason.get(reason) ?? []) {
@@ -116,15 +123,14 @@ export function triageRecheck(
       else {
         const cause = causes.get(row.commit)!;
         const into = isTidyCause(cause, row.commit) ? tidyChanges : firstChanges;
-        const group = into.get(row.commit) ?? {
-          key: row.commit,
-          kind: 'change' as const,
+        const change = changes.get(row.commit) ?? {
           commit: row.commit,
           title: titleWithoutHead(cause.subject),
           type: commitType(cause.subject)?.toLowerCase() ?? null,
           committedAt: cause.committedAt,
-          rows: [],
         };
+        changes.set(row.commit, change);
+        const group = into.get(row.commit) ?? { key: row.commit, kind: 'change' as const, ...change, rows: [] };
         group.rows.push(row);
         into.set(row.commit, group);
       }
@@ -137,7 +143,7 @@ export function triageRecheck(
   const count = (groups: TriageGroup[]) => groups.reduce((sum, group) => sum + group.rows.length, 0);
   const first = { tier: 'first' as const, count: count(firstGroups), groups: firstGroups };
   const tidy = { tier: 'tidy' as const, count: count(tidyGroups), groups: tidyGroups };
-  return { first, tidy, total: first.count + tidy.count };
+  return { first, tidy, changes, total: first.count + tidy.count };
 }
 
 /** How many listed concepts are there because their file is gone, and because their code moved. O(groups + rows). */
