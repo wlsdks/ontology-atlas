@@ -6,6 +6,7 @@ import { isWikiPage } from "@/entities/docs-vault";
 import { useOpenWhereWaiting } from "@/features/agent-attention";
 import { opensLocally } from "@/features/vault-agent";
 import {
+  answerObservation,
   COMPILE_BATCH_SIZE,
   dismissSourceCopy,
   FindDocumentsDialog,
@@ -38,6 +39,7 @@ import { PAGE_COLUMN_STAGE } from "@/shared/ui/tokens/page-frame";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { useToast, useToastAnchor } from "@/shared/ui";
 import { useLeaveLibraryRequest } from "../lib/agent/use-leave-library-request";
+import { answerRefreshLine } from "../lib/agent/request-lines";
 import { useLibraryAgent } from "../lib/agent/use-library-agent";
 import { useAnswerRefresh } from "../lib/questions/use-answer-refresh";
 import { LocalCompileCard } from "./compile/LocalCompileCard";
@@ -225,9 +227,14 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   });
   useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, DESTINATION_ADDRESS.library, () => agent.setOpen(true));
   const stageAgentName = agent.runtime?.label ?? null;
+  const { hashes } = model;
+  const answerRefreshLineOf = useCallback((slug: string, question: string) => {
+    const page = docs.find((doc) => doc.slug === slug);
+    return answerRefreshLine(question, page ? answerObservation(page.frontmatter, knownOriginalPaths, hashes) : null, t);
+  }, [docs, hashes, knownOriginalPaths, t]);
   const answerRefresh = useAnswerRefresh({
     handle, sources: model.sources, vaultRoot: nativeVaultRootPath,
-    writer: agentWriterId(agent.runtime), start: agent.start,
+    writer: agentWriterId(agent.runtime), start: agent.start, lineOf: answerRefreshLineOf,
   });
   const { capture: captureAnswerRefresh, receive: receiveAnswerRefresh } = answerRefresh;
   const knownSlugs = useMemo(
@@ -364,7 +371,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
       setup={connectors.setup}
       onSetupSaved={() => void connectors.reload()}
       onAddFiles={handleAddFiles}
-      onBrief={(brief) => agent.start(brief, "import")}
+      onBrief={(brief) => agent.start({ kind: "import", text: brief, shown: t("request.bring") })}
       canRunAgent={agent.route === "agent"}
       onOpenAdvanced={openConnectorSettings}
       nativeRootPath={nativeVaultRootPath}
@@ -572,7 +579,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
                 invalidateDeskReport();
                 setDeskWorkRequest({ scope: vaultScope, startedAt: Date.now() });
                 pendingAskRef.current = { question, askedOn: null, report: { searchId, listingVersion, vaultScope, coverage, limits, epoch: reportEpochRef.current } };
-                agent.start(brief, 'ask');
+                agent.start({ kind: 'ask', text: brief, shown: question });
               }}
               onInvalidateReport={invalidateDeskReport}
               onFileReport={deskReport && deskReport.answer === lastAnswer ? () => void handleFileReport() : null}

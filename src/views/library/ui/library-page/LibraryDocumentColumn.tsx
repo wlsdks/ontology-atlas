@@ -352,12 +352,15 @@ export function LibraryDocumentColumn({
               containerRef={pageBodyRef}
               disabled={agent.runtime === null}
               onAsk={(selection, question, customQuestion) => {
+                const asked = question === "custom" ? (customQuestion ?? "").trim() : t(`ask.${question}`);
                 pendingAskRef.current = {
-                  question: question === "custom" ? (customQuestion ?? "").trim() : t(`ask.${question}`),
+                  question: asked,
                   askedOn: selectedWikiDoc.slug,
                 };
-                agent.start(
-                  buildAskBrief({
+                agent.start({
+                  kind: "ask",
+                  shown: asked,
+                  text: buildAskBrief({
                     selection,
                     pageSlug: selectedWikiDoc.slug,
                     question,
@@ -365,8 +368,7 @@ export function LibraryDocumentColumn({
                     locale,
                     vaultRoot: nativeVaultRootPath ?? "",
                   }),
-                  "ask",
-                );
+                });
               }}
               t={t}
             />

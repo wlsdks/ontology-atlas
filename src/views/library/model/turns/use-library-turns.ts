@@ -185,11 +185,15 @@ export function useLibraryTurns({
     (findings: readonly LintFinding[]) => {
       if (!nativeVaultRootPath) return;
       pendingFixRef.current = findings;
-      agent.start(buildFixBrief({
-        findings, locale, vaultRoot: nativeVaultRootPath, hasTemplate: model.pagesBySlug.has(WIKI_TEMPLATE_SLUG),
-      }), "fix");
+      agent.start({
+        kind: "fix",
+        shown: t("request.fix", { count: findings.length }),
+        text: buildFixBrief({
+          findings, locale, vaultRoot: nativeVaultRootPath, hasTemplate: model.pagesBySlug.has(WIKI_TEMPLATE_SLUG),
+        }),
+      });
     },
-    [agent, locale, model.pagesBySlug, nativeVaultRootPath],
+    [agent, locale, model.pagesBySlug, nativeVaultRootPath, t],
   );
 
   const handleNewPage = useNewWikiPage({
@@ -531,10 +535,11 @@ export function useLibraryTurns({
   const handlePropose = useCallback(
     (candidate: LintNodeCandidate) => {
       try {
-        agent.start(
-          buildProposeNodeBrief({ candidate, locale, vaultRoot: nativeVaultRootPath ?? "" }),
-          "propose",
-        );
+        agent.start({
+          kind: "propose",
+          shown: t("request.propose", { name: candidate.name }),
+          text: buildProposeNodeBrief({ candidate, locale, vaultRoot: nativeVaultRootPath ?? "" }),
+        });
       } catch (error) {
         reportWebviewError("error", error);
         toast.show(t("wiki.compileFailed"), "error");
@@ -545,8 +550,10 @@ export function useLibraryTurns({
 
   const handleLint = useCallback(() => {
     try {
-      agent.start(
-        buildLintBrief({
+      agent.start({
+        kind: "lint",
+        shown: t("request.check"),
+        text: buildLintBrief({
           pages: model.wikiPages,
           findings: new Map(
             model.wikiPages.flatMap(({ slug }) => {
@@ -557,8 +564,7 @@ export function useLibraryTurns({
           locale,
           vaultRoot: nativeVaultRootPath ?? "",
         }),
-        "lint",
-      );
+      });
     } catch (error) {
       reportWebviewError("error", error);
       toast.show(t("wiki.compileFailed"), "error");
