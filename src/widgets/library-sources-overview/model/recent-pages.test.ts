@@ -26,10 +26,10 @@ describe("selectRecentPages", () => {
     ];
     const recent = selectRecentPages(pages, day("2026-11-21"), UTC);
     expect(recent.pages.map((entry) => entry.page.slug)).toEqual(["c", "b", "e", "f", "a"]);
-    expect(recent.anyPage).toBe(true);
+    expect(recent.total).toBe(pages.length);
   });
 
   it("is empty but knows pages exist when none is dated", () => {
-    expect(selectRecentPages([page("x", null)], day("2026-11-21"), UTC)).toEqual({ pages: [], anyPage: true });
+    expect(selectRecentPages([page("x", null)], day("2026-11-21"), UTC)).toEqual({ pages: [], total: 1 });
   });
 });

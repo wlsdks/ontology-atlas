@@ -8,29 +8,20 @@ import {
 } from "./use-topology-viewport-lifecycle";
 
 interface Dependencies {
-  constellationFocusId: string | null;
-    relayoutToken: number;
+  relayoutToken: number;
   fitViewToken: number;
   overviewFit: "full" | "spine";
 }
 
 /** Own camera axes, navigation intents, and fit bookkeeping. */
 export function useTopologyCameraState({
-  constellationFocusId, relayoutToken, fitViewToken, overviewFit, }: Dependencies) {
+  relayoutToken, fitViewToken, overviewFit, }: Dependencies) {
     const cameraRef = useRef<CameraAxes>({
         x: { value: 0, velocity: 0 },
         y: { value: 0, velocity: 0 },
         scale: { value: 1, velocity: 0 },
     });
     const cameraTargetRef = useRef<CameraTarget>({ tx: 0, ty: 0, tscale: 1 });
-    /** Camera context paired with an explicit saved-constellation focus. */
-    const constellationCameraRef = useRef<{
-    returnTarget: CameraTarget;
-    dataSourceKey: string | null;
-  } | null>(null);
-
-  const previousConstellationFocusIdRef = useRef<string | null>(constellationFocusId);
-
   /**
    * "Who moved the camera last" (WCAG 2.2 §2.3.3): pointer gestures set it true, every programmatic move resets it.
    * `stepTopologyPhysics` confines the reduced-motion snap to programmatic moves, since cutting a user zoom or pan teleports the viewport.
@@ -115,8 +106,7 @@ export function useTopologyCameraState({
   const selectionCameraRef = useRef<SelectionCamera | null>(null);
 
   return {
-    cameraRef, cameraTargetRef, constellationCameraRef,
-    previousConstellationFocusIdRef, userDrivenCameraRef, cameraGestureRevisionRef, cameraTweenRef, zoomEaseRef,
+    cameraRef, cameraTargetRef, userDrivenCameraRef, cameraGestureRevisionRef, cameraTweenRef, zoomEaseRef,
     dampingRef, cameraAngularFreqRef, overviewScaleRef, hasInitializedRef, fittedDataSourceKeyRef,
     drawnFarTRef, drawnPanBoundsRef, initialFitTokensRef, lastProcessedSpotlightFitTokenRef, pendingSpotlightFitRef,
     runSpotlightFitRef, reframeViewportRef, viewportCameraTrackedRef, initialRelayoutTokenRef, panelInsetsRef,

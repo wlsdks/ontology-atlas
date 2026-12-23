@@ -805,6 +805,11 @@ that evidence. Source excerpts are native reads, not an analysis tool call. The
 inspector previews that folder before an explicit inspection, then binds the
 result to source bytes, complete Markdown bytes, graph identity and the binding.
 It exposes no generic tool or command invoker and changes no ontology record.
+The MCP program refuses a whole folder when one concept's `uid` is missing, malformed
+or shared. The check judges the documents with the same compile first and, if any is
+in fault, starts that program on a private copy of the Markdown without them
+(`gray_area/left_out.rs`, removed when the check ends). The answer, or the refusal,
+names each document left out, and the inspector opens it.
 
 Native excerpt selectors preserve literal path components (no normalization of
 repeated or dot separators) and retain the source-evidence reader's sensitive-name,
@@ -816,7 +821,8 @@ browser text; global map tokens use pixel breakpoints.
 
 `features/gray-area` owns candidate interpretation and session folding; Home owns
 selection and the existing map path/conversation actions. An investigation action
-prepares an editable draft and does not enforce a new ACP execution mode.
+prepares an editable draft and does not enforce a new ACP execution mode; it is offered
+only while a coding agent, a key or a local model could answer in the chat.
 
 Every bridge follows one convention: `getInvoke()` returns `null` when
 `isTauri()` is false. Only a test browser without the faked app runtime
@@ -1525,8 +1531,11 @@ scheduled run's ring or count brings the tile back until it settles. Without a f
 opens without one keeps a rail of Wiki, Monitor, Review and Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`). A folder is a codebase folder or an
 organization folder: any concept document makes it a codebase folder, and an empty
-folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,
-Agents and Git, and the app's `/` opens the Wiki. A folder with documents under
+folder or none shows that rail. A folder with wiki pages, or with
+files under `sources/` before any page is written, and no concept shows Wiki, Automations,
+Agents and Git, and the app's `/` opens the Wiki. A folder opened with nothing in it keeps the
+rail it opened with until the next opening (`useSteadyFolderShape`), so no tile leaves while
+someone adds documents. A folder with documents under
 `organization/` and no concept is an organization folder: its rail is Today (`/today`), Map (`/organization-map`), Flow,
 Organization, Measures, Deliverables, Automations, Agents and Git, its bottom bar Today, Map, Organization, Measures and Deliverables, and the app's
 `/` opens `/today` when a document carrying one of the seven types exists, else `/organization`. Its documents never carry `kind:`, so no code reader, map,

@@ -6,7 +6,7 @@ import { dropCandidatesWithNodes, type LibraryUiModel } from "@/features/library
 import { latestReport, useFolderWorkRun } from "@/features/work-run";
 
 import { wikiCheckPayload } from "../turns/wiki-check-outcome";
-import { reportOutline } from "./check-report-outline";
+import { findingKey, reportOutline } from "./check-report-outline";
 import { reportDoorCount } from "./report-door-count";
 
 const NO_FIXED_KEYS: ReadonlySet<string> = new Set();
@@ -21,6 +21,7 @@ export function useWikiCheckReport({ workVaultScope, docs, model, t }: {
   const checkRun = useFolderWorkRun(workVaultScope);
   const { candidates, findings } = wikiCheckPayload(checkRun);
   const fixedKeys = latestReport(checkRun)?.handled ?? NO_FIXED_KEYS;
+  const openFindings = useMemo(() => findings.filter((finding) => !fixedKeys.has(findingKey(finding))), [findings, fixedKeys]);
   const openCandidates = useMemo(() => dropCandidatesWithNodes(candidates, docs), [candidates, docs]);
   const reportHeadings = useMemo(
     () => reportOutline(model.structural, findings, openCandidates.length, t),
@@ -29,12 +30,12 @@ export function useWikiCheckReport({ workVaultScope, docs, model, t }: {
   const doorCount = useMemo(
     () => reportDoorCount({
       structuralFindings: model.structural.findingCount,
-      agentFindings: findings.length,
+      agentFindings: openFindings.length,
       agentNames: openCandidates.length,
       wikiPageCount: model.wikiPages.length,
       hasRecordedCheck: !!model.log.lastLint,
     }),
-    [findings.length, model.log.lastLint, model.structural.findingCount, model.wikiPages.length, openCandidates.length],
+    [openFindings.length, model.log.lastLint, model.structural.findingCount, model.wikiPages.length, openCandidates.length],
   );
-  return { checkRun, candidates, findings, fixedKeys, openCandidates, reportHeadings, reportDoorCount: doorCount };
+  return { checkRun, candidates, findings, openFindings, fixedKeys, openCandidates, reportHeadings, reportDoorCount: doorCount };
 }

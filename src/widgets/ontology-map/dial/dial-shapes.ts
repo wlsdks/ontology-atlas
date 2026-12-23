@@ -1,4 +1,5 @@
 import type { MapAnswered, MapStatedRelation } from "@/shared/lib/open-vault/view-layout/map-model-client";
+import type { AgentMotion } from "../flat-graph/agent/agent-motion";
 import type { NeuralImpact } from "../model/dome-view/neural/impact-spread";
 
 export type DialKind = "project" | "domain" | "capability" | "element";
@@ -191,6 +192,8 @@ export interface DialOwnershipInput {
 }
 export interface DialFrameInput {
   requiredBranchIds?: ReadonlySet<string>;
+  /** A drawn path's concepts, its two ends first: Flat names them before every other. */
+  askedIds?: readonly string[] | null;
   contextInkAlphas?: ReadonlyMap<string, number>;
   contextAlphas?: ReadonlyMap<string, number>; deferPaint?: boolean;
   /**
@@ -218,8 +221,10 @@ export interface DialFrameInput {
   /** The relations that impact walks, `source>target` (`impactWalkedRelations`): the only ones Flat draws as its hop lines. */
   impactWalked?: ReadonlySet<string>;
   selectionPulse: { nodeId: string; scaleFactor: number; alpha: number;
-    } | null; appearOf(id: string): number; hubCount: string | null; elementLabel(id: string): string | null;
+    } | null; appearOf(id: string): number; elementLabel(id: string): string | null;
   now: number; reducedMotion: boolean; domainAppear: number;
+  /** The agents' marks and their clocks; only Flat draws them. */
+  agent?: AgentMotion | null;
 }
 export interface DialFrameResult {
   branchScene?: DialScene; branchMembersAnimating?: boolean;

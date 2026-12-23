@@ -287,25 +287,25 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     openRootRef.current = rootPath;
   }, [rootPath, rows, starting]);
 
-  const startRequest = (request: Omit<StartingRequest, 'rootPath'>, keys: readonly string[]) => {
+  const startRequest = (request: Omit<StartingRequest, 'rootPath'>, shown: string, keys: readonly string[]) => {
     if (!rootPath) return;
     const next = { ...request, rootPath };
     // The ref too: a session already ready starts the turn before the next render.
     startingRef.current = next;
     setStarting(next);
     setSentKeys(keys);
-    agent.start(request.kind, request.text);
+    agent.start(request.kind, request.text, shown);
   };
   const startSettle = () => {
     if (!rootPath || batch.length === 0 || blockedReason) return;
     const text = buildSettleRequest({ rows: batch, vaultRoot: rootPath, today: todayStamp(), locale });
     setInFlight({ rootPath, rows: batch });
-    startRequest({ kind: 'settle', text, sent: batch, answered: null }, batch.map(unknownKey));
+    startRequest({ kind: 'settle', text, sent: batch, answered: null }, t('settle'), batch.map(unknownKey));
   };
   const startAnswer = (row: RecordedUnknown, typed: string, subject: AnswerSubject, today: string) => {
     if (!rootPath || blockedReason) return;
     const text = buildAnswerRequest({ slug: row.slug, question: row.statement, subject, answer: typed, today, vaultRoot: rootPath, locale });
-    startRequest({ kind: 'answer', text, sent: [], answered: row }, [unknownKey(row)]);
+    startRequest({ kind: 'answer', text, sent: [], answered: row }, typed, [unknownKey(row)]);
   };
   // A request the session did not start, or one the person closed the dock on, gives the field back.
   const { withdraw } = agent;

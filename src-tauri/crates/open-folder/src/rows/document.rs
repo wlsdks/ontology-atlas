@@ -29,6 +29,10 @@ pub struct DocumentRow {
         ts(optional, as = "Option<Vec<FrontmatterDiagnostic>>")
     )]
     pub diagnostics: Vec<Diagnostic>,
+    /// The file opens with `---` and no line closes it, so no key of it was read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional, type = "true"))]
+    pub frontmatter_unclosed: Option<bool>,
     /// The whole first paragraph; a concept's summary on every surface.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript", ts(optional))]
@@ -77,6 +81,7 @@ impl DocumentRow {
             tags,
             frontmatter,
             diagnostics,
+            frontmatter_unclosed,
             definition_preview,
             definition_unread,
             meaning_evidence_paths,
@@ -94,6 +99,7 @@ impl DocumentRow {
             && *tags == other.tags
             && *frontmatter == other.frontmatter
             && *diagnostics == other.diagnostics
+            && *frontmatter_unclosed == other.frontmatter_unclosed
             && *definition_preview == other.definition_preview
             && *definition_unread == other.definition_unread
             && *meaning_evidence_paths == other.meaning_evidence_paths

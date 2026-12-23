@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../../../../messages/en.json';
@@ -12,13 +12,14 @@ function row(path: string): LibrarySourceRow {
 
 function renderReport(text: string, paths: readonly string[]) {
   const onOpenSource = vi.fn();
+  const onOpenPage = vi.fn();
   render(<IntlProvider locale="en" messages={en}>
     <DeskReport report={{ question: 'Where is it written?', searchId: 1, listingVersion: 'v', vaultScope: 'folder', text,
       coverage: 'Wiki 1/1', limits: '', generatedAt: '2026-11-20T09:00:00Z' }}
-    coverageCompact="" coverageInfo={null} sources={paths.map(row)} dockOpen={false} reducedMotion
+    coverageCompact="" coverageInfo={null} vaultRoot={null} sources={paths.map(row)} pageTitles={new Map([['wiki/refunds', 'Refund rules']])} onOpenPage={onOpenPage} dockOpen={false} reducedMotion
     onOpenSource={onOpenSource} onFileReport={null} filingReport={false} fileReportNote={null} />
   </IntlProvider>);
-  return { report: screen.getByTestId('question-desk-report-markdown'), onOpenSource };
+  return { report: screen.getByTestId('question-desk-report-markdown'), onOpenSource, onOpenPage };
 }
 
 describe('Question desk report: what the agent wrote never runs as markup', () => {
@@ -33,5 +34,19 @@ describe('Question desk report: what the agent wrote never runs as markup', () =
     expect(report.querySelector('iframe, script, b, [onclick]')).toBeNull();
     expect(report.textContent).not.toMatch(/<|onclick|alert|example\.com/u);
     expect(report).toHaveTextContent('Before and bold after.');
+  });
+
+  it('links a wiki page by its title, and leaves a page the folder lacks as written', () => {
+    const { report, onOpenPage } = renderReport('See [[wiki/refunds]] and [[wiki/gone]].', []);
+    expect(report).toHaveTextContent('See Refund rules and wiki/gone.');
+    fireEvent.click(screen.getByRole('button', { name: 'Refund rules' }));
+    expect(onOpenPage).toHaveBeenCalledWith('wiki/refunds');
+  });
+
+  it('keeps an address with a second # whole and inert', () => {
+    const { report } = renderReport('Twice [[src:sources/plan.md#l5#l9]].', ['sources/plan.md']);
+    const cited = report.querySelector('[data-citation-address]')!;
+    expect(cited).toHaveAttribute('data-citation-address', 'sources/plan.md#l5#l9');
+    expect(cited.tagName).toBe('SPAN');
   });
 });

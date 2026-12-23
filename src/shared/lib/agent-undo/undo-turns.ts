@@ -1,3 +1,4 @@
+import { openAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 
 import {
@@ -22,6 +23,7 @@ interface OpenUndoTurn {
   closeAgain: boolean;
   toolStartedDuringScan: boolean;
   joinNext: boolean;
+  closeWriteWindow: () => void;
 }
 
 export type UndoTurnStart = { ready: true; turnId: string } | { ready: false; reason: string };
@@ -89,6 +91,7 @@ export async function beginUndoTurn(
   conversationId: string,
   { writesThroughApp = false }: { writesThroughApp?: boolean } = {},
 ): Promise<UndoTurnStart> {
+  openTurns.get(conversationId)?.closeWriteWindow();
   openTurns.delete(conversationId);
   setOpenRoot(conversationId, rootPath);
   try {
@@ -101,6 +104,7 @@ export async function beginUndoTurn(
       closeAgain: false,
       toolStartedDuringScan: false,
       joinNext: false,
+      closeWriteWindow: openAppWriteWindow(rootPath),
     });
     // The close of this conversation's previous turn may have cleared it meanwhile.
     setOpenRoot(conversationId, rootPath);
@@ -158,6 +162,7 @@ export async function endUndoTurn(conversationId: string, turnId: string): Promi
   try {
     await endUndoTurnNative(turn.rootPath, conversationId, turn.turnId, turn.joinNext);
   } finally {
+    turn.closeWriteWindow();
     // A turn of the same conversation may have opened while this one's record closed.
     if (!openTurns.has(conversationId)) setOpenRoot(conversationId, null);
     announce(conversationId);

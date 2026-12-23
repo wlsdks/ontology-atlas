@@ -13,6 +13,7 @@ export type Unit = MonitorAddress['unit'];
 const MINUTE_MS = 60_000;
 /** macOS counts memory in binary gigabytes, so a 64 GB Mac reads 64. */
 const BYTES_PER_GB = 1024 ** 3;
+const SAMPLE_MS = 5000;
 /** Samples come every 5 s; further apart than this, one or more were not read. */
 const NEXT_SAMPLE_WITHIN_MS = 12_000;
 
@@ -21,14 +22,32 @@ export interface TimeWindow {
   toMs: number;
 }
 
-/** What is shown: five minutes until five are recorded, then fifteen, unless the person chose. It ends at the newest sample while that is fresh. */
-export function windowOf(history: LoadHistory, nowMs: number, span: MonitorAddress['span']): TimeWindow & { minutes: 5 | 15 } {
+export interface ShownWindow extends TimeWindow {
+  /** The span chosen, or the one the record is growing into. */
+  minutes: 5 | 15;
+  /** The record does not fill the span yet, so the axis begins at the first reading. */
+  growing: boolean;
+}
+
+/** When the first figure of a record came, while its beginning is still kept. */
+function firstReadAtMs({ moments, startedAtMs }: LoadHistory): number | null {
+  if (startedAtMs === null || moments[0]?.atMs !== startedAtMs) return null;
+  return moments.find(moment => !('missing' in moment) && moment.mac.cores !== null)?.atMs ?? startedAtMs;
+}
+
+/**
+ * What is shown: the span the person chose, whole; else everything recorded, up to fifteen minutes.
+ * It ends at the newest sample while that is fresh.
+ */
+export function windowOf(history: LoadHistory, nowMs: number, span: MonitorAddress['span']): ShownWindow {
   const last = history.moments.at(-1);
   const fresh = last !== undefined && !('missing' in last && last.missing === 'closed') && nowMs - last.atMs <= NEXT_SAMPLE_WITHIN_MS;
   const toMs = fresh ? last.atMs : nowMs;
-  const recordedMs = history.startedAtMs === null ? 0 : toMs - history.startedAtMs;
+  const firstMs = firstReadAtMs(history);
+  const recordedMs = firstMs === null ? (history.startedAtMs === null ? 0 : Infinity) : toMs - firstMs;
   const minutes = span ?? (recordedMs >= 5 * MINUTE_MS ? 15 : 5);
-  return { fromMs: toMs - minutes * MINUTE_MS, toMs, minutes };
+  const growing = span === null && firstMs !== null && recordedMs < minutes * MINUTE_MS;
+  return { fromMs: toMs - (growing ? Math.max(SAMPLE_MS, recordedMs) : minutes * MINUTE_MS), toMs, minutes, growing };
 }
 
 export interface Moment {

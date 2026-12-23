@@ -1,8 +1,10 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { cn } from "@/shared/lib/cn";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
+import { menuRow, menuRule, menuSurface } from "@/shared/ui/surfaces/menu-surface";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { Link } from '@/shared/ui/routing/link';
-import { controlClass, RowButton, Surface } from "@/shared/ui";
+import { Surface } from "@/shared/ui";
 import { currentFloatingRightBound } from "@/shared/lib/overlays/right-dock-reserve";
 import type { DetailActionItem } from "./detail-panel/DetailActionMenu";
 
@@ -44,14 +46,7 @@ function clampContextMenuPosition(
   };
 }
 
-/**
- * The only values true in this one place for a menu item: the map panel's scoped tokens (radius, ink, hover surface); shape, size and alignment come from
- * `controlClass({ shape: "row" })`. `row` has no radius in the ramp, so only the radius is added, `--radius-chip` (= `--map-panel-row-radius`).
- */
-const MENU_ITEM_LOCAL =
-  "rounded-chip text-[color:var(--map-panel-text-secondary)] hover:bg-[color:var(--map-panel-row-hover)]";
-/** For the `<Link>` siblings — must be byte-identical to what `<RowButton>` emits. */
-const MENU_ITEM_CLASS = controlClass({ shape: "row", size: "md", className: MENU_ITEM_LOCAL });
+const MENU_ITEM_CLASS = menuRow("map");
 const ITEM_SELECTOR = '[role="menuitem"]';
 
 /**
@@ -171,12 +166,12 @@ export function OntologyMapContextMenu({
       role="menu"
       aria-label={ariaLabel}
       data-testid="map-context-menu"
-      className="fixed z-50 flex max-h-[calc(100dvh-1rem)] w-[220px] flex-col gap-0.5 overflow-y-auto rounded-[var(--map-panel-row-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] p-1 shadow-[var(--map-panel-shadow)]"
+      className={cn("fixed z-50 flex max-h-[calc(100dvh-1rem)] w-[220px] flex-col overflow-y-auto", menuSurface("map"))}
       style={{ left: anchor.x, top: anchor.y }}
     >
       {shown.map((group, index) => (
         <Fragment key={group[0]!.testId}>
-          {index > 0 ? <div className="my-0.5 border-t border-[color:var(--map-panel-divider)]" /> : null}
+          {index > 0 ? <div aria-hidden className={menuRule("map")} /> : null}
           {group.map((item) =>
             item.address ? (
               <Link key={item.testId} {...item.address} role="menuitem" title={item.title} data-testid={item.testId} className={MENU_ITEM_CLASS}>
@@ -184,21 +179,21 @@ export function OntologyMapContextMenu({
                 <span className="min-w-0 truncate">{item.label}</span>
               </Link>
             ) : (
-              <RowButton
+              <button
                 key={item.testId}
+                type="button"
                 role="menuitem"
-                size="md"
                 title={item.title}
                 onClick={() => {
                   onClose();
                   item.onSelect?.();
                 }}
                 data-testid={item.testId}
-                className={MENU_ITEM_LOCAL}
+                className={MENU_ITEM_CLASS}
               >
                 {item.icon}
                 <span className="min-w-0 truncate">{item.label}</span>
-              </RowButton>
+              </button>
             ),
           )}
         </Fragment>

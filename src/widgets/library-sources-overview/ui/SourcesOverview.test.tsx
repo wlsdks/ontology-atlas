@@ -121,6 +121,17 @@ describe("SourcesOverview", () => {
     expect(firstStep()).not.toContain(beforeAction(steps.connectThenPress));
   });
 
+  it("tells nobody to press while the agent writes, and says how many are still to be written", async () => {
+    await overview(folder("queue", 0, 6), { batch: (rows) => ({ next: rows, running: new Set(rows.map((row) => row.path)), rest: 0 }) });
+    expect(screen.queryByTestId("sources-recent-steps")).toBeNull();
+    expect(screen.getByTestId("sources-panel").textContent).toContain("6 sources are still to be written.");
+  });
+
+  it("draws no empty panel once nothing is left to write: the band says so", async () => {
+    await overview(folder("done", 3, 0));
+    expect(screen.queryByTestId("sources-panel")).toBeNull();
+  });
+
   it("says how the recent pages are ordered only once there is one to order", async () => {
     await overview({ "sources/fees.csv": "waiting" });
     expect(screen.queryByText(en.library.sourcesHome.recent.order)).toBeNull();

@@ -11,11 +11,11 @@ export interface MapPaneScreenControls {
   onIndexCollapsedChange: (collapsed: boolean) => void;
 }
 
-export function MapPane({ screenControls }: { screenControls?: MapPaneScreenControls }) {
+export function MapPane({ screenControls, onClose }: { screenControls?: MapPaneScreenControls; onClose: (returnFocus: boolean) => void }) {
   const t = useTranslations('nav.settingsMenu');
   return (
     <div className="grid min-w-0 gap-6">
-    <MapViewSettings />
+    <MapViewSettings onClose={onClose} />
     <SettingsGroup label={t('mapGroups.canvas')} testId="app-settings-map-group">
       <CanvasBackgroundPicker settingId="canvas-background" />
       <MapSpeedSettings />

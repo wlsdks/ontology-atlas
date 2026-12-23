@@ -20,13 +20,17 @@ export function FoundInFolder({
   found,
   folderName,
   busy,
+  copying,
   onCopyAll,
   onChoose,
   t,
 }: {
   found: FoundInFolderSummary;
   folderName: string;
+  /** Other work holds the folder, so neither press can start. */
   busy: boolean;
+  /** Files are being copied into this folder, from this card or from a drop. */
+  copying: boolean;
   onCopyAll: () => void;
   onChoose: () => void;
   t: LibraryT;
@@ -59,7 +63,7 @@ export function FoundInFolder({
         {after.trim() ? <span>{after}</span> : null}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="md" disabled={busy} onClick={onCopyAll} data-testid="library-found-copy-all">
+        <Button size="md" disabled={busy} busy={copying} busyLabel={t("found.copying")} onClick={onCopyAll} data-testid="library-found-copy-all">
           <Copy size={ICON_SIZE.md} aria-hidden />
           {t("found.copyAll", { count: found.count })}
         </Button>
@@ -70,7 +74,7 @@ export function FoundInFolder({
             event.currentTarget.focus({ preventScroll: true });
             onChoose();
           }}
-          disabled={busy}
+          disabled={busy || copying}
           data-testid="library-found-choose"
           className={controlClass({ shape: "chip", size: "lg", tone: "secondary", hoverInk: "strong", hoverBorder: "strong", className: "gap-1.5" })}
         >

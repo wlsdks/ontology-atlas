@@ -121,6 +121,7 @@ export function CreateNodeForm({
   rootRef?: Ref<HTMLElement>;
 }) {
   const t = useTranslations("topology.createNode");
+  const tBusy = useTranslations("docsVault.emptyFolder");
   const headingId = useId();
   const kindId = useId();
   const titleRef = useRef<HTMLInputElement | null>(null);
@@ -379,7 +380,7 @@ export function CreateNodeForm({
       </div>
       <footer className="flex shrink-0 items-center gap-3 border-t border-[color:var(--map-panel-divider)] px-[var(--map-panel-pad)] py-3">
         <p className="min-w-0 flex-1 text-label leading-label text-[color:var(--map-panel-text-quaternary)]">{t("keysHint", { key: commandKey() })}</p>
-        <Button variant="primary" disabled={!canCreate} onClick={() => void submit(false)} data-testid="create-node-submit">
+        <Button variant="primary" busy={creating} busyLabel={tBusy("starterBusy")} disabled={primaryEmpty} onClick={() => void submit(false)} data-testid="create-node-submit">
           {t("create")}
         </Button>
       </footer>

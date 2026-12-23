@@ -7,6 +7,7 @@ use confined_files::{RawSourcePath, VaultRoot};
 use icu_normalizer::ComposingNormalizerBorrowed;
 use raw_source_text::{
     MAX_UNIT_LIMIT, PartStop, SOURCE_MAX_BYTES, SourceFormat, UnitWindow, read_units,
+    read_whole_source,
 };
 use rayon::prelude::*;
 
@@ -21,12 +22,30 @@ pub(crate) fn composed_path(path: &str) -> std::borrow::Cow<'_, str> {
 pub enum SourceText {
     /// The text, squashed ([`squash`]).
     Squashed(String),
+    /// An HTML file, both ways a quote is copied from it.
+    Html(HtmlText),
     /// A DOCX or XLSX, as its units read.
     Units(UnitsText),
     /// A format nobody can read here (a PDF, an image): a quote from it is accepted unchecked.
     NotReadableHere,
     /// Not a file under `sources/` that can be read, and why.
     Missing(String),
+}
+
+/// An HTML source: its words as `read_source` and a browser show them, and the file with its markup.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HtmlText {
+    /// The words, squashed; empty when the file has more units than one read holds.
+    pub words: String,
+    /// The file as it is, squashed.
+    pub file: String,
+}
+
+impl HtmlText {
+    /// Whether `quote`, squashed, is in either.
+    pub fn holds(&self, quote: &str) -> bool {
+        self.words.contains(quote) || self.file.contains(quote)
+    }
 }
 
 /// A DOCX or XLSX source as its units read.
@@ -122,8 +141,20 @@ fn read_source(root: &VaultRoot, path: &str) -> SourceText {
                 Err(reason) => SourceText::Missing(reason),
             }
         }
+        SourceFormat::Html => SourceText::Html(HtmlText {
+            words: html_words(&bytes, &parsed.extension()),
+            file: squash(&String::from_utf8_lossy(&bytes)),
+        }),
         _ => SourceText::Squashed(squash(&String::from_utf8_lossy(&bytes))),
     }
+}
+
+/// The words of an HTML file, squashed.
+fn html_words(bytes: &[u8], extension: &str) -> String {
+    let units =
+        read_whole_source(bytes, extension).map_or_else(|_| Vec::new(), |whole| whole.units);
+    let lines: Vec<&str> = units.iter().map(|unit| unit.text.as_str()).collect();
+    squash(&lines.join("\n"))
 }
 
 /// The text of every unit of a DOCX or XLSX, one window at a time, and where its reading stopped,

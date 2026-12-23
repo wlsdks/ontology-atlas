@@ -1,6 +1,6 @@
 import { WIKI_DIR, WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
 import { createFileUnlessThere } from '@/shared/lib/vault-folder/checked-save';
-import { ORGANIZATION_TEMPLATE, ORGANIZATION_TEMPLATE_PATH } from '@/shared/lib/vault-folder/organization-template';
+import { ORGANIZATION_TEMPLATE_PATH, organizationTemplateFor } from '@/shared/lib/vault-folder/organization-template';
 import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 import {
   materializeStarterFiles,
@@ -70,7 +70,7 @@ function starterGuideFiles(paths: readonly string[], starterLocale: string): { r
       vaultClaudeBridgeForLocale(starterLocale),
       ...vaultSkillFilesForLocale(starterLocale),
       { relPath: `${WIKI_DIR}/_template.md`, content: WIKI_PAGE_TEMPLATE },
-      { relPath: ORGANIZATION_TEMPLATE_PATH, content: ORGANIZATION_TEMPLATE },
+      { relPath: ORGANIZATION_TEMPLATE_PATH, content: organizationTemplateFor(starterLocale) },
     ].map((file) => [file.relPath, file.content]),
   );
   return paths.map((relPath) => {

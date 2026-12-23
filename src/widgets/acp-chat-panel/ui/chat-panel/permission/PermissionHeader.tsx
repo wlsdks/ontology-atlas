@@ -4,12 +4,9 @@ import { useTranslations } from 'use-intl';
 
 import type { permissionLocality } from '@/features/acp-session';
 import { useRelationVocabulary, type OntologyChangeSet } from '@/entities/knowledge-graph';
-import { cn } from '@/shared/lib/cn';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
-import type { AskMotion } from '@/shared/ui/marks/moru/moru-rows';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { AskMoru } from './AskMoru';
 import type { ReviewItem } from './task-review/meaning-units';
 import type { ReviewDepth } from './task-review/use-task-review-state';
 
@@ -24,7 +21,6 @@ export function PermissionHeader({
   taskBound,
   ontologyWrite,
   locality,
-  askMotion,
   changeSet,
   activeReviewItem,
   activeItemIndex,
@@ -38,7 +34,6 @@ export function PermissionHeader({
   taskBound: boolean;
   ontologyWrite: boolean;
   locality: ReturnType<typeof permissionLocality>;
-  askMotion: AskMotion;
   changeSet: OntologyChangeSet | null;
   activeReviewItem: ReviewItem | null;
   activeItemIndex?: number;
@@ -57,15 +52,12 @@ export function PermissionHeader({
     <ShieldAlert size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-status-warning)]" />
   );
   return (
-    <header className={cn('grid shrink-0 gap-2', !taskBound && 'justify-items-center text-center')}>
-      {taskBound ? null : (
-        <AskMoru motion={askMotion} />
-      )}
+    <header className="grid shrink-0 gap-2">
       <p
         id="acp-permission-title"
         ref={titleRef}
         tabIndex={-1}
-        className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] focus-visible:outline-none"
+        className="wrap-anywhere text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] focus-visible:outline-none"
       >
         {titleIcon ? <span className="mr-2 inline-flex h-[1lh] items-center align-top">{titleIcon}</span> : null}
         {titleText}
@@ -74,7 +66,7 @@ export function PermissionHeader({
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <p
             data-testid="task-review-scope"
-            className="min-w-0 break-words text-label leading-label text-[color:var(--color-text-secondary)]"
+            className="min-w-0 wrap-anywhere text-label leading-label text-[color:var(--color-text-secondary)]"
           >
             <span className="font-mono">
               {activeReviewItem?.relation
@@ -111,7 +103,7 @@ export function PermissionHeader({
         id="acp-permission-body"
         className={taskBound && !executionBlocked
           ? 'sr-only'
-          : 'text-label leading-label text-[color:var(--color-text-secondary)]'}
+          : 'wrap-anywhere text-label leading-label text-[color:var(--color-text-secondary)]'}
       >
         {bodyText}
       </p>

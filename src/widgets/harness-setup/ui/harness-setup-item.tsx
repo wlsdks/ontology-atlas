@@ -101,7 +101,8 @@ function ReadBy({ tools, ruleId, t }: { tools: readonly AgentTool[]; ruleId: str
                   className: 'text-label text-[color:var(--color-text-quaternary)] underline decoration-dotted underline-offset-2',
                 })}
               >
-                ↗{t('toolsSource')}
+                <span aria-hidden data-external-link-marker>↗</span>
+                {t('toolsSource')}
               </a>
             ) : null}
           </li>
@@ -439,6 +440,7 @@ function ShownFile({
   current,
   showVendorMarks,
   fill = false,
+  named = false,
   t,
 }: {
   path: string;
@@ -447,6 +449,8 @@ function ShownFile({
   showVendorMarks: boolean;
   /** Fills the inspector's remaining height with the file's lines. */
   fill?: boolean;
+  /** The head's title is this path. */
+  named?: boolean;
   t: TranslateFn;
 }) {
   const part = projectedPart(path);
@@ -457,6 +461,7 @@ function ShownFile({
       current={current}
       showVendorMarks={showVendorMarks}
       fill={fill}
+      named={named}
       t={t}
     />
   );
@@ -589,7 +594,7 @@ function FileDetail({
           <ShownFile path={shown} text={report.contents.get(shown) ?? ''} current={current} showVendorMarks={showVendorMarks} t={t} />
         </Disclosure>
       ) : shown ? (
-        <ShownFile path={shown} text={report.contents.get(shown) ?? ''} current={current} showVendorMarks={showVendorMarks} fill t={t} />
+        <ShownFile path={shown} text={report.contents.get(shown) ?? ''} current={current} showVendorMarks={showVendorMarks} fill named={title === shown} t={t} />
       ) : null}
     </InspectorLayout>
   );

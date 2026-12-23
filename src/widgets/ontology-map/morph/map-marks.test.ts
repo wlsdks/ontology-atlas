@@ -25,7 +25,7 @@ const layOut = vi.fn((bytes: Uint8Array): Promise<Uint8Array> => askLayoutProgra
 
 vi.mock("../tokens/topology-read-tokens", () => ({ readOntologyMapTokensOrNull: () => mapTokens }));
 vi.mock("../tokens/read-hex-board-tokens", () => ({
-  readHexBoardTokensOrNull: () => ({ faceProject: ["#111"], hub: "#222", faceDomain: ["#333"], rimDomain: "#444", face: ["#555"], rim: "#666", ground: "#777" }),
+  readHexBoardTokensOrNull: () => ({ faceDomain: ["#333"], rimDomain: "#444", face: ["#555"], rim: "#666", ground: "#777" }),
 }));
 vi.mock("../dial/tokens", async (load) => ({ ...(await load<typeof import("../dial/tokens")>()), readDialTokens: () => dialTokens }));
 vi.mock("../flat-graph/tokens", async (load) => ({ ...(await load<typeof import("../flat-graph/tokens")>()), readFlatGraphTokens: () => graphTokens }));

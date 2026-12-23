@@ -65,7 +65,7 @@ describe.each(LANGUAGES)('a failed run the ledger kept, read in %s', (locale, me
   it('folds it in the documents history too', async () => {
     const raw = 'sources/a.pdf: Operation not permitted (os error 1)';
     const entry = parseRoundPassEntry(JSON.stringify({ ...FAILED, kind: 'consistency', summary: raw }))!;
-    render(<IntlProvider locale={locale} messages={messages}><RoundsLedger entries={[entry]} locale={locale} onOpenPage={() => undefined} /></IntlProvider>);
+    render(<IntlProvider locale={locale} messages={messages}><RoundsLedger entries={[entry]} locale={locale} /></IntlProvider>);
     await expectFolded(screen.getByTestId('round-ledger-pass-run'), messages.library.rounds.ledger.failedError, raw, messages.acpChat.trouble.details);
   });
 });

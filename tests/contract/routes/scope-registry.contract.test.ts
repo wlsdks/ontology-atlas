@@ -147,7 +147,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   // like the chat width above — changing folder must not change how the column stands.
   { key: "atlas.library.index-segment", kind: "storage", scope: "global", note: "Library index: Sources or Wiki" },
   { key: "atlas.library.guide-seen", kind: "storage", scope: "global", note: "The Library home raised its three-step guide once on this machine" },
-  { key: "atlas.meaning.guide-seen", kind: "storage", scope: "global", note: "The question desk's search-by-meaning guide was set aside or used once on this machine" },
+  { key: "atlas.meaning.guide-seen", kind: "storage", scope: "global", note: "The Wiki home's offer of search by meaning was put aside on this machine" },
   {
     key: "ontology-atlas:machine-approvals",
     kind: "storage",
@@ -332,6 +332,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "ontology-atlas:agent-activity-read", kind: "event", scope: "global", note: "read-mark broadcast" },
   { key: "ontology-atlas:appearance-preference-change", kind: "event", scope: "global", note: "" },
   { key: "ontology-atlas:audience-preference-change", kind: "event", scope: "global", note: "" },
+  { key: "ontology-atlas:chat-opened-wiki", kind: "event", scope: "global", file: "src/widgets/acp-chat-panel/ui/chat-markdown/ChatLink.tsx", note: "A link in the chat opened a Wiki page or source; a dock over the Wiki steps aside" },
   { key: "ontology-atlas:guide-auto-start-change", kind: "event", scope: "global", note: "" },
   { key: "ontology-atlas:preference-change", kind: "event", scope: "global", file: "src/shared/lib/preferences/preference-storage/define-preference.ts", note: "Same-tab change of a definePreference store" },
   { key: "ontology-atlas:open-settings", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that a visible settings trigger open the sheet" },

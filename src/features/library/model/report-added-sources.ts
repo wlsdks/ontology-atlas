@@ -10,15 +10,23 @@ interface SourceToasts {
   toast: ReturnType<typeof useToast>;
 }
 
-/** What a finished Add files says: how many were added, were already there, or could not be copied. */
-export function reportAddedSources(outcome: AddSourcesOutcome, { t, toast }: SourceToasts): void {
+/** A failed Add files names this many files, then counts the rest. */
+const FAILED_NAMES_SHOWN = 5;
+
+/** What a finished Add files says (without the added count where the screen itself says it): how many were added, were already there, or could not be copied, each of those by name with its reason. */
+export function reportAddedSources(outcome: AddSourcesOutcome, { t, toast }: SourceToasts, { isAddedShown = false } = {}): void {
   const { added, duplicate, failed } = summarizeAddSources(outcome);
-  if (added > 0) toast.show(t('sources.added', { count: added }), 'success');
+  if (added > 0 && !isAddedShown) toast.show(t('sources.added', { count: added }), 'success');
   if (duplicate > 0) {
     const first = outcome.results.find((row) => row.status === 'duplicate');
     toast.show(t('sources.duplicate', { count: duplicate, path: first?.relativePath ?? '' }), 'info');
   }
-  if (failed > 0) toast.show(t('sources.failed', { count: failed }), 'error');
+  if (failed > 0) {
+    const rows = outcome.results.filter((row) => row.status === 'failed');
+    const named = rows.slice(0, FAILED_NAMES_SHOWN).map((row) => `${row.pickedName.normalize('NFC')}: ${t(`drop.failureReasons.${copyFailureWord(row.reason)}`)}`);
+    const more = rows.length - named.length;
+    toast.show(t('sources.failed', { count: failed }), 'error', undefined, { description: [...named, ...(more > 0 ? [`+${more}`] : [])].join(' · ') });
+  }
 }
 
 /** An Add files that failed as a whole, with the reason in the words a failed copy's line uses. */
@@ -27,6 +35,6 @@ export function reportAddSourcesFailure(error: unknown, { t, toast }: SourceToas
 }
 
 /** What a finished drop or Copy all says once its last file lands; skips and failures stay on its line. */
-export function reportCopiedSources(job: SourceCopyJob, { t, toast }: SourceToasts): void {
-  if (job.added > 0) toast.show(t('sources.added', { count: job.added }), 'success');
+export function reportCopiedSources(job: SourceCopyJob, { t, toast }: SourceToasts, next?: { label: string; onClick: () => void }): void {
+  if (job.added > 0) toast.show(t('sources.added', { count: job.added }), 'success', next);
 }

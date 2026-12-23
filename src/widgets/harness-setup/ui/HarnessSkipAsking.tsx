@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import { SCOPE_NAMES } from '@/entities/agent-scopes';
 import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { HarnessScopes, SkipAsking, SkipFileLine, SkipFolderAnswer, SkipRow } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
@@ -17,6 +16,7 @@ import {
   literalText,
   reasonMessage,
   rowValueMessage,
+  scopeName,
   scopeWord,
   skipOptionKey,
   sourceMessage,
@@ -31,12 +31,12 @@ import { LIST_COLUMNS } from './HarnessItemList';
 const QUIET = 'text-label text-[color:var(--color-text-tertiary)]';
 const LEAD = 'text-pretty text-body text-[color:var(--color-text-secondary)]';
 
-type Say = (message: SkipMessage | string) => string;
+type Say = (message: SkipMessage) => string;
 
 function useSay(t: TranslateFn): Say {
   const skip = useTranslations('harnessSkipAsking') as unknown as (key: string, values?: Record<string, string | number>) => string;
   const harness = t as unknown as (key: string, values?: Record<string, string | number>) => string;
-  return (message) => (typeof message === 'string' ? message : (message.harness ? harness : skip)(message.key, message.values));
+  return (message) => (message.harness ? harness : skip)(message.key, message.values);
 }
 
 function sourceText(row: SkipRow, say: Say): string {
@@ -90,7 +90,7 @@ export function SkipAskingGroup({
   if (!group && !reading) return null;
   const unresolved = group && scopes ? unresolvedLine(group, scopes, say, (items) => format.list(items)) : null;
   return (
-    <section aria-labelledby={headingId} data-harness-group="skipAsking" data-testid="harness-skip-asking" className="flex flex-col">
+    <section aria-labelledby={headingId} data-harness-group="skipAsking" data-testid="harness-skip-asking" className="-mx-2.5 flex flex-col">
       <div data-harness-group-line className="flex items-baseline gap-3 border-b border-[color:var(--color-border-strong)] px-2.5 pb-2">
         <h3 id={headingId} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
           <span className="min-w-0">{t('groups.skipAsking')}</span>
@@ -224,7 +224,7 @@ function Extras({ row, answer, say }: { row: SkipRow; answer: SkipFolderAnswer; 
       {answer.bypassWarning ? (
         <p data-skip-bypass-warning className={QUIET}>
           {skippedBy
-            ? say({ key: 'bypassWarning.skipped', values: { scope: SCOPE_NAMES[skippedBy.scope] } })
+            ? say({ key: 'bypassWarning.skipped', values: { scope: say(scopeName(skippedBy.scope)) } })
             : say({ key: 'bypassWarning.shown' })}
         </p>
       ) : null}
@@ -366,7 +366,7 @@ export function SkipAskingDetail({
                 return (
                   <li key={line.fileId} data-skip-file={line.fileId} className="flex flex-col gap-0.5">
                     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                      <span className="text-label text-[color:var(--color-text-secondary)]">{SCOPE_NAMES[file.scope]}</span>
+                      <span className="text-label text-[color:var(--color-text-secondary)]">{say(scopeName(file.scope))}</span>
                       <span className={cn('min-w-0 font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
                         <Breakable text={displayPath(file.path, scopes)} />
                       </span>
@@ -389,7 +389,7 @@ export function SkipAskingDetail({
         </Fact>
         <Fact label={say({ key: 'label.rule' })}>
           <p className="flex flex-wrap items-baseline gap-x-2 text-body text-[color:var(--color-text-primary)]">
-            <span>{row.order.map((scope) => SCOPE_NAMES[scope]).join(' › ')}</span>
+            <span>{row.order.map((scope) => say(scopeName(scope))).join(' › ')}</span>
             {/* ↗ prefixes an external destination; a WKWebView has no status bar to show it. */}
             <a
               href={row.docs}
@@ -402,7 +402,8 @@ export function SkipAskingDetail({
                 className: 'text-label text-[color:var(--color-text-quaternary)] underline decoration-dotted underline-offset-2',
               })}
             >
-              ↗{t('toolsSource')}
+              <span aria-hidden data-external-link-marker>↗</span>
+              {t('toolsSource')}
             </a>
           </p>
         </Fact>

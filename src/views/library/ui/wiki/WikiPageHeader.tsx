@@ -1,81 +1,113 @@
-import type { useTranslations } from "use-intl";
-
-import { FileText } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
+import { useFormatter, type useTranslations } from "use-intl";
 
 import type { LibraryOriginalLink, VaultDoc } from "@/entities/docs-vault";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { ownSourceOf } from "@/shared/lib/library/citation-words";
+import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
+import { DocumentHead } from "@/widgets/docs-vault";
+
+import { writtenBy, type LibraryLabelT } from "../../lib/wiki/writer-label";
+
+/** The day the page records it was written: `compiled_at`, else the file's own time. */
+function writtenAt(doc: VaultDoc): Date | null {
+  const recorded = doc.frontmatter.compiled_at;
+  const value = typeof recorded === "string" ? Date.parse(recorded) : Number.NaN;
+  if (Number.isFinite(value)) return new Date(value);
+  return doc.mtime ? new Date(doc.mtime) : null;
+}
+
+const FACT_LINK =
+  "text-body leading-body text-[color:var(--color-text-secondary)] underline decoration-[color:var(--color-border-strong)] underline-offset-4";
+/** A long file name keeps its end, where the date and the extension are. */
+const ORIGINAL_NAME_END = 14;
 
 /**
- * The page's title, then one line of the sources it cites, each a press that opens it. A cited
- * file not in this folder is drawn as struck text, not a door, since a press would open a pane
- * about nothing. Who wrote the page and its state sit in the row above.
+ * The page's file, its title, and its facts: who wrote it and how far it is, the day, then the
+ * original it stands for and how many other sources it was read with, whose names the foot lists. A
+ * page with no original of its own, such as an answer, counts its sources beside the day.
  */
-export function WikiPageHeader({
-  doc,
-  originals,
-  onOpenSource,
-  compactTop = false,
-  missingOriginalNamedBelow = false,
-  t,
-}: {
+export function WikiPageHeader({ doc, originals, onOpenSource, onShowSources, actions, trailBack, compactTop = false, t }: {
   doc: VaultDoc;
   /** The sources this page cites, resolved against the folder by `buildLibraryPairing`. */
   originals: readonly LibraryOriginalLink[];
   onOpenSource: (path: string) => void;
-  /** Retained answers already sit below workspace and reader chrome. */
+  /** Brings the foot's list of sources into view. */
+  onShowSources: () => void;
+  /** What the person may do with the file. */
+  actions: ReactNode;
+  /** The page a pressed link left from, while the reader stands on the linked one. */
+  trailBack: { title: string; onPress: () => void } | null;
+  /** A retained answer keeps its first lines high in a small window. */
   compactTop?: boolean;
-  /** Set when the problem card below already names the missing cited file; the header then omits it. */
-  missingOriginalNamedBelow?: boolean;
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
-  const shown = missingOriginalNamedBelow ? originals.filter((original) => original.state !== null) : originals;
+  const format = useFormatter();
+  const ownPath = ownSourceOf(doc.slug, originals.map((original) => original.path));
+  const own = originals.find((original) => original.path === ownPath) ?? null;
+  const others = originals.length - (own ? 1 : 0);
+  const when = writtenAt(doc);
 
-  /*
-   * `pb-2` gives the source line room below; `compactTop` keeps a tight top so a retained answer's
-   * Summary stays above 45% of the 1040x720 window.
-   */
-  return (
-    <header
-      data-testid="library-wiki-header"
-      className={`mx-auto w-full max-w-[var(--measure-doc-column)] px-10 ${compactTop ? "pt-3" : "pb-2 pt-8"}`}
+  const othersLink = others > 0 ? (
+    <button
+      type="button"
+      data-testid="library-wiki-sources"
+      onClick={onShowSources}
+      className={controlClass({ shape: "link", tone: "secondary", hoverInk: "strong", className: `flex-none ${FACT_LINK}` })}
     >
-      <h2 className="text-display font-[var(--font-weight-signature)] tracking-[var(--tracking-card)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">
-        {doc.title}
-      </h2>
-      {shown.length > 0 ? (
-        <ul
-          data-testid="library-wiki-sources"
-          aria-label={t("wikiReader.citedSources")}
-          className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-label leading-label"
+      {own ? t("wikiReader.otherSources", { count: others }) : t("wikiReader.sources", { count: others })}
+    </button>
+  ) : null;
+
+  return (
+    <DocumentHead
+      path={`${doc.slug}.md`}
+      title={doc.title}
+      className={compactTop ? "pt-3" : undefined}
+      actions={actions}
+      before={trailBack ? (
+        <button
+          type="button"
+          onClick={trailBack.onPress}
+          data-testid="library-reader-trail-back"
+          title={trailBack.title}
+          className={controlClass({ shape: "link", tone: "default", hoverInk: "strong", className: "flex-none gap-1.5" })}
         >
-          {shown.map((original) => (
-            <li key={original.path} className="min-w-0 max-w-full">
-              {original.state === null ? (
-                <span
-                  data-testid={`library-wiki-source-missing-${original.path}`}
-                  title={t("wiki.originalMissing", { name: original.name })}
-                  className="inline-flex min-h-7 max-w-full items-center gap-1.5 text-[color:var(--color-text-tertiary)] line-through [overflow-wrap:anywhere]"
-                >
-                  <FileText size={ICON_SIZE.sm} className="flex-none opacity-60" aria-hidden />
-                  {original.name}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  data-testid={`library-wiki-source-${original.path}`}
-                  title={original.path}
-                  onClick={() => onOpenSource(original.path)}
-                  className={controlClass({ shape: "link", tone: "muted", hoverInk: "strong", className: "min-h-7 max-w-full gap-1.5 [overflow-wrap:anywhere]" })}
-                >
-                  <FileText size={ICON_SIZE.sm} className="flex-none opacity-60" aria-hidden />
-                  {original.name}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+          <ArrowLeft size={ICON_SIZE.sm} aria-hidden />
+          {t("wikiReader.back")}
+        </button>
       ) : null}
-    </header>
+      origin={own ? (
+        <>
+          <span className="flex min-w-0 items-center gap-1">
+            <span className="flex-none">{t("wikiReader.original")}</span>
+            {own.state === null ? (
+              <span title={t("wiki.originalMissing", { name: own.name })} data-testid={`library-wiki-source-missing-${own.path}`} className="min-w-0 truncate line-through">
+                {own.name}
+              </span>
+            ) : (
+              <button
+                type="button"
+                data-testid={`library-wiki-source-${own.path}`}
+                onClick={() => onOpenSource(own.path)}
+                className={controlClass({ shape: "link", tone: "secondary", hoverInk: "strong", className: `min-w-0 ${FACT_LINK}` })}
+              >
+                <MiddleCutName path={own.path} keepEnd={ORIGINAL_NAME_END} testId="library-wiki-original-name" />
+              </button>
+            )}
+          </span>
+          {othersLink}
+        </>
+      ) : null}
+      testIds={{ head: "library-wiki-header", path: "library-wiki-file", title: "library-wiki-title", facts: "library-wiki-facts" }}
+    >
+      <span data-testid="library-wiki-status" className="min-w-0 truncate">
+        {writtenBy(doc.frontmatter.created_by, doc.frontmatter.status, t as LibraryLabelT)}
+      </span>
+      {when ? <time dateTime={when.toISOString()}>{format.dateTime(when, { dateStyle: "medium" })}</time> : null}
+      {own ? null : othersLink}
+    </DocumentHead>
   );
 }

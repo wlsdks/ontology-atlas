@@ -206,12 +206,14 @@ export function FirstRunStarterModule({
             variant="primary"
             size="md"
             onClick={() => setGuideOpen(true)}
+            busy={busy && !scaffolding}
+            busyLabel={t("openBusy")}
             disabled={busy}
             data-testid="first-run-starter-open"
             className="w-full"
           >
             <FolderOpen size={ICON_SIZE.md} aria-hidden />
-            {busy && !scaffolding ? t("openBusy") : t("openLabel")}
+            {t("openLabel")}
             {applePlatform ? (
               <span className="rounded-micro border border-b-2 border-[color:var(--color-keycap-edge-on-accent)] px-1.5 py-px font-mono text-caption font-[var(--font-weight-signature)]">
                 ⌘O

@@ -1,27 +1,21 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useId, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
-import { Bookmark, BookmarkPlus, CircleAlert, MessageCircle, Pencil, Trash2, X } from 'lucide-react';
+import { Bookmark, BookmarkPlus, CircleAlert, MessageCircle, Pencil, X } from 'lucide-react';
 import {
   resolveConstellationCandidate,
-  constellationMemberDrafts,
-  isSavedConstellationsConflict,
-  resolvedDraftCandidates,
-  unresolvedDraftMembers,
-  toggleConstellationCandidate,
   useSavedConstellations,
   type ConstellationCandidate,
-  type ConstellationDraft,
   type SavedConstellation,
 } from '@/features/saved-constellations';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
-import { Button, Checkbox, Dialog, IconButton, RowButton, Surface, Textarea, Tooltip } from '@/shared/ui';
-import { Input } from '@/shared/ui/fields/input';
+import { Button, IconButton, RowButton, Surface, Tooltip } from '@/shared/ui';
 import { ChromeChip } from '@/shared/ui/controls/chrome-chip';
 import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
-import { closeKeepingUnsavedText, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { cn } from '@/shared/lib/cn';
+import { menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { placeAnchoredPopover } from '@/shared/lib/overlays/anchored-popover';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { ConceptSetEditor, type ConceptSetEditorRequest } from './ConceptSetEditor';
 
 interface Props {
   handle: FileSystemDirectoryHandle | null;
@@ -31,7 +25,8 @@ interface Props {
   activeId?: string | null;
   onFocus: (id: string, memberSlugs: ReadonlySet<string>) => void;
   onClear: () => void;
-  onPrepare: (saved: SavedConstellation) => void;
+  /** Hands the set to whoever answers in the chat; absent while nobody could. */
+  onPrepare?: (saved: SavedConstellation) => void;
   /**
    * The list's open state when another control opens it (the map's View menu); without it the
    * control keeps its own state and draws its bookmark tile.
@@ -44,9 +39,8 @@ interface Props {
   store?: ReturnType<typeof useSavedConstellations>;
 }
 
-const TITLE_ID = 'saved-constellation-editor-title';
-
-const LIST_WIDTH = 320;
+/** The heading and the button that starts a set stand on one line in every language. */
+const LIST_WIDTH = 360;
 const LIST_GAP = 8;
 
 interface ListPlacement {
@@ -83,10 +77,6 @@ function measureListPlacement(root: HTMLElement, trigger: HTMLElement): ListPlac
   };
 }
 
-type ConflictReview =
-  | { stage: 'needs-review' | 'loading' | 'reload-error' }
-  | { stage: 'ready'; latest: SavedConstellation | null; saveAsNew: boolean };
-
 function memberColor(kind: ConstellationCandidate['kind']): string {
   return `var(--map-label-${kind})`;
 }
@@ -97,52 +87,19 @@ function previewPoints(members: readonly ConstellationCandidate[], width: number
   return members.map((member, i) => ({ member, x: (i % columns + 0.5) * width / columns, y: (Math.floor(i / columns) + 0.5) * height / rows }));
 }
 
-function ConstellationPreview({
-  members,
-  compact = false,
-  label,
-  countLabel,
-  emptyLabel,
-}: {
-  members: readonly ConstellationCandidate[];
-  compact?: boolean;
-  label?: string;
-  countLabel?: string;
-  emptyLabel?: string;
-}) {
-  const width = compact ? 80 : 480;
-  const height = compact ? 52 : 112;
-  const points = previewPoints(members, width, height);
+/** A saved set's mark in the list: how many concepts it holds and of which kinds, not where they stand. */
+function SetThumbnail({ members }: { members: readonly ConstellationCandidate[] }) {
   return (
-    <div
-      className={cn(
-        'relative overflow-hidden border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]',
-        compact ? 'h-[3.25rem] w-20 shrink-0 rounded-chip' : 'h-28 w-full rounded-panel',
-      )}
-      aria-label={compact ? undefined : `${label ?? ''}, ${countLabel ?? ''}`}
-      aria-hidden={compact || undefined}
-      role={compact ? undefined : 'img'}
-      data-testid={compact ? undefined : 'constellation-preview'}
-    >
-      {!compact ? (
-        <div className="pointer-events-none absolute inset-x-3 top-2 z-10 flex items-center justify-between gap-3 font-mono text-label uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-tertiary)]">
-          <span>{label}</span><span>{countLabel}</span>
-        </div>
-      ) : null}
-      {points.length === 0 && !compact ? (
-        <p className="absolute inset-x-5 top-1/2 -translate-y-1/2 text-center text-body text-[color:var(--color-text-tertiary)]">{emptyLabel}</p>
-      ) : null}
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-full w-full">
-        {points.map(({ member, x, y }) => (
+    <span aria-hidden className="h-[3.25rem] w-20 shrink-0 overflow-hidden rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]">
+      <svg viewBox="0 0 80 52" className="h-full w-full">
+        {previewPoints(members, 80, 52).map(({ member, x, y }) => (
           <g key={member.uid} data-member-uid={member.uid}>
-            <circle cx={x} cy={y} r={compact ? 7 : 9} fill={memberColor(member.kind)} opacity="0.09" />
-            <circle cx={x} cy={y} r={compact ? 3.2 : 4.2} fill={memberColor(member.kind)} opacity="0.32" />
-            <circle cx={x} cy={y} r={compact ? 1.35 : 1.8} fill={memberColor(member.kind)} />
-            <circle cx={x} cy={y} r={compact ? 0.55 : 0.75} fill="white" opacity="0.9" />
+            <circle cx={x} cy={y} r={3.2} fill={memberColor(member.kind)} opacity="0.32" />
+            <circle cx={x} cy={y} r={1.35} fill={memberColor(member.kind)} />
           </g>
         ))}
       </svg>
-    </div>
+    </span>
   );
 }
 
@@ -159,7 +116,6 @@ export function SavedConstellationsControl({
   listOpen: listOpenProp, onListOpenChange, anchorRef, store: storeProp,
 }: Props) {
   const t = useTranslations('constellations');
-  const tNode = useTranslations('topology.createNode');
   // A handed-in store reads the folder once; the own one then stays idle.
   const ownStore = useSavedConstellations(storeProp ? null : handle);
   const store = storeProp ?? ownStore;
@@ -180,18 +136,7 @@ export function SavedConstellationsControl({
    */
   const listId = useId();
   const listHeadingId = useId();
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [purpose, setPurpose] = useState('');
-  const [memberDrafts, setMemberDrafts] = useState<Map<string, ConstellationDraft['members'][number]>>(new Map());
-  const [query, setQuery] = useState('');
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [nameTouched, setNameTouched] = useState(false);
-  const [saveAttempted, setSaveAttempted] = useState(false);
-  const [deleteArmed, setDeleteArmed] = useState(false);
-  const [conflictReview, setConflictReview] = useState<ConflictReview | null>(null);
+  const [editing, setEditing] = useState<ConceptSetEditorRequest | null>(null);
   const consumedIntentRef = useRef<string | null>(null);
 
   const closeList = useEffectEvent(() => setListOpen(false));
@@ -206,12 +151,16 @@ export function SavedConstellationsControl({
   useEffect(() => {
     if (!listOpen) return;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (rootRef.current?.contains(target) || anchorRef?.current?.contains(target)) return;
-      closeList();
+      if (!rootRef.current?.contains(event.target as Node)) closeList();
     };
+    // The control the list hangs from opens its own menu there, from the keyboard too.
+    const anchor = anchorRef?.current;
     document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
+    anchor?.addEventListener('click', closeList);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      anchor?.removeEventListener('click', closeList);
+    };
   }, [listOpen, anchorRef]);
 
   useLayoutEffect(() => {
@@ -232,38 +181,10 @@ export function SavedConstellationsControl({
     };
   }, [listOpen, triggerRef]);
 
-  const selectedMembers = useMemo(
-    () => resolvedDraftCandidates(memberDrafts, candidates),
-    [candidates, memberDrafts],
-  );
-  const selectedUids = useMemo(() => new Set(selectedMembers.map((member) => member.uid)), [selectedMembers]);
   const membersBySaved = useMemo(
     () => new Map(store.constellations.map((saved) => [saved, resolvedMembers(saved, candidates)])),
     [candidates, store.constellations],
   );
-  const unresolvedMembers = useMemo(
-    () => unresolvedDraftMembers(memberDrafts, candidates),
-    [candidates, memberDrafts],
-  );
-  const conflictMemberChanges = useMemo(() => {
-    if (conflictReview?.stage !== 'ready' || !conflictReview.latest) return null;
-    const latestByUid = new Map(conflictReview.latest.items.flatMap((item) =>
-      item.target.kind === 'ontology' ? [[item.target.uid, item.label] as const] : []));
-    const added = [...memberDrafts.values()]
-      .filter((member) => !latestByUid.has(member.uid))
-      .map((member) => member.label);
-    const removed = [...latestByUid]
-      .filter(([uid]) => !memberDrafts.has(uid))
-      .map(([, label]) => label);
-    return { added, removed };
-  }, [conflictReview, memberDrafts]);
-  const filteredCandidates = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return candidates;
-    return candidates.filter((candidate) =>
-      `${candidate.label} ${candidate.mapId} ${candidate.lastKnownPath} ${candidate.kind}`.toLowerCase().includes(needle),
-    );
-  }, [candidates, query]);
   const createBlockedReason =
     store.status === 'loading'
       ? t('loading')
@@ -277,100 +198,14 @@ export function SavedConstellationsControl({
     Boolean(intent && intent !== 'new' && store.status === 'ready') &&
     !store.constellations.some((saved) => saved.folder.id === intent);
 
-  /** What the editor opened with: anything else in it is not saved yet. */
-  const [opened, setOpened] = useState({ name, purpose, memberDrafts });
-  const kept = useUnsavedText(editorOpen && (opened.name !== name || opened.purpose !== purpose || opened.memberDrafts !== memberDrafts));
-
   const openEditor = (saved: SavedConstellation | null) => {
     setListOpen(false);
-    setSaveError(null);
-    setNameTouched(false);
-    setSaveAttempted(false);
-    setDeleteArmed(false);
-    setConflictReview(null);
-    setQuery('');
-    const selected = !saved && selectedSlug ? candidates.findLast((candidate) => candidate.mapId === selectedSlug) : undefined;
-    const start = saved
-      ? { name: saved.folder.name, purpose: saved.folder.purpose ?? '', memberDrafts: constellationMemberDrafts(saved) }
-      : {
-          name: '',
-          purpose: '',
-          memberDrafts: new Map(selected ? [[selected.uid, {
-            uid: selected.uid,
-            lastKnownPath: selected.lastKnownPath,
-            label: selected.label,
-          }]] : []),
-        };
-    setEditingId(saved?.folder.id ?? null);
-    setName(start.name);
-    setPurpose(start.purpose);
-    setMemberDrafts(start.memberDrafts);
-    setOpened(start);
-    setEditorOpen(true);
-  };
-
-  const closeEditor = () => {
-    if (saving) return;
-    closeKeepingUnsavedText(() => {
-      setEditorOpen(false);
-      setConflictReview(null);
-      if (intent === 'new') onClear();
-    });
-  };
-
-  const save = async (saveAsNew = false) => {
-    setSaveAttempted(true);
-    setNameTouched(true);
-    if (!name.trim() || memberDrafts.size === 0) return;
-    setSaving(true);
-    if (!conflictReview) setSaveError(null);
-    const draft: ConstellationDraft = {
-      ...(!saveAsNew && editingId ? { id: editingId } : {}),
-      name,
-      purpose,
-      members: [...memberDrafts.values()],
-    };
-    try {
-      await store.saveConstellation(draft);
-      kept();
-      setEditorOpen(false);
-      setListOpen(true);
-      if (intent === 'new') onClear();
-    } catch (error) {
-      if (isSavedConstellationsConflict(error)) {
-        setConflictReview({ stage: 'needs-review' });
-      }
-      setSaveError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const reviewConflict = async () => {
-    setConflictReview({ stage: 'loading' });
-    const result = await store.reload();
-    if (result.status !== 'ready') {
-      setConflictReview({ stage: 'reload-error' });
-      setSaveError(result.status === 'corrupt' || result.status === 'unsupported' || result.status === 'error'
-        ? result.error
-        : t('conflictReloadError'));
-      return;
-    }
-    const latest = editingId
-      ? result.constellations.find((saved) => saved.folder.id === editingId) ?? null
-      : null;
-    setConflictReview({ stage: 'ready', latest, saveAsNew: !latest });
-    setSaveError(t('conflictMessage'));
+    setEditing({ saved, start: selectedSlug ? candidates.findLast((candidate) => candidate.mapId === selectedSlug) : undefined });
   };
 
   const focus = (saved: SavedConstellation) => {
     const members = resolvedMembers(saved, candidates);
     onFocus(saved.folder.id, new Set(members.map((member) => member.mapId)));
-    setListOpen(false);
-  };
-
-  const prepare = (saved: SavedConstellation) => {
-    onPrepare(saved);
     setListOpen(false);
   };
 
@@ -398,26 +233,6 @@ export function SavedConstellationsControl({
   useEffect(() => {
     consumedIntentRef.current = null;
   }, [handle]);
-
-  const remove = async () => {
-    if (!editingId) return;
-    if (!deleteArmed) {
-      setDeleteArmed(true);
-      return;
-    }
-    setSaving(true);
-    try {
-      await store.deleteConstellation(editingId);
-      kept();
-      if (editingId === activeId) onClear();
-      setEditorOpen(false);
-      setListOpen(true);
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setSaving(false);
-    }
-  };
 
   return (
     <div ref={rootRef} className="pointer-events-auto relative flex items-center gap-2 empty:hidden" data-testid="saved-constellations-control">
@@ -460,16 +275,15 @@ export function SavedConstellationsControl({
         style={listPlacement ? { left: listPlacement.left, top: listPlacement.top, width: listPlacement.width } : undefined}
         data-testid="saved-constellations-list"
         className={cn(
-          'absolute z-40 overflow-hidden rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-2)] [--topology-motion-panel-duration:var(--motion-fast)]',
+          menuSurface('map'),
+          // Its head and list carry their own insets.
+          'absolute z-40 overflow-hidden p-0 [--topology-motion-panel-duration:var(--motion-fast)]',
           // Until the first measurement lands (before paint) the fixed hang stands.
-          listPlacement ? null : 'left-0 top-[calc(100%+0.5rem)] w-80',
+          listPlacement ? null : 'left-0 top-[calc(100%+0.5rem)] w-[360px]',
         )}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[color:var(--color-divider)] px-4 py-3">
-          <div>
-            <p className="font-mono text-label uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">{t('eyebrow')}</p>
-            <h2 id={listHeadingId} className="mt-1 text-title text-[color:var(--color-text-primary)]">{t('listTitle')}</h2>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[color:var(--map-menu-border)] px-4 py-3">
+          <h2 id={listHeadingId} className="whitespace-nowrap text-title text-[color:var(--map-panel-text-primary)]">{t('listTitle')}</h2>
           {store.status === 'ready' || store.status === 'saving' || store.status === 'loading' ? (
             createBlockedReason ? (
               <Tooltip content={createBlockedReason}>
@@ -493,9 +307,9 @@ export function SavedConstellationsControl({
             <p role="alert" className="mx-2 mb-2 rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2 text-body text-[color:var(--color-status-warning)]">{t('notFound')}</p>
           ) : null}
           {store.status === 'loading' ? (
-            <p className="px-2 py-6 text-center text-body text-[color:var(--color-text-tertiary)]">{t('loading')}</p>
+            <p className="px-2 py-6 text-center text-body text-[color:var(--map-panel-text-secondary)]">{t('loading')}</p>
           ) : store.status === 'unavailable' ? (
-            <p className="px-2 py-6 text-center text-body text-[color:var(--color-text-tertiary)]">{t('readOnly')}</p>
+            <p className="px-2 py-6 text-center text-body text-[color:var(--map-panel-text-secondary)]">{t('readOnly')}</p>
           ) : store.status === 'corrupt' || store.status === 'unsupported' || store.status === 'error' ? (
             <div
               role="alert"
@@ -504,15 +318,15 @@ export function SavedConstellationsControl({
             >
               <CircleAlert size={ICON_SIZE.md} aria-hidden="true" className="mt-0.5 shrink-0 text-[color:var(--color-danger-text-strong)]" />
               <div className="min-w-0 flex-1 space-y-3">
-                <p className="text-body text-[color:var(--color-text-primary)]">{t('loadError')}</p>
+                <p className="text-body text-[color:var(--map-panel-text-primary)]">{t('loadError')}</p>
                 <Button variant="outline" size="sm" onClick={() => void store.reload()}>{t('reload')}</Button>
               </div>
             </div>
           ) : store.constellations.length === 0 ? (
             <div className="px-3 py-8 text-center">
               <Bookmark size={ICON_SIZE.lg} className="mx-auto text-[color:var(--color-indigo-accent)]" aria-hidden="true" />
-              <p className="mt-3 text-body-lg text-[color:var(--color-text-primary)]">{t('emptyTitle')}</p>
-              <p className="mt-1 text-body text-[color:var(--color-text-tertiary)]">{t('emptyBody')}</p>
+              <p className="mt-3 text-body-lg text-[color:var(--map-panel-text-primary)]">{t('emptyTitle')}</p>
+              <p className="mt-1 text-body text-[color:var(--map-panel-text-secondary)]">{t('emptyBody')}</p>
             </div>
           ) : store.constellations.map((saved) => {
             const members = membersBySaved.get(saved) ?? [];
@@ -525,21 +339,23 @@ export function SavedConstellationsControl({
                   aria-label={`${saved.folder.name}, ${t('memberCount', { count: members.length })}`}
                   className="h-auto min-h-0 min-w-0 flex-1 justify-start gap-3 px-2 py-2 text-left"
                 >
-                  <ConstellationPreview members={members} compact />
+                  <SetThumbnail members={members} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body-lg font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{saved.folder.name}</span>
+                    <span className="block truncate text-body-lg font-[var(--font-weight-signature)] text-[color:var(--map-panel-text-primary)]">{saved.folder.name}</span>
                     {saved.folder.purpose ? (
-                      <span className="mt-1 line-clamp-2 text-body text-[color:var(--color-text-secondary)]">{saved.folder.purpose}</span>
+                      <span className="mt-1 line-clamp-2 text-body text-[color:var(--map-panel-text-secondary)]">{saved.folder.purpose}</span>
                     ) : null}
-                    <span className="mt-1 block text-label text-[color:var(--color-text-tertiary)]">{t('memberCount', { count: members.length })}{missing > 0 ? ` · ${t('missingCount', { count: missing })}` : ''}</span>
+                    <span className="mt-1 block text-label text-[color:var(--map-panel-text-secondary)]">{t('memberCount', { count: members.length })}{missing > 0 ? ` · ${t('missingCount', { count: missing })}` : ''}</span>
                   </span>
                 </RowButton>
                 <div className="flex shrink-0 flex-col gap-1">
-                  <Tooltip content={t('prepare')}>
-                    <IconButton label={t('prepare')} size="sm" tone="accent" onClick={() => prepare(saved)}>
-                      <MessageCircle size={ICON_SIZE.sm} aria-hidden="true" />
-                    </IconButton>
-                  </Tooltip>
+                  {onPrepare ? (
+                    <Tooltip content={t('prepare')}>
+                      <IconButton label={t('prepare')} size="sm" tone="accent" onClick={() => { onPrepare(saved); setListOpen(false); }}>
+                        <MessageCircle size={ICON_SIZE.sm} aria-hidden="true" />
+                      </IconButton>
+                    </Tooltip>
+                  ) : null}
                   <Tooltip content={t('edit')}><IconButton label={t('edit')} size="sm" onClick={() => openEditor(saved)}><Pencil size={ICON_SIZE.sm} aria-hidden="true" /></IconButton></Tooltip>
                 </div>
               </div>
@@ -548,175 +364,17 @@ export function SavedConstellationsControl({
         </div>
       </Surface>
 
-      <Dialog open={editorOpen} onClose={closeEditor} size="md" labelledBy={TITLE_ID} testId="saved-constellation-editor" className="flex max-h-[min(44rem,calc(100vh-2rem))] flex-col p-0">
-        <div className="border-b border-[color:var(--color-divider)] px-5 py-4">
-          <p className="font-mono text-label uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">{t('eyebrow')}</p>
-          <h2 id={TITLE_ID} className="mt-1 text-title text-[color:var(--color-text-primary)]">{editingId ? t('editTitle') : t('createTitle')}</h2>
-          <p className="mt-1 text-body text-[color:var(--color-text-tertiary)]">{t('editorBody')}</p>
-        </div>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          <ConstellationPreview
-            members={selectedMembers}
-            label={t('previewLabel')}
-            countLabel={t('memberCount', { count: selectedMembers.length })}
-            emptyLabel={t('previewEmpty')}
-          />
-          <Input
-            label={t('nameLabel')}
-            placeholder={t('namePlaceholder')}
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-            }}
-            onBlur={() => setNameTouched(true)}
-            maxLength={120}
-            autoComplete="off"
-            error={nameTouched && !name.trim() ? t('nameRequired') : undefined}
-          />
-          <Textarea
-            label={t('purposeLabel')}
-            value={purpose}
-            onChange={(event) => {
-              setPurpose(event.target.value);
-            }}
-            rows={2}
-            maxLength={4000}
-            autoGrow
-            maxRows={3}
-            hint={t('purposeHint')}
-          />
-          <div className="space-y-2">
-            <Input
-              label={t('membersLabel')}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t('searchPlaceholder')}
-              autoComplete="off"
-            />
-            <div className="max-h-40 overflow-y-auto rounded-panel border border-[color:var(--color-divider)] p-[var(--card-pad)]" data-testid="constellation-member-picker">
-              {!editorOpen ? null : filteredCandidates.length === 0 ? (
-                <p className="px-2 py-4 text-center text-body text-[color:var(--color-text-tertiary)]">{t('noMatches')}</p>
-              ) : filteredCandidates.map((candidate) => (
-                <Checkbox
-                  key={candidate.uid}
-                  checked={selectedUids.has(candidate.uid)}
-                  onChange={(event) => setMemberDrafts((current) =>
-                    toggleConstellationCandidate(current, candidate, candidates, event.target.checked))}
-                  className="rounded-chip px-2 py-1.5 hover:bg-[color:var(--color-overlay-1)]"
-                  label={(
-                    <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                      <span className="truncate text-body text-[color:var(--color-text-primary)]">{candidate.label}</span>
-                      <span className="shrink-0 font-mono text-label uppercase text-[color:var(--color-text-quaternary)]">
-                        {candidate.kind === 'project'
-                          ? tNode('kindProject')
-                          : candidate.kind === 'domain'
-                            ? tNode('kindDomain')
-                            : candidate.kind === 'capability'
-                              ? tNode('kindCapability')
-                              : tNode('kindElement')}
-                      </span>
-                    </span>
-                  )}
-                />
-              ))}
-              {unresolvedMembers.map((member) => (
-                <Checkbox
-                  key={member.uid}
-                  checked
-                  onChange={() => setMemberDrafts((current) => {
-                    const next = new Map(current);
-                    next.delete(member.uid);
-                    return next;
-                  })}
-                  className="rounded-chip px-2 py-1.5 hover:bg-[color:var(--color-overlay-1)]"
-                  label={(
-                    <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                      <span className="truncate text-body text-[color:var(--color-text-tertiary)]">{member.label}</span>
-                      <span className="shrink-0 font-mono text-label uppercase text-[color:var(--color-status-warning)]">{t('missing')}</span>
-                    </span>
-                  )}
-                />
-              ))}
-            </div>
-            {memberDrafts.size === 0 ? <p role={saveAttempted ? 'alert' : undefined} data-testid="saved-constellations-member-required" className={cn('text-label', saveAttempted ? 'text-[color:var(--color-status-danger)]' : 'text-[color:var(--color-text-tertiary)]')}>{t('memberRequired')}</p> : null}
-          </div>
-          {conflictReview?.stage === 'ready' ? (
-            <section
-              className="max-h-40 overflow-y-auto rounded-panel border border-[color:var(--color-status-warning)] bg-[color:var(--color-overlay-1)] p-[var(--card-pad)]"
-              aria-labelledby="saved-constellation-conflict-review-title"
-              data-testid="saved-constellation-conflict-review"
-            >
-              <h3 id="saved-constellation-conflict-review-title" className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-                {t('conflictReviewTitle')}
-              </h3>
-              {conflictReview.latest ? (
-                <div className="mt-3 space-y-3 text-body text-[color:var(--color-text-secondary)]">
-                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                    <dt className="text-[color:var(--color-text-quaternary)]">{t('latestName')}</dt>
-                    <dd>{conflictReview.latest.folder.name}</dd>
-                    <dt className="text-[color:var(--color-text-quaternary)]">{t('latestPurpose')}</dt>
-                    <dd>{conflictReview.latest.folder.purpose || t('purposeUnknown')}</dd>
-                  </dl>
-                  {conflictMemberChanges && (conflictMemberChanges.added.length > 0 || conflictMemberChanges.removed.length > 0) ? (
-                    <div className="space-y-2">
-                      {conflictMemberChanges.added.length > 0 ? (
-                        <p><span className="text-[color:var(--color-text-quaternary)]">{t('membersAdded')}</span> {conflictMemberChanges.added.join(', ')}</p>
-                      ) : null}
-                      {conflictMemberChanges.removed.length > 0 ? (
-                        <p><span className="text-[color:var(--color-text-quaternary)]">{t('membersRemoved')}</span> {conflictMemberChanges.removed.join(', ')}</p>
-                      ) : null}
-                    </div>
-                  ) : <p>{t('membersUnchanged')}</p>}
-                </div>
-              ) : (
-                <p className="mt-2 text-body text-[color:var(--color-text-secondary)]">
-                  {editingId ? t('latestDeleted') : t('latestReloadedNew')}
-                </p>
-              )}
-            </section>
-          ) : null}
-        </div>
-        <div className="shrink-0 space-y-3 border-t border-[color:var(--color-divider)] bg-[color:var(--color-panel)] px-5 py-4">
-          {saveError ? (
-            <p role="alert" className="text-body text-[color:var(--color-status-danger)]">
-              {conflictReview?.stage === 'reload-error'
-                ? t('conflictReloadError')
-                : conflictReview
-                  ? t('conflictMessage')
-                  : t('saveError')}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              {editingId ? (
-                <Button variant="ghost" size="sm" className="text-[color:var(--color-status-danger)]" onClick={() => void remove()} disabled={saving || Boolean(conflictReview)}>
-                  <Trash2 size={ICON_SIZE.sm} aria-hidden="true" />{deleteArmed ? t('confirmDelete') : t('delete')}
-                </Button>
-              ) : null}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="ghost" onClick={closeEditor} disabled={saving}>{t('cancel')}</Button>
-              {conflictReview ? (
-                conflictReview.stage === 'ready' ? (
-                  <Button onClick={() => void save(conflictReview.saveAsNew)} disabled={saving}>
-                    {saving
-                      ? t('saving')
-                      : conflictReview.saveAsNew
-                        ? t('saveDraftAsNew')
-                        : t('applyDraft')}
-                  </Button>
-                ) : (
-                  <Button onClick={() => void reviewConflict()} disabled={conflictReview.stage === 'loading'}>
-                    {conflictReview.stage === 'loading' ? t('reviewingChanges') : t('reviewChanges')}
-                  </Button>
-                )
-              ) : (
-                <Button onClick={() => void save()} disabled={saving || !name.trim() || memberDrafts.size === 0}>{saving ? t('saving') : t('save')}</Button>
-              )}
-            </div>
-          </div>
-        </div>
-      </Dialog>
+      <ConceptSetEditor
+        handle={handle}
+        store={store}
+        candidates={candidates}
+        request={editing}
+        onClose={(done) => {
+          setEditing(null);
+          if (done) setListOpen(true);
+          if (intent === 'new' || (done?.deleted !== undefined && done.deleted === activeId)) onClear();
+        }}
+      />
     </div>
   );
 }

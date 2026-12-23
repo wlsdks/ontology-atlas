@@ -1439,7 +1439,7 @@ describe('security surfaces', () => {
 
   it('keeps the Library screens and the model files behind them security surfaces', () => {
     for (const path of [
-      'src/views/library/ui/wiki/WikiCitationPopover.tsx',
+      'src/shared/ui/citation/citation-popover.tsx',
       'src/views/library/ui/check-report/SemanticLedger.tsx',
       'src/views/library/ui/questions/desk/DeskReport.tsx',
       'src/views/library/model/turns/use-library-turns.ts',

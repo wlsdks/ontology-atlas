@@ -63,7 +63,8 @@ vi.mock('@/shared/lib/desktop-shell/native-invoke', async (importOriginal) => ({
 const landing = vi.hoisted(() => ({ tab: 'agents' as 'agents' | 'mcp' }));
 vi.mock('../model/use-agents-landing', () => ({ useAgentsLanding: () => ({ landing: landing.tab, remember: () => undefined }) }));
 
-const folder = vi.hoisted(() => ({ file: {} as Record<string, McpFacts['file']>, lastReadAt: null as number | null, readAgain: vi.fn(async () => undefined) }));
+const ENTRY = vi.hoisted(() => ({ shown: '"ontology-atlas": { "command": "/mine" }', alone: false, blocked: null as 'mcp-entry-twice' | 'mcp-file-linked' | null, edited: false }));
+const folder = vi.hoisted(() => ({ entry: null as typeof ENTRY | null, file: {} as Record<string, McpFacts['file']>, lastReadAt: null as number | null, readAgain: vi.fn(async () => undefined), disconnect: vi.fn(async () => undefined) }));
 vi.mock('../model/use-folder-mcp', () => ({
   useFolderMcp: () => ({
     mcpFactsOf: (client: { id: string; files: readonly string[] }): Omit<McpFacts, 'agentPresent'> => ({
@@ -75,9 +76,11 @@ vi.mock('../model/use-folder-mcp', () => ({
     }),
     feedback: {},
     connect: vi.fn(),
+    disconnect: folder.disconnect,
     copyFix: vi.fn(),
     copyConfig: vi.fn(),
     configTextOf: () => "{}",
+    entryOnDisk: folder.entry,
     folderName: 'atlas-vault',
     handle: { name: 'atlas-vault' },
     lastReadAt: folder.lastReadAt,
@@ -118,6 +121,7 @@ beforeEach(() => {
     runtime('goose', 'goose', 'cli-missing', { isolated: false }),
   ];
   folder.file = { codex: 'ready', 'claude-code': 'missing' };
+  folder.entry = ENTRY;
   folder.lastReadAt = null;
   folder.readAgain.mockClear();
   landing.tab = 'agents';
@@ -130,6 +134,24 @@ async function openMcpTab() {
   fireEvent.click(await screen.findByRole('tab', { name: ko.agents.workspace.mcp }));
   return screen.findByTestId('agents-mcp');
 }
+
+it('keeps the tab a link opened when the rail is pressed on this screen', async () => {
+  window.history.replaceState(null, '', '/ko/agents/?tab=models');
+  const { router } = await renderPage();
+  await act(() => router.navigate({ to: '.', search: { focus: 'main' } } as never));
+  expect(await screen.findByTestId('model-connections')).toBeInTheDocument();
+  expect(new URLSearchParams(window.location.search).get('tab')).toBe('models');
+  await act(() => router.navigate({ to: '.', search: {} } as never));
+  expect(screen.getByRole('tab', { name: ko.agents.workspace.agents })).toHaveAttribute('aria-selected', 'true');
+});
+
+it('opens the tab the plain address means while the rail press is still in the address', async () => {
+  window.history.replaceState(null, '', '/ko/agents/?tab=models');
+  const { router } = await renderPage();
+  await act(() => router.navigate({ to: '.', search: { focus: 'main' } } as never));
+  fireEvent.click(screen.getByRole('tab', { name: ko.agents.workspace.agents }));
+  expect(screen.getByRole('tab', { name: ko.agents.workspace.agents })).toHaveAttribute('aria-selected', 'true');
+});
 
 describe('chat agents tab', () => {
   it('lists the agents on this computer first, then the ones to install, then the ones it cannot chat with, with the MCP targets leading each group', async () => {
@@ -144,6 +166,9 @@ describe('chat agents tab', () => {
       'agents-chat-row-cursor',
       'agents-chat-row-gemini',
     ]);
+    // The ones it cannot chat with wait behind one line that counts them.
+    expect(screen.queryByTestId('agents-not-here')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '아직 대화할 수 없는 에이전트 1개 보기' }));
     expect(within(screen.getByTestId('agents-not-here')).getAllByRole('button').map((row) => row.getAttribute('data-testid'))).toEqual(['agents-chat-row-goose']);
     // A product wears its own name: Claude Agent's adapter is listed as Claude Code.
     expect(within(here).getByText('Claude Code')).toBeInTheDocument();
@@ -159,6 +184,22 @@ describe('chat agents tab', () => {
     const calls = detection.calls;
     fireEvent.click(find);
     expect(detection.calls).toBe(calls + 1);
+  });
+
+  it('with no agent found, leads to the Claude setup, whose sheet opens at one press', async () => {
+    detection.list = [];
+    native.invoke = async (command) =>
+      command === 'acp_setup_plan' ? { ...claudePlan('signIn'), steps: [{ kind: 'cli', version: '2.1.237', size: null, commands: ['npm install'] }] } : null;
+    try {
+      await renderPage();
+      const stage = await screen.findByTestId('agents-chat-empty');
+      expect(within(stage).getAllByRole('button').map((button) => button.textContent)).toEqual([ko.agentSetup.card.setUp, ko.agents.board.findAgain]);
+      fireEvent.click(within(stage).getByTestId('agents-set-up-claude'));
+      expect(await screen.findByTestId('agent-setup-sheet')).toBeTruthy();
+      expect(screen.getAllByTestId('agents-find-again')).toHaveLength(1);
+    } finally {
+      native.invoke = null;
+    }
   });
 
   it('keeps Find agents again in the bar while any agent is listed', async () => {
@@ -368,6 +409,46 @@ describe('MCP tab', () => {
     await renderPage();
     const mcp = await openMcpTab();
     expect(within(mcp).getByTestId('agents-row-claude-code')).toHaveTextContent('적어 둠 · Claude Code 설치하면 연결돼요');
+  });
+
+  it("offers Disconnect only for the .mcp.json that holds this folder's entry", async () => {
+    folder.file = { codex: 'ready', 'claude-code': 'ready' };
+    await renderPage();
+    await openMcpTab();
+    fireEvent.click(screen.getByTestId('agents-row-claude-code'));
+    fireEvent.click(screen.getByRole('button', { name: '연결 끊기' }));
+    expect(folder.disconnect).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('agents-row-codex'));
+    expect(screen.queryByRole('button', { name: '연결 끊기' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['other servers', { alone: false }, '그 항목만 빼고', true],
+    ['nothing else', { alone: true }, '파일도 지워요', true],
+    ['an entry edited by hand', { edited: true }, '직접 고쳤거나', true],
+    ['the entry twice', { blocked: 'mcp-entry-twice' as const }, '두 번 적혀', false],
+    ['the text of another file, as a link', { blocked: 'mcp-file-linked' as const }, '링크', false],
+  ])('shows the entry on disk and what a press takes when the file holds %s', async (_what, change, said, offered) => {
+    folder.file = { 'claude-code': 'ready' };
+    folder.entry = { ...ENTRY, ...change };
+    await renderPage();
+    await openMcpTab();
+    fireEvent.click(screen.getByTestId('agents-row-claude-code'));
+    const lane = screen.getByTestId('agents-lane-mcp-claude-code');
+    expect(within(lane).getByTestId('agents-mcp-entry')).toHaveTextContent(ENTRY.shown);
+    expect(lane).toHaveTextContent(said);
+    expect(within(lane).queryAllByRole('button', { name: '연결 끊기' })).toHaveLength(offered ? 1 : 0);
+  });
+
+  it('says a config with only other servers lacks this entry, and never offers to write over it', async () => {
+    folder.file = { 'claude-code': 'noEntry' };
+    await renderPage();
+    await openMcpTab();
+    fireEvent.click(screen.getByTestId('agents-row-claude-code'));
+    const lane = screen.getByTestId('agents-lane-mcp-claude-code');
+    expect(lane).toHaveTextContent('이 폴더의 항목 없음');
+    expect(lane).toHaveTextContent('덮어쓰지 않아요');
+    expect(within(lane).queryByRole('button', { name: /^Claude Code 연결/ })).not.toBeInTheDocument();
   });
 
   it('never dates a read ahead of its own clock, and reads again when asked', async () => {

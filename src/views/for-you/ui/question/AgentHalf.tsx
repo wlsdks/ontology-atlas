@@ -61,11 +61,10 @@ const MARK: Partial<Record<AnswerStage, ReactNode>> = {
 /** `swap` fades in what a new stage puts here; the line itself stays, so a screen reader hears each change. */
 export function AgentCaption({ row, stage, turn, swap }: { row: ForYouQuestionRow; stage: AnswerStage; turn: AnswerTurn | null; swap?: string }) {
   const t = useTranslations('forYou');
-  const tAnswer = useTranslations('unknowns');
   const running = isUnderWay(turn);
   const list = stage === 'written' ? answerSectionOf(row.document, turn?.passage ?? null) : null;
   const says = () => {
-    if (stage === 'planned') return tAnswer('diffLabel');
+    if (stage === 'planned') return t('answer.preview');
     return list ? t('turn.writtenUnder', { list: t(LIST[list]) }) : t(CAPTION[stage], { agent: turn?.agent ?? '' });
   };
   const elapsed = useWorkRunElapsed(turn && running ? { phase: 'running', startedAt: turn.startedAt, endedAt: turn.endedAt } : null);
@@ -134,7 +133,6 @@ function UndoSays({ id, row, turn, folder }: { id: string; row: ForYouQuestionRo
 /** What the agent is asked, does or did, under its caption. */
 export function AgentBody({ row, stage, turn, answer }: { row: ForYouQuestionRow; stage: AnswerStage; turn: AnswerTurn | null; answer: string }) {
   const t = useTranslations('forYou');
-  const tAnswer = useTranslations('unknowns');
   if (turn === null || stage === 'planned' || stage === 'connecting') return <PlannedChange row={row} answer={turn?.typed ?? answer} />;
   const { passage } = turn;
   const list = answerSectionOf(row.document, passage);
@@ -162,7 +160,7 @@ export function AgentBody({ row, stage, turn, answer }: { row: ForYouQuestionRow
         {stage === 'undone' ? null : <Said turn={turn} />}
         {row.gone ? null : (
           <div className="grid gap-2">
-            <p className={cn('text-label leading-label', TERTIARY)}>{tAnswer('diffLabel')}</p>
+            <p className={cn('text-label leading-label', TERTIARY)}>{t('answer.preview')}</p>
             <PlannedChange row={row} answer={answer} conditions={false} />
           </div>
         )}

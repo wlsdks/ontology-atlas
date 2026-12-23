@@ -5,16 +5,13 @@
 .intro p { margin-top: .875rem; color: var(--color-text-secondary); font-size: var(--text-body); line-height: var(--leading-body); word-break: keep-all; }
 .action { margin-top: 1.5rem; }
 .source { min-width: 0; border-top: 1px solid var(--color-border-strong); border-bottom: 1px solid var(--color-border-soft); animation: sourceIn var(--motion-base) var(--motion-ease) both; }
-.sourceHead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 0; color: var(--color-text-tertiary); font-size: var(--text-label); line-height: var(--leading-label); }
-.sourceHead strong { color: var(--color-text-secondary); font-weight: var(--font-weight-emphasis); font-variant-numeric: tabular-nums; }
+.sourceHead { padding: .75rem .5rem; color: var(--color-text-tertiary); font-size: var(--text-label); line-height: var(--leading-label); }
 .concepts { margin: 0; padding: 0; list-style: none; }
-.concepts li { display: flex; align-items: center; gap: .625rem; min-height: 2.5rem; padding: 0; border-top: 1px solid var(--color-divider); }
 .mark { display: inline-grid; flex: none; place-items: center start; width: 1rem; height: 1rem; }
 .name { min-width: 0; overflow: hidden; color: var(--color-text-primary); font-size: var(--text-body); line-height: var(--leading-body); text-overflow: ellipsis; white-space: nowrap; }
 .kind { flex: none; margin-left: auto; color: var(--color-text-tertiary); font-size: var(--text-label); line-height: var(--leading-label); }
-.more { width: 100%; min-height: 2.5rem; justify-content: flex-start; gap: .625rem; padding: 0; border-top: 1px solid var(--color-divider); border-radius: 0; font-size: var(--text-body); line-height: var(--leading-body); }
-.more .mark { color: var(--color-indigo-text-soft); }
-.noConcepts { padding: 1.25rem 0; border-top: 1px solid var(--color-divider); color: var(--color-text-tertiary); font-size: var(--text-body); line-height: var(--leading-body); }
+.row { width: 100%; min-height: 2.5rem; justify-content: flex-start; gap: .625rem; padding: 0 .5rem; border-top: 1px solid var(--color-divider); border-radius: 0; font-size: var(--text-body); line-height: var(--leading-body); }
+.noConcepts { padding: 1.25rem .5rem; border-top: 1px solid var(--color-divider); color: var(--color-text-tertiary); font-size: var(--text-body); line-height: var(--leading-body); }
 @keyframes sourceIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .source { animation: none; } }
 

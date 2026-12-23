@@ -1,15 +1,15 @@
 import type { TileTrust } from "../../model/board/trust-board";
 
 export interface HexBoardLabels {
-  staleOnly: (count: number) => string;
+  staleOnly: string;
   regionsOnly: string;
   /** Said once when the board had to widen (a region overflowed). */
   widened: string;
   tooltip: (facts: { name: string; stale: boolean; needs: number; users: number; elements: number; dependents: number | null }) => string;
   domainMeta: (facts: { capabilities: number; elements: number }) => string;
   domainStale: (count: number | null) => string | null;
-  projectMeta: string | null;
-  plateSub: (facts: { capabilities: number; stale: number | null }) => string;
+  /** What a project holds, beside its name; null while it is not counted. */
+  projectMeta: (projectId: string) => string | null;
   relief: string;
   /** A capability tile's state for a screen reader, with its "check first" number when it has one. */
   tileTrust: (trust: TileTrust, checkFirst: number | null) => string;

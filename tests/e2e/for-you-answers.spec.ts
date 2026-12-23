@@ -247,8 +247,8 @@ test.describe('a question answered where it is read', () => {
     });
   }
 
-  for (const { form, trial } of [{ form: 'a sheet', trial: LONG }, { form: 'a card', trial: SHORT }]) {
-    test(`holds the document still under ${form} while an answer is typed`, async ({ page }) => {
+  for (const { form, trial } of [{ form: 'a long one', trial: LONG }, { form: 'a short one', trial: SHORT }]) {
+    test(`holds the document still, ${form}, while an answer is typed`, async ({ page }) => {
       const opened = await openNeedsYou(page, [trial]);
       const plan = stageOf(page).getByTestId('for-you-planned');
       const heightOf = async (part: typeof plan) => (await part.boundingBox())!.height;
@@ -260,7 +260,7 @@ test.describe('a question answered where it is read', () => {
         expect(await top(), `after ${typed} characters`).toBe(start);
       }
       expect(await heightOf(plan), 'the planned line never wrapped, so this proved nothing').toBeGreaterThan(oneLine);
-      // A card grows by the buttons of the turn it started; a sheet has their place.
+      // The rest is one form for every document, so the long one shows it for both.
       if (trial === SHORT) return;
       // Far more than the band holds: each half scrolls inside it, and the line being typed is in view.
       await field(page).fill(`${trial.typed} `.repeat(5));
@@ -591,7 +591,7 @@ test.describe('a question answered where it is read', () => {
       await expect(turnLine(page)).toBeVisible();
     };
     await send(page, opened, LONG);
-    await seeIt("Record a person's answer");
+    await seeIt(LONG.typed);
     await finish(page, opened, LONG);
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
     await seeIt(`Edit a concept · ${LONG.slug}`);

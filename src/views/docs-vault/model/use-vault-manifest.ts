@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
-import { ontologyOfManifest, useOpenFolderManifest } from '@/entities/vault-session';
+import { mapCensusOf } from '../lib/map-census';
+import { ontologyOfManifest, useDocumentDraftScope, useLocalVaultState, useOpenFolderManifest } from '@/entities/vault-session';
 import type { DocumentCollection } from '@/shared/lib/open-vault/validation-protocol';
-import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
+import { isOrganizationFolder, plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
+import { useHeldDocument } from '@/widgets/docs-vault';
 import { useDocumentLists } from './use-document-lists';
 
 /**
@@ -28,10 +30,16 @@ export function useVaultManifest({
     () => new Map(manifest.docs.map((doc) => [doc.slug, doc])),
     [manifest.docs],
   );
-  const selectedSlug = normalizedQuerySlug;
-  const selectedDoc = selectedSlug ? (docsBySlug.get(selectedSlug) ?? null) : null;
-  // A folder of plain notes has no concept document to list, so it lists every one it has.
-  const listsEvery = documentScope === 'all' || plainDocumentCount(manifest) > 0;
+  const { status } = useLocalVaultState('status');
+  const { doc: selectedDoc, isGone: selectedIsGone } = useHeldDocument({
+    vaultScope: useDocumentDraftScope(),
+    address: querySlug,
+    found: normalizedQuerySlug ? (docsBySlug.get(normalizedQuerySlug) ?? null) : null,
+    isRead: status === 'loaded',
+  });
+  const selectedSlug = selectedIsGone && selectedDoc ? selectedDoc.slug : normalizedQuerySlug;
+  // A folder of plain notes, or of an organization, has no concept document to list, so it lists every one it has.
+  const listsEvery = documentScope === 'all' || plainDocumentCount(manifest) > 0 || isOrganizationFolder(manifest);
   // A document saved since the lists were made is not judged yet, so it stays where it was opened.
   const legacyDocumentMode = Boolean(
     !listsEvery && selectedDoc && lists.judged.has(selectedDoc.slug) && !lists.concepts.has(selectedDoc.slug),
@@ -52,6 +60,8 @@ export function useVaultManifest({
     () => ontologyOfManifest(manifest),
     [manifest],
   );
+
+  const mapCensus = useMemo(() => mapCensusOf(ontologyDerivation), [ontologyDerivation]);
 
   const vaultSlugs = useMemo(
     () => new Set(manifest.docs.map((d) => d.slug)),
@@ -86,7 +96,10 @@ export function useVaultManifest({
     scopedDocs,
     scopedDocSlugs,
     selectedDoc,
+    /** The document's file left the folder, and it is shown only for the words its editor holds. */
+    selectedIsGone,
     ontologyDerivation,
+    mapCensus,
     docsBySlug,
     vaultSlugs,
     refSlugResolver,

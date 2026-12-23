@@ -323,8 +323,6 @@ describe('i18n message catalog', () => {
       ko.docsVault.sourceContract.filesBody,
       ko.docsVault.sourceContract.graphValue,
       ko.docsVault.sourceContract.graphBody,
-      ko.docsVault.sourceContract.agentLabel,
-      ko.docsVault.sourceContract.agentBody,
     ].join('\n');
 
     assert.equal(ko.docsVault.desktopWelcome.title, '로컬 폴더를 열거나 만드세요');
@@ -338,13 +336,12 @@ describe('i18n message catalog', () => {
     assert.doesNotMatch(ko.docsVault.desktopWelcome.contractGraphValue, /문서 속성|프론트매터/);
     assert.equal(ko.docsVault.desktopWelcome.contractAgentLabel, '쓰기 전 검사');
     assert.equal(ko.docsVault.desktopWelcome.actionsAriaLabel, '폴더 작업');
-    assert.equal(ko.docsVault.sourceContract.filesLabel, '폴더 파일');
+    assert.equal(ko.docsVault.sourceContract.filesLabel, '문서');
     assert.equal(ko.docsVault.sourceContract.graphValue, '개념 {nodes}개 · 관계 {edges}개');
-    assert.equal(ko.docsVault.sourceContract.agentLabel, '쓰기 전 검사');
     // "Properties at the top of the document" / "Document Properties" gave way to the word developers
     // write, frontmatter, on both screens; the glossary gate keeps the old names out.
     assert.match(ko.docsVault.desktopWelcome.contractGraphValue, /frontmatter/);
-    assert.match(ko.docsVault.sourceContract.graphBody, /지도/);
+    assert.match(ko.docsVault.sourceContract.graphLabel, /지도/);
     assert.doesNotMatch(
       welcomeCopy,
       /vault|Vault|토폴로지|source|Source|온톨로지 저장소|저장소 파일|온톨로지 노드|\bAgent\b|\bagent\b|에이전트|노드 \{nodes\}개|그래프 DB/,
@@ -386,10 +383,6 @@ describe('i18n message catalog', () => {
       en.docsVault.sourceContract.filesBody,
       en.docsVault.sourceContract.graphValue,
       en.docsVault.sourceContract.graphBody,
-      en.docsVault.sourceContract.agentLabel,
-      en.docsVault.sourceContract.agentBody,
-      en.docsVault.sourceContract.agentCopyGate,
-      en.docsVault.sourceContract.agentCopyGateAriaLabel,
     ].join('\n');
 
     assert.ok(
@@ -418,13 +411,11 @@ describe('i18n message catalog', () => {
     assert.match(en.docsVault.desktopWelcome.contractGraphValue, /frontmatter/);
     assert.equal(en.docsVault.desktopWelcome.contractAgentLabel, 'Agent check');
     assert.equal(en.docsVault.desktopWelcome.actionsAriaLabel, 'Folder actions');
-    assert.equal(en.docsVault.sourceContract.filesLabel, 'Folder files');
+    assert.equal(en.docsVault.sourceContract.filesLabel, 'Documents');
     assert.equal(
       en.docsVault.sourceContract.graphValue,
       '{nodes, plural, one {# concept} other {# concepts}} · {edges, plural, one {# relation} other {# relations}}',
     );
-    assert.equal(en.docsVault.sourceContract.agentLabel, 'Agent check');
-    assert.equal(en.docsVault.sourceContract.agentCopyGate, 'Copy graph check');
     assert.doesNotMatch(
       welcomeCopy,
       /vault|Vault|Source Vault|source vault|Source records|source records|Graph DB|graph DB|DB proof|nodes \{nodes\}|proof gate|relation_name_parity|pattern_walk|project_map/,

@@ -5,15 +5,15 @@ import type { TranscriptItem } from '../../group-events';
 type ThoughtEvent = Extract<AcpEvent, { kind: 'thought' }>;
 
 export interface TranscriptThoughts {
-  /** The thought group drawn as the live line: the last item while the agent is still thinking. */
-  liveGroupId: string | null;
-  /** A finished turn's thoughts, keyed by the index of its last item, behind one button there. */
+  /** An earlier turn's thoughts, keyed by the index of its last item, behind one button there. */
   byTurnEnd: ReadonlyMap<number, readonly ThoughtEvent[]>;
+  /** The last turn's, once it is over; the conversation's last line holds their button. */
+  lastTurn: readonly ThoughtEvent[];
 }
 
 /**
- * Thoughts leave the flow once the agent moves on, so a long turn reads as its calls and answer;
- * a finished turn keeps them in one place. Linear in the item count.
+ * Thoughts stay out of the flow, so a long turn reads as its calls and answer; a finished turn
+ * keeps them in one place. Linear in the item count.
  */
 export function transcriptThoughts(items: readonly TranscriptItem[], busy: boolean): TranscriptThoughts {
   const byTurnEnd = new Map<number, ThoughtEvent[]>();
@@ -26,9 +26,7 @@ export function transcriptThoughts(items: readonly TranscriptItem[], busy: boole
     if (item.kind === 'event' && item.event.kind === 'user') closeTurn(index - 1);
     else if (item.kind === 'workGroup') turn.push(...item.events);
   });
-  if (!busy) closeTurn(items.length - 1);
-  const last = items.at(-1);
-  return { liveGroupId: busy && last?.kind === 'workGroup' ? last.id : null, byTurnEnd };
+  return { byTurnEnd, lastTurn: busy ? [] : turn };
 }
 
 const MARKDOWN_EMPHASIS = /^[#>\s*_`-]+|[*_`]+$/g;

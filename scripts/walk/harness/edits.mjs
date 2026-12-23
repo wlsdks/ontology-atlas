@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 /** One clipboard serves the whole computer, so what a walk copies stays in its page as `window.walkCopied`. */
@@ -8,12 +8,22 @@ const COPY_STAYS_IN_THE_PAGE = `Object.defineProperty(navigator, 'clipboard', {
 `;
 
 /**
+ * WebKit reads `buttons` from the real mouse, so a walk's own press looked like no press at all and
+ * every drag ended as a click on its first move. The page counts the press it was sent instead.
+ */
+const DRAGS_HOLD_THEIR_BUTTON = `let walkHeldButtons = 0;
+window.addEventListener('pointerdown', (event) => { walkHeldButtons = event.button === 2 ? 2 : 1; }, true);
+for (const ending of ['pointerup', 'pointercancel'] as const) window.addEventListener(ending, () => { walkHeldButtons = 0; }, true);
+Object.defineProperty(MouseEvent.prototype, 'buttons', { get: () => walkHeldButtons });
+`;
+
+/**
  * What a hidden walk build changes in a copy of the source, and nowhere else. The product never
  * holds any of it. Every `from` must occur exactly once, so a moved line stops the build with its
  * name instead of leaving a window, a file panel or Finder to open over the person's work.
  */
 export const HARNESS_EDITS = [
-  edit("src/app/main.tsx", "const page = readEmbeddedPage();\n", `${COPY_STAYS_IN_THE_PAGE}const page = readEmbeddedPage();\n`),
+  edit("src/app/main.tsx", "const page = readEmbeddedPage();\n", `${COPY_STAYS_IN_THE_PAGE}${DRAGS_HOLD_THEIR_BUTTON}const page = readEmbeddedPage();\n`),
   edit("src-tauri/Cargo.toml", 'objc2 = "0.6"\n', 'objc2 = "0.6"\nblock2 = "0.6"\n'),
   edit("src-tauri/src/lib.rs", "mod webview_verify;\n", "mod webview_verify;\npub(crate) mod hidden_walk;\n"),
   // One computer runs several walks beside the person's own app, so none may hand over to another.
@@ -102,12 +112,29 @@ export function screenReaches(text) {
   return text.match(REACHES_THE_SCREEN) ?? [];
 }
 
-/** Makes every edit in a copy of the source at `root`. */
-export function applyHarness(root) {
-  const changed = new Map();
-  for (const file of new Set(HARNESS_EDITS.map((entry) => entry.file))) {
-    changed.set(file, editedText(file, readFileSync(path.join(root, file), "utf8")));
-  }
+const isPageFile = (file) => file.startsWith("src/");
+
+function makeEdits(root, files) {
+  const changed = new Map(files.map((file) => [file, editedText(file, readFileSync(path.join(root, file), "utf8"))]));
   for (const [file, text] of changed) writeFileSync(path.join(root, file), text);
+}
+
+const editedFiles = () => [...new Set(HARNESS_EDITS.map((entry) => entry.file))];
+
+/** Makes the page's edits in a copy of the source at `root`. The page is built from them, so they come before that build. */
+export function applyPageHarness(root) {
+  makeEdits(root, editedFiles().filter(isPageFile));
+}
+
+/** Makes the native edits, after the steps that refuse a manifest its lock file does not match. */
+export function applyNativeHarness(root) {
+  makeEdits(root, editedFiles().filter((file) => !isPageFile(file)));
   writeFileSync(path.join(root, DRIVER_TO), readFileSync(DRIVER_FROM, "utf8"));
+}
+
+/** Throws unless the built page in `folder` keeps what it copies to itself: a walk presses copy buttons. */
+export function assertPageKeepsCopies(folder) {
+  const scripts = readdirSync(folder, { recursive: true }).filter((file) => file.endsWith(".js"));
+  if (scripts.some((file) => readFileSync(path.join(folder, file), "utf8").includes("walkCopied"))) return;
+  throw new Error(`the page built in ${folder} would copy to the person's own clipboard`);
 }

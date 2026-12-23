@@ -410,6 +410,7 @@ describe('a Claude sign-in that ended', () => {
     let answer!: (holder: string) => void;
     answerNative(() => new Promise((resolve) => { answer = resolve; }));
     await failSignedOut();
+    await waitFor(() => expect(answer, 'the panel has asked who holds the sign-in').toBeTypeOf('function'));
     await act(async () => answer('computer'));
     expect(errorButtons()).toEqual(['acp-chat-error-retry', 'acp-chat-error-sign-in']);
     expect(screen.getByTestId('acp-chat-error').textContent).toContain('trouble.auth.hint trouble.auth.kept');
@@ -440,6 +441,7 @@ describe('a Claude sign-in that ended', () => {
     const retryFirst = ['acp-chat-error-retry', 'acp-chat-error-sign-in'];
     expect(errorButtons()).toEqual(retryFirst);
     fireEvent.pointerEnter(screen.getByTestId('acp-chat-error').parentElement!);
+    await waitFor(() => expect(answer, 'the panel has asked who holds the sign-in').toBeTypeOf('function'));
     await act(async () => answer('app'));
     expect(errorButtons()).toEqual(retryFirst);
     fireEvent.pointerLeave(screen.getByTestId('acp-chat-error').parentElement!);

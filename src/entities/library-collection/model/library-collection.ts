@@ -154,13 +154,49 @@ function assertFolderMoveIsAcyclic(folders: readonly LibraryCollectionFolder[], 
   }
 }
 
-export function removeLibraryCollectionFolder(value: LibraryCollections, folderId: string): LibraryCollections {
-  const removed = new Set([folderId]);
+/** What one deletion took out of the file, and the row each entry stood in. */
+export interface RemovedLibraryCollection {
+  folders: readonly { at: number; entry: LibraryCollectionFolder }[];
+  items: readonly { at: number; entry: LibraryCollectionItem }[];
+}
+
+export function removeLibraryCollectionFolder(
+  value: LibraryCollections,
+  folderId: string,
+): { value: LibraryCollections; removed: RemovedLibraryCollection } {
+  const gone = new Set([folderId]);
   for (let changed = true; changed;) {
     changed = false;
-    for (const folder of value.folders) if (folder.parentId && removed.has(folder.parentId) && !removed.has(folder.id)) { removed.add(folder.id); changed = true; }
+    for (const folder of value.folders) if (folder.parentId && gone.has(folder.parentId) && !gone.has(folder.id)) { gone.add(folder.id); changed = true; }
   }
-  return validate({ ...value, folders: value.folders.filter((folder) => !removed.has(folder.id)), items: value.items.filter((item) => item.folderId === null || !removed.has(item.folderId)) });
+  const isGone = (item: LibraryCollectionItem) => item.folderId !== null && gone.has(item.folderId);
+  return {
+    value: validate({ ...value, folders: value.folders.filter((folder) => !gone.has(folder.id)), items: value.items.filter((item) => !isGone(item)) }),
+    removed: {
+      folders: value.folders.flatMap((entry, at) => gone.has(entry.id) ? [{ at, entry }] : []),
+      items: value.items.flatMap((entry, at) => isGone(entry) ? [{ at, entry }] : []),
+    },
+  };
+}
+
+function putBack<T>(current: readonly T[], removed: readonly { at: number; entry: T }[]): T[] {
+  const next = [...current];
+  for (const { at, entry } of removed) next.splice(at, 0, entry);
+  return next;
+}
+
+/**
+ * Puts a deletion back into the file as it is now: each entry returns to its row, and every other
+ * entry keeps what it holds, so a file nothing else changed is the one before the deletion. A folder
+ * that is there again already keeps what it holds now.
+ */
+export function restoreLibraryCollectionFolder(value: LibraryCollections, removed: RemovedLibraryCollection): LibraryCollections {
+  const held = new Set(value.folders.map((folder) => folder.id));
+  return validate({
+    ...value,
+    folders: putBack(value.folders, removed.folders.filter(({ entry }) => !held.has(entry.id))),
+    items: putBack(value.items, removed.items.filter(({ entry }) => !held.has(entry.folderId ?? ''))),
+  });
 }
 
 export function upsertConstellation(

@@ -1,15 +1,24 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
-import { holdEditorText } from '@/entities/docs-vault';
-import type { UndoConversationChanges } from '@/shared/lib/agent-undo';
+import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
+import { announceUndoChanges, type UndoConversationChanges } from '@/shared/lib/agent-undo';
 import { ChangedThisConversation } from './ChangedThisConversation';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn(() => true) }));
 vi.mock('@tauri-apps/api/core', () => tauri);
+
+type Group = UndoConversationChanges['groups'][number];
+const group = (id: string, turn: number, files: readonly (string | Group['files'][number])[], over: Partial<Group> = {}): Group => ({
+  id, turn, undone: false, undoUnfinished: false,
+  files: files.map((file) => (typeof file === 'string' ? { path: file, change: 'created', heldBack: null } : file)),
+  ...over,
+});
+const listing = (groups: Group[], over: Partial<UndoConversationChanges> = {}): UndoConversationChanges =>
+  ({ conversationId: 'chat', groups, unrecorded: false, cutShort: null, ...over });
 
 const rename: UndoConversationChanges = {
   conversationId: 'chat',
@@ -30,36 +39,120 @@ const rename: UndoConversationChanges = {
   cutShort: null,
 };
 
-function show(turnRunning = false) {
-  return render(
-    <IntlProvider locale="en" messages={en}>
-      <ChangedThisConversation rootPath="/vault" conversationId="chat" turnRunning={turnRunning} />
-    </IntlProvider>,
-  );
+// What a request began with is kept for the app's life, so each test talks in a folder of its own.
+let folder = 0;
+const box = (turnRunning: boolean) => (
+  <IntlProvider locale="en" messages={en}>
+    <ChangedThisConversation rootPath={`/vault-${folder}`} conversationId="chat" turnRunning={turnRunning} />
+  </IntlProvider>
+);
+const show = (turnRunning = false) => render(box(turnRunning));
+/** The box of a conversation whose latest request was not seen starting: its line, pressed open. */
+async function showEarlier() {
+  const view = show();
+  fireEvent.click(await screen.findByTestId('agent-undo-reopen'));
+  return view;
+}
+
+/** One request, from its start to its end, over a store the test holds. */
+async function afterRequest(before: Group[], after: Group[]) {
+  const store = { changes: listing(before) };
+  const undo = vi.fn();
+  tauri.invoke.mockImplementation((command: string, args: { groupId: string | null }) =>
+    Promise.resolve(command === 'agent_undo_changes' ? store.changes : undo(args.groupId)));
+  const view = show(true);
+  await waitFor(() => expect(tauri.invoke).toHaveBeenCalled());
+  await act(async () => {});
+  store.changes = listing(after);
+  await act(async () => announceUndoChanges('chat'));
+  view.rerender(box(false));
+  return { view, store, undo };
 }
 
 describe('Changed this conversation', () => {
-  afterEach(() => tauri.invoke.mockReset());
+  afterEach(() => {
+    tauri.invoke.mockReset();
+    folder += 1;
+  });
 
-  it('leads with the concepts the conversation made, by kind, before its file count', async () => {
-    const firstMap: UndoConversationChanges = {
-      conversationId: 'chat',
-      groups: [{
-        id: '1-1', turn: 1, undone: false, undoUnfinished: false,
-        files: [
-          { path: 'domains/billing.md', change: 'created', heldBack: null },
-          { path: 'capabilities/pay.md', change: 'created', heldBack: null },
-          { path: 'capabilities/refund.md', change: 'created', heldBack: null },
-        ],
-      }],
-      unrecorded: false,
-      cutShort: null,
-    };
-    tauri.invoke.mockImplementation((command: string) =>
-      command === 'agent_undo_changes' ? Promise.resolve(firstMap) : Promise.reject(new Error(`unexpected ${command}`)));
-    show();
-    const box = await screen.findByTestId('agent-undo-changes');
-    expect(within(box).getByText(/Made 1 domain · 2 capabilities/)).toBeInTheDocument();
+  it('lists this request\'s files and puts the earlier ones behind a closed row', async () => {
+    const first = group('1-1', 1, ['wiki/a.md', 'wiki/b.md']);
+    await afterRequest([first], [first, group('2-1', 2, ['wiki/c.md']), group('2-2', 2, [{ path: 'wiki/a.md', change: 'modified', heldBack: null }])]);
+    const shown = await screen.findByTestId('agent-undo-changes');
+    expect(shown).toHaveTextContent('Changed by this request');
+    expect(within(shown).getByTestId('agent-undo-saved')).toHaveTextContent('2 files, saved');
+    expect(screen.getAllByTestId('agent-undo-file').map((row) => row.textContent)).toEqual(['Addedwiki/c.md', 'Changedwiki/a.md']);
+    expect(screen.queryByTestId('agent-undo-all')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('agent-undo-earlier-toggle'));
+    expect(screen.getByTestId('agent-undo-earlier-toggle')).toHaveTextContent('2 files changed by earlier requests');
+    expect(screen.getAllByTestId('agent-undo-group')).toHaveLength(1);
+    expect(screen.getByTestId('agent-undo-all')).toBeEnabled();
+  });
+
+  it('keeps more than three files behind the chevron, and counts a file once however often it was written', async () => {
+    const again = { path: 'wiki/a.md', change: 'modified' as const, heldBack: null };
+    await afterRequest([], [group('1', 1, [{ ...again, change: 'created', heldBack: 'laterWrite' }]), group('2', 1, ['wiki/b.md', 'wiki/c.md', 'wiki/d.md']), group('3', 1, [again])]);
+    expect(await screen.findByTestId('agent-undo-request-button')).toHaveTextContent('Undo 4');
+    expect(screen.queryByTestId('agent-undo-file')).toBeNull();
+    fireEvent.click(screen.getByTestId('agent-undo-files-toggle'));
+    // Added by this request and changed by it again is still a file it added, and nothing holds it back.
+    expect(screen.getAllByTestId('agent-undo-file').map((row) => row.textContent)).toEqual(['Addedwiki/a.md', 'Addedwiki/b.md', 'Addedwiki/c.md', 'Addedwiki/d.md']);
+  });
+
+  it('undoes this request newest first, stops at the first refusal and counts what still stands', async () => {
+    const first = group('0', 1, ['wiki/before.md']);
+    const own = [group('1', 2, ['wiki/a.md']), group('2', 2, ['wiki/b.md']), group('3', 2, ['wiki/c.md'])];
+    const { store, undo } = await afterRequest([first], [first, ...own]);
+    undo.mockImplementation((id: string) => {
+      if (id === '2') return { restored: [], refused: [{ id, files: [{ path: 'wiki/b.md', reason: 'edited' }] }], changes: store.changes };
+      store.changes = listing(store.changes.groups.map((one) => (one.id === id ? { ...one, undone: true } : one)));
+      return { restored: [id], refused: [], changes: store.changes };
+    });
+    fireEvent.click(await screen.findByTestId('agent-undo-request-button'));
+    expect(await screen.findByTestId('agent-undo-refused')).toHaveTextContent('Not undone: wiki/b.md.');
+    expect(undo.mock.calls).toEqual([['3'], ['2']]);
+    expect(screen.getByTestId('agent-undo-saved')).toHaveTextContent('2 files, saved');
+    expect(screen.getByTestId('agent-undo-request-button')).toHaveTextContent('Undo 2');
+    expect(screen.getAllByTestId('agent-undo-file').map((row) => row.dataset.undone)).toEqual(['false', 'false', 'true']);
+
+    // The box closes although the refusal was not answered: closing confirms nothing.
+    fireEvent.click(screen.getByTestId('agent-undo-fold'));
+    expect(screen.getByTestId('agent-undo-saved-line')).toHaveTextContent('3 files saved');
+  });
+
+  it('offers the rest of a refused request when no earlier request has a row for it', async () => {
+    const { undo, store } = await afterRequest([], [group('1', 1, ['wiki/a.md']), group('2', 1, [{ path: 'wiki/b.md', change: 'created', heldBack: 'edited' }])]);
+    undo.mockImplementation((id) => ({ restored: [], refused: [{ id, files: [{ path: 'wiki/b.md', reason: 'edited' }] }], changes: store.changes }));
+    fireEvent.click(await screen.findByTestId('agent-undo-request-button'));
+    fireEvent.click(await screen.findByTestId('agent-undo-all'));
+    await waitFor(() => expect(undo).toHaveBeenLastCalledWith(null));
+  });
+
+  it('is one line while a request runs and after one that changed nothing, and remembers a close over a visit elsewhere', async () => {
+    const first = group('1', 1, ['wiki/a.md']);
+    const { view } = await afterRequest([], [first]);
+    fireEvent.click(await screen.findByTestId('agent-undo-fold'));
+    view.unmount();
+    const back = show();
+    expect(await screen.findByTestId('agent-undo-saved-line')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('agent-undo-reopen'));
+    expect(screen.getByTestId('agent-undo-changes')).toHaveTextContent('Changed by this request');
+
+    back.rerender(box(true));
+    expect(screen.getByTestId('agent-undo-saved-line')).toHaveTextContent('1 file saved');
+    await act(async () => {});
+    back.rerender(box(false));
+    expect(screen.getByTestId('agent-undo-saved-line')).toHaveTextContent('1 file saved');
+    // What the request before it changed is an earlier request's now.
+    fireEvent.click(screen.getByTestId('agent-undo-reopen'));
+    expect(screen.getByTestId('agent-undo-changes')).toHaveTextContent('1 file changed by earlier requests');
+    expect(screen.getAllByTestId('agent-undo-group')).toHaveLength(1);
+  });
+
+  it('leads with the concepts the request made, by kind, before its file count', async () => {
+    await afterRequest([], [group('1-1', 1, ['domains/billing.md', 'capabilities/pay.md', 'capabilities/refund.md'])]);
+    expect(await screen.findByText(/Made 1 domain · 2 capabilities/)).toBeInTheDocument();
   });
 
   it('undoes a rename as one group, and keeps a group whose file the person edited out of reach', async () => {
@@ -72,14 +165,14 @@ describe('Changed this conversation', () => {
       }
       return Promise.reject(new Error(`unexpected ${command}`));
     });
-    show();
+    await showEarlier();
     const groups = await screen.findAllByTestId('agent-undo-group');
     expect(groups).toHaveLength(2);
-    expect(within(groups[1]!).getByTestId('agent-undo-group-button')).toBeDisabled();
+    expect(within(groups[0]!).getByTestId('agent-undo-group-button')).toBeDisabled();
 
-    fireEvent.click(within(groups[0]!).getByTestId('agent-undo-group-button'));
-    await waitFor(() => expect(screen.getAllByTestId('agent-undo-group')[0]).toHaveAttribute('data-undone', 'true'));
-    expect(tauri.invoke).toHaveBeenCalledWith('agent_undo_undo', { rootPath: '/vault', conversationId: 'chat', groupId: '1-1', unsaved: [] });
+    fireEvent.click(within(groups[1]!).getByTestId('agent-undo-group-button'));
+    await waitFor(() => expect(screen.getAllByTestId('agent-undo-group')[1]).toHaveAttribute('data-undone', 'true'));
+    expect(tauri.invoke).toHaveBeenCalledWith('agent_undo_undo', { rootPath: `/vault-${folder}`, conversationId: 'chat', groupId: '1-1', unsaved: [] });
   });
 
   it.each([['one group', 'agent-undo-group-button'], ['all of them', 'agent-undo-all']])('names the documents with unsaved words when it undoes %s, and says what stayed for them', async (_what, press) => {
@@ -88,11 +181,11 @@ describe('Changed this conversation', () => {
       const files = (args.unsaved ?? []).map((slug) => ({ path: `${slug}.md`, reason: 'edited' }));
       return Promise.resolve({ restored: [], refused: [{ id: '1-1', files }], changes: rename });
     });
-    show();
-    const release = holdEditorText('local:vault', 'concepts/new-name');
-    fireEvent.click((await screen.findAllByTestId(press))[0]!);
-    release();
+    await showEarlier();
+    const release = holdEditorText(documentDraftScope(`/vault-${folder}`), 'concepts/new-name');
+    fireEvent.click((await screen.findAllByTestId(press)).at(-1)!);
     expect(await screen.findByTestId('agent-undo-refused')).toHaveTextContent('Not undone: concepts/new-name.md.');
+    release();
   });
 
   it('says a turn whose last scan failed is not listed yet, and lets Undo all record and undo it', async () => {
@@ -109,14 +202,14 @@ describe('Changed this conversation', () => {
     expect(await screen.findByTestId('agent-undo-unrecorded')).toHaveTextContent(en.agentUndo.unrecorded);
     fireEvent.click(screen.getByTestId('agent-undo-all'));
     await waitFor(() => expect(screen.queryByTestId('agent-undo-unrecorded')).toBeNull());
-    expect(tauri.invoke).toHaveBeenCalledWith('agent_undo_undo', { rootPath: '/vault', conversationId: 'chat', groupId: null, unsaved: [] });
+    expect(tauri.invoke).toHaveBeenCalledWith('agent_undo_undo', { rootPath: `/vault-${folder}`, conversationId: 'chat', groupId: null, unsaved: [] });
   });
 
   it('says in the reader\'s words why an undo stopped, never the store\'s English', async () => {
     tauri.invoke.mockImplementation((command: string) => command === 'agent_undo_changes'
       ? Promise.resolve(rename)
       : Promise.reject('file-kept-changing: concepts/new-name.md'));
-    show();
+    await showEarlier();
     fireEvent.click(await screen.findByTestId('agent-undo-all'));
     expect(await screen.findByRole('alert')).toHaveTextContent(en.agentUndo.reason.keptChanging);
   });
@@ -128,12 +221,12 @@ describe('Changed this conversation', () => {
       stored = { ...rename, groups: [{ ...rename.groups[0]!, undoUnfinished: true }, { ...rename.groups[1]!, undone: true }] };
       return Promise.reject('undo-partway: write-failed: concepts/old-name.md: No space left on device (os error 28)');
     });
-    show();
+    await showEarlier();
     fireEvent.click(await screen.findByTestId('agent-undo-all'));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(en.agentUndo.stoppedPartway.replace('{reason}', en.agentUndo.reason.fileNotWritten));
-    await waitFor(() => expect(screen.getAllByTestId('agent-undo-group')[1]).toHaveAttribute('data-undone', 'true'));
-    expect(screen.getAllByTestId('agent-undo-group-button')[0]).toBeEnabled();
+    await waitFor(() => expect(screen.getAllByTestId('agent-undo-group')[0]).toHaveAttribute('data-undone', 'true'));
+    expect(screen.getAllByTestId('agent-undo-group-button').at(-1)).toBeEnabled();
   });
 
   it('says an undo the app did not finish is unfinished, and holds no such words over a file the person edited', async () => {
@@ -142,18 +235,17 @@ describe('Changed this conversation', () => {
     const { unmount } = show();
     expect(await screen.findByTestId('agent-undo-unfinished')).toHaveTextContent(en.agentUndo.unfinished);
     expect(screen.getAllByTestId('agent-undo-group-button').map((button) => button.textContent)).toContain(en.agentUndo.finishUndo);
-    expect(screen.queryByTestId('agent-undo-saved'), 'half back is not "saved in the folder"').toBeNull();
     expect(screen.getByTestId('agent-undo-group-button')).toBeEnabled();
-    expect(screen.getByTestId('agent-undo-ok')).toBeDisabled();
+    expect(screen.queryByTestId('agent-undo-fold'), 'an undo half done is not put away').toBeNull();
     unmount();
 
     tauri.invoke.mockResolvedValueOnce({ ...rename, groups: [edited!] });
-    show();
+    await showEarlier();
     expect(await screen.findByTestId('agent-undo-group-button')).toBeDisabled();
     expect(screen.queryByTestId('agent-undo-unfinished')).toBeNull();
   });
 
-  it('says the app closed during a turn, names what changed without saying who changed it, and folds on OK', async () => {
+  it('says the app closed during a turn, names what changed without saying who changed it, and folds', async () => {
     const changed = ['a.md', 'b.md', 'c.md', 'd.md', 'e.md', 'f.md', 'g.md'];
     tauri.invoke.mockResolvedValueOnce({ conversationId: 'chat', groups: [], unrecorded: false, cutShort: { changed } });
     const { unmount } = show();
@@ -161,10 +253,11 @@ describe('Changed this conversation', () => {
     expect(notice).toHaveTextContent(en.agentUndo.cutShort);
     expect(notice).toHaveTextContent('by the agent or by someone else: a.md, b.md, c.md, d.md, e.md and 2 more');
     expect(screen.queryByTestId('agent-undo-all')).toBeNull();
-    fireEvent.click(screen.getByTestId('agent-undo-ok'));
+    fireEvent.click(screen.getByTestId('agent-undo-fold'));
     expect(screen.getByTestId('agent-undo-saved-line')).toHaveTextContent(en.agentUndo.heading);
     unmount();
 
+    folder += 1;
     tauri.invoke.mockResolvedValueOnce({ ...rename, cutShort: { changed: [] } });
     show();
     expect((await screen.findByTestId('agent-undo-cut-short')).textContent).toBe(en.agentUndo.cutShort);
@@ -182,12 +275,12 @@ describe('Changed this conversation', () => {
     const refused = groups.map((group) => ({ id: group.id, files: group.files.map(({ path, heldBack }) => ({ path, reason: heldBack })) }));
     tauri.invoke.mockImplementation((command: string) =>
       Promise.resolve(command === 'agent_undo_changes' ? listed : { restored: [], refused, changes: listed }));
-    show();
+    await showEarlier();
     const rows = await screen.findAllByTestId('agent-undo-group');
-    expect(rows[0]).toHaveTextContent(en.agentUndo.laterWrite);
-    expect(rows[1]).toHaveTextContent(en.agentUndo.letterCase);
+    expect(rows[1]).toHaveTextContent(en.agentUndo.laterWrite);
+    expect(rows[0]).toHaveTextContent(en.agentUndo.letterCase);
     const buttons = screen.getAllByTestId('agent-undo-group-button');
-    expect(buttons.map((button) => button.title)).toEqual([en.agentUndo.keptLaterWrite, en.agentUndo.keptLetterCase]);
+    expect(buttons.map((button) => button.title)).toEqual([en.agentUndo.keptLetterCase, en.agentUndo.keptLaterWrite]);
 
     fireEvent.click(screen.getByTestId('agent-undo-all'));
     const notices = await screen.findAllByTestId('agent-undo-refused');
@@ -197,47 +290,27 @@ describe('Changed this conversation', () => {
     ]);
   });
 
-  it('says the files are saved, folds to one line on OK without writing, and reopens with undo still offered', async () => {
-    tauri.invoke.mockImplementation((command: string) =>
-      command === 'agent_undo_changes' ? Promise.resolve(rename) : Promise.reject(new Error(`unexpected ${command}`)));
-    show();
-    const box = await screen.findByTestId('agent-undo-changes');
-    expect(within(box).getByTestId('agent-undo-saved')).toHaveTextContent('Saved in the folder');
-
-    fireEvent.click(within(box).getByTestId('agent-undo-ok'));
-    expect(await screen.findByTestId('agent-undo-saved-line')).toHaveTextContent('4 files saved');
-    expect(screen.queryByTestId('agent-undo-group')).toBeNull();
-    expect(screen.queryByTestId('agent-undo-all')).toBeNull();
-    expect(tauri.invoke.mock.calls.filter(([command]) => command !== 'agent_undo_changes')).toEqual([]);
-
-    fireEvent.click(screen.getByTestId('agent-undo-reopen'));
-    expect(await screen.findAllByTestId('agent-undo-group')).toHaveLength(2);
-    expect(screen.getByTestId('agent-undo-all')).toBeEnabled();
-    expect(screen.getAllByTestId('agent-undo-group-button')[0]).toBeEnabled();
-  });
-
   it('counts only the writes that still stand, and says so once every one is undone', async () => {
-    const [first, second] = rename.groups.map((group) => ({ ...group, undone: true }));
+    const [first, second] = rename.groups.map((one) => ({ ...one, undone: true }));
     tauri.invoke.mockResolvedValueOnce({ ...rename, groups: [first!, rename.groups[1]!] });
     const { unmount } = show();
-    expect(await screen.findByTestId('agent-undo-saved')).toHaveTextContent('1 file saved');
-    fireEvent.click(screen.getByTestId('agent-undo-ok'));
     expect(await screen.findByTestId('agent-undo-saved-line')).toHaveTextContent('1 file saved');
     unmount();
 
     tauri.invoke.mockResolvedValueOnce({ ...rename, groups: [first!, second!] });
     show();
-    expect(await screen.findByTestId('agent-undo-saved')).toHaveTextContent(en.agentUndo.allUndone);
-    fireEvent.click(screen.getByTestId('agent-undo-ok'));
     expect(await screen.findByTestId('agent-undo-saved-line')).toHaveTextContent(en.agentUndo.allUndone);
   });
 
   it('holds every Undo while a turn runs, and shows nothing for a conversation that changed nothing', async () => {
     tauri.invoke.mockResolvedValueOnce(rename);
     const { unmount } = show(true);
-    expect(await screen.findByTestId('agent-undo-all')).toBeDisabled();
+    fireEvent.click(await screen.findByTestId('agent-undo-reopen'));
+    expect(screen.getByTestId('agent-undo-all')).toBeDisabled();
+    expect(screen.getAllByTestId('agent-undo-group-button')[0]).toBeDisabled();
     unmount();
 
+    folder += 1;
     tauri.invoke.mockResolvedValueOnce({ conversationId: 'chat', groups: [] });
     show();
     await waitFor(() => expect(tauri.invoke).toHaveBeenCalledTimes(2));

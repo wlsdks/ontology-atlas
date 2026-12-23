@@ -71,13 +71,16 @@ export interface NameInput {
   reach: { needs: number; neededBy: number } | null;
   /** The focus's lines; lit names take a side none of them crosses. */
   lines: readonly GraphLine[];
-  /** The concept a connected agent is working on: always named, like the focus. */
-  agentFocusId: string | null;
   /**
    * Concepts a map lens counts, with the figures of their count: each is named right after the
    * focus, ahead of every other name, with room after its name for the count. Null without a lens.
    */
   tails?: ReadonlyMap<string, number> | null;
+  /**
+   * Concepts the person asked for, most wanted first (a path's ends, then what lies between): each is
+   * named before every other concept, off its mark with a leader where no side beside it is clear.
+   */
+  asked?: readonly string[] | null;
   attentionKey: string;
   /** The concept whose opened star `discRadius` grows, so names admitted beside it are kept apart from names at rest. */
   openStarId?: string | null;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { MeasureReading, MeasureTarget, OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { niceValueRange, runChartGeometry, strokesClearOfMarks, todayLabelFits, type RunChartBox } from './run-chart';
+import { niceValueRange, placeChartWords, runChartGeometry, strokesClearOfMarks, todayLabelFits, type RunChartBox } from './run-chart';
 
 const BOX: RunChartBox = { width: 400, height: 200, inset: { top: 10, right: 10, bottom: 10, left: 40 }, sameDaySpread: 20 };
 
@@ -14,6 +14,30 @@ const target = (value: number, judged: string | null): MeasureTarget => ({
 });
 const measure = (readings: MeasureReading[], goal: MeasureTarget | null = null, definitionChanges: string[] = []): OrganizationMeasure => ({
   name: 'days to decide', counted: null, unit: 'days', target: goal, readings, definitionChanges, verdict: { kind: 'not-yet' }, cautions: [],
+});
+
+const SIZES = { dotRadius: 9, ringRadius: 13, signRadius: 6, wordHalfWidth: 30, wordAscent: 13, wordDescent: 4 };
+
+describe("the chart's words and disagreement signs", () => {
+  /** Every sign of the chart of `values`, all of one day and the first the baseline, stands clear of the word. */
+  const placed = (values: number[]) => {
+    const readings = values.map((value, index) => reading(value, '2026-12-01', { baseline: index === 0 }));
+    const chart = runChartGeometry(measure([...readings, reading(1, '2026-12-20')]), '2026-12-23', { width: 500, height: 240, inset: { top: 40, right: 24, bottom: 30, left: 52 }, sameDaySpread: 22, breathing: { x: 24, y: 12 } });
+    const { words, signs } = placeChartWords(chart, SIZES, 0);
+    return { chart, line: words.get(0)!, sign: signs[0]! };
+  };
+
+  it('never draws a disagreement sign, or another dot, over the word beside the baseline', () => {
+    for (const values of [[8, 3], [3, 8], [8, 7.6], [7.6, 8], [5, 6], [6, 5], [5, 5.6, 5.3]]) {
+      const { chart, line, sign } = placed(values);
+      const [top, bottom] = [line - SIZES.wordAscent, line + SIZES.wordDescent];
+      expect(sign.y + SIZES.signRadius <= top || sign.y - SIZES.signRadius >= bottom, `sign over the word for ${values}`).toBe(true);
+      for (const dot of chart.dots.slice(1)) {
+        const beside = Math.abs(dot.x - chart.dots[0]!.x) >= SIZES.wordHalfWidth + SIZES.dotRadius;
+        expect(beside || dot.y + SIZES.dotRadius <= top || dot.y - SIZES.dotRadius >= bottom, `dot over the word for ${values}`).toBe(true);
+      }
+    }
+  });
 });
 
 describe('the run chart of a measure', () => {

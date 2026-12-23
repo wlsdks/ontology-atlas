@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
@@ -252,6 +252,7 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
   onAnswer: (answer: string, subject: AnswerSubject, today: string) => void;
 }) {
   const t = useTranslations('unknowns');
+  const isEnglish = useLocale() === 'en';
   const diff = answerDiff({ slug: row.slug, statement: row.statement, answer, subject, today, lastOpen });
   const ready = diff.answer !== '' && blockedReason === null;
   const field = useRef<HTMLTextAreaElement>(null);
@@ -270,11 +271,12 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
         submit();
       }}
     >
-      {/* What stops the answer is said before it is typed, with the press that ends it. */}
+      {/* What stops the answer is said before it is typed, with the press that ends it. That press is
+          the one way on, so the record button waits until it can record. */}
       {blockedReason && unblock ? (
-        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p id="unknowns-answer-blocked" className="text-body leading-body text-[color:var(--color-text-secondary)]">{blockedReason}</p>
-          <Button type="button" variant="outline" size="sm" data-testid="unknowns-answer-unblock" onClick={unblock.onPress}>{unblock.label}</Button>
+        <div className="mb-3 flex items-center gap-3">
+          <Button type="button" size="sm" className="flex-none" data-testid="unknowns-answer-unblock" onClick={unblock.onPress}>{unblock.label}</Button>
+          <p id="unknowns-answer-blocked" className="min-w-0 text-body leading-body text-[color:var(--color-text-tertiary)]">{blockedReason}</p>
         </div>
       ) : null}
       <textarea
@@ -294,15 +296,17 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
         className="min-h-19 w-full resize-y rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)] px-3 py-2.5 text-body leading-body text-[color:var(--color-text-primary)] placeholder:text-[color:var(--color-text-quaternary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55"
       />
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button
-          type="submit"
-          size="sm"
-          data-testid="unknowns-record-answer"
-          disabled={!ready}
-          aria-describedby={blockedReason ? 'unknowns-answer-blocked' : undefined}
-        >
-          {t(subject === 'run' ? 'resultAction' : 'answerAction')}
-        </Button>
+        {(blockedReason && unblock) || elsewhere ? null : (
+          <Button
+            type="submit"
+            size="sm"
+            data-testid="unknowns-record-answer"
+            disabled={!ready}
+            aria-describedby={blockedReason ? 'unknowns-answer-blocked' : undefined}
+          >
+            {t(subject === 'run' ? 'resultAction' : 'answerAction')}
+          </Button>
+        )}
         {blockedReason && !unblock ? (
           <p id="unknowns-answer-blocked" className={quiet}>{blockedReason}</p>
         ) : null}
@@ -342,6 +346,10 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
               </p>
             ) : null}
           </div>
+          {/* The mark is written in English because Atlas finds the answer again by its exact words (`answer_stamp.rs`). */}
+          {isEnglish ? null : (
+            <p data-testid="unknowns-diff-means" className={cn(quiet, 'mt-2')}>{t('stampMeans', { subject, date: today })}{diff.done ? ` ${t('doneMeans', { subject, date: today })}` : null}</p>
+          )}
           <p data-testid="unknowns-diff-contradiction" className={cn(quiet, 'mt-2')}>{t('diffContradiction', { subject })}</p>
         </>
       ) : null}

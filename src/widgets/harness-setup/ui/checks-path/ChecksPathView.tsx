@@ -88,6 +88,7 @@ export function ChecksPathView({
   onAskAgent,
   pushTimesRead,
   missedPlace = null,
+  scrollKey = null,
   say,
 }: {
   report: HarnessReport;
@@ -106,6 +107,8 @@ export function ChecksPathView({
   pushTimesRead?: ScopePushTimes | null;
   /** Where a look for what the checks missed would read and write; null offers none. */
   missedPlace?: MissedPlace | null;
+  /** Names the list pane's place while the person is on another screen; null keeps none. */
+  scrollKey?: string | null;
   say: Say;
 }) {
   const input = useMemo(() => checksPathInput(report, { editCount: edit.count, platform: hostPlatform() }), [report, edit.count]);
@@ -237,7 +240,7 @@ export function ChecksPathView({
       className="flex min-h-0 flex-1 flex-col [:lang(ja)_&]:break-keep [:lang(ko)_&]:break-keep"
     >
       <HarnessPanes columns={nothing || !docked ? 'single' : 'inspector'}>
-        <HarnessListPane>
+        <HarnessListPane scrollKey={scrollKey}>
           {prelude}
           {header}
           {notices}

@@ -8,8 +8,8 @@ import { writingDoor } from "../turns/writing-door";
 /** A door's request whose Library went before the agent took it, for the Library that opens meanwhile. */
 export interface LeftLibraryRequest {
   request: LibraryAgentOpeningRequest;
-  /** The finding a Fix is about, marked handled once its turn completes. */
-  finding: LintFinding | null;
+  /** The findings a Fix is about, marked handled once its turn completes. */
+  findings: readonly LintFinding[];
 }
 
 const left = new Map<string, LeftLibraryRequest>();

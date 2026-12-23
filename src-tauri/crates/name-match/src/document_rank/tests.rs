@@ -88,3 +88,23 @@ fn a_hit_reads_the_whole_file_when_the_body_lacks_a_word() {
         "Body without it."
     );
 }
+
+/// A person reads the excerpt as words: a heading's `#`s go, a `#` inside a line stays.
+#[test]
+fn an_excerpt_has_no_heading_marks() {
+    let body = "# 환불\n\nSee issue #12.\n## Who pays for the refund\nThe shop.";
+    let start = utf16::len(&body[..body.find("pays").unwrap()]);
+    let snippet = body_snippet(body, start, 4, 60);
+    assert_eq!(
+        snippet.text,
+        "환불  See issue #12. Who pays for the refund The shop."
+    );
+    assert_eq!(
+        utf16::prefix(&snippet.text, snippet.mark.end),
+        "환불  See issue #12. Who pays"
+    );
+    // The window opens inside the marks.
+    assert_eq!(body_snippet("a\n### Shop", 6, 4, 2).text, "…Shop");
+    // Searched for, they are what is shown.
+    assert_eq!(body_snippet("## Shop", 0, 2, 60).text, "## Shop");
+}

@@ -1,11 +1,9 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
 
-import { CURRENT_LOCAL_FS_HANDLE_ID } from '@/entities/local-fs-handle';
 import { useLocalVault } from '@/entities/vault-session';
 import { BuildFromCodeConfirmDialog, useBuildFromCode, type ProjectVaultLocation } from '@/features/first-run-starter';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { useCodeProjectHandoff } from '@/widgets/new-folder';
 
 /**
@@ -16,7 +14,7 @@ import { useCodeProjectHandoff } from '@/widgets/new-folder';
 export function PickedCodeProjectDialog() {
   const { pickedCodeProject, dismissPickedCodeProject, openRecent } = useLocalVault('pickedCodeProject');
   const navigate = useNavigate();
-  const { prepare, handoff: handToAgent } = useCodeProjectHandoff();
+  const { agent, prepare, handoff: handToAgent } = useCodeProjectHandoff();
   const build = useBuildFromCode({
     openRecord: openRecent,
     handoff: useCallback((location: ProjectVaultLocation) => {
@@ -24,7 +22,7 @@ export function PickedCodeProjectDialog() {
       handToAgent(location);
     }, [navigate, handToAgent]),
   });
-  const { offerProject, reset, location } = build;
+  const { offerProject } = build;
 
   useEffect(() => {
     if (!pickedCodeProject) return;
@@ -33,21 +31,5 @@ export function PickedCodeProjectDialog() {
     void offerProject(pickedCodeProject);
   }, [pickedCodeProject, dismissPickedCodeProject, prepare, offerProject]);
 
-  const openAsIs = useCallback(() => {
-    const projectRoot = location?.projectRoot;
-    reset();
-    if (!projectRoot) return;
-    const now = Date.now();
-    const handle = createTauriVaultHandle(projectRoot);
-    void openRecent({
-      id: CURRENT_LOCAL_FS_HANDLE_ID,
-      handle,
-      desktopRootPath: projectRoot,
-      name: handle.name,
-      createdAt: now,
-      lastAccessedAt: now,
-    });
-  }, [location, reset, openRecent]);
-
-  return <BuildFromCodeConfirmDialog build={build} onOpenAsIs={openAsIs} />;
+  return <BuildFromCodeConfirmDialog build={build} offerOpenAsIs agent={agent} />;
 }

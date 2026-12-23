@@ -146,3 +146,18 @@ describe("dropCandidatesWithNodes", () => {
     expect(dropCandidatesWithNodes(candidates, docs).map((c) => c.name)).toEqual(["Platform lift"]);
   });
 });
+
+describe("a finding on a saved answer", () => {
+  it("is never a missing link", () => {
+    const report = (code: string) => "```json\n" + JSON.stringify({ nodeCandidates: [], findings: [{ code, pages: ["wiki/answers/a.md", "wiki/plan.md"], summary: "s" }] }) + "\n```";
+    expect(parseLintFindings(report("missing-link"))).toEqual([]);
+    expect(parseLintFindings(report("superseded"))).toHaveLength(1);
+  });
+
+  it.each(["en", "ko"])("%s asks for links by subject, and for the older page first", (locale) => {
+    const brief = buildLintBrief({ pages: PAGES, locale, vaultRoot: VAULT_ROOT });
+    expect(brief).toContain(locale === "ko" ? "같은 자료를 인용하는 것만으로는 빠진 연결이 아니야" : "Citing a source in common is not enough");
+    expect(brief).toContain(locale === "ko" ? "superseded 는 옛 값이 남은 문서가 맨 앞" : "the page that holds the old value comes first");
+    expect(brief).toContain(locale === "ko" ? "목록에 없는" : "that is not listed");
+  });
+});

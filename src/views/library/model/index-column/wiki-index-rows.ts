@@ -11,7 +11,7 @@ type Translate = ReturnType<typeof useTranslations<"library">>;
 type RulePath = "report.rule.uncited-fact";
 
 export function groupLabel(key: string, t: Translate): string {
-  return key.startsWith("folder:") ? `${key.slice("folder:".length)}/` : t(`wikiIndex.group.${key as "attention"}`);
+  return t(`wikiIndex.group.${key as "attention"}`);
 }
 
 function reasonText(reason: WikiRowReason, t: Translate): string {
@@ -21,26 +21,21 @@ function reasonText(reason: WikiRowReason, t: Translate): string {
 }
 
 function provenance(page: LibraryWikiPage | undefined, t: Translate): string {
-  const sources = page?.sourcePaths ?? [];
-  if (sources.length === 0) return t("wikiIndex.row.noSource");
-  if (sources.length > 1) return t("wikiIndex.row.sources", { count: sources.length });
-  return sources[0]!.slice(sources[0]!.lastIndexOf("/") + 1);
+  const names = page?.sourcePaths.map((path) => path.slice(path.lastIndexOf("/") + 1)) ?? [];
+  return names.length === 0 ? t("wikiIndex.row.noSource") : names.join(", ");
 }
 
-/** What one page row says: why it needs a look, where it came from, when it was written. */
-export function wikiRowText({ row, page, group, nowMs, locale, t }: {
+/** What one page row says: the first reason to look at it, else its sources; and when it was written. */
+export function wikiRowText({ row, page, nowMs, locale, t }: {
   row: WikiRow;
   /** The page the row names, for its sources and its own words; absent only while the two answers cross. */
   page: LibraryWikiPage | undefined;
-  group: string;
   nowMs: number;
   locale: string;
   t: Translate;
 }): { needsLook: boolean; detail: string; date: string | null; label: string } {
   const reasons = row.reasons.map((reason) => reasonText(reason, t));
-  const detail = group === "attention"
-    ? reasons.length > 1 ? t("wikiIndex.row.moreReasons", { reason: reasons[0]!, count: reasons.length - 1 }) : reasons[0]!
-    : provenance(page, t);
+  const detail = reasons[0] ?? provenance(page, t);
   const date = wikiDayText(row.writtenAtMs, nowMs, locale, t);
   const label = [row.title, page?.summary, reasons.join(", "), provenance(page, t), date].filter(Boolean).join(" · ");
   return { needsLook: reasons.length > 0, detail, date, label };
@@ -52,7 +47,5 @@ export function itemKey(item: WikiIndexItem): string {
 
 /** The arrival step by kind of group, so a group appearing late never shifts the others' delays. */
 export function arrivalStep(group: string): number {
-  if (group === "attention") return 0;
-  if (group === "answers") return 1;
-  return group.startsWith("folder:") ? 2 : 3;
+  return group === "attention" ? 0 : 1;
 }

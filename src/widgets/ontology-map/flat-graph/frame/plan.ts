@@ -5,7 +5,6 @@ import { dialChordPresence } from "../../dial/frame/frame";
 import { dialPlacementLine, dialPlacementOf } from "../../dial/placement";
 import type { Box, DialFrameInput, DialFrameResult, DialModel, DialPick, DialRowPick, Point } from "../../dial/dial-shapes";
 import { labelFontFamily } from "../../render/labels";
-import { AGENT_FOCUS_RING_OFFSET } from "../../render/node-shapes";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import { FLAT_LINE_BITS, type GraphAttention } from "../attention";
 import type { HubBlock } from "../line-bow";
@@ -18,12 +17,13 @@ import { stepScale, zoomStep } from "../names/zoom-step";
 import { openedElements } from "../open";
 import { openRadiusPx } from "../open-star";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
+import { clearAgentPlan, hideAgentRings, planAgentMarks, readAgentOuts, tintAgentNames } from "../agent/agent-plan";
 import { planFanPushes } from "./fan-push";
-import { planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks } from "./name-plan";
+import { handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks } from "./name-plan";
 import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames } from "./name-room";
 import { arrangeExitTags, endGone, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
-import { disc, light, addGlow, discAt, planCluster, markExpandedItems, focusLinks, restLine } from "./plan-marks";
+import { disc, light, addGlow, discAt, planCluster, markExpandedItems, focusLinks, restLine, titleState } from "./plan-marks";
 import { DRAWN_INK, ELEMENT_PICK_PX, type Disc, type Name, type Ring, type LabelBox, FrameList, names, hubNames, dotRows, nameRows, labelBoxPool, pickPool, POOLS, setBox, type StampedPoint, alphaCache, frameChords, shownElements, cacheFor, L, framePlan, PLAN_LISTS, type DrawnMarks, F as frameState, scratch } from "./state";
 
 // A module-local name: see `F` in ./state.
@@ -81,7 +81,6 @@ export function forgetMeasuredNames(model: DialModel): void {
 }
 
 const selectionRing: Ring = { x: 0, y: 0, r: 0, alpha: 0, ink: "" };
-const agentRing: Ring = { x: 0, y: 0, r: 0, alpha: 1, ink: "" };
 
 function ring(into: Ring, x: number, y: number, r: number, alpha: number, ink: string): Ring {
   if (into.x !== x) into.x = x;
@@ -271,7 +270,8 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   for (let listIndex = 0; listIndex < PLAN_LISTS.length; listIndex += 1) PLAN_LISTS[listIndex]!.restart();
   restartExitTags();
   plan.selection = null;
-  plan.agentRing = null;
+  clearAgentPlan();
+  const agent = contextMode ? null : input.agent;
   const alphas = cacheFor(alphaCache, layout);
   if (alphas.size === 0) for (const id of model.domainOf.keys()) alphas.set(id, 0);
   for (let elementIndex = 0; elementIndex < shownElements.size; elementIndex += 1) alphas.set(shownElements.items[elementIndex]!, 0);
@@ -280,7 +280,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   picks.restart();
   const required = input.requiredBranchIds ?? NO_IDS;
   F.required = required;
-  markExpandedItems(contextMode ? null : attention.lit, required, input.agentFocusNodeId, contextMode ? null : attention.lifted);
+  markExpandedItems(contextMode ? null : attention.lit, required, readAgentOuts(agent, input.now), contextMode ? null : attention.lifted);
 
   for (let cIndex = 0; cIndex < layout.clusters.length; cIndex += 1) {
     const c = layout.clusters[cIndex]!;
@@ -304,7 +304,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     alphas.set(project, 1);
     loadMarkInk(project);
     // The project rests in the neutral ink like every mark, so the selection's ink is never read at rest.
-    L.project.add(disc(project, projectAt, radiusAt(project, growth), hueOf(project), scratch[0]!, project === attention.focusId, "current"));
+    L.project.add(disc(project, projectAt, radiusAt(project, growth), hueOf(project), scratch[0]!, project === attention.focusId, titleState(project)));
   }
 
   if (project) loadMarkInk(project);
@@ -316,7 +316,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const hidden = lensHidden(id);
     alphas.set(id, hidden ? 0 : 1);
     if (hidden || !onScreen(at)) continue;
-    const d = discAt(id, at, inks.name, id === attention.focusId, "current");
+    const d = discAt(id, at, inks.name, id === attention.focusId, model.capabilityById.has(id) && F.evidence !== null ? F.evidence.stateOf(id) : titleState(id));
     const r = discRadius(id);
     loadMarkInk(id);
     const ink = scratch[0]!;
@@ -360,12 +360,6 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     if (at) plan.selection = ring(selectionRing, at.x, at.y, discRadius(F.leavingId) + P.selectedRingGapPx, 1 - mix, inks.project);
   }
 
-  const agentId = contextMode ? null : input.agentFocusNodeId;
-  const agentAt = agentId ? screenAt(agentId) : undefined;
-  if (agentId && agentAt && alphas.get(agentId) !== 0) {
-    plan.agentRing = ring(agentRing, agentAt.x, agentAt.y, radiusAt(agentId, growth) + AGENT_FOCUS_RING_OFFSET, 1, input.mapTokens.amberHub);
-  }
-
   // The Flat camera's zoom-out floor is its overview entry, where the zoom ratio is 1; a camera below
   // it (the floor rose past it) only climbs, so names need hold no lower than where it stands. Read
   // back from the zoom it carries noise, so it is rounded down to 1/4096 octave: names cached per floor keep it.
@@ -373,9 +367,9 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   const admitUnder = (a: GraphAttention) => admittedNames({
     model, layout, tokens: P, labels: input.labels, measureText, fontFamily, scale: input.scale, growth: stepGrowth,
     elementLabel: input.elementLabel, staleByDomain: measured ? evidence!.staleByDomain : null,
-    lit: contextMode ? null : a.lit, focusId: a.focusId, attentionKey: contextMode ? `context|${a.key}` : a.key, openStarId: F.starNow ? input.focusedNodeId : null, agentFocusId: contextMode ? null : input.agentFocusNodeId,
+    lit: contextMode ? null : a.lit, focusId: a.focusId, attentionKey: contextMode ? `context|${a.key}` : a.key, openStarId: F.starNow ? input.focusedNodeId : null,
     selected: a.selected, named: a.named, reach: a.reach, lines: contextMode ? NO_LINES : a.lines,
-    discRadius: stepRadius, elementSpacingPx, hubCaption: null, zoomFloorScale, tails: input.lensTails ?? null,
+    discRadius: stepRadius, elementSpacingPx, hubCaption: null, zoomFloorScale, tails: input.lensTails ?? null, asked: contextMode ? input.askedIds ?? null : null,
   });
   collectGrownMarks();
   collectLeavingNames();
@@ -413,6 +407,8 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     addGlow(d, true);
   }
   L.glows.seal();
+  // After the glows, which keep the concepts' own hues.
+  if (agent) planAgentMarks(agent, input.now, input.mapTokens, inks.warning);
 
   // A dimmed name gives way to an edge tag as to the toolbar; a name the selection lights keeps its place
   // while its concept stands on the free map.
@@ -489,6 +485,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const row = drewBefore[i]!;
     if (row.frame !== F.frame && row.admitted !== F.frame) placeName(row, alphas, 1, true);
   }
+  handOverNames();
   const hub = plan.project[0];
   const placement = hub ? dialPlacementOf(input.dial) : null;
   const hubText = placement ? dialPlacementLine(placement.state, placement.progress, input.labels) : null;
@@ -506,6 +503,8 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   }
 
   L.names.seal();
+  if (input.agent && !agent) hideAgentRings(input.agent, input.now);
+  if (agent) tintAgentNames(plan.names, input.mapTokens);
 
   if (plan.dots.length > 0) for (let elementIndex = 0; elementIndex < shownElements.size; elementIndex += 1) {
     const elementId = shownElements.items[elementIndex]!;

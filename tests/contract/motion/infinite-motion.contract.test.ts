@@ -10,16 +10,16 @@ const COMPOSITOR = new Set(["transform", "translate", "scale", "rotate", "opacit
 const PAINT_LICENSED: Record<string, string> = {
   acpWorkingShimmer: "the shimmer band is a text-clipped gradient, and only background-position moves it across the glyphs",
   atlasWaitingStep: "the waiting mark is a pixel sprite sheet stepped by background-position-x",
-  atlasWorkStep: "Moru's 24-cell work and play rows beside a running agent turn, stepped by background-position-x",
-  atlasWorkStep32: "Moru's 32-cell play rows beside a running agent turn, stepped by background-position-x",
+  atlasWorkStep: "Moru's 24-cell work rows beside observed work, stepped by background-position-x",
+  atlasWorkStep32: "Moru's 32-cell play row beside a running update download, stepped by background-position-x",
 };
 
 const RUNS_ONLY_DURING_WORK: Record<string, string> = {
   "acp-working-shimmer": "working ink on the brief and chat counters, applied only while work is still arriving",
   "motion-work-spin": "work glyph arc, mounted only while indeterminate work runs",
   "motion-work-sweep": "work progress sweep, shown only while indeterminate work runs",
-  "motion-work-hop": "work trail signal, applied only while work of unknown length runs or to the plan step in progress",
-  "motion-run-pulse": "search-by-meaning stage step mark, mounted only on the step that runs while the folder's job runs; Workshop cleanup dialog mark, mounted only while it fetches and on the row being removed or put back, unmounted when the run ends or the dialog hides",
+  "motion-work-hop": "run light along an automation's chain, mounted only while the automation runs",
+  "motion-run-pulse": "Workshop cleanup dialog mark, mounted only while it fetches and on the row being removed or put back, unmounted when the run ends or the dialog hides",
   "motion-run-orbit": "rail run ring light, mounted only while the destination's run works",
   "motion-writing-dot": "Sources overview writing dot, mounted only on the table row a page is being written from",
   "motion-git-packet": "Git track transfer mark, mounted only while a Pull or Push runs",

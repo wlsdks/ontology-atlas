@@ -184,8 +184,23 @@ export function useVaultRows(rootPath: string | null, folderStamp: unknown, refr
   }, [read, rootPath, sent, drafted, inHand, stamp]);
 }
 
-/** The list said it could not be read; `off`, `unsupported` and `noSession` are no failure. */
-const SESSION_FAILURES: ReadonlySet<SessionListStatus> = new Set(['notFound', 'timedOut', 'failed', 'unknownForm']);
+/** `none`: nothing here can wait, which a computer without Claude Code (`notFound`) shares with a read that is off. */
+export function sessionReadOf(status: SessionListStatus): 'none' | 'failed' | 'pending' | 'read' {
+  switch (status) {
+    case 'off':
+    case 'unsupported':
+    case 'notFound':
+      return 'none';
+    case 'timedOut':
+    case 'failed':
+    case 'unknownForm':
+      return 'failed';
+    case 'pending':
+      return 'pending';
+    default:
+      return 'read';
+  }
+}
 
 /**
  * When this page first saw each session waiting, by worktree and pid. Kept across visits, so a row
@@ -251,11 +266,12 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
   const worktrees = held?.status === 'ready' ? held.worktrees : null;
   const rows = useMemo(() => (worktrees ? sessionRowsOf(list.rows, worktrees, list.readAtMs) : []), [list.rows, list.readAtMs, worktrees]);
   const working = useMemo(() => (worktrees ? workingWorktreesOf(list.rows, worktrees) : []), [list.rows, worktrees]);
-  if (!listOn || list.status === 'off' || list.status === 'unsupported') return { read: { status: 'ready', rows: [] }, working: null };
+  const listRead = sessionReadOf(list.status);
+  if (!listOn || listRead === 'none') return { read: { status: 'ready', rows: [] }, working: null };
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.
   if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { read: { status: 'ready', rows: [] }, working: null };
-  if (SESSION_FAILURES.has(list.status)) return { read: { status: 'failed' }, working: null };
-  if (list.status === 'pending' || !worktrees) return { read: { status: 'pending' }, working: null };
+  if (listRead === 'failed') return { read: { status: 'failed' }, working: null };
+  if (listRead === 'pending' || !worktrees) return { read: { status: 'pending' }, working: null };
   return { read: { status: 'ready', rows }, working };
 }
 

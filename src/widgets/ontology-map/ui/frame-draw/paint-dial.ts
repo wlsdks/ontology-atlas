@@ -1,6 +1,5 @@
 import { isPreviewEndpoint } from "../../render/preview-edge";
 import { computeSelectionPulse } from "../../model/ambient/selection-pulse";
-import { dialConceptTotal } from "../../dial/dial-model";
 import { clearDialFrame, dialOwnsFlatPaint, paintDialFrame } from "../../dial/frame/frame";
 import { readDialTokens } from "../../dial/tokens";
 import { paintDialMarks } from "../../dial/frame/paint";
@@ -29,6 +28,13 @@ function freeRectOf(frame: FrameInputs): Box {
   };
 }
 
+/** A path's concepts, which come in walking order, with where it starts and where it ends first. O(path). */
+function pathEndsFirst(path: ReadonlySet<string> | null): readonly string[] | null {
+  if (path === null || path.size === 0) return null;
+  const walk = [...path];
+  return walk.length < 3 ? walk : [walk[0]!, walk.at(-1)!, ...walk.slice(1, -1)];
+}
+
 function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, number>, contextInkAlphas?: ReadonlyMap<string, number>): DialFrameResult | null {
   const { world, camera, viewportWidth, viewportHeight, tokens, now, reducedMotion, appearById, selectionPulse, ctx } = frame;
   const dial = frame.realmDial ?? world.dial;
@@ -50,7 +56,6 @@ function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, 
   const halfW = viewportWidth / 2;
   const halfH = viewportHeight / 2;
   const toScreen = (x: number, y: number) => ({ x: (x - camX) * scale + halfW, y: (y - camY) * scale + halfH });
-  const hub = dial.model.projectId === null ? undefined : world.nodeById.get(dial.model.projectId);
   const pulse = !reducedMotion && selectionPulse !== null
     ? computeSelectionPulse(now - selectionPulse.startAtMs, tokens.selectPulseDurationMs, tokens.selectPulseScaleDelta)
     : null;
@@ -61,6 +66,7 @@ function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, 
   }
   const input: DialFrameInput = {
     requiredBranchIds, contextInkAlphas,
+    askedIds: frame.mapLensKind === "path" ? pathEndsFirst(frame.spotlightIds) : null,
     contextAlphas, deferPaint: contextAlphas !== undefined,
     ctx, dial, worldKey: world,
     nodeScreen: (id) => {
@@ -78,9 +84,8 @@ function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, 
     impactWalked: frame.dial?.selectionImpact ? impactWalkedRelations(world.edges) : undefined,
     selectionPulse: pulse && selectionPulse ? { nodeId: selectionPulse.nodeId, ...pulse } : null,
     appearOf: (id) => Math.min(1, Math.max(0, appearById?.get(id) ?? 1)) * (frame.realmOutsideReturnAlphaById?.get(id) ?? 1),
-    hubCount: hub ? String(dialConceptTotal(dial.model)) : null,
     elementLabel: (id) => world.nodeById.get(id)?.label ?? null,
-    now, reducedMotion,
+    now, reducedMotion, agent: frame.dial?.agent,
     domainAppear: tierAssemblyAppear(world, "domain", now) ?? 1,
     ...(graphTokens ? lensDialInput(frame) : null),
   };

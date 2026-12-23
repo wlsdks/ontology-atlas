@@ -11,7 +11,7 @@ import { StateDot } from '@/shared/ui/measure';
 
 import { ComparedBranches } from './ComparedBranches';
 import { ConflictPairDetail } from './ConflictPairDetail';
-import { readTime, settledPairs, type ConflictsT } from './conflict-text';
+import { pairsCompared, readTime, settledPairs, type ConflictsT } from './conflict-text';
 import { holdFor } from '@/shared/lib/scheduling/delays';
 
 /** The app's anti-flash delay: a first read that ends sooner shows no words of its own. */
@@ -160,8 +160,20 @@ export function HarnessConflictsView({ repoRoot, conflicts }: { repoRoot: string
   /* Pairs past the limit of one read can be hundreds, and all say the same: a count, not rows. */
   const waiting = last?.untried.filter((pair) => pair.reason === 'limit').length ?? 0;
   const untried = last?.untried.filter((pair) => pair.reason !== 'limit') ?? [];
-  const title = words?.title ?? listTitle ?? t(waiting > 0 ? 'none.soFar' : 'none.title');
-  const body = words?.body ?? (none ? t('none.body', { count: last.branches, base: last.base }) : t('lead'));
+  const tried = last === null ? null : pairsCompared(last);
+  /* No pair got a verdict, so the read says nothing about a collision and must not sound like it. */
+  const unknown = none && tried !== null && tried.compared === 0;
+  const partial = none && last.untried.length > 0;
+  const title = words?.title ?? listTitle ?? t(unknown ? 'notCompared.title' : partial ? 'none.soFar' : 'none.title');
+  const body =
+    words?.body ??
+    (!none || tried === null
+      ? t('lead')
+      : unknown
+        ? t('notCompared.body', { total: tried.total })
+        : partial
+          ? t('none.bodyPart', tried)
+          : t('none.body', { count: last.branches, base: last.base }));
   const titleId = `${idPrefix}-title`;
   const quietTitleId = `${idPrefix}-quiet`;
   const detailTitleId = `${idPrefix}-pair`;
@@ -187,7 +199,7 @@ export function HarnessConflictsView({ repoRoot, conflicts }: { repoRoot: string
             <span className="text-[color:var(--color-text-secondary)]">{t('status.reading')}</span>
           </StateDot>
         ) : last ? (
-          t('status.checked', { time: readTime(format, last.readAtMs, now) })
+          t(tried?.compared === 0 ? 'status.tried' : 'status.checked', { time: readTime(format, last.readAtMs, now) })
         ) : null}
       </p>
     );
@@ -229,7 +241,7 @@ export function HarnessConflictsView({ repoRoot, conflicts }: { repoRoot: string
   return (
     <section data-testid="harness-conflicts" data-state={answer.state} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
       <HarnessPanes columns={selected ? 'reading' : 'single'}>
-        <HarnessListPane className="gap-6">
+        <HarnessListPane className="gap-6" scrollKey={repoRoot && `${repoRoot}:conflicts`}>
           <div className="flex flex-col gap-4">
             {header}
             {status}

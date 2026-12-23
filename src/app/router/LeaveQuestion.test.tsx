@@ -12,8 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../messages/en.json';
 import { mcpTarget } from '../routes/-redirects/retired-address-targets';
+import { draftStorageKey } from '@/entities/docs-vault';
 import { ConnectorsPanel, useVaultConnectors } from '@/features/mcp-connectors';
 import { parseSearch, stringifySearch } from '@/shared/lib/navigation/atlas-search';
+import { growthReplayWaits, requestGrowthReplay } from '@/shared/lib/map-canvas/growth-replay-request';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { Dialog, ToastProvider } from '@/shared/ui';
@@ -191,7 +193,9 @@ describe('leaving a project with unsaved edits', () => {
 
     fireEvent.click(screen.getByTestId('project-editor-back-link'));
     await question();
+    requestGrowthReplay('shop');
     answer('keepEditing');
+    expect(growthReplayWaits('shop'), 'staying gives up the replay the move was for').toBe(false);
     await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
 
     act(() => window.history.back());
@@ -288,6 +292,15 @@ describe('quitting while words are held', () => {
     fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion.discardAndQuit }));
     await waitFor(() => expect(told).toEqual([true, 'shown', 'stay', 'shown', 'quit']));
     expect(screen.getByLabelText('Project name'), 'the text stands until the app is gone').toHaveValue('My shop');
+  });
+
+  it('does not call a document draft lost, which is still there after the quit', async () => {
+    localStorage.setItem(draftStorageKey('local:shop', 'capabilities/pay'), '{}');
+    await openApp(EDITOR);
+    await typeName();
+    await askToQuit();
+    expect(await question()).toHaveTextContent(en.leaveQuestion.quitBodyDrafts);
+    localStorage.clear();
   });
 
   it('takes the place of a waiting move, and staying withdraws both', async () => {

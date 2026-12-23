@@ -6,7 +6,7 @@ import ko from '../../../../../messages/ko.json';
 import zh from '../../../../../messages/zh.json';
 import { OFF_VECTOR_STATUS, type VectorFailure } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { deskLine } from '../desk-line';
-import { deskSentence } from './desk-sentence';
+import { deskAmount, deskSentence } from './desk-sentence';
 
 const catalogues = { en, ko, ja, zh } as const;
 const FAILURES: VectorFailure[] = ['download', 'modelCheck', 'needsDirect', 'diskShort', 'modelGone', 'modelFailed', 'write', 'auditBlocked', 'unreadable', 'runnerDown', 'modelMissing'];
@@ -45,16 +45,10 @@ describe('the sentence the desk line says', () => {
     expect(deskSentence(english(), 'en', failedLine('modelGone', null, KEPT))).toContain('412 MB of 2.3 GB');
   });
 
-  it('counts a working line from the ring it draws, and nothing without one', () => {
-    const preparing = { message: 'preparing', values: {} } as const;
-    expect(deskSentence(english(), 'en', preparing, { done: 312.6, total: 2000 })).toBe('Preparing search by meaning · 312 of 2,000 files');
-    expect(deskSentence(english(), 'en', { message: 'modelDownloading', values: {} }, { done: 500, total: 2000 })).toContain('25%');
-    expect(deskSentence(english(), 'en', { message: 'modelDownloading', values: {} })).toContain('0%');
-  });
-
-  it('floors the download in integers: 29 of 50 is 58%, and 99.6% is still 99%', () => {
-    const downloading = { message: 'modelDownloading', values: {} } as const;
-    expect(deskSentence(english(), 'en', downloading, { done: 29, total: 50 })).toContain('58%');
-    expect(deskSentence(english(), 'en', downloading, { done: 996, total: 1000 })).toContain('99%');
+  it('says one thing while it prepares, and the amount beside it in what is counted', () => {
+    expect(deskSentence(english(), 'en', { message: 'modelDownloading', values: {} })).toBe('Preparing search by meaning');
+    expect(deskSentence(english(), 'en', { message: 'preparing', values: {} })).toBe('Preparing search by meaning');
+    expect(deskAmount(english(), 'en', { measure: 'files', done: 312.6, total: 2000 })).toBe('312 of 2,000 files');
+    expect(deskAmount(english(), 'en', { measure: 'bytes', done: 900_000_000, total: 2_300_000_000 })).toBe('900 MB of 2.3 GB');
   });
 });

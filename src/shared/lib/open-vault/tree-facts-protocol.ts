@@ -53,9 +53,9 @@ holdings: Array<ConceptHolding>, };
 export type MapCounts = { concepts: number, relations: number, };
 
 /**
- * The capabilities and elements under one concept, through any number of steps.
+ * What one concept holds, through any number of steps.
  */
-export type ConceptHolding = { concept: number, capabilities: number, elements: number, };
+export type ConceptHolding = { concept: number, domains: number, capabilities: number, elements: number, };
 
 /**
  * One domain or project opened on its own.
@@ -97,7 +97,7 @@ export type ProjectFacts = { domains: number, capabilities: number, elements: nu
  */
 documents: number,
 /**
- * Relations with both ends in the project, the project's own among them, as the map counts them.
+ * Relations the map draws with both ends in the project, the project's own among them.
  */
 relations: number,
 /**

@@ -231,3 +231,57 @@ export interface AxisLabelSpan {
 export function todayLabelFits(x: number, width: number, first: AxisLabelSpan, last: AxisLabelSpan, gap: number): boolean {
   return x - width / 2 >= first.right + gap && x + width / 2 <= last.left - gap;
 }
+
+/** How large the marks and words of a chart are drawn, in pixels. */
+export interface ChartMarkSizes {
+  dotRadius: number;
+  /** The ring round the baseline's dot. */
+  ringRadius: number;
+  signRadius: number;
+  /** Half the baseline word's width, and how far its letters reach above and below their line. */
+  wordHalfWidth: number;
+  wordAscent: number;
+  wordDescent: number;
+}
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+const meet = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+const around = (x: number, y: number, r: number): Box => ({ left: x - r, right: x + r, top: y - r, bottom: y + r });
+
+/**
+ * Where the baseline's word and the disagreement signs stand, so neither covers a word: the word
+ * above its dot, or under it when another dot or the chart's edge (`top`) is there; a sign over its
+ * day's highest dot, raised past any word in its way. `words` holds each word's line by reading.
+ */
+export function placeChartWords(chart: Pick<RunChartGeometry, 'dots' | 'differs'>, sizes: ChartMarkSizes, top: number): {
+  words: Map<number, number>;
+  signs: Array<{ x: number; y: number }>;
+} {
+  const wordBox = (x: number, line: number): Box => ({ left: x - sizes.wordHalfWidth, right: x + sizes.wordHalfWidth, top: line - sizes.wordAscent, bottom: line + sizes.wordDescent });
+  const words = new Map<number, number>();
+  const boxes: Box[] = [];
+  for (const dot of chart.dots) {
+    if (!dot.reading.baseline) continue;
+    const above = dot.y - sizes.ringRadius - 6;
+    const below = dot.y + sizes.ringRadius + sizes.wordAscent + 3;
+    const others = chart.dots.filter((other) => other !== dot).map((other) => around(other.x, other.y, sizes.dotRadius));
+    const fits = (line: number) => line - sizes.wordAscent > top && !others.some((other) => meet(other, wordBox(dot.x, line)));
+    const line = fits(above) || (!fits(below) && above - sizes.wordAscent > top) ? above : below;
+    words.set(dot.index, line);
+    boxes.push(wordBox(dot.x, line));
+  }
+  // Lowest word first, so one pass raises a sign past every word stacked over it.
+  boxes.sort((a, b) => b.top - a.top);
+  const signs = chart.differs.map((sign) => {
+    let y = sign.y - sizes.dotRadius - 10;
+    for (const box of boxes) if (meet(box, around(sign.x, y, sizes.signRadius + 1))) y = box.top - sizes.signRadius - 1;
+    return { x: sign.x, y };
+  });
+  return { words, signs };
+}

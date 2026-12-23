@@ -148,15 +148,15 @@ describe("TopologyIndexPanel", () => {
    * One badge column, one meaning: the row's number is the map node's mark, counted from the same
    * domain census for every kind (`views/home/lib/map-canvas/map-adapter.ts`).
    */
-  it("a lone project row states the map census, the number its hub carries", () => {
+  it("a project row counts the concepts inside it by the rule a domain's row follows, alone or among others", () => {
     const census = new Map([
-      ["project:root", { id: "project:root", title: "ontology-atlas", capabilityCount: 2, elementCount: 1, total: 3 }],
-      ["domain:onboarding", { id: "domain:onboarding", title: "Onboarding & UX", capabilityCount: 2, elementCount: 1, total: 3 }],
+      ["project:root", { id: "project:root", title: "ontology-atlas", domainCount: 1, capabilityCount: 2, elementCount: 1, total: 4 }],
+      ["domain:onboarding", { id: "domain:onboarding", title: "Onboarding & UX", domainCount: 0, capabilityCount: 2, elementCount: 1, total: 3 }],
     ]);
     render(
       <TopologyIndexPanel
         treeResult={buildFixtureTree()}
-        totalConcepts={4}
+        totalConcepts={7}
         totalRelations={3}
         domainCount={1}
         changedSlugs={new Set()}
@@ -170,13 +170,13 @@ describe("TopologyIndexPanel", () => {
 
     const projectRow = document.querySelector('[data-index-row="project:root"]')!;
     const badge = projectRow.querySelector('[data-testid="topology-index-row-count"]')!;
-    expect(badge.textContent?.trim(), 'the project row and the census line must state one number').toBe("4");
-    expect(badge.getAttribute("title")).toBe("4 concepts");
+    expect(badge.textContent?.trim(), 'the whole map is 7: the rest is not in this project').toBe("4");
+    expect(badge.getAttribute("title")).toBe("하위 전체 4");
     const domainBadge = document.querySelector('[data-index-row="domain:onboarding"] [data-testid="topology-index-row-count"]')!;
     expect(domainBadge.getAttribute("title")).toContain("하위 전체 3");
   });
 
-  it("the project row follows the census even when no domain census reaches it", () => {
+  it("counts a row the census has no line for down every step, by the same rule", () => {
     render(
       <TopologyIndexPanel
         treeResult={buildFixtureTree()}
@@ -1411,7 +1411,7 @@ describe('TopologyIndexPanel selection and disclosure', () => {
         totalConcepts={4}
         totalRelations={3}
         domainCount={1}
-        domainCensus={new Map([["domain:onboarding", { capabilityCount: 1, elementCount: 1, total: 2 }]])}
+        domainCensus={new Map([["domain:onboarding", { domainCount: 0, capabilityCount: 1, elementCount: 1, total: 2 }]])}
         changedSlugs={new Set()}
         selectedId={null}
         onSelect={() => {}}

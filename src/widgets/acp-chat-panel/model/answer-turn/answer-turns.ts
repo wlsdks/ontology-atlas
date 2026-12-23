@@ -1,4 +1,5 @@
 import type { AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import { allUndone } from '@/features/agent-undo';
 import { answerDraftKey, type AnswerOutcome, type AnswerPassage, type DocumentAnswers } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
 import { isUndoReady, subscribeToUndoChanges, type UndoChangedGroup } from '@/shared/lib/agent-undo';
@@ -12,7 +13,7 @@ import { conversationRequests } from './conversation-request';
 import { folderAgents } from './folder-agents';
 import type { QuestionAnswer } from './question-answer';
 import { createStepLog, type AnswerStep } from './turn-steps';
-import { allUndone, groupsOfTurn, readTurnChanges, undoRecordClosed, undoTurnGroups, type TurnUndoStop } from './turn-undo';
+import { groupsOfTurn, readTurnChanges, undoRecordClosed, undoTurnGroups, type TurnUndoStop } from './turn-undo';
 
 export type AnswerTurnPhase = 'connecting' | 'writing' | 'asking' | 'stopping' | 'reading' | 'settled' | 'undone';
 
@@ -399,7 +400,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       const startedAt = Date.now();
       withdrawn.delete(keepKey);
       written.delete(key);
-      const request = conversationRequests.ask(rootPath, text, keepKey);
+      const request = conversationRequests.ask(rootPath, text, typed, keepKey);
       const runId = workRuns.beginTurn({
         folder: folder.id, folderName: folder.name, owner: keepKey, runtimeId, agent: props.runtimeLabel, door: 'answer', request: '', startedAt, stop: null,
       });
@@ -423,7 +424,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
         change(key, { phase: 'stopping', waitKey: null });
         endPanelTurn(keepKey);
       });
-      keeper.hold(keepKey, { ...props, ...reportsOf(keepKey), sessionEnabled: true, openingRequest: { text, nonce: request.nonce } }, () => cancelRunning(turn));
+      keeper.hold(keepKey, { ...props, ...reportsOf(keepKey), sessionEnabled: true, openingRequest: { text, shown: typed, nonce: request.nonce } }, () => cancelRunning(turn));
       return 'sent';
     },
 

@@ -9,6 +9,7 @@ vi.mock('@/shared/ui/routing/link', () => ({
   Link: ({ to, search, children, ...rest }: { to: string; search?: Record<string, string>; children: ReactNode }) => <a href={`${to}?${new URLSearchParams(search)}`} {...rest}>{children}</a>,
 }));
 import { LocalVaultProvider } from '@/entities/vault-session';
+import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import type { MapCheckRecheck } from '@/features/library-rounds';
 import { buildRecheck, type Recheck } from '../../model/recheck';
 import { rowKey, rowStand, triageRecheck, type ChangesBehind, type RecheckCauseInfo } from '../../model/recheck-triage';
@@ -45,7 +46,7 @@ const allTidied = (recheck: Recheck) => new Map<string, ChangesBehind>([...every
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, hold: null, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
@@ -63,15 +64,49 @@ describe('Recheck', () => {
     render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }));
     const section = screen.getByTestId('recheck-section');
     expect(section).toHaveAttribute('data-recheck-total', '2');
-    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('2 parts of the map may be out of date');
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('1 part to look at again, 1 to decide');
     const groups = screen.getAllByTestId('recheck-group');
-    expect(groups.map((group) => within(group).getByTestId('recheck-group-title').textContent)).toEqual(['Needs a decision · 1', 'Changed after review · 1']);
-    expect(within(groups[0]).getByTestId('recheck-row')).toHaveTextContent('How long do records stay?');
-    expect(within(groups[1]).getByTestId('recheck-row')).toHaveTextContent('dana checked it, and it changed afterwards');
+    expect(groups.map((group) => within(group).getByTestId('recheck-row').textContent)).toEqual([
+      'Account closureTo decideHow long do records stay?',
+      'Refunddana checked it, and it changed afterwards',
+    ]);
     const pane = screen.getByTestId('recheck-pane');
-    expect(within(pane).getByRole('link', { name: 'Open the document of Account closure' }).getAttribute('href')).toContain('slug=capabilities%2Faccount-closure');
+    expect(within(pane).getByRole('link', { name: 'Decide Account closure in its document' }).getAttribute('href')).toContain('slug=capabilities%2Faccount-closure&via=review');
+    expect(screen.queryByTestId('recheck-pane-check'), 'no press here answers a question').not.toBeInTheDocument();
     expect(within(pane).getByRole('link', { name: 'Show Account closure on the map' }).getAttribute('href')).toContain('capability%3Aclosure');
     expect(screen.queryByTestId('recheck-pane-still-true')).not.toBeInTheDocument();
+  });
+
+  it('marks a changed document from here, and says what is written', () => {
+    const board = boardFor(sample);
+    render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
+    fireEvent.click(screen.getByRole('button', { name: /^Refund/ }));
+    expect(screen.getByTestId('recheck-pane')).toHaveTextContent('It does not commit.');
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Refund as still right' }));
+    expect(board.check).toHaveBeenCalledWith(expect.objectContaining({ docSlug: 'capabilities/refund' }), undefined);
+    expect(screen.queryByText('Changed code'), 'its code did not move').not.toBeInTheDocument();
+  });
+
+  it('shows the code change that saying a changed document is still right answers too', () => {
+    const [told, newest] = ['c'.repeat(40), 'd'.repeat(40)];
+    const recheck = buildRecheck({ locale: 'en', nodes, reviewRows: [{ slug: 'capabilities/refund', title: 'Refund', reason: 'changed-since-review', reviewedBy: 'dana' }], stalePaths: new Map([['capability:refund', { path: 'src/refund.ts', gone: false, commit: newest, changedAt: '2026-12-16T05:02:00Z' }]]) });
+    const causes = new Map([[newest, { subject: 'style: tidy the refund', committedAt: '2026-12-16T05:02:00Z' }]]);
+    const pane = (behind: ReadonlyMap<string, ChangesBehind>) => {
+      const shown = render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { triage: triageRecheck(recheck, causes, 'en', { behind }) })));
+      const text = screen.getByTestId('recheck-pane').textContent;
+      expect(screen.getByRole('button', { name: 'Mark Refund as still right' })).toBeInTheDocument();
+      shown.unmount();
+      return text;
+    };
+    const plain = pane(new Map());
+    expect(plain).toContain('dana checked it, and it changed afterwards');
+    expect(plain).toContain('src/refund.ts');
+    expect(plain).toContain(newest.slice(0, 8));
+    // The change that did more than tidy is the one to look at, though a tidy-up came after it.
+    const untidy = { commit: told, path: 'src/ledger.ts', subject: 'feat: refund in parts', committedAt: '2026-12-15T05:02:00Z' };
+    const more = pane(new Map([...everyStand(recheck)].map((stand) => [stand, { onlyTidied: false, untidy }])));
+    expect(more).toContain('src/ledger.ts');
+    expect(more).toContain(told.slice(0, 8));
   });
 
   it('keeps the chosen row, in sight in its group, when the person comes back from its document', () => {
@@ -88,14 +123,62 @@ describe('Recheck', () => {
     expect(within(screen.getByTestId('recheck-pane')).getByRole('heading')).toHaveTextContent('Concept 8');
   });
 
+  it('leaves every group as the person left it when they come back, the folded first one too', () => {
+    const recheck = buildRecheck({ locale: 'en', nodes: [...nodes as never[], ...Array.from({ length: 7 }, (_, at) => ({ id: `capability:c${at}`, title: `Concept ${at}`, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/c${at}`] }))] as never, reviewRows: [],
+      stalePaths: new Map([
+        ...['refund', 'closure'].map((id) => [`capability:${id}`, { path: `src/${id}.ts`, gone: false, commit: 'a'.repeat(40), changedAt: '2026-12-15T05:02:00Z' }] as const),
+        ...Array.from({ length: 7 }, (_, at) => [`capability:c${at}`, { path: `src/c${at}.ts`, gone: false, commit: 'b'.repeat(40), changedAt: '2026-12-15T05:02:00Z' }] as const),
+      ]) });
+    const causes = new Map(['a', 'b'].map((commit) => [commit.repeat(40), { subject: `feat: ${commit}`, committedAt: '2026-12-16T05:02:00Z' }]));
+    const page = view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { triage: triageRecheck(recheck, causes, 'en', {}) }));
+    const headers = () => screen.getAllByTestId('recheck-group').map((group) => within(group).getAllByRole('button')[0]!);
+    const open = () => headers().map((header) => header.getAttribute('aria-expanded'));
+    const first = render(page);
+    expect(open()).toEqual(['true', 'false']);
+    fireEvent.click(headers()[1]!);
+    fireEvent.click(screen.getByRole('button', { name: /1 more/ }));
+    first.unmount();
+    const second = render(page);
+    expect(open()).toEqual(['true', 'true']);
+    expect(screen.queryByRole('button', { name: /1 more/ })).toBeNull();
+    fireEvent.click(headers()[0]!);
+    second.unmount();
+    render(page);
+    expect(open()).toEqual(['false', 'true']);
+  });
+
+  it('says before any press why a part cannot be marked on the default branch, and drafts the request that changes it', () => {
+    const recheck = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', { path: 'src/refund.ts', gone: false, commit: 'a'.repeat(40), changedAt: '2026-12-16T05:02:00Z' }]]) });
+    const reading = { recheck, availability: 'measured', reading: false, mapCheck: null } as const;
+    const { rerender } = render(view(reading, 'en', boardFor(recheck, { hold: { reason: 'branch', detail: 'main' } })));
+    const note = screen.getByTestId('recheck-hold');
+    expect(note).toHaveTextContent('This can be saved only on a working branch. This folder is on main.');
+    expect(screen.getByTestId('recheck-pane-still-true').nextElementSibling, 'under the button it is about').toBe(note);
+    expect(screen.queryByTestId('recheck-still-true')).toBeNull();
+    expect(screen.queryByTestId('recheck-all-still-true')).toBeNull();
+    expect(screen.getByTestId('recheck-pane-still-true')).toBeDisabled();
+    const ask = within(note).getByRole('link', { name: 'Ask an agent for a branch' });
+    ask.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(ask);
+    expect(consumeQueuedAgentChatIntent()).toMatchObject({ mode: 'draft', prompt: expect.stringContaining('is on main, its default branch') });
+
+    rerender(view(reading, 'en', boardFor(recheck, { hold: { reason: 'git', detail: 'merge in progress' } })));
+    expect(screen.getByTestId('recheck-hold')).toHaveTextContent(/^This cannot be saved now\. \S/);
+    expect(within(screen.getByTestId('recheck-hold')).queryByRole('link')).toBeNull();
+
+    rerender(view(reading, 'en', boardFor(recheck)));
+    expect(screen.queryByTestId('recheck-hold')).toBeNull();
+    expect(screen.getByTestId('recheck-pane-still-true')).toBeEnabled();
+  });
+
   it('says the commits behind the changes could not be read', () => {
     render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(sample, { causesUnread: true })));
     expect(screen.getByTestId('recheck-causes-unread')).toHaveTextContent(en.changeBriefing.recheck.causesUnread);
   });
 
-  const goneList = (reviewedOn?: ReadonlyMap<string, string>) => buildRecheck({
-    locale: 'en', nodes, reviewRows: [], reviewedOn,
-    stalePaths: new Map(['capability:refund', 'capability:closure'].map((id) => [id, { path: `src/${id}.ts`, gone: true }])),
+  const goneList = (reviewedOn?: string) => buildRecheck({
+    locale: 'en', nodes, reviewRows: [],
+    stalePaths: new Map(['capability:refund', 'capability:closure'].map((id) => [id, { path: `src/${id}.ts`, gone: true, ...(id === 'capability:closure' ? { reviewedOn } : {}) }])),
   });
 
   it('says files are missing, where it looked, and asks about the folder before anything else', () => {
@@ -143,20 +226,21 @@ describe('Recheck', () => {
     expect(lede()).not.toHaveTextContent('Their code changed');
     const mixed = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', { path: 'src/a.ts', gone: true }], ['capability:closure', { path: 'src/b.ts', gone: false }]]) });
     rerender(view({ recheck: mixed, availability: 'measured', reading: false, mapCheck: null }));
-    expect(lede()).toHaveTextContent('2 parts of the map may be out of date1 of them points to a file that is not there.');
+    expect(lede()).toHaveTextContent('2 parts to look at again1 of them points to a file that is not there.');
   });
 
-  it('takes a check from the card, then counts it, says why the row stays, and offers Undo', () => {
+  it('takes a check from the card, then says why the row stays and is still left, and offers Undo', () => {
     const recheck = goneList();
     const board = boardFor(recheck);
     const { rerender } = render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Account closure as checked' }));
-    expect(board.check).toHaveBeenCalledWith(expect.objectContaining({ docSlug: 'capabilities/account-closure' }), 'Checked. It stays listed until its file is found.');
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Account closure as still right' }));
+    expect(board.check).toHaveBeenCalledWith(expect.objectContaining({ docSlug: 'capabilities/account-closure' }), 'Marked as still right. It stays listed until its file is found.');
 
-    const after = goneList(new Map([['capabilities/account-closure', '2026-12-17']]));
+    const after = goneList('2026-12-17');
     const undo = vi.fn();
-    rerender(view({ recheck: after, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(after, { checked: 1, uncheckOf: () => undo })));
-    expect(screen.getByTestId('recheck-progress')).toHaveTextContent('1 of 2 settled');
+    rerender(view({ recheck: after, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(after, { uncheckOf: () => undo })));
+    expect(screen.getByTestId('recheck-section')).toHaveAttribute('data-recheck-total', '2');
+    expect(screen.queryByTestId('recheck-progress')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('recheck-row').map((row) => row.textContent)).toEqual([expect.stringContaining('Refund'), expect.stringContaining('checked Dec 17')]);
     fireEvent.click(within(screen.getAllByTestId('recheck-row')[1]).getByRole('button'));
     const checked = screen.getByTestId('recheck-checked');
@@ -272,18 +356,19 @@ describe('Recheck', () => {
   };
 
   it.each([
-    ['en', 'Vault index · changed yesterday · parse.rs', 'compute only what a save changed', 'write nested conditions as let chains'],
-    ['ko', 'Vault index · 어제 바뀜 · parse.rs', 'compute only what a save changed', 'write nested conditions as let chains'],
+    ['en', 'Vault index · changed 3 days ago · relations.rs', 'compute only what a save changed', 'write nested conditions as let chains'],
+    ['ko', 'Vault index · 3일 전 바뀜 · relations.rs', 'compute only what a save changed', 'write nested conditions as let chains'],
   ] as const)('in %s, splits tidy-ups from a feature by the change behind them, with plain lines and titles without their type', (locale, line, first, tidy) => {
     const recheck = stalePage();
     const board = boardFor(recheck, {}, new Map([[SHA, FEAT], [TIDY, STYLE]]));
     render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, locale, board));
     const firstTier = screen.getByTestId('recheck-tier-first');
-    expect(within(firstTier).getByTestId('recheck-group-title')).toHaveTextContent(first);
-    expect(within(firstTier).getByTestId('recheck-row')).toHaveTextContent(line);
+    expect(within(firstTier).getByTestId('recheck-row').textContent, 'the concept first, then its change').toMatch(new RegExp(`^parser${first}`));
     expect(within(firstTier).queryByTestId('recheck-all-still-true')).not.toBeInTheDocument();
     const tidyTier = screen.getByTestId('recheck-tier-tidy');
-    expect(within(tidyTier).getByTestId('recheck-group-title')).toHaveTextContent(tidy);
+    expect(within(tidyTier).getByRole('button', { expanded: false }).textContent, 'its concepts first, then the change').toMatch(new RegExp(`^relations, schema${tidy}`));
+    fireEvent.click(within(tidyTier).getByRole('button', { expanded: false }));
+    expect(within(tidyTier).getAllByTestId('recheck-row')[0]).toHaveTextContent(line);
     expect(within(tidyTier).getByTestId('recheck-group-title').textContent).not.toMatch(/refactor|\(/);
     for (const row of screen.getAllByTestId('recheck-row')) expect(row.textContent).not.toMatch(/^src/);
   });
@@ -294,13 +379,13 @@ describe('Recheck', () => {
     const { rerender } = render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
     fireEvent.click(screen.getByTestId('recheck-pane-still-true'));
     expect(board.settle).toHaveBeenCalledWith('row:capability:parser', [expect.objectContaining({ name: 'parser' })], expect.objectContaining({ tier: 'first' }));
-    fireEvent.click(screen.getByRole('button', { name: 'All 2 still true' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All 2 still right' }));
     expect(board.settle).toHaveBeenLastCalledWith(TIDY_GROUP, [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy', groupKey: TIDY_GROUP }));
     const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }, { key: 'capability:relations', path: 'capabilities/relations.md' }], names: ['schema', 'relations'], rewritten: ['relations'], diskDiffers: [], alsoCommitted: [], listed: [], scope: TIDY_GROUP, place: { groupKey: TIDY_GROUP, tier: 'tidy' as const, title: 'write nested conditions as let chains', meta: 'Restructuring · Dec 14' } };
     const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', { behind: allTidied(recheck), hidden: standsOf(recheck, ['capability:schema', 'capability:relations']) }), settled: 2, presses: { 'press-1': press, 'press-2': { ...press, rewritten: [], rows: press.rows.slice(0, 1) } } };
     rerender(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', settled));
-    expect(screen.getByTestId('recheck-progress')).toHaveTextContent('2 of 3 settled');
-    expect(screen.getAllByTestId('recheck-settled').map((line) => within(line).getByRole('status').textContent)).toEqual(['Marked 2 as still true.', 'Marked 1 as still true.']);
+    expect(screen.getByTestId('recheck-progress')).toHaveTextContent('2 settled');
+    expect(screen.getAllByTestId('recheck-settled').map((line) => within(line).getByRole('status').textContent)).toEqual(['Marked 2 as still right.', 'Marked 1 as still right.']);
     expect(screen.getByTestId('recheck-notice')).toHaveTextContent("Git's hook changed relations while committing");
     fireEvent.click(screen.getAllByTestId('recheck-undo')[1]);
     expect(board.undo).toHaveBeenCalledWith('press-2');
@@ -339,7 +424,7 @@ describe('Recheck', () => {
     rerender(page([0], { presses, triage: triageRecheck(recheck, causes, 'en', { hidden: standsOf(recheck, ['capability:p0']), settledIn: new Map([[place.groupKey, 1]]) }) }));
     const settled = screen.getByTestId('recheck-settled');
     expect(settled).toHaveTextContent('part 0');
-    expect(settled.compareDocumentPosition(screen.getByRole('button', { name: /^change 1/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(settled.compareDocumentPosition(screen.getByRole('button', { name: /^part 1/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('names a document left as it was because it changed after the list was read', () => {
@@ -406,7 +491,7 @@ describe('Recheck', () => {
 
   it('names the change behind a row under Other changes, and never says Git was silent there', () => {
     render(tenChanges().page([]));
-    fireEvent.click(screen.getByRole('button', { name: /^Other changes/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Other changes/ }));
     fireEvent.click(screen.getByRole('button', { name: /^part 9/ }));
     expect(screen.getByTestId('recheck-pane')).toHaveTextContent('change 9 · 00000000 ·');
     expect(screen.getByTestId('recheck-pane')).not.toHaveTextContent(en.changeBriefing.recheck.causeUnknown);
@@ -416,7 +501,6 @@ describe('Recheck', () => {
     const { page } = tenChanges();
     intoView.mockClear();
     const { rerender } = render(page([]));
-    fireEvent.click(screen.getByRole('button', { name: /^change 4/ }));
     fireEvent.click(screen.getByRole('button', { name: /^part 4/ }));
     expect(paneName()).toBe('part 4');
     expect(intoView).not.toHaveBeenCalled();
@@ -447,7 +531,7 @@ describe('Recheck', () => {
     render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board, onSeeMerged));
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('All settled. No document is older than the code it cites.');
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
-    expect(screen.getByTestId('recheck-progress')).toHaveTextContent('3 of 3 settled');
+    expect(screen.getByTestId('recheck-progress')).toHaveTextContent('3 settled');
     fireEvent.click(screen.getByRole('button', { name: 'See what was merged' }));
     expect(onSeeMerged).toHaveBeenCalled();
   });

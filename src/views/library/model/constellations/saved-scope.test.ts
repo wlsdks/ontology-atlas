@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { LibraryCollectionItem } from '@/entities/library-collection';
-import { firstScopeDoor, memberRows } from './saved-scope';
+import type { ConstellationCandidate } from '@/features/saved-constellations';
+import { memberRows, startingConcepts } from './saved-scope';
 
 const KEPT = '11111111-1111-4111-8111-111111111111';
 const DELETED = '22222222-2222-4222-8222-222222222222';
@@ -21,9 +22,12 @@ describe('a saved scope', () => {
     ]);
   });
 
-  it('starts in the map only when the folder holds a concept to pick', () => {
-    expect(firstScopeDoor([])).toBe('add-concepts');
-    expect(firstScopeDoor([document('project'), document('document')])).toBe('add-concepts');
-    expect(firstScopeDoor([document('project'), document('capability')])).toBe('map');
+  it('starts from domains, then capabilities, then elements, and from nothing when only a project is there', () => {
+    const candidate = (kind: ConstellationCandidate['kind'], label: string): ConstellationCandidate =>
+      ({ uid: label, mergedUids: [], mapId: label, lastKnownPath: `${label}.md`, label, kind });
+    const shop = [candidate('project', 'shop'), candidate('element', 'button'), candidate('capability', 'pay'), candidate('domain', 'order')];
+    expect(startingConcepts(shop, 2).map(({ label }) => label)).toEqual(['order', 'pay']);
+    expect(startingConcepts(shop, 6).map(({ label }) => label)).toEqual(['order', 'pay', 'button']);
+    expect(startingConcepts([shop[0]], 6)).toEqual([]);
   });
 });

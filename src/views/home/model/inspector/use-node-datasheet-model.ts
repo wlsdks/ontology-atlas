@@ -10,7 +10,7 @@ import {
 } from "@/entities/knowledge-graph";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import type { AgentActivityStatus } from "@/entities/vault-session";
-import { useReviewStanding } from "@/features/vault-ontology";
+import { readReviewTime, useReviewStanding } from "@/features/vault-ontology";
 import { computeEditAge } from "@/shared/lib/edit-provenance/edit-age";
 import type { LastEditSubjectKind } from "@/shared/lib/edit-provenance/last-edit-subject";
 import type { ReviewStanding } from "@/shared/lib/open-vault/validation-protocol";
@@ -370,12 +370,6 @@ function readRaised(frontmatter: Record<string, unknown>): ConceptReview["raised
   return { note: typeof note === "string" && note.trim() ? note : null };
 }
 
-function readReviewedOn(frontmatter: Record<string, unknown>): string | null {
-  const value = frontmatter.reviewed_at;
-  const raw = value instanceof Date ? value.toISOString() : typeof value === "string" ? value : "";
-  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : null;
-}
-
 export function composeConceptReview(
   frontmatter: Record<string, unknown> | null,
   standing: ReviewStanding | null,
@@ -387,7 +381,7 @@ export function composeConceptReview(
     raised: null,
     changedSinceReview: standing === "changed-since-review",
     unverifiable: standing === "unreadable",
-    reviewedOn: standing === "current" ? readReviewedOn(frontmatter) : null,
+    reviewedOn: standing === "current" ? (readReviewTime(frontmatter.reviewed_at)?.day ?? null) : null,
   };
 }
 

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { readEditorDraft, subscribeEditorDrafts } from '../lib/editor/editor-draft';
+import { inLineFeeds, readEditorDraft, subscribeEditorDrafts } from '@/entities/docs-vault';
 
 const none = () => null;
 
@@ -17,7 +17,7 @@ export function useWaitingDraft(vaultScope: string, slug: string, reads: boolean
       if (draft === null) return null;
       if (!reads) return '';
       // Untouched content is the file's own: the words not saved are the ones put aside.
-      return draft.content === draft.diskContent ? draft.aside?.[0] ?? draft.content : draft.content;
+      return inLineFeeds(draft.content) === inLineFeeds(draft.diskContent) ? draft.aside?.[0] ?? draft.content : draft.content;
     },
     none,
   );

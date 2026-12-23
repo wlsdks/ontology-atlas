@@ -1,5 +1,5 @@
 import { useTopologyAppearanceEffects } from "./use-topology-appearance-effects";
-import { useTopologyFrameLoop } from "../frame-loop/use-topology-frame-loop";
+import { requestOntologyMapFrame, useTopologyFrameLoop } from "../frame-loop/use-topology-frame-loop";
 import { useTopologyObserverBindings } from "./use-topology-observer-bindings";
 import { useTopologyOverviewNavigation } from "../camera/use-topology-overview-navigation";
 import { useTopologyTrailInputs } from "./use-topology-trail-inputs";
@@ -35,7 +35,7 @@ import { useTopologyWorldLifecycle } from "../world/lifecycle/use-topology-world
 import {
   useCallback,
   useEffect,
-  useRef,
+  useMemo, useRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type RefObject
 } from "react";
@@ -51,10 +51,13 @@ import type { TopologyPointerHandlers } from "../input/topology-pointer-types";
 import type { MapLayoutMark } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { readOntologyMapMarks } from "../../morph/map-marks";
 import { useTopologyMapInstrumentation } from "./use-topology-map-instrumentation";
+import type { AgentMotion } from "../../flat-graph/agent/agent-motion";
+import { useAgentMotion } from "../../flat-graph/agent/use-agent-motion";
 import { useLensMarks } from "../frame-draw/lens/use-lens-marks";
 import { useHeldCamera } from "../camera/held-camera";
 import { useKeptLeftView } from "../camera/use-kept-left-view";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
+import { useBorrowedCamera } from "../camera/use-borrowed-camera";
 import {
   useTopologyViewportLifecycle
 } from "../camera/use-topology-viewport-lifecycle";
@@ -67,12 +70,14 @@ export type UseTopologyLoopResult = TopologyPointerHandlers & {
   containerRef: RefObject<HTMLDivElement | null>;
   handleKeyDown: (event: ReactKeyboardEvent<HTMLCanvasElement>) => void;
   readLayoutMarks: () => MapLayoutMark[];
+  agentMotion: AgentMotion;
+  showNode: (slug: string) => void;
 };
 
 export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResult {
   const {
     nodes: givenNodes, edges: givenEdges, focusedSlug, emphasizedNeighborSlug = null, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine",
-    fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0,
+    fitViewToken, roomFitToken = 0, indexExpanded = false, lensOpen = false, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0,
     constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken = 0, onSelectEdge, onHoverEdge, onSelect,
     onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange,
     onZoomTierChange, onContextMenuNode, onContextMenuPane,
@@ -83,7 +88,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal = DEFAULT_TIER_REVEAL,
     glyphSet = "geometric", canvasBackground = "dot", view3d = false, detailPanelVisible = false, footprint = null,
     expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
-    onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange,
+    onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange, agentMarksFolder = null,
     relationCaptions, flatPlacedStore = null, loadProgress = null, placingTierRead = false,
     flatLayoutSource, mapModelSource, radialLayoutSource, onArrangeFailureChange, onCloudFailureChange,
   } = args;
@@ -169,14 +174,12 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onGrowthReplayingChange,
   });
   const {
-    cameraRef, cameraTargetRef, constellationCameraRef,
-    previousConstellationFocusIdRef, userDrivenCameraRef, cameraGestureRevisionRef, cameraTweenRef, zoomEaseRef,
+    cameraRef, cameraTargetRef, userDrivenCameraRef, cameraGestureRevisionRef, cameraTweenRef, zoomEaseRef,
     dampingRef, cameraAngularFreqRef, overviewScaleRef, hasInitializedRef, fittedDataSourceKeyRef,
     drawnFarTRef, drawnPanBoundsRef, initialFitTokensRef, lastProcessedSpotlightFitTokenRef, pendingSpotlightFitRef,
     runSpotlightFitRef, reframeViewportRef, viewportCameraTrackedRef, initialRelayoutTokenRef, panelInsetsRef,
     overviewFitRef, selectionCameraRef,
   } = useTopologyCameraState({
-    constellationFocusId,
     relayoutToken,
     fitViewToken,
     overviewFit,
@@ -191,7 +194,9 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onHoverEdge,
     selectedEdge,
   });
+  const onSideInsetsChangeRef = useRef<(() => void) | null>(null);
   const { cameraTokens, domeFitTarget, beginCameraTween } = useTopologyCameraPolicy({
+    onSideInsetsChangeRef,
     canvasRef,
     panelInsetsRef,
     reducedMotionRef,
@@ -282,7 +287,11 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     domeEvidenceRef.current = domeEvidence ?? null;
     lastActiveMsRef.current = performance.now();
   }, [domeEvidence, lastActiveMsRef]);
-  const flatDialRef = useRef<FlatDialFrameProps>({ labels: null, evidence: null, impactLens: false, selectionImpact: null, lens: null, onChange: undefined, sent: null });
+  const flatDialRef = useRef<FlatDialFrameProps>({ labels: null, evidence: null, impactLens: false, selectionImpact: null, lens: null, agent: null, onChange: undefined, sent: null });
+  const agentMotion = useAgentMotion(agentMarksFolder, requestOntologyMapFrame);
+  useEffect(() => {
+    flatDialRef.current.agent = agentMotion;
+  }, [agentMotion]);
   const lensFitIdsRef = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     const dial = flatDialRef.current;
@@ -310,6 +319,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     cameraAngularFreqRef,
     beginCameraTween,
     domeRuntimeRef,
+    mapLensKindRef,
   });
   useTopologyTrailInputs({
     panelEmphasisNodeIdRef,
@@ -438,6 +448,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     heldCamera,
   });
   useTopologyGrowthReplay({
+    dataSourceKey,
     growthReplayToken,
     growthReplayTokenSeenRef,
     growthReplayRef,
@@ -456,10 +467,43 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onGrowthReplayingChangeRef,
     canvasRef,
   });
+  const pathKey = useMemo(() => (mapLensKind === "path" && spotlightIds?.size ? [...spotlightIds].join("\n") : null), [mapLensKind, spotlightIds]);
+  const { letGo: letBorrowedPlaceGo } = useBorrowedCamera({
+    mapLensKind,
+    constellationFocusId,
+    lensOpen,
+    focusedSlug,
+    inspecting: `${detailPanelVisible} ${selectedEdge ? `${selectedEdge.sourceId} ${selectedEdge.targetId}` : ""}`,
+    onSideInsetsChangeRef,
+    dataSourceKey,
+    relayoutToken,
+    fitViewToken,
+    roomFitToken,
+    indexExpanded,
+    initialFitTokensRef,
+    runOverviewFit,
+    runSpotlightFitRef,
+    beginCameraTween,
+    cameraTokens,
+    cameraTargetRef,
+    userDrivenCameraRef,
+    cameraGestureRevisionRef,
+    dampingRef,
+    cameraAngularFreqRef,
+    lastActiveMsRef,
+    focusLeashPxRef,
+    selectionCameraRef,
+    domeRuntimeRef,
+    realmTransitionRef,
+    worldRef,
+    viewportRef,
+    overviewFitRef,
+    expandedParentsRef,
+    clusteredIdsRef,
+  });
   useLensMarks({ lensMarks, lensSelectedId, flatDialRef, lensFitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef });
   useTopologyCameraNavigation({
     lensFitIdsRef,
-    runOverviewFit,
     worldRef,
     viewportRef,
     canvasRef,
@@ -481,19 +525,14 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
         clusteredIdsRef,
     cameraTokens,
     overviewScaleRef,
-    initialFitTokensRef,
-    relayoutToken,
-    fitViewToken,
     mapLensKindRef,
+    pathKey,
     constellationFocusId,
-    constellationCameraRef,
-    dataSourceKey,
     cameraTweenRef,
     cameraRef,
     spotlightFitToken,
     lastProcessedSpotlightFitTokenRef,
     pendingSpotlightFitRef,
-    previousConstellationFocusIdRef,
     focusedSlugRef,
     selectedEdgeRef,
     domeFocusPendingRef,
@@ -523,7 +562,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       selectionSourceRef.current = { slug, source, from: { ...cameraTargetRef.current } };
       onSelect?.(slug, source);
     }, [cameraTargetRef, onSelect, selectionSourceRef]);
-    const { flyToNode } = useTopologyFocusNavigation({
+    const { flyToNode, showNode } = useTopologyFocusNavigation({
     panelInsetsRef,
     pendingFocusRef,
         lastFocusedSlugRef,
@@ -743,6 +782,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       reducedMotionRef,
     },
     frameGate: {
+      flatDialRef,
       pointerMachineRef,
       nodeDragRef,
       pendingViewportRef,
@@ -866,7 +906,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     },
   });
   useKeptLeftView({
-    dataSourceKey: args.dataSourceKey ?? null, view3dRef, focusedSlugRef, viewportRef, worldRef, cameraTargetRef, userDrivenCameraRef,
+    dataSourceKey: args.dataSourceKey ?? null, view3dRef, focusedSlugRef, viewportRef, worldRef, cameraTargetRef, overviewScaleRef, userDrivenCameraRef,
     selectionCameraRef, cameraGestureRevisionRef, focusLeashPxRef, domeRuntimeRef, hasInitializedRef, realmDataRef,
   });
   const onFreeCameraMoveRef = useLatestRef(args.onFreeCameraMove);
@@ -935,6 +975,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     lastActiveMsRef,
     onWalkDeadEnd,
     runOverviewFit,
+    letBorrowedPlaceGo,
     beginCameraTween,
     flyToNode,
   });
@@ -987,5 +1028,5 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   const readLayoutMarks = useCallback(
     () => readOntologyMapMarks({ worldRef, cameraRef, viewportRef, domeRuntimeRef }), [cameraRef, domeRuntimeRef, viewportRef, worldRef]);
 
-  return { canvasRef, containerRef, readLayoutMarks, ...handlers, ...wrappedHandlers };
+  return { canvasRef, containerRef, readLayoutMarks, agentMotion, showNode, ...handlers, ...wrappedHandlers };
 }

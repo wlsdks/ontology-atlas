@@ -1,21 +1,20 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ko from "../../../../messages/ko.json";
-import { View3dMenu } from "./View3dMenu";
+import { View3dMenu, type ViewMenuActions } from "./View3dMenu";
 
 /**
  * The map view choice is published as one coherent pair, and the always-rendered picker
  * must not swallow the app's Escape while it is closed.
  */
-function mount() {
-  return render(
-    <IntlProvider locale="ko" messages={ko}>
-      <View3dMenu open onClose={() => {}} />
-    </IntlProvider>,
-  );
-}
+const menu = (actions?: ViewMenuActions) => (
+  <IntlProvider locale="ko" messages={ko}>
+    <View3dMenu open onClose={() => {}} actions={actions} />
+  </IntlProvider>
+);
+const mount = () => render(menu());
 
 function mountClosed(onClose: () => void) {
   return render(
@@ -43,9 +42,28 @@ describe("View3dMenu view picker", () => {
     }
   });
 
-  it("calls the developer and general words what Settings calls them", () => {
-    mount();
-    expect(screen.getByText(ko.settingsScreen.viewModeLabel)).toBeVisible();
+  it("offers seven rows with nothing saved, and a saved set by its name and count", () => {
+    const actions: ViewMenuActions = {
+      onRelayout: () => {},
+      onManageConceptSets: () => {},
+      onOpenDocuments: () => {},
+      recentChanges: { days: 7, pressed: false, onToggle: () => {} },
+    };
+    const { rerender } = render(menu(actions));
+    const names = () => [...screen.getAllByRole("radio"), ...screen.getAllByRole("button")].map((row) => row.getAttribute("aria-label") ?? row.textContent);
+    expect(names()).toHaveLength(7);
+    expect(names().slice(3)).toEqual(["최근 7일에 바뀐 것 밝게", "개념 묶음…", "다시 정렬", ko.topology.controls.documentsLabel]);
+    rerender(menu({ ...actions, conceptSets: [{ id: "a", name: "결제", count: 14, countLabel: "개념 14개", onSelect: () => {} }] }));
+    expect(screen.getByRole("button", { name: "결제, 개념 14개" })).toHaveTextContent("결제14");
+  });
+
+  it("cannot be asked to brighten a week in which nothing changed, and says why", () => {
+    const onToggle = vi.fn();
+    render(menu({ onRelayout: () => {}, recentChanges: { days: 7, pressed: false, onToggle, blockedReason: "없어요" } }));
+    const row = screen.getByTestId("topology-view-menu-recent");
+    fireEvent.click(row);
+    expect(row).toHaveAttribute("title", "없어요");
+    expect(onToggle).not.toHaveBeenCalled();
   });
 
   /**

@@ -55,7 +55,7 @@ function frame(focus: string | null, scale = 2, longName = false, domains = 3, c
     scale, zoomRatio: 2, viewportWidth: width, viewportHeight: height, freeRect,
     nodeScreen: (id) => { const p = scene.positions.get(id); return p ? toScreen(p.x, p.y) : null; }, toScreen,
     appearOf: () => 1, measureText: (s) => s.length * 7, elementLabel: (id) => elements ? `Element ${id}` : null,
-    focusedNodeId: focus, hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null, hubCount: null,
+    focusedNodeId: focus, hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null,
     disclosure: resolveDialDisclosure(model, scene, { scale, viewportWidth: width, viewportHeight: height, toScreen }, freeRect, attention, tokens),
   };
   const out = emptyDialFrameMarks();

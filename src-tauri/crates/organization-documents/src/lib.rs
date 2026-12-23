@@ -89,7 +89,8 @@ pub use risks::{
     RiskReason, organization_risks,
 };
 pub use ruling::{
-    Ruled, RulingRefusal, refuse_outside_organization, restore_ruled_out, rule_claims_out, rule_out,
+    RuleOutAsk, Ruled, RulingRefusal, ask_rule_out, refuse_outside_organization, restore_ruled_out,
+    rule_answer_out, rule_claims_out, rule_out,
 };
 pub use shape::{
     AnswerKind, Basis, Day, DocumentType, MeasureWord, ORGANIZATION_DIR, PART_OF, RELATIONS,
@@ -99,7 +100,7 @@ pub use signals::{
     AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand, SignalDocument,
     Signals, signals,
 };
-pub use source_text::{SourceText, UnitsText, read_sources, squash};
+pub use source_text::{HtmlText, SourceText, UnitsText, read_sources, squash};
 pub use today::{
     CALM_DAYS_AHEAD, CalmDay, Mine, NEW_SHOWN, NewAnswer, NewSince, OrganizationToday,
     QUESTIONS_SHOWN, SeatCount, ToAsk, TodayPromise, TodayQuestion, WaitingDraft,

@@ -53,11 +53,11 @@ impl HeldRows {
             || rayon::join(|| Tree::of(&notes), || NamedBy::of(&notes)),
         );
         Self {
+            contents: contents_of(&notes, &graph.concepts, &sources),
             graph,
             tree,
             named_by,
             projects: Arc::new(projects(&notes)),
-            contents: contents_of(&notes, &sources),
             notes: Arc::new(notes),
             sources,
             images,
@@ -104,7 +104,7 @@ impl HeldRows {
         let (backlinks, tags) = named_by.changes_from(&sent_named_by);
         drop(sent_named_by);
         let projects = Arc::new(projects(&notes));
-        let contents = contents_of(&notes, &sources);
+        let contents = contents_of(&notes, &graph.concepts, &sources);
         let notes = Arc::new(notes);
         let changes = RowChanges {
             documents: splices_between(&sent_notes, &notes, note_key),
@@ -216,11 +216,12 @@ impl HeldRows {
         self.named_by.apply(&edits, &self.notes);
         let tree = self.tree.take_changes();
         let (backlinks, tags) = self.named_by.take_changes();
+        let contents = contents_of(&notes, &graph.concepts, &sources);
         let held = Self {
             notes: std::mem::take(&mut self.notes),
             graph: std::mem::replace(&mut self.graph, graph),
             projects: self.projects.clone(),
-            contents: std::mem::replace(&mut self.contents, contents_of(&notes, &sources)),
+            contents: std::mem::replace(&mut self.contents, contents),
             sources: std::mem::replace(&mut self.sources, sources),
             images: std::mem::replace(&mut self.images, images),
             notice: std::mem::replace(&mut self.notice, notice),

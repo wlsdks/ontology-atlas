@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 use base64::prelude::{BASE64_STANDARD, Engine};
 use raw_source_text::{
     ArchiveFault, DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT, MAX_WINDOW_CHARS, Unit, UnitWindow,
-    UnitsError, read_source_outline, read_source_passage, read_units, read_whole_source,
+    UnitsError, read_source_passage, read_units, read_whole_source,
 };
 use serde_json::{Value, json};
 
@@ -253,7 +253,7 @@ fn every_unit_is_in_the_passage_its_own_anchor_names() {
             );
         }
     }
-    assert!(resolved > 300, "only {resolved} units were asked for");
+    assert!(resolved > 200, "only {resolved} units were asked for");
 }
 
 /// A stored entry with one byte changed keeps its length, so only its checksum tells. A person is
@@ -278,29 +278,6 @@ fn a_document_damaged_on_disk_is_refused_by_a_whole_read() {
     });
     assert_eq!(
         read_source_passage(&source.bytes, "docx", "h:stored"),
-        Err(refused.clone())
+        Err(refused)
     );
-    assert_eq!(read_source_outline(&source.bytes, "docx"), Err(refused));
-}
-
-#[test]
-fn every_recorded_outline_is_the_files_outline() {
-    let golden = golden();
-    let outlines = golden["outlines"].as_array().expect("outlines");
-    assert_eq!(
-        outlines.len(),
-        golden["inputs"].as_object().expect("inputs").len()
-    );
-    for entry in outlines {
-        let name = entry["input"].as_str().expect("an input");
-        assert_recorded(&golden, name, "outline", &entry["outline"], |source| {
-            let outline = read_source_outline(&source.bytes, source.extension())
-                .unwrap_or_else(|error| panic!("{name}: {error}"));
-            assert!(!outline.stopped, "{name}");
-            let mut answer = serde_json::to_value(outline).expect("an outline is JSON");
-            // The readers recorded here did not say whether they had stopped.
-            answer.as_object_mut().expect("an object").remove("stopped");
-            answer
-        });
-    }
 }

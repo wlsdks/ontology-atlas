@@ -35,7 +35,7 @@ import { RECENT_INPUT, inputKeyOf, narrowingKeyOf, queryOfInput, useOntologySear
 import { useCountWithout } from "../model/use-count-without";
 import type { OpenVaultRevisionState } from "@/features/vault-ontology";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
-import { describeMatchReason, reasonLineClass } from "../lib/match-reason";
+import { describeMatchReason, REASON_LINE_CLASS } from "../lib/match-reason";
 import { focusMapCanvasWhenReady, MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
 
 /** The ontology's own kinds, each a filter chip: not project or document. */
@@ -315,7 +315,6 @@ export function GlobalSearch({
     const listed = new Set(projectResults.map(({ project }) => `project:${project.slug}`));
     return ontologyPage.results.filter(({ node }) => node.kind !== "project" || !listed.has(node.id));
   }, [ontologyPage.results, projectResults, onSelectProject]);
-  const hiddenProjectRows = ontologyPage.results.length - ontologyResults.length;
   const listedIds = useMemo(() => new Set(ontologyPage.results.map(({ node }) => node.id)), [ontologyPage.results]);
   const { rows: textResults, text: textSearch } = useConceptsByText({
     rootPath: open ? textSearchRoot : null,
@@ -573,18 +572,18 @@ export function GlobalSearch({
         key={`ontology:${node.id}`}
         value={`ontology:${node.id}`}
         onSelect={() => openConcept(node)}
-        className="flex min-h-[var(--control-h-lg)] cursor-pointer items-center gap-2 rounded-chip px-3 py-2 text-body-lg text-[color:var(--color-text-secondary)] aria-selected:bg-[color:var(--color-indigo-a14)] aria-selected:text-[color:var(--color-text-primary)]"
+        className="flex min-h-[var(--control-h-lg)] cursor-pointer items-start gap-2 rounded-chip px-3 py-2 text-body-lg text-[color:var(--color-text-secondary)] aria-selected:bg-[color:var(--color-indigo-a14)] aria-selected:text-[color:var(--color-text-primary)]"
       >
         {/* The map's own mark for the kind, so a list of one kind does not repeat its name on every row. */}
-        <span data-search-result-kind={node.kind} className="inline-flex w-5 shrink-0 items-center justify-center text-[color:var(--color-text-tertiary)]">
+        <span data-search-result-kind={node.kind} className="inline-flex h-[1lh] w-5 shrink-0 items-center justify-center text-[color:var(--color-text-tertiary)]">
           <OntologyMapKindGlyph kind={node.kind} />
           <span className="sr-only">{kindLabel(node.kind)}</span>
         </span>
-        <div className="flex min-w-0 flex-1 flex-row items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-col">
           <span
             data-search-result-path-like={pathLike ? "true" : undefined}
             className={cn(
-              "min-w-0 truncate flex-1",
+              "min-w-0 truncate",
               pathLike
                 ? "font-mono text-body text-[color:var(--color-text-tertiary)]"
                 : "text-[color:var(--color-text-primary)]",
@@ -596,7 +595,7 @@ export function GlobalSearch({
             <span
               data-search-result-reason={reason.kind}
               className={cn(
-                reasonLineClass(reason),
+                REASON_LINE_CLASS,
                 reason.kind === "id" && "font-mono text-caption",
               )}
             >
@@ -748,9 +747,6 @@ export function GlobalSearch({
             }
             className="flex-1 bg-transparent text-body-lg text-[color:var(--color-text-primary)] placeholder:text-[color:var(--color-text-quaternary)] focus:outline-hidden"
           />
-          <kbd className="shrink-0 rounded-micro border border-[color:var(--color-overlay-3)] bg-[color:var(--color-overlay-2)] px-1.5 py-0.5 font-mono text-caption text-[color:var(--color-text-tertiary)] inline-block">
-            ESC
-          </kbd>
           <CloseButton label={t(placed("closeAriaLabel"))} onClick={closeAndClear} data-testid="global-search-close" />
         </div>
 
@@ -1033,8 +1029,7 @@ export function GlobalSearch({
             <Command.Group
               heading={filtersActive ? undefined :
                 <span className="px-2 pb-1 pt-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
-                  {isEmptyQuery ? t('groupConceptRecent') : t('groupConceptMatch')} · {ontologyResults.length}
-                  {ontologyPage.total - hiddenProjectRows > ontologyResults.length ? ` / ${ontologyPage.total - hiddenProjectRows}` : ""}
+                  {isEmptyQuery ? t('groupConceptRecent') : t('groupConceptMatch')}
                 </span>
               }
             >
@@ -1046,8 +1041,7 @@ export function GlobalSearch({
             <Command.Group
               heading={
                 <span className="px-2 pb-1 pt-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
-                  {isEmptyQuery ? t('groupProjectRecent') : t('groupProjectMatch')} · {projectResults.length}
-                  {projectPage.total > projectResults.length ? ` / ${projectPage.total}` : ""}
+                  {isEmptyQuery ? t('groupProjectRecent') : t('groupProjectMatch')}
                 </span>
               }
             >
@@ -1058,14 +1052,14 @@ export function GlobalSearch({
                   key={`project:${project.slug}`}
                   value={`project:${project.slug}`}
                   onSelect={() => openProject(project)}
-                  className="flex min-h-[var(--control-h-lg)] cursor-pointer items-center gap-2 rounded-chip px-3 py-2 text-body-lg text-[color:var(--color-text-secondary)] aria-selected:bg-[color:var(--color-indigo-a14)] aria-selected:text-[color:var(--color-text-primary)]"
+                  className="flex min-h-[var(--control-h-lg)] cursor-pointer items-start gap-2 rounded-chip px-3 py-2 text-body-lg text-[color:var(--color-text-secondary)] aria-selected:bg-[color:var(--color-indigo-a14)] aria-selected:text-[color:var(--color-text-primary)]"
                 >
                   <span className="inline-flex shrink-0 items-center rounded-full border border-[color:var(--color-indigo-a20)] bg-[color:var(--color-indigo-a06)] px-1.5 py-[1px] font-mono text-caption uppercase tracking-[var(--tracking-caps-10)] text-[color:var(--color-indigo-text-strong)]">
                     {project.isHub ? t('hub') : t('project')}
                   </span>
                   {/* The reason: the slug until another field earned the row. */}
-                  <div className="flex min-w-0 flex-1 flex-row items-center gap-2">
-                    <span className="min-w-0 truncate text-[color:var(--color-text-primary)] flex-1">
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="min-w-0 truncate text-[color:var(--color-text-primary)]">
                       <HighlightedText
                         text={projectDisplayName(project, locale)}
                         query={isEmptyQuery ? undefined : answeredQuery}
@@ -1075,7 +1069,7 @@ export function GlobalSearch({
                       <span
                         data-search-result-reason={reason.kind}
                         className={cn(
-                          reasonLineClass(reason),
+                          REASON_LINE_CLASS,
                           reason.kind !== "summary" && "font-mono",
                         )}
                       >
@@ -1104,7 +1098,7 @@ export function GlobalSearch({
               data-testid="global-search-text-group"
               heading={
                 <span className="px-2 pb-1 pt-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
-                  {t('groupConceptText')} · {textResults.length}
+                  {t('groupConceptText')}
                 </span>
               }
             >

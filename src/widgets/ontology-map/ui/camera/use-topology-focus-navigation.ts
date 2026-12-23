@@ -262,8 +262,8 @@ export function useTopologyFocusNavigation({
           return true;
         }
         // A view the reader moved since the selection framed it is theirs and stays; an untouched one goes back.
-        // On the Flat graph a selection no memory describes has no view to go back to and stays.
-        const back = memory === null && world.dial?.scene.graph ? { kind: "stay" as const } : deselectCamera(memory, cameraTargetRef.current, gesture, userDrivenCameraRef.current);
+        // On the Flat graph a selection no memory describes has no view to go back to and stays, and so does one a path or a set took the camera from.
+        const back = memory === null && (world.dial?.scene.graph || mapLensKindRef.current === "path" || mapLensKindRef.current === "constellation") ? { kind: "stay" as const } : deselectCamera(memory, cameraTargetRef.current, gesture, userDrivenCameraRef.current);
         const returnTo = back.kind === "return" ? back.target : back.kind === "refit" ? overviewFitTarget(world, tokens, measured, width, height) : null;
         if (returnTo) moveCamera(returnTo, tokens, memory?.framed ? undefined : "spring");
         // The released leash must not carry on a pan it was holding short, nor pull back its stretch.
@@ -392,5 +392,20 @@ export function useTopologyFocusNavigation({
     if (target && !sameCameraTarget(target, current)) moveCamera(target, tokens, "spring");
   }, [selectionReframeToken, cameraTargetRef, cameraTokens, focusedSlugRef, moveCamera, overviewScaleRef, realmTransitionRef, view3dRef, viewportRef, worldRef]);
 
-  return { flyToNode };
+  /** Brings a concept to the middle of the free map at the zoom the map has, choosing nothing. */
+  const showNode = useCallback((slug: string) => {
+    const tokens = readOntologyMapTokensOrNull();
+    const node = worldRef.current?.nodeById.get(slug);
+    const { width, height } = viewportRef.current;
+    if (!tokens || !node || width <= 0 || height <= 0 || view3dRef.current) return;
+    const insets = cameraTokens(tokens);
+    const { tscale } = cameraTargetRef.current;
+    moveCamera({
+      tx: node.x - (insets.safeInsetLeft - insets.safeInsetRight) / 2 / tscale,
+      ty: node.y - (insets.safeInsetTop - insets.safeInsetBottom) / 2 / tscale,
+      tscale,
+    }, tokens);
+  }, [cameraTargetRef, cameraTokens, moveCamera, view3dRef, viewportRef, worldRef]);
+
+  return { flyToNode, showNode };
 }

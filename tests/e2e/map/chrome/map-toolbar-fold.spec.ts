@@ -104,14 +104,27 @@ for (const locale of ["en", "ko"]) {
   }
 }
 
-test("the View menu fits the smallest window, and its history row opens the list the chip opens", async ({ page }) => {
+test("the View menu holds a folded chip's row and no other, fits the smallest window, and its history row opens the chip's list", async ({ page }) => {
   await openMap(page, "en", "larger");
   await page.getByTestId("topology-index-row").nth(1).click();
   await expect(page.getByTestId("topology-trail-chip-trigger")).toBeAttached();
   await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 1040, height: 720 });
-  await page.getByTestId("topology-view-3d").click();
   const menu = page.getByTestId("topology-view-3d-menu");
+  const folded = [];
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 720 });
+    await toolbarStill(page);
+    await page.getByTestId("topology-view-3d").click();
+    await expect(menu).toBeVisible();
+    const names = (await readToolbar(page)).folded.split(" ");
+    folded.push(names.includes("history-chip"));
+    await expect(page.getByTestId("topology-view-menu-history"), `History at ${width}`).toBeVisible({ visible: names.includes("history-chip") });
+    await expect(page.getByTestId("topology-view-menu-workarounds"), `workarounds at ${width}`).toBeVisible({ visible: names.includes("workaround-chip") });
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+  }
+  expect(folded, "both cases were seen").toEqual([false, expect.any(Boolean), true]);
+  await page.getByTestId("topology-view-3d").click();
   await expect(menu).toBeVisible();
   expect((await menu.boundingBox())!.y + (await menu.boundingBox())!.height).toBeLessThanOrEqual(720);
   const last = page.getByTestId("map-open-documents");

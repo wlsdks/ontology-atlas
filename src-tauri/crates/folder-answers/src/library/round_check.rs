@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::changes::count;
-use super::pages::LibraryPage;
+use super::pages::{LibraryPage, is_answer};
 use super::sources::{LibrarySource, SourceCompileState};
 
 /// What a round watches.
@@ -46,41 +46,47 @@ fn is_under(path: &str, folder: &str) -> bool {
         .is_some_and(|rest| folder.is_empty() || rest.is_empty() || rest.starts_with('/'))
 }
 
-/// O(sources + pages).
+/// O(sources + pages and what they cite). A page in a chosen folder is judged by every source it
+/// cites; any other page only by the sources the round watches.
 pub(super) fn round_check(
     sources: &[Arc<LibrarySource>],
     pages: &[LibraryPage],
     scope: &RoundScope,
 ) -> RoundCheck {
     let from_service: HashSet<&str> = scope.from_service.iter().map(String::as_str).collect();
-    let is_inside = |path: &str| scope.paths.iter().any(|folder| is_under(path, folder));
-    let watched = sources.iter().filter(|source| {
-        !(scope.own_documents_only && from_service.contains(&*source.path))
-            && (scope.paths.is_empty() || is_inside(&source.path))
-    });
-    let mut pages_of_watched: HashSet<&str> = HashSet::new();
+    let is_inside = |path: &str| {
+        scope.paths.is_empty() || scope.paths.iter().any(|folder| is_under(path, folder))
+    };
+    let is_judging = |path: &str| !(scope.own_documents_only && from_service.contains(path));
     let mut stale_pages = HashSet::new();
     let mut stale_sources = Vec::new();
-    for source in watched {
-        pages_of_watched.extend(source.review_pages.iter().map(|slug| &**slug));
-        if source.state == SourceCompileState::Stale && !source.review_pages.is_empty() {
+    for source in sources.iter().filter(|source| is_judging(&source.path)) {
+        let watches_source = is_inside(&source.path);
+        let mut stale = source
+            .review_pages
+            .iter()
+            .filter(|slug| watches_source || is_inside(slug))
+            .peekable();
+        if stale.peek().is_some() {
             stale_sources.push(Arc::clone(&source.path));
-            stale_pages.extend(source.review_pages.iter().cloned());
+            stale_pages.extend(stale.cloned());
         }
     }
-    let watches_all = scope.paths.is_empty() && !scope.own_documents_only;
-    let judged: Vec<&LibraryPage> = pages
-        .iter()
-        .filter(|page| !page.is_furniture)
-        .filter(|page| {
-            watches_all || pages_of_watched.contains(&*page.slug) || is_inside(&page.slug)
-        })
-        .collect();
+    // A saved answer is reviewed on its own, so no round judges one.
+    let judged = pages.iter().filter(|page| {
+        let mut cited = page.source_paths.iter().filter(|path| is_judging(path));
+        let counts = if is_inside(&page.slug) {
+            !scope.own_documents_only || cited.next().is_some()
+        } else {
+            cited.any(|path| is_inside(path))
+        };
+        counts && !page.is_furniture && !is_answer(&page.slug)
+    });
     let not_compiled = sources
         .iter()
         .filter(|source| source.state == SourceCompileState::NotCompiled && !source.is_blank);
     RoundCheck {
-        checked: count(judged.len()),
+        checked: count(judged.count()),
         stale_pages: in_order(stale_pages),
         stale_sources: in_order(stale_sources),
         not_compiled: count(not_compiled.count()),

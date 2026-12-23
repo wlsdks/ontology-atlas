@@ -1,30 +1,46 @@
 import { useTranslations } from "use-intl";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { Button, Dialog, OntologyMapKindGlyph, controlClass } from "@/shared/ui";
 import { Input } from "@/shared/ui/fields/input";
+import { Select } from "@/shared/ui/fields/select";
+import { fieldLabel } from "@/shared/ui/control-class";
 import { NEW_DOC_KINDS, type NewDocKind } from "../../model/use-doc-write-actions";
+
+/** The kinds that belong to a domain; the map's form asks the same two. */
+const KINDS_IN_DOMAIN: ReadonlySet<NewDocKind> = new Set(["capability", "element"]);
 
 export function NewDocKindDialog({
   open,
+  domains = [],
+  openDomain = null,
   onSelect,
   onClose,
 }: {
   open: boolean;
-  onSelect: (kind: NewDocKind, title: string) => Promise<string | undefined> | void;
+  domains?: ReadonlyArray<{ slug: string; title: string }>;
+  /** The domain it starts in. */
+  openDomain?: string | null;
+  onSelect: (kind: NewDocKind, title: string, domain?: string) => Promise<string | undefined> | void;
   onClose: () => void;
 }) {
   const t = useTranslations("docsVault.newDocDialog");
   const dialog = useTranslations("docsVault.dialog");
+  const tBusy = useTranslations("docsVault.emptyFolder");
   const kindLabel = useOntologyKindLabel();
   const [kind, setKind] = useState<NewDocKind | null>(null);
   const [title, setTitle] = useState("");
+  const domainLabelId = useId();
+  const [chosenDomain, setChosenDomain] = useState<string | null>(null);
+  const domain = chosenDomain ?? openDomain ?? "";
+  const asksDomain = kind !== null && KINDS_IN_DOMAIN.has(kind) && domains.length > 0;
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
   function close() {
     if (saving) return;
     setKind(null);
     setTitle("");
+    setChosenDomain(null);
     setError(undefined);
     onClose();
   }
@@ -34,7 +50,7 @@ export function NewDocKindDialog({
     setSaving(true);
     let problem: string | undefined | void;
     try {
-      problem = await onSelect(kind, title.trim());
+      problem = await (asksDomain && domain ? onSelect(kind, title.trim(), domain) : onSelect(kind, title.trim()));
     } catch (caughtError) {
       problem = dialog("createFailed", { message: caughtError instanceof Error ? caughtError.message : String(caughtError) });
     }
@@ -45,6 +61,7 @@ export function NewDocKindDialog({
     }
     setKind(null);
     setTitle("");
+    setChosenDomain(null);
     setError(undefined);
     onClose();
   }
@@ -96,9 +113,16 @@ export function NewDocKindDialog({
           <Input label={dialog("newDocTitlePrompt")} className="w-full" value={title}
             onChange={(event) => { setTitle(event.target.value); setError(undefined); }}
             error={error} autoFocus disabled={saving} />
+          {asksDomain ? (
+            <div className="mt-3 flex flex-col gap-1.5" data-testid="new-doc-domain">
+              <span id={domainLabelId} className={fieldLabel()}>{t("domainLabel")}</span>
+              <Select ariaLabelledby={domainLabelId} size="md" value={domain} onChange={setChosenDomain} disabled={saving}
+                options={[{ value: "", label: t("domainNone") }, ...domains.map(({ slug, title: name }) => ({ value: slug, label: name }))]} />
+            </div>
+          ) : null}
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" onClick={close} disabled={saving}>{t("cancel")}</Button>
-            <Button type="submit" variant="primary" disabled={saving || !title.trim()}>{t("create")}</Button>
+            <Button type="submit" variant="primary" busy={saving} busyLabel={tBusy("starterBusy")} disabled={!title.trim()}>{t("create")}</Button>
           </div>
         </form>
       )}

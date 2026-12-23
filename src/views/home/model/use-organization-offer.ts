@@ -8,7 +8,7 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FolderShape } from '@/shared/lib/open-vault/open-vault-protocol';
 import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
-import { ORGANIZATION_TEMPLATE, ORGANIZATION_TEMPLATE_PATH } from '@/shared/lib/vault-folder/organization-template';
+import { ORGANIZATION_TEMPLATE_PATH, organizationTemplateFor } from '@/shared/lib/vault-folder/organization-template';
 import { useToast } from '@/shared/ui';
 
 /** What first run's "customer organization" choice starts a new folder with. */
@@ -60,7 +60,7 @@ export function useOrganizationOffer(shape: FolderShape | null, folderPath: stri
         (manifest?.docs ?? []).map((doc) => `${doc.slug}.md`),
         (path) => markSelfWrite(path.slice(0, -'.md'.length)),
       );
-      const written = [...made, { path: ORGANIZATION_TEMPLATE_PATH, text: ORGANIZATION_TEMPLATE }];
+      const written = [...made, { path: ORGANIZATION_TEMPLATE_PATH, text: organizationTemplateFor(locale) }];
       try {
         await scaffoldOntology(locale, ORGANIZATION_SHAPE);
       } catch (error) {

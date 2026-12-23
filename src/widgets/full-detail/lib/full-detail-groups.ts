@@ -1,5 +1,6 @@
 /**
- * Full-detail role groups, uncapped: contains, usedBy, dependsOn, belongsTo and related.
+ * Full-detail role groups, uncapped: contains, usedBy, dependsOn, belongsTo and related. The two
+ * directions hold what the map counts as a dependency; a broader concept is one of the related.
  * Built from `buildConnections`, with no forked edge scan.
  */
 import {
@@ -37,6 +38,9 @@ export interface FullDetailGroups {
   related: FullDetailGroupView;
   domainLevel?: { usedBy: FullDetailDomainLink[]; needs: FullDetailDomainLink[] } | null;
 }
+
+/** A relation that names no dependency, as the map and its panel read it. */
+const namesNoDependency = (row: DatasheetConnection) => (row.relationTypes ?? [row.relationType]).every((type) => type === "is_a");
 
 /**
  * O(E) counts of authored containment edges, including unresolved children and duplicate edges.
@@ -79,11 +83,13 @@ export function buildFullDetailGroups(
     return { rows, total: rows.length };
   };
 
+  const relatedIds = new Set(grouped.related.map((row) => row.id));
+  const broader = [...grouped.dependsOn, ...grouped.usedBy].filter((row) => namesNoDependency(row) && !relatedIds.has(row.id));
   return {
     contains: toView(grouped.contains),
-    usedBy: toView(grouped.usedBy),
-    dependsOn: toView(grouped.dependsOn),
+    usedBy: toView(grouped.usedBy.filter((row) => !namesNoDependency(row))),
+    dependsOn: toView(grouped.dependsOn.filter((row) => !namesNoDependency(row))),
     belongsTo: toView(grouped.belongsTo),
-    related: toView(grouped.related),
+    related: toView([...grouped.related, ...broader]),
   };
 }

@@ -8,6 +8,7 @@ import { recordLocalFsHandleContents, verifyHandlePermission } from '@/entities/
 import type { VaultChangeBatch } from '@/shared/lib/vault-folder/vault-change-batch';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { classifyVaultAccessError } from '../vault-opening/classify-vault-access-error';
+import { folderIsGone } from '../vault-opening/folder-is-gone';
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { endLastingFailure, reportLastingFailure, reportWebviewError } from '@/shared/lib/failures/report-webview-error';
@@ -32,6 +33,7 @@ import {
 import { exampleSource, type ExampleOpening, type ExampleSource } from './example-vault';
 import { verifyRead } from './vault-handle';
 import { emptyState, withArrivedPart, type State, type VaultSessionCore } from './vault-state';
+import { carryOldDraftsOf } from './carry-old-drafts-of';
 import { useVaultChoice } from './use-vault-choice';
 import { useVaultDocWrites } from './use-vault-doc-writes';
 import { folderOnDisk, HeldOpen, type HeldFolderState } from '../held-folder/held-open';
@@ -44,6 +46,8 @@ const AUTO_REFRESH_DEBOUNCE_MS = 2000;
 
 /** Network drives, a watcher that failed to start, and events the OS dropped. */
 const SAFETY_POLL: PollCadenceConfig = { burstMs: 60_000, idleMs: 60_000, burstWindowMs: 0 };
+/** While the open folder is not where it was, only its path is asked for, so its return shows soon. */
+const GONE_FOLDER_POLL: PollCadenceConfig = { burstMs: 5_000, idleMs: 5_000, burstWindowMs: 0 };
 const HEARTBEAT_STALE_MARGIN_MS = 1000;
 /**
  * How long a re-read of the open folder waits for Rust's next revision when a write went around
@@ -57,6 +61,8 @@ interface WindowOpen {
   /** `null` for the bundled example, which has no folder. */
   handle: FileSystemDirectoryHandle | null;
   open: HeldOpen;
+  /** Rust let the folder's rows go when it was gone, so they are read again once it is back. */
+  lost?: boolean;
   /** Ends a first read still waiting, so the load awaiting it returns. */
   abandon(): void;
 }
@@ -70,6 +76,8 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
   /** The launch stopped at the chooser on purpose (two or more folders are known); not a failure, and 'idle' alone would read as no folder chosen. */
   const [awaitingVaultChoice, setAwaitingVaultChoice] = useState(false);
 
+  /** The open folder, while nothing stands at its path. Its screens, and the words typed in them, stay. */
+  const [goneHandle, setGoneHandle] = useState<FileSystemDirectoryHandle | null>(null);
   /** The recent record's facts last written for the open folder, so a change rewrites them only when they differ. */
   const writtenContentsRef = useRef<string | null>(null);
   const windowOpenRef = useRef<WindowOpen | null>(null);
@@ -191,7 +199,13 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
           settle.reject(codedFailure(failure));
           return;
         }
-        if (windowOpenRef.current?.open !== open) return;
+        const current = windowOpenRef.current;
+        if (current?.open !== open) return;
+        if (failure === 'folder-gone') {
+          current.lost = true;
+          setGoneHandle(handle);
+          return;
+        }
         closeWindowOpen();
         setState((s) => (s.handle === handle ? failedState(handle, codedFailure(failure)) : s));
       },
@@ -342,6 +356,8 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
         partialTotal: 0,
         example: false,
       };
+      setGoneHandle(null);
+      carryOldDraftsOf(handle, current.fileHandles);
       if (arrivedPart) startTransition(() => setState(loaded));
       else setState(loaded);
       writtenContentsRef.current = null;
@@ -357,12 +373,20 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     }
   }, [closeWindowOpen, failedState, heldIdentity, loadProgressStore, readFolder, stateRef, writeFolderContents]);
 
+  /** Looks whether the open folder still stands where it was opened, and keeps the answer. */
+  const lookForFolder = useCallback(async (handle: FileSystemDirectoryHandle): Promise<boolean> => {
+    const gone = await folderIsGone(handle);
+    if (mountedRef.current && vaultReadSessionRef.current.handle === handle) setGoneHandle(gone ? handle : null);
+    return gone;
+  }, []);
+
   const loadedHandle = state.status === 'loaded' ? state.handle : null;
   /**
    * Reads the sidecars again and has Rust compare the folder with the disk, file by file against
    * the versions it holds since the open, for a change its watcher never told. `true` when one came.
    */
   const checkWithDisk = useCallback(async (handle: FileSystemDirectoryHandle): Promise<boolean> => {
+    if (await lookForFolder(handle)) return false;
     const session = vaultReadSessionRef.current;
     const isCurrent = () => mountedRef.current && vaultReadSessionRef.current === session && session.handle === handle;
     if (!isCurrent()) return false;
@@ -371,7 +395,13 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     // A check that fails leaves the revision as it was, which the compare below reads as unchanged.
     if (held?.handle === handle) {
       const subject = `folder-check:${getTauriVaultRootPath(handle) ?? handle.name}`;
-      await held.open.check(NEXT_REVISION_WAIT_MS).then(() => endLastingFailure(subject), (error: unknown) => reportLastingFailure(subject, error));
+      const reading = held.lost
+        ? held.open.readAgain(NEXT_REVISION_WAIT_MS).then(() => {
+            // No revision after the one before: the read failed again, or is not through yet.
+            held.lost = heldIdentity()?.revision === before?.revision;
+          })
+        : held.open.check(NEXT_REVISION_WAIT_MS);
+      await reading.then(() => endLastingFailure(subject), (error: unknown) => reportLastingFailure(subject, error));
     }
     if (!isCurrent()) return false;
     const changed = heldIdentity()?.revision !== before?.revision;
@@ -396,7 +426,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
       return same ? s : { ...s, ...sidecars, lastLoadedAt: Date.now() };
     });
     return changed;
-  }, [heldIdentity]);
+  }, [heldIdentity, lookForFolder]);
 
   const refresh = useCallback(async () => {
     const handle = stateRef.current.handle;
@@ -479,6 +509,14 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
       }
     };
   }, [loadedHandle, syncWithDisk]);
+
+  const folderGone = loadedHandle !== null && goneHandle === loadedHandle;
+  useEffect(() => {
+    if (!folderGone) return;
+    const poller = createAdaptivePoller({ poll: syncWithDisk, config: GONE_FOLDER_POLL });
+    poller.start();
+    return () => poller.stop();
+  }, [folderGone, syncWithDisk]);
 
   const freshHeartbeatAt = state.agentActivityStatus.stale
     ? null
@@ -566,9 +604,10 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     previewKindChange,
     scaffoldOntology,
     ensureAgentConfigs,
+    disconnectMcpJson,
     updateFrontmatter,
     reclassifyDoc,
-  } = useVaultDocWrites(core, state.handle);
+  } = useVaultDocWrites(core, state.handle, lookForFolder);
   useEffect(() => {
     markSelfWriteRef.current = markSelfWrite;
   }, [markSelfWrite]);
@@ -609,6 +648,8 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     fileHandles: state.fileHandles,
     imageHandles: state.imageHandles,
     sourceHandles: state.sourceHandles,
+    /** Nothing stands at the open folder's path now: what is on screen is what was last read of it. */
+    folderGone,
     errorMessage: state.errorMessage,
     errorCode: state.errorCode,
     lastLoadedAt: state.lastLoadedAt,
@@ -644,6 +685,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     previewKindChange,
     scaffoldOntology,
     ensureAgentConfigs,
+    disconnectMcpJson,
     updateFrontmatter,
     reclassifyDoc,
     markSelfWrite,

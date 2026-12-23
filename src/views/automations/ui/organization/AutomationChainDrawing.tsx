@@ -12,7 +12,7 @@ import {
 } from '../../model/organization/chain-layout';
 import styles from './organization-automations.module.css';
 
-const KIND_ICONS: Record<StepKind, LucideIcon> = {
+export const KIND_ICONS: Record<StepKind, LucideIcon> = {
   start: Play,
   read: BookOpen,
   branch: Split,

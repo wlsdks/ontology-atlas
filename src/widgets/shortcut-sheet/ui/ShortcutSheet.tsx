@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useTranslations } from "use-intl";
 import {
@@ -28,7 +28,6 @@ import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/naviga
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui/control-class";
-import { useRelationVocabulary } from "@/entities/knowledge-graph";
 import {
   SHORTCUT_SCOPES,
   sectionVisible,
@@ -47,6 +46,8 @@ interface Props {
    * the start of the content.
    */
   returnFocusSelector?: string;
+  /** The lines the open map draws, each beside its own sample; absent where the view draws none. */
+  mapLines?: ReactNode;
 }
 
 type ShortcutKey = string | { i18nKey: string };
@@ -103,53 +104,6 @@ const GLOSSARY_TERMS = [
   "evidence",
   "nodeNumber",
 ] as const;
-
-function ShortcutRelationGuide({ title }: { title: string }) {
-  const relationVocabulary = useRelationVocabulary();
-  return (
-    <section data-testid="shortcut-sheet-relation-guide">
-      <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
-        {title}
-      </p>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-body text-[color:var(--color-text-tertiary)]">
-        <span className="flex items-center gap-2">
-          <span aria-hidden className="relative h-2.5 w-8 shrink-0">
-            <span className="absolute left-0 right-1 top-1/2 h-px -translate-y-1/2 rounded-full bg-[color:var(--topology-relation-spine-halo)]" />
-            <span className="absolute right-0 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-[color:var(--topology-relation-spine-terminal)]" />
-          </span>
-          {relationVocabulary("contains", "formal")}
-        </span>
-        <span className="flex items-center gap-2">
-          {/*
-           * The swatches are enlarged so depends (tapered) and related_to (uniform) are
-           * distinguishable; the canvas encoding is unchanged.
-           */}
-          <span
-            aria-hidden
-            className="h-1.5 w-10 shrink-0"
-            style={{
-              backgroundImage:
-                "repeating-linear-gradient(90deg, var(--topology-relation-spine-halo) 0 4px, transparent 4px 7px)",
-              clipPath: "polygon(0 0, 100% 38%, 100% 62%, 0 100%)",
-            }}
-          />
-          {relationVocabulary("depends_on", "formal")}
-        </span>
-        <span className="flex items-center gap-2">
-          <span
-            aria-hidden
-            className="h-[2px] w-10 shrink-0 rounded-full"
-            style={{
-              backgroundImage:
-                "repeating-linear-gradient(90deg, var(--topology-relation-spine-halo) 0 4px, transparent 4px 7px)",
-            }}
-          />
-          {relationVocabulary("related_to", "formal")}
-        </span>
-      </div>
-    </section>
-  );
-}
 
 /**
  * Navigation rows generated from `DESTINATION_KEY`, so the sheet cannot advertise keys that do not
@@ -245,7 +199,7 @@ const SECTIONS: ShortcutSection[] = [
   },
 ];
 
-export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
+export function ShortcutSheet({ open, onClose, returnFocusSelector, mapLines }: Props) {
   const t = useTranslations("searchWidgets.shortcuts");
   const tWorkarounds = useTranslations("topology.workarounds");
   const inApp = useSyncExternalStore(subscribeToRuntime, isTauriVaultRuntime, () => false);
@@ -288,8 +242,8 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
     [scope, currentSurface, onScreen, shownDestinations, inApp],
   );
   const scopes = SHORTCUT_SCOPES.filter((key) => key !== currentSurface);
-  const showRelationGuide =
-    currentSurface === "topology" && (scope === "current" || scope === "topology" || scope === "all");
+  const showMapLines =
+    Boolean(mapLines) && currentSurface === "topology" && (scope === "current" || scope === "topology" || scope === "all");
   const currentHasOwnSections =
     scope !== "current" || visibleSections.some((s) => s.surface !== "global");
 
@@ -415,9 +369,9 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
           >
             <header className="flex shrink-0 items-center justify-between border-b border-[color:var(--color-border-soft)] px-5 py-4">
               <div>
-                <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-indigo-accent)]">
+                <h2 className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
                   {t("title")}
-                </p>
+                </h2>
                 <p className="mt-1 text-body text-[color:var(--color-text-secondary)]">
                   {t("subtitle")}
                 </p>
@@ -526,13 +480,18 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
                   data-testid="shortcut-sheet-words"
                   className="border-t border-[color:var(--color-overlay-2)] px-5 py-4"
                 >
-                  {showRelationGuide ? (
-                    <ShortcutRelationGuide title={t("glossary.relationsTitle")} />
+                  {showMapLines ? (
+                    <section data-testid="shortcut-sheet-map-lines" className="text-body text-[color:var(--color-text-tertiary)]">
+                      <p className="mb-1.5 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
+                        {t("glossary.relationsTitle")}
+                      </p>
+                      {mapLines}
+                    </section>
                   ) : null}
                   <p
                     className={cn(
                       "font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]",
-                      showRelationGuide ? "mt-3" : undefined,
+                      showMapLines ? "mt-3" : undefined,
                     )}
                   >
                     {t("glossary.title")}

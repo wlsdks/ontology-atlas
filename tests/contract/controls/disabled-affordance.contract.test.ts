@@ -1,9 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-import { CONTROL_DISABLED_CLASS } from '@/shared/ui/control-class';
+import { repositoryFiles } from '../../helpers/repository-files';
+
+import {
+  CONTROL_DISABLED_CLASS,
+  PRIMARY_DISABLED_CLASS,
+  controlClass,
+} from '@/shared/ui/control-class';
+import { buttonVariants } from '@/shared/ui/controls/button';
+import { cn } from '@/shared/lib/cn';
 
 /**
  * If it cannot be pressed, it must not look pressable: a tooltip needs hovering, so a disabled chip
@@ -12,6 +21,30 @@ import { CONTROL_DISABLED_CLASS } from '@/shared/ui/control-class';
  */
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
+
+/** Every place a filled primary is drawn: a `Button` whose variant is or may be primary, or a class built as one. */
+function primarySites(file: string): Array<{ at: string; code: string }> {
+  const source = read(file);
+  if (!/<Button\b|onAccent|buttonVariants\(/.test(source)) return [];
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const sites: Array<{ at: string; code: string }> = [];
+  const visit = (node: ts.Node) => {
+    const opening = ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node) ? node : null;
+    const variant = opening?.attributes.properties.find(
+      (one): one is ts.JsxAttribute => ts.isJsxAttribute(one) && one.name.getText(tree) === 'variant',
+    );
+    const code = opening || ts.isCallExpression(node) ? node.getText(tree) : '';
+    const primary = opening?.tagName.getText(tree) === 'Button'
+      ? variant === undefined || variant.getText(tree).includes('primary')
+      : ts.isCallExpression(node) && (
+        (node.expression.getText(tree) === 'controlClass' && code.includes('onAccent')) ||
+        (node.expression.getText(tree) === 'buttonVariants' && (code.includes('primary') || !code.includes('variant'))));
+    if (primary) sites.push({ at: `${file}:${tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1}`, code });
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return sites;
+}
 
 /**
  * The value authority is `CONTROL_DISABLED_CLASS` in `control-class.ts`. This asks where a file gets
@@ -62,9 +95,11 @@ describe('disabled affordance — value layer', () => {
   });
 
   it('the disabled dimming value does not diverge per path', () => {
-    // Drawing one state with two values is coincidence, not a system.
+    // Drawing one state with two values is coincidence, not a system. The primary's own set is the
+    // one exception and has its own block below.
     const values = new Set(
-      PRESSABLE_PRIMITIVES.flatMap((p) => [...read(p).matchAll(/disabled:opacity-(\d+)/g)].map((m) => m[1])),
+      PRESSABLE_PRIMITIVES.flatMap((p) =>
+        [...read(p).replace(PRIMARY_DISABLED_CLASS, '').matchAll(/disabled:opacity-(\d+)/g)].map((m) => m[1])),
     );
     values.add(DISABLED_STEP);
     expect([...values], `the disabled opacity has several values: ${[...values].join(', ')}`).toEqual([DISABLED_STEP]);
@@ -80,5 +115,37 @@ describe('disabled affordance — value layer', () => {
     const gates = [...eslintConfig.matchAll(/disabled\):opacity-\(\?!(\d+)/g)].map((m) => m[1]);
     expect(gates.length, 'disabledAffordanceSelectors is missing from eslint.config.mjs').toBeGreaterThanOrEqual(2);
     expect(new Set(gates), 'the disabled dimming value lint allows differs from the value layer').toEqual(new Set([DISABLED_STEP]));
+  });
+});
+
+/**
+ * Ivory means "press me", so a primary that cannot be pressed gives up the ivory: dimmed to 55 it
+ * was still the brightest shape on the screen, and the eye went to the one thing that does nothing.
+ */
+describe('disabled affordance: the filled primary', () => {
+  const DIMMED = `disabled:opacity-${DISABLED_STEP}`;
+
+  it('Button primary and the onAccent tone take the quiet plane, every other look keeps the dimming', () => {
+    const quiet = PRIMARY_DISABLED_CLASS.split(' ');
+    const primaries = [
+      cn(buttonVariants({ variant: 'primary' })),
+      ...(['chip', 'segment', 'icon', 'pill'] as const).map((shape) => controlClass({ shape, tone: 'onAccent' })),
+    ];
+    for (const classes of primaries) {
+      expect(classes.split(' ')).toEqual(expect.arrayContaining(quiet));
+      expect(classes.split(' ')).not.toContain(DIMMED);
+    }
+    const others = [
+      ...(['outline', 'ghost', 'danger'] as const).map((variant) => cn(buttonVariants({ variant }))),
+      controlClass({ tone: 'default' }),
+    ];
+    for (const classes of others) expect(classes.split(' ')).toContain(DIMMED);
+  });
+
+  it('no primary in the app is dimmed at its own call site', () => {
+    const primaries = repositoryFiles('src').filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.')).flatMap(primarySites);
+    expect(primaries.length, 'the scan found no primary button').toBeGreaterThan(50);
+    const dimmed = primaries.filter(({ code }) => /disabled:opacity-/.test(code)).map(({ at }) => at);
+    expect(dimmed, 'compose PRIMARY_DISABLED_CLASS (control-class.ts) instead of an opacity').toEqual([]);
   });
 });

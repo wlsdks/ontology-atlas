@@ -85,7 +85,7 @@ export function LibraryEmptyFolderStage({
   const agentNote = agentConnected || agentChecking ? null : (
     <p data-testid="library-start-agent-note" className={cn(stageStyles.row, "motion-stagger-fade text-body text-[color:var(--color-text-tertiary)]")}>
       <span>{t("start.noAgent")}</span>
-      <AgentDoor variant="link" label={t("start.noAgentLink")} testId="library-start-agent-door" />
+      <AgentDoor variant="link" testId="library-start-agent-door" />
     </p>
   );
 
@@ -104,7 +104,8 @@ export function LibraryEmptyFolderStage({
           <FoundInFolder
             found={found.inFolderSummary}
             folderName={handle.name}
-            busy={busy || copying}
+            busy={busy}
+            copying={copying}
             onCopyAll={() => {
               const next = copyAllRequest();
               if (next) request(next);

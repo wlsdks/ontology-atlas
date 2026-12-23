@@ -6,7 +6,7 @@ import { Button } from "@/shared/ui/controls/button";
 import { Chip, Tooltip } from "@/shared/ui";
 
 import { findingKey, findingKindKey } from "../../model/check-report/check-report-outline";
-import { emptyLedgerLede, foldCandidates, groupFindings, logWhen, orderCandidates } from "../../model/check-report/semantic-ledger";
+import { answerToRewrite, emptyLedgerLede, foldCandidates, groupFindings, logWhen, orderCandidates } from "../../model/check-report/semantic-ledger";
 import { localizeWikiLogSummary } from "../../lib/wiki/wiki-log-summary";
 import { PageDoors } from "./PageDoors";
 import { WikiCheckStage } from "./WikiCheckStage";
@@ -15,6 +15,7 @@ import { WikiCheckStage } from "./WikiCheckStage";
 export function SemanticLedger({
   findings,
   candidates,
+  pageTitle,
   lastLint,
   checkRun,
   checkRunning,
@@ -24,6 +25,7 @@ export function SemanticLedger({
   candidatesOpen,
   onToggleCandidates,
   onFix,
+  onRewriteAnswer,
   onPropose,
   onOpenPage,
   onStopCheck,
@@ -32,6 +34,7 @@ export function SemanticLedger({
 }: {
   findings: readonly LintFinding[];
   candidates: readonly LintNodeCandidate[];
+  pageTitle?: (slug: string) => string | undefined;
   /** The app's record of the last agent reading, or null when it never ran. */
   lastLint: { at: string; summary: string } | null;
   checkRun: WorkRun | null;
@@ -42,7 +45,8 @@ export function SemanticLedger({
   conversationOpen: boolean;
   candidatesOpen: boolean;
   onToggleCandidates: () => void;
-  onFix: ((finding: LintFinding) => void) | null;
+  onFix: ((findings: readonly LintFinding[]) => void) | null;
+  onRewriteAnswer: ((slug: string) => void) | null;
   onPropose: ((candidate: LintNodeCandidate) => void) | null;
   onOpenPage: (slug: string) => void;
   onStopCheck?: () => void;
@@ -96,7 +100,9 @@ export function SemanticLedger({
         </div>
       ) : null}
 
-      {groups.map((group) => (
+      {groups.map((group) => {
+        const unlinked = group.code === "missing-link" ? group.rows.filter((finding) => !fixedKeys?.has(findingKey(finding))) : [];
+        return (
         <section key={group.code} data-testid={`library-check-report-${group.code}`} className="mt-8">
           <h4
             id={`report-${group.code}`}
@@ -107,8 +113,15 @@ export function SemanticLedger({
               {group.rows.length}
             </span>
           </h4>
+          {onFix && unlinked.length > 1 ? (
+            <Button size="sm" variant="outline" className="mt-2" disabled={busy} onClick={() => onFix(unlinked)} data-testid="library-findings-link-all">
+              {t("wiki.linkAll", { count: unlinked.length })}
+            </Button>
+          ) : null}
           <ul className="mt-2 flex flex-col divide-y divide-[color:var(--color-divider)]">
-            {group.rows.map((finding, index) => (
+            {group.rows.map((finding, index) => {
+              const answer = answerToRewrite(finding);
+              return (
               <li
                 key={`${findingKey(finding)}${index}`}
                 data-testid="library-finding"
@@ -119,7 +132,7 @@ export function SemanticLedger({
                   <p className="text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all]">
                     {finding.summary}
                   </p>
-                  <PageDoors pages={finding.pages} onOpenPage={onOpenPage} />
+                  <PageDoors pages={finding.pages} pageTitle={pageTitle} onOpenPage={onOpenPage} />
                 </div>
                 {fixedKeys?.has(findingKey(finding)) ? (
                   // A Fix turn ended on this finding; the row says so until the next check re-judges the pages.
@@ -129,11 +142,25 @@ export function SemanticLedger({
                   >
                     {t("report.fixed")}
                   </span>
+                ) : answer !== null ? (
+                  onRewriteAnswer ? (
+                    <Chip
+                      data-testid="library-finding-rewrite-answer"
+                      onClick={() => onRewriteAnswer(answer)}
+                      disabled={busy}
+                      tone="secondary"
+                      hoverInk="strong"
+                      className="flex-none"
+                      aria-label={`${t("answers.refresh")}: ${finding.summary}`}
+                    >
+                      {t("answers.refresh")}
+                    </Chip>
+                  ) : null
                 ) : onFix ? (
                   <Tooltip content={t("wiki.fixTooltip")}>
                     <Chip
                       data-testid="library-finding-fix"
-                      onClick={() => onFix(finding)}
+                      onClick={() => onFix([finding])}
                       disabled={busy}
                       tone="secondary"
                       hoverInk="strong"
@@ -145,10 +172,12 @@ export function SemanticLedger({
                   </Tooltip>
                 ) : null}
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
-      ))}
+        );
+      })}
 
       {candidates.length > 0 ? (
         <section data-testid="library-candidates" className="mt-8">

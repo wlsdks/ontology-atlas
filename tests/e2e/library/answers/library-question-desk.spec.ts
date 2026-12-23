@@ -55,22 +55,21 @@ test('one saved answer makes the header door Open saved answer with the question
   await expect(page.getByRole('tooltip')).toHaveText(title);
   await expect(door).toHaveCount(1);
   await expect(page.getByTestId('library-question-desk').getByTestId('library-questions-open')).toHaveCount(0);
-  await expect(page.getByTestId('question-desk-saved')).toContainText(title);
-  await expect(page.getByTestId('question-desk-originals')).toHaveCount(0);
   await door.click();
   await expect(page.getByTestId('retained-answer-context')).toBeVisible();
 });
 
-test('a folder with no wiki page and no saved question starts from three originals', async ({ page }) => {
+test('a folder with no wiki page starts from three of its sources and leads to the rest', async ({ page }) => {
   await installLibraryWorkHarness(page, { files: {
     'project.md': project,
     'sources/a.md': refund, 'sources/b.md': inventory, 'sources/c.md': refund, 'sources/d.md': inventory,
   } });
   await openWiki(page);
-  const originals = page.getByTestId('question-desk-originals');
-  await expect(originals.getByRole('button')).toHaveCount(3);
-  await expect(originals.getByTestId('question-desk-other-originals')).toContainText('1');
-  await expect(page.getByTestId('question-desk-saved')).toHaveCount(0);
+  const unwritten = page.getByTestId('question-desk-unwritten');
+  await expect(unwritten.getByRole('button', { name: /\.md/u })).toHaveCount(3);
+  await expect(unwritten).toContainText('4');
+  await page.getByTestId('question-desk-all-sources').click();
+  await expect(page.getByTestId('library-source-list')).toBeVisible();
 });
 
 test('coverage opens from the info glyph, closes on Escape, and Tab walks field, search, the meaning line, glyph, report, then rows', async ({ page }) => {
@@ -95,7 +94,7 @@ test('coverage opens from the info glyph, closes on Escape, and Tab walks field,
   await page.getByTestId('question-desk-input').focus();
   const firstRow = page.getByTestId('question-desk-lead').first();
   const stops = [
-    page.getByTestId('question-desk-search'), page.getByTestId('meaning-desk-setup'), glyph, page.getByTestId('question-desk-summarize'),
+    page.getByTestId('question-desk-search'), page.getByTestId('meaning-desk-setup'), page.getByTestId('meaning-desk-later'), glyph, page.getByTestId('question-desk-summarize'),
     firstRow.locator('[data-lead-open]'),
   ];
   for (const stop of stops) {
@@ -141,18 +140,19 @@ test('Wiki question desk finds contradictory leads and keeps the no-key source p
   // inventory line says the same sentence as the claim citing it, so that pair is one row.
   await expect(results.getByRole('button', { name: 'Refund approval queues a stock restoration job.' })).toHaveCount(1);
   await expect(results.getByRole('button', { name: 'Refund approval does not immediately restore inventory.' })).toHaveCount(1);
-  await expect(page.getByTestId('question-desk-results-head').getByRole('heading')).toHaveText('5 passages found');
+  await expect(page.getByTestId('question-desk-results-head').getByRole('heading')).toHaveText('Passages found');
   const stale = page.getByTestId('question-desk-lead').filter({ has: page.getByRole('button', { name: 'Refund approval immediately restores stock.' }) });
-  await expect(stale).toContainText('Source needs review');
-  // With no coding agent connected the report press is offered but cannot be used, and says why.
-  await expect(page.getByTestId('question-desk-summarize')).toBeDisabled();
+  await expect(stale).toContainText('Source changed since this page was written');
+  // With no coding agent connected, the way to connect one stands where the report press would.
+  await expect(page.getByTestId('question-desk-summarize')).toHaveCount(0);
+  await expect(page.getByTestId('question-desk-connect-agent')).toBeVisible();
   await page.setViewportSize({ width: 1040, height: 720 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.getByTestId('question-desk-input')).toBeVisible();
   await expect(results.getByRole('button', { name: 'Refund approval immediately restores stock.' })).toBeVisible();
   await page.setViewportSize({ width: 1512, height: 901 });
-  await stale.getByRole('button', { name: 'refund-handling.md · line 2' }).click();
-  await expect(page.getByTestId('library-source-passage')).toHaveAttribute('data-state', 'resolved');
+  await stale.getByRole('button', { name: 'refund-handling.md line 2' }).click();
+  await expect(page.getByTestId('library-source-arrival')).toContainText('Refund approval queues a stock restoration job.');
   await page.getByTestId('library-index-home').click();
   await openWikiPlace(page);
   await expect(page.getByTestId('library-question-desk')).toBeVisible();
@@ -160,5 +160,5 @@ test('Wiki question desk finds contradictory leads and keeps the no-key source p
   await expect(page.getByTestId('question-desk-results')).toBeVisible();
   await page.getByTestId('question-desk-input').fill('Who owns the lunar migration?');
   await page.getByTestId('question-desk-search').click();
-  await expect(page.getByTestId('question-desk-unknown')).toContainText('Word search can miss documents in another language');
+  await expect(page.getByTestId('question-desk-unknown')).toContainText('Try one shorter word, or the language your files are written in.');
 });

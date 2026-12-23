@@ -27,28 +27,6 @@
       "script": "스크립트"
     }
   },
-  "merge": {
-    "count": "머지된 변경 · 오늘",
-    "concepts": {
-      "payment": {
-        "name": "결제 승인",
-        "domain": "주문"
-      },
-      "stock": {
-        "name": "재고 동기화",
-        "domain": "카탈로그"
-      },
-      "coupon": {
-        "name": "쿠폰 적용",
-        "domain": "주문"
-      },
-      "offMap": {
-        "name": "지도 밖",
-        "domain": "개념이 없는 코드"
-      }
-    },
-    "touched": "{domain} · {count}건"
-  },
   "workshop": {
     "working": "작업 중 · {minutes}분",
     "waiting": "답을 기다려요 · {minutes}분",

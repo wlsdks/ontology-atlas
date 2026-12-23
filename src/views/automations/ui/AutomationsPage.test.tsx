@@ -11,15 +11,19 @@ import type { SchedulesRunnerValue } from '@/features/library-rounds';
 import { answerAskedClose } from '@/shared/lib/navigation/unsaved-text';
 import { AutomationsPage } from './AutomationsPage';
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), open: vi.fn() }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), open: vi.fn(), vault: {} as Record<string, unknown> }));
 vi.mock('@/entities/vault-session', () => {
- const readVault = () => ({ status: 'idle', open: mocks.open });
+ const readVault = () => ({ status: 'idle', open: mocks.open, ...mocks.vault });
  return { useLocalVault: readVault,
  useLocalVaultState: readVault,
  useLocalVaultActions: readVault };
 });
 let search = '';
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
+  getTauriVaultRootPath: () => '/shop',
+}));
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
@@ -78,6 +82,7 @@ function chooseFromRowMenu(roundId: string, itemTestId: string) {
 
 afterEach(() => {
   search = '';
+  mocks.vault = {};
   mocks.push.mockClear();
 });
 
@@ -88,9 +93,10 @@ describe('Automations manager', () => {
     renderPage(value);
     expect(screen.getByTestId('automations')).toHaveAttribute('data-automations-state', 'ready');
     expect(screen.queryByText(en.automations.malformedTitle)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('automations-new'));
+    const step = lane === 'ontology' ? 'recheckConcepts' : 'checkSources';
+    fireEvent.click(screen.getByTestId(`automation-start-${step}`));
     expect(screen.getByTestId('automation-builder')).toHaveAttribute('data-chain-valid', 'true');
-    expect(screen.getByTestId('automation-block-do')).toHaveAttribute('data-block', lane === 'ontology' ? 'reviewOntology' : 'checkSources');
+    expect(screen.getByTestId('automation-block-do')).toHaveAttribute('data-block', step);
     expect(screen.getByTestId('automation-block-do')).toHaveFocus();
     expect(value.save).not.toHaveBeenCalled();
   });
@@ -101,7 +107,7 @@ describe('Automations manager', () => {
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(en.automations.title);
     expect(screen.getByTestId('automations-tab-ontology')).toHaveAttribute('aria-selected', 'true');
-    fireEvent.click(screen.getByTestId('automations-new'));
+    fireEvent.click(screen.getByTestId('automation-start-reviewOntology'));
     expect(screen.getByRole('heading', { name: en.automations.builder.newTitle })).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('automation-save'));
@@ -119,7 +125,7 @@ describe('Automations manager', () => {
 
   it('starts a fresh ontology draft after cancellation', async () => {
     renderPage();
-    fireEvent.click(screen.getByTestId('automations-new'));
+    fireEvent.click(screen.getByTestId('automation-start-reviewOntology'));
     fireEvent.change(screen.getByTestId('automation-name'), { target: { value: 'Discard this name' } });
     fireEvent.change(screen.getByTestId('automation-focus'), { target: { value: 'Discard this scope' } });
     fireEvent.click(screen.getByTestId('automation-block-when'));
@@ -127,8 +133,8 @@ describe('Automations manager', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     act(() => answerAskedClose(true));
     await waitFor(() => expect(screen.queryByTestId('automation-builder')).not.toBeInTheDocument());
-    expect(screen.getByTestId('automations-new')).toHaveFocus();
-    fireEvent.click(screen.getByTestId('automations-new'));
+    expect(screen.getByTestId('automation-start-reviewOntology')).toHaveFocus();
+    fireEvent.click(screen.getByTestId('automation-start-reviewOntology'));
     expect(screen.getByTestId('automation-name')).toHaveValue(en.automations.ontology.defaultName);
     expect(screen.getByTestId('automation-focus')).toHaveValue('');
     fireEvent.click(screen.getByTestId('automation-block-when'));
@@ -176,38 +182,56 @@ describe('Automations manager', () => {
     expect(screen.getByRole('dialog', { name: en.automations.toolActivity })).toHaveTextContent('query_ontology');
   });
 
-  it.each(['ontology', 'documents'] as const)('draws an empty %s lane as one stage around an example schedule', (lane) => {
-    search = `kind=${lane}`;
+  const factsOf = (step: string) => screen.getByTestId(`automation-start-${step}`).textContent;
+
+  it('asks one question over the things a lane can run, each saying what it uses and changes', () => {
     renderPage(runner({ storeStatus: 'missing' }));
-    const stage = screen.getByTestId('automations-empty-workbench');
-    expect(within(stage).getByRole('heading', { name: en.automations.stageTitle })).toBeInTheDocument();
-    const example = within(stage).getByTestId('automations-ghost-row');
-    expect(example.closest('[aria-hidden="true"]')).not.toBeNull();
-    expect(example).toHaveTextContent(lane === 'ontology' ? en.automations.ontology.defaultName : en.library.rounds.name.consistency);
-    expect(example).toHaveTextContent(lane === 'ontology' ? en.automations.cadence['6h'] : en.automations.cadence.hour);
-    expect(within(stage).getByTestId('automations-stage-new')).toHaveTextContent(en.automations.builder.new);
-    expect(screen.queryByTestId('automations-list-panel')).toBeNull();
+    const { start, builder } = en.automations;
+    const page = screen.getByTestId('automations-empty-workbench');
+    expect(within(page).getByRole('heading', { name: start.title })).toBeInTheDocument();
+    expect(within(page).getAllByRole('button').map((row) => row.dataset.testid)).toEqual(
+      ['automation-start-recheckConcepts', 'automation-start-reviewOntology', 'automation-start-checkMap']);
+    expect(factsOf('recheckConcepts')).toBe([builder.block.recheckConcepts.name, builder.block.recheckConcepts.hint, start.agent.used, start.change.commitsMarks].join(''));
+    expect(factsOf('checkMap')).toBe([builder.block.checkMap.name, builder.block.checkMap.hint, start.agent.none, start.change.changesNothing].join(''));
+    expect(screen.queryByTestId('automations-new')).toBeNull();
+  });
+
+  it('says a source check left for review uses no agent, and an import adds sources', () => {
+    search = 'kind=documents';
+    renderPage(runner({ storeStatus: 'missing', agent: 'none' }));
+    const { start } = en.automations;
+    expect(factsOf('checkSources')).toContain(start.agent.none + start.change.changesNothing);
+    expect(factsOf('importService')).toContain(start.agent.missing + start.change.addsSourcesAndDrafts);
+  });
+
+  it('offers no recheck outside a Git repository, and says why', () => {
+    renderPage(runner({ storeStatus: 'missing', inRepository: false }));
+    const row = screen.getByTestId('automation-start-recheckConcepts');
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(row).toHaveAccessibleDescription(en.automations.start.onlyInGit);
+    fireEvent.click(row);
+    expect(screen.queryByTestId('automation-builder')).toBeNull();
   });
 
   it('offers the folder, not a schedule, where no schedule can exist yet', () => {
     renderPage(runner({ storeStatus: 'no-vault' }));
     const stage = screen.getByTestId('automations-empty-workbench');
     expect(stage).toHaveTextContent(en.automations.openFolderDescription);
-    expect(screen.queryByTestId('automations-stage-new')).toBeNull();
+    expect(within(stage).getAllByRole('button')).toEqual([screen.getByTestId('automations-open-vault')]);
     expect(screen.queryByTestId('automations-new')).toBeNull();
   });
 
-  it('swaps the stage for the list when the first schedule is saved, keeping the header button in its slot', () => {
+  it('swaps the stage for the list when the first schedule is saved, and offers the header button from then on', () => {
     const round: RoundRecord = { id: 'first', kind: 'ontology', name: 'Morning review', enabled: true,
       cadence: { every: '6h' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T14:00:00Z' };
     const view = renderPage(runner({ storeStatus: 'missing' }));
-    const button = screen.getByTestId('automations-new');
+    expect(screen.queryByTestId('automations-new')).toBeNull();
     view.rerender(
       <IntlProvider locale="en" messages={en}>
         <AutomationsPage search={parseSearch(search)} runner={runner({ rounds: [round], state: { v: 1, rounds: [round] } })} />
       </IntlProvider>,
     );
-    expect(screen.getByTestId('automations-new')).toBe(button);
+    expect(screen.getByTestId('automations-new')).toBeInTheDocument();
     expect(screen.getByTestId('automations-list-count')).toHaveTextContent('1');
     const row = screen.getByTestId('automation-first');
     expect(row).toHaveAttribute('aria-selected', 'false');
@@ -272,11 +296,11 @@ describe('Automations manager', () => {
 
     expect(screen.getByTestId('automations-tab-documents')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'automations-tabpanel-documents');
-    fireEvent.click(screen.getByTestId('automations-new'));
+    fireEvent.click(screen.getByTestId('automation-start-checkSources'));
     expect(screen.getByRole('tabpanel')).toContainElement(screen.getByTestId('automation-builder'));
     fireEvent.keyDown(screen.getByTestId('automation-block-do'), { key: 'Escape' });
     expect(screen.queryByTestId('automation-builder')).not.toBeInTheDocument();
-    expect(screen.getByTestId('automations-new')).toHaveFocus();
+    expect(screen.getByTestId('automation-start-checkSources')).toHaveFocus();
     expect(value.save).not.toHaveBeenCalled();
   });
   it('opens the folder picker in the app without offering to download the app again', () => {
@@ -507,8 +531,79 @@ describe('Automations manager', () => {
       startedAt: '2026-09-25T15:08:00Z', endedAt: '2026-09-25T15:08:01Z', outcome: 'stale', checked: 4, stale: ['wiki/budget'],
       written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'manual', note: 'no-agent' };
     renderPage(runner({ rounds: [round], ledger: ran(entry) }));
-    expect(screen.getByTestId('automation-summary')).toHaveTextContent('Checked 4 documents.');
+    expect(screen.getByTestId('automation-summary')).toHaveTextContent('A source changed, so 1 page needs another look');
     expect(screen.getByTestId('round-ledger-pass-no-agent')).toHaveTextContent(en.library.rounds.ledger.noAgent);
+  });
+
+  describe('what a source check found', () => {
+    const round: RoundRecord = { id: 'r', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
+      cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
+    const found = pass({ id: 'found', outcome: 'stale', checked: 13, stale: ['wiki/refunds', 'wiki/shipping'],
+      changedSources: [{ path: 'sources/terms.md', pages: ['wiki/refunds', 'wiki/shipping'] }] });
+    const hrefOf = (name: string | RegExp) => decodeURIComponent(screen.getByRole('link', { name }).getAttribute('href')!);
+
+    it('leads with the changed source, opens it and its pages in the Wiki, and offers to write them again', () => {
+      search = 'kind=documents';
+      renderPage(runner({ rounds: [round], ledger: ran(found) }));
+      expect(screen.getByTestId('automation-summary')).toHaveTextContent('2 pages · terms.md changed');
+      expect(screen.getByTestId('automation-summary')).toHaveAttribute('title', 'terms.md changed, so 2 pages need another look');
+      expect(screen.getByTestId('round-ledger-cause')).toHaveTextContent('terms.md changed, so 2 pages need another look');
+      expect(hrefOf('Open terms.md in Sources')).toBe('/library/?tab=sources&source=sources/terms.md');
+      expect(hrefOf('Open refunds in Wiki')).toBe('/library/?tab=wiki&page=wiki/refunds');
+      expect(hrefOf(en.library.rounds.ledger.writeAgain)).toBe('/library/?tab=sources');
+    });
+
+    it('groups the pages under each source when several changed, and asks only for what the newest run found', () => {
+      search = 'kind=documents';
+      const several = pass({ id: 'several', outcome: 'stale', endedAt: '2026-09-25T14:00:00Z', stale: ['wiki/refunds', 'wiki/shipping'],
+        changedSources: [{ path: 'sources/terms.md', pages: ['wiki/refunds'] }, { path: 'sources/rates.csv', pages: ['wiki/refunds', 'wiki/shipping'] }] });
+      renderPage(runner({ rounds: [round], ledger: ran(several, pass({ id: 'later' })) }));
+      expect(screen.getByTestId('round-ledger-cause')).toHaveTextContent('2 sources changed, so 2 pages need another look');
+      const groups = screen.getAllByTestId('round-ledger-source-group');
+      expect(groups.map((group) => within(group).getAllByRole('link').map((link) => link.textContent)))
+        .toEqual([['terms.md', 'refunds'], ['rates.csv', 'refunds', 'shipping']]);
+      expect(screen.queryByTestId('round-ledger-write-again')).toBeNull();
+    });
+
+    it('lists the pages a run wrote again apart from the ones still waiting', () => {
+      search = 'kind=documents';
+      renderPage(runner({ rounds: [round], ledger: ran({ ...found, outcome: 'redrafted', written: ['wiki/refunds.md', 'wiki/shipping.md'] }) }));
+      expect(screen.getByTestId('round-ledger-cause')).toHaveTextContent('terms.md changed');
+      expect(screen.getByTestId('round-ledger-cause')).not.toHaveTextContent('another look');
+      expect(screen.queryByTestId('round-ledger-write-again')).toBeNull();
+      expect(screen.getAllByRole('link', { name: /in Wiki$/ })).toHaveLength(2);
+    });
+  });
+
+  it.each([['no page', { checked: 0, places: ['notes'] }], ['saved answers alone, as older runs counted them', { checked: 2, places: ['wiki/answers'] }]])(
+    'says nothing was checked, not that nothing changed, after a source check of %s', (_what, facts) => {
+      search = 'kind=documents';
+      const round: RoundRecord = { id: 'r', kind: 'consistency', name: 'Answers', enabled: true, onStale: 'mark',
+        cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
+      renderPage(runner({ rounds: [round], ledger: ran(pass({ id: 'none', ...facts })) }));
+      expect(screen.getByTestId('automation-r')).toHaveTextContent(en.automations.outcome.nothing);
+      expect(screen.getByTestId('automation-summary')).toHaveTextContent(en.library.rounds.ledger.nothingToCheck);
+      expect(screen.getByTestId('round-ledger-pass-none')).toHaveTextContent(en.library.rounds.ledger.nothingToCheck);
+    });
+
+  describe('the lane an address without one opens', () => {
+    const folder = (shape: { map: boolean; wiki: boolean }) => ({ manifest: { docs: [], contents: { shape } } });
+
+    it.each([[{ map: false, wiki: true }, 'documents'], [{ map: true, wiki: true }, 'ontology'], [{ map: false, wiki: false }, 'ontology']] as const)(
+      'a folder that holds %o opens on %s', (shape, lane) => {
+        mocks.vault = folder(shape);
+        renderPage();
+        expect(screen.getByTestId('automations')).toHaveAttribute('data-automations-lane', lane);
+      });
+
+    it('keeps the tab the person chose for the folder on coming back', () => {
+      mocks.vault = { ...folder({ map: false, wiki: true }), handle: { name: 'shop' } };
+      const first = renderPage();
+      fireEvent.click(screen.getByTestId('automations-tab-ontology'));
+      first.unmount();
+      renderPage();
+      expect(screen.getByTestId('automations')).toHaveAttribute('data-automations-lane', 'ontology');
+    });
   });
 
   it('leads a review that never ran with the reason, and never with a sentence claiming it finished', () => {
@@ -523,7 +618,7 @@ describe('Automations manager', () => {
       { ...base, id: 'no-agent', note: 'no-agent', agentTurns: 0, endedAt: '2026-09-25T14:00:00Z' },
     ];
     renderPage(runner({ rounds: [round], ledger: ran(...ledger) }));
-    expect(screen.getByTestId('automation-summary')).toHaveTextContent(en.automations.noAgentReview);
+    expect(screen.getByTestId('automation-summary')).toHaveTextContent(en.automations.noAgentShort);
     const last = screen.getByTestId('automations-last-run');
     expect(last).toHaveTextContent(en.automations.noAgentReview);
     expect(last).not.toHaveTextContent(en.automations.noSummary);

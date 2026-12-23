@@ -19,15 +19,15 @@ const RETIRED_KEYS = ['role', 'stage'] as const;
 export interface ImproveAvailability {
   /** Improve's tab is drawn: the app with a connected repository. */
   drawn: boolean;
-  /** Its last check read nothing, so it has nothing to show on arrival. */
+  /** No check has ended, or the last one read nothing, so it has nothing to show on arrival. */
   empty: boolean;
 }
 
 /**
  * The view to show. A named view stands unless it is Improve without its tab, or Conflicts without
  * a connected repository, which `improve.drawn` also says; with one, Conflicts explains why its tab
- * is missing. A plain address arrives on Improve when it is drawn and has read something (it holds
- * a proposal or the last check read anything), and on Context otherwise (decision 5172ef7d). The
+ * is missing. A plain address arrives on Improve when it is drawn and a check has read something
+ * (decision 5172ef7d), and on Context otherwise, also until a first check has ended. The
  * retired Setup view, which the route sends to Agent setup first, names no view here. `leftOn`, the
  * tab a person chose earlier in this run, answers a plain address before the arrival rule does.
  */

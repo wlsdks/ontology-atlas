@@ -8,7 +8,10 @@ import { StateDot } from '@/shared/ui/measure';
 
 import type { ForYouLedger } from '../model/use-for-you-sources';
 import { changeLineOf, kindTitle, WATCH_SESSIONS } from './harness-text';
-import { MONO, PaneScroll, PRIMARY, SECONDARY, STAGE_CENTRE, TERTIARY } from './stage-parts';
+import { MONO, PaneScroll, PRIMARY, SECONDARY, TERTIARY } from './stage-parts';
+
+/** Centres the page, the free height split 2 above and 3 below. */
+const CENTRE = "flex flex-col items-center before:flex-[2_0_0] before:content-[''] after:flex-[3_0_0] after:content-['']";
 
 /** Decisions the ledger lists, the newest first. */
 const LEDGER_SHOWN = 5;
@@ -25,8 +28,6 @@ export interface CalmProps {
   ledger: ForYouLedger | null;
   /** The lines naming sources that could not be read, drawn instead of the calm sentence. */
   notRead: ReactNode;
-  /** The line saying the page sends nothing, at the sheet's foot. */
-  privacy: ReactNode;
 }
 
 type LedgerEntry =
@@ -35,7 +36,7 @@ type LedgerEntry =
   | { kind: 'never'; key: string; atMs: number; proposal: HarnessImproveKind };
 
 /** Nothing waits: what is still running, what was read, and what was decided before, each in a sentence. */
-export function ForYouCalm({ nowMs, working, documents, ledger, notRead, privacy }: CalmProps) {
+export function ForYouCalm({ nowMs, working, documents, ledger, notRead }: CalmProps) {
   const t = useTranslations('forYou');
   const format = useFormatter();
   const checked = ledger?.checkedAtMs ?? null;
@@ -68,7 +69,7 @@ export function ForYouCalm({ nowMs, working, documents, ledger, notRead, privacy
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PaneScroll focusable className="flex-1 px-[var(--for-you-gutter)]">
-        <div className={cn(STAGE_CENTRE, 'min-h-full py-6')}>
+        <div className={cn(CENTRE, 'min-h-full py-6')}>
           <div data-testid="for-you-calm-page" className="w-full max-w-[70rem]">
             {notRead ?? (
               <>
@@ -98,9 +99,6 @@ export function ForYouCalm({ nowMs, working, documents, ledger, notRead, privacy
           </div>
         </div>
       </PaneScroll>
-      <div className="flex-none border-t border-[color:var(--color-divider)] px-[var(--for-you-gutter)] pt-4 pb-4.5">
-        <div className="mx-auto w-full max-w-[70rem]">{privacy}</div>
-      </div>
     </div>
   );
 }

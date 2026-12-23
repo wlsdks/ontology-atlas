@@ -65,8 +65,8 @@ fn vault_of(golden: &Value) -> TestVault {
     vault
 }
 
-/// `lists` without the fields the recordings do not have: the note a project is written in, and
-/// which containers only list a concept.
+/// `lists` without the fields the recordings do not have: the note a project is written in, which
+/// containers only list a concept, and whether a note's frontmatter never closes.
 fn as_recorded(mut lists: Value) -> Value {
     for project in lists["projects"].as_array_mut().unwrap() {
         let source = project.as_object_mut().unwrap().remove("source");
@@ -74,6 +74,12 @@ fn as_recorded(mut lists: Value) -> Value {
     }
     for relation in lists["relations"].as_array_mut().unwrap() {
         relation.as_object_mut().unwrap().remove("listedOnly");
+    }
+    for document in lists["documents"].as_array_mut().unwrap() {
+        document
+            .as_object_mut()
+            .unwrap()
+            .remove("frontmatterUnclosed");
     }
     lists
 }

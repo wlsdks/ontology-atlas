@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+
+import { bundledServerLaunch } from "@/shared/config";
+
 import {
   buildClaudeMcpAddCommand,
   buildCodexConfigToml,
@@ -6,6 +9,7 @@ import {
   buildCodexMcpAddCommandTemplate,
   buildMcpConfigJson,
   buildVaultMcpConfigJson,
+  buildVaultMcpEntry,
 } from "./agent-mcp-config";
 
 describe("buildMcpConfigJson", () => {
@@ -158,5 +162,13 @@ describe("commands for a map inside the project it maps", () => {
   it("gives Codex the project beside the map, and leaves it out for a folder that is its own project", () => {
     expect(buildCodexMcpAddCommandTemplate("shop", "/r/shop/atlas", launch, "/r/shop")).toContain("--env OATLAS_REPO_ROOT='/r/shop'");
     expect(buildCodexMcpAddCommandTemplate("shop", "/r/shop", launch)).not.toContain("OATLAS_REPO_ROOT");
+  });
+});
+
+describe('buildVaultMcpEntry', () => {
+  it("hands over one member, which stands among another tool's servers as the entry Atlas writes", () => {
+    const launch = bundledServerLaunch('/Applications/A.app/Contents/MacOS/ontology-atlas-mcp');
+    const merged = JSON.parse(`{"mcpServers":{"other":{},${buildVaultMcpEntry(launch)}}}`);
+    expect(merged.mcpServers['ontology-atlas']).toEqual(JSON.parse(buildVaultMcpConfigJson(launch)).mcpServers['ontology-atlas']);
   });
 });

@@ -83,11 +83,10 @@ describe('a repository that cannot be read', () => {
 });
 
 describe('before the first check', () => {
-  it('lists all seven kinds with nothing measured, and the four facts report the notice rendered', () => {
+  it('draws no empty board: Check now beside the title, and the four facts report the notice rendered', () => {
     const { onNoticeRendered, improve } = mount(improveStateFixture({ status: NEVER_CHECKED, proposals: [], noticeShown: false }));
-    const board = screen.getByTestId('harness-improve-board');
-    expect(board.querySelectorAll('[data-group="before"] li[data-kind]')).toHaveLength(7);
-    expect(board.querySelectorAll('[data-share]')).toHaveLength(0);
+    expect(screen.queryByTestId('harness-improve-board')).toBeNull();
+    expect(screen.queryByTestId('harness-improve-status')).toBeNull();
     expect(screen.getByTestId('harness-improve-notice')).toHaveTextContent('Nothing until you press Keep');
     expect(onNoticeRendered).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('harness-improve-check-now'));

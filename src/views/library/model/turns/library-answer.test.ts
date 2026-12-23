@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answerFilingKind, clearFiledAnswer, matchLibraryOpeningRequest, restoreFiledAnswer, retryAskApplies, type LibraryAskContext, type RetainedLibraryAnswer, type RetryAsk } from './library-answer';
 
 describe('Library turn presentation belongs to the actual opening request', () => {
-  const compile = { kind: 'compile', text: 'Compile this folder', nonce: 1 } as const;
+  const compile = { kind: 'compile', text: 'Compile this folder', shown: 'One sentence', nonce: 1 } as const;
 
   it('does not classify an ordinary question as compile', () => {
     expect(matchLibraryOpeningRequest('What is the current capacity?', null, null)).toBeNull();
@@ -17,7 +17,7 @@ describe('Library turn presentation belongs to the actual opening request', () =
   });
 
   it('matches the actual text rather than applying a stale operation to a later question', () => {
-    const ask = { kind: 'ask', text: 'Read this selected passage', nonce: 2 } as const;
+    const ask = { kind: 'ask', text: 'Read this selected passage', shown: 'One sentence', nonce: 2 } as const;
     expect(matchLibraryOpeningRequest('Explain the new budget', ask, 1)).toBeNull();
     expect(matchLibraryOpeningRequest(` ${ask.text}\n`, ask, 1)).toBe(ask);
   });

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { useLocalVaultState } from '@/entities/vault-session';
 import { ORGANIZATION_TEMPLATE_PATH, refreshOrganizationShapeFile } from '@/shared/lib/vault-folder/organization-template';
@@ -15,12 +15,13 @@ import { useToast } from '@/shared/ui';
  */
 export function useOrganizationShapeRefresh(): () => Promise<boolean> {
   const t = useTranslations('organization');
+  const locale = useLocale();
   const toast = useToast();
   const { handle } = useLocalVaultState('handle');
   return useCallback(async () => {
     if (!handle) return false;
     try {
-      if ((await refreshOrganizationShapeFile(handle)) === 'replaced') {
+      if ((await refreshOrganizationShapeFile(handle, locale)) === 'replaced') {
         toast.show(t('shapeFileReplaced', { file: ORGANIZATION_TEMPLATE_PATH }), 'info');
       }
       return true;
@@ -28,5 +29,5 @@ export function useOrganizationShapeRefresh(): () => Promise<boolean> {
       toast.show(t('errors.failed'), 'error');
       return false;
     }
-  }, [handle, t, toast]);
+  }, [handle, locale, t, toast]);
 }

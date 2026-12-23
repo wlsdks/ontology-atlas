@@ -61,9 +61,31 @@ impl Held {
         issues.into_iter().map(|issue| issue.code).collect()
     }
 
+    /// Whether the documents page's own list holds exactly `slugs`.
+    fn lists_as_concepts(&self, slugs: &[&str]) -> bool {
+        let ask = ValidationQuestion::Lists {
+            preferred: DocumentCollection::Ontology,
+            address: None,
+        };
+        let notes = self.folder.notes().iter();
+        let wanted = PositionSet::of(notes.map(|note| slugs.contains(&&*note.slug)));
+        match self.ask(ask) {
+            Ok(ValidationAnswer::Lists(lists)) => lists.concepts == wanted,
+            other => panic!("{other:?}"),
+        }
+    }
+
     fn reviews(&self) -> Vec<ReviewQueueRow> {
         match self.ask(ValidationQuestion::Reviews) {
-            Ok(ValidationAnswer::Reviews { rows }) => rows,
+            Ok(ValidationAnswer::Reviews { rows, .. }) => rows,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// The documents whose approval still describes them.
+    fn current(&self) -> Vec<String> {
+        match self.ask(ValidationQuestion::Reviews) {
+            Ok(ValidationAnswer::Reviews { current, .. }) => current,
             other => panic!("{other:?}"),
         }
     }
@@ -245,6 +267,45 @@ fn a_persons_own_note_is_not_counted_and_its_unread_line_is() {
     let broken = held(&[("diary.md", "---\ntitle: Monday\nnot a key\n---\nText.\n")]);
     assert_eq!(broken.counts().errors, 1);
     assert_eq!(broken.codes("diary", None), ["malformed-frontmatter-line"]);
+}
+
+#[test]
+fn a_file_whose_frontmatter_never_closes_is_named_and_stays_in_the_list_of_concepts() {
+    let folder = held(&[
+        (
+            "capabilities/pay.md",
+            "---\nkind: capability\ntitle: Pay\n\n# Pay\n",
+        ),
+        ("notes.md", "# Notes\n"),
+        ("wiki/page.md", "---\ntitle: Page\n\n# Page\n"),
+    ]);
+    let vault = LoadedVault::load(&folder.files.root(), &DocumentCache::new()).unwrap();
+    let documents = vault.documents();
+    let agents = count_vault_issues(documents, &ReferenceIndex::new(documents));
+    let counts = folder.counts();
+    assert_eq!(
+        (counts.errors as usize, counts.warnings as usize),
+        (agents.errors, agents.warnings)
+    );
+    let named: Vec<&str> = counts.with_errors.iter().map(|note| &*note.slug).collect();
+    assert_eq!(named, ["capabilities/pay", "wiki/page"]);
+    assert_eq!(
+        folder.codes("capabilities/pay", None),
+        ["unclosed-frontmatter"]
+    );
+    assert!(folder.lists_as_concepts(&["capabilities/pay"]));
+}
+
+#[test]
+fn a_kind_no_one_can_read_keeps_its_document_in_the_list_of_concepts() {
+    let folder = held(&[
+        ("capabilities/typo.md", "---\nkind: capabilty\n---\n"),
+        ("capabilities/empty.md", "---\nkind:\n---\n"),
+        ("README.md", "---\nkind: vault-readme\n---\n"),
+        ("wiki/page.md", "---\nkind: page\n---\n"),
+        ("diary.md", "---\ntitle: Monday\n---\n"),
+    ]);
+    assert!(folder.lists_as_concepts(&["capabilities/empty", "capabilities/typo"]));
 }
 
 #[test]
@@ -453,6 +514,7 @@ fn an_approval_stands_until_the_document_says_something_else() {
         folder.standing("capabilities/by-hand"),
         ReviewStanding::Unknown
     );
+    assert!(folder.current().is_empty(), "an approval with no binding");
 
     let keys = format!("review_state: confirmed\nreviewed_by: Kim\nreviewed_digest: {digest}\n");
     let approved = held(&[
@@ -464,6 +526,7 @@ fn an_approval_stands_until_the_document_says_something_else() {
     ]);
     assert_eq!(approved.standing("capabilities/a"), ReviewStanding::Current);
     assert_eq!(approved.reviews(), []);
+    assert_eq!(approved.current(), ["capabilities/a"]);
 
     approved.write(
         "capabilities/a.md",
@@ -476,6 +539,7 @@ fn an_approval_stands_until_the_document_says_something_else() {
     let row = approved.reviews().pop().unwrap();
     assert_eq!(row.reason, ReviewQueueReason::ChangedSinceReview);
     assert_eq!(row.reviewed_by.as_deref(), Some("Kim"));
+    assert!(approved.current().is_empty());
 
     approved.write("capabilities/a.md", None);
     assert_eq!(
@@ -486,6 +550,46 @@ fn an_approval_stands_until_the_document_says_something_else() {
         approved.reviews().pop().unwrap().reason,
         ReviewQueueReason::Unverifiable
     );
+}
+
+/// `reviewed_at` holds a day in older documents and the moment of the review, with its zone, in
+/// those the app writes: no reader takes one for a mistake, and neither moves the binding.
+#[test]
+fn a_review_may_name_its_day_or_its_moment() {
+    let slug = "capabilities/a";
+    let with = |keys: &str| {
+        held(&[(
+            "capabilities/a.md",
+            &concept("capability", UID[0], keys, DEFINED),
+        )])
+    };
+    let digest = |folder: &Held| match folder.ask(ValidationQuestion::ReviewDigest {
+        slug: slug.to_string(),
+    }) {
+        Ok(ValidationAnswer::ReviewDigest { digest }) => digest,
+        other => panic!("{other:?}"),
+    };
+    let bare = with("");
+    let bound = digest(&bare);
+    for at in [
+        "2026-12-23",
+        "2026-12-23T14:05:12+09:00",
+        "2026-12-23T05:05:12Z",
+    ] {
+        for written in [at.to_string(), format!("\"{at}\"")] {
+            let keys = format!(
+                "review_state: confirmed\nreviewed_at: {written}\nreviewed_digest: {bound}\n"
+            );
+            let folder = with(&keys);
+            assert_eq!(digest(&folder), bound, "{written}");
+            assert_eq!(folder.standing(slug), ReviewStanding::Current, "{written}");
+            assert_eq!(
+                folder.codes(slug, None),
+                bare.codes(slug, None),
+                "{written}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -616,4 +720,82 @@ fn a_cite_is_a_path_and_lines_however_the_prose_holds_it() {
         let expected = expected.map(|(path, ranges)| (path.to_string(), ranges));
         assert_eq!(entry("title: a", body), expected, "{body}");
     }
+}
+
+/// A person fixes a head by its line, so the answer names the first line that was not read and why.
+#[test]
+fn the_first_line_of_a_head_that_was_not_read_is_named_with_its_fault() {
+    let head = |lines: &str| format!("---\n{lines}\n---\n\nText.\n");
+    for (lines, line, fault) in [
+        (
+            "kind: capability\ntitle: [Pay",
+            3,
+            HeadFault::BracketNeverCloses,
+        ),
+        (
+            "title: {ko: Pay\nkind: capability",
+            2,
+            HeadFault::BraceNeverCloses,
+        ),
+        (
+            "kind: domain\nrelates: [a, b",
+            3,
+            HeadFault::BracketNeverCloses,
+        ),
+        ("kind: domain\nrelates: a", 3, HeadFault::NotAList),
+        ("kind: domain\ntitle: \"Pay", 3, HeadFault::QuoteNeverCloses),
+        (
+            "kind: domain\ntitle: \"Pay\" now",
+            3,
+            HeadFault::QuoteClosesEarly,
+        ),
+        ("kind: domain\nPay", 3, HeadFault::NoKeyValue),
+        ("  - Pay\nkind: domain\nPay", 2, HeadFault::ItemWithoutKey),
+    ] {
+        let folder = held(&[("capabilities/pay.md", &head(lines))]);
+        let found = folder.problems("capabilities/pay", None).unread_line;
+        assert_eq!(found, Some(UnreadLine { line, fault }), "{lines}");
+    }
+    let unclosed = held(&[("pay.md", "---\nkind: domain\n\nText.\n")]);
+    let found = unclosed.problems("pay", None).unread_line;
+    assert_eq!(
+        found,
+        Some(UnreadLine {
+            line: 1,
+            fault: HeadFault::HeadNeverCloses
+        })
+    );
+    for read in [
+        "title: [WIP] Pay",
+        "title: \"[Pay\"",
+        "title: Pay [",
+        "tags: [a, b]",
+    ] {
+        let folder = held(&[("pay.md", &head(read))]);
+        assert_eq!(folder.problems("pay", None).unread_line, None, "{read}");
+    }
+}
+
+/// The header is what to put right: a person asked for a definition would write one into a file
+/// nothing can read.
+#[test]
+fn a_note_whose_header_cannot_be_read_leaves_no_gap() {
+    let folder = held(&[
+        (
+            "capabilities/broken.md",
+            "---\nkind: capability\ntitle: [unclosed\n---\n",
+        ),
+        (
+            "capabilities/pay.md",
+            "---\nkind: capability\ntitle: Pay\n---\n",
+        ),
+    ]);
+    let Ok(ValidationAnswer::Gaps(gaps)) = folder.ask(ValidationQuestion::Gaps) else {
+        panic!("the gaps are answered");
+    };
+    let pay_alone = PositionSet::of([false, true]);
+    assert_eq!(
+        (gaps.definition, gaps.domain),
+        (pay_alone.clone(), pay_alone)
+    );
 }

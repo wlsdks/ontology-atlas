@@ -41,6 +41,7 @@ use crate::node_fields::NodeFields;
 use crate::node_fields::stored_setting;
 use crate::setting::Setting;
 use crate::source_document::SourceDocument;
+use crate::text_shape::in_shape_of;
 
 const BYTE_ORDER_MARK: char = '\u{FEFF}';
 
@@ -121,6 +122,16 @@ pub fn editor_edit_frontmatter(raw: &str, changes: &[KeyChange]) -> String {
 /// byte-order mark. The body is written as given, its leading blank lines aside, in the file's line
 /// ending.
 pub fn editor_replace_body(raw: &str, body: &str) -> String {
+    let after = with_body(raw, body);
+    // A lone return is no line ending to put back, so such a text keeps the endings it was sent with.
+    if raw.contains("\r\n") && !after.replace("\r\n", "\n").contains('\r') {
+        // Written in one ending throughout; the lines the edit left alone take their own again.
+        return in_shape_of(raw, after.replace("\r\n", "\n"));
+    }
+    after
+}
+
+fn with_body(raw: &str, body: &str) -> String {
     let document = Document::from_text(raw);
     if document.shape() == RawShape::Framed
         && let Ok(text) = replace_body(raw, body)
@@ -564,6 +575,31 @@ pub fn editor_given_uid<E>(
         &after,
         &[KeyChange::set("uid", Setting::Text(uid))],
     ))
+}
+
+/// `text` for a new note at `slug`, without the identity another note claims: words kept over a note
+/// that was renamed outside are a second note, and the renamed one keeps the first's identity.
+pub fn editor_as_own_note<E>(
+    slug: &str,
+    text: String,
+    others: impl Fn() -> Result<Vec<LoadedDocument>, E>,
+) -> Result<String, E> {
+    let fields = fields_of(&text);
+    let claimed = claims(&fields);
+    if fields.node_kind().is_none()
+        || claimed.is_empty()
+        || held_elsewhere(&others()?, slug, &claimed).is_none()
+    {
+        return Ok(text);
+    }
+    let without = ["uid", "merged_uids"]
+        .into_iter()
+        .filter(|key| fields.get(key).is_some())
+        .map(|key| KeyChange::Remove {
+            key: key.to_string(),
+        })
+        .collect::<Vec<_>>();
+    Ok(editor_edit_frontmatter(&text, &without))
 }
 
 /// `after` as it is saved over `before`: with the uid [`editor_given_uid`] gives it, and refused for

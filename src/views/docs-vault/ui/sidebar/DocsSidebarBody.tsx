@@ -21,7 +21,7 @@ import {
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useLocale, useTranslations } from "use-intl";
 import type { VaultDoc, VaultManifest } from "@/entities/docs-vault";
-import type { DocumentCollection, ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
+import type { DocumentCollection } from "@/shared/lib/open-vault/validation-protocol";
 import { ReviewQueueSection } from "./ReviewQueueSection";
 import { AGENT_TOOL_LABELS, type AgentFilesUiModel } from "@/entities/agent-files";
 import { useAdvancedMenu } from "../../lib/use-advanced-menu";
@@ -90,7 +90,7 @@ function useDocumentNameFilter(query: string): HeldAnswerState<DocsTreeSearch> {
 }
 
 export interface DocsSidebarBodyProps {
-  reviewQueue: ReviewQueueRow[];
+  reviewCount: number;
   pinnedSlugs: string[];
   recentSlugs: string[];
   selectedSlug: string | null;
@@ -215,7 +215,7 @@ function OrderOption({
 }
 
 export function DocsSidebarBody({
-  reviewQueue,
+  reviewCount,
   pinnedSlugs,
   recentSlugs,
   selectedSlug,
@@ -529,12 +529,7 @@ export function DocsSidebarBody({
       ) : null}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <ReviewQueueSection
-          rows={reviewQueue}
-          selectedSlug={selectedSlug}
-          onSelect={onSelect}
-          t={t}
-        />
+        <ReviewQueueSection count={reviewCount} t={t} />
         {/* Drawn before Git has answered and with nothing to list, so the tree below never moves when dates arrive. */}
         {docsBySlug.size > 0 ? (
           <section className="flex-none border-b border-[color:var(--color-overlay-2)] pb-1">

@@ -13,22 +13,21 @@ use ts_rs::TS;
 
 use super::changes::Named;
 use super::pages::{Citation, WikiNotes};
+use super::runs::FinishedRuns;
 
-/// Saved answers are revised through their own review, not by writing pages again.
-const ANSWERS: &str = "wiki/answers/";
-
-/// Whether a source has its page.
+/// Whether a source has its page: one about it, or, once a finished run named the source, one that
+/// cites it. A saved answer is never such a page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "typescript", derive(TS))]
 #[serde(rename_all = "kebab-case")]
 pub enum SourceCompileState {
-    /// No page cites it.
+    /// No page was written from it.
     NotCompiled,
-    /// A page was written from all of the file as it is now.
+    /// Its page was written from all of the file as it is now, and no page from an older one.
     Compiled,
-    /// Every page written from the file as it is now read only part of it.
+    /// The same, but only part of the file was read.
     Partial,
-    /// The file changed since, or no page recorded what it read.
+    /// The file changed after a page was written from it, or its page did not record what it read.
     Stale,
     /// A page recorded a hash, and the file is not measured yet.
     Checking,
@@ -58,7 +57,7 @@ pub enum WriteUpFreshness {
     /// Current, and only part of the source was read.
     Partial,
     Behind,
-    /// The page recorded a hash and the file is not measured, perhaps for good, so nothing is
+    /// The file is not measured, perhaps for good, or a saved answer recorded no hash, so nothing is
     /// claimed.
     Unchecked,
 }
@@ -95,7 +94,7 @@ pub struct LibrarySource {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(feature = "typescript", ts(optional, as = "Option<bool>"))]
     pub needs_compile: bool,
-    /// The slugs of the pages that cite it.
+    /// The slugs of the pages that cite it, whether or not one is about it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "typescript", ts(optional, as = "Option<Vec<Arc<str>>>"))]
     pub cited_by: Vec<Arc<str>>,
@@ -104,7 +103,7 @@ pub struct LibrarySource {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "typescript", ts(optional, as = "Option<Vec<Arc<str>>>"))]
     pub review_pages: Vec<Arc<str>>,
-    /// Of a compiled source, the reader's day of its earliest page, in days since 1970-01-01.
+    /// Of a compiled source, the reader's day its first page was written, in days since 1970-01-01.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub compiled_day: Option<i32>,
@@ -199,6 +198,7 @@ pub(super) fn source_rows(
     files: &[Arc<SourceFileRow>],
     wiki: &WikiNotes,
     measured: &Measurements,
+    runs: &FinishedRuns,
     names: NameOrder,
 ) -> SourceRows {
     let mut rows = Vec::with_capacity(files.len());
@@ -212,11 +212,15 @@ pub(super) fn source_rows(
             .map_or(&[][..], Vec::as_slice);
         let bytes = measured.bytes_of(file);
         let folder = folder_of(&file.path, &mut folders);
-        let row = source_row(file, cited, bytes, folder, names);
-        if row.state == SourceCompileState::Checking {
-            unmeasured.push(Arc::clone(&file.path));
-        } else if matches!(bytes, Bytes::Unmeasured) && wiki.observed.contains(&*file.path) {
-            observed.push(Arc::clone(&file.path));
+        let is_named = !cited.is_empty() && runs.has_named(&file.path);
+        let row = source_row(file, cited, is_named, bytes, folder, names);
+        if matches!(bytes, Bytes::Unmeasured) {
+            // A page that only cites the source is behind it all the same once it changed.
+            if cited.iter().any(|citation| citation.hash.is_some()) {
+                unmeasured.push(Arc::clone(&file.path));
+            } else if wiki.observed.contains(&*file.path) {
+                observed.push(Arc::clone(&file.path));
+            }
         }
         rows.push(Arc::new(row));
     }
@@ -237,34 +241,42 @@ fn folder_of(path: &str, named: &mut HashSet<Arc<str>>) -> Arc<str> {
 fn source_row(
     file: &SourceFileRow,
     cited: &[Citation],
+    is_named: bool,
     bytes: Bytes<'_>,
     folder: Arc<str>,
     names: NameOrder,
 ) -> LibrarySource {
-    let state = state_of(cited, bytes);
-    let actual = bytes.hash();
-    let review_pages = slugs(cited.iter().filter(|citation| {
-        actual.is_some()
-            && citation.hash.as_deref() != actual
-            && !citation.slug.starts_with(ANSWERS)
-    }));
-    let is_blank = file.bytes == 0 && state == SourceCompileState::NotCompiled;
-    let needs_compile = match state {
-        SourceCompileState::NotCompiled => !is_blank,
-        SourceCompileState::Stale | SourceCompileState::Partial => true,
-        _ => !review_pages.is_empty(),
-    };
-    let covering = cited
+    let pages: Vec<&Citation> = cited
         .iter()
-        .filter(|citation| citation.hash.as_deref() == actual && !citation.is_truncated);
+        .filter(|citation| !citation.is_answer)
+        .collect();
+    let its_own = its_pages(&pages, is_named);
+    let state = state_of(&pages, &its_own, bytes);
+    let actual = bytes.hash();
+    let is_current =
+        |citation: &Citation| citation.hash.is_some() && citation.hash.as_deref() == actual;
+    // Without a page known to be current, one that recorded nothing is written again too.
+    let has_current = its_own.iter().any(|citation| is_current(citation));
+    let to_review = pages.iter().filter(|citation| match &citation.hash {
+        Some(hash) => actual.is_some_and(|actual| **hash != *actual),
+        None => state == SourceCompileState::Stale && !has_current,
+    });
+    let is_blank = file.bytes == 0 && state == SourceCompileState::NotCompiled;
+    let covering = its_own
+        .iter()
+        .filter(|citation| is_current(citation) && !citation.is_truncated);
     LibrarySource {
         path: Arc::clone(&file.path),
         state,
         folder,
         is_blank,
-        needs_compile,
+        needs_compile: match state {
+            SourceCompileState::NotCompiled => !is_blank,
+            SourceCompileState::Stale | SourceCompileState::Partial => true,
+            _ => false,
+        },
         cited_by: slugs(cited.iter()),
-        review_pages,
+        review_pages: slugs(to_review.copied()),
         compiled_day: (state == SourceCompileState::Compiled)
             .then(|| covering.filter_map(|citation| citation.compiled_day).min())
             .flatten(),
@@ -272,14 +284,26 @@ fn source_row(
     }
 }
 
-/// A page whose record matches the file makes it compiled, whatever the others say; a part read
-/// counts only when no page read it all.
-fn state_of(cited: &[Citation], bytes: Bytes<'_>) -> SourceCompileState {
-    if cited.is_empty() {
+/// The pages that make a source done: those about it, or else those a finished run left citing it.
+fn its_pages<'a>(pages: &[&'a Citation], is_named: bool) -> Vec<&'a Citation> {
+    let about = pages.iter().filter(|citation| citation.is_subject);
+    let about: Vec<_> = about.copied().collect();
+    if about.is_empty() && is_named {
+        pages.to_vec()
+    } else {
+        about
+    }
+}
+
+/// One page written from an older file makes the source stale, so the count of changed sources, the
+/// legend and the pages to write again are one number. A part read counts only when no page read
+/// it all.
+fn state_of(pages: &[&Citation], its_own: &[&Citation], bytes: Bytes<'_>) -> SourceCompileState {
+    if its_own.is_empty() {
         return SourceCompileState::NotCompiled;
     }
     // A page that recorded no hash cannot prove what it read.
-    if cited.iter().all(|citation| citation.hash.is_none()) {
+    if pages.iter().all(|citation| citation.hash.is_none()) {
         return SourceCompileState::Stale;
     }
     let actual = match bytes {
@@ -287,13 +311,17 @@ fn state_of(cited: &[Citation], bytes: Bytes<'_>) -> SourceCompileState {
         Bytes::Unreadable => return SourceCompileState::Unreadable,
         Bytes::Hashed(hash) => hash,
     };
-    let mut matching = cited
+    let mut recorded = pages.iter().filter_map(|citation| citation.hash.as_deref());
+    if recorded.any(|hash| hash != actual) {
+        return SourceCompileState::Stale;
+    }
+    let mut current = its_own
         .iter()
-        .filter(|citation| citation.hash.as_deref() == Some(actual))
+        .filter(|citation| citation.hash.is_some())
         .peekable();
-    if matching.peek().is_none() {
+    if current.peek().is_none() {
         SourceCompileState::Stale
-    } else if matching.any(|citation| !citation.is_truncated) {
+    } else if current.any(|citation| !citation.is_truncated) {
         SourceCompileState::Compiled
     } else {
         SourceCompileState::Partial
@@ -302,6 +330,8 @@ fn state_of(cited: &[Citation], bytes: Bytes<'_>) -> SourceCompileState {
 
 fn freshness_of(citation: &Citation, actual: Option<&str>) -> WriteUpFreshness {
     match (citation.hash.as_deref(), actual) {
+        // A saved answer starts without a hash, which claims no change of the file.
+        (None, _) if citation.is_answer => WriteUpFreshness::Unchecked,
         (None, _) => WriteUpFreshness::Behind,
         (Some(_), None) => WriteUpFreshness::Unchecked,
         (Some(recorded), Some(actual)) if recorded != actual => WriteUpFreshness::Behind,
@@ -328,7 +358,7 @@ fn write_ups(cited: &[Citation], actual: Option<&str>, names: NameOrder) -> Vec<
             slug: Arc::clone(&citation.slug),
             title: Arc::clone(&citation.title),
             freshness: freshness_of(citation, actual),
-            unhashed: citation.hash.is_none(),
+            unhashed: citation.hash.is_none() && !citation.is_answer,
         });
     }
     links.sort_by(|left, right| names.compare(&left.slug, &right.slug));

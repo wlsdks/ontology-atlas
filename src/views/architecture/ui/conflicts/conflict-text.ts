@@ -50,6 +50,15 @@ export function readTime(format: ReturnType<typeof useFormatter>, atMs: number, 
 }
 
 /**
+ * How many pairs a read had to compare and how many got a verdict. `branches` is every branch with
+ * commits of its own, each paired with every other and with the base branch.
+ */
+export function pairsCompared({ branches, untried }: Extract<HarnessConflictsRead, { state: 'read' }>): { total: number; compared: number } {
+  const total = (branches * (branches + 1)) / 2;
+  return { total, compared: Math.max(0, total - untried.length) };
+}
+
+/**
  * Pairs of `previous` that no longer collide, as far as `next` shows. A row also leaves when a
  * worktree is removed, switches branch or stops in a rebase, and then nothing was compared: so both
  * branches must be `next.base` or in `next.compared`, and the pair not among the untried. A collision that one side

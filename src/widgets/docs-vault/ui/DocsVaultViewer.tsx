@@ -13,11 +13,14 @@ import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
+import { sourceCitations } from '@/shared/lib/library/citation-tree';
+import { ownSourceOf } from '@/shared/lib/library/citation-words';
 import { normalizeOriginalPaths, rewriteWikilinks } from '@/shared/lib/library/source-citation';
+import { plainHeadingText } from '@/shared/lib/vault-document/heading-anchor';
 import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { readerTree, type WikiSectionWords } from '../lib/viewer/reader-tree';
 import { WIKI_SECTION_MESSAGE_KEYS, WIKI_SECTION_ORDER } from '@/shared/lib/library/wiki-page-schema';
-import { remarkHeadingAnchors } from '../lib/viewer/remark-heading-anchors';
+import { remarkHeadingAnchors, remarkWithoutTitle } from '../lib/viewer/remark-heading-anchors';
 import { topologyProjectAddress } from '@/entities/project';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { createMatchHighlighter } from './viewer/create-match-highlighter';
@@ -38,18 +41,15 @@ interface Props {
   resolveImage?: (path: string) => Promise<string | null>;
   knownOriginalPaths?: ReadonlySet<string>;
   onSourceNavigate?: (path: string, anchor?: string) => void;
+  /** The parent draws the body's first `# ` line as the page's title, so the body starts after it,
+   * and what follows the body. */
+  titleDrawnAbove?: boolean;
   /**
-   * The original the parent already names beside this page; its citations say only where in it,
-   * others also name their file.
-   */
-  namedSourcePath?: string;
-  compactTop?: boolean;
-  /**
-   * Called once a body is painted, or with null when it failed. `titled` says the body opens its
-   * own title with a `# ` line. `citations` counts the citations
+   * Called once a body is painted, or with null when it failed. `title` is the
+   * body's first `# ` line in plain text, `titled` whether it has one. `citations` counts the citations
    * the Library reader drew, per NFC path: one inside a comment or a code block is not drawn.
    */
-  onBodyPainted?: (body: { titled: boolean } | null, citations: ReadonlyMap<string, number>) => void;
+  onBodyPainted?: (body: { titled: boolean; title: string | null } | null, citations: ReadonlyMap<string, number>) => void;
   /**
    * Titles by NFC slug, from the listing the parent already holds. When given, an unlabelled
    * wikilink says its target's title (a concept's with its kind glyph), a link to this page is
@@ -79,8 +79,7 @@ export function DocsVaultViewer({
   resolveImage,
   knownOriginalPaths,
   onSourceNavigate,
-  namedSourcePath,
-  compactTop = false,
+  titleDrawnAbove = false,
   onBodyPainted,
   linkTargets,
   onConceptNavigate,
@@ -96,7 +95,7 @@ export function DocsVaultViewer({
    * (`shared/lib/navigation/route-arrival-memory.ts`), so an edited file is read again. The read below still
    * runs and replaces it.
    */
-  const [read, setRead] = useArrivalMemory<{ body: string; titled: boolean } | null>(
+  const [read, setRead] = useArrivalMemory<{ body: string; title: string | null } | null>(
     `docs-vault-body:${doc.slug}:${unsavedText === null ? doc.mtime ?? 0 : 'unsaved'}`,
     null,
   );
@@ -104,7 +103,7 @@ export function DocsVaultViewer({
   const [painted, setPainted] = useState(read);
   if (read !== null && read !== painted) setPainted(read);
   const raw = (read ?? painted)?.body ?? null;
-  const titled = (read ?? painted)?.titled ?? false;
+  const title = (read ?? painted)?.title ?? null;
   const failureSentence = useFailureSentence();
   const [error, setError] = useState<{ thrown: unknown } | null>(null);
   const showSkeleton = useDelayedVisible(raw === null && error === null);
@@ -141,7 +140,7 @@ export function DocsVaultViewer({
          * href (`tests/contract/security/wikilink-url-scheme.contract.test.ts`).
          */
         cleaned = rewriteWikilinks(cleaned);
-        setRead({ body: cleaned, titled: note.firstHeading !== null });
+        setRead({ body: cleaned, title: note.firstHeading === null ? null : plainHeadingText(note.firstHeading) });
         setError(null);
       })
       .catch((caughtError) => {
@@ -155,9 +154,9 @@ export function DocsVaultViewer({
 
   const drawnCitations = useRef<ReadonlyMap<string, number>>(NO_CITATIONS);
   useLayoutEffect(() => {
-    if (raw !== null) onBodyPainted?.({ titled }, drawnCitations.current);
+    if (raw !== null) onBodyPainted?.({ titled: title !== null, title }, drawnCitations.current);
     else if (error !== null) onBodyPainted?.(null, NO_CITATIONS);
-  }, [raw, titled, error, onBodyPainted]);
+  }, [raw, title, error, onBodyPainted]);
 
   const highlightChildren = useMemo(() => createMatchHighlighter(highlightQuery), [highlightQuery]);
 
@@ -174,7 +173,6 @@ export function DocsVaultViewer({
     () => normalizeOriginalPaths(knownOriginalPaths),
     [knownOriginalPaths],
   );
-  const namedSource = namedSourcePath?.normalize('NFC');
 
   /*
    * One renderer per set of inputs: `react-markdown` takes each entry as a component type, so a fresh
@@ -189,7 +187,6 @@ export function DocsVaultViewer({
         vaultSlugs,
         normalizedVaultSlugs,
         normalizedOriginalPaths,
-        namedSource,
         scrollToAnchor,
         getDocAddress,
         getProjectAddress,
@@ -205,7 +202,7 @@ export function DocsVaultViewer({
     }),
     [
       doc.slug, getDocAddress, getProjectAddress, highlightChildren, libraryT, linkTargets,
-      markSourceLines, namedSource, normalizedOriginalPaths, normalizedVaultSlugs, onCitationPress,
+      markSourceLines, normalizedOriginalPaths, normalizedVaultSlugs, onCitationPress,
       onConceptNavigate, onNavigate, onSourceNavigate, resolveImage, scrollToAnchor, t,
       vaultSlugs,
     ],
@@ -214,12 +211,19 @@ export function DocsVaultViewer({
     labels: new Map(WIKI_SECTION_ORDER.map((section) => [section, libraryT(`wiki.newPageSection.${WIKI_SECTION_MESSAGE_KEYS[section]}`)])),
     empty: libraryT('wiki.sectionEmpty'),
   }), [libraryT]);
-  /* Only the Library reader reshapes the tree; every other surface parses exactly as before. */
+  const ownSource = ownSourceOf(doc.slug, doc.frontmatter?.sources);
+  const isLibraryReader = linkTargets !== undefined;
+  /* Only the Library reader names sections and joins page links; every surface words its citations. */
   const remarkPlugins = useMemo(
-    () => (linkTargets
-      ? [remarkGfm, remarkHeadingAnchors, () => readerTree(namedSource, (counts) => { drawnCitations.current = counts; }, sectionWords)]
-      : REMARK_PLUGINS),
-    [linkTargets, namedSource, sectionWords],
+    () => [
+      remarkGfm,
+      remarkHeadingAnchors,
+      ...(isLibraryReader ? [() => readerTree((counts) => { drawnCitations.current = counts; }, sectionWords)] : []),
+      // The anchors are counted before the title goes, so the other headings keep theirs.
+      ...(titleDrawnAbove ? [[remarkWithoutTitle, isLibraryReader ? doc.title : undefined] as [typeof remarkWithoutTitle, string | undefined]] : []),
+      () => sourceCitations({ ownSource, keepsWithWord: !highlightQuery, t: libraryT }),
+    ],
+    [doc.title, highlightQuery, isLibraryReader, libraryT, ownSource, sectionWords, titleDrawnAbove],
   );
   const rendered = useMemo(
     () => (raw === null ? null : (
@@ -230,8 +234,8 @@ export function DocsVaultViewer({
     [components, raw, remarkPlugins],
   );
 
-  const columnClass = compactTop
-    ? "mx-auto max-w-[var(--measure-doc-column)] px-10 pb-10 pt-3"
+  const columnClass = titleDrawnAbove
+    ? "mx-auto max-w-[var(--measure-doc-column)] px-10 pt-3"
     : "mx-auto max-w-[var(--measure-doc-column)] px-10 py-10";
 
   if (error) {
@@ -269,6 +273,5 @@ function defaultDocAddress(slug: string, hash?: string): AppAddress {
   return docsVaultAddress({ slug, hash });
 }
 
-const REMARK_PLUGINS = [remarkGfm, remarkHeadingAnchors];
 
 const NO_CITATIONS: ReadonlyMap<string, number> = new Map();

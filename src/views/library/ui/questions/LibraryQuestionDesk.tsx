@@ -4,8 +4,8 @@ import { useLocale, useTranslations } from 'use-intl';
 import { motion } from 'framer-motion';
 import { Search } from 'lucide-react';
 
-import { MeaningDeskLine, MeaningSetupPress, useVectorSearch, useVectorStatusArrived } from '@/features/vault-vectors';
-import type { VaultDoc, LibrarySourceRow } from '@/entities/docs-vault';
+import { MeaningDeskLine, MeaningOffer, useVectorSearch } from '@/features/vault-vectors';
+import { isWikiPage, type VaultDoc, type LibrarySourceRow } from '@/entities/docs-vault';
 import {
   buildQuestionDeskReportBrief,
   countDeskReadablePages,
@@ -28,12 +28,14 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { EXIT_TRANSITION, MOTION, OVERLAY_RISE, OVERLAY_SETTLED } from '@/shared/motion';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { askQuestionDesk } from '../../lib/questions/ask-question-desk';
+import { DeskAgentOffer } from './desk/DeskAgentOffer';
 import { DeskCoverageInfo } from './desk/DeskCoverageInfo';
 import { DeskEntry } from './desk/DeskEntry';
 import { DeskJevConsent, useDeskJev } from './desk/DeskJev';
 import { DeskLeads, type DeskLeadSet } from './desk/DeskLeads';
 import type { CitationState } from './desk/DeskLeadRow';
 import { DeskReport, type QuestionDeskReportDraft } from './desk/DeskReport';
+import { DeskNoMatch } from './desk/DeskNoMatch';
 import { DeskResultsHead } from './desk/DeskResultsHead';
 import { useDeskSwap } from './desk/use-desk-swap';
 import { useKeptDeskState } from '../../model/turns/kept-desk-state';
@@ -75,6 +77,7 @@ const RESULTS = { slot: 'results' } as const;
 
 export function LibraryQuestionDesk({
   docs,
+  markdownFiles,
   pageFacts,
   sources,
   hashes,
@@ -92,9 +95,13 @@ export function LibraryQuestionDesk({
   fileReportNote,
   onOpenWiki,
   onOpenSource,
+  onShowSources,
   workActivity = null,
 }: {
+  /** The notes a question may find: a replaced answer is not among them. */
   docs: readonly VaultDoc[];
+  /** Every Markdown file of the folder, which search by meaning reads. */
+  markdownFiles: number;
   pageFacts: ReadonlyMap<string, LibraryPageFacts>;
   sources: readonly LibrarySourceRow[];
   hashes: ReadonlyMap<string, string>;
@@ -112,6 +119,8 @@ export function LibraryQuestionDesk({
   fileReportNote: string | null;
   onOpenWiki: (slug: string, claim?: { line: number; sentence: string }) => void;
   onOpenSource: (path: string, anchor?: string) => void;
+  /** Opens Sources, where every file is listed. */
+  onShowSources: () => void;
   workActivity?: ReactNode;
 }) {
   const t = useTranslations('library.questionDesk');
@@ -126,11 +135,8 @@ export function LibraryQuestionDesk({
   const [expandedFor, setExpandedFor] = useState<number | null>(null);
   // Goes on from the kept search, so its report still names the rows it answered.
   const searchId = useRef(result?.searchId ?? 0);
-  const questionField = useRef<HTMLInputElement>(null);
   const jev = useDeskJev({ pageFacts, sources, hashes, vaultRoot, vaultScope });
-  const meaningSearch = useVectorSearch(vaultRoot, docs.length, visible);
-  // The trail waits for the line above it, whose box would otherwise push it down once drawn.
-  const lineSettled = useVectorStatusArrived(vaultRoot);
+  const meaningSearch = useVectorSearch(vaultRoot, markdownFiles, visible);
   const revisionState = useOpenVaultRevisionState(useOntologyInsight().insight);
   const revisionNow = useLatestRef(revisionState);
   const revisionArrived = useRef<(() => void) | null>(null);
@@ -141,12 +147,15 @@ export function LibraryQuestionDesk({
   useEffect(() => () => { searchId.current += 1; }, []);
 
   // Both read every page and source: worked out when the listing changes, not on each render.
+  const pageTitles = useMemo(() => new Map(docs.filter(isWikiPage).map((doc) => [doc.slug.normalize('NFC'), doc.title])), [docs]);
   const listingVersion = useMemo(() => questionDeskListingVersion(docs, sources), [docs, sources]);
   const readablePages = useMemo(() => countDeskReadablePages(docs, pageFacts), [docs, pageFacts]);
   const listedSources = useMemo(() => new Set(sources.map((source) => source.path)), [sources]);
   const fresh = result !== null && result.listingVersion === listingVersion
     && result.readPages === readablePages;
   const outdated = result !== null && !fresh;
+  /* The search that is on its way replaces these rows, so nothing asks for a press meanwhile. */
+  const needsPress = outdated && (question.trim() !== result.question || failed);
   const slot = useDeskSwap(result ? RESULTS : ENTRY, reducedMotion);
 
   /*
@@ -268,6 +277,21 @@ export function LibraryQuestionDesk({
     void afterMeaningJob().then(() => askAgainWithMeaning.current(wordsOnlySearchId));
   }, [afterMeaningJob, askAgainWithMeaning, meaningSearchable, wordsOnlySearchId]);
 
+  /*
+   * A folder that moved under the list is asked the same question once more, the rows staying until
+   * the new ones are here. An edited field is left for the person, and a report keeps the rows it
+   * was written from; each has its own line above.
+   */
+  const askedAgainFor = useRef('');
+  useEffect(() => {
+    if (!visible || !outdated || question.trim() !== result.question) return;
+    if (reading || turnRunning || jev.sending || report?.searchId === result.searchId) return;
+    const folderNow = `${listingVersion}\n${readablePages}`;
+    if (askedAgainFor.current === folderNow) return;
+    askedAgainFor.current = folderNow;
+    void search(true);
+  });
+
   const citationState = (claim: DeskClaim, citation: DeskCitation): CitationState => {
     if (!listedSources.has(citation.path)) return 'missing';
     const recorded = claim.recordedHashes[citation.path];
@@ -312,9 +336,19 @@ export function LibraryQuestionDesk({
     && report.question === result.question && report.listingVersion === result.listingVersion
     && report.vaultScope === vaultScope
     ? report : null;
+  /* A question typed in the index's name field stands in this one already; it is searched as if pressed here. */
+  const [askedOutside, setAskedOutside] = useKeptDeskState<string | null>(vaultScope, 'askedOutside', null);
+  const searchAskedOutside = useLatestRef((asked: string) => {
+    setAskedOutside(null);
+    if (question === asked) void search();
+  });
+  const canSearchNow = visible && !reading && !jev.sending;
+  useEffect(() => {
+    if (askedOutside !== null && canSearchNow) searchAskedOutside.current(askedOutside);
+  }, [askedOutside, canSearchNow, searchAskedOutside]);
   const hasLocalMatches = Boolean(result && result.leads.length > 0);
-  const reportAction = result && vaultRoot !== null ? <Button size="sm" variant="primary"
-    disabled={!agentReady || turnRunning || reading || outdated} onClick={() => {
+  const reportAction = result && vaultRoot !== null && agentReady ? <Button size="sm" variant="primary"
+    disabled={turnRunning || reading || outdated} onClick={() => {
       onSummarize({
         // The brief carries the rows the person sees, those found by meaning included.
         brief: buildQuestionDeskReportBrief({ question: result.question, vaultRoot, locale,
@@ -323,6 +357,7 @@ export function LibraryQuestionDesk({
         vaultScope, coverage, limits,
       });
     }} data-testid="question-desk-summarize">{hasLocalMatches ? t('report.summarize') : t('report.investigate')}</Button> : null;
+  const isNoMatch = result !== null && !hasLocalMatches && activeReport === null;
   const offerSetup = vaultRoot !== null && meaningSearch.offerSetup;
   const meaning = result?.meaning ?? null;
   const meaningTookPart = meaning?.state === 'ok';
@@ -345,11 +380,11 @@ export function LibraryQuestionDesk({
   </p> : null;
 
   const results = result && visible ? <>
-    {outdated || (report && !activeReport) ? <p role="status" className="mb-3 text-label leading-label text-[color:var(--color-text-tertiary)]">{report ? t('report.outdated') : t('outdated')}</p> : null}
+    {needsPress || (report && !activeReport) ? <p role="status" className="mb-3 text-label leading-label text-[color:var(--color-text-tertiary)]">{report ? t('report.outdated') : t('outdated')}</p> : null}
     {activeReport ? <div className="mb-10">
       <DeskReport report={activeReport} coverageCompact={coverageCompact}
         coverageInfo={<DeskCoverageInfo lines={[coverage, partialMeaning ?? '', limitFacts(true), limitsMethod].filter(Boolean)} testId="question-desk-report-coverage-info" />}
-        sources={sources} dockOpen={dockOpen} reducedMotion={reducedMotion} onOpenSource={onOpenSource}
+        vaultRoot={vaultRoot} sources={sources} pageTitles={pageTitles} onOpenPage={onOpenWiki} dockOpen={dockOpen} reducedMotion={reducedMotion} onOpenSource={onOpenSource}
         onFileReport={onFileReport} filingReport={filingReport} fileReportNote={fileReportNote} />
     </div> : null}
     <div data-testid="question-desk-results">
@@ -357,42 +392,27 @@ export function LibraryQuestionDesk({
         <DeskResultsHead count={result.leads.length} underReport={activeReport !== null} coverageInfo={coverageInfo}
           reportAction={reportAction} />
         {activeReport ? null : meaningNotice}
-        {!agentReady && !activeReport ? <p className="mt-3 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('report.agentUnavailable')}</p> : null}
         {jev.note ? <p role="status" className="mt-3 text-label leading-label text-[color:var(--color-text-tertiary)]" data-testid="question-desk-jev-note">{jev.note}</p> : null}
-        <div className="mt-1">
+        <div className="mt-2">
           <DeskLeads set={result} expandedFor={expandedFor} onShowMore={() => setExpandedFor(result.searchId)}
             reduced={reducedMotion} citationState={citationState} jev={jev} canCheck={vaultRoot !== null}
             onOpenWiki={onOpenWiki} onOpenSource={onOpenSource} />
         </div>
-      </> : activeReport ? null : <section data-testid="question-desk-unknown">
-        {/* With nothing found the title is the head: no count of zero over an empty rule. */}
-        <div className="flex min-h-9 min-w-0 items-center gap-1.5">
-          <h3 aria-live="polite" className="text-title font-[var(--font-weight-strong)] leading-title text-[color:var(--color-text-primary)]">{t('zeroLocalTitle')}</h3>
-          {coverageInfo}
-        </div>
-        {meaningNotice}
-        <p className="mt-2 text-body leading-body text-[color:var(--color-text-secondary)]">{!meaningTookPart ? t('zeroLocalBody') : changedLeftOut > 0
-          ? t('meaning.noMatchChanged', { count: changedLeftOut }) : t('meaning.noMatchBoth')}</p>
-        {agentReady ? <p className="mt-2 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('zeroLocalAgentNote')}</p>
-          : <p className="mt-2 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('report.agentUnavailable')}</p>}
-        {offerSetup || reportAction ? <div className="mt-4 flex flex-wrap items-center gap-2">
-          {offerSetup ? <MeaningSetupPress rootPath={vaultRoot} testId="question-desk-meaning-setup">{t('meaning.setup')}</MeaningSetupPress> : null}
-          {reportAction}
-        </div> : null}
-      </section>}
+        {!agentReady && !activeReport && vaultRoot !== null ? <div className="mt-6"><DeskAgentOffer says={t('agentFromPassages')} action={null} /></div> : null}
+      </> : activeReport ? null : <DeskNoMatch key={result.searchId} byMeaning={meaningTookPart} coverageInfo={coverageInfo} notice={meaningNotice}
+        changedLeftOut={changedLeftOut} meaningOffer={offerSetup ? <MeaningOffer rootPath={vaultRoot} /> : null}
+        agentOffer={vaultRoot !== null ? <DeskAgentOffer says={t('agentFromSources')} action={reportAction} /> : null}
+        docs={docs} sources={sources} onOpenWiki={onOpenWiki} onOpenSource={onOpenSource} />}
     </div>
   </> : null;
 
   return (
-    <div data-testid="library-question-desk" className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-8">
-      <div data-question-desk-container="true" className="mx-auto w-full shrink-0 max-w-[var(--measure-doc-column)]">
-        <header className="mb-5 flex min-h-[var(--control-h-md)] items-center justify-between gap-x-4 gap-y-2 flex-nowrap">
-          <h2 className="min-w-0 text-display truncate font-[var(--font-weight-signature)] leading-display tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">{t('title')}</h2>
-        </header>
+    <div data-testid="library-question-desk" className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto pb-16 pt-10">
+      <div data-question-desk-container="true" className="mx-auto w-full max-w-180 shrink-0 px-10">
         <form id="question-desk-question-form" onSubmit={(event) => { event.preventDefault(); void search(); }}>
-          <div className="flex flex-wrap items-center gap-3 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] p-[var(--card-pad)] transition-colors focus-within:border-[color:var(--color-indigo-focus-ring)]">
-            <Search size={ICON_SIZE.lg} className="flex-none text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
-            <Input ref={questionField} frame="bare" size="lg" aria-label={t('questionLabel')} placeholder={t('questionPlaceholder')} value={question} readOnly={jev.sending} onChange={(event) => {
+          <div className="flex h-12 items-center gap-3 rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-panel)] pl-4 pr-2 transition-colors focus-within:border-[color:var(--color-indigo-focus-ring)]">
+            <Search size={ICON_SIZE.md} className="flex-none text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
+            <Input frame="bare" size="lg" aria-label={t('questionLabel')} placeholder={t(meaningSearch.searchable ? 'placeholderMeaning' : 'placeholderWords')} value={question} readOnly={jev.sending} onChange={(event) => {
               /* A report on screen stays until new rows arrive; one still being written stops answering. */
               if (!activeReport) onInvalidateReport();
               searchId.current += 1;
@@ -400,26 +420,23 @@ export function LibraryQuestionDesk({
               setQuestion(event.target.value);
               setReading(false);
               setReadCount(0);
-            }} onFocus={meaningSearch.warm} className="min-w-40 flex-1" data-testid="question-desk-input" />
+            }} onFocus={meaningSearch.warm} className="min-w-0 flex-1" data-testid="question-desk-input" />
             {/* Pressing keeps focus in the field, so asking again goes on from the keyboard. */}
-            <Button type="submit" onMouseDown={(event) => event.preventDefault()} size="sm" variant={result && agentReady ? 'outline' : 'primary'} className="ml-auto" disabled={!question.trim() || reading || jev.sending} data-testid="question-desk-search">{reading ? t('reading', { read: readCount }) : t('search')}</Button>
+            <Button type="submit" onMouseDown={(event) => event.preventDefault()} size="sm" variant={!question.trim() || (result && agentReady) ? 'outline' : 'primary'} className="flex-none" busy={reading} busyLabel={t('reading', { read: readCount })} disabled={!question.trim() || jev.sending} data-testid="question-desk-search">{t('search')}</Button>
           </div>
-          <div data-question-desk-status-row="true" className="mt-2 flex min-h-5 flex-wrap items-center gap-x-3 text-label leading-label text-[color:var(--color-text-tertiary)]">
-            <p>{t('folderScope', { pages: countDeskWikiPages(docs), sources: sources.length })}</p>
-            {failed ? <p role="alert" data-testid="question-desk-failed" className="text-[color:var(--color-danger-text)]">{t('failed')}</p> : null}
-          </div>
-          <MeaningDeskLine rootPath={vaultRoot} markdownFiles={docs.length} roomForStage={!result} onAsk={() => questionField.current?.focus()} />
+          <MeaningDeskLine rootPath={vaultRoot} markdownFiles={markdownFiles} offers={!isNoMatch} />
+          {failed ? <p role="alert" data-testid="question-desk-failed" className="mt-2 text-body leading-body text-[color:var(--color-danger-text)]">{t('failed')}</p> : null}
         </form>
         {workActivity ? <div className="mt-3">{workActivity}</div> : null}
-        <div className="relative mt-6">
-          {(lineSettled ? slot : []).map(({ value, leaving }) => <motion.div key={value.slot}
+        <div className="relative mt-9">
+          {slot.map(({ value, leaving }) => <motion.div key={value.slot}
             inert={leaving} aria-hidden={leaving || undefined}
             className={leaving ? 'pointer-events-none absolute inset-x-0 top-0' : undefined}
             initial={reducedMotion ? false : OVERLAY_RISE}
             animate={leaving ? { opacity: 0, y: 0 } : OVERLAY_SETTLED}
             transition={leaving ? EXIT_TRANSITION : MOTION.base}>
-            {value === ENTRY ? <DeskEntry docs={docs} listingVersion={listingVersion} sources={sources} hashes={hashes}
-              onOpenWiki={onOpenWiki} onOpenSource={onOpenSource} /> : leaving ? null : results}
+            {value === ENTRY ? <DeskEntry docs={docs} listingVersion={listingVersion} sources={sources}
+              onOpenWiki={onOpenWiki} onOpenSource={onOpenSource} onShowSources={onShowSources} /> : leaving ? null : results}
           </motion.div>)}
         </div>
       </div>

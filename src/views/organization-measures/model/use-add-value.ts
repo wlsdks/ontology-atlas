@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { editorHoldsText } from '@/entities/docs-vault';
@@ -6,6 +6,7 @@ import { useLocalVaultActions } from '@/entities/vault-session';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import {
   nativeOrganizationAddReading,
   nativeOrganizationSetTarget,
@@ -43,6 +44,9 @@ function receiptSlugs(receipt: HandReceipt): string[] {
   return [...receipt.created, ...receipt.changed].map((file) => slugOfPath(file.path));
 }
 
+/** Names the page's Undo toast in a folder: a later write takes its place, and an Undo withdraws it. */
+const offerOf = (rootPath: string) => `${rootPath}:measures-last-write`;
+
 const outsideTheApp = () => ({ key: 'map.hand.refusal.general', field: 'general' as const, code: null });
 
 /**
@@ -66,40 +70,41 @@ export function useAddValue({
 }) {
   const t = useTranslations('organization');
   const toast = useToast();
+  const knownFailure = useKnownFailure();
   const { markSelfWrite, unmarkSelfWrite } = useLocalVaultActions();
   const [last, setLast] = useState<LastValueWrite | null>(null);
 
   const undo = useCallback(async (receipt: HandReceipt) => {
     if (!rootPath) return;
+    toast.dismiss(offerOf(rootPath));
     const marked = receiptSlugs(receipt);
     for (const slug of marked) markSelfWrite(slug);
     const forget = () => setLast((current) => (current?.receipt === receipt ? null : current));
+    // Words the editor holds for the note can still be saved or let go.
+    const waits = receipt.created.some(({ path }) => editorHoldsText(rootPath, path));
     try {
-      if (receipt.created.some(({ path }) => editorHoldsText(rootPath, path))) throw new Error('organization-hand-changed-since');
+      if (waits) throw new Error('organization-hand-changed-since');
       await nativeOrganizationUndoHandWrite(rootPath, receipt);
     } catch (error) {
-      // Refused, nothing was taken back: the marks go, and this receipt can no longer be undone.
+      // Refused, nothing was taken back: the marks go, and only a receipt that waits can be tried again.
       for (const slug of marked) unmarkSelfWrite(slug);
-      forget();
+      if (!waits) forget();
       const refusal = readValueRefusal(error, { undo: true });
-      // A toast has no Details: a refusal without a sentence of its own is kept in the app log.
+      // A toast has no Details: the system's own words are kept in the app log.
+      const reason = refusal.code ? knownFailure(error) : undefined;
       if (refusal.code) reportWebviewError('error', error);
-      toast.show(t(refusal.key as 'map.hand.refusal.general'), 'error');
+      toast.show(t(refusal.key as 'map.hand.refusal.general'), 'error', undefined, reason ? { description: reason } : undefined);
       return;
     }
     forget();
     await reread();
     toast.show(t('map.hand.undone'), 'success');
-  }, [markSelfWrite, reread, rootPath, t, toast, unmarkSelfWrite]);
+  }, [knownFailure, markSelfWrite, reread, rootPath, t, toast, unmarkSelfWrite]);
 
   // Only the last hand write is undoable: a new one takes the earlier toast, and its Undo, away.
-  const offeredRef = useRef<string | null>(null);
   const offerUndo = useCallback((write: LastValueWrite, said: string) => {
     setLast(write);
-    const earlier = offeredRef.current;
-    const id = toast.show(said, 'success', { label: t('undo'), onClick: () => void undo(write.receipt) });
-    if (earlier !== null && earlier !== id) toast.dismiss(earlier);
-    offeredRef.current = id;
+    toast.show(said, 'success', { label: t('undo'), onClick: () => void undo(write.receipt) }, { offer: offerOf(write.rootPath) });
   }, [t, toast, undo]);
 
   /** Writes the value; `null` once written and shown, or the refusal for the form. */

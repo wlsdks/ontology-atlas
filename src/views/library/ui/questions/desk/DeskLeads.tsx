@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import { motion } from 'framer-motion';
 
 import { deskSentenceWindow, passageLabelFor, passageLabelText, type DeskCitation, type DeskClaim, type DeskLead } from '@/features/library';
-import { Chip } from '@/shared/ui';
+import { Button } from '@/shared/ui';
 import { EXIT_TRANSITION, MOTION, OVERLAY_RISE, OVERLAY_SETTLED } from '@/shared/motion';
 import { staggerDelaySeconds } from '@/shared/motion/stagger';
 import { claimSentence, DeskLeadRow, type CitationState } from './DeskLeadRow';
@@ -78,9 +78,9 @@ export function DeskLeads({ set, expandedFor, onShowMore, reduced, citationState
           })}
         </ul>
         {!leaving && value.searchId !== expandedFor && value.leads.length > FIRST_LEADS ? <div className="mt-3">
-          <Chip tone="secondary" hoverInk="strong" hoverSurface="lift" onClick={onShowMore} data-testid="question-desk-show-more">
+          <Button size="sm" variant="outline" onClick={onShowMore} data-testid="question-desk-show-more">
             {t('questionDesk.showMore', { count: value.leads.length - FIRST_LEADS })}
-          </Chip>
+          </Button>
         </div> : null}
       </motion.div>;
     })}

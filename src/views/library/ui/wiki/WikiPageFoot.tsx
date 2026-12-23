@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import type { useTranslations } from "use-intl";
 import { BookText, FileText } from "lucide-react";
 
@@ -40,9 +40,11 @@ export function createPaintedBody(): PaintedBody {
  * Where the open page sits: the sources it cites with how many citations each, the pages that link
  * here, the concepts it touches. A group with nothing is absent; nothing is read to draw it.
  */
-export function WikiPageFoot({ painted, originals, isPresent, linkedFrom, concepts, onOpenSource, onOpenPage, onOpenConcept, t }: {
+export function WikiPageFoot({ painted, sourcesRef, originals, isPresent, linkedFrom, concepts, onOpenSource, onOpenPage, onOpenConcept, t }: {
   /** The citations the viewer drew; the foot counts only those. */
   painted: PaintedBody;
+  /** The list of sources, which the head's count of them leads to. */
+  sourcesRef: Ref<HTMLElement>;
   originals: readonly { path: string; name: string; state: unknown }[];
   isPresent: (path: string) => boolean;
   linkedFrom: readonly FootLink[];
@@ -63,11 +65,11 @@ export function WikiPageFoot({ painted, originals, isPresent, linkedFrom, concep
   return (
     <footer
       data-testid="wiki-page-foot"
-      className="mx-auto mb-10 w-full max-w-[var(--measure-doc-column)] px-10"
+      className="mx-auto mt-12 mb-10 w-full max-w-[var(--measure-doc-column)] px-10"
     >
       <div className="grid gap-x-8 gap-y-6 border-t border-[color:var(--color-border-soft)] pt-6 grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
         {cited.length > 0 ? (
-          <FootGroup testId="wiki-foot-sources" title={t("wikiReader.citedSources")}>
+          <FootGroup ref={sourcesRef} testId="wiki-foot-sources" title={t("wikiReader.citedSources")}>
             {cited.map((source) => (
               <FootRow
                 key={source.path}
@@ -109,9 +111,9 @@ export function WikiPageFoot({ painted, originals, isPresent, linkedFrom, concep
   );
 }
 
-function FootGroup({ testId, title, children }: { testId: string; title: string; children: ReactNode }) {
+function FootGroup({ testId, title, ref, children }: { testId: string; title: string; ref?: Ref<HTMLElement>; children: ReactNode }) {
   return (
-    <section data-testid={testId} aria-label={title} className="min-w-0">
+    <section ref={ref} tabIndex={ref ? -1 : undefined} data-testid={testId} aria-label={title} className="min-w-0 outline-none">
       <h3 className="mb-1.5 text-label font-[var(--font-weight-emphasis)] leading-label text-[color:var(--color-text-tertiary)]">
         {title}
       </h3>

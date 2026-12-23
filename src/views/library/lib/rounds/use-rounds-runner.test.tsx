@@ -711,6 +711,23 @@ describe('the clock, the lock and the folder', () => {
     expect(lines().map((line) => [line.roundId, line.outcome, line.trigger])).toEqual([['check', 'held', 'catch-up']]);
   });
 
+  it('records the run that saving starts apart from Run now, with the source that changed', async () => {
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [] }));
+    const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+    await flush();
+    const check = at('check', { kind: 'consistency', onStale: 'mark', nextDueAt: '2099-01-01T00:00:00.000Z' });
+    vi.mocked(askRoundLibrary).mockResolvedValueOnce({
+      check: { checked: 1, stalePages: ['wiki/refunds'], staleSources: ['sources/terms.md'], notCompiled: 0 },
+      sources: [{ path: 'sources/terms.md', reviewPages: ['wiki/refunds'] }] as never, pages: [],
+    });
+    await act(async () => { await result.current.save(check); });
+    await settle();
+    await act(async () => result.current.runNow('check'));
+    await settle();
+    expect(lines().map((line) => [line.trigger, line.changedSources])).toEqual([
+      ['saved', [{ path: 'sources/terms.md', pages: ['wiki/refunds'] }]], ['manual', undefined]]);
+  });
+
   describe('while an answer is on its way into a document', () => {
     const answerIn = (folders: string[]) => {
       h.answers.folders = new Set(folders);

@@ -46,6 +46,14 @@ export const LOCALE_META = {
   },
 } as const satisfies Record<AppLocale, LocaleMeta>;
 
+/** Each language in its own words, the one name a person who reads no other on the screen can find. */
+export const LOCALE_OWN_NAME = {
+  en: "English",
+  ko: "한국어",
+  ja: "日本語",
+  zh: "中文",
+} as const satisfies Record<AppLocale, string>;
+
 export const LOCALE_NAME_KEY = {
   en: "english",
   ko: "korean",

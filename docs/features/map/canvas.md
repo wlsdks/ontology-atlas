@@ -19,10 +19,10 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
 - **Drag empty canvas** → the map moves with the pointer in every view; in Neural a drag that starts on the structure turns it while one that starts beside it pans. Neural never turns by itself: the cloud rests in its rest pose until a person turns it. At the default speed the map stays under the pointer: a 300 px drag moves the drawing 300 px with no smoothing, drawn 5–7 ms after the event at 120 Hz (static export, 2026-10-02). A Neural turn follows the pointer just as directly when the pointer reports as often as the display draws; a slower pointer's step is spread evenly over the frames before the next one, so a 60 Hz mouse on a 120 Hz display turns Neural every frame, half a step behind at most. Letting go while still moving glides as far as 180 ms at the release speed (time constant `--motion-base`), slowing like friction with no bounce back; letting go after stopping holds still, and reduced motion never glides. Hex does not glide.
 - **Zoom** → a wheel notch zooms ×1.26 about the pointer and lands 90% of the way in about 0.1 s while the point under the pointer stays put; `+` / `-` step ×1.25 the same way and `0` returns to the fit (Flat, Neural and Hex). On Flat and Neural the keys zoom about the selected concept, which keeps its place on screen; with none selected or the selection off the canvas, and on Hex, they zoom about the centre. Pressed on the Flat map while the camera is still moving, to a node just stepped to for example, `+` / `-` join that move and hold the node where it was going to land. A trackpad pinch follows the fingers exactly, read from Chromium's Ctrl-wheel pinch events and from WebKit's gesture events: a Ctrl-wheel run that starts under 50 px stays a pinch until it pauses for 300 ms, even when a busy page merges its events into larger ones, and a run that starts larger (Ctrl with a mouse wheel) zooms one notch at a time. A plain two-finger trackpad scroll zooms rather than pans, and deltas under 4 px are ignored as resting fingers.
 - **Speed** → Settings → Map → *Drag speed* and *Zoom speed* (0.5×, 0.75×, 1×, 1.5×, 2×; default 1×, kept on this computer) apply to every view at once: drag speed multiplies how far the map (or Neural's turn) moves per dragged pixel and the glide after it, never a dragged node; zoom speed is the power each wheel notch, pinch and `+` / `-` step is raised to (2× turns a ×1.26 notch into ×1.59).
-- **Double-click node** (or **Enter** on the focused map) → on the Flat overview, selects and zooms in to the node, never toggling a selected one off; one Escape clears the selection and returns the camera it moved from unless the reader moved the view since; inside a realm, opens or folds its children, the same act as its `+N` chip, and keeps it selected (the "local graph" mode this line once described does not exist; 2026-09-19)
+- **Double-click node** (or **Enter** on the focused map) → on the Flat overview, selects and zooms in to the node, never toggling a selected one off; one Escape clears the selection and returns the camera it moved from unless the reader moved the view since; inside a realm, opens or folds its children, the same act as its `+N` chip, and keeps it selected (the "local graph" mode this line once described does not exist; 2026-09-19). Two presses within 8 px and 350 ms are one double click on the concept the first one hit, whatever the camera brought under the pointer; a panel the first press opened lets the second through to the map (`src/views/home/model/second-press.ts`)
 - **Right-click node** → context menu with the concept panel's own acts and names, plus **Find a path** ([`node-detail-actions.md`](node-detail-actions.md))
 - **Shift-click 2 nodes** → highlight shortest path
-- **The trail you walked** → every concept that takes focus is appended to a trail that lasts for the app session: leaving the map for the Library, the reader or any other destination and coming back keeps the same walk, a reload starts fresh, and opening another folder starts an empty one. The trail is never written to disk. The map leaves footprints beside the relation lines actually crossed (offset along the line's own curve, never on it) and a step number beside each visited node; the toolbar's **History** chip, or **History** in the View menu when the chip has given way, opens a newest-first mini timeline. Each concept appears once, at its latest visit. A row whose latest visit came straight from the row below it carries, under the title, how that move went: the relation word plus the reason recorded on that edge (`relation_notes`), the relation word alone when no reason is written, or "Not directly related" when the two share no edge; a row reached from anywhere else, such as after a revisit, carries no caption. **Copy prompt** copies the same per-step lines into a prompt for the agent, naming each concept by its vault slug (a concept with no document by its title), with one `get_concepts` call for the whole walk and a path query between its ends.
+- **The trail you walked** → every concept that takes focus is appended to a trail that lasts for the app session: leaving the map for the Library, the reader or any other destination and coming back keeps the same walk, a reload starts fresh, and opening another folder starts an empty one. The trail is never written to disk. The map leaves footprints beside the relation lines actually crossed (offset along the line's own curve, never on it) and a step number beside each visited node; the toolbar's **History** chip, or **History** in the View menu when the chip has given way, opens a newest-first mini timeline. Each concept appears once, at its latest visit, and every row says how many steps back it is, or that it is where you are. A row whose latest visit came straight from the row below it carries, under the title, how that move went: the relation word plus the reason recorded on that edge (`relation_notes`), the relation word alone when no reason is written, or "Not directly related" when the two share no edge; a row reached from anywhere else, such as after a revisit, carries no caption. **Copy prompt** copies the same per-step lines into a prompt for the agent, naming each concept by its vault slug (a concept with no document by its title), with one `get_concepts` call for the whole walk and a path query between its ends.
 - **Dense-group cluster chips** → the Flat overview folds nothing; inside a realm, a parent with more than 12 direct children (e.g. a domain with 108 capabilities) folds its whole subtree into a single `+N` chip instead of spilling hundreds of overlapping nodes/labels. Click the chip to expand just that parent (nodes fan out as a bounded phyllotaxis disk); click the `−` chip to collapse again. Expanded parents live in the URL (`?open=slug1,slug2`) so a shared link or an AI agent reproduces the same expansion. Nested dense children get their own chips once their parent is expanded. Double-clicking the parent node itself does the same as its chip — opens or folds the children — and keeps the node selected; before 2026-09-19 the second click of a double-click undid the first, so the gesture selected and deselected and opened nothing. A second quick click on a node without children keeps the selection too: a repeated click is never an undo (`DOUBLE_TAP_WINDOW_MS`, 350 ms). Selecting a node holds its neighbours in *other* folded parents open — drawn, named, and joined by their lines — so the ego graph shows every relation the panel lists (before 2026-09-19 a capability whose dependencies lived in two folded domains drew 1 of its 3 relations), and each folded parent's chip claims only what still folds. The focus camera target is clamped to the same leash the physics keeps around the focused node; a target outside it made the spring and the clamp fight at full frame rate for the whole selection. Selecting a node holds its neighbours in *other* folded parents open — drawn, named, and joined by their lines — so the ego graph shows every relation the panel lists (before 2026-09-19 a capability whose dependencies lived in two folded domains drew 1 of its 3 relations), and each folded parent's chip claims only what still folds. The focus camera target is clamped to the same leash the physics keeps around the focused node; a target outside it made the spring and the clamp fight at full frame rate for the whole selection. That leash is sized to the screen (2026-09-20): half of the free extent beside the open panels less a 120px edge pad, on each axis, with `--map-camera-focus-pan-margin` as its floor, and the fit scale respects it, so a wide ego graph is centred in the free area instead of its far side landing under the detail panel (measured at 1512: two dependencies at x 1349 and 1369 behind a panel from 1128; after, both left of it).
 
 - **Reopening where you left** (2026-12-21) → quitting the app on the map and starting it
@@ -88,6 +88,25 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   frame already computes that upper slot for every node; the placer now takes it
   as a fallback, and drops the name only when both slots are taken.
 
+- **The map shows where an agent works** (2026-12-23) → during a turn of the map's
+  chat, Flat rings the concept of the newest call and says beside the ring what
+  the call does: reading, editing with the file's name, adding a relation; a read of
+  many says only how many. The words take the first free side of the ring, below first,
+  keep it while the ring stays, and cover a domain only when no other place is left. The ring
+  glides from place to place, at most once in 700 ms. Every concept a call names
+  turns white, a list of them in a wave; a white of an earlier call is dimmer, and
+  all of them fade when the turn ends. A concept the turn changed stays teal, with a
+  teal name, until the next request, Undo, opening it, or leaving the folder. A file
+  counts for the concept that holds it: an exact match fills the disc, a likeness
+  colours only the rim, and a file no concept holds marks nothing. A failed call and a
+  conversation read back mark nothing. While the agent waits for approval the ring is
+  a thicker amber. When its concept is out of view, the words stand at the map's
+  edge as a button that pans there; when a lens or filter hides it, they say so
+  above the key. The key names each mark while it shows, the concept list names it
+  for a screen reader, and the turn's end is said once in a sentence. A turn selects
+  nothing and changes no address, lens, camera or way Back. Hex, Neural and the
+  organization map draw none of this yet.
+
 - **The agent chip closes what it opened** (2026-09-20) → it wore the active
   tone, reported `aria-expanded`, and called only the open path. Measured with a
   folder open at 1512: the first press opened the dock and narrowed the map's
@@ -149,6 +168,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   Asking how one concept reaches another drew the answer with one end named and
   the other anonymous. A lens's own nodes now take the top label band, the same
   one the constellation lens already had.
+  On the Flat map (2026-12-23) the path stands whole in the room the concept list, a panel and
+  the chat leave, and its two ends are named before any other concept, then what lies between.
 
 - **The INDEX tree states its own shape** (2026-09-20) → its rows are siblings in
   the DOM, with the hierarchy drawn as a left margin, so each row carries
@@ -211,11 +232,15 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   segments, plus one fact drawn as ink:
   - the **command bar** at the free map's top left (`map-command-bar`): the
     folder (or **Open ontology folder ⌘O** before one is open; hidden below
-    `lg`), **Search ⌘K**, **View**, which also holds the **View mode**
-    (Developer or General, kept per folder, named as in Settings), the concept
-    sets, **Keep recent changes bright** (the recent-changes lens, which marks the View segment with a dot while on),
-    **History**, layout (Auto-arrange, Replay) and the Documents door (a menu
-    taller than the window scrolls inside it), and the **recheck
+    `lg`), **Search ⌘K**, **View**, which holds only what is about the
+    view, in seven rows: the three map views, **Brighten the last 7 days** (the
+    recent-changes lens, which marks the View segment with a dot while on),
+    **Concept sets…** (the last two saved sets stand above it by name and
+    count), **Arrange again** and the Documents door. The workarounds and
+    History each have a row there only while their chip is folded away (a menu
+    taller than the window scrolls inside it). View mode is in Settings ›
+    General and the replay in Settings › Map. In an open folder with no concept
+    yet the menu is the three views alone, and Search is hidden. Then the **recheck
     line** (`MapRecheckLine`), which sits where the Recent toggle sat. The line
     counts the concepts to review ("3 to review", each concept once; how many
     changed after review and how many need a decision are in its tooltip), the
@@ -228,8 +253,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   - the toolbar keeps **one row at every width** (2026-12-22,
     `use-toolbar-fold.ts`): it measures its pieces and folds only as many as
     the room asks for, in one order: the word History, the change after the
-    workarounds count, that chip's word, the recheck line's words, the word
-    Search, its ⌘K, the word View, the History chip, the workarounds chip, and
+    workarounds count, that chip's word, ⌘K, the word Search, the word View,
+    the recheck line's words, the History chip, the workarounds chip, and
     last, once the folder's name is at its narrowest, the map shape's name and
     the folder's. A folded word stays in the tooltip, which also says what a
     workaround, a review and History are. With a panel open at the right the
@@ -247,7 +272,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
     concept count: **Fit 0** and **Shortcuts ?**.
   No new keys; ⌘K, ⌘O, 0 and ? keep their jobs and their segments teach them.
 - **Map views, chosen in one picker** — the **View** segment of the command bar
-  (`View Flat`) opens the View menu, whose first section offers **Flat** (the
+  (`View Flat`) opens the View menu, whose first three rows are **Flat** (the
   ordinary 2D map, default: how it is built and what leans on what), **Hex**
   (which parts still match the code) and **Neural** (what would shake if this
   changes), each row naming its question under its title; one tab stop whose
@@ -257,29 +282,34 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   gives every capability (code feature) one equal hexagonal tile: a domain is a
   contiguous region of tiles around its title tile, the project sits at the centre
   with the folder's concept count (the map INDEX's rule),
-  and empty cells between regions keep them apart. At rest a tile says one of
+  and empty cells between regions keep them apart. A concept no domain holds has no
+  tile: the legend says how many there are, and names the chosen one. A chosen
+  component lights the tile of the capability that holds it. At rest a tile says one of
   three things: its code matches its description (neutral grey), the code changed
   after the description (amber), or it was not compared (hatched, dashed rim), by
   the same rule and Git walk as the MCP server's `validate_vault`; a capability
-  whose agent recheck still stands reads as matching. The legend counts the three
-  states, which sum to the capability tiles, and says how many of the folder's concepts to
-  review those capabilities are. The five changed tiles with the most
+  whose agent recheck still stands reads as matching. The key is one row: it counts
+  each state a tile is in, which sum to the capability tiles, and says how many of the folder's
+  concepts to review those capabilities are. The five changed tiles with the most
   direct dependents (ties by name) carry the numbers 1 to 5, "check first", and a
   full amber rim; the legend names number 1, or, with none changed, says every code
   feature matches its code. Hex alone rests coloured, in amber for that one fact
   (decision 0b5c2103). Where the evidence was not read (a folder without Git
-  history) every tile is not compared, none is numbered, and one line under the
-  legend says why. Placement is append-only per folder: a new capability takes a free
+  history) every tile is not compared, none is numbered, and the
+  key says why. The project and the domains share one neutral ink in Flat, Hex and Neural, so
+  amber only ever asks for a review and indigo only marks what is chosen or lit. Placement is append-only per folder: a new capability takes a free
   cell of its region and a new domain the next free slot, so nothing already placed
   moves; only a region that outgrows its room re-seeds the board, and the board says
   so. Nothing is drawn between regions at rest. Hovering a tile shows a one-line summary; hovering or selecting a capability
   routes what it needs and what uses it, and selecting a region routes what it
   needs. Selecting opens the flat map's inspector with those routes kept. Routes run only in the
-  gaps between tiles, never across one. "◐ Only capabilities to review" keeps the changed tiles, naming the
+  gaps between tiles, never across one. "Only capabilities to review" keeps the changed tiles, naming the
   moved file, and recedes the rest; arrow keys move the selection to the
   neighbouring tile, crossing to the next region when there is none. The wheel scales
   the tiles (8–96 px): names appear once every name fits its face, before that a choice names every tile it lights whose name fits, title
-  names from 28 px, and below that each region is one nameplate; "⬡ Region names
+  names from 28 px, and below that each region is one nameplate, with its count of capabilities
+  or, when some are to review, that many of them ("3/7"), since the board has no tile for an element
+  or a document Flat's captions also count; "Domain names
   only" holds that band. The address carries `?view=hex`.
   A pick that leaves or enters the Hex board carries each concept
   from where the old view drew it to where the new one draws it on the canvas
@@ -310,15 +340,22 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   would without them. Their stored values are never read and go on the next
   pick.
 
+  An opened constellation dims the rest of the map to the ink a chosen concept leaves it, so the set reads as one.
   In Map, **My constellations** saves a named set of current ontology concepts
   with its purpose. Opening a saved constellation focuses that whole set through
   `?constellation=<folder UUID>`; `?constellation=new` opens the creation editor.
+  The list and the View menu hang from the same segment, so opening one closes the
+  other. A set offers **Ask agent** only while a coding agent, a key or a local
+  model could answer in the chat.
   The set is durable task context, not a new graph kind or relation.
-- **Growth replay** — the View menu's **Replay how it was built** row shows the
+- **Growth replay** — **Replay how it was built** in Settings › Map shows the
   ontology appearing in containment order: the project, then each domain followed
   by its capabilities and their elements. It runs on the Flat map, the one view
   that draws a concept's appear ramp; in Hex and Neural the row is disabled and
-  says so. On the Flat map the replay covers every mark
+  says so. Settings › Map has the same row with Play: from any screen or view it closes
+  Settings, shows Flat and starts there, waiting up to 15 s for the map's first frame
+  (`src/shared/lib/map-canvas/growth-replay-request.ts`); under Reduced motion that row says it
+  does not play. On the Flat map the replay covers every mark
   the map is drawing, so an opened star's elements take part. The map first
   leaves over 320 ms, then grows; a second press, Escape or a press on the
   canvas stops it, the tile rests at once and every mark not yet shown rises
@@ -336,7 +373,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   inferred layout, not a new domain or an accepted relation. A concept is a filled
   cell in the strong ink, a capability larger and with a dark nucleus, both growing
   with the square root of their dependency count; the domain is the ringed heart of
-  its cluster and the project its own ink, named beside it at rest. In the app the cell of a concept to review is
+  its cluster and the project the same neutral ink, named at rest on a side of it no cell covers. In the app the cell of a concept to review is
   amber, by the rule the MCP server uses (one Git walk); a folder without Git history
   has nothing amber and the legend's quiet line says why. Kind is not drawn
   by colour, and containment is not drawn as a line: only declared `depends_on`
@@ -412,7 +449,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   it at once. A hovered, selected or path
   dependency is lit the same way with both ends named, and the pointer presses
   exactly the cell Neural paints. One signal travels each lit axon once over `--motion-expressive`;
-  reduced motion shows none and the fly-to arrives at once. Auto-arrange, Fit Map
+  reduced motion shows none and the fly-to arrives at once. Arrange again, Fit Map
   and `0` glide a turned cloud back to its rest pose and fit it; under reduced
   motion it arrives at once. The legend
   at the bottom centre names capability, element and to review, the two arc keys

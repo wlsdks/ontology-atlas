@@ -54,16 +54,6 @@ export interface SourcePassage extends SourceRead {
   candidates: string[];
 }
 
-export interface SourceOutline extends SourceRead {
-  unitCount: number;
-  /** A DOCX heading's own address, a Markdown heading's line. */
-  headings: Array<{ anchor: string; title: string }>;
-  /** Worksheets that hold text and how many rows each holds, in the workbook's order. */
-  sheets: Array<{ sheet: string; rows: number }>;
-  /** No text was read, so the counts say nothing about the file. */
-  unreadable: boolean;
-}
-
 async function ask<T>(command: string, args: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw codedFailure('no-runtime');
   return invoke<T>(command, args);
@@ -77,11 +67,6 @@ export function readSourceUnits(rootPath: string, relativePath: string): Promise
 /** The passage `anchor` names. */
 export function readSourcePassage(rootPath: string, relativePath: string, anchor: string): Promise<SourcePassage> {
   return ask('read_source_passage', { rootPath, relativePath, anchor });
-}
-
-/** The file's headings and sheets, without its contents. */
-export function readSourceOutline(rootPath: string, relativePath: string): Promise<SourceOutline> {
-  return ask('read_source_outline', { rootPath, relativePath });
 }
 
 /** One searched file that holds the needle. */

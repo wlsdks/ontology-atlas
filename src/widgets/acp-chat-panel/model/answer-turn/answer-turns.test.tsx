@@ -55,7 +55,7 @@ import type { AcpEvent, AcpTurnCompletion } from '@/features/acp-session';
 import { chatWaits } from '@/features/agent-attention';
 import { answerOutcome, type DocumentAnswers } from '@/features/question-answer';
 import { workCardHoldsSeat, workRuns } from '@/features/work-run';
-import { holdEditorText } from '@/entities/docs-vault';
+import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
 import { beginUndoTurn, endUndoTurn } from '@/shared/lib/agent-undo';
 
 import type { AcpChatPanelProps } from '../../ui/chat-panel/chat-panel-props';
@@ -294,7 +294,7 @@ describe('while the agent writes', () => {
     const { onTurnWorkChange, onTerminalToolObservation } = turns.reportsOf(KEEP);
     onTurnWorkChange({ kind: 'reading', label: { kind: 'known', text: 'readNodes' }, target: 'capabilities/refund.md', asking: false });
     for (const target of [null, 'select:mcp__atlas-vault__get_concepts']) {
-      onTurnWorkChange({ kind: 'searching', label: { kind: 'raw', text: 'ToolSearch' }, target, asking: false });
+      onTurnWorkChange({ kind: 'searching', label: { kind: 'known', text: 'findTools' }, target, asking: false });
     }
     for (const title of ['ToolSearch', 'tool_search']) onTerminalToolObservation({ ...tool(title, 'x'), title, rawInput: { query: 'select:mcp__atlas-vault__get_concepts' } });
     // The step before it is over all the same.
@@ -404,7 +404,7 @@ describe('undo', () => {
   it('takes back no page the turn made while the editor holds unsaved words for it', async () => {
     await written('Who approves?', 'one');
     native.store.groups.get(SESSION)![0]!.files[0]!.change = 'created';
-    const release = holdEditorText(`local:${ROOT.split('/').at(-1)}`, 'one');
+    const release = holdEditorText(documentDraftScope(ROOT), 'one');
     await turns.undo(KEY);
     release();
     expect(turnNow()).toMatchObject({ phase: 'settled', undo: { refused: 'edited', file: 'one.md', some: false } });

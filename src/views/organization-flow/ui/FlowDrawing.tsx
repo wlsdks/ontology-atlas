@@ -301,7 +301,7 @@ function StepWords({ step, emphasis, differsWord, pastDue, due }: { step: StepPl
           {goal.detail ? (
             <span className="flex items-center gap-1.5 tabular-nums text-[color:var(--color-text-tertiary)]">
               {goal.detail}
-              {goal.verdict ? <VerdictMark kind={goal.verdict} size={12} word={false} /> : null}
+              {goal.verdict ? <VerdictMark kind={goal.verdict} size={12} /> : null}
             </span>
           ) : null}
         </span>

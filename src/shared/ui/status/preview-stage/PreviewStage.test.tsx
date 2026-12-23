@@ -38,7 +38,7 @@ describe('PreviewStage', () => {
     reducedMotion.value = false;
   });
 
-  it.each(['merge', 'harness', 'workshop'] as const)('labels the %s plate a sample and offers one action', (specimen) => {
+  it.each(['harness', 'workshop'] as const)('labels the %s plate a sample and offers one action', (specimen) => {
     renderStage(specimen);
     const stage = screen.getByTestId('preview-stage');
     expect(stage.dataset.specimen).toBe(specimen);
@@ -60,16 +60,6 @@ describe('PreviewStage', () => {
     fireEvent.focus(screen.getByRole('button', { name: 'Choose storefront' }));
     expect(stage.dataset.resting).toBe('true');
     expect(stage.querySelector('figure')?.dataset.previewRun).toBe('still');
-  });
-
-  it('shows no count until something has landed, then the full count at rest', () => {
-    renderStage('merge');
-    const stage = screen.getByTestId('preview-stage');
-    const headline = stage.querySelector('[data-merge-count]')!;
-    expect(headline.className).toContain('opacity-0');
-    act(() => { vi.advanceTimersByTime(runEnd(SPECIMENS.merge.timeline, 'arrive')); });
-    expect(headline.className).not.toContain('opacity-0');
-    expect(headline.textContent).toBe('14');
   });
 
   it('hides each lane count until its first row lands', () => {
@@ -100,7 +90,7 @@ describe('PreviewStage', () => {
     renderStage('harness');
     const stage = screen.getByTestId('preview-stage');
     expect(stage.dataset.resting).toBe('true');
-    const animated = ['rest-in', 'draw', 'fade', 'write', 'lift-out', 'carry', 'bar-out', 'head', 'head-out', 'drop', 'trace', 'settle', 'wipe'];
+    const animated = ['rest-in', 'draw', 'fade', 'write', 'lift-out', 'carry', 'bar-out', 'head', 'head-out', 'settle', 'wipe'];
     expect(stage.querySelector(animated.map(part => `.preview-stage-${part}`).join(', '))).toBeNull();
     const counts = [...stage.querySelectorAll('[data-lane-count]')].map(node => node.textContent);
     expect(counts).toEqual(['4', '2', '3']);

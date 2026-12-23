@@ -25,11 +25,16 @@ const ref = <T,>(current: T) => ({ current });
 
 /** The map after a resize in Neural, with this concept selected. */
 function resizedNeural(selected: string | null) {
-  const dome = createDomeRuntime({ coords: new Map() } as unknown as DomeModel);
+  const { deps, dome } = navigation(selected);
   dome.active = true;
+  renderHook(() => useTopologyCameraNavigation(deps));
+  return { deps, dome, reframe: deps.reframeViewportRef.current! };
+}
+
+function navigation(selected: string | null) {
+  const dome = createDomeRuntime({ coords: new Map() } as unknown as DomeModel);
   const bounds = { minX: -100, minY: -100, maxX: 100, maxY: 100 };
   const deps = {
-    runOverviewFit: vi.fn(),
     worldRef: ref({ nodes: [], nodeById: new Map(), bounds, spineBounds: bounds } as unknown as TopologyWorld),
     viewportRef: ref({ width: 1200, height: 800, dpr: 1 }),
     hasInitializedRef: ref(true),
@@ -46,23 +51,20 @@ function resizedNeural(selected: string | null) {
     lastActiveMsRef: ref(0),
     overviewFitRef: ref("full"),
     spotlightIdsRef: ref(null),
+    lensFitIdsRef: ref(null),
     runSpotlightFitRef: ref(null),
     clusteredIdsRef: ref(new Set()),
     cameraTokens: <T,>(value: T) => value,
     overviewScaleRef: ref(1),
-    initialFitTokensRef: ref({ relayout: 0, fitView: 0 }),
-    relayoutToken: 0,
-    fitViewToken: 0,
     mapLensKindRef: ref("recent"),
+    pathKey: null,
+    focusLeashPxRef: ref(null),
     constellationFocusId: null,
-    constellationCameraRef: ref(null),
-    dataSourceKey: null,
     cameraTweenRef: ref(null),
     cameraRef: ref(null),
     spotlightFitToken: 0,
     lastProcessedSpotlightFitTokenRef: ref(0),
     pendingSpotlightFitRef: ref(false),
-    previousConstellationFocusIdRef: ref(null),
     focusedSlugRef: ref(selected),
     selectedEdgeRef: ref(null),
     domeFocusPendingRef: ref(null),
@@ -70,9 +72,7 @@ function resizedNeural(selected: string | null) {
     selectionCameraRef: ref(null),
     cameraGestureRevisionRef: ref(0),
   } as unknown as Parameters<typeof useTopologyCameraNavigation>[0];
-  renderHook(() => useTopologyCameraNavigation(deps));
-  const reframe = deps.reframeViewportRef.current!;
-  return { deps, dome, reframe };
+  return { deps, dome };
 }
 
 describe("useTopologyCameraNavigation: a resize in Neural", () => {
@@ -101,5 +101,23 @@ describe("useTopologyCameraNavigation: a resize in Neural", () => {
     dome.flight = { slug: "a", returnYaw: 0, returnPitch: 0, returnCamera: { tx: 0, ty: 0, tscale: 1 } };
     expect(reframe("settled")).toBe(true);
     expect(dome.flyRequest).toEqual({ slug: "a" });
+  });
+});
+
+describe("useTopologyCameraNavigation: a path", () => {
+  it("is framed when its concepts arrive, not on the address that names its ends, and once", () => {
+    const { deps } = navigation(null);
+    const nodes = [{ id: "a", kind: "capability", x: -100, y: 0 }, { id: "b", kind: "capability", x: 100, y: 40 }];
+    Object.assign(deps.worldRef.current!, { nodes, nodeById: new Map(nodes.map((node) => [node.id, node])), childrenByParent: new Map() });
+    deps.mapLensKindRef.current = "path";
+    deps.spotlightIdsRef.current = null;
+    const view = renderHook((more: { pathKey: string | null; spotlightFitToken: number }) => useTopologyCameraNavigation({ ...deps, ...more }), { initialProps: { pathKey: null as string | null, spotlightFitToken: 0 } });
+    view.rerender({ pathKey: null, spotlightFitToken: 1 });
+    expect(deps.beginCameraTween).not.toHaveBeenCalled();
+    deps.spotlightIdsRef.current = new Set(["a", "b"]);
+    view.rerender({ pathKey: "a\nb", spotlightFitToken: 1 });
+    expect(deps.beginCameraTween).toHaveBeenCalledOnce();
+    view.rerender({ pathKey: "a\nb", spotlightFitToken: 2 });
+    expect(deps.beginCameraTween).toHaveBeenCalledOnce();
   });
 });

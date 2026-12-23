@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { libraryCoverageCaption, libraryRestingLine, libraryStepStates, libraryWaitingLine } from "./stage-steps";
+import { libraryCoverageCaption, libraryStepStates, libraryWaitingLine } from "./stage-steps";
 import type { LibraryUiModel } from "@/features/library";
 
 /**
@@ -185,19 +185,5 @@ describe("which coverage sentence step three prints", () => {
   it("counts only `compiled` as written up, whatever else the folder holds", () => {
     expect(coverage(["compiled", "stale", "partial"], { partial: 1, stale: 1 }).values.compiled)
       .toBe(1);
-  });
-});
-
-describe("the header once no step is next", () => {
-  const resting = (states: readonly string[], blank = 0) => {
-    const folder = model(states, 1, 0);
-    return libraryRestingLine(libraryStepStates(folder), { ...folder, progress: { blank } });
-  };
-
-  it("says every source is written up only when none is unread, unmeasured or empty", () => {
-    expect(resting(["compiled", "compiled"])).toBe("everySource");
-    expect(resting(["compiled", "unreadable"])).toBe("unreadable");
-    expect(resting(["compiled", "checking"])).toBe("checking");
-    expect(resting(["compiled", "not-compiled"], 1)).toBe("nothingLeft");
   });
 });

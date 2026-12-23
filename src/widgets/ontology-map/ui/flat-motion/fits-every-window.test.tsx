@@ -20,7 +20,6 @@ const FOLDERS = { "the repository's own vault": FROZEN_GRAPH, "busy hubs with lo
  */
 const KNOWN: Record<string, readonly string[]> = {
   "1040 the repository's own vault": [`at rest: "Recorded unknowns" of domain:human-workbench is a bare dot beside free ground`],
-  "1160 the repository's own vault": [`at rest: "Recorded unknowns" of domain:human-workbench is a bare dot beside free ground`],
 };
 /** Each window selects every fourth concept, from a different one, so the windows together select them all. */
 const EVERY = 4;

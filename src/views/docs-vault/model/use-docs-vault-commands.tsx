@@ -31,7 +31,7 @@ export function useDocsVaultCommands({
   selectedSlug,
   activeTag,
   setActiveTag,
-  legacyDocumentMode,
+  createsDocuments,
 }: {
   src: ReturnType<typeof useDocsVaultFolder>;
   access: ReturnType<typeof useDocAccess>;
@@ -40,7 +40,7 @@ export function useDocsVaultCommands({
   selectedSlug: string | null;
   activeTag: string | null;
   setActiveTag: Dispatch<SetStateAction<string | null>>;
-  legacyDocumentMode: boolean;
+  createsDocuments: boolean;
 }) {
   const { projectsListAddress } = address;
   const { pinnedSet, handleTogglePin } = src;
@@ -133,7 +133,7 @@ export function useDocsVaultCommands({
         id: 'new-doc',
         label: t('commands.newDoc'),
         icon: <Plus size={ICON_SIZE.sm} aria-hidden />,
-        visible: canEditCurrent && !legacyDocumentMode,
+        visible: canEditCurrent && createsDocuments,
         onRun: () => handleOpenNewDocDialog(),
       },
       {
@@ -213,7 +213,7 @@ export function useDocsVaultCommands({
     handleInsertToc,
     handleRenameCurrent,
     handleTogglePin,
-    legacyDocumentMode,
+    createsDocuments,
     t,
     tPath,
     setActiveTag,

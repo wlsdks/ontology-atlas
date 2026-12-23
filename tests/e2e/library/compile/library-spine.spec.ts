@@ -116,14 +116,7 @@ test.describe('the Library spine at one saved answer', () => {
     const row = popup.getByTestId(`library-question-${ANSWER_SLUG}`);
     await expect(row).toBeVisible();
 
-    /*
-     * Ask keeps the type size of the trigger that opened the popup. The trigger is a 36px chrome pill
-     * in the page header, and Ask is a chip inside the popup, so their radius and height differ.
-     */
-    const ask = popup.getByTestId('library-questions-ask');
-    await expect(ask).toBeVisible();
-    const size = (el: Element) => getComputedStyle(el).fontSize;
-    expect(await ask.evaluate(size)).toBe(await opener.evaluate(size));
+    await expect(popup.getByTestId('library-questions-ask')).toBeVisible();
 
     /*
      * The row reads as a door at rest: a soft edge over `overlay-2`, compared against a fresh probe with

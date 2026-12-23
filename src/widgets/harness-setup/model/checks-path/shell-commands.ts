@@ -58,6 +58,8 @@ const VALUE_PRINTERS = new Set(['echo', 'printf']);
 const INLINE_NODE_FLAGS = new Set(['-p', '--print', '-e', '--eval']);
 /** A function's quoted argument that reads as one plain command (`'pytest -q'`), not a pattern or a path. */
 const WRAPPED_PROGRAM = /^\s*[A-Za-z][\w.+-]*(?:\s[^|&;()<>`$]*)?$/;
+/** A quoted word with no space that holds `^`, an escape, `|` or an end `$` is a pattern a function matches with, not what it runs. */
+const PATTERN_WORD = /^(?=\S*(?:[\^\\|]|\$$))\S+$/;
 const SCRIPT_FILE = /\.(?:sh|bash|mjs|cjs|js|ts|mts|py)$/;
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const REDIRECT = /^(?:\d*|&)(?:>>?|<)/;
@@ -351,7 +353,7 @@ function readSegment(segment: readonly Word[], depth: number, out: ShellCommand[
   const wrapper = functions.has(values[0]);
   if (depth < MAX_NESTING) {
     for (const word of words) {
-      if (!word.wholeQuoted) continue;
+      if (!word.wholeQuoted || PATTERN_WORD.test(word.value)) continue;
       const inner: ShellCommand[] = [];
       scan(word.value, depth + 1, inner, functions);
       const program = wrapper && WRAPPED_PROGRAM.test(word.value);

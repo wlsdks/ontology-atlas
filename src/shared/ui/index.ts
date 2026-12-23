@@ -20,7 +20,8 @@ export { ToastProvider, useOffersLeaveWith, useToast, useToastAnchor } from './t
 export { EmptyState } from './status/empty-state';
 export { FeatureStage, FeatureStagePulse, type FeatureStageMotion } from './status/feature-stage';
 export { WaitStage } from './status/wait-stage';
-export { PreviewStage, PREVIEW_STAGE_LINK_CLASS } from './status/preview-stage/PreviewStage';
+export { ConnectStage, CONNECT_STAGE_LINK_CLASS } from './status/connect-stage';
+export { PreviewStage } from './status/preview-stage/PreviewStage';
 export { Select } from './fields/select';
 export { InlineEditable } from './fields/inline-editable';
 /* A new primitive ships with consumers and a gate: `docs/DECISIONS.md`, two dead primitives. */
@@ -28,7 +29,7 @@ export { Tooltip, TooltipProvider } from './hints/tooltip';
 export { StaggeredFadeIn } from './surfaces/staggered-fade-in';
 export { HighlightedText } from './status/highlighted-text';
 export { OntologyMapKindGlyph } from './ontology-node/map-kind-glyph';
-export { TabBar, SEGMENTED_SELECTED_SURFACE } from './controls/tab-bar';
+export { TabBar } from './controls/tab-bar';
 export { PageHeaderBar } from './layout/page-header-bar';
 export { ChromeTile } from './controls/chrome-tile';
 export { ChromeChip, CHROME_STATUS_CHIP_CLASS } from './controls/chrome-chip';

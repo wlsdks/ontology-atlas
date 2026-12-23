@@ -5,6 +5,7 @@ import { chatWaits, type ChatWait } from '@/features/agent-attention';
 import { useWaitsStage } from '@/features/work-run';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { useFilePulseEnabled, useLoadReadEnabled, useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import {
   boardAgents,
@@ -57,6 +58,13 @@ export function mapOfRepository(vaultRoot: string | null, codeFolder: string | n
     : 'other';
 }
 
+/** Whether the open folder lies in the main checkout and in no other worktree: the deepest one that holds it. */
+export function isInMainCheckout(vaultRoot: string | null, worktrees: readonly Pick<WorktreeRow, 'path' | 'mainCheckout'>[]): boolean {
+  if (!vaultRoot) return false;
+  const holding = worktrees.filter(worktree => `${trimSlash(vaultRoot)}/`.startsWith(`${trimSlash(worktree.path)}/`));
+  return holding.sort((a, b) => b.path.length - a.path.length)[0]?.mainCheckout ?? false;
+}
+
 /** The system, told by what it can read: Windows lists no program, Linux has no load source. Never by a switch the person set. */
 export function platformOf(snapshot: Pick<WorkStatusSnapshot, 'agentProcessesRead' | 'loadRead'> | null): Monitor['platform'] {
   if (snapshot?.agentProcessesRead.kind === 'unknown') return 'windows';
@@ -102,7 +110,7 @@ function useMonitorGo(address: MonitorAddress, setFocusPort: (pressed: Monitor['
     return {
       openTab(tab, to) {
         setFocusPort(to?.port === undefined ? null : { port: to.port });
-        void navigate({ to: '/$locale/work-status/', search: previous => searchWith(previous, addressOnTab(address, tab, to)), resetScroll: false });
+        void navigate({ to: '/$locale/work-status/', search: previous => withoutRouteFocus(searchWith(previous, addressOnTab(address, tab, to))), resetScroll: false });
       },
       select: session => replace({ ...address, session }),
       setTimeline: patch => replace({ ...address, ...patch }),
@@ -230,6 +238,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search }: Mo
   }), [answers, claimFocus, navigate]);
 
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
+  const gitOpensHere = useMemo(() => isInMainCheckout(vaultRoot, worktrees), [vaultRoot, worktrees]);
   const platform = platformOf(snapshot);
   const reading = snapshot === null || sessionList.status === 'pending';
   const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);
@@ -244,6 +253,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search }: Mo
     repository: snapshot?.repository ?? folderName(root),
     baseBranch: snapshot?.baseBranch ?? null,
     map,
+    gitOpensHere,
     platform,
     switches: { list, names, steps, pulse: pulseOn, load: loadOn },
     sessionList: sessionList.status,

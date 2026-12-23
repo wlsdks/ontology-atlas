@@ -69,8 +69,8 @@ pub fn refuse_past_limit(relative_path: &str, size: u64) -> Result<(), SourceRef
     Ok(())
 }
 
-/// The reply `read` gives for `file`: one of `read_whole_source`, `read_source_passage` and
-/// `read_source_outline`, asked with the file's bytes and its lowercase extension.
+/// The reply `read` gives for `file`: `read_whole_source` or `read_source_passage`,
+/// asked with the file's bytes and its lowercase extension.
 pub fn reply_for<T>(
     file: SourceFile<'_>,
     read: impl FnOnce(&[u8], &str) -> Result<T, UnitsError>,
@@ -102,7 +102,7 @@ fn on_one_line(error: &UnitsError) -> String {
 mod tests {
     use super::*;
     use crate::zip_archive::ArchiveFault;
-    use crate::{PassageState, read_source_outline, read_source_passage, read_whole_source};
+    use crate::{PassageState, read_source_passage, read_whole_source};
 
     #[test]
     fn a_text_that_is_too_large_and_a_damaged_file_carry_different_codes() {
@@ -150,8 +150,6 @@ mod tests {
             .unwrap();
             assert_eq!(passage.read.state, PassageState::NoText, "{unread}");
             assert_eq!(passage.byte_length, SOURCE_MAX_BYTES + 1, "{unread}");
-            let outline = reply_for(of(unread), read_source_outline).unwrap();
-            assert!(outline.read.unreadable, "{unread}");
             let whole = reply_for(of(unread), read_whole_source).unwrap();
             assert!(whole.read.units.is_empty(), "{unread}");
         }

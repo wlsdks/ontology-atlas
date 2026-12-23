@@ -10,7 +10,7 @@
   "runsTitle": "运行列表",
   "runsDescription": "无论你在应用的哪个界面，每个运行都会继续。",
   "scheduled": {
-    "title": "{name} · 定时检查",
+    "title": "{name} · 自动化",
     "figures": "{checked, plural, =0 {尚未检查文档} other {已检查 <count>#</count> 份文档}} · {elapsed}",
     "checking": "正在读取文件夹",
     "agent": "代理正在工作",

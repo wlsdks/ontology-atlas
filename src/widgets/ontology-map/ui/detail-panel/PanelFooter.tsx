@@ -3,15 +3,8 @@ import { MessageCircle } from "lucide-react";
 import { Link } from '@/shared/ui/routing/link';
 import { controlClass } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 import type { OntologyMapDetailPanelLabels, OntologyMapDetailPanelProps } from "./detail-panel-props";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
-
-/** The end of a document's name tells two alike apart; the row leaves room for a name of ten or so. */
-const SLUG_END = 5;
-const SLUG_WHOLE = 10;
-// Under eight characters of room the name takes a line of its own over the actions.
-const SLUG_CLASS = "min-w-[8ch] flex-1 font-mono text-label text-[color:var(--map-panel-text-quaternary)]";
 
 const FILLED_SKIN =
   "font-[var(--font-weight-emphasis)] border-[color:var(--map-panel-primary-border)] bg-[color:var(--map-panel-primary-surface)] text-[color:var(--map-panel-primary-text)] hover:border-[color:var(--map-panel-primary-border-hover)] hover:bg-[color:var(--map-panel-primary-surface-hover)]";
@@ -31,19 +24,17 @@ export function panelActionClass(filled: boolean, size: "row" | "md" = "md"): st
 }
 
 /**
- * The slug an agent takes, the one press to that agent, the menus, and the step deeper. A
+ * The one press to the agent, the menus, and the step deeper. A
  * document's step is opening the document itself, its one filled control while nothing in the
  * panel needs a person.
  */
 export function PanelFooter({
-  slug,
   labels,
   onAskAgent,
   menus,
   documentAction,
   onOpenFullDetail,
 }: {
-  slug: string;
   labels: OntologyMapDetailPanelLabels;
   /** Present only where an agent panel exists; the panel covers the map's own agent tile. */
   onAskAgent?: () => void;
@@ -59,13 +50,6 @@ export function PanelFooter({
       data-testid="map-detail-panel-footer"
       className="flex shrink-0 flex-wrap items-center gap-1.5 rounded-b-[var(--map-panel-radius)] border-t border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] px-[var(--map-panel-pad)] py-2.5"
     >
-      <MiddleCutName
-        path={slug}
-        keepEnd={SLUG_END}
-        wholeUpTo={SLUG_WHOLE}
-        testId="map-detail-panel-slug"
-        className={SLUG_CLASS}
-      />
       <span className="ml-auto flex shrink-0 items-center gap-1.5">
       {onAskAgent && labels.actionAskAgent ? (
         <button

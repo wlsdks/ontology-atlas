@@ -12,7 +12,7 @@ import { shareScaleMax } from '@/shared/ui/measure';
 /** A kind is proposed from this share of the week (`RAISE_BAR` in `analysis/mod.rs`). */
 export const RAISE_BAR = 0.02;
 
-/** The order a board lists the seven kinds in before any share ranks them: the costliest habits first. */
+/** The order kinds without a share are listed in: the costliest habits first. */
 export const BOARD_ORDER: readonly HarnessImproveKind[] = [
   'wideSubagent',
   'longCall',
@@ -35,10 +35,9 @@ const KIND_UNIT: Readonly<Record<HarnessImproveKind, HarnessImproveMeasureUnit>>
 };
 
 /** `notProposed` is the rest when any of it is measured past the bar, `below` when none is. */
-export type BoardGroupId = 'before' | 'proposals' | 'kept' | 'below' | 'notProposed';
+export type BoardGroupId = 'proposals' | 'kept' | 'below' | 'notProposed';
 
 export type BoardRow =
-  | { group: 'before'; kind: HarnessImproveKind; unit: HarnessImproveMeasureUnit }
   | { group: 'proposals'; kind: HarnessImproveKind; unit: HarnessImproveMeasureUnit; rank: number; proposal: HarnessImproveProposal }
   | { group: 'kept'; kind: HarnessImproveKind; kept: HarnessImproveKeptRow }
   | { group: 'below'; kind: HarnessImproveKind; unit: HarnessImproveMeasureUnit; share: number | null };
@@ -69,18 +68,11 @@ function placedKinds(state: HarnessImproveState): Set<HarnessImproveKind> {
 }
 
 /**
- * The board for a state: before the first check every kind with nothing measured; after it the
- * proposals by rank, the kept changes, then every other kind by share. A dismissed kind stands on
+ * The board after a check: the proposals by rank, the kept changes, then every other kind by share. A dismissed kind stands on
  * no row; one measured past the bar but not proposed keeps its row, its bar past the tick.
  * O(kinds log kinds).
  */
 export function improveBoard(state: HarnessImproveState): Board {
-  if (state.status.checkedAtMs === null) {
-    return {
-      groups: [{ id: 'before', rows: BOARD_ORDER.map((kind) => ({ group: 'before', kind, unit: KIND_UNIT[kind] })) }],
-      scaleMax: shareScaleMax([]),
-    };
-  }
   const measured = harnessImproveMeasured(state);
   const proposals: BoardRow[] = state.proposals.map((proposal, index) => ({
     group: 'proposals',

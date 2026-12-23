@@ -246,21 +246,10 @@ test("a source's passage is the one its anchor names", async ({ page }) => {
   expect(await native(page, "read_source_passage", { ...file, anchor: "l40" })).toMatchObject({ state: "unresolved", cited: [] });
 });
 
-test("a source's outline is its headings", async ({ page }) => {
-  const { file, factsOf } = await openWithFees(page);
-  expect(await native(page, "read_source_outline", file)).toMatchObject({
-    ...(await factsOf(FEES)),
-    headings: [
-      { anchor: "l1", title: "Fees" },
-      { anchor: "l6", title: "Refunds" },
-    ],
-  });
-});
-
 test("a source the app refuses is refused with the app's own code", async ({ page }) => {
   await openWithFees(page);
   await writeDesktopFile(page, "sources/plan.docx", Uint8Array.of(0x50, 0x4b, 0xff, 0x00), ALPHA);
-  for (const command of ["read_source_units", "read_source_passage", "read_source_outline"]) {
+  for (const command of ["read_source_units", "read_source_passage"]) {
     const refused = await nativeError(page, command, { rootPath: ALPHA, relativePath: "sources/plan.docx", anchor: "p1" });
     expect(refused, command).toBe("source-damaged: it is too short to be a ZIP file");
   }

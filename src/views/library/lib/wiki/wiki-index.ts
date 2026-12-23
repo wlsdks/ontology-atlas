@@ -1,7 +1,7 @@
 import type { WikiRow, WikiRowGroup } from "@/shared/lib/open-vault/library-protocol";
 
 /**
- * The Wiki column as a list to draw: groups by what a page is, "Needs a look" first
+ * The Wiki column as a list to draw: each page once, "Needs a look" first
  * (`docs/specs/2026-11-21-library-index-column.md`, flow 2-6). Rust places, names and orders the
  * rows (`src-tauri/crates/folder-answers/src/library/wiki_column.rs`).
  */

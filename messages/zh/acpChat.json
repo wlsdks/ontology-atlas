@@ -9,6 +9,7 @@
   "send": "发送",
   "stop": "停止",
   "stoppedBeforeAnswer": "智能体回答前已停止，未写入任何内容。",
+  "stoppedMidway": "已停止。你看到的就是已收到的全部内容。",
   "turnSilent": "智能体已 {minutes} 分钟没有回应",
   "turnSilentHint": "它可能仍在处理，也可能已完成但没有告知。点击“停止”后即可重新输入。",
   "status": {
@@ -16,7 +17,7 @@
     "starting": "连接中",
     "downloading": "下载中",
     "ready": "就绪",
-    "thinking": "思考中",
+    "thinking": "工作中",
     "awaiting": "等待批准",
     "error": "出错",
     "exited": "已结束",
@@ -241,7 +242,8 @@
     "absorb": "把文档整理成候选",
     "connectSource": "连接代码文件夹",
     "disconnectSource": "断开代码文件夹",
-    "judgeMeaning": "判定已记录的语义"
+    "judgeMeaning": "判定已记录的语义",
+    "findTools": "查找工具"
   },
   "toolKind": {
     "read": "读取",
@@ -252,7 +254,23 @@
     "execute": "运行",
     "fetch": "获取"
   },
-  "fullRequest": "完整请求",
+  "step": {
+    "writePage": "写页面",
+    "changePage": "修改页面",
+    "readPage": "阅读页面"
+  },
+  "reads": {
+    "sources": "读取来源 {count} 个",
+    "pages": "阅读页面 {count} 个",
+    "files": "读取文件 {count} 个",
+    "andMore": "{path} 等，另有 {count} 个"
+  },
+  "wikiRule": {
+    "writes": "只有 Wiki 页面会不经询问直接保存",
+    "askFirst": "先问我",
+    "asks": "从下一个页面起，保存前会先问你",
+    "writeAgain": "无需询问直接保存"
+  },
   "sentRequest": "查看发送的内容",
   "firstMapRequest": "读代码并绘制第一张地图",
   "seatedDetail": "此页面添加了 {lines} 条指令",
@@ -269,11 +287,7 @@
   },
   "work": {
     "thinking": "正在思考",
-    "answering": "正在写回答",
-    "steps": "操作 {count} 次",
-    "plan": "任务 {done}/{total}",
-    "done": "已完成",
-    "progressLabel": "代理工作进度",
+    "took": "用时 {elapsed}",
     "wrote": {
       "both": "已写入 {concepts} 个概念 · {relations} 条关系",
       "concepts": "已写入 {concepts} 个概念",
@@ -287,7 +301,6 @@
       "finish": "正在检查并收尾"
     }
   },
-  "workGroup": "思考过程",
   "resize": "调整对话面板大小",
   "resizeHint": "拖动可调宽或调窄，也可使用方向键。",
   "closeHistory": "关闭历史对话列表",
@@ -387,9 +400,7 @@
     "autoRefused": "已直接拒绝，未经询问 · {detail}。它超出了此对话可以做的范围。",
     "appliedWithoutReview": "未经审阅已应用：{target}",
     "appliedWithoutReviewCount": "未经审阅已应用的文件 {count} 个",
-    "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。",
-    "openPage": "打开",
-    "askNext": "下次先询问"
+    "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。"
   },
   "suggest": {
     "heading": "下一步 · 点击即发送给智能体",
@@ -550,6 +561,12 @@
   "checkAnswerLine": "检查结果显示在“检查结果”页面，与应用自己的检查并排放置。",
   "checkAnswerDoor": "打开检查结果",
   "checkAnswerFull": "智能体的报告（原文）",
+  "inReader": {
+    "report": "报告已在左侧打开",
+    "answer": "新的回答在左侧页面中",
+    "seeReport": "查看报告",
+    "seeAnswer": "查看新的回答"
+  },
   "folderBusy": "另一个对话正在这个文件夹中工作。它结束后你可以在这里提问。要立即结束，请按“停止”。",
   "folderWaiting": "这个文件夹中的另一个对话正在等待你的回答。它结束后你可以在这里提问。要立即结束，请按“停止”。",
   "mapRun": {

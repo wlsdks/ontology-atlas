@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { relationLabel, type RelationWords } from '@/shared/lib/organization/relation-label';
-import type { OrganizationRisk } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { OrganizationRisk, RiskReason } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { partiesWording, riskLabel, riskNext, riskSentence, type Party } from '../model/today-layout';
 
@@ -11,8 +11,11 @@ const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** A calendar day `YYYY-MM-DD` as a local date at midnight, for the formatter. */
 export const dayDate = (day: string) => new Date(`${day}T00:00:00`);
 
-/** The words Today puts on its rows, each from the crate's own values. */
-export function useTodayWords() {
+/**
+ * The words Today puts on its rows, each from the crate's own values. `holderUnread` holds the
+ * documents whose holder's file could not be read: nobody having said is not what they show.
+ */
+export function useTodayWords(holderUnread: ReadonlySet<string>) {
   const t = useTranslations('organization');
   const format = useFormatter();
   return useMemo(() => {
@@ -23,6 +26,11 @@ export function useTodayWords() {
     const answer = (word: string, value: string) => {
       if (word === 'state' && t.has(`states.${value}`)) return t(`states.${value}`);
       return CALENDAR_DAY.test(value) ? day(value) : value;
+    };
+    /** What a risk rests on, or why there is no answer. */
+    const reasonAnswer = (reason: RiskReason) => {
+      if (reason.answer !== null) return answer(reason.says, reason.answer);
+      return t(holderUnread.has(reason.slug) ? 'unread.holder' : 'today.risks.nobodySaid');
     };
     /** Names joined as this locale joins them: "A, B and C", or with `or` for answers that differ. */
     const all = (names: readonly string[]) => format.list(names, { type: 'conjunction' });
@@ -43,7 +51,7 @@ export function useTodayWords() {
       switch (sentence.kind) {
         case 'late': return titled ? t('today.why.lateHere', { days: sentence.days }) : t('today.why.late', { subject: sentence.subject, days: sentence.days });
         case 'soon': return titled ? t('today.why.soonHere', { days: sentence.days }) : t('today.why.soon', { subject: sentence.subject, days: sentence.days });
-        case 'unknown': return t('today.why.unknown', { subject: sentence.subject, works: sentence.works, more: sentence.more, says: sentence.says });
+        case 'unknown': return t(risk.reasons.some((reason) => reason.answer === null && holderUnread.has(reason.slug)) ? 'today.why.unknownUnread' : 'today.why.unknown', { subject: sentence.subject, works: sentence.works, more: sentence.more, says: sentence.says });
         case 'differ': return t('today.why.differ', {
           subject: sentence.subject,
           works: sentence.works,
@@ -73,8 +81,8 @@ export function useTodayWords() {
       const [first, second] = [why(risk, titled), next(risk)];
       return first && second ? t('today.why.withNext', { why: first, next: second }) : first || second;
     };
-    return { t, format, says, answer, day, all, kind, party, parties, why, next, whyAndNext };
-  }, [format, t]);
+    return { t, format, says, answer, reasonAnswer, day, all, kind, party, parties, why, next, whyAndNext };
+  }, [format, holderUnread, t]);
 }
 
 export type TodayWords = ReturnType<typeof useTodayWords>;

@@ -4,6 +4,7 @@
   "story": {
     "onMap": "{count} 项变更改动了地图上 {names} 背后的代码。",
     "offMap": "{count} 项变更只改动了没有任何概念记录的代码。",
+    "documents": "{count} 项变更编辑了地图上的概念文档。",
     "mapUnchanged": "没有变更改动地图上概念的代码，地图保持不变。",
     "check": "请确认相关概念的文档仍然符合代码的实际行为。",
     "notable": "有 {count} 项变更值得一看。",

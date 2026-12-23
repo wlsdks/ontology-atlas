@@ -54,9 +54,9 @@ stop at the card exactly as a compile's do, and `wiki/_log.md` records the turn 
 
 **After the council** (2026-09-07, evening). A finding a Fix turn completed wears *Fixed ·
 check again* in place of its door until the next check re-judges the pages; Fix and Propose
-wait while any turn runs. The *auto-allowed* notice in the conversation carries two doors —
-*Open* the page that landed, and *Ask next time*, which writes the same setting Settings
-owns. *New page* and *File the answer* toasts carry *Undo*, which removes the file just
+wait while any turn runs. A page written without a card is one row in the conversation, whose
+path opens it, with *Ask me first* once above the request's first page: the same setting Settings
+owns (2026-12-23). *New page* and *File the answer* toasts carry *Undo*, which removes the file just
 written, and keeps it and says so once somebody has changed it or the editor holds unsaved words for it. The *Check results* page has the reader's outline rail from two sections up and
 the same back-to-top. Below 420px of reading column at `lg` and above the index folds on
 its own and unfolds above 460px; unfolding it while narrow is the person's choice and

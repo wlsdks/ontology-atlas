@@ -1038,5 +1038,29 @@
         }
       ]
     }
+  },
+  {
+    "name": "a list or a mapping that never closes is text — diagnosed, a balanced bracket is not",
+    "input": "---\nkind: [WIP] capability\ntitle: [unclosed\nlabel: {ko: Pay\n---\n",
+    "expected": {
+      "frontmatter": {
+        "kind": "[WIP] capability",
+        "title": "[unclosed",
+        "label": "{ko: Pay"
+      },
+      "body": "",
+      "diagnostics": [
+        {
+          "code": "malformed-frontmatter-line",
+          "line": 3,
+          "message": "Frontmatter line 3 `title:` opens `[` and never closes it, so it is read as literal text. Close it, or put the value in quotes."
+        },
+        {
+          "code": "malformed-frontmatter-line",
+          "line": 4,
+          "message": "Frontmatter line 4 `label:` opens `{` and never closes it, so it is read as literal text. Close it, or put the value in quotes."
+        }
+      ]
+    }
   }
 ]

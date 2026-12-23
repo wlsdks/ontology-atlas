@@ -10,15 +10,20 @@ import { useVaultConnectors } from "@/features/mcp-connectors";
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { createVaultAcpWorkReceiptStore, type AcpWorkReceipt, type AcpWorkReceiptStore } from "@/shared/lib/meaning-transition/acp-work-receipt";
 import { useCallback, useMemo, useRef } from "react";
+import { useAgentWorkOnScreen } from "./agent-marks/use-agent-work";
 import { acpHeartbeatAgentName, buildAcpTurnHeartbeat, createVaultAcpHeartbeatStore, type AcpHeartbeatStore } from "../../lib/agent/acp-agent-heartbeat";
 
 interface Options {
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "agentServer" | "acpTurnActivityFrame" | "setAcpTurnActivityFrame">;
   acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntimeId"|"investigationBasis">;
-  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "vault" | "gitVaultPath">;
+  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "vault" | "gitVaultPath" | "ontologyInsight" | "heldGraph" | "selectedOntologyNode">;
 }
 export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeController, topologyAuthoring }: Options) {
-  const { vault, gitVaultPath } = topologyVaultReadModel;
+  const { vault, gitVaultPath, ontologyInsight, heldGraph, selectedOntologyNode } = topologyVaultReadModel;
+  useAgentWorkOnScreen({
+    folder: gitVaultPath, nodes: ontologyInsight?.nodes, at: heldGraph,
+    heartbeat: vault.agentActivityStatus, openConcept: selectedOntologyNode?.id ?? null,
+  });
   const { acpRuntimeId,investigationBasis } = acpRuntimeController;
   const sourceRoot=investigationBasis?.vaultPath===gitVaultPath?investigationBasis.sourceRoot:undefined;
   const { agentServer, acpTurnActivityFrame, setAcpTurnActivityFrame } = topologyAuthoring;

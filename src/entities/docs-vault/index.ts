@@ -19,7 +19,20 @@ export {
   vaultIdentityScope,
   type VaultIdentityScope,
 } from './lib/vault-scope-key';
-export { documentsWithUnsavedText, draftStorageKey, editorHoldsText, holdEditorText } from './lib/editor-text';
+export { documentDraftScope, documentsWithUnsavedText, draftStorageKey, editorHoldsText, hasStoredDrafts, holdEditorText, inLineFeeds, isEditorHolding, subscribeEditorHolds } from './lib/editor-text';
+export { carryOldDrafts, oldDraftsCarried } from './lib/old-drafts';
+export {
+  clearEditorDraft,
+  draftAfterSave,
+  moveEditorDraft,
+  readEditorDraft,
+  resolveLoadedContent,
+  settleSavedDraft,
+  subscribeEditorDrafts,
+  writeEditorDraft,
+  type EditorDraft,
+} from './lib/editor-draft';
+export { bodyDraftOf, storedDraftOf, type BodyDraft } from './lib/body-draft';
 export { VAULT_SOURCES_DIR } from '@/shared/lib/vault-folder/vault-sources-dir';
 export type { LibraryOriginalLink, LibrarySourceRow, LibraryWikiPage, LibraryWriteUpLink } from './model/library-rows';
 export { countWikiPages, isListedWikiPage, isWikiPage } from './lib/library/wiki-page-facts';
@@ -34,4 +47,5 @@ export {
 export { noteOfProject, writtenDescription } from './lib/projects/project-note';
 export { projectOfRow, type FolderProject } from './lib/projects/project-of-row';
 export type { VaultOntologyDerivation } from './model/vault-ontology';
-export { OPENED_FROM_REVIEW, docsVaultAddress, openedFromProject, parseOpenedFromProject } from './lib/doc-navigation/docs-vault-address';
+export { isDocumentShown, showDocument } from './lib/doc-navigation/shown-document';
+export { OPENED_FROM_NEEDS_YOU, OPENED_FROM_REVIEW, docsVaultAddress, openedFromProject, parseOpenedFromProject } from './lib/doc-navigation/docs-vault-address';

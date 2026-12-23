@@ -5,6 +5,7 @@ export { ownWrite } from './model/local-vault/own-write';
 export type { VaultOpenOptions, VaultOpenResult } from './model/local-vault/vault-starter';
 export { starterScaffold } from './lib/starter-scaffold';
 export { copyIntoSources, fileAt, takeBack, type WrittenFile } from './model/local-vault/copy-into-sources';
+export { isStillAsLeft, lookAtFile, textLookedAt, type FileLook } from './model/local-vault/file-look';
 export type { ReferrerListKept, ReferrerListMove, ReferrerRewriteReport } from './model/local-vault/native-edit-reply';
 export type {
   AgentActivityFocus,
@@ -25,8 +26,8 @@ export { useArrivingManifest } from './model/vault-opening/vault-arrival';
 export { useAskOpenFolder } from './model/held-folder/use-ask-open-folder';
 export { useRevisionPast, type RevisionPast } from './model/held-folder/use-revision-past';
 export { useGrantedVaultFiles, type GrantedVaultFiles } from './model/vault-provider/use-granted-vault-files';
-export { useOrganizationFolder } from './model/vault-provider/use-organization-folder';
 export { useOpenFolderManifest } from './model/vault-provider/use-open-folder-manifest';
+export { useDocumentDraftScope } from './model/vault-source/use-document-draft-scope';
 export {
   useArrivingVaultIdentityScope,
   useVaultIdentityScope,
@@ -38,8 +39,11 @@ export {
   buildClaudeMcpAddCommand,
   buildCodexMcpAddCommandTemplate,
   buildMcpConfigJson,
+  buildVaultMcpEntry,
   shellQuote,
+  shownVaultMcpEntry,
 } from './lib/agent-mcp-config';
+export type { McpEntryOnDisk } from './lib/mcp-json-entry';
 export { useVaultCreateFlow, type CreationReport } from './model/vault-opening/use-vault-create-flow';
 export { heldFolderOf } from './model/held-folder/held-open';
 export { ontologyOfManifest, projectNoteOfManifest, projectsOfManifest } from './model/held-folder/read-held';

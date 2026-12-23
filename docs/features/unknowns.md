@@ -74,7 +74,7 @@ lines, the agent and three bins stood here.
   the lines whose documents the agent wrote, with **Stop**. With nothing left
   to check it is not drawn; when every line left is in a reserved document, a
   line says so in its place.
-- **For you to decide** and **Needs a run** go to the line last chosen there,
+- **To decide** and **Needs a run** go to the line last chosen there,
   else the first. **Settled** is a count, there only after a check in this
   visit.
 - **Copy N as a checklist** is an icon button, there while a question waits for
@@ -88,7 +88,7 @@ lines, the agent and three bins stood here.
 
 ### The list and the detail
 
-- **The list** holds every line in one place, in three sections (For you to
+- **The list** holds every line in one place, in three sections (To
   decide, Needs a run, Not checked yet), each headed by its shape, line count
   and concept count, and within each the lines under each concept's title,
   domain and count. Not checked yet runs by domain, in the menu's order. It is
@@ -114,7 +114,9 @@ lines, the agent and three bins stood here.
   by "(a person's answer, DATE)" or "(a person's run, DATE)", and, when it is
   the concept's last open line, the done item "- [x] Nothing open: answered
   on DATE." (or "run on DATE."), all as the request words them and with the
-  date the request carries. An answer half written stays with its own
+  date the request carries. The mark and the item stay in English, because Atlas finds the answer
+  again by the mark's exact words (`answer_stamp.rs`); in another language a line under them says
+  what they mean. An answer half written stays with its own
   question while the person looks at another one or leaves the screen, and is
   let go only when it is sent or the app ends; quitting asks first. A sentence under it says that an answer which
   contradicts the code keeps the line and goes beneath it. The agent writes
@@ -128,7 +130,7 @@ lines, the agent and three bins stood here.
   below 1100px it narrows; below 720px the detail stands under it.
 
 A row is Not checked yet when it is a plain list item (a bullet or a numbered
-item), Needs a run when it is an open task item (`- [ ]`), and For you when it
+item), Needs a run when it is an open task item (`- [ ]`), and To decide when it
 ends with a question mark or its document carries `review_state:
 human_decides`. A done task item and a thematic break (`---`, `* * *`) are not
 rows, and prose in the section that is not a list item is not read.
@@ -172,7 +174,7 @@ computer before the press. The conversation's own list offers the undo.
 - **Stop** on any of these cards presses the conversation's own Stop, and so
   does switching the folder.
 - **Copy N as a checklist** puts
-  the For you rows on the clipboard as a Markdown checklist under each
+  the To decide rows on the clipboard as a Markdown checklist under each
   concept's title, for a meeting or a message.
 
 Every document name, document line and typed answer travels inside one

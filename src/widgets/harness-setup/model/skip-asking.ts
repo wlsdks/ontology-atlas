@@ -1,4 +1,3 @@
-import { SCOPE_NAMES } from '@/entities/agent-scopes';
 import type {
   HarnessScopes,
   ScopeFile,
@@ -69,12 +68,16 @@ export function leftOutIds(group: SkipAsking): string[] {
   return [...new Set(group.rows.flatMap((row) => row.leftOut))];
 }
 
-export function scopeWord(answer: SkipFolderAnswer): SkipMessage | string {
-  return answer.source ? SCOPE_NAMES[answer.source.scope] : { key: 'builtIn' };
+export function scopeName(scope: string): SkipMessage {
+  return { key: `scopes.name.${scope}`, harness: true };
+}
+
+export function scopeWord(answer: SkipFolderAnswer): SkipMessage {
+  return answer.source ? scopeName(answer.source.scope) : { key: 'builtIn' };
 }
 
 /** The row's source: a scope word or the built-in default, the folders' count, or that they differ. */
-export function sourceMessage(row: SkipRow): { kind: 'one'; word: SkipMessage | string } | { kind: 'agree'; word: SkipMessage | string; count: number } | { kind: 'differ' } {
+export function sourceMessage(row: SkipRow): { kind: 'one'; word: SkipMessage } | { kind: 'agree'; word: SkipMessage; count: number } | { kind: 'differ' } {
   const first = row.folders[0];
   if (!first) return { kind: 'one', word: { key: 'builtIn' } };
   if (!row.agree) return { kind: 'differ' };

@@ -11,6 +11,8 @@ export interface LibraryAgentOpeningRequest {
    */
   kind: "compile" | "lint" | "propose" | "import" | "ask" | "fix" | "refresh";
   text: string;
+  /** What the conversation shows for it: one sentence, or the words of the question the person asked. */
+  shown: string;
   nonce: number;
   /** For `compile`: the source paths the brief names, which the vault log records for the turn. */
   sources?: readonly string[];

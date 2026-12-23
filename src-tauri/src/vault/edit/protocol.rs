@@ -167,6 +167,11 @@ pub(crate) struct ReferrerOutcome {
 pub(crate) struct EditReply {
     /// Every note this save wrote, the saved one first; empty when nothing changed.
     pub written: Vec<String>,
+    /// The exact text the saved note was given; absent when a key or body save wrote nothing, and
+    /// after a rename.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub text: Option<String>,
     pub referrers: Vec<ReferrerOutcome>,
 }
 

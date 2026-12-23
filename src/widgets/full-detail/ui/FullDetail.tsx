@@ -10,18 +10,15 @@ import { MARKDOWN_PROSE_CLASS } from "@/shared/ui/tokens/markdown-prose";
 import { topologyMeaningEditorNodeAddress } from "@/entities/knowledge-graph";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
-import { commandKey } from "@/shared/lib/keyboard/command-key";
 import { stripDuplicateHeading } from "@/shared/lib/vault-document/strip-duplicate-heading";
 import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-protocol";
 import { CloseButton, controlClass, LastEditSubjectRow, useToast } from "@/shared/ui";
-import {
-  NodeExplanationEdit,
-  type NodeExplanationEditLabels,
-} from "@/shared/ui/ontology-node/node-explanation-edit";
+import type { BodyDocument } from "../model/use-body-draft";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { morphName, morphTargetProps } from "@/shared/motion/shared-element";
 import { formatFullDetailHandoffChain, type FullDetailReachDepth } from "../lib/full-detail-handoff";
 import type { FullDetailGroups } from "../lib/full-detail-groups";
+import { FullDetailBodyEdit } from "./FullDetailBodyEdit";
 import { FullDetailGroupsPanel } from "./FullDetailGroupsPanel";
 import { FullDetailReachPanel, type FullDetailReach } from "./FullDetailReachPanel";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
@@ -84,6 +81,7 @@ export interface FullDetailProps {
   /** Makes the body editable in place when the vault is writable; null keeps it read-only. */
   explanationEdit?: {
     onSave: (next: string) => void | Promise<void>;
+    document: BodyDocument;
   } | null;
   onSelectNode: (id: string) => void;
   onClose: () => void;
@@ -159,7 +157,6 @@ export function FullDetail({
   // three cannot drift.
   const tProvenance = useTranslations("editProvenance");
   const tCode = useTranslations("codeReader");
-  const tEditor = useTranslations("vaultWidgets.editor");
   const tDatasheet = useTranslations("topology.nodeDatasheet");
   const getKindLabel = useOntologyKindLabel();
   const { show } = useToast();
@@ -182,27 +179,6 @@ export function FullDetail({
       ? `${nodeChain}\n\n${projectSource.handoff}`
       : nodeChain;
   }, [node.agentSlug, node.slug, node.documented, node.kind, step, projectSource]);
-
-  const explanationEditLabels: NodeExplanationEditLabels = useMemo(
-    () => ({
-      heading: t("body.title"),
-      edit: t("body.edit"),
-      save: t("body.save"),
-      cancel: t("body.cancel"),
-      placeholder: t("body.placeholder"),
-      empty: t("body.empty"),
-      saving: t("body.saving"),
-      keysHint: t("body.keysHint", { key: commandKey() }),
-      conflict: {
-        says: tEditor("saveConflict"),
-        takeFile: tEditor("conflictTakeFile"),
-        keepMine: tEditor("conflictKeepMine"),
-        fileShown: tEditor("conflictFileShown"),
-        backToMine: tEditor("conflictBackToMine"),
-      },
-    }),
-    [t, tEditor],
-  );
 
   // A concept that only other notes mention has no file to point at.
   const filePath = node.documented === false ? null : `${node.agentSlug ?? node.slug}.md`;
@@ -342,10 +318,10 @@ export function FullDetail({
             </p>
           ) : null}
           {explanationEdit ? (
-            <NodeExplanationEdit
-              value={bodyMarkdown ?? ""}
+            <FullDetailBodyEdit
+              key={`${explanationEdit.document.vaultScope} ${explanationEdit.document.slug}`}
               onSave={explanationEdit.onSave}
-              labels={explanationEditLabels}
+              document={explanationEdit.document}
             />
           ) : hasBody ? (
             /* Shared prose constant: `@tailwindcss/typography` is not installed, so `prose` emits nothing. */
@@ -385,7 +361,9 @@ export function FullDetail({
                   <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
                 </span>
                 <span className="min-w-0 break-words">
-                  {tCode(changedEvidence.gone ? "row.gone" : "row.changed", { path: changedEvidence.path })}
+                  {codePaths.length === 1 && codePaths[0] === changedEvidence.path
+                    ? tCode(changedEvidence.gone ? "row.goneHere" : "row.changedHere")
+                    : tCode(changedEvidence.gone ? "row.gone" : "row.changed", { path: changedEvidence.path })}
                 </span>
               </p>
             ) : null}
@@ -406,7 +384,6 @@ export function FullDetail({
             directLinks: (count) => t("groups.directLinks", { count }),
             domainCount: (count) => t("groups.domainCount", { count }),
             domainLinks: (count) => t("groups.domainLinks", { count }),
-            caption: t("groups.caption"),
             empty: tDatasheet("noConnections"),
             showAll: (count) => t("groups.showAll", { count }),
             showFewer: t("groups.showFewer"),

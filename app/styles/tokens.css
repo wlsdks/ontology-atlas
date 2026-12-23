@@ -229,7 +229,6 @@
    */
   --color-indigo-line-a06: rgba(233, 231, 224, 0.036);
   --color-indigo-line-a13: rgba(233, 231, 224, 0.078);
-  --color-indigo-line-a15: rgba(233, 231, 224, 0.09);
   --color-indigo-line-a20: rgba(233, 231, 224, 0.12);
   --color-indigo-line-a22: rgba(233, 231, 224, 0.132);
   --color-indigo-line-a32: rgba(233, 231, 224, 0.192);
@@ -569,12 +568,10 @@
    * flow, blast-radius text), collapsed from four drifted hues. Not a charter exception; do not
    * extend, only tokenize existing literals.
    */
-  --color-amber-docs-a08: rgba(234, 198, 138, 0.08);
   --color-amber-docs-a10: rgba(234, 198, 138, 0.1);
   --color-amber-docs-a12: rgba(234, 198, 138, 0.12);
   --color-amber-docs-a16: rgba(234, 198, 138, 0.16);
   --color-amber-docs-a18: rgba(234, 198, 138, 0.18);
-  --color-amber-docs-a25: rgba(234, 198, 138, 0.25);
   --color-amber-docs-a35: rgba(234, 198, 138, 0.35);
   --color-amber-docs-a45: rgba(234, 198, 138, 0.45);
   --color-amber-docs-a50: rgba(234, 198, 138, 0.5);
@@ -598,8 +595,6 @@
 
   /* deep surface — darker than --color-panel(15,16,17) for code blocks/modal/dropdown
      panels/ERD stroke surfaces. Converge 14,16,22 to 12,14,20 (ΔRGB=2, ignore). */
-  --color-surface-deep-a20: rgba(12, 14, 20, 0.2);
-  --color-surface-deep-a40: rgba(12, 14, 20, 0.4);
   --color-surface-deep-a80: rgba(12, 14, 20, 0.8);
   --color-surface-deep-a98: rgba(12, 14, 20, 0.98);
 

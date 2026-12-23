@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
-import { docsVaultAddress } from '@/entities/docs-vault';
+import { docsVaultAddress, OPENED_FROM_NEEDS_YOU } from '@/entities/docs-vault';
 import { useAnswerDrafts } from '@/features/question-answer';
 import { useWorkRunSnapshot, workRuns } from '@/features/work-run';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
@@ -115,7 +115,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone, onInHan
     onUndo: (turn) => void answerTurns.undo(turn.key),
     onOpenDocument: (row) => {
       const section = answerSectionOf(row.document, turns.get(keyOf(row))?.passage ?? null);
-      open(docsVaultAddress({ slug: row.slug, hash: section && headingAnchorSlug(section) }));
+      open(docsVaultAddress({ slug: row.slug, hash: section && headingAnchorSlug(section), via: OPENED_FROM_NEEDS_YOU }));
     },
     onDone: (row) => {
       onInHand(null);

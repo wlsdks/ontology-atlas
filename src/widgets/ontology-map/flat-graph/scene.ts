@@ -3,7 +3,7 @@ import type { DialCluster, DialItem, DialModel, DialScene, Point } from "../dial
 import { byId } from "./id-order";
 import { directItemId, type FittedLayout, type FittedScales, type FlatGraphLayout, type FlatGraphLayoutTokens, type FlatGraphMemory, type RememberedPins } from "./flat-graph-shapes";
 
-let remembered: (FlatGraphMemory & { fittedAt: FittedScales | null; orphans: string }) | null = null;
+let remembered: (FlatGraphMemory & { fittedAt: FittedScales | null; orphans: ReadonlySet<string> }) | null = null;
 let rememberedFolder: string | null = null;
 
 /**
@@ -23,9 +23,23 @@ function domainSignature(model: DialModel, domainId: string): string {
   return `${caps.join(";")}|${d.directElementIds.toSorted(byId).join(",")}`;
 }
 
+/** The items the layout places in a domain: its capabilities, and one for its elements outside any. */
+function* itemsOf(model: DialModel, domainId: string): Generator<string> {
+  const d = model.domainById.get(domainId)!;
+  yield* d.capabilityIds;
+  if (d.directElementIds.length > 0) yield directItemId(domainId);
+}
+
+/** How many elements fan round an item. */
+const fanOf = (model: DialModel, itemId: string, domainId: string): number =>
+  (itemId === directItemId(domainId) ? model.domainById.get(domainId)!.directElementIds : (model.capabilityById.get(itemId)?.elementIds ?? [])).length;
+
 /**
- * Positions this session already showed: an unchanged domain keeps its own and its members'
- * places, a changed one starts its single re-run from where it stood. Names measured in another
+ * Positions this session already showed: a domain and every member it still has keep their places,
+ * so a concept that comes or goes moves nothing around it and only the new one looks for room; so do
+ * the concepts outside every domain. A member that gained elements is a seed: it stays while its
+ * larger fan still has the room, and a domain that grew over another moves off it, both in the
+ * layout. A domain more than half new starts its single re-run from where it stood. Names measured in another
  * face (the product font arriving after the folder settled) pin nothing, and neither does another folder.
  * Pins are not stored yet.
  */
@@ -36,21 +50,21 @@ export function flatGraphPins(folder: string | null, model: DialModel, face: str
   const seeds = new Map<string, Point>();
   for (const d of model.domains) {
     const was = memory.positions.get(d.id);
-    const signature = memory.signatureByDomain.get(d.id);
-    if (!was || signature === undefined) continue;
-    if (signature !== domainSignature(model, d.id)) {
+    const members = memory.itemsByDomain.get(d.id);
+    if (!was || members === undefined) continue;
+    const items = [...itemsOf(model, d.id)];
+    const kept = items.filter((id) => members.has(id));
+    if (items.length - kept.length > Math.max(1, kept.length)) {
       seeds.set(d.id, was);
       continue;
     }
     positions.set(d.id, was);
-    for (const id of d.capabilityIds) {
-      const at = memory.positions.get(id);
-      if (at) positions.set(id, at);
-    }
-    const direct = memory.positions.get(directItemId(d.id));
-    if (direct) positions.set(directItemId(d.id), direct);
+    for (const id of kept) (fanOf(model, id, d.id) > members.get(id)! ? seeds : positions).set(id, memory.positions.get(id)!);
   }
-  const unchanged = seeds.size === 0 && model.domains.every((d) => positions.has(d.id)) && memory.orphans === model.orphanIds.join("\n");
+  // A picture with no domain left in place is fitted whole, its orphans with it.
+  const orphans = model.orphanIds.filter((id) => memory.orphans.has(id));
+  if (positions.size > 0) for (const id of orphans) positions.set(id, memory.positions.get(id)!);
+  const unchanged = model.domains.every((d) => memory.signatureByDomain.get(d.id) === domainSignature(model, d.id)) && orphans.length === model.orphanIds.length && orphans.length === memory.orphans.size;
   return { positions, seeds, compactTitles: memory.compactTitles, fittedAt: unchanged ? memory.fittedAt : null };
 }
 
@@ -70,7 +84,8 @@ function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: stri
     positions,
     compactTitles: layout.compactTitles,
     fittedAt: (layout as FittedLayout).fittedAt ?? null,
-    orphans: model.orphanIds.join("\n"),
+    orphans: new Set(layout.orphanIds),
+    itemsByDomain: new Map(model.domains.map((d) => [d.id, new Map([...itemsOf(model, d.id)].map((id) => [id, fanOf(model, id, d.id)]))])),
     signatureByDomain: new Map(model.domains.map((d) => [d.id, domainSignature(model, d.id)])),
   };
 }

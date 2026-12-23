@@ -28,7 +28,6 @@ export interface FullDetailGroupsLabels {
   directLinks: (count: number) => string;
   domainCount: (count: number) => string;
   domainLinks: (count: number) => string;
-  caption: string;
   empty: string;
   showAll: (count: number) => string;
   showFewer: string;
@@ -171,7 +170,6 @@ export function FullDetailGroupsPanel({
     { dataGroup: "contains", title: labels.containsTitle, view: groups.contains },
     { dataGroup: "related", title: labels.relatedTitle, view: groups.related },
   ].filter(drawn);
-  const directed = shown.some((spec) => spec.dataGroup === "used-by" || spec.dataGroup === "depends-on");
 
   return (
     <div className={`flex flex-col items-start gap-6 ${className ?? ""}`}>
@@ -183,14 +181,7 @@ export function FullDetailGroupsPanel({
       {shown.map((spec) => (
         <Group key={spec.dataGroup} spec={spec} labels={labels} onSelectNode={onSelectNode} />
       ))}
-      <div className="flex flex-col items-start gap-1.5">
-        {action}
-        {directed ? (
-          <p data-fulldetail-groups-caption className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">
-            {labels.caption}
-          </p>
-        ) : null}
-      </div>
+      {action}
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { HARNESS_EDITS, editedText, screenReaches } from "./edits.mjs";
+import { HARNESS_EDITS, applyPageHarness, assertPageKeepsCopies, editedText, screenReaches } from "./edits.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const read = (file) => readFileSync(path.join(ROOT, file), "utf8");
@@ -38,6 +39,37 @@ test("what a walk copies never reaches the clipboard the person uses", () => {
   assert.ok(entry.indexOf("walkCopied") > 0 && entry.indexOf("walkCopied") < entry.indexOf("createAtlasRouter({"));
   const native = rustSources().filter((file) => /clipboard|NSPasteboard|pbcopy/i.test(read(file)));
   assert.deepEqual(native, [], "native code that reaches the clipboard needs an edit of its own");
+});
+
+test("a walk's drag holds its button until the release", () => {
+  const entry = editedText("src/app/main.tsx", read("src/app/main.tsx"));
+  const shim = entry.slice(entry.indexOf("let walkHeldButtons"), entry.indexOf("const page = readEmbeddedPage();")).replace(" as const", "");
+  assert.ok(shim.length > 0);
+  const heard = {};
+  class MouseEvent {}
+  new Function("window", "MouseEvent", shim)({ addEventListener: (type, listener) => { heard[type] = listener; } }, MouseEvent);
+  const { buttons: before } = new MouseEvent();
+  heard.pointerdown({ button: 0 });
+  const { buttons: pressed } = new MouseEvent();
+  heard.pointerdown({ button: 2 });
+  const { buttons: rightPressed } = new MouseEvent();
+  heard.pointerup();
+  assert.deepEqual([before, pressed, rightPressed, new MouseEvent().buttons], [0, 1, 2, 0]);
+});
+
+test("a page built without the guard on copying stops the build", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "walk-page-"));
+  try {
+    mkdirSync(path.join(root, "src/app"), { recursive: true });
+    writeFileSync(path.join(root, "src/app/main.js"), "navigator.clipboard.writeText('x')");
+    assert.throws(() => assertPageKeepsCopies(root), /own clipboard/);
+    writeFileSync(path.join(root, "src/app/main.tsx"), read("src/app/main.tsx"));
+    applyPageHarness(root);
+    writeFileSync(path.join(root, "src/app/main.js"), readFileSync(path.join(root, "src/app/main.tsx")));
+    assertPageKeepsCopies(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("a line the source no longer has stops the build with its name", () => {

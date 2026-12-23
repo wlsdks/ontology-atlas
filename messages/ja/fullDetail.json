@@ -4,25 +4,24 @@
   "close": "閉じる",
   "groups": {
     "containsTitle": "含む概念",
-    "usedByTitle": "入ってくる関係",
-    "dependsOnTitle": "出ていく関係",
+    "usedByTitle": "依存元",
+    "dependsOnTitle": "依存先",
     "belongsToTitle": "属する概念",
-    "relatedTitle": "関連する概念",
+    "relatedTitle": "その他の関係",
     "freshDotTitle": "最近更新",
     "directLinks": "直接の関係{count, number}件",
     "domainCount": "ドメイン{count, number}件",
     "domainLinks": "このドメインとの関係{count, number}件",
-    "caption": "入ってくる関係と出ていく関係は、すべてが依存とは限りません。",
     "showAll": "すべて表示（{count, number}件）",
     "showFewer": "折りたたむ"
   },
   "reach": {
-    "summary": "出ていく関係で{depth}ステップ以内の概念{count}件 · 全{total}件",
+    "summary": "この概念から始まる関係で{depth}ステップ以内の概念{count}件 · 全{total}件",
     "stepsAria": "この概念からのステップ数",
     "selfDomainLabel": "このドメイン",
     "noDomainLabel": "ドメインなし",
     "domainsHidden": "このバーに表示されていないドメインがあと{count}件あります",
-    "direct": "出ていく関係{out, number}件 · 入ってくる関係{in, number}件"
+    "direct": "依存先{out, number}件 · 依存元{in, number}件"
   },
   "handoff": {
     "label": "エージェント向けプロンプト",
@@ -46,6 +45,10 @@
     "cancel": "キャンセル",
     "placeholder": "この概念を説明してください…",
     "saving": "保存中…",
-    "keysHint": "{key}Enterで保存します"
+    "keysHint": "{key}Enterで保存します",
+    "goOn": "続きを書く",
+    "discard": "書きかけの文章を破棄",
+    "leftWithDraft": "書きかけの文章を残しました。詳細をもう一度開くと続きを書けます。",
+    "draftInDocuments": "この文書には保存していない文章があります。文書の画面で続きを書けます。"
   }
 }

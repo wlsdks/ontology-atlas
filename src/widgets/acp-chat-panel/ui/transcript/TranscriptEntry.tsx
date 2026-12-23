@@ -15,17 +15,27 @@ import {
 } from '@/features/acp-session';
 import { useTypewriterReveal } from '@/shared/lib/agent-chat/use-typewriter-reveal';
 import { Chip, Disclosure } from '@/shared/ui';
-import { controlClass } from '@/shared/ui/control-class';
 
+import { CitedChatMarkdown } from '../chat-markdown/CitedChatMarkdown';
 import { splitAppRequest } from '../request-parts';
+import type { FileStep } from '../file-step';
+import type { AnswerFold, NoticeActions } from '../chat-panel/chat-panel-props';
+import { AnswerInReader } from './AnswerInReader';
+import { PageLink } from './PageLink';
 import { SentRequest } from './SentRequest';
-import { canonicalToolTitle, commandRowWords, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback } from '@/features/acp-session';
+import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback } from '@/features/acp-session';
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
 import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
 import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
-import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN, WORK_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { TRANSCRIPT_NOTICE_CLASS } from './notice-class';
+
+/** The words of a step on a file: a wiki page and an original have their own, any other file the kind's. */
+function stepWords({ act, object }: FileStep) {
+  if (object === 'page') return act === 'read' ? 'step.readPage' : act === 'write' ? 'step.writePage' : 'step.changePage';
+  if (act === 'read') return object === 'source' ? 'tool.readSource' : 'toolKind.read';
+  return 'toolKind.edit';
+}
 
 export const TranscriptEntry = memo(function TranscriptEntry({
   event,
@@ -37,8 +47,11 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   repeat = 1,
   fold = null,
   live,
+  still = false,
   awaiting,
   declined,
+  stopped = false,
+  step = null,
 }: {
   event: AcpEvent;
   knownSlugs?: ReadonlySet<string>;
@@ -47,17 +60,26 @@ export const TranscriptEntry = memo(function TranscriptEntry({
 
   live: boolean;
 
+  /** An open call whose turn has gone silent: it keeps its ring and words, and does not move. */
+  still?: boolean;
+
   awaiting: boolean;
 
   declined: boolean;
 
-  noticeActions?: { openPage: (path: string) => void; askNext: () => void } | null;
+  /** An open call the person's Stop ended. */
+  stopped?: boolean;
+
+  /** The call as a step on one file; its words and its path stand in for the tool's own. */
+  step?: FileStep | null;
+
+  noticeActions?: NoticeActions | null;
 
   streaming?: boolean;
 
   repeat?: number;
 
-  fold?: { line: string; doorLabel: string; onOpen: () => void } | null;
+  fold?: AnswerFold | null;
 }) {
   const t = useTranslations('acpChat');
   // A fix's refused shell command says what the lens says of that fix, in the same words.
@@ -92,24 +114,16 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           {parts.lead}
         </ChatUserBubble>
 
-        {parts.detail ? (
-          <Disclosure
-            className="mt-1 max-w-[85%] self-end"
-            summaryTestId="acp-chat-request-full"
-            summary={t('fullRequest')}
-          >
-            <p className="mt-1.5 whitespace-pre-wrap break-words text-left font-mono text-caption leading-caption text-[color:var(--color-text-quaternary)]">
-              {event.text}
-            </p>
-          </Disclosure>
-        ) : null}
+        {parts.detail ? <SentRequest text={event.text} /> : null}
       </>
     );
   }
   if (event.kind === 'agent') {
 
+    if (fold && 'inReader' in fold) {
+      return <AnswerInReader text={event.text} fold={fold} streaming={streaming} components={markdownComponents} />;
+    }
     if (fold) {
-
       return (
         <div data-acp-entry="agent" data-acp-folded="answer" className="flex flex-col items-start gap-1.5">
           <p className="break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
@@ -124,7 +138,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
             summary={t('checkAnswerFull')}
           >
             <div className={CHAT_MARKDOWN}>
-              <ChatMarkdown text={event.text} components={markdownComponents} />
+              <CitedChatMarkdown text={event.text} components={markdownComponents} />
             </div>
           </Disclosure>
         </div>
@@ -132,14 +146,14 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     }
     return (
       <div data-acp-entry="agent" data-acp-streaming={streaming ? 'true' : undefined} className={CHAT_MARKDOWN}>
-        <ChatMarkdown text={revealedText} components={markdownComponents} />
+        <CitedChatMarkdown text={revealedText} isStreaming={streaming} components={markdownComponents} />
       </div>
     );
   }
   if (event.kind === 'thought') {
     return (
       <div data-acp-entry="thought" className={WORK_MARKDOWN}>
-        <ChatMarkdown text={event.text} components={markdownComponents} />
+        <CitedChatMarkdown text={event.text} components={markdownComponents} />
       </div>
     );
   }
@@ -161,14 +175,17 @@ export const TranscriptEntry = memo(function TranscriptEntry({
 
     const outcome = declined && read.kind === 'status' && read.status !== 'done'
       ? ({ kind: 'status', status: 'declined' } as const)
-      : read;
+      : stopped && read.kind === 'status' && read.status === 'unfinished'
+        ? ({ kind: 'status', status: 'cancelled' } as const)
+        : read;
     const running = outcome.kind === 'status' && outcome.status === 'running';
     const phase = toolRowPhase(running, awaiting);
-    const broke =
-      outcome.kind === 'status' && (outcome.status === 'failed' || outcome.status === 'cancelled');
+    const broke = outcome.kind === 'status' && outcome.status === 'failed';
+    const wasStopped = outcome.kind === 'status' && outcome.status === 'cancelled';
+    const done = outcome.kind === 'count' || outcome.status === 'done';
     const toolTargets = knownSlugs ? readToolTargets(event.rawInput, knownSlugs) : [];
 
-    const fallbackTarget = toolTargets.length === 0 ? readToolFallbackTarget(event.rawInput) : null;
+    const fallbackTarget = toolTargets.length === 0 && !isToolLookup(rawLabel) ? readToolFallbackTarget(event.rawInput) : null;
 
     const command = fallbackTarget?.kind === 'query'
       ? commandRowWords(rawLabel, readToolCommandArgument(event.rawInput))
@@ -178,6 +195,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
       : fallbackTarget?.kind === 'path'
         ? labelWithoutRepeatedPath(rawLabel, readToolPathArgument(event.rawInput))
         : rawLabel;
+    const path = step?.path ?? null;
     return (
       <ChatToolRow
         data-acp-entry="tool"
@@ -188,15 +206,19 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         data-tool-repeat={repeat > 1 ? repeat : undefined}
         data-tool-phase={phase}
         running={running}
-        working={phase === 'running'}
+        working={phase === 'running' && !still}
         broke={broke}
+        stopped={wasStopped}
+        data-file-step={step ? `${step.act}-${step.object}` : undefined}
         outcomeTestId="acp-chat-tool-outcome"
         label={
-          label.kind === 'known'
-            ? t(`tool.${label.text}`)
-            : label.kind === 'kind'
-              ? t(`toolKind.${label.text}`)
-              : label.text
+          step
+            ? t(stepWords(step))
+            : label.kind === 'known'
+              ? t(`tool.${label.text}`)
+              : label.kind === 'kind'
+                ? t(`toolKind.${label.text}`)
+                : label.text
         }
         repeat={
           repeat > 1 ? (
@@ -210,7 +232,14 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           ) : null
         }
         target={
-          toolTargets.length > 0 ? (
+          path && step?.object !== 'file' ? (
+            <span data-testid="acp-chat-tool-target" data-tool-target="path" className="flex min-w-0 flex-1">
+              <span aria-hidden className="shrink-0 whitespace-pre">{' · '}</span>
+              {step?.object === 'page' && step.act !== 'read' && done
+                ? <PageLink path={path} onOpen={noticeActions?.openPage} />
+                : <span className="min-w-0 truncate" title={path}>{path}</span>}
+            </span>
+          ) : toolTargets.length > 0 ? (
             <span className={CHAT_TOOL_TARGET_CLASS}>
               {toolTargets.map((slug, i) => (
                 <span key={slug}>
@@ -237,6 +266,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? ` · ${command.target}`
                 : ` · ${fallbackTarget.frame ? `${fallbackTarget.frame}: ` : ''}${fallbackTarget.value}`}
             </span>
+          ) : path ? (
+            <span data-testid="acp-chat-tool-target" data-tool-target="path" className={CHAT_TOOL_TARGET_CLASS}>{` · ${path}`}</span>
           ) : null
         }
         outcome={
@@ -294,36 +325,6 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               : event.text === 'replay-cut-short'
                 ? t('notice.replayCutShort')
                 : t(event.text === 'not-reopened' ? 'trouble.notReopened' : 'notice.gateOff')}
-      {event.text === 'auto-allowed' && noticeActions && event.detail ? (
-        <span className="ml-2 inline-flex flex-wrap items-center gap-x-2 align-baseline">
-          <button
-            type="button"
-            data-testid="acp-notice-open-page"
-            onClick={() => noticeActions.openPage(event.detail ?? '')}
-            className={controlClass({
-              shape: 'link',
-              size: 'sm',
-              tone: 'accent',
-              hoverInk: 'strong',
-            })}
-          >
-            {t('notice.openPage')}
-          </button>
-          <button
-            type="button"
-            data-testid="acp-notice-ask-next"
-            onClick={noticeActions.askNext}
-            className={controlClass({
-              shape: 'link',
-              size: 'sm',
-              tone: 'muted',
-              hoverInk: 'strong',
-            })}
-          >
-            {t('notice.askNext')}
-          </button>
-        </span>
-      ) : null}
     </p>
   );
 });

@@ -159,9 +159,9 @@
     "sections": {
       "navigation": "移動",
       "topology": "マップ",
-      "searchPalette": "検索パレット",
+      "searchPalette": "検索",
       "hubRail": "ハブバー",
-      "docsPalette": "オントロジー文書 · パレット"
+      "docsPalette": "オントロジー文書 · 検索"
     },
     "rows": {
       "walkNeighbors": "つながった概念へ移動",
@@ -175,9 +175,9 @@
       "goTo_agents": "エージェント設定へ移動",
       "goTo_mcp": "MCPへ移動",
       "goTo_git": "Gitへ",
-      "openSearchPalette": "検索パレットを開く",
+      "openSearchPalette": "検索を開く",
       "openSettings": "設定を開く",
-      "toggleDocsDrawer": "文書のクイックプレビューを開閉（編集権限あり）",
+      "toggleDocsDrawer": "文書のクイックプレビューを開く・閉じる",
       "addConcept": "概念を追加",
       "undoHandChange": "手で行った最後の変更を元に戻す",
       "showShortcuts": "キーボードショートカットを表示または非表示",
@@ -188,20 +188,20 @@
       "wheelZoom": "拡大または縮小",
       "keyZoom": "1段階ずつ拡大または縮小",
       "keyFit": "マップ全体を収める",
-      "rightClickContext": "コンテキストメニュー：文書、関係を編集、プロンプトをコピー、パス、詳細",
+      "rightClickContext": "メニューを開く：文書、関係を編集、プロンプトをコピー、パス、詳細",
       "moveBetweenResults": "結果の間を移動",
       "openSelectedResult": "選択した結果を開く",
       "close": "閉じる",
       "prevHub": "前 / 次のハブ",
       "firstHub": "最初のハブへ移動",
       "lastHub": "最後のハブへ移動",
-      "openPaletteSearchCmdTag": "パレットを開く（検索・コマンド・タグ）",
-      "openPaletteAlias": "パレットを開く（別のキー）",
+      "openPaletteSearchCmdTag": "検索を開く（文書・コマンド・タグ）",
+      "openPaletteAlias": "検索を開く（別のキー）",
       "openCommandMode": "コマンドを開く：ピン留め、ファイルのパスのコピー、名前の変更、印刷など",
-      "openPalette": "パレットを開く",
-      "queryCommandPrefix": "検索文字の先頭に付けるとコマンドモード",
-      "queryTagPrefix": "検索文字の先頭に付けるとタグモード",
-      "cyclePaletteMode": "パレットのモードを切り替え",
+      "openPalette": "検索を開く",
+      "queryCommandPrefix": "先頭に入力するとコマンドを探します",
+      "queryTagPrefix": "先頭に入力するとタグを探します",
+      "cyclePaletteMode": "文書・コマンド・タグを切り替え",
       "moveExecuteClose": "移動 · 実行 · 閉じる",
       "scrollHeading": "目次が現在の見出しに追従します",
       "clickToc": "目次 / バックリンク / タグチップ → ジャンプ",
@@ -235,7 +235,7 @@
     "scrollRegionLabel": "ショートカット一覧"
   },
   "hint": {
-    "relayoutLabel": "自動配置",
+    "relayoutLabel": "並べ直す",
     "expandAllAriaLabel": "すべての概念を展開",
     "expandAllTitle": "折りたたまれた概念をすべて展開し、画面に収める",
     "expandAllLabel": "すべて展開",
@@ -258,14 +258,7 @@
     "searchTitle": "概念の検索",
     "searchLabel": "検索",
     "viewLabel": "表示",
-    "viewMenuShape": "マップの形",
-    "viewMenuSets": "概念セット",
-    "viewMenuRecent": "最近変わった概念を明るく",
-    "viewMenuLayout": "配置",
-    "replayLabel": "作られた順に再生",
-    "replayStopLabel": "再生を止める",
-    "replayHint": "概念ができた順に描き直します",
-    "replayUnavailableHint": "再生はフラットマップで使えます",
-    "manageSetsLabel": "概念セットを管理…"
+    "viewMenuRecent": "直近{days, number}日の変更を明るく",
+    "manageSetsLabel": "概念セット…"
   }
 }

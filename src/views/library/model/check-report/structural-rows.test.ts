@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { WikiProblemWords } from "@/features/library";
 
-import { isStructurallyClean, pageName, pageSlug, placeSuffix, sentenceShape, sharedRule, type StructuralRow } from "./structural-rows";
+import { isStructurallyClean, doorPlaces, pageSlug, sentenceShape, sharedRule, type StructuralRow } from "./structural-rows";
 
 function words(overrides: Partial<WikiProblemWords> = {}): WikiProblemWords {
   return {
@@ -59,16 +59,16 @@ describe("sharedRule", () => {
   });
 });
 
-describe("placeSuffix", () => {
-  it("prefers the line label over the section label", () => {
-    expect(placeSuffix({ label: "Facts", lineLabel: "line 12" } as never)).toBe("line 12");
-    expect(placeSuffix({ label: "Facts" } as never)).toBe("Facts");
+describe("doorPlaces", () => {
+  const said = (where: object) => ({ words: { segments: [{ kind: "where", where }] }, places: [where] }) as never;
+  it("adds the line only where the sentence names the section alone", () => {
+    expect(doorPlaces(said({ label: "Facts", lineLabel: "line 12", line: 12 }))).toEqual(["line 12"]);
+    expect(doorPlaces(said({ label: "line 12", line: 12 }))).toEqual([]);
   });
 });
 
 describe("page names", () => {
-  it("drops the wiki folder for a door and the extension for the reader's slug", () => {
-    expect(pageName("wiki/answers/x")).toBe("answers/x");
+  it("drops the extension for the reader's slug", () => {
     expect(pageSlug("wiki/answers/x.md")).toBe("wiki/answers/x");
   });
 });

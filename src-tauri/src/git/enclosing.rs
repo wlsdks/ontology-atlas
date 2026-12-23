@@ -1,5 +1,5 @@
-//! The Git work tree a folder Atlas made inside a project lives in, which Merged reads when that
-//! project records no code folder. The app already grants it beside the folder
+//! The Git work tree the open folder lies in, its own top included, which Merged reads when the
+//! project records no code folder. Opening the folder already granted it
 //! (`src-tauri/src/vault/grants.rs`), so reading it asks for nothing new.
 #![expect(
     clippy::needless_pass_by_value,
@@ -11,10 +11,11 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::repo::find_repo_root;
+use super::repo::{find_repo_root, has_no_git_entry};
 use super::runner::{run_git, validate_vault_dir};
 use super::setup::{GitInitResult, init_repository};
 use crate::coded_error::coded;
+use crate::vault::grants::is_source_granted;
 use crate::vault::location::just_start_container;
 
 #[cfg(test)]
@@ -82,9 +83,9 @@ pub fn git_init_project(vault_path: String, project_slug: String) -> Result<GitI
     })
 }
 
-/// The project above an Atlas-made `<project>/atlas` (`project_root`, which also requires its
-/// grant), when the project's binding does not stand: the work tree it tops, or the project itself
-/// when Git tracks none of it. A folder deeper in a work tree, or the top of one, is not Atlas-made.
+/// What stands in for a project's binding when it does not stand: the granted work tree the folder
+/// lies in, or, with none, the untracked project above an Atlas-made `<project>/atlas`
+/// (`project_root`, which also requires its grant).
 pub(crate) fn enclosing(vault: &Path, project: &str) -> Enclosing {
     enclosing_beside(vault, project, just_start_container().as_deref())
 }
@@ -93,17 +94,19 @@ fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> En
     if !project.is_empty() && binding_stands(vault, project) {
         return Enclosing::Nothing;
     }
-    let Some(project_folder) = crate::vault_agent_tools::project_root(vault) else {
-        return Enclosing::Nothing;
-    };
-    if container == Some(project_folder.as_path()) {
-        return Enclosing::Nothing;
-    }
     match find_repo_root(vault) {
-        Ok(Some(root)) if root == project_folder => Enclosing::WorkTree(root),
-        Ok(None) if plainly_untracked(&project_folder) => {
-            Enclosing::UntrackedProject(project_folder)
+        Ok(Some(root)) if container != Some(root.as_path()) && is_source_granted(&root) => {
+            Enclosing::WorkTree(root)
         }
+        Ok(None) => match crate::vault_agent_tools::project_root(vault) {
+            Some(project_folder)
+                if container != Some(project_folder.as_path())
+                    && plainly_untracked(&project_folder) =>
+            {
+                Enclosing::UntrackedProject(project_folder)
+            }
+            _ => Enclosing::Nothing,
+        },
         _ => Enclosing::Nothing,
     }
 }
@@ -112,13 +115,7 @@ fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> En
 /// A `.git` Git refuses (dubious ownership, a missing `gitdir:` target, the home folder's own) is
 /// history the person has, never a project without Git; starting one inside it would nest them.
 fn plainly_untracked(folder: &Path) -> bool {
-    let no_git_entry = folder.ancestors().all(|folder| {
-        matches!(
-            std::fs::symlink_metadata(folder.join(".git")),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound
-        )
-    });
-    no_git_entry
+    has_no_git_entry(folder)
         && run_git(folder, &["rev-parse", "--is-inside-work-tree"]).is_ok_and(|out| !out.success)
 }
 /// Whether the binding file keeps its own answer for the project: it records the project, or it

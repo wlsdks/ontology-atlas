@@ -2,8 +2,8 @@
 //! index (`rows.sqlite`, behind [`RowStore`]) so a reopen takes a note's row without reading the
 //! note again. Never canonical: the store hands a row back only while its file's stamp is the one
 //! the row was made from, the files on disk win, and a store of other code (`producer.rs`) holds
-//! nothing for this one. A row the store cannot give back exactly, one with frontmatter
-//! diagnostics or a finding code this module does not know, is not kept; its note is read again.
+//! nothing for this one. A row the store cannot give back exactly, one whose frontmatter
+//! could not be read whole or a finding code this module does not know, is not kept; its note is read again.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -236,7 +236,7 @@ enum StoredScalar {
 }
 
 fn stored(row: &DocumentRow) -> Option<StoredRow> {
-    if !row.diagnostics.is_empty() {
+    if !row.diagnostics.is_empty() || row.frontmatter_unclosed.is_some() {
         return None;
     }
     let frontmatter = row
@@ -350,6 +350,7 @@ fn restored(row: StoredRow) -> Option<DocumentRow> {
         tags: row.tags.into_iter().map(Into::into).collect(),
         frontmatter,
         diagnostics: Vec::new(),
+        frontmatter_unclosed: None,
         definition_preview: row.definition_preview.map(Into::into),
         definition_unread: row.definition_unread,
         meaning_evidence_paths: row.meaning_evidence_paths,

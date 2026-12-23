@@ -30,6 +30,7 @@ function Harness({ onNewPage = null, onSelect = () => {}, report = null, model =
   const t = useTranslations("library");
   return (
     <LibrarySection
+      log={{ open: false, onOpen: () => {} }}
       model={model}
       selectedSlug={null}
       selectedSourcePath={null}
@@ -44,6 +45,7 @@ function Harness({ onNewPage = null, onSelect = () => {}, report = null, model =
       /* The views and the index are the wiki half of the column; the switch above it decides. */
       segment="wiki"
       onSegmentChange={() => {}}
+      onAskInside={() => {}}
       busy={false}
       t={t}
     />
@@ -66,6 +68,16 @@ beforeEach(() => {
 });
 
 describe("a new page never takes the file of a page already here", () => {
+  it("shows no file before a title, and lists the sections without their markup", () => {
+    mount(<Harness onNewPage={vi.fn()} model={libraryModel({ wikiPages: [] })} />);
+    fireEvent.click(screen.getByTestId("library-new-page"));
+    const dialog = screen.getByTestId("library-new-page-row");
+    expect(dialog).toHaveTextContent("The file is named after the title.");
+    expect(dialog.textContent).not.toMatch(/\.md|##/u);
+    fireEvent.change(screen.getByTestId("library-new-page-title"), { target: { value: "Refund rules" } });
+    expect(dialog).toHaveTextContent("wiki/refund-rules.md");
+  });
+
   it("says before the press that a title names a page already here, and opens it instead of writing", () => {
     const onNewPage = vi.fn();
     const onSelect = vi.fn();
@@ -98,8 +110,8 @@ describe("a new page never takes the file of a page already here", () => {
 
 describe("a group shown alone", () => {
   it("gives focus back to its Show all line on Escape, even one pressed before anything settles", async () => {
-    const row = (slug: string) => ({ slug, title: slug, home: "one", reasons: [], writtenAtMs: null });
-    const group = { key: "one", count: 7, rows: ["wiki/a", "wiki/b"].map(row) };
+    const row = (slug: string) => ({ slug, title: slug, group: "documents", reasons: [], writtenAtMs: null });
+    const group = { key: "documents", count: 7, rows: ["wiki/a", "wiki/b"].map(row) };
     answer.column = { groups: [group], whole: { ...group, rows: ["wiki/a", "wiki/b", "wiki/c"].map(row) }, named: [] };
     mount(<Harness />);
     const showAll = () => screen.getByRole("button", { name: "Show all 7" });
@@ -114,8 +126,8 @@ describe("a group shown alone", () => {
 
 describe("a focused page that newer ones push out of its group", () => {
   it("keeps the keyboard in the list", () => {
-    const row = (slug: string) => ({ slug, title: slug, home: "one", reasons: [], writtenAtMs: null });
-    const column = (slugs: string[]) => ({ groups: [{ key: "one", count: 7, rows: slugs.map(row) }], whole: null, named: [] });
+    const row = (slug: string) => ({ slug, title: slug, group: "documents", reasons: [], writtenAtMs: null });
+    const column = (slugs: string[]) => ({ groups: [{ key: "documents", count: 7, rows: slugs.map(row) }], whole: null, named: [] });
     answer.column = column(["wiki/a", "wiki/b"]);
     const { rerender } = mount(<Harness />);
     const pushedOut = screen.getByTestId("library-wiki-wiki/b");

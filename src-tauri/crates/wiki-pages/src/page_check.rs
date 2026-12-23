@@ -3,7 +3,7 @@
 //! and (when the folder's sources are known) present. Pure and linear: one parse, one pass per
 //! section, one lookup per citation.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use answer_format::whitespace::trim;
 use icu_normalizer::ComposingNormalizerBorrowed;
@@ -14,9 +14,39 @@ use crate::concept_index::{ConceptIndex, Named};
 use crate::page_links::page_links;
 use crate::problem::Problem;
 use crate::wiki_template::{
-    REQUIRED_FIELDS, SECTION_ORDER, WIKI_SOURCES_DIR, citation_shaped, cited_sources, has_citation,
+    REQUIRED_FIELDS, SECTION_ORDER, WIKI_SOURCES_DIR, citation_shaped, cited_places, has_citation,
     is_whole_citation,
 };
+
+/// One source a page's body cites, and where in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CitedSource {
+    pub path: String,
+    /// The distinct anchors, in the order the body cites them.
+    pub anchors: Vec<String>,
+}
+
+/// O(citations).
+fn cited_in(body: &str) -> Vec<CitedSource> {
+    let mut cited: Vec<CitedSource> = Vec::new();
+    let mut at: HashMap<&str, usize> = HashMap::new();
+    let mut seen: HashSet<(&str, &str)> = HashSet::new();
+    for (path, anchor) in cited_places(body) {
+        let index = *at.entry(path).or_insert_with(|| {
+            cited.push(CitedSource {
+                path: path.to_string(),
+                anchors: Vec::new(),
+            });
+            cited.len() - 1
+        });
+        if seen.insert((path, anchor))
+            && let Some(source) = cited.get_mut(index)
+        {
+            source.anchors.push(anchor.to_string());
+        }
+    }
+    cited
+}
 
 /// What judging one page found, and the facts the folder is judged from.
 pub struct PageCheck {
@@ -272,8 +302,8 @@ pub struct PageFacts {
     /// The entries under `describes:`, empty when it is no list.
     pub describes: Vec<String>,
     tail: Vec<Problem>,
-    /// The distinct cited paths in the order the body cites them.
-    cited: Vec<String>,
+    /// Each distinct cited path in the order the body cites them.
+    pub cited: Vec<CitedSource>,
     /// The distinct declared sources, the first being the primary.
     pub sources: Vec<String>,
     /// Each distinct link target with the file line it first appears on.
@@ -309,7 +339,7 @@ impl PageFacts {
         known_sources: Option<&'a HashSet<String>>,
     ) -> impl Iterator<Item = Problem> + 'a {
         let declared: HashSet<&str> = self.sources.iter().map(String::as_str).collect();
-        self.cited.iter().filter_map(move |path| {
+        self.cited.iter().filter_map(move |CitedSource { path, .. }| {
             let absent = known_sources.is_some_and(|known| !known.contains(path));
             if !absent && declared.contains(path.as_str()) {
                 return None;
@@ -355,6 +385,82 @@ pub fn check_page(
         problems: facts.problems(known_sources, concepts),
         sources: facts.sources,
         links: facts.links,
+    }
+}
+
+/// A mark shaped like a citation that names no place, and the file line it starts on.
+struct UnreadMark {
+    text: String,
+    line: usize,
+}
+
+/// A malformed citation is reported, or `[[src:plan.pdf]]` reads as prose and an ungrounded claim
+/// passes the fact check. Fenced text is quoted: a page may show a wrong citation to explain it.
+fn unread_marks(body: &str, body_lines: &[&str], frontmatter_lines: usize) -> Vec<UnreadMark> {
+    if !body.contains("src:") {
+        return Vec::new();
+    }
+    // A fenced line is left blank, so no mark is read in it or across it.
+    let mut unfenced = String::with_capacity(body.len());
+    let mut in_fence = false;
+    for line in body_lines {
+        let fence = is_fence(line);
+        in_fence ^= fence;
+        if !fence && !in_fence {
+            unfenced.push_str(line);
+        }
+        unfenced.push('\n');
+    }
+    let mut marks = Vec::new();
+    let (mut counted_to, mut line) = (0, frontmatter_lines + 1);
+    for (start, whole) in citation_shaped(&unfenced) {
+        line += unfenced
+            .get(counted_to..start)
+            .map_or(0, |passed| passed.matches('\n').count());
+        counted_to = start;
+        if !is_whole_citation(whole) {
+            marks.push(UnreadMark {
+                text: whole.to_string(),
+                line,
+            });
+        }
+    }
+    marks
+}
+
+fn unread_mark_problem(mark: UnreadMark) -> Problem {
+    let UnreadMark { text: whole, line } = mark;
+    let line = Some(line);
+    if whole.contains('\n') {
+        let whole = whole.lines().map(str::trim).collect::<Vec<_>>().join(" ");
+        return Problem::new(
+            "bad-citation",
+            format!(
+                "`{whole}` is broken over two lines, so no reader finds the place it names. Write the whole `[[src:{WIKI_SOURCES_DIR}/<path>#<anchor>]]` on one line."
+            ),
+            line,
+            "bad-citation-broken",
+            vec![("text", whole)],
+        );
+    }
+    let message = format!(
+        "`{whole}` is not a citation this format can resolve. The shape is `[[src:{WIKI_SOURCES_DIR}/<path>#<anchor>]]`, where the anchor is p<n>, s<n>, s<n>r<n>, r<n>, l<n>, or h:<heading-slug>."
+    );
+    match in_small_letters(&whole) {
+        Some(right) => Problem::new(
+            "bad-citation",
+            format!("{message} Its place is written in capitals: write `{right}`."),
+            line,
+            "bad-citation-capitals",
+            vec![("text", whole), ("right", right)],
+        ),
+        None => Problem::new(
+            "bad-citation",
+            message,
+            line,
+            "bad-citation",
+            vec![("text", whole)],
+        ),
     }
 }
 
@@ -411,8 +517,15 @@ fn read_page(raw: &str) -> PageFacts {
     let declared: HashSet<&str> = declared_list.iter().map(String::as_str).collect();
     problems.extend(truncation_problems(frontmatter, &declared));
 
+    let unread = unread_marks(body, &body_lines, frontmatter_lines);
     for bullet in section_bullets(&body_lines, frontmatter_lines, &sections, "Facts") {
-        if !has_citation(&bullet.text) {
+        let last_line = bullet.line + bullet.text.matches('\n').count();
+        // A mark that cannot be read is named as that below, not as a fact with no source.
+        if !has_citation(&bullet.text)
+            && !unread
+                .iter()
+                .any(|mark| (bullet.line..=last_line).contains(&mark.line))
+        {
             problems.push(Problem::new(
                 "uncited-fact",
                 "Every bullet under `## Facts` ends in at least one citation (`[[src:sources/<file>#p12]]`). A claim a reader cannot check against one place in one document belongs under `## Not in sources`.",
@@ -423,39 +536,23 @@ fn read_page(raw: &str) -> PageFacts {
         }
     }
 
-    // A malformed citation is reported, or `[[src:plan.pdf]]` reads as prose and an ungrounded claim
-    // passes the fact check. Fenced text is quoted: a page may show a wrong citation to explain it.
-    let mut in_fence = false;
-    for (index, line) in body_lines.iter().enumerate() {
-        if is_fence(line) {
-            in_fence = !in_fence;
-            continue;
-        }
-        if in_fence || !line.contains("[[src:") {
-            continue;
-        }
-        for whole in citation_shaped(line) {
-            if is_whole_citation(&whole) {
-                continue;
-            }
-            problems.push(Problem::new(
-                "bad-citation",
-                format!("`{whole}` is not a citation this format can resolve. The shape is `[[src:{WIKI_SOURCES_DIR}/<path>#<anchor>]]`, where the anchor is p<n>, s<n>, s<n>r<n>, r<n>, l<n>, or h:<heading-slug>."),
-                Some(frontmatter_lines + index + 1),
-                "bad-citation",
-                vec![("text", whole)],
-            ));
-        }
-    }
+    problems.extend(unread.into_iter().map(unread_mark_problem));
 
     PageFacts {
         head,
         describes,
         tail: problems,
-        cited: distinct(&cited_sources(body)),
+        cited: cited_in(body),
         sources: distinct(&declared_list),
         links: page_links(body, frontmatter_lines),
     }
+}
+
+/// The citation as it should read, when only the capitals of its place (`#L3`) keep it from being one.
+fn in_small_letters(citation: &str) -> Option<String> {
+    let (path, place) = citation.rsplit_once('#')?;
+    let right = format!("{path}#{}", place.to_ascii_lowercase());
+    is_whole_citation(&right).then_some(right)
 }
 
 #[cfg(test)]
@@ -470,6 +567,28 @@ mod tests {
             .into_iter()
             .map(|problem| problem.code)
             .collect()
+    }
+
+    #[test]
+    fn each_cited_source_carries_its_distinct_places_in_the_order_cited() {
+        let raw = "A [[src:sources/a.md#l3]] b [[src:sources/b.md#p1]] c [[src:sources/a.md#l3]] d [[src:sources/a.md#h:fees]] e [[src:sources/a.md]]";
+        let cited = PageFacts::read(raw).cited;
+        let told: Vec<(&str, Vec<&str>)> = cited
+            .iter()
+            .map(|one| {
+                (
+                    &*one.path,
+                    one.anchors.iter().map(|anchor| &**anchor).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            told,
+            [
+                ("sources/a.md", vec!["l3", "h:fees"]),
+                ("sources/b.md", vec!["p1"])
+            ]
+        );
     }
 
     #[test]
@@ -496,9 +615,72 @@ mod tests {
             [
                 ("kind-present", None),
                 ("uncited-fact", Some(20)),
-                ("uncited-fact", Some(21)),
                 ("bad-citation", Some(21)),
             ]
+        );
+    }
+
+    #[test]
+    fn a_citation_broken_over_two_lines_is_one_fault_wherever_it_breaks() {
+        const WHOLE: &str = "[[src:sources/notes.md#p1]]";
+        for broken in [
+            "[[src:sources/notes.md\n  #p1]]",
+            "[[src:\n  sources/notes.md]]",
+            "[[src:\n  sources/notes.md#p1]]",
+            "[[src:sources/refund\n  policy.md]]",
+            "[[src:sources/refund\r\n  policy.md#p1]]",
+            "[[src:sources/notes.md#\n  p1]]",
+            "[[src:sources/notes.md#p1\n  ]]",
+            "[[src:sources/notes.md#p1]\n  ]",
+            "[\n  [src:sources/notes.md#p1]]",
+            // A next line that is not indented is still the bullet's in Markdown.
+            "[[src:\nsources/notes.md#p1]]",
+        ] {
+            let check = check_page(&FIT.replace(WHOLE, broken), None, None);
+            let [problem] = check.problems.as_slice() else {
+                panic!("{broken:?}: one fault, not {:?}", check.problems);
+            };
+            let told = (problem.code.as_str(), problem.line);
+            assert_eq!(told, ("bad-citation", Some(19)), "{broken:?}");
+            let detail = problem.detail.as_ref().unwrap();
+            assert_eq!(detail.key, "bad-citation-broken");
+            assert!(!problem.message.contains('\n'), "{broken:?}");
+        }
+    }
+
+    #[test]
+    fn a_broken_citation_is_named_outside_the_facts_and_never_in_quoted_text() {
+        let broken = "[[src:sources/notes.md\n#p1]]";
+        let decided = FIT.replace(
+            "## Decisions\n",
+            &format!("## Decisions\n\n- So. {broken}\n"),
+        );
+        assert_eq!(codes(&decided), ["bad-citation"]);
+        let quoted = FIT.replace(
+            "## Decisions\n",
+            &format!("## Decisions\n\n```\n{broken}\n```\n"),
+        );
+        assert_eq!(codes(&quoted), Vec::<String>::new());
+        let two_paragraphs = FIT.replace("## Decisions\n", "## Decisions\n\n[[src:\n\nx]]\n");
+        assert_eq!(codes(&two_paragraphs), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_place_in_capitals_is_one_fault_that_says_how_to_write_it() {
+        let check = check_page(&FIT.replace("#p1", "#L3"), None, None);
+        let [problem] = check.problems.as_slice() else {
+            panic!("one fault, not {:?}", check.problems);
+        };
+        assert_eq!(
+            (problem.code.as_str(), problem.line),
+            ("bad-citation", Some(19))
+        );
+        let detail = problem.detail.as_ref().unwrap();
+        assert_eq!(detail.key, "bad-citation-capitals");
+        assert!(
+            problem
+                .message
+                .ends_with("write `[[src:sources/notes.md#l3]]`.")
         );
     }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { OFF_VECTOR_STATUS, type VectorFailure, type VectorStatus } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
-import { deskLine, type DeskLineInput } from './desk-line';
+import { deskLine, minutesLeftOf, type DeskLineInput } from './desk-line';
 
 const status = (fields: Partial<VectorStatus>): VectorStatus => ({ ...OFF_VECTOR_STATUS, ...fields });
 const app = (value: VectorStatus | null, fields: Partial<DeskLineInput> = {}): DeskLineInput => ({
@@ -47,31 +47,31 @@ describe('deskLine', () => {
     expect(deskLine(app(status({ phase: 'modelConverting' })))).toMatchObject({ message: 'modelConverting', progress: 'hold', action: 'stop' });
   });
 
-  it('draws preparing by files, names the file and gives no minutes before a rate is measured', () => {
+  it('draws preparing by files', () => {
     expect(deskLine(app(PREPARING))).toMatchObject({
-      message: 'preparing', action: 'stop', readingPath: 'wiki/architecture.md', minutesLeft: null,
+      message: 'preparing', action: 'stop',
       progress: { measure: 'files', done: 312, total: 2000, fraction: 0.156 },
     });
   });
 
   it('rounds minutes left up from the passages remaining and the measured rate', () => {
     // 3,780 passages at 11.9 a second are 5.29 minutes.
-    expect(deskLine(app({ ...PREPARING, passagesDone: 6020, passagesPerSecond: 11.9 }))?.minutesLeft).toBe(6);
-    expect(deskLine(app({ ...PREPARING, passagesDone: 9800, passagesPerSecond: 11.9 }))?.minutesLeft).toBe(0);
-    expect(deskLine(app({ ...PREPARING, passagesPerSecond: 0 }))?.minutesLeft).toBeNull();
+    expect(minutesLeftOf({ ...PREPARING, passagesDone: 6020, passagesPerSecond: 11.9 })).toBe(6);
+    expect(minutesLeftOf({ ...PREPARING, passagesDone: 9800, passagesPerSecond: 11.9 })).toBe(0);
+    expect(minutesLeftOf({ ...PREPARING, passagesPerSecond: 0 })).toBeNull();
   });
 
   it('says an update under ten files quietly, only while changed files remain, and ready after', () => {
     // An update counts the changed files alone.
     const updating = status({ phase: 'preparing', updating: true, filesDone: 6, filesTotal: 9, currentPath: 'wiki/a.md' });
-    expect(deskLine(app(updating))).toMatchObject({ message: 'updating', values: { count: 3 }, action: null, progress: null, readingPath: null });
+    expect(deskLine(app(updating))).toMatchObject({ message: 'updating', values: { count: 3 }, action: null, progress: null });
     expect(deskLine(app({ ...updating, filesDone: 9 }))).toEqual(expect.objectContaining({ message: 'ready', values: {} }));
   });
 
-  it('follows an update of ten files or more like a first preparation, with the ring, the file and Stop', () => {
+  it('follows an update of ten files or more like a first preparation, with its count and Stop', () => {
     const updating = status({ phase: 'preparing', updating: true, filesDone: 4, filesTotal: 10, passagesDone: 20, passagesTotal: 50, passagesPerSecond: 0.25, currentPath: 'sources/notes/2026-04.md' });
     expect(deskLine(app(updating))).toMatchObject({
-      message: 'updating', values: { count: 6 }, action: 'stop', readingPath: 'sources/notes/2026-04.md', minutesLeft: 2,
+      message: 'updating', values: { count: 6 }, action: 'stop',
       progress: { measure: 'files', done: 4, total: 10, fraction: 0.4 },
     });
   });

@@ -208,9 +208,10 @@ test('a change inside the question desk folder selects the desk spec', () => {
 
 test('a change inside the wiki reader folder or its passage read selects the reader spec', () => {
   for (const file of [
-    'src/views/library/ui/wiki/WikiCitationPopover.tsx',
+    'src/shared/ui/citation/citation-popover.tsx',
     'src/views/library/model/reader/reader-landing.ts',
-    'src/views/library/lib/sources/use-cited-passage.ts',
+    'src/shared/lib/library/use-cited-passage.ts',
+    'src/shared/lib/library/citation-tree.ts',
     'src/shared/lib/library/source-text-client.ts',
   ]) {
     const plan = buildImpactPlan({ files: [file] });

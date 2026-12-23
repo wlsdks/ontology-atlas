@@ -112,7 +112,8 @@ export function RiskDetail({ risk, today, index, documents, words, onClose, onCo
       </header>
       {byDocument(risk.reasons).map((group) => (
         <div key={group.slug} data-testid="today-risk-reasons" className="flex min-w-0 flex-col gap-3 border-t border-[color:var(--color-divider)] pt-4">
-          <h3 className="text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{titleOf(group.slug)}</h3>
+          {/* The panel's own heading already names what the risk is about. */}
+          {group.slug === subject?.slug ? null : <h3 className="text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{titleOf(group.slug)}</h3>}
           {group.reasons.map((reason, at) => {
             const answer = answerOf(documents, reason);
             return (
@@ -121,7 +122,7 @@ export function RiskDetail({ risk, today, index, documents, words, onClose, onCo
                   <span className="self-center">{reason.step ? <StepMark step={reason.step} /> : <NotKnownMark />}</span>
                   <span className="break-words text-[color:var(--color-text-tertiary)]">{words.says(reason.says)}</span>
                   <span className={cn('break-words', reason.answer === null ? 'text-[color:var(--color-text-tertiary)]' : 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]')}>
-                    {reason.answer === null ? words.t('today.risks.nobodySaid') : words.answer(reason.says, reason.answer)}
+                    {words.reasonAnswer(reason)}
                   </span>
                 </p>
                 {answer && answer.claims.length > 0 && documents ? (

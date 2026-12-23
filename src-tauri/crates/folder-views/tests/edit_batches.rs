@@ -599,7 +599,6 @@ impl JudgedPage {
             slug: &self.page.0,
             title: &self.page.1,
             compiled_at: self.page.2.as_deref(),
-            sources: self.page.3,
             checks: &self.page.4,
             agent: self.agent,
             doubt: self.doubt,
@@ -610,7 +609,6 @@ impl JudgedPage {
         self.agent = AgentFindings {
             disagreement: draws.one_in(8),
             superseded: draws.one_in(8),
-            missing_link: draws.one_in(8),
         };
         self.doubt = *draws.pick(&[
             None,
@@ -657,7 +655,7 @@ fn the_wiki_index_follows_every_change_and_the_clock() {
             |list: &[Arc<WikiEntry>]| list.iter().map(|entry| (**entry).clone()).collect();
         let groups = index.groups().into_iter().map(|view| {
             let whole = entries(index.group(view.group));
-            (view.group.clone(), view.count, entries(view.shown), whole)
+            (view.group, view.count, entries(view.shown), whole)
         });
         groups.collect()
     };

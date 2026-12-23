@@ -1,5 +1,6 @@
 import { Disclosure } from '@/shared/ui';
 
+import { BUILD_STEPS, type TurnActivity, type TurnWrites } from '../../turn-activity';
 import type { ChatT, GrayT, SeatedDetail, SessionState } from '../chat-panel-props';
 
 export function SeatedDetailDisclosure({ t, detail }: { t: ChatT; detail: SeatedDetail }) {
@@ -34,11 +35,46 @@ export function TurnSilentNotice({ t, minutes }: { t: ChatT; minutes: number }) 
   );
 }
 
-export function ReportedPlanNote({ tGray, plan }: { tGray: GrayT; plan: NonNullable<SessionState['reportedPlan']> }) {
+const BUILD_STEP_NAMES = ['read', 'concepts', 'relations', 'finish'] as const;
+
+function writtenLine(t: ChatT, { concepts, relations }: TurnWrites): string | null {
+  if (concepts > 0 && relations > 0) return t('work.wrote.both', { concepts, relations });
+  if (concepts > 0) return t('work.wrote.concepts', { concepts });
+  if (relations > 0) return t('work.wrote.relations', { relations });
+  return null;
+}
+
+/**
+ * How far a turn with countable progress has come, and what it has written so far. A first map's
+ * step outranks the plan the agent reports; a turn with neither draws nothing.
+ */
+export function TurnProgressLine({ t, tGray, activity, plan }: {
+  t: ChatT;
+  tGray: GrayT;
+  activity: Pick<TurnActivity, 'buildStep' | 'written'> | null;
+  plan: SessionState['reportedPlan'];
+}) {
+  const buildStep = activity?.buildStep;
+  if (!buildStep && !plan) return null;
+  const wrote = activity ? writtenLine(t, activity.written) : null;
   return (
-    <p data-testid="acp-reported-plan" className="text-caption text-[color:var(--color-text-secondary)]">
-      {tGray('continuation.reportedTasks', { done: plan.done, total: plan.total })}
-      {plan.replanned ? ` ${tGray('continuation.replanned', { total: plan.total })}` : ''}
+    <p
+      data-testid="acp-turn-progress"
+      data-build-step={buildStep}
+      className="mt-2 flex flex-wrap items-baseline gap-x-3 text-label leading-label text-[color:var(--color-text-secondary)]"
+    >
+      {buildStep ? (
+        <span className="min-w-0 truncate">
+          {t('work.buildStep.line', { step: buildStep, total: BUILD_STEPS, name: t(`work.buildStep.${BUILD_STEP_NAMES[buildStep - 1]}`) })}
+        </span>
+      ) : plan ? (
+        // The sentence ends with what the count does not mean, so it wraps rather than losing that.
+        <span className="min-w-0">
+          {tGray('continuation.reportedTasks', { done: plan.done, total: plan.total })}
+          {plan.replanned ? ` ${tGray('continuation.replanned', { total: plan.total })}` : ''}
+        </span>
+      ) : null}
+      {wrote ? <span className="ml-auto shrink-0 tabular-nums text-[color:var(--color-text-tertiary)]">{wrote}</span> : null}
     </p>
   );
 }

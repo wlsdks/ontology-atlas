@@ -4,18 +4,18 @@ import { IntlProvider, useTranslations } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../messages/ko.json';
-import { reportAddSourcesFailure } from './report-added-sources';
+import { reportAddedSources, reportAddSourcesFailure } from './report-added-sources';
 
 const reasons = ko.library.drop.failureReasons;
 
-/** The toast of a Korean screen. */
+/** The toast of a Korean screen: its line, and the detail under it. */
 function shown(report: (toasts: Parameters<typeof reportAddSourcesFailure>[1]) => void): string {
   const t = renderHook(() => useTranslations('library'), {
     wrapper: ({ children }: { children: ReactNode }) => <IntlProvider locale="ko" messages={ko} timeZone="UTC">{children}</IntlProvider>,
   }).result.current;
   const show = vi.fn();
   report({ t, toast: { show } as never });
-  return String(show.mock.lastCall?.[0]);
+  return [show.mock.lastCall?.[0], show.mock.lastCall?.[3]?.description].filter(Boolean).join('\n');
 }
 
 describe('the toast of an Add files that failed', () => {
@@ -34,4 +34,15 @@ describe('the toast of an Add files that failed', () => {
     expect(said).toContain(reasons.other);
     expect(said).not.toContain('os error');
   });
+});
+
+it('names each file an Add files could not copy, with its reason, and counts those past the fifth', () => {
+  const failed = (pickedName: string, reason: string) => ({ pickedName, relativePath: null, sha256: null, size: null, status: 'failed' as const, reason });
+  const results = [failed('회의록.pdf', 'permission-denied'), failed('b.docx', 'disk-full'), ...['c', 'd', 'e', 'f', 'g'].map((name) => failed(name, 'source-missing'))];
+  const said = shown((toasts) => reportAddedSources({ results, cancelled: false }, toasts));
+  expect(said).toContain(`회의록.pdf: ${reasons.permission}`);
+  expect(said).toContain(`b.docx: ${reasons.diskFull}`);
+  expect(said).toContain(`e: ${reasons.sourceMissing}`);
+  expect(said).not.toContain(' f:');
+  expect(said).toContain('+2');
 });

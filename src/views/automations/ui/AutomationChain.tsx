@@ -6,13 +6,13 @@ import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { CHAIN_SLOTS, type AutomationChain as Chain, type ChainBlock, type ChainProblem, type ChainSlot } from '../model/automation-chain';
+import { CHAIN_SLOTS, blockWordsOf, type AutomationChain as Chain, type ChainBlock, type ChainProblem, type ChainSlot } from '../model/automation-chain';
 import { AutomationBlockGlyph } from './AutomationBlockGlyph';
 import styles from './automation-builder.module.css';
 
 type Joint = 'joined' | 'broken';
 
-/** One trip of the run light along both connectors, in `--motion-settle` beats, as the work trail paces it. */
+/** One trip of the run light along both connectors, in `--motion-settle` beats. */
 const TRIP_BEATS = 9;
 const runLightDelay = (index: number): CSSProperties => ({
   animationDelay: `calc(var(--motion-settle) * ${((index / 2 - 1) * TRIP_BEATS).toFixed(3)})`,
@@ -40,7 +40,7 @@ export const AutomationChain = forwardRef<HTMLButtonElement, {
   return (
     <div role="group" aria-label={t('chainAria', { name })} data-testid="automation-chain" className={styles.chain}>
       {CHAIN_SLOTS.map((slot, index) => (
-        <ChainCell key={slot} slot={slot} block={chain[slot]} summary={summaries[slot]} selected={selected === slot}
+        <ChainCell key={slot} slot={slot} block={chain[slot]} words={blockWordsOf(chain[slot], chain.do)} summary={summaries[slot]} selected={selected === slot}
           broken={slot === 'then' && joints.do === 'broken'}
           joinedIn={slot === 'when' ? null : joints[slot === 'do' ? 'when' : 'do']}
           joinedOut={slot === 'then' ? null : joints[slot]}
@@ -54,6 +54,7 @@ export const AutomationChain = forwardRef<HTMLButtonElement, {
 const ChainCell = forwardRef<HTMLButtonElement, {
   slot: ChainSlot;
   block: ChainBlock;
+  words: ReturnType<typeof blockWordsOf>;
   summary: string | null;
   selected: boolean;
   broken: boolean;
@@ -61,7 +62,7 @@ const ChainCell = forwardRef<HTMLButtonElement, {
   joinedOut: Joint | null;
   connector: ReactNode;
   onSelect: () => void;
-}>(function ChainCell({ slot, block, summary, selected, broken, joinedIn, joinedOut, connector, onSelect }, ref) {
+}>(function ChainCell({ slot, block, words, summary, selected, broken, joinedIn, joinedOut, connector, onSelect }, ref) {
   const t = useTranslations('automations.builder');
   const labelId = useId();
   const nameId = useId();
@@ -78,7 +79,7 @@ const ChainCell = forwardRef<HTMLButtonElement, {
           <span key={block} className={cn('flex min-w-0 flex-col gap-2.5', styles.placed)}>
             <AutomationBlockGlyph block={block} />
             <span id={nameId} className="line-clamp-3 text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] break-keep">
-              {t(`block.${block}.name`)}
+              {t(`block.${words}.name`)}
             </span>
             {summary ? <span className="break-words text-label leading-label text-[color:var(--color-text-tertiary)]">{summary}</span> : null}
           </span>

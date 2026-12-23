@@ -12,9 +12,10 @@ import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
 import { Button, controlClass, useToast } from '@/shared/ui';
 
 import { factName, relationLabel, type RelationWords } from '@/shared/lib/organization/relation-label';
+import { ruledOutOn } from '@/shared/lib/organization/ruled-out';
 import { useGoalMeasures } from '../model/use-goal-measures';
 import { todayStamp } from '../model/use-organization-overview';
-import { ClaimLine, StepMark } from '@/widgets/organization-claim';
+import { ClaimLine, ownSummary, StepMark } from '@/widgets/organization-claim';
 import { markOf, type CertaintyIndex, type CertaintyReason } from '../model/answer-certainty';
 import { GoalMeasures } from './GoalMeasures';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
@@ -31,13 +32,6 @@ const DETAIL_BLOCK = 'border border-transparent px-3';
  * once the detail itself is wide enough for two readable ones, so a wide window is used and no block is split.
  */
 const DETAIL_FLOW = 'flex min-w-0 flex-col gap-5 @[60rem]/detail:block @[60rem]/detail:columns-2 @[60rem]/detail:gap-x-8 @[60rem]/detail:[&>*]:mb-5 @[60rem]/detail:[&>*]:break-inside-avoid';
-
-/** The newest ruling among an answer's claims. */
-function ruledOutOn(answer: OverviewAnswer): string {
-  let newest = '';
-  for (const claim of answer.claims) if (claim.ruledOut && claim.ruledOut > newest) newest = claim.ruledOut;
-  return newest;
-}
 
 export interface DetailMarks {
   /** The relation the selected row is about, scrolled to and marked. */
@@ -102,6 +96,7 @@ export function OrganizationDetail({
   }, [document.slug, marks.questions, marks.relation]);
 
   const titleOf = (slug: string) => documents.get(slug)?.title || slug;
+  const summary = ownSummary(document);
   // A goal's measures are read beside the overview, which leaves them out of its relations; each
   // new read of the folder (a new map of its documents) reads them again.
   const measures = useGoalMeasures(rootPath, document.type === 'goal' ? document.slug : null, documents);
@@ -129,7 +124,7 @@ export function OrganizationDetail({
         </h2>
       </div>
       <header className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-1.5')}>
-        {document.summary ? <p className="max-w-[var(--measure-prose)] break-words text-body text-[color:var(--color-text-secondary)]">{document.summary}</p> : null}
+        {summary ? <p data-testid="organization-detail-summary" className="max-w-[var(--measure-prose)] break-words text-body text-[color:var(--color-text-secondary)]">{summary}</p> : null}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
           {rootPath ? (
             <button type="button" data-testid="organization-reveal" onClick={() => void revealTauriVaultFile(rootPath, `${document.slug}.md`).catch((error: unknown) => toast.show(revealFailure(error), 'error'))} className={linkClass}>

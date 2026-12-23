@@ -34,9 +34,9 @@ export function conceptIndexView(nodes: readonly KnowledgeGraphNode[], index: Co
     return entry;
   });
   const census = new Map(
-    index.holdings.map(({ concept, capabilities, elements }) => [
+    index.holdings.map(({ concept, domains, capabilities, elements }) => [
       nodes[concept]!.id,
-      { capabilityCount: capabilities, elementCount: elements, total: capabilities + elements },
+      { domainCount: domains, capabilityCount: capabilities, elementCount: elements, total: domains + capabilities + elements },
     ]),
   );
   return {
@@ -53,7 +53,7 @@ const sameCounts = (a: ConceptIndexView["census"], b: ConceptIndexView["census"]
   a.size === b.size &&
   [...a].every(([id, row]) => {
     const other = b.get(id);
-    return other !== undefined && other.capabilityCount === row.capabilityCount && other.elementCount === row.elementCount;
+    return other !== undefined && other.domainCount === row.domainCount && other.capabilityCount === row.capabilityCount && other.elementCount === row.elementCount;
   });
 
 /** `next` in the branches and counts of `previous` where a save changed none of them, so nothing keyed by them is made again. O(rows). */

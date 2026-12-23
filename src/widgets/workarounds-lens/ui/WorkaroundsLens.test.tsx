@@ -96,6 +96,18 @@ describe('WorkaroundsLens states', () => {
     expect(screen.queryByTestId('workarounds-strip')).toBeNull();
   });
 
+  it('tells two concepts apart whose code shares one folder when the map gives no title', () => {
+    const [first, second] = manyReport.places.filter((place) => place.conceptId !== null);
+    const places = [
+      { ...first!, id: 'concept:capabilities/checkout' as const, conceptId: 'capabilities/checkout', folder: 'src' },
+      { ...second!, id: 'concept:capabilities/refund' as const, conceptId: 'capabilities/refund', folder: 'src' },
+    ];
+    renderLens({ report: { ...manyReport, places }, conceptName: () => undefined });
+    expect(screen.queryByText('src')).toBeNull();
+    shown('capabilities/checkout');
+    shown('capabilities/refund');
+  });
+
   it('counting: names the week while the weeks still arrive, and offers no replay yet', () => {
     renderLens({ report: countingReport, progress: { kind: 'week', index: 5, week: countingReport.weeks[4]! } });
     shown('chipCounting');
@@ -423,5 +435,22 @@ describe('WorkaroundsLens replay', () => {
       'folder:z',
       'folder:x',
     ]);
+  });
+});
+
+describe('equal counts and short histories', () => {
+  it('numbers no place and names no most when every count is equal', () => {
+    const places = manyReport.places.map((place) => ({ ...place, count: 2 }));
+    renderLens({ report: { ...manyReport, places } });
+    shown('listTitleEqual');
+    for (const row of screen.getAllByTestId('workarounds-row')) expect(row.hasAttribute('data-rank')).toBe(false);
+  });
+
+  it('stands a short history under its last label', () => {
+    renderLens({ report: shortReport });
+    const cells = [...screen.getByRole('group', { name: 'strip.title' }).children];
+    expect(cells).toHaveLength(12);
+    expect(cells.at(-1)?.getAttribute('data-now')).toBe('true');
+    expect(cells[0]?.getAttribute('data-testid')).toBe('workarounds-week-spare');
   });
 });

@@ -172,8 +172,9 @@ it('carries a Needs you turn from connecting to its result, and sends it once', 
   expect(turn()?.phase).toBe('connecting');
   await agentConnects();
   await waitFor(() => expect(turn()?.phase).toBe('writing'));
-  // The panel folds a long request to its first line.
-  expect(dockedPanel()).toHaveTextContent("Record a person's answer");
+  // The conversation shows what the person typed; what Atlas wrote around it opens on demand.
+  expect(dockedPanel()).toHaveTextContent('The finance lead.');
+  expect(dockedPanel()).not.toHaveTextContent("Record a person's answer");
   act(() => emit(permissionRequest('/somewhere/else.md', 71, 'read')));
   await waitFor(() => expect(turn()).toMatchObject({ phase: 'asking', waitKey: expect.any(String) }));
   await waitFor(() => expect(screen.getByTestId('acp-permission-allow')).toBeEnabled());

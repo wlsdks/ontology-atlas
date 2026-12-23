@@ -18,11 +18,11 @@ const mcpText = (result: unknown) => [{ type: 'text', text: JSON.stringify(resul
 const NOTHING_WRITTEN = { concepts: 0, relations: 0 };
 
 describe('turnActivity', () => {
-  it('reads a turn with nothing reported yet as thinking, with no steps', () => {
-    expect(turnActivity([user], 0, 'atlas-vault', true)).toEqual({ kind: 'thinking', label: null, target: null, steps: 0, written: NOTHING_WRITTEN });
+  it('reads a turn with nothing reported yet as thinking', () => {
+    expect(turnActivity([user], 0, 'atlas-vault', true)).toEqual({ kind: 'thinking', label: null, target: null, written: NOTHING_WRITTEN });
   });
 
-  it('names the open call and its target, and counts every call the turn opened', () => {
+  it('names the open call and its target', () => {
     const events = [
       user,
       tool('t1', 'mcp__atlas-vault__list_concepts', 'read', 'completed'),
@@ -32,7 +32,6 @@ describe('turnActivity', () => {
     expect(activity.kind).toBe('reading');
     expect(activity.label).toEqual({ kind: 'known', text: 'readSource' });
     expect(activity.target).toContain('HomePage.tsx');
-    expect(activity.steps).toBe(2);
   });
 
   it('reads a kind or a tool it does not know as unknown, also when every object has that name', () => {
@@ -75,7 +74,7 @@ describe('turnActivity', () => {
       tool('t1', 'Grep', 'search', 'completed'),
       { kind: 'agent', id: 'a1', text: 'Here is what I found.' },
     ];
-    expect(turnActivity(events, 2, 'atlas-vault', true)).toEqual({ kind: 'answering', label: null, target: null, steps: 1, written: NOTHING_WRITTEN });
+    expect(turnActivity(events, 2, 'atlas-vault', true)).toEqual({ kind: 'answering', label: null, target: null, written: NOTHING_WRITTEN });
   });
 
   it('goes back to thinking when the agent said something and then went quiet', () => {

@@ -41,7 +41,8 @@
       "notOffered": "Atlasが書く設定ファイルなし",
       "written": "記入済み · {agent}をインストールすると接続されます",
       "byHand": "手動で貼り付け",
-      "byCommand": "コマンドで接続"
+      "byCommand": "コマンドで接続",
+      "noEntry": "このフォルダーの項目なし"
     },
     "mcpAction": {
       "connect": "接続",
@@ -134,8 +135,8 @@
     "localBaseUrlPlaceholder": "http://localhost:11434",
     "localModelLabel": "モデル",
     "localModelPlaceholder": "モデルを選択",
-    "localVerified": "下から、会話で使うモデルを選んでください。",
-    "localVerifiedWithEmbedding": "これらのうち、会話に使えるのは{chat}個だけです。下から、会話で使うモデルを選んでください。",
+    "localVerified": "会話に使うモデルを選んでください。",
+    "localVerifiedWithEmbedding": "このうち{chat}件で会話できます。残りの{rest}件は意味で文章を探すためだけの埋め込みモデルです。会話に使うモデルを選んでください。",
     "localModelEmbeddingOnly": "埋め込み専用：会話には使えません",
     "localSaved": "このサーバが応答するようになりました",
     "localDisconnect": "切断",
@@ -169,6 +170,7 @@
     "statusKeyStored": "末尾{last4}のキー",
     "actionCheck": "確認",
     "actionConnect": "接続",
+    "actionPickModel": "モデルを選ぶ",
     "actionAdd": "追加",
     "actionReplace": "置き換え",
     "actionRun": "確認を実行",
@@ -213,8 +215,8 @@
     "hereEmpty": "このコンピューターで見つかったエージェントはまだありません",
     "detecting": "このコンピューターでエージェントを探しています…",
     "empty": {
-      "title": "このコンピューターに会話できるエージェントはまだありません",
-      "body": "マップの横で会話したいエージェントをインストールしてから、もう一度探します。"
+      "title": "会話できるエージェントがまだありません",
+      "body": "ここからClaudeをインストールしてサインインまでできます。すでにエージェントがある場合は、もう一度探してください。"
     },
     "website": "ウェブサイト",
     "stepsTitle": "会話までの準備",
@@ -293,6 +295,7 @@
       "adapter": "アダプタ",
       "guard": "書き込み確認",
       "license": "ライセンス",
+      "proprietary": "プロプライエタリ",
       "verified": "Atlasでの検証",
       "npx": "npmパッケージ（npx）",
       "uvx": "Pythonパッケージ（uvx）",
@@ -306,6 +309,8 @@
     },
     "mcpBody": "エージェントが自分のターミナルからこのフォルダーのコンセプトを読み書きします。アプリ内の会話とは別に接続します。",
     "mcpNone": "AtlasはこのエージェントのMCP設定ファイルを書きません。エージェントの案内どおりにこのフォルダーのMCPサーバーを追加します。",
+    "showNotHere": "まだ会話できないエージェント{count}件を表示",
+    "hideNotHere": "まだ会話できないエージェントを隠す",
     "signedInCopied": "ターミナルのサインインを使用",
     "signedInComputer": "コンピュータ共通のサインインを使用"
   },
@@ -325,6 +330,20 @@
     "othersNote": "一覧にないエージェントでもMCPに対応していれば、Cursorの「設定をコピー」で得た項目をそのエージェントのMCP設定に入れると、このフォルダーに届きます。",
     "commandLede": "ターミナルでこのコマンドを実行してから、「{project}」フォルダーで{agent}を起動し直してください。Atlasが代わりに実行することはありません。",
     "commandScopeClaude": "Claude Codeは自分の設定にこのリポジトリ用として保存し、以前つないだマップがあればこのマップに置き換えます。",
-    "commandScopeCodex": "Codexはこの接続をすべてのプロジェクトで使います。別のフォルダーのコマンドを実行すると、そのフォルダーに置き換わります。"
+    "commandScopeCodex": "Codexはこの接続をすべてのプロジェクトで使います。別のフォルダーのコマンドを実行すると、そのフォルダーに置き換わります。",
+    "fileWritten": "このファイルにこのフォルダーのMCPサーバーが書かれています。ディスクから読み直して確認しました。",
+    "disconnectTakesEntry": "接続を解除すると、その項目だけを取り除き、残りはそのままにします。ファイルがGitにある場合、次のコミットでほかの人にも反映されます。",
+    "disconnectTakesFile": "ほかの内容がないため、接続を解除するとファイルごと削除します。ファイルがGitにある場合、次のコミットでほかの人にも反映されます。",
+    "entryEdited": "この項目は、今Atlasが書くものと違います。手で編集されたか、以前のAtlasが書いたものです。接続を解除すると、その編集ごと取り除きます。",
+    "entryOnDisk": "ファイルにあるこのフォルダーの項目 · envの値は隠しています",
+    "fileOthers": "このファイルにはほかの設定があるため、Atlasは上書きしません。下の項目を\"mcpServers\"の中に追加してください。",
+    "entryToAdd": "追加する項目",
+    "disconnect": "接続を解除",
+    "disconnected": "接続を解除しました。.mcp.jsonからこのフォルダーの項目を取り除きました。",
+    "disconnectedFile": "接続を解除しました。ほかの内容がなかったため、.mcp.jsonも削除しました。",
+    "disconnectFailed": "接続を解除できませんでした。ファイルは変更されていません。",
+    "undo": "元に戻す",
+    "reconnected": "もう一度接続しました",
+    "undoFailed": "元に戻せませんでした。何も変えていません。"
   }
 }

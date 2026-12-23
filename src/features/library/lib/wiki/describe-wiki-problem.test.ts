@@ -7,7 +7,6 @@ import ko from "../../../../../messages/ko.json";
 import zh from "../../../../../messages/zh.json";
 import {
   describeWikiProblem,
-  groupWikiProblems,
   wikiProblemMachineLine,
   type WikiTemplateProblem,
 } from "./describe-wiki-problem";
@@ -46,9 +45,9 @@ const SHARED_SOURCE: WikiTemplateProblem = {
 describe("describeWikiProblem — what, where, what to do", () => {
   it("splits the retelling into the sentence and the action", () => {
     const words = describeWikiProblem(UNCITED, translator("ko"));
-    expect(words.sentence).toBe("Facts의 31번째 줄에 근거가 없어요.");
+    expect(words.sentence).toBe("Facts의 31행에 근거가 없어요.");
     expect(words.action).toBe(
-      "자료 한 곳을 달거나, 확인할 수 없으면 문서 끝에 있는 Not in sources 구획으로 옮기세요.",
+      "자료 한 곳을 달거나, 확인할 수 없으면 ‘Not in sources’ 아래로 옮겨 주세요.",
     );
     expect(words.code).toBe("uncited-fact");
   });
@@ -172,6 +171,8 @@ describe("the catalogue covers every finding the validator writes", () => {
     "section-order-sequence",
     "uncited-fact",
     "bad-citation",
+    "bad-citation-broken",
+    "bad-citation-capitals",
     "bad-truncation-record-shape",
     "bad-truncation-record-path",
     "citation-target-missing-folder",
@@ -227,40 +228,6 @@ describe("describeWikiProblem — a name with nowhere to go is words", () => {
     expect(words.targets).toEqual([
       { kind: "source", name: "here.md", id: "sources/here.md" },
     ]);
-  });
-});
-
-describe("groupWikiProblems — one row per thing to fix", () => {
-  const uncited = (line: number): WikiTemplateProblem => ({
-    code: "uncited-fact",
-    message: "Every bullet under `## Facts` ends in at least one citation.",
-    line,
-    detail: { key: "uncited-fact" },
-  });
-
-  it("folds two bullets with one sentence into one row carrying both places", () => {
-    const rows = groupWikiProblems([uncited(19), uncited(20)], translator("ko"));
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.places.map((place) => place.line)).toEqual([19, 20]);
-    // The disclosure still enumerates both, because that is the machine's own count.
-    expect(rows[0]!.problems).toHaveLength(2);
-  });
-
-  it("keeps two findings apart when they do not read the same", () => {
-    const rows = groupWikiProblems(
-      [uncited(19), { code: "orphan-page", message: "No other page links here.", detail: { key: "orphan-page" } }],
-      translator("ko"),
-    );
-    expect(rows).toHaveLength(2);
-  });
-
-  it("keeps two findings apart when they name different things", () => {
-    const other = (path: string): WikiTemplateProblem => ({
-      code: "shared-source-unlinked",
-      message: "also lists",
-      detail: { key: "shared-source-unlinked", values: { other: path, sources: "`sources/a.md`" } },
-    });
-    expect(groupWikiProblems([other("wiki/a.md"), other("wiki/b.md")], translator("ko"))).toHaveLength(2);
   });
 });
 

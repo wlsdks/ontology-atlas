@@ -57,10 +57,35 @@ export function chainRecordShape(step: DoBlock, then: ThenBlock): { kind: Schedu
 }
 
 export function defaultChain(lane: AutomationLane): AutomationChain {
-  return { when: "schedule", do: lane === "ontology" ? "reviewOntology" : "checkSources", then: "leaveForReview" };
+  return chainStartingWith(lane === "ontology" ? "reviewOntology" : "checkSources");
 }
 
-export const MAP_CHECK_CHAIN: AutomationChain = { when: "schedule", do: "checkMap", then: "leaveForReview" };
+/** What each lane can run, in the order the empty lane offers it. */
+export const LANE_DO_BLOCKS = {
+  ontology: ["recheckConcepts", "reviewOntology", "checkMap"],
+  documents: ["checkSources", "importService"],
+} as const satisfies Record<AutomationLane, readonly DoBlock[]>;
+
+/** The words a block carries after `step`: a map check lists what it found in Review, every other run in Run history. */
+export function blockWordsOf(block: ChainBlock, step: DoBlock): ChainBlock | "leaveInReview" {
+  return block === "leaveForReview" && step === "checkMap" ? "leaveInReview" : block;
+}
+
+/** The chain a Do block starts on: itself and the first Then block that can follow it. */
+export function chainStartingWith(step: DoBlock): AutomationChain {
+  const then = SLOT_BLOCKS.then.find((block) => chainRecordShape(step, block) !== null)!;
+  return { when: "schedule", do: step, then };
+}
+
+export type ChainChange = "commitsMarks" | "changesNothing" | "addsSourcesAndDrafts";
+
+/** What a run of the chain a Do block starts on changes in the folder. */
+export function startingChange(step: DoBlock): ChainChange {
+  const { then } = chainStartingWith(step);
+  return then === "markAccurate" ? "commitsMarks" : then === "writeDraft" ? "addsSourcesAndDrafts" : "changesNothing";
+}
+
+export const MAP_CHECK_CHAIN: AutomationChain = chainStartingWith("checkMap");
 
 /** The chain a saved record reads as. A service record writes drafts whatever its stored stale action says. */
 export function chainOfRecord(round: ScheduleRecord): AutomationChain {

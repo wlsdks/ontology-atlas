@@ -13,7 +13,7 @@ import { NewFolderPlaceStep } from './NewFolderPlaceStep';
 /**
  * The New steps, shared by the first-run screen and the switcher's dialog: the kind (Code, FDE,
  * Empty), then for FDE and Empty the creation step. Code has no such step, because its project
- * decides where; it explains itself first. Nothing is written until Create or the code confirm.
+ * decides where: it opens the system's folder window at once. Nothing is written until Create or the code confirm.
  */
 export function NewFolderSteps({
   flow,
@@ -24,7 +24,7 @@ export function NewFolderSteps({
   headingId,
   headerEnd,
   focusOnEnter = true,
-  onNameChange,
+  onRootNameChange,
   onHoldsChange,
   showPreview = true,
 }: {
@@ -33,7 +33,7 @@ export function NewFolderSteps({
   startKind?: NewFolderPlacedKind;
   /** Back from the kind step. Omitted where the host closes the steps itself. */
   onExit?: () => void;
-  /** Runs before a press that opens a picker or writes, so a dialog host can close first. */
+  /** Runs before a press that writes, so a dialog host can close first. */
   onCommit?: () => void;
   headingLevel: 1 | 2;
   headingId?: string;
@@ -44,8 +44,8 @@ export function NewFolderSteps({
    * mount, after this child's effect, and a focus already inside would hide the opener from it.
    */
   focusOnEnter?: boolean;
-  /** The new folder's name as typed in the creation step. */
-  onNameChange?: (name: string) => void;
+  /** What the creation step's preview calls the new folder. */
+  onRootNameChange?: (rootName: string) => void;
   /** What an empty folder will hold, as chosen in the creation step. */
   onHoldsChange?: (holds: NewFolderHolds) => void;
   /** List the folder Create writes in the step; a host that draws it beside the step passes `false`. */
@@ -73,10 +73,14 @@ export function NewFolderSteps({
   }, [kind, focusOnEnter, focusIntent]);
 
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
-  const commit = (run: () => void) => {
-    onCommit?.();
-    run();
-  };
+  /* The card is disabled while the system window is up, which drops its focus; cancelling gives it back. */
+  const codeRef = useRef<HTMLButtonElement>(null);
+  const choosing = useRef(false);
+  const codeAsked = flow.codeProject.location !== null;
+  useEffect(() => {
+    if (choosing.current && !flow.codeChoosing && !codeAsked) codeRef.current?.focus({ preventScroll: true });
+    choosing.current = flow.codeChoosing;
+  }, [flow.codeChoosing, codeAsked]);
 
   return (
     <div
@@ -122,7 +126,8 @@ export function NewFolderSteps({
             body={t('codeBody')}
             testId="first-run-code-project"
             disabled={busy}
-            onClick={() => commit(flow.explainCode)}
+            onClick={flow.chooseCode}
+            ref={codeRef}
           />
           <DoorCard
             ref={(node) => { cardRefs.current.organization = node; }}
@@ -144,7 +149,7 @@ export function NewFolderSteps({
           />
         </div>
       ) : (
-        <NewFolderPlaceStep key={kind} kind={kind} flow={flow} onCommit={onCommit} onNameChange={onNameChange} onHoldsChange={onHoldsChange} showPreview={showPreview} />
+        <NewFolderPlaceStep key={kind} kind={kind} flow={flow} onCommit={onCommit} onRootNameChange={onRootNameChange} onHoldsChange={onHoldsChange} showPreview={showPreview} />
       )}
     </div>
   );

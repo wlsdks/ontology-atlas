@@ -12,6 +12,11 @@ export interface TypingShortcut {
   combo: Combo;
   onFire: () => void;
   disabled?: boolean;
+  /**
+   * Also fires from a text field, for a key no field uses. A field inside a modal keeps every key,
+   * and so does one whose own handler took the press.
+   */
+  inFields?: boolean;
 }
 
 /**
@@ -34,7 +39,10 @@ function comboMatches(event: KeyboardEvent, combo: Combo): boolean {
   );
 }
 
-/** Global key shortcuts that skip while focus is in an input, textarea or contenteditable. */
+/**
+ * Global key shortcuts that skip while focus is in an input, textarea or contenteditable, unless
+ * one asks for `inFields`.
+ */
 export function useTypingShortcuts(shortcuts: TypingShortcut[]) {
   // Call sites pass a fresh array literal every render, so depending on it tore the
   // window listener down and rebuilt it on every frame of a canvas-heavy page. The
@@ -49,22 +57,26 @@ export function useTypingShortcuts(shortcuts: TypingShortcut[]) {
     const handler = (event: KeyboardEvent) => {
       // Mid-composition keystrokes belong to the IME, not to a shortcut: while a
       // syllable is being assembled the same physical key is still being typed, and
-      // stealing it would break composition.
-      if (event.isComposing) return;
+      // stealing it would break composition. A command key types nothing, so an `inFields`
+      // shortcut still answers it: leaving the field commits the syllable.
+      if (event.isComposing && !(event.metaKey || event.ctrlKey)) return;
 
       const target = event.target as HTMLElement | null;
+      // A field held while its text is saved takes no typing, though it can keep the focus.
       const isTyping =
         target &&
+        !(target as HTMLInputElement).disabled &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.isContentEditable);
-      if (isTyping) return;
+      const fieldKeepsKey = isTyping && (event.defaultPrevented || target.closest('[aria-modal="true"]') !== null);
       // An open listbox or menu owns the keyboard too: its options are focused buttons, not inputs, so
       // typing must not fire letter shortcuts.
-      if (target?.closest?.(KEYBOARD_OWNING_POPUP)) return;
+      if (!isTyping && target?.closest?.(KEYBOARD_OWNING_POPUP)) return;
 
       for (const shortcut of shortcutsRef.current) {
         if (shortcut.disabled) continue;
+        if ((isTyping || event.isComposing) && (fieldKeepsKey || !shortcut.inFields)) continue;
         const { combo, onFire } = shortcut;
         const metaRequired = combo.meta ?? false;
         const metaDown = event.metaKey || event.ctrlKey;

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { answerDiff } from '@/features/question-answer';
 import { cn } from '@/shared/lib/cn';
@@ -29,19 +29,23 @@ const Note = ({ children }: { children: ReactNode }) => <span className="block t
 /**
  * What the agent is asked to do to the document: the answer goes into its text, and the question's
  * line goes. `conditions` says when a line comes out otherwise; once a turn was sent they are known.
+ * The dated mark and the done item stand as they are written, in English, because Atlas finds the
+ * answer again by the mark's exact words (`answer_stamp.rs`); a reader of another language is told what they mean.
  */
 export function PlannedChange({ row, answer, conditions = true }: { row: ForYouQuestionRow; answer: string; conditions?: boolean }) {
   const t = useTranslations('forYou');
   const tAnswer = useTranslations('unknowns');
-  const diff = answerDiff({ slug: row.slug, statement: row.statement, answer, subject: 'question', today: todayStamp(), lastOpen: row.lastOpen ?? false });
+  const isEnglish = useLocale() === 'en';
+  const today = todayStamp();
+  const diff = answerDiff({ slug: row.slug, statement: row.statement, answer, subject: 'question', today, lastOpen: row.lastOpen ?? false });
   return (
     <div data-testid="for-you-planned" className="grid gap-1.5">
-      <ChangeLine sign="+" where={t('answer.body')} under={conditions ? <Note>{t('answer.language')}</Note> : null}>
+      <ChangeLine sign="+" where={t('answer.body')} under={conditions || !isEnglish ? <Note>{conditions ? t('answer.language') : null}{isEnglish ? null : ` ${tAnswer('stampMeans', { subject: 'question', date: today })}`}</Note> : null}>
         <ins className={cn('whitespace-pre-wrap no-underline', diff.answer ? PRIMARY : 'text-[color:var(--color-text-quaternary)]')}>{diff.answer || tAnswer('answerEmpty')}</ins>{' '}
         <span className={STAMP}>{diff.stamp}</span>
       </ChangeLine>
       {diff.done ? (
-        <ChangeLine sign="+" where={row.line === null ? '' : t('questionLine', { line: row.line })}>
+        <ChangeLine sign="+" where={row.line === null ? '' : t('questionLine', { line: row.line })} under={isEnglish ? null : <Note>{tAnswer('doneMeans', { subject: 'question', date: today })}</Note>}>
           <ins className={cn('no-underline', TERTIARY)}>{diff.done}</ins>
         </ChangeLine>
       ) : null}

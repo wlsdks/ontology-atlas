@@ -195,10 +195,33 @@ describe('AutomationBuilder', () => {
     place('do', 'importService');
     place('then', 'writeDraft');
     fireEvent.click(screen.getByTestId('automation-block-do'));
-    fireEvent.click(within(screen.getByTestId('automation-folders')).getByRole('button', { name: 'wiki' }));
+    fireEvent.click(within(screen.getByTestId('automation-folders')).getByRole('button', { name: sheet.placeWiki }));
     fireEvent.click(screen.getByTestId('automation-save'));
     await waitFor(() => expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ kind: 'service',
       places: [{ kind: 'vault', paths: ['wiki'] }, expect.objectContaining({ kind: 'service', connectorId: 'c1' })] })));
+  });
+
+  it('offers no folder of saved answers, and keeps one a stored automation names readable', () => {
+    const { unmount } = render(<IntlProvider locale="en" messages={en}><AutomationBuilder {...renderProps({ folders: ['sources', 'wiki', 'wiki/answers', 'wiki/legal'] })} /></IntlProvider>);
+    const offered = () => within(screen.getByTestId('automation-folders')).getAllByRole('button').map((row) => row.getAttribute('data-folder'));
+    expect(offered()).toEqual([null, 'wiki', 'sources', 'wiki/legal']);
+    unmount();
+    renderBuilder({ round: { id: 'old', name: 'Answers', kind: 'consistency', cadence: { every: 'hour' }, enabled: true, onStale: 'mark',
+      createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T12:00:00Z', places: [{ kind: 'vault', paths: ['wiki/answers'] }] } });
+    const stored = within(screen.getByTestId('automation-folders')).getByRole('button', { name: new RegExp(sheet.placeAnswers) });
+    expect(stored).toHaveAttribute('aria-pressed', 'true');
+    expect(stored).toHaveTextContent(sheet.placeAnswersNote);
+    expect(screen.getByTestId('automation-preview')).toHaveTextContent(en.automations.builder.preview.checkSourcesNothing);
+  });
+
+  it('names one automation alike in its block and its name field, and says where a run lists what it found', () => {
+    renderBuilder();
+    expect(screen.getByTestId('automation-name')).toHaveValue(builder.block.checkSources.name);
+    expect(screen.getByTestId('automation-block-then')).toHaveTextContent(builder.block.leaveForReview.name);
+    place('do', 'checkMap');
+    expect(screen.getByTestId('automation-block-then')).toHaveTextContent(builder.block.leaveInReview.name);
+    place('do', 'importService');
+    expect(screen.getByTestId('automation-name')).toHaveValue('Import from Slack');
   });
 
   it('asks before Escape or Cancel drops what was set, and closes at once while nothing was', () => {

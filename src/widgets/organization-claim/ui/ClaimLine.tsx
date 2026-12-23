@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { useLocalVaultState } from '@/entities/vault-session';
 
 import { cn } from '@/shared/lib/cn';
+import { useSourceName } from '@/shared/lib/organization/use-source-name';
 import type { OverviewClaim, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { controlClass } from '@/shared/ui';
@@ -11,8 +12,6 @@ import { controlClass } from '@/shared/ui';
 import { holderOf } from '../model/standing-answers';
 import { BasisMark } from './basis-mark';
 import { SourceQuoteDialog } from './SourceQuoteDialog';
-
-const fileName = (path: string) => path.split('/').pop() ?? path;
 
 /** The open dialog with the folder it reads from; mounted only while open, so a closed line reads no vault. */
 function OpenSourceQuote({ source, quote, onClose }: { source: string; quote: string; onClose: () => void }) {
@@ -40,6 +39,7 @@ export function ClaimLine({ claim, documents, titleOf }: {
   const when = new Date(`${claim.when}T00:00:00`);
   const age = Number.isNaN(when.getTime()) ? null : format.relativeTime(when, ageIn(when, new Date()));
   const holder = claim.by ? holderOf(documents, claim.by) : '';
+  const source = useSourceName()(claim.source);
   const [sourceOpen, setSourceOpen] = useState(false);
   return (
     <li data-testid="organization-claim" data-basis={claim.basis} className="flex min-w-0 flex-col gap-0.5">
@@ -62,9 +62,9 @@ export function ClaimLine({ claim, documents, titleOf }: {
           title={claim.source}
           aria-haspopup="dialog"
           onClick={() => setSourceOpen(true)}
-          className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent' }), 'font-mono')}
+          className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent' }), source.file && 'font-mono')}
         >
-          {fileName(claim.source)}
+          {source.name}
         </button>
         {claim.quoteChecked ? null : (
           <span data-testid="organization-claim-unchecked" className="text-[color:var(--color-status-warning)]">{t('quoteUnchecked')}</span>

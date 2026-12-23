@@ -4,7 +4,7 @@ import { MAX_VECTOR_PREFIX_BYTES, MAX_VECTOR_PREFIXES } from '@/shared/lib/vault
 import type { SourceUnit } from '@/shared/lib/library/source-text-client';
 import type { DeskCitation, DeskClaim, DeskLead, DeskSourceHit } from '@/shared/lib/open-vault/open-vault-protocol';
 import { compareText } from '@/shared/lib/locale-text/text-order';
-import { isRetainedAnswerPath, retainedAnswerHeads, SHA256, sourceList, type RetainedAnswerHead } from './answer-revision';
+import { isRetainedAnswerPath, sourceList } from './answer-revision';
 
 export type { DeskCitation, DeskClaim, DeskLead, DeskSourceHit } from '@/shared/lib/open-vault/open-vault-protocol';
 
@@ -184,25 +184,11 @@ export interface DeskRecentPage {
   sourcePaths: readonly string[];
 }
 
-/**
- * The sources a page cites whose bytes today differ from the hash the page recorded when it was
- * written. A source with no recorded or no read hash is left out: nothing is known about it. O(sources).
- */
-export function changedPageSources(frontmatter: Record<string, unknown>, hashes: ReadonlyMap<string, string>): string[] {
-  const recorded = frontmatter.source_hash;
-  if (!recorded || typeof recorded !== 'object' || Array.isArray(recorded)) return [];
-  const changed: string[] = [];
-  for (const path of sourceList(frontmatter)) {
-    const then = (recorded as Record<string, unknown>)[path];
-    const now = hashes.get(path);
-    if (typeof then === 'string' && SHA256.test(then) && now && SHA256.test(now) && then.toLowerCase() !== now.toLowerCase()) changed.push(path);
-  }
-  return changed;
-}
-
-function pageSummary(frontmatter: Record<string, unknown>): string | null {
-  const value = frontmatter.summary;
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
+/** A summary that only says the title again tells nothing of the page. */
+function pageSummary({ frontmatter, title }: VaultDoc): string | null {
+  const value = typeof frontmatter.summary === 'string' ? frontmatter.summary.trim() : '';
+  const words = (text: string) => text.normalize('NFC').replace(/[\s.。]+$/u, '').trim();
+  return value && words(value) !== words(title) ? value : null;
 }
 
 /**
@@ -224,23 +210,9 @@ export function recentDeskPages(docs: readonly VaultDoc[], limit: number): DeskR
   }
   return newest.map(({ doc, ms }) => ({
     slug: doc.slug, title: doc.title, writtenAtMs: ms,
-    summary: pageSummary(doc.frontmatter),
+    summary: pageSummary(doc),
     sourcePaths: sourceList(doc.frontmatter),
   }));
-}
-
-export interface DeskSavedQuestion { head: RetainedAnswerHead; savedAtMs: number }
-
-/** Saved questions, newest first by when their page was written (`pageWrittenAtMs`). */
-export function newestDeskQuestions(docs: readonly VaultDoc[], limit: number): DeskSavedQuestion[] {
-  const bySlug = new Map(docs.map((doc) => [doc.slug, doc]));
-  return retainedAnswerHeads(docs)
-    .map((head) => {
-      const doc = bySlug.get(head.slug);
-      return { head, savedAtMs: doc ? pageWrittenAtMs(doc) : Number.NaN };
-    })
-    .sort((a, b) => sortableMs(b.savedAtMs) - sortableMs(a.savedAtMs) || compareText(a.head.slug, b.head.slug))
-    .slice(0, limit);
 }
 
 export function jevClaimEligibility(claim: DeskClaim, citation: DeskCitation, passage: { state: string; cited: readonly SourceUnit[] }, measuredHash: string | null, fileChanged: boolean): 'ready' | 'missing' | 'stale' | 'unmeasured' {

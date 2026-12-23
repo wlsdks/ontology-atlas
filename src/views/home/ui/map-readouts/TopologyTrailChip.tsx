@@ -21,7 +21,6 @@ import { holdFor } from "@/shared/lib/scheduling/delays";
 export interface TopologyTrailChipLabels {
   heading: string;
   currentLabel: string;
-  justNowLabel: string;
   stepsAgoLabel: (count: number) => string;
   rowAriaLabel: (title: string) => string;
   stepUnrelatedLabel: string;
@@ -108,6 +107,9 @@ export function TopologyTrailChip({
     [entries, stepCaptions],
   );
 
+  const newestIsCurrent = recentFirstEntries[0]?.entry.id === currentId;
+  const anyReason = recentFirstEntries.some(({ caption, oldest }) => !oldest && trailStepCaptionText(caption, labels.stepUnrelatedLabel) !== "");
+
   const anchorOf = useCallback(() => {
     const chip = triggerRef.current;
     return opener === "chip" && chip && chip.offsetWidth > 0 ? chip : viewSegmentRef.current;
@@ -169,15 +171,18 @@ export function TopologyTrailChip({
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (rootRef.current?.contains(target) || (opener === "view" && viewSegmentRef.current?.contains(target))) return;
-      close(false);
+      if (!rootRef.current?.contains(event.target as Node)) close(false);
     };
+    // The View segment opens its own menu in the same place, from the keyboard too.
+    const view = viewSegmentRef.current;
+    const handleViewPress = () => close(false);
     document.addEventListener("mousedown", handlePointerDown);
+    view?.addEventListener("click", handleViewPress);
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
+      view?.removeEventListener("click", handleViewPress);
     };
-  }, [open, opener, close, viewSegmentRef]);
+  }, [open, close, viewSegmentRef]);
 
   return (
     <div
@@ -218,13 +223,9 @@ export function TopologyTrailChip({
           <ol className="flex max-h-[280px] flex-col overflow-y-auto px-3 py-2.5">
             {recentFirstEntries.map(({ entry, caption, oldest }, stepsBack) => {
               const isCurrent = entry.id === currentId;
-              // "you are here" with focus, else "just now" without an indigo dot.
+              // Counted in steps on every row: no visit keeps its time. Standing on none of them, the newest is one step back.
               const stepLabel =
-                stepsBack === 0
-                  ? isCurrent
-                    ? labels.currentLabel
-                    : labels.justNowLabel
-                  : labels.stepsAgoLabel(stepsBack);
+                stepsBack === 0 && isCurrent ? labels.currentLabel : labels.stepsAgoLabel(newestIsCurrent ? stepsBack : stepsBack + 1);
               return (
                 <li
                   key={entry.id}
@@ -232,14 +233,14 @@ export function TopologyTrailChip({
                   onMouseLeave={() => onHoverEntry?.(null)}
                   onFocus={() => onHoverEntry?.(entry.id)}
                   onBlur={() => onHoverEntry?.(null)}
-                  // One fixed height (28px title + 14px caption), or rows with a reason read as a
-                  // different kind.
-                  className="flex h-[42px] shrink-0 items-stretch gap-2"
+                  // One height for every row: the 28px name line, and the reason's line under it when any
+                  // step has one. The mark stands on the name's line either way.
+                  className={`flex shrink-0 items-stretch gap-2 ${anyReason ? "h-[42px]" : "h-7"}`}
                 >
                   <span className="relative flex w-4 shrink-0 flex-col items-center">
                     <span
                       aria-hidden
-                      className={`w-px flex-1 ${stepsBack === 0 ? "bg-transparent" : "bg-[color:var(--color-divider)]"}`}
+                      className={`w-px shrink-0 ${isCurrent ? "h-[7px]" : "h-[5.5px]"} ${stepsBack === 0 ? "bg-transparent" : "bg-[color:var(--color-divider)]"}`}
                     />
                     {isCurrent ? (
                       <span
@@ -255,8 +256,8 @@ export function TopologyTrailChip({
                       className={`w-px flex-1 ${stepsBack === recentFirstEntries.length - 1 ? "bg-transparent" : "bg-[color:var(--color-divider)]"}`}
                     />
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col justify-center">
-                    <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex h-7 min-w-0 items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -284,20 +285,18 @@ export function TopologyTrailChip({
                     </span>
                     </span>
                     {/* How this step follows the last: relation word plus `relation_notes`.
-                       Outside the button so the aria-label stays the destination; the oldest
-                       row keeps the empty slot for equal height. */}
+                       Outside the button so the aria-label stays the destination. */}
                     {(() => {
                       const text = oldest ? "" : trailStepCaptionText(caption, labels.stepUnrelatedLabel);
-                      return (
+                      return anyReason ? (
                         <span
                           data-testid="topology-trail-step-link"
                           title={text || undefined}
-                          // The empty slot keeps its line box, or the oldest title drops 7px.
                           className="min-h-[var(--leading-caption)] truncate px-2 text-caption leading-caption text-[color:var(--color-text-quaternary)]"
                         >
                           {text}
                         </span>
-                      );
+                      ) : null;
                     })()}
                   </span>
                 </li>

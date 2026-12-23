@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeDesktopFile } from '../desktop-rail-arrival-harness';
+import { addSourcesBy } from './wiki-place';
 import { openEmptyLibrary, visibleAdd, run } from './source-import-fixture';
 
 // The reduced-motion run is the one a person may ask for; the states it separates are the same.
@@ -31,18 +32,19 @@ for (const reducedMotion of ['reduce'] as const) {
       expect(await button.locator('.motion-work-spin').evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
     }
     await run(page, '__finishWrite');
-    await expect(page.getByTestId('library-add-files')).toBeEnabled();
-    await expect(page.getByTestId('library-add-files').locator('[data-action-feedback="done"]')).toBeVisible();
+    await expect(page.getByTestId('library-add-sources')).toBeEnabled();
+    await expect(page.getByTestId('library-add-sources').locator('[data-action-feedback="done"]')).toBeVisible();
     await expect(page.getByTestId('library-source-sources/motion.txt')).toBeVisible();
-    await expect(page.getByTestId('library-page')).toBeFocused();
+    // The first file a person adds opens, so they see what became of it.
+    await expect(page.getByTestId('library-source-reader')).toContainText('motion.txt');
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => document.getElementById('main')?.contains(document.activeElement))).toBe(true);
-    await expect(page.getByTestId('library-add-files').locator('[data-action-feedback="idle"]')).toBeVisible();
-    await page.getByTestId('library-add-files').click();
+    await expect(page.getByTestId('library-add-sources').locator('[data-action-feedback="idle"]')).toBeVisible();
+    await addSourcesBy(page, 'library-add-files');
     await page.waitForFunction(() => typeof (window as unknown as { __finishPicker?: unknown }).__finishPicker === 'function');
     await run(page, '__finishPicker');
-    await expect(page.getByTestId('library-add-files')).toBeEnabled();
-    await expect(page.getByTestId('library-add-files').locator('[data-action-feedback="idle"]')).toBeVisible();
+    await expect(page.getByTestId('library-add-sources')).toBeEnabled();
+    await expect(page.getByTestId('library-add-sources').locator('[data-action-feedback="idle"]')).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __writes: number }).__writes)).toBe(1);
   });
 }
@@ -99,7 +101,7 @@ test('a source poll cannot publish an unfinished copy or move its working contro
     }
   } finally { await run(page, '__finishWrite'); }
   await expect(page.getByTestId('library-source-sources/motion.txt')).toBeVisible();
-  await expect(page.getByTestId('library-add-files')).toBeEnabled();
+  await expect(page.getByTestId('library-add-sources')).toBeEnabled();
 });
 
 test('unrelated source and Wiki changes remain visible while an original is being copied', async ({ page }) => {

@@ -93,7 +93,7 @@ test.describe('router contract', () => {
     const documents = countDocumentRequests(page);
 
     await page.locator('[data-testid="app-settings-trigger"]:visible').click();
-    await page.getByRole('radio', { name: 'KO 한국어' }).click();
+    await page.getByRole('radio', { name: '한국어' }).click();
     await expect(page).toHaveURL((url) => url.pathname === '/ko/projects/');
     expect(new URL(page.url()).search).toBe(`?q=${HANGUL}%20x&guides=off`);
     expect(new URL(page.url()).hash).toBe('#h');

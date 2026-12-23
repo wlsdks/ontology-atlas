@@ -180,6 +180,6 @@ export function previewPatch(
  * `uid:` line where it has none. Rejects a changed, malformed or claimed identity with the codes a
  * key edit is refused by.
  */
-export function noteTextToSave(rootPath: string, slug: string, text: string, before: string | null): Promise<string> {
-  return invokeOrRefuse()<string>('vault_edit_check_text', { rootPath, slug, text, before });
+export function noteTextToSave(rootPath: string, slug: string, text: string, before: string | null, asOwnNote = false): Promise<string> {
+  return invokeOrRefuse()<string>('vault_edit_check_text', { rootPath, slug, text, before, asOwnNote });
 }

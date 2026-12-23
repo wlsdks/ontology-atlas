@@ -1,4 +1,4 @@
-//! The wiki's column: the pages by what they are, the ones that need a look first.
+//! The wiki's column: each page once, the ones that need a look first.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -34,12 +34,17 @@ pub enum CheckFindingCode {
     MissingLink,
 }
 
-impl From<CheckFindingCode> for AgentFinding {
-    fn from(code: CheckFindingCode) -> Self {
-        match code {
-            CheckFindingCode::Disagreement => Self::Disagreement,
-            CheckFindingCode::Superseded => Self::Superseded,
-            CheckFindingCode::MissingLink => Self::MissingLink,
+impl CheckFinding {
+    /// The pages it asks a person to look at. A missing link is advice, which marks none; a
+    /// replaced claim stands on the first page named, and the others say what is true now.
+    fn doubted(&self) -> Option<(AgentFinding, &[String])> {
+        match self.code {
+            CheckFindingCode::Disagreement => Some((AgentFinding::Disagreement, &self.pages)),
+            CheckFindingCode::Superseded => {
+                let older = self.pages.get(..1).unwrap_or_default();
+                Some((AgentFinding::Superseded, older))
+            }
+            CheckFindingCode::MissingLink => None,
         }
     }
 }
@@ -59,7 +64,6 @@ pub enum WikiRowReason {
     Rule {
         code: &'static str,
     },
-    MissingLink,
 }
 
 impl From<WikiReason> for WikiRowReason {
@@ -70,7 +74,6 @@ impl From<WikiReason> for WikiRowReason {
             WikiReason::Stale => Self::Stale,
             WikiReason::Unhashed => Self::Unhashed,
             WikiReason::Rule(code) => Self::Rule { code },
-            WikiReason::MissingLink => Self::MissingLink,
         }
     }
 }
@@ -85,8 +88,8 @@ pub struct WikiRow {
     /// `null` for no date, or one the clock has not reached.
     #[cfg_attr(feature = "typescript", ts(type = "number | null"))]
     pub written_at_ms: Option<i64>,
-    /// The page's own group; one with reasons is listed under `attention` too.
-    pub home: String,
+    /// The one group that lists it.
+    pub group: &'static str,
     /// The most serious first; empty when the page needs nobody.
     pub reasons: Vec<WikiRowReason>,
 }
@@ -97,7 +100,7 @@ impl From<&WikiEntry> for WikiRow {
             slug: entry.slug.clone(),
             title: entry.title.clone(),
             written_at_ms: entry.written_at_ms,
-            home: key_of(&entry.home),
+            group: key_of(entry.group()),
             reasons: entry.reasons.iter().copied().map(Into::into).collect(),
         }
     }
@@ -107,11 +110,11 @@ impl From<&WikiEntry> for WikiRow {
 #[cfg_attr(feature = "typescript", derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WikiRowGroup {
-    /// `attention`, `answers`, `folder:<name>`, `several`, `one` or `none`.
-    pub key: String,
+    /// `attention` or `documents`.
+    pub key: &'static str,
     /// Every page of it.
     pub count: u32,
-    /// Newest first: all of them, or a large wiki's newest five.
+    /// Newest first: all of them, or a large wiki's newest.
     pub rows: Vec<WikiRow>,
 }
 
@@ -127,26 +130,17 @@ pub struct WikiColumn {
     pub named: Vec<WikiRow>,
 }
 
-fn key_of(group: &WikiGroup) -> String {
+fn key_of(group: WikiGroup) -> &'static str {
     match group {
-        WikiGroup::Attention => "attention".to_string(),
-        WikiGroup::Answers => "answers".to_string(),
-        WikiGroup::Folder(name) => format!("folder:{name}"),
-        WikiGroup::SeveralSources => "several".to_string(),
-        WikiGroup::OneSource => "one".to_string(),
-        WikiGroup::NoSource => "none".to_string(),
+        WikiGroup::Attention => "attention",
+        WikiGroup::Documents => "documents",
     }
 }
 
 fn group_of(key: &str) -> Option<WikiGroup> {
-    Some(match key {
-        "attention" => WikiGroup::Attention,
-        "answers" => WikiGroup::Answers,
-        "several" => WikiGroup::SeveralSources,
-        "one" => WikiGroup::OneSource,
-        "none" => WikiGroup::NoSource,
-        _ => WikiGroup::Folder(key.strip_prefix("folder:")?.into()),
-    })
+    [WikiGroup::Attention, WikiGroup::Documents]
+        .into_iter()
+        .find(|group| key_of(*group) == key)
 }
 
 fn rows(entries: &[Arc<WikiEntry>]) -> Vec<WikiRow> {
@@ -184,16 +178,11 @@ impl HeldColumn {
         pages: &[Arc<LibraryPage>],
         doubts: &Doubts<'_>,
     ) {
-        let found = agent_findings(
-            doubts
-                .findings
-                .iter()
-                .map(|finding| (finding.code.into(), finding.pages.as_slice())),
-        );
+        let found = agent_findings(doubts.findings.iter().filter_map(CheckFinding::doubted));
         let doubted = source_doubts(doubts.claims.iter().copied());
         let pages: Vec<(&LibraryPage, Vec<&str>)> = pages
             .iter()
-            .filter(|page| !page.is_furniture)
+            .filter(|page| page.is_listed())
             .map(|page| {
                 let problems = page.verdict.iter().flat_map(|verdict| &verdict.problems);
                 (&**page, problems.map(|problem| &*problem.code).collect())
@@ -209,7 +198,6 @@ impl HeldColumn {
                 slug: &page.slug,
                 title: &page.title,
                 compiled_at: page.compiled_at.as_deref(),
-                sources: page.source_paths.len(),
                 checks,
                 agent: found.get(&*page.slug).copied().unwrap_or_default(),
                 doubt: doubted.get(&*page.slug).copied(),
@@ -220,9 +208,10 @@ impl HeldColumn {
     /// The groups, with the one named `whole` in full and the pages `named`.
     pub fn column(&self, whole: Option<&str>, named: &[String]) -> WikiColumn {
         let whole = whole.and_then(|key| {
-            let entries = self.index.group(&group_of(key)?);
+            let group = group_of(key)?;
+            let entries = self.index.group(group);
             (!entries.is_empty()).then(|| WikiRowGroup {
-                key: key.to_string(),
+                key: key_of(group),
                 count: count(entries.len()),
                 rows: rows(entries),
             })

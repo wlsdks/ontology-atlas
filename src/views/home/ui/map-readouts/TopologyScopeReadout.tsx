@@ -1,15 +1,22 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { cn } from "@/shared/lib/cn";
+import { Tooltip } from "@/shared/ui/hints/tooltip";
+import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { useHeldFlag } from "../../model/map-readouts/use-held-flag";
 import { FLAT_LINE_BITS, type DependencyCensus } from "@/widgets/ontology-map";
-import type { MapEvidence } from "@/features/vault-ontology";
+import { useToReviewCounts, type MapEvidence } from "@/features/vault-ontology";
+import { useAgentKeys } from "../../model/agent/agent-marks/agent-work-words";
+import { ArcSwatch } from "./map-legend-swatches";
 import { useDrawnDomainLines, usePublishDrawnDomainLines } from "./drawn-domain-lines";
+import { drawsAmber, markedCounts } from "./marked-evidence";
+
+const NONE_DUE: ReadonlySet<string> = new Set();
 
 /**
- * The map's scope line. The whole map states how its parts lean on each other, the folder's
- * dependencies and those between domains, rather than how many concepts it holds; a scoped realm
- * keeps its concept counts. `readCensus` runs only for the whole map's line, so a scope that never
+ * The map's scope line says one short thing: that only the widest dependency lines are drawn, or, with
+ * none left out, how many dependencies the folder records. The figures behind it stand in its hint. A
+ * scoped realm keeps its concept counts. `readCensus` runs only for the whole map's line, so a scope that never
  * shows the figures never rolls them up; while it has none the line waits, rather than state a zero.
  */
 export function TopologyScopeReadout({ total, members, readCensus }: {
@@ -23,13 +30,11 @@ export function TopologyScopeReadout({ total, members, readCensus }: {
   const whole = members === total;
   const census = whole ? readCensus() : null;
   if (whole && census === null) return null;
-  // Every number in one sentence: the lines the key draws are the widest of the domain pairs, said only while some are left out.
-  const wholeLine = !census || census.dependencies === 0
-    ? t("scopeNoDependencies")
-    : lines && lines.total > lines.shown
-      ? t("scopeDependencies", { dependencies: census.dependencies, between: census.betweenDomains, shown: lines.shown, pairs: lines.total })
-      : t("scopeDependenciesTotals", { dependencies: census.dependencies, between: census.betweenDomains });
-  return (
+  const figures = census && census.dependencies > 0 ? { dependencies: census.dependencies, between: census.betweenDomains } : null;
+  const partial = lines && lines.total > lines.shown ? lines : null;
+  const wholeLine = !figures ? t("scopeNoDependencies") : partial ? t("scopeWidest", { shown: partial.shown }) : t("scopeCount", { dependencies: figures.dependencies });
+  const detail = !whole || !figures ? null : partial ? t("scopeDependencies", { ...figures, shown: partial.shown, pairs: partial.total }) : t("scopeDependenciesTotals", figures);
+  const line = (
     <div
       data-testid="topology-scope-readout"
       data-total-concepts={total}
@@ -37,22 +42,30 @@ export function TopologyScopeReadout({ total, members, readCensus }: {
       data-dependencies={census?.dependencies}
       data-between-domains={census?.betweenDomains}
       data-scope-line=""
-      className="pointer-events-none whitespace-nowrap text-label tabular-nums text-[color:var(--color-text-tertiary)]"
+      tabIndex={detail ? 0 : undefined}
+      className={cn("whitespace-nowrap rounded-chip text-label tabular-nums text-[color:var(--color-text-tertiary)]", detail ? "pointer-events-auto cursor-default" : "pointer-events-none")}
     >
       {whole ? wholeLine : t("scopePartial", { shown: members, total })}
     </div>
   );
+  return detail ? <Tooltip content={detail}>{line}</Tooltip> : line;
 }
 
-type KeyShape = "hub" | "capability" | "element" | "stale" | "rest" | "needs" | "neededBy" | "indirect" | "relates" | "broader";
+type KeyShape = "agentNow" | "agentRead" | "agentChanged" | "hub" | "capability" | "element" | "stale" | "uncompared" | "rest" | "needs" | "neededBy" | "indirect" | "relates" | "broader";
 
 function KeySample({ shape }: { shape: KeyShape }) {
-  const ink = shape === "neededBy" || shape === "indirect" ? "var(--map-graph-reach)" : shape === "stale" ? "var(--color-status-warning)" : shape === "hub" || shape === "capability" || shape === "element" ? "currentColor" : shape === "rest" ? "var(--map-graph-name)" : "var(--map-graph-arc)";
+  const ink = shape === "neededBy" || shape === "indirect" ? "var(--map-graph-reach)" : shape === "stale" ? "var(--color-status-warning)" : shape === "hub" || shape === "capability" || shape === "element" || shape === "uncompared" ? "currentColor" : shape === "rest" ? "var(--map-graph-name)" : "var(--map-graph-arc)";
   return (
     <svg aria-hidden width="20" height="10" viewBox="0 0 20 10" className="shrink-0 overflow-visible">
       {/* The map draws every kind round and tells them apart by size: the project and a domain are its largest rings. */}
       {shape === "hub" ? <><circle cx="10" cy="5" r="5.6" fill="none" stroke={ink} strokeWidth="1.4" /><circle cx="10" cy="5" r="3.4" fill={ink} /></> : null}
       {shape === "capability" || shape === "stale" ? <circle cx="10" cy="5" r="3.6" fill="none" stroke={ink} strokeWidth="1.4" /> : null}
+      {/* The agent's ring round a concept, one it has read, one it changed: each as its mark is on the map. */}
+      {shape === "agentNow" ? <><circle cx="10" cy="5" r="5.4" fill="none" stroke="var(--map-amber-hub)" strokeWidth="1.6" /><circle cx="10" cy="5" r="1.8" fill="var(--map-graph-name)" /></> : null}
+      {shape === "agentRead" ? <><circle cx="10" cy="5" r="3.6" fill="none" stroke="var(--map-agent-read)" strokeWidth="1.4" /><circle cx="10" cy="5" r="1.8" fill="var(--map-agent-read)" /></> : null}
+      {shape === "agentChanged" ? <><circle cx="10" cy="5" r="3.8" fill="none" stroke="var(--map-recent-change)" strokeWidth="2" /><circle cx="10" cy="5" r="1.6" fill="var(--map-recent-change)" /></> : null}
+      {/* A capability whose code was never compared: dashed and hollow, as its disc is. */}
+      {shape === "uncompared" ? <circle cx="10" cy="5" r="3.8" fill="none" stroke={ink} strokeWidth="1.3" strokeDasharray="2 2" /> : null}
       {/* A capability draws as a ring round a core, as its disc does on the map. */}
       {shape === "capability" ? <circle cx="10" cy="5" r="1.8" fill={ink} /> : null}
       {shape === "element" ? <circle cx="10" cy="5" r="1.8" fill={ink} /> : null}
@@ -109,6 +122,28 @@ function StaleKeySlot({ reading, stale, label }: { reading: boolean; stale: bool
   );
 }
 
+/** Every line the open view can draw, for the key sheet: the legend's own samples and words. The hex board draws none. */
+export function MapLineKey({ view }: { view: "flat" | "neural" }) {
+  const t = useTranslations("mapDial");
+  const key = "inline-flex items-center gap-1.5";
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5" data-map-line-key={view}>
+      {view === "neural" ? (
+        <>
+          <span className={key}><ArcSwatch ink="var(--map-graph-arc)" />{t("keyNeeds")}</span>
+          <span className={key}><ArcSwatch ink="var(--map-graph-reach)" />{t("keyNeededBy")}</span>
+          <span className={key}><ArcSwatch ink="var(--map-graph-reach)" strength="var(--map-neural-impact-mid)" />{t("keyNeededByIndirectly")}</span>
+        </>
+      ) : (
+        <>
+          <span className={key}><KeySample shape="rest" />{t("keyDomainLines")}</span>
+          {SELECTION_SHAPES.map(([shape, labelKey]) => <span key={shape} className={key}><KeySample shape={shape} />{t(labelKey)}</span>)}
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Longer than the resting lines' gap between two arrival passes (up to about 100 ms), shorter than a glance. */
 const REST_KEY_HOLD_MS = 250;
 
@@ -131,15 +166,23 @@ const DOMAIN_SELECTION_SHAPES = [
  * null before the map has drawn, when the resting lines are what it will show. `links` is the
  * resting lines' budget, which the scope line states beside the map's other numbers.
  */
-export function TopologyFlatKey({ evidence, selected, lineKinds, links }: {
+export function TopologyFlatKey({ evidence, nodes, concepts, selected, lineKinds, links, agentMarksFolder }: {
   evidence: MapEvidence;
+  nodes: readonly { id: string; kind: string }[];
+  /** Every concept of the folder, which the toolbar counts what to review from. */
+  concepts: readonly KnowledgeGraphNode[] | null | undefined;
   selected: boolean;
   lineKinds: number | null;
   links: { shown: number; total: number } | null;
+  /** The folder whose agents' marks stand on the map. */
+  agentMarksFolder: string | null;
 }) {
   const t = useTranslations("mapDial");
+  const agentKeys = useAgentKeys(agentMarksFolder);
   usePublishDrawnDomainLines(links);
-  const stale = [...evidence.states.values()].some((state) => state === "stale");
+  const counts = useToReviewCounts(concepts, evidence);
+  const { marked, uncompared } = markedCounts(evidence, counts?.due ?? NONE_DUE, nodes, false);
+  const whole = counts?.total ?? 0;
   const bits = lineKinds ?? FLAT_LINE_BITS.rest;
   const betweenDomains = (bits & FLAT_LINE_BITS.domains) !== 0;
   const lines = (betweenDomains ? DOMAIN_SELECTION_SHAPES : SELECTION_SHAPES).filter(([shape]) => (bits & FLAT_LINE_BITS[shape]) !== 0);
@@ -163,7 +206,13 @@ export function TopologyFlatKey({ evidence, selected, lineKinds, links }: {
       {lines.map(([shape, labelKey]) => (
         <span key={shape} data-legend-key data-key-shape={shape} className={key}><KeySample shape={shape} />{t(labelKey)}</span>
       ))}
-      <StaleKeySlot reading={evidence.availability === "reading"} stale={stale} label={t("keyStale")} />
+      <StaleKeySlot reading={evidence.availability === "reading"} stale={counts ? whole > 0 : drawsAmber(evidence, nodes, false)} label={t("keyStale")} />
+      {/* What the walk's answer adds stands after the key it holds a place for, so no key moves. */}
+      {whole > marked ? <span data-legend-key data-key-shape="unmarked" className={key}>{t("keyUnmarked", { count: whole - marked })}</span> : null}
+      {uncompared ? <span data-legend-key data-key-shape="uncompared" className={key}><KeySample shape="uncompared" />{t("keyUncompared")}</span> : null}
+      {agentKeys.map(({ shape, label }) => (
+        <span key={shape} data-legend-key data-key-shape={shape} className={key}><KeySample shape={shape} />{label}</span>
+      ))}
       {selected && lines.length === 0 ? <span data-legend-key>{t("keySelection")}</span> : null}
       </div>
     </div>

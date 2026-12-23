@@ -69,6 +69,25 @@ impl RawClaim {
     pub fn has(&self, key: &str) -> bool {
         self.get(key).is_some()
     }
+
+    /// What identifies the claim wherever it stands in its list, ruled out or not: a hash of its
+    /// keys and values as written, its `ruled_out` apart. Two claims written the same share it.
+    pub fn identity(&self) -> String {
+        let mut written = String::new();
+        for (key, value) in self.fields.iter().flatten() {
+            if key == crate::shape::RULED_OUT {
+                continue;
+            }
+            let (kind, text) = match value {
+                FieldValue::Text(text) => ('t', text.as_str()),
+                FieldValue::Null => ('n', ""),
+                FieldValue::Nested => ('m', ""),
+            };
+            // Lengths first, so no text can stand for another key's.
+            written.push_str(&format!("{}:{key}{kind}{}:{text}", key.len(), text.len()));
+        }
+        crate::hand_write::version_of(&written)
+    }
 }
 
 /// An open question and the role that could answer it, from a trailing `(ask <slug>)`.

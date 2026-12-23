@@ -11,7 +11,8 @@ use ts_rs::TS;
 pub struct FolderContents {
     /// Every note, wiki pages among them.
     pub doc_count: u32,
-    /// The notes the map draws: a project, domain, capability or element outside `wiki/`.
+    /// The concepts the map draws, as its own count says: every project, domain, capability and
+    /// element, a name no note defines among them.
     pub concept_count: u32,
     /// The organization documents with one of the seven types.
     pub organization_document_count: u32,
@@ -53,4 +54,6 @@ pub struct FolderShape {
     pub organization: bool,
     /// An organization document with one of the seven types: there is something to draw.
     pub organization_documents: bool,
+    /// Any file under `sources/`: a wiki is made from it, before its first page is written.
+    pub sources: bool,
 }

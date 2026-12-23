@@ -64,7 +64,7 @@ const calm: ForYouSourceReads = {
 
 const question = { kind: 'question' as const, slug: 'capabilities/cache', line: 3, statement: 'Is the cache shared?', name: 'Cache', domain: 'Storage', document: null };
 
-/** What a read says of a question's document; `readingChars` alone decides the form. */
+/** What a read says of a question's document. */
 const cacheDocument: RowDocument = {
   slug: 'capabilities/cache',
   definition: 'Keeps the last answer (`src/cache/store.ts:12`) for `cache.ts` readers.',
@@ -72,7 +72,6 @@ const cacheDocument: RowDocument = {
   includes: ['Reads', 'Writes'],
   unverified: [{ line: 9, statement: 'Its size was not read.' }],
   path: 'src/cache/store.ts',
-  readingChars: 90,
 };
 
 const waiting: ForYouSourceReads = {
@@ -109,16 +108,16 @@ const rowTitles = () => shownRows().map((row) => row.querySelector('[data-row-ti
 const stage = () => screen.getByTestId('for-you-detail');
 
 describe('For you', () => {
-  it('heads the queue with what waits by kind: stopped agents, then questions, then proposals', () => {
+  it('heads the queue with what waits by kind: stopped agents, then questions, then what is to decide, then proposals', () => {
     renderView(waiting);
     // With agents stopped, the head names them first and leaves the decisions' age out.
-    expect(screen.getByTestId('for-you-head')).toHaveTextContent('2 agents are stopped · 1 question, 1 document to decide and 1 memory proposal also waiting');
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('2 agents are stopped · 1 question, 1 to decide and 1 memory proposal also waiting');
     expect(within(screen.getByTestId('for-you-group-stopped')).getByRole('heading', { level: 2 })).toHaveTextContent(`${enMessages.forYou.groupStopped}2${enMessages.forYou.groupAgeStopped}`);
     expect(rowTitles()).toEqual([
       'Claude wants to run a command',
       'Claude Code waits for your answer in feat-a',
-      'Billing is kept for your decision',
       'Is the cache shared?',
+      'Who owns refunds?',
       enMessages.harnessImprove.kinds.longSession.title,
     ]);
     // A stopped agent is the strongest whatever its age; a week-old proposal leads its own group.
@@ -254,53 +253,57 @@ describe('For you', () => {
     expect(within(stage()).getByTestId('for-you-fact-asks')).toHaveTextContent(enMessages.forYou.session.unread);
     expect(within(stage()).getByTestId('for-you-stop-clock')).toHaveTextContent(/^Stopped over /);
     fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
-    expect(within(stage()).getByTestId('for-you-evidence')).toHaveTextContent('Who owns refunds?Line 4Which currency?Line 7');
-    fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
     expect(within(stage()).getByTestId('for-you-quote')).toHaveTextContent('Is the cache shared?');
-    expect(within(stage()).getByTestId('for-you-line')).toHaveTextContent('Line 3');
+    expect(within(stage()).getByTestId('for-you-unread')).toHaveTextContent(enMessages.forYou.kept.unread);
     // Its document could not be read, so it is not answered here.
     expect(within(stage()).queryByTestId('answer-field')).toBeNull();
     expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.document);
     expect(within(stage()).getByTestId('for-you-map')).toHaveAttribute('href', '/topology/?p=capabilities%2Fcache');
 
-    fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK' });
+    fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
+    // The first thing to decide is the headline itself, and the rest stand under it.
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('Who owns refunds?');
+    expect(within(stage()).getByTestId('for-you-others')).toHaveTextContent('Which currency?');
+    expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent('Decide in the document');
     fireEvent.keyDown(document.body, { key: 'Enter' });
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'kept', slug: 'capabilities/billing' }));
   });
 
-  it('opens a short document as a card and a long one on the whole sheet, each part once and none empty', () => {
-    const asked = (readingChars: number, rest: Partial<RowDocument> = {}) =>
-      ({ ...calm, vault: { status: 'ready' as const, rows: [{ ...question, document: { ...cacheDocument, readingChars, ...rest } }] } });
-    const { update } = renderView(asked(90));
-    expect(within(stage()).getByTestId('for-you-card')).toBeInTheDocument();
-    expect(within(stage()).queryByTestId('for-you-sheet')).toBeNull();
-    // The name heads its definition, so the head carries the domain alone.
-    expect(within(stage()).getByTestId('for-you-who')).toHaveTextContent(`${enMessages.forYou.groupQuestions} · Storage`);
+  it('sets what a document says under its question, each part once and none empty', () => {
+    const asked = (rest: Partial<RowDocument> = {}) => ({ ...calm, vault: { status: 'ready' as const, rows: [{ ...question, document: { ...cacheDocument, ...rest } }] } });
+    const { update } = renderView(asked());
+    expect(within(stage()).getByTestId('for-you-who')).toHaveTextContent('Cache · Storage');
     const definition = within(stage()).getByTestId('for-you-definition');
-    expect(definition).toHaveTextContent('CacheKeeps the last answer (store.ts:12) for cache.ts readers.');
+    expect(definition).toHaveTextContent('Keeps the last answer (store.ts:12) for cache.ts readers.');
     expect(within(definition).getByText('store.ts:12')).toHaveAttribute('title', 'src/cache/store.ts:12');
     expect(within(definition).getByText('cache.ts')).not.toHaveAttribute('title');
-    expect(within(stage()).getByTestId('for-you-document-excludes')).toHaveTextContent('Leaves out1Eviction');
-    expect(within(stage()).getByTestId('for-you-document-includes')).toHaveTextContent('Covers2ReadsWrites');
-    expect(within(stage()).getByTestId('for-you-document-unverified')).toHaveTextContent('Unverified lines here1Its size was not read.');
+    const lists = within(stage()).getByTestId('for-you-document').querySelectorAll('section');
+    expect([...lists].map((list) => list.textContent)).toEqual(['CoversReadsWrites', 'Leaves outEviction', 'Unverified lines hereIts size was not read.']);
+    // A long path breaks after a folder, never inside a name.
+    expect(within(stage()).getByTestId('for-you-code').querySelectorAll('wbr')).toHaveLength(2);
     expect(within(stage()).getByTestId('for-you-code')).toHaveTextContent('Codesrc/cache/store.ts');
 
-    update(asked(2_000));
-    expect(within(stage()).getByTestId('for-you-sheet')).toBeInTheDocument();
-    expect(within(stage()).queryByTestId('for-you-card')).toBeNull();
-
-    update(asked(12, { excludes: [], unverified: [], path: null }));
+    update(asked({ excludes: [], unverified: [], path: null }));
     expect(within(stage()).queryByTestId('for-you-document-excludes')).toBeNull();
     expect(within(stage()).queryByTestId('for-you-document-unverified')).toBeNull();
     expect(within(stage()).queryByTestId('for-you-code')).toBeNull();
   });
 
-  it('draws a question whose document is gone as a card with the question alone, its concept in the head', () => {
-    renderView({ ...calm, vault: { status: 'ready', rows: [question] } });
-    expect(within(stage()).getByTestId('for-you-card')).toBeInTheDocument();
-    expect(within(stage()).getByTestId('for-you-who')).toHaveTextContent(`${enMessages.forYou.groupQuestions} · Cache · Storage`);
-    expect(within(stage()).queryByTestId('for-you-definition')).toBeNull();
-    expect(within(stage()).getAllByRole('heading')).toHaveLength(1);
+  it('names what is to decide in the words of the document, and says when it has none or was not read', () => {
+    const kept = (rest: object) => ({ ...calm, vault: { status: 'ready' as const, rows: [{ kind: 'kept' as const, slug: 'capabilities/billing', note: null, questions: [], name: 'Billing', domain: 'Shop', document: cacheDocument, ...rest }] } });
+    const { update } = renderView(kept({ note: 'The law decides how long.', questions: [{ line: 4, statement: 'Who owns refunds?' }] }));
+    expect(rowTitles()).toEqual(['The law decides how long.']);
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('The law decides how long.');
+    expect(within(stage()).getByTestId('for-you-others')).toHaveTextContent('Who owns refunds?');
+    expect(stage(), 'its question stays under Questions to answer').toHaveTextContent('Questions still written in it stay in this list.');
+    expect(stage()).not.toHaveTextContent('It leaves this list.');
+    update(kept({}));
+    expect(stage()).toHaveTextContent('It leaves this list.');
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(enMessages.forYou.kept.nothing);
+    update(kept({ document: null }));
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(enMessages.forYou.kept.unread);
+    expect(within(stage()).queryByTestId('for-you-unread')).toBeNull();
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 to decide waiting');
   });
 
   it('swaps items without leaving two to read, and fades nothing for a new reading of the same one', async () => {
@@ -368,7 +371,6 @@ describe('For you with nothing waiting', () => {
     expect(screen.getByTestId('for-you-calm-checked')).toHaveTextContent('The last check for memory proposals was today at 11:30');
     // The figure in each sentence is the one word set stronger.
     expect(screen.getByTestId('for-you-calm-checked').querySelector('b')).toHaveTextContent('today at 11:30');
-    expect(screen.getByTestId('for-you-privacy')).toHaveTextContent(enMessages.forYou.privacy);
     expect(screen.queryByTestId('for-you-recent')).toBeNull();
   });
 
@@ -1151,11 +1153,9 @@ describe('Answering a question', () => {
     const answers = withTurn({ outcome: 'partly', undo: 'ready' });
     const { update } = renderView(reads(asked), { answers });
     expect(heading()).toHaveTextContent(/^Questions to answer1$/);
-    expect(within(stage()).getByTestId('for-you-who')).toHaveTextContent('Questions to answer');
     expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 question waiting');
     update(reads({ ...asked, asSent: asked, left: true }), answers);
     expect(heading()).toHaveTextContent(/^Questions to check$/);
-    expect(within(stage()).getByTestId('for-you-who')).toHaveTextContent('Questions to check');
     expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.none);
   });
 
@@ -1328,12 +1328,12 @@ describe('Answering a question', () => {
     expect(onDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement, gone: 'empty' }), 'Yes');
   });
 
-  it('keeps the field under the cursor when its document grows past a card or goes', () => {
+  it('keeps the field under the cursor when its document grows or goes', () => {
     const answers = answersOf();
     const { update } = renderView(reads(asked), { answers });
     const typedIn = field();
     act(() => typedIn.focus());
-    for (const now of [{ ...asked, document: { ...cacheDocument, readingChars: 9_000 } }, { ...asked, line: null, document: null, left: true, gone: 'words' as const }]) {
+    for (const now of [{ ...asked, document: { ...cacheDocument, includes: Array.from({ length: 60 }, (_, at) => `Read ${at}`) } }, { ...asked, line: null, document: null, left: true, gone: 'words' as const }]) {
       update(reads(now), answers);
       expect(field()).toBe(typedIn);
       expect(typedIn).toHaveFocus();

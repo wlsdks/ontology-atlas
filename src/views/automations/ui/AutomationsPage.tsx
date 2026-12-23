@@ -26,13 +26,14 @@ import { AutomationScheduleRow } from "./AutomationScheduleRow";
 import { AutomationLaneFacts, AutomationListPanel } from "./automation-list-layout";
 import { AutomationHistoryHeading, AutomationRunHistory, AutomationUnrecorded, WARNING_INK } from "./AutomationRunHistory";
 import { AUTOMATIONS_RUNNING_ID } from "./AutomationScheduleActions";
-import { AutomationScheduleArtwork } from "./AutomationScheduleArtwork";
+import { BLOCK_ICONS } from "./AutomationBlockGlyph";
+import { AutomationStartList, AutomationStartRow, AutomationStarts } from "./AutomationStarts";
 import { ScheduledRunStage } from "./ScheduledRunStage";
 import listStyles from "./automation-list-frame.module.css";
 
 import { AutomationBuilder } from "./AutomationBuilder";
-import { docsVaultAddress } from "@/entities/docs-vault";
-import { MAP_CHECK_CHAIN, type AutomationLane } from "../model/automation-chain";
+import { chainNeedsAgent, chainStartingWith, LANE_DO_BLOCKS, MAP_CHECK_CHAIN, startingChange, type AutomationChain, type AutomationLane, type DoBlock } from "../model/automation-chain";
+import { useAutomationLane } from "../model/use-automation-lane";
 import { linesOf, runsNewestFirst } from "../model/run-order";
 import { useVaultFolders } from "../model/use-vault-folders";
 import { holdFor } from "@/shared/lib/scheduling/delays";
@@ -50,19 +51,21 @@ function laneOfRound(round: ScheduleRecord): AutomationLane {
 
 export function AutomationsPage({ runner, search }: { search: AutomationsSearch; runner: SchedulesRunnerValue | null }) {
   const t = useTranslations("automations");
-  const tRounds = useTranslations("library.rounds");
   const locale = useLocale();
   const hydrated = useHydrated();
   const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
   const reduced = usePrefersReducedMotion();
   const newButtonRef = useRef<HTMLButtonElement>(null);
-  const lane: AutomationLane = search.kind ?? "ontology";
+  const [lane, rememberLane] = useAutomationLane(search.kind);
   const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
   /** The builder replaces the list while it is open; `key` starts each opening fresh. */
-  const [builder, setBuilder] = useState<{ round: ScheduleRecord | null; key: number; startsOn?: typeof MAP_CHECK_CHAIN } | null>(
+  const [builder, setBuilder] = useState<{ round: ScheduleRecord | null; key: number; startsOn?: AutomationChain } | null>(
     () => (search.start === "map-check" ? { round: null, key: 1, startsOn: MAP_CHECK_CHAIN } : null));
   const focusNewOnReturn = useRef(false);
+  /** The row that opened the builder, for the focus to come back to while the lane is still empty. */
+  const startedFrom = useRef<DoBlock | null>(null);
+  const startRows = useRef<Partial<Record<DoBlock, HTMLButtonElement | null>>>({});
   /** A saved automation of the other lane: the page moves to that lane and the row arrives there. */
   const [arrivingOnLane, setArrivingOnLane] = useState<{ lane: AutomationLane; id: string } | null>(null);
   const [lanePending, startLaneTransition] = useTransition();
@@ -81,13 +84,17 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const landedRunId = search.run;
 
   const selectLane = (nextLane: AutomationLane) => {
+    rememberLane(nextLane);
     const { round: _round, start: _start, ...rest } = search;
     startLaneTransition(() => void navigate({ to: "/$locale/automations/", search: { ...rest, kind: nextLane }, resetScroll: false }));
     setSelectedId(undefined);
     setBuilder(null);
   };
 
-  const openBuilder = (round: ScheduleRecord | null) => setBuilder((current) => ({ round, key: (current?.key ?? 0) + 1 }));
+  const openBuilder = (round: ScheduleRecord | null, startsOn?: AutomationChain) => {
+    startedFrom.current = startsOn?.do ?? null;
+    setBuilder((current) => ({ round, key: (current?.key ?? 0) + 1, startsOn }));
+  };
   const closeBuilder = () => {
     focusNewOnReturn.current = true;
     setBuilder(null);
@@ -101,7 +108,8 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   useEffect(() => {
     if (builder || !focusNewOnReturn.current) return;
     focusNewOnReturn.current = false;
-    newButtonRef.current?.focus({ preventScroll: true });
+    const row = startedFrom.current === null ? null : startRows.current[startedFrom.current];
+    (row ?? newButtonRef.current)?.focus({ preventScroll: true });
   }, [builder]);
 
   const saveFromBuilder = async (round: ScheduleRecord) => {
@@ -156,12 +164,6 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const mapCheckUnread = lane === "ontology" && (runner?.mapCheck.storeStatus === "malformed" || runner?.mapCheck.storeStatus === "unavailable")
     ? t("mapCheck.unread", { file: MAP_CHECK_SCHEDULE_PATH }) : null;
   const broken = state === "malformed" || state === "unavailable";
-  const stageCopy = state === "no-vault"
-    ? { body: t("openFolderDescription"),
-      action: <OpenVaultCta testId="automations-open-vault" /> }
-    : { body: lane === "ontology" ? t("stageBody") : t(`${lane}.facts.runs.body`),
-      action: <Button size="lg" data-testid="automations-stage-new" disabled={lanePending} onClick={add}>
-        <Plus size={ICON_SIZE.lg} aria-hidden />{t("builder.new")}</Button> };
 
   return (
     <main id="main" tabIndex={-1} data-testid="automations" data-automations-state={state} data-automations-lane={lane}
@@ -173,11 +175,12 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
             { key: "ontology", label: t("tabs.ontology"), testId: "automations-tab-ontology" },
             { key: "documents", label: t("tabs.documents"), testId: "automations-tab-documents" },
           ]} />}
-        actions={ready && !building ? <Button ref={newButtonRef} size="sm" variant="outline" onClick={add} disabled={lanePending}
+        actions={ready && !building && !empty ? <Button ref={newButtonRef} size="sm" variant="outline" onClick={add} disabled={lanePending}
           data-testid="automations-new">
           <Plus size={ICON_SIZE.sm} aria-hidden />{t("builder.new")}
         </Button> : null} />
-      <div className={cn(PAGE_FRAME_FORM, "relative", (staged || loading) && !building ? PAGE_STAGE_FILL : "flex flex-1 flex-col md:pt-10 pb-[var(--page-bottom-breath)]")}>
+      <div className={cn(PAGE_FRAME_FORM, "relative", (broken || loading) && !building ? PAGE_STAGE_FILL
+        : cn("flex flex-1 flex-col pb-[var(--page-bottom-breath)]", staged && !building ? "pt-[clamp(2.5rem,9vh,6rem)] md:pt-[clamp(2.5rem,9vh,6rem)]" : "md:pt-10"))}>
         {building && runner ? (
           <section id={`automations-tabpanel-${lane}`} role="tabpanel" aria-labelledby={`automations-tab-${lane}`} className="motion-swap-in flex min-w-0 flex-1 flex-col">
             <AutomationBuilder key={builder.key} lane={lane} round={builder.round} startsOn={builder.startsOn}
@@ -205,14 +208,23 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                 aria-labelledby={staged ? `automations-tab-${lane}` : undefined}
                 inert={stage.exiting} aria-hidden={stage.exiting || undefined}
                 className={cn("flex min-w-0 flex-1 flex-col", stage.exiting && "motion-swap-out pointer-events-none absolute inset-0")}>
-                <FeatureStage data-testid="automations-empty-workbench" artWidth="wide"
-                  art={(motionState) => <AutomationScheduleArtwork {...motionState}
-                    name={t("ghostExample", { name: lane === "ontology" ? t("ontology.defaultName") : tRounds("name.consistency") })}
-                    cadence={lane === "ontology" ? t("cadence.6h") : t("cadence.hour")} />}
-                  title={t("stageTitle")}
-                  body={stageCopy.body}
-                  action={stageCopy.action}
-                  note={state === "ready" || stage.exiting ? (mapCheckUnread ? mapCheckUnread : lane === "ontology" ? t("stageNote") : t(`${lane}.facts.writes.body`)) : undefined} />
+                <AutomationStarts testId="automations-empty-workbench" title={t("start.title")}
+                  body={state === "no-vault" ? t("openFolderDescription") : t("start.body")}
+                  notice={mapCheckUnread ? <p role="status" data-testid="map-check-unread" className={cn("mt-3 max-w-prose break-words text-body", WARNING_INK)}>{mapCheckUnread}</p> : null}>
+                  {state === "no-vault" ? <OpenVaultCta testId="automations-open-vault" /> : (
+                    <AutomationStartList>
+                      {LANE_DO_BLOCKS[lane].map((step) => {
+                        const outsideGit = step === "recheckConcepts" && runner?.inRepository === false;
+                        const agent = !chainNeedsAgent(chainStartingWith(step)) ? "none" : runner?.agent === "none" ? "missing" : "used";
+                        return <AutomationStartRow key={step} testId={`automation-start-${step}`} Icon={BLOCK_ICONS[step]}
+                          buttonRef={(node) => { startRows.current[step] = node; }}
+                          name={t(`builder.block.${step}.name`)} does={t(`builder.block.${step}.hint`)}
+                          facts={outsideGit ? [t("start.onlyInGit")] : [t(`start.agent.${agent}`), t(`start.change.${startingChange(step)}`)]}
+                          unavailable={outsideGit} busy={lanePending} onStart={() => openBuilder(null, chainStartingWith(step))} />;
+                      })}
+                    </AutomationStartList>
+                  )}
+                </AutomationStarts>
               </section>
             ) : null}
             {staged && broken ? (
@@ -245,7 +257,6 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                       <>
                         <AutomationUnrecorded unrecorded={history.unrecorded} />
                         <RoundsLedger entries={history.passes} locale={locale} titleFor={history.titleFor}
-                          onOpenPage={(slug) => void navigate(docsVaultAddress({ slug: slug.replace(/\.md$/, "") }))}
                           running={runner.running && (selected ? runner.running.roundId === selected.id : rounds.some((round) => round.id === runner.running?.roundId)) ? runner.running : null}
                           landedRunId={landedRunId}
                           heading={<AutomationHistoryHeading name={selected?.name ?? null} onShowAll={() => setSelectedId(null)} />} />

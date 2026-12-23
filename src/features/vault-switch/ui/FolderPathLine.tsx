@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { fitPath, foldersToKeep, graphemeCuts, type MiddleCut } from '../lib/place-fit';
-import { displayFolderPath } from '../lib/recent-vault-row';
+import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 
 const ELLIPSIS = '…';
 const NO_PATHS: readonly string[] = [];

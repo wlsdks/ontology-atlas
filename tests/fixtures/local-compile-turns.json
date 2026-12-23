@@ -133,7 +133,7 @@
       "files": {
         "sources/release.md": "# Release decision\n\nRelease is September 22, approved by Mira on September 10.\n",
         "wiki/release.md": "---\ntitle: Release decision\ncreated_by: agent:claude\ncompiled_at: 2026-09-01T00:00:00Z\nsources:\n  - sources/release.md\nsource_hash:\n  sources/release.md: 9ccff2da15cc7d8a0eac2cd46dd0ef7a02b52c3b89402e7e540f91852e311d88\nstatus: draft\nsummary: Release timing.\n---\n\n## Summary\n\nRelease is September 22.\n\n## Facts\n\n- Release is September 22. [[src:sources/release.md#p2]]\n\n## Decisions\n\n## Open questions\n\n## Not in sources\n",
-        "wiki/research/release-date.md": "---\ntitle: Release research\ncreated_by: agent:claude\ncompiled_at: 2026-09-01T00:00:00Z\nsources:\n  - sources/release.md\nsource_hash:\n  sources/release.md: unmeasured\nstatus: draft\nsummary: Release timing.\n---\n\n## Summary\n\nRelease is September 15.\n\n## Facts\n\n- Release is September 15. [[src:sources/release.md#p2]]\n\n## Decisions\n\n## Open questions\n\n## Not in sources\n"
+        "wiki/research/release-date.md": "---\ntitle: Release research\ncreated_by: agent:claude\ncompiled_at: 2026-09-01T00:00:00Z\nsources:\n  - sources/release.md\nsource_hash:\n  sources/release.md: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nstatus: draft\nsummary: Release timing.\n---\n\n## Summary\n\nRelease is September 15.\n\n## Facts\n\n- Release is September 15. [[src:sources/release.md#p2]]\n\n## Decisions\n\n## Open questions\n\n## Not in sources\n"
       },
       "turn": {
         "baseUrl": "http://127.0.0.1:11434/v1",

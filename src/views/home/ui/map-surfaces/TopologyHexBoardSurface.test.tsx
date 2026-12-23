@@ -1,0 +1,87 @@
+import type { ComponentProps, ReactNode } from "react";
+import { render, screen } from "@testing-library/react";
+import { IntlProvider } from "use-intl";
+import { describe, expect, it, vi } from "vitest";
+import messages from "../../../../../messages/en.json";
+
+const board = vi.hoisted(() => ({ unplaced: 0, selectedUnplaced: null as string | null }));
+const tiles = vi.hoisted(() => ({ evidence: null as ReadonlyMap<string, string> | null, projectMeta: null as ((id: string) => string | null) | null, measured: false, due: null as { total: number; due: ReadonlySet<string> } | null }));
+
+vi.mock("@/widgets/ontology-map", () => ({
+  OntologyHexBoardMap: ({ legend, labels, evidence, evidenceMeasured }: { labels: { projectMeta: (id: string) => string | null }; legend: (state: object) => ReactNode; evidence: ReadonlyMap<string, string>; evidenceMeasured: boolean }) => {
+    Object.assign(tiles, { evidence, measured: evidenceMeasured, projectMeta: labels.projectMeta });
+    return legend({ focused: false, relief: false, dependentsMax: 0, tally: { matches: 0, changed: 0, unchecked: 0 }, checkFirst: null, ...board });
+  },
+}));
+vi.mock("@/features/vault-ontology", () => ({
+  useMapEvidenceStates: () => ({ availability: "app-only", states: new Map(), movedPaths: new Map() }),
+  useRecheckedConcepts: () => new Set(),
+  useToReviewCounts: () => tiles.due,
+}));
+vi.mock("../../model/map-canvas/hex-board-placement-store", () => ({ useHexPlacement: () => ({ placement: null, onPlacement: () => {} }) }));
+
+import { TopologyHexBoardSurface } from "./TopologyHexBoardSurface";
+
+const surface = {
+  nodes: [], edges: [], insightNodes: [], census: null, keysBlocked: false, vaultKey: "v", selectedId: null, onSelect: vi.fn(), onPaneClick: vi.fn(), onFreeCameraMove: vi.fn(),
+  reducedMotion: true, arrivedByMorph: false, navigationSpeed: "standard", fitViewToken: 0, heldCamera: null,
+} as unknown as ComponentProps<typeof TopologyHexBoardSurface>;
+
+function legendWith(state: typeof board) {
+  Object.assign(board, state);
+  const { unmount } = render(
+    <IntlProvider locale="en" messages={messages}>
+      <TopologyHexBoardSurface {...surface} />
+    </IntlProvider>,
+  );
+  const said = screen.queryByTestId("hex-board-unplaced")?.textContent ?? null;
+  unmount();
+  return said;
+}
+
+describe("the Hex key", () => {
+  it("says each state only while a tile is in it, and why nothing was compared", () => {
+    render(
+      <IntlProvider locale="en" messages={messages}>
+        <TopologyHexBoardSurface {...surface} />
+      </IntlProvider>,
+    );
+    expect(screen.getByTestId("hex-board-legend")).toHaveTextContent(new RegExp(`^${messages.topology.hexBoard.evidenceNeedsFolder}$`));
+  });
+});
+
+describe("the Hex tiles", () => {
+  it("mark a concept the toolbar counts as to review though its code was not compared, and nothing else", () => {
+    tiles.due = { total: 1, due: new Set(["refund"]) };
+    const { unmount } = render(
+      <IntlProvider locale="en" messages={messages}>
+        <TopologyHexBoardSurface {...surface} />
+      </IntlProvider>,
+    );
+    unmount();
+    tiles.due = null;
+    expect([...tiles.evidence!]).toEqual([["refund", "stale"]]);
+    expect(tiles.measured).toBe(true);
+  });
+});
+
+describe("the count beside a project's name", () => {
+  it("is what that project holds, not what the folder does", () => {
+    const census = new Map([["shop", { domainCount: 0, capabilityCount: 3, elementCount: 4, total: 7 }]]);
+    render(
+      <IntlProvider locale="en" messages={messages}>
+        <TopologyHexBoardSurface {...surface} census={census} />
+      </IntlProvider>,
+    );
+    expect(tiles.projectMeta!("shop")).toBe("7 concepts");
+    expect(tiles.projectMeta!("other")).toBeNull();
+  });
+});
+
+describe("the Hex legend's word on concepts it has no tile for", () => {
+  it("counts them, names the chosen one, and is silent when there is none", () => {
+    expect(legendWith({ unplaced: 0, selectedUnplaced: null })).toBeNull();
+    expect(legendWith({ unplaced: 1, selectedUnplaced: null })).toBe("1 without a domain, so without a tile");
+    expect(legendWith({ unplaced: 2, selectedUnplaced: "Refunds" })).toBe("“Refunds” belongs to no domain, so this view has no tile for it.");
+  });
+});

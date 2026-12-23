@@ -1,5 +1,5 @@
 /**
- * How a hand write's command fails (`docs/features/organization.md`, "Making by hand"): with the
+ * How a hand write's command fails (`docs/features/organization.md`, "Making, changing and removing by hand"): with the
  * string `organization-hand-<code>` or `organization-hand-<code>: <detail>`, or with
  * `organization-file-changed` when the folder moved under the write and the call may be made again.
  * Each form turns a code into its own sentence beside its own field.

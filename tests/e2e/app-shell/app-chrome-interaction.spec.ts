@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { nextPressFocusesLikeWebKit, openSwitcher, recordSwitcherToggles, switcherToggles } from './app-chrome-harness';
 import { installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS } from '../desktop-rail-arrival-harness';
 import { waitForMapSettled, waitForMapStill, waitFrames } from '../settle';
+import { LOCALE_OWN_NAME } from '../../../src/i18n/locales';
 
 test.describe('the vault switcher', () => {
   test.use({ viewport: { width: 1512, height: 949 } });
@@ -310,7 +311,7 @@ test.describe('settings', () => {
       await expect(sheet).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 20_000 });
     await expect.poll(() => sheet.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
-    await sheet.getByRole('radio', { name: /EN/ }).click();
+    await sheet.getByRole('radio', { name: LOCALE_OWN_NAME.en, exact: true }).click();
     await expect(page).toHaveURL(/\/en\/topology\//, { timeout: 20_000 });
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     // The remembered folder restores after the reload, so the rail trigger is not on screen yet;
@@ -324,7 +325,7 @@ test.describe('settings', () => {
     await installDesktopRailRuntime(page);
     await mountDesktopVault(page, 'en');
     const sheet = page.getByTestId('app-settings-popover');
-    const korean = page.getByRole('radio', { name: /^ko/i });
+    const korean = page.getByRole('radio', { name: LOCALE_OWN_NAME.ko, exact: true });
     await expect(async () => {
       if (!(await sheet.isVisible())) await page.locator('[data-testid="app-settings-trigger"]:visible').click();
       await expect(korean).toBeVisible({ timeout: 2_000 });

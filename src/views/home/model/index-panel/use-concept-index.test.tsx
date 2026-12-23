@@ -71,7 +71,7 @@ describe("the map's index from the held folder", () => {
     const index = last().index!;
     expect(index.roots.map((root) => root.children.map((child) => child.node.id))).toEqual([["domain:pay", "domain:sell"]]);
     expect([index.conceptCount, index.domainCount]).toEqual([5, 2]);
-    expect(index.census.get("domain:pay")).toEqual({ capabilityCount: 1, elementCount: 1, total: 2 });
+    expect(index.census.get("domain:pay")).toEqual({ domainCount: 0, capabilityCount: 1, elementCount: 1, total: 2 });
     expect(index.census.get("domain:sell")!.total).toBe(0);
   });
 

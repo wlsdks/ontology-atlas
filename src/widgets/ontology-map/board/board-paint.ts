@@ -6,12 +6,12 @@ import { type HexDrawRoute, type HexDrawState, type HexFrameStats, type HexTextB
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 import { edges, face, FRONT_SIDES, notch, prismPolygons, smooth, startDot, stubHead, wall, type PaintedFace } from "./board-geometry";
 import { drawReliefFloors } from "./board-relief-floors";
-import { drawFloors, drawPlate, drawSlabs, TileRects } from "./board-plates";
+import { drawFloors, drawPlate, drawSlabs, TileRects, type PlatePart } from "./board-plates";
 import { arrivalOf, BOARD_ARRIVAL, isSlabBand, lowerBound, SLAB_BELOW, type BoardScene } from "./board-scene";
 import { RELIEF_PITCH_REST } from "./relief-projection";
 import { drawCheckFirst, drawLines, drawNumber, lineSets, placeLinesWithNumber } from "./board-text";
 import { trustOf } from "../model/board/trust-board";
-import { cssOf, hatch, mix, rgbOf, solid, tileMaterial, tone, trustRim, WHITE } from "./board-tones";
+import { cssOf, hatch, mix, PROJECT_INNER_RING_ALPHA, rgbOf, solid, tileMaterial, tone, trustRim, WHITE } from "./board-tones";
 
 export interface BoardPose {
   pitch: number;
@@ -141,18 +141,20 @@ export function drawBoard(
     const p = layout.project;
     if (p) {
       const y = groundY(p.y);
-      drawPlate(ctx, T, { id: p.id, name: p.name, sub: "", cx: sx(p.x), top: y - APO * c, bottom: y + APO * c, warm: true, alpha: plateAlpha(p.id) }, rects, plateBoxes, plateStrokeCss);
+      drawPlate(ctx, T, { id: p.id, name: p.name, parts: [], cx: sx(p.x), top: y - APO * c, bottom: y + APO * c, alpha: plateAlpha(p.id) }, rects, plateBoxes, plateStrokeCss);
     }
     for (const region of scene.regions) {
       const d = layout.byId.get(region.domainId);
       if (!d) continue;
       const lift = (scene.regionShare.get(region.domainId) ?? 0) * Math.max(1, layout.reg) * R * s * (slabs ? 1 : 0);
-      const sub = state.plateSub.get(d.id) ?? "";
+      const facts = state.plateFacts.get(d.id);
       const n = counts?.region.get(d.id);
+      const height: PlatePart[] = n == null ? [] : [{ mark: "height", text: String(n), keep: true }];
+      const parts = facts ? [...height, facts.toReview ? { mark: "review" as const, text: `${facts.toReview}/${facts.capabilities}` } : { text: facts.capabilities }] : height;
       drawPlate(
         ctx,
         T,
-        { id: d.id, name: d.name, sub: n == null ? sub : sub ? `▲ ${n} · ${sub}` : `▲ ${n}`, keep: n == null ? undefined : `▲ ${n}`, cx: sx(region.cx), top: groundY(region.minY) - APO * c - lift, bottom: groundY(region.maxY) + APO * c, warm: false, alpha: plateAlpha(d.id) },
+        { id: d.id, name: d.name, parts, cx: sx(region.cx), top: groundY(region.minY) - APO * c - lift, bottom: groundY(region.maxY) + APO * c, alpha: plateAlpha(d.id) },
         rects,
         plateBoxes,
         plateStrokeCss,
@@ -289,7 +291,7 @@ export function drawBoard(
       rim = state.focusRegion === t.id ? T.rimSelected : T.rimDomain;
       rimW = state.focusRegion === t.id ? 2 : 1.5;
     } else if (t.kind === "project") {
-      rim = T.hub;
+      rim = T.rimDomain;
       rimW = 1.4;
     } else if (isSel) {
       rim = T.rimSelected;
@@ -309,7 +311,7 @@ export function drawBoard(
     ring(x, yt, ri, rim, rimW, alpha * rimAlpha);
     ctx.setLineDash([]);
     if (R >= 20 && t.kind === "domain") ring(x, yt, ri - 5, T.rimDomain, 1, alpha * 0.35);
-    if (R >= 20 && t.kind === "project") ring(x, yt, ri - 6, T.hubHairline, 1, alpha);
+    if (R >= 20 && t.kind === "project") ring(x, yt, ri - 6, T.rimDomain, 1, alpha * PROJECT_INNER_RING_ALPHA);
     if ((isSel || isHov) && trust === "changed") ring(x, yt, ri - 4, T.stale, 1.2, alpha * 0.9);
     if (usedBy.has(t.id)) ring(x, yt, ri - 3.5, T.usedBy, 1.4, 0.8 * dimT);
     const count = t.kind === "capability" ? counts?.capability.get(t.id) : undefined;
@@ -327,7 +329,7 @@ export function drawBoard(
       else if (lines.length) {
         const strong = isSel || t.id === state.hoverId || (lit != null && lit.has(t.id));
         const inkOf = (line: HexTextLine) => {
-          if (t.kind === "project") return line.role === "meta" ? T.inkMeta : T.hub;
+          if (t.kind === "project") return line.role === "meta" ? T.inkMeta : dimmed ? T.ink : T.inkHi;
           if (t.kind === "domain") {
             if (line.role !== "meta") return dimmed ? T.ink : T.inkHi;
             return line.tone === "stale" && (state.staleByDomain?.get(t.id) ?? 0) > 0 ? T.staleInk : T.inkMeta;

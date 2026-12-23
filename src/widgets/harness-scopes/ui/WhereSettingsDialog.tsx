@@ -122,7 +122,7 @@ function ScopeDetail({
   return (
     <div data-testid="where-settings-detail" data-where-row={row.key} className="min-w-0">
       <div className="flex min-h-6 items-center gap-2 pb-0.5">
-        <h3 className="text-body-lg font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{row.name}</h3>
+        <h3 className="text-body-lg font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{say(row.name)}</h3>
         {row.besideUser ? (
           <span className="rounded-chip border border-[color:var(--color-indigo-line-a35)] px-1.5 text-label text-[color:var(--color-text-secondary)]">
             {say(row.besideUser)}
@@ -186,7 +186,7 @@ function SumLine({ rows, say }: { rows: readonly WhereRow[]; say: (message: Mess
         <Fragment key={row.key}>
           {index > 0 ? <span aria-hidden className="text-[color:var(--color-text-quaternary)]">+</span> : null}
           <span className="inline-flex items-baseline gap-1.5">
-            {row.name}
+            {say(row.name)}
             <b className="font-mono font-normal tabular-nums text-[color:var(--color-text-secondary)]">{row.hookCount}</b>
           </span>
         </Fragment>
@@ -321,7 +321,7 @@ function WhereSettingsBody({
                     <span className="flex min-w-0 flex-col">
                       <span className="flex min-w-0 items-baseline gap-2">
                         <span className={cn('shrink-0 text-body', selected ? 'font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
-                          {entry.name}
+                          {say(entry.name)}
                         </span>
                         {entry.besideUser ? (
                           <span className="shrink-0 rounded-chip border border-[color:var(--color-indigo-line-a35)] px-1.5 text-label text-[color:var(--color-text-secondary)]">

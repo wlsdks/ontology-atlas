@@ -15,6 +15,8 @@ import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
 import { useCallback } from "react";
 import { shouldSuppressGlobalShortcuts } from "../../lib/keyboard/blocking-surface";
 import { resolveTopologyEscLadderAction } from "../../lib/keyboard/topology-esc-ladder";
+import { handEditOnItsWay } from "@/features/manual-write-undo";
+import { leavePathRouteState } from "../route-state/url-state";
 import { useFocusReturnOnClose } from "./use-focus-return-on-close";
 
 const CANVAS_RETURN = ["ontology-map-canvas"] as const;
@@ -24,6 +26,7 @@ interface Options {
   setOntologySearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setDocsDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
   localGraphRoot: string | null;
   setLocalGraphStack: React.Dispatch<React.SetStateAction<string[]>>;
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
@@ -53,7 +56,7 @@ interface Options {
 }
 export function useTopologyKeyboard({
   setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
-  localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
+  analysisMode, localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
   topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
   topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
   homeWorkbenchController
@@ -87,6 +90,7 @@ export function useTopologyKeyboard({
       realmActive: resolvedRealmSlug !== null,
       selectedEdgeActive: selectedEdge !== null,
       selectedRelationActive,
+      pathActive: analysisMode === "path",
       hasSelection: canvasSelectedSlug != null,
       hasLocalGraphRoot: localGraphRoot !== null,
     });
@@ -102,6 +106,9 @@ export function useTopologyKeyboard({
         break;
       case "close-relation-lens":
         setSelectedRelationActive(false);
+        break;
+      case "close-path":
+        setRouteState(leavePathRouteState);
         break;
       case "deselect":
         handleClose();
@@ -131,12 +138,10 @@ export function useTopologyKeyboard({
     [setRouteState],
   );
 
+  // `blocked`: the agent stopped and the permission card waits.
+  const agentAwaitingDecision = acpTurnActivityFrame?.activity.state === "blocked";
   // One predicate (`blocking-surface`) silences global shortcuts while a blocking surface is open.
-  const shortcutsSuppressed = shouldSuppressGlobalShortcuts({
-    createNodeOpen,
-    // `blocked`: the agent stopped and the permission card waits.
-    agentAwaitingDecision: acpTurnActivityFrame?.activity.state === "blocked",
-  });
+  const shortcutsSuppressed = shouldSuppressGlobalShortcuts({ createNodeOpen, agentAwaitingDecision });
 
   // The map answers ⌘K and `?` itself (`shell-key-claims.ts`), so both join the Esc order and
   // suppression.
@@ -146,8 +151,10 @@ export function useTopologyKeyboard({
   useTypingShortcuts([
     {
       combo: { key: "k", meta: true },
+      inFields: true,
       onFire: () => {
-        if (shortcutsSuppressed) return;
+        // The create card keeps its words while the search stands over it.
+        if (agentAwaitingDecision) return;
         setOntologySearchOpen((v) => !v);
       },
     },
@@ -179,7 +186,8 @@ export function useTopologyKeyboard({
     {
       combo: { key: "z", meta: true, withoutShift: true },
       onFire: () => {
-        if (shortcutsSuppressed) return;
+        // An edit on its way still has its form open, and this press is about that edit.
+        if (shortcutsSuppressed && !handEditOnItsWay()) return;
         undoLastManualWrite();
       },
     },

@@ -23,6 +23,9 @@ import { leftLibraryRequest } from "./left-library-request";
  */
 
 
+/** A request a Library door writes; `shown` is what the conversation shows for it. */
+export type LibraryRequest = Pick<LibraryAgentOpeningRequest, "kind" | "text" | "shown" | "sources">;
+
 type LibraryAgentRoute = "checking" | "agent" | "local" | "unavailable";
 
 /** The runner the connect-by-address path points at, once it is really usable. */
@@ -145,7 +148,7 @@ export function useLibraryAgent(
   });
 
   const start = useCallback(
-    (text: string, kind: LibraryAgentOpeningRequest["kind"] = "compile", sources?: readonly string[]): number | null => {
+    ({ kind, text, shown, sources }: LibraryRequest): number | null => {
       /*
        * One press, two engines. A verified coding agent still outranks the runner — it
        * opens formats Atlas cannot — so the dock keeps the press whenever one is ready,
@@ -158,7 +161,7 @@ export function useLibraryAgent(
         return null;
       }
       const nonce = nextRequestNonce();
-      setOpeningRequest({ kind, text, nonce, ...(sources ? { sources } : {}), ...(kind === "refresh" ? { saysEnded: true } : {}) });
+      setOpeningRequest({ kind, text, shown, nonce, ...(sources ? { sources } : {}), ...(kind === "refresh" ? { saysEnded: true } : {}) });
       setOpen(true);
       return nonce;
     },

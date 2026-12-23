@@ -3,7 +3,7 @@ import { handRefusalOf, isFileChanged, rawFailure } from '@/shared/lib/organizat
 /**
  * A hand write's refusal, read for a person. Each command refuses with the string
  * `organization-hand-<code>` or `organization-hand-<code>: <detail>` (`docs/features/organization.md`,
- * "Making by hand"); `organization-file-changed` means the folder moved under the write and the call
+ * "Making, changing and removing by hand"); `organization-file-changed` means the folder moved under the write and the call
  * may be made again. Every code maps to one sentence in the message files; a code this map does not
  * know, and the judge's own codes, read as the general sentence with the raw refusal under Details.
  */

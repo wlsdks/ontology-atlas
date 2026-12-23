@@ -37,7 +37,7 @@ export function useTranscriptFollow({
   scrollerRef: RefObject<HTMLElement | null>;
   contentRef: RefObject<HTMLElement | null>;
   reducedMotion: boolean;
-}): { jumpVisible: boolean; follow: () => void; restore: () => void } {
+}): { jumpVisible: boolean; follow: () => void; restore: () => void; keepPlace: (changedPx: number) => void } {
   const stateRef = useRef<FollowState>(FOLLOWING);
   const restoreRef = useRef(true);
   const reducedMotionRef = useRef(reducedMotion);
@@ -82,11 +82,13 @@ export function useTranscriptFollow({
       const box = read();
       if (box.clientHeight === 0) return false;
       if (box.scrollTop < state.lastTop - 0.5) {
-        // It went up before its scroll event arrived: only the person does that.
-        stateRef.current = { following: false, lastTop: box.scrollTop };
-        lastStepAt = 0;
-        syncJump(box);
-        return false;
+        // It went up before its scroll event arrived: the person's move, or rows that folded shorter.
+        stateRef.current = afterScroll(state, box);
+        if (!stateRef.current.following) {
+          lastStepAt = 0;
+          syncJump(box);
+          return false;
+        }
       }
       const elapsedMs = lastStepAt === 0 ? FRAME_MS : Math.min(now - lastStepAt, MAX_STEP_MS);
       const top = followStep(box, {
@@ -205,5 +207,12 @@ export function useTranscriptFollow({
     stateRef.current = resumeFollowing(stateRef.current);
     resumeRef.current?.();
   }, []);
-  return { jumpVisible, follow, restore };
+  /** Content above the reader changed height by `changedPx`; what they look at stays where it was. */
+  const keepPlace = useCallback((changedPx: number) => {
+    const scroller = scrollerRef.current;
+    if (!scroller || changedPx === 0) return;
+    scroller.scrollTop += changedPx;
+    stateRef.current = afterWrite(stateRef.current, scroller.scrollTop);
+  }, [scrollerRef]);
+  return { jumpVisible, follow, restore, keepPlace };
 }

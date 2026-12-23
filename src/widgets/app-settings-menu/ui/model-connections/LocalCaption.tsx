@@ -47,7 +47,7 @@ export function LocalCaption({
       <p data-testid="ai-local-verified" className="text-label leading-label text-[color:var(--color-text-secondary)]">
         {chatCount === verify.models.length
           ? t('localVerified')
-          : t('localVerifiedWithEmbedding', { chat: chatCount })}
+          : t('localVerifiedWithEmbedding', { chat: chatCount, rest: verify.models.length - chatCount })}
       </p>
     );
   }
