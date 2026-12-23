@@ -11,6 +11,7 @@ use crate::cluster::{
     ClusterInput, LocalCluster, Partner, element_fan_radius, estimate_footprint, layout_cluster,
 };
 use crate::domains::{Spread, place_domains, spread_domains};
+use crate::room::{Disc, Star, clear_grown};
 use crate::seed::{by_id, golden_angle, hypot, seed_angle};
 use crate::stop::{Stop, Stopped};
 use crate::{
@@ -550,6 +551,7 @@ fn place_graph(
     let model = basis.model;
     let no_pins = HashMap::new();
     let pinned = pins.map_or(&no_pins, |p| &p.positions);
+    let grown = pins.map_or(&no_pins, |p| &p.seeds);
     let title_at = |id: &str, scale: f64| {
         let t = frame
             .titles
@@ -585,6 +587,7 @@ fn place_graph(
             partners: &d.partners,
             degree: &basis.degree,
             pinned,
+            grown,
             centre,
             title: title_at(d.id, member_world_per_px),
             room: room_of(d.id),
@@ -607,6 +610,10 @@ fn place_graph(
         aspect: basis.aspect,
     };
     spread_domains(&mut centres, &spread, tokens, basis.stop);
+    let hub = spread.has_hub.then_some(spread.hub_clearance);
+    clear_domains(basis, &locals, pinned, &mut centres, hub, tokens, |id| {
+        title_at(id, world_per_px)
+    });
 
     let placed = basis
         .domains
@@ -620,7 +627,64 @@ fn place_graph(
         |id| title_at(id, world_per_px),
         pinned,
         tokens,
+        basis.stop,
     )
+}
+
+/// Beside domains that keep their place, moves each one that is new or grew off those it now
+/// covers, as little as it must. Nothing happens where no domain has a pin.
+/// O(D + C) when all are clear; see `clear_grown`.
+fn clear_domains(
+    basis: &GraphBasis<'_>,
+    locals: &[LocalCluster],
+    pinned: &HashMap<String, Point>,
+    centres: &mut HashMap<String, Point>,
+    hub: Option<f64>,
+    tokens: &LayoutTokens,
+    title_of: impl Fn(&str) -> Bounds,
+) {
+    if !basis.domains.iter().any(|d| pinned.contains_key(d.id)) {
+        return;
+    }
+    let origin = Point { x: 0.0, y: 0.0 };
+    let mut stars: Vec<Star> = basis
+        .domains
+        .iter()
+        .zip(locals)
+        .map(|(d, local)| {
+            let kept = |id: &str| pinned.contains_key(id);
+            let members = d
+                .items
+                .iter()
+                .map(|item| Disc {
+                    offset: local.offsets.get(&item.id).copied().unwrap_or(origin),
+                    r: local.reach.get(&item.id).copied().unwrap_or(0.0),
+                })
+                .collect();
+            Star::new(
+                centres.get(d.id).copied().unwrap_or(origin),
+                kept(d.id) && d.items.iter().all(|item| kept(&item.id)),
+                members,
+                title_discs(&title_of(d.id)),
+                tokens,
+            )
+        })
+        .collect();
+    clear_grown(&mut stars, hub, tokens, basis.stop);
+    for (d, star) in basis.domains.iter().zip(&stars) {
+        centres.insert(d.id.to_string(), star.centre);
+    }
+}
+
+/// The two discs that stand for a title: one round each half. O(1).
+fn title_discs(title: &Bounds) -> [Disc; 2] {
+    let width = title.max_x - title.min_x;
+    let y = f64::midpoint(title.min_y, title.max_y);
+    let r = (width / 4.0).max((title.max_y - title.min_y) / 2.0);
+    [title.min_x + width / 4.0, title.max_x - width / 4.0].map(|x| Disc {
+        offset: Point { x, y },
+        r,
+    })
 }
 
 #[expect(
@@ -637,6 +701,7 @@ pub(crate) fn assemble<'d>(
     title_of: impl Fn(&str) -> Bounds,
     pinned: &HashMap<String, Point>,
     tokens: &LayoutTokens,
+    stop: &Stop<'_>,
 ) -> FlatLayout {
     let origin = Point { x: 0.0, y: 0.0 };
     let mut positions = OrderedPoints::default();
@@ -725,7 +790,7 @@ pub(crate) fn assemble<'d>(
     orphan_ids.sort_by(|a, b| by_id(a, b));
     if !orphan_ids.is_empty() {
         let pitch = tokens.orphan_pitch;
-        if let Some(kept) = kept_orphans(&orphan_ids, pinned, &taken, pitch) {
+        if let Some(kept) = kept_orphans(&orphan_ids, pinned, &taken, pitch, stop) {
             for (id, at) in orphan_ids.iter().zip(&kept.places) {
                 positions.set(id, *at);
             }
@@ -797,16 +862,60 @@ struct KeptOrphans {
     radius: f64,
 }
 
+/// Places by the pitch-sized cell they stand in, so whether one is free asks nine cells.
+struct Cells {
+    pitch: f64,
+    held: HashMap<(i64, i64), Vec<Point>>,
+}
+
+impl Cells {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a cast past the range saturates, and every place out there shares the last cell"
+    )]
+    fn cell(&self, at: Point) -> (i64, i64) {
+        (
+            (at.x / self.pitch).floor() as i64,
+            (at.y / self.pitch).floor() as i64,
+        )
+    }
+
+    fn hold(&mut self, at: Point) {
+        self.held.entry(self.cell(at)).or_default().push(at);
+    }
+
+    /// Whether every held place is a pitch or more from `at`. O(places in nine cells).
+    fn free(&self, at: Point) -> bool {
+        let (x, y) = self.cell(at);
+        (-1..=1).all(|dx| {
+            (-1..=1).all(|dy| {
+                self.held
+                    .get(&(x.saturating_add(dx), y.saturating_add(dy)))
+                    .is_none_or(|near| {
+                        near.iter()
+                            .all(|p| hypot(p.x - at.x, p.y - at.y) >= self.pitch)
+                    })
+            })
+        })
+    }
+}
+
+/// Slots tried for each orphan of the group before it is placed afresh. A held place covers about
+/// four slots, so only pins no picture had, such as one too far out to step from, use them up.
+const SLOTS_PER_ORPHAN: usize = 8;
+
 /// The orphan group where a session already showed it: every orphan with a pin keeps its place and
 /// a new one takes the first free slot of the disc round them. `None` when fewer than half have a
-/// pin, or when a concept in `taken` now stands inside the group. O(orphans² + taken).
+/// pin, when a concept in `taken` now stands inside the group, when no free slot is near, or when
+/// `stop`, asked once an orphan, answers yes. O(orphans + taken).
 fn kept_orphans(
     orphan_ids: &[String],
     pinned: &HashMap<String, Point>,
     taken: &[(Point, f64)],
     pitch: f64,
+    stop: &Stop<'_>,
 ) -> Option<KeptOrphans> {
-    let mut held: Vec<Point> = orphan_ids
+    let held: Vec<Point> = orphan_ids
         .iter()
         .filter_map(|id| pinned.get(id).copied())
         .collect();
@@ -818,21 +927,26 @@ fn kept_orphans(
         x: held.iter().map(|p| p.x).sum::<f64>() / count,
         y: held.iter().map(|p| p.y).sum::<f64>() / count,
     };
-    let mut slot = 0;
+    let mut cells = Cells {
+        pitch,
+        held: HashMap::new(),
+    };
+    for at in held {
+        cells.hold(at);
+    }
+    let mut slots = (0..orphan_ids.len() * SLOTS_PER_ORPHAN).map(|k| orphan_slot(centre, k, pitch));
     let mut places = Vec::with_capacity(orphan_ids.len());
     for id in orphan_ids {
-        if let Some(&at) = pinned.get(id) {
-            places.push(at);
-            continue;
+        if stop.now() {
+            return None;
         }
-        let at = loop {
-            let at = orphan_slot(centre, slot, pitch);
-            slot += 1;
-            if held.iter().all(|p| hypot(p.x - at.x, p.y - at.y) >= pitch) {
-                break at;
-            }
+        let at = if let Some(&at) = pinned.get(id) {
+            at
+        } else {
+            let at = slots.find(|&at| cells.free(at))?;
+            cells.hold(at);
+            at
         };
-        held.push(at);
         places.push(at);
     }
     let radius = places
@@ -918,7 +1032,8 @@ mod tests {
             .collect();
         let far = [(Point { x: 0.0, y: 0.0 }, 100.0)];
 
-        let kept = kept_orphans(&ids(&["a", "b", "c"]), &pinned, &far, pitch).unwrap();
+        let kept =
+            kept_orphans(&ids(&["a", "b", "c"]), &pinned, &far, pitch, &Stop::never()).unwrap();
         assert_eq!(kept.places.first(), pinned.get("a"));
         assert_eq!(kept.places.get(2), pinned.get("c"));
         let new = kept.places[1];
@@ -928,7 +1043,7 @@ mod tests {
         }
         assert!(hypot(new.x - corner.x, new.y - corner.y) < pitch * 4.0);
 
-        let left = kept_orphans(&ids(&["c"]), &pinned, &far, pitch).unwrap();
+        let left = kept_orphans(&ids(&["c"]), &pinned, &far, pitch, &Stop::never()).unwrap();
         assert_eq!(left.places.first(), pinned.get("c"));
     }
 
@@ -938,10 +1053,54 @@ mod tests {
         let at = Point { x: 400.0, y: 300.0 };
         let pinned = HashMap::from([("a".to_string(), at)]);
         let beside = [(Point { x: 415.0, y: 300.0 }, 20.0)];
-        assert!(kept_orphans(&ids(&["a"]), &pinned, &beside, pitch).is_none());
-        assert!(kept_orphans(&ids(&["a"]), &pinned, &[], pitch).is_some());
-        assert!(kept_orphans(&ids(&["a", "b", "c"]), &pinned, &[], pitch).is_none());
-        assert!(kept_orphans(&ids(&["b"]), &HashMap::new(), &[], pitch).is_none());
+        assert!(kept_orphans(&ids(&["a"]), &pinned, &beside, pitch, &Stop::never()).is_none());
+        assert!(kept_orphans(&ids(&["a"]), &pinned, &[], pitch, &Stop::never()).is_some());
+        assert!(
+            kept_orphans(&ids(&["a", "b", "c"]), &pinned, &[], pitch, &Stop::never()).is_none()
+        );
+        assert!(kept_orphans(&ids(&["b"]), &HashMap::new(), &[], pitch, &Stop::never()).is_none());
+    }
+
+    /// One new orphan beside 10,000 kept ones, near the slots a full disc leaves last. Comparing
+    /// each slot with every kept place took 945 ms; the bound is on work, not time: every slot
+    /// tried looks at the places of nine cells.
+    #[test]
+    fn a_new_orphan_looks_for_room_only_among_the_ones_near_it() {
+        let pitch = 10.0;
+        let origin = Point { x: 0.0, y: 0.0 };
+        let mut cells = Cells {
+            pitch,
+            held: HashMap::new(),
+        };
+        for k in 0..10_000 {
+            cells.hold(orphan_slot(origin, k, pitch));
+        }
+        let most = cells.held.values().map(Vec::len).max().unwrap();
+        assert!(most <= 4, "{most} places in one cell");
+        for k in 0..10_000 {
+            assert!(!cells.free(orphan_slot(origin, k, pitch)));
+        }
+        assert!(cells.free(orphan_slot(origin, 12_000, pitch)));
+    }
+
+    #[test]
+    fn kept_orphans_ask_the_stop_once_each_and_end_where_a_pin_leaves_no_step() {
+        let pitch = 10.0;
+        let names: Vec<String> = (0..50).map(|k| format!("o{k:02}")).collect();
+        let pinned: HashMap<String, Point> = names
+            .iter()
+            .enumerate()
+            .map(|(k, id)| (id.clone(), orphan_slot(Point { x: 0.0, y: 0.0 }, k, pitch)))
+            .collect();
+        let after = After::new(3);
+        let asked = || after.ask();
+        assert!(kept_orphans(&names, &pinned, &[], pitch, &Stop::new(&asked)).is_none());
+        assert_eq!(after.calls(), 3);
+
+        for far in [1e30, f64::MAX, f64::INFINITY, f64::NAN] {
+            let pinned = HashMap::from([("a".to_string(), Point { x: far, y: far })]);
+            assert!(kept_orphans(&ids(&["a", "b"]), &pinned, &[], pitch, &Stop::never()).is_none());
+        }
     }
 
     #[test]

@@ -30,10 +30,16 @@ function* itemsOf(model: DialModel, domainId: string): Generator<string> {
   if (d.directElementIds.length > 0) yield directItemId(domainId);
 }
 
+/** How many elements fan round an item. */
+const fanOf = (model: DialModel, itemId: string, domainId: string): number =>
+  (itemId === directItemId(domainId) ? model.domainById.get(domainId)!.directElementIds : (model.capabilityById.get(itemId)?.elementIds ?? [])).length;
+
 /**
  * Positions this session already showed: a domain and every member it still has keep their places,
  * so a concept that comes or goes moves nothing around it and only the new one looks for room; so do
- * the concepts outside every domain. A domain more than half new starts its single re-run from where it stood. Names measured in another
+ * the concepts outside every domain. A member that gained elements is a seed: it stays while its
+ * larger fan still has the room, and a domain that grew over another moves off it, both in the
+ * layout. A domain more than half new starts its single re-run from where it stood. Names measured in another
  * face (the product font arriving after the folder settled) pin nothing, and neither does another folder.
  * Pins are not stored yet.
  */
@@ -53,7 +59,7 @@ export function flatGraphPins(folder: string | null, model: DialModel, face: str
       continue;
     }
     positions.set(d.id, was);
-    for (const id of kept) positions.set(id, memory.positions.get(id)!);
+    for (const id of kept) (fanOf(model, id, d.id) > members.get(id)! ? seeds : positions).set(id, memory.positions.get(id)!);
   }
   // A picture with no domain left in place is fitted whole, its orphans with it.
   const orphans = model.orphanIds.filter((id) => memory.orphans.has(id));
@@ -79,7 +85,7 @@ function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: stri
     compactTitles: layout.compactTitles,
     fittedAt: (layout as FittedLayout).fittedAt ?? null,
     orphans: new Set(layout.orphanIds),
-    itemsByDomain: new Map(model.domains.map((d) => [d.id, new Set(itemsOf(model, d.id))])),
+    itemsByDomain: new Map(model.domains.map((d) => [d.id, new Map([...itemsOf(model, d.id)].map((id) => [id, fanOf(model, id, d.id)]))])),
     signatureByDomain: new Map(model.domains.map((d) => [d.id, domainSignature(model, d.id)])),
   };
 }

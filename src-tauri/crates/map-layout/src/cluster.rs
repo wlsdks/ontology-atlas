@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 
 use crate::force_atlas2::{Spring, run_force_atlas2};
+use crate::room::{Pair, farthest, least_move};
 use crate::seed::{by_id, golden_angle, hypot, round_half_up, seed_unit, whole_count};
 use crate::separate::{Body, separate_unless_stopped};
 use crate::stop::Stop;
@@ -51,6 +52,8 @@ pub(crate) struct ClusterInput<'a> {
     pub partners: &'a [Partner],
     pub degree: &'a HashMap<&'a str, u32>,
     pub pinned: &'a HashMap<String, Point>,
+    /// Where a member that has gained elements since it was placed stood.
+    pub grown: &'a HashMap<String, Point>,
     /// The domain's pinned centre; its members' pins apply only when the domain itself is pinned.
     pub centre: Option<Point>,
     pub title: Bounds,
@@ -190,6 +193,9 @@ pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) ->
             fixed: pin.is_some(),
         });
     }
+    if let Some(centre) = input.centre {
+        any_pinned |= settle_grown(&mut bodies, input.grown, centre, tokens, stop);
+    }
     let relaxed_count = bodies.len();
 
     let mut springs: Vec<Spring> = items
@@ -290,6 +296,9 @@ pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) ->
             round += 1;
         }
         clear_box(relaxed, member_range.clone(), &title, member_clearance);
+        if any_pinned {
+            clear_of_pinned(relaxed, stop);
+        }
     };
     let snapshot = |relaxed: &Vec<Body>| {
         movable(relaxed)
@@ -345,6 +354,92 @@ pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) ->
         offsets,
         reach,
         footprint,
+    }
+}
+
+/// How far member `k` must go along `along` to leave the bodies `from` keeps, `slack` short of the
+/// room they ask for; `None` when it is clear. O(n).
+fn member_leaves_at(
+    bodies: &[Body],
+    k: usize,
+    keeps: &impl Fn(usize, &Body) -> bool,
+    slack: f64,
+    along: Point,
+    gone: f64,
+) -> Option<f64> {
+    let member = bodies.get(k)?;
+    let pairs = bodies
+        .iter()
+        .enumerate()
+        .filter(|&(other, b)| other != k && keeps(other, b))
+        .map(|(_, b)| Pair {
+            from: Point {
+                x: member.x,
+                y: member.y,
+            },
+            to: Point { x: b.x, y: b.y },
+            keep: member.r + b.r - slack,
+        });
+    farthest(pairs, along, gone)
+}
+
+/// Takes member `k` off the bodies it keeps from by the least move, when it is over one. O(n)
+/// for a clear member.
+fn clear_member(
+    bodies: &mut [Body],
+    k: usize,
+    keeps: &impl Fn(usize, &Body) -> bool,
+    slack: f64,
+    stop: &Stop<'_>,
+) {
+    let still = Point { x: 1.0, y: 0.0 };
+    if member_leaves_at(bodies, k, keeps, slack, still, 0.0).is_none() {
+        return;
+    }
+    let shift = least_move(
+        |along, gone| member_leaves_at(bodies, k, keeps, 0.0, along, gone),
+        stop,
+    );
+    if let (Some(b), Some(shift)) = (bodies.get_mut(k), shift) {
+        b.x += shift.x;
+        b.y += shift.y;
+    }
+}
+
+/// Puts each member that gained elements where it stood, or by the least move off a neighbour its
+/// fan now covers, and fixes it there; reports whether there was one. O(grown · n).
+fn settle_grown(
+    bodies: &mut [Body],
+    grown: &HashMap<String, Point>,
+    centre: Point,
+    tokens: &LayoutTokens,
+    stop: &Stop<'_>,
+) -> bool {
+    let mut any = false;
+    for k in MEMBERS_FROM..bodies.len() {
+        let Some(b) = bodies.get_mut(k) else { break };
+        let Some(at) = grown.get(&b.id).filter(|_| !b.fixed) else {
+            continue;
+        };
+        b.x = at.x - centre.x;
+        b.y = at.y - centre.y;
+        clear_member(bodies, k, &|_, b| b.fixed, tokens.cap_spacing, stop);
+        if let Some(b) = bodies.get_mut(k) {
+            b.fixed = true;
+        }
+        any = true;
+    }
+    any
+}
+
+/// The last word for new members among ones that keep their place: a separation can leave one
+/// wedged between two fixed discs. O(movable · n) when all are clear.
+fn clear_of_pinned(bodies: &mut [Body], stop: &Stop<'_>) {
+    for k in MEMBERS_FROM..bodies.len() {
+        if bodies.get(k).is_some_and(|b| !b.fixed) {
+            // The members after it are cleared off this one in turn.
+            clear_member(bodies, k, &|other, b| b.fixed || other < k, 1.0, stop);
+        }
     }
 }
 

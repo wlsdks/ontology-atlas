@@ -191,8 +191,8 @@ export interface FlatGraphMemory {
   positions: ReadonlyMap<string, Point>;
   compactTitles: boolean;
   signatureByDomain: ReadonlyMap<string, string>;
-  /** The items each domain held, which keep their places while they stay in it. */
-  itemsByDomain: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The items each domain held, which keep their places while they stay in it, and how many elements each had. */
+  itemsByDomain: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }
 
 export interface FlatGraphPins {

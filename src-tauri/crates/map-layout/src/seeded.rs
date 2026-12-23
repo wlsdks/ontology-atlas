@@ -10,6 +10,7 @@ use crate::domains::circular_seed;
 use crate::fit::{
     aspect_of, assemble, dependency_degree, domains_in_order, fallback_title, outward_of,
 };
+use crate::stop::Stop;
 use crate::{Bounds, DialModel, FlatLayout, Frame, LayoutTokens, Point};
 
 /// Places every concept the settled layout would place, in the same order, at its starting place.
@@ -76,5 +77,13 @@ pub fn seeded_flat_layout(
         .zip(&items)
         .zip(&locals)
         .map(|((&id, items), local)| (id, items.as_slice(), local));
-    assemble(model, placed, &centres, title_of, &HashMap::new(), tokens)
+    assemble(
+        model,
+        placed,
+        &centres,
+        title_of,
+        &HashMap::new(),
+        tokens,
+        &Stop::never(),
+    )
 }

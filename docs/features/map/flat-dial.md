@@ -422,7 +422,12 @@ the selected root.
 Within a session every domain, capability and element already on the map keeps its
 place across rebuilds, in a window of another size too: a new concept takes a free
 place beside its own domain, or beside the concepts outside every domain, and only a
-domain whose new concepts outnumber the ones it had is laid out again. A camera at
+domain whose new concepts outnumber the ones it had is laid out again. A place gives
+way only where keeping it would draw one concept over another: a capability whose
+elements outgrew the gap beside it moves off its neighbours, and a domain that grew
+over another domain, or whose capabilities would stand nearer that one's name, moves
+whole by the least distance that gives both a first layout's room. The domains that
+did not grow stay where they are. A camera at
 rest on the whole map stays as it is while the changed map still fits the window, and
 fits it again only when something would leave it. Opening another folder clears this
 memory.
