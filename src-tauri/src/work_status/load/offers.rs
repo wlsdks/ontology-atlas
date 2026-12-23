@@ -88,6 +88,10 @@ impl Offers {
         ServerStopOffer { id }
     }
 
+    #[cfg_attr(
+        not(any(test, target_os = "macos")),
+        expect(dead_code, reason = "only macOS offers a stop")
+    )]
     pub(crate) fn find(&self, root: &Path, id: u64, now: Instant) -> Option<StopTarget> {
         self.held
             .iter()
