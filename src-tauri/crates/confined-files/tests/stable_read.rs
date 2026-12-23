@@ -114,7 +114,10 @@ fn a_hash_is_of_the_whole_file_and_carries_the_stamp_of_the_bytes_it_hashed() {
     fs::write(vault.root.path().join("note.md"), &text).expect("note");
     let (file, _) = only_file(&vault);
     let snapshot = file.read_snapshot().expect("read").expect("present");
-    let hash = file.hash_snapshot().expect("hash").expect("present");
+    let (hash, _) = file
+        .hash_snapshot_with_ends(0)
+        .expect("hash")
+        .expect("present");
     assert_eq!(hash.sha256, confined_files::sha256_hex(text.as_bytes()));
     assert_eq!(hash.stamp, snapshot.stamp);
 }
@@ -126,7 +129,7 @@ fn nothing_there_is_absent() {
     let (file, path) = only_file(&vault);
     fs::remove_file(path).expect("removed");
     assert!(file.read_snapshot().expect("read").is_none());
-    assert_eq!(file.hash_snapshot().expect("hash"), None);
+    assert!(file.hash_snapshot_with_ends(0).expect("hash").is_none());
     assert_eq!(file.stamp().expect("stamp"), None);
 }
 

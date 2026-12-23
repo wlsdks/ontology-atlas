@@ -388,6 +388,49 @@ pub fn check_page(
     }
 }
 
+/// Every mark shaped like a citation that names no place, by line.
+fn citation_problems(body_lines: &[&str], frontmatter_lines: usize) -> Vec<Problem> {
+    let mut problems = Vec::new();
+    // A malformed citation is reported, or `[[src:plan.pdf]]` reads as prose and an ungrounded claim
+    // passes the fact check. Fenced text is quoted: a page may show a wrong citation to explain it.
+    let mut in_fence = false;
+    for (index, line) in body_lines.iter().enumerate() {
+        if is_fence(line) {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence || !line.contains("[[src:") {
+            continue;
+        }
+        for whole in citation_shaped(line) {
+            if is_whole_citation(&whole) {
+                continue;
+            }
+            let message = format!(
+                "`{whole}` is not a citation this format can resolve. The shape is `[[src:{WIKI_SOURCES_DIR}/<path>#<anchor>]]`, where the anchor is p<n>, s<n>, s<n>r<n>, r<n>, l<n>, or h:<heading-slug>."
+            );
+            let line = Some(frontmatter_lines + index + 1);
+            problems.push(match in_small_letters(&whole) {
+                Some(right) => Problem::new(
+                    "bad-citation",
+                    format!("{message} Its place is written in capitals: write `{right}`."),
+                    line,
+                    "bad-citation-capitals",
+                    vec![("text", whole), ("right", right)],
+                ),
+                None => Problem::new(
+                    "bad-citation",
+                    message,
+                    line,
+                    "bad-citation",
+                    vec![("text", whole)],
+                ),
+            });
+        }
+    }
+    problems
+}
+
 fn read_page(raw: &str) -> PageFacts {
     let document = Document::from_text(raw);
     let frontmatter = document.frontmatter();
@@ -442,7 +485,8 @@ fn read_page(raw: &str) -> PageFacts {
     problems.extend(truncation_problems(frontmatter, &declared));
 
     for bullet in section_bullets(&body_lines, frontmatter_lines, &sections, "Facts") {
-        if !has_citation(&bullet.text) {
+        // A mark that cannot be read is named as that below, not as a fact with no source.
+        if !has_citation(&bullet.text) && citation_shaped(&bullet.text).is_empty() {
             problems.push(Problem::new(
                 "uncited-fact",
                 "Every bullet under `## Facts` ends in at least one citation (`[[src:sources/<file>#p12]]`). A claim a reader cannot check against one place in one document belongs under `## Not in sources`.",
@@ -453,30 +497,7 @@ fn read_page(raw: &str) -> PageFacts {
         }
     }
 
-    // A malformed citation is reported, or `[[src:plan.pdf]]` reads as prose and an ungrounded claim
-    // passes the fact check. Fenced text is quoted: a page may show a wrong citation to explain it.
-    let mut in_fence = false;
-    for (index, line) in body_lines.iter().enumerate() {
-        if is_fence(line) {
-            in_fence = !in_fence;
-            continue;
-        }
-        if in_fence || !line.contains("[[src:") {
-            continue;
-        }
-        for whole in citation_shaped(line) {
-            if is_whole_citation(&whole) {
-                continue;
-            }
-            problems.push(Problem::new(
-                "bad-citation",
-                format!("`{whole}` is not a citation this format can resolve. The shape is `[[src:{WIKI_SOURCES_DIR}/<path>#<anchor>]]`, where the anchor is p<n>, s<n>, s<n>r<n>, r<n>, l<n>, or h:<heading-slug>."),
-                Some(frontmatter_lines + index + 1),
-                "bad-citation",
-                vec![("text", whole)],
-            ));
-        }
-    }
+    problems.extend(citation_problems(&body_lines, frontmatter_lines));
 
     PageFacts {
         head,
@@ -486,6 +507,13 @@ fn read_page(raw: &str) -> PageFacts {
         sources: distinct(&declared_list),
         links: page_links(body, frontmatter_lines),
     }
+}
+
+/// The citation as it should read, when only the capitals of its place (`#L3`) keep it from being one.
+fn in_small_letters(citation: &str) -> Option<String> {
+    let (path, place) = citation.rsplit_once('#')?;
+    let right = format!("{path}#{}", place.to_ascii_lowercase());
+    is_whole_citation(&right).then_some(right)
 }
 
 #[cfg(test)]
@@ -548,9 +576,27 @@ mod tests {
             [
                 ("kind-present", None),
                 ("uncited-fact", Some(20)),
-                ("uncited-fact", Some(21)),
                 ("bad-citation", Some(21)),
             ]
+        );
+    }
+
+    #[test]
+    fn a_place_in_capitals_is_one_fault_that_says_how_to_write_it() {
+        let check = check_page(&FIT.replace("#p1", "#L3"), None, None);
+        let [problem] = check.problems.as_slice() else {
+            panic!("one fault, not {:?}", check.problems);
+        };
+        assert_eq!(
+            (problem.code.as_str(), problem.line),
+            ("bad-citation", Some(19))
+        );
+        let detail = problem.detail.as_ref().unwrap();
+        assert_eq!(detail.key, "bad-citation-capitals");
+        assert!(
+            problem
+                .message
+                .ends_with("write `[[src:sources/notes.md#l3]]`.")
         );
     }
 

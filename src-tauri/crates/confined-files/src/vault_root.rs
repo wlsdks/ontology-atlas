@@ -99,12 +99,8 @@ impl ConfinedPath {
         crate::stable_read::read_stable(&self.path, &|_| {})
     }
 
-    /// What [`ConfinedPath::read_snapshot`] would read, hashed and not held, for a file of any size.
-    pub fn hash_snapshot(&self) -> Result<Option<FileHash>, StableReadError> {
-        crate::stable_read::hash_stable(&self.path)
-    }
-
-    /// [`ConfinedPath::hash_snapshot`], and up to `length` bytes of each end of the same version.
+    /// What [`ConfinedPath::read_snapshot`] would read, hashed and not held, for a file of any size,
+    /// and up to `length` bytes of each end of the same version.
     pub fn hash_snapshot_with_ends(
         &self,
         length: usize,

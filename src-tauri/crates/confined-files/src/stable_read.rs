@@ -171,28 +171,8 @@ pub(crate) fn read_stable(
     Ok(read.map(|(bytes, stamp)| FileSnapshot { bytes, stamp }))
 }
 
-/// The hash of `path` as one version, whatever its size: no more than a buffer of it is held.
-pub(crate) fn hash_stable(path: &Path) -> Result<Option<FileHash>, StableReadError> {
-    match held_file(path) {
-        HeldFile::OnDisk => {}
-        HeldFile::Missing => return Ok(None),
-        HeldFile::File(file) => {
-            return Ok(Some(FileHash {
-                sha256: crate::source_snapshot::sha256_hex(&file.bytes),
-                stamp: file.stamp,
-            }));
-        }
-    }
-    let read = read_one_version(path, &|_| {}, |file, size| {
-        sha256_of_stream(&mut file.take(size.saturating_add(1)))
-    })?;
-    Ok(read.map(|(digest, stamp)| FileHash {
-        sha256: hex_digest(&digest),
-        stamp,
-    }))
-}
-
-/// [`hash_stable`], and up to `length` bytes of each end of the same version.
+/// The hash of `path` as one version, whatever its size, and up to `length` bytes of each end of the
+/// same version: no more than a buffer of it is held.
 pub(crate) fn hash_stable_with_ends(
     path: &Path,
     length: usize,
