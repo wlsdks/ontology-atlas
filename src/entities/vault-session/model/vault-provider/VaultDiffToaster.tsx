@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { docsVaultAddress } from '@/entities/docs-vault';
 import { useOntologyKindLabel } from '@/entities/ontology-class';
+import { wroteInApp } from '@/shared/lib/edit-provenance/app-write-windows';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useToast } from '@/shared/ui/toast/toast';
 import {
   diffVaultManifest,
@@ -68,9 +70,15 @@ export function VaultDiffToaster() {
     );
     prevMapRef.current = currentMap;
 
-    // The app's own writes (bootstrap, inline editing) already gave feedback through the action
-    // itself; re-reporting them from a polling diff is a burst of noise.
-    const observedSlugs = new Set([...added, ...modified].filter((slug) => !APP_BOOKKEEPING_SLUGS.has(slug)));
+    const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
+    const wroteHere = (atMs: number | null | undefined) => rootPath !== null && wroteInApp(rootPath, atMs);
+
+    // The app's own writes (bootstrap, inline editing, an agent's turn it ran, an undo, a Git act)
+    // already gave feedback through the action itself; re-reporting them from a polling diff is a
+    // burst of noise.
+    const observedSlugs = new Set(
+      [...added, ...modified].filter((slug) => !APP_BOOKKEEPING_SLUGS.has(slug) && !wroteHere(currentMap.get(slug))),
+    );
     const selfWritten = consumeSelfWrittenSlugs(observedSlugs);
     // A save refused as a conflict already reported this change; a second green notice would bury it.
     // Only the same slug at the same mtime is dropped.
@@ -84,7 +92,8 @@ export function VaultDiffToaster() {
 
     // A rename or merge looks like "deleted + added" in the manifest; the tool name knows the intent, so only `delete_concept`
     // entries inside this burst's window are counted.
-    const removed = countRecentDeletes(activityEntriesOf(agentActivityLog), prevSeenAtRef.current ?? 0);
+    const outsideEntries = activityEntriesOf(agentActivityLog).filter((entry) => !wroteHere(Date.parse(entry.at)));
+    const removed = countRecentDeletes(outsideEntries, prevSeenAtRef.current ?? 0);
     prevSeenAtRef.current = Date.now();
 
     if (externalAdded.length === 0 && externalModified.length === 0 && removed === 0) return;

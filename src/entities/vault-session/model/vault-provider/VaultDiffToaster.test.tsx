@@ -35,6 +35,11 @@ const toastMocks = vi.hoisted(() => ({
   show: vi.fn(),
 }));
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (original) => ({
+  ...(await original<object>()),
+  getTauriVaultRootPath: (handle: { rootPath?: string }) => handle.rootPath,
+}));
+
 vi.mock('@/shared/ui/toast/toast', () => ({
   useToast: () => ({ show: toastMocks.show }),
 }));
@@ -75,6 +80,8 @@ vi.mock('use-intl', () => ({
     return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars?.[name] ?? ''));
   },
 }));
+
+import { openAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 
 import { VaultDiffToaster } from './VaultDiffToaster';
 
@@ -288,6 +295,30 @@ describe('VaultDiffToaster', () => {
 
     expect(toastMocks.show).toHaveBeenCalledTimes(1);
     expect(toastMocks.show).toHaveBeenCalledWith('밖에서 추가됨: d', 'info', OPENS);
+  });
+
+  it('says nothing of what an agent turn of this app wrote or removed, and still reports a later outside edit', () => {
+    const handle = { rootPath: '/folder-of-the-turn' };
+    const show = (mtime: number, deletedAt?: number) => localVaultMocks.useLocalVault.mockReturnValue({
+      status: 'loaded',
+      handle,
+      manifest: manifestWith([{ slug: 'capabilities/pay', mtime }]),
+      agentActivityLog: { kind: 'read', entries: deletedAt ? [{ at: new Date(deletedAt).toISOString(), tool: 'delete_concept' }] : [] },
+      consumeSelfWrittenSlugs: () => new Set(),
+    });
+    show(1_000);
+    const { rerender } = render(<VaultDiffToaster />);
+
+    const close = openAppWriteWindow('/folder-of-the-turn');
+    const during = Date.now();
+    close();
+    show(during, during);
+    rerender(<VaultDiffToaster />);
+    expect(toastMocks.show).not.toHaveBeenCalled();
+
+    show(during + 60_000);
+    rerender(<VaultDiffToaster />);
+    expect(lastMessage()).toBe('밖에서 바뀜: pay');
   });
 
   it('consumes a self-write record once and keeps a later external edit of the same slug and other additions', () => {

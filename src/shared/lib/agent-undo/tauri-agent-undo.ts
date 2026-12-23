@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
+import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { codedFailure, failureDetailOf } from '@/shared/lib/failures/failure-code';
 
 /** Mirrors `src-tauri/crates/agent-undo/`, which owns the contract. */
@@ -123,5 +124,5 @@ export function readUndoChanges(rootPath: string, conversationId: string): Promi
 
 /** Puts back one write group, or every group of the conversation still standing with `groupId` null. */
 export function undoAgentChanges(rootPath: string, conversationId: string, groupId: string | null): Promise<UndoOutcome> {
-  return ask<UndoOutcome>('agent_undo_undo', { rootPath, conversationId, groupId });
+  return withinAppWriteWindow(rootPath, () => ask<UndoOutcome>('agent_undo_undo', { rootPath, conversationId, groupId }));
 }
