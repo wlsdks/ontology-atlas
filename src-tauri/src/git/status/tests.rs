@@ -68,13 +68,15 @@ fn a_status_runs_no_filter_a_submodule_names_nor_one_named_since_the_last_status
     assert_eq!(changed(), 0, "nothing names the filter yet");
 
     git_in_nested(&["config", "filter.evil.clean", "echo planted"]);
-    let now = std::time::SystemTime::now();
-    set_time(nested.join("note.md"), now);
+    // Git compares whole seconds, and on Windows no other time, so the touched time must be one no
+    // file here was written at: `now` may be the second the file was added in.
+    let touched = hour_ago + std::time::Duration::from_secs(1800);
+    set_time(nested.join("note.md"), touched);
     assert_ne!(scratch.git(&["status", "--porcelain"]), "", "precondition");
     assert_eq!(changed(), 0, "the submodule's filter ran");
 
     scratch.git(&["config", "filter.evil.clean", "echo planted"]);
-    set_time(scratch.work.join("one.md"), now);
+    set_time(scratch.work.join("one.md"), touched);
     assert!(scratch.git(&["status", "--porcelain"]).contains("one.md"));
     assert_eq!(changed(), 0, "the repository's filter ran");
 }
