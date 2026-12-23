@@ -17,13 +17,13 @@ import { useTypewriterReveal } from '@/shared/lib/agent-chat/use-typewriter-reve
 import { Chip, Disclosure } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 
+import { CitedChatMarkdown } from '../chat-markdown/CitedChatMarkdown';
 import { splitAppRequest } from '../request-parts';
 import { SentRequest } from './SentRequest';
 import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback } from '@/features/acp-session';
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
 import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
 import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
-import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN, WORK_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { TRANSCRIPT_NOTICE_CLASS } from './notice-class';
 
@@ -128,7 +128,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
             summary={t('checkAnswerFull')}
           >
             <div className={CHAT_MARKDOWN}>
-              <ChatMarkdown text={event.text} components={markdownComponents} />
+              <CitedChatMarkdown text={event.text} components={markdownComponents} />
             </div>
           </Disclosure>
         </div>
@@ -136,14 +136,14 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     }
     return (
       <div data-acp-entry="agent" data-acp-streaming={streaming ? 'true' : undefined} className={CHAT_MARKDOWN}>
-        <ChatMarkdown text={revealedText} components={markdownComponents} />
+        <CitedChatMarkdown text={revealedText} isStreaming={streaming} components={markdownComponents} />
       </div>
     );
   }
   if (event.kind === 'thought') {
     return (
       <div data-acp-entry="thought" className={WORK_MARKDOWN}>
-        <ChatMarkdown text={event.text} components={markdownComponents} />
+        <CitedChatMarkdown text={event.text} components={markdownComponents} />
       </div>
     );
   }

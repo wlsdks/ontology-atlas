@@ -35,6 +35,8 @@ const ATLAS_BOUND: ReadonlyArray<readonly [file: string, why: string]> = [
   ["ontology-node/mtime-conflict-badge.tsx", "expected_mtime concurrency contract of patch_concept"],
   ["ontology-node/node-explanation-edit.tsx", "node body = the node's explanation"],
   ["ontology-node/similar-node-warning.tsx", "duplicate node warning — vault vocabulary"],
+  ["citation/source-citation.tsx", "the wiki's [[src:…]] citation, worded by the library messages"],
+  ["citation/citation-popover.tsx", "the cited passage of a wiki source, read from the opened folder"],
   ["status/frame-meter.tsx", "map frame measurement — an app-only instrument"],
 ];
 

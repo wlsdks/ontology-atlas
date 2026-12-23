@@ -335,7 +335,9 @@ its name without the extension and the place ("refund policy 2026-03, line 7"), 
 alone directly after a citation of the same file. Its tooltip, its accessible name, the printed page
 and copied text give the full address. A cited file that is not in the folder is amber with a dashed
 underline at once; a line that is no longer in its file is, once a press has read the file
-(`src/shared/ui/citation/`). Pressing a citation reads that one file
+(`src/shared/ui/citation/`). An agent's message in the chat cites the same way wherever that chat
+stands, with no original of its own; opening the source from there goes to it in the Wiki, and a chat
+that covers the Wiki steps aside. Pressing a citation reads that one file
 exactly as opening the source would and opens a popover beside the citation (above it when there
 is no room below, never over it) with the cited unit and one unit either side, each line by its first 400 characters, the file and
 line, the changed or missing state, and Open the source; a file listed above 5 MB is not read

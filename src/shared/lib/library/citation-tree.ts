@@ -1,6 +1,6 @@
 import { citationWords, isUnbroken } from './citation-words';
 import type { LibraryTranslate } from './passage-label';
-import { decodeWikilinkSlug, parseWikilinkHref } from './source-citation';
+import { decodeWikilinkSlug, parseWikilinkHref, splitWikilinks } from './source-citation';
 
 /** The part of a Markdown tree a reader's tree step reads and writes. */
 export interface MarkdownNode {
@@ -60,6 +60,30 @@ const together = (children: MarkdownNode[]): MarkdownNode => ({
   children,
   data: { hName: 'span', hProperties: { className: ['whitespace-nowrap'], dataCitationGroup: '' } },
 });
+
+/**
+ * Makes links of the source citations and wiki pages written in a text nobody rewrote first, as an
+ * agent's message is. Read from the parsed tree, so one inside code stays as written; any other
+ * `[[name]]` stays text.
+ */
+export function linkWikiAddresses() {
+  const visit = (node: MarkdownNode) => {
+    if (!node.children || node.type === 'link') return;
+    node.children = node.children.flatMap((child) => {
+      if (child.type !== 'text' || !child.value?.includes('[[')) {
+        visit(child);
+        return [child];
+      }
+      return splitWikilinks(child.value).map((piece): MarkdownNode => {
+        if (typeof piece === 'string') return text(piece);
+        const slug = decodeWikilinkSlug(parseWikilinkHref(piece.href)!.rawSlug);
+        if (slug.startsWith('src:') || slug.startsWith('wiki/')) return { type: 'link', url: piece.href, children: [text(piece.text)] };
+        return text(`[[${piece.text}]]`);
+      });
+    });
+  };
+  return visit;
+}
 
 interface CitationTreeOptions {
   /** The page's own source, or null where the text has none. */

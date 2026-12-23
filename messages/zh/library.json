@@ -1155,7 +1155,7 @@
   },
   "citation": {
     "own": "原文",
-    "ownAt": "原文{place}",
+    "ownAt": "原文 {place}",
     "at": "{name}，{place}",
     "open": "打开原始来源 {path}",
     "openAt": "打开原始来源 {path} · {place}",
@@ -1163,7 +1163,7 @@
     "unavailable": "无法跳转到来源：{path}"
   },
   "wikiReader": {
-    "written": "{status, select, draft {{writer}写的草稿} reviewed {{writer}写的页面，已复核} other {{writer}写的页面}}",
+    "written": "{status, select, draft {{writer} 写的草稿} reviewed {{writer} 写的页面，已复核} other {{writer} 写的页面}}",
     "writtenByUnknown": "{status, select, draft {未记录作者的草稿} reviewed {未记录作者的页面，已复核} other {未记录作者的页面}}",
     "original": "原文",
     "otherSources": "另外参考的 {count, number} 份来源",

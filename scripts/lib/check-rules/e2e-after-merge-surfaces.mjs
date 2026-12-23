@@ -77,6 +77,17 @@ export const rules = [
     ],
   },
   {
+    order: 5227,
+    command: 'pnpm exec playwright test tests/e2e/library/wiki/library-wiki-citations.spec.ts',
+    reason: 'the citation a page, a report and the chat share changed, or one of the places that draw it',
+    matches: [
+      /^src\/shared\/ui\/citation\/(?!.*\.test\.tsx?$).+\.tsx?$/,
+      /^src\/shared\/lib\/library\/(?:use-cited-passage|citation-tree|citation-words)\.ts$/,
+      /^src\/widgets\/acp-chat-panel\/ui\/chat-markdown\/(?!.*\.test\.tsx?$).+\.tsx$/,
+      /^src\/views\/library\/ui\/questions\/desk\/DeskReport\.tsx$/,
+    ],
+  },
+  {
     order: 5225,
     command: 'pnpm exec playwright test tests/e2e/automations/automation-builder-widths.spec.ts',
     reason: "the automation builder's chain, inset or blocks changed",

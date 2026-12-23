@@ -1154,8 +1154,8 @@
     "stopped": "この検査を中止しました。報告されたものも、変更されたファイルもありません。"
   },
   "citation": {
-    "own": "原本",
-    "ownAt": "原本 {place}",
+    "own": "元の資料",
+    "ownAt": "元の資料{place}",
     "at": "{name}、{place}",
     "open": "元の資料{path}を開く",
     "openAt": "元の資料{path}を開く · {place}",
@@ -1165,9 +1165,9 @@
   "wikiReader": {
     "written": "{status, select, draft {{writer}が書いた下書き} reviewed {{writer}が書いた、レビュー済みのページ} other {{writer}が書いたページ}}",
     "writtenByUnknown": "{status, select, draft {書いた人の記録がない下書き} reviewed {書いた人の記録がない、レビュー済みのページ} other {書いた人の記録がないページ}}",
-    "original": "原本",
-    "otherSources": "ほかに読んだ資料 {count, number}件",
-    "sources": "資料 {count, number}件",
+    "original": "元の資料",
+    "otherSources": "ほかに読んだ資料{count, number}件",
+    "sources": "資料{count, number}件",
     "citedSources": "引用した資料",
     "linkedFrom": "このページを指すページ",
     "concepts": "このページが扱う概念",
