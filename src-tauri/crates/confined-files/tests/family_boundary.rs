@@ -44,7 +44,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 33] = [
+const FAMILY: [(&str, &[&str]); 34] = [
     ("atlas-contract", &["serde"]),
     (
         "act-door",
@@ -404,6 +404,8 @@ const FAMILY: [(&str, &[&str]); 33] = [
             "tree-sitter-typescript",
         ],
     ),
+    // Changes the environment of a test program, and no shipped program links it.
+    ("test-git-settings", &["ctor"]),
 ];
 
 const CANONICAL_CLIPPY: &str = include_str!("family_clippy.toml");

@@ -11,8 +11,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-pub const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
+use test_git_settings as _;
 
 /// A folder removed when it goes out of scope.
 pub struct Scratch {
@@ -55,8 +54,6 @@ pub fn git(folder: &Path, args: &[&str]) -> String {
         ])
         .args(args)
         .current_dir(folder)
-        .env("GIT_CONFIG_GLOBAL", NULL_DEVICE)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         .output()
         .expect("git runs");
     assert!(

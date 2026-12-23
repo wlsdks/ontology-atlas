@@ -1,0 +1,26 @@
+[package]
+name = "test-git-settings"
+version = "0.1.0"
+description = "Keeps the Git settings of the person at the computer out of a test program"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[lib]
+doctest = false
+
+[dependencies]
+# Runs a function before `main`, which no part of `std` can. Apache-2.0 OR MIT; Tauri already uses
+# this version, so no new crate.
+ctor = { version = "1.0.15", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

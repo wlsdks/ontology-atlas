@@ -15,6 +15,7 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Once;
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
+use test_git_settings as _;
 
 use serde::Deserialize;
 use serde_json::value::RawValue;

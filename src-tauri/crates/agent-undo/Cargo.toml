@@ -28,6 +28,7 @@ sha2 = { version = "0.11.1", default-features = false }
 # released app never enables it.
 confined-files = { path = "../confined-files", features = ["test-hooks"] }
 tempfile = "3"
+test-git-settings = { path = "../test-git-settings" }
 
 [lints]
 workspace = true
