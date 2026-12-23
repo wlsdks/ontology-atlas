@@ -29,7 +29,9 @@ letter case alone is refused for that reason where the disk ignores case. An
 undo that stopped partway says so, and **Finish undo** on that write puts back
 the rest. When Atlas closed during a turn, the conversation says that what no
 write lists cannot be undone here, and names the files that changed without
-saying who changed them. Undo waits while a turn runs. When the copy could not be taken, the conversation says why. For the
+saying who changed them. Undo waits while a turn runs. A
+file changed while a turn runs gets no "changed outside" notice, also when
+another editor changed it: the app cannot tell the two apart. When the copy could not be taken, the conversation says why. For the
 API-key agent this replaces the Git checkpoint checkbox, which never took a
 checkpoint.
 

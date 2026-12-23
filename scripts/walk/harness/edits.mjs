@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 /** One clipboard serves the whole computer, so what a walk copies stays in its page as `window.walkCopied`. */
@@ -104,12 +104,29 @@ export function screenReaches(text) {
   return text.match(REACHES_THE_SCREEN) ?? [];
 }
 
-/** Makes every edit in a copy of the source at `root`. */
-export function applyHarness(root) {
-  const changed = new Map();
-  for (const file of new Set(HARNESS_EDITS.map((entry) => entry.file))) {
-    changed.set(file, editedText(file, readFileSync(path.join(root, file), "utf8")));
-  }
+const isPageFile = (file) => file.startsWith("src/");
+
+function makeEdits(root, files) {
+  const changed = new Map(files.map((file) => [file, editedText(file, readFileSync(path.join(root, file), "utf8"))]));
   for (const [file, text] of changed) writeFileSync(path.join(root, file), text);
+}
+
+const editedFiles = () => [...new Set(HARNESS_EDITS.map((entry) => entry.file))];
+
+/** Makes the page's edits in a copy of the source at `root`. The page is built from them, so they come before that build. */
+export function applyPageHarness(root) {
+  makeEdits(root, editedFiles().filter(isPageFile));
+}
+
+/** Makes the native edits, after the steps that refuse a manifest its lock file does not match. */
+export function applyNativeHarness(root) {
+  makeEdits(root, editedFiles().filter((file) => !isPageFile(file)));
   writeFileSync(path.join(root, DRIVER_TO), readFileSync(DRIVER_FROM, "utf8"));
+}
+
+/** Throws unless the built page in `folder` keeps what it copies to itself: a walk presses copy buttons. */
+export function assertPageKeepsCopies(folder) {
+  const scripts = readdirSync(folder, { recursive: true }).filter((file) => file.endsWith(".js"));
+  if (scripts.some((file) => readFileSync(path.join(folder, file), "utf8").includes("walkCopied"))) return;
+  throw new Error(`the page built in ${folder} would copy to the person's own clipboard`);
 }

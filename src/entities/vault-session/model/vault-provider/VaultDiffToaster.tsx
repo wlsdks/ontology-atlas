@@ -71,15 +71,15 @@ export function VaultDiffToaster() {
     prevMapRef.current = currentMap;
 
     const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
-    const wroteHere = (atMs: number | null | undefined) => rootPath !== null && wroteInApp(rootPath, atMs);
+    const wroteHere = (atMs: number | null | undefined, slug?: string) => rootPath !== null && wroteInApp(rootPath, atMs, slug);
 
     // The app's own writes (bootstrap, inline editing, an agent's turn it ran, an undo, a Git act)
     // already gave feedback through the action itself; re-reporting them from a polling diff is a
     // burst of noise.
-    const observedSlugs = new Set(
-      [...added, ...modified].filter((slug) => !APP_BOOKKEEPING_SLUGS.has(slug) && !wroteHere(currentMap.get(slug))),
-    );
-    const selfWritten = consumeSelfWrittenSlugs(observedSlugs);
+    const changedSlugs = new Set([...added, ...modified].filter((slug) => !APP_BOOKKEEPING_SLUGS.has(slug)));
+    // Every changed file gives up its one-time mark: one kept past this change would hide a later outside edit.
+    const selfWritten = consumeSelfWrittenSlugs(changedSlugs);
+    const observedSlugs = new Set([...changedSlugs].filter((slug) => !wroteHere(currentMap.get(slug), slug)));
     // A save refused as a conflict already reported this change; a second green notice would bury it.
     // Only the same slug at the same mtime is dropped.
     const alreadyReported = consumeReportedConflicts(
