@@ -603,9 +603,9 @@
     "compileSourceAgain": "Wikiページを書き直す",
     "linkAll": "リンク{count, number}件をまとめて追加",
     "answerPage": {
-      "seeAlso": "関連文書: {links}",
-      "askedWhileReading": "{link} を読みながらの質問です。",
-      "previous": "以前の回答: {link}"
+      "seeAlso": "関連文書：{links}",
+      "askedWhileReading": "{link}を読みながらの質問です。",
+      "previous": "以前の回答：{link}"
     }
   },
   "home": {
@@ -889,11 +889,11 @@
     "refreshBlockedHistory": "改訂履歴の確認が必要です。以前のバージョンへのリンクが無効なため、更新を依頼できません。ファイル先頭のfrontmatterにあるanswer_threadを直してから、この回答を開き直してください。",
     "refreshFailed": "更新の下書きを依頼できませんでした。しばらくしてからもう一度試してください。",
     "replaced": "以前の回答です。新しい回答に置き換えられました。",
-    "currentSays": "今の回答: {answer}",
+    "currentSays": "今の回答：{answer}",
     "openCurrent": "今の回答を見る",
-    "earlier": "以前の回答 {count, number}件",
+    "earlier": "以前の回答{count, number}件",
     "historyMissing": "この回答が置き換えた以前の回答がフォルダにありません。この回答はそのまま使えます。",
-    "historyBroken": "以前の回答へのリンクが正しくありません。ファイル先頭の frontmatter の answer_previous を確認してください。",
+    "historyBroken": "以前の回答へのリンクが正しくありません。ファイル先頭のfrontmatterのanswer_previousを確認してください。",
     "paths": {
       "changed": "変更された資料",
       "missing": "見つからない資料",
