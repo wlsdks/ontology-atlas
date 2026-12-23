@@ -192,7 +192,7 @@ pub(crate) fn create_first_free_entry_with<T>(
     create_mode: libc::mode_t,
     fill: impl FnOnce(&mut fs::File) -> std::io::Result<T>,
 ) -> Result<Option<(T, std::ffi::CString)>, String> {
-    use crate::directory_handles::{create_new_file_at, link_at, remove_file_at};
+    use crate::directory_handles::{create_new_file_at, move_new_at, remove_file_at};
 
     static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nonce = std::time::SystemTime::now()
@@ -226,7 +226,7 @@ pub(crate) fn create_first_free_entry_with<T>(
         temporary.sync_all()?;
         ensure_private_temporary(&temporary, "before commit")?;
         for file_name in names {
-            match link_at(parent, &name, &file_name) {
+            match move_new_at(parent, &name, &file_name) {
                 Ok(()) => return Ok(Some((filled, file_name))),
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(error) => return Err(error),
@@ -235,21 +235,12 @@ pub(crate) fn create_first_free_entry_with<T>(
         Ok(None)
     })();
     // The destination is never cleanup collateral, including after publication.
-    let cleaned = remove_file_at(parent, &name);
+    let cleaned = match result {
+        Ok(Some(_)) => Ok(()),
+        _ => remove_file_at(parent, &name),
+    };
     let published = result.map_err(|error| error.to_string())?;
-    match (cleaned, published.is_some()) {
-        // The new name already holds the file, so the create landed: reporting the leftover
-        // temporary would tell the person a file failed that exists.
-        (Err(error), true) => {
-            log::warn!("created a file but could not remove its private temporary: {error}");
-        }
-        (Err(error), false) => {
-            return Err(format!(
-                "could not clean the private creation temporary: {error}"
-            ));
-        }
-        (Ok(()), _) => {}
-    }
+    cleaned.map_err(|error| format!("could not clean the private creation temporary: {error}"))?;
     if published.is_some() {
         flush_folder_after_publish(parent, "a created file");
     }
@@ -373,48 +364,38 @@ mod tests {
         );
     }
 
-    /// Once the new name is linked the file exists: a temporary that cannot be removed after that
-    /// is left and logged, and the create still answers that it published.
+    /// The app lists a source it copied in until the watcher tells that the file went.
+    #[cfg(target_os = "macos")]
     #[test]
-    fn a_published_create_succeeds_when_its_temporary_cannot_be_removed() {
-        use std::os::unix::fs::PermissionsExt;
+    fn a_created_file_deleted_from_outside_is_told_to_a_watcher() {
+        use notify_debouncer_full::notify::{Event, RecursiveMode, Result, Watcher};
+        use std::time::Duration;
 
-        let base_temp = tempfile::tempdir().expect("a temporary folder");
-        let folder = crate::verbatim::canonicalize(base_temp.path())
-            .unwrap()
-            .join("folder");
-        fs::create_dir_all(folder.join("notes")).unwrap();
-        let parent = open_absolute_directory_no_follow(&folder).unwrap();
-        // Asked for its first name right before the link: the folder holding the temporary turns
-        // read-only, so the link into `notes/` lands and the temporary's unlink then fails.
-        let locked = folder.clone();
-        let mut asked = false;
-        let names = std::iter::from_fn(move || {
-            if std::mem::replace(&mut asked, true) {
-                return None;
-            }
-            fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
-            Some(std::ffi::CString::new("notes/new.md").unwrap())
-        });
+        let folder_temp = tempfile::tempdir().expect("a temporary folder");
+        let folder = crate::verbatim::canonicalize(folder_temp.path()).unwrap();
+        let created = folder.join("scan.pdf");
+        let (told, events) = std::sync::mpsc::channel();
+        let mut watcher =
+            notify_debouncer_full::notify::recommended_watcher(move |event: Result<Event>| {
+                told.send(event).unwrap_or_default()
+            })
+            .unwrap();
+        watcher.watch(&folder, RecursiveMode::Recursive).unwrap();
+        // macOS can deliver seconds late under load.
+        let wait_for = |wanted: &dyn Fn(&Event) -> bool| {
+            std::iter::from_fn(|| events.recv_timeout(Duration::from_secs(10)).ok())
+                .flatten()
+                .any(|event| event.paths.contains(&created) && wanted(&event))
+        };
 
-        let published =
-            create_first_free_entry_with(&parent, names, 0o600, |file| file.write_all(b"made"));
-        fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
-
-        let ((), name) = published
-            .expect("the create answers success")
-            .expect("the file was published");
-        assert_eq!(name.to_str().unwrap(), "notes/new.md");
-        assert_eq!(
-            fs::read_to_string(folder.join("notes/new.md")).unwrap(),
-            "made"
+        let parent = fs::File::open(&folder).unwrap();
+        create_entry_atomically(&parent, c"scan.pdf", "copied in", 0o600).unwrap();
+        assert!(wait_for(&|_| true), "the new file is told");
+        fs::remove_file(&created).unwrap();
+        assert!(
+            wait_for(&|event| event.kind.is_remove()),
+            "its deletion is told"
         );
-        let left: Vec<_> = fs::read_dir(&folder)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name())
-            .filter(|name| name != "notes")
-            .collect();
-        assert_eq!(left.len(), 1, "the temporary stays, as logged: {left:?}");
     }
 
     #[test]
