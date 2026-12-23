@@ -15,12 +15,19 @@ const state = vi.hoisted(() => ({
   },
   refresh: vi.fn(async () => undefined),
   toast: { show: vi.fn(), dismiss: vi.fn() },
+  /** Holds a clear open after its first document until it is called. */
+  finishClear: () => {},
   undone: vi.fn(async (_root: unknown, paths: readonly string[]) => ({ restored: [...paths], skipped: [] as string[], failed: [] as string[], failure: null as unknown })),
 }));
 
 vi.mock('@/features/ontology-reset/model/move-concept-documents', async (original) => ({
   ...(await original<object>()),
   restoreConceptDocuments: state.undone,
+  moveConceptDocuments: async (_root: unknown, paths: readonly string[], stamp: string, { onEnd }: { onEnd: (path: string, isDone: boolean) => void }) => {
+    onEnd(paths[0]!, true);
+    await new Promise<void>((done) => { state.finishClear = done; });
+    return { stamp, moved: [...paths], failure: null };
+  },
 }));
 // Each file of these trees holds only its kind.
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-note-texts', () => ({
@@ -146,5 +153,16 @@ describe('OntologyResetSettings', () => {
     expect(state.handle.getFileHandle).not.toHaveBeenCalled();
     expect(state.handle.removeEntry).not.toHaveBeenCalled();
     expect(state.refresh).not.toHaveBeenCalled();
+  });
+
+  it('counts the documents as they go, and offers no Cancel it could not keep', async () => {
+    state.docs = [doc('project.md', 'project'), doc('domains/orders.md', 'domain')];
+    mount();
+    fireEvent.click(screen.getByTestId('app-settings-reset-open'));
+    fireEvent.click(await screen.findByTestId('app-settings-reset-confirm'));
+    await waitFor(() => expect(screen.getByTestId('app-settings-reset-confirm')).toHaveTextContent('Clearing: 1 of 2'));
+    expect(screen.queryByTestId('app-settings-reset-cancel')).not.toBeInTheDocument();
+    state.finishClear();
+    await waitFor(() => expect(screen.queryByTestId('app-settings-reset-dialog')).not.toBeInTheDocument());
   });
 });
