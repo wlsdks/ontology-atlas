@@ -726,3 +726,57 @@ fn a_model_in_use_is_dated_by_each_load() {
     let opened = fs::metadata(&manifest).unwrap().modified().unwrap();
     assert!(opened.elapsed().unwrap() < std::time::Duration::from_hours(1));
 }
+
+/// Another program puts a link in the download's place just before Atlas cleans up after itself.
+#[cfg(unix)]
+struct SwapsDownload<'a> {
+    inner: &'a InProcess,
+    outside: PathBuf,
+}
+
+#[cfg(unix)]
+impl ModelWork for SwapsDownload<'_> {
+    fn convert(
+        &self,
+        store: &ModelStore,
+        cancel: &AtomicBool,
+        on_progress: &mut dyn FnMut(u64, u64),
+    ) -> Result<(), EmbedError> {
+        self.inner.convert(store, cancel, on_progress)
+    }
+
+    fn check(&self, store: &ModelStore, cancel: &AtomicBool) -> Result<(), EmbedError> {
+        self.inner.check(store, cancel)?;
+        fs::rename(store.download_dir(), store.dir().join("moved")).unwrap();
+        std::os::unix::fs::symlink(&self.outside, store.download_dir()).unwrap();
+        Ok(())
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_in_the_downloads_place_is_not_followed_during_cleanup() {
+    for marker in [None, Some("{ no marker this build reads")] {
+        let served = served("cleanup-link");
+        let outside = temp_dir("cleanup-link-outside");
+        fs::create_dir_all(outside.join("letters")).unwrap();
+        fs::write(outside.join("letters/a.txt"), "mine").unwrap();
+        fs::write(outside.join("tax.txt"), "mine").unwrap();
+        let mut kept = vec!["letters", "tax.txt"];
+        if let Some(marker) = marker {
+            fs::write(outside.join(OPEN_RUN), marker).unwrap();
+            kept.insert(1, OPEN_RUN);
+        }
+        let work = SwapsDownload {
+            inner: &served.work,
+            outside: outside.to_path_buf(),
+        };
+        let recipe = Recipe {
+            work: &work,
+            ..served.recipe()
+        };
+        served.prepare(&served.fake(), &recipe).result.unwrap();
+        assert_eq!(names(&outside), kept);
+        assert!(fs::symlink_metadata(served.store().download_dir()).is_err());
+    }
+}

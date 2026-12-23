@@ -6,7 +6,8 @@
 use super::super::EmbedError;
 use super::super::audit::{self, Download, RunEnd};
 use super::disk::{
-    hash_prefix, remove_if_present, remove_link, store_error, sweep_dir, write_synced,
+    hash_prefix, remove_folder_if_present, remove_if_present, remove_link, store_error, sweep_dir,
+    write_synced,
 };
 use super::fetch::{Fetch, Head, Sink};
 use super::pins::{self, PinnedFile};
@@ -61,23 +62,14 @@ impl LeftRun {
     }
 }
 
-/// Removes the download, all but a marker this build cannot read.
+/// Removes the download, all but a marker this build cannot read. A link in the folder's place is
+/// removed itself and never followed.
 pub(super) fn remove_download(dir: &Path) -> Result<(), EmbedError> {
-    let keeps_marker = matches!(LeftRun::read(&dir.join(OPEN_RUN)), LeftRun::Unread);
-    sweep_dir(dir, &|name, meta| {
-        keeps_marker && name == OPEN_RUN && meta.is_file()
-    })?;
-    match fs::remove_dir(dir) {
-        Err(error)
-            if !matches!(
-                error.kind(),
-                std::io::ErrorKind::NotFound | std::io::ErrorKind::DirectoryNotEmpty
-            ) =>
-        {
-            Err(store_error(error))
-        }
-        _ => Ok(()),
+    let is_folder = fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir());
+    if is_folder && matches!(LeftRun::read(&dir.join(OPEN_RUN)), LeftRun::Unread) {
+        return sweep_dir(dir, &|name, meta| name == OPEN_RUN && meta.is_file());
     }
+    remove_folder_if_present(dir)
 }
 
 /// What one download run did, for the consent dialog; the close line says the same.
