@@ -72,7 +72,8 @@ describe('DocsVaultEditor', () => {
     view.unmount();
     render(editor());
     const back = await screen.findByDisplayValue<HTMLTextAreaElement>('first words, last words');
-    expect([back.selectionStart, back.selectionEnd]).toEqual([5, 11]);
+    // The caret is placed in an effect after the text is drawn.
+    await waitFor(() => expect([back.selectionStart, back.selectionEnd]).toEqual([5, 11]));
     expect(back).toHaveFocus();
   });
 
@@ -229,6 +230,26 @@ describe('DocsVaultEditor', () => {
       expect(screen.getByDisplayValue('my unsaved edits')).toBeInTheDocument(),
     );
     expect(screen.queryByDisplayValue('EXTERNAL CHANGE')).not.toBeInTheDocument();
+  });
+
+  it('says at once that the file changed under typed words, and takes it back when the file does', async () => {
+    const at = (disk: string) => (
+      <IntlProvider locale="ko" messages={koMessages}>
+        <DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => disk} onSave={vi.fn()} onClose={vi.fn()} />
+      </IntlProvider>
+    );
+    const { rerender } = rtlRender(at('initial'));
+    fireEvent.change(await screen.findByDisplayValue('initial'), { target: { value: 'mine' } });
+    expect(screen.queryByTestId('editor-conflict')).toBeNull();
+    rerender(at('theirs'));
+    expect(await screen.findByTestId('editor-conflict')).toBeInTheDocument();
+    expect(screen.getByLabelText('마크다운 편집기')).toHaveValue('mine');
+    rerender(at('initial'));
+    await waitFor(() => expect(screen.queryByTestId('editor-conflict')).toBeNull());
+    // The same words written outside leave nothing to save.
+    rerender(at('mine'));
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeDisabled());
+    expect(screen.queryByTestId('editor-conflict')).toBeNull();
   });
 
   it('saves against the text that was read before an external poll changed the doc', async () => {

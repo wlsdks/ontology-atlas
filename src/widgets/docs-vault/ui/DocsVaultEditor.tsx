@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
@@ -159,12 +159,16 @@ export function DocsVaultEditor({
   if (!dirty && draftSavedAt !== null && content !== null && savedContent !== null && loadedSlug === doc.slug) setDraftSavedAt(null);
   // Words that are not in the file: the ones on screen, or a text put aside while another shows.
   const holdsWords = dirty || aside.length > 0;
-  // In a ref so the load effect can skip a poll-driven re-fetch without listing it as a dependency
+  // In refs so the load effect can judge a poll-driven re-fetch without listing them as dependencies
   // (which would re-fetch on every save).
   const holdsWordsRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const savingRef = useRef(false);
   useEffect(() => {
     holdsWordsRef.current = holdsWords;
-  }, [holdsWords]);
+    dirtyRef.current = dirty;
+    savingRef.current = saving;
+  }, [dirty, holdsWords, saving]);
 
   // Preview debounce of 200ms to cushion react-markdown re-renders; a no-op while the preview is
   // off.
@@ -399,15 +403,34 @@ export function DocsVaultEditor({
     onClose();
   }, [aside, doc.slug, onClose, savedContent, vaultScope]);
 
+  /** The file read again while words are held: its change is told now, not at the save, and the words stay. */
+  const onFileRead = useEffectEvent((text: string) => {
+    // A save under way answers for the file itself.
+    if (savingRef.current || baseTextRef.current === undefined) return;
+    const isChanged = text !== baseTextRef.current;
+    if (dirtyRef.current && text !== contentNowRef.current) {
+      setConflict(isChanged || legacyDraftConflict);
+      return;
+    }
+    if (!isChanged) return;
+    // The screen shows the file, or the file now holds the very words on it.
+    setContent(text);
+    setSavedContent(text);
+    baseTextRef.current = text;
+    setConflict(false);
+    setLegacyDraftConflict(false);
+  });
+
   useEffect(() => {
-    // Data-loss guard: a poll gives `getDocContent` a new identity; with unsaved edits do not
-    // re-fetch. A clean editor still re-fetches, and new documents mount fresh with the ref false.
-    if (holdsWordsRef.current) return;
     let cancelled = false;
     getDocContent(doc.slug)
       .then((text) => {
-        // Re-check dirty: an in-flight clean re-fetch must not land over edits started meanwhile.
-        if (cancelled || holdsWordsRef.current) return;
+        if (cancelled) return;
+        // Data-loss guard: a poll gives `getDocContent` a new identity, and words typed since must stay.
+        if (holdsWordsRef.current) {
+          onFileRead(text);
+          return;
+        }
         const opened = resolveLoadedContent(readEditorDraft(vaultScope, doc.slug), text, doc.mtime);
         setContent(opened.content);
         setAside(opened.aside);
@@ -424,7 +447,8 @@ export function DocsVaultEditor({
         setAutocomplete(null);
       })
       .catch((caughtError) => {
-        if (cancelled) return;
+        // With words held, a file that cannot be read is told at the save.
+        if (cancelled || holdsWordsRef.current) return;
         setContent(null);
         setSavedContent(null);
         setLoadedSlug(doc.slug);
