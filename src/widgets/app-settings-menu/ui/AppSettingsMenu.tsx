@@ -135,6 +135,8 @@ export function AppSettingsMenu({
   const setOpen = useCallback(
     (next: boolean) => {
       if (!next) {
+        // Closed while a language switch is still arriving, the panel stays closed.
+        removeStoredText(SETTINGS_LOCALE_FOCUS_KEY, 'session');
         setAnimateSection(false);
         setQuery('');
         setChangedOnly(false);
