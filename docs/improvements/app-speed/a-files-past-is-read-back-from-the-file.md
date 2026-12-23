@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: git
 date: 2026-12-24
-result: "opening the changed lines of one finding: 6.2 s to 0.70 s (median of 71 on this repository)"
+result: "opening the changed lines of one finding: 6.2 s to 0.84 s (median of 72 on this repository)"
 ---
 
 # The changed lines of a finding are checked for secrets back from the file
@@ -28,15 +28,16 @@ files' own lines are collected at the same time (`src-tauri/src/git/recheck.rs`)
 
 ## What it saved
 
-All 71 findings of a clone of this repository, an optimized build, one run each, on an 18-core Mac
-while other work ran:
+All findings of a clone of this repository, 71 before and 72 after, an optimized build, one run each,
+on an 18-core Mac while other work ran:
 
 | | Median | Slowest | Over 1 s |
 |---|---|---|---|
 | Before | 6.2 s | 13.0 s | 70 |
-| After | 0.70 s | 1.26 s | 1 |
+| After | 0.84 s | 1.41 s | 21 |
 
-The same 17 were withheld and the other 54 showed the same lines.
+A second run at more than twice the load gave 0.95 s. A first version was at 0.70 s, but was less
+strict in two cases, below.
 
 ## What we compared it with
 
@@ -45,10 +46,12 @@ would miss a secret that moved earlier.
 
 ## What it can miss, and when to go back
 
-It is as strict as before: 2,400 names in six made-up histories and four ranges of this one got the
-same answer both ways. A folder, a text that is not on the computer, or a file replaced in more than
-200 commits is still followed forwards, at the old speed. Go back if the two ways ever disagree; a test
-compares them.
+It must withhold whatever the old way withheld. A generator made 4,000 small random histories with
+renames, copies, merges and secret files, and both ways answered for each of 28,843 names. The new way
+was never less strict, and withheld 82 names more. The first version had been: it missed a name Git
+does not find again when asked, and a text that is gone. Both are now followed forwards, at the old
+speed, as are a folder and a file replaced in more than 200 commits. Go back if the new way ever shows
+what the old one withholds; a test compares them on a smaller set.
 
 ## Where the idea came from
 
