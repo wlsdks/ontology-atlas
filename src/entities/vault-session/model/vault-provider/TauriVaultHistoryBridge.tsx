@@ -25,7 +25,7 @@ export function TauriVaultHistoryBridge() {
     const check = async () => {
       if (asking || document.visibilityState !== "visible") return;
       asking = true;
-      // Unread is unknown, not moved: the look each minute still catches it.
+      // eslint-disable-next-line no-restricted-syntax -- unread is no news, and the look each minute still catches a move
       const stamp = await invoke<string | null>("vault_history_stamp", { rootPath }).catch(() => null);
       asking = false;
       if (left || stamp === null) return;

@@ -155,6 +155,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Reliability
 
+- [A commit made in a terminal shows on the map within three seconds](reliability/a-commit-made-elsewhere-shows-at-once.md): 2.1 and 3.0 seconds in two tries; it was up to 60 seconds before (2026-12-24)
 - [A change the system did not report is found within a minute](reliability/a-missed-change-is-still-found.md): not measured; changes missed by the folder watcher no longer stay hidden (2026-12-18)
 - [An agent that stops reading can no longer freeze the app](reliability/a-silent-agent-cannot-stop-the-window.md): a frozen window became a message after at most 45 s (2026-12-15)
 - [A strangely written text can no longer stall the survey](reliability/a-strange-text-cannot-stall-the-survey.md): one page of 117 KB went from 4 s to under 16 ms (2026-11-19, no longer in use)
