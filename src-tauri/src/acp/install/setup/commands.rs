@@ -14,7 +14,7 @@ use std::sync::Arc;
 use tauri::Manager;
 
 use super::effects::{AppEffects, run_for_job};
-use super::jobs::SetupJobs;
+use super::jobs::{SetupJob, SetupJobs};
 use super::remove::Removed;
 use super::run::{Progress, run_plan};
 use super::{Facts, Plan, StepKind, StepSize};
@@ -26,6 +26,7 @@ use crate::acp::install::cli::AgentPackage;
 use crate::acp::install::failure::{InstallError, Program, Reason};
 use crate::acp::install::node::{NodeProgress, ensure_managed_node};
 use crate::acp::isolation::{ClaudeFolder, CurrentLogin};
+use crate::acp::runtime::{AcpInstallProgress, setup_progress};
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -47,15 +48,17 @@ pub(crate) struct PlanView {
     disk_bytes: Option<u64>,
     /// An Install for this runtime is in flight; a new press joins it.
     running: bool,
+    /// Its last step report, as the event carried it; the screen may have come after that.
+    progress: Option<AcpInstallProgress>,
     /// A browser sign-in for this runtime waits for the person.
     signing_in: bool,
     /// Why the last Install ended, if it failed and none has started since.
     last_failure: Option<InstallError>,
 }
 
-pub(crate) fn plan_view(
+fn plan_view(
     plan: &Plan,
-    running: bool,
+    job: Option<&SetupJob>,
     signing_in: bool,
     last_failure: Option<InstallError>,
 ) -> PlanView {
@@ -74,7 +77,8 @@ pub(crate) fn plan_view(
             .collect(),
         download_bytes: plan.download_bytes(),
         disk_bytes: plan.disk_bytes(),
-        running,
+        running: job.is_some(),
+        progress: job.and_then(SetupJob::last_progress),
         signing_in,
         last_failure,
     }
@@ -164,7 +168,7 @@ pub(crate) fn acp_setup_plan(
     crate::blocking::in_place(|| {
         let jobs = app.try_state::<SetupJobs>().ok_or(Reason::Unsupported)?;
         // Before the plan: a run that ends in between must not leave an old plan beside "not running".
-        let running = jobs.running(&runtime_id).is_some();
+        let job = jobs.running(&runtime_id);
         let plan = plan_for(&app, &runtime_id)?;
         if plan.install_steps().next().is_none() {
             jobs.forget_failure(&runtime_id);
@@ -172,7 +176,7 @@ pub(crate) fn acp_setup_plan(
         let signing_in =
             acp::isolation::sign_in_is_under_way(&agent_folder(&plan.app_data, &runtime_id));
         let last_failure = jobs.last_failure(&runtime_id);
-        Ok(plan_view(&plan, running, signing_in, last_failure))
+        Ok(plan_view(&plan, job.as_deref(), signing_in, last_failure))
     })
 }
 
@@ -198,25 +202,27 @@ pub(crate) fn acp_setup_run(
                 home: home_dir(),
                 programs: AgentPrograms::here(),
             };
-            let report = |progress: Progress| {
-                acp::runtime::emit_setup_progress(
-                    &app,
-                    &runtime_id,
-                    progress.stage,
-                    Some(&progress),
-                );
-            };
+            let send = |event| acp::runtime::send_install_progress(&app, event);
+            let report = |progress: Progress| report_step(job, &runtime_id, &progress, send);
             let outcome = run_plan(&plan, &effects, &job.stop, &report);
-            acp::runtime::emit_setup_progress(
-                &app,
-                &runtime_id,
-                if outcome.is_ok() { "done" } else { "failed" },
-                None,
-            );
+            let end = if outcome.is_ok() { "done" } else { "failed" };
+            send(setup_progress(&runtime_id, end, None));
             outcome
         })
     };
     crate::blocking::in_place_to_the_end(install).unwrap_or_else(|_| Err(Reason::Stopped.into()))
+}
+
+/// Kept before it is sent, or a screen that asks right after the event reads an older one.
+fn report_step(
+    job: &SetupJob,
+    runtime_id: &str,
+    progress: &Progress,
+    send: impl FnOnce(AcpInstallProgress),
+) {
+    let event = setup_progress(runtime_id, progress.stage, Some(progress));
+    job.note_progress(event.clone());
+    send(event);
 }
 
 fn agent_folder(app_data: &Path, runtime_id: &str) -> PathBuf {
@@ -637,5 +643,46 @@ mod tests {
             claude.map(|claude| claude.state.as_str()),
             Some("login-unknown")
         );
+    }
+
+    /// npm may say nothing for a minute. A person who comes back meanwhile reads the step that runs,
+    /// from the plan alone, and nothing of a run that is over.
+    #[test]
+    fn the_plan_carries_the_step_an_install_is_at() {
+        let base = crate::test_folder::TestFolder::new("setup-step");
+        #[cfg(target_os = "macos")]
+        let _keychain = crate::acp::isolation::test_keychain::KeychainStandIn::install(&[]);
+        for name in ["node", "npm", "npx", "claude"] {
+            crate::test_program::write_stand_in(&base.join(name), "echo v24.0.0");
+        }
+        let (app_data, path_env) = (base.join("app"), Some(base.as_os_str()));
+        let plan = read_plan("claude-acp", &app_data, Some(&base), path_env).unwrap();
+        let jobs = SetupJobs::default();
+        let progress = || {
+            let job = jobs.running("claude-acp");
+            let view = plan_view(&plan, job.as_deref(), false, None);
+            serde_json::to_value(view).unwrap()["progress"].clone()
+        };
+        jobs.run_or_join("claude-acp", |job| {
+            assert!(progress().is_null(), "nothing reported yet");
+            let now = Progress {
+                step: 2,
+                steps: 3,
+                kind: StepKind::Cli,
+                stage: "started",
+                done: None,
+                total: Some(9),
+                note: None,
+            };
+            let mut sent = None;
+            report_step(job, "claude-acp", &now, |event| sent = Some(event));
+            let event = serde_json::to_value(sent.unwrap()).unwrap();
+            assert_eq!(event["step"], 2);
+            assert_eq!(event["stepKind"], "cli");
+            assert_eq!(progress(), event, "not the event the screen knows");
+            Ok(())
+        })
+        .unwrap();
+        assert!(progress().is_null(), "a run that is over still shows");
     }
 }

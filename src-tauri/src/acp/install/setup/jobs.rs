@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use crate::acp::install::failure::{InstallError, Reason};
+use crate::acp::runtime::AcpInstallProgress;
 use crate::child_process::process_key::ProcessKey;
 
 pub(crate) type Outcome = Result<(), InstallError>;
@@ -45,6 +46,8 @@ pub(crate) struct SetupJob {
     pub(super) stop: AtomicBool,
     /// The process running now, so Stop can end it.
     process: Mutex<Option<ProcessKey>>,
+    /// The last step report, for a screen that comes back between two of them.
+    progress: Mutex<Option<AcpInstallProgress>>,
     outcome: Mutex<Option<Outcome>>,
     finished: Condvar,
 }
@@ -72,6 +75,14 @@ impl SetupJob {
         if let Some(key) = *hold(&self.process) {
             let _ = crate::acp::session::agent_process::terminate_tree(key);
         }
+    }
+
+    pub(super) fn note_progress(&self, progress: AcpInstallProgress) {
+        *hold(&self.progress) = Some(progress);
+    }
+
+    pub(super) fn last_progress(&self) -> Option<AcpInstallProgress> {
+        hold(&self.progress).clone()
     }
 
     pub(super) fn set_process(&self, key: Option<ProcessKey>) {

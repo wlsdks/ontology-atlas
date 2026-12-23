@@ -50,7 +50,7 @@ pub(crate) fn acp_detect_runtimes(
 
 /// Only known values are sent: `received`/`total` for the Node download, npm's last
 /// actual line as `note`, never an invented percentage.
-#[derive(Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AcpInstallProgress {
     runtime_id: String,
@@ -114,30 +114,26 @@ fn now_ms() -> u64 {
 
 /// The setup's progress on the same event: `job: "setup"`, the step and its place in the run,
 /// and the run's download bytes so far in `received`/`total`.
-pub(crate) fn emit_setup_progress(
-    app: &tauri::AppHandle,
+pub(crate) fn setup_progress(
     runtime_id: &str,
     stage: &'static str,
     progress: Option<&acp::install::setup::run::Progress>,
-) {
-    send_install_progress(
-        app,
-        AcpInstallProgress {
-            runtime_id: runtime_id.to_string(),
-            job: "setup",
-            stage,
-            received: progress.and_then(|p| p.done),
-            total: progress.and_then(|p| p.total),
-            note: progress.and_then(|p| p.note.clone()),
-            step: progress.map(|p| p.step),
-            steps: progress.map(|p| p.steps),
-            step_kind: progress.map(|p| p.kind.as_str()),
-            at: now_ms(),
-        },
-    );
+) -> AcpInstallProgress {
+    AcpInstallProgress {
+        runtime_id: runtime_id.to_string(),
+        job: "setup",
+        stage,
+        received: progress.and_then(|p| p.done),
+        total: progress.and_then(|p| p.total),
+        note: progress.and_then(|p| p.note.clone()),
+        step: progress.map(|p| p.step),
+        steps: progress.map(|p| p.steps),
+        step_kind: progress.map(|p| p.kind.as_str()),
+        at: now_ms(),
+    }
 }
 
-fn send_install_progress(app: &tauri::AppHandle, payload: AcpInstallProgress) {
+pub(crate) fn send_install_progress(app: &tauri::AppHandle, payload: AcpInstallProgress) {
     // Record first, or a screen asking right after the event reads a stale value.
     if let Some(state) = app.try_state::<AcpInstallProgressState>()
         && let Ok(mut last) = state.last.lock()
