@@ -420,6 +420,8 @@
     "offBody": "When on, Atlas reads Claude Code's session list on this computer. It writes and sends nothing.",
     "offAction": "Turn on session status",
     "unreadTitle": "Atlas could not read which agents work",
+    "unreadBody": "Until it can, Atlas cannot say which session waits for you. It tries again within about a minute.",
+    "stoppedBody": "Atlas stopped reading them, so it cannot say which session waits for you. Quit Atlas and open it again.",
     "copy": "Copy command",
     "copied": "Copied",
     "copyFailed": "Not copied",

@@ -141,7 +141,7 @@ export function useAgentSessions(
       void ask();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    // Rust hears "on" before the first ask, since it refuses asks while it holds "off".
+    // Rust hears "on" before the first ask, since it answers none before the choice arrives.
     // A refused switch reaches the app log; the ask still runs, and Rust's answer says how it went.
     void setAgentSessionsRead(true).finally(() => {
       if (!cancelled) void ask();

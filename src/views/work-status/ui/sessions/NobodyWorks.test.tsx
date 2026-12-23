@@ -52,9 +52,14 @@ it('says no agent works, gives the command that starts one, and what the last co
   expect(screen.queryByTestId('monitor-session-list')).toBeNull();
 });
 
-it('says the agents were not read, never that none works, while the system refuses its processes', async () => {
-  open({ processesRefused: true, sessionList: 'pending' });
-  expect(await lead()).toHaveTextContent(words.idle.unreadTitle + words.sessions.fallback);
+it.each([
+  ['refused', words.idle.unreadBody],
+  ['late', words.idle.unreadBody],
+  ['failed', words.idle.unreadBody],
+  ['stopped', words.idle.stoppedBody],
+] as const)('says the agents were not read, never that none works, while the processes are unknown: %s', async (processesUnread, body) => {
+  open({ processesUnread, sessionList: 'pending' });
+  expect(await lead()).toHaveTextContent(words.idle.unreadTitle + body);
   expect(screen.queryByText(words.idle.title)).toBeNull();
   expect(screen.queryByTestId('monitor-start-command')).toBeNull();
 });

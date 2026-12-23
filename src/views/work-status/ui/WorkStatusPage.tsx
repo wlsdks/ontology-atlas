@@ -209,7 +209,7 @@ function MonitorScreen({ conflicts, heldSinceMs, chooseButton, ...read }: Monito
                 key,
                 label: t(`tab.${key}`),
                 testId: `monitor-tab-${key}`,
-                count: key === 'sessions' && !monitor.reading && !monitor.processesRefused ? running : undefined,
+                count: key === 'sessions' && !monitor.reading && monitor.processesUnread === null ? running : undefined,
               }))}
             />
             {tab === 'sessions' ? null : <WaitingPill monitor={monitor} />}

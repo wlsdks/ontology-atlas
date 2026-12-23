@@ -420,6 +420,8 @@
     "offBody": "打开后，Atlas 会读取这台电脑上 Claude Code 的会话列表。不写入，也不发送任何内容。",
     "offAction": "打开会话状态",
     "unreadTitle": "无法读取哪些智能体在工作",
+    "unreadBody": "在能读取之前，无法知道哪个会话在等你回复。Atlas 会在大约 1 分钟内重试。",
+    "stoppedBody": "读取已停止，无法知道哪个会话在等你回复。请退出 Atlas 再重新打开。",
     "copy": "复制命令",
     "copied": "已复制",
     "copyFailed": "未能复制",

@@ -63,7 +63,7 @@ function ReadingBars() {
 /** What is true of the agents here, and the one press that goes on from it. */
 function Lead({ monitor, agents }: { monitor: Monitor; agents: AgentsHere }) {
   const t = useTranslations('workStatus');
-  if (monitor.processesRefused) return <Said state="unreadable" title={t('idle.unreadTitle')} body={t('sessions.fallback')} />;
+  if (monitor.processesUnread) return <Said state="unreadable" title={t('idle.unreadTitle')} body={t(monitor.processesUnread === 'stopped' ? 'idle.stoppedBody' : 'idle.unreadBody')} />;
   const list = sessionListLine(monitor.sessionList);
   // A list Claude Code answered says it is here, whatever the search found.
   const answered = monitor.sessionList === 'read';

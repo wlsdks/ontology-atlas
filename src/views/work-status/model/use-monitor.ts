@@ -20,7 +20,7 @@ import {
   type RunningWait,
 } from '@/shared/lib/work-status/signals/running-board';
 import { EMPTY_SESSION_REGISTRY, forgetSessions, numbersOnly, registerSessions, withoutSessionNames, type SessionRegistry } from '@/shared/lib/work-status/signals/session-registry';
-import { areProcessesRefused } from '@/shared/lib/work-status/processes-refused';
+import { whyProcessesUnread } from '@/shared/lib/work-status/processes-refused';
 import type { WorkStatusSnapshot, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import { useAgentSessions } from '@/shared/lib/work-status/use-agent-sessions';
 import { useStepsReadEnabled, useStepsReadSwitch } from '@/shared/lib/work-status/use-steps-read';
@@ -66,7 +66,7 @@ export function isInMainCheckout(vaultRoot: string | null, worktrees: readonly P
   return holding.sort((a, b) => b.path.length - a.path.length)[0]?.mainCheckout ?? false;
 }
 
-/** The system, told by what it can read: Windows lists no program, Linux has no load source. Never by a switch the person set, or by a list the system refused this once. */
+/** The system, told by what it can read: Windows lists no program, Linux has no load source. Never by a switch the person set, or by a list that was not read this once. */
 export function platformOf(snapshot: Pick<WorkStatusSnapshot, 'agentProcessesRead' | 'loadRead'> | null): Monitor['platform'] {
   if (snapshot?.agentProcessesRead.kind === 'unknown' && snapshot.agentProcessesRead.why === 'no-source') return 'windows';
   return snapshot?.loadRead.kind === 'unknown' ? 'linux' : 'macos';
@@ -199,8 +199,8 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search }: Mo
   const { board, fresh } = useRunningBoard(input, loadMemory.hands, held && visible, list && names);
   const agents = useMemo(() => boardAgents(fresh), [fresh]);
   // A refused list ends no session: which of them still run is what it did not tell.
-  const processesRefused = areProcessesRefused(snapshot);
-  const sessions = useSessionRegistry(root, agents, snapshot !== null && !processesRefused, nowMs, list && names);
+  const processesUnread = whyProcessesUnread(snapshot);
+  const sessions = useSessionRegistry(root, agents, snapshot !== null && processesUnread === null, nowMs, list && names);
   const waits = useMemo(() => waitingSessions(sessions), [sessions]);
 
   // A request drawn in the list is answered there: the work card asking the same steps aside.
@@ -243,10 +243,10 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search }: Mo
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const gitOpensHere = useMemo(() => isInMainCheckout(vaultRoot, worktrees), [vaultRoot, worktrees]);
   const platform = platformOf(snapshot);
-  const reading = snapshot === null || (sessionList.status === 'pending' && !processesRefused);
+  const reading = snapshot === null || (sessionList.status === 'pending' && processesUnread === null);
   const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);
   const go = useMonitorGo(address, setFocusPort);
-  useAddressCorrections(address, search, { reading: reading || processesRefused, sessions, platform }, go);
+  useAddressCorrections(address, search, { reading: reading || processesUnread !== null, sessions, platform }, go);
 
   return {
     nowMs,
@@ -258,7 +258,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search }: Mo
     map,
     gitOpensHere,
     platform,
-    processesRefused,
+    processesUnread,
     switches: { list, names, steps, pulse: pulseOn, load: loadOn },
     sessionList: sessionList.status,
     board,

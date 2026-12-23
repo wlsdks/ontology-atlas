@@ -119,7 +119,7 @@ export function SessionList({ monitor, size, pointing }: { monitor: Monitor; siz
           <>
             {card ? null : (
               <div className={openKey === null ? 'h-9' : 'h-10.5'}>
-                <ListHead refused={monitor.processesRefused} status={monitor.sessionList} waits={waits} nowMs={nowMs} small={size === 's'} onShowWaits={() => {
+                <ListHead refused={monitor.processesUnread !== null} status={monitor.sessionList} waits={waits} nowMs={nowMs} small={size === 's'} onShowWaits={() => {
                   release();
                   pane.current?.scrollTo({ top: 0 });
                 }} />
