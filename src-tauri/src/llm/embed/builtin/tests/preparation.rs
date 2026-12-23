@@ -630,7 +630,7 @@ fn a_newer_model_manifest_is_kept_as_it_is() {
             .result
             .unwrap();
         assert_eq!(store.readiness_for(&served.recipe()), Readiness::Ready);
-        store.delete().unwrap();
+        fs::remove_dir_all(store.dir()).unwrap();
     }
     for (name, bytes) in held {
         assert_eq!(fs::read(newer.dir().join(name)).unwrap(), bytes, "{name}");
@@ -779,4 +779,21 @@ fn a_link_in_the_downloads_place_is_not_followed_during_cleanup() {
         assert_eq!(names(&outside), kept);
         assert!(fs::symlink_metadata(served.store().download_dir()).is_err());
     }
+}
+
+#[test]
+fn deleting_the_model_deletes_the_one_a_build_of_another_format_keeps() {
+    let app_data = temp_dir("delete-formats");
+    let own = ModelStore::in_app_data(&app_data);
+    let newer = ModelStore::of_format(&app_data, pins::MODEL_FORMAT + 1);
+    let unrelated = app_data.join("models/bge-m3-notes");
+    for dir in [own.dir(), newer.dir(), &unrelated] {
+        fs::create_dir_all(dir).unwrap();
+        fs::write(dir.join("shard-1"), "1234").unwrap();
+    }
+    assert_eq!(own.bytes(), 8);
+    own.delete().unwrap();
+    assert!(!own.dir().exists() && !newer.dir().exists());
+    assert!(unrelated.exists());
+    assert_eq!(own.bytes(), 0);
 }

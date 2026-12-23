@@ -17,8 +17,8 @@ pub(crate) mod worker;
 use super::EmbedError;
 use super::audit;
 use disk::{
-    file_len, free_space, remove_if_present, sha256_file, store_error, sweep_dir, sync_dir,
-    sync_file, write_synced,
+    file_len, free_space, remove_folder_if_present, remove_if_present, sha256_file, store_error,
+    sweep_dir, sync_dir, sync_file, write_synced,
 };
 use download::Downloader;
 use fetch::Fetch;
@@ -246,24 +246,33 @@ impl ModelStore {
     /// folders of other formats no build opened for 30 days.
     fn note_opened(&self, now: SystemTime) {
         ::confined_files::mark_opened(&self.dir.join(MANIFEST_FILE), now);
+        for folder in self.of_other_formats() {
+            ::confined_files::prune_unopened_folder(&folder, &MODEL_FILES, now);
+        }
+    }
+
+    /// The folders beside this one where builds of other formats keep the model.
+    fn of_other_formats(&self) -> Vec<PathBuf> {
         let Some(folders) = self
             .dir
             .parent()
             .and_then(|models| fs::read_dir(models).ok())
         else {
-            return;
+            return Vec::new();
         };
-        for folder in folders.flatten().filter(|folder| {
-            folder.file_type().is_ok_and(|kind| kind.is_dir())
-                && folder
-                    .file_name()
-                    .to_str()
-                    .and_then(folder_format)
-                    .is_some()
-                && folder.path() != self.dir
-        }) {
-            ::confined_files::prune_unopened_folder(&folder.path(), &MODEL_FILES, now);
-        }
+        folders
+            .flatten()
+            .filter(|folder| {
+                folder.file_type().is_ok_and(|kind| kind.is_dir())
+                    && folder
+                        .file_name()
+                        .to_str()
+                        .and_then(folder_format)
+                        .is_some()
+            })
+            .map(|folder| folder.path())
+            .filter(|folder| *folder != self.dir)
+            .collect()
     }
 
     fn weights(&self) -> PathBuf {
@@ -335,7 +344,7 @@ impl ModelStore {
         Readiness::Ready
     }
 
-    /// Every byte under the directory, a partial download included.
+    /// Every byte of the model, in this build's format and any other, a partial download included.
     pub(crate) fn bytes(&self) -> u64 {
         fn walk(dir: &Path) -> u64 {
             let Ok(entries) = fs::read_dir(dir) else {
@@ -351,17 +360,21 @@ impl ModelStore {
                 .sum()
         }
         walk(&self.dir)
+            + self
+                .of_other_formats()
+                .iter()
+                .map(|folder| walk(folder))
+                .sum::<u64>()
     }
 
-    /// Removes the model and any partial download. Release the model first: a
+    /// Removes the model, in this build's format and any other, and any partial download. Release the model first: a
     /// running worker maps the weights, and Windows refuses to delete a mapped file.
     pub(crate) fn delete(&self) -> Result<(), EmbedError> {
         let _busy = Busy::claim(&self.dir)?;
-        match fs::remove_dir_all(&self.dir) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(store_error(error)),
-        }
+        remove_folder_if_present(&self.dir)?;
+        self.of_other_formats()
+            .iter()
+            .try_for_each(|folder| remove_folder_if_present(folder))
     }
 
     /// Downloads, verifies, converts and checks the model, then deletes the
