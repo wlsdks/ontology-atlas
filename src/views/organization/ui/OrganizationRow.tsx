@@ -8,7 +8,7 @@ import { holderOf, ownSummary, standingAnswers } from '@/widgets/organization-cl
 import type { ListRow } from '../model/organization-lists';
 import { missingLine } from '../model/what-to-ask';
 import { todayStamp } from '../model/use-organization-overview';
-import { problemReasonKey } from './problem-reason';
+import { problemReasonKey } from '@/shared/lib/organization/problem-reason';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
 const DAY_MS = 86_400_000;

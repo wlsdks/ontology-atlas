@@ -123,7 +123,7 @@ describe('a document that fits the shape is then any other vault Markdown write'
     undo.tracked = tracked;
     const { value, events, pending } = session(MAC_ROOT, judging(RULING), setting);
     expect(await askPermission(edit(MAC_PATH), value)).toBeNull();
-    expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'auto-refused', detail: expect.stringContaining('do not add or remove ruled_out') }));
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'auto-refused', detail: 'organization/roles/x.md', because: { problems: RULING } }));
     expect(pending).toHaveLength(0);
   });
 
@@ -147,10 +147,10 @@ describe.each([
   { system: 'macOS', root: MAC_ROOT, path: MAC_PATH },
   { system: 'Windows', root: 'C:\\acme\\', path: 'C:\\acme\\organization\\roles\\x.md' },
 ])('every session judges an organization document before any card ($system)', ({ root, path }) => {
-  it('refuses a write the crate finds a problem in, with the sentence, and shows no card', async () => {
+  it('refuses a write the crate finds a problem in, with the problem, and shows no card', async () => {
     const { value, events, pending } = session(root, judging(RULING));
     expect(await askPermission(edit(path), value)).toBeNull();
-    expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'auto-refused', detail: expect.stringContaining('do not add or remove ruled_out') }));
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'auto-refused', detail: 'organization/roles/x.md', because: { problems: RULING } }));
     expect(pending).toHaveLength(0);
   });
 

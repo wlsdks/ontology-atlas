@@ -843,10 +843,6 @@
     "capped": "너무 많거나 커서 일부 자료는 빠졌어요",
     "inside": "이 말로 문서 안에서 찾기"
   },
-  "conversation": {
-    "open": "대화",
-    "runningLabel": "대화 열기. {agent} 작업 중: {phase}."
-  },
   "answers": {
     "title": "저장한 질문",
     "lede": "답과 출처, 아직 풀리지 않은 질문을 함께 남겨요. 근거가 달라지면 돌아와 갱신하세요.",

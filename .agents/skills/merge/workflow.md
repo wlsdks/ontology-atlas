@@ -6,8 +6,8 @@ provably has it. This is the order that keeps both promises cheap.
 ## 1. Read the slice; brief the review when one is due
 
 A single branch with its own draft starts its CI first, so the run is done or
-nearly done when you merge: `pnpm pr:ci <number>`. A slice of parallel work has
-no pull request and runs no CI until the integration pull request.
+nearly done when you merge: `pnpm pr:ci <number>`. A slice that joins an
+integration branch has no pull request and runs no CI until that branch's.
 
 Read a returned slice yourself against its brief. A review is due, even
 for a change you wrote, when the change is one-way (the `AGENTS.md` workflow
@@ -47,8 +47,8 @@ of them wrote the change. Use the current host's `code-reviewer` brief. The brie
 
 In a campaign of many slices the pilot slice goes first; its findings become
 lettered amendments at the top of the shared brief before the rest start
-(`/delegate`). Review each slice as it returns, then add it to the
-integration branch at once (`/integrate`); do not hold slices for the end.
+(`/delegate`). Review each slice as it returns, then land it, or add it to its
+integration branch, at once (`/integrate`); do not hold slices for the end.
 
 ## 2. One fix round
 
@@ -95,8 +95,8 @@ a loop: every merge shares one API quota.
   failure goes to a debugging agent with the run URL and what `pnpm pr:land`
   printed.
 
-**Parallel work** never merges here slice by slice: reviewed slices go into one
-integration branch and reach `main` as one pull request (`/integrate`).
+**Parallel slices** land here one by one when each works alone. Slices that need
+each other go into one integration branch, at most four (`/integrate`).
 
 ## 4. Clean up after the proof
 

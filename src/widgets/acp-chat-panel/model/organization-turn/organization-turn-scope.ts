@@ -3,8 +3,6 @@ import { organizationPathOf, segmentsBelow, type AcpAutoDecision } from '@/featu
 /** Tool kinds that change no file. */
 const READING_KINDS = new Set(['read', 'search', 'fetch', 'think']);
 
-export const OUTSIDE_ORGANIZATION = 'This turn writes only under organization/.';
-
 export interface OrganizationTurnWrite {
   filePath: string | null;
   toolKind: string | null;
@@ -17,7 +15,8 @@ export interface OrganizationTurnWrite {
  */
 export function organizationTurnScope(request: OrganizationTurnWrite, vaultRoot: string): AcpAutoDecision {
   if (!request.filePath || (request.toolKind !== null && READING_KINDS.has(request.toolKind))) return null;
-  if (segmentsBelow(vaultRoot, request.filePath) === null) return null;
+  const segments = segmentsBelow(vaultRoot, request.filePath);
+  if (segments === null) return null;
   if (organizationPathOf(request.filePath, vaultRoot) !== null) return null;
-  return { reject: OUTSIDE_ORGANIZATION };
+  return { reject: segments.join('/'), because: { only: 'organization' } };
 }

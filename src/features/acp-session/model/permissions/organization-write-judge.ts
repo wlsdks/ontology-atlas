@@ -1,6 +1,7 @@
 import { proposedPageText } from '@/shared/lib/agent-writes/proposed-page-text';
 import type { OrganizationJudgement, OrganizationProblem } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
+import type { AcpRefusal } from '../conversation/acp-events';
 import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from './permission-request';
 import { foldedSegment, PATH_SEPARATOR, segmentsBelow } from './path-below';
 
@@ -105,12 +106,6 @@ export function problemAdvice({ code, detail }: Pick<OrganizationProblem, 'code'
     case 'quote-too-long': return `the quote has ${detail} characters; keep it to 200.`;
     case 'quote-not-in-source': return `the quote is not in its source word for word ("${detail}"); copy it exactly from the file.`;
     case 'unreadable': return `the document cannot be read (${detail}).`;
-    case 'outside-organization': return `${detail}.`;
-    case 'ruling-changed': return `do not add or remove ruled_out; only a person does.`;
-    case 'reading-changed': return `do not write under ## My reading; it belongs to the person.`;
-    case 'deliverable-kind-key': return `a deliverable names its kind under type: (weekly, scope or field-note); rename the kind key to type.`;
-    case 'mine-changed': return `do not write under ## Mine; it belongs to the person. Leave it exactly as it is on disk.`;
-    case 'current-unreadable': return `the file on disk cannot be read as an organization document, so Atlas cannot tell whether a ruling or the person's reading would be lost; ask the person.`;
     case 'quote-too-short': return `the quote is too short to check; quote at least a phrase.`;
     case 'measure-not-on-goal': return `${detail}; write the measure on the goal document it measures.`;
     case 'measure-value': return `${detail}; put the value under value, and no to.`;
@@ -125,23 +120,18 @@ export function problemAdvice({ code, detail }: Pick<OrganizationProblem, 'code'
   }
 }
 
-/** One problem as a sentence the agent can act on: where, what is wrong, what to do. */
-export function problemSentence(problem: OrganizationProblem): string {
-  return `${problem.where}: ${problemAdvice(problem)}`;
-}
-
 /**
  * `{ fits }` says nothing in the text is beyond correction, and only that: the write then goes the
  * way of any other vault Markdown write, with or without a card by the person's setting. `{ reject }`
- * refuses before any card, `{ ask }` shows the card, and null means the request names no
+ * refuses the path before any card with the problems found, `{ ask }` shows the card, and null means the request names no
  * organization document.
  */
-export type OrganizationWriteDecision = { fits: string } | { reject: string } | { ask: true } | null;
+export type OrganizationWriteDecision = { fits: string } | AcpRefusal | { ask: true } | null;
 
 /**
  * Atlas's judgement of any write that names a path in the vault's `organization/` folder or a
  * deliverable in `deliverables/`, for every session, before the caller's own rule. A write the crate
- * refuses is refused, each problem a sentence: a changed ruling or reading, a path outside the
+ * refuses is refused, with its problems: a changed ruling or reading, a path outside the
  * folder, a file on disk it cannot read, and a measure claim's broken shape the file on disk did not
  * already have, so every reading the write brings can be drawn. Every other problem of the text (its
  * shape, a link to a document not written yet, a quote not in its source) is set aside by the
@@ -179,5 +169,5 @@ export async function organizationWriteDecision(
     return { ask: true };
   }
   if (judgement === null || !Array.isArray(judgement.refused)) return { ask: true };
-  return judgement.refused.length === 0 ? { fits: relative } : { reject: judgement.refused.map(problemSentence).join('\n') };
+  return judgement.refused.length === 0 ? { fits: relative } : { reject: relative, because: { problems: judgement.refused } };
 }
