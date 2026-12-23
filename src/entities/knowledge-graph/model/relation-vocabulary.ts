@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useTranslations } from 'use-intl';
 import { KNOWLEDGE_EDGE_TYPES, type KnowledgeEdgeType } from './knowledge-graph';
 
@@ -15,8 +16,8 @@ function isKnownEdgeType(type: string): type is KnowledgeEdgeType {
 export function useRelationVocabulary() {
   const tFormal = useTranslations('edgeTypes');
   const tPlain = useTranslations('edgeTypesPlain');
-  return (type: string, register: RelationRegister = 'formal'): string => {
+  return useCallback((type: string, register: RelationRegister = 'formal'): string => {
     if (!isKnownEdgeType(type)) return type;
     return register === 'plain' ? tPlain(type) : tFormal(type);
-  };
+  }, [tFormal, tPlain]);
 }

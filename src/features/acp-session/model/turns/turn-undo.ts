@@ -6,6 +6,7 @@ import {
   isUndoReady,
   noteUndoToolStarted,
 } from '@/shared/lib/agent-undo';
+import { openAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 
 import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import type { AcpTurnStart } from './acp-turn';
@@ -15,6 +16,8 @@ const TERMINAL_TOOL_STATES = new Set(['completed', 'failed', 'cancelled']);
 const READING_TOOL_KINDS = new Set(['read', 'search', 'think', 'fetch', 'switch_mode']);
 /** Sessions where a tool that may write settled since the last group closed. */
 const unscannedWrites = new Set<string>();
+/** What closes the write window of a turn whose snapshot was refused, by session: with no undo behind it, its writes are still our agent's and not an outside change. */
+const writesWithoutUndo = new Map<string, () => void>();
 
 /** Whether the turn takes a snapshot: it works in a folder, inside the installed app. */
 export function turnTakesUndo(start: AcpTurnStart): boolean {
@@ -39,6 +42,10 @@ export async function startTurnUndo(
     if (turnId !== null) void endUndoTurn(start.sessionId, turnId);
     return { toldWhy: false, turnId: null };
   }
+  if (turnId === null) {
+    writesWithoutUndo.get(start.sessionId)?.();
+    writesWithoutUndo.set(start.sessionId, openAppWriteWindow(start.vaultRoot));
+  }
   // The notice stands exactly when the write policy asks, since both read the same readiness.
   if (isUndoReady(start.sessionId)) return { toldWhy: false, turnId };
   push({ kind: 'notice', id: nextEventId(), text: 'undo-unavailable', detail: undo.ready ? 'store-unavailable' : undo.reason });
@@ -47,6 +54,8 @@ export async function startTurnUndo(
 
 export function finishTurnUndo(sessionId: string, turnId: string | null, keepDiagnostic: (line: string) => void): void {
   unscannedWrites.delete(sessionId);
+  writesWithoutUndo.get(sessionId)?.();
+  writesWithoutUndo.delete(sessionId);
   if (turnId === null) return;
   void endUndoTurn(sessionId, turnId).catch((error) => {
     keepDiagnostic(`agent-undo: ${error instanceof Error ? error.message : String(error)}`);

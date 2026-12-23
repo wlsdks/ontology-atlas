@@ -3,7 +3,7 @@ export {
   type AcpMapIntent,
   type AcpOntologyRelationPreview,
 } from './ui/AcpChatPanel';
-export type { AcpChatPanelProps } from './ui/chat-panel/chat-panel-props';
+export type { AcpChatPanelProps, AcpSessionTold } from './ui/chat-panel/chat-panel-props';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
 export { keptAwayRuntimeId, keptWaitingRuntimeId } from './model/kept-panels';
 export { nextRequestNonce } from './model/request-nonce';
@@ -39,3 +39,4 @@ export {
   type OrganizationRequestKind,
 } from './model/organization-turn/use-organization-agent';
 export { useOrganizationRequestPress } from './model/organization-turn/use-organization-request-press';
+export { groupsOfTurn, readTurnChanges, undoRecordClosed } from './model/answer-turn/turn-undo';

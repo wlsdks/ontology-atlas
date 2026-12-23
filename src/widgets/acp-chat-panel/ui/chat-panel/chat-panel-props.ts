@@ -124,6 +124,8 @@ interface WriteJudgement {
   problems: ReadonlyArray<{ code: string; message: string; line?: number }>;
 }
 
+export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId'>;
+
 export interface AcpChatPanelProps {
   runtimeId: string;
   runtimeLabel: string;
@@ -201,6 +203,8 @@ export interface AcpChatPanelProps {
   /** The caller holds this in a ref: rendering on every hover turns a large graph sticky. */
   onHoverSlug?: (slug: string | null) => void;
   onTurnActivityChange?: (activity: AcpTurnActivity | null) => void;
+  /** The session as it stands on every change, for a host that follows the calls themselves; null once the panel is gone. */
+  onSessionTold?: (told: AcpSessionTold | null) => void;
   /** The exact active tool snapshot; callers must not derive a target from agent prose. */
   onTurnToolActivityChange?: (activity: AcpTurnToolActivity | null) => void;
   onTerminalToolObservation?: (event: Extract<AcpEvent, { kind: 'tool' }>) => void;

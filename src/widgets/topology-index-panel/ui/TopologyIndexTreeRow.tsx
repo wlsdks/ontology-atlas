@@ -46,6 +46,8 @@ export interface TopologyIndexTreeRowProps {
   activeRowId: string | null;
   changedSlugs: ReadonlySet<string>;
   agentAttributedNodeId?: string | null;
+  /** What an agent's work says of a concept, spoken after its name while its mark stands on the map. */
+  agentNotes?: ReadonlyMap<string, string>;
   /**
    * Domain size from the graph BFS census, used instead of the tree walk, which loses multi-parent
    * nodes.
@@ -71,6 +73,7 @@ export function TopologyIndexTreeRow({
   activeRowId,
   changedSlugs,
   agentAttributedNodeId = null,
+  agentNotes,
   domainCensus = null,
   labels,
   projectCount = null,
@@ -87,6 +90,7 @@ export function TopologyIndexTreeRow({
   const holdsSelection = selectionHolderId === node.id;
   const fresh = changedSlugs.has(node.id);
   const agentAttributed = agentAttributedNodeId !== null && agentAttributedNodeId === node.id;
+  const agentNote = agentNotes?.get(node.id);
   const eyebrow = useLatinEyebrow("tracking-[var(--tracking-caps-08)]");
   const isDomain = node.kind === "domain";
   const censusRow = domainCensus?.get(node.id) ?? null;
@@ -177,6 +181,7 @@ export function TopologyIndexTreeRow({
                 {labels.agentBadge}
               </span>
             ) : null}
+            {agentNote ? <span className="sr-only">{agentNote}</span> : null}
             {holdsSelection && labels.holdsSelection ? (
               <span className="sr-only">{labels.holdsSelection}</span>
             ) : null}
@@ -261,6 +266,7 @@ export function TopologyIndexTreeRow({
               activeRowId={activeRowId}
               changedSlugs={changedSlugs}
               agentAttributedNodeId={agentAttributedNodeId}
+              agentNotes={agentNotes}
               domainCensus={domainCensus}
               labels={labels}
               projectCount={projectCount}

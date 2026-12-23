@@ -499,5 +499,22 @@
     "calmWatch": "A new one shows here the week it is added.",
     "shapeGone": "{count, number} gone in the fix",
     "showRunningFix": "Show the running fix"
+  },
+  "agentWork": {
+    "reading": "Reading",
+    "readingCount": "Reading {count, number} concepts",
+    "editing": "Editing",
+    "adding": "Adding a concept",
+    "relating": "Adding a relation",
+    "unrelating": "Removing a relation",
+    "removing": "Deleting a concept",
+    "renaming": "Renaming",
+    "notShown": "Not shown on the map",
+    "show": "Show {name}",
+    "changedCount": "{count, plural, one {# place} other {# places}} changed on the map",
+    "changedMore": "and {count, number} more",
+    "keyNow": "Where the agent is",
+    "keyRead": "Just read",
+    "keyChanged": "Changed"
   }
 }

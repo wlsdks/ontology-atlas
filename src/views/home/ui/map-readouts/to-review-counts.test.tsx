@@ -30,7 +30,7 @@ const draw = () => render(inKorean(
   <>
     <MapRecheckLine nodes={nodes} vaultHandle={null} readiness={{ state: "unavailable", unbound: null }} onSelectNode={() => {}} />
     <TopologyNeuralLegend evidence={evidence} nodes={nodes} concepts={nodes} focused={false} />
-    <TopologyFlatKey evidence={evidence} nodes={nodes} concepts={nodes} selected={false} lineKinds={null} links={null} />
+    <TopologyFlatKey evidence={evidence} nodes={nodes} concepts={nodes} selected={false} lineKinds={null} links={null} agentMarksFolder={null} />
   </>,
 ));
 

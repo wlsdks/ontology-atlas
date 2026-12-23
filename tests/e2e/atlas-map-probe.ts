@@ -32,6 +32,8 @@ export interface AtlasMapNode {
 export interface AtlasMapProbe {
   camera: () => AtlasMapCamera | null;
   dial?: () => DialProbe | { owns: false };
+  /** The agents' marks the last Flat frame drew. */
+  agentMarks?: () => { discs: Record<string, { core: string; rim: string }>; dots: Record<string, string>; circles: { x: number; y: number; r: number; px: number; ink: string }[]; trips: { x: number; y: number }[] };
   /** False while a Flat attention motion (wave, line draw, retract) is still running. */
   dialMotionSettled?: () => boolean;
   /**

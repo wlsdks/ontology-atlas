@@ -145,6 +145,9 @@ A new token family `--map-*` is introduced (separated from the existing 657 toke
 | `--map-indigo` | `#5e6ad2` | Reuse existing `--color-indigo`/charter indigo (not new) |
 | `--map-indigo-bright` | `#8890e0` | `COL.indigoBright` (focus center/fresh highlight) |
 | `--map-amber-hub` | `#d4b478` | `COL.amber` (hub-specific, reusing charter exception tone) |
+| `--map-agent-read` | `#ececf0` | What the agent's newest call read |
+| `--map-agent-read-earlier` | `#b5b7bd` | What an earlier call of the same turn read |
+| `--map-recent-change-name` | `#7fdccf` | Name of a concept the agent changed |
 | `--map-numeral-shadow` | `#08080a` | `COL.numeralShadow` (engraved shadow) |
 | `--map-numeral-face` | `#8c8c94` | `COL.numeralFace` |
 

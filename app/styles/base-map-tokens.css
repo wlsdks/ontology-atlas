@@ -50,10 +50,16 @@
     --map-indigo-bright: #8890e0;
     --map-amber-hub: #d4b478;
     /*
-     * Used only for the recent-change dashed ring: `--map-amber-hub` already means the hub and indigo
-     * means selection, so a fourth hue is needed.
+     * What changed: the recent changes lens's dashed ring, and on Flat the mark of a concept an agent
+     * has just changed. `--map-amber-hub` already means the hub and the agent's place, and indigo
+     * means selection, so a fourth hue is needed. A changed concept's name takes the lighter step,
+     * which stays readable at the size of a name.
      */
     --map-recent-change: #3fbfae;
+    --map-recent-change-name: #7fdccf;
+    /* What an agent has read in this turn, on Flat: its last call's places, then the calls before it. */
+    --map-agent-read: #ececf0;
+    --map-agent-read-earlier: #b5b7bd;
     /* Footprint trail (path walked) — fourth amber branch (see design.md "Three ambers" section). Does **not share bits with hub amber #d4b478**: on this map, yellow already means "this is the center", so same value makes "center" and "walked" one color. Separate lightness/chroma, keep hue family but different values. Lens (popover open) only notation, not permanent amber expansion. */
     --color-footprint-trail: #e8c47a;
     /* Footprint indigo — reason for not using `--color-indigo-accent`(#7170ff) is

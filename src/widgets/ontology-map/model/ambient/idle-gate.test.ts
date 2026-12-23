@@ -22,6 +22,7 @@ const IDLE: CanvasActivityFlags = {
   trailLensSettling: false,
   trailMotionActive: false,
   lightActive: false,
+  agentMotionActive: false,
   neuralSignalTravelling: false,
 };
 
@@ -60,6 +61,8 @@ describe("extendsGrace", () => {
     expect(isCanvasActive({ ...IDLE, lightActive: true })).toBe(true);
     expect(extendsGrace({ ...IDLE, lightActive: true })).toBe(false);
     expect(extendsGrace({ ...IDLE, lightActive: true, cameraMoving: true })).toBe(true);
+    expect(isCanvasActive({ ...IDLE, agentMotionActive: true })).toBe(true);
+    expect(extendsGrace({ ...IDLE, agentMotionActive: true })).toBe(false);
     let lastActive = 0;
     let lastDrawn = 0;
     for (let now = 0; now <= 4000; now += 16) {

@@ -86,7 +86,7 @@ function zoomReading(input: GraphSelectionZoomInput): ZoomReading {
     admission = admitNamesAt({
       model, layout, tokens: paint, labels: input.labels, measureText: input.measureText, fontFamily: input.fontFamily, scale, growth: stepGrowth,
       elementLabel: input.elementLabel, staleByDomain: input.staleByDomain, lit: attention.lit, focusId: focus, selected: true,
-      named: attention.named, reach: attention.reach, lines: attention.lines, agentFocusId: null, attentionKey: attention.key,
+      named: attention.named, reach: attention.reach, lines: attention.lines, attentionKey: attention.key,
       // A selected capability's elements open round it as the frame draws it, and its names keep off every other element dot.
       openStarId: model.capabilityById.has(focus) ? focus : null,
       discRadius, elementSpacingPx: input.medianElementPitch * scale, hubCaption: input.hubCaption,

@@ -28,6 +28,7 @@ import { useMapWaitsForFolder } from "../model/use-map-waits-for-folder";
 import { TopologyAgentDock } from "./map-overlays/TopologyAgentDock";
 import { TopologyCanvasSurface } from "./map-surfaces/TopologyCanvasSurface";
 import { TopologyCommandChrome } from "./map-readouts/TopologyCommandChrome";
+import { AgentWorkAnnouncer } from "./map-readouts/AgentWorkAnnouncer";
 import { TopologyIndexSlot } from "./map-panels/TopologyIndexSlot";
 import { TopologyInspectorSurfaces } from "./map-panels/TopologyInspectorSurfaces";
 import { TopologyUtilityOverlays } from "./map-overlays/TopologyUtilityOverlays";
@@ -574,6 +575,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             });
           })()}
         />
+        <AgentWorkAnnouncer folder={gitVaultPath} nodes={topologyVaultReadModel.ontologyInsight?.nodes} chatOpen={agentDockOpen} />
         <>
           <TopologyCommandChrome
             projectSourceReadiness={projectSourceReadiness}

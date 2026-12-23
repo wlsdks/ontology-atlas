@@ -114,8 +114,8 @@ export function admittedNames(input: NameInput): NameAdmission {
     caches.set(input.layout, cache);
   }
   const held = elementNames ? cache.withElements : cache.withoutElements;
-  if (input.lit !== null || input.agentFocusId !== null || (input.openStarId ?? null) !== null) {
-    const attention = `${input.attentionKey}|${input.agentFocusId ?? ""}|${input.openStarId ?? ""}`;
+  if (input.lit !== null || (input.openStarId ?? null) !== null) {
+    const attention = `${input.attentionKey}|${input.openStarId ?? ""}`;
     let steps = held.focus.get(attention);
     const hit = steps?.get(step);
     if (hit) return hit;
@@ -138,7 +138,7 @@ export function admittedNames(input: NameInput): NameAdmission {
   }
   const hit = held.rest.get(step);
   if (hit) return hit;
-  const restInput = { ...input, lit: null, focusId: null, agentFocusId: null, selected: false, named: NO_NAMES, reach: null, lines: [] };
+  const restInput = { ...input, lit: null, focusId: null, selected: false, named: NO_NAMES, reach: null, lines: [] };
   const made = admit(restInput, step, nearest(held.rest, step, true), nearest(held.rest, step, false)?.ids ?? null);
   held.rest.set(step, made);
   return made;

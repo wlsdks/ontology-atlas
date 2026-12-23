@@ -12,6 +12,7 @@ import type { useTopologySceneControls } from "../../model/map-canvas/use-topolo
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 
 import type { MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
+import { useAgentTagWords } from "../../model/agent/agent-marks/agent-work-words";
 import { cancelMapNavigation, completeMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
 import { WidgetErrorFallback } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
@@ -78,7 +79,7 @@ export interface TopologyMapRendererProps {
   >;
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
-    "deeplinkSourceReady" | "vaultIdentity" | "spotlightFitToken" | "selectedOntologyNode" | "ontologyInsight" | "vault" | "placeRoot"
+    "deeplinkSourceReady" | "vaultIdentity" | "spotlightFitToken" | "selectedOntologyNode" | "ontologyInsight" | "vault" | "placeRoot" | "gitVaultPath"
   >;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
@@ -133,7 +134,8 @@ export function TopologyMapRenderer({
 }: TopologyMapRendererProps) {
   const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, glyphSet, canvasBackground, neural, footprint, expand, navigationSpeed } = topologyPreferences;
   const { ontologyMapGraph, mapModel, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
-  const { deeplinkSourceReady, vaultIdentity, spotlightFitToken, selectedOntologyNode, ontologyInsight, vault, placeRoot } = topologyVaultReadModel;
+  const { deeplinkSourceReady, vaultIdentity, spotlightFitToken, selectedOntologyNode, ontologyInsight, vault, placeRoot, gitVaultPath } = topologyVaultReadModel;
+  const agentTagWords = useAgentTagWords();
   const arrivingDocuments = vault.partialTotal;
   const arriving = arrivingDocuments > 0;
   const dataSourceKey = deeplinkSourceReady || arriving ? vaultIdentity : null;
@@ -318,6 +320,8 @@ export function TopologyMapRenderer({
             onContextMenuPane={canCreateNode ? () => openCreateNode() : undefined}
             minimal={localGraphRoot !== null}
             agentFocusNodeId={agentFocusNodeId}
+            agentMarksFolder={gitVaultPath}
+            agentTagWords={agentTagWords}
             spotlightIds={mapLensIds}
             lensMarks={neural ? null : lensMarks}
             lensSelectedId={neural ? null : lensSelectedId}
@@ -376,7 +380,7 @@ export function TopologyMapRenderer({
         />
       ) : null}
       {flatKeySlot && morph.surface === "map" && !morph.overlay && !neural
-        ? createPortal(<TopologyFlatKey evidence={mapEvidence} nodes={nodes} concepts={ontologyInsight?.nodes} selected={canvasSelectedSlug !== null} lineKinds={flatLineKinds} links={flatLinks} />, flatKeySlot)
+        ? createPortal(<TopologyFlatKey evidence={mapEvidence} nodes={nodes} concepts={ontologyInsight?.nodes} selected={canvasSelectedSlug !== null} lineKinds={flatLineKinds} links={flatLinks} agentMarksFolder={gitVaultPath} />, flatKeySlot)
         : null}
       {hexBoard && hexFailed ? (
         <p

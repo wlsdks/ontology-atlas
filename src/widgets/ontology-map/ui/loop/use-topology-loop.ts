@@ -1,5 +1,5 @@
 import { useTopologyAppearanceEffects } from "./use-topology-appearance-effects";
-import { useTopologyFrameLoop } from "../frame-loop/use-topology-frame-loop";
+import { requestOntologyMapFrame, useTopologyFrameLoop } from "../frame-loop/use-topology-frame-loop";
 import { useTopologyObserverBindings } from "./use-topology-observer-bindings";
 import { useTopologyOverviewNavigation } from "../camera/use-topology-overview-navigation";
 import { useTopologyTrailInputs } from "./use-topology-trail-inputs";
@@ -51,6 +51,8 @@ import type { TopologyPointerHandlers } from "../input/topology-pointer-types";
 import type { MapLayoutMark } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { readOntologyMapMarks } from "../../morph/map-marks";
 import { useTopologyMapInstrumentation } from "./use-topology-map-instrumentation";
+import type { AgentMotion } from "../../flat-graph/agent/agent-motion";
+import { useAgentMotion } from "../../flat-graph/agent/use-agent-motion";
 import { useLensMarks } from "../frame-draw/lens/use-lens-marks";
 import { useHeldCamera } from "../camera/held-camera";
 import { useKeptLeftView } from "../camera/use-kept-left-view";
@@ -67,6 +69,8 @@ export type UseTopologyLoopResult = TopologyPointerHandlers & {
   containerRef: RefObject<HTMLDivElement | null>;
   handleKeyDown: (event: ReactKeyboardEvent<HTMLCanvasElement>) => void;
   readLayoutMarks: () => MapLayoutMark[];
+  agentMotion: AgentMotion;
+  showNode: (slug: string) => void;
 };
 
 export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResult {
@@ -83,7 +87,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal = DEFAULT_TIER_REVEAL,
     glyphSet = "geometric", canvasBackground = "dot", view3d = false, detailPanelVisible = false, footprint = null,
     expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
-    onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange,
+    onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange, agentMarksFolder = null,
     relationCaptions, flatPlacedStore = null, loadProgress = null, placingTierRead = false,
     flatLayoutSource, mapModelSource, radialLayoutSource, onArrangeFailureChange, onCloudFailureChange,
   } = args;
@@ -282,7 +286,11 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     domeEvidenceRef.current = domeEvidence ?? null;
     lastActiveMsRef.current = performance.now();
   }, [domeEvidence, lastActiveMsRef]);
-  const flatDialRef = useRef<FlatDialFrameProps>({ labels: null, evidence: null, impactLens: false, selectionImpact: null, lens: null, onChange: undefined, sent: null });
+  const flatDialRef = useRef<FlatDialFrameProps>({ labels: null, evidence: null, impactLens: false, selectionImpact: null, lens: null, agent: null, onChange: undefined, sent: null });
+  const agentMotion = useAgentMotion(agentMarksFolder, requestOntologyMapFrame);
+  useEffect(() => {
+    flatDialRef.current.agent = agentMotion;
+  }, [agentMotion]);
   const lensFitIdsRef = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     const dial = flatDialRef.current;
@@ -525,7 +533,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       selectionSourceRef.current = { slug, source, from: { ...cameraTargetRef.current } };
       onSelect?.(slug, source);
     }, [cameraTargetRef, onSelect, selectionSourceRef]);
-    const { flyToNode } = useTopologyFocusNavigation({
+    const { flyToNode, showNode } = useTopologyFocusNavigation({
     panelInsetsRef,
     pendingFocusRef,
         lastFocusedSlugRef,
@@ -745,6 +753,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       reducedMotionRef,
     },
     frameGate: {
+      flatDialRef,
       pointerMachineRef,
       nodeDragRef,
       pendingViewportRef,
@@ -989,5 +998,5 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   const readLayoutMarks = useCallback(
     () => readOntologyMapMarks({ worldRef, cameraRef, viewportRef, domeRuntimeRef }), [cameraRef, domeRuntimeRef, viewportRef, worldRef]);
 
-  return { canvasRef, containerRef, readLayoutMarks, ...handlers, ...wrappedHandlers };
+  return { canvasRef, containerRef, readLayoutMarks, agentMotion, showNode, ...handlers, ...wrappedHandlers };
 }

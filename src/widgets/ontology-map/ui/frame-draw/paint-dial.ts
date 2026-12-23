@@ -80,7 +80,7 @@ function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, 
     appearOf: (id) => Math.min(1, Math.max(0, appearById?.get(id) ?? 1)) * (frame.realmOutsideReturnAlphaById?.get(id) ?? 1),
     hubCount: hub ? String(dialConceptTotal(dial.model)) : null,
     elementLabel: (id) => world.nodeById.get(id)?.label ?? null,
-    now, reducedMotion,
+    now, reducedMotion, agent: frame.dial?.agent,
     domainAppear: tierAssemblyAppear(world, "domain", now) ?? 1,
     ...(graphTokens ? lensDialInput(frame) : null),
   };

@@ -15,7 +15,7 @@ export type { TaskBaselineCaptureResult, TaskBaselineSourceInspection } from './
 export { ANALYSIS_FINDINGS_INSTRUCTION, analysisGraphFromInsight, requestsAnalysisFindings } from './model/analysis-capture/analysis-capture';
 export type { AnalysisCaptureContext, AnalysisSaveState } from './model/analysis-capture/analysis-capture';
 export { useAnalysisCapture } from './model/analysis-capture/use-analysis-capture';
-export { turnLiveness } from "./model/turn-liveness";
+export { TURN_SILENCE_LIMIT_MS, turnLiveness } from "./model/turn-liveness";
 export { readAcpTrouble } from "./model/trouble/acp-trouble";
 export { failedRequest } from "./model/trouble/failed-request";
 export type { FailedRequest } from "./model/trouble/failed-request";
