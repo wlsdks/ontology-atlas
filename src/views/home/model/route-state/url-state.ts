@@ -235,11 +235,18 @@ export function enterRealmRouteState(
   };
 }
 
-export function exitRealmRouteState(current: HomeRouteState): HomeRouteState {
+/** What was chosen before inside-only opened: a person who had nothing chosen goes back to nothing chosen. */
+export interface OutsideRealm {
+  selectedSlug: string | null;
+  expandedParents: string[];
+}
+
+/** Leaves inside-only for where the person was; with no memory of it (a link straight inside) its own concept is chosen. */
+export function exitRealmRouteState(current: HomeRouteState, outside: OutsideRealm | null = null): HomeRouteState {
   return {
     ...current,
     realmSlug: null,
-    selectedSlug: current.realmSlug,
+    ...(outside ?? { selectedSlug: current.realmSlug }),
     focusedHubSlug: null,
     analysisMode: current.analysisMode === "path" ? "overview" : current.analysisMode,
     pathSourceSlug: null,
@@ -355,6 +362,26 @@ export function selectTopologyPathRouteState(
     meaningEditorIntent: false,
     meaningEditParam: null,
   };
+}
+
+/** The path view left, with the concept chosen before it still chosen. */
+export function leavePathRouteState(current: HomeRouteState): HomeRouteState {
+  return { ...current, analysisMode: "overview", pathSourceSlug: null, pathTargetSlug: null };
+}
+
+/**
+ * The same map with nothing that would hide `conceptId`: a path view draws its own concepts alone, and
+ * an area only what it holds.
+ */
+export function showConceptRouteState(
+  current: HomeRouteState,
+  conceptId: string,
+  realmSlug: string | null,
+  parentOf: ReadonlyMap<string, string>,
+): HomeRouteState {
+  const shown = current.analysisMode === "path" ? leavePathRouteState(current) : current;
+  const inRealm = realmSlug === null || realmSlug === conceptId || deriveDeeplinkAncestorExpansion(conceptId, parentOf, []).includes(realmSlug);
+  return inRealm ? shown : { ...shown, realmSlug: null };
 }
 
 /**

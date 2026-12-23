@@ -5,7 +5,6 @@
     "renameLabel": "名前",
     "describe": "説明を編集",
     "describeLabel": "一段落の説明",
-    "keysHint": "Enterで保存します。Escでそのままにします。",
     "save": "保存",
     "cancel": "キャンセル",
     "delete": "削除",
@@ -16,6 +15,13 @@
     "deleteConfirm": "削除",
     "undocumented": "このコンセプトにはまだ文書がありません。別の文書に名前だけ書かれています。",
     "unreadable": "ファイルはフォルダーにありますが、概念として読めません。ファイル先頭のfrontmatterを確認してください。",
-    "writeDocument": "説明を書いて文書を作成"
+    "writeDocument": "説明を書いて文書を作成",
+    "deleteLeft": "中にあった{count}件の概念はマップに残りますが、親がなくなります。"
+  },
+  "waiting": {
+    "questions": "回答待ちの質問が{count}件",
+    "answer": "回答する",
+    "kept": "決める文書です",
+    "decide": "開く"
   }
 }

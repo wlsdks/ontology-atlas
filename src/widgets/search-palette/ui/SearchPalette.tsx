@@ -450,9 +450,6 @@ function SearchPaletteDialog({
             // The value layer sets the type; a lookup's input must not outweigh its results.
             className={fieldClass({ frame: "bare", className: "flex-1" })}
           />
-          <kbd className="rounded-micro border border-[color:var(--color-divider)] px-1.5 py-0.5 font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--color-text-quaternary)] inline-block">
-            ESC
-          </kbd>
           <CloseButton label={t('closeAriaLabel')} onClick={onClose} />
         </div>
 
@@ -473,9 +470,7 @@ function SearchPaletteDialog({
           <span className="font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] tabular-nums text-[color:var(--color-text-quaternary)]">
             {failure ? null : waitShown && rows.length > 0 ? (
               <span data-testid="project-search-pending">{t('searching')}</span>
-            ) : (
-              t('rowsCount', { count: rows.length })
-            )}
+            ) : null}
           </span>
         </div>
         <div

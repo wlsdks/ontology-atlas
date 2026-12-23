@@ -97,53 +97,35 @@ function previewPoints(members: readonly ConstellationCandidate[], width: number
   return members.map((member, i) => ({ member, x: (i % columns + 0.5) * width / columns, y: (Math.floor(i / columns) + 0.5) * height / rows }));
 }
 
-function ConstellationPreview({
-  members,
-  compact = false,
-  label,
-  countLabel,
-  emptyLabel,
-}: {
-  members: readonly ConstellationCandidate[];
-  compact?: boolean;
-  label?: string;
-  countLabel?: string;
-  emptyLabel?: string;
-}) {
-  const width = compact ? 80 : 480;
-  const height = compact ? 52 : 112;
-  const points = previewPoints(members, width, height);
+/** A saved set's mark in the list: how many concepts it holds and of which kinds, not where they stand. */
+function SetThumbnail({ members }: { members: readonly ConstellationCandidate[] }) {
   return (
-    <div
-      className={cn(
-        'relative overflow-hidden border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]',
-        compact ? 'h-[3.25rem] w-20 shrink-0 rounded-chip' : 'h-28 w-full rounded-panel',
-      )}
-      aria-label={compact ? undefined : `${label ?? ''}, ${countLabel ?? ''}`}
-      aria-hidden={compact || undefined}
-      role={compact ? undefined : 'img'}
-      data-testid={compact ? undefined : 'constellation-preview'}
-    >
-      {!compact ? (
-        <div className="pointer-events-none absolute inset-x-3 top-2 z-10 flex items-center justify-between gap-3 font-mono text-label uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-tertiary)]">
-          <span>{label}</span><span>{countLabel}</span>
-        </div>
-      ) : null}
-      {points.length === 0 && !compact ? (
-        <p className="absolute inset-x-5 top-1/2 -translate-y-1/2 text-center text-body text-[color:var(--color-text-tertiary)]">{emptyLabel}</p>
-      ) : null}
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-full w-full">
-        {points.map(({ member, x, y }) => (
+    <span aria-hidden className="h-[3.25rem] w-20 shrink-0 overflow-hidden rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]">
+      <svg viewBox="0 0 80 52" className="h-full w-full">
+        {previewPoints(members, 80, 52).map(({ member, x, y }) => (
           <g key={member.uid} data-member-uid={member.uid}>
-            <circle cx={x} cy={y} r={compact ? 7 : 9} fill={memberColor(member.kind)} opacity="0.09" />
-            <circle cx={x} cy={y} r={compact ? 3.2 : 4.2} fill={memberColor(member.kind)} opacity="0.32" />
-            <circle cx={x} cy={y} r={compact ? 1.35 : 1.8} fill={memberColor(member.kind)} />
-            <circle cx={x} cy={y} r={compact ? 0.55 : 0.75} fill="white" opacity="0.9" />
+            <circle cx={x} cy={y} r={3.2} fill={memberColor(member.kind)} opacity="0.32" />
+            <circle cx={x} cy={y} r={1.35} fill={memberColor(member.kind)} />
           </g>
         ))}
       </svg>
-    </div>
+    </span>
   );
+}
+
+/** The picker's sections: each domain with what it holds under it, then what stands in no domain. */
+function byDomain(candidates: readonly ConstellationCandidate[]): { domain: string | null; members: ConstellationCandidate[] }[] {
+  const held = new Map<string | null, ConstellationCandidate[]>();
+  for (const candidate of candidates) {
+    const domain = candidate.kind === 'domain' ? candidate.label : candidate.domain ?? null;
+    const members = held.get(domain);
+    if (!members) held.set(domain, [candidate]);
+    else if (candidate.kind === 'domain') members.unshift(candidate);
+    else members.push(candidate);
+  }
+  return [...held]
+    .map(([domain, members]) => ({ domain, members }))
+    .sort((a, b) => Number(a.domain === null) - Number(b.domain === null));
 }
 
 function resolvedMembers(saved: SavedConstellation, candidates: readonly ConstellationCandidate[]) {
@@ -264,6 +246,7 @@ export function SavedConstellationsControl({
       `${candidate.label} ${candidate.mapId} ${candidate.lastKnownPath} ${candidate.kind}`.toLowerCase().includes(needle),
     );
   }, [candidates, query]);
+  const sections = useMemo(() => (editorOpen ? byDomain(filteredCandidates) : []), [editorOpen, filteredCandidates]);
   const createBlockedReason =
     store.status === 'loading'
       ? t('loading')
@@ -525,7 +508,7 @@ export function SavedConstellationsControl({
                   aria-label={`${saved.folder.name}, ${t('memberCount', { count: members.length })}`}
                   className="h-auto min-h-0 min-w-0 flex-1 justify-start gap-3 px-2 py-2 text-left"
                 >
-                  <ConstellationPreview members={members} compact />
+                  <SetThumbnail members={members} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body-lg font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{saved.folder.name}</span>
                     {saved.folder.purpose ? (
@@ -555,12 +538,6 @@ export function SavedConstellationsControl({
           <p className="mt-1 text-body text-[color:var(--color-text-tertiary)]">{t('editorBody')}</p>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          <ConstellationPreview
-            members={selectedMembers}
-            label={t('previewLabel')}
-            countLabel={t('memberCount', { count: selectedMembers.length })}
-            emptyLabel={t('previewEmpty')}
-          />
           <Input
             label={t('nameLabel')}
             placeholder={t('namePlaceholder')}
@@ -593,32 +570,27 @@ export function SavedConstellationsControl({
               placeholder={t('searchPlaceholder')}
               autoComplete="off"
             />
-            <div className="max-h-40 overflow-y-auto rounded-panel border border-[color:var(--color-divider)] p-[var(--card-pad)]" data-testid="constellation-member-picker">
-              {!editorOpen ? null : filteredCandidates.length === 0 ? (
-                <p className="px-2 py-4 text-center text-body text-[color:var(--color-text-tertiary)]">{t('noMatches')}</p>
-              ) : filteredCandidates.map((candidate) => (
-                <Checkbox
-                  key={candidate.uid}
-                  checked={selectedUids.has(candidate.uid)}
-                  onChange={(event) => setMemberDrafts((current) =>
-                    toggleConstellationCandidate(current, candidate, candidates, event.target.checked))}
-                  className="rounded-chip px-2 py-1.5 hover:bg-[color:var(--color-overlay-1)]"
-                  label={(
-                    <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                      <span className="truncate text-body text-[color:var(--color-text-primary)]">{candidate.label}</span>
-                      <span className="shrink-0 font-mono text-label uppercase text-[color:var(--color-text-quaternary)]">
-                        {candidate.kind === 'project'
-                          ? tNode('kindProject')
-                          : candidate.kind === 'domain'
-                            ? tNode('kindDomain')
-                            : candidate.kind === 'capability'
-                              ? tNode('kindCapability')
-                              : tNode('kindElement')}
-                      </span>
-                    </span>
-                  )}
-                />
-              ))}
+            {selectedMembers.length > 0 ? (
+              <div role="group" aria-label={t('chosen', { count: selectedMembers.length })} data-testid="constellation-chosen" className="space-y-1.5">
+                <p aria-hidden className="text-label text-[color:var(--color-text-secondary)]">{t('chosen', { count: selectedMembers.length })}</p>
+                <div className="flex max-h-20 flex-wrap gap-1.5 overflow-y-auto">
+                  {selectedMembers.map((member) => (
+                    <Button
+                      key={member.uid}
+                      variant="outline"
+                      size="sm"
+                      className="max-w-full"
+                      aria-label={t('chosenRemove', { name: member.label })}
+                      onClick={() => setMemberDrafts((current) => toggleConstellationCandidate(current, member, candidates, false))}
+                    >
+                      <span className="truncate">{member.label}</span>
+                      <X size={ICON_SIZE.sm} aria-hidden="true" />
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            <div className="max-h-56 overflow-y-auto rounded-panel border border-[color:var(--color-divider)] p-[var(--card-pad)]" data-testid="constellation-member-picker">
               {unresolvedMembers.map((member) => (
                 <Checkbox
                   key={member.uid}
@@ -636,6 +608,36 @@ export function SavedConstellationsControl({
                     </span>
                   )}
                 />
+              ))}
+              {!editorOpen ? null : filteredCandidates.length === 0 ? (
+                <p className="px-2 py-4 text-center text-body text-[color:var(--color-text-tertiary)]">{t('noMatches')}</p>
+              ) : sections.map(({ domain, members }) => (
+                <div key={domain ?? ''} role="group" aria-label={domain ?? t('noDomain')} className="pb-2 last:pb-0">
+                  <p aria-hidden className="px-2 pb-1 pt-1.5 text-label text-[color:var(--color-text-tertiary)]">{domain ?? t('noDomain')}</p>
+                  {members.map((candidate) => (
+                    <Checkbox
+                      key={candidate.uid}
+                      checked={selectedUids.has(candidate.uid)}
+                      onChange={(event) => setMemberDrafts((current) =>
+                        toggleConstellationCandidate(current, candidate, candidates, event.target.checked))}
+                      className="rounded-chip px-2 py-1.5 hover:bg-[color:var(--color-overlay-1)]"
+                      label={(
+                        <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                          <span className="truncate text-body text-[color:var(--color-text-primary)]">{candidate.label}</span>
+                          <span className="shrink-0 font-mono text-label uppercase text-[color:var(--color-text-quaternary)]">
+                            {candidate.kind === 'project'
+                              ? tNode('kindProject')
+                              : candidate.kind === 'domain'
+                                ? tNode('kindDomain')
+                                : candidate.kind === 'capability'
+                                  ? tNode('kindCapability')
+                                  : tNode('kindElement')}
+                          </span>
+                        </span>
+                      )}
+                    />
+                  ))}
+                </div>
               ))}
             </div>
             {memberDrafts.size === 0 ? <p role={saveAttempted ? 'alert' : undefined} data-testid="saved-constellations-member-required" className={cn('text-label', saveAttempted ? 'text-[color:var(--color-status-danger)]' : 'text-[color:var(--color-text-tertiary)]')}>{t('memberRequired')}</p> : null}

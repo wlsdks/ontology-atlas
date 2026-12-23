@@ -2,6 +2,8 @@ import { lazy } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyNavigationActions } from "../../model/use-topology-navigation-actions";
+import type { useTopologyPreferences } from "../../model/use-topology-preferences";
+import { MapLineKey } from "../map-readouts/TopologyScopeReadout";
 import type { useTopologyRouteControls } from "../../model/route-state/use-topology-route-controls";
 
 
@@ -21,12 +23,13 @@ interface TopologyUtilityOverlaysProps {
   setDocsDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "selectedProject">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
+  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "neural" | "hexBoard">;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen" | "closeCreateNode">;
 }
 
 export function TopologyUtilityOverlays({
   ontologySearchOpen, setOntologySearchOpen, shortcutsOpen, setShortcutsOpen, docsDrawerOpen,
-  setDocsDrawerOpen, topologyAuthoring, topologyNavigationActions, topologyRouteControls,
+  setDocsDrawerOpen, topologyAuthoring, topologyNavigationActions, topologyRouteControls, topologyPreferences,
 
 }: TopologyUtilityOverlaysProps) {
   const { createNodeOpen, closeCreateNode } = topologyAuthoring;
@@ -54,6 +57,7 @@ export function TopologyUtilityOverlays({
         open={!createNodeOpen && shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
         returnFocusSelector={'[data-testid="topology-shortcuts-help-button"]'}
+        mapLines={topologyPreferences.hexBoard ? null : <MapLineKey view={topologyPreferences.neural ? "neural" : "flat"} />}
       />
     </SilentSuspense>
     <SilentSuspense>

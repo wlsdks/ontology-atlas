@@ -24,6 +24,8 @@ Needs input), and the waiting count stays on its tile.
   by kind: stopped agents first, then questions, documents to decide and
   memory proposals, and how long ago the oldest decision began when no agent
   is stopped and a row's source says when it began.
+- From a concept's panel on the map, **Answer** opens this page with that concept's question chosen
+  (`?concept=<slug>`, dropped from the address once the row is open).
 - Read the queue on the left, from the title bar to the window's foot, in three groups with their
   counts:
   **Agents stopped for you**, the longest wait first (an agent in one of

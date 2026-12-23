@@ -16,6 +16,8 @@ export interface ManualWrite {
   /** The folder the write was made in; Undo never writes into another one. */
   folder: string | null;
   files: ManualFileWrite[];
+  /** The map id of the concept that was chosen when the write took it away. */
+  chosen?: string;
 }
 
 export type UndoStep =

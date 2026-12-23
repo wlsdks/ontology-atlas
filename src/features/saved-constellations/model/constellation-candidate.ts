@@ -4,6 +4,8 @@ export interface ConstellationCandidate {
   mapId: string;
   lastKnownPath: string;
   label: string;
+  /** The name of the domain that holds it; absent on a domain, a project, and a concept in none. */
+  domain?: string;
   kind: 'project' | 'domain' | 'capability' | 'element';
 }
 

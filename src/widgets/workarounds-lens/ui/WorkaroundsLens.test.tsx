@@ -437,3 +437,20 @@ describe('WorkaroundsLens replay', () => {
     ]);
   });
 });
+
+describe('equal counts and short histories', () => {
+  it('numbers no place and names no most when every count is equal', () => {
+    const places = manyReport.places.map((place) => ({ ...place, count: 2 }));
+    renderLens({ report: { ...manyReport, places } });
+    shown('listTitleEqual');
+    for (const row of screen.getAllByTestId('workarounds-row')) expect(row.hasAttribute('data-rank')).toBe(false);
+  });
+
+  it('stands a short history under its last label', () => {
+    renderLens({ report: shortReport });
+    const cells = [...screen.getByRole('group', { name: 'strip.title' }).children];
+    expect(cells).toHaveLength(12);
+    expect(cells.at(-1)?.getAttribute('data-now')).toBe('true');
+    expect(cells[0]?.getAttribute('data-testid')).toBe('workarounds-week-spare');
+  });
+});

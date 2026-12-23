@@ -34,7 +34,7 @@ export function MapRecheckLine({ nodes, vaultHandle, readiness, onSelectNode }: 
     <ChromeSegment
       onClick={() => void navigate({ to: "/$locale/changes/" })}
       aria-label={full}
-      title={`${full}. ${t("raisedHint")}`}
+      title={`${full}. ${t("opensReview")}`}
       data-testid="topology-recheck-line"
       data-recheck-state="due"
       data-recheck-total={state.counts.total}

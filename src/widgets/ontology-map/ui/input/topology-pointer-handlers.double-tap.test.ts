@@ -41,9 +41,9 @@ function buildRefs(overrides: Partial<PointerHandlerRefs> = {}): PointerHandlerR
 }
 
 /** One tap = the machine already holds the press on `nodeId`; pointerup commits it. */
-function tap(refs: PointerHandlerRefs, handlers: ReturnType<typeof createTopologyPointerHandlers>, nodeId: string, at: number) {
+function tap(refs: PointerHandlerRefs, handlers: ReturnType<typeof createTopologyPointerHandlers>, nodeId: string | null, at: number, x = 100) {
   vi.spyOn(performance, "now").mockReturnValue(at);
-  refs.pointerMachineRef.current = { phase: "pressed", downPoint: { x: 100, y: 100 }, pressedNodeId: nodeId };
+  refs.pointerMachineRef.current = { phase: "pressed", downPoint: { x, y: 100 }, pressedNodeId: nodeId };
   handlers.handlePointerUp({ pointerType: "mouse", pointerId: 1 } as unknown as ReactPointerEvent<HTMLCanvasElement>);
 }
 
@@ -143,5 +143,38 @@ describe("createTopologyPointerHandlers — a double-click opens the node's chil
     tap(refs, handlers, "domain:order", 4_120);
     expect(onPaneClick).not.toHaveBeenCalled();
     expect(onToggleCluster).toHaveBeenCalledWith("domain:order");
+  });
+
+  it.each([["bare ground", null], ["a neighbour", "capability:other"]])(
+    "a second press that finds %s, since the first moved the camera, still belongs to the first node",
+    (_what, under) => {
+      const onSelect = vi.fn();
+      const onPaneClick = vi.fn();
+      const onFlyToNode = vi.fn();
+      const refs = buildRefs({ onSelect, onPaneClick, onFlyToNode, clusterChipsRef: ref([]) });
+      const handlers = createTopologyPointerHandlers(refs);
+
+      tap(refs, handlers, "capability:pay", 5_000);
+      refs.focusedSlugRef.current = "capability:pay";
+      tap(refs, handlers, under, 5_150, 103);
+
+      expect(onPaneClick).not.toHaveBeenCalled();
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onFlyToNode).toHaveBeenCalledWith("capability:pay");
+    },
+  );
+
+  it("a quick press elsewhere, or a slow one on the ground, still lets the node go", () => {
+    const onPaneClick = vi.fn();
+    const refs = buildRefs({ onSelect: vi.fn(), onPaneClick, clusterChipsRef: ref([]) });
+    const handlers = createTopologyPointerHandlers(refs);
+    tap(refs, handlers, "capability:pay", 6_000);
+    refs.focusedSlugRef.current = "capability:pay";
+    tap(refs, handlers, null, 6_150, 160);
+    expect(onPaneClick).toHaveBeenCalledTimes(1);
+
+    tap(refs, handlers, "capability:pay", 7_000);
+    tap(refs, handlers, null, 7_000 + DOUBLE_TAP_WINDOW_MS + 1);
+    expect(onPaneClick).toHaveBeenCalledTimes(2);
   });
 });

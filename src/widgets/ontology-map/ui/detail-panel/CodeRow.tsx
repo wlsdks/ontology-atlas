@@ -58,7 +58,10 @@ export function CodeRow({ row }: { row: NonNullable<OntologyMapDetailPanelProps[
           {/* The dot sits in the glyph's column and the words under the row's label, as the row lays them out. */}
           <span aria-hidden className={GROUP_GLYPH_SLOT}><span className={CHANGED_DOT_CLASS} /></span>
           <span className="min-w-0 break-words">
-            {t(row.changedEvidence.gone ? "row.gone" : "row.changed", { path: row.changedEvidence.path })}
+            {/* The row above already names the file; only another file of the concept is named here. */}
+            {row.changedEvidence.path === row.path
+              ? t(row.changedEvidence.gone ? "row.goneHere" : "row.changedHere")
+              : t(row.changedEvidence.gone ? "row.gone" : "row.changed", { path: row.changedEvidence.path })}
           </span>
         </p>
       ) : null}

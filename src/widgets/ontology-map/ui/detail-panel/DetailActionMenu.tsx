@@ -147,7 +147,7 @@ export function DetailActionMenu({
           />
         ) : null}
       </button>
-      {/* A layer above the panel: the app's menu surface, the popover elevation and a line-ramp edge. */}
+      {/* A layer above the panel: the app's menu surface, the popover elevation and the menus' shared border. */}
       <Surface
         ref={placeOnMount}
         open={open}
@@ -157,7 +157,7 @@ export function DetailActionMenu({
         data-testid={menuTestId}
         {...transientSurface("menu")}
         style={placement ?? undefined}
-        className="absolute bottom-full right-0 z-30 mb-1.5 flex w-max min-w-44 flex-col gap-0.5 rounded-card border border-[color:var(--color-indigo-line-a90)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-2)]"
+        className="absolute bottom-full right-0 z-30 mb-1.5 flex w-max min-w-44 flex-col gap-0.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-2)]"
       >
         {items.map((item, index) =>
           item.address ? (

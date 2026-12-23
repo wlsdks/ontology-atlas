@@ -6,6 +6,7 @@ import { hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { readStrictUtf8Text } from "@/shared/lib/vault-folder/strict-utf8-text";
 import { useToast } from "@/shared/ui";
 import { useCallback, useEffect, useRef } from "react";
+import { deadline } from "@/shared/lib/scheduling/delays";
 import { type ManualFileWrite, type ManualWrite, planUndo, type UndoStep } from "./manual-write-undo";
 
 type Vault = Pick<
@@ -24,16 +25,38 @@ interface ManualWriteRequest {
   message: string | (() => string);
   /** What the write left, when the caller knows it; a function is read once the write is done. */
   written?: string | null | (() => string | null);
+  /** The concept the write takes off the map while it is chosen: Undo chooses it again. */
+  chosen?: string;
   /** Another file the same write changes after `slug`; one Undo puts both back. */
   alsoSlug?: string;
 }
+
+/** Hand edits still on their way, from the press that asked for one until its notice shows or it fails. */
+const onTheirWay = new Set<Promise<unknown>>();
+
+/** Whether a hand edit is still being written, so an Undo pressed now belongs to it. */
+export const handEditOnItsWay = (): boolean => onTheirWay.size > 0;
+
+/** Runs one hand edit from its press on, so Undo can wait for it before anything of it is written. */
+export function trackHandEdit<T>(edit: Promise<T>): Promise<T> {
+  const settled: Promise<void> = Promise.allSettled([edit]).then(() => void onTheirWay.delete(settled));
+  onTheirWay.add(settled);
+  return edit;
+}
+
+async function handEditsLanded(): Promise<void> {
+  while (onTheirWay.size > 0) await Promise.all(onTheirWay);
+}
+
+/** How long Undo waits for the open folder to show the write it takes back; past it, it reads what is there. */
+const FOLDER_SHOWS_WRITE_MS = 2000;
 
 /**
  * The newest write and the notice offering its Undo. They live beside the screen, not in it, so a
  * person who looks at another screen and comes back can still take the write back; a write names its
  * own folder, and Undo reads its files again before it touches them.
  */
-const kept: { write: ManualWrite | null; count: number; undoToastId: string | null } = { write: null, count: 0, undoToastId: null };
+const kept: { write: ManualWrite | null; count: number; undoToastId: string | null; undoing: number | null } = { write: null, count: 0, undoToastId: null, undoing: null };
 
 /**
  * Keeps the bytes from before the most recent manual write beside the vault writer
@@ -44,6 +67,7 @@ export function useManualWriteUndo({
   vault,
   folder,
   expectRemoval,
+  chooseAgain,
   toast,
   t,
 }: {
@@ -51,15 +75,39 @@ export function useManualWriteUndo({
   folder: string | null;
   /** Says a document is about to leave because the person took its making back. */
   expectRemoval: (slug: string) => () => void;
+  /** Chooses a concept whose document Undo has just put back. */
+  chooseAgain: (nodeId: string) => void;
   toast: ReturnType<typeof useToast>;
   t: Translate;
 }) {
   const vaultRef = useRef(vault);
   const folderRef = useRef(folder);
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => void (onScreen.current = false);
+  }, []);
+  const folderWaits = useRef(new Set<() => void>());
   useEffect(() => {
     vaultRef.current = vault;
     folderRef.current = folder;
+    folderWaits.current.forEach((look) => look());
   });
+  /** A file just made has no handle, and one just deleted still has its own, until the folder's next render. */
+  const folderShows = useCallback((slug: string, there: boolean) => new Promise<void>((resolve) => {
+    const waits = folderWaits.current;
+    const done = () => {
+      waits.delete(look);
+      expired();
+      resolve();
+    };
+    const look = () => {
+      if (vaultRef.current.fileHandles.has(slug) === there) done();
+    };
+    const expired = deadline(done, FOLDER_SHOWS_WRITE_MS);
+    waits.add(look);
+    look();
+  }), []);
   // Only the newest change can be undone, so only its toast may still offer Undo.
   const withdrawUndoToast = useCallback(() => {
     if (kept.undoToastId !== null) toast.dismiss(kept.undoToastId);
@@ -84,7 +132,7 @@ export function useManualWriteUndo({
     return readStrictUtf8Text(file, `${slug}.md`);
   }, []);
 
-  const undo = useCallback(
+  const takeBack = useCallback(
     async (id: number) => {
       const write = kept.write;
       if (!write || write.id !== id) {
@@ -97,6 +145,7 @@ export function useManualWriteUndo({
       }
       const steps: { slug: string; step: UndoStep }[] = [];
       for (const file of [...write.files].reverse()) {
+        await folderShows(file.slug, file.after !== null);
         // What was written is UTF-8, so a file that no longer is has changed since.
         const step = await readText(file.slug).then((current) => planUndo(file, current), () => "changed" as const);
         if (step === "changed") {
@@ -126,17 +175,25 @@ export function useManualWriteUndo({
         }
         kept.write = null;
         withdrawUndoToast();
+        if (write.chosen !== undefined && onScreen.current) chooseAgain(write.chosen);
         toast.show(t("manualWrite.undone", { name: write.name }), "info");
       } catch {
         // A file already put back is out of `write`, so another Undo tries only what is left.
         toast.show(t(write.files.length < steps.length ? "manualWrite.undoPartly" : "manualWrite.undoFailed"), "error");
       }
     },
-    [expectRemoval, readText, t, toast, withdrawUndoToast],
+    [chooseAgain, expectRemoval, folderShows, readText, t, toast, withdrawUndoToast],
   );
+  // A second press while the first is putting the files back is the same request, not a change since.
+  const undoKept = useCallback(async (id: number) => {
+    if (kept.undoing === id) return;
+    kept.undoing = id;
+    await takeBack(id).finally(() => void (kept.undoing = null));
+  }, [takeBack]);
+  const undo = useCallback((id: number) => handEditsLanded().then(() => undoKept(id)), [undoKept]);
 
-  const runManualWrite = useCallback(
-    async ({ slug, name, write, message, written, alsoSlug }: ManualWriteRequest) => {
+  const writeAndOfferUndo = useCallback(
+    async ({ slug, name, write, message, written, chosen, alsoSlug }: ManualWriteRequest) => {
       // A file that is not UTF-8 is refused here, before its write: Undo would put back replacement characters.
       const before = await readText(slug);
       const alsoBefore = alsoSlug === undefined ? null : await readText(alsoSlug);
@@ -151,19 +208,28 @@ export function useManualWriteUndo({
         const alsoAfter = await readText(alsoSlug);
         if (alsoAfter !== alsoBefore) files.push({ slug: alsoSlug, before: alsoBefore, after: alsoAfter });
       }
-      kept.write = { id, name, folder: folderRef.current, files };
+      kept.write = { id, name, folder: folderRef.current, files, chosen };
       kept.undoToastId = toast.show(typeof message === "function" ? message() : message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id) });
       return true;
     },
     [readText, t, toast, undo, withdrawUndoToast],
   );
 
+  const runManualWrite = useCallback((request: ManualWriteRequest) => trackHandEdit(writeAndOfferUndo(request)), [writeAndOfferUndo]);
+
   const undoLastManualWrite = useCallback(() => {
-    const write = kept.write;
-    if (!write) return false;
-    void undo(write.id);
+    if (handEditOnItsWay()) {
+      // Pressed for the edit on its way: one that fails says so itself, and nothing older goes in its place.
+      const before = kept.count;
+      void handEditsLanded().then(async () => {
+        if (kept.count > before && kept.write) await undoKept(kept.write.id);
+      });
+      return true;
+    }
+    if (!kept.write) return false;
+    void undoKept(kept.write.id);
     return true;
-  }, [undo]);
+  }, [undoKept]);
 
   return { runManualWrite, undoLastManualWrite } as const;
 }

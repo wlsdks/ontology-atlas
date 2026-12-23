@@ -394,14 +394,14 @@ export function MeaningEditorPanel({
               </Button>
             ) : null}
             <h2 className="truncate text-title font-[var(--font-weight-strong)] leading-title text-[color:var(--map-panel-text-primary)]">
-              {!draft ? source.title : openedRow ? sentenceOf(openedRow, openedRow.otherTitle) : t(draft.from ? 'editOne' : 'add')}
+              {!draft ? t('title') : openedRow ? sentenceOf(openedRow, openedRow.otherTitle) : t(draft.from ? 'editOne' : 'add')}
             </h2>
             <p data-testid="meaning-editor-about" className="mt-1 text-label leading-label text-[color:var(--map-panel-text-tertiary)]">
               {draft
                 ? draft.declaredBy && holder
                   ? t('writtenIn', { name: holder.title })
                   : [source.title, inside].filter(Boolean).join(' · ')
-                : [inside, t('count', { count: relations.length })].filter(Boolean).join(' · ')}
+                : [source.title, inside, t('count', { count: relations.length })].filter(Boolean).join(' · ')}
             </p>
           </span>
           <CloseButton label={t('close')} onClick={close} disabled={saving} />

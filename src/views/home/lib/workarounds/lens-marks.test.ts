@@ -84,6 +84,16 @@ describe('the map marks the lens draws', () => {
   });
 });
 
+describe('a tie among the ranked places', () => {
+  it('is marked level now and in a past week, off-map places counted too', () => {
+    const places = report().places.filter((place) => place.rank !== null).map((place) => ({ ...place, count: 2 }));
+    expect(marksOfReport(report({ places }))?.every((mark) => mark.level === true)).toBe(true);
+    const uneven = places.map((place, index) => (index === 0 ? { ...place, count: 3 } : place));
+    expect(marksOfReport(report({ places: uneven }))?.some((mark) => mark.level)).toBe(false);
+    expect(marksOfWeek({ weekStart: '2026-12-14', commit: 'c', total: 4, byPlace: { 'concept:capabilities/a': 2, 'concept:capabilities/b': 2 } })?.every((mark) => mark.level === true)).toBe(true);
+  });
+});
+
 describe('the chip', () => {
   const twelveWeeks = (first: number) =>
     Array.from({ length: 12 }, (_, index) => week(`2026-${String(9 + Math.floor(index / 4)).padStart(2, '0')}-0${(index % 4) + 1}`, index === 3 ? first : 50));

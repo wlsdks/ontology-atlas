@@ -62,8 +62,10 @@ export function useTypingShortcuts(shortcuts: TypingShortcut[]) {
       if (event.isComposing && !(event.metaKey || event.ctrlKey)) return;
 
       const target = event.target as HTMLElement | null;
+      // A field held while its text is saved takes no typing, though it can keep the focus.
       const isTyping =
         target &&
+        !(target as HTMLInputElement).disabled &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.isContentEditable);

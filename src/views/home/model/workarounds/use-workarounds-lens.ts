@@ -38,6 +38,10 @@ const RANK_KEYS = ['1', '2', '3', '4', '5'] as const;
 
 interface Options {
   routeLens: HomeRouteState['lens'];
+  /** Whether the map shows one path alone. */
+  pathShown: boolean;
+  /** Leaves whatever view would keep a concept off the map. */
+  showConcept: (nodeId: string) => void;
   setRouteState: (updater: Partial<HomeRouteState>, options?: HomeRouteStateUpdateOptions) => void;
   /** The open folder's path in the app; null on the website and before a folder opens. */
   vaultRoot: string | null;
@@ -82,6 +86,8 @@ export interface WorkaroundsLensWiring {
  */
 export function useWorkaroundsLens({
   routeLens,
+  pathShown,
+  showConcept,
   setRouteState,
   vaultRoot,
   nodes,
@@ -102,11 +108,29 @@ export function useWorkaroundsLens({
   const [selectedPlaceId, setSelectedPlaceId] = useState<PlaceId | null>(null);
   const [shownWeek, setShownWeek] = useState<WorkaroundWeek | null>(null);
 
+  const [pathSeen, setPathSeen] = useState(pathShown);
+  /** The path was opened over the lens, so Escape leaves it first. */
+  const [pathInFront, setPathInFront] = useState(false);
+
   const [lensFor, setLensFor] = useState({ open, vaultRoot });
   if (lensFor.open !== open || lensFor.vaultRoot !== vaultRoot) {
     setLensFor({ open, vaultRoot });
     setSelectedPlaceId(null);
     setShownWeek(null);
+    setPathInFront(false);
+  }
+  const nodeByDocument = useMemo(() => nodesByDocument(nodes), [nodes]);
+  /** A chosen place's concept is always on the map: choosing one leaves a view that hides it, and a path opened after it lets it go. */
+  const selectPlace = useCallback((placeId: PlaceId | null) => {
+    setSelectedPlaceId(placeId);
+    const conceptId = placeId ? conceptOf(placeId) : null;
+    const node = conceptId ? nodeByDocument.get(conceptId) : undefined;
+    if (node) showConcept(node.id);
+  }, [nodeByDocument, showConcept]);
+  if (pathSeen !== pathShown) {
+    setPathSeen(pathShown);
+    setPathInFront(pathShown && open);
+    if (pathShown) setSelectedPlaceId(null);
   }
   // A merge since the last count lowers it: opening the lens counts the checkout and lists Git's fixes again.
   useEffect(() => {
@@ -160,7 +184,7 @@ export function useWorkaroundsLens({
       disabled: suppressed || !open,
       onFire: () => {
         const placeId = placeOfRank(report, Number(key));
-        if (placeId) setSelectedPlaceId(placeId);
+        if (placeId) selectPlace(placeId);
       },
     })),
   ]);
@@ -168,13 +192,13 @@ export function useWorkaroundsLens({
   useEscapeLayer({
     open,
     onEscape: () => {
+      if (pathInFront) return false;
       if (selectedPlaceId) setSelectedPlaceId(null);
       else setLens(false);
       return true;
     },
   });
 
-  const nodeByDocument = useMemo(() => nodesByDocument(nodes), [nodes]);
   const nowMarks = useMemo(() => marksOfReport(report), [report]);
   const [steps, setSteps] = useState<{ base: WorkaroundLensMark[] | null; marks: WorkaroundLensMark[] | null }>({ base: null, marks: null });
   if (steps.base !== nowMarks) setSteps({ base: nowMarks, marks: withSteps(nowMarks, steps.marks) });
@@ -208,7 +232,7 @@ export function useWorkaroundsLens({
           report,
           progress,
           selectedPlaceId,
-          onSelect: setSelectedPlaceId,
+          onSelect: selectPlace,
           fixes,
           runs: fixLoop.runs,
           agentReady: agentLabel !== null,
@@ -244,13 +268,14 @@ export function useWorkaroundsLens({
 
   const selectConcept = useCallback(
     (conceptId: string) => {
-      if (!open) return false;
+      // While a path is shown a press on the map picks its ends.
+      if (!open || pathShown) return false;
       const place = report?.places.find((entry) => entry.conceptId !== null && nodeByDocument.get(entry.conceptId)?.id === conceptId && entry.count > 0);
       if (!place) return false;
       setSelectedPlaceId(place.id);
       return true;
     },
-    [nodeByDocument, open, report],
+    [nodeByDocument, open, pathShown, report],
   );
 
   const selectedConcept = open && selectedPlaceId ? conceptOf(selectedPlaceId) : null;

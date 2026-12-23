@@ -197,7 +197,7 @@ test('full detail shows a long concept\'s code and relations without a scroll, a
   await waitForAnimationsDone(detail);
   await expect(detail.locator('[data-fulldetail-code-location]')).toBeInViewport({ ratio: 1 });
   await expect(detail.locator('[data-fulldetail-group="depends-on"]')).toBeInViewport({ ratio: 1 });
-  await expect(detail.locator('[data-fulldetail-reach-direct]')).toHaveText('Outgoing relations 1 · Incoming relations 0');
+  await expect(detail.locator('[data-fulldetail-reach-direct]')).toHaveText('Depends on 1 · Used by 0');
 
   await detail.getByTestId('node-explanation-edit-button').click();
   const save = detail.getByTestId('node-explanation-save');
@@ -228,4 +228,40 @@ test('a change made outside says so and opens; the person\'s own save does not',
   await expect(outside).toHaveText(/changed outside.*Orders/i, { timeout: 30_000 });
   await outside.getByRole('button', { name: 'Open document' }).click();
   await expect(page).toHaveURL(/\/docs\/.*orders/);
+});
+
+test('Undo pressed right after Enter takes back the edit that Enter asked for', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openFolder(page, SHOP);
+  await expect(page.getByTestId('topology-index-tree')).toContainText('Orders', { timeout: 30_000 });
+  await select(page, 'Refunds');
+  const panel = page.getByTestId('map-detail-panel');
+  const before = await readDesktopFile(page, 'capabilities/refunds.md');
+  // Both keys in one task, so the write has not begun its first read when Undo is asked for.
+  const enterThenUndo = () => page.evaluate(() => {
+    const field = document.activeElement!;
+    const press = (init: KeyboardEventInit) => (document.activeElement ?? field).dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+    press({ key: 'Enter' });
+    return Promise.resolve().then(() => press({ key: 'z', code: 'KeyZ', metaKey: true }));
+  });
+  const notice = (text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text });
+
+  await test.step('a rename', async () => {
+    await panel.getByTestId('map-detail-panel-edit-menu-trigger').click();
+    await page.getByTestId('map-detail-panel-action-rename').click();
+    await page.getByTestId('map-detail-panel-rename').fill('Money back');
+    await enterThenUndo();
+    await expect(notice('Undid the change').first()).toBeVisible({ timeout: 15_000 });
+    await expect.poll(() => readDesktopFile(page, 'capabilities/refunds.md')).toBe(before);
+    await expect(panel).toHaveAttribute('data-selected-node-title', 'Refunds');
+  });
+
+  await test.step('a delete, which comes back chosen', async () => {
+    await panel.getByTestId('map-detail-panel-edit-menu-trigger').click();
+    await page.getByTestId('map-detail-panel-action-delete').click();
+    await page.getByTestId('map-detail-panel-delete-confirm-button').click();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(() => readDesktopFile(page, 'capabilities/refunds.md').catch(() => null), { timeout: 15_000 }).toBe(before);
+    await expect(page.getByTestId('map-detail-panel')).toHaveAttribute('data-selected-node-title', 'Refunds', { timeout: 15_000 });
+  });
 });

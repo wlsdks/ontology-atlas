@@ -213,7 +213,7 @@ export function ToastProvider({
           closeButtonAriaLabel: closeLabel,
           classNames: {
             toast:
-              'app-toast group inset-x-0 mx-auto flex w-fit max-w-full items-center data-[x-position=right]:mr-0 gap-2.5 rounded-[var(--radius-card)] border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] py-2.5 pl-3 pr-11 text-body leading-body text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-1)] [@media(pointer:coarse)]:pr-14',
+              'app-toast group inset-x-0 mx-auto flex w-fit max-w-full items-center data-[x-position=right]:mr-0 has-[[data-button]]:py-4 gap-2.5 rounded-[var(--radius-card)] border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] py-2.5 pl-3 pr-11 text-body leading-body text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-1)] [@media(pointer:coarse)]:pr-14',
             content: 'flex min-w-0 flex-1 flex-col items-stretch',
             // A long sentence wraps to a second line; a failure is told whole, since its end says what to do.
             title:
@@ -226,7 +226,8 @@ export function ToastProvider({
             warning: '[&_[data-icon]]:text-[color:var(--color-status-warning)]',
             error: '[&_[data-icon]]:text-[color:var(--color-danger-text)]',
             actionButton:
-              'ml-0 min-h-[var(--control-h-md)] shrink-0 rounded-[var(--radius-chip)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-2.5 text-label leading-label font-[var(--font-weight-signature)] text-[color:var(--color-indigo-text-soft)] hover:bg-[color:var(--color-indigo-a16)] focus-visible:bg-[color:var(--color-indigo-a16)]',
+              // Taller than a line of text: its extra height reaches into the box's padding, so the text and the icon share a first line.
+              'ml-0 my-[calc((var(--leading-body)-var(--control-h-md))/2)] min-h-[var(--control-h-md)] shrink-0 rounded-[var(--radius-chip)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-2.5 text-label leading-label font-[var(--font-weight-signature)] text-[color:var(--color-indigo-text-soft)] hover:bg-[color:var(--color-indigo-a16)] focus-visible:bg-[color:var(--color-indigo-a16)]',
             closeButton: `flex ${OVERLAY_CLOSE_BOX} items-center justify-center rounded-[var(--radius-chip)]`,
           },
         }}

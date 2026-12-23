@@ -41,6 +41,8 @@ export function LensPanel({
   const change = totalLine ? changeOver(totalLine.now, totalLine.eightWeeksAgo) : null;
   const offMap = shownWeek ? offMapOfWeek(shownWeek) : (report?.offMapTotal ?? 0);
   const total = shownWeek ? shownWeek.total : (report?.total ?? 0);
+  // Equal counts have no order to number, and none of them is the most.
+  const ranked = new Set(rows.map((row) => row.count)).size > 1;
   const unreadable = shownWeek ? 0 : (report?.unreadable ?? 0);
 
   return (
@@ -93,7 +95,7 @@ export function LensPanel({
               </Zone>
             ) : null}
             {rows.length > 0 ? (
-              <Zone heading={t('listTitle')} testId="workarounds-list">
+              <Zone heading={t(ranked ? 'listTitle' : 'listTitleEqual')} testId="workarounds-list">
                 <ol className="-mx-1 flex flex-col">
                   {rows.map((row) => {
                     const isOffMap = row.conceptId === null;
@@ -108,12 +110,12 @@ export function LensPanel({
                           aria-pressed={selected}
                           data-testid="workarounds-row"
                           data-place={row.id}
-                          data-rank={row.rank}
-                          aria-label={isOffMap ? `${row.rank} · ${t('offMapRow', { folder: row.folder })} · ${format.number(row.count)}` : undefined}
+                          data-rank={ranked ? row.rank : undefined}
+                          aria-label={isOffMap ? `${ranked ? `${row.rank} · ` : ''}${t('offMapRow', { folder: row.folder })} · ${format.number(row.count)}` : undefined}
                           onClick={() => onSelect(selected ? null : row.id)}
                           className="w-full text-left"
                         >
-                          <span className="w-3 shrink-0 font-mono text-label tabular-nums text-[color:var(--color-status-warning)]">{row.rank}</span>
+                          {ranked ? <span className="w-3 shrink-0 font-mono text-label tabular-nums text-[color:var(--color-status-warning)]">{row.rank}</span> : null}
                           <span className="flex min-w-0 flex-1 flex-col">
                             <span className="truncate text-[color:var(--map-panel-text-primary)]">{isOffMap ? folder.name : nameOf(row)}</span>
                             {isOffMap ? (
