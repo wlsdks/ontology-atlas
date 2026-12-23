@@ -119,6 +119,14 @@
     "open": "設定の場所",
     "title": "{tool}の設定の場所",
     "toolAria": "エージェントツール",
+    "name": {
+      "managed": "組織",
+      "system": "システム",
+      "admin": "管理者",
+      "user": "ユーザー",
+      "project": "プロジェクト",
+      "local": "ローカル"
+    },
     "kindsAria": "設定の種類",
     "kind": {
       "hooks": "フック",
@@ -187,22 +195,22 @@
     },
     "differs": {
       "fixed": "自分のファイルでは上書きも停止もできません。Atlasは表示するだけで変更できません。",
-      "user": "Projectと違い、チームメイトには届きません。Localと違い、自分のほかのリポジトリにも適用されます。",
-      "userCodex": "Projectと違い、チームメイトには届かず、自分のほかのリポジトリにも適用されます。",
-      "project": "User、Localと違い、ここを変えるとチーム全体に反映されます。",
-      "projectCodex": "Userと違い、ここを変えるとチーム全体に反映されます。",
-      "local": "Projectと違い、チームメイトには見えません。Userと違い、このリポジトリの中だけにとどまります。",
+      "user": "プロジェクトと違い、チームメイトには届きません。ローカルと違い、自分のほかのリポジトリにも適用されます。",
+      "userCodex": "プロジェクトと違い、チームメイトには届かず、自分のほかのリポジトリにも適用されます。",
+      "project": "ユーザー、ローカルと違い、ここを変えるとチーム全体に反映されます。",
+      "projectCodex": "ユーザーと違い、ここを変えるとチーム全体に反映されます。",
+      "local": "プロジェクトと違い、チームメイトには見えません。ユーザーと違い、このリポジトリの中だけにとどまります。",
       "managedInstructions": "自分のファイルと一緒に読まれます。自分のファイルで外したり上書きしたりできません。",
-      "picked": "このフォルダを使うセッションは、{file}の代わりにこのファイルをUserとして読みます。アプリを閉じるとこの一覧から外れます。",
-      "home": "このフォルダを使うセッションは、{file}の代わりにこのファイルをUserとして読みます。"
+      "picked": "このフォルダを使うセッションは、{file}の代わりにこのファイルをユーザー設定として読みます。アプリを閉じるとこの一覧から外れます。",
+      "home": "このフォルダを使うセッションは、{file}の代わりにこのファイルをユーザー設定として読みます。"
     },
     "same": {
-      "claudeSkillsManaged": "同じ名前なら、UserとProjectのスキルより先に使われます。",
-      "claudeSkillsUser": "Projectに同じ名前のスキルがあっても、自分のUserスキルが使われます。チームメイトと結果が変わることがあります。",
-      "claudeSkillsProject": "Userに同じ名前のスキルがあれば、そちらが使われます。",
-      "claudeSubagentsManaged": "同じ名前なら、ProjectとUserのサブエージェントより先に使われます。",
-      "claudeSubagentsUser": "Projectに同じ名前のサブエージェントがあれば、そちらが使われます。スキルとは逆です。",
-      "claudeSubagentsProject": "自分のUserに同じ名前のサブエージェントがあっても、このProjectのものが使われます。",
+      "claudeSkillsManaged": "同じ名前なら、ユーザーとプロジェクトのスキルより先に使われます。",
+      "claudeSkillsUser": "プロジェクトに同じ名前のスキルがあっても、自分のユーザースキルが使われます。チームメイトと結果が変わることがあります。",
+      "claudeSkillsProject": "ユーザーフォルダに同じ名前のスキルがあれば、そちらが使われます。",
+      "claudeSubagentsManaged": "同じ名前なら、プロジェクトとユーザーのサブエージェントより先に使われます。",
+      "claudeSubagentsUser": "プロジェクトに同じ名前のサブエージェントがあれば、そちらが使われます。スキルとは逆です。",
+      "claudeSubagentsProject": "自分のユーザーフォルダに同じ名前のサブエージェントがあっても、このプロジェクトのものが使われます。",
       "codexSkills": "同じ名前のスキルがほかのフォルダにあっても、両方表示されます。"
     },
     "now": {
@@ -238,7 +246,7 @@
       "localWorktree": "linked worktreeでは、Claude Codeがmain checkoutにあるこのファイルを読みます。"
     },
     "another": {
-      "note": "セッションが{variable}でほかの設定フォルダを使っているなら、そのフォルダの{fileName}を選んでください。アプリを閉じるまでUserファイルと一緒に表示されます。",
+      "note": "セッションが{variable}でほかの設定フォルダを使っているなら、そのフォルダの{fileName}を選んでください。アプリを閉じるまでユーザー設定ファイルと一緒に表示されます。",
       "action": "ほかの設定ファイルを表示"
     },
     "picked": "自分で選んだファイル",
@@ -253,10 +261,10 @@
     },
     "finding": {
       "toolGap": "{toolA}にはこのリポジトリで動作を止められるフックがあり、{toolB}にはありません。{toolB}はその場面で止まりません。",
-      "allOff": "{file}でdisableAllHooksが設定されているため、Claude CodeはここでUser、Project、Localファイルのフックを飛ばします。組織が管理するフックはそのまま実行されます。{file}からその行を消すと、また有効になります。",
-      "allOffFolder": "{file}でdisableAllHooksが設定されているため、{folder}を使うClaude CodeのセッションはUser、Project、Localファイルのフックを飛ばします。ほかの設定フォルダを使うセッションと、組織が管理するフックはそのまま実行されます。{file}からその行を消すと、また有効になります。",
+      "allOff": "{file}でdisableAllHooksが設定されているため、Claude Codeはここでユーザー、プロジェクト、ローカルファイルのフックを飛ばします。組織が管理するフックはそのまま実行されます。{file}からその行を消すと、また有効になります。",
+      "allOffFolder": "{file}でdisableAllHooksが設定されているため、{folder}を使うClaude Codeのセッションはユーザー、プロジェクト、ローカルファイルのフックを飛ばします。ほかの設定フォルダを使うセッションと、組織が管理するフックはそのまま実行されます。{file}からその行を消すと、また有効になります。",
       "allOffManaged": "{file}でdisableAllHooksが設定されているため、Claude Codeはここですべてのフックを飛ばします。組織が管理するフックも実行されません。その管理ファイルだけが、また有効にできます。",
-      "managedOnly": "組織が自分のフックだけを許可しているため、Claude CodeはUser、Project、Localファイルのフック{count}個を飛ばします。",
+      "managedOnly": "組織が自分のフックだけを許可しているため、Claude Codeはユーザー、プロジェクト、ローカルファイルのフック{count}個を飛ばします。",
       "localTracked": "Gitが{file}をコミットできます。このコンピューターだけに置くには、.claude/settings.local.jsonを「.gitignore」に追加してください。",
       "worktreeLocal": "{folder}はlinked worktreeです。Claude Codeは{file}ではなく、main checkoutの{mainFile}を読みます。",
       "codexInline": "{file}にも{events}のフックが定義されています。Atlasはコマンドではなくイベントだけを表示します。"
@@ -300,19 +308,19 @@
     "combine": {
       "claudeHooks": {
         "lead": "どのファイルのフックもすべて実行されます。",
-        "body": "Managed、User、Project、Localのどれも、ほかのファイルのフックを上書きしたり止めたりしません。同じフックが2つのファイルにあれば1回だけ実行されます。Claude Codeでこのフォルダを信頼するまで、Claude Codeはフックをすべて保留します。"
+        "body": "組織、ユーザー、プロジェクト、ローカルのどれも、ほかのファイルのフックを上書きしたり止めたりしません。同じフックが2つのファイルにあれば1回だけ実行されます。Claude Codeでこのフォルダを信頼するまで、Claude Codeはフックをすべて保留します。"
       },
       "codexHooks": {
         "lead": "どのファイルのフックもすべて実行されます。",
-        "body": "互いに上書きせず、同じコマンドが2つのファイルにあれば2回実行されることがあります。新しいフックや変更されたフックは、/hooksで確認するまでCodexが飛ばします。CodexにはLocalがありません。"
+        "body": "互いに上書きせず、同じコマンドが2つのファイルにあれば2回実行されることがあります。新しいフックや変更されたフックは、/hooksで確認するまでCodexが飛ばします。Codexにはローカル設定がありません。"
       },
       "claudePermissions": {
         "lead": "すべてのファイルのルールが1つにまとまります。",
-        "body": "Claude Codeはdeny、ask、allowの順に調べ、最初に一致したルールで決まります。Managedのルールは自分のファイルで上書きできません。"
+        "body": "Claude Codeはdeny、ask、allowの順に調べ、最初に一致したルールで決まります。組織のルールは自分のファイルで上書きできません。"
       },
       "claudeSkills": {
         "lead": "名前が同じなら1つだけが使われます。",
-        "body": "ManagedがUserより、UserがProjectより先です。そのため自分のUserスキルが同じ名前のProjectスキルの代わりに使われます。"
+        "body": "組織がユーザーより、ユーザーがプロジェクトより先です。そのため自分のユーザースキルが同じ名前のプロジェクトスキルの代わりに使われます。"
       },
       "codexSkills": {
         "lead": "Codexはすべてのフォルダのスキルを並べます。",
@@ -320,7 +328,7 @@
       },
       "claudeSubagents": {
         "lead": "名前が同じなら1つだけが使われます。",
-        "body": "Managed、Project、Userの順です。そのためProjectのサブエージェントが同じ名前の自分のUserサブエージェントの代わりに使われます。スキルとは逆です。"
+        "body": "組織、プロジェクト、ユーザーの順です。そのためプロジェクトのサブエージェントが同じ名前の自分のユーザーサブエージェントの代わりに使われます。スキルとは逆です。"
       },
       "codexSubagents": {
         "lead": "名前が同じときにどちらが使われるかは、Codexの文書に書かれていません。",

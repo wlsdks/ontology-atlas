@@ -53,21 +53,21 @@ describe('WhereSettingsDialog', () => {
     expect(within(dialog).getByRole('heading', { name: 'Claude Code 설정이 있는 곳' })).toBeInTheDocument();
     const stack = within(dialog).getByTestId('where-settings-stack');
     expect(within(stack).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      expect.stringMatching(/Managed/), expect.stringMatching(/User/), expect.stringMatching(/Project/), expect.stringMatching(/Local/),
+      expect.stringMatching(/^조직/), expect.stringMatching(/^사용자/), expect.stringMatching(/^프로젝트/), expect.stringMatching(/^로컬/),
     ]);
     expect(within(dialog).getByTestId('where-settings-detail')).toHaveTextContent(`${ROOT}/.claude/settings.json`);
 
     fireEvent.keyDown(within(dialog).getByRole('tab', { name: /^훅/ }), { key: 'ArrowRight' });
     expect(within(dialog).getByRole('tab', { name: /^권한 규칙/ })).toHaveAttribute('aria-selected', 'true');
 
-    fireEvent.keyDown(within(stack).getByRole('option', { name: /Project/ }), { key: 'ArrowDown' });
-    expect(within(stack).getByRole('option', { name: /Local/ })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(within(stack).getByRole('option', { name: /^프로젝트/ }), { key: 'ArrowDown' });
+    expect(within(stack).getByRole('option', { name: /^로컬/ })).toHaveAttribute('aria-selected', 'true');
     expect(within(dialog).getByTestId('where-settings-detail')).toHaveAttribute('data-where-row', 'local');
 
     fireEvent.click(within(within(dialog).getByTestId('where-settings-tool')).getByText('Codex'));
     expect(within(dialog).getByRole('heading', { name: 'Codex 설정이 있는 곳' })).toBeInTheDocument();
     expect(within(within(dialog).getByTestId('where-settings-stack')).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      expect.stringMatching(/System/), expect.stringMatching(/User/), expect.stringMatching(/Project/),
+      expect.stringMatching(/System/), expect.stringMatching(/^사용자/), expect.stringMatching(/^프로젝트/),
     ]);
   });
 
@@ -77,7 +77,7 @@ describe('WhereSettingsDialog', () => {
     open({ tool: 'claude-code', kind: 'hooks', row: 'user' }, { onClose, onPick });
     const dialog = screen.getByTestId('where-settings');
     expect(within(dialog).getByTestId('where-settings-detail')).toHaveAttribute('data-where-row', 'user');
-    expect(within(dialog).getByTestId('where-settings-sum')).toHaveTextContent('User2+Project1+Local0=3개');
+    expect(within(dialog).getByTestId('where-settings-sum')).toHaveTextContent('사용자2+프로젝트1+로컬0=3개');
     expect(within(dialog).getByRole('tab', { name: /^훅/ })).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(within(dialog).getByTestId('where-settings-pick'));
     expect(onPick).toHaveBeenCalledTimes(1);

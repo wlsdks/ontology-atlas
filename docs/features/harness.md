@@ -56,8 +56,8 @@ the section its `?tab=`, `?mcp=`, `?install=` and `?returnTo=` named
 draws no tab row, only the stage below (decision `8e69bcb5`).
 
 **The arrival is Improve** when it is drawn and has read something (it holds a proposal or its
-last check read a session or a note), and Context when it read nothing or Improve is not drawn
-(decision `5172ef7d`). That is judged once per repository, on Improve's first answer: a check that
+last check read a session or a note), and Context until a first check has ended, when the last one
+read nothing, or when Improve is not drawn (decision `5172ef7d`, extended on 2026-12-23). That is judged once per repository, on Improve's first answer: a check that
 ends while the person is on Improve shows its result there. A return within the app's run lands on
 the tab the person left, with the row they had chosen in it, proposals waiting or not: Needs you
 counts those. Connecting a repository here opens
@@ -94,6 +94,8 @@ longer the folder recorded) gets the same stage (`HarnessRebindSource`,
 Projects, which measures and writes the record again; neither Improve nor Conflicts reads that
 folder meanwhile. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
+
+What Harness is (`harness.explainer`) is said once, over Context; no other tab repeats it.
 
 **The toolbar row** under the title bar holds the tabs (underlined, 14.5px labels) and, on the three section tabs, the tool chip, Where settings
 live and Read files again; on Improve it holds Auto check (an interval or Off) and Check now,
@@ -274,7 +276,7 @@ System files of Codex, plus any file picked with `harness.scopes.another.action`
 a category's hooks under one heading line per file, which stays in view while its rows scroll: the
 reach in words ("this repository, shared with the team", "this computer, every repository"), the
 tool's mark and name, the scope's name, which opens the popup on that scope (where the tool's own
-scope name, such as Project or User, appears), and the path at the right. On Context and
+scope name, such as Project or User, appears in the page's language, `harness.scopes.name.*`), and the path at the right. On Context and
 Guardrails the repository's files (shared and local) are one heading and each file outside it
 keeps its own. A row there is one script on one event across tools (`parityPlaces`), with a mark
 per tool that runs it and a dashed mark, titled `harness.scopes.parity.absent`, for a tool of that
@@ -379,8 +381,8 @@ other file's name only (`.claude/rules/surface-exceptions.md`). The binding they
 **Improve checks Claude Code's memory and sessions on its own and proposes at most three changes**
 (2026-12-11, `docs/specs/2026-11-27-harness-self-improvement.md` slice 1, records `a5248290` and
 `d73dd377`). It is app only; the website shows the app-only page. From connecting a repository
-until its first check ends, Improve's first-check panel lists what it reads, keeps, sends and
-changes, the section tabs carry one line saying so, and no file under a config home is opened
+until its first check ends, Improve is its title with Check now beside it and what a check reads,
+keeps, sends and changes, with no board; the section tabs carry one line saying so, and no file under a config home is opened
 before that notice has rendered once. The app then checks
 in the background, at most about once a day, after a session ends, while the Mac is not busy (a
 day overdue, even when it is), at background priority, and never while the app is closed. A check
@@ -396,7 +398,7 @@ lead to join and stays a run under its own short session id. It sends nothing, a
 - **One board of seven habits.** The left column is one board on one scale: each habit's share
   of the last 7 days' context tokens or turn time is a bar against a 2% tick (`measured` in the
   check's state, every kind in order). Groups read Proposals, Kept and the rest; before the first
-  check all seven are listed with empty bars. The rest keeps every kind not proposed, kept or
+  check there is no board, since an empty bar reads as a measured zero. The rest keeps every kind not proposed, kept or
   skipped, whatever its share: it reads Below the bar while all sit under the tick, and Not
   proposed, with why, once one is measured past it (most often seen in fewer than 2 sessions, or
   waiting behind the three shown). The 2% label sits on the first group drawn on the scale. Tab

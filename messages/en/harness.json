@@ -119,6 +119,14 @@
     "open": "Where settings live",
     "title": "Where {tool} settings live",
     "toolAria": "Agent tool",
+    "name": {
+      "managed": "Managed",
+      "system": "System",
+      "admin": "Admin",
+      "user": "User",
+      "project": "Project",
+      "local": "Local"
+    },
     "kindsAria": "Kind of setting",
     "kind": {
       "hooks": "Hooks",

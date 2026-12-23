@@ -119,6 +119,14 @@
     "open": "설정이 있는 곳",
     "title": "{tool} 설정이 있는 곳",
     "toolAria": "에이전트 도구",
+    "name": {
+      "managed": "조직",
+      "system": "시스템",
+      "admin": "관리자",
+      "user": "사용자",
+      "project": "프로젝트",
+      "local": "로컬"
+    },
     "kindsAria": "설정 종류",
     "kind": {
       "hooks": "훅",
@@ -187,22 +195,22 @@
     },
     "differs": {
       "fixed": "내 파일로는 덮어쓰거나 끌 수 없어요. Atlas는 보여 주기만 하고 바꾸지 못해요.",
-      "user": "Project와 달리 팀원에게는 가지 않아요. Local과 달리 내 다른 저장소에도 적용돼요.",
-      "userCodex": "Project와 달리 팀원에게는 가지 않고, 내 다른 저장소에도 적용돼요.",
-      "project": "User, Local과 달리 여기를 바꾸면 팀 전체에 바뀌어요.",
-      "projectCodex": "User와 달리 여기를 바꾸면 팀 전체에 바뀌어요.",
-      "local": "Project와 달리 팀원은 보지 못해요. User와 달리 이 저장소 안에만 머물러요.",
+      "user": "프로젝트와 달리 팀원에게는 가지 않아요. 로컬과 달리 내 다른 저장소에도 적용돼요.",
+      "userCodex": "프로젝트와 달리 팀원에게는 가지 않고, 내 다른 저장소에도 적용돼요.",
+      "project": "사용자, 로컬과 달리 여기를 바꾸면 팀 전체에 바뀌어요.",
+      "projectCodex": "사용자와 달리 여기를 바꾸면 팀 전체에 바뀌어요.",
+      "local": "프로젝트와 달리 팀원은 보지 못해요. 사용자와 달리 이 저장소 안에만 머물러요.",
       "managedInstructions": "내 파일과 함께 읽혀요. 내 파일로 빼거나 덮어쓸 수 없어요.",
-      "picked": "이 폴더를 쓰는 세션은 {file} 대신 이 파일을 User로 읽어요. 앱을 닫으면 이 목록에서 빠져요.",
-      "home": "이 폴더를 쓰는 세션은 {file} 대신 이 파일을 User로 읽어요."
+      "picked": "이 폴더를 쓰는 세션은 {file} 대신 이 파일을 사용자 설정으로 읽어요. 앱을 닫으면 이 목록에서 빠져요.",
+      "home": "이 폴더를 쓰는 세션은 {file} 대신 이 파일을 사용자 설정으로 읽어요."
     },
     "same": {
-      "claudeSkillsManaged": "같은 이름이면 User와 Project의 스킬보다 먼저 쓰여요.",
-      "claudeSkillsUser": "Project에 같은 이름의 스킬이 있어도 내 User 스킬이 쓰여요. 팀원과 다른 결과가 나올 수 있어요.",
-      "claudeSkillsProject": "User에 같은 이름의 스킬이 있으면 그쪽이 쓰여요.",
-      "claudeSubagentsManaged": "같은 이름이면 Project와 User의 하위 에이전트보다 먼저 쓰여요.",
-      "claudeSubagentsUser": "Project에 같은 이름의 하위 에이전트가 있으면 그쪽이 쓰여요. 스킬과는 반대예요.",
-      "claudeSubagentsProject": "내 User에 같은 이름의 하위 에이전트가 있어도 이 Project 것이 쓰여요.",
+      "claudeSkillsManaged": "같은 이름이면 사용자와 프로젝트의 스킬보다 먼저 쓰여요.",
+      "claudeSkillsUser": "프로젝트 폴더에 같은 이름의 스킬이 있어도 내 사용자 스킬이 쓰여요. 팀원과 다른 결과가 나올 수 있어요.",
+      "claudeSkillsProject": "사용자 폴더에 같은 이름의 스킬이 있으면 그쪽이 쓰여요.",
+      "claudeSubagentsManaged": "같은 이름이면 프로젝트와 사용자의 하위 에이전트보다 먼저 쓰여요.",
+      "claudeSubagentsUser": "프로젝트 폴더에 같은 이름의 하위 에이전트가 있으면 그쪽이 쓰여요. 스킬과는 반대예요.",
+      "claudeSubagentsProject": "내 사용자 폴더에 같은 이름의 하위 에이전트가 있어도 이 프로젝트 것이 쓰여요.",
       "codexSkills": "이름이 같은 스킬이 다른 폴더에 있어도 둘 다 보여요."
     },
     "now": {
@@ -238,7 +246,7 @@
       "localWorktree": "linked worktree에서는 Claude Code가 main checkout에 있는 이 파일을 읽어요."
     },
     "another": {
-      "note": "세션이 {variable}로 다른 설정 폴더를 쓰고 있다면 그 폴더의 {fileName}을 골라 주세요. 앱을 닫을 때까지 User 파일과 함께 보여요.",
+      "note": "세션이 {variable}로 다른 설정 폴더를 쓰고 있다면 그 폴더의 {fileName}을 골라 주세요. 앱을 닫을 때까지 사용자 설정 파일과 함께 보여요.",
       "action": "다른 설정 파일 보기"
     },
     "picked": "직접 고른 파일",
@@ -253,10 +261,10 @@
     },
     "finding": {
       "toolGap": "{toolA}에는 이 저장소에서 동작을 멈출 수 있는 훅이 있고 {toolB}에는 없어요. {toolB}는 그 순간에 멈추지 않아요.",
-      "allOff": "{file}에 disableAllHooks가 켜져 있어서 Claude Code가 여기서 User, Project, Local 파일의 훅을 건너뛰어요. 조직이 관리하는 훅은 그대로 실행돼요. {file}에서 그 줄을 지우면 다시 켜져요.",
-      "allOffFolder": "{file}에 disableAllHooks가 켜져 있어서 {folder}를 쓰는 Claude Code 세션은 User, Project, Local 파일의 훅을 건너뛰어요. 다른 설정 폴더를 쓰는 세션과 조직이 관리하는 훅은 그대로 실행돼요. {file}에서 그 줄을 지우면 다시 켜져요.",
+      "allOff": "{file}에 disableAllHooks가 켜져 있어서 Claude Code가 여기서 사용자, 프로젝트, 로컬 파일의 훅을 건너뛰어요. 조직이 관리하는 훅은 그대로 실행돼요. {file}에서 그 줄을 지우면 다시 켜져요.",
+      "allOffFolder": "{file}에 disableAllHooks가 켜져 있어서 {folder}를 쓰는 Claude Code 세션은 사용자, 프로젝트, 로컬 파일의 훅을 건너뛰어요. 다른 설정 폴더를 쓰는 세션과 조직이 관리하는 훅은 그대로 실행돼요. {file}에서 그 줄을 지우면 다시 켜져요.",
       "allOffManaged": "{file}에 disableAllHooks가 켜져 있어서 Claude Code가 여기서 모든 훅을 건너뛰어요. 조직이 관리하는 훅도 실행되지 않아요. 그 관리 파일만 다시 켤 수 있어요.",
-      "managedOnly": "조직이 자기 훅만 허용해서 Claude Code가 User, Project, Local 파일의 훅 {count}개를 건너뛰어요.",
+      "managedOnly": "조직이 자기 훅만 허용해서 Claude Code가 사용자, 프로젝트, 로컬 파일의 훅 {count}개를 건너뛰어요.",
       "localTracked": "Git이 {file} 파일을 커밋할 수 있어요. 이 컴퓨터에만 두려면 .claude/settings.local.json을 .gitignore에 넣어 주세요.",
       "worktreeLocal": "{folder} 폴더는 linked worktree예요. Claude Code는 {file} 대신 main checkout의 {mainFile} 파일을 읽어요.",
       "codexInline": "{file} 파일에도 {events} 이벤트의 훅이 있어요. Atlas는 명령은 보여 주지 않고 이벤트만 보여 줘요."
@@ -300,19 +308,19 @@
     "combine": {
       "claudeHooks": {
         "lead": "어느 파일에 있든 훅은 전부 실행돼요.",
-        "body": "Managed, User, Project, Local 가운데 어느 것도 다른 파일의 훅을 덮어쓰거나 끄지 못해요. 같은 훅이 두 파일에 있으면 한 번만 실행돼요. Claude Code는 이 폴더를 신뢰한다고 답하기 전까지 훅을 모두 보류해요."
+        "body": "조직, 사용자, 프로젝트, 로컬 설정 가운데 어느 것도 다른 파일의 훅을 덮어쓰거나 끄지 못해요. 같은 훅이 두 파일에 있으면 한 번만 실행돼요. Claude Code는 이 폴더를 신뢰한다고 답하기 전까지 훅을 모두 보류해요."
       },
       "codexHooks": {
         "lead": "어느 파일에 있든 훅은 전부 실행돼요.",
-        "body": "서로 덮어쓰지 않고, 같은 명령이 두 파일에 있으면 두 번 실행될 수 있어요. Codex는 새로 생기거나 바뀐 훅을 /hooks에서 리뷰하기 전까지 건너뛰어요. Codex에는 Local이 없어요."
+        "body": "서로 덮어쓰지 않고, 같은 명령이 두 파일에 있으면 두 번 실행될 수 있어요. Codex는 새로 생기거나 바뀐 훅을 /hooks에서 리뷰하기 전까지 건너뛰어요. Codex에는 로컬 설정이 없어요."
       },
       "claudePermissions": {
         "lead": "모든 파일의 규칙이 하나로 합쳐져요.",
-        "body": "Claude Code는 금지(deny), 확인(ask), 허용(allow) 순서로 살피고 처음 맞는 규칙이 결정해요. Managed 규칙은 내 파일로 덮어쓸 수 없어요."
+        "body": "Claude Code는 금지(deny), 확인(ask), 허용(allow) 순서로 살피고 처음 맞는 규칙이 결정해요. 조직 규칙은 내 파일로 덮어쓸 수 없어요."
       },
       "claudeSkills": {
         "lead": "이름이 같으면 하나만 쓰여요.",
-        "body": "Managed가 User보다, User가 Project보다 먼저예요. 그래서 내 User 스킬이 같은 이름의 Project 스킬을 대신해요."
+        "body": "조직이 사용자보다, 사용자가 프로젝트보다 먼저예요. 그래서 내 사용자 스킬이 같은 이름의 프로젝트 스킬을 대신해요."
       },
       "codexSkills": {
         "lead": "Codex는 모든 폴더의 스킬을 나열해요.",
@@ -320,7 +328,7 @@
       },
       "claudeSubagents": {
         "lead": "이름이 같으면 하나만 쓰여요.",
-        "body": "Managed, Project, User 순서예요. 그래서 Project 하위 에이전트가 같은 이름의 내 User 하위 에이전트를 대신해요. 스킬과는 반대예요."
+        "body": "조직, 프로젝트, 사용자 순서예요. 그래서 프로젝트 하위 에이전트가 같은 이름의 내 사용자 하위 에이전트를 대신해요. 스킬과는 반대예요."
       },
       "codexSubagents": {
         "lead": "이름이 같을 때 어느 쪽이 쓰이는지는 Codex 문서에 적혀 있지 않아요.",

@@ -21,7 +21,7 @@ import { StateDot, type StateTone } from '@/shared/ui/measure';
 import { checkedAgoMs, formatBytes, formatMilliseconds, formatShare, nextCheckHours, repositoryName } from '../../lib/improve-format';
 import { improveBoard, type Board } from './improve-board';
 import { ImproveBoard, rowKey, type BoardKey } from './ImproveBoard';
-import { CheckProgress, FirstCheckPanel, LastCheckPanel } from './improve-check-panels';
+import { CheckProgress, FirstCheckFacts, LastCheckPanel } from './improve-check-panels';
 import { intervalHours } from './ImproveHeaderActions';
 import { ImproveKeptDetail } from './ImproveKeptDetail';
 import { ImproveMemoryFolders } from './ImproveMemoryFolders';
@@ -83,7 +83,7 @@ function Title({ children, t }: { children: ReactNode; t: ImproveT }) {
  * it ended against a clock that ticks once a minute (anything under a minute, or past that clock,
  * reads as just now); the sessions still running and when the next check can start follow in
  * tertiary ink. A running check adds its progress bar. After the first check it is the title bar's
- * fact (`inBar`), in tertiary ink; before it, the first line under the tab's title.
+ * fact (`inBar`), in tertiary ink; before it, a line under the tab's lead.
  */
 export function ImproveStatusStrip({ state, inBar = false }: { state: HarnessImproveState; inBar?: boolean }) {
   const t = useTranslations('harnessImprove');
@@ -103,7 +103,6 @@ function StatusStrip({ state, inBar = false, t }: { state: HarnessImproveState; 
     }
     if (kind === 'checking' || kind === 'paused') return t(`status.${kind}`, { done, total });
     if (kind === 'unsupported') return t('windows.body');
-    if (kind === 'never') return t('status.before');
     if (kind === 'off' && state.status.offReason === 'newerSettings') return t('status.offNewerSettings');
     if (kind === 'off' && state.status.offReason === 'consentNotSaved') return t('status.offConsentNotSaved');
     if (kind === 'off' && state.status.offReason === 'damagedSettings') return t('status.offDamagedSettings');
@@ -232,34 +231,32 @@ function ImproveBody({
     );
   }
 
-  const board = improveBoard(state);
-  const selected = resolveSelection(board, chosen);
-
   if (state.status.checkedAtMs === null) {
     const running = state.status.kind === 'checking' || state.status.kind === 'paused';
     return (
-      <HarnessPanes>
+      <HarnessPanes columns="single">
         <HarnessListPane>
           <div className="flex flex-col gap-1">
-            <Title t={t}>{running ? t('stage.checking') : t('before.title')}</Title>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Title t={t}>{running ? t('stage.checking') : t('before.title')}</Title>
+              {running ? null : (
+                <Button variant="primary" size="md" data-testid="harness-improve-check-now" onClick={checkNow}>
+                  {t('action.checkNow')}
+                </Button>
+              )}
+            </div>
             <p className={PROSE}>{running ? t('lead.checking') : t('lead.before')}</p>
           </div>
-          <StatusStrip state={state} t={t} />
-          <ImproveBoard board={board} selected={null} onSelect={() => undefined} t={t} />
-          <p data-testid="harness-improve-legend" className="flex items-center gap-2 px-2.5 text-label text-[color:var(--color-text-tertiary)]">
-            <span aria-hidden className="h-3 w-px bg-[color:var(--color-indigo-line-a40)]" />
-            {t('board.legend.bar')}
-          </p>
+          {/* The title already says no check has run; every other state says what holds one back or how far it is. */}
+          {state.status.kind === 'never' ? null : <StatusStrip state={state} t={t} />}
+          <FirstCheckFacts onNoticeRendered={onNoticeRendered} t={t} />
         </HarnessListPane>
-        <HarnessInspector>
-          <InspectorLayout>
-            <FirstCheckPanel state={state} onNoticeRendered={onNoticeRendered} onCheckNow={checkNow} t={t} />
-          </InspectorLayout>
-        </HarnessInspector>
       </HarnessPanes>
     );
   }
 
+  const board = improveBoard(state);
+  const selected = resolveSelection(board, chosen);
   const needsFolder = state.memoryFolders.length > 1 && !state.memoryFolders.some((folder) => folder.chosen);
   const empty = state.read.sessions + state.read.subagents === 0 && state.read.notes === 0 && state.proposals.length === 0;
   /* Nothing read yet only because every session found is still being written. */
@@ -372,10 +369,10 @@ function ImproveBody({
 /**
  * Improve: the seven habits a background check measures in this repository's Claude Code sessions
  * on one board against the 2% bar, and in the docked inspector the selected proposal, the selected
- * kept change, or what the first or last check did. It draws no page header (Auto check and Check
+ * kept change, or what the last check did. It draws no page header (Auto check and Check
  * now are `ImproveHeaderActions` in the toolbar, the status in the title bar's fact). A check's end re-reads
- * this view and nothing else. `onNoticeRendered` is called once the first-check panel has painted
- * its four facts, which lets the first check start.
+ * this view and nothing else. `onNoticeRendered` is called once the page before a check has
+ * painted its four facts, which lets the first check start.
  */
 export function HarnessImproveView({
   repoRoot,
