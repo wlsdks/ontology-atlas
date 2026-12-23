@@ -1,5 +1,6 @@
 //! The one gate a signal to a process Atlas did not start passes: its identity is read again right
-//! before one `SIGTERM`, never to a group.
+//! before one `SIGTERM`, never to a group. What became of it is looked at through here too, so an act
+//! on a process lists the processes in one place.
 
 #![cfg_attr(
     not(target_os = "macos"),
@@ -16,11 +17,14 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 use super::load::attribute::{ToolGroup, deepest_worktree, group_for, is_gradle_daemon_folder};
-use super::load::source::LoadSource;
 use machine_calls::process_key::ProcessKey;
 #[cfg(target_os = "macos")]
+use machine_calls::processes::KernelProcesses;
+use machine_calls::processes::{Processes, Unlisted};
+use machine_calls::resources::Resources;
+#[cfg(target_os = "macos")]
 use machine_calls::signal::Signal;
-use machine_facts::{Birth, ProcessFacts, self_and_ancestors};
+use machine_facts::{Birth, Listing, ProcessFacts, listed_processes, self_and_ancestors};
 
 /// launchd, which no signal of Atlas may name.
 const LAUNCHD_PID: u32 = 1;
@@ -50,6 +54,10 @@ pub(crate) struct Surroundings<'a> {
     pub(crate) births: &'a HashMap<u32, Birth>,
     pub(crate) worktrees: &'a [(PathBuf, String)],
     pub(crate) acp_pids: &'a [u32],
+    /// Atlas's own pid.
+    pub(crate) atlas: u32,
+    pub(crate) folder_of: &'a dyn Fn(u32) -> Option<PathBuf>,
+    pub(crate) ports_of: &'a dyn Fn(u32) -> Option<Vec<u16>>,
 }
 
 impl Surroundings<'_> {
@@ -57,17 +65,17 @@ impl Surroundings<'_> {
     /// a port, run by a shell that the nearest agent program above it started, that agent working
     /// in the repository. Never an agent program, a process of an Atlas conversation, Atlas or
     /// what Atlas runs under. O(ancestor chain).
-    pub(crate) fn stop_target(&self, source: &mut impl LoadSource, pid: u32) -> Option<StopTarget> {
+    pub(crate) fn stop_target(&self, pid: u32) -> Option<StopTarget> {
         let process = *self.by_pid.get(&pid)?;
         let chain: Vec<&ProcessFacts> = self_and_ancestors(process, self.by_pid).collect();
         let nearest_agent = chain.iter().position(|above| above.tool.is_some())?;
         let [.., started_by_agent, session] = chain.get(..=nearest_agent)? else {
             return None;
         };
-        let folder = source.working_folder(pid)?;
-        let session_folder = source.working_folder(session.pid);
+        let folder = (self.folder_of)(pid)?;
+        let session_folder = (self.folder_of)(session.pid);
         let kind = group_for(&process.name, process.tool);
-        let ports: BTreeSet<u16> = source.listening_ports(pid)?.into_iter().collect();
+        let ports: BTreeSet<u16> = (self.ports_of)(pid)?.into_iter().collect();
 
         let is_dev_server = matches!(kind, ToolGroup::Node | ToolGroup::Python | ToolGroup::Java)
             && !is_gradle_daemon_folder(&folder);
@@ -80,7 +88,7 @@ impl Surroundings<'_> {
             && SHELLS.contains(&started_by_agent.name.as_str())
             && is_in_repository
             && !is_in_atlas_conversation
-            && !self.is_atlas_or_above_it(pid, source.atlas_pid())
+            && !self.is_atlas_or_above_it(pid)
             && !ports.is_empty();
         may_be_stopped.then_some(StopTarget {
             pid,
@@ -95,9 +103,9 @@ impl Surroundings<'_> {
         })
     }
 
-    fn is_atlas_or_above_it(&self, pid: u32, atlas_pid: u32) -> bool {
-        pid == atlas_pid
-            || self.by_pid.get(&atlas_pid).is_some_and(|atlas| {
+    fn is_atlas_or_above_it(&self, pid: u32) -> bool {
+        pid == self.atlas
+            || self.by_pid.get(&self.atlas).is_some_and(|atlas| {
                 self_and_ancestors(atlas, self.by_pid).any(|above| above.pid == pid)
             })
     }
@@ -108,18 +116,23 @@ pub(crate) trait SignalSender {
     fn terminate(&mut self, server: ProcessKey) -> bool;
 }
 
+/// The processes that run now, not those of a table made for whoever shows them.
+pub(super) fn look(computer: &impl Processes) -> Result<Listing, Unlisted> {
+    listed_processes(computer)
+}
+
 /// Sends one `SIGTERM` to `offered` when one fresh listing still shows it as it was offered. False:
 /// nothing was sent. macOS could still give the number to a new process in the instructions between
 /// the last read of its start and the signal, accepted in
 /// `docs/records/decisions/2026-11-27-workshop-control-tower-actions-ed30a160-8c82-4942-a3ca-40c0e59f1c53.md`.
 pub(crate) fn terminate_if_unchanged(
-    source: &mut impl LoadSource,
+    computer: &(impl Processes + Resources),
     sender: &mut impl SignalSender,
     offered: &StopTarget,
     worktrees: &[(PathBuf, String)],
     acp_pids: &[u32],
 ) -> bool {
-    let Ok(listing) = source.processes() else {
+    let Ok(listing) = look(computer) else {
         return false;
     };
     let surroundings = Surroundings {
@@ -127,9 +140,18 @@ pub(crate) fn terminate_if_unchanged(
         births: &listing.births,
         worktrees,
         acp_pids,
+        atlas: computer.atlas(),
+        folder_of: &|pid| computer.working_folder(pid),
+        ports_of: &|pid| computer.listening_ports(pid),
     };
-    let now = surroundings.stop_target(source, offered.pid);
+    let now = surroundings.stop_target(offered.pid);
     now.as_ref() == Some(offered) && sender.terminate(offered.birth.key)
+}
+
+/// What a stop looks at and signals on the computer Atlas runs on.
+#[cfg(target_os = "macos")]
+pub(super) const fn this_computer() -> (KernelProcesses, KernelSignals) {
+    (KernelProcesses, KernelSignals)
 }
 
 #[cfg(target_os = "macos")]

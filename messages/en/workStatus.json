@@ -175,6 +175,7 @@
       "notStopped": "Nothing was stopped on :{port}. Try again.",
       "stillRunning": "Port :{port} is still in use. If the server still runs, stop it in the terminal of session {number}.",
       "endedUnchecked": "The server on :{port} ended. Atlas could not check whether something it started still uses the port.",
+      "sentUnchecked": "Atlas asked the server on :{port} to stop, but could not check whether it did.",
       "memory": "About {memory} comes back.",
       "step": "Session {number} is running {command} now.",
       "stopping": "Stopping…",

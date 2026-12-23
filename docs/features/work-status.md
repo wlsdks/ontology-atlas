@@ -331,7 +331,10 @@ fewer included, and else says that nothing was stopped. The row then says
 stopped, still running (anything of this account still listens on one of its
 ports), or started again, for 60 seconds. When the server ended and the system
 then refused its list of processes, the row says that it ended and that Atlas
-could not check whether something it started still uses the port. Hiding the page
+could not check whether something it started still uses the port. When the system refused
+every such list after the signal, the row says that Atlas asked the server to stop and could
+not check whether it did, until a sample that began later lists the server or 60 seconds
+pass. When only the later ones were refused, the last one answered counts. Hiding the page
 closes the question. Each stop adds a line to `<app data>/server-stop.log`: time,
 ports, kind and result, no path or name, the last 1,000. Why:
 [the decision](../records/decisions/2026-12-22-ports-and-programs-outside-sessions-e161d909-8221-4ae8-8873-0b795a8863bf.md).
@@ -402,8 +405,7 @@ memory 10 seconds after the last ask. Windows reads none.
 On macOS, every five seconds while Monitor is visible and load is on, the app
 reads memory, CPU time, name and listening TCP ports of each of the person's own
 processes; the working folder of one that listens on a port and of the agent it runs
-for, once while samples follow one another, and again that of a server that may be stopped and of its
-session; the program path of one outside every agent or listening, of which only a
+for, once while samples follow one another, and again before a stop is sent; the program path of one outside every agent or listening, of which only a
 name is kept; and for the whole Mac memory in use, macOS's pressure level, CPU in use,
 its 1-minute load average and the GPU's busy percentage. The time of a
 program that started and ended between two samples counts for the program that ran it.
@@ -417,8 +419,10 @@ also leave the page 10 seconds after it hides, while the totals stay.
 Where the system has no load source (Windows, Linux) the load answer is
 `{ "kind": "unknown", "why": "no-source" }`, which the page takes at once as
 unsupported and does not ask again while the screen stays visible (hiding and showing it asks once more);
-`null` still means Rust holds load off or another sample runs, and the page asks
-again. The snapshot's `loadRead` says whether there is a source without an ask, so
+`null` still means Rust holds load off, and the page asks again. Every repository
+is answered from one sample, so two asks at once both get figures, and another
+repository's first figure has its CPU use. A sample that takes longer than four seconds is
+late, and the page keeps the last one. The snapshot's `loadRead` says whether there is a source without an ask, so
 the page knows Linux while load is switched off. Why:
 [the decision](../records/decisions/2026-11-25-work-status-load-read-43842310-f121-42ab-973d-4b72806a0f94.md).
 

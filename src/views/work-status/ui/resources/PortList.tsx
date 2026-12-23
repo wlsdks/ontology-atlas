@@ -123,10 +123,12 @@ function useRoomForRows(list: RefObject<HTMLElement | null>): number {
 }
 
 /** Which programs listen on ports, a session's first; the one place of Monitor that ends something. */
-export function PortList({ root, lines, notRead, size, selected, focusPort, offersStand, dim, nowMs }: {
+export function PortList({ root, lines, begunAfterMs, notRead, size, selected, focusPort, offersStand, dim, nowMs }: {
   root: string;
   /** `null`: no list in this sample, which `notRead` says. */
   lines: readonly PortLine[] | null;
+  /** The sample `lines` are from began no earlier. */
+  begunAfterMs: number | null;
   notRead: string;
   size: ResourceSize;
   selected: MonitorSession | null;
@@ -154,7 +156,7 @@ export function PortList({ root, lines, notRead, size, selected, focusPort, offe
   const kept = open ? [open.line] : [];
   for (const answer of run.answers) {
     const now = lines?.find(line => line.key === answer.question.line.key) ?? null;
-    const outcome = standingOutcome(answer, now, nowMs);
+    const outcome = standingOutcome(answer, now, begunAfterMs, nowMs);
     if (!outcome) continue;
     standing.set(answer.question.line.key, { outcome, words: wordsOf(answer, outcome) });
     kept.push(answer.question.line);

@@ -341,7 +341,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Owns | `work_status/load.rs`, `work_status/load/`; the load operation |
 | Needs | S05c |
 | Keeps | every figure Running shows |
-| Fails today | (1) two asks at once are both answered; the second gets nothing today; (2) after an ask for another repository the first figure still has a rate; (3) a graphics read that hangs leaves the process rows fresh |
+| Fails today | (1) two asks at once are both answered; the second gets nothing today; (2) after an ask for another repository the first figure still has a rate; (3) a graphics read that hangs leaves the process rows fresh; (4) one board ask with load lists once |
 | Rollback | revert |
 | Deletes | the statics `SAMPLER` and load's `LEASE`; the load reader's own timer |
 | On Linux, Windows | load is not read and is `Unknown(NoSource)` |
@@ -783,6 +783,31 @@ pass the door (S10).
   - S05c, after review: a table may be older than the end of a conversation Atlas ran, and its agent
     then read as one outside Atlas. The registry keeps each ended key as long as a table can be told
     (Q57). The session list answers `refused` and not `read` when its processes are not from now.
+- 2026-12-24: S05d, as built.
+  - `Source::read` is given the reading before it and the time between their beginnings
+    (`actor_kit::Earlier`). That was all a rate needed: the sketch's `Moment` and clock stayed out, as
+    did a type for a repository or a lease, which would have had no user before S06.
+  - No lane exists until load is switched on. So "unread" and "off" are one state, and off is waiting
+    for the lane to end. It does not wait longer than a read may take (Q58), so a read that hangs
+    cannot hold the switch; nobody is told what that read finds.
+  - Load's own port, `Resources`, stands beside `Processes` in `machine-calls`, held by one table of
+    cases for both sources. The table found that an ended process keeps its time until its parent
+    waits for it.
+  - Whether a process ended is asked of its key and not of the table, which may be a second old: a
+    program that ended since would else have its time given twice.
+  - A folder is no longer read again for each stop offer: the table has it. The stop itself reads it
+    again before it signals. Its listings stand in `work_status::process_signal` (R4: still 17 names).
+  - An offer now outlives an ask about another repository, and goes ten seconds after the last ask
+    about its own. A stop whose every look was refused is told as asked for and not checked.
+  - Load answers a late or failed read by its reason. A late one is refused as late, so the page keeps
+    what it showed; `null` means switched off or not granted, and no longer "another sample runs".
+  - S05d, after review: what a read needs of another owner is waited for before it begins
+    (`Source::needs`). So the time between two readings leaves out the wait for a table, a table that
+    does not come lengthens no rest of load's, and the wait holds no thread.
+  - After off during a read that hangs, on starts no lane until that read returned; until then load is
+    late. A program's arguments have a port of their own, `ProgramArguments`, which only the reading of
+    load names. The page sends "off" when its last screen with load on goes, not when another
+    repository's takes its place.
 - 2026-12-24: S28b, as built, is in [its design's](../specs/2026-12-24-s28-the-pages-own-vault-files.md)
   Revisions. R-VAL-4 and R-ERR-3 move to S10: a read's failure has no details yet, so neither
   `field`, `rule` and `limit` nor the `Detail` bound has a place to stand.
