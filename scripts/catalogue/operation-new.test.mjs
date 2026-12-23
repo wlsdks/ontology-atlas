@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -143,26 +143,20 @@ describe('the scaffold', () => {
 });
 
 describe('a scaffold that fails', () => {
-  /** Each file of the repository with its text. */
-  const every = (root) => readdirSync(root, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name)).sort().map((file) => [file, readFileSync(file, 'utf8')]);
-  const folders = (root) => readdirSync(root, { recursive: true, withFileTypes: true }).filter((entry) => entry.isDirectory()).length;
-
   for (const ask of [ASK, NEW_DOMAIN, { ...ASK, domain: 'desk-care' }, { ...ASK, domain: 'quiet-room', composition: true }]) {
     it(`leaves ${ask.domain} as it was, and what others wrote meanwhile`, () => {
-      const { root } = planted();
-      const [before, count] = [every(root), folders(root)];
-      const other = path.join(root, 'src-tauri/src/desks.rs');
+      const { root, everything } = planted();
+      const before = everything();
+      const other = 'src-tauri/src/desks.rs';
       const fails = () =>
         write(plan(ask, root), root, () => {
-          assert.notDeepEqual(every(root), before);
+          assert.notDeepEqual(everything(), before);
           writeFileSync(path.join(root, `src/shared/contract/${ask.domain}.ts`), 'half written');
-          writeFileSync(other, 'mod mine;\n');
+          writeFileSync(path.join(root, other), 'mod mine;\n');
           throw new Error('`cargo test` failed');
         });
       assert.throws(fails, /^Error: `cargo test` failed\nNothing is kept: every file is as it was before this run\.$/);
-      assert.equal(readFileSync(other, 'utf8'), 'mod mine;\n');
-      assert.deepEqual(every(root).filter(([file]) => file !== other), before.filter(([file]) => file !== other));
-      assert.equal(folders(root), count);
+      assert.deepEqual(everything(), { ...before, [other]: 'mod mine;\n' });
     });
   }
 });

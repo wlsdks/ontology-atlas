@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, rmdirSync, writeFileSync }
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { spawnWithInput } from '../lib/spawn-with-input.mjs';
 import { CONTRACT, appModule, composition, domains, operationsOf, ownCrate } from './contract.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -341,19 +342,20 @@ export function write(made, root = ROOT, finish = () => {}) {
 
 /** The runs that lay the files out and write what is generated from them. */
 function generate(made) {
-  const run = (program, args, { env = {}, input } = {}) => {
-    const ended = spawnSync(program, args, { cwd: ROOT, env: { ...process.env, ...env }, input, encoding: 'utf8', maxBuffer: 1 << 26 });
+  const answered = (program, args, ended) => {
     if (ended.status !== 0) throw new Error(`\`${program} ${args.join(' ')}\` failed:\n${ended.error?.message ?? ended.stderr.split('\n').filter((line) => !/^\s*Compiling/.test(line)).join('\n')}${ended.stdout ?? ''}`);
     return ended.stdout;
   };
+  const cargo = (args, env) => answered('cargo', args, spawnSync('cargo', args, { cwd: ROOT, env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 1 << 26 }));
+  const formatted = (args, input) => answered('rustfmt', args, spawnWithInput('rustfmt', args, { cwd: ROOT, input, encoding: 'utf8' }));
   const edition = /^edition = "(\d+)"/m.exec(readFileSync(path.join(ROOT, MANIFEST), 'utf8'))?.[1];
   // One file at a time from its text: rustfmt given a path also writes the modules that file names.
   for (const { path: file } of [...made.creates, ...made.edits].filter((one) => one.path.endsWith('.rs'))) {
-    writeFileSync(path.join(ROOT, file), run('rustfmt', ['--edition', edition], { input: readFileSync(path.join(ROOT, file)) }));
+    writeFileSync(path.join(ROOT, file), formatted(['--edition', edition], readFileSync(path.join(ROOT, file), 'utf8')));
   }
   const manifest = ['--manifest-path', MANIFEST];
-  run('cargo', ['test', ...manifest, '-p', made.crate, '--lib', made.typesTest], { env: { ATLAS_WRITE_CONTRACT: '1' } });
-  if (made.isNewCrate) run('cargo', ['test', ...manifest, '-p', 'confined-files', '--test', 'family_boundary', 'the_register'], { env: { ATLAS_WRITE_REGISTER: '1' } });
+  cargo(['test', ...manifest, '-p', made.crate, '--lib', made.typesTest], { ATLAS_WRITE_CONTRACT: '1' });
+  if (made.isNewCrate) cargo(['test', ...manifest, '-p', 'confined-files', '--test', 'family_boundary', 'the_register'], { ATLAS_WRITE_REGISTER: '1' });
 }
 
 /** What is left to do by hand, in an order in which each step can pass. */

@@ -3,7 +3,7 @@
  * composition, a module and two crates with no operation. The templates and the crates' family list
  * are the real ones; nothing depends on which domains or commands Atlas has today.
  */
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,5 +67,11 @@ export function plantedRepository() {
   }
   const family = readFileSync(path.join(root, FAMILY), 'utf8');
   writeFileSync(path.join(root, FAMILY), family.replace(/const FAMILY: .*\n/, (head) => `${head}    (\n        "desk-care",\n        &["actor-kit", "serde"],\n    ),\n`));
-  return { root, read: (file) => readFileSync(path.join(root, file), 'utf8'), remove: () => rmSync(root, { recursive: true, force: true }) };
+  /** Every file by its path, with its text, and every folder. */
+  const everything = () =>
+    Object.fromEntries(readdirSync(root, { recursive: true, withFileTypes: true }).map((entry) => {
+      const at = path.join(entry.parentPath, entry.name);
+      return [path.relative(root, at), entry.isFile() ? readFileSync(at, 'utf8') : 'a folder'];
+    }));
+  return { root, everything, read: (file) => readFileSync(path.join(root, file), 'utf8'), remove: () => rmSync(root, { recursive: true, force: true }) };
 }

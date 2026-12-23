@@ -63,7 +63,7 @@ describe('what the page writes by hand of its joint with Rust', () => {
     expect(namesTypedByHand(shippedPage, names)).toEqual([]);
   });
 
-  it('writes no new type by hand of what crosses', { timeout: 60_000 }, () => {
+  it('writes no new type by hand of what crosses', () => {
     expect(COMMANDS.size, 'no command read').toBeGreaterThan(0);
     const rust = repositoryFiles('src-tauri').filter((file) => file.endsWith('.rs')).map((file) => readFileSync(path.join(ROOT, file), 'utf8'));
     const contract = repositoryFiles(CONTRACT).map((file) => [file, readFileSync(path.join(ROOT, file), 'utf8')] as const);
