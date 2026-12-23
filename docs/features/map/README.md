@@ -116,7 +116,10 @@ access and no write. The panel then lists what is worth another look:
   and lines are Git's. The panel says that the code changed and never that the
   document is wrong.
 - **A relation the code has and no document names**, from static imports.
-- **What the document itself says is not known yet.**
+
+A third kind, what a document itself says is not known yet, does not appear yet:
+the panel can show it, and waits for the agent program to fill `nextReads` in
+`growth_plan`, which it answers empty today.
 
 A document whose `uid` does not tell it apart is left out and named. **What was
 checked** holds the time, the folder, the file count, the digests and what the

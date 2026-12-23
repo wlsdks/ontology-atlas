@@ -32,11 +32,11 @@ refusal. The native re-preview checks the same binding digest and exact canonica
 root; another folder cannot replace the binding. A matching choice returns to
 the preview, and inspection still requires its separate action.
 
-Three signals are advisory: a production static value reference between
-uniquely mapped concept files absent from the dependency graph; a cited file
+Two signals are advisory: a production static value reference between
+uniquely mapped concept files absent from the dependency graph; and a cited file
 whose last commit is later than its concept document's and than a person's
-review that still describes the document; and authored unread/unverified text on
-the selected dependency path. Existing prose may already explain a code
+review that still describes the document. A third, authored unread/unverified text
+on the selected dependency path, waits for `nextReads` and does not appear yet. Existing prose may already explain a code
 reference. Historical unknowns are recorded gaps with unverified current status;
 removed statements are not reused from old results.
 
