@@ -24,7 +24,8 @@ pub(crate) fn acp_detect_runtimes(
 ) -> Vec<acp::detection::AcpRuntimeStatus> {
     crate::blocking::in_place(|| {
         let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
-        let programs = AgentPrograms::here();
+        let app_data = app.path().app_data_dir().ok();
+        let programs = AgentPrograms::here(app_data.as_deref());
         let is_executable = |path: &std::path::Path| programs.count(path);
         let skip = |_: &str, _: &std::path::Path, _: &[&str], _: &str| None;
         let probe = acp::detection::command_lookup::FsProbe {
@@ -43,7 +44,7 @@ pub(crate) fn acp_detect_runtimes(
             home.as_deref(),
             path.as_deref(),
             &probe,
-            app.path().app_data_dir().ok().as_deref(),
+            app_data.as_deref(),
         )
     })
 }
@@ -229,7 +230,7 @@ pub(crate) fn acp_install_cli(
             .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
 
         let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
-        let programs = AgentPrograms::here();
+        let programs = AgentPrograms::here(Some(&app_data));
         let is_executable = |path: &std::path::Path| programs.count(path);
         let probe = acp::detection::command_lookup::FsProbe {
             is_executable: &is_executable,
@@ -321,7 +322,11 @@ fn prepare_adapter(app: &tauri::AppHandle, runtime_id: &str) -> Result<AdapterRe
         return Ok(AdapterReadiness::NotApplicable);
     };
     let (_, list_dir, read_text, _) = acp::detection::login_probe::real_probe();
-    let programs = AgentPrograms::here();
+    let app_data = app
+        .path()
+        .app_data_dir()
+        .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
+    let programs = AgentPrograms::here(Some(&app_data));
     let is_executable = |path: &std::path::Path| programs.count(path);
     let skip_login = |_: &str, _: &std::path::Path, _: &[&str], _: &str| None;
     let probe = acp::detection::command_lookup::FsProbe {
@@ -331,10 +336,6 @@ fn prepare_adapter(app: &tauri::AppHandle, runtime_id: &str) -> Result<AdapterRe
         login_ok: &skip_login,
     };
     let home = crate::home::home_folder();
-    let app_data = app
-        .path()
-        .app_data_dir()
-        .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
     // A launch that cannot resolve is the session start's to report, with the words it has.
     let Ok(launch) = acp::launch::resolve_launch(
         runtime_id,
@@ -522,7 +523,8 @@ impl OwnedDoctorContext {
 
 fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDoctorContext, String> {
     let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
-    let programs = AgentPrograms::here();
+    let app_data_for_paths = app.path().app_data_dir().ok();
+    let programs = AgentPrograms::here(app_data_for_paths.as_deref());
     let is_executable = |path: &std::path::Path| programs.count(path);
     let probe = acp::detection::command_lookup::FsProbe {
         is_executable: &is_executable,
@@ -532,7 +534,6 @@ fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDocto
     };
     let home = crate::home::home_folder();
     let path = std::env::var_os("PATH");
-    let app_data_for_paths = app.path().app_data_dir().ok();
     let managed_bin = app_data_for_paths
         .as_deref()
         .map(acp::install::cli::managed_cli_bin_dir);

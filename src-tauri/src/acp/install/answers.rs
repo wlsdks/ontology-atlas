@@ -91,10 +91,16 @@ static KEPT: Mutex<Option<HashMap<PathBuf, Kept>>> = Mutex::new(None);
 /// The programs an agent can use, asked with the search path an agent would start them with.
 pub(crate) struct AgentPrograms {
     path_env: OsString,
+    home: Option<PathBuf>,
+    app_data: Option<PathBuf>,
 }
 
 impl AgentPrograms {
-    pub(crate) fn new(home: Option<&Path>, path_env: Option<&OsStr>) -> Self {
+    pub(crate) fn new(
+        home: Option<&Path>,
+        path_env: Option<&OsStr>,
+        app_data: Option<&Path>,
+    ) -> Self {
         let (is_executable, list_dir, read_text, _) = real_probe();
         let probe = FsProbe {
             is_executable: &is_executable,
@@ -105,14 +111,32 @@ impl AgentPrograms {
         let dirs = candidate_bin_dirs(home, path_env, &probe, None, None);
         Self {
             path_env: joined_without_unjoinable(dirs.iter()),
+            home: home.map(Path::to_path_buf),
+            app_data: app_data.map(Path::to_path_buf),
         }
     }
 
-    pub(crate) fn here() -> Self {
+    pub(crate) fn here(app_data: Option<&Path>) -> Self {
         Self::new(
             crate::home::home_folder().as_deref(),
             std::env::var_os("PATH").as_deref(),
+            app_data,
         )
+    }
+
+    /// A version manager's stand-in reads settings from the folder it starts in, so that folder is
+    /// the person's own where there is one. `claude` is never asked in the home folder: it could
+    /// take the settings there for a project's.
+    fn starts_in(&self, question: Question) -> PathBuf {
+        let home = self
+            .home
+            .as_ref()
+            .filter(|_| question == Question::NodeIsNewEnough);
+        [self.app_data.as_ref(), home]
+            .into_iter()
+            .flatten()
+            .find(|dir| dir.is_dir())
+            .map_or_else(std::env::temp_dir, PathBuf::clone)
     }
 
     /// For [`FsProbe::is_executable`]: a file that can be started, that no install left
@@ -166,7 +190,7 @@ impl AgentPrograms {
         };
         let started = Instant::now();
         let answer = match command_output::run(
-            self.version_command(path, dir),
+            self.version_command(path, dir, question),
             ANSWER_LIMIT,
             MAX_ANSWER_BYTES,
         ) {
@@ -184,10 +208,17 @@ impl AgentPrograms {
         answer
     }
 
-    fn version_command(&self, path: &Path, dir: &Path) -> std::process::Command {
+    fn version_command(
+        &self,
+        path: &Path,
+        dir: &Path,
+        question: Question,
+    ) -> std::process::Command {
         let mut command = std::process::Command::new(path);
         crate::child_process::no_console::hide_console(&mut command);
-        crate::child_process::working_dir::run_from_temp_dir(&mut command).arg("--version");
+        command
+            .current_dir(self.starts_in(question))
+            .arg("--version");
         // Its own folder first: a Claude Code installed as a script starts the Node.js beside it.
         let search = joined_without_unjoinable(
             std::iter::once(dir.to_path_buf())
@@ -236,7 +267,7 @@ mod tests {
     }
 
     fn programs() -> AgentPrograms {
-        AgentPrograms::new(None, None)
+        AgentPrograms::new(None, None, None)
     }
 
     #[test]
@@ -258,6 +289,26 @@ mod tests {
             let node = folder.program("node", &format!("echo {version}"));
             assert_eq!(programs().count(&node), counts, "{version}");
         }
+    }
+
+    #[test]
+    fn a_version_question_starts_in_a_folder_of_the_person() {
+        let folder = Folder::new("answers-folder");
+        let (home, app_data) = (folder.0.join("home"), folder.0.join("app"));
+        std::fs::create_dir_all(&home).unwrap();
+        let asked_in = |name: &str| {
+            let said = folder.0.join("said");
+            let body = format!("pwd -P > '{}'; echo v24.1.0", said.display());
+            let programs = AgentPrograms::new(Some(&home), None, Some(&app_data));
+            assert!(programs.starts(&folder.program(name, &body)));
+            PathBuf::from(std::fs::read_to_string(said).unwrap().trim_end())
+        };
+        let real = |dir: &Path| std::fs::canonicalize(dir).unwrap();
+        assert_eq!(asked_in("node"), real(&home));
+        assert_eq!(asked_in("claude"), real(&std::env::temp_dir()));
+        std::fs::create_dir_all(&app_data).unwrap();
+        assert_eq!(asked_in("node"), real(&app_data));
+        assert_eq!(asked_in("claude"), real(&app_data));
     }
 
     /// The plan is read whenever a screen opens: the same file is asked once, a changed one again.

@@ -89,7 +89,7 @@ fn a_failed_install_says_the_same_as_the_disk_each_time_the_person_comes_back() 
             works = works.display()
         ),
     );
-    let programs = AgentPrograms::new(Some(&home), Some(bin.as_os_str()));
+    let programs = AgentPrograms::new(Some(&home), Some(bin.as_os_str()), None);
     let (_, list_dir, read_text, _) = crate::acp::detection::login_probe::real_probe();
     let is_executable = |path: &Path| path.starts_with(&*base) && programs.count(path);
     let come_back = || -> Plan {

@@ -96,7 +96,8 @@ pub(crate) fn acp_start(
         let _start = sessions.begin_start(&runtime_id, root.clone());
 
         let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
-        let programs = acp::install::answers::AgentPrograms::here();
+        let app_data_for_paths = app.path().app_data_dir().ok();
+        let programs = acp::install::answers::AgentPrograms::here(app_data_for_paths.as_deref());
         let is_executable = |path: &std::path::Path| programs.count(path);
         let probe = acp::detection::command_lookup::FsProbe {
             is_executable: &is_executable,
@@ -106,7 +107,6 @@ pub(crate) fn acp_start(
         };
         let home = crate::home::home_folder();
         // Include app installs, or the screen keeps asking for installation.
-        let app_data_for_paths = app.path().app_data_dir().ok();
         let managed_bin = app_data_for_paths
             .as_deref()
             .map(acp::install::cli::managed_cli_bin_dir);

@@ -109,7 +109,7 @@ fn read_plan(
     home: Option<&Path>,
     path_env: Option<&OsStr>,
 ) -> Result<Plan, InstallError> {
-    with_real_probe(home, path_env, |probe| {
+    with_real_probe(home, path_env, app_data, |probe| {
         let sign_in = |cli: &Path, path_env: &str| {
             let terminal = || {
                 let args = acp::detection::login_probe::login_probe_args(runtime_id)?;
@@ -145,10 +145,11 @@ fn read_plan(
 fn with_real_probe<T>(
     home: Option<&Path>,
     path_env: Option<&OsStr>,
+    app_data: &Path,
     ask: impl FnOnce(&FsProbe<'_>) -> T,
 ) -> T {
     let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
-    let programs = AgentPrograms::new(home, path_env);
+    let programs = AgentPrograms::new(home, path_env, Some(app_data));
     let is_executable = |path: &Path| programs.count(path);
     let probe = FsProbe {
         is_executable: &is_executable,
@@ -200,7 +201,7 @@ pub(crate) fn acp_setup_run(
                 app: app.clone(),
                 job: Arc::clone(job),
                 home: home_dir(),
-                programs: AgentPrograms::here(),
+                programs: AgentPrograms::here(Some(&plan.app_data)),
             };
             let send = |event| acp::runtime::send_install_progress(&app, event);
             let report = |progress: Progress| report_step(job, &runtime_id, &progress, send);
@@ -304,7 +305,7 @@ fn folder_signed_in(
     if !super::SETS_UP_IN_APP.contains(&runtime_id) {
         return Err("unsupported".to_string());
     }
-    with_real_probe(home, path_env, |probe| {
+    with_real_probe(home, path_env, app_data, |probe| {
         let dirs = acp::detection::command_lookup::candidate_bin_dirs(
             home,
             path_env,
@@ -355,7 +356,7 @@ pub(crate) fn acp_setup_remove(
             &runtime_id,
             &agent_folder(&app_data, &runtime_id),
             || {
-                with_real_probe(home.as_deref(), path_env.as_deref(), |probe| {
+                with_real_probe(home.as_deref(), path_env.as_deref(), &app_data, |probe| {
                     super::remove::remove_setup(
                         &runtime_id,
                         home.as_deref(),
@@ -391,7 +392,7 @@ pub(crate) fn run_doctor_install(
     jobs.run_or_join(runtime_id, |job| {
         let package = AgentPackage::of(runtime_id, app_data).ok_or(Reason::Unsupported)?;
         let run = || run_for_job(command, job, line).map_err(InstallError::npm);
-        let programs = AgentPrograms::here();
+        let programs = AgentPrograms::here(Some(app_data));
         if programs.count(&package.program_path()) {
             // npm keeps what it had when it cannot replace it.
             return run();
@@ -415,7 +416,7 @@ pub(crate) fn run_doctor_install(
 pub(crate) fn delete_replaced_node(app_data: &Path) {
     if let Some(artifact) = &acp::install::node::MANAGED_NODE {
         acp::install::node::older::delete_replaced(app_data, artifact, &|node| {
-            AgentPrograms::here().starts(node)
+            AgentPrograms::here(Some(app_data)).starts(node)
         });
     }
 }
@@ -465,7 +466,7 @@ mod tests {
         assert_eq!(plan.facts.sign_in, CurrentLogin::Terminal);
         assert!(!plan.facts.atlas_installed);
 
-        let runtimes = with_real_probe(Some(&home), path_env, |probe| {
+        let runtimes = with_real_probe(Some(&home), path_env, &app_data, |probe| {
             acp::detection::detect_for_app(Some(&home), path_env, probe, Some(&app_data))
         });
         let claude = runtimes.iter().find(|runtime| runtime.id == "claude-acp");
@@ -513,7 +514,7 @@ mod tests {
         );
         // Only what stands in the test's folders is found: the machine's own Node.js would answer.
         let read = || {
-            with_real_probe(Some(&home), Some(bin.as_os_str()), |probe| {
+            with_real_probe(Some(&home), Some(bin.as_os_str()), &app_data, |probe| {
                 let here = |path: &Path| path.starts_with(&*base) && (probe.is_executable)(path);
                 super::super::plan(&super::super::Inputs {
                     runtime_id: "claude-acp",
@@ -637,7 +638,7 @@ mod tests {
         assert_eq!(sign_in(), CurrentLogin::Terminal);
         std::fs::write(folder.join(".atlas-signed-in-here"), "").unwrap();
         assert_eq!(sign_in(), CurrentLogin::App);
-        let runtimes = with_real_probe(Some(&home), path_env, |probe| {
+        let runtimes = with_real_probe(Some(&home), path_env, &app_data, |probe| {
             acp::detection::detect_for_app(Some(&home), path_env, probe, Some(&app_data))
         });
         let claude = runtimes.iter().find(|runtime| runtime.id == "claude-acp");
