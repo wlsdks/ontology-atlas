@@ -17,6 +17,7 @@ mod at_once;
 #[cfg(target_os = "macos")]
 mod recorded;
 mod refusals;
+mod spellings;
 mod unfinished;
 
 /// Everything that a press may not change, but what it says it does.

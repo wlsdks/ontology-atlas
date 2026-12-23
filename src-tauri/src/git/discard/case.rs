@@ -7,9 +7,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::coded_error::coded;
 use crate::git::document::withheld::{GuardedChange, is_secret_name};
+use crate::git::held_files::HeldFiles;
 use crate::git::held_text::{MOST_HELD, has_room, is_free};
 use crate::git::repository_files::{
-    ChangedFile, Difference, How, Listing, Mode, NoTick, OnDisk, Staged, judge, look_at, printed,
+    AS_SPELLED, ChangedFile, Difference, How, Judged, Listing, Mode, NoTick, OnDisk, Staged, judge,
+    look_at, printed,
 };
 use crate::git::runner::{filtered_files, hardened_repository};
 
@@ -198,7 +200,7 @@ fn refusal(
     file: &ChangedFile,
     goes: Goes,
     staged: &StagedText<'_>,
-) -> Result<Result<crate::git::repository_files::Judged, Why>, String> {
+) -> Result<Result<Judged, Why>, String> {
     let no_tick = |why| Ok(Err(Why(Reason::NoTick(why))));
     if file.how == How::Conflict {
         return no_tick(NoTick::Conflict);
@@ -209,18 +211,15 @@ fn refusal(
     if file.is_unseen() {
         return no_tick(NoTick::LineEnds);
     }
-    // A new file is judged beside the deleted ones: its name can be one of theirs in other letters.
-    let is_beside = |other: &&ChangedFile| {
-        other.path != file.path && goes == Goes::Trash && other.how == How::Deleted
-    };
-    let beside = listing.files.iter().filter(is_beside).cloned();
-    let judged_files: Vec<ChangedFile> = [file.clone()].into_iter().chain(beside).collect();
-    let judged = judge(repo_root, listing, &judged_files, None)?;
+    let judged = judge(repo_root, listing, std::slice::from_ref(file), None)?;
     // The other reasons are about a commit of the file alone.
     if let Some(why @ (NoTick::OwnRepository | NoTick::Filter | NoTick::LetterCase)) =
         judged.no_tick(file)
     {
         return no_tick(why);
+    }
+    if goes != Goes::LastCommit && is_held_under_another_name(repo_root, listing, &file.path)? {
+        return no_tick(NoTick::LetterCase);
     }
     let committed = file.committed_path();
     if goes != Goes::Trash {
@@ -258,9 +257,27 @@ fn is_below(name: &str, folder: &str) -> bool {
         .is_some_and(|rest| rest.starts_with('/'))
 }
 
+/// Whether the file at `path`, which is to leave its place, is one that Git holds under another
+/// name. The list knows that of names that are alike in writing. Here the disk is asked about every
+/// name, so that nothing depends on how it compares them.
+pub(super) fn is_held_under_another_name(
+    repo_root: &Path,
+    listing: &Listing,
+    path: &str,
+) -> Result<bool, String> {
+    let index = printed(repo_root, &["ls-files", "-z"], b"")?;
+    let index = index
+        .split(|byte| *byte == 0)
+        .filter(|name| !name.is_empty());
+    let deleted = listing.files.iter().filter(|it| it.how == How::Deleted);
+    let names = index.chain(deleted.map(|it| it.path.as_bytes()));
+    Ok(HeldFiles::of(repo_root).has_another_name(path.as_bytes(), names))
+}
+
 /// The id of what Git's index has under exactly this name.
 fn index_entry(repo_root: &Path, path: &str) -> Result<Option<String>, String> {
-    let entries = printed(repo_root, &["ls-files", "-s", "-z", "--", path], b"")?;
+    let list = [&AS_SPELLED[..], &["ls-files", "-s", "-z", "--", path]].concat();
+    let entries = printed(repo_root, &list, b"")?;
     let entries = String::from_utf8_lossy(&entries);
     let mut entries = entries.split('\0').filter_map(|entry| {
         let (facts, name) = entry.split_once('\t')?;
@@ -283,7 +300,7 @@ impl Open {
     pub(super) fn changes(&self, repo_root: &Path) -> Option<usize> {
         let old = self.compared.as_deref()?;
         let args = ["diff", "--no-color", "-U0", "--inter-hunk-context=0"];
-        let asked = [&args[..], &[old, "--", &self.file.path]].concat();
+        let asked = [&AS_SPELLED[..], &args, &[old, "--", &self.file.path]].concat();
         // A patch too long to read is a change nobody counts.
         let patch = printed(repo_root, &asked, b"").ok()?;
         let lines = patch.split(|byte| *byte == b'\n');
