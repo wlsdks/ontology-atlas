@@ -72,6 +72,7 @@
   "stop": "Stop",
   "openChat": "Open the conversation",
   "answer": "{agent}’s answer, {when}",
+  "answerInChat": "The answer is in the conversation.",
   "answerNow": "just now",
   "answerNote": "Nobody has checked this answer yet.",
   "askFix": "Ask for the sentence",

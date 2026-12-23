@@ -11,6 +11,13 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { findingKey, joinedTo, type GrayAreaCandidate } from '../model/candidates';
 import { DIVIDER, DocumentText, firstSentence, NOTE, PANEL_ROW, TEXT_ACT, useDays } from './panel-parts';
 
+/** A name beside another one is cut here rather than by the box, which would take the words around it. */
+const NAME_SHOWN = 18;
+function shortName(name: string): string {
+  const letters = [...name];
+  return letters.length > NAME_SHOWN ? `${letters.slice(0, NAME_SHOWN - 1).join('').trimEnd()}…` : name;
+}
+
 interface Props {
   snapshot: GrayAreaSnapshot;
   rows: readonly GrayAreaCandidate[];
@@ -54,7 +61,7 @@ export function FindingList({ snapshot, rows, nameOf, onOpen, returnTo, hidden, 
             >
               <span className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 break-words text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]">{nameOf(row.slug)}</span>
-                {via ? <span className={cn(NOTE, 'max-w-32 shrink-0 truncate')}>{t('rowVia', { name: `${nameOf(via)}${locale === 'ko' ? josa(nameOf(via), 'with') : ''}` })}</span> : null}
+                {via ? <span className={cn(NOTE, 'shrink-0')} title={nameOf(via)}>{t('rowVia', { name: `${shortName(nameOf(via))}${locale === 'ko' ? josa(nameOf(via), 'with') : ''}` })}</span> : null}
                 <ChevronRight size={ICON_SIZE.sm} aria-hidden className="shrink-0 text-[color:var(--map-panel-text-tertiary)]" />
               </span>
               {sentence ? <DocumentText text={firstSentence(sentence, locale)} className="mt-1 line-clamp-2 text-body leading-body text-[color:var(--map-panel-text-primary)]" /> : null}

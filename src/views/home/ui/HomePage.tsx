@@ -472,7 +472,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   // The legend reports whether the coverage fact stands; when it does not, the folder popover carries it.
   const [coverageShown, setCoverageShown] = useState(true);
   const navigate = useNavigate({ from: "/$locale" });
-  const grayAreaAsk = useGrayAreaAsk();
+  const grayAreaAsk = useGrayAreaAsk(gitVaultPath, acpRuntimeController.setInvestigationBasis);
   const grayArea = useTopologyGrayArea({
     docs: topologyVaultReadModel.vault.manifest?.docs ?? [],
     nodes: topologyVaultReadModel.ontologyInsight?.nodes ?? [],
@@ -495,8 +495,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     onAnalyze: ({ text, snapshot, projectUid, sourceRoot, guard, label, finding }) => {
       if (!gitVaultPath) return;
       const nonce = Date.now();
-      grayAreaAsk.begin(nonce, finding);
-      acpRuntimeController.setInvestigationBasis({ nonce, vaultPath: gitVaultPath, text, snapshot, projectUid, sourceRoot, label });
+      const basis = { nonce, vaultPath: gitVaultPath, text, snapshot, projectUid, sourceRoot, label };
+      grayAreaAsk.begin(basis, finding);
+      acpRuntimeController.setInvestigationBasis(basis);
       acpRuntimeController.setAgentOpeningRequest({ text, nonce, scopeKey: JSON.stringify([gitVaultPath, 'meaning']), investigation: guard });
     },
     onPrepare: agentChatUsesRuntime || directProvider ? (text,contextLabel,basis) => {

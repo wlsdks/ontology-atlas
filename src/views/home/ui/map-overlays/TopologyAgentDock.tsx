@@ -151,11 +151,6 @@ export function TopologyAgentDock({
   );
   const { chatKnownSlugs, chatKnownRelations, handleChatHoverSlug } = topologyCanvasFocus;
   const keepsConversation = !(investigationBasis?.vaultPath === gitVaultPath && investigationBasis.sourceRoot);
-  useMapRequestsGivenBack({
-    vaultRoot: gitVaultPath, runtimeId: acpRuntime?.id ?? null, fixKey: fixConversation?.conversation.key ?? null,
-    request: agentOpeningRequest, setRequest: setAgentOpeningRequest,
-  });
-
   // The frame's width transition starts the session at its end; with none running it starts now.
   const dockFrameRef = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
@@ -170,6 +165,10 @@ export function TopologyAgentDock({
   const checkKey = acpRuntime && gitVaultPath && grayAreaAsk && investigationBasis?.vaultPath === gitVaultPath && investigationBasis.nonce === grayAreaAsk.nonce
     ? `map-check:${gitVaultPath}:${investigationBasis.sourceRoot ?? ''}:${acpRuntime.id}`
     : null;
+  useMapRequestsGivenBack({
+    vaultRoot: gitVaultPath, runtimeId: acpRuntime?.id ?? null, checkKey, checkLabel: investigationBasis?.label ?? null, fixKey: fixConversation?.conversation.key ?? null,
+    request: agentOpeningRequest, setRequest: setAgentOpeningRequest, onCheckGivenBack: grayAreaAsk?.refuse,
+  });
   /** Held through the dock's opening too, which stops the other conversations' session while its width moves. */
   const checkGoesOn = checkKey !== null && (grayAreaOpen || grayAreaAsk?.run?.state === 'running');
   /** The dock's surface still holds its conversation: open, closing, or behind the map with a turn running. */

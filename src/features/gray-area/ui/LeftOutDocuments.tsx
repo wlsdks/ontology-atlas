@@ -29,9 +29,9 @@ export function LeftOutDocuments({ documents, sentence }: { documents: readonly 
       <ul className="space-y-3">
         {documents.slice(0, SHOWN).map(({ slug, reason }) => (
           <li key={slug}>
-            <p><PathText path={`${slug}.md`} className="text-[color:var(--map-panel-text-secondary)]" /></p>
+            <p className={NOTE}><PathText path={`${slug}.md`} className="text-[color:var(--map-panel-text-secondary)]" /></p>
             <p className={cn(NOTE, 'mt-0.5 break-keep')}>{t(`leftWhy.${FAULT[reason]}`)}</p>
-            <Link {...docsVaultAddress({ slug })} aria-label={`${t('openDoc')}: ${slug}.md`} className={cn(TEXT_ACT, 'mt-1')}>{t('openDoc')}</Link>
+            <Link {...docsVaultAddress({ slug })} aria-label={`${t('openDoc')}: ${slug}.md`} className={cn(TEXT_ACT, 'mt-1 text-body leading-body')}>{t('openDoc')}</Link>
           </li>
         ))}
       </ul>

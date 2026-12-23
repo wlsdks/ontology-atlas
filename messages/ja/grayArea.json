@@ -72,6 +72,7 @@
   "stop": "止める",
   "openChat": "会話を開く",
   "answer": "{agent}の答え、{when}",
+  "answerInChat": "答えは会話にあります。",
   "answerNow": "たった今",
   "answerNote": "まだ人が確認していない答えです。",
   "askFix": "直す文を頼む",

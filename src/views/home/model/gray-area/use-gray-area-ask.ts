@@ -1,62 +1,56 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { GrayAreaRun } from '@/features/gray-area';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import type { AcpChatPanelProps } from '@/widgets/acp-chat-panel';
 
-type Work = Parameters<NonNullable<AcpChatPanelProps['onTurnWorkChange']>>[0];
-/** What the conversation tells of the question asked from the panel. */
-export type GrayAreaAskReports = Required<Pick<AcpChatPanelProps, 'onTurnWorkChange' | 'onTurnStopChange' | 'onTurnEnded'>>;
+import { askedQuestions, type GrayAreaBasis } from './asked-questions';
 
-interface Asked {
-  nonce: number;
-  finding: string;
-  startedAt: number;
-  state: GrayAreaRun['state'];
-  work: Work;
-  stop: (() => void) | null;
-}
+/** What the conversation tells of the question asked from the panel. */
+export type GrayAreaAskReports = Required<Pick<AcpChatPanelProps, 'onTurnWorkChange' | 'onTurnStopChange' | 'onTurnEnded' | 'turnOutlivesScreen'>>;
 
 /**
  * The one question the panel has with the agent. Its conversation runs in a seat of its own while the
  * dock is closed, so asking opens nothing and the panel says what the agent does.
+ *
+ * `onReturn` gets the basis of a question that went on while the map was away, so the map seats its
+ * conversation again.
  */
-export function useGrayAreaAsk() {
+export function useGrayAreaAsk(vaultPath: string | null, onReturn: (basis: GrayAreaBasis) => void) {
   const t = useTranslations('acpChat');
-  const [asked, setAsked] = useState<Asked | null>(null);
-  /** The last question's number, which its conversation keeps after the answer. */
-  const [nonce, setNonce] = useState<number | null>(null);
-  /** The turn under way is the question's own; the same conversation can go on to another. */
-  const own = useRef(false);
+  const read = () => askedQuestions.read(vaultPath);
+  const asked = useSyncExternalStore(askedQuestions.subscribe, read, read);
 
-  const begin = useCallback((number: number, finding: string) => {
-    own.current = true;
-    setNonce(number);
-    setAsked({ nonce: number, finding, startedAt: Date.now(), state: 'running', work: null, stop: null });
-  }, []);
-  const refuse = useCallback((number: number) => {
-    own.current = false;
-    setAsked((now) => (now?.nonce === number ? { ...now, state: 'refused', stop: null } : now));
-  }, []);
-  const forget = useCallback(() => setAsked((now) => (now?.state === 'running' ? now : null)), []);
+  const returned = useLatestRef(onReturn);
+  useLayoutEffect(() => {
+    const left = askedQuestions.read(vaultPath);
+    if (!vaultPath || left?.state !== 'running') return;
+    if (left.stop) returned.current(left.basis);
+    // Its conversation went with the map, so nothing works on it.
+    else askedQuestions.change(vaultPath, { state: 'stopped' });
+  }, [returned, vaultPath]);
 
-  const reports = useMemo((): GrayAreaAskReports => ({
+  const refuse = useCallback((nonce: number) => {
+    if (vaultPath && askedQuestions.read(vaultPath)?.basis.nonce === nonce) askedQuestions.change(vaultPath, { state: 'refused', stop: null });
+  }, [vaultPath]);
+  const forget = useCallback(() => { if (vaultPath) askedQuestions.putAway(vaultPath); }, [vaultPath]);
+
+  const reports = useMemo((): GrayAreaAskReports | null => vaultPath === null ? null : {
+    turnOutlivesScreen: ({ text }) => askedQuestions.read(vaultPath)?.basis.text === text,
     onTurnWorkChange(work) {
-      if (own.current && work) setAsked((now) => now && { ...now, work });
+      if (work) askedQuestions.change(vaultPath, { work });
     },
     onTurnStopChange(stop) {
-      if (own.current) setAsked((now) => now && { ...now, stop });
+      askedQuestions.change(vaultPath, { stop });
     },
     onTurnEnded({ ended }) {
-      if (!own.current) return;
-      own.current = false;
-      // An answer is read from the folder's own record of it; only a turn without one is said here.
-      setAsked((now) => (ended === 'answered' ? null : now && { ...now, state: 'stopped', stop: null }));
+      askedQuestions.change(vaultPath, { state: ended === 'answered' ? 'answered' : 'stopped', stop: null });
     },
-  }), []);
+  }, [vaultPath]);
 
   const run = useMemo((): GrayAreaRun | null => {
-    if (!asked) return null;
+    if (!asked?.shown) return null;
     const { work } = asked;
     const act = work?.label && (work.label.kind === 'known' ? t(`tool.${work.label.text}` as Parameters<typeof t>[0])
       : work.label.kind === 'kind' ? t(`toolKind.${work.label.text}` as Parameters<typeof t>[0]) : work.label.text);
@@ -66,7 +60,8 @@ export function useGrayAreaAsk() {
     };
   }, [asked, t]);
 
-  return { run, nonce, begin, refuse, forget, reports };
+  /** The last question's number, which its conversation keeps after the answer. */
+  return { run, nonce: asked?.basis.nonce ?? null, begin: askedQuestions.ask, refuse, forget, reports };
 }
 
 export type GrayAreaAsk = ReturnType<typeof useGrayAreaAsk>;

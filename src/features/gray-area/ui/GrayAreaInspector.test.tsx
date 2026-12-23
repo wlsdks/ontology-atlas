@@ -377,3 +377,26 @@ it.each([
   expect(said).toHaveTextContent(sentence);
   expect(said).not.toHaveTextContent(en.failure.code);
 });
+
+it('says an answer it cannot show is in the conversation, until the folder’s record of it arrives', async () => {
+  native();
+  const finding = JSON.stringify(['changed-source', 'elements/a', null, null]);
+  const startedAt = Date.parse('2026-12-23T01:00:00.000Z');
+  const agent = { label: 'Claude', busy: false, onOpenChat: () => {}, run: { finding, state: 'answered' as const, startedAt, waiting: false, step: null, onStop: null } };
+  const answeredAt = (createdAt: string) => history({ ...answerOf(), createdAt });
+  const earlier = answeredAt('2026-12-23T00:59:00.000Z');
+  const view = await openedPage({ agent, history: earlier });
+  expect(screen.getByTestId('gray-area-run')).toHaveTextContent(en.answerInChat);
+  expect(screen.queryByTestId('gray-area-answer')).toBeNull();
+  view.rerender(panel({ agent, history: answeredAt('2026-12-23T01:00:09.000Z') }));
+  expect(screen.getByTestId('gray-area-answer')).toHaveTextContent('The first sentence still holds.');
+  expect(screen.queryByTestId('gray-area-run')).toBeNull();
+});
+it('offers no second question while the agent works on another finding', async () => {
+  native();
+  const run = { finding: 'another', state: 'running' as const, startedAt: Date.now(), waiting: false, step: null, onStop: null };
+  await openedPage({ onAnalyze: vi.fn(), agent: { label: 'Claude', busy: false, run, onOpenChat: () => {} } });
+  press('Ask Claude');
+  expect(screen.getByText(en.continuation.busy)).toBeVisible();
+  expect(screen.queryByRole('button', { name: en.send })).toBeNull();
+});

@@ -33,7 +33,8 @@ function ChosenNames({ selection }: { selection: GrayAreaSelection }) {
   const format = useFormatter();
   const shown = selection.names.slice(0, NAMES_SHOWN);
   const rest = selection.names.length - shown.length;
-  const joined = format.list(shown, { type: 'unit', style: 'short' });
+  // Korean joins a unit list with spaces alone, so two names would read as one.
+  const joined = locale === 'ko' ? shown.join(', ') : format.list(shown, { type: 'unit', style: 'short' });
   const names = rest > 0 ? t('firstMore', { names: joined, count: rest }) : joined;
   return t('firstWhat', { names: locale === 'ko' ? `${names}${josa(names, 'with')}` : names });
 }
@@ -46,7 +47,7 @@ export function FirstStep({ check, selection }: { check: GrayAreaCheck; selectio
       {check.scope ? (
         <div className="space-y-1.5">
           <p className={NOTE}>{t('firstFolder')}</p>
-          <p><PathText path={check.scope.sourcePath} className="text-[color:var(--map-panel-text-secondary)]" /></p>
+          <p className={NOTE}><PathText path={check.scope.sourcePath} className="text-[color:var(--map-panel-text-secondary)]" /></p>
         </div>
       ) : null}
       <div className="space-y-2">

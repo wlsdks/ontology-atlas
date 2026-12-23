@@ -29,7 +29,10 @@ export function AskBlock({ agent, prompt, busy, onSend, onCopy, onDraft }: Props
   const [seen, setSeen] = useState(false);
   const [told, setTold] = useState<'copied' | 'copyFailed' | null>(null);
   // Opened, the text is longer than the room above the answers.
-  useEffect(() => { if (seen) block.current?.lastElementChild?.scrollIntoView({ block: 'nearest' }); }, [seen]);
+  useEffect(() => {
+    const room = block.current?.parentElement;
+    if (seen && room) room.scrollTop = room.scrollHeight;
+  }, [seen]);
   const copy = () => void onCopy().then((copied) => setTold(copied ? 'copied' : 'copyFailed'));
   const waits = prompt === null;
   const see = (

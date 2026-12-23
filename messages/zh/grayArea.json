@@ -72,6 +72,7 @@
   "stop": "停止",
   "openChat": "打开对话",
   "answer": "{agent} 的回答，{when}",
+  "answerInChat": "回答在对话中。",
   "answerNow": "刚刚",
   "answerNote": "这个回答还没有人确认。",
   "askFix": "请它写出修改的句子",

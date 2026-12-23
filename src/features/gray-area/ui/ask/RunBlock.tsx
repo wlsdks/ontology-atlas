@@ -36,14 +36,17 @@ function Working({ run, label }: { run: GrayAreaRun; label: string }) {
   );
 }
 
-/** The agent at work on this question, or that it was not sent. */
+/** What a question that no longer runs left behind. */
+const ENDED = { answered: 'answerInChat', refused: 'continuation.refused', stopped: 'continuation.partial' } as const;
+
+/** The agent at work on this question, or how it ended when no recorded answer can be shown. */
 export function RunBlock({ run, agent }: { run: GrayAreaRun; agent: GrayAreaAgent }) {
   const t = useTranslations('grayArea');
-  const openChat = <button type="button" className={TEXT_ACT} onClick={agent.onOpenChat}>{t('openChat')}</button>;
+  const openChat = <button type="button" className={cn(TEXT_ACT, 'text-body leading-body')} onClick={agent.onOpenChat}>{t('openChat')}</button>;
   if (run.state !== 'running') {
     return (
       <div data-testid="gray-area-run" data-state={run.state} className="space-y-2">
-        <p role="status" className={cn(SECONDARY, 'break-keep')}>{t(run.state === 'refused' ? 'continuation.refused' : 'continuation.partial')}</p>
+        <p role="status" className={cn(SECONDARY, 'break-keep')}>{t(ENDED[run.state])}</p>
         {openChat}
       </div>
     );

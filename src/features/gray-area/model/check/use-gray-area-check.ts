@@ -93,6 +93,8 @@ export function useGrayAreaCheck({ vaultPath, selection, revision, ownWrites, wr
     store({ scope: from, snapshot: carryChanges(snapshot, latest.current?.snapshot), revision: asOf });
     setStale(false);
     setError(null);
+    // With the result, or the button that stands beside it is drawn at work for a moment.
+    setChecking(false);
   }, [projectSlug, store, uids, vaultPath]);
 
   /** Shows which folder would be read, and goes straight on when `agreed` names it. */

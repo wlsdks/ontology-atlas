@@ -170,6 +170,10 @@ function Panel({
   const packet = request ? parseInvestigationPacket(request) : null;
   const match = packet && history ? latestInvestigationMatch(history.runs, packet) : null;
   const run = agent.run && agent.run.finding === pageKey ? agent.run : null;
+  /** One question at a time: the agent is busy for this finding while it works on another one's. */
+  const asked = run === null && agent.run?.state === 'running' ? { ...agent, busy: true } : agent;
+  /** The folder's record holds the answer to this question, so the panel can show it. */
+  const recorded = run?.state === 'answered' && match !== null && Date.parse(match.run.createdAt) >= run.startedAt;
 
   const askLabel = agent.label ? t('askBtn', { agent: agent.label }) : t('askBtnNone');
   const askButton = (
@@ -204,7 +208,7 @@ function Panel({
     if (run?.state === 'running') block = <RunBlock run={run} agent={agent} />;
     else if (asking) {
       block = <AskBlock
-        agent={agent} busy={acting} prompt={codeUnread ? null : request}
+        agent={asked} busy={acting} prompt={codeUnread ? null : request}
         onSend={onAnalyze && packet ? () => void guarded((now) => {
           // What is sent is what was shown: a check read again meanwhile has another text.
           if (now.snapshotId !== snapshot.snapshotId) return;
@@ -212,13 +216,16 @@ function Panel({
           onAnalyze(request!, page, now, sourcePath);
         }) : undefined}
         onCopy={() => copyText(request ?? '')}
-        onDraft={onPrepare ? () => void guarded((now) => onPrepare(buildGrayAreaInvestigation(now, page), page, now, sourcePath)) : undefined}
+        onDraft={onPrepare ? () => void guarded((now) => {
+          setAsking(false);
+          onPrepare(buildGrayAreaInvestigation(now, page), page, now, sourcePath);
+        }) : undefined}
       />;
-    } else if (run) block = <RunBlock run={run} agent={agent} />;
+    } else if (run && !recorded) block = <RunBlock run={run} agent={agent} />;
     else if (match) {
       block = <AnswerBlock
         key={match.run.id} match={match} agentLabel={agent.label ?? t('anAgent')} onOpenChat={agent.onOpenChat} busy={acting}
-        onAskFix={onPrepareImprovement && packet && !agent.busy && match.status === 'current' && match.run.origin.outcome === 'completed'
+        onAskFix={onPrepareImprovement && packet && !asked.busy && match.status === 'current' && match.run.origin.outcome === 'completed'
           ? () => void guarded((now) => onPrepareImprovement(improvementRequest(t('continuation.improvementLead'), packet, match), page, now, sourcePath))
           : undefined}
       />;
@@ -263,7 +270,7 @@ function Panel({
   return (
     <Surface
       ref={panelRef} open={open} onExited={onExited} as="aside" role="region" aria-labelledby="gray-area-title" origin="top right"
-      data-testid="gray-area-inspector" data-topology-camera-obstacle="side-panel"
+      data-testid="gray-area-inspector" data-fixed-surface-role="selected-node-inspector" data-topology-camera-obstacle="side-panel"
       className="topology-ui-scale pointer-events-auto fixed inset-x-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] z-40 flex max-h-[var(--map-inspector-max-height)] w-[var(--map-panel-width)] flex-col overflow-hidden rounded-panel border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] shadow-[var(--shadow-elevation-dock-side)]"
     >
       <header className={cn('flex shrink-0 items-start gap-2 border-b p-4', DIVIDER)}>
@@ -272,7 +279,7 @@ function Panel({
           <h2 id="gray-area-title" ref={titleRef} tabIndex={-1} className="break-words text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)] focus-visible:outline-hidden">{title}</h2>
           {subtitle ? <p className={cn(NOTE, 'mt-1 break-keep')}>{subtitle}</p> : null}
         </div>
-        <CloseButton ref={closeRef} className="-my-1 -mr-1.5" label={t('close')} onClick={onClose} />
+        <CloseButton ref={closeRef} className="-my-1.5 -mr-1.5" label={t('close')} onClick={onClose} />
       </header>
       <div ref={bodyRef} data-testid="gray-area-body" className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto overscroll-contain">{body}</div>
       {foot}

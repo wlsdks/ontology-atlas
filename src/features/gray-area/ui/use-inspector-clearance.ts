@@ -39,11 +39,15 @@ export function useInspectorClearance(): RefCallback<HTMLElement> {
     const observer = new ResizeObserver(schedule);
     observer.observe(panel);
     if (toolbar) observer.observe(toolbar);
+    if (corner) observer.observe(corner);
     window.addEventListener('resize', schedule);
+    // Opening the conversation moves the panel aside without resizing it.
+    panel.addEventListener('transitionend', schedule);
     position();
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', schedule);
+      panel.removeEventListener('transitionend', schedule);
       frames.stop();
       panel.style.removeProperty('top');
       panel.style.removeProperty('max-height');

@@ -31,7 +31,10 @@ function Excerpt({ snapshot, path }: { snapshot: GrayAreaSnapshot; path: string 
   const { startLine, endLine } = read.actualRange;
   return (
     <div className="space-y-1.5">
-      <p className={NOTE}><PathText path={path} className="text-[color:var(--map-panel-text-secondary)]" /> · {t('codeNow', { from: startLine, to: endLine })}</p>
+      <div className={NOTE}>
+        <p><PathText path={path} className="text-[color:var(--map-panel-text-secondary)]" /></p>
+        <p>{t('codeNow', { from: startLine, to: endLine })}</p>
+      </div>
       <pre data-testid="gray-area-source-excerpt" tabIndex={0} className={cn(CODE, WELL, 'atlas-scroll-quiet max-h-64 overflow-y-auto whitespace-pre-wrap p-2 text-[color:var(--map-panel-text-secondary)] [overflow-wrap:anywhere]')}>{read.text}</pre>
     </div>
   );
@@ -50,7 +53,7 @@ function Changed({ snapshot, row, onReadChange }: Pick<Props, 'snapshot' | 'row'
         {drift.change === null ? (
           <div className="space-y-1.5"><p className={NOTE}>{t('codeNone')}</p><Excerpt snapshot={snapshot} path={drift.path} /></div>
         ) : <>
-          <p className="mb-2"><PathText path={drift.path} className="text-[color:var(--map-panel-text-secondary)]" /></p>
+          <p className={cn(NOTE, 'mb-2')}><PathText path={drift.path} className="text-[color:var(--map-panel-text-secondary)]" /></p>
           {drift.change ? <ChangedCode change={drift.change} /> : <p role="status" className={NOTE}>{t('codeReading')}</p>}
         </>}
       </div>
@@ -93,7 +96,7 @@ export function FindingPage({ snapshot, row, nameOf, onShowOnMap, onReadChange }
     return <>
       <Section label={t('linkAt')} side={onMap}>
         <p className={cn(PRIMARY, 'break-keep')}>{t('linkWhat', { from, to })}</p>
-        <p className="flex flex-col">{row.sourcePaths.map((path) => <PathText key={path} path={path} className="text-[color:var(--map-panel-text-secondary)]" />)}</p>
+        <p className={cn(NOTE, 'flex flex-col')}>{row.sourcePaths.map((path) => <PathText key={path} path={path} className="text-[color:var(--map-panel-text-secondary)]" />)}</p>
       </Section>
       <Section label={t('docHas')}>
         <p className={cn(SECONDARY, 'break-keep')}>{named.length > 0 ? named.map(nameOf).join(', ') : `${t('noneNamed')}. ${t('linkMaybe')}`}</p>
