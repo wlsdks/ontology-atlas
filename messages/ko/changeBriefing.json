@@ -129,7 +129,7 @@
   "sourceUnavailable": "연결된 코드 폴더를 읽을 수 없어요. 연결과 폴더 접근 권한을 확인한 뒤 다시 시도하세요.",
   "noSource": "이 온톨로지 폴더에 연결된 코드 폴더가 없어요. Git 저장소를 고르면 그 커밋을 기능별로 묶어 보여줘요.",
   "sourceUngranted": "연결된 코드 폴더를 읽을 권한이 없어요. 같은 폴더를 다시 고르면 읽을 수 있어요.",
-  "sourceUngrantedNewer": "더 새 Atlas가 고른 코드 폴더 목록을 써서 이 Atlas는 그대로 두었어요. 같은 폴더를 고르면 앱을 끌 때까지 읽어요.",
+  "sourceUngrantedNewer": "내가 고른 코드 폴더 목록은 더 새 버전의 Atlas가 저장한 것이라 이 Atlas는 읽지 못하고 그대로 두었어요. 같은 폴더를 고르면 앱을 끌 때까지 읽어요.",
   "openProjects": "도메인 열기",
   "retry": "다시 시도",
   "gitRefused": "Git이 이 저장소를 읽지 못했어요. 저장소 폴더에서 git status를 실행해 이유를 확인한 뒤 다시 읽어 주세요.",

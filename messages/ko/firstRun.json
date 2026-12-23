@@ -11,7 +11,7 @@
   "trustLine": "마크다운 파일이 원본 · Atlas 서버 없음",
   "errorPathMissing": "그 폴더를 찾지 못했어요. 옮겼거나 지워진 것 같아요. 다른 폴더를 골라 주세요.",
   "errorGrantNeeded": "이번 업데이트 후에는 온톨로지 폴더를 한 번 다시 골라 접근을 확인해 주세요. 문서는 그대로 있어요.",
-  "errorNewerGrants": "더 새 Atlas가 고른 폴더 목록을 써서 이 Atlas는 그대로 두었어요. 폴더를 다시 고르면 앱을 끌 때까지 열 수 있고, 더 새 Atlas에서는 그대로 열려요. 문서는 그대로 있어요.",
+  "errorNewerGrants": "내가 고른 폴더 목록은 더 새 버전의 Atlas가 저장한 것이라 이 Atlas는 읽지 못하고 그대로 두었어요. 폴더가 그 자리에 있으면 다시 골라 앱을 끌 때까지 열 수 있어요. 더 새 Atlas에서 고른 폴더는 그 Atlas에서 열려요.",
   "errorPermissionDenied": "macOS가 「{folder}」 폴더를 보호하고 있어요. 시스템 설정 → 개인정보 보호 및 보안 → 파일 및 폴더에서 Ontology Atlas에 접근을 허용한 뒤 다시 열어 주세요.",
   "errorPermissionDeniedThisFolder": "이",
   "trustSentence": "파일은 이 컴퓨터에 그대로 있고 Atlas는 아무것도 올리지 않아요. 연결한 코딩 에이전트는 질문을 자기 제공자에게 보낼 수 있어요.",

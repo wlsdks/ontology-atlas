@@ -10,7 +10,7 @@
   "folderErrorFallback": "无法读取该文件夹：请重新选择",
   "folderErrorPathMissing": "该文件夹不见了，可能已被移动或删除。请重新选择。",
   "folderErrorGrantNeeded": "此次更新后，请重新选择一次本体文件夹以确认访问权限。你的文档仍在原处。",
-  "folderErrorNewerGrants": "您选择的文件夹列表由较新的 Atlas 写入，因此此 Atlas 保留原样。重新选择文件夹即可在退出前打开它，也可以在较新的 Atlas 中打开。您的文档仍在原处。",
+  "folderErrorNewerGrants": "您选择的文件夹列表由较新的 Atlas 保存，此 Atlas 无法读取，因此保留原样。如果文件夹仍在原处，重新选择即可在退出前打开它。在较新的 Atlas 中选择的文件夹可在那里打开。",
   "folderErrorPermissionDenied": "macOS 不允许 Atlas 读取该文件夹。请在系统设置中允许，或选择其他文件夹。",
   "folderErrorRootRejected": "该位置不能作为本体文件夹。请选择存放文档的文件夹。",
   "recentOpenAria": "打开最近的文件夹 {name}",

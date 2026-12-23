@@ -189,7 +189,7 @@
   "startTitle": "머지된 변경을 개념별로 봐요",
   "startBody": "코드 폴더를 연결하면 무엇이 언제 머지됐고 지도의 어느 개념에 닿았는지 보여 줘요.",
   "startUngrantedBody": "이 컴퓨터에서 {name} 폴더를 한 번 고르면, 그다음부터는 열 때마다 바로 그려요.",
-  "startUngrantedNewerBody": "더 새 Atlas가 고른 코드 폴더 목록을 써서 이 Atlas는 그대로 두었어요. {name} 폴더를 고르면 앱을 끌 때까지 읽어요.",
+  "startUngrantedNewerBody": "내가 고른 코드 폴더 목록은 더 새 버전의 Atlas가 저장한 것이라 이 Atlas는 읽지 못하고 그대로 두었어요. {name} 폴더를 다시 고르면 앱을 끌 때까지 읽어요.",
   "chooseNamed": "{name} 고르기",
   "untrackedTitle": "이 프로젝트에는 아직 Git 기록이 없어요",
   "untrackedBody": "{name} 폴더에서 Git을 시작하면, 머지할 때마다 무엇이 바뀌었고 지도의 어느 개념에 닿았는지 여기에 모여요. 공개 GitHub 저장소라면 원할 때 풀 리퀘스트 설명도 불러올 수 있어요.",

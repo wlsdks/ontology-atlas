@@ -10,7 +10,7 @@
   "folderErrorFallback": "Couldn't read the folder: pick it again",
   "folderErrorPathMissing": "That folder is gone. It looks like it was moved or deleted. Pick it again.",
   "folderErrorGrantNeeded": "After this update, choose your ontology folder once to confirm access. Your documents are still there.",
-  "folderErrorNewerGrants": "A newer Atlas wrote the list of folders you chose, so this Atlas keeps it as it is. Choose your folder again to open it until you quit, or open it in the newer Atlas. Your documents are still there.",
+  "folderErrorNewerGrants": "A newer Atlas wrote the list of folders you chose, so this Atlas cannot read it and keeps it as it is. If your folder is still where it was, choose it again to open it until you quit. Folders you chose in the newer Atlas open there.",
   "folderErrorPermissionDenied": "macOS does not allow Atlas to read that folder. Allow it in System Settings, or pick another folder.",
   "folderErrorRootRejected": "That location cannot be an ontology folder. Pick a folder that holds your documents.",
   "recentOpenAria": "Open recent folder {name}",

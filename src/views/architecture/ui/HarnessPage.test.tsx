@@ -550,7 +550,7 @@ describe('honest degradation', () => {
   it('says a newer Atlas wrote the chosen code folders when that is why it may not read one', async () => {
     state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', projectSlug: 'shop', code: 'source-root-not-granted', message: 'granted-by-newer-atlas' };
     await mount();
-    expect(screen.getByTestId('harness-unread-stage')).toHaveTextContent(/더 새 Atlas/);
+    expect(screen.getByTestId('harness-unread-stage')).toHaveTextContent(/더 새 버전의 Atlas/);
     expect(screen.getByTestId('harness-grant-pick')).toHaveTextContent('storefront');
   });
 
