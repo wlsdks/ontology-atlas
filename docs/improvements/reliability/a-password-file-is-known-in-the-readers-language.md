@@ -22,6 +22,7 @@ the same gap.
 The words for a password or a key in Korean, Japanese and Chinese live in one place,
 `src-tauri/crates/name-match/src/secret_words.rs`. Finding and dropping documents, the check that
 lets an agent look into the project without a card, and the files Claude may not read all use it.
+**Add files** now refuses such a file and says why, as dropping it already did.
 macOS can store Hangul and kana as separate letters, so a name is composed before it is compared.
 
 ## What it saved

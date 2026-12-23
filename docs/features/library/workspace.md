@@ -665,7 +665,8 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
 
 - **Add files** — app: a native panel, and Rust copies the bytes into `<vault>/sources/`
   so the WebView never holds a document. A second copy of the same bytes is refused by sha256 and the refusal names
-  the file that already holds them; only an Obsidian vault's copy matches by path instead. A file that
+  the file that already holds them; only an Obsidian vault's copy matches by path instead. A file whose name reads
+  like a password or key file is refused, as when it is dropped. A file that
   could not be copied is named in the toast with its reason, up to five and a count of the rest. Under the button: the folder is the interface — drop
   files into `<vault>/sources/` in Finder and the list updates by itself.
 - **Find documents** — proposes candidates from the open folder and from each bound

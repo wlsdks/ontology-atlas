@@ -304,6 +304,7 @@
       "sourceMissing": "文件已不在原处",
       "sourceUnreadable": "无法读取文件",
       "notOffered": "之后选择的文件取代了此列表",
+      "secretName": "文件名看起来像密码或密钥文件",
       "destination": "无法写入 sources 文件夹",
       "permission": "权限被拒绝",
       "diskFull": "磁盘空间不足",
