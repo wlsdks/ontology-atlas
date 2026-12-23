@@ -89,24 +89,31 @@ pub fn domain_census(
         .zip(0..)
         .filter_map(|(&slot, concept)| {
             let kind = graph.concept(slot).kind;
-            let own = Holding::of(kind);
             kinds.contains(&kind).then(|| {
-                let holding = match project_at(graph, slot) {
+                let own = Holding::of(kind);
+                let (holding, itself) = match project_at(graph, slot) {
                     Some(project) => {
                         let held = project_metrics(graph, project);
-                        Holding {
+                        let holding = Holding {
                             domains: held.domains,
                             capabilities: held.capabilities,
                             elements: held.elements,
-                        }
+                        };
+                        // Another note can give a project's address another kind, outside itself.
+                        let belongs = graph
+                            .concept(slot)
+                            .projects
+                            .iter()
+                            .any(|id| **id == *project);
+                        (holding, if belongs { own } else { Holding::default() })
                     }
-                    None => holdings[slot],
+                    None => (holdings[slot], own),
                 };
                 let row = CensusRow {
                     concept,
-                    domains: holding.domains - own.domains,
-                    capabilities: holding.capabilities - own.capabilities,
-                    elements: holding.elements - own.elements,
+                    domains: holding.domains - itself.domains,
+                    capabilities: holding.capabilities - itself.capabilities,
+                    elements: holding.elements - itself.elements,
                 };
                 (slot, row)
             })
