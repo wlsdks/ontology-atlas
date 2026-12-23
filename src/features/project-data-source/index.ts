@@ -1,6 +1,7 @@
 export { useProjectMutations, ProjectNoFolderError } from './model/use-project-mutations';
 export type {
   ProjectFrontmatterPatch,
+  UndoProjectPatch,
 } from './model/use-project-mutations';
 export { useProjects } from './model/use-projects';
 export { useProjectBody } from './model/use-project-body';

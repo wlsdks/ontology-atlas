@@ -105,7 +105,8 @@ export function ProjectActions({
   ];
 
   return (
-    <div data-testid="project-detail-actions" data-agent-route={brief.startAgent ? "agent" : "copy"} className="flex min-w-0 shrink-0 items-center gap-2">
+    <div data-testid="project-detail-actions" data-agent-route={brief.startAgent ? "agent" : "copy"} className="flex min-w-0 shrink-0 flex-col items-end gap-2">
+      <div className="flex items-center gap-2">
       <Link
         {...topologyProjectNodeAddress(project.slug)}
         data-testid="project-detail-topology-link"
@@ -126,6 +127,7 @@ export function ProjectActions({
         {handoffCopy.state === "idle" ? "" : handoffLabel}
       </span>
       <ProjectMoreMenu label={t("moreActions")} items={items} />
+      </div>
 
       {canManage ? (
         <div ref={quickEditRef} className="contents [&>button]:hidden">

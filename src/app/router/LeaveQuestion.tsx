@@ -15,6 +15,7 @@ import {
   endKeepingWords,
   hasUnsavedText,
   moveDropsUnsavedText,
+  resumeUnsavedText,
   subscribeEndingLosesWords,
   subscribeUnsavedText,
   type MoveEnd,
@@ -71,6 +72,7 @@ export function LeaveQuestion() {
   });
   const stay = () => {
     if (closing) answerAskedClose(false);
+    else resumeUnsavedText();
     // Staying in the app also withdraws a move that was waiting under the question about quitting.
     if (!closing || ending) move.reset?.();
   };

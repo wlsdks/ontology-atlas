@@ -183,8 +183,12 @@
     "openSettings": "すべて編集",
     "errorEmpty": "名前と1行の説明は空にできません。",
     "errorGeneric": "変更を適用できませんでした。",
-    "noticeApplied": "適用しました：{labels}",
-    "noticeAppliedNoLabels": "変更を適用しました。"
+    "noticeApplied": "保存しました：{labels}",
+    "undo": "元に戻す",
+    "undone": "元に戻しました",
+    "undoFailed": "元に戻せませんでした。何も変えていません。",
+    "kept": "まだ保存していません：{labels}",
+    "keepEditing": "編集を続ける"
   },
   "workspaceShapeLabel": "このフォルダの中身",
   "workspaceShapeMap": "オントロジーマップ",

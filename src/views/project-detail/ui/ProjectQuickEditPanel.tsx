@@ -10,11 +10,12 @@ import { type Project } from "@/entities/project";
 import { isStarterProjectDescription } from "@/entities/docs-vault";
 import {
   type ProjectFrontmatterPatch,
+  type UndoProjectPatch,
   useProjectMutations,
 } from "@/features/project-data-source";
 import { useBodyScrollLock } from '@/shared/lib/overlays/use-body-scroll-lock';
 import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap';
-import { Button, CloseButton, Surface, controlClass } from "@/shared/ui";
+import { Button, CloseButton, Surface, controlClass, useToast } from "@/shared/ui";
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 import { fieldClass } from '@/shared/ui/control-class';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
@@ -159,7 +160,7 @@ export function ProjectQuickEditPanel({
   const [pending, setPending] = useState(false);
   /* Panel-written refusals have a null `detail`; a rejected patch carries the vault layer's English. */
   const [error, setError] = useState<FailureCopy | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { show: showToast } = useToast();
   const { patchProject } = useProjectMutations();
 
   /*
@@ -186,8 +187,8 @@ export function ProjectQuickEditPanel({
       values.tags !== baseline.tags,
     [baseline, values],
   );
-  // Closing the drawer keeps the text; leaving the page would not.
-  useUnsavedText(hasChanges, REPLACED_BY);
+  // Closing the drawer keeps the text; leaving the page would not. Staying with it shows it again.
+  useUnsavedText(hasChanges, REPLACED_BY, () => setOpen(true));
 
   const changedLabels = useMemo(() => {
     const labels: string[] = [];
@@ -200,14 +201,21 @@ export function ProjectQuickEditPanel({
 
   const handleChange = (key: keyof QuickEditValues, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
-    setNotice(null);
     setError(null);
   };
 
   const handleReset = () => {
     setValues(baseline);
     setError(null);
-    setNotice(null);
+  };
+
+  const undoPatch = async (undo: UndoProjectPatch) => {
+    try {
+      await undo();
+      showToast(t("undone"), "success");
+    } catch (undoError) {
+      showToast(failureSentence(undoError, t("undoFailed")).sentence, "error");
+    }
   };
 
   const handleSubmit = async () => {
@@ -220,10 +228,9 @@ export function ProjectQuickEditPanel({
 
     setPending(true);
     setError(null);
-    setNotice(null);
 
     try {
-      await patchProject(project.slug, nextPatch);
+      const undo = await patchProject(project.slug, nextPatch);
       const nextBaseline: QuickEditValues = {
         name: nextPatch.name,
         description: nextPatch.description ?? "",
@@ -232,10 +239,12 @@ export function ProjectQuickEditPanel({
       };
       setBaseline(nextBaseline);
       setValues(nextBaseline);
-      setNotice(
-        changedLabels.length > 0
-          ? t("noticeApplied", { labels: changedLabels.join(", ") })
-          : t("noticeAppliedNoLabels"),
+      // The page behind already shows the new words, so the drawer goes and the way back stays.
+      setOpen(false);
+      showToast(
+        t("noticeApplied", { labels: changedLabels.join(", ") }),
+        "success",
+        undo ? { label: t("undo"), onClick: () => void undoPatch(undo) } : undefined,
       );
     } catch (submitError) {
       setError(failureSentence(submitError, t("errorGeneric")));
@@ -261,6 +270,19 @@ export function ProjectQuickEditPanel({
         <PencilLine size={ICON_SIZE.md} aria-hidden="true" />
         {open ? t("closeLabel") : t("openLabel")}
       </Button>
+
+      {hasChanges && !open ? (
+        <p
+          role="status"
+          data-testid="project-quick-edit-kept"
+          className="flex max-w-full flex-wrap items-center justify-end gap-x-2 text-label leading-label text-[color:var(--color-text-secondary)]"
+        >
+          {t("kept", { labels: changedLabels.join(", ") })}
+          <button type="button" onClick={() => setOpen(true)} className={controlClass({ shape: "link", size: "sm", tone: "accent" })}>
+            {t("keepEditing")}
+          </button>
+        </p>
+      ) : null}
 
       {/* Surface owns the exit and `inert`; `origin` is the trigger's side; values are local, so nothing is held. */}
       <Surface
@@ -353,12 +375,6 @@ export function ProjectQuickEditPanel({
                 className="text-body text-[color:var(--color-status-danger)]"
               >
                 {error.sentence}
-              </p>
-            ) : null}
-
-            {notice ? (
-              <p role="status" className="text-body text-[color:var(--color-text-primary)]">
-                {notice}
               </p>
             ) : null}
           </div>

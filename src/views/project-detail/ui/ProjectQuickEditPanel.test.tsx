@@ -1,18 +1,25 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { resumeUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import type { Project } from '@/entities/project';
 import koMessages from '../../../../messages/ko.json';
 import { ProjectQuickEditPanel } from './ProjectQuickEditPanel';
 
 const patchProject = vi.fn();
+const showToast = vi.fn();
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 vi.mock('@/features/project-data-source', () => ({
   useProjectMutations: () => ({ patchProject }),
+}));
+
+vi.mock('@/shared/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/ui')>()),
+  useToast: () => ({ show: showToast, dismiss: vi.fn() }),
 }));
 
 function makeProject(overrides: Partial<Project> = {}): Project {
@@ -44,6 +51,7 @@ function renderPanel() {
 describe('ProjectQuickEditPanel modal contract', () => {
   beforeEach(() => {
     patchProject.mockReset();
+    showToast.mockReset();
     document.body.removeAttribute('style');
   });
 
@@ -78,6 +86,41 @@ describe('ProjectQuickEditPanel modal contract', () => {
     fireEvent.click(trigger);
     await screen.findByRole('dialog', { name: '프로젝트 정보 수정' });
     expect(screen.getByTestId('public-quick-edit-name')).toHaveValue('수정 중인 이름');
+  });
+
+  it('says on the page that half-written words wait, and brings them back from there or from staying', async () => {
+    renderPanel();
+    fireEvent.click(screen.getByTestId('public-quick-edit-toggle'));
+    expect(screen.queryByTestId('project-quick-edit-kept')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('public-quick-edit-owner'), { target: { value: '결제팀' } });
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    const kept = await screen.findByTestId('project-quick-edit-kept');
+    expect(kept).toHaveTextContent('담당');
+    fireEvent.click(within(kept).getByRole('button', { name: '계속 편집' }));
+    expect(screen.getByTestId('public-quick-edit-owner')).toHaveValue('결제팀');
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    await screen.findByTestId('project-quick-edit-kept');
+    act(() => resumeUnsavedText());
+    expect(await screen.findByRole('dialog', { name: '프로젝트 정보 수정' })).toBeInTheDocument();
+  });
+
+  it('closes on a save and offers its Undo', async () => {
+    const undo = vi.fn().mockResolvedValue(undefined);
+    patchProject.mockResolvedValue(undo);
+    renderPanel();
+    fireEvent.click(screen.getByTestId('public-quick-edit-toggle'));
+    fireEvent.change(screen.getByTestId('public-quick-edit-owner'), { target: { value: '결제팀' } });
+    fireEvent.click(screen.getByTestId('public-quick-edit-apply'));
+
+    await waitFor(() => expect(showToast).toHaveBeenCalled());
+    const [message, tone, action] = showToast.mock.calls[0];
+    expect([message, tone, action.label]).toEqual(['저장했어요: 담당', 'success', '되돌리기']);
+    expect(screen.queryByTestId('project-quick-edit-kept')).not.toBeInTheDocument();
+    action.onClick();
+    await waitFor(() => expect(showToast).toHaveBeenLastCalledWith('되돌렸어요', 'success'));
+    expect(undo).toHaveBeenCalledTimes(1);
   });
 
   it('follows a refreshed project while untouched, keeps typed edits on the same project, and re-seeds for another', () => {

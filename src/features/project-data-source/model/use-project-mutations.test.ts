@@ -107,6 +107,18 @@ describe("useProjectMutations path-agnostic project source", () => {
     );
   });
 
+  it("hands back an undo that writes the text from before the patch over exactly what the patch left", async () => {
+    const texts = ["before", "after"];
+    mocks.vault.fileHandles = new Map([["project", { getFile: async () => ({ text: async () => texts.shift() }) }]]);
+    const { result } = renderHook(() => useProjectMutations());
+
+    const undo = await act(() => result.current.patchProject("project", { owner: "Payments" }));
+    expect(mocks.vault.saveDoc).not.toHaveBeenCalled();
+    await act(() => undo!());
+
+    expect(mocks.vault.saveDoc).toHaveBeenCalledWith("project", "before", { expectedText: "after" });
+  });
+
   it("renames starter default display_ko and display_en along with the name", async () => {
     mocks.vault.manifest = await makeManifest("project", "project", { display_ko: "내 프로젝트", display_en: "My project" });
     const { result } = renderHook(() => useProjectMutations());
