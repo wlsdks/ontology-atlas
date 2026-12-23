@@ -10,7 +10,6 @@ import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
-import { areProcessesRefused } from '@/shared/lib/work-status/processes-refused';
 import { readUntilInTime } from '@/shared/lib/work-status/late-read';
 import { useAgentSessions, type SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
@@ -27,8 +26,8 @@ import type {
   HarnessImproveState,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-/** One source's read: `pending` before its first answer, `failed` when it could not be read. `isLate`: these rows are from before a read that was late. */
-export type SourceRead<T> = { status: 'pending' } | { status: 'ready'; rows: readonly T[]; isLate?: boolean } | { status: 'failed' };
+/** One source's read: `pending` before its first answer, `failed` when it could not be read. `isLate`: these rows are from before a read that gave none. `refused`: the system did not tell which programs run. */
+export type SourceRead<T> = { status: 'pending' } | { status: 'ready'; rows: readonly T[]; isLate?: boolean; refused?: boolean } | { status: 'failed'; refused?: boolean };
 
 /** What Improve already decided, for the calm page: its kept changes, its Not now and never, its last check. */
 export interface ForYouLedger {
@@ -197,6 +196,7 @@ export function sessionReadOf(status: SessionListStatus): 'none' | 'failed' | 'p
     case 'late':
     case 'failed':
     case 'unknownForm':
+    case 'refused':
       return 'failed';
     case 'pending':
       return 'pending';
@@ -263,17 +263,17 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
   const worktrees = held?.status === 'ready' ? held.worktrees : null;
   const rows = useMemo(() => (worktrees ? sessionRowsOf(list.rows, worktrees, list.readAtMs) : []), [list.rows, list.readAtMs, worktrees]);
   const working = useMemo(() => (worktrees ? workingWorktreesOf(list.rows, worktrees) : []), [list.rows, worktrees]);
-  // A late list leaves the sessions shown as they were.
-  const listRead = list.status === 'late' && list.readAtMs > 0 ? 'read' : sessionReadOf(list.status);
+  const refused = list.status === 'refused';
+  // A late or refused list leaves the sessions shown as they were.
+  const isLate = list.status === 'late' || refused;
+  const listRead = isLate && list.readAtMs > 0 ? 'read' : sessionReadOf(list.status);
   if (!listOn || listRead === 'none') return { read: { status: 'ready', rows: [] }, working: null };
   if (snapshot?.rootPath === rootPath && snapshot.isLate) return { read: { status: 'failed' }, working: null };
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.
   if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { read: { status: 'ready', rows: [] }, working: null };
-  if (listRead === 'failed') return { read: { status: 'failed' }, working: null };
-  // Refused on the first ask, the list has no answer yet; the next one replaces this.
-  if (listRead === 'pending' && areProcessesRefused(held)) return { read: { status: 'failed' }, working: null };
+  if (listRead === 'failed') return { read: { status: 'failed', ...(refused && { refused }) }, working: null };
   if (listRead === 'pending' || !worktrees) return { read: { status: 'pending' }, working: null };
-  return { read: { status: 'ready', rows, isLate: list.status === 'late' }, working };
+  return { read: { status: 'ready', rows, isLate, ...(refused && { refused }) }, working };
 }
 
 /**

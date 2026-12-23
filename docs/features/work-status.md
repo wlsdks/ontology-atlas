@@ -164,6 +164,10 @@ session list, and on macOS Monitor reads it:
   in ten seconds, or a second after such a process appears or ends, one read
   serving both and never two at once. With neither page visible, nothing runs.
   A state can therefore show up to ten seconds late.
+  While macOS refuses its list of processes nothing is asked: the answer is
+  `refused`, the sessions shown stay, and the reads menu and Needs you say that
+  this computer did not tell Atlas which programs run. Where the list is never
+  read, on Windows and Linux, the answer stays `unsupported`.
 - **What is kept.** For each session: its process id, its folder, its start,
   what it says of itself and, while **Show session names** is on, its name.
   Its ids are dropped as the list is parsed and reach nothing that is kept. A

@@ -27,7 +27,8 @@
       "timedOut": "{tool}가 5초 안에 답하지 않았어요.",
       "late": "이 폴더가 제때 답하지 않았어요.",
       "failed": "{tool}가 오류로 끝났어요.",
-      "unknownForm": "목록이 Atlas가 모르는 형식이에요. 새 {tool}에서 바뀌었을 수 있어요."
+      "unknownForm": "목록이 Atlas가 모르는 형식이에요. 새 {tool}에서 바뀌었을 수 있어요.",
+      "refused": "이 컴퓨터가 어떤 프로그램이 실행 중인지 알려 주지 않았어요."
     }
   },
   "reads": {

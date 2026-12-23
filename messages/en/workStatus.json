@@ -27,7 +27,8 @@
       "timedOut": "{tool} did not answer within 5 seconds.",
       "late": "this folder did not answer in time.",
       "failed": "{tool} ended with an error.",
-      "unknownForm": "The list was in a form Atlas does not know; a newer {tool} may have changed it."
+      "unknownForm": "The list was in a form Atlas does not know; a newer {tool} may have changed it.",
+      "refused": "this computer did not tell Atlas which programs run."
     }
   },
   "reads": {

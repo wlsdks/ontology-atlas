@@ -300,6 +300,7 @@ fn the_status_reaches_the_page_in_its_own_words() {
         TimedOut,
         Failed,
         UnknownForm,
+        Refused,
         Unsupported,
     ]
     .iter()
@@ -315,6 +316,7 @@ fn the_status_reaches_the_page_in_its_own_words() {
             r#""timedOut""#,
             r#""failed""#,
             r#""unknownForm""#,
+            r#""refused""#,
             r#""unsupported""#
         ]
     );
@@ -341,6 +343,26 @@ fn switching_the_read_on_while_on_keeps_the_list_held() {
     super::set_reading(false);
     assert_eq!(held(), Some(0));
     super::set_reading(true);
+}
+
+/// Where the list is never run, a refused process listing changes nothing about that.
+#[test]
+fn processes_the_system_refused_are_said_apart_from_a_list_that_is_never_run() {
+    let folder = std::env::temp_dir();
+    super::set_reading(true);
+    let ask = || super::sessions_read(&folder, None, &folder, Some(7), false);
+    let answer = serde_json::to_value(ask().expect("an answer")).expect("it serializes");
+    if cfg!(target_os = "macos") {
+        assert_eq!(
+            answer,
+            serde_json::json!({ "status": "refused", "readSerial": 7 })
+        );
+        super::set_reading(false);
+        assert!(ask().is_none(), "a read switched off says nothing");
+        super::set_reading(true);
+    } else {
+        assert_eq!(answer["status"], "unsupported");
+    }
 }
 
 /// Work status and For you each switch the read on as they mount; neither switch nor time runs

@@ -107,6 +107,10 @@ export function useAgentSessions(
           heldSerial = null;
           const status = answer === LATE ? 'late' : 'failed';
           setRead((held) => ({ ...(held.root === root ? held : NOT_ASKED), root, status }));
+        } else if (answer?.status === 'refused') {
+          // It says nothing of the rows held: they stay, and the next answer is read whole.
+          heldSerial = null;
+          setRead((held) => (held.root === root && held.status === 'refused' ? held : { ...(held.root === root ? held : NOT_ASKED), root, status: 'refused' }));
         } else if (answer) {
           const atMs = Date.now();
           watch?.noteAnswer(atMs);

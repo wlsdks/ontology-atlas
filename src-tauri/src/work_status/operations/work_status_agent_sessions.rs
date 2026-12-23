@@ -53,7 +53,7 @@ impl Fetches<WorkStatusAgentSessions> for Running {
             let processes = agent_processes::agent_processes(&self.agent_pids());
             sessions_read(
                 &root,
-                processes.unless_refused()?,
+                processes.unless_refused(),
                 self.data_folder.as_deref()?,
                 input.read_serial,
                 input.steps,

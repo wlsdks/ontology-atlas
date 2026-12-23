@@ -27,7 +27,8 @@
       "timedOut": "{tool} 在 5 秒内没有应答。",
       "late": "这个文件夹没有及时应答。",
       "failed": "{tool} 出错结束。",
-      "unknownForm": "列表的格式 Atlas 不认识，可能是新版 {tool} 改了它。"
+      "unknownForm": "列表的格式 Atlas 不认识，可能是新版 {tool} 改了它。",
+      "refused": "这台电脑没有告诉 Atlas 有哪些程序在运行。"
     }
   },
   "reads": {
