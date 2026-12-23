@@ -128,6 +128,16 @@ describe('useWorktreeLoad', () => {
     expect(result.current.history.moments).toHaveLength(2);
   });
 
+  it('tells Rust to stop when the page hides before the next repository is known', async () => {
+    const { rerender } = renderHook(({ root }: { root: string | null }) => useWorktreeLoad(root, true), { initialProps: { root: '/a' as string | null } });
+    await settle(0);
+    rerender({ root: null });
+    native.setLoadRead.mockClear();
+    setVisibility('hidden');
+    await settle(0);
+    expect(native.setLoadRead.mock.calls).toEqual([[false]]);
+  });
+
   it('never runs two samples together, however long one takes', async () => {
     let answer: (value: unknown) => void = () => undefined;
     native.readLoad.mockReturnValue(new Promise(resolve => (answer = resolve)));

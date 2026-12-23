@@ -107,7 +107,13 @@ export function useWorktreeLoad(
   }, [enabled]);
   useEffect(() => {
     if (!enabled) return;
+    // Told of the page and not of a repository: the next one may not be known yet.
+    const tellHidden = () => {
+      if (document.visibilityState !== 'visible') void setLoadRead(false);
+    };
+    document.addEventListener('visibilitychange', tellHidden);
     return () => {
+      document.removeEventListener('visibilitychange', tellHidden);
       readers -= 1;
       if (readers === 0) void setLoadRead(false);
     };
@@ -187,7 +193,6 @@ export function useWorktreeLoad(
         timer?.();
         timer = undefined;
         load.tellAgain();
-        void setLoadRead(false);
         recordHistory(root, history => closedAt(history, Date.now()));
         forgetting ??= deadline(forgetNames, HIDDEN_KEEP_MS);
         hiddenAtMs ??= Date.now();
