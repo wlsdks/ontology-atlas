@@ -4,7 +4,7 @@ import type { PlaceId, WorkaroundPlace, WorkaroundReport, WorkaroundWeek } from 
 import { FIRST_RUN_STARTER_DISMISSED_KEY } from "../../src/features/first-run-starter/model/first-run-starter-dismiss";
 import type { AtlasMapNode } from "./atlas-map-probe";
 import { installDesktopRailRuntime } from "./desktop-rail-arrival-harness";
-import { answerWorkarounds, serveFakeWorkarounds } from "./fake-workarounds-commands";
+import { answerWorkarounds, documentOfNode, nodeOfDocument, serveFakeWorkarounds } from "./fake-workarounds-commands";
 import { openMapOnApp } from "./map/open-map-on-app";
 import { storefrontSampleFiles } from "./map/storefront-sample-files";
 
@@ -83,7 +83,7 @@ test("the lens, entered from Hex, ranks the same five on the canvas and in the l
 
   const concepts = (await drawnNodes(page))
     .filter((node) => node.kind === "capability")
-    .map((node) => node.id)
+    .map((node) => documentOfNode(node.id))
     .sort()
     .slice(0, 5);
   const report = reportOn(concepts);
@@ -116,12 +116,12 @@ test("the lens, entered from Hex, ranks the same five on the canvas and in the l
         return [...drawn.ranks].sort((a, b) => a.rank - b.rank).map((rank) => ({ conceptId: rank.id, count: figure.get(rank.id) ?? null, rank: rank.rank }));
       }),
     )
-    .toEqual(mapped.map((entry) => ({ conceptId: entry.conceptId!, count: String(entry.count), rank: entry.rank })));
+    .toEqual(mapped.map((entry) => ({ conceptId: nodeOfDocument(entry.conceptId!), count: String(entry.count), rank: entry.rank })));
 
   // Every mapped top-five concept is drawn inside the canvas, brighter than one with no count.
   const canvas = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
-  const mappedIds = new Set(mapped.map((entry) => entry.conceptId!));
-  const counted = new Set(report.places.flatMap((entry) => (entry.conceptId ? [entry.conceptId] : [])));
+  const mappedIds = new Set(mapped.map((entry) => nodeOfDocument(entry.conceptId!)));
+  const counted = new Set(report.places.flatMap((entry) => (entry.conceptId ? [nodeOfDocument(entry.conceptId)] : [])));
   const inView = (node: AtlasMapNode) => !node.hidden && node.x >= 0 && node.y >= 0 && node.x <= canvas.width && node.y <= canvas.height;
   await expect
     .poll(async () => {
@@ -155,7 +155,7 @@ test("the lens, entered from Hex, ranks the same five on the canvas and in the l
   const pick = (node: AtlasMapNode) => page.mouse.click(canvas.x + node.x, canvas.y + node.y);
   const countedNode = await firstOf(nodes.filter((node) => mappedIds.has(node.id)), onCanvas);
   await pick(countedNode);
-  const countedPlace = mapped.find((entry) => entry.conceptId === countedNode.id)!;
+  const countedPlace = mapped.find((entry) => entry.conceptId === documentOfNode(countedNode.id))!;
   await expect(page.getByTestId("workarounds-inspector-count")).toHaveText(String(countedPlace.count));
   await expect(page.getByTestId("map-detail-panel")).toHaveCount(0);
   await page.keyboard.press("Escape");

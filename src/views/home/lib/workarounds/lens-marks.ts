@@ -1,3 +1,4 @@
+import { resolveNodeAgentTarget, type KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { weekEndDay, type FixRecord, type PlaceId, type WorkaroundReport, type WorkaroundWeek } from '@/shared/lib/workarounds';
 
 /** What the flat map draws for one counted concept (`OntologyMap`'s `lensMarks`). */
@@ -7,6 +8,30 @@ export interface WorkaroundLensMark {
   rank: 1 | 2 | 3 | 4 | 5 | null;
   /** The count it showed before it stepped down, so the map can draw the step once. */
   stepFrom?: number;
+}
+
+/** A counted concept as the map holds it. */
+export interface CountedNode {
+  id: string;
+  name: string;
+}
+
+/**
+ * The map's concepts by their document's name in the folder, which is what the count calls them
+ * (`capabilities/checkout`); the map calls the same one `capability:checkout`. O(nodes).
+ */
+export function nodesByDocument(nodes: readonly KnowledgeGraphNode[]): ReadonlyMap<string, CountedNode> {
+  return new Map(
+    nodes.flatMap((node) => {
+      const { ref, documented } = resolveNodeAgentTarget(node);
+      return documented && ref ? [[ref, { id: node.id, name: node.display ?? node.title }] as const] : [];
+    }),
+  );
+}
+
+/** `marks` under the ids the map draws. A concept the map does not hold keeps its own and marks nothing. */
+export function marksOnMap(marks: WorkaroundLensMark[] | null, nodes: ReadonlyMap<string, CountedNode>): WorkaroundLensMark[] | null {
+  return marks && marks.map((mark) => ({ ...mark, conceptId: nodes.get(mark.conceptId)?.id ?? mark.conceptId }));
 }
 
 /** The ranks the list and the map number. */
