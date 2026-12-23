@@ -29,3 +29,20 @@ it('takes the offers of the folder that was left away, and keeps plain words and
   expect(screen.getByText('Read twelve files')).toBeTruthy();
   expect(screen.getByText('Made folder B')).toBeTruthy();
 });
+
+it('withdraws a named offer from anywhere, and lets the next one take its place', async () => {
+  render(app('/a'));
+  const undo = { label: 'Undo', onClick: () => {} };
+  const recorded = renderHook(() => useToast()).result.current;
+  act(() => {
+    recorded.show('Recorded 14', 'success', undo, { offer: 'value-recorded' });
+    recorded.show('Recorded 12', 'success', undo, { offer: 'value-recorded' });
+    recorded.show('Saved in A', 'success', undo);
+  });
+  await screen.findByText('Recorded 12');
+  expect(screen.queryByText('Recorded 14')).toBeNull();
+  const elsewhere = renderHook(() => useToast()).result.current;
+  act(() => elsewhere.dismiss('value-recorded'));
+  await waitFor(() => expect(screen.queryByText('Recorded 12')).toBeNull());
+  expect(screen.getByText('Saved in A')).toBeTruthy();
+});

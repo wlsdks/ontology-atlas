@@ -40,6 +40,11 @@ interface ToastAction {
 
 interface ToastMetadata {
   description?: string;
+  /**
+   * Names the act whose Undo this toast offers. A later toast of the same act takes its place, and
+   * `dismiss(offer)` withdraws it once the act is undone somewhere else, from any screen.
+   */
+  offer?: string;
 }
 
 interface ToastApi {
@@ -51,7 +56,7 @@ interface ToastApi {
     metadata?: ToastMetadata,
   ) => string;
   /**
-   * Clears the toast `show` named, or with no id every toast before a blocking surface opens,
+   * Clears the toast `show` named, by its id or its `offer`, or with no id every toast before a blocking surface opens,
    * so a dialog is never read with a toast floating above its scrim.
    */
   dismiss: (id?: string) => void;
@@ -253,9 +258,9 @@ export function useToast(): ToastApi {
     ) => {
       // A repeat of the same tone, message and description refreshes the visible toast; a
       // description keeps two documents' toasts (and their Undo actions) apart.
-      const id = metadata?.description
-        ? JSON.stringify([tone, message, metadata.description])
-        : `${tone}:${message}`;
+      const id =
+        metadata?.offer ??
+        (metadata?.description ? JSON.stringify([tone, message, metadata.description]) : `${tone}:${message}`);
       // Measured before the box mounts, so it arrives where it will stay.
       publishToastLane();
       forgetToastMove();
