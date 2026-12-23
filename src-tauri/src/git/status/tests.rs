@@ -103,16 +103,23 @@ fn status_tells_no_remote_from_a_branch_never_sent_from_a_detached_head() {
     assert_eq!(status.head_short_hash.as_deref(), Some(head.as_str()));
 }
 
-/// Each of these would otherwise be shown as an answer: no branch to follow, no remote, no merge
-/// left open.
+/// Each of these would otherwise be shown as an answer: no branch to follow, nothing to push or pull,
+/// no remote, no merge left open.
 #[cfg(unix)]
 #[test]
 fn a_status_git_never_finishes_answering_is_an_error_and_not_an_empty_answer() {
     let scratch = Scratch::new("status-unanswered");
     scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
     let programs = scratch.work.join(".git/stand-ins");
     std::fs::create_dir_all(&programs).unwrap();
-    for argument in ["@{u}", "get-url", "--absolute-git-dir", "symbolic-ref"] {
+    for argument in [
+        "@{u}",
+        "HEAD...@{upstream}",
+        "get-url",
+        "--absolute-git-dir",
+        "symbolic-ref",
+    ] {
         crate::git::stand_in::git_that_never_finishes(&programs, argument);
         let _installed =
             crate::git::stand_in::install(&programs, std::time::Duration::from_secs(2));
