@@ -445,7 +445,7 @@ export function AcpChatPanelBody({
   useEscapeLayer({ open: historyOpen && !putAway, onEscape: () => setHistoryOpen(false) });
 
   const { follow: followTranscript, restore: restoreTranscript } = transcriptFollow;
-  const { lastUserEventIndex, hasCompletedAgentAnswer, showPostTurnSuggestions, postTurnSuggestionsHeld } =
+  const { lastUserEventIndex, showPostTurnSuggestions, postTurnSuggestionsHeld } =
     useTranscriptSignals({
       events,
       status,
