@@ -491,6 +491,16 @@ test("the name that may be the wrong one stands before the press, and says where
   await expect(page.getByTestId("git-name-email")).toHaveValue("kim@home.example");
 });
 
+test("Commit and push says that it skips the pre-push hook, under the name where that stands too", async ({ page }) => {
+  await openForm(page, { identity: identityWhere({ email: "kim@work.example" }) }, { changes: { ...before, hooks: { commit: false, prePush: true } } });
+  const place = page.getByTestId("git-commit-place");
+  await title(page).fill("fix(shop): count refunds");
+  await expect(place).toContainText("As Kim at work");
+  await expect(place).not.toContainText("pre-push");
+  await alsoPush(page).check();
+  await expect(place).toContainText(/As Kim at work.*Atlas skips the pre-push hook\./s);
+});
+
 test("a commit never carries the old name while another stands typed", async ({ page }) => {
   await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }) }], identity: identityWhere({ email: "kim@work.example" }) });
   await title(page).fill("fix(shop): count refunds");
