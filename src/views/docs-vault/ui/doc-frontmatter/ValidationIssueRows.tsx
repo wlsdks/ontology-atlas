@@ -50,6 +50,8 @@ interface Props {
   kindFolderTarget: string | null;
   editing: boolean;
   onMoveToKindFolder?: (target: string) => void;
+  /** Absent where the folder takes no write. */
+  onGiveUid?: () => void;
 }
 
 /** What the folder check says of a document, a sentence each: findings, dangling references, misfiled entries. */
@@ -58,6 +60,7 @@ export function ValidationIssueRows({
   kindFolderTarget,
   editing,
   onMoveToKindFolder,
+  onGiveUid,
 }: Props) {
   const t = useTranslations("docsVault.frontmatterBlock");
   const kindLabel = useOntologyKindLabel();
@@ -120,6 +123,11 @@ export function ValidationIssueRows({
               {t("moveToKindFolder", {
                 folder: `${kindFolderTarget.slice(0, kindFolderTarget.lastIndexOf("/") + 1)}`,
               })}
+            </button>
+          ) : null}
+          {issue.code === "missing-uid" && onGiveUid && !editing ? (
+            <button type="button" onClick={onGiveUid} data-testid="doc-frontmatter-give-uid" className={cn(CONNECT_STAGE_LINK_CLASS, "flex-none")}>
+              {t("giveUid")}
             </button>
           ) : null}
         </div>

@@ -76,15 +76,16 @@ test('only appended dated Follow-up lines that link a post leave a committed pos
   assert.equal(appendOnlyProblem(base.replace(/\n/g, '\r\n'), base), null, 'line endings are not an edit');
 });
 
-test('a Follow-up line ends at its link and links a post that sorts after the one it is appended to', () => {
+test('a Follow-up line ends at its link and links another post of the same day or later', () => {
   const self = 'docs/experiments/2026-12-19-bar.md';
   const base = post('2026-12-19-bar');
   const line = (target, tail = '.') => `${base}\nFollow-up (2026-12-20): reran it [newer](${target})${tail}\n`;
   assert.equal(appendOnlyProblem(base, line('2026-12-20-bar-two.md'), { self }), null);
   assert.equal(appendOnlyProblem(base, line('2026-12-20-bar-two.md', ''), { self }), null);
   assert.match(appendOnlyProblem(base, line('2026-12-20-bar-two.md', ', and the old verdict was wrong after all.'), { self }), /not a dated Follow-up/);
-  assert.match(appendOnlyProblem(base, line('2026-12-18-older.md'), { self }), /not newer than the post itself/);
-  assert.match(appendOnlyProblem(base, line('2026-12-19-bar.md'), { self }), /not newer than the post itself/);
+  assert.match(appendOnlyProblem(base, line('2026-12-18-older.md'), { self }), /older than the post itself/);
+  assert.match(appendOnlyProblem(base, line('2026-12-19-bar.md'), { self }), /links the post itself/);
+  assert.equal(appendOnlyProblem(base, line('2026-12-19-a-later-run.md'), { self }), null, 'a post of the same day whose name sorts first');
 });
 
 test('any change to a committed post other than an append is refused, whatever its git status', () => {

@@ -6,13 +6,18 @@
 
 use std::path::PathBuf;
 
+use super::discovery_rules::{SkipReason, discovery_skip_reason};
 use super::source_offer::{SourceOffer, remember_source_offer};
 
-/// A picked file lands flat, under its own name.
+/// A picked file lands flat, under its own name. One whose name reads as a secret is not offered,
+/// as when it is dropped, and the copy says why.
 pub(super) fn remember_source_path(offer_key: String, canonical: PathBuf) {
     let relative = canonical
         .file_name()
         .map_or_default(|name| name.to_string_lossy().into_owned());
+    if discovery_skip_reason(&relative) == Some(SkipReason::SecretName) {
+        return;
+    }
     if let Some(offer) = SourceOffer::of_file(canonical, relative) {
         remember_source_offer(offer_key, offer);
     }
