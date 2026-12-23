@@ -286,10 +286,6 @@ export function OrganizationMapPage() {
     // Without a pointer, the other end is typed in Find.
     if (via === 'keyboard') intent.focus(findRef, { preventScroll: true });
   };
-  const chooseFound = (slug: string) => {
-    if (way.pickingFrom) askWay(way.pickingFrom, slug);
-    else select(slug, 'keyboard');
-  };
   const findOpen = state === 'ready' && joining === null && adding === null;
   useTypingShortcuts([
     {
@@ -342,6 +338,12 @@ export function OrganizationMapPage() {
     }
     leavePicking();
     setJoining({ rootPath, from: pickingDocument, to, options });
+  };
+  /** A document chosen in Find is the other end while a way or a relation is being picked, else the selection. */
+  const chooseFound = (slug: string) => {
+    if (mapPicking) {
+      if (slug !== mapPicking.from) pick(slug);
+    } else select(slug, 'keyboard');
   };
   const submitRelation = async (submission: RelationSubmission): Promise<HandRefusal | null> => {
     const refused = await addRelation({ ...submission.option, basis: submission.basis, by: submission.by, when: submission.when, sentence: submission.sentence });
@@ -440,7 +442,7 @@ export function OrganizationMapPage() {
                 documents={read.value.map.documents}
                 documentOf={documentOf}
                 typeLabel={typeLabel}
-                pickingFrom={wayPickingDocument?.title ?? null}
+                picking={wayPickingDocument ? { title: wayPickingDocument.title, purpose: 'way' } : pickingDocument ? { title: pickingDocument.title, purpose: 'relation' } : null}
                 onChoose={chooseFound}
                 onEscape={() => controls.current?.focusDocument(null)}
                 inputRef={findRef}

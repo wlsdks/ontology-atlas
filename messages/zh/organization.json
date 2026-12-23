@@ -558,7 +558,7 @@
       "nameLabel": "名称",
       "added": "已添加 {title}",
       "drawRelation": "画关系",
-      "pickLine": "按下要从 {title} 连接的节点",
+      "pickLine": "按下要从 {title} 连接的节点，或按名称查找",
       "pickNone": "{to} 无法与 {from} 相连。请按下其他节点",
       "pickCancel": "取消",
       "relationTitle": "连接 {from} 与 {to}",
@@ -647,6 +647,8 @@
       "placeholder": "查找文档",
       "pickingPlaceholder": "从 {title} 出发的路的终点…",
       "pickingLabel": "查找从 {title} 出发的路通往的文档",
+      "joiningPlaceholder": "要与 {title} 相连的文档…",
+      "joiningLabel": "查找要与 {title} 相连的文档",
       "none": "没有这样命名的文档",
       "listLabel": "文档"
     },

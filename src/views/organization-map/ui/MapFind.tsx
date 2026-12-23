@@ -15,14 +15,14 @@ import { FIND_LIST_CLOSED, findListAfterQuery, findListMove, type FindListMove, 
  * Find, at the top of the Map's floating list: typing lists the documents whose title matches, by the app's name
  * matcher in Rust, best first, at most eight; each row is the type mark, the title and the unit the
  * document sits in. The field keeps the focus: the arrows move the active row, Enter or a press
- * chooses it, Escape closes the list and hands the focus back to the map. While a way is being
- * picked, the field says so and choosing picks the way's other end.
+ * chooses it, Escape closes the list and hands the focus back to the map. While a way or a relation
+ * is being picked, the field says so and choosing picks its other end.
  */
 export function MapFind({
   documents,
   documentOf,
   typeLabel,
-  pickingFrom,
+  picking,
   onChoose,
   onEscape,
   inputRef,
@@ -30,8 +30,8 @@ export function MapFind({
   documents: readonly OrganizationMapDocument[];
   documentOf: (slug: string) => OrganizationMapDocument | null;
   typeLabel: (type: OrganizationMapDocument['type']) => string;
-  /** The title the way being picked starts from, or `null` when no way is being picked. */
-  pickingFrom: string | null;
+  /** The title the way or relation being picked starts from, or `null` when neither is. */
+  picking: { title: string; purpose: 'way' | 'relation' } | null;
   onChoose: (slug: string) => void;
   onEscape: () => void;
   inputRef?: Ref<HTMLInputElement>;
@@ -110,13 +110,14 @@ export function MapFind({
   };
   const optionId = (index: number) => `${listId}-option-${index}`;
   const open = list.open && query.trim() !== '';
-  const label = pickingFrom === null ? t('map.find.label') : t('map.find.pickingLabel', { title: pickingFrom });
+  const label = !picking ? t('map.find.label') : t(picking.purpose === 'way' ? 'map.find.pickingLabel' : 'map.find.joiningLabel', { title: picking.title });
+  const placeholder = !picking ? t('map.find.placeholder') : t(picking.purpose === 'way' ? 'map.find.pickingPlaceholder' : 'map.find.joiningPlaceholder', { title: picking.title });
 
   return (
     <div ref={boxRef} className="relative w-full min-w-0">
       <div
         data-testid="organization-map-find-box"
-        data-picking={pickingFrom !== null || undefined}
+        data-picking={picking !== null || undefined}
         className="flex h-8 min-w-0 items-center gap-2 rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-2.5 transition-colors focus-within:border-[color:var(--color-indigo-focus-ring)] data-[picking=true]:border-[color:var(--organization-map-selected-ring)]"
       >
         <Search size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]" />
@@ -134,7 +135,7 @@ export function MapFind({
           aria-activedescendant={open && list.active >= 0 && list.active < rows.length ? optionId(list.active) : undefined}
           autoComplete="off"
           spellCheck={false}
-          placeholder={pickingFrom === null ? t('map.find.placeholder') : t('map.find.pickingPlaceholder', { title: pickingFrom })}
+          placeholder={placeholder}
           value={query}
           onChange={(event) => {
             const next = event.target.value;

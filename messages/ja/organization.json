@@ -558,7 +558,7 @@
       "nameLabel": "名前",
       "added": "{title}を追加しました",
       "drawRelation": "関係を描く",
-      "pickLine": "{title}からつなぐノードを押してください",
+      "pickLine": "{title}からつなぐノードを押すか、名前で探してください",
       "pickNone": "{to}は{from}とつなげません。別のノードを押してください",
       "pickCancel": "キャンセル",
       "relationTitle": "{from}と{to}をつなぐ",
@@ -647,6 +647,8 @@
       "placeholder": "文書を探す",
       "pickingPlaceholder": "{title}からの道の行き先…",
       "pickingLabel": "{title}からの道の行き先の文書を探す",
+      "joiningPlaceholder": "{title}とつなぐ文書…",
+      "joiningLabel": "{title}とつなぐ文書を探す",
       "none": "この名前の文書はありません",
       "listLabel": "文書"
     },

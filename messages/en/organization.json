@@ -558,7 +558,7 @@
       "nameLabel": "Name",
       "added": "{title} added",
       "drawRelation": "Draw relation",
-      "pickLine": "Press the node to connect from {title}",
+      "pickLine": "Press the node to connect from {title}, or find it by name",
       "pickNone": "{to} cannot be connected to {from}. Press another node",
       "pickCancel": "Cancel",
       "relationTitle": "Connect {from} and {to}",
@@ -647,6 +647,8 @@
       "placeholder": "Find a document",
       "pickingPlaceholder": "The way from {title} to…",
       "pickingLabel": "Find the document the way from {title} goes to",
+      "joiningPlaceholder": "Connect {title} to…",
+      "joiningLabel": "Find the document to connect {title} to",
       "none": "No document is named like this",
       "listLabel": "Documents"
     },

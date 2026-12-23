@@ -442,7 +442,8 @@ by hand").
   at the stage's top names the starting node, a lit line follows the pointer
   from it (reduced motion: only once it lands on a node), and nodes no
   relation can join recede. Escape, Cancel or a press on the ground leaves;
-  without a pointer the documents' hidden buttons pick. A node no relation
+  without a pointer the documents' hidden buttons pick. Its name can be typed
+  in Find too, which then picks instead of selecting. A node no relation
   can join says so on that line. Then one dialog says each relation the two
   types allow as a sentence (both directions where both are allowed, the
   starting node's first; a lone one as text), asks how the person knows it
