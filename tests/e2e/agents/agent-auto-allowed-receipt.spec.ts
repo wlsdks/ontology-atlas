@@ -79,27 +79,24 @@ async function investigateWithTwoAgents(page: Page) {
   return harness;
 }
 
-/** Waits until the other agent could take a request, so one sent on its own would have gone out. */
-async function switchToCodex(page: Page, harness: Harness) {
+async function pickCodex(page: Page, harness: Harness) {
   await page.getByTestId('acp-chat-runtime').click();
   await page.getByRole('option', { name: 'Codex', exact: true }).click();
   await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === 'session/new').length).toBe(2);
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
 }
 
-/** A sent request is not sent again by the next agent; the person asks it with the same press. */
-async function retryReportOnCodex(page: Page) {
+/** Picking another agent ends the turn that runs, and the agent picked sends its request once. */
+async function handReportToCodex(page: Page) {
   const harness = await investigateWithTwoAgents(page);
-  await switchToCodex(page, harness);
-  await page.getByTestId('question-desk-summarize').click();
+  await pickCodex(page, harness);
   await expect.poll(async () => (await requestsSent(page, harness)).length).toBe(2);
-  const [first, retried] = await requestsSent(page, harness);
-  expect(retried, 'the retry asks exactly what the first agent was asked').toEqual(first);
+  const [first, handed] = await requestsSent(page, harness);
+  expect(handed, 'Codex is asked exactly what the first agent was asked').toEqual(first);
   return harness;
 }
 
-test('an exact report retry on another runtime keeps its read-only authority', async ({ page }) => {
-  const harness = await retryReportOnCodex(page);
+test('a report handed to another runtime keeps its read-only authority', async ({ page }) => {
+  const harness = await handReportToCodex(page);
   await harness.read(page);
   await harness.wait(page);
   const permission = page.getByTestId('acp-permission-card');
@@ -107,10 +104,11 @@ test('an exact report retry on another runtime keeps its read-only authority', a
   await permission.getByRole('button', { name: 'Deny', exact: true }).click();
   await expect(permission).toHaveCount(0);
   expect((await harness.snapshot(page)).writes).toEqual([]);
+  expect(await requestsSent(page, harness), 'the report was handed over more than once').toHaveLength(2);
 });
 
 test('a switched-runtime report retains strict filing instead of becoming an ordinary answer', async ({ page }) => {
-  const harness = await retryReportOnCodex(page);
+  const harness = await handReportToCodex(page);
   await harness.answer(page, 'This freeform response is not a four-section report. [[src:sources/architecture.docx#p1]]');
   const file = page.getByTestId('library-file-answer');
   await expect(file).toBeVisible();
@@ -137,7 +135,9 @@ test('editing the question leaves the old report nowhere to land, on this agent 
   await harness.answer(page, 'An old report reply. [[src:sources/architecture.docx#p1]]');
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   await nothingOffered();
-  await switchToCodex(page, harness);
+  await pickCodex(page, harness);
+  // Codex could take a request now, so one sent on its own would have gone out.
+  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   await nothingOffered();
   expect(await requestsSent(page, harness), 'the next agent was sent the old question').toHaveLength(1);
   expect((await harness.snapshot(page)).writes).toEqual([]);
