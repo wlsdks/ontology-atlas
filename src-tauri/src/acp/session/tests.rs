@@ -632,6 +632,33 @@ fn a_start_that_raced_a_reload_is_registered_orphaned() {
 
 /// The real stdout reader records an agent's request before it hands the line to the page, so
 /// an answer can never arrive ahead of its record.
+/// The page reloads while its agent starts: the agent ends, the session goes with it, so Monitor
+/// shows no agent that is not there, and the start says what happened, not that ending it failed.
+#[cfg(unix)]
+#[test]
+fn a_start_whose_page_went_leaves_no_agent_and_no_session() {
+    let sessions = AcpSessions::default();
+    let page = sessions.page_of("main");
+    drop(sessions.orphan_window("main", PageGone::Reloaded));
+    let mut agent = Command::new("/bin/sleep");
+    agent.arg("60");
+    let (child, key) = acp::session::agent_process::start(&mut agent).expect("the agent starts");
+    let registered = sessions.insert_with_fix(
+        "started".to_string(),
+        key,
+        page,
+        PathBuf::from("/vault"),
+        None,
+        ControlledWriter::recording(),
+    );
+    assert_eq!(registered, Ok(registry::Registered::Orphaned));
+
+    assert_eq!(sessions.end_start("started", child, key), Ok(()));
+
+    assert!(!key.is_running());
+    assert!(!sessions.contains("started"));
+}
+
 #[test]
 fn the_stdout_reader_records_a_request_before_the_page_sees_it() {
     let app = tauri::test::mock_app();

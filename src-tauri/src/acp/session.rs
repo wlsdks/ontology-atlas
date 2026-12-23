@@ -207,16 +207,12 @@ pub(crate) fn acp_start(
             Ok(registry::Registered::ForPage) => {}
             // The page that asked is gone and the session has no turn, so nothing needs it.
             Ok(registry::Registered::Orphaned) => {
-                let ending = ending::Ending::one(&session_id, key);
-                let ended = sessions.end_each(ending, acp::session::agent_process::terminate_tree);
-                let _ = child.wait();
-                ended?;
+                sessions.end_start(&session_id, child, key)?;
                 return Err(PAGE_GONE.to_string());
             }
             Err(err) => {
                 // Unregistered, nothing would ever end it.
-                let _ = acp::session::agent_process::terminate_tree(key);
-                let _ = child.wait();
+                let _ = acp::session::agent_process::end_tree(&mut child, key);
                 return Err(err);
             }
         }
