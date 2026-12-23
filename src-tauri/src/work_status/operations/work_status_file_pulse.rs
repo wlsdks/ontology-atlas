@@ -1,0 +1,54 @@
+use std::convert::Infallible;
+
+use atlas_contract::{Fetch, Fetches, Operation};
+use serde::Deserialize;
+
+use crate::work_status::asked_repository::AskedRepository;
+use crate::work_status::file_pulse::PulseRead;
+use crate::work_status::running::Running;
+
+/// How many files changed in each drawn worktree, per 10 s step for the last hour, and when the
+/// last change was. Watches the folders asked for that Git lists for the repository, one watcher for
+/// all, and answers from memory; at most one `git check-ignore` per worktree in 10 s. `None` while
+/// switched off, and on every platform but macOS.
+pub(crate) struct WorkStatusFilePulse;
+
+#[derive(Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WorkStatusFilePulseInput {
+    pub(crate) repository_path: AskedRepository,
+    pub(crate) worktree_ids: Vec<String>,
+}
+
+impl Operation for WorkStatusFilePulse {
+    const NAME: &'static str = "work_status_file_pulse";
+}
+
+impl Fetch for WorkStatusFilePulse {
+    type Input = WorkStatusFilePulseInput;
+    type Output = Option<PulseRead>;
+    type Failure = Infallible;
+}
+
+impl Fetches<WorkStatusFilePulse> for Running {
+    fn fetch(&self, input: WorkStatusFilePulseInput) -> Result<Option<PulseRead>, Infallible> {
+        #[cfg(target_os = "macos")]
+        {
+            use crate::work_status::{file_pulse, worktree_folders};
+            Ok(input.repository_path.granted().ok().and_then(|root| {
+                file_pulse::pulse_read(
+                    worktree_folders(&root),
+                    &input.worktree_ids,
+                    crate::app_shell::open_file_limit::soft_open_file_limit(),
+                    file_pulse::git_check,
+                )
+            }))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (input.repository_path, input.worktree_ids);
+            Ok(None)
+        }
+    }
+}

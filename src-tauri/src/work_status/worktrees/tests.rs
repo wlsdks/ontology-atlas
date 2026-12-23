@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use crate::child_process::process_key::ProcessKey;
 
+use super::Unread;
 use super::lock::{
     LockState, LockTool, ProcessStart, judge_lock, parse_lock_reason, process_start,
 };
@@ -806,12 +807,12 @@ fn a_repository_git_refuses_is_not_called_a_folder_without_one() {
     fs::create_dir_all(&plain).unwrap();
     let status = |folder: &Path| read_repository(folder, &[], &[]).err();
     assert_eq!(status(&repo.main), None);
-    assert_eq!(status(&plain), Some("not-repository"));
+    assert_eq!(status(&plain), Some(Unread::NotRepository));
     let inner = repo.main.join("inner");
     fs::create_dir_all(&inner).unwrap();
     fs::write(repo.main.join(".git/config"), "[core\n").unwrap();
-    assert_eq!(status(&repo.main), Some("git-refused"));
-    assert_eq!(status(&inner), Some("git-refused"));
+    assert_eq!(status(&repo.main), Some(Unread::GitRefused));
+    assert_eq!(status(&inner), Some(Unread::GitRefused));
 }
 
 mod terminal {

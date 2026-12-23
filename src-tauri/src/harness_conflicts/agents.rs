@@ -5,12 +5,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use atlas_contract::Fetches;
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use worktree_conflicts::Agent;
 
-use crate::acp::session::AcpSessions;
-use crate::work_status::{work_status_fingerprint, work_status_read};
+use crate::work_status::operations::{
+    WorkStatusFingerprint, WorkStatusFingerprintInput, WorkStatusRead, WorkStatusReadInput,
+};
+use crate::work_status::running::Running;
 
 /// The agents last seen at work. Workshop's snapshot runs Git without a time limit, so it is taken
 /// on a thread of its own, one at a time, and a reader waits for it only so long.
@@ -112,12 +115,19 @@ impl Drop for Asking {
 /// Workshop's snapshot of the repository at `root`, or `last` while its fingerprint stands.
 pub(super) fn from_workshop(app: &AppHandle, root: &Path, last: Seen) -> Seen {
     let root = root.to_string_lossy().into_owned();
-    let sessions = app.state::<AcpSessions>();
-    let fingerprint = work_status_fingerprint(sessions.clone(), root.clone());
+    let running = Running::of(app);
+    let input = WorkStatusFingerprintInput {
+        repository_path: root.clone().into(),
+    };
+    let Ok(fingerprint) = Fetches::<WorkStatusFingerprint>::fetch(&running, input);
     if fingerprint.is_some() && fingerprint == last.fingerprint {
         return last;
     }
-    let snapshot = serde_json::to_value(work_status_read(sessions, root));
+    let input = WorkStatusReadInput {
+        repository_path: root.into(),
+    };
+    let Ok(snapshot) = Fetches::<WorkStatusRead>::fetch(&running, input);
+    let snapshot = serde_json::to_value(snapshot);
     Seen {
         fingerprint,
         worktrees: snapshot.as_ref().map_or_default(worktrees_in),

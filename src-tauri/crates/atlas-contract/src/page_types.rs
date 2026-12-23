@@ -1,0 +1,132 @@
+//! The TypeScript file of one domain: every type its operations take or answer, and a map from
+//! each operation's name to its kind, input and output.
+
+use std::any::TypeId;
+use std::collections::BTreeMap;
+
+use ts_rs::{Config, TS, TypeVisitor};
+
+use crate::{Fetch, Query};
+
+/// What a file says so far. Each part is in name order: `ts-rs` keeps what a type depends on in a
+/// set whose order changes from one build to the next.
+pub struct PageTypes {
+    config: Config,
+    operations_name: &'static str,
+    imports: BTreeMap<&'static str, Vec<String>>,
+    seen: BTreeMap<String, TypeId>,
+    declarations: BTreeMap<String, String>,
+    operations: BTreeMap<&'static str, String>,
+}
+
+impl PageTypes {
+    /// `operations_name` is what the page calls the map of the operations.
+    pub fn new(operations_name: &'static str) -> Self {
+        Self {
+            config: Config::new().with_large_int("number"),
+            operations_name,
+            imports: BTreeMap::new(),
+            seen: BTreeMap::new(),
+            declarations: BTreeMap::new(),
+            operations: BTreeMap::new(),
+        }
+    }
+
+    /// `T` is declared by the generated file `from`.
+    #[must_use]
+    pub fn import<T: TS + 'static>(mut self, from: &'static str) -> Self {
+        let name = T::ident(&self.config);
+        self.seen.insert(name.clone(), TypeId::of::<T>());
+        self.imports.entry(from).or_default().push(name);
+        self
+    }
+
+    /// `T`, which operations of several domains share.
+    #[must_use]
+    pub fn shared<T: TS + 'static>(mut self) -> Self {
+        self.declare::<T>();
+        self
+    }
+
+    #[must_use]
+    pub fn query<Q: Query<Input: TS + 'static, Output: TS + 'static>>(self) -> Self {
+        self.operation::<Q::Input, Q::Output>(Q::NAME, "query")
+    }
+
+    #[must_use]
+    pub fn fetch<F: Fetch<Input: TS + 'static, Output: TS + 'static>>(self) -> Self {
+        self.operation::<F::Input, F::Output>(F::NAME, "fetch")
+    }
+
+    /// The names of the operations, sorted.
+    pub fn names(&self) -> Vec<&'static str> {
+        self.operations.keys().copied().collect()
+    }
+
+    /// The whole file; `command` is what writes it again.
+    pub fn text(&self, command: &str) -> String {
+        let mut parts = vec![format!(
+            "// Generated from the Rust types; do not edit. Regenerate with\n// `{command}`.\n"
+        )];
+        for (from, names) in &self.imports {
+            let names = names.join(", ");
+            parts.push(format!("import type {{ {names} }} from '{from}';\n"));
+        }
+        if !self.operations.is_empty() {
+            let rows: String = self.operations.values().map(String::as_str).collect();
+            let name = self.operations_name;
+            parts.push(format!("export interface {name} {{\n{rows}}}\n"));
+        }
+        parts.extend(self.declarations.values().cloned());
+        let mut text = String::new();
+        for line in parts.join("\n").lines() {
+            text.push_str(line.trim_end());
+            text.push('\n');
+        }
+        text
+    }
+
+    fn operation<Input: TS + 'static, Output: TS + 'static>(
+        mut self,
+        name: &'static str,
+        kind: &str,
+    ) -> Self {
+        self.reach::<Input>();
+        self.reach::<Output>();
+        let input = Input::name(&self.config);
+        let output = Output::name(&self.config);
+        let row = format!("  {name}: {{ kind: '{kind}'; input: {input}; output: {output} }};\n");
+        self.operations.insert(name, row);
+        self
+    }
+
+    /// Declares `T` and, for an `Option` or a list, which have no declaration, what it holds.
+    fn reach<T: TS + 'static + ?Sized>(&mut self) {
+        self.declare::<T>();
+        T::visit_generics(&mut Declares(self));
+    }
+
+    fn declare<T: TS + 'static + ?Sized>(&mut self) {
+        if T::output_path().is_none() {
+            return;
+        }
+        let name = T::ident(&self.config);
+        let this = TypeId::of::<T>();
+        if let Some(first) = self.seen.insert(name.clone(), this) {
+            assert!(first == this, "two Rust types reach the page as {name}");
+            return;
+        }
+        let docs = T::docs().unwrap_or_default();
+        let declaration = format!("{docs}export {}\n", T::decl(&self.config));
+        self.declarations.insert(name, declaration);
+        T::visit_dependencies(&mut Declares(self));
+    }
+}
+
+struct Declares<'a>(&'a mut PageTypes);
+
+impl TypeVisitor for Declares<'_> {
+    fn visit<T: TS + 'static + ?Sized>(&mut self) {
+        self.0.declare::<T>();
+    }
+}

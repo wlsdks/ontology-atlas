@@ -10,6 +10,7 @@ use crate::work_status::agent_processes::AgentTool;
 
 /// How a process is shown, by its kernel program name from a closed list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LoadTool"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum ToolGroup {
     Agent,
@@ -80,11 +81,13 @@ pub(crate) struct Measured {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LoadGroup {
     pub(crate) tool: ToolGroup,
     pub(crate) count: u32,
     pub(crate) memory_bytes: u64,
+    /// Cores busy over the sample: 1.0 is one core for all of it; none on the first sample.
     pub(crate) cpu_cores: Option<f64>,
 }
 
@@ -94,15 +97,17 @@ pub(crate) struct LoadGroup {
 )]
 /// One session's own command tree, whichever folders it works in.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SessionLoad {
     pub(crate) memory_bytes: u64,
     pub(crate) cpu_cores: Option<f64>,
     /// Every group with a process in the tree, heaviest by memory first.
     pub(crate) groups: Vec<LoadGroup>,
-    /// Cores of the programs its step started (`load::step_cores`): absent when the page sent no
+    /// Cores of the programs its step started: absent when the page sent no
     /// step starts, `null` for a session without a step or on the first sample.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub(crate) step_cpu_cores: Option<Option<f64>>,
 }
 
