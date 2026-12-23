@@ -129,8 +129,9 @@ Every file starts ticked, with these exceptions, each marked on its row:
 - it is over 50 MB.
 
 If anything is already staged, only wholly staged files start ticked. Once the
-person has begun to choose, a new file arrives unticked. *Select all* leaves
-the exceptions out.
+person has begun to choose, a new file arrives unticked. A file the person
+unticked stays out until they tick it or Atlas closes, also when it leaves the
+list and comes back. *Select all* leaves the exceptions out.
 
 Some files have no tick, and the row says why: a file in conflict, one removed
 from Git but kept on disk, a repository inside this one, a file with a filter

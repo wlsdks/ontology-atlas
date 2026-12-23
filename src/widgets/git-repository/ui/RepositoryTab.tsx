@@ -178,8 +178,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
   );
   const { keepListed: keepLines } = lines;
   useEffect(() => {
-    // A file that is away while another Git writes may be back in a moment. Its tick stays, and with it
-    // the state it was read in, or the commit would take another text unsaid.
+    // A file that is away while another Git writes may be back in a moment, so its tick stays.
     if (!shown || shown.lock) return;
     change({ ticks: keepListed(nextCommitOf(vaultPath).ticks, shown.rows) });
     keepLines(new Set(shown.rows.map((row) => row.path)));

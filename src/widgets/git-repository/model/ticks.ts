@@ -6,7 +6,7 @@ import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
  * a screen.
  */
 export interface Ticks {
-  /** What the person said of a file, which outlives every read that still lists the file. */
+  /** What the person said of a file. Left out by hand, it stays out until they tick it or the app closes. */
   byHand: ReadonlyMap<string, boolean>;
   /**
    * The ticks as they stood when the person first changed one or typed a message: from then on Rust's
@@ -64,20 +64,26 @@ export function toggleAll(ticks: Ticks, rows: readonly Row[]): Ticks {
 }
 
 /**
- * After a read: a choice about a file that is no longer changed ends, so the same name changed again
- * later is a new file to choose about.
+ * After a read: a file that is no longer changed is chosen no more, so the same name changed again later
+ * is a new file to choose about. That it was left out stands: a hook of another Git may have put it aside
+ * for a moment, and it would come back into the commit unsaid.
  */
 export function keepListed(ticks: Ticks, rows: readonly Row[]): Ticks {
   const listed = new Set(rows.map((row) => row.path));
-  const gone = (paths: Iterable<string>) => [...paths].some((path) => !listed.has(path));
-  if (!gone(ticks.byHand.keys()) && !(ticks.begun && gone(ticks.begun.keys()))) return ticks;
-  const kept = (choices: ReadonlyMap<string, boolean>) => new Map([...choices].filter(([path]) => listed.has(path)));
-  return { byHand: kept(ticks.byHand), begun: ticks.begun && kept(ticks.begun) };
+  const kept = (choices: ReadonlyMap<string, boolean>, stays = (_on: boolean) => false) => {
+    const left = [...choices].filter(([path, on]) => listed.has(path) || stays(on));
+    return left.length < choices.size ? new Map(left) : choices;
+  };
+  const byHand = kept(ticks.byHand, (on) => !on);
+  const begun = ticks.begun && kept(ticks.begun);
+  return byHand === ticks.byHand && begun === ticks.begun ? ticks : { byHand, begun };
 }
 
-/** The files that could go into the commit and do not. */
+/** The files that could go into the commit and do not, those away from the list too. */
 export function leftOutOf(ticks: Ticks, rows: readonly Row[]): string[] {
-  return rows.filter((row) => !row.noTick && !isTicked(ticks, row)).map((row) => row.path);
+  const said = [...new Map([...(ticks.begun ?? []), ...ticks.byHand])].filter(([, on]) => !on).map(([path]) => path);
+  const unticked = rows.filter((row) => !row.noTick && !isTicked(ticks, row)).map((row) => row.path);
+  return [...new Set([...unticked, ...said])];
 }
 
 /**

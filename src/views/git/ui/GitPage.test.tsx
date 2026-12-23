@@ -563,6 +563,31 @@ describe("the bar and the files", () => {
     expect((await all()).checked).toBe(true);
   });
 
+  it("show nothing of a folder whose answer waited for the pointer once another one is open", async () => {
+    let head = "a";
+    answerWith({
+      git_status: (args: { vaultPath: string }) => (args.vaultPath === "/repo/vault" ? { ...TRACKING, headHash: head } : { ...TRACKING, repoRoot: "/two", branch: "second", headHash: "f" }),
+      git_repository_changes: (args: { vaultPath: string }) =>
+        args.vaultPath === "/repo/vault" ? { ...EVERY, lock: null, head, rows: head === "a" ? EVERY.rows : EVERY.rows.slice(3) } : { ...CHANGES, branch: "second", head: "f" },
+    });
+    folder.vaultPath = "/two/vault";
+    const page = await openPage();
+    await waitFor(() => expect(screen.getByTestId("git-branch")).toHaveTextContent("second"));
+    folder.vaultPath = "/repo/vault";
+    await page.rerender();
+    (await screen.findByTestId("git-files")).parentElement!.dispatchEvent(new Event("pointerenter"));
+    head = "b";
+    await comeBack();
+    const branches: string[] = [];
+    const watch = new MutationObserver(() => branches.push(screen.getByTestId("git-branch").textContent!));
+    folder.vaultPath = "/two/vault";
+    watch.observe(document.body, { childList: true, characterData: true, subtree: true });
+    await page.rerender();
+    await waitFor(() => expect(screen.getByTestId("git-branch")).toHaveTextContent("second"));
+    watch.disconnect();
+    expect(new Set(branches)).toEqual(new Set([screen.getByTestId("git-branch").textContent]));
+  });
+
   it("show nothing of the folder a push ran in once another one is open", async () => {
     let answerPush: (answer: unknown) => void = () => {};
     answerWith({

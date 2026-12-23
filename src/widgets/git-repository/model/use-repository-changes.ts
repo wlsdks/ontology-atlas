@@ -38,6 +38,8 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
    * one: the rows kept from the last visit are old, wherever the pointer rests by then.
    */
   const hasActed = useRef(true);
+  /** An act ended since the read under way began, so another follows before that settles. */
+  const isOvertaken = useRef(false);
   const barRead = useLatestRef(readBar);
   const cancelNext = useRef<(() => void) | null>(null);
 
@@ -49,11 +51,15 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
     [setRead],
   );
 
-  /** Answers whether the bar has to be read too: something moved, and only the files were asked for. */
+  /**
+   * Answers whether to read again, with the bar: an act has overtaken the answer, or something moved and
+   * only the files were asked for.
+   */
   const readOnce = useCallback(
     async (withBar: boolean): Promise<boolean> => {
       const isAfterAct = hasActed.current;
       hasActed.current = false;
+      isOvertaken.current = false;
       // The act may end while this read is under way, or begin.
       const wasOwnAct = isOwnActRunning(vaultPath);
       const failed = (error: unknown) => {
@@ -61,8 +67,7 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
         return "failed" as const;
       };
       const [files, bar] = await Promise.all([readRepository(vaultPath).catch(failed), withBar ? barRead.current() : null]);
-      // An act ended since this began. Its own read follows and has the files as it left them.
-      if (hasActed.current) return false;
+      if (isOvertaken.current) return true;
       if (files === null || files === "failed") {
         hasActed.current = isAfterAct;
         bar?.land();
@@ -88,7 +93,9 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
   const start = useCallback(
     (withBar: boolean): Promise<void> => {
       const turn = async () => {
-        if (await readOnce(withBar)) await readOnce(true);
+        for (let isAgain = true, isFirst = true; isAgain; isFirst = false) {
+          isAgain = (await readOnce(withBar || !isFirst)) || isOvertaken.current;
+        }
         running.current = null;
       };
       running.current = turn();
@@ -104,6 +111,10 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
   const refresh = useCallback(
     (isAfterAct = false): Promise<void> => {
       if (isAfterAct) hasActed.current = true;
+      if (isAfterAct && running.current) {
+        isOvertaken.current = true;
+        return running.current;
+      }
       if (following.current) return following.current;
       if (!running.current) return start(true);
       following.current = running.current.then(() => {
@@ -160,7 +171,10 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
   useEffect(() => agree("bar"), [known]);
   useEffect(() => agree("list"), [read]);
 
-  /** Set on the list itself. A list that goes from under the pointer sends no leave event, so its going counts as one. */
+  /**
+   * Set on the list itself. A list that goes from under the pointer sends no leave event. What waited goes
+   * with it, files and bar together: another folder may be on the screen by now, and the next read has it.
+   */
   const listRef = useCallback(
     (list: HTMLElement | null) => {
       if (!list) return undefined;
@@ -172,7 +186,8 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
         list.removeEventListener("pointerenter", over);
         list.removeEventListener("pointermove", over);
         list.removeEventListener("pointerleave", leave);
-        leave();
+        isOver.current = false;
+        held.current = null;
       };
     },
     [leave],

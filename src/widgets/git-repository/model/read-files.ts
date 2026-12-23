@@ -12,7 +12,7 @@ export interface ReadFile {
  */
 export const readFiles = folderMemory<{ files: ReadonlyMap<string, ReadFile> }>("git-read-files", { files: new Map() });
 
-/** Ends what was read of the files `isOver` names: committed, thrown away, gone or read anew. */
+/** Ends what was read of the files `isOver` names: committed, thrown away or read anew. */
 export function forgetRead(vaultPath: string, isOver: (path: string) => boolean): void {
   const { files } = readFiles.of(vaultPath);
   const kept = new Map([...files].filter(([path]) => !isOver(path)));

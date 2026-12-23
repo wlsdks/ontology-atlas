@@ -60,3 +60,46 @@ it.each([
   expect(result.current.read.shown).toBe(merging);
   expect(land).toHaveBeenCalledOnce();
 });
+
+it("settles an act whose read another act overtook only with the read that follows it", async () => {
+  read.mockResolvedValue(merging);
+  const { result } = renderHook(() => useRepositoryChanges("/repo", async () => ({ land: () => {} })));
+  await act(async () => {});
+  const answers: Array<() => void> = [];
+  read.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve(over))));
+  const settled: string[] = [];
+  const press = (name: string) => act(async () => void result.current.refresh(true).then(() => settled.push(name)));
+  await press("push");
+  await press("read again");
+  await act(async () => answers.shift()!());
+  expect(settled).toEqual([]);
+  expect(result.current.read.shown).toBe(merging);
+  // And again while that one is under way.
+  await press("fetch");
+  await act(async () => answers.shift()!());
+  expect(settled).toEqual([]);
+  await act(async () => answers.shift()!());
+  expect(settled.toSorted()).toEqual(["fetch", "push", "read again"]);
+  expect(result.current.read.shown).toBe(over);
+  expect(answers).toHaveLength(0);
+});
+
+it("lands nothing that waited for the pointer once the list is gone, and the next read has it", async () => {
+  read.mockResolvedValue(merging);
+  const land = vi.fn();
+  const { result } = renderHook(() => useRepositoryChanges("/repo", async () => ({ land })));
+  await act(async () => {});
+  const list = document.createElement("div");
+  let goes: void | (() => void);
+  act(() => void (goes = result.current.listRef(list)));
+  list.dispatchEvent(new Event("pointerenter"));
+  read.mockResolvedValue({ ...over, rows: over.rows.slice(1) });
+  await act(async () => void result.current.refresh());
+  land.mockClear();
+  act(() => goes!());
+  expect(land).not.toHaveBeenCalled();
+  expect(result.current.read.shown).toBe(merging);
+  await act(async () => void result.current.refresh());
+  expect(land).toHaveBeenCalledOnce();
+  expect(result.current.read.shown?.head).toBe("the merge");
+});

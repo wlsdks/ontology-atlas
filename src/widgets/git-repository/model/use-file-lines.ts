@@ -89,13 +89,15 @@ export function useFileLines(vaultPath: string, commit: string | null, listReadA
     [vaultPath, commit, held, changeRead],
   );
 
-  /** For uncommitted files. Drops the lines of those that left the list: one that is changed again later has nothing old on the screen. */
+  /**
+   * Drops the lines of files that left the list: one that is changed again later has nothing old on the
+   * screen. The state it was read in stays, or a commit would take its new text unsaid.
+   */
   const keepListed = useCallback((paths: ReadonlySet<string>) => {
     const isGone = (path: string) => !paths.has(path);
     setHeld((before) => ([...before.keys()].some(isGone) ? new Map([...before].filter(([path]) => paths.has(path))) : before));
     setOpened((before) => ([...before].some(isGone) ? new Set([...before].filter((path) => paths.has(path))) : before));
-    forgetRead(vaultPath, isGone);
-  }, [vaultPath]);
+  }, []);
 
   const askNear = useCallback((files: readonly PaneFile[]) => setNear(files), []);
   return { state, askNear, open, renew, markSeen, keepListed };

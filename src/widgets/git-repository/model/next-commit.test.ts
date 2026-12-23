@@ -104,6 +104,20 @@ it("ends what was read of the committed files alone, and only once they are comm
   expect([...readFiles.of(REPO).files.keys()]).toEqual(["b.ts"]);
 });
 
+it("ends what was read of the files a finished merge took in", async () => {
+  const read = { stamp: "1", landedAtMs: 0 };
+  readFiles.change(REPO, { files: new Map(["settled.ts", "other.ts"].map((path) => [path, read])) });
+  const settled = { path: "settled.ts", stamp: "1", places: 0, shape: "marks", settled: "edited", sides: { ours: 1, theirs: 1 }, image: false } as const;
+  const finish = () => finishMerge(REPO, { files: [settled], named: null, runsHooks: true, branch: "main", showAgain: async () => undefined });
+  git.finish.mockResolvedValueOnce({ state: "stopped", stillStaged: [] });
+  await finish();
+  changeNextCommit(REPO, landRun(nextCommitOf(REPO)));
+  expect(readFiles.of(REPO).files.size).toBe(2);
+  git.finish.mockResolvedValueOnce(made());
+  await finish();
+  expect([...readFiles.of(REPO).files.keys()]).toEqual(["other.ts"]);
+});
+
 it("takes the words of a commit that was made but could not be compared", async () => {
   git.commit.mockRejectedValueOnce("commit-made-not-compared: HEAD");
   await press();
