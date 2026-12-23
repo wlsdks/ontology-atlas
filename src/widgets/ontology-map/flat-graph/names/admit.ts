@@ -6,6 +6,7 @@ import { leaderSegment, linePolylines, linesCross, segmentCrossesBox } from "./l
 import { chooseSide, elementDotRadius, farNames, isStarMember, openDomainStar } from "./sides";
 import { CELL_PX, grown, Occupancy, StepOccupancy, stepScale, sweptBox, worldBox } from "./zoom-step";
 import { blockAbove, domainBlock, domainReachLine, hubBlocksOf, hubCaptionBox, orphanCaption, projectBlock, titleMayRise } from "./titles";
+import { standTitlesApart } from "./titles-apart";
 import type { NameAdmission, NameInput, PlacedName } from "./placed-name";
 
 
@@ -21,6 +22,8 @@ const AXES = ["x", "y"] as const;
 /** The highest side cost with no dot of the open star under the name. */
 const CLEAR_SIDE = 3;
 
+const overlap = (a: Box, b: Box) => a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
+
 /** How many capabilities a folded star names at rest: its largest ones stand for the mass. */
 const FOLDED_STAR_NAMES = 2;
 
@@ -30,6 +33,8 @@ export function admit(
   seed: NameAdmission | null,
   ceiling: ReadonlySet<string> | null,
   held: ReadonlyMap<string, number> | null = seed?.sides ?? null,
+  /** Of several projects, the names the titles here follow: what they show stands first, on the side it had. */
+  titlesBefore: NameAdmission | null = seed,
 ): NameAdmission {
   const { model, layout, tokens } = input;
   const floor = input.zoomFloorScale ?? 0;
@@ -52,6 +57,7 @@ export function admit(
   const sides = new Map<string, number>();
   const discs: [string, number][] = [];
   const projects = model.projects.filter(({ id }) => layout.positions.has(id));
+  const several = projects.length > 1;
   for (const { id } of projects) discs.push([id, input.discRadius(id)]);
   for (const c of layout.clusters) {
     discs.push([c.domainId, input.discRadius(c.domainId)]);
@@ -156,13 +162,15 @@ export function admit(
   /**
    * Whether the glyphs of a group's names at `at` keep clear of every disc not their own at both ends
    * and the centre of the step: `discAirPx` at the step's scales never below zero, read only from the
-   * discs filed under the glyphs' swept box. O(discs near the group × scales).
+   * discs filed under the glyphs' swept box. Of several projects a mark may keep its size on the map
+   * inside the step (`drawnGrowth`), so it is taken that much larger at its high end. O(discs near the
+   * group × scales).
    */
   const offDiscsInStep = (at: Point, group: readonly PlacedName[], air = 0) => !group.some((n) => {
     const glyphs = grown(n.box, -tokens.namePadPx);
     return stepDiscs.some(span(at, glyphs), (d) => d.id !== n.id && stepScales.some((s) => {
       const b = worldBox(at, glyphs, s);
-      return Math.hypot(Math.max(b.minX - d.at.x, 0, d.at.x - b.maxX), Math.max(b.minY - d.at.y, 0, d.at.y - b.maxY)) * s < d.r + air;
+      return Math.hypot(Math.max(b.minX - d.at.x, 0, d.at.x - b.maxX), Math.max(b.minY - d.at.y, 0, d.at.y - b.maxY)) * s < d.r * (several ? Math.max(1, s / scale) : 1) + air;
     }));
   });
   // A caption ranks lowest and gives way to every disc anywhere in the step, at rest and in the overview.
@@ -185,8 +193,8 @@ export function admit(
   };
   /**
    * Which side of its disc each domain's name stands on: below, above with no caption when another
-   * title stands below, or neither. The focused domain chooses first, then the projects, whose names
-   * have one place each. The layout keeps titles apart in the window it was fitted to; a window made
+   * title stands below, or neither. The focused domain chooses first, then the project, whose name
+   * has one place. The layout keeps titles apart in the window it was fitted to; a window made
    * smaller since draws the same places closer together.
    */
   const titleSide = new Map<string, "above" | "none">();
@@ -202,19 +210,15 @@ export function admit(
     if (free) holdRow(above);
   };
   const focusedDomain = layout.clusters.find((c) => c.domainId === input.focusId)?.domainId;
-  if (focusedDomain !== undefined) standDomain(focusedDomain);
-  // A focused project's name stands before the others'.
-  const byFocus = projects.length > 1 ? projects.toSorted((a, b) => Number(b.id === input.focusId) - Number(a.id === input.focusId)) : projects;
-  const projectNames = byFocus.map((project) => projectBlock(input, project)).filter((block) => {
+  if (!several && focusedDomain !== undefined) standDomain(focusedDomain);
+  // Of several projects the titles go down together, once the lit lines are known (`standTitlesApart`).
+  const projectNames = (several ? [] : projects).map((project) => projectBlock(input, project)).filter((block) => {
     if (block.length === 0 || onRow(block[0]!)) return false;
     holdRow(block[0]!);
     return true;
   });
-  for (const { domainId } of layout.clusters) if (domainId !== focusedDomain) standDomain(domainId);
-  for (const block of projectNames) for (const n of block) {
-    place(n);
-    if (n.role === "units") titles.add(layout.positions.get(n.id)!, n.box);
-  }
+  if (!several) for (const { domainId } of layout.clusters) if (domainId !== focusedDomain) standDomain(domainId);
+  for (const block of projectNames) for (const n of block) place(n);
   const projectBoxes = projectNames.map(([name]) => worldBox(layout.positions.get(name!.id)!, name!.box, scale));
   const hubRow = hubCaptionBox(input);
   if (hubRow) {
@@ -236,7 +240,42 @@ export function admit(
     const b = span(at, n.box);
     return spokes.some(([x0, y0, x1, y1]) => segmentCrossesBox(x0, y0, x1, y1, b));
   });
-  for (const c of layout.clusters) {
+  if (several) {
+    const at = (id: string) => layout.positions.get(id)!;
+    // Each title as it stands now; a row filed by one that has moved since no longer counts.
+    const held = new Map<string, readonly PlacedName[]>();
+    const filed = new Occupancy<Box & { id: string; at: Point; name: PlacedName; by: readonly PlacedName[] }>(CELL_PX / lowest);
+    const standing = standTitlesApart(input, {
+      offDiscs: (id, lines) => offDiscsInStep(at(id), lines) && !lines.some((n) => {
+        if (!n.leader) return false;
+        const s = leaderSegment(n, input.discRadius(id), tokens.namePadPx);
+        const line = { minX: Math.min(s.x0, s.x1), maxX: Math.max(s.x0, s.x1), minY: Math.min(s.y0, s.y1), maxY: Math.max(s.y0, s.y1) };
+        return stepDiscs.some(worldBox(at(id), line, scale), (d) => {
+          const [x, y] = [(d.at.x - at(id).x) * scale, (d.at.y - at(id).y) * scale];
+          return d.id !== id && segmentCrossesBox(s.x0, s.y0, s.x1, s.y1, { minX: x - d.r, maxX: x + d.r, minY: y - d.r, maxY: y + d.r });
+        });
+      }),
+      meets: (id, lines) => {
+        const met = new Set<string>();
+        for (const n of lines) filed.some(span(at(id), n.box), (o) => {
+          if (o.id !== id && held.get(o.id) === o.by && stepScales.some((s) => overlap(worldBox(at(id), n.box, s), worldBox(o.at, grown(o.name.box, -tokens.namePadPx), s)))) met.add(o.id);
+          return false;
+        });
+        return met;
+      },
+      hold: (id, lines) => {
+        held.set(id, lines);
+        for (const name of lines) filed.add({ id, at: at(id), name, by: lines, ...span(at(id), name.box) });
+      },
+      crossed: (id, lines) => polylines.length > 0 && crossed(at(id), lines),
+    }, titlesBefore, ceiling);
+    for (const block of standing.blocks) for (const n of block) {
+      place(n);
+      if (n.role !== "project") titles.add(at(n.id), n.box);
+    }
+    for (const [id, side] of standing.sides) sides.set(id, side);
+  }
+  for (const c of several ? [] : layout.clusters) {
     let block = domainBlock(input, c.domainId, domainReachLine(input, c.domainId), layout.compactTitles && input.focusId !== c.domainId);
     if (titleMayRise(input, c.domainId) && polylines.length > 0) {
       const at = layout.positions.get(c.domainId)!;
@@ -359,9 +398,10 @@ export function admit(
     }
     let fit = chosen?.side;
     let backed = force && chosen?.backed === true;
-    // A name carried up from the step below may stand beside a disc that drifted onto its side, never on another name.
+    // A name carried up from the step below may stand beside a disc that drifted onto its side, never on another name;
+    // of several projects every mark is an obstacle, so there it goes until the zoom has room for it.
     const apartFromNames = (group: readonly PlacedName[]) => inside(at, group) && !hits(words, at, group) && leaderClear(group);
-    if (!fit && force && !mayOverprint) fit = (chooseSide(tries, (group) => apartFromNames(group) && offAllMarks(at, group), () => false) ?? chooseSide(tries, apartFromNames, () => false))?.side;
+    if (!fit && force && !mayOverprint) fit = (chooseSide(tries, (group) => apartFromNames(group) && offAllMarks(at, group), () => false) ?? (several ? null : chooseSide(tries, apartFromNames, () => false)))?.side;
     // The selection's name with no side clear keeps off the lit lines first: on its backing over a resting
     // disc it still reads, while a lit line through it reads as one struck out.
     if (!fit && cand.id === selectedId) {

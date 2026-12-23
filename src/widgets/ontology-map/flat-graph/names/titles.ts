@@ -1,10 +1,12 @@
 import type { MeasureText } from "../../dial/dial-shapes";
-import type { Box, DialLabels, DialModel, DialProject } from "../../dial/dial-shapes";
+import type { Box, DialLabels, DialModel, DialProject, Point } from "../../dial/dial-shapes";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import { domainPartners } from "../../dial/domain-partners";
 import type { FlatGraphLayout, FlatGraphTitle } from "../flat-graph-shapes";
 import type { HubBlock } from "../line-bow";
+import { capabilityDiscRadiusPx, drawnGrowth, graphDiscRadiusPx, ORPHAN_ROOM } from "../marks";
 import type { NameInput, NamePiece, PlacedName } from "./placed-name";
+import { grown } from "./zoom-step";
 
 export function font(weight: number, px: number, family: string): string {
   return `${weight} ${px}px ${family}`;
@@ -97,6 +99,21 @@ export function blockAbove(block: readonly PlacedName[]): PlacedName[] {
   return block.map((n) => ({ ...n, dy: n.dy + shift, box: { ...n.box, minY: n.box.minY + shift, maxY: n.box.maxY + shift } }));
 }
 
+/** The sides of its disc a title may stand on where a folder holds several projects, a project's in this order. */
+export const TITLE_SIDES = ["above", "below", "right", "left"] as const;
+export type TitleSide = (typeof TITLE_SIDES)[number];
+
+/** A block that stands centred under its disc of radius `r`, moved to `side` of it with its lines in the same order. */
+export function blockOnSide(block: readonly PlacedName[], side: TitleSide, r: number, gapPx: number, padPx: number): PlacedName[] {
+  if (side === "below") return [...block];
+  if (side === "above") return blockAbove(block);
+  const shiftY = -(Math.min(...block.map((n) => n.box.minY)) + Math.max(...block.map((n) => n.box.maxY))) / 2;
+  return block.map((n) => {
+    const shiftX = (side === "right" ? 1 : -1) * (r + gapPx + (n.box.maxX - n.box.minX) / 2 - padPx);
+    return { ...n, dx: n.dx + shiftX, dy: n.dy + shiftY, box: { minX: n.box.minX + shiftX, maxX: n.box.maxX + shiftX, minY: n.box.minY + shiftY, maxY: n.box.maxY + shiftY } };
+  });
+}
+
 /** Whether a domain's title may take the side above its disc: a far end of a focused domain's lines. */
 export function titleMayRise(input: Pick<NameInput, "model" | "focusId" | "named">, domainId: string): boolean {
   const focus = input.focusId;
@@ -162,14 +179,16 @@ function projectLine(input: ProjectLineInput, id: string, role: "project" | "uni
 /**
  * A project's name above its disc. Among several projects a caption between the two says that the
  * mark is a project, and that it holds no domain when it holds none, so it reads as one beside the
- * domains without the key; `below` stands the two under the disc in the same order.
+ * domains without the key; the other sides stand the two there in the same order. `captioned` false
+ * leaves the caption out.
  */
-function projectLines(input: ProjectLineInput, project: DialProject, side: "above" | "below"): PlacedName[] {
+export function projectLines(input: ProjectLineInput, project: DialProject, side: TitleSide, captioned = true): PlacedName[] {
   const { model, tokens: t, labels, fontFamily } = input;
   if (!project.label) return [];
   const nameFont = font(FONT_WEIGHT.strong, t.projectNamePx, fontFamily);
   const r = input.discRadius(project.id);
-  const words = model.projects.length > 1 ? [labels?.project?.(), project.domainIds.length === 0 ? labels?.noDomains?.() : undefined].filter((word) => word) : [];
+  const words = captioned && model.projects.length > 1 ? [labels?.project?.(), project.domainIds.length === 0 ? labels?.noDomains?.() : undefined].filter((word) => word) : [];
+  if (side === "right" || side === "left") return blockOnSide(projectLines(input, project, "below", captioned), side, r, t.nameGapPx, t.namePadPx);
   if (words.length === 0) return [projectLine(input, project.id, "project", project.label, nameFont, t.projectNamePx, (side === "above" ? -1 : 1) * (r + t.nameGapPx + t.projectNamePx / 2))];
   const captionFont = font(400, t.captionPx, fontFamily);
   const top = side === "above" ? -r - t.nameGapPx - t.captionPx - t.captionGapPx - t.projectNamePx : r + t.nameGapPx;
@@ -177,6 +196,29 @@ function projectLines(input: ProjectLineInput, project: DialProject, side: "abov
     projectLine(input, project.id, "project", project.label, nameFont, t.projectNamePx, top + t.projectNamePx / 2),
     projectLine(input, project.id, "units", words.join(" · "), captionFont, t.captionPx, top + t.projectNamePx + t.captionGapPx + t.captionPx / 2),
   ];
+}
+
+/** How far off its disc's row a project's name may stand, and how far aside of the disc, in name rows. */
+const OFF_MARK_ROWS = [1, 1.25, 1.5, 1.75, 2, 2.25] as const;
+const OFF_MARK_ASIDE = [0, 0.125, 0.25, 0.375, 0.5, 0.75, 1] as const;
+
+/** How many places off its disc a project's name may take: each row and aside, on either side, over and under. */
+export const OFF_MARK_COUNT = OFF_MARK_ROWS.length * OFF_MARK_ASIDE.length * 4;
+
+/** The places near its disc a project's name takes when no side of it is clear, the nearest first, each tied to it by a leader. */
+export function projectPlacesOffMark(input: ProjectLineInput, project: DialProject): PlacedName[][] {
+  const { tokens: t } = input;
+  const name = projectLines(input, project, "below", false)[0];
+  if (!name) return [];
+  const width = name.box.maxX - name.box.minX - 2 * t.namePadPx;
+  const row = t.projectNamePx + 2 * t.namePadPx;
+  const x = input.discRadius(project.id) + t.nameGapPx;
+  return OFF_MARK_ROWS.flatMap((rows) => OFF_MARK_ASIDE.map((aside) => ({ dx: x + aside * row, dy: rows * row })))
+    .sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy))
+    .flatMap(({ dx, dy }) => [[1, -1], [-1, -1], [1, 1], [-1, 1]].map(([h, v]) => [{
+      ...name, dx: h! * dx, dy: v! * dy, align: h === 1 ? "left" as const : "right" as const, leader: true,
+      box: { minX: (h === 1 ? dx : -dx - width) - t.namePadPx, maxX: (h === 1 ? dx + width : -dx) + t.namePadPx, minY: v! * dy - row / 2, maxY: v! * dy + row / 2 },
+    }]));
 }
 
 function extentOf(lines: readonly PlacedName[]): FlatGraphTitle {
@@ -188,44 +230,88 @@ function extentOf(lines: readonly PlacedName[]): FlatGraphTitle {
 }
 
 /** The side each project's block stands on, kept while the layout, the camera's floor and the font stand. */
-const sidesByLayout = new WeakMap<FlatGraphLayout, { floor: number; font: string; sides: ReadonlyMap<string, "above" | "below"> }>();
+const sidesByLayout = new WeakMap<FlatGraphLayout, { floor: number; font: string; sides: ReadonlyMap<string, TitleSide> }>();
+
+/** Every disc of the layout as the overview at scale `floor` draws it: its id, place and radius in px. O(V). */
+function discsAtFloor(input: Pick<ProjectBlockInput, "model" | "layout" | "tokens">, floor: number, growth: number): { id: string; at: Point; r: number }[] {
+  const { model, layout, tokens: t } = input;
+  const out: { id: string; at: Point; r: number }[] = [];
+  const add = (id: string, r: number) => {
+    const at = layout.positions.get(id);
+    if (at) out.push({ id, at, r });
+  };
+  for (const { id } of model.projects) add(id, graphDiscRadiusPx("project", 0, t, growth));
+  for (const c of layout.clusters) {
+    add(c.domainId, graphDiscRadiusPx("domain", 0, t, growth));
+    for (const item of c.items) if (!item.direct) add(item.id, capabilityDiscRadiusPx(layout, c.domainId, item.elementIds.length, t, floor, growth));
+  }
+  for (const id of layout.orphanIds) add(id, capabilityDiscRadiusPx(layout, ORPHAN_ROOM, 0, t, floor, growth));
+  return out;
+}
 
 /**
- * Which side of its disc each of several projects' names stands on: above, unless a domain's title
- * stands within `projectNameAirPx` over it there, where the two would read as one name and its
- * second line. Decided at the least zoom, where titles stand closest, so no zoom turns a name over.
- * O(projects × domains), once per layout.
+ * Which side of its disc each of several projects' names stands on: above, or below where a domain's
+ * title stands within `projectNameAirPx` over it there and the two would read as one name and its
+ * second line. Where a mark or another project's name is in the way of both, the first of the four
+ * sides clear of them, with its caption or else without. Decided at the least zoom, where titles
+ * stand closest, so no zoom turns a name over. O(projects × (V + projects)), once per layout.
  */
-function projectSides(input: ProjectBlockInput): ReadonlyMap<string, "above" | "below"> {
+function projectSides(input: ProjectBlockInput): ReadonlyMap<string, TitleSide> {
   const { model, layout, tokens: t } = input;
   const floor = input.zoomFloorScale ?? 0;
   const kept = sidesByLayout.get(layout);
   if (kept && kept.floor === floor && kept.font === input.fontFamily) return kept.sides;
-  const sides = new Map<string, "above" | "below">();
+  const sides = new Map<string, TitleSide>();
   if (floor > 0) {
-    const at = { ...input, staleByDomain: null, discRadius: (id: string) => (model.domainById.has(id) ? t.domainDiscPx : t.projectDiscPx) };
+    const growth = drawnGrowth(model, layout, t, 1, floor);
+    const at = { ...input, staleByDomain: null, discRadius: (id: string) => graphDiscRadiusPx(model.domainById.has(id) ? "domain" : "project", 0, t, growth) };
     const titles = layout.clusters.map(({ domainId }) => ({ at: layout.positions.get(domainId)!, box: extentOf(domainBlock(at, domainId, null, layout.compactTitles)) }));
+    const discs = discsAtFloor(input, floor, growth);
+    const held: { at: Point; box: Box }[] = [];
     for (const project of model.projects) {
       const own = layout.positions.get(project.id);
-      if (!own) continue;
-      const crowded = (side: "above" | "below") => {
+      if (!own || !project.label) continue;
+      const underTitle = (side: "above" | "below") => {
         const block = extentOf(projectLines(at, project, side));
         return titles.some((title) => {
           const dy = (title.at.y - own.y) * floor;
           return Math.abs(title.at.x - own.x) * floor < title.box.halfWidthPx + block.halfWidthPx
-            && dy + title.box.bottomPx + t.projectNameAirPx > block.topPx && dy - t.domainDiscPx < block.bottomPx;
+            && dy + title.box.bottomPx + t.projectNameAirPx > block.topPx && dy - t.domainDiscPx * growth < block.bottomPx;
         });
       };
-      if (crowded("above") && !crowded("below")) sides.set(project.id, "below");
+      const clear = (lines: readonly PlacedName[]) => lines.every((line) => {
+        const box = grown(line.box, -t.namePadPx);
+        const near = (o: Point) => ({ x: (o.x - own.x) * floor, y: (o.y - own.y) * floor });
+        return discs.every((d) => {
+          if (d.id === project.id) return true;
+          const p = near(d.at);
+          return Math.hypot(Math.max(box.minX - p.x, 0, p.x - box.maxX), Math.max(box.minY - p.y, 0, p.y - box.maxY)) >= d.r;
+        }) && held.every((o) => {
+          const p = near(o.at);
+          return line.box.minX >= p.x + o.box.maxX || line.box.maxX <= p.x + o.box.minX || line.box.minY >= p.y + o.box.maxY || line.box.maxY <= p.y + o.box.minY;
+        });
+      });
+      const wanted: TitleSide = underTitle("above") && !underTitle("below") ? "below" : "above";
+      const order = [wanted, ...TITLE_SIDES.filter((side) => side !== wanted)];
+      const place = [true, false].flatMap((captioned) => order.map((side) => ({ side, lines: projectLines(at, project, side, captioned) }))).find(({ lines }) => clear(lines));
+      // Held at its name alone: a caption gives way to another project's name.
+      if (place) held.push({ at: own, box: grown(projectLines(at, project, place.side, false)[0]!.box, -t.namePadPx) });
+      const side = place?.side ?? wanted;
+      if (side !== "above") sides.set(project.id, side);
     }
   }
   sidesByLayout.set(layout, { floor, font: input.fontFamily, sides });
   return sides;
 }
 
+/** The side of its disc a project's name stands on over the whole zoom. */
+export function projectPlace(input: ProjectBlockInput, id: string): TitleSide {
+  return input.model.projects.length > 1 ? projectSides(input).get(id) ?? "above" : "above";
+}
+
 /** A project's name, and among several its caption, on the side of its disc it stands on. */
 export function projectBlock(input: ProjectBlockInput, project: DialProject): PlacedName[] {
-  return projectLines(input, project, input.model.projects.length > 1 ? projectSides(input).get(project.id) ?? "above" : "above");
+  return projectLines(input, project, projectPlace(input, project.id));
 }
 
 /** Each named project's block and disc about its centre: what the lines between domains pass beside. */
@@ -236,7 +322,9 @@ export function hubBlocksOf(input: ProjectBlockInput): HubBlock[] {
     if (at === undefined || !project.label) return [];
     const r = input.discRadius(project.id);
     if (model.projects.length === 1) return [{ id: project.id, at, halfWidthPx: measureText(project.label, font(FONT_WEIGHT.strong, t.projectNamePx, fontFamily)) / 2, upPx: r + t.nameGapPx + t.projectNamePx, downPx: r }];
-    const block = extentOf(projectBlock(input, project));
+    const side = projectPlace(input, project.id);
+    // A name beside its disc is not passed round: the lines to the domains there would swing out past it.
+    const block = extentOf(side === "right" || side === "left" ? [] : projectBlock(input, project));
     return [{ id: project.id, at, halfWidthPx: Math.max(r, block.halfWidthPx - t.namePadPx), upPx: Math.max(r, -block.topPx - t.namePadPx), downPx: Math.max(r, block.bottomPx - t.namePadPx) }];
   });
 }

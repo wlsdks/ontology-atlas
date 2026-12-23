@@ -122,7 +122,7 @@ export function prepareBranchContext(frame: FrameInputs, alphas: ReadonlyMap<str
 export function paintBranchContext(frame: FrameInputs, result: DialFrameResult) {
   const marks = result.marks as DialFrameMarks;
   if ((frame.realmDial ?? frame.world.dial)?.scene.graph) {
-    paintDeferredFlatGraph(frame.ctx, frame.zoomRatio);
+    paintDeferredFlatGraph(frame.ctx);
     paintLensOverlay(frame, freeRectOf(frame), result.labelBoxes);
   } else paintDialMarks(frame.ctx, marks, frame.tokens, { now: frame.now, reducedMotion: frame.reducedMotion, numeralHaloPx: readDialTokens().numeralHaloPx });
   const insets = frame.panelInsets ?? { left: 0, right: 0 };

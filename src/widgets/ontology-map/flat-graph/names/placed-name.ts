@@ -35,7 +35,7 @@ export interface NameAdmission {
   step: number;
   names: readonly PlacedName[];
   ids: ReadonlySet<string>;
-  /** Which of its candidate sides each capability or element name took, so the step above keeps it there. */
+  /** Which of its candidate sides each capability or element name took, and each title among several projects (`TITLE_SIDES`), so the step above keeps it there. */
   sides: ReadonlyMap<string, number>;
   /** Where each fanned element's name is anchored, in world units; every other name is anchored at its concept. */
   anchors: ReadonlyMap<string, Point>;

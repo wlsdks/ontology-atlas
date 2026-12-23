@@ -135,14 +135,17 @@ export function admittedNames(input: NameInput): NameAdmission {
     // Under attention a step names what the attention asks, each name on the side it took at the
     // nearest step shown, so a camera zooming across steps does not swing a name to another side and back.
     const beside = nearest(steps, step, true) ?? nearest(steps, step, false);
-    const made = admit(withSelectedRadius(input), step, null, null, beside?.sides ?? null);
+    // The titles of several projects stay as they stand at rest, but for what the attention needs.
+    const made = admit(withSelectedRadius(input), step, null, null, beside?.sides ?? null, beside ?? held.rest.get(step) ?? null);
     steps.set(step, made);
     return made;
   }
   const hit = held.rest.get(step);
   if (hit) return hit;
   const restInput = { ...input, lit: null, focusId: null, selected: false, named: NO_NAMES, reach: null, lines: [] };
-  const made = admit(restInput, step, nearest(held.rest, step, true), nearest(held.rest, step, false)?.ids ?? null);
+  const below = nearest(held.rest, step, true);
+  const above = nearest(held.rest, step, false);
+  const made = admit(restInput, step, below, above?.ids ?? null, undefined, below ?? above);
   held.rest.set(step, made);
   return made;
 }

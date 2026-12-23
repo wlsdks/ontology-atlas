@@ -173,9 +173,16 @@ ground, so whose a domain is reads from where it stands:
   `--map-graph-project-block-air-px`. Where no zoom gives every name its room, a smaller fit is
   taken when it shows the map clearly larger, and names that would meet are left out as anywhere
   on this map. Domains no project holds stand last, their captions opening with "In no project".
-- **Names.** Every project's name carries a "Project" caption, and an empty one adds "No domains
-  yet". A name keeps `--map-graph-project-name-air-px` from a domain's name above it; where it
-  cannot, name and caption stand under the disc.
+- **Names.** Every mark is an obstacle to every name but its own. Projects' names go down first:
+  above, below, right or left of the mark, then a little off it with a hairline to the mark, each
+  at the first clear place. A small "Project" caption stands with a name where it fits, and an empty
+  project's adds "No domains yet"; a caption goes before a name does. A domain's name then takes the
+  first clear side of below, above, right and left, and capabilities' names take what is left. A name with no
+  clear place is left out: its mark stays, and pointing at it, choosing it or zooming in brings the
+  name back. A project's or domain's name, once a zoom has brought it, stays as the zoom goes on.
+- **Smaller marks.** Where the whole picture has no room for a project's name between its mark and
+  the nearest one, marks draw smaller, down to `--map-graph-shrink-min`, and grow with the zoom until
+  they have their usual size.
 - **Lines to the domains.** None rests while the main project holds two thirds. Otherwise a thin
   neutral line joins each project to its domains. A domain two projects list is drawn once, with
   the project that holds it, and a slightly stronger line joins the other. The key names the line
@@ -190,9 +197,8 @@ ground, so whose a domain is reads from where it stands:
   project fades in beside them all. A project taken out fades where it stood. The room a removed
   concept leaves stays empty until the folder is opened again, when everything is placed anew.
 - **What may overlap then.** Names keep their size on screen, so when a save makes the open map
-  show smaller, names and captions already on it, of one project or of two, can come to lie over
-  each other and the channel between two projects looks narrower; colliding names are left out
-  until the zoom opens. A capability that gains many elements can reach into its neighbour's fan.
+  show smaller, fewer of them have a clear place, and the channel between two projects looks
+  narrower; the names left out come back with the zoom. A capability that gains many elements can reach into its neighbour's fan.
   No disc of one project covers another's, and what is new never lands on a mark. Opening the
   folder again clears the overlaps.
 

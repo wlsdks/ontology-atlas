@@ -8,7 +8,7 @@ import { labelFontFamily } from "../../render/labels";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import { FLAT_LINE_BITS, type GraphAttention } from "../attention";
 import type { HubBlock } from "../line-bow";
-import { graphDiscRadiusPx, restArcs, smoothstep, zoomGrowth } from "../marks";
+import { graphDiscRadiusPx, restArcs, smoothstep, drawnGrowth } from "../marks";
 import { MOTION_SHARE, type GraphMotion } from "../motion";
 import { admittedNames, boxUnderAny, nameBlockEnd, selectedDiscRadius } from "../names";
 import { type PlacedName } from "../names/placed-name";
@@ -207,7 +207,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   const P = tokens.paint;
   const inks = tokens.inks;
   const contextMode = input.contextAlphas !== undefined;
-  const growth = zoomGrowth(input.zoomRatio, P);
+  const growth = drawnGrowth(model, layout, P, input.zoomRatio, input.scale);
   const origin = input.toScreen(0, 0);
   F.input = input; F.model = model; F.layout = layout; F.tokens = tokens; F.P = P;
   F.motion = motion; F.attention = attention;
@@ -225,7 +225,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   F.drawn = drawn.marks; F.frame = drawn.frame; F.now = input.now; F.reducedMotion = input.reducedMotion; F.lagging = false;
   grownIds.clear();
   const step = zoomStep(input.scale, P.zoomStepsPerOctave);
-  const stepGrowth = zoomGrowth((input.zoomRatio * stepScale(step, P.zoomStepsPerOctave)) / input.scale, P);
+  const stepGrowth = drawnGrowth(model, layout, P, (input.zoomRatio * stepScale(step, P.zoomStepsPerOctave)) / input.scale, stepScale(step, P.zoomStepsPerOctave));
   stepGrowthNow[0] = stepGrowth;
   stepGrowthNow[1] = stepScale(step, P.zoomStepsPerOctave);
   const focusness = motion.share(MOTION_SHARE.focus, attention.lit ? 1 : 0);

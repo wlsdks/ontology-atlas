@@ -10,6 +10,9 @@ import { cachedGraphAttention } from "./attention";
 import type { FittedLayout, FlatGraphFrame } from "./flat-graph-shapes";
 import { bowPastHubs, type HubBlock } from "./line-bow";
 import { domainTitleBlocks, hubBlocksOf, projectBlock, restingCaption } from "./names/titles";
+import { capabilityDiscRadiusPx, drawnGrowth, graphDiscRadiusPx } from "./marks";
+import { admittedNames } from "./names";
+import { stepScale, zoomStep } from "./names/zoom-step";
 import { claimFlatGraphFolder, flatGraphPins, holdMainProject, settleFlatGraph } from "./scene";
 import { resolveFlatGraphTokens } from "./tokens";
 
@@ -202,6 +205,69 @@ describe("a project's name and lines beside its domains", () => {
 
   it("gives the lines a block per project to pass beside", () => {
     expect(hubBlocksOf(input).map(({ id }) => id).sort()).toEqual(["empty", "ops", "shop"]);
+  });
+});
+
+describe("the names of a crowded folder of several projects", () => {
+  const thirty = folderOf(Object.fromEntries(Array.from({ length: 30 }, (_, k) => [`pack${k}`, [3, 3, 3]])));
+  const layout = layOutFlatGraph(thirty, TOKENS.layout, null, frameOf(thirty));
+  const P = TOKENS.paint;
+  const floor = Math.min(1300 / (layout.extent.maxX - layout.extent.minX), 800 / (layout.extent.maxY - layout.extent.minY));
+  const kindOf = (id: string) => (thirty.domainById.has(id) ? "domain" : thirty.capabilityById.has(id) ? "capability" : "project");
+  const radiusAt = (scale: number) => {
+    const growth = drawnGrowth(thirty, layout, P, scale / floor, scale);
+    return (id: string) => (kindOf(id) === "capability" ? capabilityDiscRadiusPx(layout, thirty.domainOf.get(id)!, 0, P, scale, growth) : graphDiscRadiusPx(kindOf(id), 0, P, growth));
+  };
+  const namesAt = (scale: number, focus: string | null = null) => {
+    const step = stepScale(zoomStep(scale, P.zoomStepsPerOctave), P.zoomStepsPerOctave);
+    const attention = cachedGraphAttention(thirty, focus, false);
+    return admittedNames({
+      model: thirty, layout, tokens: P, labels: LABELS, measureText: measure, fontFamily: FACE, scale, growth: drawnGrowth(thirty, layout, P, step / floor, step), elementLabel: () => null, staleByDomain: null,
+      lit: attention.lit, focusId: attention.focusId, selected: false, named: attention.named, reach: attention.reach, lines: attention.lines, attentionKey: attention.key,
+      discRadius: radiusAt(step), elementSpacingPx: 0, hubCaption: null, zoomFloorScale: floor,
+    });
+  };
+  const scales = Array.from({ length: 20 }, (_, k) => floor * 2 ** (k / P.zoomStepsPerOctave));
+
+  it("keeps every name off every mark but its own and off every other name, at each zoom", () => {
+    // A camera rests anywhere within a step, where its marks are not quite the size the step was admitted at.
+    const within = scales.flatMap((scale) => [scale, scale * 2 ** (0.35 / P.zoomStepsPerOctave), scale * 2 ** (0.7 / P.zoomStepsPerOctave)]);
+    const met = within.flatMap((scale) => {
+      const radius = radiusAt(scale);
+      const drawn = namesAt(scale).names.map((n) => {
+        const at = layout.positions.get(n.id)!;
+        const pad = P.namePadPx;
+        return { id: n.id, text: n.text, box: { minX: at.x * scale + n.box.minX + pad, maxX: at.x * scale + n.box.maxX - pad, minY: at.y * scale + n.box.minY + pad, maxY: at.y * scale + n.box.maxY - pad } };
+      });
+      const marks = [...layout.positions].filter(([id]) => !thirty.capabilityOf.has(id));
+      return drawn.flatMap((n) => [
+        ...marks.filter(([id, at]) => id !== n.id && Math.hypot(Math.max(n.box.minX - at.x * scale, 0, at.x * scale - n.box.maxX), Math.max(n.box.minY - at.y * scale, 0, at.y * scale - n.box.maxY)) < radius(id) - 0.01).map(([id]) => `${n.id} on ${id}`),
+        ...drawn.filter((o) => o.id !== n.id && n.box.minX < o.box.maxX && n.box.maxX > o.box.minX && n.box.minY < o.box.maxY && n.box.maxY > o.box.minY).map((o) => `${n.text} on ${o.text}`),
+      ]);
+    });
+    expect(met).toEqual([]);
+  });
+
+  it("shows a project's or a domain's name once and for good as the zoom grows, a capability's with one break at most, and all of them in the end", () => {
+    const passes = [scales, scales.toReversed(), scales].map((pass) => pass.map((scale) => namesAt(scale)));
+    for (const pass of passes) {
+      const seen = new Map<string, number[]>();
+      pass.forEach(({ ids }, step) => ids.forEach((id) => seen.set(id, [...(seen.get(id) ?? []), step])));
+      // A title that finds its place may take a capability's, which then comes back once.
+      const breaks = (steps: number[]) => steps.filter((step, k) => k > 0 && step - steps[k - 1]! > 1).length;
+      expect([...seen].filter(([id, steps]) => breaks(steps) > (kindOf(id) === "capability" ? 1 : 0)).map(([id, steps]) => `${id} at ${steps.join(",")}`)).toEqual([]);
+    }
+    const [first, last] = [passes[0]![0]!, passes[0]!.at(-1)!];
+    const titles = (of: { ids: ReadonlySet<string> }) => [...of.ids].filter((id) => kindOf(id) !== "capability").length;
+    expect(titles(first)).toBeLessThan(120);
+    expect(titles(last)).toBe(120);
+  });
+
+  it("names a domain the overview left out once it is pointed at", () => {
+    const rest = namesAt(floor).ids;
+    const unnamed = [...thirty.domainById.keys()].filter((id) => !rest.has(id));
+    expect(unnamed.length).toBeGreaterThan(0);
+    expect(unnamed.filter((id) => !namesAt(floor, id).ids.has(id))).toEqual([]);
   });
 });
 
