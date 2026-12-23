@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 
-pub use page_checks::PageVerdict;
+pub use page_checks::{CitedPlace, CitingPage, PageVerdict};
 pub use pages::LibraryPage;
 pub use progress::{SourceProgress, SourceProgressPoint, SourceProgressUnit, SourcesByState};
 pub use reader::{LibraryReader, ZoneOffset};
@@ -80,6 +80,10 @@ pub enum LibraryQuestion {
         whole: Option<String>,
         /// Slugs to list whatever their group shows.
         named: Vec<String>,
+    },
+    /// Where the pages read so far cite one source.
+    CitedPlaces {
+        source: String,
     },
     SourcesTable(TableAsked),
     /// The folders a row of alike ones stands for, of the table asked for.
@@ -135,6 +139,9 @@ pub enum LibraryReply {
     /// measured.
     BaseForgotten,
     WikiColumn(WikiColumn),
+    CitedPlaces {
+        places: Vec<CitedPlace>,
+    },
     SourcesTable(SourcesTable),
     FoldersAlike {
         keys: Vec<String>,
@@ -277,6 +284,14 @@ impl Library {
                 let reply = column.column(whole.as_deref(), &named);
                 self.column = Some(column);
                 LibraryReply::WikiColumn(reply)
+            }
+            LibraryQuestion::CitedPlaces { source } => {
+                let pages = self
+                    .parts(reader)
+                    .map_or_else(Vec::new, |parts| parts.pages.to_vec());
+                LibraryReply::CitedPlaces {
+                    places: self.checks.cited_places(&pages, &source),
+                }
             }
             LibraryQuestion::SourcesTable(asked) => {
                 let groups = self.counted(reader);

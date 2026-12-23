@@ -2,9 +2,8 @@ import { useTranslations } from "use-intl";
 import { MessageSquare } from "lucide-react";
 
 import type { AcpTurnActivity } from "@/features/acp-session";
-import { cn } from "@/shared/lib/cn";
-import { ChromeChip } from "@/shared/ui";
-import { OPEN_DOOR_CLASS } from "../home/open-door-class";
+import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { HeaderDoor } from "../home/HeaderDoor";
 
 /**
  * The Conversation door in the Library header. It stays where it is while the dock is open, selected,
@@ -32,13 +31,12 @@ export function LibraryConversationDoor({
   const phase = activity && !open ? tActivity(`phase.${activity.state}`) : null;
 
   return (
-    <ChromeChip
+    <HeaderDoor
       onClick={onToggle}
       data-testid="library-open-conversation"
       data-library-door="conversation"
       data-agent-running={phase ? "true" : undefined}
       aria-expanded={open}
-      active={open}
       aria-label={phase ? t("conversation.runningLabel", { agent: agentLabel, phase }) : undefined}
       title={phase ? `${t("conversation.open")} · ${phase}` : undefined}
       icon={
@@ -50,12 +48,11 @@ export function LibraryConversationDoor({
             />
           </span>
         ) : (
-          <MessageSquare aria-hidden />
+          <MessageSquare aria-hidden size={ICON_SIZE.sm} className="flex-none" />
         )
       }
-      className={cn("min-w-0 flex-none shadow-none", open && OPEN_DOOR_CLASS)}
     >
       {t("conversation.open")}
-    </ChromeChip>
+    </HeaderDoor>
   );
 }

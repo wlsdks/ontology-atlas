@@ -366,6 +366,28 @@ describe('a Library that stays while its agent is starting', () => {
   });
 });
 
+describe('a question the agent has taken', () => {
+  it.each([
+    ['the person picks another agent', () => pick('Codex')],
+    ['a new conversation starts', async () => press(screen.getByTestId('acp-chat-new'))],
+    ['the person leaves and comes back', async (page: LibraryPage) => {
+      await page.away();
+      await page.back();
+      await openConversation();
+    }],
+  ] as const)('is not asked again when %s', async (_how, move) => {
+    const page = await openLibrary({ files: FILES, address: WIKI, runtimes: ['claude-acp', 'codex-acp'] });
+    await pressReport();
+    await prompted(page.bridge);
+    page.bridge.agent.answer('Launch in May. (sources/plan.md:3)');
+    await ready();
+    await move(page);
+    await ready();
+    await settle();
+    expect(prompts(page)).toHaveLength(1);
+  });
+});
+
 describe('a door behind a running turn', () => {
   async function pressBehindATurn() {
     const page = await openLibrary({ files: FILES, address: SOURCES, runtimes: ['claude-acp', 'codex-acp'] });

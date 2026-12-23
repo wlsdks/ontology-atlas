@@ -27,6 +27,7 @@ export { useAskOpenFolder } from './model/held-folder/use-ask-open-folder';
 export { useRevisionPast, type RevisionPast } from './model/held-folder/use-revision-past';
 export { useGrantedVaultFiles, type GrantedVaultFiles } from './model/vault-provider/use-granted-vault-files';
 export { useOpenFolderManifest } from './model/vault-provider/use-open-folder-manifest';
+export { useDocumentDraftScope } from './model/vault-source/use-document-draft-scope';
 export {
   useArrivingVaultIdentityScope,
   useVaultIdentityScope,

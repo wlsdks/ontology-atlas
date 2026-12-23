@@ -147,7 +147,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   // like the chat width above — changing folder must not change how the column stands.
   { key: "atlas.library.index-segment", kind: "storage", scope: "global", note: "Library index: Sources or Wiki" },
   { key: "atlas.library.guide-seen", kind: "storage", scope: "global", note: "The Library home raised its three-step guide once on this machine" },
-  { key: "atlas.meaning.guide-seen", kind: "storage", scope: "global", note: "The question desk's search-by-meaning guide was set aside or used once on this machine" },
+  { key: "atlas.meaning.guide-seen", kind: "storage", scope: "global", note: "The Wiki home's offer of search by meaning was put aside on this machine" },
   {
     key: "ontology-atlas:machine-approvals",
     kind: "storage",

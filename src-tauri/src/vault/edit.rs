@@ -21,10 +21,11 @@ use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
     EditorAlongside, EditorIdentityError, EditorNewNodeRefusal, FieldPatch, KeyChange, NodeFields,
-    NodeUids, PreviewRefusal, Setting, check_node_identity, editor_alongside, editor_check_patch,
-    editor_describe, editor_edit_frontmatter, editor_given_uid, editor_identify,
-    editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug,
-    editor_plan_redirect, editor_replace_body, editor_slug, mark_evidence_checked, preview_patch,
+    NodeUids, PreviewRefusal, Setting, check_node_identity, editor_alongside, editor_as_own_note,
+    editor_check_patch, editor_describe, editor_edit_frontmatter, editor_given_uid,
+    editor_identify, editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node,
+    editor_new_slug, editor_plan_redirect, editor_replace_body, editor_slug, in_shape_of,
+    mark_evidence_checked, preview_patch,
 };
 
 use self::protocol::{
@@ -68,6 +69,12 @@ fn read_note(vault: &VaultRoot, slug: &str) -> Result<Option<ReadNote>, String> 
     #[cfg(test)]
     super::another_writer::may_change(&vault.path().to_string_lossy());
     Ok(Some(ReadNote { text, modified_ms }))
+}
+
+/// Whether a screen's text is the note's; the page's reader drops the byte order mark.
+fn is_same_text(seen: &str, held: &str) -> bool {
+    const MARK: char = '\u{FEFF}';
+    seen.strip_prefix(MARK).unwrap_or(seen) == held.strip_prefix(MARK).unwrap_or(held)
 }
 
 fn missing(slug: &str) -> String {
@@ -414,7 +421,7 @@ async fn save_body(
         run_blocking(move || {
             let vault = open_vault(&root_path)?;
             let note = read_note(&vault, &slug)?.ok_or_else(|| missing(&slug))?;
-            if expected_text != note.text {
+            if !is_same_text(&expected_text, &note.text) {
                 return Err(conflict(&slug, None, Some(note.modified_ms)));
             }
             let mut after = editor_replace_body(&note.text, &body);
@@ -690,18 +697,26 @@ async fn tell_held(folders: &HeldFolders, root_path: &str, slugs: &[String]) {
 }
 
 /// `text` as it is saved whole at `slug` over `before`, the text it was made from (null for a new
-/// note): with the note's `uid:` where it has none, and refused for a changed, malformed or claimed
-/// identity, as a key edit would be. Writes nothing.
+/// note): with the note's `uid:` where it has none, in the line endings and with the byte order mark of
+/// `before`, and refused for a changed, malformed or claimed identity, as a key edit would be; with
+/// `as_own_note` an identity another note claims is left to that note. Writes nothing.
 #[tauri::command]
 pub(crate) async fn vault_edit_check_text(
     root_path: String,
     slug: String,
     text: String,
     before: Option<String>,
+    as_own_note: Option<bool>,
 ) -> Result<String, String> {
     run_blocking(move || {
         let vault = open_vault(&root_path)?;
-        identified(&vault, &slug, before.as_deref(), text)
+        let text = if as_own_note == Some(true) {
+            editor_as_own_note(&slug, text, || load_documents(&vault))?
+        } else {
+            text
+        };
+        let saved = identified(&vault, &slug, before.as_deref(), text)?;
+        Ok(in_shape_of(before.as_deref().unwrap_or_default(), saved))
     })
     .await
 }

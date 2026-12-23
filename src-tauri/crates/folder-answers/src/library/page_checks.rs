@@ -11,7 +11,7 @@ use open_folder::{DocumentRow, SourceFileRow};
 use serde::Serialize;
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
-use wiki_pages::{FolderPage, PageFacts, Problem, is_advisory_code, judge_folder};
+use wiki_pages::{FolderPage, PageFacts, Problem, is_advisory_code, judge_folder, recorded_path};
 
 use super::pages::{LibraryPage, concept_index};
 
@@ -37,6 +37,22 @@ pub struct PageVerdict {
         )
     )]
     pub problems: Vec<Problem>,
+}
+
+/// One address of a source and the pages whose text cites it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+pub struct CitedPlace {
+    /// What a citation writes after `#`.
+    pub anchor: String,
+    pub pages: Vec<CitingPage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+pub struct CitingPage {
+    pub slug: Arc<str>,
+    pub title: Arc<str>,
 }
 
 #[derive(Debug)]
@@ -127,6 +143,46 @@ impl PageChecks {
             }
         }
         read
+    }
+
+    /// Where the pages read so far cite `source`: each anchor with the pages that name it, pages in
+    /// the folder's order. O(cited paths of the pages read + citations of `source`).
+    pub fn cited_places(&self, pages: &[Arc<LibraryPage>], source: &str) -> Vec<CitedPlace> {
+        let mut places: Vec<CitedPlace> = Vec::new();
+        let mut at: HashMap<&str, usize> = HashMap::new();
+        for page in pages {
+            let Some(read) = self.read.get(&page.slug) else {
+                continue;
+            };
+            // Two spellings of one path may both name it, and each lists its own anchors.
+            let of_source = read
+                .facts
+                .cited
+                .iter()
+                .filter(|cited| recorded_path(&cited.path) == source);
+            let anchors: Vec<&str> = of_source
+                .flat_map(|cited| &cited.anchors)
+                .map(String::as_str)
+                .collect();
+            for anchor in anchors {
+                let index = *at.entry(anchor).or_insert_with(|| {
+                    places.push(CitedPlace {
+                        anchor: anchor.to_string(),
+                        pages: Vec::new(),
+                    });
+                    places.len() - 1
+                });
+                if let Some(place) = places.get_mut(index)
+                    && place.pages.last().is_none_or(|last| last.slug != page.slug)
+                {
+                    place.pages.push(CitingPage {
+                        slug: Arc::clone(&page.slug),
+                        title: Arc::clone(&page.title),
+                    });
+                }
+            }
+        }
+        places
     }
 
     /// Gives each page that was read its verdict, and an answer its hash. O(links + sources) of

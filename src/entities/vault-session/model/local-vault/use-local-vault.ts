@@ -33,6 +33,7 @@ import {
 import { exampleSource, type ExampleOpening, type ExampleSource } from './example-vault';
 import { verifyRead } from './vault-handle';
 import { emptyState, withArrivedPart, type State, type VaultSessionCore } from './vault-state';
+import { carryOldDraftsOf } from './carry-old-drafts-of';
 import { useVaultChoice } from './use-vault-choice';
 import { useVaultDocWrites } from './use-vault-doc-writes';
 import { folderOnDisk, HeldOpen, type HeldFolderState } from '../held-folder/held-open';
@@ -356,6 +357,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
         example: false,
       };
       setGoneHandle(null);
+      carryOldDraftsOf(handle, current.fileHandles);
       if (arrivedPart) startTransition(() => setState(loaded));
       else setState(loaded);
       writtenContentsRef.current = null;

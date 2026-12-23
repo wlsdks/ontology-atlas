@@ -98,7 +98,11 @@ On every screen (`src/app/providers/FolderGoneNotice.tsx`): once nothing stands 
 - The text stands on the reading column, and opens at its own first line with the caret there
 - The question a document waits on, or the line that could not be read, stays above the text while it is written (`note`, `openAtLine` of `DocsVaultEditor`)
 - Leaving the editor with words not saved and coming back, by a tab, another document or another screen, opens the editor with the caret and the scroll where they were; after a restart the document opens to read
-- Save contract: `Auto backup` shows whether an unsaved local draft exists; `Final save` shows whether the markdown file on disk still needs the Save button / `⌘S`
+- Unsaved words are kept by the folder's full path and the file (`documentDraftScope`, the one key Documents, the Wiki and full detail share), so two folders of one name never share them. Words an older version kept by the folder's name alone are taken over only when they were made from exactly the text the file holds here and no other known folder has the name; any other stay in storage and are shown nowhere
+- A save drops only the words it wrote: what was typed while it ran stays, as an edit of the file as saved, though the person has left
+- When the file is deleted or renamed outside while words are held, the editor stays and says the document is no longer in the folder, with **Copy** and **Save as a new document**, which writes the words at the file's old address. A concept that was renamed keeps its `uid:`, so these words get one of their own. Once they are let go of, the screen says the file is missing as it does without them
+- The file's line endings and byte order mark stay as they are: a one-character edit changes one line in Git (`src-tauri/crates/vault-edit/src/text_shape.rs`)
+- The editor's head says **Saved** or **Not saved**: whether the file on disk still needs Save (`⌘S`)
 - Format toolbar: Bold / Italic / Code / H1-3 / Bullet / Numbered / Checkbox / Quote / Link
 - Editor: textarea, monospace, optional 50/50 live preview (200 ms debounce)
 - Wikilink autocomplete (`[[…`): top 8 matching docs, `↑↓ Tab Enter`

@@ -1,12 +1,14 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { holdEditorText } from "@/entities/docs-vault";
+import { documentDraftScope, holdEditorText } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 
 import { useSelectedDocumentLoss } from "./use-selected-document-loss";
 
+/** The folder's own identity on this screen is a session's; its drafts are kept by its path. */
+const SCOPE = documentDraftScope("/Users/me/shop");
 const REFUND = {
   id: "capability:refund",
   kind: "capability",
@@ -22,7 +24,7 @@ function open(files: readonly string[] = []) {
   const view = renderHook(
     ({ found, typing }: { found: KnowledgeGraphNode | null; typing: boolean }) => {
       useUnsavedText(typing);
-      return useSelectedDocumentLoss({ selectedSlug: "capability:refund", found, folder: "a", ready: true, fileThere, openDocument, toast: { show } as never, t });
+      return useSelectedDocumentLoss({ selectedSlug: "capability:refund", found, folder: "local:shop#1", draftScope: SCOPE, ready: true, fileThere, openDocument, toast: { show } as never, t });
     },
     { initialProps: { found: REFUND as KnowledgeGraphNode | null, typing: false } },
   );
@@ -50,7 +52,7 @@ describe("useSelectedDocumentLoss", () => {
 
   it("keeps the concept while an open editor holds words a draft already keeps", () => {
     const { view, show } = open();
-    const release = holdEditorText("a", "capabilities/refund");
+    const release = holdEditorText(SCOPE, "capabilities/refund");
     view.rerender({ found: null, typing: false });
     expect(show.mock.calls).toEqual([["documentGoneWhileTyping:Refund", "warning"]]);
     expect(view.result.current).toMatchObject({ keptNode: REFUND, documentLost: true });

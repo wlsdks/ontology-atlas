@@ -60,6 +60,20 @@ function readBatchim(word: string): Batchim {
   return { has: null, rieul: false };
 }
 
+/** Latin letters whose Korean names end in a consonant; of these l and r end in rieul. */
+const LETTERS_WITH_BATCHIM = /[lmnr]$/i;
+
+/**
+ * The particle after a file name. An extension is read letter by letter,
+ * so its last letter decides; a name without one follows `josa`.
+ */
+export function fileNameJosa(name: string, kind: JosaKind): string {
+  if (!/\.[a-z0-9]*[a-z]$/i.test(name)) return josa(name, kind);
+  const [withBatchim, withoutBatchim] = PAIRS[kind];
+  if (!LETTERS_WITH_BATCHIM.test(name)) return withoutBatchim;
+  return kind === "direction" && /[lr]$/i.test(name) ? withoutBatchim : withBatchim;
+}
+
 /**
  * Chooses the particle to follow `word`, falling back to the both-forms shape
  * (both alternatives) when it cannot be decided.

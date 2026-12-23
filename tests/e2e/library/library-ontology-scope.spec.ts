@@ -72,9 +72,8 @@ test('out-of-scope URLs and crosslinks use one exact Document reader and return 
   await expect(page.locator('[data-docs-header-zone="tabs"]')).toContainText('Settlement');
   await expect(page.locator('[data-docs-header-zone="tabs"]')).not.toContainText('Ordinary wiki note');
 
-  await page.goto('/en/library/?tab=ontology&slug=README&view=raw&source=local#details');
+  await page.goto('/en/library/?tab=ontology&slug=README&source=local#details');
   await expect(page).toHaveURL(/\/en\/docs\/.+slug=README/);
-  expect(new URL(page.url()).searchParams.get('view')).toBe('raw');
   expect(new URL(page.url()).hash).toBe('#details');
   await expectReader(page, 'outside', 'Vault instructions');
 });

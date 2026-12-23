@@ -261,45 +261,26 @@ test.describe("the Library on its first day, with no agent", () => {
 
     await captureSettled(page, "1-search-inside-sources.png");
 
-    /* A keyboard Enter on the caption must land where a pointer press lands: the passage section. */
+    /* A keyboard Enter on the caption must land where a pointer press lands: on the record it names. */
     await hit.press("Enter");
-    const passage = page.getByTestId("library-source-passage");
-    await expect(passage).toHaveAttribute("data-state", "resolved", { timeout: 20_000 });
-    await expect(page.getByTestId("library-source-passage-cited")).toContainText("card_domestic,KR,2.20,0,T+2");
-    await expect(passage).toBeFocused();
+    const arrival = page.getByTestId("library-source-arrival");
+    await expect(arrival).toContainText("card_domestic,KR,2.20,0,T+2", { timeout: 20_000 });
+    await expect(arrival).toBeFocused();
 
     // And the caption that opened it says so, so a returning reader knows which one it was.
     await expect(hit).toHaveAttribute("aria-current", "location");
     await captureSettled(page, "1b-caption-lands-on-the-unit.png");
   });
 
-  test("says what a spreadsheet is made of, without compiling it", async ({ page }) => {
+  test("reads a spreadsheet by its sheets and rows, before any page is written from it", async ({ page }) => {
     await openLibrary(page);
-
     await page.getByTestId("library-source-sources/dispute-metrics.xlsx").click();
 
-    const outline = page.getByTestId("library-source-outline");
-    await expect(outline).toHaveAttribute("data-state", "ready", { timeout: 20_000 });
-    const list = page.getByTestId("library-source-outline-list");
-    // Out of the workbook's own bytes: two sheets, four rows and five.
-    await expect(list).toContainText("Sheet Quarterly · 4 rows");
-    await expect(list).toContainText("Sheet Reason codes · 5 rows");
-
-    // And the pane has stopped claiming it never opened the file it just described.
-    await expect(page.getByTestId("library-source-opened-state")).not.toContainText(
-      "has never opened this file",
-    );
-
-    /* The sentence ends where the table ends: the column is the measure, one right edge. */
-    const [sentenceRight, tableRight] = await page.evaluate(() => {
-      const sentence = document.querySelector('[data-testid="library-source-opened-state"]');
-      const table = sentence?.parentElement?.querySelector("dl");
-      if (!sentence || !table) throw new Error("the opened-state sentence and its table must both render");
-      return [sentence.getBoundingClientRect().right, table.getBoundingClientRect().right];
-    });
-    expect(Math.abs(sentenceRight - tableRight), `sentence ends at ${sentenceRight}, table at ${tableRight}`).toBeLessThan(1);
-
-    await captureSettled(page, "2-outline-every-file.png");
+    const text = page.getByTestId("library-source-lines");
+    // Out of the workbook's own bytes: two sheets, four rows and five, each row with its address.
+    await expect(text.getByRole("heading")).toHaveText(["Quarterly", "Reason codes"], { timeout: 20_000 });
+    await expect(text.locator("[data-anchor]")).toHaveCount(9);
+    await captureSettled(page, "2-a-spreadsheet-by-its-rows.png");
   });
 
   test("opens a door from the blocked step instead of ending in a sentence", async ({ page }) => {
@@ -311,18 +292,18 @@ test.describe("the Library on its first day, with no agent", () => {
      */
     await expect(page.locator("[data-landing-blocked-reason]")).toHaveCount(0);
     const band = page.getByTestId("library-progress");
-    await expect(band.getByTestId("library-progress-continue")).toBeDisabled();
+    // The way to connect an agent stands in the place of a press that could not run.
+    await expect(band.getByTestId("library-progress-continue")).toHaveCount(0);
     const reason = band.getByTestId("library-progress-blocked");
     await expect(reason).toHaveCount(1);
     await expect(reason).toContainText(/No verified coding agent/);
 
     const door = band.getByTestId("library-progress-blocked-door");
-    await expect(door).toHaveCount(1);
+    await expect(door).toHaveText("Connect an agent");
     await captureSettled(page, "3-door-beside-the-reason.png");
 
     await door.click();
 
-    // It lands on the destination the rail names, with the rail's own word for it.
     await expect(page).toHaveURL(/\/en\/agents/, { timeout: 30_000 });
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Agent setup");
     /* The landing shows the shelf of agents to install, which the real detection fills. */
@@ -345,8 +326,7 @@ test.describe("the Library on its first day, with no agent", () => {
 
       for (const file of ["sources/dispute-handling-standard.docx", "sources/dispute-metrics.xlsx"]) {
         await page.getByTestId(`library-source-${file}`).click();
-        const outline = page.getByTestId("library-source-outline");
-        await expect(outline).toHaveAttribute("data-state", "ready", { timeout: 20_000 });
+        await expect(page.getByTestId("library-source-lines")).toBeVisible({ timeout: 20_000 });
 
         const door = page.getByTestId("library-source-compile-blocked-door");
         await expect(door).toBeVisible();

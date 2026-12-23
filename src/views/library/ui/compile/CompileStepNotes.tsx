@@ -40,8 +40,6 @@ export function CompileStepNotes({ blockedBelow, lintReasonBelow, partialNote, t
           {blockedBelow}
         </p>
       ) : null}
-      {/* The door the sentence above named: `AgentDoor` carries the rail's agents word, so the two are
-         visibly one destination. */}
       {blockedBelow && agentDoor ? (
         <div className="flex">
           <AgentDoor testId="library-stage-compile-blocked-door" />

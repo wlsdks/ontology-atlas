@@ -6,7 +6,7 @@ import en from "../../../messages/en.json" with { type: "json" };
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { seedFirstRunSeen } from "../first-run-seed";
-import { openWikiPlace } from "./wiki-place";
+import { addSourcesBy, openWikiPlace } from "./wiki-place";
 
 /**
  * Proves what only a rendered folder can: a non-Markdown source is a Library row and never in the
@@ -190,30 +190,18 @@ test.describe("the Library destination", () => {
     await expect(index.locator('[data-index-frame][data-current] [data-index-row]')).toHaveCount(1);
   });
 
-  test("a source opens as the facts the folder holds, not as a failed render", async ({
-    page,
-  }) => {
+  test("a source Atlas cannot read opens with that said, its pages and the way to the file", async ({ page }) => {
     await openLibrary(page, VAULT, "sources");
     await page.getByTestId("library-source-sources/quarter-plan.pdf").click();
 
-    const summary = page.getByTestId("library-source-summary");
-    await expect(summary).toBeVisible();
-    await expect(summary).toContainText("quarter-plan.pdf");
-    await expect(summary).toContainText("sources/quarter-plan.pdf");
-    // The format is the extension the headline already ends in, so it is not printed again as a fact row.
-    await expect(summary.locator('[data-fact="format"]')).toHaveCount(0);
-    /*
-     * Citing pages are pressable rows under `View write-up` with the page title and one word for how it
-     * stands to the file. A 64-zero `source_hash` parses as a number, so the write-up reads `behind`.
-     */
+    const reader = page.getByTestId("library-source-reader");
+    await expect(reader).toContainText("quarter-plan.pdf");
+    await expect(reader.getByTestId("library-source-facts")).toContainText("sources/quarter-plan.pdf");
+    // A 64-zero `source_hash` parses as a number, so the page's record cannot match the file.
     const writeUp = page.getByTestId("library-source-writeup-wiki/quarter-plan");
-    await expect(writeUp).toBeVisible();
     await expect(writeUp).toContainText("Quarter plan");
-    await expect(writeUp).toContainText("older than source");
-    await expect(writeUp).toHaveAttribute("title", "wiki/quarter-plan");
-    await expect(summary).toContainText("changed after its wiki page");
-    // The one door: a browser cannot reveal in Finder, so it offers the bytes instead.
-    await expect(page.getByTestId("library-source-open")).toBeVisible();
+    await expect(writeUp).toContainText("The source changed later");
+    await expect(reader.getByTestId("library-source-open")).toBeVisible();
   });
 
   test("ticking a candidate and confirming copies it into sources/ under its folder", async ({ page }) => {
@@ -221,7 +209,7 @@ test.describe("the Library destination", () => {
       'inbox/Schedule.pdf': '%PDF-1.7 schedule\n%% discovery proposes only files of at least sixty-four bytes\n',
       'other/Notes.pdf': '%PDF-1.7 notes\n%% discovery proposes only files of at least sixty-four bytes\n',
     }, "sources");
-    await page.getByTestId("library-find-documents").click();
+    await addSourcesBy(page, "library-find-documents");
     const dialog = page.getByRole('dialog');
     const query = dialog.getByRole('searchbox');
     await query.fill(' REQUIREMENTS ');
@@ -245,7 +233,7 @@ test.describe("the Library destination", () => {
     ).toBeVisible({ timeout: 25_000 });
     await expect(page.getByTestId("library-source-sources/inbox/Schedule.pdf")).toBeVisible();
     await expect(page.getByTestId("library-source-list")).toContainText("no wiki page");
-    await page.getByTestId('library-find-documents').click();
+    await addSourcesBy(page, "library-find-documents");
     await expect(dialog.getByRole('searchbox')).toHaveValue('');
     await expect(page.getByTestId('find-documents-candidate-other/Notes.pdf')).toBeVisible();
     await expect(page.getByTestId('find-documents-add')).toBeDisabled();
@@ -257,21 +245,27 @@ test.describe("the Library destination", () => {
         'project.md': VAULT['project.md'],
         'inbox/Requirements.pdf': '%PDF-1.7 requirements\n%% discovery proposes only files of at least sixty-four bytes\n',
       } : VAULT, "sources");
-      const opener = page.getByTestId(empty ? 'library-found-choose' : 'library-find-documents');
+      // The menu is gone once a way is pressed, so its row is the opener.
+      const opener = page.getByTestId(empty ? 'library-found-choose' : 'library-add-sources');
+      // Sources adds through a menu, so its row opens the ways and one of them opens the dialog.
+      const choose = async () => { if (!empty) await page.getByTestId('library-find-documents').click(); };
       await opener.evaluate((button) => {
         (document.activeElement as HTMLElement)?.blur();
         button.addEventListener('mousedown', (event) => event.preventDefault(), { once: true });
       });
       await opener.click();
+      await choose();
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByRole('searchbox')).toBeVisible();
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(opener).toBeFocused();
       await page.keyboard.press('Enter');
+      await choose();
       await expect(dialog.getByRole('searchbox')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(opener).toBeFocused();
       await page.keyboard.press('Enter');
+      await choose();
       await expect(dialog.getByRole('searchbox')).toBeVisible();
       await dialog.getByTestId('find-documents-close').click();
       await expect(opener).toBeFocused();
@@ -344,7 +338,6 @@ test.describe("the Library pane", () => {
     for (const gone of [
       "library-index",
       "sources-overview",
-      "library-status-strip",
       "library-reader-landing",
       "library-doors",
     ]) {
@@ -424,8 +417,9 @@ test.describe("the Library pane", () => {
     });
     expect(reachable, "the home's first row is covered by another surface").toBe(true);
 
-    // The next step is the progress band's door (in the app, Continue), not a header door or a second header row.
-    const next = page.getByTestId("library-progress-continue");
+    // The next step is the progress band's door, not a header door or a second header row; with no agent
+    // that can write, that is where one is connected.
+    const next = page.getByTestId("library-progress-blocked-door");
     await expect(next).toBeVisible();
     const pressable = await next.evaluate((element) => {
       const rect = element.getBoundingClientRect();
@@ -433,8 +427,6 @@ test.describe("the Library pane", () => {
     });
     expect(pressable, "the home's primary press is covered by another surface").toBe(true);
     await expect(page.getByTestId("library-doors")).not.toContainText("Write wiki page:");
-    await expect(page.getByTestId("library-status-strip")).toHaveCount(0);
-    await expect(page.getByTestId("library-needs-compile")).toHaveCount(0);
 
     /*
      * The three steps, still with one shell each, now inside the popup. The heights are
@@ -498,9 +490,8 @@ test.describe("the Library pane", () => {
     await page.getByTestId("library-wiki-wiki/quarter-plan").click();
     await expect(page.getByTestId("library-wiki-header")).toBeVisible();
     await expect(page.getByTestId("library-reader-landing")).toHaveCount(0);
-    // The reading state's row belongs to the page: a way back and the page's own state, not the folder's counts.
-    await expect(page.getByTestId("wiki-reader-status")).toBeVisible();
-    await expect(page.getByTestId("library-status-strip")).toHaveCount(0);
+    // The page's own state stands under its title, and no row of its own above it.
+    await expect(page.getByTestId("library-wiki-status")).toBeVisible();
     await expect(page.getByTestId("sources-overview")).toHaveCount(0);
     await page.getByTestId("library-index-home").click();
     await expect(page.getByTestId("library-question-desk")).toBeVisible();
@@ -538,7 +529,7 @@ test.describe("the Library pane", () => {
     const wiki = page.getByTestId("wiki-index");
     await expect(sources).toBeVisible();
     await expect(wiki).toHaveCount(0);
-    await expect(page.getByTestId("library-add-files")).toBeVisible();
+    await expect(page.getByTestId("library-add-sources")).toBeVisible();
 
     // Sources is a place inside the Wiki: the header keeps the Wiki's page count, and one row leads back.
     await expect(page.getByTestId("library-wiki-count")).toHaveText("8");
@@ -557,17 +548,13 @@ test.describe("the Library pane", () => {
     const scroller = page.getByTestId("library-index-scroll");
 
     /*
-     * 3 — Every row is a whole row: 36px, none crossing the column's side edges, each scrollable fully
+     * 3 — Every row is a whole row: 32px, none crossing the column's side edges, each scrollable fully
      * into the box. A row straddling the bottom fold is not a defect; it varies with font metrics.
      */
     const measureRows = async () => {
       const rows = await aside.evaluate((element) => {
         const box = element.getBoundingClientRect();
-        // The tool doors above the list keep their own 28px step; the list rows are measured here.
-        const listRows = [...element.querySelectorAll('[data-control="row"]')].filter(
-          (node) => !node.closest('[data-testid="library-source-actions"]'),
-        );
-        return listRows.map((node) => {
+        return [...element.querySelectorAll('[data-control="row"]')].map((node) => {
           const rect = node.getBoundingClientRect();
           return {
             height: Math.round(rect.height),
@@ -575,7 +562,7 @@ test.describe("the Library pane", () => {
           };
         });
       });
-      expect(new Set(rows.map((row) => row.height))).toEqual(new Set([36]));
+      expect(new Set(rows.map((row) => row.height))).toEqual(new Set([32]));
       expect(rows.filter((row) => row.past).length, "a row crosses the column's side edge").toBe(0);
 
       const unreachable = await scroller.evaluate((element) => {
@@ -599,8 +586,8 @@ test.describe("the Library pane", () => {
     await openWikiPlace(page);
     await expect(wiki).toBeVisible();
     await expect(sources).toHaveCount(0);
-    // The doors travel with the list: Add files acts on sources and is not on this half.
-    await expect(page.getByTestId("library-add-files")).toHaveCount(0);
+    // The row travels with the list: Add sources is not on this half.
+    await expect(page.getByTestId("library-add-sources")).toHaveCount(0);
     await expect(wiki.locator("[data-index-row]").first()).toBeVisible();
     const wikiRows = await aside.evaluate((element) => {
       const box = element.getBoundingClientRect();
@@ -631,37 +618,26 @@ test.describe("the Library pane", () => {
     await expect(page.getByTestId("library-index")).toBeVisible();
     await expect(page.getByTestId("library-index")).not.toHaveAttribute("data-index-folded", /.*/);
 
-    /*
-     * 1 — The header's end is the doors and nothing else: they stand in the toolbar row directly
-     * under the title, the last one stops at that row's inner edge, centred on it, and the
-     * description lives in How to use.
-     */
+    /* 1 — The doors stand in the title bar, named and on one centre line, and no bar follows it. */
     await expect(page.locator("[data-page-title]")).toBeVisible();
     const headGeometry = await page.evaluate(() => {
-      const header = document.querySelector('[data-testid="library-header"]')!;
-      const tools = document.querySelector('[data-testid="library-strip-tools"]')!;
-      const strip = tools.closest<HTMLElement>("[data-page-toolbar]")!;
-      const stripBox = strip.getBoundingClientRect();
-      const titleBar = document.querySelector("[data-page-title]")!.closest("[data-page-header-bar]")!.getBoundingClientRect();
-      const controls = [...header.querySelectorAll("button")].filter((button) => button.getBoundingClientRect().width > 0);
-      const last = controls[controls.length - 1]!.getBoundingClientRect();
+      const bar = document.querySelector("[data-page-title]")!.closest("[data-page-header-bar]")!;
+      const barBox = bar.getBoundingClientRect();
+      const doors = [...document.querySelectorAll('[data-testid="library-doors"] button')].filter((button) => button.getBoundingClientRect().width > 0);
       return {
-        inStrip: tools.contains(header),
-        unlabelled: controls.filter((button) => !(button.textContent ?? "").trim()).length,
-        lastRight: last.right,
-        lastCentre: last.y + last.height / 2,
-        // The row's own box without its divider, which is what the doors are centred in.
-        stripCentre: stripBox.y + strip.clientHeight / 2,
-        stripTop: stripBox.top,
-        titleBarBottom: titleBar.bottom,
-        stripInnerRight: stripBox.right - parseFloat(getComputedStyle(strip).paddingRight),
+        inBar: doors.length > 0 && doors.every((door) => bar.contains(door)),
+        unlabelled: doors.filter((door) => !(door.textContent ?? "").trim()).length,
+        offCentre: Math.max(...doors.map((door) => {
+          const box = door.getBoundingClientRect();
+          return Math.abs(box.y + box.height / 2 - (barBox.y + bar.clientHeight / 2));
+        })),
+        toolbars: document.querySelectorAll("[data-page-toolbar]").length,
       };
     });
-    expect(headGeometry.inStrip, "the column's head is seated in the strip").toBe(true);
-    expect(headGeometry.unlabelled, "every control at the header's end names itself").toBe(0);
-    expect(Math.abs(headGeometry.stripTop - headGeometry.titleBarBottom), "the doors' row stands directly under the title").toBeLessThanOrEqual(0.5);
-    expect(Math.abs(headGeometry.lastCentre - headGeometry.stripCentre), "the doors are centred on their row").toBeLessThanOrEqual(1);
-    expect(Math.abs(headGeometry.lastRight - headGeometry.stripInnerRight), "the last door stops at the strip's inner edge").toBeLessThanOrEqual(0.5);
+    expect(headGeometry.inBar, "the doors are in the title bar").toBe(true);
+    expect(headGeometry.unlabelled, "every door names itself").toBe(0);
+    expect(headGeometry.offCentre, "the doors are centred on the bar").toBeLessThanOrEqual(1);
+    expect(headGeometry.toolbars, "no second bar stands under the title").toBe(0);
     await page.getByTestId("library-guide-open").click();
     await expect(page.getByTestId("library-guide-popover").getByRole("heading", { level: 2 })).toHaveText("How to use");
 
@@ -724,7 +700,7 @@ test.describe("the Library pane", () => {
     await expect(page.getByTestId("library-reader")).toBeFocused();
     await page.getByTestId("library-index-home").click();
     await page.getByTestId("library-open-sources").click();
-    await page.getByTestId("library-find-documents").click();
+    await addSourcesBy(page, "library-find-documents");
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect.poll(() => dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);

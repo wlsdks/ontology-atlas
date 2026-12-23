@@ -38,7 +38,8 @@ export function ProgressAction({ complete, blocked, batch, running, agentName, w
       ) : batch.next.length > 0 || running ? (
         /* The press, then who writes beside it; a note too long for the row takes the next line. */
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-          <Button
+          {/* Where a door repairs the refusal, it stands in the press's place: the largest button would be a dead one. */}
+          {blocked?.door ?? <Button
             size="md"
             data-testid="library-progress-continue"
             onClick={batch.start}
@@ -52,10 +53,9 @@ export function ProgressAction({ complete, blocked, batch, running, agentName, w
           >
             {/* No ring in the button while work runs: the work line under it carries the ring. */}
             <span className="min-w-0 truncate">{t("progress.continue", { count: batch.next.length })}</span>
-          </Button>
-          {blocked?.door ?? null}
+          </Button>}
           {blocked ? (
-            <p id={BLOCKED_ID} title={blocked.reason} data-testid="library-progress-blocked" className="basis-full text-label leading-label text-[color:var(--color-text-tertiary)] @max-[60rem]:line-clamp-1 @min-[60rem]:line-clamp-2">
+            <p id={BLOCKED_ID} data-testid="library-progress-blocked" className="basis-full text-label leading-label text-[color:var(--color-text-tertiary)] text-pretty break-keep">
               {blocked.reason}
             </p>
           ) : batch.returned > 0 && !running ? (
@@ -83,7 +83,7 @@ export function ProgressAction({ complete, blocked, batch, running, agentName, w
           )}
         </div>
       ) : null}
-      {/* A refused press needs its two lines of reason, so the work line waits for the press to run. */}
+      {/* A refused press needs the room for its whole reason, so the work line waits for the press to run. */}
       {blocked ? null : workLine}
     </div>
   );

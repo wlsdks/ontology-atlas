@@ -2,8 +2,6 @@ import { useCallback, useMemo } from "react";
 import { useTranslations } from "use-intl";
 import { buildWikiShapeFixBrief, isWikiFolderCode, type LibraryUiModel } from "@/features/library";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
-import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
-import { revealTauriVaultFile } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { useToast } from "@/shared/ui";
 import { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import type { LibrarySelection } from "../library-selection";
@@ -27,7 +25,6 @@ export function useWikiTemplateProblems({
 }) {
   const { selectedWikiDoc, outlineHeadings, handleHeadingNavigate } = reader;
   const { writeMode, pendingFixRef } = turns;
-  const revealFailure = useRevealFailure();
   const wikiProblems = useMemo(
     () => (selectedWikiDoc ? (model.verdicts.get(selectedWikiDoc.slug)?.problems ?? []) : []),
     [model.verdicts, selectedWikiDoc],
@@ -49,42 +46,31 @@ export function useWikiTemplateProblems({
   );
   const wikiProblemFix = useMemo(() => {
     const shape = wikiProblems.filter((problem) => !isWikiFolderCode(problem.code));
-    if (!selectedWikiDoc || shape.length === 0 || !nativeVaultRootPath) return null;
-    if (agent.route === "agent") {
-      return {
-        mode: "agent" as const,
-        disabled: busy || turnRunning,
-        askEveryWrite: writeMode === "ask",
-        onPress: () => {
-          try {
-            // A cancelled Fix leaves its finding in `pendingFixRef`; clearing it here keeps this
-            // repair's completion from marking that finding fixed.
-            pendingFixRef.current = null;
-            agent.start(
-              buildWikiShapeFixBrief({
-                page: selectedWikiDoc.slug,
-                findings: shape,
-                locale,
-                vaultRoot: nativeVaultRootPath,
-              }),
-              "fix",
-            );
-          } catch (error) {
-            reportWebviewError("error", error);
-            toast.show(t("wiki.compileFailed"), "error");
-          }
-        },
-      };
-    }
+    if (!selectedWikiDoc || shape.length === 0 || !nativeVaultRootPath || agent.route !== "agent") return null;
     return {
-      mode: "self" as const,
+      disabled: busy || turnRunning,
+      askEveryWrite: writeMode === "ask",
       onPress: () => {
-        void revealTauriVaultFile(nativeVaultRootPath, `${selectedWikiDoc.slug}.md`).catch((error: unknown) => {
-          toast.show(revealFailure(error), "error");
-        });
+        try {
+          // A cancelled Fix leaves its finding in `pendingFixRef`; clearing it here keeps this
+          // repair's completion from marking that finding fixed.
+          pendingFixRef.current = null;
+          agent.start(
+            buildWikiShapeFixBrief({
+              page: selectedWikiDoc.slug,
+              findings: shape,
+              locale,
+              vaultRoot: nativeVaultRootPath,
+            }),
+            "fix",
+          );
+        } catch (error) {
+          reportWebviewError("error", error);
+          toast.show(t("wiki.compileFailed"), "error");
+        }
       },
     };
-  }, [agent, busy, locale, nativeVaultRootPath, pendingFixRef, revealFailure, selectedWikiDoc, t, toast, turnRunning, wikiProblems, writeMode]);
+  }, [agent, busy, locale, nativeVaultRootPath, pendingFixRef, selectedWikiDoc, t, toast, turnRunning, wikiProblems, writeMode]);
 
   return { wikiProblems, wikiPageTitle, wikiProblemDoors, wikiProblemFix };
 }

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { useVaultIdentityScope, type LocalVaultActions } from "@/entities/vault-session";
-import type { LibrarySourceRow, VaultManifest } from "@/entities/docs-vault";
+import type { VaultManifest } from "@/entities/docs-vault";
 import {
   addSources,
   useSourceImportFeedback,
@@ -22,6 +22,7 @@ import { nameOrder } from "@/shared/lib/locale-text/text-order";
 import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
 import { useToast } from "@/shared/ui";
 import { hostFileManager } from "./file-manager";
+import { addedSources, type AddedSource } from "./use-just-added";
 
 /** A folder without a path on disk is not walked. */
 const NOTHING_FOUND: SourceDiscoveryReport = { candidates: [], truncated: false, unreadableRoots: [], walkedRoots: [] };
@@ -46,7 +47,7 @@ function folderCounts(candidates: readonly SourceCandidate[], folderName: string
 }
 
 export function useLibrarySources({
-  t, toast, localVault, handle, manifest, nativeVaultRootPath, busy, setBusy,
+  t, toast, localVault, handle, manifest, nativeVaultRootPath, busy, setBusy, onAdded,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   toast: ReturnType<typeof useToast>;
@@ -56,6 +57,8 @@ export function useLibrarySources({
   nativeVaultRootPath: string | null;
   busy: boolean;
   setBusy: Dispatch<SetStateAction<boolean>>;
+  /** The copies that landed, once the folder lists them. */
+  onAdded: (added: AddedSource[]) => void;
 }) {
   const vaultScope = useVaultIdentityScope();
   const [findOpen, setFindOpen] = useState(false);
@@ -81,8 +84,10 @@ export function useLibrarySources({
     })
       .then(async (outcome) => {
         if (outcome.cancelled) { feedback.finish(outcome); return; }
-        reportAddedSources(outcome, { t, toast });
+        reportAddedSources(outcome, { t, toast }, { isAddedShown: true });
         await localVault.refresh();
+        const added = addedSources(outcome.results);
+        if (added.length > 0) onAdded(added);
         feedback.finish(outcome);
       })
       .catch((error: unknown) => {
@@ -90,7 +95,7 @@ export function useLibrarySources({
         reportAddSourcesFailure(error, { t, toast });
       })
       .finally(() => setBusy(false));
-  }, [handle, busy, beginSourceImport, setBusy, nativeVaultRootPath, t, toast, localVault]);
+  }, [handle, busy, beginSourceImport, setBusy, nativeVaultRootPath, onAdded, t, toast, localVault]);
 
   const runDiscovery = useCallback(async () => {
     // Each read of the folder asks again: what it found may have been brought in, or become a concept.
@@ -153,9 +158,11 @@ export function useLibrarySources({
           const { importTauriSourceFiles } = await import("@/shared/lib/vault-folder/native-vault/tauri-library-sources");
           const absolute = chosen.map((candidate) => `${candidate.rootPath}/${candidate.relativePath}`);
           const results = (await importTauriSourceFiles(nativeVaultRootPath, absolute)) ?? [];
-          reportAddedSources({ results, cancelled: false }, { t, toast });
+          reportAddedSources({ results, cancelled: false }, { t, toast }, { isAddedShown: true });
           setFindOpen(false);
           await localVault.refresh();
+          const added = addedSources(results);
+          if (added.length > 0) onAdded(added);
         } catch (error) {
           reportAddSourcesFailure(error, { t, toast });
         } finally {
@@ -163,7 +170,7 @@ export function useLibrarySources({
         }
       })();
     },
-    [localVault, nativeVaultRootPath, setBusy, t, toast, vaultScope],
+    [localVault, nativeVaultRootPath, onAdded, setBusy, t, toast, vaultScope],
   );
 
   /** The suggestion's Hide: the existing declined store, so the find dialog can bring them back. */
@@ -190,9 +197,10 @@ export function useLibrarySources({
     if (nativeVaultRootPath) void revealTauriSourcesFolder(nativeVaultRootPath).catch(revealFailed);
   }, [nativeVaultRootPath, revealFailed]);
 
-  const handleOpenSource = useCallback(
-    (row: LibrarySourceRow) => {
-      if (nativeVaultRootPath) void revealTauriVaultFile(nativeVaultRootPath, row.path).catch(revealFailed);
+  /** Shows one file of the folder in the file manager. */
+  const revealFile = useCallback(
+    (path: string) => {
+      if (nativeVaultRootPath) void revealTauriVaultFile(nativeVaultRootPath, path).catch(revealFailed);
     },
     [nativeVaultRootPath, revealFailed],
   );
@@ -200,7 +208,7 @@ export function useLibrarySources({
   return {
     vaultScope, findOpen, setFindOpen, discovery, setDiscovery, declinedCount, setDeclinedCount,
     importedSourceNames, sourceImportFeedback, beginSourceImport, handleAddFiles, runDiscovery,
-    handleFindDocuments, handleShowFoundDocuments, handleAddCandidates, handleForgetDeclined, handleOpenSource,
+    handleFindDocuments, handleShowFoundDocuments, handleAddCandidates, handleForgetDeclined, revealFile,
     found, fileManager, startCopy, copyAllRequest, handleHideSuggestion, handleRevealSourcesFolder,
   };
 }

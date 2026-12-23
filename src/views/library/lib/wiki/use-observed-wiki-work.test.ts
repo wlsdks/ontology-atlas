@@ -3,12 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { useObservedWikiWork } from "./use-observed-wiki-work";
 
+const NONE: ReadonlyMap<string, number> = new Map();
+
 describe("session-scoped wiki observations", () => {
   it("silently baselines first open and a different folder with the same page slug", () => {
     const onReset = vi.fn();
     const onReceipts = vi.fn();
     const { rerender } = renderHook(
-      ({ scope, revisions }) => useObservedWikiWork(scope, revisions, onReset, onReceipts),
+      ({ scope, revisions }) => useObservedWikiWork(scope, revisions, NONE, onReset, onReceipts),
       { initialProps: { scope: "local:ontology#1", revisions: new Map([["wiki/plan", 10]]) } },
     );
     expect(onReset).toHaveBeenCalledTimes(1);
@@ -23,10 +25,26 @@ describe("session-scoped wiki observations", () => {
     expect(onReceipts).toHaveBeenCalledTimes(2);
   });
 
+  it("leaves the person's own save out, and says a write an agent makes to the same page after it", () => {
+    const onReceipts = vi.fn();
+    const onReset = vi.fn();
+    const at = (mtime: number) => new Map([["wiki/plan", mtime]]);
+    const { result, rerender } = renderHook(
+      ({ revisions, ownSaves }) => useObservedWikiWork("local:ontology#1", revisions, ownSaves, onReset, onReceipts),
+      { initialProps: { revisions: at(10), ownSaves: NONE } },
+    );
+    rerender({ revisions: at(20), ownSaves: at(21) });
+    expect(onReceipts).not.toHaveBeenCalled();
+    expect(result.current).toBe(0);
+    rerender({ revisions: at(30), ownSaves: at(21) });
+    expect(onReceipts).toHaveBeenCalledTimes(1);
+    expect(result.current).toBe(1);
+  });
+
   it("counts each page that differs from the folder's first listing once", () => {
     const first = new Map([["wiki/plan", 10], ["wiki/notes", 10], ["wiki/_log", 10]]);
     const { result, rerender } = renderHook(
-      ({ scope, revisions }) => useObservedWikiWork(scope, revisions, vi.fn(), vi.fn()),
+      ({ scope, revisions }) => useObservedWikiWork(scope, revisions, NONE, vi.fn(), vi.fn()),
       { initialProps: { scope: "local:ontology#1", revisions: first } },
     );
     expect(result.current).toBe(0);

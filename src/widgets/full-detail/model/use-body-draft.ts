@@ -5,6 +5,7 @@ import {
   clearEditorDraft,
   holdEditorText,
   readEditorDraft,
+  settleSavedDraft,
   storedDraftOf,
   subscribeEditorDrafts,
   writeEditorDraft,
@@ -13,7 +14,7 @@ import {
 import { readNoteTexts } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
 import type { NodeExplanationDrafts } from "@/shared/ui/ontology-node/node-explanation-edit";
 
-/** The document whose body is written here, as it was last read. */
+/** The document whose body is written here, as it was last read, its texts in line feeds. */
 export interface BodyDocument {
   vaultScope: string;
   slug: string;
@@ -74,10 +75,15 @@ export function useBodyDraft({ vaultScope, slug, raw, body, mtime, isGone }: Bod
     return true;
   }, [body, mtime, raw, slug, vaultScope]);
   const forget = useCallback(() => clearEditorDraft(vaultScope, slug), [slug, vaultScope]);
+  const settle = useCallback((saved: string) => {
+    const file = storedDraftOf({ raw, body }, { text: saved, startedFrom: body, aside: null });
+    if (file) settleSavedDraft(vaultScope, slug, file.content, file.content);
+    else clearEditorDraft(vaultScope, slug);
+  }, [body, raw, slug, vaultScope]);
   const hold = useCallback(() => holdEditorText(vaultScope, slug), [slug, vaultScope]);
 
   const draft = known?.draft ?? null;
   // The file may hold the very words by now, saved from Documents or by an agent.
   const waiting = draft && (draft.text !== body || draft.aside !== null) ? draft : null;
-  return { reading: !isRead, isElsewhere: known !== null && draft === null, drafts: { waiting, isGone, keep, forget, hold } };
+  return { reading: !isRead, isElsewhere: known !== null && draft === null, drafts: { waiting, isGone, keep, forget, settle, hold } };
 }

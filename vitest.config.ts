@@ -142,7 +142,6 @@ const domUnitFiles = [
   'src/views/library/model/sources/use-continue-press.test.ts',
   'src/views/library/model/sources/use-source-pick.test.ts',
   'src/views/library/ui/index-column/keep-focus.test.ts',
-  'src/views/library/ui/wiki/use-steady-fix.test.ts',
   'src/views/organization-measures/model/use-find-measures.test.ts',
   'src/views/organization-today/model/use-keep-note.test.ts',
   'src/views/organization/model/use-meeting-brief.test.ts',

@@ -93,7 +93,7 @@ describe('Library retained answer refresh', () => {
 
     press(within(comparison).getByTestId('answer-comparison-after').querySelector<HTMLElement>(`button[data-source-path="${SOURCE}"][data-source-anchor="l1"]`)!);
     await waitFor(() => expect(screen.queryByTestId('answer-comparison')).toBeNull());
-    expect(await screen.findByTestId('library-source-citation')).toHaveTextContent('l1');
+    expect(await screen.findByTestId('library-source-arrival')).toHaveAttribute('data-anchor', 'l1');
     const review = screen.getByTestId('answer-review-open');
     press(review);
     const reopened = await screen.findByTestId('answer-comparison');

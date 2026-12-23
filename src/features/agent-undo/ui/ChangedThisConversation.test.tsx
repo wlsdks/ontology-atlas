@@ -4,7 +4,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
-import { holdEditorText } from '@/entities/docs-vault';
+import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
 import type { UndoConversationChanges } from '@/shared/lib/agent-undo';
 import { ChangedThisConversation } from './ChangedThisConversation';
 
@@ -89,7 +89,7 @@ describe('Changed this conversation', () => {
       return Promise.resolve({ restored: [], refused: [{ id: '1-1', files }], changes: rename });
     });
     show();
-    const release = holdEditorText('local:vault', 'concepts/new-name');
+    const release = holdEditorText(documentDraftScope('/vault'), 'concepts/new-name');
     fireEvent.click((await screen.findAllByTestId(press))[0]!);
     release();
     expect(await screen.findByTestId('agent-undo-refused')).toHaveTextContent('Not undone: concepts/new-name.md.');

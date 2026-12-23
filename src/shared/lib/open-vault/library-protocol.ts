@@ -42,7 +42,7 @@ whole: string | null,
 /**
  * Slugs to list whatever their group shows.
  */
-named: Array<string>, } | { "asks": "sources-table" } & TableAsked | { "asks": "folders-alike", key: string, table: TableAsked, } | { "asks": "round",
+named: Array<string>, } | { "asks": "cited-places", source: string, } | { "asks": "sources-table" } & TableAsked | { "asks": "folders-alike", key: string, table: TableAsked, } | { "asks": "round",
 /**
  * `null` for a round that judges nothing.
  */
@@ -123,7 +123,7 @@ ownDocumentsOnly: boolean,
  */
 fromService: Array<string>, };
 
-export type LibraryReply = { "answers": "rows" } & LibraryRows | { "answers": "base-forgotten" } | { "answers": "wiki-column" } & WikiColumn | { "answers": "sources-table" } & SourcesTable | { "answers": "folders-alike", keys: Array<string>, } | { "answers": "round", check: RoundCheck | null, sources: Array<LibrarySource>,
+export type LibraryReply = { "answers": "rows" } & LibraryRows | { "answers": "base-forgotten" } | { "answers": "wiki-column" } & WikiColumn | { "answers": "cited-places", places: Array<CitedPlace>, } | { "answers": "sources-table" } & SourcesTable | { "answers": "folders-alike", keys: Array<string>, } | { "answers": "round", check: RoundCheck | null, sources: Array<LibrarySource>,
 /**
  * The pages a draft may revise; empty after a check that found nothing to write again.
  */
@@ -323,7 +323,7 @@ named: Array<WikiRow>, };
 
 export type WikiRowGroup = {
 /**
- * `attention`, `answers`, `folder:<name>`, `several`, `one` or `none`.
+ * `attention` or `documents`.
  */
 key: string,
 /**
@@ -331,7 +331,7 @@ key: string,
  */
 count: number,
 /**
- * Newest first: all of them, or a large wiki's newest five.
+ * Newest first: all of them, or a large wiki's newest.
  */
 rows: Array<WikiRow>, };
 
@@ -345,9 +345,9 @@ title: string,
  */
 writtenAtMs: number | null,
 /**
- * The page's own group; one with reasons is listed under `attention` too.
+ * The one group that lists it.
  */
-home: string,
+group: string,
 /**
  * The most serious first; empty when the page needs nobody.
  */
@@ -357,6 +357,17 @@ reasons: Array<WikiRowReason>, };
  * Why a page needs a look.
  */
 export type WikiRowReason = { "kind": "disagreement" } | { "kind": "superseded" } | { "kind": "stale" } | { "kind": "unhashed" } | { "kind": "rule", code: string, } | { "kind": "missingLink" };
+
+/**
+ * One address of a source and the pages whose text cites it.
+ */
+export type CitedPlace = {
+/**
+ * What a citation writes after `#`.
+ */
+anchor: string, pages: Array<CitingPage>, };
+
+export type CitingPage = { slug: string, title: string, };
 
 export type SourcesTable = { grouping: TableGrouping,
 /**

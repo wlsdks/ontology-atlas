@@ -187,7 +187,6 @@ fn serve_answers_each_command_with_the_reply_a_screen_gets() {
     let requests = [
         ask("read_source_units", "sources/notes.MD", notes, None),
         ask("read_source_passage", "sources/notes.MD", notes, Some("l3")),
-        ask("read_source_outline", "sources/notes.MD", notes, None),
     ];
     let input: String = requests.iter().map(|line| format!("{line}\n")).collect();
     let output = run(&["serve"], input.as_bytes());
@@ -197,7 +196,7 @@ fn serve_answers_each_command_with_the_reply_a_screen_gets() {
         .lines()
         .map(|line| serde_json::from_str(&line.unwrap()).unwrap())
         .collect();
-    assert_eq!(answers.len(), 3);
+    assert_eq!(answers.len(), 2);
     for answer in &answers {
         assert_eq!(answer.as_object().unwrap().len(), 1, "{answer}");
         // `printf '# Fees\n\nCards settle on T+2.\nTransfers settle the same day.\n' | shasum -a 256`
@@ -215,10 +214,6 @@ fn serve_answers_each_command_with_the_reply_a_screen_gets() {
     );
     assert_eq!(answers[1]["ok"]["state"], "resolved");
     assert_eq!(answers[1]["ok"]["cited"][0]["text"], "Cards settle on T+2.");
-    assert_eq!(
-        answers[2]["ok"]["headings"],
-        json!([{ "anchor": "l1", "title": "Fees" }])
-    );
 }
 
 #[test]

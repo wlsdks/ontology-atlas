@@ -32,7 +32,7 @@ export async function answerSourceText(page: Page): Promise<void> {
         if ("ok" in answered) return answered.ok;
         throw answered.error;
       }
-      if (!["read_source_units", "read_source_passage", "read_source_outline"].includes(command)) return invoke(command, args, options);
+      if (!["read_source_units", "read_source_passage"].includes(command)) return invoke(command, args, options);
       const { rootPath, relativePath, anchor } = args as { rootPath: string; relativePath: string; anchor?: string };
       const answered = await host.__readSourceText({ command, relativePath, anchor, ...(await fileAt(rootPath, relativePath)) });
       if ("ok" in answered) return answered.ok;

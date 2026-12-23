@@ -31,13 +31,15 @@ function ignoreHeldKey(target: HTMLElement): void {
 }
 
 export function useLibraryFocus({
-  selected, setSelected, homeSurface, answerComparisonOpen,
+  selected, setSelected, homeSurface, answerComparisonOpen, isWriting,
   skipReaderFocusRef, placeSwitchFocusRef, indexSegment, sources, workActivity,
 }: {
   selected: LibrarySelection;
   setSelected: Dispatch<SetStateAction<LibrarySelection>>;
   homeSurface: LibraryHomeSurface;
   answerComparisonOpen: boolean;
+  /** The editor stands in the open page's place, and Escape is its own to answer. */
+  isWriting: boolean;
   skipReaderFocusRef: RefObject<boolean>;
   /** What held focus when the person switched between Wiki and Sources. */
   placeSwitchFocusRef: RefObject<Element | null>;
@@ -102,7 +104,7 @@ export function useLibraryFocus({
   }, [indexSegment]);
 
   useScreenEscape(
-    selected !== null && !localReviewVisible && !findOpen && !answerComparisonOpen && homeSurface === null,
+    selected !== null && !localReviewVisible && !findOpen && !answerComparisonOpen && !isWriting && homeSurface === null,
     () => setSelected(null),
   );
 

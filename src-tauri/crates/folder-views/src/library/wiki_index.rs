@@ -1,5 +1,5 @@
-//! The wiki's column: pages by what they are, the ones that need a look first, the newest of each
-//! group at its top.
+//! The wiki's column: each page once, the ones that need a look first, the newest of each group at
+//! its top.
 
 use std::cmp::{Ordering, Reverse};
 use std::collections::{HashMap, HashSet};
@@ -9,12 +9,12 @@ use answer_format::utf16;
 
 use super::composed;
 use super::recorded_date::{ReaderClock, recorded_instant_ms};
-use super::wiki_facts::{AgentFindings, SourceDoubt, WIKI};
+use super::wiki_facts::{AgentFindings, SourceDoubt};
 use crate::name_order::{NameOrder, place_all};
 
 /// At or under this many pages every group is listed whole; above it each shows its newest.
 const WHOLE_LIMIT: usize = 200;
-const NEWEST_SHOWN: usize = 5;
+const NEWEST_SHOWN: usize = 20;
 
 /// The checks a row names, the most serious first. The others stay in the check's own results.
 const RULES: [&str; 10] = [
@@ -30,52 +30,12 @@ const RULES: [&str; 10] = [
     "dangling-wikilink",
 ];
 
-/// Where a page is listed, in the order the groups are shown; folders go by name.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// Where a page is listed, once, in the order the groups are shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WikiGroup {
-    /// Every page with a reason, listed here beside its own group.
+    /// Every page with a reason to look at it.
     Attention,
-    Answers,
-    /// A folder under `wiki/`.
-    Folder(Arc<str>),
-    /// At the top of `wiki/`, by how many sources it cites.
-    SeveralSources,
-    OneSource,
-    NoSource,
-}
-
-impl WikiGroup {
-    fn of(slug: &str, sources: usize) -> Self {
-        let folder = slug
-            .strip_prefix(WIKI)
-            .and_then(|rest| rest.split_once('/'))
-            .map(|(folder, _)| folder);
-        match (folder, sources) {
-            (Some("answers"), _) => Self::Answers,
-            (Some(folder), _) => Self::Folder(folder.into()),
-            (None, 0) => Self::NoSource,
-            (None, 1) => Self::OneSource,
-            (None, _) => Self::SeveralSources,
-        }
-    }
-
-    fn rank(&self) -> u8 {
-        match self {
-            Self::Attention => 0,
-            Self::Answers => 1,
-            Self::Folder(_) => 2,
-            Self::SeveralSources => 3,
-            Self::OneSource => 4,
-            Self::NoSource => 5,
-        }
-    }
-
-    fn folder(&self) -> &str {
-        match self {
-            Self::Folder(folder) => folder,
-            _ => "",
-        }
-    }
+    Documents,
 }
 
 /// Why a page needs a look.
@@ -96,8 +56,6 @@ pub struct WikiPage<'a, Text> {
     pub slug: &'a str,
     pub title: &'a str,
     pub compiled_at: Option<&'a str>,
-    /// How many sources it cites.
-    pub sources: usize,
     /// The codes its check found, as `missing-field:title`.
     pub checks: &'a [Text],
     pub agent: AgentFindings,
@@ -112,8 +70,6 @@ pub struct WikiEntry {
     pub title: Box<str>,
     /// `None` for no date, or one the clock has not reached.
     pub written_at_ms: Option<i64>,
-    /// Its own group.
-    pub home: WikiGroup,
     /// The most serious first; empty when the page needs nobody.
     pub reasons: Vec<WikiReason>,
     /// The date it records; `written_at_ms` follows once the clock reaches it.
@@ -122,7 +78,7 @@ pub struct WikiEntry {
 
 #[derive(Debug, Clone, Copy)]
 pub struct WikiGroupView<'a> {
-    pub group: &'a WikiGroup,
+    pub group: WikiGroup,
     /// Every page of it.
     pub count: usize,
     /// Newest first: the whole group, or only its newest in a large wiki.
@@ -219,14 +175,10 @@ impl WikiIndex {
         let gone_at: HashSet<*const WikiEntry> = gone.iter().map(Arc::as_ptr).collect();
         let mut arriving: HashMap<WikiGroup, Vec<Arc<WikiEntry>>> = HashMap::new();
         for entry in gone {
-            for group in entry.groups() {
-                arriving.entry(group).or_default();
-            }
+            arriving.entry(entry.group()).or_default();
         }
         for entry in placed {
-            for group in entry.groups() {
-                arriving.entry(group).or_default().push(Arc::clone(&entry));
-            }
+            arriving.entry(entry.group()).or_default().push(entry);
         }
         let names = self.names;
         // Undated pages come last: `None` is below every date.
@@ -238,7 +190,7 @@ impl WikiIndex {
                 .then_with(|| utf16::compare(&left.slug, &right.slug))
         };
         for (group, entries) in &mut arriving {
-            let list = self.groups.entry(group.clone()).or_default();
+            let list = self.groups.entry(*group).or_default();
             if !gone_at.is_empty() {
                 list.retain(|entry| !gone_at.contains(&Arc::as_ptr(entry)));
             }
@@ -255,14 +207,10 @@ impl WikiIndex {
         arriving.into_keys().collect()
     }
 
-    /// Every group that has a page, in the order they are shown. O(groups log groups).
+    /// Every group that has a page, in the order they are shown.
     pub fn groups(&self) -> Vec<WikiGroupView<'_>> {
         let mut groups: Vec<_> = self.groups.iter().collect();
-        groups.sort_by(|(left, _), (right, _)| {
-            left.rank()
-                .cmp(&right.rank())
-                .then_with(|| self.names.compare_total(left.folder(), right.folder()))
-        });
+        groups.sort_by_key(|(group, _)| **group);
         let limit = if self.pages.len() <= WHOLE_LIMIT {
             usize::MAX
         } else {
@@ -271,7 +219,7 @@ impl WikiIndex {
         groups
             .into_iter()
             .map(|(group, entries)| WikiGroupView {
-                group,
+                group: *group,
                 count: entries.len(),
                 shown: entries.get(..limit).unwrap_or(entries),
             })
@@ -279,8 +227,8 @@ impl WikiIndex {
     }
 
     /// One group whole, newest first; empty when no page is in it.
-    pub fn group(&self, group: &WikiGroup) -> &[Arc<WikiEntry>] {
-        self.groups.get(group).map_or(&[], Vec::as_slice)
+    pub fn group(&self, group: WikiGroup) -> &[Arc<WikiEntry>] {
+        self.groups.get(&group).map_or(&[], Vec::as_slice)
     }
 
     /// A page's row, for a search that names it.
@@ -299,15 +247,17 @@ impl WikiEntry {
             slug: page.slug.into(),
             title: composed(page.title).into(),
             written_at_ms: recorded_ms.filter(|&moment| clock.has_reached(moment)),
-            home: WikiGroup::of(page.slug, page.sources),
             reasons: reasons(page),
             recorded_ms,
         }
     }
 
-    fn groups(&self) -> impl Iterator<Item = WikiGroup> {
-        let attention = (!self.reasons.is_empty()).then_some(WikiGroup::Attention);
-        attention.into_iter().chain([self.home.clone()])
+    pub fn group(&self) -> WikiGroup {
+        if self.reasons.is_empty() {
+            WikiGroup::Documents
+        } else {
+            WikiGroup::Attention
+        }
     }
 }
 

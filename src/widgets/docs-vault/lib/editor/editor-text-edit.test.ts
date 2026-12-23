@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyStartOffset, insertLinkEdit, lineRange, prefixLineEdit, stripFrontmatterBlock, wrapSelectionEdit } from './editor-text-edit';
+import { bodyStartOffset, firstEmptySectionOffset, insertLinkEdit, lineRange, prefixLineEdit, stripFrontmatterBlock, wrapSelectionEdit } from './editor-text-edit';
 
 describe('bodyStartOffset', () => {
   it('lands on the first prose line after the frontmatter and its blank lines', () => {
@@ -9,6 +9,18 @@ describe('bodyStartOffset', () => {
 
   it('starts at the top of a document without frontmatter', () => {
     expect(bodyStartOffset('# Title')).toBe(0);
+  });
+});
+
+describe('firstEmptySectionOffset', () => {
+  it.each([
+    ['clear of both headings', '## Summary\n\n\n\n## Facts\n', 12],
+    ['on the only blank line', '## Summary\n\n## Facts\n', 11],
+    ['at the end of the file', '## Summary\n\n', 11],
+    ['nowhere when the section holds words', '## Summary\n\nWords.\n', null],
+    ['nowhere under a title with sections of its own', '# Refund\n\n## What it is\n', null],
+  ])('writes %s', (_name, content, at) => {
+    expect(firstEmptySectionOffset(content, 0)).toBe(at);
   });
 });
 

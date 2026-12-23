@@ -1,15 +1,12 @@
 import { useId, type ReactNode, type Ref } from 'react';
 import { useTranslations } from 'use-intl';
 import { motion } from 'framer-motion';
-import { BookText, FileText } from 'lucide-react';
 
 import { deskLeadTermRuns, deskSentenceWindow, passageLabelFor, passageLabelText, type DeskCitation, type DeskLead } from '@/features/library';
 import { truncateMiddlePath } from '@/shared/lib/concept-display/truncate-middle-path';
 import { Chip } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { MOTION, OVERLAY_RISE, OVERLAY_SETTLED } from '@/shared/motion';
-import { StateBadge } from '../../index-column/StateBadge';
 
 const INLINE_CITATION = /\[\[src:[^\]]+\]\]/g;
 const CITED_PRESSES = 2;
@@ -58,7 +55,7 @@ export function DeskLeadRow({ lead, reason, citationState, jev, jevResult, rise,
   const place = (citation: DeskCitation) => passageLabelText(passageLabelFor(citation.anchor, [], citation.path), citation.anchor, t);
   const states = lead.kind === 'claim' ? lead.claim.citations.map(citationState) : [];
   const attention = lead.kind !== 'claim' ? null
-    : lead.claim.citations.length === 0 ? t('questionDesk.noCitation')
+    : lead.claim.citations.length === 0 ? t(lead.claim.text.includes('[[src:') ? 'questionDesk.unreadCitation' : 'questionDesk.noCitation')
       : states.includes('missing') ? t('questionDesk.sourceState.missing')
         : states.includes('stale') ? t('questionDesk.sourceState.stale') : null;
   const cited = lead.kind === 'claim' ? lead.claim.citations.slice(0, CITED_PRESSES) : [];
@@ -72,11 +69,11 @@ export function DeskLeadRow({ lead, reason, citationState, jev, jevResult, rise,
         <span key="file" className="min-w-0 truncate text-[color:var(--color-text-secondary)]" title={lead.hit.path}>{fileName(lead.hit.path)}</span>,
         <span key="place" className="flex-none">{place(lead.hit)}</span>,
       ]),
-    ...(attention ? [<span key="attention" title={attention}><StateBadge tone="warning">{t('questionDesk.reviewBadge')}</StateBadge><span className="sr-only">{attention}</span></span>] : []),
+    ...(attention ? [<span key="attention" className="text-[color:var(--color-status-warning)]">{attention}</span>] : []),
     ...cited.map((citation) => <button key={`${citation.path}#${citation.anchor}`} type="button" className={quietPress}
       title={citation.path} data-cited-path={citation.path} data-cited-anchor={citation.anchor}
       onClick={() => onOpenSource(citation.path, citation.anchor)}>
-      <span className="truncate">{fileName(citation.path)} · {place(citation)}</span>
+      <span className="truncate">{fileName(citation.path)} {place(citation)}</span>
     </button>),
     ...(lead.kind === 'claim' && uncited > 0 ? [<button key="uncited" type="button" className={quietPress}
       aria-label={`+${uncited} · ${lead.claim.pageTitle}`}
@@ -86,22 +83,19 @@ export function DeskLeadRow({ lead, reason, citationState, jev, jevResult, rise,
   return <motion.li layout="position" data-testid="question-desk-lead" data-lead-kind={lead.kind}
     initial={rise ? OVERLAY_RISE : false} animate={OVERLAY_SETTLED}
     transition={{ ...MOTION.base, delay: riseDelay, layout: MOTION.base }}
-    className="group relative -mx-3 flex items-start gap-3 rounded-card px-3 py-3 transition-colors hover:bg-[color:var(--color-overlay-2)] focus-within:bg-[color:var(--color-overlay-2)]">
+    className="group relative flex items-start gap-3 border-t border-[color:var(--color-divider)] py-3.5 last:border-b">
     <div className="min-w-0 flex-1">
       <button ref={openRef} type="button" aria-describedby={whereId} data-lead-open="true"
         onClick={() => lead.kind === 'claim' ? onOpenWiki(lead.claim.pageSlug, { line: lead.claim.line, sentence: claimSentence(lead.claim.text) }) : onOpenSource(lead.hit.path, lead.hit.anchor)}
         aria-label={sentence}
-        className="block w-full text-left text-[color:var(--color-text-primary)] after:absolute after:inset-0 after:rounded-card after:content-[''] focus-visible:text-[color:var(--color-indigo-text-soft)] focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[color:var(--color-indigo-focus-ring)]">
+        className="block w-full text-left text-[color:var(--color-text-primary)] after:absolute after:-inset-x-2 after:inset-y-0 after:rounded-card after:transition-colors group-hover:after:bg-[color:var(--color-overlay-1)] after:content-[''] focus-visible:text-[color:var(--color-indigo-text-soft)] focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[color:var(--color-indigo-focus-ring)]">
         <span data-lead-sentence="true" className="line-clamp-2 break-words text-body-lg leading-body-lg">
           {runs.map((run, index) => run.strong
-            ? <span key={index} className="font-[var(--font-weight-emphasis)]">{run.text}</span>
+            ? <strong key={index} className="font-[var(--font-weight-strong)]">{run.text}</strong>
             : <span key={index}>{run.text}</span>)}
         </span>
       </button>
       <div id={whereId} data-lead-where="true" className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
-        <span className="flex w-4 flex-none items-center justify-center opacity-60">
-          {lead.kind === 'claim' ? <BookText size={ICON_SIZE.sm} aria-hidden /> : <FileText size={ICON_SIZE.sm} aria-hidden />}
-        </span>
         {where.slice(0, -1)}
         {reason ? <span className="flex min-w-0 max-w-full items-center gap-x-2">
           {where.at(-1)}

@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import {
   useArrivingVaultIdentityScope,
   useAskOpenFolder,
+  useDocumentDraftScope,
   useLocalVault,
   useVaultSessionIdentityScope,
   VaultConflictError,
@@ -145,8 +146,9 @@ export function useDocWriteActions({
 }) {
   const { writeAddress, generalDocsAddress } = address;
   const { manifest, docsBySlug, selectedSlug, selectedDoc } = vault;
-  const { recentKey, rememberRecent, replaceInLists, stored } = src;
+  const { rememberRecent, replaceInLists, stored } = src;
   const { canEditCurrent, setWriteOnOpen } = access;
+  const draftScope = useDocumentDraftScope();
   const localVault = useLocalVault('fileHandles', 'handle');
   const revisionState = useOpenVaultRevisionState(useOntologyInsight().insight);
   const searchRevision = revisionState.status === 'acknowledged' ? revisionState.revision : null;
@@ -206,14 +208,14 @@ export function useDocWriteActions({
         localVault.renameDoc(fromSlug, toSlug, { rewriteBacklinks: true, ...options }),
       );
       // Before the address moves: the document it opens reads its draft once.
-      await moveEditorDraft(recentKey, fromSlug, toSlug, (text) =>
+      await moveEditorDraft(draftScope, fromSlug, toSlug, (text) =>
         editMovedText(text, fromSlug, toSlug, options.frontmatterUpdates),
       );
       writeAddress({ slug: toSlug });
       replaceInLists(fromSlug, toSlug);
       return report;
     },
-    [manifest, localVault, recentKey, writeAddress, replaceInLists, writeTouching],
+    [manifest, localVault, draftScope, writeAddress, replaceInLists, writeTouching],
   );
 
   // The map's own notice and Undo for a concept a person makes or deletes.

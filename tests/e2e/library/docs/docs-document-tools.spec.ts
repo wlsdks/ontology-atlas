@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { installDesktopRailRuntime, mountDesktopVault } from "../../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, mountDesktopVault, readDesktopFile, removeDesktopFile, renameDesktopFile } from "../../desktop-rail-arrival-harness";
 import { HEALTHY_VAULT } from "../../fixtures/broken-vault";
 
 const REFUND = [
@@ -98,6 +98,46 @@ test("a concept written by hand saves twice, and the editor shows the uid its fi
   await editor(page).fill((await editor(page).inputValue()).replace(/^kind: .*\nslug: .*\n/m, "").replace(/^uid: .*\n/m, ""));
   await editor(page).press("Meta+s");
   await expect(page.getByText("Put back the kind line", { exact: false })).toBeVisible();
+});
+
+test("words over a document something else deleted stay, and are saved as a document again", async ({ page }) => {
+  await openRefund(page);
+  await typeDraft(page);
+  await removeDesktopFile(page, "capabilities/refund.md");
+  await expect(page.getByTestId("editor-gone")).toContainText("The document is no longer in the folder.");
+  await expect(editor(page)).toHaveValue(/A draft line nobody saved\.$/);
+  await page.getByRole("button", { name: "Save as a new document" }).click();
+  await expect(page.getByTestId("editor-gone")).toHaveCount(0);
+  await expect(saveState(page)).toHaveText("Saved");
+  expect(await readDesktopFile(page, "capabilities/refund.md")).toMatch(/A draft line nobody saved\.$/);
+});
+
+test("words over a concept renamed outside become a concept of their own", async ({ page }) => {
+  await openRefund(page);
+  await typeDraft(page);
+  await renameDesktopFile(page, "capabilities/refund.md", "capabilities/money-back.md");
+  await expect(page.getByTestId("editor-gone")).toBeVisible();
+  await page.getByRole("button", { name: "Save as a new document" }).click();
+  await expect(page.getByTestId("editor-gone")).toHaveCount(0);
+  await expect(saveState(page)).toHaveText("Saved");
+  const uidOf = (text: string | null) => text?.match(/^uid: (.*)$/m)?.[1];
+  const [mine, renamed] = await Promise.all(["capabilities/refund.md", "capabilities/money-back.md"].map((path) => readDesktopFile(page, path)));
+  expect(mine).toMatch(/A draft line nobody saved\.$/);
+  expect(renamed).toBe(REFUND);
+  expect(uidOf(mine)).toMatch(/^[0-9a-f-]{36}$/);
+  expect(uidOf(mine)).not.toBe(uidOf(renamed));
+  await expect(editor(page)).toHaveValue(mine!);
+});
+
+test("a document in Windows line endings changes by the one line typed in", async ({ page }) => {
+  const windows = REFUND.replaceAll("\n", "\r\n");
+  await openRefund(page, windows);
+  await page.getByTestId("docs-edit").click();
+  await expect(editor(page)).toHaveValue(REFUND);
+  await editor(page).fill(REFUND.replace("**card**", "**cards**"));
+  await editor(page).press("Meta+s");
+  await expect(saveState(page)).toHaveText("Saved");
+  expect(await readDesktopFile(page, "capabilities/refund.md")).toBe(windows.replace("**card**", "**cards**"));
 });
 
 test("a line that cannot be read leads to its place in the editor, and saving it takes the message away", async ({ page }) => {

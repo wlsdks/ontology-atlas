@@ -9,7 +9,7 @@ import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-ar
  * that window on purpose instead of waiting for a slow runner to open it.
  */
 async function holdCatalogChunk(page: Page) {
-  const catalogText = en.library.questionDesk.title;
+  const catalogText = en.library.questionDesk.recentTitle;
   let release!: () => void;
   const released = new Promise<void>((resolve) => (release = resolve));
   let held = false;

@@ -1,6 +1,7 @@
-export type LibrarySelection = { kind: "wiki"; slug: string } | { kind: "source"; path: string } | { kind: "report" } | null;
+/** What the reader shows; a source opened from a citation stands at `anchor`. */
+export type LibrarySelection = { kind: "wiki"; slug: string } | { kind: "source"; path: string; anchor?: string } | { kind: "report" } | null;
 
-export type LibraryHomeSurface = "guide" | "questions" | "compile" | "overflow" | null;
+export type LibraryHomeSurface = "guide" | "questions" | null;
 
 /**
  * Where focus goes when the selection changes. Leaving a page lands on the index's home row, the

@@ -18,6 +18,18 @@ export function bodyStartOffset(content: string): number {
   return block + (/^\n*/.exec(content.slice(block))?.[0].length ?? 0);
 }
 
+/**
+ * The blank line to write on when the text opens with a heading that has nothing under it yet, one
+ * line below the heading where there is room; `null` when its section holds words.
+ */
+export function firstEmptySectionOffset(content: string, bodyStart: number): number | null {
+  const opening = /^(#{1,6}) [^\n]*\n(\n+)(?:$|(#{1,6}) )/.exec(content.slice(bodyStart));
+  // A title over deeper headings is not an empty section.
+  if (!opening || (opening[3] ?? '').length > opening[1]!.length) return null;
+  const underHeading = bodyStart + content.slice(bodyStart).indexOf('\n') + 1;
+  return opening[2]!.length > 1 ? underHeading + 1 : underHeading;
+}
+
 /** Where the 1-based `line` starts and ends, its line break left out; the last line when it has fewer. */
 export function lineRange(content: string, line: number): { start: number; end: number } {
   let start = 0;

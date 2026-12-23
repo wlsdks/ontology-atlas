@@ -1,4 +1,4 @@
-import { isWikiAdvisoryCode, isWikiFolderCode } from "@/shared/lib/library/wiki-report";
+import { isWikiFolderCode } from "@/shared/lib/library/wiki-report";
 
 /** One finding; `message` stays the validator's English for agents, `detail` is its localizable pieces. */
 export interface WikiProblemLike {
@@ -21,27 +21,3 @@ export interface WikiVerdictLike {
  * findings one way.
  */
 export { isWikiFolderCode };
-
-/** Pages whose own shape misses the contract, counted once for every surface; folder findings are not counted. */
-export function libraryOffTemplateCount(
-  verdicts: ReadonlyMap<string, WikiVerdictLike>,
-): number {
-  let count = 0;
-  for (const verdict of verdicts.values()) {
-    if (verdict.problems.some((problem) => !isWikiFolderCode(problem.code))) count += 1;
-  }
-  return count;
-}
-
-/** Broken links counted as links, the unit a person repairs, not as the pages holding them. */
-export function libraryDanglingLinkCount(
-  verdicts: ReadonlyMap<string, WikiVerdictLike>,
-): number {
-  let count = 0;
-  for (const verdict of verdicts.values()) {
-    count += verdict.problems.filter(
-      (problem) => isWikiFolderCode(problem.code) && !isWikiAdvisoryCode(problem.code),
-    ).length;
-  }
-  return count;
-}

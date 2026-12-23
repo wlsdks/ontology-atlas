@@ -3,7 +3,7 @@ import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 import { useCallback, useRef, useState } from 'react';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { verifyHandlePermission } from '@/entities/local-fs-handle';
-import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
+import { readStrictUtf8Text, withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { createFile, removeFile, replaceFile, versionOf } from '@/shared/lib/vault-folder/checked-save';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import { getTauriInvoke, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -245,9 +245,9 @@ export function useVaultDocWrites(
   }, []);
   /** A whole text with the identity it is saved under, decided in Rust against the note it replaces and every other note. */
   const identified = useCallback(
-    async (handle: FileSystemDirectoryHandle | null, slug: string, text: string, before: string | null) => {
+    async (handle: FileSystemDirectoryHandle | null, slug: string, text: string, before: string | null, asOwnNote = false) => {
       try {
-        return await noteTextToSave(nativeRootOrRefuse(handle), slug, text, before);
+        return await noteTextToSave(nativeRootOrRefuse(handle), slug, text, before, asOwnNote);
       } catch (error) {
         throw editFailureOf(error, slug);
       }
@@ -261,7 +261,9 @@ export function useVaultDocWrites(
   const runEdit = useCallback(
     async (slug: string, edit: () => Promise<EditReply>): Promise<EditReply> => {
       try {
-        return await edit();
+        const reply = await edit();
+        // As every read of the note answers it, which an Undo compares with.
+        return typeof reply.text === 'string' ? { ...reply, text: withoutByteOrderMark(reply.text) } : reply;
       } catch (error) {
         const failure = editFailureOf(error, slug);
         if (failure instanceof VaultConflictError) {
@@ -277,8 +279,9 @@ export function useVaultDocWrites(
    * Rewrites one slug's markdown file, requesting readwrite permission first, then rescans.
    * `seen.expectedText` is the text `content` was made from: a file that no longer holds exactly it
    * throws `VaultConflictError` and nothing is written. `seen.expectedMtime` adds the version the
-   * person saw when that is an older one (the index's) than the text. Resolves to the text written:
-   * `content`, with a `uid:` line where a concept's text had none.
+   * person saw when that is an older one (the index's) than the text. Resolves to the text written, as
+   * a read answers it: `content` in the line endings of the file it replaces, whose byte order mark
+   * stays too, with a `uid:` line where a concept's text had none.
    */
   const saveDoc = useCallback(
     async (
@@ -292,9 +295,9 @@ export function useVaultDocWrites(
       const text = await namingRefusedFile(slug, async () => {
         await requireWritePermission(fh);
         const version = await readSeen(slug, fh, seen);
-        const written = await identified(live.handle, slug, content, seen.expectedText);
+        const written = await identified(live.handle, slug, content, 'text' in version ? version.text : seen.expectedText);
         await writingOver(slug, () => replaceFile(fh, written, version));
-        return written;
+        return withoutByteOrderMark(written);
       });
       markSelfWrite(slug);
       await reloadIfOpen(live);
@@ -305,12 +308,12 @@ export function useVaultDocWrites(
 
   /** Makes a note and resolves to the text written, as `saveDoc` does. */
   const createDoc = useCallback(
-    async (slug: string, content: string, options: { skipRefresh?: boolean } & OwnChange = {}): Promise<string> => {
+    async (slug: string, content: string, options: { skipRefresh?: boolean; asOwnNote?: boolean } & OwnChange = {}): Promise<string> => {
       const live = openState();
       if (live.fileHandles.has(slug)) {
         throw new Error(`Document already exists: "${slug}"`);
       }
-      const text = await identified(live.handle, slug, content, null);
+      const text = await identified(live.handle, slug, content, null, options.asOwnNote);
       const resolved = await getParentAndName(live.handle, slug, true);
       if (!resolved) throw new Error('Vault is not open');
       try {

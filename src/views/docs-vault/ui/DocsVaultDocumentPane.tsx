@@ -15,7 +15,7 @@ import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { DocReadingPane, useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
-import { DocsVaultEditor, DocsVaultViewer, useWaitingDraft } from '@/widgets/docs-vault';
+import { DocsVaultEditor, DocsVaultViewer, DocumentActions, useWaitingDraft } from '@/widgets/docs-vault';
 import type { VaultManifest } from '@/entities/docs-vault';
 import { useDocumentBand } from '../model/use-document-band';
 import { useEditorNote } from '../model/use-editor-note';
@@ -32,6 +32,7 @@ export function DocsVaultDocumentPane({
   onBodyPainted,
   editing,
   setEditing,
+  openAtLine,
   canEditCurrent,
   handleRenameCurrent,
   handleDeleteCurrent,
@@ -43,6 +44,8 @@ export function DocsVaultDocumentPane({
   backToTop,
   editResolver,
   vaultScope,
+  draftScope,
+  isGone,
   manifest,
   domainOptions,
   handlePatchDocFrontmatter,
@@ -67,7 +70,9 @@ export function DocsVaultDocumentPane({
   wayBackIsMap: boolean;
   onBodyPainted: (doc: string, body: { title: string | null } | null) => void;
   editing: boolean;
-  setEditing: (editing: boolean) => void;
+  setEditing: (editing: boolean, line?: number | null) => void;
+  /** The line of the file the editor opens on, when a fault sent the person there. */
+  openAtLine: number | null;
   canEditCurrent: boolean;
   handleRenameCurrent: () => void;
   handleDeleteCurrent: () => void;
@@ -79,6 +84,10 @@ export function DocsVaultDocumentPane({
   backToTop: ReturnType<typeof useBackToTop>;
   editResolver: ReturnType<typeof useDocAccess>['editResolver'];
   vaultScope: string;
+  /** The folder this document's unsaved words are kept for. */
+  draftScope: string;
+  /** Its file left the folder while the editor held words. */
+  isGone: boolean;
   manifest: VaultManifest;
   domainOptions: ReturnType<typeof useDocWriteActions>['domainOptions'];
   handlePatchDocFrontmatter: ReturnType<typeof useDocWriteActions>['handlePatchDocFrontmatter'];
@@ -100,7 +109,9 @@ export function DocsVaultDocumentPane({
   const t = useTranslations('docsVault');
   const tExample = useTranslations('firstRun.example');
   const localVault = useLocalVaultState('agentActivityStatus', 'example', 'selfEditTimestamps');
-  const { open: openFolder, saveDoc } = useLocalVaultActions();
+  const { createDoc, open: openFolder, saveDoc } = useLocalVaultActions();
+  // A document renamed outside keeps its identity; these words are then a document of their own.
+  const saveAsNew = useCallback((slug: string, content: string) => createDoc(slug, content, { asOwnNote: true }), [createDoc]);
   const projects = projectsOfManifest(manifest);
   const intent = useFocusIntent();
   // A link to a section and a search match each bring the reader to their own line.
@@ -109,8 +120,6 @@ export function DocsVaultDocumentPane({
   /** The document whose properties are open, and whether they were asked for to give it a kind. */
   const [properties, setProperties] = useState<{ slug: string; choosesKind: boolean } | null>(null);
   const propertiesOpen = properties?.slug === selectedDoc.slug;
-  /** The line of the file the editor opens on, when a fault sent the person there. */
-  const [editLine, setEditLine] = useState<{ slug: string; line: number } | null>(null);
   const locale = useLocale();
   const problems = useDocumentProblems(selectedDoc.slug, null);
   const linkedFrom = useMemo(
@@ -122,14 +131,10 @@ export function DocsVaultDocumentPane({
   const domainName = domainDoc ? resolveLocaleDisplayName(domainDoc.frontmatter, locale, domainDoc.title) : domain || null;
   const band = useDocumentBand({ doc: selectedDoc, problems, reviewRow: selectedReviewRow, getDocContent });
   const editorNote = useEditorNote(problems, band);
-  const draftText = useWaitingDraft(vaultScope, selectedDoc.slug, !editing);
+  const draftText = useWaitingDraft(draftScope, selectedDoc.slug, !editing);
   // The example takes no write, so no draft of it can wait.
   const unsavedText = canEditCurrent ? draftText : null;
   const offMap = offMapReason(selectedDoc, projects);
-  const openEditor = (line: number | null) => {
-    setEditLine(line === null ? null : { slug: selectedDoc.slug, line });
-    setEditing(true);
-  };
   const chooseKind = () => {
     setProperties({ slug: selectedDoc.slug, choosesKind: true });
     intent.focus(() => document.querySelector<HTMLElement>('[data-testid="doc-frontmatter-kind-select"]'));
@@ -138,21 +143,19 @@ export function DocsVaultDocumentPane({
   if (editing && canEditCurrent && editResolver) {
     return (
       <DocsVaultEditor
-        key={`edit:${vaultScope}:${selectedDoc.slug}`}
-        vaultScope={vaultScope}
+        key={`edit:${draftScope}:${selectedDoc.slug}`}
+        vaultScope={draftScope}
         doc={selectedDoc}
         getDocContent={editResolver}
         onSave={(slug, content, expectedText) =>
           // A refusal reaches the editor, which stays dirty and says what happened.
           saveDoc(slug, content, { expectedText })
         }
-        onClose={() => {
-          setEditLine(null);
-          setEditing(false);
-        }}
+        onClose={() => setEditing(false)}
+        onSaveAsNew={isGone ? saveAsNew : null}
         allDocs={manifest.docs}
         note={editorNote}
-        openAtLine={editLine?.slug === selectedDoc.slug ? editLine.line : null}
+        openAtLine={openAtLine}
       />
     );
   }
@@ -186,22 +189,18 @@ export function DocsVaultDocumentPane({
               </Button>
             </div>
           ) : canEditCurrent ? (
-            <div data-testid="docs-file-actions" className="flex flex-none items-center">
-              {unsavedText !== null ? (
-                <span data-testid="docs-unsaved" className="mr-3 text-label leading-label text-[color:var(--color-amber-docs-a95)]">
-                  {t('fileActions.unsaved')}
-                </span>
-              ) : null}
+            <DocumentActions
+              isTextWaiting={unsavedText !== null}
+              onEdit={() => setEditing(true)}
+              testIds={{ row: 'docs-file-actions', unsaved: 'docs-unsaved', edit: 'docs-edit' }}
+            >
               <IconButton label={t('fileActions.rename')} tone="muted" hoverInk="strong" hoverSurface="lift" onClick={handleRenameCurrent} data-testid="docs-file-rename" className="size-8">
                 <TextCursorInput size={ICON_SIZE.lg} aria-hidden />
               </IconButton>
               <IconButton label={t('fileActions.delete')} tone="muted" hoverInk="strong" hoverSurface="lift" onClick={handleDeleteCurrent} data-testid="docs-file-delete" className="size-8">
                 <Trash2 size={ICON_SIZE.lg} aria-hidden />
               </IconButton>
-              <Button size="sm" variant="outline" data-testid="docs-edit" onClick={() => openEditor(null)} className="ml-2">
-                {t('fileActions.edit')}
-              </Button>
-            </div>
+            </DocumentActions>
           ) : null}
         />
         <PageBand
@@ -209,7 +208,7 @@ export function DocsVaultDocumentPane({
           band={band}
           busy={reviewBusy}
           acts={canEditCurrent && getDocContent ? {
-            onFixLine: openEditor,
+            onFixLine: (line) => setEditing(true, line),
             onDecided: () => void handleReviewWrite('release'),
             onStillRight: () => void handleReviewWrite('confirm'),
           } : null}

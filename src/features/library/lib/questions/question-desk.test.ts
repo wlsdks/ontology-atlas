@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { MAX_VECTOR_PREFIX_BYTES, MAX_VECTOR_PREFIXES } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
-import { changedPageSources, countDeskReadablePages, deskBriefEvidence, deskLeadTermRuns, deskPageBits, deskSearchPrefixes, deskSentenceWindow, DESK_SENTENCE_LIMIT, jevClaimEligibility, jevPayloadEligibility, newestDeskQuestions, questionDeskReportFileCurrent, questionTermRuns, recentDeskPages, type DeskClaim, type DeskLead } from './question-desk';
+import { countDeskReadablePages, deskBriefEvidence, deskLeadTermRuns, deskPageBits, deskSearchPrefixes, deskSentenceWindow, DESK_SENTENCE_LIMIT, jevClaimEligibility, jevPayloadEligibility, questionDeskReportFileCurrent, questionTermRuns, recentDeskPages, type DeskClaim, type DeskLead } from './question-desk';
 import { buildQuestionDeskBrief, buildQuestionDeskReportBrief, questionDeskReportFilename, serializeQuestionDeskReport, splitQuestionDeskReportSections, QUESTION_DESK_BRIEF_MAX_CHARS } from './question-desk-brief';
 import { planQuestionDeskReportFile } from './question-desk-brief';
 import { buildAnswerPage } from './answer-page';
@@ -383,13 +383,9 @@ describe('question desk home and lead order', () => {
     expect(without!.summary).toBeNull();
   });
 
-  it('names only the cited sources whose bytes differ from the hash the page recorded', () => {
-    const recorded = { 'sources/a.md': 'a'.repeat(64), 'sources/b.md': 'b'.repeat(64) };
-    const frontmatter = { sources: ['sources/a.md', 'sources/b.md', 'sources/c.md'], source_hash: recorded };
-    const hashes = new Map([['sources/a.md', 'a'.repeat(64)], ['sources/b.md', 'c'.repeat(64)], ['sources/c.md', 'd'.repeat(64)]]);
-    expect(changedPageSources(frontmatter, hashes)).toEqual(['sources/b.md']);
-    expect(changedPageSources({ ...frontmatter, source_hash: {} }, hashes)).toEqual([]);
-    expect(changedPageSources(frontmatter, new Map())).toEqual([]);
+  it('shows no summary where it only repeats the title', () => {
+    const [repeated] = recentDeskPages([page('wiki/a', '2026-11-02T00:00:00Z', { summary: ' wiki/a. ' })], 1);
+    expect(repeated).toMatchObject({ title: 'wiki/a', summary: null });
   });
 
   it('orders pages written on the same day by slug, so the list does not shuffle', () => {
@@ -408,19 +404,6 @@ describe('question desk home and lead order', () => {
     expect(recent.map((row) => row.writtenAtMs)).toEqual([
       Date.parse('2026-11-20T14:48:55Z'), Date.parse('2026-11-18T00:00:00Z'), Date.parse('2026-11-16T14:48:55Z'),
     ]);
-  });
-
-  it('lists saved questions newest first by the day their page records', () => {
-    const docs = [
-      page('wiki/answers/old', '2026-11-20T00:00:00Z', { compiled_at: '2026-10-01T00:00:00Z' }),
-      page('wiki/answers/new', '2026-11-01T00:00:00Z', { compiled_at: '2026-11-05T00:00:00Z' }),
-      page('wiki/answers/listed', '2026-10-15T00:00:00Z'),
-      page('wiki/plain', '2026-11-30T00:00:00Z'),
-    ];
-    const saved = newestDeskQuestions(docs, 3);
-    expect(saved.map((row) => row.head.slug)).toEqual(['wiki/answers/new', 'wiki/answers/listed', 'wiki/answers/old']);
-    expect(saved[1]!.savedAtMs).toBe(Date.parse('2026-10-15T00:00:00Z'));
-    expect(newestDeskQuestions(docs, 1)).toHaveLength(1);
   });
 
   it('marks every place each matched piece appears, nothing else', () => {

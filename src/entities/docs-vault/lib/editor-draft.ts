@@ -5,7 +5,7 @@ import {
   writeStoredJson,
 } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
-import { draftStorageKey } from './editor-text';
+import { draftStorageKey, inLineFeeds } from './editor-text';
 
 export interface EditorDraft {
   slug: string;
@@ -70,6 +70,26 @@ export function clearEditorDraft(vaultScope: string, slug: string) {
 }
 
 /**
+ * What stays of a draft once `sent` is in its file, which then reads `written`: nothing when the draft
+ * is the text just saved; words typed since, or put aside, stay as an edit of the file as it is now.
+ */
+export function draftAfterSave(draft: EditorDraft, sent: string, written: string): EditorDraft | null {
+  const aside = (draft.aside ?? []).filter((text) => text !== sent);
+  const isSaved = draft.content === sent;
+  if (isSaved && aside.length === 0) return null;
+  const { aside: _asideBefore, ...kept } = draft;
+  return { ...kept, content: isSaved ? written : draft.content, diskContent: written, ...(aside.length > 0 ? { aside } : {}) };
+}
+
+/** Settles the stored draft of a document whose save has just finished (`draftAfterSave`). */
+export function settleSavedDraft(vaultScope: string, slug: string, sent: string, written: string): void {
+  const draft = readEditorDraft(vaultScope, slug);
+  const left = draft && draftAfterSave(draft, sent, written);
+  if (left) writeEditorDraft(vaultScope, left);
+  else clearEditorDraft(vaultScope, slug);
+}
+
+/**
  * Takes a document's draft along when the document moves. `movedText` puts into a text what the move
  * wrote into the file, so the moved draft is still an edit of the text on disk and saves as one. A
  * text it cannot change goes along as it was: the save may then ask, and nothing is lost.
@@ -91,8 +111,9 @@ export async function moveEditorDraft(
 }
 
 export interface LoadedEditorContent {
+  /** In line feeds, as the text field holds it. */
   content: string;
-  /** The text the next save is checked against: the disk text, or the one the draft was made from. */
+  /** The exact text the next save is checked against: the disk text, or the one the draft was made from. */
   loadedText: string;
   /** The time of that version, which a new draft records. */
   loadedMtime: number | undefined;
@@ -107,23 +128,27 @@ export interface LoadedEditorContent {
 /**
  * What the editor opens with: the draft when it differs from the disk text, else the disk text.
  * A draft written against an older disk version keeps that version's mtime as the save baseline.
+ * Texts are compared by their words: line endings alone are no edit and no change of the file.
  */
 export function resolveLoadedContent(
   draft: EditorDraft | null,
   diskText: string,
   docMtime: number | undefined,
 ): LoadedEditorContent {
+  const disk = inLineFeeds(diskText);
+  const drafted = draft && inLineFeeds(draft.content);
+  const madeFrom = draft && inLineFeeds(draft.diskContent);
   // With a text put aside the draft may be the file's own, untouched: then the file's newest text stands there.
-  const isEdited = draft !== null && (draft.aside === undefined || draft.content !== draft.diskContent);
-  const shouldRestoreDraft = isEdited && draft.content !== diskText;
-  const diskChangedSinceDraft = shouldRestoreDraft && draft.diskContent !== diskText;
+  const isEdited = draft !== null && (draft.aside === undefined || drafted !== madeFrom);
+  const restored = isEdited && drafted !== disk ? drafted : null;
+  const diskChangedSinceDraft = restored !== null && madeFrom !== disk;
+  const hasTime = typeof draft?.diskMtime === 'number';
   return {
-    content: shouldRestoreDraft ? draft.content : diskText,
-    loadedText: diskChangedSinceDraft ? draft.diskContent : diskText,
-    loadedMtime:
-      diskChangedSinceDraft && typeof draft.diskMtime === 'number' ? draft.diskMtime : docMtime,
+    content: restored ?? disk,
+    loadedText: diskChangedSinceDraft && draft ? draft.diskContent : diskText,
+    loadedMtime: diskChangedSinceDraft && hasTime ? draft?.diskMtime : docMtime,
     diskChangedSinceDraft,
-    legacyDraftConflict: diskChangedSinceDraft && typeof draft.diskMtime !== 'number',
-    aside: draft?.aside ?? [],
+    legacyDraftConflict: diskChangedSinceDraft && !hasTime,
+    aside: (draft?.aside ?? []).map(inLineFeeds),
   };
 }

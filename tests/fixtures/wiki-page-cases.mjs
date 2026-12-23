@@ -167,7 +167,7 @@ export const WIKI_PAGE_CASES = [
       BODY.replace('[[src:sources/plan.pdf#p2]]', '[[src:sources/plan.pdf]]'),
     ),
     expectedOk: false,
-    expectedCodes: ['bad-citation', 'uncited-fact'],
+    expectedCodes: ['bad-citation'],
   },
   {
     name: 'an anchor form outside the five is refused',
@@ -176,7 +176,7 @@ export const WIKI_PAGE_CASES = [
       BODY.replace('[[src:sources/plan.pdf#p2]]', '[[src:sources/plan.pdf#chapter-two]]'),
     ),
     expectedOk: false,
-    expectedCodes: ['bad-citation', 'uncited-fact'],
+    expectedCodes: ['bad-citation'],
   },
   {
     name: 'every anchor form the contract defines is accepted',

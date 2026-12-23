@@ -2,8 +2,8 @@
   "title": "Wiki",
   "questionDesk": {
     "meaning": {
-      "words": "按词语搜索",
-      "setup": "设置语义搜索",
+      "words": "只查找含有相同词语的段落。",
+      "setup": "开启语义搜索",
       "noFiles": "此文件夹中没有可准备的 Markdown 文件。",
       "indexOff": "语义搜索需要搜索索引，而它已在 设置 › 隐私 · 数据 中关闭。",
       "openSettings": "打开设置",
@@ -22,11 +22,8 @@
       "downloadAndPrepare": "下载并准备",
       "prepare": "准备 {files, number} 个文件",
       "diskShort": "准备需要此磁盘有 {needed} 可用空间；当前可用 {free}。",
-      "modelDownloading": "正在下载模型 · {percent, number}% · {done} / {total}",
       "modelConverting": "正在为这台电脑准备模型",
-      "preparing": "正在准备语义搜索 · {done, number} / {total, number} 个文件",
-      "minutesLeft": "约剩 {minutes, number} 分钟",
-      "readingNow": "正在读取 {file}",
+      "preparing": "正在准备语义搜索",
       "stop": "停止",
       "resume": "继续",
       "stopped": "已在 {done, number} / {total, number} 个文件处停止。语义搜索覆盖这些文件。",
@@ -39,7 +36,7 @@
       "modelGone": "这台电脑上已没有该模型。",
       "modelFailed": "无法在这台电脑上运行模型：{detail}。",
       "downloadAgain": "重新下载",
-      "runnerDown": "Ollama 没有响应。请启动 Ollama，然后按继续。",
+      "runnerDown": "Ollama 没有响应。请启动 Ollama，然后点“重试”。",
       "modelMissing": "Ollama 中已没有此模型：{model}。",
       "writeFailed": "无法把语义搜索保存到这台电脑的缓存文件夹：{detail}。",
       "auditBlocked": "Atlas 无法在 .ontology-atlas 中写入发送记录，因此没有发送任何内容。",
@@ -56,8 +53,6 @@
       "modelGoneNotice": "这台电脑上已没有该模型，因此这些结果只按词语匹配。",
       "runnerDownNotice": "Ollama 没有响应，因此这些结果只按词语匹配。",
       "failedNotice": "语义搜索没有响应，因此这些结果只按词语匹配。",
-      "noMatchBoth": "已搜索的文件中没有与这些词语或这个意思相符的段落。",
-      "noMatchChanged": "已搜索的文件中没有与这些词语或这个意思相符的段落。已略去已更改文件中的 {count, number} 段内容。",
       "stoppedEmpty": "尚未准备任何文件就已停止。",
       "modelFailedDetail": "{code, select, load {无法加载模型} convert {无法为这台电脑准备模型} check {准备好的模型未通过校验} worker_exited {模型进程已结束} timed_out {未能及时响应} internal {Atlas 内部错误} other {}}",
       "modelFailedGeneric": "无法在这台电脑上运行模型。",
@@ -105,72 +100,27 @@
       "modelDownloadStarting": "正在开始下载模型",
       "modelDownloadPaused": "模型下载已停止。已保留 {total} 中的 {done}。",
       "continueDownload": "继续下载",
-      "stageLabel": "语义搜索的准备过程",
-      "stepDownload": "下载模型",
-      "stepFit": "适配这台电脑",
-      "stepRead": "记录每个段落的含义",
-      "stageWaiting": "其他文件夹完成后开始",
-      "perSecond": "每秒 {size}",
-      "feedLabel": "刚读完的文件",
-      "stageDoneTitle": "语义搜索已就绪",
-      "stageDoneFacts": "已为 {files, number} 个文件中的 {passages, number} 个段落记录含义。用你自己的话提问吧。",
-      "stageTryAsk": "试着提问",
-      "stageDismiss": "关闭",
-      "passagesRecorded": "已记录 {count, number} 个段落",
-      "downloadChecking": "正在检查已下载的部分",
-      "guide": {
-        "title": "开启语义搜索后会这样",
-        "body": "即使说法或语言不同，也能找到意思相同的段落。模型在这台电脑上运行，文件夹内容不会离开。",
-        "sample": "示例",
-        "caption": "用虚构文件做的示例。实际下载模型需要几分钟。",
-        "later": "以后再说",
-        "start": "一起设置",
-        "question": "银行卡付款被拒后，订单会怎样？",
-        "line": "第 {line, number} 行"
-      },
-      "wizard": {
-        "stepIntro": "做什么",
-        "stepChoose": "选择模型",
-        "stepRun": "准备",
-        "introTitle": "三个步骤，全部在这台电脑上",
-        "download": "获取模型",
-        "downloadNeeded": "{model} 只从 {hosts} 下载一次：{size}。中断后会从断点继续。",
-        "downloadKept": "{model} 已在这台电脑上，无需下载。",
-        "runnerToo": "下一步也可以选择 Ollama 中的 {count, number} 个模型，无需下载即可开始。",
-        "fit": "适配这台电脑",
-        "fitBody": "把下载的模型转换一次，让它在这里运行得更快。Ollama 模型跳过此步。",
-        "read": "读取文件",
-        "readBody": "把 {files, number} 个 Markdown 文件中每个段落的意思记录为数字，存放在这台电脑的缓存文件夹中。文件夹内容不会发送到任何地方。",
-        "room": "可用空间 {free} · 需要 {needed}",
-        "next": "下一步：选择模型",
-        "back": "上一步",
-        "afterStart": "可以在提问框下方查看进度，期间可以继续工作。"
-      }
+      "later": "以后再说",
+      "tryAgain": "重试",
+      "amountModel": "模型 {done} / {total}",
+      "amountFiles": "{total, number} 个文件中的 {done, number} 个",
+      "offer": "即使措辞或语言不同，也能找到相同的意思。模型在这台电脑上运行。",
+      "offerDownload": "即使措辞或语言不同，也能找到相同的意思。模型在这台电脑上运行，只需下载一次，大小为 {size}。",
+      "staleDroppedSentence": "已略去改动文件中的 {count, number} 段。",
+      "readingNow": "正在读取 {file}"
     },
-    "title": "提出问题，顺着来源查证。",
-    "intro": "先找到一段内容，再打开来源判断依据。",
-    "questionLabel": "你的问题",
-    "questionPlaceholder": "想弄清哪项决定或规则？",
-    "folderScope": "在此文件夹中搜索 {pages, number} 个 Wiki 页面和 {sources, number} 份来源",
+    "questionLabel": "要查找的内容",
     "failed": "无法读取此文件夹来回答这个问题，下方内容并非它的答案。请再问一次。",
-    "originalsTitle": "从来源开始",
-    "readOriginal": "阅读",
-    "originalMeta": "{format} · {size} · 被 {pages, number} 个 Wiki 页面引用",
-    "otherOriginals": "“来源”中还有 {count, number} 份来源。",
     "recentTitle": "最近写的 Wiki 页面",
-    "sourceChanged": "来源已变",
-    "resultsHead": "找到 {count, number} 段相关内容",
+    "resultsHead": "找到的段落",
     "showMore": "再显示 {count, number} 条",
     "passagesUnderReport": "搜索找到的段落",
-    "search": "查找依据",
+    "search": "查找",
     "reading": "正在读取 {read, number} 个文件…",
     "coverage": "已搜索 {totalPages, number} 个 Wiki 页面中的 {readPages, number} 个，以及 {totalSources, number} 份来源中的 {readSources, number} 份。",
     "coverageCompact": "Wiki {readPages, number}/{totalPages, number} · 来源 {readSources, number}/{totalSources, number}",
     "coverageOmitted": "省略 {count, number} 条候选",
     "coverageDetails": "搜索范围与限制",
-    "zeroLocalTitle": "暂无匹配段落",
-    "zeroLocalBody": "已搜索的文件中没有匹配的文本段落。关键词搜索可能漏掉其他语言或 Atlas 无法读取格式的文档，此结果不能证明没有答案。",
-    "zeroLocalAgentNote": "“调查来源”是只读操作：智能体重新阅读来源，再起草报告。",
     "limits": "无法读取的来源 {unreadable, number} 份 · 搜索期间变更 {changed, number} 份 · 因读取上限排除 {skipped, number} 份 · 未显示的搜索结果 {omitted, number} 条。字词搜索使用最近一次确认的文件版本；外部修改可能要在刷新文件夹后才会显示。",
     "limitsBoth": "无法读取的来源 {unreadable, number} 份 · 搜索期间变更 {changed, number} 份 · 因读取上限排除 {skipped, number} 份 · 未显示的搜索结果 {omitted, number} 条。字词与语义搜索使用最近一次确认的文件版本；外部修改可能要在刷新文件夹后才会显示。",
     "limitUnreadable": "无法读取的来源 {count, number} 份",
@@ -182,8 +132,7 @@
     "limitsMeaningCoverage": "语义搜索：{ready, number} / {total, number} 个文件。",
     "outdated": "搜索之后文件夹已变化。请重新搜索以使用当前文件。",
     "wikiCaveat": "这些是页面上的陈述，并非已验证的答案。来源是最新的，也不能说明论断确实出自该来源。",
-    "noCitation": "此论断没有引用来源中的确切位置，因此无法在此核对。",
-    "reviewBadge": "来源待复核",
+    "noCitation": "没有写明所依据的来源",
     "sourceState": {
       "stale": "页面撰写后来源已变更",
       "missing": "来源缺失"
@@ -191,7 +140,6 @@
     "report": {
       "summarize": "生成报告",
       "investigate": "调查来源",
-      "agentUnavailable": "请在已安装的应用中连接智能体以获取报告草稿。本地依据仍显示在下方。",
       "unreviewed": "智能体草稿 · 未复核",
       "masthead": "ONTOLOGY ATLAS / 问题报告",
       "caveat": "接受任何论断之前，请先阅读所引用的来源。此草稿尚未复核，也未保存到文件夹。",
@@ -208,7 +156,7 @@
       },
       "downloadMarkdown": "下载 Markdown",
       "printPdf": "打印 / 存为 PDF",
-      "printFailed": "无法打开打印对话框。报告仍在此处；请在已安装的应用中重试。",
+      "printFailed": "无法打开打印窗口。报告仍保留在此处，请重试。",
       "generated": "生成于 {time}",
       "searchScope": "搜索时的范围与限制",
       "citationNote": "引用是智能体草稿中的文本位置。能否打开取决于搜索时的文件列表；导出不会重新读取来源。",
@@ -244,7 +192,20 @@
         "contradicted": "Jev：所给段落与该论断矛盾。",
         "insufficient": "Jev：所给段落不足以判断。"
       }
-    }
+    },
+    "placeholderWords": "用页面和来源中的词语查找",
+    "placeholderMeaning": "写下你想知道的内容",
+    "unwrittenTitle": "尚未写成 Wiki 页面的来源",
+    "showAll": "全部显示",
+    "noMatchTitle": "没有段落含有这些词语",
+    "noMatchBothTitle": "没有段落符合这些词语或意思",
+    "noMatchBody": "试试一个更短的词，或使用文件所用的语言。",
+    "agentFromSources": "智能体会阅读来源并起草回答。",
+    "agentFromPassages": "智能体会阅读这些段落并起草报告。",
+    "namesTitle": "自己查找",
+    "namesCount": "Wiki {pages, number} · 来源 {sources, number}",
+    "wikiPage": "Wiki",
+    "unreadCitation": "引用写法有误，无法读取"
   },
   "workActivity": {
     "title": "Wiki 中观察到的工作",
@@ -409,7 +370,14 @@
     "pagesNeedReview": "{count} 个现有页面需要重新检查",
     "filterShow": "只显示\"{label}\"的来源",
     "filterAll": "显示全部 {count, number} 份",
-    "overview": "概览"
+    "overview": "概览",
+    "rowNoPage": "没有页面",
+    "rowJustAdded": "刚添加",
+    "addMenu": "添加来源",
+    "renamed": "{name} 已添加为 {new}，因为已有同名来源。原来的来源没有改动。",
+    "renamedMore": "另有 {count, number} 个也因同样原因改名添加。",
+    "seeEarlier": "查看原来的来源",
+    "seeNamed": "查看 {name}"
   },
   "wiki": {
     "listAria": "此文件夹中的 Wiki 页面",
@@ -431,9 +399,6 @@
     "transfer": "编码智能体直接向其服务商发送请求；Atlas 不记录这部分流量。符合模板的 Wiki 页面可以自动保存，但保存的答案始终需要单独复核。",
     "compileFailed": "无法启动智能体。请重试。",
     "agentMissing": "连接编码智能体后，就可以让它检查 Wiki 并生成 Wiki 页面。",
-    "agentMissingDoor": "连接智能体",
-    "offTemplateAriaLabel": "此页面与 Wiki 模板的差异",
-    "offTemplateTitle": "{count, number} 处待修正 · 页面模板",
     "writer": {
       "human": "人工",
       "agent": "{name}（智能体）",
@@ -476,11 +441,9 @@
     "newPageDialogBody": "创建一份带有标准结构、可直接填写的 Markdown 草稿。",
     "newPageTitle": "页面标题",
     "newPageTitleExample": "例如：季度规划笔记",
-    "newPageExampleTitle": "季度规划笔记",
     "newPageCreate": "创建页面",
     "newPageCancel": "取消",
     "newPagePreviewTitle": "将创建的内容",
-    "newPagePreviewExample": "输入标题前的示例路径",
     "newPageFormat": "Markdown · 草稿",
     "newPageMetadata": "作者：人工 · 来源：暂无",
     "newPageStructure": "标准结构",
@@ -503,17 +466,12 @@
     "undone": "已移除 {page}。",
     "undoChanged": "未撤销：页面在创建后被修改过，因此已保留。",
     "undoFailed": "无法撤销：文件已不存在，或文件夹不可写入。",
-    "linkFindingsAriaLabel": "此页面在文件夹内的关联方式",
-    "linkFindingsTitle": "{count, number} 处关联待检查",
     "fixWithAgent": "用智能体修复",
     "fixWithAgentTooltip": "智能体把此页面修正为符合模板。修正后符合模板的页面会直接保存，不符合的会在保存前请求许可。",
     "fixWithAgentTooltipAsk": "智能体把此页面修正为符合模板。写入前会请求许可。",
-    "fixMyself": "自己修复",
-    "fixMyselfTooltip": "在访达中选中此页面的文件。用任何编辑器修改，列表都会同步更新。",
     "technical": "技术细节 · 检查代码与行号",
     "technicalOpen": "查看检查代码",
     "technicalNote": "validate_wiki 工具会报告同样的代码。",
-    "technicalFile": "文件：{path}",
     "goToPlace": "前往 {place}",
     "openPage": "打开 {name}",
     "openSource": "打开 {name}",
@@ -542,11 +500,19 @@
       },
       "uncited-fact": {
         "what": "{where} 处的内容没有依据。",
-        "do": "引用来源中的一处；如果无法确认，就移到页面末尾的 Not in sources 章节。"
+        "do": "请引用来源中的一处；如果无法确认，就移到“Not in sources”下面。"
       },
       "bad-citation": {
         "what": "{where} 处的引用无法读取。",
-        "do": "改为同时写明来源文件及其中的位置。确切格式见技术细节。"
+        "do": "请同时写明来源文件和其中的位置。第 3 行写作 [[src:sources/notes.md#l3]]。"
+      },
+      "bad-citation-capitals": {
+        "what": "{where} 处的引用 {text} 无法读取，因为其中的位置用了大写。",
+        "do": "请用小写写作 {right}。"
+      },
+      "bad-citation-broken": {
+        "what": "{where} 的引用 {text} 被拆成了两行，无法读取。",
+        "do": "请把整个引用写在同一行。"
       },
       "bad-truncation-record-shape": {
         "what": "记录读到哪里的那一行（sources_truncated）不是来源路径列表。",
@@ -636,16 +602,13 @@
         "what": "应用没能检查它是否符合 Wiki 页面格式。",
         "do": "请重新保存。"
       }
-    }
+    },
+    "newPagePathWaits": "标题会成为文件名。"
   },
   "home": {
     "guide": "使用方法",
     "questions": "{count, plural, =0 {问题} other {问题 #}}",
-    "openAnswer": "打开已保存的回答",
-    "more": "更多",
-    "compileNext": "生成 Wiki 页面：{source}",
-    "staleClause": "{count} 份来源已变更",
-    "compileTitle": "为 {source} 生成 Wiki 页面"
+    "openAnswer": "打开已保存的回答"
   },
   "find": {
     "searchLabel": "按文件名或路径筛选",
@@ -669,27 +632,13 @@
     "emptyAllDeclined": "这里仅剩的文档是你之前跳过的 {count} 个。"
   },
   "source": {
-    "path": "路径",
-    "format": "格式",
-    "size": "大小",
-    "state": "状态",
-    "hash": "sha256",
-    "hashUnmeasured": "未核对。还没有页面带哈希引用过此文件",
-    "citedByNobody": "暂无 Wiki 页面",
-    "neverOpened": "Atlas 从未打开过此文件。下面的数值都来自文件夹列表，或是因为某个页面记录了哈希而只核对了那一项。",
-    "reveal": "在访达中显示",
-    "download": "打开副本",
-    "viewWriteUp": "查看 Wiki 页面",
     "writeUp": {
-      "current": "最新",
-      "partial": "仅部分",
-      "behind": "早于来源",
-      "unchecked": "未检查"
+      "current": "与现在的内容一致",
+      "partial": "只读了开头部分",
+      "behind": "来源后来有改动",
+      "unchecked": "尚未核对"
     },
     "passage": {
-      "title": "引用段落",
-      "reading": "正在读取此文件",
-      "part": "引用的段落较长，这里只显示开头部分：共 {total, number} 个字符，显示了 {shown, number} 个。其余内容请直接打开文件查看。",
       "missing": "文件中现在已没有所引用的 {anchor} · 文件可能已变更",
       "missingStopped": "Atlas 只读取了此文件的一部分。所引用的 {anchor} 可能在未读取的部分中。",
       "ambiguous": "此文件中同一标题出现了不止一次，目前它们的地址分别是 {candidates}。Atlas 无法判断引用的是哪一处，因此不显示段落。",
@@ -707,21 +656,26 @@
         "anchor": "地址 {anchor}"
       }
     },
-    "hashJustRead": "{hash} · 刚刚读取",
-    "openedForCitation": "为了显示引用的位置，Atlas 刚刚读取了此文件一次。读到的文本不会存储在任何地方，关闭此画面后即消失；其余数值都来自文件夹列表，或由那一次读取计算得出。",
-    "openedForOutline": "为了查看其结构，Atlas 刚刚读取了此文件一次。读到的文本不会存储在任何地方，关闭此画面后即消失；其余数值都来自文件夹列表，或由那一次读取计算得出。",
-    "outline": {
-      "title": "结构",
-      "reading": "正在读取此文件的结构",
-      "unreadable": "Atlas 不读取这种格式的结构。请打开文件查看。",
-      "empty": "此文件没有文字。",
-      "noHeadings": "此文件没有标题。",
-      "stopped": "Atlas 只读取了此文件的一部分。这里只有已读取部分的结构。",
-      "failed": "无法读取此文件，因此结构未知。",
-      "sheet": "工作表 {sheet} · {rows, number} 行",
-      "records": "{count, number} 条记录",
-      "paragraphs": "{count, number} 个段落"
-    }
+    "pages": "用这个来源写的页面",
+    "noPage": "还没有使用这个来源的 Wiki 页面。",
+    "noPageConnect": "还没有使用这个来源的 Wiki 页面。连接智能体后，它会用这个来源写页面。",
+    "lineCount": "{count, number} 行",
+    "textAria": "来源正文",
+    "reading": "正在读取这个文件",
+    "damaged": "这个文件无法打开。它已损坏，或与文件名所示的类型不符。",
+    "damagedNext": "请重新获取原文件，并用“添加来源”加入。这个文件没有改动。",
+    "unreadable": "无法读取这个文件。",
+    "unreadableNext": "它可能已离开文件夹，或磁盘已断开。",
+    "empty": "这个文件没有文字。",
+    "noReader": "Atlas 无法读取这种格式的文字。请在{fileManager, select, finder {访达} explorer {文件资源管理器} other {文件管理器}}中打开。",
+    "stopped": "Atlas 只能读取这个文件的一部分，其后的文字没有显示。",
+    "partLines": "仅显示前 {shown} 行，共 {total} 行",
+    "partFrom": "从第 {from} 行起显示 {shown} 行，共 {total} 行",
+    "partCharacters": "仅显示 {shown} 个字符，共 {total} 个",
+    "more": "显示更多",
+    "fromStart": "从头显示",
+    "citedBy": "引用此行的页面：{pages}",
+    "citedByMore": "{page} 等另外 {count, number} 篇"
   },
   "kindSourcesTitle": "来源",
   "kindWikiTitle": "Wiki",
@@ -765,16 +719,7 @@
     "blockedNoSources": "还没有可用于生成 Wiki 页面的来源。请在第一步添加来源。",
     "blockedNothingWaiting": "没有待写的 Wiki 页面了。",
     "transferLocalRemote": "此处保存的模型地址是 {host}，不是本机，因此不会生成 Wiki 页面：否则文档内容会被发送到该地址。Atlas 实际发出的请求都记录在 {file} 中。",
-    "close": "关闭",
-    "status": "{step}{state}",
-    "statusNotCompiled": "{count} 份无 Wiki 页面",
-    "statusWaiting": "{count} 个等待中",
-    "statusOffTemplate": "{count} 个偏离模板",
-    "statusReady": "每份来源都有 Wiki 页面",
-    "statusUnlinked": "{count} 个悬空链接",
-    "statusChecking": "{count} 个检查中",
-    "statusPartial": "{count} 个仅读部分",
-    "statusUnreadable": "{count, number} 份无法读取"
+    "close": "关闭"
   },
   "localCompile": {
     "title": "可以写入",
@@ -879,7 +824,7 @@
     "unseen": "新"
   },
   "search": {
-    "placeholder": "搜索来源和页面",
+    "placeholder": "按名称查找",
     "matches": "匹配 {sources, number} 份来源（{passages, number} 段）· {pages, number} 个页面",
     "noneHere": "此列表中没有。",
     "nothing": "来源和页面中都没有与“{needle}”匹配的内容。请换个词试试。",
@@ -1125,7 +1070,8 @@
     "writer": "由 <name>{agent}</name> 撰写",
     "writerAnyAgent": "由你连接的编码代理撰写",
     "batchReturned": "上次请求中有 {count, number} 份来源仍没有 Wiki 页面，已移到列表末尾。",
-    "allDone": "没有待写的 Wiki 页面了"
+    "allDone": "没有待写的 Wiki 页面了",
+    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面，其中 {behind, number} 份在写成页面后有改动"
   },
   "sourcesHome": {
     "aria": "按文件夹或文件类型分组的来源，以及有 Wiki 页面的来源数",
@@ -1139,7 +1085,7 @@
       "type": "文件类型",
       "sources": "来源",
       "withPage": "有 Wiki 页面",
-      "waiting": "待写页面",
+      "waiting": "待写或待更新页面",
       "latest": "最新 Wiki 页面"
     },
     "topLevel": "sources/ 根目录",
@@ -1159,7 +1105,9 @@
       "waitingTitle": "此处待写页面的来源",
       "nextEmpty": "这里没有待写的 Wiki 页面了。",
       "unreadable": "这里有 {count, number} 份来源无法读取",
-      "clear": "显示全部来源"
+      "clear": "显示全部来源",
+      "leadNeedsAgent": "连接智能体后，它可以从上往下读取下面的来源并写 Wiki 页面。",
+      "changed": "来源有改动"
     },
     "recent": {
       "title": "最近写的 Wiki 页面",
@@ -1225,7 +1173,17 @@
     "sourceTooLarge": "这个文件太大，无法在这里显示。",
     "linkMissing": "此文件夹中没有这个名称的内容。",
     "back": "返回",
-    "changedBadge": "撰写后已变更"
+    "band": {
+      "changed": "写下此页面后，{file} 有改动",
+      "seeSource": "查看来源",
+      "missingPage": "第 {line} 行：此文件夹中没有页面 {name}",
+      "uncited": "第 {line} 行：没有写明这条事实来自哪个来源",
+      "unreadMark": "第 {line} 行：引用写法有误，无法读取",
+      "capitals": "第 {line} 行：引用要用小写，写作 {right}，而不是 {wrong}",
+      "broken": "第 {line} 行：引用被拆成了两行，无法读取",
+      "more": "检查结果中还有 {count, number} 项",
+      "note": "{sentence}。{action}"
+    }
   },
   "wikiIndex": {
     "views": {
@@ -1236,15 +1194,10 @@
     },
     "group": {
       "attention": "需要查看的页面",
-      "answers": "已保存的回答",
-      "several": "由多个原文写成",
-      "one": "由一个原文写成",
-      "none": "未写明原文的页面"
+      "documents": "页面"
     },
     "row": {
-      "sources": "{count, number} 个原文",
-      "noSource": "没有原文",
-      "moreReasons": "{reason} 等 {count, number} 项"
+      "noSource": "没有原文"
     },
     "reason": {
       "disagreement": "与另一个页面矛盾",
@@ -1264,7 +1217,7 @@
     "groupClear": "显示完整目录",
     "empty": {
       "title": "还没有 wiki 页面",
-      "body": "代理根据原文写出 wiki 页面后，会汇集在这里：每个原文一页、综合多个原文的页面，以及你保存的回答。",
+      "body": "智能体根据原文写出的页面和你自己写的页面会汇集在这里。",
       "toSources": "在原文标签页写 wiki 页面"
     },
     "reading": "正在读取 wiki 页面 · 目前 {count, number} 个",

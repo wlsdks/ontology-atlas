@@ -298,13 +298,21 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
 
   /* Source copies. */
   const externalFiles = new Map(Object.entries(options.externalFiles ?? {}));
-  const importSource = (absolute: string, target: string) => {
-    const name = absolute.split('/').pop() ?? absolute;
-    if (options.refuseImportsNamed && name.startsWith(options.refuseImportsNamed)) return { source: absolute, error: 'import-destination-unwritable' };
+  /** One copy as the native command answers it: bytes already in the folder are left out, and a taken name gets a number. */
+  const importSource = (absolute: string, folder: string) => {
+    const pickedName = absolute.split('/').pop() ?? absolute;
+    const failed = (reason: string) => ({ pickedName, status: 'failed', relativePath: null, sha256: null, size: null, reason });
+    if (options.refuseImportsNamed && pickedName.startsWith(options.refuseImportsNamed)) return failed('import-destination-unwritable');
     const content = externalFiles.get(absolute) ?? text(relative(absolute));
-    if (content === undefined) return { source: absolute, error: 'import-source-missing' };
+    if (content === undefined) return failed('import-source-missing');
+    const dot = pickedName.lastIndexOf('.');
+    let target = `${folder}/${pickedName}`;
+    for (let number = 2; files.has(target); number += 1) {
+      if (text(target) === content) return { pickedName, status: 'duplicate', relativePath: target, sha256: null, size: null, reason: null };
+      target = `${folder}/${pickedName.slice(0, dot)}-${number}${pickedName.slice(dot)}`;
+    }
     store(target, content);
-    return { source: absolute, path: target };
+    return { pickedName, status: target.endsWith(`/${pickedName}`) ? 'added' : 'renamed', relativePath: target, sha256: null, size: files.get(target)!.length, reason: null };
   };
 
   const answerSourceCommand = async (command: string, args: JsonRecord) => {
@@ -468,7 +476,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         stamped.set(body, 8);
         return stamped.buffer;
       }
-      case 'read_source_units': case 'read_source_passage': case 'read_source_outline':
+      case 'read_source_units': case 'read_source_passage':
         return answerSourceCommand(command, args);
       case 'wiki_judge_page_write': return judgePageWrite(args);
       case 'create_vault_text_file': {
@@ -489,9 +497,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         return null;
       case 'read_library_collections': return text('.ontology-atlas/library-collections.json') ?? null;
       case 'import_source_files': case 'import_offered_sources': {
-        const paths = ((args.paths ?? args.sources) as string[]) ?? [];
-        const folder = typeof args.targetFolder === 'string' ? args.targetFolder : 'sources';
-        const copied = paths.map((absolute) => importSource(absolute, `${folder}/${absolute.split('/').pop()}`));
+        const copied = (args.sourcePaths as string[]).map((absolute) => importSource(absolute, 'sources'));
         changed();
         return copied;
       }

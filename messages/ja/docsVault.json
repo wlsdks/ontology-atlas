@@ -308,9 +308,7 @@
   },
   "fileActions": {
     "rename": "ファイル名を変更",
-    "delete": "この文書を削除",
-    "edit": "編集",
-    "unsaved": "保存していない文章があります"
+    "delete": "この文書を削除"
   },
   "renameDialog": {
     "title": "ファイル名を変更",
@@ -410,7 +408,6 @@
     "changedByUndated": "{name}さんが正しいとした後で、この文書が変わりました",
     "stillRight": "このままで正しい",
     "stillRightEffect": "今の文章も正しければ押してください。レビューから外れます。",
-    "fixLine": "{line}行目を直す",
     "fault": {
       "noKeyValue": "{line}行目が名前と値をコロンでつないだ形ではないため、文書のヘッダーを読めません",
       "itemWithoutKey": "{line}行目の項目の上にリストの名前がないため、文書のヘッダーを読めません",

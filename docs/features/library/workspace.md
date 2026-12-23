@@ -19,13 +19,19 @@ folder with sources and no page opens on Sources and every other folder on its p
 (`firstLibraryIndexSegment`). The paragraphs below keep the older Library name where they describe
 the same screen.
 
+**The address names what is open** (2026-12-23). `?source=<path>` (with the cited place in `at`),
+`?page=<slug>` and `?view=checks` say what the reader shows beside `?tab=`, so each thing opened is one
+step Back returns from, and a reload opens it again. An address with a tab alone is that place's home;
+one with neither, as the rail's, gives back what this folder had open last. A step whose file has left
+the folder reads as the home. Entering Sources from Check results opens the overview.
+
 A vault holds three kinds of file and **only one is the graph**. The Wiki draws sources and
 pages; the concept documents (the explicitly typed graph nodes) and the saved concept sets
 moved to the map's Documents view at `/docs` on 2026-12-03
-([the map's Documents view](../map/documents-view.md)). The header strip holds no tab: the title
-names the Wiki, and the index's rows lead between the Wiki and Sources. While the index is folded
-(the agent dock open at a narrow window) the strip holds the Wiki and Sources pair instead, so
-Sources stays one press away.
+([the map's Documents view](../map/documents-view.md)). No bar stands under the app's title bar: the
+title names the Wiki and holds the page's doors, and the index's rows lead between the Wiki and
+Sources. While the index is folded (the agent dock open at a narrow window) the title bar holds the
+Wiki and Sources pair instead, so Sources stays one press away.
 
 The Library supports general knowledge as well as documents associated with code.
 Sources remain original files; write-ups and filed answers remain wiki pages.
@@ -49,17 +55,18 @@ retain the added, duplicate and failed counts. Reduced motion keeps the same
 states readable without spinning, and results from an earlier folder or attempt
 cannot animate the current control.
 
-**Question desk (2026-09-27, recomposed 2026-11-20).** With nothing selected in Wiki, the reader pane
-asks a question and searches locally only after a press. One document-width column
-is top aligned: the title line, the field, the folder's search scope, then the
-person's own trail or the results. The question, its results and a finished report
+**The home (2026-09-27, recomposed 2026-12-23).** With nothing selected in Wiki, the reader pane
+is one top-aligned column of 640 px: the search field, one line on search by meaning, then the
+person's own pages or the results. It searches locally, only after a press. The question, its results and a finished report
 stay with their folder for the app session (`kept-desk-state.ts`): leaving the Library
 for another screen and coming back draws them again, and a report filed meanwhile is
 not offered twice. Nothing of it is written to disk. The field keeps the same place before a question,
-with results, after Show more and under a report. Before a question the desk lists up
-to three saved questions (newest first, a state badge only when cited sources changed
-or are missing) and up to five wiki pages by the day the folder lists for them, with
-how many sources each cites; a folder with neither shows its first three originals.
+with results, after Show more and under a report. Before a question it lists **the six wiki pages written last**,
+each with its name, day, own summary and sources, then **three sources no page was written from**
+with their number, size and *Show all*. Saved questions are behind the Questions door. A search without a match says no passage has
+these words, what to try, and lists every page and source by name, 200 at a time.
+Without a connected agent no report press is drawn: **Connect an agent** stands in its place, under the
+results or the no-match sentence, beside what the agent would do.
 Results are one list, best first: wiki claims and source passages fused by reciprocal
 rank. The app's Rust searches the pages and sources, reading them in the granted folder
 (`src-tauri/crates/name-match/src/desk/`, asked through `open_vault_question_desk`). A source passage at the exact place a listed claim cites
@@ -71,20 +78,19 @@ best three show; Show N more appends the rest and moves focus to the first new r
 A row is the sentence (a sentence over 320 characters shows a window around its
 first matched term, cut between graphemes with an ellipsis at each cut), question
 terms in a stronger weight, then where it lives in
-one label size: the page title or file name and its line, a badge only when a cited
+one label size: the page title or file name and its line, words in the warning ink only when a cited
 source changed, is missing or nothing is cited, and up to two cited files that open
-the source at the line, then "+N" for the rest. The head counts the rows; with no
-match the no-match title is the head. An info glyph opens read coverage (omitted
+the source at the line, then "+N" for the rest. The head counts the rows. An info glyph beside it opens read coverage (omitted
 leads named only when there are some), only the limits that are not zero, the
 search method and the freshness caveat once in a popover. Asking again keeps the old rows until the new ones arrive and swaps them in
 place.
 
 **Search by meaning (2026-11-20).** In the installed app the desk can also find
 passages that say the same thing in other words or in another language. It is
-off until the person sets it up for a folder: a line under the field's scope
-sentence says "Searching by words" with **Set up search by meaning**, which opens
-the model dialog. Once a folder has a model, a **Model: <name>** chip at the end of
-that line opens the same dialog, so the model is always named where it is used.
+off until the person sets it up for a folder: one line under the field says that the search
+finds only passages with the same words, with **Set up search by meaning**, which opens the model
+dialog, and **Not now**, which removes both presses on this computer and leaves the sentence. Once a
+folder has a model, its name at the end of that line opens the same dialog.
 The dialog lists on the left every model the folder can use: the built-in bge-m3
 (BAAI, MIT licence) and, where Ollama answers on this computer, its embedding
 models that the spec does not rule out, each tagged In use, On this computer,
@@ -102,32 +108,12 @@ dialog stays open and says what it freed. Choosing another model says the
 folder's files are prepared again before its press; an Ollama model says each
 question is recorded in the folder's audit log and that Ollama removes it. While
 the folder prepares, the dialog says so and offers Stop instead of a switch or a
-delete. A switch the app refuses keeps the earlier model. Only the dialog's Download and prepare downloads the model: Resume on a folder whose model is gone says so and offers Download again. The work runs in the background. While it runs and no
-results stand under the field, a stage opens below the line: Moru at the work,
-the steps Download the model, Fit it to this computer and Record each passage's
-meaning (only the last for an Ollama model) with the running one lit, a bar for
-that step, the line's sentence and Stop, then the download speed and minutes left
-(or that the kept part is being checked) or the last three files read beside the
-passages recorded so far. The stage keeps one height
-through every step; with results on screen the job stays one line with its ring.
-On a person's first visit in the app, while the folder searches by words and
-nothing runs, a guide stands where the stage will: what search by meaning does,
-a sample that plays by itself (made-up files: the model downloading, fitted,
-files read into passages, then a question in other words finding an English
-passage marked Similar meaning), **Not now** and **Set it up together**. The
-sample takes no input, pauses off screen and while the dialog covers it, and
-holds still on the answered question under reduced motion. **Set it up
-together** opens the dialog as a walk of three steps: what happens, with this
-computer's download size, free space and this folder's file count; then the
-model; then the run, which is the stage on the desk. Only that step's primary
-press prepares, as from Set up. Not now, or a preparation started from the walk,
-retires the guide on this machine; closing the walk keeps it.
-A first preparation that finishes in view says how many passages in how many
-files carry their meaning, with **Ask a question**, which puts focus in the
-field; a folder found ready and a finished update say nothing more. A download a
+delete. A switch the app refuses keeps the earlier model. Only the dialog's Download and prepare downloads the model: Resume on a folder whose model is gone says so and offers Download again. The work runs in the background. The same
+line then says what runs, how far it is (bytes of the model, then files of the folder) with a bar, and
+**Stop**; it returns to one sentence when the work ends. A download a
 quit cut off says how much it kept and offers **Continue the download**, and the
 dialog then recommends the built-in model over Ollama. An update of ten or more
-changed files is followed the same way; a smaller one is one quiet sentence. Away from the desk,
+changed files counts its files the same way; a smaller one is one quiet sentence. Away from the desk,
 the long-work card on every tab carries the same work after a press in this launch:
 the download in GB, files prepared of the total with the file being read and the
 minutes left, Stop and Hide, then the result with **Ask a question** or a failure
@@ -258,12 +244,10 @@ pane; saved lists retain a top origin for scanning.
 list's own doors. The right
 pane branches on the kind of file selected — a wiki page opens in the reading pane every
 Markdown surface here shares (`src/widgets/doc-reading-pane/`), headed by its title and one
-line naming the sources it was built from (the Wiki reader, below); a source opens as the six
-facts the folder holds about a file Atlas has never opened (path, format, size, state and
-sha256 or "not measured") plus one door that reveals it in Finder or hands over the bytes.
+line naming the sources it was built from (the Wiki reader, below); a source opens as its own text
+(*A source is read in the app*, below).
 An open page or source is read again when its file's modified time changes; the text on screen stays
-until the new text arrives. A source with nothing to outline says why: no reader for the format, no
-text, or no heading.
+until the new text arrives.
 With no folder open the whole screen is one centred stage naming the two kinds of file and
 offering the picker, and a folder that is open but holds nothing gets the same grammar with
 the two doors instead. **With a folder open and nothing selected in Sources,
@@ -273,8 +257,8 @@ in Wiki it is the question desk. A folder with wiki pages and no source shows th
 folder's start stage there. When the folder has a source, the **progress band**
 (`docs/specs/2026-11-19-source-progress.md`) stands on top of the overview, at most 112px tall from `md` up, in four cells whose tops share one line (the number, the bar's middle, the chart's title and the button). The number: the percent of sources that
 have a wiki page, rounded down (a share above 0 and under 1% reads `under 1%`), with today's additions on
-its baseline, and under it the sentence in primary ink on one line; it carries a `title` only
-when the line is cut. The bar: a 6px state bar, each state in its own `SOURCE_STATE_INK` (has a
+its baseline, and under it the sentence in primary ink, which also
+counts the sources that changed after their page was written, since those wait too. The bar: a 6px state bar, each state in its own `SOURCE_STATE_INK` (has a
 page in the page ink, read in part hatched, changed after its wiki page in amber, checking and can't read in
 their own inks, no page grey), 280–560px wide, and under it one row of state presses in bar order, each a
 swatch, its word and a count, ending in a clear press (an × named `Show all N`) whose slot is held
@@ -289,7 +273,7 @@ came back without a page or, otherwise, one line naming the connected agent that
 many wait after the press is the overview panel's foot), and in the app one work line under it
 whose slot is held from the first paint: a running mark only while work happens, the kind of
 work, the file's name (its path is the title) as a press that opens it, and `Recent N`, which opens the last three in an
-anchored list. Below a 60rem pane the number and bar stack, so
+anchored list. The person's own save is not work and never shows there. Below a 60rem pane the number and bar stack, so
 the band stays inside 112px at 1040. The percent and the sentence's count rise together on a
 folder's first visit in a session, drawn only once the count starts, and later move on from what
 is drawn; at 100% the bar turns green and one light passes along it. Below `md` the chart steps
@@ -301,31 +285,29 @@ type when there are fewer than two folders; a switch picks either), each row its
 source count, a state bar in the band's inks with its share, how many wait, and the day of its
 latest wiki page; under the table the five pages written last, each a light written sheet with the source it came
 from and its date on one line; on the right the files the band's write button sends next, in its
-order, each marked only when its state is not the panel's usual no-page, under the press's
+order, each marked only when its state is not the panel's usual no-page (one with a page says its source changed), under the press's
 explanation and, in the app, what leaves the computer: Atlas sends sources nowhere, and an agent
 given a page to write or a question reads the sources it needs, which may reach that agent's
 service. A short window scrolls the list, never that text or the foot. Rows arrive as
 the folder is read, sort by a header press and hold their order while a batch runs. Pressing a
 row tints it, gives the panel that folder's waiting files, and narrows the index list with a
 `Folder: name` chip; the chip's ×, the row again or Escape clears it. The index list marks each
-waiting file with one dot in its state's ink (the word in its title and for a screen reader),
-a file with a page with nothing; the band's legend names the dots. **The Library's doors are in the page
-header**, its only controls at the end, as 36px chrome pills: `How to use`, the saved questions,
-`Conversation`, and `Review updated answer` while a proposal waits; below `lg` they fold into
-More. A door stays in its place while its surface is open, wearing the raised surface the tab
-strip gives its current tab, and a second press closes it: `Conversation` too, beside the open
+file no page was written from with the words *no page*, and a file that has one with nothing. Without a
+connected agent **Connect an agent** stands where the write button would. **The Library's doors are in the app's
+title bar**, as outline buttons of 28px: `How to use`, the saved questions,
+`Conversation`, and `Review updated answer` while a proposal waits. A door stays in its place while its surface is open,
+and a second press closes it: `Conversation` too, beside the open
 dock, whose own close and Escape still work. A running turn behind a shut dock shows as a dot in
 the Conversation door's icon seat, with the phase in its tooltip and accessible name, so no door
 changes width. Every Sources and Wiki state carries exactly one Conversation control and one Questions
-control; the reader's top row carries the work line at its right, and the question desk keeps its
+control; the work line stands in the title bar while something is open, and the home keeps its
 compact one. `How to use` holds the three source-to-wiki steps in an anchored popup and opens only
 from its door (2026-12-20: raised by itself after a first copy, it covered the home's one
 primary press); at exactly one saved answer the questions door is that question, so
 reopening it is one press. Selecting a document replaces the overview or question desk. The
 index's first row gives it back — `Find evidence` on Wiki, `Overview` on Sources, selected
 while that home shows — as does Escape; focus then lands on
-that row. In a filled search field, Escape clears the field first and the page stays open. The row above an open document starts with the document's own facts and is one
-height for every kind. Below `lg`, Sources keeps the overview above the index;
+that row. In a filled search field, Escape clears the field first and the page stays open. Below `lg`, Sources keeps the overview above the index;
 Wiki gives the question desk the available height and opens its page index with
 an explicit Browse action and return focus. A folder that holds wiki
 pages and no `kind:` node opens here rather than on the map: it is a wiki on its own, and
@@ -333,10 +315,13 @@ an empty canvas had nothing to say to the person who chose it (ledger, 2026-09-0
 folder with even one node still opens on the map.
 
 **The Wiki reader speaks about the page in front of you** (2026-11-20, W2 in
-`docs/specs/2026-11-20-library-rooms.md`). The row above an open page holds Close, a Back
-press while links have been followed, the page's state, a changed-source badge when a cited
-file's sha256 differs from the one the page recorded, and who wrote it when; the folder's counts stay on
-the Wiki home and in Check results, one Close away. A link reads as its target's title from
+`docs/specs/2026-11-20-library-rooms.md`). No row stands above a page. Its head holds the file's path
+(with Back while links have been followed, and Finder), the title, and the facts: its state,
+who wrote it, when, and each source as a link, one that is gone struck through. The head, the band and the
+editor are the ones Documents draws (`src/widgets/docs-vault/`). **Edit** opens the page's Markdown in place
+of its text, with Saved or Not saved, Close and Save; words not saved are kept as in Documents
+([Documents view](../map/documents-view.md)), and a page just made with New page opens there. A saved answer has no Edit: its refresh makes it anew and compares.
+The folder's counts stay in Check results. A link reads as its target's title from
 the listing already in memory (no other page is read): a concept carries its kind glyph and
 opens in the map's Documents view, a page opens in place and Back returns to the scroll it was left
 at, as does the rail after a visit to another screen, a page's link to itself is plain text, and a link to nothing keeps its written path in
@@ -476,8 +461,8 @@ One `SegmentedControl` at the top of the column now names both lists with their 
 *Sources 7 | Wiki 7*, 32px, equal 125px halves at 280px in both locales — and the column
 draws **one** of them. The inactive list is not in the document: `hidden` would keep its
 rows in the tab order and its doors reachable from a keyboard while nothing on screen named
-them. The doors travel with the list — on Sources, Add files, Find documents and Bring from a
-service as three plain rows on the same text line, under the selected Overview row; New page (the "+" beside the search field) on Wiki — and the section eyebrow
+them. The doors travel with the list — on Sources, one **Add sources** row that opens a menu of Add files, Find documents and Bring from a
+service, under the Overview row; New page (the "+" beside the search field) on Wiki — and the section eyebrow
 is gone, because a head repeating *SOURCES · 7* under a segment reading *Sources 7* is the
 same fact twice. The choice is remembered per machine
 (`atlas.library.index-segment`), and opening a file from the home, from the guide or from a
@@ -505,11 +490,10 @@ rows held at the column's width so they leave view rather than rewrap, and a fol
 inert. Below `lg` the index is the bottom half of one column and has nowhere to fold to. A fold
 stored by an older version (`atlas.library.index-collapsed`) is no longer read.
 
-Rows stay 36px with the name truncated at its end, format and size in mono `text-caption`,
-and none crosses the column's side edge at 1512, 1040, 768 or 390. **`compiled` lost its
+Rows are 32px with the name truncated at its end, and none crosses the column's side edge at 1512, 1040, 768 or 390. **`compiled` lost its
 chip** on 2026-09-06: on the owner's folder all seven rows wore the same green pill, which
-is a texture rather than a state. Since 2026-11-21 a row with a page carries no mark, a waiting
-row one 6px dot in its state's ink, and the list head names the dot; a row picked on the
+is a texture rather than a state. A row with a page carries no mark, a source no page was
+written from says so at its end, and one that just came in says *just added* until Sources is left; a row picked on the
 Sources home narrows the list under a `Folder: name` or `File type: name` chip whose press
 clears it, and a pick that leaves no row says so and offers Show all sources. A chip is
 spent only where a person can act. The one local-first disclosure follows the
@@ -531,11 +515,11 @@ documents does.
 The Wiki half is the wiki's index (`docs/specs/2026-11-21-library-index-column.md`, I-2):
 the search field with a "+" for **New page** beside it, two 32px view rows — **Log**, with
 the date of the last compile or check, and **Check results**, with the count of findings,
-its running glyph and its unseen dot — a hairline, then the pages in groups: *Needs a look*
-with each page's first reason, *Saved answers*, one group per first-level folder under
-`wiki/`, then pages from several sources, one source and none. Every page row is 44px, two
-lines: the title, then where it came from and when it was written. Above 200 pages a group
-shows its five newest and *Show all*, which shows that group alone under a chip; Escape
+its running glyph and its unseen dot — a hairline, then the pages in two groups: *Needs a look*
+with each page's first reason, and *Pages* for the rest, so a page stands once
+(decision 2026-12-23, over the grouping by the number of sources). Every page row is 44px, two
+lines: the title, then its first source and when it was written. Above 200 pages a group
+shows its twenty newest and *Show all*, which shows that group alone under a chip; Escape
 returns to the index at the scroll it had. Typing in the field swaps the groups for the
 ranked matches in the same rows. **The column holds no agent door**: Check the wiki and the
 missing-agent notice stand in the *Check results* head, and writing pages is the Sources
@@ -550,28 +534,21 @@ the *Check results* page rather than marked on the row.
 **Names without a page** keeps its list and its **Propose as node** chips on the *Check
 results* page in the pane, five at a time with the map kinds first.
 
-**The two cards above a page speak the reader's language** (owner, 2026-09-12: the cards
-read as alien script — a finding code glued to a line number, a citation grammar in
-backticks, and the names of a CLI command and an MCP tool, above the page's own Summary).
-One `describeWikiProblem` now serves the page's cards, the *Check results* rows and the
-revision dialog, so one folder is never described two ways. A finding is one sentence plus
-one action — *"No original backs up what is written at line 19 under Facts, line 20. Point
-it at one place in one original, or move it into the Not in sources section at the end of
-the page if you cannot."* — with every page and original named by its title and pressable
-(a page nobody wrote, and a file the finding itself says is missing, are named but never
-pressable), the place pressable where the page has a section to scroll to, and two findings
-that read the same folded into one row carrying both places. The card's title counts in
-words ("2 to fix · page template", "2 connections to check"). The codes, their line
-anchors, the validator's English verbatim, the page's own `wiki/<slug>.md` path and the
-sentence that `ontology-atlas wiki-validate` and `validate_wiki` report the same codes all
-stay whole behind one closed disclosure per card, for whoever is holding a terminal. The
-own-shape card carries exactly one action, top right: with a coding agent connected it
-starts one turn scoped to that page's shape findings (`buildWikiShapeFixBrief` — restore
-the five sections, cite a real place, and **never** invent a citation: an unverifiable
-claim moves under `## Not in sources`), and without one it reveals the file in Finder. Its
-wording names the checkpoint the person's own write mode actually runs.
-The folder card has no action at all: its findings are repaired by editing another page,
-and that page's title inside the sentence is the press.
+**The band over a page says what there is to mend** (2026-12-23, in place of two cards). At most three
+rows, each one sentence and one press: a source that changed after the page was written (**See the
+source**), then each fault with a line (**Fix line 19** opens the editor at that line, with the fault and what
+to do kept above the text until a save mends it), then what the page lacks as a whole (**Fix**). The rest
+are a link to *Check results*. How the page sits among the others (`orphan-page`,
+`shared-source-unlinked`) stands only there. With a coding agent connected the band also offers **Fix with
+agent**, one turn scoped to the page's shape findings (`buildWikiShapeFixBrief`: restore the five sections,
+cite a real place, and **never** invent a citation), whose hint names the checkpoint the person's
+write mode runs.
+
+One `describeWikiProblem` words a finding for the band's note, the *Check results* rows and the revision
+dialog: one sentence and one action, every page and source named by its title. In *Check results* a line
+stands once in a row, the codes and the validator's English stay behind one closed disclosure, and a
+citation that cannot be read is told with the shape to write. A place in capitals (`#L3`) is such a
+citation: the format is `#l3`, and the finding says so instead of saying the fact has no source.
 
 **Below `lg` the whole pane reaches a phone** (2026-09-06, third pass). None of it used to
 be drawn there: the pane was hidden whenever nothing was chosen, which is the state it
@@ -595,60 +572,42 @@ circles, and the work they showed has no concept to group by. `src/widgets/libra
 its e2e specs, its `graph.*` copy and its page-halo ink were deleted with it; Git keeps the
 history, and graph review belongs to the map. Decision: `docs/records/decisions/2026-11-21-library-sources-home-replaces-graph-ae902a78-d4ff-4e23-b6f9-9e34382bff9a.md`.
 
-**The original and the write-up cross both ways** (2026-09-06). A wiki page's header names
-the action: one cited source is a single **View original** button carrying the file name;
-several keep a list under the same words; a citation naming a file that is not in the
-folder is drawn as plain text, because a door that leads nowhere is worse than a stated
-fact. Both crossings are drawn as list rows at the index's own 36px step rather than as
-32px chips, because opening a document is one job and it was carrying two heights
-depending on which pane a person pressed from; the source pane's label column moved 132 →
-148px for the same reason, matching the shelf's. A source's pane answers the other direction with **View write-up** — every page
-citing it, each marked `current`, `part of the file`, `behind`, or `not checked` from the
-sha256 it recorded and its own truncation record
-— and, when no page cites it, the Compile button in that row's place. `not checked` is its
-own word because hashing is lazy: reporting an unmeasured file as `behind` made this pane
-contradict its own state row, which reads `checking` in exactly that window. Both directions are derived in
+**The original and the write-up cross both ways** (2026-09-06). A wiki page's facts link each source it
+was written from, and a source names under its title each page written from it with one word on it:
+the same as the file now, the source changed since, only the part read, or not checked. `Not checked` is its
+own word because hashing is lazy: calling an unmeasured file changed would be untrue. A source no page
+was written from offers **Write wiki page**, or **Connect an agent**. Both directions are derived in
 Rust (`src-tauri/crates/folder-answers/src/library/`) from the same
 `sources:` and `source_hash:` frontmatter the state machine already reads, so no second
 store can drift from it.
 
-**A citation shows the passage it names** (2026-09-11). Pressing
-`[[src:sources/settlement-policy.md#l14]]` opens the source's pane as before, and the pane
-now reads that one file and renders the unit the anchor names under a **Cited passage**
-section (`library.source.passage.*`) — verbatim, at `text-body-lg` on a soft card, with up
-to two units either side at `text-caption`, because a hard-wrapped line ends mid-sentence.
-The label is the extractor's own precision and no finer: `line 14` for a line, `record 3`
-for a CSV record, `heading: Records` for a Word heading, `the part with no heading` for a Word file's text before
-its first heading, `sheet Quarterly · row 3` for a
-workbook row. A heading address names the heading **and** the paragraphs beneath it, so a
-DOCX section arrives whole, up to 800 of its paragraphs and 100,000 characters; past that its
-start is shown and one line above it says so, with the characters shown out of all of them. A unit
-beside the cited one shows its first 2,000 characters, and a heading in the structure list its
-first 400. An address the file no longer holds says exactly that and
-shows **no** text — the paragraph beside a renamed heading is not the cited one — and
-names alternatives only where the extractor itself reported that heading occurring twice.
-A PDF keeps its page number and the Finder door. The app reads the one file in
-Rust, inside the folder already granted (`read_source_passage`, `src-tauri/src/source_text.rs`),
-the text is stored nowhere and dropped when the
-pane closes, and nothing leaves the computer; the pane therefore stops saying Atlas has
-never opened the file, and its sha256 row says it was measured on this read. The splitter
-is the `raw-source-text` crate, the one the MCP `read_source` tool reads with, so an address
-an agent cites is the address the app resolves; it verifies each zip entry's CRC-32, because
-what it renders is offered as the document's own words. A file over the 100 MiB read limit,
-one with too much text inside, a damaged one and one still being written each say so in the pane,
-the citation popover and the quote dialog. A PDF, or another format with no reader, is hashed and
-never refused for its size. When a DOCX or XLSX stops being readable partway, the pane and the
-popover say an address they cannot find may be in the part that was not read, rather than that the
-file changed, and the structure list says it covers only the part that was. Measured on a six-source folder: 70 units
-across Markdown, CSV, HTML, DOCX and XLSX, and 26
-of 31 citations resolving — the other five are two pointing at a file the folder does not
-hold and three addresses their files no longer have, all of which a reader could only
-discover before by opening the documents themselves.
+**A source is read in the app** (2026-12-23, over the pane that showed facts and one cited passage
+since 2026-09-11). Opening a source reads that one file and draws its own words, verbatim and as text,
+never rendered: each line with its address in the left margin (line, record, sheet row or
+heading). A line a wiki page cites has its own ground and that page's name at its end, a press that opens the
+page; which lines are cited comes from the pages the app already read (`cited-places`, a question of
+`open_vault_library`). Pressing `[[src:sources/settlement-policy.md#l14]]` opens the file at that line. An
+address the file no longer holds says exactly that above the text, and names alternatives only where a
+heading of that name occurs twice; no other line is offered as the cited one. A long file is drawn 800 lines or 100,000
+characters at a time around the place asked for, and says how much of it is shown. The first file a person adds opens
+the same way, under a line that says it was added.
+
+A PDF is not read: it opens with that said and with Finder. A PDF cut short in a download has no end
+mark after its last object and is named damaged (`source-damaged-pdf`), from its first 8 KB and last 1 MB alone,
+whatever its size; padding after the end is not damage. So is a DOCX or XLSX that is not one, and neither offers a page to be
+written; an empty file says it is empty. The app reads the one file in Rust, inside the folder already granted
+(`read_source_units`, `src-tauri/src/source_text.rs`), the text is stored nowhere and dropped when the
+reader closes, and nothing leaves the computer. The splitter is the `raw-source-text` crate, the one the MCP
+`read_source` tool reads with, so an address an agent cites is the address the app resolves; it verifies each ZIP
+entry's CRC-32, because what it renders is offered as the document's own words. A file over the 100 MiB read limit,
+one with too much text inside and one still being written each say so in the reader, the citation popover and the
+quote dialog. When a DOCX or XLSX stops being readable partway, the reader says an address it cannot find may be in the
+part that was not read, rather than that the file changed.
 
 - **Sources** — every file under `sources/**`, Markdown included, listed by name, format, size and
   one state. Listing one opens nothing; the walk records what a directory listing already
-  holds, which is why a folder of PDFs adds nothing to the map. The one read is a
-  **citation's press** (below), and it is that file only.
+  holds, which is why a folder of PDFs adds nothing to the map. A file is read when the person opens it
+  or presses its citation, and it is that file only.
   - `not compiled` — no wiki page cites it.
   - `compiled` — a page cites it and the sha256 it recorded still matches the file.
   - `read in part` (2026-09-07) — the hash still matches and every page citing it says,

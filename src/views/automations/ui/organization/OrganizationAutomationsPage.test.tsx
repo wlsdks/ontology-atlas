@@ -7,7 +7,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import { openAppDisk } from '@/tests/helpers/app-disk';
 
-import { holdEditorText } from '@/entities/docs-vault';
+import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
 import en from '../../../../../messages/en.json';
 import type { ListedAutomation } from '@/shared/lib/automations/automation-listing';
 import { wroteInApp } from '@/shared/lib/edit-provenance/app-write-windows';
@@ -109,7 +109,7 @@ it('keeps a saved plan the editor holds unsaved words for, and takes it back onc
   fireEvent.click(screen.getAllByTestId('ready-made-add')[1]);
   await waitFor(() => expect(shown.at(-1)?.action).toBeDefined());
   const undo = shown.at(-1)!.action!.onClick;
-  const release = holdEditorText('local:customer', HANDOVER.replace('.md', ''));
+  const release = holdEditorText(documentDraftScope('/work/customer'), HANDOVER.replace('.md', ''));
   await act(async () => undo());
   expect(shown.at(-1)).toMatchObject({ message: 'It could not be undone, and nothing was changed.', tone: 'error' });
   expect(folder.held.has(HANDOVER)).toBe(true);

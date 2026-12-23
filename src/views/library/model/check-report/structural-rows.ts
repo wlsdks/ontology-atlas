@@ -77,14 +77,10 @@ export function isStructurallyClean(report: Pick<WikiReport, "groups" | "unmeasu
   return report.groups.length === 0 && report.unmeasured.length === 0;
 }
 
-/** The place on a door, in the reader's words; the section is already in the sentence. */
-export function placeSuffix(where: WikiProblemWhere): string {
-  return where.lineLabel ?? where.label;
-}
-
-/** A page's slug without the `wiki/` folder, as a door shows it. */
-export function pageName(slug: string): string {
-  return slug.replace(/^wiki\//, "");
+/** The lines a door adds: none where the sentence names the line itself, which a door would say twice. */
+export function doorPlaces({ words, places }: Pick<StructuralRow, "words" | "places">): string[] {
+  const isSaid = words.segments.some((segment) => segment.kind === "where" && segment.where.lineLabel === undefined);
+  return isSaid ? [] : places.map((place) => place.lineLabel ?? place.label);
 }
 
 /** `wiki/<slug>.md` as the aggregator carries it, to the slug the reader opens. */

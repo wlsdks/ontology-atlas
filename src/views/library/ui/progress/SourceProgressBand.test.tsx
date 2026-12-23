@@ -1,0 +1,58 @@
+import { act, render, screen } from "@testing-library/react";
+import { IntlProvider, useTranslations } from "use-intl";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { SourceProgress } from "@/shared/lib/open-vault/library-protocol";
+
+import en from "../../../../../messages/en.json";
+import type { ContinueBlocked } from "../../model/sources/continue-batch";
+import { SourceProgressBand } from "./SourceProgressBand";
+
+const progress: SourceProgress = {
+  total: 6, compiled: 2, blank: 0, percent: 33, underOnePercent: false, today: 2, undated: 0, unit: "day", step: 1, series: [],
+  byState: { "not-compiled": 4, compiled: 2, partial: 0, stale: 0, checking: 0, unreadable: 0 },
+};
+
+function Band({ next = [], blocked = null, changedSince = 0 }: Partial<{ changedSince: number; next: unknown[]; blocked: ContinueBlocked | null }>) {
+  const t = useTranslations("library");
+  return <SourceProgressBand progress={progress} changedSince={changedSince} vaultScope="band-figures" batch={{ next, rest: 0, running: new Set(), send: () => {} } as never}
+    blocked={blocked} filter={{ state: null, toggle: () => {}, clear: () => {} } as never} workLine={null} agentName={null} locale="en" t={t} />;
+}
+
+const figures = () => [
+  screen.getByTestId("library-progress-percent").textContent,
+  screen.getByTestId("library-progress-sentence").textContent,
+  screen.getByTestId("library-source-states-compiled").textContent?.match(/\d+/)?.[0],
+];
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the Sources progress band", () => {
+  it("says one count in its number, its sentence and its legend in every frame of the first draw", () => {
+    let frame: FrameRequestCallback | null = null;
+    vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => { frame = next; return 1; });
+    render(<IntlProvider locale="en" messages={en}><Band /></IntlProvider>);
+    const truth = ["33%", "2 of 6 sources have a wiki page", "2"];
+    expect(figures()).toEqual(truth);
+    for (let now = 16; frame && now < 2000; now += 16) {
+      const run: FrameRequestCallback = frame;
+      frame = null;
+      act(() => run(now));
+      expect(figures()).toEqual(truth);
+    }
+  });
+
+  it("names the sources that have a page and still wait, so its count and the list beside it agree", () => {
+    render(<IntlProvider locale="en" messages={en}><Band changedSince={1} /></IntlProvider>);
+    expect(figures()[1]).toBe("2 of 6 sources have a wiki page. 1 of them changed after the page was written");
+  });
+
+  it("puts the way to connect an agent in the place of a press that cannot run", () => {
+    const next = [{ path: "sources/a.md" }];
+    const { rerender } = render(<IntlProvider locale="en" messages={en}><Band next={next} blocked={{ reason: "No agent.", door: <a href="/agents">Connect an agent</a> }} /></IntlProvider>);
+    expect(screen.getByRole("link", { name: "Connect an agent" })).toBeInTheDocument();
+    expect(screen.queryByTestId("library-progress-continue")).toBeNull();
+    rerender(<IntlProvider locale="en" messages={en}><Band next={next} blocked={{ reason: "Looking for an agent.", door: null }} /></IntlProvider>);
+    expect(screen.getByTestId("library-progress-continue")).toBeDisabled();
+  });
+});

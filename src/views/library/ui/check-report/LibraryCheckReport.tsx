@@ -11,7 +11,7 @@ import { BrandMark } from "@/shared/ui/marks/brand-mark";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { AgentMissingNotice } from "../agent/AgentMissingNotice";
-import type { WikiProblemDoors } from "../wiki/WikiTemplateProblems";
+import type { WikiProblemDoors } from "./WikiProblemSentence";
 import { SemanticLedger } from "./SemanticLedger";
 import { StructuralLedger } from "./StructuralLedger";
 
@@ -198,6 +198,7 @@ export function LibraryCheckReport({
       <SemanticLedger
         findings={findings}
         candidates={candidates}
+        pageTitle={pageTitle}
         lastLint={lastLint}
         checkRun={checkRun}
         checkRunning={checkRunning}

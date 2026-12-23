@@ -5,7 +5,7 @@ import { installInvoke, resetTauriApiMock } from '../../../../../tests/helpers/t
 const tauriApiMock = vi.hoisted(() => ({ runtimeAvailable: false, invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: tauriApiMock.invoke, isTauri: () => tauriApiMock.runtimeAvailable }));
 
-import { readSourceOutline, readSourcePassage, readSourceUnits } from '@/shared/lib/library/source-text-client';
+import { readSourcePassage, readSourceUnits } from '@/shared/lib/library/source-text-client';
 import { createTauriVaultHandle, tauriVaultFileHandleAt } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
@@ -32,11 +32,9 @@ it('asks for a source at the place its own handle reads, in a vault opened insid
   const root = getTauriVaultRootPath(vault)!;
   await readSourceUnits(root, source.relativePath);
   await readSourcePassage(root, source.relativePath, 'r2');
-  await readSourceOutline(root, source.relativePath);
   expect(calls).toEqual([
     { command: 'read_source_units', args },
     { command: 'read_source_passage', args: { ...args, anchor: 'r2' } },
-    { command: 'read_source_outline', args },
   ]);
 });
 

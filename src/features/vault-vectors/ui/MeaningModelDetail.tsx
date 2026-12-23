@@ -33,7 +33,6 @@ export function MeaningModelDetail({
   current,
   working,
   recommended,
-  guided,
   notice,
   deleting,
   onStartBuiltin,
@@ -47,7 +46,6 @@ export function MeaningModelDetail({
   current: VectorSource | null;
   working: boolean;
   recommended: boolean;
-  guided: boolean;
   notice: Notice;
   deleting: boolean;
   onStartBuiltin: () => void;
@@ -156,7 +154,6 @@ export function MeaningModelDetail({
             </div>
           </div>
         ) : null}
-        {primary && guided ? <p className="text-label leading-body text-[color:var(--color-text-tertiary)]" data-testid="meaning-wizard-after-start">{t('wizard.afterStart')}</p> : null}
         {primary ? (
           <div className="flex justify-end">
             <Button variant="primary" size="sm" disabled={primary.disabled} onClick={startPrimary} data-testid="meaning-setup-primary">

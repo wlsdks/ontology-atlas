@@ -148,10 +148,10 @@ test('a citation opens its passage beside it, reading nothing before the press',
   // Escape closed the popover, not the page.
   await expect(reader(page)).toBeVisible();
 
-  // Open the source shows the same unit the Sources reader marks.
+  // Open the source lands on the same unit in the file's text.
   await citation.click();
   await page.getByTestId('wiki-citation-open-source').click();
-  await expect(page.getByTestId('library-source-passage-cited')).toHaveText(cited!);
+  await expect(page.getByTestId('library-source-arrival')).toContainText(cited!);
 });
 
 test('a page citing two files names the file on every citation, and its popovers say what changed or left', async ({ page }) => {

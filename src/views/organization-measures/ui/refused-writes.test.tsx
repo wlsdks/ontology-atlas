@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { holdEditorText } from '@/entities/docs-vault';
+import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
 import type { useLocalVaultActions } from '@/entities/vault-session';
 
 import { answerAskedClose, askedClose } from '@/shared/lib/navigation/unsaved-text';
@@ -76,7 +76,7 @@ describe.each([['en', en], ['ko', ko]] as const)('a refused write on Measures (%
   });
 
   it('leaves the note a value made while the editor holds unsaved words for it, and says so', async () => {
-    const release = holdEditorText('local:folder', 'sources/notes/a');
+    const release = holdEditorText(documentDraftScope('/folder'), 'sources/notes/a');
     intl(<Undo created={[{ path: 'sources/notes/a.md', version: 'v1' }]} />);
     fireEvent.click(screen.getByText('undo'));
     await waitFor(() => expect(mocks.toast.show).toHaveBeenCalled());
@@ -97,7 +97,7 @@ it('keeps the Undo of a value while the editor holds unsaved words for its note,
   });
   const { offer } = mocks.toast.show.mock.calls.at(-1)![3] as { offer: string };
   expect(offer).toBeTruthy();
-  const release = holdEditorText('local:folder', 'sources/notes/a');
+  const release = holdEditorText(documentDraftScope('/folder'), 'sources/notes/a');
   await act(() => result.current.undo(receipt));
   expect(mocks.toast.dismiss.mock.calls).toEqual([[offer]]);
   expect(mocks.undo).not.toHaveBeenCalled();
