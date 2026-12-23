@@ -1,5 +1,3 @@
-#[cfg(target_os = "macos")]
-use super::reveal_in_finder_command;
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
@@ -21,14 +19,7 @@ fn reveal_log_dir(dir: PathBuf) -> Result<(), String> {
 
     #[cfg(target_os = "macos")]
     {
-        let status = reveal_in_finder_command(&dir)
-            .status()
-            .map_err(|err| err.to_string())?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("open exited with status {status}"))
-        }
+        super::open_folder_in_finder(&dir)
     }
 
     // Explorer and Linux file managers open the parent with the log folder selected.

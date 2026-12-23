@@ -1,7 +1,5 @@
 use super::grants;
 use super::scope::{canonical_root, vault_root_rejection};
-#[cfg(target_os = "macos")]
-use crate::app_shell::reveal_in_finder_command;
 use crate::blocking::run_blocking;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -55,14 +53,7 @@ fn vault_in_finder(root_path: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         // `-a Finder` also stops a bundle launching; both guards stay in case one comes loose.
-        let status = reveal_in_finder_command(&root)
-            .status()
-            .map_err(|err| err.to_string())?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("open exited with status {status}"))
-        }
+        crate::app_shell::open_folder_in_finder(&root)
     }
 
     // Explorer and Linux file managers open the parent with the vault folder selected.
