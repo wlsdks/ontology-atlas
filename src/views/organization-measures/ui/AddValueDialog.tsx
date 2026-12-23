@@ -1,7 +1,7 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { closeKeepingUnsavedText, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { basisChoices, SENTENCE_COUNTER_FROM, SENTENCE_MAX_CHARS, sentenceLength } from '@/shared/lib/organization/hand-statement';
@@ -77,7 +77,9 @@ export function AddValueDialog({
     setDraft((current) => ({ ...current, ...next }));
     if (refusal?.field === field) setRefusal(null);
   };
-  useUnsavedText([draft.value, draft.sample, draft.sentence].some((text) => text.trim() !== ''));
+  useUnsavedText([target.measure ? '' : draft.name, draft.value, draft.sample, draft.sentence].some((text) => text.trim() !== ''));
+  // Escape, a press outside and Cancel ask first while something typed would go.
+  const close = () => closeKeepingUnsavedText(onClose);
   const ready = valueDraftReady(draft, today) && !saving;
   const length = sentenceLength(draft.sentence);
   const unit = target.measure?.unit ?? null;
@@ -120,7 +122,7 @@ export function AddValueDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} size="md" labelledBy={titleId} testId="measure-add-value-dialog" initialFocus="first">
+    <Dialog open onClose={close} size="md" labelledBy={titleId} testId="measure-add-value-dialog" initialFocus="first">
       <div className="flex flex-col gap-5">
         <h2 id={titleId} className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {target.measure
@@ -236,7 +238,7 @@ export function AddValueDialog({
         ) : null}
 
         <DialogFooter>
-          <Button variant="ghost" size="sm" onClick={onClose} data-testid="measure-add-value-cancel">
+          <Button variant="ghost" size="sm" onClick={close} data-testid="measure-add-value-cancel">
             {t('map.hand.cancel')}
           </Button>
           <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="measure-add-value-save">

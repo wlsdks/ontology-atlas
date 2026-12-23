@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { answerAskedClose, askedClose } from '@/shared/lib/navigation/unsaved-text';
 import type { OrganizationMapDocument } from '@/widgets/organization-map';
 
 import enMessages from '../../../../messages/en.json';
@@ -47,6 +48,24 @@ function relationForm(props: Partial<Parameters<typeof RelationDialog>[0]> = {})
 }
 
 describe('the relation form', () => {
+  it('asks before Escape, a press outside or Cancel drops a typed sentence, and closes at once with none', () => {
+    const onClose = vi.fn();
+    relationForm({ onClose });
+    const cancel = screen.getByTestId('organization-map-relation-cancel');
+    fireEvent.click(cancel);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByTestId('organization-map-relation-sentence'), { target: { value: 'She reports to the lead.' } });
+    for (const leave of [() => fireEvent.click(cancel), () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })]) {
+      leave();
+      expect(askedClose()).not.toBeNull();
+      expect(onClose).toHaveBeenCalledTimes(1);
+      answerAskedClose(false);
+    }
+    fireEvent.click(cancel);
+    answerAskedClose(true);
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it('offers relations as sentences both ways, and told or saw as the only ways of knowing', () => {
     relationForm();
     expect(screen.getAllByTestId('organization-map-relation-option').map((row) => row.textContent)).toEqual([

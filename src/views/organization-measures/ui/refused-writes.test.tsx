@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { useLocalVaultActions } from '@/entities/vault-session';
 
+import { answerAskedClose, askedClose } from '@/shared/lib/navigation/unsaved-text';
+
 import en from '../../../../messages/en.json';
 import ko from '../../../../messages/ko.json';
 import { useAddValue } from '../model/use-add-value';
@@ -63,5 +65,31 @@ describe.each([['en', en], ['ko', ko]] as const)('a refused write on Measures (%
     await waitFor(() => expect(mocks.toast.show).toHaveBeenCalled());
     expect(mocks.toast.show.mock.calls).toEqual([[words.organization.map.hand.refusal.undoGeneral, 'error']]);
     expect(mocks.log).toHaveBeenCalledWith('error', thrown);
+  });
+});
+
+describe('a half-filled measure form', () => {
+  const show = (children: ReactNode) => render(<IntlProvider locale="en" messages={en} timeZone="UTC">{children}</IntlProvider>);
+  const keepsUntilAnswered = (onClose: ReturnType<typeof vi.fn>, field: string, cancel: string) => {
+    fireEvent.change(screen.getByTestId(field), { target: { value: '9' } });
+    fireEvent.keyDown(screen.getByTestId(field), { key: 'Escape' });
+    expect(askedClose()).not.toBeNull();
+    answerAskedClose(false);
+    fireEvent.click(screen.getByTestId(cancel));
+    expect(onClose).not.toHaveBeenCalled();
+    answerAskedClose(true);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  };
+
+  it('asks before Escape or Cancel drops a value, also when only the new measure is named', () => {
+    const onClose = vi.fn();
+    show(<AddValueDialog target={{ goal: GOAL, measure: null }} roles={[]} today="2026-12-22" onSubmit={() => Promise.resolve(null)} onClose={onClose} />);
+    keepsUntilAnswered(onClose, 'measure-add-value-name', 'measure-add-value-cancel');
+  });
+
+  it('asks before Escape or Cancel drops a target', () => {
+    const onClose = vi.fn();
+    show(<SetTargetDialog target={{ goal: GOAL, measure: { name: 'Open claims', unit: null } }} roles={[]} onSubmit={() => Promise.resolve(null)} onClose={onClose} />);
+    keepsUntilAnswered(onClose, 'measure-set-target-number', 'measure-set-target-cancel');
   });
 });

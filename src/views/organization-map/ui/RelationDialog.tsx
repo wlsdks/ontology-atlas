@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { closeKeepingUnsavedText, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
@@ -82,6 +82,8 @@ export function RelationDialog({
     onChange: (option) => change({ option }, 'relation'),
   });
   useUnsavedText(draft.sentence.trim() !== '');
+  // Escape, a press outside and Cancel ask first while something typed would go.
+  const close = () => closeKeepingUnsavedText(onClose);
   const ready = relationDraftReady(draft, today) && !saving;
   const length = sentenceLength(draft.sentence);
 
@@ -113,7 +115,7 @@ export function RelationDialog({
   const legend = HAND_LEGEND;
 
   return (
-    <Dialog open={open} onClose={onClose} size="md" labelledBy={titleId} testId="organization-map-relation-dialog" initialFocus="first">
+    <Dialog open={open} onClose={close} size="md" labelledBy={titleId} testId="organization-map-relation-dialog" initialFocus="first">
       <div className="flex flex-col gap-5">
         <h2 id={titleId} className="flex flex-wrap items-center gap-x-1.5 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {t('map.hand.relationTitle', { from: from.title, to: to.title })}
@@ -203,7 +205,7 @@ export function RelationDialog({
         {fieldAlert('general')}
 
         <DialogFooter>
-          <Button variant="ghost" size="sm" onClick={onClose} data-testid="organization-map-relation-cancel">
+          <Button variant="ghost" size="sm" onClick={close} data-testid="organization-map-relation-cancel">
             {t('map.hand.cancel')}
           </Button>
           <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="organization-map-relation-save">

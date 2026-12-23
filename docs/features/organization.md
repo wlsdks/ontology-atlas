@@ -449,7 +449,8 @@ by hand").
   (I was told, by which of the folder's roles and when, or I saw it; with no
   role in the folder only I saw it), and takes one sentence, with a counter
   from 160 of its 200 characters. Add relation is offered once the write's
-  own checks would pass. The line appears, the starting node stays selected
+  own checks would pass. Closing the dialog with a sentence typed asks first. The
+  line appears, the starting node stays selected
   with the new answer in its panel's table, and a toast says so with Undo.
 - **Undo** sits in the toast of the last hand write; a new hand write
   dismisses the earlier toast. The last hand write also stays undoable from
@@ -1180,8 +1181,9 @@ changed, with the number of cases (optional) beside it; how the person knows
 it (I was told, by which of the folder's roles, or I saw it; never written);
 and one sentence. Enter in the number or the sentence adds it once the day,
 the basis and the sentence would pass the write's own checks; whether the
-number is a plain number is the write's to say, beside the number. Escape
-closes the form and the focus goes back to Record a number. The form also takes a
+number is a plain number is the write's to say, beside the number. Escape,
+Cancel or a press outside closes the form and the focus goes back to Record a
+number; with something typed it asks first, as leaving the screen does. The form also takes a
 goal without a measure and a typed name.
 
 `organization_add_reading(rootPath, goal, name, value, basis, by, when,
@@ -1226,7 +1228,8 @@ form opens, with the measure's unit beside it and **At most** or **At least**
 on the same line (at most unless changed); the day it is judged on
 (optional, any day); how the person knows it (told by a role, or saw it); and
 one sentence. It is dated today, the day it is set down. Enter in the number or
-the sentence sets it once the basis and the sentence would pass.
+the sentence sets it once the basis and the sentence would pass. Closing it
+with something typed asks first.
 
 `organization_set_target(rootPath, goal, name, bound, value, judged, basis, by,
 sentence, today)` (`hand_write.rs` `new_target`) writes as a value does, from

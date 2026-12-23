@@ -1,7 +1,7 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { closeKeepingUnsavedText, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { basisChoices, SENTENCE_COUNTER_FROM, SENTENCE_MAX_CHARS, sentenceLength } from '@/shared/lib/organization/hand-statement';
@@ -75,6 +75,8 @@ export function SetTargetDialog({
     if (refusal?.field === field) setRefusal(null);
   };
   useUnsavedText([draft.value, draft.judged, draft.sentence].some((text) => text.trim() !== ''));
+  // Escape, a press outside and Cancel ask first while something typed would go.
+  const close = () => closeKeepingUnsavedText(onClose);
   const ready = targetDraftReady(draft) && !saving;
   const length = sentenceLength(draft.sentence);
   const unit = target.measure.unit;
@@ -116,7 +118,7 @@ export function SetTargetDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} size="md" labelledBy={titleId} testId="measure-set-target-dialog" initialFocus="first">
+    <Dialog open onClose={close} size="md" labelledBy={titleId} testId="measure-set-target-dialog" initialFocus="first">
       <div className="flex flex-col gap-5">
         <h2 id={titleId} className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {t('measures.setTarget.title', { name: target.measure.name })}
@@ -221,7 +223,7 @@ export function SetTargetDialog({
         ) : null}
 
         <DialogFooter>
-          <Button variant="ghost" size="sm" onClick={onClose} data-testid="measure-set-target-cancel">
+          <Button variant="ghost" size="sm" onClick={close} data-testid="measure-set-target-cancel">
             {t('map.hand.cancel')}
           </Button>
           <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="measure-set-target-save">
