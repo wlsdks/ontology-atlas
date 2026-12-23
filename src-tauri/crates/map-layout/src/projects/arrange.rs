@@ -1,7 +1,7 @@
 //! Where the grounds of several projects stand beside one another. Every ground is a box here, so
 //! an arrangement is arithmetic on boxes and lays nothing out: trying many costs less than one pass.
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 
 use crate::stop::Stop;
 use crate::{AreaPx, Bounds, Point};
@@ -90,8 +90,9 @@ struct Seat {
 }
 
 /// The places along one axis that stand a box `lo..hi` (about its mark) a channel past or before
-/// one already there, in line with a mark, or centred on what is there, each once; and whether it is
-/// in line. Projects in rows share most of theirs. O(taken + marks).
+/// one already there, in line with a mark, or centred on what is there; and whether it is in line.
+/// Projects in rows share most of theirs, so each is listed once, where it first came: `seat` takes
+/// the first of those that cost the same. One both in line and not is listed as each. O(taken + marks).
 fn places(
     taken: &[(f64, f64)],
     marks: impl Iterator<Item = f64>,
@@ -104,17 +105,10 @@ fn places(
         .flat_map(|&(from, to)| [(to + channel - lo, false), (from - channel - hi, false)]);
     let centred = f64::midpoint(whole.0, whole.1) - f64::midpoint(lo, hi);
     let in_line = marks.map(|mark| (mark, true));
-    let mut at: HashMap<u64, usize> = HashMap::new();
-    let mut out: Vec<(f64, bool)> = Vec::new();
-    for (place, in_line) in beside.chain(in_line).chain([(centred, true)]) {
-        let k = *at.entry(place.to_bits()).or_insert(out.len());
-        if let Some(one) = out.get_mut(k) {
-            one.1 |= in_line;
-        } else {
-            out.push((place, in_line));
-        }
-    }
-    out
+    let mut listed: HashSet<(u64, bool)> = HashSet::new();
+    (beside.chain(in_line).chain([(centred, true)]))
+        .filter(|&(place, in_line)| listed.insert((place.to_bits(), in_line)))
+        .collect()
 }
 
 /// Which of `ys` a box about its mark may stand at, its left and right edges at `across`, to keep
@@ -402,6 +396,24 @@ mod tests {
         channel: 96.0,
         air: 56.0,
     };
+
+    #[test]
+    fn a_place_shared_by_a_row_is_tried_once_and_keeps_its_turn() {
+        let (taken, marks) = ([(0.0, 100.0), (0.0, 100.0)], [196.0, 50.0, 196.0]);
+        let tried = places(&taken, marks.into_iter(), (0.0, 100.0), (0.0, 100.0), 96.0);
+        // Past the row, before it, in line past it, in line with its middle, and centred on it.
+        let turns = [
+            (196.0, false),
+            (-196.0, false),
+            (196.0, true),
+            (50.0, true),
+            (0.0, true),
+        ];
+        assert_eq!(
+            tried, turns,
+            "the first of two places that cost the same is taken"
+        );
+    }
 
     fn around(half_width: f64, half_height: f64) -> Bounds {
         Bounds {

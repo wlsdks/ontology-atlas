@@ -40,8 +40,8 @@ work during the later runs.
 
 ## What we compared it with
 
-The old code's own answers. In 60 made-up folders saved three times each, all 59,842 places were the
-same to a millionth of a unit.
+The old code's own answers. In 150 made-up folders, each opened and saved twice, and larger regular
+ones opened, all 314,649 places were the same to a millionth of a unit.
 
 Filing the boxes once, alone, saved nothing: the map shows many projects small, so names are large
 against it and most of the folder is near. Asking the grid for each of the 1,600 places came to 161
