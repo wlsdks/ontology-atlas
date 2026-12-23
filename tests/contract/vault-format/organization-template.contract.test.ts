@@ -30,8 +30,10 @@ function sectionTwelveShape(spec: string): string {
 describe("the organization template", () => {
   it("is the shape specification's contract, down to what never goes in, with the one line for the people named", () => {
     const shape = read("docs", "specs", "2026-12-04-organization-shape.md");
-    const contract = shape.slice(shape.indexOf("# The shape of an organization document"), shape.indexOf("## Appendix")).trimEnd();
-    expect(ORGANIZATION_TEMPLATE).toBe(`${contract}\n\nWrite every line as if the person named in it will read it.\n`);
+    // The introduction above this sentence is the file's own: the specification's speaks of other specifications.
+    const rules = (text: string) => text.slice(text.indexOf("An organization folder describes how"));
+    const contract = rules(shape.slice(0, shape.indexOf("## Appendix"))).trimEnd();
+    expect(rules(ORGANIZATION_TEMPLATE)).toBe(`${contract}\n\nWrite every line as if the person named in it will read it.\n`);
   });
 
   it("is what section 12 of the specification says, word for word", () => {

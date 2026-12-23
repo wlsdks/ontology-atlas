@@ -497,7 +497,9 @@ First run asks what the folder will hold. The first three choices stand under
 **Your code and documents**, and the fourth, under its own label, **For
 engineers working inside a customer (FDE)**. That choice, **An
 organization**, writes `organization/_template.md` (the shape contract every
-writer is handed, one English text, from `templates/organization/_template.md`)
+writer is handed, one English text, from `templates/organization/_template.md`; made
+in Korean, it opens with a Korean introduction for the person who opens the file,
+from `templates/organization/ko/_template-opening.md`)
 and an empty `sources/`. It writes no concept starter, agent guide, agent
 skills or MCP configuration: those describe code.
 
@@ -941,9 +943,9 @@ them corrected and the repair turn after a read, Find measures in the
 sources), the page makes it the app's text through the folder's own file
 handle. The file is the app's, so one a person edited is replaced too, but
 never silently: an absent file is written and nothing is said; a file with
-another text is replaced and one quiet toast says Atlas brought
-organization/_template.md up to date; a file that is already the app's text is
-not touched and nothing is said. The folder's change toasts leave the file out. A failed write sends nothing and says Atlas could not write the file.
+another text is replaced, with its opening in the app's language, and one quiet
+toast says Atlas brought organization/_template.md up to date; a file that is
+already the app's text, in English or Korean, is not touched and nothing is said. The folder's change toasts leave the file out. A failed write sends nothing and says Atlas could not write the file.
 Opening or reading a folder writes nothing.
 
 ### What is judged when
