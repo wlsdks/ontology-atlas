@@ -114,8 +114,11 @@ copy is written before its original is removed, and a failure stops the run with
 place. The vault README, `wiki/`, `sources/`, `planning/`, dot-folders, agent files and every
 file without a `kind:` are never touched. The success toast offers Undo, and the same
 Settings row keeps it until it is used or the next clear, across a restart: it is read from the
-newest folder under `removed/`. Undo moves that clear's files back, skipping any path that holds a
-file again; those copies stay in the sidecar folder. The empty map then shows its start screen.
+newest folder under `removed/`. Only what a clear can move is offered and put back, so a file that
+came with a shared folder (an agent's instructions, a folder dated ahead) is passed over. A clear
+that stopped partway goes on in its folder when pressed again, so one Undo covers both. Undo moves
+that clear's files back, skipping any path that holds a file again; one that cannot come back does
+not stop the rest, and the message counts both. Those copies stay in the sidecar folder. The empty map then shows its start screen.
 
 The starter card keeps its folder-opening action, and nothing on it unfolds in
 place; it offers no bundled sample. Under the folder action one row of quiet text buttons

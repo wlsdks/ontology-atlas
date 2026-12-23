@@ -15,12 +15,16 @@ const state = vi.hoisted(() => ({
   },
   refresh: vi.fn(async () => undefined),
   toast: { show: vi.fn(), dismiss: vi.fn() },
-  undone: vi.fn(async (_root: unknown, paths: readonly string[]) => ({ restored: [...paths], skipped: [], failure: null })),
+  undone: vi.fn(async (_root: unknown, paths: readonly string[]) => ({ restored: [...paths], skipped: [] as string[], failed: [] as string[], failure: null as unknown })),
 }));
 
 vi.mock('@/features/ontology-reset/model/move-concept-documents', async (original) => ({
   ...(await original<object>()),
   restoreConceptDocuments: state.undone,
+}));
+// Each file of these trees holds only its kind.
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-note-texts', () => ({
+  readNoteTexts: async (texts: string[]) => texts.map((kind) => ({ frontmatter: { kind } })),
 }));
 vi.mock('@/entities/local-fs-handle', async (original) => ({
   ...(await original<object>()),
@@ -56,6 +60,11 @@ const folder = (name: string, tree: Tree): unknown => ({
     if (held === undefined || typeof held === 'string') throw new DOMException(child, 'NotFoundError');
     return folder(child, held);
   },
+  getFileHandle: async (child: string) => {
+    const held = tree[child];
+    if (typeof held !== 'string') throw new DOMException(child, 'NotFoundError');
+    return { getFile: async () => ({ arrayBuffer: async () => new TextEncoder().encode(held).buffer }) };
+  },
 });
 
 const doc = (path: string, kind?: string) => ({
@@ -80,7 +89,7 @@ beforeEach(() => {
 describe('OntologyResetSettings', () => {
   it('keeps the last clear’s Undo in the row, read from the folder, on a map that is empty', async () => {
     const onDisk = folder('', {
-      '.ontology-atlas': { removed: { '20261117-093005': { 'old.md': '' }, '20261118-093005': { 'project.md': '', domains: { 'orders.md': '' } } } },
+      '.ontology-atlas': { removed: { '20261117-093005': { 'old.md': 'element' }, '20261118-093005': { 'project.md': 'project', domains: { 'orders.md': 'domain' } } } },
     }) as { getDirectoryHandle: (name: string) => Promise<unknown> };
     state.handle.getDirectoryHandle.mockImplementation(onDisk.getDirectoryHandle);
     state.docs = [doc('README.md', 'vault-readme')];
@@ -97,8 +106,19 @@ describe('OntologyResetSettings', () => {
     expect(state.toast.dismiss).toHaveBeenCalledWith('concepts-cleared');
   });
 
+  it('says how many came back and how many did not', async () => {
+    const onDisk = folder('', { '.ontology-atlas': { removed: { '20261118-093005': { 'a.md': 'element', 'b.md': 'element' } } } }) as { getDirectoryHandle: (name: string) => Promise<unknown> };
+    state.handle.getDirectoryHandle.mockImplementation(onDisk.getDirectoryHandle);
+    state.docs = [];
+    state.undone.mockResolvedValueOnce({ restored: ['a.md'], skipped: [], failed: ['b.md'], failure: new Error('locked') });
+    mount();
+    fireEvent.click(await screen.findByTestId('app-settings-reset-undo'));
+    await waitFor(() => expect(state.toast.show).toHaveBeenCalledWith('Put back 1; 1 could not be put back and stay in .ontology-atlas/removed/.', 'warning'));
+    expect(screen.getByTestId('app-settings-reset-undo')).toBeInTheDocument();
+  });
+
   it('offers no Undo for a document whose place holds a file again', async () => {
-    const onDisk = folder('', { '.ontology-atlas': { removed: { '20261118-093005': { 'project.md': '' } } } }) as { getDirectoryHandle: (name: string) => Promise<unknown> };
+    const onDisk = folder('', { '.ontology-atlas': { removed: { '20261118-093005': { 'project.md': 'project' } } } }) as { getDirectoryHandle: (name: string) => Promise<unknown> };
     state.handle.getDirectoryHandle.mockImplementation(onDisk.getDirectoryHandle);
     state.docs = [doc('project.md', 'project')];
     mount();

@@ -9,12 +9,17 @@ export interface ResetCandidateDoc {
 const NARRATIVE_CONCEPT_KIND = 'document';
 
 const KEPT_TOP_FOLDERS: ReadonlySet<string> = new Set([WIKI_DIR, WIKI_SOURCES_DIR, 'planning']);
-const KEPT_ROOT_FILES: ReadonlySet<string> = new Set(['README.md', 'AGENTS.md', 'CLAUDE.md']);
+/** Compared in lower case: a Mac or Windows disk opens `claude.md` where an agent asks for `CLAUDE.md`. */
+const KEPT_ROOT_FILES: ReadonlySet<string> = new Set(['readme.md']);
+/** An agent reads these in any folder it works in, not only at the root. */
+const AGENT_INSTRUCTION_FILES: ReadonlySet<string> = new Set(['agents.md', 'claude.md']);
 
 function isKeptPath(path: string): boolean {
   const segments = path.split('/');
   if (segments.some((segment) => segment.startsWith('.'))) return true;
-  if (segments.length === 1) return KEPT_ROOT_FILES.has(segments[0]!);
+  const name = segments.at(-1)!.toLowerCase();
+  if (AGENT_INSTRUCTION_FILES.has(name)) return true;
+  if (segments.length === 1) return KEPT_ROOT_FILES.has(name);
   return KEPT_TOP_FOLDERS.has(segments[0]!);
 }
 

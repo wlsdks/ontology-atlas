@@ -41,18 +41,25 @@ export function OntologyResetSettings() {
   };
 
   const undo = async (cleared: ClearedConcepts) => {
-    if (undoing) return;
+    const running = reset.undo(cleared);
+    if (!running) return;
     setUndoing(true);
     toast.dismiss(CLEARED_OFFER);
     try {
-      const outcome = await reset.undo(cleared);
-      if (outcome.skipped.length > 0) {
+      const { restored, skipped, failed, failure: reason } = await running;
+      const left = skipped.length + failed.length;
+      // A press that came after the last document was back.
+      if (restored.length + left === 0) return;
+      if (failed.length > 0) {
+        if (restored.length === 0) throw reason;
+        toast.show(t('undoneSome', { restored: restored.length, left }), 'warning');
+      } else if (skipped.length > 0) {
         toast.show(
-          t('undonePartial', { restored: outcome.restored.length, skipped: outcome.skipped.length }),
+          t('undonePartial', { restored: restored.length, skipped: skipped.length }),
           'warning',
         );
       } else {
-        toast.show(t('undone', { count: outcome.restored.length }), 'success');
+        toast.show(t('undone', { count: restored.length }), 'success');
       }
     } catch (error) {
       toast.show(failureSentence(error, t('undoFailed')).sentence, 'error');

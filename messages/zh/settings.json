@@ -207,6 +207,7 @@
     "undo": "撤销",
     "undone": "已恢复 {count, number} 个概念文档。",
     "undonePartial": "已恢复 {restored, number} 个；另有 {skipped, number} 个因原位置已有新文件，仍保留在 .ontology-atlas/removed/ 中。",
+    "undoneSome": "已恢复 {restored, number} 个；另有 {left, number} 个无法恢复，仍保留在 .ontology-atlas/removed/ 中。",
     "failed": "无法清空概念文档。未移动的文档仍在原处。",
     "undoFailed": "无法恢复概念文档。副本仍在 .ontology-atlas/removed/ 中。"
   },

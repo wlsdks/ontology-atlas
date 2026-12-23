@@ -5,6 +5,7 @@ import { useLocalVault } from '@/entities/vault-session';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { conceptDocumentPaths } from './concept-documents';
 import {
+  keepsCopyOf,
   moveConceptDocuments,
   readLastReset,
   resetStamp,
@@ -17,6 +18,15 @@ export interface ClearedConcepts {
   stamp: string;
   moved: readonly string[];
 }
+
+/*
+ * Both by folder and outside the component: Settings can close under a clear or an undo, and the
+ * clear's toast keeps the undo of the screen that made it.
+ */
+/** A clear that stopped partway; the next one goes on in its folder, so one Undo covers both. */
+const unfinishedClears = new WeakMap<FileSystemDirectoryHandle, ClearedConcepts>();
+/** The stamps being put back right now. */
+const runningUndos = new WeakMap<FileSystemDirectoryHandle, Set<string>>();
 
 async function writableRoot(handle: FileSystemDirectoryHandle | null): Promise<FileSystemDirectoryHandle> {
   if (!handle) throw new Error('Vault is not open');
@@ -62,19 +72,34 @@ export function useOntologyReset() {
 
   const clear = async (): Promise<ClearedConcepts> => {
     const root = await writableRoot(handle);
-    const outcome: MoveOutcome = await moveConceptDocuments(root, paths, resetStamp(new Date()));
+    const stopped = unfinishedClears.get(root);
+    // A document written again since then would replace its own copy, so that clear gets a folder of its own.
+    const goesOn = stopped && !(await keepsCopyOf(root, stopped.stamp, paths)) ? stopped : null;
+    const outcome: MoveOutcome = await moveConceptDocuments(root, paths, goesOn?.stamp ?? resetStamp(new Date()));
+    const cleared = { stamp: outcome.stamp, moved: [...(goesOn?.moved ?? []), ...outcome.moved] };
+    if (outcome.failure) unfinishedClears.set(root, cleared);
+    else unfinishedClears.delete(root);
     if (outcome.moved.length > 0) await refresh();
     if (outcome.failure) throw outcome.failure;
-    return { stamp: outcome.stamp, moved: outcome.moved };
+    return cleared;
   };
 
-  const undo = async (cleared: ClearedConcepts): Promise<RestoreOutcome> => {
+  const putBack = async (cleared: ClearedConcepts): Promise<RestoreOutcome> => {
     const root = await writableRoot(handle);
+    unfinishedClears.delete(root);
     const outcome = await restoreConceptDocuments(root, cleared.moved, cleared.stamp);
     for (const path of outcome.restored) markSelfWrite(path.replace(/\.md$/, ''));
     if (outcome.restored.length > 0) await refresh();
-    if (outcome.failure) throw outcome.failure;
     return outcome;
+  };
+
+  /** `null` while the same clear is already being put back. */
+  const undo = (cleared: ClearedConcepts): Promise<RestoreOutcome> | null => {
+    if (!handle) return putBack(cleared);
+    const running = runningUndos.get(handle) ?? new Set<string>();
+    if (running.has(cleared.stamp)) return null;
+    runningUndos.set(handle, running.add(cleared.stamp));
+    return putBack(cleared).finally(() => running.delete(cleared.stamp));
   };
 
   return { conceptCount: paths.length, ready: loaded, undoable, clear, undo };

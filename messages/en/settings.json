@@ -207,6 +207,7 @@
     "undo": "Undo",
     "undone": "Put back {count, plural, one {# concept document} other {# concept documents}}.",
     "undonePartial": "Put back {restored, number}; {skipped, number} stay in .ontology-atlas/removed/ because a new file is in their place.",
+    "undoneSome": "Put back {restored, number}; {left, number} could not be put back and stay in .ontology-atlas/removed/.",
     "failed": "Could not clear the concept documents. Any that did not move are still in place.",
     "undoFailed": "Could not put the concept documents back. The copies are still in .ontology-atlas/removed/."
   },

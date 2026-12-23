@@ -229,6 +229,7 @@ const isolatedUnitFiles = [
   'src/features/library/lib/wiki/tauri-wiki-judgement.test.ts',
   'src/features/library/lib/wiki/write-wiki-file.test.ts',
   'src/features/mcp-connectors/model/connector-secrets.test.ts',
+  'src/features/ontology-reset/model/move-concept-documents.test.ts',
   'src/features/vault-agent/model/compile/run-compile-turn.test.ts',
   'src/features/vault-vectors/model/use-vector-search.test.ts',
   'src/features/work-run/model/meaning-run-store.test.ts',
