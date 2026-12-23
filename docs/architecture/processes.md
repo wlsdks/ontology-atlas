@@ -111,7 +111,7 @@ of I10 refuses `output()`, `wait()` and a blocking receive with no deadline in s
 |---|---|---|
 | a local Git read | Q5 | the process group is ended; the lane counts a miss and rests longer; the fact is "known as of" within its bound, then unknown with the reason `TimedOut` |
 | the session list | N32, kept | "no list", never "an empty list" |
-| a fetch | declared by the fetch as its `DEADLINE`, counted from the ask; every read under it takes its limit from that one budget | the caller gets `deadline-passed` (class `not-now`); what a late read left out is kept nowhere |
+| a fetch | declared by the fetch as its `DEADLINE`, counted from the ask; every read under it takes its limit from that one budget | the caller gets `deadline-passed` (class `not-now`); what Git answered by then is kept, so the next ask reads the rest; a late part alone is unknown in an answer that leaves in time ([concurrency.md](concurrency.md), 2.3) |
 | an act's *do* step | declared by the act | the step is cancelled where that is safe; the act goes to *settle* |
 | an act's *settle* step | declared by the act; ending a process: Q22 | the receipt is `Unsettled` |
 | a line to an agent | 45 s today (N31) | not yet started: `Failed (not sent)`. Being written: `Unsettled` |

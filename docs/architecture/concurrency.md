@@ -71,7 +71,7 @@ The kind of thing decides, never its author:
 |---|---|
 | an actor | an async task on the runtime Tauri already starts |
 | a query | the caller's async task; it reads an owner's present and returns |
-| a fetch | the blocking pool, in one of its operation's two slots (`Slots` in `actor-kit`) |
+| a fetch | the blocking pool, in one of the two slots its operation has for that subject (`Slots` in `actor-kit`) |
 | a lane's read | the blocking pool; the lane moves its source into the read, so it has one at a time |
 | an act, from its log step on | a task the door owns, a child of the root token only. The caller waits for the result and may go away ([acts.md](acts.md), section 4). A `perform` that touches the disk or a program still goes through `run_blocking` from there |
 | parsing one line or one tail larger than Q41 | the blocking pool, through `run_blocking`. An agent's line may be as large as N21, and parsing it on an async task would hold a runtime worker that long. Parsing a session-file tail belongs to the lane's read, not to the owner's fold |
@@ -84,7 +84,7 @@ entry in the app process: the kernel's exit-notice queue.
 
 | Class | Bound at once | Deadline |
 |---|---|---|
-| a fetch: each operation is a class of its own | 2 | the operation's `DEADLINE`, counted from the ask, so waiting for a slot spends it |
+| a fetch: each operation is a class of its own | 2 for each subject (`Fetch::subject`: for Running, the repository), 8 in all | the operation's `DEADLINE`, counted from the ask, so waiting for a slot spends it |
 | Git | Q4 | Q5 |
 | a session-file or vault read | Q50 | per read, by size cap (N16) |
 | starting a program and waiting for it | per caller | each call names one; there is no default |
@@ -102,10 +102,33 @@ its deadline, so its slot comes back. A file read cannot: a vault in a network o
 hold a thread as long as it likes, and opening without blocking (`session_files/tail.rs:41-51`) does
 not bound a read of a regular file. So the caller gets `deadline-passed` (class `not-now`) at the deadline, and the slot
 stays taken until the work returns. If slots were handed back at the deadline the bound would be
-untrue and threads would pile up. With both slots of a fetch held, each later ask of that operation
-is told at its deadline. A dead mount then costs one operation its answers and two threads, and
-nothing else: with 600 asks of a reader that never returns, two threads are held; without slots, all
-512 of the pool were.
+untrue and threads would pile up. With both slots of a subject held, each later ask about it is told
+at its deadline, and the operation goes on answering about every other subject. A dead mount then
+costs one repository its answers and two threads: with 600 asks of a reader that never returns, two
+threads are held; without slots, all 512 of the pool were. Once four subjects hang, the eight are held
+and that operation answers nobody; the other operations go on.
+
+**The second slot helps only a reader with no lock of its own.** Activity, load and the session list
+read one at a time across the app and answer `null` while one of theirs hangs, whatever its
+repository. The field and the file pulse wait for their lock and look at no budget there, so a second
+ask holds the second slot too. The owners of S05c and S05d replace these locks.
+
+**A late part is unknown, and the rest leaves in time.** A reader gives each part a share of its
+budget (`Budget::share`), less than what is left, so its answer is out before the door's deadline.
+What was answered is kept and the next ask reads only the rest. The whole read is late only when the
+part nobody can do without is late:
+
+| Fetch | Late as a whole without | Unknown on its own |
+|---|---|---|
+| `work_status_read` | the list of worktrees | the base, a head's last commit, its commits beyond the base, the base's own line |
+| `work_status_activity` | the uncommitted files | the subjects, behind, unpushed, the committed files |
+| `work_status_field` and its lights | the names of at least one worktree | the names of any other, which is left out by name |
+| `work_status_file_pulse` | nothing: the counts are in memory | a change Git gave no verdict on, which waits; the longest wait goes first |
+| `work_status_agent_sessions` | nothing: it keeps the rows of its last list | the list, which has ten seconds of its own |
+
+**On the page** a late read says nothing, so what was shown stays, and the read is asked for again after
+a pause counted from its end (`late-read.ts`). It never becomes an empty answer or a folder that was not
+allowed.
 
 ## 3. Why
 

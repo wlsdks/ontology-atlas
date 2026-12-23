@@ -238,7 +238,9 @@ negative step.
 
 Today every local Git run has a deadline (`LocalRun` and `local_git_read` in `git/runner.rs`), and
 the flag that lets one activity read run at a time is cleared when that read is dropped
-(`work_status/activity.rs`). The lanes and their back-off are not built.
+(`work_status/activity.rs`). A part of a fetch that is late is unknown in that row and read again at the
+next ask, and the other rows are answered ([concurrency.md](concurrency.md), 2.3). The lanes and their
+back-off are not built.
 
 ### 5.2 A session file is 100 MB
 
