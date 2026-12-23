@@ -1,10 +1,12 @@
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, MoreHorizontal } from "lucide-react";
+import { cn } from "@/shared/lib/cn";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from '@/shared/ui/routing/link';
 import { controlClass, Surface } from "@/shared/ui";
 import { menuItemForKey } from "@/shared/lib/keyboard/menu-keys";
+import { menuRow, menuSurface } from "@/shared/ui/surfaces/menu-surface";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { panelActionClass } from "./PanelFooter";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
@@ -112,13 +114,7 @@ export function DetailActionMenu({
       </button>
     );
   }
-  const itemClass = controlClass({
-    shape: "row",
-    size: "sm",
-    tone: "secondary",
-    className:
-      "gap-2 rounded-micro px-2 hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-primary)]",
-  });
+  const itemClass = menuRow("map");
   return (
     <div ref={containerRef} className="relative" onKeyDown={onMenuKeyDown}>
       <button
@@ -147,7 +143,7 @@ export function DetailActionMenu({
           />
         ) : null}
       </button>
-      {/* A layer above the panel: the app's menu surface, the popover elevation and the menus' shared border. */}
+      {/* A layer above the panel, one step lighter than it. */}
       <Surface
         ref={placeOnMount}
         open={open}
@@ -157,7 +153,7 @@ export function DetailActionMenu({
         data-testid={menuTestId}
         {...transientSurface("menu")}
         style={placement ?? undefined}
-        className="absolute bottom-full right-0 z-30 mb-1.5 flex w-max min-w-44 flex-col gap-0.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-2)]"
+        className={cn("absolute bottom-full right-0 z-30 mb-1.5 flex w-max min-w-44 flex-col", menuSurface("map"))}
       >
         {items.map((item, index) =>
           item.address ? (

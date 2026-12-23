@@ -235,7 +235,7 @@
     "scrollRegionLabel": "Shortcut list"
   },
   "hint": {
-    "relayoutLabel": "Auto-arrange",
+    "relayoutLabel": "Arrange again",
     "expandAllAriaLabel": "Expand every concept",
     "expandAllTitle": "Expand every collapsed concept and fit them on screen",
     "expandAllLabel": "Expand all",
@@ -258,14 +258,7 @@
     "searchTitle": "Concept search",
     "searchLabel": "Search",
     "viewLabel": "View",
-    "viewMenuShape": "Map shape",
-    "viewMenuSets": "Concept sets",
-    "viewMenuRecent": "Keep recent changes bright",
-    "viewMenuLayout": "Layout",
-    "replayLabel": "Replay how it was built",
-    "replayStopLabel": "Stop the replay",
-    "replayHint": "Redraws concepts in the order they appeared",
-    "replayUnavailableHint": "Replay works on the Flat map",
-    "manageSetsLabel": "Manage concept sets…"
+    "viewMenuRecent": "{days, plural, one {Brighten the last day} other {Brighten the last # days}}",
+    "manageSetsLabel": "Concept sets…"
   }
 }

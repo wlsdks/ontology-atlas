@@ -27,8 +27,8 @@ routes: []
   (`tests/e2e/settings/settings-reading.spec.ts`, at 1040 and 1440).
 - **Panes** (`ui/panes/`): General (language, when Atlas opens in the app — ask if several
   folders exist (default), the last folder, or always ask — view mode, Developer or General, for
-  the open folder (each folder keeps its own, keyed by its absolute path; the map's View menu
-  sets the same value), text size
+  the open folder (each folder keeps its own, keyed by its absolute path; it is set
+  nowhere else), text size
   Default / Large / Larger, concept icons, Motion status); Map, opening on its Map view group
   (the View menu's own choice, Flat · Hex · Neural, and the Hex relief row only while Hex
   is the view), then three headings

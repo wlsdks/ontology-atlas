@@ -424,12 +424,14 @@ only read in `computeOverviewFitScale`/`computeOverviewCameraTarget` (fit when n
 (keycap4·inner7·tile/chip/field10·panel12). */
     --map-panel-radius: var(--radius-panel);
     /* 5px was outside the ramp — rows share corners with chips. */
-    --map-panel-row-radius: var(--radius-chip);
     --map-panel-pad: 14px;
     --map-panel-surface: #17171c;
     --map-panel-border: #2a2a30;
     --map-panel-divider: #23232a;
     --map-panel-shadow: var(--shadow-elevation-1);
+    /* A menu opens over a panel, so it is one step lighter than the panel and of the same hue. */
+    --map-menu-surface: #202027;
+    --map-menu-border: #34343d;
     --map-panel-row-hover: rgba(255, 255, 255, 0.045);
     /* rank3 — Press (active) surface for panel actions/rows. Use alpha one step darker than hover (0.045) to give tactile "press" feel via color alone (Toss press-state priority).
 No transform/scale — surface darkens as if pressed during pointer down, returns to hover on release. transition-colors (150ms) prevents hard toggle. */

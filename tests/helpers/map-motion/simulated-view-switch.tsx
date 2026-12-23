@@ -101,7 +101,7 @@ export async function openSimulatedSwitch({ graph, from, relief = false, reduced
   await import("@/views/home/ui/map-surfaces/TopologyHexBoardSurface");
   function Page({ chosen, name: vaultIdentity, graph }: { chosen: string | null } & typeof folder) {
     const props = {
-      localGraphRoot: null, mapEntryTicket: null, expandAllActive: false, mapAssemblesOnOpen: false, combinedFitToken: 0, growthReplayToken: 0,
+      localGraphRoot: null, mapEntryTicket: null, expandAllActive: false, mapAssemblesOnOpen: false, combinedFitToken: 0,
       setGrowthReplaying: nothing, topologyRelayoutToken: 0, setTopologyVisibleCount: nothing, footprintVisitedIds: NO_IDS,
       footprintLensActiveRef: { current: false }, footprintBrushNodeIdRef: { current: null }, ontologySearchOpen: false,
       topologyInspectorState: { nodePanelMounted: false },

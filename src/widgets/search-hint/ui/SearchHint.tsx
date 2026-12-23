@@ -32,6 +32,8 @@ interface Props {
   recentSegment?: ReactNode;
   /** Everything the View menu offers beyond the map shape. */
   viewMenu?: Omit<ViewMenuActions, 'onRelayout' | 'arranging'>;
+  /** The map is drawing its concepts again in the order they were made. */
+  growthReplaying?: boolean;
   /** The View segment, which the saved concept sets list hangs from when the menu hands over. */
   viewSegmentRef?: RefObject<HTMLButtonElement | null>;
   pathChip?: ReactNode;
@@ -67,6 +69,7 @@ export function SearchHint({
   openFolderSegment,
   recentSegment,
   viewMenu,
+  growthReplaying = false,
   viewSegmentRef,
   pathChip,
   realmChip,
@@ -169,8 +172,8 @@ export function SearchHint({
                   data-testid="topology-view-3d"
                   data-view-3d={view3d ? 'true' : 'false'}
                   data-map-view={currentView}
-                  // The replay row closes the menu as it starts, so the segment says it is running.
-                  data-growth-replaying={viewMenu?.growthReplaying ? 'true' : 'false'}
+                  // Settings closes as the replay starts, so the segment says it is running.
+                  data-growth-replaying={growthReplaying ? 'true' : 'false'}
                   active={viewMenuOpen}
                   icon={<MapIcon aria-hidden />}
                   badge={

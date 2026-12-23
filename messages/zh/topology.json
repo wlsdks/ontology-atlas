@@ -212,15 +212,12 @@
   },
   "controls": {
     "relayoutToast": "正在重新排列地图",
-    "spotlightTooltip": "最近变更：{days, plural, other {最近 # 天内}}改动的概念保持明亮，其余变淡",
     "spotlightEmptyTooltip": "最近没有改动。编辑文档后会在这里显示",
-    "spotlightNeedsFolderTooltip": "打开本体文件夹后，最近改动的概念会显示在这里",
     "spotlightLabel": "近期",
     "switchToMyDataLabel": "打开本体文件夹",
     "switchToMyDataTooltip": "打开本体文件夹：地图会显示其中的概念（⌘O）",
     "close": "关闭",
     "shortcutsTooltip": "键盘快捷键 (?)",
-    "spotlightWindowSummary": "近 {days} 天 · {count}",
     "documentsLabel": "以文档查看",
     "commandBarAriaLabel": "地图工具",
     "activityGroupAriaLabel": "智能体活动"
@@ -410,7 +407,6 @@
     "chipLabel": "代码中的临时补丁：{count, number} 处。按下即可在地图上看到它们的位置。",
     "chipLabelChange": "现在代码中有 {count, number} 处临时补丁，{direction, select, up {比 {since} 多 {amount, number} 处} down {比 {since} 少 {amount, number} 处} other {与 {since} 相同}}（新增减去移除）。越少越好。按下即可在地图上看到它们的位置。",
     "viewMenuRow": "显示临时补丁",
-    "viewMenuHint": "把问题推迟的代码，放在负责它的概念上",
     "shortcut": "显示或隐藏临时补丁",
     "title": "临时补丁",
     "oneLine": "没有修复原因、只是把问题推迟的代码，放在负责这段代码的概念上。",

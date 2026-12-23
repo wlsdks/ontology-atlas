@@ -49,7 +49,6 @@ export interface TopologyMapRendererProps {
   expandAllActive: boolean;
   mapAssemblesOnOpen: boolean;
   combinedFitToken: number;
-  growthReplayToken: number;
   setGrowthReplaying: React.Dispatch<React.SetStateAction<boolean>>;
   topologyRelayoutToken: number;
   setTopologyVisibleCount: React.Dispatch<React.SetStateAction<number | null>>;
@@ -122,7 +121,7 @@ export interface TopologyMapRendererProps {
 }
 
 export function TopologyMapRenderer({
-  localGraphRoot, mapEntryTicket, expandAllActive, mapAssemblesOnOpen, combinedFitToken, growthReplayToken, setGrowthReplaying,
+  localGraphRoot, mapEntryTicket, expandAllActive, mapAssemblesOnOpen, combinedFitToken, setGrowthReplaying,
   topologyRelayoutToken, setTopologyVisibleCount, footprintVisitedIds, footprintLensActiveRef,
   footprintBrushNodeIdRef, ontologySearchOpen, topologyInspectorState, topologyRouteControls,
   topologyNavigationActions, mapRelationCaptions, topologyGraphProjection, topologyPreferences,
@@ -291,7 +290,6 @@ export function TopologyMapRenderer({
             fitViewToken={combinedFitToken}
             heldCamera={heldMapCamera}
             onFreeCameraMove={onFreeCameraMove}
-            growthReplayToken={growthReplayToken}
             onGrowthReplayingChange={setGrowthReplaying}
             spotlightFitToken={spotlightFitToken + constellationFitToken}
             constellationFocusId={routedConstellation?.id ?? null}

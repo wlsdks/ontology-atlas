@@ -212,15 +212,12 @@
   },
   "controls": {
     "relayoutToast": "Rearranging the map",
-    "spotlightTooltip": "Recent changes: concepts changed in {days, plural, one {the last day} other {the last # days}} stay bright, the rest fade",
     "spotlightEmptyTooltip": "Nothing changed recently. Edit a document and it shows here",
-    "spotlightNeedsFolderTooltip": "Open your ontology folder to see which concepts changed recently",
     "spotlightLabel": "Recent",
     "switchToMyDataLabel": "Open ontology folder",
     "switchToMyDataTooltip": "Open ontology folder: the map shows its concepts (⌘O)",
     "close": "Close",
     "shortcutsTooltip": "Keyboard shortcuts (?)",
-    "spotlightWindowSummary": "Last {days}d · {count}",
     "documentsLabel": "Documents",
     "commandBarAriaLabel": "Map tools",
     "activityGroupAriaLabel": "Agent activity"
@@ -410,7 +407,6 @@
     "chipLabel": "Workarounds in the code: {count, number}. Press to see where they are on the map.",
     "chipLabelChange": "{count, number} workarounds now, {direction, select, up {{amount, number} more than on {since}} down {{amount, number} fewer than on {since}} other {the same as on {since}}} (added minus removed). Fewer is better. Press to see where they are on the map.",
     "viewMenuRow": "Show workarounds",
-    "viewMenuHint": "Code that puts a problem off, on the concepts that own it",
     "shortcut": "Show or hide workarounds",
     "title": "Workarounds",
     "oneLine": "Code that puts a problem off instead of fixing its cause, placed on the concepts that own it.",

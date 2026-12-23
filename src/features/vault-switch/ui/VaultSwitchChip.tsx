@@ -17,6 +17,7 @@ import { ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import type { FolderCrumbPlace } from '@/shared/ui/layout/folder-crumb';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Surface } from '@/shared/ui/surfaces/surface';
+import { menuRow, menuRowNote, menuRule, menuSurface, type MenuGround } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { recentVaultRowKey, type RecentVaultRow } from '../lib/recent-vault-row';
 import { measureSwitcherPlacement, type SwitcherPlacement } from '../lib/switcher-placement';
@@ -326,6 +327,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   } as const;
   /* Trimmed in JS, not `direction: rtl` (bidi reorders punctuation). */
   const label = chipLabel(name);
+  const ground: MenuGround = place === 'bar' ? 'app' : 'map';
   const chevron = (
     <ChevronDown
       size={ICON_SIZE.sm}
@@ -392,11 +394,11 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
         onExited={returnFocusIfLost}
         {...transientSurface('anchored')}
         style={{ top: anchor.top, left: anchor.left, width: anchor.width, maxHeight: anchor.maxHeight }}
-        className="fixed z-50 overflow-y-auto rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-2 shadow-[var(--shadow-elevation-2)]"
+        className={cn('fixed z-50 overflow-y-auto', menuSurface(ground))}
       >
         <div>
         {/* The current folder, then New and Open in the File-menu order, above the list so a long list never hides them. */}
-        <p className="flex min-w-0 items-center gap-1.5 px-3 pt-0.5">
+        <p className="flex min-w-0 items-center gap-1.5 px-2.5 pt-1.5">
           <span className="min-w-0 truncate text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{name}</span>
           {kind ? (
             <span data-testid="vault-switch-current-kind" className="shrink-0 rounded-micro border border-[color:var(--color-border-soft)] px-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
@@ -405,28 +407,24 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
           ) : null}
         </p>
         {path ? (
-          <FolderPathLine path={path} className="mx-3 mb-1 font-mono text-caption text-[color:var(--color-text-quaternary)]" />
+          <FolderPathLine path={path} className={cn('mx-2.5 mb-1.5 font-mono text-caption', ground === 'map' ? 'text-[color:var(--map-panel-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]')} />
         ) : null}
         {headerFact ? (
-          <p data-testid="vault-switch-header-fact" className="px-3 pb-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+          <p data-testid="vault-switch-header-fact" className={cn('px-2.5 pb-1.5', menuRowNote(ground))}>
             {headerFact}
           </p>
         ) : null}
-        <div className="my-1.5 h-px bg-[color:var(--color-divider)]" aria-hidden />
+        <div className={menuRule(ground)} aria-hidden />
         {onNew ? (
           <button
             type="button"
             data-testid="vault-switch-new"
             onClick={handleNew}
             disabled={busy}
-            className={controlClass({
-              shape: 'row',
-              hoverSurface: 'lift',
-              className: 'gap-2 px-3 py-2',
-            })}
+            className={menuRow(ground)}
           >
-            <FolderPlus size={ICON_SIZE.md} aria-hidden className="shrink-0" />
-            <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">
+            <FolderPlus aria-hidden />
+            <span className="min-w-0 truncate">
               {t('newFolder')}
             </span>
           </button>
@@ -436,14 +434,10 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
           data-testid="vault-switch-pick-other"
           onClick={handlePick}
           disabled={busy}
-          className={controlClass({
-            shape: 'row',
-            hoverSurface: 'lift',
-            className: 'gap-2 px-3 py-2',
-          })}
+          className={menuRow(ground)}
         >
-          <FolderOpen size={ICON_SIZE.md} aria-hidden className="shrink-0" />
-          <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">
+          <FolderOpen aria-hidden />
+          <span className="min-w-0 truncate">
             {example ? tExample('openMine') : t('pickAnotherFolder')}
           </span>
         </button>
@@ -453,24 +447,22 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
             data-testid="vault-switch-close-example"
             onClick={handleCloseExample}
             disabled={busy}
-            className={controlClass({
-              shape: 'row',
-              hoverSurface: 'lift',
-              className: 'gap-2 px-3 py-2',
-            })}
+            className={menuRow(ground)}
           >
-            <X size={ICON_SIZE.md} aria-hidden className="shrink-0" />
-            <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">{tExample('close')}</span>
+            <X aria-hidden />
+            <span className="min-w-0 truncate">{tExample('close')}</span>
           </button>
         ) : null}
         {alternatives.length > 0 ? (
           <>
-            <div className="my-1.5 h-px bg-[color:var(--color-divider)]" aria-hidden />
-            <p className="px-3 pb-1.5 pt-1 text-label text-[color:var(--color-text-tertiary)]">
+            <div className={menuRule(ground)} aria-hidden />
+            <p className={cn('px-2.5 pb-1.5 pt-1', menuRowNote(ground))}>
               {t('switchTo')}
             </p>
             <RecentVaultList
               records={alternatives}
+              // A well in the menu, of the ground's own hue.
+              className={cn('mx-1 mb-1', ground === 'map' && 'border-[color:var(--map-menu-border)] bg-[color:var(--map-panel-surface)]')}
               currentKey={currentKey}
               busy={busy}
               onOpen={handleOpenRecent}
