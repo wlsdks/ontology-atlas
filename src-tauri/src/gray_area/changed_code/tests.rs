@@ -4,9 +4,10 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
+/// `repo` as Atlas holds it. Git gets the plain spelling, since on Windows it refuses the long one.
 fn git(repo: &Path, at: &str, args: &[&str]) {
     let done = Command::new("git")
-        .current_dir(repo)
+        .current_dir(confined_files::real_path(repo).unwrap())
         .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
         .args([
             "-c",
