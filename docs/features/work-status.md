@@ -318,7 +318,7 @@ A line gives the branch, its sessions, the files not committed as a count and a
 square each with the newest brightest, or its commits, then how far it is behind
 and its last commit, and how old the read is.
 **Clean up merged** stands at Merged, and reads **Find merged** while Git knows of
-none, since the press asks origin first; the Git screen's toolbar leads here when a
+none, since the press asks origin first; the Git screen's Ontology tab leads here when a
 worktree is merged. A pair of branches that collides shows as **1 conflict**, a
 link that opens Harness › Conflicts, while the repository is the one Harness reads.
 

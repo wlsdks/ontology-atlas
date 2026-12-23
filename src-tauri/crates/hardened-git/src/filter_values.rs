@@ -122,7 +122,16 @@ pub(crate) fn takes_the_index<S: AsRef<str>>(args: &[S]) -> bool {
     let words = args.iter().skip(subcommand_at(args).unwrap_or(args.len()));
     let mut words = words.map(AsRef::as_ref);
     let (alone, with_a_value): (&[&str], &[&str]) = match words.next() {
-        Some("commit") => (&["-q", "--quiet", "--no-verify"], &["-m", "--message"]),
+        Some("commit") => (
+            &[
+                "-q",
+                "--quiet",
+                "--no-verify",
+                "--no-edit",
+                "--cleanup=strip",
+            ],
+            &["-m", "--message"],
+        ),
         Some("update-index") => (&["-z", "--add", "--index-info"], &["--cacheinfo"]),
         _ => return false,
     };
@@ -155,8 +164,11 @@ fn below<S: AsRef<str>>(cwd: &Path, args: &[S]) -> Option<Vec<String>> {
             && !path.contains('\n')
             && parts.all(|part| matches!(part, Component::Normal(_)))
     };
-    // The run's own `--work-tree` names another top.
-    let is_top = cwd.join(".git").exists() && subcommand_at(args) == Some(0);
+    // The run's own `--work-tree` or `-c core.worktree` names another top.
+    let before = args.iter().take(subcommand_at(args).unwrap_or(args.len()));
+    let mut before = before.map(AsRef::as_ref);
+    let is_top = cwd.join(".git").exists()
+        && before.all(|word| ["-c", "user.useConfigOnly=true"].contains(&word));
     let fits = paths.iter().map(|path| path.len() + 3).sum::<usize>() <= VALUE_LIMIT;
     let known = is_top && fits && !paths.is_empty() && paths.iter().all(is_plain);
     known.then(|| {
@@ -304,11 +316,19 @@ mod tests {
             (vec!["status", "--", "a"], ContentUse::Compares),
             (vec!["pull", ".", "x"], overwrites),
             (vec!["commit", "-m", "-a", "--quiet"], none.clone()),
+            (
+                vec!["commit", "--quiet", "--no-edit", "--cleanup=strip"],
+                none.clone(),
+            ),
             (vec!["update-index", "-z", "--index-info"], none.clone()),
             (vec!["update-index", "--cacheinfo", "1,2,--add"], none),
             (
                 vec!["commit", "-m", "x", "--", "a/", "b"],
                 below(&["a", "b"]),
+            ),
+            (
+                vec!["-c", "user.useConfigOnly=true", "commit", "--", "a"],
+                below(&["a"]),
             ),
             (vec!["add", "--", "a"], below(&["a"])),
             (vec!["commit", "-am", "x"], any.clone()),
@@ -321,6 +341,10 @@ mod tests {
             (vec!["add", "--", "a\nb"], any.clone()),
             (vec!["add", "--", &long], any.clone()),
             (vec!["--work-tree=/w", "add", "--", "a"], any.clone()),
+            (
+                vec!["-c", "core.worktree=/w", "add", "--", "a"],
+                any.clone(),
+            ),
             (vec!["a-later-verb"], any.clone()),
         ] {
             assert_eq!(of(&args), content, "{args:?}");

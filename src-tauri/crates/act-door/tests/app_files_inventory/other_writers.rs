@@ -3,7 +3,7 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 72] = [
+pub const PASSES_ON: [&str; 76] = [
     "agent_undo::durable_write::write_durably",
     "agent_undo::undo_store::write_json",
     "confined_files::atomic_write::StagedFile::beside",
@@ -50,6 +50,10 @@ pub const PASSES_ON: [&str; 72] = [
     "ontology_atlas::directory_handles::link_at",
     "ontology_atlas::directory_handles::link_then_remove_at",
     "ontology_atlas::directory_handles::move_new_at",
+    "ontology_atlas::git::held_text::aside::make_link",
+    "ontology_atlas::git::held_text::aside::move_exclusively",
+    "ontology_atlas::git::held_text::aside::move_where_nothing_stands",
+    "ontology_atlas::git::identity::own_config::create_with",
     "ontology_atlas::git::recheck::Vault::keep_undone",
     "ontology_atlas::git::recheck::Vault::write_over",
     "ontology_atlas::harness_improve::runtime::store::write_json",
@@ -80,7 +84,7 @@ pub const PASSES_ON: [&str; 72] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 27] = [
+pub const NO_APP_FILE: [(&str, &str); 40] = [
     (
         "ontology_atlas::acp::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
@@ -122,8 +126,60 @@ pub const NO_APP_FILE: [(&str, &str); 27] = [
         "the file the person chose in the save panel",
     ),
     (
+        "ontology_atlas::git::discard::act::last_commit_over_trashed",
+        "the person's file, out of the Trash again when Git could not write the other",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Aside::move_back",
+        "the person's file, back where it stood",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Aside::take",
+        "the person's file, moved aside for the length of one act",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Ready::beside",
+        "the person's own text, on its way back into the file it was taken from",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Ready::place",
+        "that text, into the file",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::lock_folder",
+        "the lock beside a file aside, with the worktree's place, in its Git folder until the act ends",
+    ),
+    (
+        "ontology_atlas::git::merge_stop::way_back::IndexBefore::write",
+        "Git's own index as it was before the press, when Git refused to abort",
+    ),
+    (
+        "ontology_atlas::git::merge_stop::way_back::Lock::becomes",
+        "Git's index of the person's repository, whole in one move",
+    ),
+    (
+        "ontology_atlas::git::merge_stop::way_back::Lock::take",
+        "Git's lock of that index, for the length of that write",
+    ),
+    (
+        "ontology_atlas::git::identity::own_config::LockedConfig::of",
+        "the lock Git itself takes to write the repository's settings, removed or put in their place",
+    ),
+    (
+        "ontology_atlas::git::identity::own_config::LockedConfig::take_place",
+        "the name and email in the repository's own Git settings, on a press",
+    ),
+    (
+        "ontology_atlas::git::identity::own_config::LockedConfig::write_whole",
+        "the text those settings had, in that lock, on Undo",
+    ),
+    (
         "ontology_atlas::git::recheck::Vault::write",
         "a note of the recheck, over the text it was read with",
+    ),
+    (
+        "ontology_atlas::git::repository_commit::expected::Expected::of_the_index",
+        "a copy of Git's index beside it, removed once the commit was compared",
     ),
     (
         "ontology_atlas::git::unseen_edits::IndexCopy::of",
@@ -186,7 +242,17 @@ pub const NO_APP_FILE: [(&str, &str); 27] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 5] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 7] = [
+    (
+        "ontology_atlas::git::held_text::aside::lock_folder",
+        "in-use",
+        "writes one into the folder of a file aside, in no place of the app's own",
+    ),
+    (
+        "ontology_atlas::git::identity::own_config::LockedConfig::of",
+        "config.lock",
+        "creates it as Git does, beside the repository's own settings: Git's file, not the app's",
+    ),
     (
         "ontology_atlas::llm_audit::log_file::open_audit_file",
         "llm-audit.jsonl",

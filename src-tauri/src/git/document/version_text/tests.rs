@@ -421,12 +421,16 @@ fn only_a_document_that_declares_the_uid_carries_the_identity() {
         ),
     ] {
         fs::write(scratch.work.join("kept.md"), carries).unwrap();
-        for recurse in ["false", "true"] {
-            scratch.git(&["config", "submodule.recurse", recurse]);
+        for [key, value] in [
+            ["submodule.recurse", "false"],
+            ["submodule.recurse", "true"],
+            ["color.ui", "always"],
+        ] {
+            scratch.git(&["config", key, value]);
             let answer = at(&scratch, "a.md", "HEAD");
             assert!(
                 matches!(answer, GitVersionText::UnderOldName { .. }),
-                "{name}, submodule.recurse={recurse}"
+                "{name}, {key}={value}"
             );
         }
     }

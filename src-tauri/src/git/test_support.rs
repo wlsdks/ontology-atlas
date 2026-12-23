@@ -68,25 +68,6 @@ impl Scratch {
         self.git(&["config", "core.hooksPath", &hooks.to_string_lossy()]);
     }
 
-    /// The process id a hook wrote to `.git/<file>`, once it has.
-    #[cfg(unix)]
-    pub(super) fn written_pid(&self, file: &str) -> u32 {
-        let path = self.work.join(".git").join(file);
-        let started = std::time::Instant::now();
-        loop {
-            if let Ok(text) = fs::read_to_string(&path)
-                && let Ok(pid) = text.trim().parse()
-            {
-                return pid;
-            }
-            assert!(
-                started.elapsed() < std::time::Duration::from_secs(30),
-                "no pid in {file}"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(20));
-        }
-    }
-
     /// The locks a `git` that ended without cleaning up left in `.git`.
     #[cfg(unix)]
     pub(super) fn locks(&self) -> Vec<String> {
