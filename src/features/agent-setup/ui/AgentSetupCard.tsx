@@ -11,6 +11,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { sizeLabel, type RemovedSetup, type SetupError, type SetupPlan } from '../model/agent-setup';
 import { useAgentSetup, type AgentSetupDeps, type SetupPhase, type SetupProgress } from '../model/use-agent-setup';
+import { forgetSheetRequest, useSheetRequested } from '../model/sheet-request';
 import { AgentRemoval } from './AgentRemoval';
 import { AgentSetupSheet } from './AgentSetupSheet';
 
@@ -30,7 +31,9 @@ export function AgentSetupCard({
   removeOnly = false,
   removed = null,
   onRemoved,
+  onRemoveCutOff,
   onFacts,
+  opensOnRequest = false,
   deps,
   className,
 }: {
@@ -47,13 +50,16 @@ export function AgentSetupCard({
   /** What the last Remove did, held by the page: another card takes this one's place when it ends. */
   removed?: RemovedSetup | null;
   onRemoved?: (removed: RemovedSetup | null) => void;
+  onRemoveCutOff?: () => void;
   /** The plan's facts, for what the page says beside this card. */
   onFacts?: (facts: SetupPlan['facts']) => void;
+  /** A press on the map for this setup opens the sheet here. */
+  opensOnRequest?: boolean;
   deps?: AgentSetupDeps;
   className?: string;
 }) {
   const t = useTranslations('agentSetup');
-  const setup = useAgentSetup(runtimeId, { onReady, onFound, onRemoved, deps });
+  const setup = useAgentSetup(runtimeId, { onReady, onFound, onRemoved, onRemoveCutOff, deps });
   const titleId = useId();
   const { plan } = setup;
   /* An install that failed while nobody looked says so to whoever comes back, but not beside what a Remove just did or could not do. */
@@ -62,6 +68,13 @@ export function AgentSetupCard({
   useEffect(() => {
     if (plan) onFacts?.(plan.facts);
   }, [plan, onFacts]);
+  const sheetRequested = useSheetRequested(runtimeId) && opensOnRequest;
+  const { openSheet } = setup;
+  useEffect(() => {
+    if (!sheetRequested || phase.kind === 'checking') return;
+    forgetSheetRequest();
+    if (phase.kind === 'offer') openSheet();
+  }, [sheetRequested, phase.kind, openSheet]);
   const removing = phase.kind === 'removing';
   /* Nothing to remove yet, or a sign-in under way that Remove would end. */
   const underWay = phase.kind === 'checking' || phase.kind === 'installing' || phase.kind === 'waiting';
@@ -200,9 +213,9 @@ function Next({ phase, setup }: { phase: SetupPhase; setup: ReturnType<typeof us
         t('signIn.again'),
         setup.signIn,
         'outline',
-        false,
-        <Button size="md" variant="ghost" data-testid="agent-setup-cancel-sign-in" onClick={setup.cancelSignIn}>
-          {t('signIn.stop')}
+        setup.endingSignIn,
+        <Button size="md" variant="ghost" data-testid="agent-setup-cancel-sign-in" disabled={setup.endingSignIn} onClick={setup.cancelSignIn}>
+          {t(setup.endingSignIn ? 'signIn.stopping' : 'signIn.stop')}
         </Button>,
       );
     case 'installing':

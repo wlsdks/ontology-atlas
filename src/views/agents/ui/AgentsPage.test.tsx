@@ -1,11 +1,15 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../messages/ko.json';
+import { forgetSheetRequest, requestSetupSheet } from '@/features/agent-setup';
+import { useSheetRequested } from '@/features/agent-setup/model/sheet-request';
+import { selectOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { renderScreenInRouter } from '@/tests/helpers/app-router';
+import { waitFor } from '@/tests/helpers/wait-for';
 import type { McpFacts } from '../model/agent-paths';
 import { AgentsPage } from './AgentsPage';
 
@@ -276,6 +280,52 @@ describe('chat agents tab', () => {
     await renderPage();
     expect(await screen.findByTestId('app-settings-runtime-chat-claude-acp')).toBeTruthy();
     expect(screen.queryByTestId('agent-setup-card')).toBeNull();
+  });
+
+  describe('a setup the map asked for', () => {
+    const toInstall = { ...claudePlan('signIn'), steps: [{ kind: 'cli', version: '2.1.237', size: null, commands: ['npm install'] }] };
+    const plans = (answer: () => unknown) => { native.invoke = async (command) => (command === 'acp_setup_plan' ? answer() : null); };
+    beforeEach(() => {
+      detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing'), runtime('codex-acp', 'Codex', 'ready')];
+      selectOnAgentsPage('claude-acp');
+      requestSetupSheet('claude-acp');
+      plans(() => toInstall);
+    });
+    afterEach(() => {
+      forgetSheetRequest();
+      native.invoke = null;
+    });
+
+    it('opens the sheet on Claude, once', async () => {
+      const first = await renderPage();
+      expect(await screen.findByTestId('agent-setup-sheet')).toBeTruthy();
+      first.unmount();
+      await renderPage();
+      await waitFor(() => expect(screen.getByTestId('agent-setup-card')).toHaveAttribute('data-setup-phase', 'offer'));
+      expect(screen.queryByTestId('agent-setup-sheet')).toBeNull();
+    });
+
+    it.each(['the page', 'Claude'] as const)('forgets it when the person left %s before the sheet opened', async (left) => {
+      plans(() => new Promise(() => undefined));
+      const first = await renderPage();
+      await screen.findByTestId('agent-setup-card');
+      if (left === 'the page') first.unmount();
+      else fireEvent.click(screen.getByTestId('agents-chat-row-codex-acp'));
+      await act(async () => undefined);
+      plans(() => toInstall);
+      if (left === 'the page') await renderPage();
+      else fireEvent.click(screen.getByTestId('agents-chat-row-claude-acp'));
+      await waitFor(() => expect(screen.getByTestId('agent-setup-card')).toHaveAttribute('data-setup-phase', 'offer'));
+      expect(screen.queryByTestId('agent-setup-sheet')).toBeNull();
+    });
+
+    it('forgets it when Claude needs no setup after all', async () => {
+      detection.list = [runtime('claude-acp', 'Claude Agent', 'ready')];
+      plans(() => claudePlan('none'));
+      await renderPage();
+      await screen.findByTestId('app-settings-runtime-chat-claude-acp');
+      expect(renderHook(() => useSheetRequested('claude-acp')).result.current).toBe(false);
+    });
   });
 
   it('says what starting a chat makes on disk only where a chat can start', async () => {

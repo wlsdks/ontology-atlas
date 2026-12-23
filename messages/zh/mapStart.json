@@ -19,6 +19,11 @@
   "connecting": "正在连接 {agent}…",
   "queued": "智能体完成当前工作后就会开始。",
   "settingUp": "请先在右侧准备好 Claude，然后在这里创建地图。",
+  "underWay": {
+    "installing": "正在准备 Claude。完成后，就可以在这里创建地图。",
+    "signIn": "请在浏览器中完成 Claude 登录。之后就可以在这里创建地图。",
+    "action": "查看准备情况"
+  },
   "noAgent": {
     "bodyCode": "准备好 Claude 后，它会读取代码，把有哪些功能、彼此如何相连画成地图。",
     "bodyNotes": "准备好 Claude 后，它会读取文档，把讲了什么、彼此如何相连画成地图。",

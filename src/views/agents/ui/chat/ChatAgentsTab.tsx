@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
+import { forgetSheetRequest, useSheetRequestEndsOnLeave } from '@/features/agent-setup';
 import { AGENTS_PAGE_SELECTION_KEY } from '@/shared/lib/agent-chat/agents-page-selection';
 import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
@@ -34,6 +35,7 @@ export function ChatAgentsTab({
 }) {
   const t = useTranslations('agents');
   const tRuntimes = useTranslations('nav.settingsMenu.runtimes');
+  useSheetRequestEndsOnLeave();
   const [selectedId, setSelectedId] = useArrivalMemory<string | null>(AGENTS_PAGE_SELECTION_KEY, null);
   const list = chatAgentListOf(runtimes.runtimes ?? [], AGENT_CLIENTS, runtimes.loginChecked);
   const selected = selectedEntryOf(list, selectedId);
@@ -62,7 +64,15 @@ export function ChatAgentsTab({
         data-testid="agents-chat"
         className="grid min-h-0 flex-1 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] grid-cols-[minmax(17.5rem,22.5rem)_minmax(0,1fr)]"
       >
-        <ChatAgentList list={list} detecting={runtimes.runtimes === null} selectedId={selected?.id ?? null} onSelect={setSelectedId} />
+        <ChatAgentList
+          list={list}
+          detecting={runtimes.runtimes === null}
+          selectedId={selected?.id ?? null}
+          onSelect={(id) => {
+            forgetSheetRequest();
+            setSelectedId(id);
+          }}
+        />
         <div ref={detailScroll} className="atlas-scroll-quiet min-h-0 min-w-0 overflow-y-auto">
           {selected ? (
             <ChatAgentDetail

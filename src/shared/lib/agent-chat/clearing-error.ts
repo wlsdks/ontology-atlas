@@ -24,6 +24,11 @@ export function isRefusal(error: ClearingError): error is Extract<ClearingError,
   return error.code === 'busy' || error.code === 'installing';
 }
 
+/** Stopped after it had begun to delete, so what was found before may be gone. */
+export function beganDeleting(error: ClearingError): boolean {
+  return error.code === 'leftBehind' || error.code === 'signInKept' || error.code === 'failed';
+}
+
 /** The program being installed; Claude's runtime id names its adapter. */
 export function installedProgramName(runtimeId: string): string {
   return agentDisplayName(runtimeId === 'claude-acp' ? 'claude-code' : runtimeId) ?? runtimeId;

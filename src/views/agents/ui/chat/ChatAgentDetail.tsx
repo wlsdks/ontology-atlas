@@ -1,10 +1,10 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Check, SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { authRepairOf, isGuardedRuntime } from '@/features/acp-session';
-import { AgentSetupCard, SETS_UP_IN_APP, type RemovedSetup, type SetupPlan } from '@/features/agent-setup';
+import { AgentSetupCard, forgetSheetRequest, SETS_UP_IN_APP, type RemovedSetup, type SetupPlan } from '@/features/agent-setup';
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
@@ -48,6 +48,7 @@ export function ChatAgentDetail({
   const tSetup = useTranslations('agentSetup');
   const { runtime, lane } = entry;
   const doctor = useAgentDoctor(runtime.id, announceAcpRuntimesChanged);
+  const { forget: forgetCheck } = doctor;
   /* The check and reconnect belong to a runtime the app launches itself: the chat error card sends people here for them. */
   const guarded = isGuardedRuntime(runtime.id, runtime.isolated);
   const mark = markOf(runtime, entry.client);
@@ -59,19 +60,32 @@ export function ChatAgentDetail({
   const onRemoved = useCallback(
     (next: RemovedSetup | null) => {
       setRemoved(next);
-      if (next) onKeepSelected();
+      if (!next) return;
+      // The check found what is gone now, and its Reconnect would bring the sign-in back.
+      forgetCheck();
+      onKeepSelected();
     },
-    [onKeepSelected],
+    [onKeepSelected, forgetCheck],
   );
-  const setupProps = { runtimeId: runtime.id, removed, onRemoved, onFacts: setFacts };
+  const onRemoveCutOff = useCallback(() => {
+    forgetCheck();
+    onKeepSelected();
+  }, [forgetCheck, onKeepSelected]);
+  const setupProps = { runtimeId: runtime.id, removed, onRemoved, onRemoveCutOff, onFacts: setFacts };
   /* A setup or sign-in finished here: every screen asks detection again, and the chat opens. */
   const setUpReady = () => {
+    forgetCheck();
     onRuntimesChanged();
     announceAcpRuntimesChanged(runtime.id);
     onOpenChat(runtime.id);
   };
   const tellFound = () => announceAcpRuntimesChanged(runtime.id);
   const setsUp = SETS_UP_IN_APP.has(runtime.id);
+  /* The map asked for a setup, and this agent turned out to need none. */
+  const needsNoSetup = setsUp && lane.action !== 'setUp' && lane.reason !== 'checking';
+  useEffect(() => {
+    if (needsNoSetup) forgetSheetRequest();
+  }, [needsNoSetup]);
   /* `claude` gave no answer about the sign-in: a chat may open, and signing in must be one press away too. */
   const unconfirmed = setsUp && lane.reason === 'loginUnconfirmed';
   const nextStep = (signIn: ReactNode = null, note: ReactNode = null) => (
@@ -149,6 +163,7 @@ export function ChatAgentDetail({
           onReady={setUpReady}
           onFound={tellFound}
           onOpenChat={() => onOpenChat(runtime.id)}
+          opensOnRequest
           removable
           className="p-6"
         />

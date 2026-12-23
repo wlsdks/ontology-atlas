@@ -19,6 +19,11 @@
   "connecting": "Connecting to {agent}…",
   "queued": "Starts when the agent finishes what it is doing.",
   "settingUp": "Finish setting up Claude on the right, then build the map here.",
+  "underWay": {
+    "installing": "Claude is being set up. When it is ready, build the map here.",
+    "signIn": "Finish signing in to Claude in your browser. After that, build the map here.",
+    "action": "Show the setup"
+  },
   "noAgent": {
     "bodyCode": "Set up Claude and it maps what your code does and how its parts connect.",
     "bodyNotes": "Set up Claude and it maps what your documents cover and how it connects.",

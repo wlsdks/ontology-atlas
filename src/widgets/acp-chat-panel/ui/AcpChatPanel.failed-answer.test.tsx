@@ -308,6 +308,60 @@ describe('a Claude sign-in that ended', () => {
     expect(errorButtons()).toHaveLength(2);
   });
 
+  describe('given up in the browser', () => {
+    /** As Rust does it: while the sign-in waits no chat finds one, and ending it ends the press that made it. */
+    async function signInWaiting() {
+      let end: (() => void) | null = null;
+      answerNative(async () => 'terminal', () => new Promise((_, reject) => { end = () => reject(new Error('repair-failed:sign-in')); }));
+      const answered = native.invoke!;
+      native.invoke = async (command, args) => {
+        if (command === 'acp_setup_stop_sign_in') end?.();
+        return answered(command, args);
+      };
+      await failSignedOut();
+      fireEvent.click(await screen.findByTestId('acp-chat-error-sign-in'));
+      return screen.findByTestId('acp-chat-error-cancel-sign-in');
+    }
+
+    it('goes back to the card on Cancel, which is not a sign-in that failed', async () => {
+      fireEvent.click(await signInWaiting());
+      await waitFor(() => expect(screen.getByTestId('acp-chat-error-sign-in')).toBeEnabled());
+      expect(calls.filter((command) => command === 'acp_setup_stop_sign_in')).toHaveLength(1);
+      expect(screen.queryByTestId('acp-chat-error-cancel-sign-in')).toBeNull();
+      expect(screen.queryByTestId('acp-chat-sign-in-failed')).toBeNull();
+      expect(screen.queryByTestId('agent-doctor-failure')).toBeNull();
+      expect(count('initialize'), 'a cancel starts nothing').toBe(1);
+    });
+
+    it('chats again with one press of Try again, which ends the sign-in before it starts', async () => {
+      await signInWaiting();
+      let startedBeforeTheEnd: boolean | null = null;
+      const answered = native.invoke!;
+      native.invoke = async (command, args) => {
+        if (command === 'acp_setup_stop_sign_in') startedBeforeTheEnd = count('initialize') > 1;
+        return answered(command, args);
+      };
+      fireEvent.click(screen.getByTestId('acp-chat-error-retry'));
+      await reopenAt(2);
+      expect(startedBeforeTheEnd).toBe(false);
+      expect(count('initialize')).toBe(2);
+      expect(screen.queryByTestId('acp-chat-error')).toBeNull();
+      expect(box().value).toBe('What is a refund?');
+    });
+
+    it('still starts again when the sign-in could not be ended', async () => {
+      answerNative(async () => 'terminal');
+      const answered = native.invoke!;
+      native.invoke = async (command, args) => {
+        if (command === 'acp_setup_stop_sign_in') throw 'sign-in-still-running';
+        return answered(command, args);
+      };
+      await failSignedOut();
+      fireEvent.click(await screen.findByTestId('acp-chat-error-retry'));
+      await reopenAt(2);
+    });
+  });
+
   it('leads with Try again for the terminal\'s sign-in', async () => {
     answerNative(async () => 'terminal');
     await failSignedOut();

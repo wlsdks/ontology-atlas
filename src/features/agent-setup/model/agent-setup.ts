@@ -45,6 +45,8 @@ export interface SetupPlan {
   running: boolean;
   /** A browser sign-in waits for the person, whichever press started it. */
   signingIn: boolean;
+  /** The last event of the install that runs now. */
+  progress?: SetupProgressEvent | null;
   /** Why the last Install ended, if it failed and none has started since. */
   lastFailure: SetupError | null;
 }

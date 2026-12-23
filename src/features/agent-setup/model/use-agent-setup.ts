@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
-import { clearingErrorOf, isRefusal } from '@/shared/lib/agent-chat/clearing-error';
+import { beganDeleting, clearingErrorOf, isRefusal } from '@/shared/lib/agent-chat/clearing-error';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
@@ -24,6 +25,7 @@ import {
   type SignInState,
 } from './agent-setup';
 import { forgetRefusal, setRemoveError, useRemoveError } from './remove-error';
+import { whileUnderWay } from './setup-under-way';
 
 /** A plan read: the plan (null outside the app), or the failure the card words. */
 type PlanRead = { plan: SetupPlan | null; error: SetupError | null };
@@ -98,10 +100,16 @@ async function signInOutcome(ask: () => Promise<SignInState>, gone: () => boolea
   }
 }
 
+/** Null for an event that names no step, as the first and the last of a run do not. */
+function progressOf(event: SetupProgressEvent | null | undefined): SetupProgress | null {
+  if (!event || event.step === null || event.steps === null) return null;
+  return { step: event.step, steps: event.steps, stepKind: event.stepKind, done: event.received, total: event.total };
+}
+
 function phaseOf({ plan, error }: PlanRead): SetupPhase {
   if (error) return { kind: 'failed', error };
   if (!plan) return { kind: 'unsupported' };
-  if (plan.running) return { kind: 'installing', progress: null };
+  if (plan.running) return { kind: 'installing', progress: progressOf(plan.progress) };
   if (installs(plan)) return { kind: 'offer' };
   if (plan.steps.length > 0) return plan.signingIn ? { kind: 'waiting', attempt: 'found' } : { kind: 'signIn' };
   return { kind: 'ready' };
@@ -117,7 +125,14 @@ function phaseOf({ plan, error }: PlanRead): SetupPhase {
  */
 export function useAgentSetup(
   runtimeId: string,
-  { onReady, onFound, onRemoved, deps = NATIVE }: { onReady?: () => void; onFound?: () => void; onRemoved?: (removed: RemovedSetup | null) => void; deps?: AgentSetupDeps } = {},
+  { onReady, onFound, onRemoved, onRemoveCutOff, deps = NATIVE }: {
+    onReady?: () => void;
+    onFound?: () => void;
+    onRemoved?: (removed: RemovedSetup | null) => void;
+    /** Remove stopped after it had begun to delete. */
+    onRemoveCutOff?: () => void;
+    deps?: AgentSetupDeps;
+  } = {},
 ) {
   const [plan, setPlan] = useState<SetupPlan | null>(null);
   const [phase, setPhase] = useState<SetupPhase>({ kind: 'checking' });
@@ -125,9 +140,15 @@ export function useAgentSetup(
   const live = useRef(true);
   const attempt = useRef(0);
   const lastShown = useRef<string[] | null>(null);
+  /** The last step the running install told this card itself, newer than anything the card asked for. */
+  const heard = useRef<SetupProgress | null>(null);
+  /** Try again was pressed and has not started its install yet; Stop takes it back. */
+  const startingAgain = useRef(false);
+  const [endingSignIn, setEndingSignIn] = useState(false);
   const onReadyRef = useLatestRef(onReady);
   const onFoundRef = useLatestRef(onFound);
   const onRemovedRef = useLatestRef(onRemoved);
+  const onRemoveCutOffRef = useLatestRef(onRemoveCutOff);
   const depsRef = useLatestRef(deps);
 
   const becomeReady = useCallback(() => {
@@ -161,22 +182,25 @@ export function useAgentSetup(
     setPhase({ kind: 'waiting', attempt: mine });
     const gone = () => mine !== attempt.current || !live.current;
     const over = async (signedIn: boolean) => {
+      // The card went with its dock; the lists on other screens still have to hear.
+      if (signedIn && !live.current) announceAcpRuntimesChanged(runtimeId);
       if (gone()) return;
       const state = signedIn ? 'signedIn' : await signInOutcome(() => depsRef.current.signInState(runtimeId), gone);
       if (state === 'signedIn') becomeReady();
       // Another window's press took this one's place.
       else if (state !== null) setPhase(state === 'waiting' ? { kind: 'waiting', attempt: 'found' } : { kind: 'notFinished' });
     };
-    void depsRef.current.signIn(runtimeId).then(over, () => over(false));
+    void whileUnderWay(runtimeId, 'signingIn', depsRef.current.signIn(runtimeId)).then(over, () => over(false));
   }, [runtimeId, becomeReady, depsRef, onRemovedRef]);
 
   /** Follows an install to its end, whether this press started it or joined one in flight. */
   const follow = useCallback(
-    async (shown: readonly string[]) => {
+    async (shown: readonly string[], joined: SetupPlan | null = null) => {
       setRemoveError(runtimeId, null);
-      setPhase({ kind: 'installing', progress: null });
+      if (!joined) heard.current = null;
+      setPhase({ kind: 'installing', progress: heard.current ?? progressOf(joined?.progress) });
       try {
-        await depsRef.current.run(runtimeId, shown);
+        await whileUnderWay(runtimeId, 'installing', depsRef.current.run(runtimeId, shown));
       } catch (raw) {
         if (!live.current) return;
         const error = setupErrorOf(raw);
@@ -191,7 +215,10 @@ export function useAgentSetup(
         }
         return;
       }
-      if (!live.current) return;
+      if (!live.current) {
+        announceAcpRuntimesChanged();
+        return;
+      }
       const read = await refresh();
       const next = read.plan;
       if (read.error || (next && installs(next))) setPhase(phaseOf(read));
@@ -205,44 +232,39 @@ export function useAgentSetup(
     [runtimeId, refresh, stand, startSignIn, becomeReady, depsRef],
   );
 
+  /* Listens before it asks, so no step can pass between the answer and the first event heard. */
   useEffect(() => {
     live.current = true;
-    void refresh().then((first) => {
-      if (!live.current) return;
-      stand(first);
-      if (first.plan?.running) void follow([]);
+    const mine = attempt.current;
+    let left = false;
+    let unlisten: (() => void) | null = null;
+    const listening = depsRef.current.listen(runtimeId, (event) => {
+      const progress = progressOf(event);
+      if (left || !progress) return;
+      heard.current = progress;
+      setPhase((current) => (current.kind === 'installing' ? { kind: 'installing', progress } : current));
+    }).then((stop) => {
+      if (left) stop();
+      else unlisten = stop;
+    });
+    const ask = async () => {
+      const first = await refresh();
+      // A press made meanwhile is newer than this answer.
+      if (left || mine !== attempt.current) return;
+      if (first.plan?.running) void follow([], first.plan);
+      else stand(first);
+    };
+    void listening.then(ask, (error: unknown) => {
+      // Without events the card still installs; it only names no step.
+      reportWebviewError('unhandledrejection', error);
+      void ask();
     });
     return () => {
+      left = true;
       live.current = false;
+      unlisten?.();
     };
-  }, [refresh, stand, follow]);
-
-  const installing = phase.kind === 'installing';
-  useEffect(() => {
-    if (!installing) return undefined;
-    let stop: (() => void) | null = null;
-    let cancelled = false;
-    void depsRef.current
-      .listen(runtimeId, (progress) => {
-        if (progress.step === null || progress.steps === null) return;
-        setPhase((current) =>
-          current.kind === 'installing'
-            ? {
-                kind: 'installing',
-                progress: { step: progress.step!, steps: progress.steps!, stepKind: progress.stepKind, done: progress.received, total: progress.total },
-              }
-            : current,
-        );
-      })
-      .then((unlisten) => {
-        if (cancelled) unlisten();
-        else stop = unlisten;
-      });
-    return () => {
-      cancelled = true;
-      stop?.();
-    };
-  }, [installing, runtimeId, depsRef]);
+  }, [runtimeId, refresh, stand, follow, depsRef]);
 
   const waiting = phase.kind === 'waiting' ? phase : null;
   useEffect(() => {
@@ -284,8 +306,17 @@ export function useAgentSetup(
 
   /** The same plan runs again with no second sheet; a changed plan is shown before it runs. */
   const tryAgain = useCallback(async () => {
+    if (startingAgain.current) return;
+    startingAgain.current = true;
+    setPhase(lastShown.current ? { kind: 'installing', progress: null } : { kind: 'checking' });
     const read = await refresh();
+    const stopped = !startingAgain.current;
+    startingAgain.current = false;
     if (!live.current) return;
+    if (stopped) {
+      stand(read);
+      return;
+    }
     const next = read.plan;
     const shown = next ? shownLines(next) : null;
     if (next && installs(next) && shown && lastShown.current && shown.join('\n') === lastShown.current.join('\n')) {
@@ -300,10 +331,12 @@ export function useAgentSetup(
   const cancelSignIn = useCallback(() => {
     attempt.current += 1;
     const mine = attempt.current;
+    setEndingSignIn(true);
     const over = async () => {
       const read = await refresh();
-      if (mine !== attempt.current || !live.current) return;
-      stand(read);
+      if (!live.current) return;
+      setEndingSignIn(false);
+      if (mine === attempt.current) stand(read);
     };
     void depsRef.current.stopSignIn().then(over, over);
   }, [refresh, stand, depsRef]);
@@ -347,11 +380,12 @@ export function useAgentSetup(
         return;
       }
       setRemoveError(runtimeId, error);
+      if (beganDeleting(error)) onRemoveCutOffRef.current?.();
     }
     announceAcpRuntimesChanged();
     const read = await refresh();
     if (live.current) setPhase(phaseOf(read));
-  }, [runtimeId, plan, phase, refresh, depsRef, onRemovedRef]);
+  }, [runtimeId, plan, phase, refresh, depsRef, onRemovedRef, onRemoveCutOffRef]);
 
   return {
     plan,
@@ -364,9 +398,14 @@ export function useAgentSetup(
     }, [onRemovedRef]),
     closeSheet: useCallback(() => setSheetOpen(false), []),
     install,
-    stop: useCallback(() => void depsRef.current.stop(runtimeId), [runtimeId, depsRef]),
+    stop: useCallback(() => {
+      startingAgain.current = false;
+      void depsRef.current.stop(runtimeId);
+    }, [runtimeId, depsRef]),
     signIn: startSignIn,
     cancelSignIn,
+    /** Cancel was pressed; the sign-in takes a moment to end. */
+    endingSignIn,
     tryAgain: () => void tryAgain(),
     remove: () => void remove(),
     removeError,
