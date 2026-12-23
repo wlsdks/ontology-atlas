@@ -171,6 +171,7 @@ export function AcpChatPanelBody({
   onHoverSlug,
   onTurnActivityChange,
   onTurnToolActivityChange,
+  onSessionTold,
   onTerminalToolObservation,
   onMapIntent,
   onOntologyRelationPreviewChange,
@@ -296,11 +297,13 @@ export function AcpChatPanelBody({
     status,
     events,
     pending,
+    sessionId,
     knownSlugs,
     observedTerminalToolIdsRef,
     emitTerminalTool,
     onTurnActivityChange,
     onTurnToolActivityChange,
+    onSessionTold,
     onMapIntent,
   });
 

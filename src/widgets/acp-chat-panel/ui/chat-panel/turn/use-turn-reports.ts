@@ -11,17 +11,21 @@ import {
 } from '@/features/acp-session';
 
 import { EMPTY_KNOWN_SLUGS } from '../empty-known-names';
-import type { SessionState } from '../chat-panel-props';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
+
+import type { AcpSessionTold, SessionState } from '../chat-panel-props';
 
 interface TurnReportsOptions {
   status: SessionState['status'];
   events: SessionState['events'];
   pending: SessionState['pending'];
+  sessionId: SessionState['sessionId'];
   knownSlugs?: ReadonlySet<string>;
   observedTerminalToolIdsRef: RefObject<Set<string>>;
   emitTerminalTool: (event: AcpEvent) => void;
   onTurnActivityChange?: (activity: AcpTurnActivity | null) => void;
   onTurnToolActivityChange?: (activity: AcpTurnToolActivity | null) => void;
+  onSessionTold?: (told: AcpSessionTold | null) => void;
   onMapIntent?: (intent: AcpMapIntent) => void;
 }
 
@@ -29,13 +33,20 @@ export function useTurnReports({
   status,
   events,
   pending,
+  sessionId,
   knownSlugs,
   observedTerminalToolIdsRef,
   emitTerminalTool,
   onTurnActivityChange,
   onTurnToolActivityChange,
+  onSessionTold,
   onMapIntent,
 }: TurnReportsOptions) {
+  const tell = useLatestRef(onSessionTold);
+  useEffect(() => {
+    tell.current?.({ status, events, pending, sessionId });
+  }, [tell, status, events, pending, sessionId]);
+  useEffect(() => () => tell.current?.(null), [tell]);
   const turnActivity = useMemo(
     () => deriveAcpTurnActivity(status, events, pending, knownSlugs ?? EMPTY_KNOWN_SLUGS),
     [status, events, pending, knownSlugs],

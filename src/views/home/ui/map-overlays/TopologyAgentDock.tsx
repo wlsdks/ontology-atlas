@@ -23,6 +23,7 @@ import { useTranslations } from 'use-intl';
 import { subjectSuggestions } from "@/features/acp-session";
 import { createChatDraftStore, reportChatDraftPresence, type ChatDraftPresence } from "../../model/agent/chat-draft-store";
 import { useMapRequestsGivenBack } from "../../model/agent/use-map-requests-given-back";
+import { followSession } from "../../model/agent/agent-marks/use-agent-work";
 import { focusAnswererPicker } from "../../model/agent/answerer-focus";
 import { directAnswererValue } from "@/shared/ui/agent-dock/answerer-picker";
 import { useShownFixConversation } from "@/features/workarounds-fix";
@@ -318,6 +319,7 @@ export function TopologyAgentDock({
                   onPresentationVisibilityChange={setAcpPresentationVisible}
                   onHoverSlug={handleChatHoverSlug}
                   onTurnActivityChange={handleAcpTurnActivityChange}
+                  onSessionTold={(told) => followSession({ agentId: `map:${gitVaultPath}:${acpRuntime.id}`, agentName: acpRuntime.label, runtimeId: acpRuntime.id, folder: gitVaultPath }, told)}
                   {...firstMapReports}
                   onMapIntent={handleAcpMapIntent}
                   onOntologyRelationPreviewChange={setAcpRelationPreview}
