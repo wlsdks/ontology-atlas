@@ -33,5 +33,6 @@ report", whose first two syllables are also a word for password.
 
 ## What we compared it with
 
-Matching that two-syllable word anywhere in a name is simpler, but hides every document about encryption or
-cryptocurrency. Matching it only where the word ends keeps them.
+Matching the words anywhere in a name is simpler, and was our first version. The review showed that a
+short Korean word for password also stands inside "equipment number", so an ordinary list would have
+been refused. Each short word now carries the letters that make another word of it.

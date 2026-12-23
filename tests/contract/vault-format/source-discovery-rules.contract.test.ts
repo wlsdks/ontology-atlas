@@ -57,8 +57,8 @@ const secretWordsSource = readFileSync(
   'utf8',
 );
 
-function rustList(name: string, source = rustSource): string[] {
-  const match = new RegExp(`const ${name}: &\\[&str\\] = &\\[([\\s\\S]*?)\\];`).exec(source);
+function rustList(name: string): string[] {
+  const match = new RegExp(`const ${name}: &\\[&str\\] = &\\[([\\s\\S]*?)\\];`).exec(rustSource);
   expect(match, `could not read Rust ${name} — has its shape changed?`).toBeTruthy();
   return match![1]!
     .split(',')
@@ -80,11 +80,13 @@ describe('the discovery rule is the same in both walks', () => {
   });
 
   it('refuses the same password and key words in other languages, composed or not', () => {
-    expect(rustList('SECRET_WORDS_ELSEWHERE', secretWordsSource).sort()).toEqual(
-      [...SECRET_WORDS_ELSEWHERE].sort(),
-    );
+    const list = secretWordsSource.slice(secretWordsSource.indexOf('const SECRET_WORDS_ELSEWHERE')).split('];', 1)[0]!;
+    const rust = [...list.matchAll(/\("([^"]+)", "([^"]*)"\)/gu)].map(([, word, unless]) => [word, unless]);
+    expect(rust).toEqual(SECRET_WORDS_ELSEWHERE);
     expect(discoveryAcceptsFile('비밀번호.txt'.normalize('NFD'))).toBe(false);
-    expect(discoveryAcceptsFile('암호화폐 보고서.pdf')).toBe(true);
+    for (const ordinary of ['암호화폐 보고서.pdf', '설비번호 목록.xlsx', '장비번호.csv', '密码学讲义.pdf']) {
+      expect(discoveryAcceptsFile(ordinary), ordinary).toBe(true);
+    }
   });
 
   it('prunes the same directories', () => {

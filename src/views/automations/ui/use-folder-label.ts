@@ -23,15 +23,9 @@ export function useFolderLabel(): (path: string) => FolderLabel {
 /** Saved answers are reviewed on their own, so a run judges and writes none of them. */
 export const holdsSavedAnswers = (path: string) => path === 'wiki/answers' || path.startsWith('wiki/answers/');
 
-const holdsNothingToRead = (path: string) => holdsSavedAnswers(path) || !['wiki', 'sources'].includes(path.split('/', 1)[0]!);
-
-/**
- * The folders a run can be limited to: the Wiki's pages and sources, which are all a run reads. One it
- * finds nothing in, such as saved answers or a folder of concepts, stands only while it is chosen.
- */
+/** The folders a run can be limited to: the Wiki's own first, every chosen one, and saved answers only while chosen. */
 export function foldersToChoose(folders: readonly string[], chosen: readonly string[]): string[] {
-  const offered = [...new Set([...folders, ...chosen.filter(holdsNothingToRead)])]
-    .filter((path) => !holdsNothingToRead(path) || chosen.includes(path));
+  const offered = [...new Set([...folders, ...chosen])].filter((path) => !holdsSavedAnswers(path) || chosen.includes(path));
   const known = Object.keys(WIKI_WORDS).filter((path) => offered.includes(path));
   return [...known, ...offered.filter((path) => wikiWordOf(path) === null)];
 }

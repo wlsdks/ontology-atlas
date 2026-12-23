@@ -304,7 +304,7 @@
       "sourceMissing": "파일이 그 자리에 없어요",
       "sourceUnreadable": "파일을 읽을 수 없어요",
       "notOffered": "그 뒤에 고른 파일이 이 목록을 대신했어요",
-      "secretName": "비밀번호나 키 파일로 보이는 이름이에요",
+      "secretName": "비밀번호나 키 파일로 보이는 이름이에요. 문서라면 이름을 바꿔 다시 넣으세요",
       "destination": "sources 폴더에 쓸 수 없어요",
       "permission": "권한이 없어요",
       "diskFull": "디스크 공간이 모자라요",

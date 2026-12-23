@@ -304,7 +304,7 @@
       "sourceMissing": "ファイルがその場所にありません",
       "sourceUnreadable": "ファイルを読み取れません",
       "notOffered": "後から選んだファイルがこの一覧に置き換わりました",
-      "secretName": "パスワードやキーのファイルのような名前です",
+      "secretName": "パスワードやキーのファイルのような名前です。文書なら名前を変えて追加し直してください",
       "destination": "sourcesフォルダに書き込めません",
       "permission": "権限がありません",
       "diskFull": "ディスクの空き容量が足りません",

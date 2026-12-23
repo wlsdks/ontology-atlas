@@ -35,7 +35,7 @@ pub use ontology_search::{
 pub use project_search::{
     ProjectIndex, ProjectMatch, ProjectMatchSource, ProjectPage, SearchProject,
 };
-pub use secret_words::{names_a_secret_elsewhere, secret_word_spellings};
+pub use secret_words::{names_a_secret_elsewhere, secret_word_patterns};
 pub use similar_title::{
     DEFAULT_MIN_SCORE, SimilarNodeCandidate, SimilarNodeMatch, find_similar_node_by_title,
     find_similar_node_by_title_until,

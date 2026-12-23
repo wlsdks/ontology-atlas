@@ -165,11 +165,24 @@ export const DISCOVERY_DENIED_NAME_FRAGMENTS = [
   '.htpasswd',
 ] as const;
 
-/** The same words in other languages; must equal Rust `SECRET_WORDS_ELSEWHERE`. */
-export const SECRET_WORDS_ELSEWHERE = [
-  '비밀번호', '패스워드', '비번', '암호.', '암호 ', '암호_', '암호-', '암호목록', '인증키', '비밀키', '개인키',
-  'パスワード', '暗証番号', '秘密鍵', '密码', '密碼', '口令', '密钥', '密鑰', '私钥', '私鑰',
-] as const;
+/**
+ * The same words in other languages, each with the characters that make another word of it when
+ * one comes next, after at most one space; must equal Rust `SECRET_WORDS_ELSEWHERE`.
+ */
+export const SECRET_WORDS_ELSEWHERE: readonly (readonly [word: string, unless: string])[] = [
+  ['비밀번호', ''], ['비밀 번호', ''], ['패스워드', ''], ['비번', '호'], ['암호', '화학알'],
+  ['인증키', '트'], ['비밀키', '트'], ['개인키', '트'], ['パスワード', ''], ['暗証番号', ''], ['秘密鍵', ''],
+  ['密码', '学'], ['密碼', '學'], ['口令', ''], ['密钥', ''], ['密鑰', ''], ['私钥', ''], ['私鑰', ''],
+];
+
+function namesASecretElsewhere(name: string): boolean {
+  const composed = name.normalize('NFC');
+  return SECRET_WORDS_ELSEWHERE.some(([word, unless]) =>
+    composed.split(word).slice(1).some((after) => {
+      const next = after.replace(/^ /u, '').charAt(0);
+      return next === '' || !unless.includes(next);
+    }));
+}
 
 /** How deep one granted root is walked. **Must equal** Rust `DISCOVERY_MAX_DEPTH`. */
 export const DISCOVERY_MAX_DEPTH = 8;
@@ -211,10 +224,9 @@ function stemOf(lowered: string, extension: string): string {
 /** The name rules every folder walk applies; repository guides are discovery's alone. */
 export function discoverySkipReason(name: string): DiscoverySkipReason | null {
   const lowered = name.toLowerCase();
-  const composed = name.normalize('NFC');
   if (
     DISCOVERY_DENIED_NAME_FRAGMENTS.some((fragment) => lowered.includes(fragment)) ||
-    SECRET_WORDS_ELSEWHERE.some((word) => composed.includes(word))
+    namesASecretElsewhere(name)
   ) {
     return 'secretName';
   }

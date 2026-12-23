@@ -105,10 +105,8 @@ fn secret_files_are_denied_to_the_agent_tools_and_ordinary_ones_are_not() {
             .any(|pattern| match pattern.strip_suffix("/**") {
                 Some(folder) => names[..names.len() - 1]
                     .iter()
-                    .any(|name| name_matches(folder.as_bytes(), name.as_bytes())),
-                None => names
-                    .iter()
-                    .any(|name| name_matches(pattern.as_bytes(), name.as_bytes())),
+                    .any(|name| name_matches(folder, name)),
+                None => names.iter().any(|name| name_matches(pattern, name)),
             })
     };
     for secret in [
@@ -161,6 +159,8 @@ fn secret_files_are_denied_to_the_agent_tools_and_ordinary_ones_are_not() {
         "atlas/capabilities/api-key-rotation.md",
         "atlas/domains/credentials.md",
         "규정/암호화폐.csv",
+        "규정/장비번호.csv",
+        "규정/\u{110c}\u{1161}\u{11bc}\u{1107}\u{1175}\u{1107}\u{1165}\u{11ab}\u{1112}\u{1169}.csv",
         "atlas/capabilities/비밀번호-변경.md",
         "package.json",
     ] {
@@ -168,22 +168,28 @@ fn secret_files_are_denied_to_the_agent_tools_and_ordinary_ones_are_not() {
     }
 }
 
-/// One name against one pattern part: `*` is any run of characters, `[...]` one of them.
-fn name_matches(pattern: &[u8], name: &[u8]) -> bool {
-    match pattern.split_first() {
+/// One name against one pattern part: `*` is any run of characters, `[...]` one of them and
+/// `[!...]` one that is none of them.
+fn name_matches(pattern: &str, name: &str) -> bool {
+    let mut rest = pattern.chars();
+    let mut tail = name.chars();
+    match rest.next() {
         None => name.is_empty(),
-        Some((b'*', rest)) => (0..=name.len()).any(|i| name_matches(rest, &name[i..])),
-        Some((b'[', rest)) => {
-            let Some(end) = rest.iter().position(|&c| c == b']') else {
+        Some('*') => {
+            name_matches(rest.as_str(), name)
+                || (tail.next().is_some() && name_matches(pattern, tail.as_str()))
+        }
+        Some('[') => {
+            let Some((class, rest)) = rest.as_str().split_once(']') else {
                 return false;
             };
-            name.split_first().is_some_and(|(first, tail)| {
-                rest[..end].contains(first) && name_matches(&rest[end + 1..], tail)
-            })
+            let (class, negated) = class
+                .strip_prefix('!')
+                .map_or((class, false), |c| (c, true));
+            tail.next()
+                .is_some_and(|c| class.contains(c) != negated && name_matches(rest, tail.as_str()))
         }
-        Some((head, rest)) => name
-            .split_first()
-            .is_some_and(|(first, tail)| first == head && name_matches(rest, tail)),
+        Some(head) => tail.next() == Some(head) && name_matches(rest.as_str(), tail.as_str()),
     }
 }
 

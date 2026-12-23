@@ -304,7 +304,7 @@
       "sourceMissing": "the file is no longer there",
       "sourceUnreadable": "the file could not be read",
       "notOffered": "a later choice of files replaced this list",
-      "secretName": "the name looks like a password or key file",
+      "secretName": "the name looks like a password or key file; rename it if it is a document",
       "destination": "the sources folder could not be written",
       "permission": "permission was refused",
       "diskFull": "the disk is full",
