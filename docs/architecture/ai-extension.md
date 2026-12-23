@@ -50,7 +50,7 @@ follows from the trait its file implements, and the trait decides what its code 
 | Kind | Trait | Its code is handed | Runs | Example |
 |---|---|---|---|---|
 | Query | `Query`, answered by `Answers<Q>` | a fact owner's present: plain data in memory, and nothing else | at once, on the caller's thread; it holds nothing that can wait | the agents on a worktree |
-| Fetch | `Fetch`, answered by `Fetches<F>` | one read port, a ceiling per page and, from S05, a deadline and a cancel handle | on the blocking pool; a newer call of the same kind cancels an older one | Git history, a note's text, the ledger |
+| Fetch | `Fetch`, answered by `Fetches<F>` | one read port and, from S05, a deadline and a ceiling | on the blocking pool | Git history, a note's text, the ledger |
 | Act | `Act`, done by `Performs<A>` ([acts.md](acts.md)) | for `offer`, a read context; for `settled`, the owner's fresh read of the target; for `perform`, the ports of its authority class, a verified target and the proof that the log line is written | inside the act door | end one dev server |
 | Topic | a line in `topics!` | ids only | never: it is a name for signals | `Machine` |
 | Stream | `Stream` | a sink with a cap on bytes not yet acknowledged (Q27) | on its owner's actor | a conversation's turn items |

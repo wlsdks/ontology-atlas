@@ -102,7 +102,7 @@ of I10 refuses `output()`, `wait()` and a blocking receive with no deadline in s
 |---|---|---|
 | a local Git read | Q5 | the process group is ended; the lane sends `TimedOut`; the fact is unknown; the lane backs off |
 | the session list | N32, kept | "no list", never "an empty list" |
-| a fetch | declared by the fetch (from S05) | the caller gets `deadline-passed` (class `not-now`); newer asks had already cancelled it |
+| a fetch | declared by the fetch (from S05) | the caller gets `deadline-passed` (class `not-now`) |
 | an act's *do* step | declared by the act | the step is cancelled where that is safe; the act goes to *settle* |
 | an act's *settle* step | declared by the act; ending a process: Q22 | the receipt is `Unsettled` |
 | a line to an agent | 45 s today (N31) | not yet started: `Failed (not sent)`. Being written: `Unsettled` |
@@ -115,7 +115,6 @@ Who cancels what:
 |---|---|---|
 | the last lease on a topic ends | cancelled; the lane sleeps (Q2) | not touched |
 | the page reloads or the window closes | that window's streams and fetches are closed; its leases are dropped | **not cancelled.** An act runs to its receipt, and the page that returns gets the receipt by its request id |
-| a newer fetch of the same kind | the older one is cancelled | |
 | the person cancels a turn or pauses a run | | a stop act of its own: the engine sends the protocol's cancel, then waits for the turn to end, with a deadline |
 | the app is closing | new reads are refused | new acts are refused with `app-closing` (today's `CLOSING`, `blocking.rs:15`); acts in flight get the exit deadline |
 | the computer sleeps | deadlines do not run while it sleeps, because they are on the awake clock | the same |

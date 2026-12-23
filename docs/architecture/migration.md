@@ -549,7 +549,7 @@ pass the door (S10).
     operation. The first version kept all twelve beside the catalogue, where nothing could reach
     them, and compared the two in tests that ran one function twice: inverted steps, dropped
     session pids and a field's swapped sides passed.
-  - `Fetch` has no deadline and no cancel handle yet. [processes.md](processes.md) 4 and
+  - `Fetch` has no deadline, ceiling or cancel handle yet. [processes.md](processes.md) 4 and
     [ai-extension.md](ai-extension.md) 1 promise both and no slice owned them; S05 does now.
   - S05's design note first settles how load becomes a query (its "Does" row says what stands in
     the way).
