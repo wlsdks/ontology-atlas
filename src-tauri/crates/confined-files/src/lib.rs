@@ -108,7 +108,9 @@ pub use source_snapshot::{
     ReadBoundary, ReadFile, SNAPSHOT_CONTRACT, SNAPSHOT_DESCRIPTOR, SnapshotError, SnapshotSource,
     SourceSnapshot, confined_source_reads_enabled, hex_digest, sha256_digest, sha256_hex,
 };
-pub use stable_read::{FileEnds, FileHash, FileSnapshot, FileStamp, MAX_ATTEMPTS, StableReadError};
+pub use stable_read::{
+    FileEnds, FileHash, FileSnapshot, FileStamp, HashedIf, MAX_ATTEMPTS, StableReadError,
+};
 pub use stored_format::{FormatStanding, format_standing, written_by_newer_atlas};
 pub use temporary_name::{
     atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,

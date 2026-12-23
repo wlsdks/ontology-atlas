@@ -37,16 +37,28 @@ pub(crate) async fn read_source_passage(
     .await
 }
 
-/// The bytes at each end of a PDF that are looked at: its header stands in the first kilobyte, and
-/// the last few hold the end mark even after a mail program or a site appended some of its own.
-const PDF_END_BYTES: usize = 8 * 1024;
+/// The bytes at each end of a PDF that are looked at. PDF readers search backwards for the end mark
+/// past whatever follows it (a sector of zeros, a mail program's lines); this is as far as is searched
+/// here, since a file cut short holds no end mark however far one looks.
+const PDF_END_BYTES: usize = 1024 * 1024;
+/// A PDF's header stands near its start: readers allow a few bytes before it.
+const PDF_HEADER_BYTES: usize = 8 * 1024;
 const PDF_DAMAGED: &str = "source-damaged-pdf: it has no PDF header or no end";
 
-/// Whether a file named `.pdf` starts as a PDF and was written to its end; a download cut short has
-/// no end mark. Nothing else of the file is judged.
+/// Whether a file named `.pdf` starts as a PDF and was written to its end. A download cut short has no
+/// end mark, or only the one a PDF made for the web carries near its start, with more objects after
+/// it. Nothing else of the file is judged: no crate here reads a PDF's text.
 fn is_whole_pdf(ends: &::confined_files::FileEnds) -> bool {
     let holds = |bytes: &[u8], mark: &[u8]| bytes.windows(mark.len()).any(|at| at == mark);
-    holds(&ends.start, b"%PDF-") && (holds(&ends.end, b"%%EOF") || holds(&ends.end, b"startxref"))
+    let after_last = |mark: &[u8]| {
+        let at = ends.end.windows(mark.len()).rposition(|at| at == mark)?;
+        ends.end.get(at + mark.len()..)
+    };
+    let header = ends.start.get(..PDF_HEADER_BYTES).unwrap_or(&ends.start);
+    holds(header, b"%PDF-")
+        && after_last(b"%%EOF")
+            .or_else(|| after_last(b"startxref"))
+            .is_some_and(|rest| !holds(rest, b" obj"))
 }
 
 fn read_source<T>(
@@ -143,14 +155,17 @@ fn read_version(root_path: &str, relative_path: &str) -> Result<SourceVersion, S
     let folder = SourceFolder::open(root_path)?;
     let format = SourceFormat::of_file(relative_path);
     if !format.has_reader() {
-        let (hash, ends) = folder
+        let is_pdf = format == SourceFormat::Pdf;
+        let read = folder
             .file(relative_path)?
-            .hash_snapshot_with_ends(PDF_END_BYTES)
+            .hash_snapshot_if(if is_pdf { PDF_END_BYTES } else { 0 }, &|ends| {
+                !is_pdf || is_whole_pdf(ends)
+            })
             .map_err(read_failure)?
             .ok_or_else(missing)?;
-        if format == SourceFormat::Pdf && !is_whole_pdf(&ends) {
+        let ::confined_files::HashedIf::Hashed(hash) = read else {
             return Err(PDF_DAMAGED.to_string());
-        }
+        };
         return Ok(SourceVersion {
             bytes: Vec::new(),
             sha256: hash.sha256,
@@ -333,10 +348,15 @@ mod tests {
         ]
         .concat();
         let cut_short = &whole[..15_000];
+        let padded = [&whole[..], &vec![0; 300_000]].concat();
+        // A PDF made for the web ends its first page with a mark of its own.
+        let first_page_only = [&whole[..], b"12 0 obj\n<< /Length 9 >>\nstream\nxx"].concat();
         for (bytes, is_whole) in [
             (&whole[..], true),
+            (&padded, true),
             (b"%PDF-1.4 %%EOF", true),
             (cut_short, false),
+            (&first_page_only, false),
             (b"<html>Sign in</html>", false),
             (b"", false),
         ] {
@@ -350,6 +370,19 @@ mod tests {
             let told = read.as_ref().map(|reply| reply["format"].as_str().unwrap());
             assert_eq!(told.map_err(|refused| &**refused), expected);
         }
+    }
+
+    /// Sparse, and past what a machine hashes in a minute: only a read of its ends can answer.
+    #[cfg(unix)]
+    #[test]
+    fn a_huge_pdf_without_its_end_is_named_damaged_from_its_two_ends() {
+        use std::io::Write;
+        let vault = Vault::new();
+        let path = vault.folder.join("vault/sources/huge.pdf");
+        let mut file = std::fs::File::create(path).unwrap();
+        file.write_all(b"%PDF-1.7\n").unwrap();
+        file.set_len(1 << 40).unwrap();
+        assert_eq!(vault.units("sources/huge.pdf").unwrap_err(), PDF_DAMAGED);
     }
 
     #[test]

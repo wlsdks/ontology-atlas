@@ -102,6 +102,14 @@ pub struct FileEnds {
     pub end: Vec<u8>,
 }
 
+/// What [`crate::ConfinedPath::hash_snapshot_if`] answers for a file that is there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HashedIf {
+    Hashed(FileHash),
+    /// Its ends were refused, so the rest of it was never read.
+    Refused,
+}
+
 /// Why a file could not be read as a snapshot.
 #[derive(Debug, thiserror::Error)]
 pub enum StableReadError {
@@ -171,49 +179,57 @@ pub(crate) fn read_stable(
     Ok(read.map(|(bytes, stamp)| FileSnapshot { bytes, stamp }))
 }
 
-/// The hash of `path` as one version, whatever its size, and up to `length` bytes of each end of the
-/// same version: no more than a buffer of it is held.
-pub(crate) fn hash_stable_with_ends(
+/// The hash of `path` as one version, whatever its size, when `accepts` takes up to `length` bytes of
+/// each end of that version. The ends are read first: a refused file costs no more than they do, and
+/// of any file no more than a buffer is held.
+pub(crate) fn hash_stable_if(
     path: &Path,
     length: usize,
-) -> Result<Option<(FileHash, FileEnds)>, StableReadError> {
+    accepts: &dyn Fn(&FileEnds) -> bool,
+) -> Result<Option<HashedIf>, StableReadError> {
     match held_file(path) {
         HeldFile::OnDisk => {}
         HeldFile::Missing => return Ok(None),
         HeldFile::File(file) => {
-            let hash = FileHash {
-                sha256: crate::source_snapshot::sha256_hex(&file.bytes),
-                stamp: file.stamp,
-            };
             let kept = length.min(file.bytes.len());
+            let (start, _) = file.bytes.split_at(kept);
+            let (_, end) = file.bytes.split_at(file.bytes.len() - kept);
             let ends = FileEnds {
-                start: file.bytes.iter().take(kept).copied().collect(),
-                end: file
-                    .bytes
-                    .iter()
-                    .skip(file.bytes.len() - kept)
-                    .copied()
-                    .collect(),
+                start: start.to_vec(),
+                end: end.to_vec(),
             };
-            return Ok(Some((hash, ends)));
+            return Ok(Some(if accepts(&ends) {
+                HashedIf::Hashed(FileHash {
+                    sha256: crate::source_snapshot::sha256_hex(&file.bytes),
+                    stamp: file.stamp,
+                })
+            } else {
+                HashedIf::Refused
+            }));
         }
     }
     let read = read_one_version(path, &|_| {}, |file, size| {
-        let (digest, hashed) = sha256_of_stream(&mut (&mut *file).take(size.saturating_add(1)))?;
         let kept = size.min(length as u64);
         let mut ends = FileEnds {
             start: Vec::new(),
             end: Vec::new(),
         };
-        file.seek(SeekFrom::Start(0))?;
         (&mut *file).take(kept).read_to_end(&mut ends.start)?;
         file.seek(SeekFrom::Start(size - kept))?;
-        file.take(kept).read_to_end(&mut ends.end)?;
-        Ok(((digest, ends), hashed))
+        (&mut *file).take(kept).read_to_end(&mut ends.end)?;
+        if !accepts(&ends) {
+            return Ok((None, size));
+        }
+        file.seek(SeekFrom::Start(0))?;
+        let (digest, hashed) = sha256_of_stream(&mut file.take(size.saturating_add(1)))?;
+        Ok((Some(digest), hashed))
     })?;
-    Ok(read.map(|((digest, ends), stamp)| {
-        let sha256 = hex_digest(&digest);
-        (FileHash { sha256, stamp }, ends)
+    Ok(read.map(|(digest, stamp)| match digest {
+        Some(digest) => HashedIf::Hashed(FileHash {
+            sha256: hex_digest(&digest),
+            stamp,
+        }),
+        None => HashedIf::Refused,
     }))
 }
 

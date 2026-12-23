@@ -5,7 +5,7 @@ use std::fs::{self, File, FileTimes};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use confined_files::{ConfinedPath, MAX_ATTEMPTS, StableReadError, VaultRoot};
+use confined_files::{ConfinedPath, HashedIf, MAX_ATTEMPTS, StableReadError, VaultRoot};
 
 struct Vault {
     _directory: tempfile::TempDir,
@@ -114,12 +114,27 @@ fn a_hash_is_of_the_whole_file_and_carries_the_stamp_of_the_bytes_it_hashed() {
     fs::write(vault.root.path().join("note.md"), &text).expect("note");
     let (file, _) = only_file(&vault);
     let snapshot = file.read_snapshot().expect("read").expect("present");
-    let (hash, _) = file
-        .hash_snapshot_with_ends(0)
-        .expect("hash")
-        .expect("present");
+    let hash = match file.hash_snapshot_if(0, &|_| true).expect("hash") {
+        Some(HashedIf::Hashed(hash)) => hash,
+        other => panic!("not hashed: {other:?}"),
+    };
     assert_eq!(hash.sha256, confined_files::sha256_hex(text.as_bytes()));
     assert_eq!(hash.stamp, snapshot.stamp);
+}
+
+#[test]
+fn a_file_whose_ends_are_refused_is_not_hashed() {
+    let vault = vault();
+    fs::write(vault.root.path().join("note.md"), "first middle last").expect("note");
+    let (file, _) = only_file(&vault);
+    let refused = file.hash_snapshot_if(5, &|ends| {
+        assert_eq!(
+            (&ends.start[..], &ends.end[..]),
+            (&b"first"[..], &b" last"[..])
+        );
+        false
+    });
+    assert_eq!(refused.expect("read"), Some(HashedIf::Refused));
 }
 
 #[test]
@@ -129,7 +144,7 @@ fn nothing_there_is_absent() {
     let (file, path) = only_file(&vault);
     fs::remove_file(path).expect("removed");
     assert!(file.read_snapshot().expect("read").is_none());
-    assert!(file.hash_snapshot_with_ends(0).expect("hash").is_none());
+    assert!(file.hash_snapshot_if(0, &|_| true).expect("hash").is_none());
     assert_eq!(file.stamp().expect("stamp"), None);
 }
 
