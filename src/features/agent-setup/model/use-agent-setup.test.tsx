@@ -734,6 +734,24 @@ describe('AgentSetupCard, stopped', () => {
     expect(screen.getByTestId('agent-setup-progress').textContent?.match(/\d+ MB/g)).toEqual(['86 MB']);
   });
 
+  it.each(['node', 'cli'] as const)('reads an install of %s started from Check connection as no step', async (job) => {
+    const elsewhere = stepEvent({ job, received: 4_000_000, total: 51_000_000 });
+    const { deps } = fakeComputer({ ...fromNothing, running: true, progress: elsewhere });
+    const { emit } = eventsOf(deps);
+    vi.mocked(deps.run).mockReturnValue(new Promise(() => undefined));
+    showCard(deps, LANGUAGES[0]);
+    await settle();
+    const shown = () => screen.getByTestId('agent-setup-progress').innerHTML;
+    expect(screen.getByRole('progressbar')).toHaveAccessibleName(en.agentSetup.progress.starting);
+    expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
+
+    act(() => emit(stepEvent({ step: 2, steps: 3, stepKind: 'cli' })));
+    const atStepTwo = shown();
+    expect(atStepTwo).toContain('2');
+    act(() => emit(elsewhere));
+    expect(shown(), 'neither the words nor the bar go back').toBe(atStepTwo);
+  });
+
   it('says what a failed Remove left, never the operating system\'s words, and still does on the card that replaces it', async () => {
     const raw = 'left-behind:/app/runtimes/node: Permission denied (os error 13)';
     const { state, deps } = fakeComputer({ ...signInOnly, facts: { ...signInOnly.facts, removes: { program: true, node: true, signIn: 'app' } } });
