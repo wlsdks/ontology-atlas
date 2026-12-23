@@ -33,12 +33,12 @@ const say = (line: Partial<ReportMeasureLine>) => reportMeasureWords({ ...LINE, 
 
 describe("a measure's line in the report", () => {
   it('runs from the baseline to the latest value with their days, and a single value stands alone', () => {
-    expect(say({}).values).toBe('From 14 days on 2026-11-10 to 11.2 days on 2026-12-19');
+    expect(say({}).values).toBe('It went from 14 days on 2026-11-10 to 11.2 days on 2026-12-19');
     expect(say({ latest: null }).values).toBe('14 days on 2026-11-10');
   });
 
   it('says two equal values as no change', () => {
-    expect(say({ latest: { value: 14, when: '2026-12-19', basis: 'written' } }).values).toBe('14 days on both 2026-11-10 and 2026-12-19');
+    expect(say({ latest: { value: 14, when: '2026-12-19', basis: 'written' } }).values).toBe('It was 14 days on both 2026-11-10 and 2026-12-19');
   });
 
   it('says a said baseline and a written latest value each with its basis, never as a change between them', () => {
@@ -47,7 +47,7 @@ describe("a measure's line in the report", () => {
     const korean = words(ko as typeof en, 'ko');
     expect(reportMeasureWords({ ...LINE, ...accounts }, korean.t, korean.tMeasures, format).values).toBe('말로는 42(2026-11-24), 문서로는 38(2026-12-02)');
     // The neighbour: two written values are one account over time.
-    expect(say({ ...accounts, baseline: { ...accounts.baseline, basis: 'written' } }).values).toBe('From 42 on 2026-11-24 to 38 on 2026-12-02');
+    expect(say({ ...accounts, baseline: { ...accounts.baseline, basis: 'written' } }).values).toBe('It went from 42 on 2026-11-24 to 38 on 2026-12-02');
   });
 
   it("names the target in Measures' words, with its judged day only when it has one", () => {
