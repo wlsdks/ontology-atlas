@@ -192,7 +192,7 @@ One spelling, so the page, an agent's tool schema and a log line agree.
 | **R-SER-5** | "Atlas cannot tell" is never `null`. It is `Known<T>`: `{kind:"known", value}`, `{kind:"as-of", value, sinceAt, basis}` or `{kind:"unknown", why}`, with one list of reasons in `atlas-contract`. `Option<Known<T>>` is refused; `Known<Option<T>>` is the one nesting | `null` for unknown is today's source of "none" on screen where the truth is "not read". The three values are errors.md's |
 | **R-SER-6** | No raw `u64`, `i64` or `usize`. A quantity is `Count`, `ByteSize` or `Millis`: a JSON number checked below 2^53 when built. An identity (a hash, a process key, a revision compared only for equality) is an opaque string. A revision compared with `>` is a `Count` | 22 hand overrides today each trust "far below 2^53" in a comment. Rejected: every 64-bit number as a string (arithmetic on the page); `bigint` (not JSON) |
 | **R-SER-7** | A moment for a person is an RFC 3339 UTC string ending in `Z`, in a field ending in `At`. A duration or an age is `Millis`. An awake-clock reading never crosses a transport | two forms and two printers today. An awake-clock value means nothing outside the process that read it (invariant I17). Rejected: epoch milliseconds for moments (unreadable in a log line, and it invites subtracting two clocks) |
-| **R-SER-8** | A map is a `BTreeMap<String, T>`; floats are finite and rare | sorted keys make a golden file stable; `NaN` is not JSON |
+| **R-SER-8** | A map is a `BTreeMap<String, T>`; no number with a fraction crosses until a type that is always finite does | sorted keys make a golden file stable; `NaN` is not JSON |
 | **R-SER-9** | An input refuses unknown fields. `flatten` is refused in a wire type. An input field has no `default` other than rule 4's absent optional | serde documents that `flatten` and `deny_unknown_fields` do not work together; 50 uses today. A default in an input hides a caller's mistake |
 | **R-SER-10** | No hand-written TypeScript type for a wire type, and no `ts(type = …)` override | 28 overrides today; each is a place where Rust and the page can disagree with a green build |
 
@@ -205,10 +205,16 @@ the attribute writes the spelling, refuses any other, and bounds each field by `
 and what to write: `src-tauri/crates/atlas-contract/src/wrong_shapes.rs` holds each beside a twin that
 does. An id is a type around one value, `#[wire(output)] struct RoundId(String);`. A trait of the wire
 is implemented by hand only in `atlas-contract` and on the folder a caller names (`AskedRepository`).
+An enum with a variant `Unknown` or `Absent` has its word for nothing, so an `Option` of it does not
+compile either.
 
 Running's types that crossed before the rules keep their spelling on one list,
-`spelled_before_the_rules!`, whose names `src-tauri/shrinking-lists.toml` holds: a new one fails. The
-bound does not see a unit or an id behind a type alias, nor an id kept as a number; review does.
+`spelled_before_the_rules!`, whose names `src-tauri/shrinking-lists.toml` holds: a new one fails.
+
+Review holds what the names cannot tell: a unit or an id behind a type alias, an id kept as a number, a
+`Count` that is a duration (`waited: Count`), a number whose name has no unit or one the attribute does
+not know (`_days`), a word for nothing that is neither `Unknown` nor `Absent`, and an answer that was cut
+and does not say so.
 
 ---
 

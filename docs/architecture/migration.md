@@ -743,4 +743,4 @@ pass the door (S10).
   - `agent-activity.json` is scratch, not a record: it is rewritten in each turn and stale after five
     minutes, and the same build's server reads it.
   - S28a, as built, is in the design's Revisions: what the attribute writes needs neither serde nor
-    `ts-rs` in the crate it stands in, and twenty shapes are held instead of fourteen.
+    `ts-rs` in the crate it stands in, and twenty-three shapes are held instead of fourteen.

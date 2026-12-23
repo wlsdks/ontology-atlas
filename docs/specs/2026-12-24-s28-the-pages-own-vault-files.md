@@ -340,16 +340,25 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - `Subject` owns its text (`Subject`, not `Subject<'a>`): the door copied it at once anyway.
   - A struct around one value is a shape too, `#[wire(output)] struct RoundId(String);`. Without it the
     refusal of a text id had nothing to send its author to, but a trait written by hand.
-  - `Reading` says by hand that it crosses and is not `Definite`, so `Option<Reading>` is refused: "cannot
-    tell" is never `null`.
+  - An enum with a variant `Unknown` or `Absent` is not `Definite`, so `Option<Reading>`,
+    `Option<SentEnded>` and `Option<FinishedCheckRead>` are refused: the page never has two words for
+    nothing.
   - Two more refusals: an input's variant without fields beside one with them, which would take any
-    field, and `Vec<String>` or a map of a text named `…_ids`. The shapes held are 20, not 14. Two of the
+    field, and `Vec<String>` or a map of a text named `…_ids`. The shapes held are 23, not 14. Two of the
     sketch's 14 did not compile before the attribute either and were replaced: a second
     `derive(Serialize)`, by a `derive(Deserialize)` on an answer; an answer used as an input, by a part of
     an input that is open.
-  - `Moment` reads with the parser of `answer-format` and refuses a date alone and a time without its
-    offset. The three quantities are answers only: no input takes one yet.
+  - `Moment` reads with the parser that was in `answer-format`, now in the crate `iso-time`, so the
+    contract carries no collation tables. It refuses a date alone, a time without its offset and an
+    offset no clock has. `after(Millis)` makes S28f's `staleAt` without a text between. The three quantities are answers only: no input takes one yet.
   - Three of Running's twelve inputs already met the rules and use the attribute; nine inputs and nine
     answers stand on the list.
   - The scaffold's fetch shows no folder: a read of one takes it as its domain's `Asked…`
     type and names it in `subject`.
+  - A failure's `code: &'static str` crosses, so S28b's failure object can be an `#[wire(output)]` type in
+    `atlas-contract`. A type with a parameter still cannot.
+  - No number with a fraction crosses yet. Running's `cpu_cores` needs a type that is always finite when
+    it leaves the old list.
+  - S28c implements `WireInput` and `Definite` by hand on `AskedVault`, as `AskedRepository` does, and
+    adds its file to `BY_HAND` in `act-door/tests/structure_rules/wire_types.rs`.
+  - `ActivityLog` as drafted cannot say that it was cut; S28c settles that.
