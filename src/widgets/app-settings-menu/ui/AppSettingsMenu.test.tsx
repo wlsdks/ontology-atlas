@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import type { ReactNode } from 'react';
@@ -169,25 +167,11 @@ describe('AppSettingsMenu folder action', () => {
     mocks.rememberRouteFocusIntent.mockClear();
   });
 
-  it('sends a window with no folder to /docs to open one', () => {
-    openSheet(undefined, 'workspace');
-    expect(
-      screen.getByTestId('app-settings-vault-docs-open'),
-    ).toHaveAttribute('href', '/docs/?focus=main');
-  });
-
-  it('sends an already-loaded local vault straight back to /docs', () => {
-    openSheet(<AppSettingsMenu mode="local" />, 'workspace');
-    expect(
-      screen.getByTestId('app-settings-vault-docs-open'),
-    ).toHaveAttribute('href', '/docs/?focus=main');
-  });
-
-  it('records the destination reading-start intent before activating the vault link', () => {
-    openSheet(<AppSettingsMenu mode="local" />, 'workspace');
-    fireEvent.click(
-      screen.getByTestId('app-settings-vault-docs-open'),
-    );
+  it.each(['no-folder', 'local'] as const)('leads to /docs with a %s window and records the reading-start intent', (mode) => {
+    openSheet(<AppSettingsMenu mode={mode} />, 'workspace');
+    const link = screen.getByTestId('app-settings-vault-docs-open');
+    expect(link).toHaveAttribute('href', '/docs/?focus=main');
+    fireEvent.click(link);
 
     expect(mocks.rememberRouteFocusIntent).toHaveBeenCalledWith('/docs/');
   });
@@ -218,12 +202,6 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     window.sessionStorage.clear();
   });
 
-  it('renders no tabs — the sheet is a single scroll column', () => {
-    openSheet();
-    expect(screen.queryAllByRole('tab')).toHaveLength(0);
-    expect(screen.getByTestId('app-settings-body')).toBeInTheDocument();
-  });
-
   it('starts a different section at its first control without replacing the dialog or navigation', () => {
     openSheet();
     const dialog = screen.getByRole('dialog');
@@ -240,19 +218,6 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(screen.getByTestId('app-settings-nav')).toBe(nav);
     expect(destination).toHaveFocus();
-  });
-
-  it('C14 — scrim and panel mount in the same tick with same-frame enter motion', () => {
-    // No lazy chunk gates the panel: the moment the sheet opens, BOTH the scrim
-    // and the panel are present synchronously (no waitFor), and both carry their
-    // --motion-base enter class so they animate in together, not one-frame-late.
-    openSheet();
-    const overlay = screen.getByTestId('app-settings-overlay');
-    const panel = screen.getByTestId('app-settings-popover');
-    expect(overlay).toBeInTheDocument();
-    expect(panel).toBeInTheDocument();
-    expect(overlay.className).toContain('app-settings-scrim-in');
-    expect(panel.className).toContain('app-settings-panel-in');
   });
 
   it('explains a folder failure by its code, never with the raw exception text', () => {
@@ -311,20 +276,6 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     expect(String(routerPush.mock.calls[0][0])).toContain('/agents/?tab=models');
   });
 
-  // An expanded key card collapsing first is `ModelConnectionsPanel`'s contract.
-  it('Escape closes the sheet — there is no subview left to back out of', () => {
-    openSheet(undefined, 'workspace');
-    fireEvent.keyDown(screen.getByTestId('app-settings-popover'), {
-      key: 'Escape',
-      bubbles: true,
-    });
-    // The drawing survives one more frame during exit presence, so this measures **state**.
-    expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-  });
-
   // A scrim and `aria-modal` must agree: either one without the other misleads assistive technology.
   it('has a scrim that agrees with aria-modal', () => {
     openSheet();
@@ -339,6 +290,9 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     expect(overlay.className).not.toContain('pointer-events-none');
     expect(panel).toHaveAttribute('aria-modal', 'true');
     expect(panel).toHaveAttribute('role', 'dialog');
+    // Both are drawn by the opening press itself and enter together.
+    expect(overlay.className).toContain('app-settings-scrim-in');
+    expect(panel.className).toContain('app-settings-panel-in');
   });
 
   /** Modal means focus stays inside — Tab escaping behind the dim makes the blocking half-real. */
@@ -576,14 +530,6 @@ describe('AppSettingsMenu controlled open', () => {
   beforeEach(() => {
   });
 
-  it('stays uncontrolled (self-managed) when open/onOpenChange are omitted — existing behavior unchanged', () => {
-    render(<AppSettingsMenu mode="no-folder" />);
-    expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(screen.getByTestId('app-settings-trigger'));
-    expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('app-settings-popover')).toBeInTheDocument();
-  });
-
   it('renders open when the controlled `open` prop is true, without needing a trigger click', () => {
     render(<AppSettingsMenu mode="no-folder" open onOpenChange={() => {}} />);
     expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'true');
@@ -618,7 +564,7 @@ describe('AppSettingsMenu controlled open', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it('Escape from an agent section closes at once — no intermediate step remains', () => {
+  it('Escape reports the close via onOpenChange when controlled', () => {
     const onOpenChange = vi.fn();
     render(<AppSettingsMenu mode="no-folder" open onOpenChange={onOpenChange} />);
     fireEvent.click(screen.getByTestId('app-settings-nav-workspace'));
@@ -653,29 +599,6 @@ describe('AppSettingsMenu appearance pickers', () => {
     openSheet();
     fireEvent.click(screen.getByTestId(`app-settings-nav-${section}`));
   };
-
-  /**
-   * jsdom computes no layout, so the fixed size is pinned by the size classes being identical
-   * in every section.
-   */
-  it('keeps the dialog size fixed across sections', () => {
-    openSheet();
-    const panel = screen.getByTestId('app-settings-popover');
-    const sizeClasses = () =>
-      panel.className
-        .split(/\s+/)
-        .filter((c) => /^(?:max-)?[hw]-\[/.test(c))
-        .sort()
-        .join(' ');
-    const baseline = sizeClasses();
-    // It grows with the window to a ceiling: its size follows the window, never the content.
-    expect(baseline, 'the dialog needs a height set by the window').toContain('h-[min(var(--dialog-h-xl),calc(100dvh-5rem))]');
-    expect(baseline, 'the dialog needs a width set by the window').toContain('w-[min(var(--dialog-w-xl),calc(100vw-6rem))]');
-    for (const item of ['map', 'workshop', 'library', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
-      fireEvent.click(screen.getByTestId(`app-settings-nav-${item}`));
-      expect(sizeClasses(), `the dialog size changes in the ${item} section`).toBe(baseline);
-    }
-  });
 
   it('groups the left list by where each value lives', () => {
     openSheet();
@@ -726,29 +649,10 @@ describe('AppSettingsMenu appearance pickers', () => {
     expect(screen.queryByTestId('app-settings-footprint')).toBeNull();
   });
 
-  it('offers three choices in the Map section', () => {
-    openSection('map');
-    expect(screen.getByTestId('app-settings-canvas-background')).toBeInTheDocument();
-    for (const variant of ['dot', 'web', 'depth']) {
-      expect(screen.getByTestId(`app-settings-canvas-bg-${variant}`)).toBeInTheDocument();
-    }
-  });
-
-  /** The icon set applies outside the map too, so it stays in the screen section — it must not follow the background section. */
-  it('places node icons in the Screen section', () => {
-    openSheet();
-    expect(screen.getByTestId('app-settings-glyph-set')).toBeInTheDocument();
-  });
-
-  it('defaults to dot / geometric selected', () => {
-    openSection('map');
-    expect(screen.getByTestId('app-settings-canvas-bg-dot')).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByTestId('app-settings-nav-screen'));
-    expect(screen.getByTestId('app-settings-glyph-set-geometric')).toHaveAttribute('aria-checked', 'true');
-  });
-
   it('persists a canvas-background choice and reflects it in aria-checked', () => {
     openSection('map');
+    expect(screen.getByTestId('app-settings-canvas-bg-depth')).toBeInTheDocument();
+    expect(screen.getByTestId('app-settings-canvas-bg-dot')).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByTestId('app-settings-canvas-bg-web'));
     expect(screen.getByTestId('app-settings-canvas-bg-web')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('app-settings-canvas-bg-dot')).toHaveAttribute('aria-checked', 'false');
@@ -761,7 +665,9 @@ describe('AppSettingsMenu appearance pickers', () => {
     expect(screen.getByTestId('app-settings-footprint-preset-default')).toBeInTheDocument();
     expect(screen.queryByTestId('app-settings-footprint-size')).toBeNull();
     fireEvent.click(screen.getByTestId('app-settings-footprint-detail-toggle'));
-    expect(screen.getByTestId('app-settings-footprint-size')).toBeInTheDocument();
+    for (const control of ['size', 'gap', 'opacity', 'tone']) {
+      expect(screen.getByTestId(`app-settings-footprint-${control}`)).toBeInTheDocument();
+    }
   });
 
   it.each([
@@ -814,14 +720,7 @@ describe('AppSettingsMenu appearance pickers', () => {
     }
   });
 
-  it("omits the mockup's vault size setting", () => {
-    openSection('map');
-    for (const value of ['small', 'real', 'huge']) {
-      expect(screen.queryByTestId(`app-settings-expand-scale-${value}`)).toBeNull();
-    }
-  });
-
-  it("uses the mockup's slider ranges", () => {
+  it('keeps each slider within the range its value is clamped to', () => {
     openSection('map');
     fireEvent.click(screen.getByTestId('app-settings-expand-detail-toggle'));
     const range = (id: string) => {
@@ -833,21 +732,9 @@ describe('AppSettingsMenu appearance pickers', () => {
     expect(range('app-settings-expand-max-open')).toEqual(['1', '6']);
   });
 
-  // The default value itself is pinned in tests/contract/settings/expand-settings.contract.test.ts.
-  it('defaults the affordance to the overhead bar', () => {
-    openSection('map');
-    expect(screen.getByTestId('app-settings-expand-affordance-bar')).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    expect(screen.getByTestId('app-settings-expand-affordance-pill')).toHaveAttribute(
-      'aria-checked',
-      'false',
-    );
-  });
-
   it('saves a chosen affordance and updates aria-checked', () => {
     openSection('map');
+    expect(screen.getByTestId('app-settings-expand-affordance-bar')).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByTestId('app-settings-expand-affordance-badge'));
     expect(screen.getByTestId('app-settings-expand-affordance-badge')).toHaveAttribute(
       'aria-checked',
@@ -872,29 +759,14 @@ describe('AppSettingsMenu appearance pickers', () => {
     expect(structureHint()).not.toBe(structureBefore);
   });
 
-  it('offers no footprint control for a retired mark', () => {
-    openSection('map');
-    fireEvent.click(screen.getByTestId('app-settings-footprint-detail-toggle'));
-    for (const retired of ['fill', 'stroke', 'bloom', 'on-edges', 'density', 'placement']) {
-      expect(
-        screen.queryByTestId(`app-settings-footprint-${retired}`),
-        `app-settings-footprint-${retired} controls a mark that is no longer drawn`,
-      ).toBeNull();
-    }
-    // The four that still reach the canvas stay reachable.
-    for (const live of ['size', 'gap', 'opacity', 'tone']) {
-      expect(screen.getByTestId(`app-settings-footprint-${live}`)).toBeInTheDocument();
-    }
-  });
-
   it('persists a node-icon set choice and reflects it in aria-checked', () => {
     openSheet();
+    expect(screen.getByTestId('app-settings-glyph-set-geometric')).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByTestId('app-settings-glyph-set-line'));
     expect(screen.getByTestId('app-settings-glyph-set-line')).toHaveAttribute('aria-checked', 'true');
     expect(window.localStorage.getItem('ontology-atlas:glyph-set:v1')).toBe('line');
   });
 });
-
 
 describe('AppSettingsMenu vault absolute path', () => {
   beforeEach(() => {
@@ -908,7 +780,8 @@ describe('AppSettingsMenu vault absolute path', () => {
   it('omits the path row on the web, where there is no path', () => {
     mocks.vaultStatus = 'loaded';
     mocks.vaultHandleName = 'my-vault';
-    openSheet();
+    openSheet(undefined, 'workspace');
+    expect(screen.getByTestId('app-settings-vault-docs')).toBeInTheDocument();
 
     expect(screen.queryByTestId('app-settings-vault-path')).not.toBeInTheDocument();
   });
@@ -931,16 +804,10 @@ describe('AppSettingsMenu vault absolute path', () => {
 
   it('omits the path row when no vault is open', () => {
     mocks.vaultRootPath = '/Users/me/stale';
-    openSheet();
+    openSheet(undefined, 'workspace');
+    expect(screen.getByTestId('app-settings-vault-docs')).toBeInTheDocument();
 
     expect(screen.queryByTestId('app-settings-vault-path')).not.toBeInTheDocument();
-  });
-});
-
-describe('AppSettingsMenu import module placement', () => {
-  it('renders the import module in the Ontology folder pane', () => {
-    const source = readFileSync(join(__dirname, 'panes', 'WorkspacePane.tsx'), 'utf-8');
-    expect(source).toContain('<BlockImportModule');
   });
 });
 

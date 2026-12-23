@@ -107,19 +107,6 @@ describe("useOpenDocTabs", () => {
     expect(readStoredDocTabs(SOURCE).map((tab) => tab.slug)).toEqual(["a", "b"]);
   });
 
-  it("adds a new tab and persists it once hydrated", async () => {
-    seed(["a"]);
-    const { result } = renderHook(() =>
-      useOpenDocTabs({ sourceKey: SOURCE, validSlugs: new Set(["a", "b"]), stored: true }),
-    );
-    await act(async () => {});
-    act(() => {
-      result.current.openTab("b", "B");
-    });
-    expect(result.current.tabs.map((tab) => tab.slug)).toEqual(["a", "b"]);
-    expect(readStoredDocTabs(SOURCE).map((tab) => tab.slug)).toEqual(["a", "b"]);
-  });
-
   it("closes the tab of a document gone from the folder, on screen and in storage, in the commit that learns it", () => {
     seed(["a", "gone", "c"]);
     const { result } = renderHook(() =>

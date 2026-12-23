@@ -142,6 +142,13 @@ describe("CI job ceilings and required contexts", () => {
         continue;
       }
       if (!/pull_request|push:/.test(text)) continue;
+      // Its hourly run is main's only macOS verdict, so the next hour must not cancel a slow one.
+      if (file === "windows-beta-check.yml") {
+        expect(text, `${file} must cancel everything but its hourly run`).toContain(
+          "cancel-in-progress: ${{ github.event_name != 'schedule' }}",
+        );
+        continue;
+      }
       // `pnpm pr:land` and releases read the run on each push to main, so it must finish; pull
       // requests and trains still cancel their superseded runs.
       if (file === "checks.yml") {

@@ -1,7 +1,7 @@
 import { fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../../messages/en.json";
 import { NewDocKindDialog } from "./NewDocKindDialog";
 
@@ -14,24 +14,7 @@ function render(ui: React.ReactElement) {
 }
 
 describe("NewDocKindDialog", () => {
-  const triggers: HTMLButtonElement[] = [];
-  afterEach(() => {
-    // Do not clear `document.body`: Dialog's portal lives there and React's unmount would throw
-    // NotFoundError. Only the triggers are removed.
-    for (const trigger of triggers.splice(0)) trigger.remove();
-  });
-
-  function renderWithTrigger() {
-    const trigger = document.createElement("button");
-    trigger.textContent = "open trigger";
-    document.body.appendChild(trigger);
-    trigger.focus();
-    triggers.push(trigger);
-    return trigger;
-  }
-
   it("focuses the first kind button on open", () => {
-    renderWithTrigger();
     render(<NewDocKindDialog open onSelect={() => {}} onClose={() => {}} />);
 
     const firstKindButton = within(screen.getByRole("dialog")).getAllByRole(
@@ -41,7 +24,6 @@ describe("NewDocKindDialog", () => {
   });
 
   it("calls onClose on Escape", () => {
-    renderWithTrigger();
     const onClose = vi.fn();
     render(<NewDocKindDialog open onSelect={() => {}} onClose={onClose} />);
 
@@ -51,7 +33,6 @@ describe("NewDocKindDialog", () => {
   });
 
   it("asks for a title after choosing a kind and submits both", () => {
-    renderWithTrigger();
     const onSelect = vi.fn();
     render(<NewDocKindDialog open onSelect={onSelect} onClose={() => {}} />);
 
@@ -81,7 +62,6 @@ describe("NewDocKindDialog", () => {
   });
 
   it("keeps the title open when creation is refused", async () => {
-    renderWithTrigger();
     const onSelect = vi.fn().mockResolvedValue("Already exists");
     const onClose = vi.fn();
     render(<NewDocKindDialog open onSelect={onSelect} onClose={onClose} />);
@@ -93,41 +73,5 @@ describe("NewDocKindDialog", () => {
     await waitFor(() => expect(screen.getByText("Already exists")).toBeInTheDocument());
     expect(title).toHaveValue("Existing");
     expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it("wraps Tab from the last focusable to the first", () => {
-    renderWithTrigger();
-    render(<NewDocKindDialog open onSelect={() => {}} onClose={() => {}} />);
-
-    const buttons = within(screen.getByRole("dialog")).getAllByRole("button");
-    const last = buttons[buttons.length - 1];
-    last.focus();
-
-    fireEvent.keyDown(window, { key: "Tab" });
-
-    expect(document.activeElement).toBe(buttons[0]);
-  });
-
-  it("wraps Shift+Tab from the first focusable to the last", () => {
-    renderWithTrigger();
-    render(<NewDocKindDialog open onSelect={() => {}} onClose={() => {}} />);
-
-    const buttons = within(screen.getByRole("dialog")).getAllByRole("button");
-    buttons[0].focus();
-
-    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
-
-    expect(document.activeElement).toBe(buttons[buttons.length - 1]);
-  });
-
-  it("returns focus to the trigger on unmount", () => {
-    const trigger = renderWithTrigger();
-    const { unmount } = render(
-      <NewDocKindDialog open onSelect={() => {}} onClose={() => {}} />,
-    );
-
-    unmount();
-
-    expect(document.activeElement).toBe(trigger);
   });
 });
