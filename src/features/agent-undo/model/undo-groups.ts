@@ -1,0 +1,39 @@
+import { documentsWithUnsavedText } from '@/entities/docs-vault';
+import { readUndoChanges, undoAgentChanges, type UndoConversationChanges, type UndoOutcome } from '@/shared/lib/agent-undo';
+
+/** How an undo of several groups ended. `changes` is the list as it stands, also after a stop. */
+export interface GroupsUndone {
+  changes: UndoConversationChanges | null;
+  /** The first group held back; nothing before it was tried. */
+  refused: UndoOutcome['refused'];
+  /** What stopped it, when it was no refusal. */
+  error: { thrown: unknown } | null;
+}
+
+/** Whether every one of these groups is already back. */
+export function allUndone(changes: UndoConversationChanges | null, groups: readonly string[]): boolean {
+  if (!changes || groups.length === 0) return false;
+  const back = new Set(changes.groups.filter((group) => group.undone && !group.undoUnfinished).map((group) => group.id));
+  return groups.every((id) => back.has(id));
+}
+
+/**
+ * Puts back these groups, listed oldest first, newest first and each by its id: undoing with no id
+ * would take back every request of the conversation. It stops at the first group held back, and
+ * passes over the groups an earlier press put back.
+ */
+export async function undoGroups(rootPath: string, conversationId: string, groups: readonly string[]): Promise<GroupsUndone> {
+  let changes: UndoConversationChanges | null = null;
+  try {
+    changes = await readUndoChanges(rootPath, conversationId);
+    for (const id of groups.toReversed()) {
+      if (allUndone(changes, [id])) continue;
+      const outcome = await undoAgentChanges(rootPath, conversationId, id, documentsWithUnsavedText(rootPath));
+      changes = outcome.changes;
+      if (outcome.refused.length > 0) return { changes, refused: outcome.refused, error: null };
+    }
+    return { changes, refused: [], error: null };
+  } catch (thrown) {
+    return { changes, refused: [], error: { thrown } };
+  }
+}

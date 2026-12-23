@@ -34,6 +34,13 @@ fn a_plain_note_stays_plain() {
         editor_replace_body("\u{FEFF}# Old\r\ntext\r\n", "# New\nline\n"),
         "\u{FEFF}# New\r\nline\r\n"
     );
+    assert_eq!(
+        editor_replace_body("---\r\nuid: x\r\n---\r\n\r\na\rb\r\n", "a\rb\nc\n")
+            .matches("\r\n")
+            .count(),
+        6,
+        "a lone return costs no line its ending"
+    );
     assert_eq!(editor_replace_body("# Old\n", ""), "");
     let added = editor_edit_frontmatter(
         "# Heading\r\n\r\ntext\r\n",

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { AcpTurnStart } from '@/features/acp-session';
+
 import { awayProps, folderHolder, keptAwayRuntimeId, keptPanels } from './kept-panels';
 import type { AcpChatPanelProps } from '../ui/chat-panel/chat-panel-props';
 
@@ -225,7 +227,7 @@ describe('kept agent panels', () => {
     const onMapIntent = vi.fn();
     const onWorkReceipt = vi.fn();
     const onTurnActivityChange = vi.fn();
-    const away = awayProps(props('/a', { onMapIntent, onWorkReceipt, onTurnActivityChange, noticeActions: { openPage: vi.fn(), askNext: vi.fn() } }));
+    const away = awayProps(props('/a', { onMapIntent, onWorkReceipt, onTurnActivityChange, noticeActions: { openPage: vi.fn() } }));
     expect(away.putAway).toBe(true);
     expect(away.onMapIntent).toBeUndefined();
     expect(away.noticeActions).toBeUndefined();
@@ -330,13 +332,16 @@ describe('a request the person stopped', () => {
   });
 });
 
+const starts = (key: string, text: string) => void keptPanels.turnReporter(key)({ text } as AcpTurnStart);
+
 describe('a request whose turn the switch to another tool ends', () => {
   const [claude, codex] = ['library:/a:claude', 'library:/a:codex'];
   let nonce = 180;
-  const asked = (extra: Partial<AcpChatPanelProps> = {}, followsTool = true) => {
+  const asked = (extra: Partial<AcpChatPanelProps> = {}, saysEnded = false) => {
     nonce += 1;
-    const screen = props('/a', { parksTurns: 'chosen', openingRequest: { text: 'why', nonce, followsTool }, ...extra });
+    const screen = props('/a', { parksTurns: 'chosen', openingRequest: { text: 'why', nonce, saysEnded }, ...extra });
     keptPanels.seat(claude, screen);
+    starts(claude, 'why');
     keptPanels.sentReporter(claude)(nonce);
     keptPanels.busyReporter(claude)(true);
     keptPanels.update(claude, screen);
@@ -365,6 +370,7 @@ describe('a request whose turn the switch to another tool ends', () => {
       pickCodex(screen);
       expect(keys()).toEqual([codex]);
       expect(toSend()).toBe(nonce);
+      starts(codex, 'why');
       keptPanels.sentReporter(codex)(nonce);
       keptPanels.update(codex, { ...screen, runtimeId: 'codex' });
       expect(toSend()).toBeNull();
@@ -399,7 +405,7 @@ describe('a request whose turn the switch to another tool ends', () => {
 
   it('is not sent again when its screen says itself that the turn ended', () => {
     const say = listen();
-    pickCodex(asked({}, false));
+    pickCodex(asked({}, true));
     expect(toSend()).toBeNull();
     expect(say).not.toHaveBeenCalled();
   });
@@ -448,6 +454,101 @@ describe('a request whose turn the switch to another tool ends', () => {
     keptPanels.seat(claude, screen);
     report(nonce);
     expect(unsent).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a turn the app ends before its answer', () => {
+  const [mine, tool, elsewhere] = ['project:/a:claude', 'project:/a:codex', 'map:/a:claude'];
+  const say = vi.fn<(named: string, reason: string) => void>();
+  const runs = (extra: Partial<AcpChatPanelProps> = {}) => {
+    say.mockReset();
+    keptPanels.sayThrough(say);
+    keptPanels.park(document.createElement('div'));
+    keptPanels.seat(mine, props('/a', extra));
+    starts(mine, 'Who owns this?');
+    keptPanels.busyReporter(mine)(true);
+  };
+  const leave = () => {
+    keptPanels.leave(mine);
+    keptPanels.dropLeft();
+  };
+  const show = (key: string) => {
+    keptPanels.seat(key, props('/a', { runtimeId: key.split(':').at(-1) }));
+    keptPanels.dropLeft();
+  };
+  const host = () => ({ withdraw: vi.fn(), started: vi.fn(), taken: vi.fn(), unsent: vi.fn() });
+
+  it.each([
+    ['the tool the person picks, which is not sent typed words', {}, () => { keptPanels.toolPicker(mine)('codex'); keptPanels.leave(mine); show(tool); }, 'cutOff'],
+    ['a conversation of another screen', {}, () => { leave(); show(elsewhere); }, 'displaced'],
+    ['a conversation that starts out of sight', {}, () => { leave(); keptPanels.hold(elsewhere, props('/a'), () => {}); }, 'displaced'],
+    ['a request left behind in another conversation', {}, () => { leave(); keptPanels.keepLeft(elsewhere, props('/a', { openingRequest: { text: 'find', nonce: 950 } }), host()); }, 'displaced'],
+    ['its own screen going', { parksTurns: 'chosen' }, () => { leave(); show(elsewhere); }, 'closed'],
+    ['its own screen going for another conversation at once', { parksTurns: 'chosen' }, () => { keptPanels.leave(mine); show(elsewhere); }, 'closed'],
+  ] as const)('is said once to have ended for %s', (_by, extra, end, reason) => {
+    runs(extra);
+    end();
+    expect(keys()).not.toContain(mine);
+    expect(say.mock.calls).toEqual([['Who owns this?', reason]]);
+  });
+
+  it.each([
+    ['had its answer', () => keptPanels.busyReporter(mine)(false)],
+    ['was stopped', () => keptPanels.busyReporter(mine)(true, false, false, null, false, true)],
+    ['only reads, so it goes on', () => keptPanels.busyReporter(mine)(true, true)],
+    ['holds the folder, so it goes on', () => keptPanels.busyReporter(mine)(true, false, true)],
+  ] as const)('is not said to have ended when it %s', (_how, report) => {
+    runs();
+    report();
+    leave();
+    show(elsewhere);
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it('is said once to have ended when it goes on from its card with its screen gone', () => {
+    runs({ parksTurns: 'chosen' });
+    keptPanels.busyReporter(mine)(true, false, false, null, true);
+    leave();
+    expect(keys()).toContain(mine);
+    expect(say).not.toHaveBeenCalled();
+    keptPanels.busyReporter(mine)(true);
+    expect(keys()).not.toContain(mine);
+    expect(say.mock.calls).toEqual([['Who owns this?', 'closed']]);
+  });
+
+  it('is said to have ended by its screen only while that screen stands', () => {
+    runs({ parksTurns: 'chosen', openingRequest: { text: 'Who owns this?', shown: 'Refresh the answer', nonce: 951, saysEnded: true } });
+    leave();
+    expect(say.mock.calls).toEqual([['Refresh the answer', 'closed']]);
+  });
+
+  it.each([
+    ['is said to have ended', {}, false, [['Who owns this?', 'closed']]],
+    ['is left to the row of its fix', { fixId: 'one' }, false, []],
+    ['is said to have ended, though its turn outlives its screen', {}, true, [['Who owns this?', 'closed']]],
+    ['is left to the card of the host that hears its turn outlive the screen', { onTurnEnded: () => {} }, true, []],
+    ['is said to have ended to a host that hears a turn with no card', { onTurnEnded: () => {} }, false, [['Who owns this?', 'closed']]],
+  ] as const)('%s when its conversation breaks out of sight', (_what, extra, outlives, said) => {
+    runs(extra);
+    keptPanels.busyReporter(mine)(true, false, outlives);
+    leave();
+    keptPanels.crashed(mine);
+    expect(keys()).not.toContain(mine);
+    expect(say.mock.calls).toEqual(said);
+  });
+
+  it('says nothing over the failure a screen shows when its conversation breaks there', () => {
+    runs();
+    keptPanels.crashed(mine);
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it('goes on in a folder where no other conversation starts', () => {
+    runs();
+    leave();
+    keptPanels.seat('map:/b:claude', props('/b'));
+    expect(keys()).toContain(mine);
+    expect(say).not.toHaveBeenCalled();
   });
 });
 

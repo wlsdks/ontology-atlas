@@ -54,6 +54,7 @@ export function SourceRow({
 }) {
   const stateLabel = t(`sources.state.${row.state}.label`);
   const folder = sourceFolderOf(row.path);
+  const mark = row.state === "not-compiled" ? t("sources.rowNoPage") : row.state === "stale" ? t("sources.rowChanged") : null;
   return (
     <li>
       <RowButton
@@ -65,7 +66,7 @@ export function SourceRow({
         onFocus={onFocusRow}
         onClick={onOpen}
         // The full name first: a 280px column truncates, and the row's hover text is the only place the rest of the name exists.
-        title={`${row.name} · ${formatSourceBytes(row.bytes)}\n${row.isBlank ? t("sources.blankHint") : t(`sources.state.${row.state}.hint`, {
+        title={`${row.name} · ${formatSourceBytes(row.bytes)}${folder ? ` · ${folder}` : ""}\n${row.isBlank ? t("sources.blankHint") : t(`sources.state.${row.state}.hint`, {
           pages: row.citedBy.join(", ") || t("sources.state.nobody"),
         })}`}
         hoverSurface="lift"
@@ -73,10 +74,10 @@ export function SourceRow({
         className={cn("group relative", INDEX_ROW_INSET, active && "bg-[color:var(--color-indigo-a16)]")}
       >
         <IndexGlyph><FileText size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
-        <span className="min-w-0 flex-1 truncate">{row.name}</span>
-        {/* Copies keep their folders, so two rows may share a name; the folder tells them apart. */}
+        <span className="min-w-0 flex-auto truncate">{row.name}</span>
+        {/* Copies keep their folders, so two rows may share a name; the folder tells them apart, and gives way first. */}
         {folder ? (
-          <span data-testid="library-source-folder" className="max-w-[45%] truncate text-label text-[color:var(--color-text-tertiary)]">
+          <span data-testid="library-source-folder" className="min-w-6 shrink-[1000] truncate text-label text-[color:var(--color-text-tertiary)]">
             {folder}
           </span>
         ) : null}
@@ -95,16 +96,16 @@ export function SourceRow({
           </span>
         ) : (
           <>
-            {justAdded || row.state === "not-compiled" ? (
+            {justAdded || mark ? (
               <span
                 aria-hidden
-                data-testid={justAdded ? "library-source-just-added" : "library-source-no-page"}
+                data-testid={justAdded ? "library-source-just-added" : `library-source-${row.state === "stale" ? "changed" : "no-page"}`}
                 className={cn("flex-none text-label", justAdded ? "text-[color:var(--color-text-secondary)]" : "text-[color:var(--color-text-tertiary)]")}
               >
-                {t(justAdded ? "sources.rowJustAdded" : "sources.rowNoPage")}
+                {justAdded ? t("sources.rowJustAdded") : mark}
               </span>
             ) : null}
-            {/* A row that has a page carries no mark; its state is in the title and for a screen reader. */}
+            {/* A row with a current page carries no mark; its state is in the title and for a screen reader. */}
             <span data-testid={`library-source-state-${row.state}`} className="sr-only">
               {justAdded ? `${t("sources.rowJustAdded")}, ${stateLabel}` : stateLabel}
             </span>

@@ -339,6 +339,42 @@ fn a_removal_whose_check_fails_on_the_old_code_is_fixed_and_the_base_goes() {
     assert!(!listed.contains("check-"), "{listed}");
 }
 
+/// The workaround stands and one read of its file never ends: judged as text without a workaround,
+/// the fix would be called fixed.
+#[cfg(unix)]
+#[test]
+fn a_file_git_never_gives_makes_no_verdict() {
+    let fixture = Fixture::new();
+    write(
+        &fixture.worktree,
+        VIEW,
+        &format!("export function open(input) {{\n  // Later.\n  {LATE_FOCUS}\n}}\n"),
+    );
+    fixture.add_test();
+    fixture.prepare().unwrap();
+    let line = result_line("fail", "pass");
+    assert_eq!(fixture.judge(Some(&line)), FixVerdict::NothingRemoved);
+
+    let tip = git(&fixture.worktree, &["rev-parse", "HEAD"]);
+    let programs = tempfile::tempdir().unwrap();
+    crate::git::stand_in::git_that_never_finishes(programs.path(), &format!("{tip}:{VIEW}"));
+    let _installed =
+        crate::git::stand_in::install(programs.path(), std::time::Duration::from_secs(2));
+    let judged = judge_at(
+        &fixture.starts,
+        &fixture.fixes,
+        &fixture.fix_id,
+        Some(&line),
+        &classify,
+    );
+
+    let error = judged.unwrap_err();
+    assert!(
+        error.starts_with("worktree-failed:git-read-timeout"),
+        "{error}"
+    );
+}
+
 #[test]
 fn a_check_that_passes_on_the_old_code_is_check_passes_old() {
     let fixture = Fixture::new();

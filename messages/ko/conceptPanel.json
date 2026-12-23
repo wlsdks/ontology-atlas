@@ -6,6 +6,7 @@
     "describe": "설명 고치기",
     "describeLabel": "한 문단 설명",
     "save": "저장",
+    "saving": "저장 중…",
     "cancel": "취소",
     "delete": "삭제",
     "deleteTitle": "“{title}” 개념을 삭제할까요?",

@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { CalendarClock, Pause, Play } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
-import type { ScheduleRecord } from '@/entities/library-round';
+import { checkedNothing, type ScheduleRecord } from '@/entities/library-round';
 import { selectMapCheckRow, type MapCheckRow, type RunHistory, type SchedulesRunnerValue } from '@/features/library-rounds';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -113,11 +113,11 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
         {mapCheck ? <MapCheckResultCell row={mapCheck} outcome={mapCheck.last ? mapCheckSentences(mapCheck.last.outcome).outcome : noRun && t(noRun.outcome)} />
           : <div role="gridcell" data-automation-col="outcome" className={AUTOMATION_CELL.outcome}>
           <span className="block truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
-            {last ? outcomeLabel(last.outcome) : noRun ? t(noRun.outcome) : null}
+            {last ? !lastIsUnrecorded && recorded && checkedNothing(recorded) ? t('outcome.nothing') : outcomeLabel(last.outcome) : noRun ? t(noRun.outcome) : null}
           </span>
           <span data-testid="automation-summary" title={summary} data-run-note={lead?.note ?? undefined}
             className={cn('mt-0.5 block truncate text-body', lead?.warning || lastIsUnrecorded ? WARNING_INK : 'text-[color:var(--color-text-secondary)]')}>
-            {lead?.note === 'no-agent' ? t('noAgentShort') : summary}
+            {lead?.note === 'no-agent' ? t('noAgentShort') : lead?.short ?? summary}
           </span>
           <span className="mt-0.5 block min-h-[var(--leading-label)] truncate text-label text-[color:var(--color-text-tertiary)]">
             {last ? <time dateTime={last.endedAt}>{automationDate(locale, last.endedAt)}</time> : null}

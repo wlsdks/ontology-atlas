@@ -143,7 +143,7 @@ function Desk({ hash = currentHash, scope = folder, listedMtime = 10, includeWik
     rust.sourcePaths = sources.map((listed) => listed.path);
   });
   return <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en}>
-    <LibraryQuestionDesk docs={docs}
+    <LibraryQuestionDesk docs={docs} markdownFiles={docs.length}
       pageFacts={new Map([...(includeWiki ? [[doc.slug, factsOf(raw)] as const] : []), ...extraPages.map((page) => [page.doc.slug, factsOf(page.raw)] as const)])}
       sources={sources} hashes={new Map([[path, currentHash]])}
       vaultRoot="/fixture" vaultScope={scope} agentReady={agentReady} dockOpen={dockOpen}
@@ -202,18 +202,13 @@ function openCoverage() {
 }
 
 /**
- * A report citation as the screen and print read it. jsdom applies no stylesheet, so the classes
- * stand for `display`: the place is screen-only, the address is print-only and the description.
+ * A report citation as the screen and print read it. jsdom applies no stylesheet, so the class stands
+ * for `display`, and the attribute for the address print writes from it.
  */
-function expectCitation(press: HTMLElement, place: string, address: string, { printCopy = false } = {}) {
-  const shown = press.querySelector('[data-citation-place]')!;
-  const printed = press.querySelector('[data-citation-address]')!;
-  expect(shown).toHaveTextContent(place);
-  expect(shown).toHaveClass('print:hidden');
-  expect(printed.textContent).toBe(address);
-  expect(printed).toHaveClass('hidden', 'print:inline');
-  // The print copy drops ids; on screen the address is the press's description.
-  if (!printCopy) expect(press).toHaveAccessibleDescription(address);
+function expectCitation(press: HTMLElement, words: string, address: string, { isLabelled = false } = {}) {
+  const shown = within(press).getByText(words);
+  expect(shown.classList.contains('print:hidden')).toBe(!isLabelled);
+  expect(press).toHaveAttribute('data-citation-address', address);
 }
 
 describe('Library question desk transfer boundary', () => {
@@ -326,24 +321,22 @@ describe('Library question desk transfer boundary', () => {
     expect(draft).toHaveTextContent('A freeform heading');
     expect(draft).not.toHaveTextContent('Source-backed evidence');
     const cited = draft.querySelector<HTMLElement>('[data-source-path="sources/refund.md"]')!;
-    expect(cited).toHaveClass('text-body');
-    expectCitation(cited, 'refund.md · line 2', 'sources/refund.md#l2');
+    expectCitation(cited, 'refund, line 2', 'sources/refund.md#l2');
+    // The passage opens beside the sentence; the source is one press further.
     fireEvent.click(cited);
+    const passage = await screen.findByTestId('wiki-citation-popover');
+    expect(cited).toHaveAttribute('aria-expanded', 'true');
+    expect(onOpenSource).not.toHaveBeenCalled();
+    fireEvent.click(within(passage).getByTestId('wiki-citation-open-source'));
     expect(onOpenSource).toHaveBeenCalledWith('sources/refund.md', 'l2');
     const labelled = draft.querySelectorAll<HTMLElement>('[data-source-path="sources/refund.md"]')[1]!;
-    expect(labelled.firstChild).toHaveTextContent('refund policy');
-    expectCitation(labelled, 'refund.md · line 2', 'sources/refund.md#l2');
+    expectCitation(labelled, 'refund policy', 'sources/refund.md#l2', { isLabelled: true });
     expect(screen.getAllByTestId('question-desk-lead')).toHaveLength(3);
-    expect(screen.getAllByTestId('question-desk-report-citation-unavailable')).toHaveLength(2);
-    // Only the two exact citations press; `#bogus` and the missing file stay inert text. jsdom hides
-    // no print-only span, so the name is read from the screen-only place the browser names it by.
-    expect(within(draft).getAllByRole('button', { description: /^sources\// }).map((press) => [
-      press.querySelector('[data-citation-place]')!.textContent, press.title,
-    ])).toEqual([
-      ['refund.md · line 2', 'sources/refund.md#l2'],
-      ['refund.md · line 2', 'sources/refund.md#l2'],
+    // A file that is not listed is marked and says so on a press; `#bogus` names no place, so it stays inert.
+    expect(Array.from(draft.querySelectorAll<HTMLElement>('[data-citation-state="missing"]'), (one) => [one.tagName, one.textContent, one.title])).toEqual([
+      ['BUTTON', expect.stringMatching(/^gone,\sline\s4$/u), 'Original source not in this folder: sources/gone.md'],
+      ['SPAN', expect.stringMatching(/^refund,\saddress\sbogus$/u), 'This citation does not lead to an exact place in a listed source.'],
     ]);
-    expect(within(draft).getByText(/sources\/refund\.md#bogus/u).closest('button')).toBeNull();
     expect(screen.queryByRole('link', { name: 'external' })).not.toBeInTheDocument();
     expect(draft.querySelector('img')).toBeNull();
     expect(draft.querySelector('img[src="https://example.com/raw.png"]')).toBeNull();
@@ -380,17 +373,14 @@ describe('Library question desk transfer boundary', () => {
     expect(screen.getByTestId('question-desk-report')).toHaveAttribute('data-dock-open', 'false');
     expect(screen.getByTestId('library-question-desk').firstElementChild?.className).toContain('max-w-180');
     expect(within(answer).getByText('Answer')).toHaveClass('text-title');
-    expect(answer).toHaveTextContent('No owner is recorded in the originals.');
+    expect(answer).toHaveTextContent('No owner is recorded in the originalsrefund, line 2 line 1.');
     const answerParagraphs = Array.from(answer.querySelectorAll('p'));
     expect(answerParagraphs.length).toBeGreaterThanOrEqual(3);
     expect(answerParagraphs[0]).toHaveClass('text-display');
     expect(answerParagraphs[0]).not.toHaveTextContent('sources/refund.md#l2');
-    const answerCitations = answer.querySelector('[data-report-citations]')!;
-    expect(answerCitations.querySelector('[data-citation-place]')).toHaveTextContent('refund.md · line 2');
-    expect(answerParagraphs[0]).toHaveTextContent('No owner is recorded in the originals.');
-    expect(answerParagraphs[0]?.textContent).not.toMatch(/\s\./u);
-    fireEvent.click(answerCitations.querySelector<HTMLElement>('[data-source-anchor="l2"]')!);
-    expect(onOpenSource).toHaveBeenCalledWith('sources/refund.md', 'l2');
+    const answerCitations = answerParagraphs[0]!.querySelectorAll<HTMLElement>('button[data-source-anchor]');
+    expectCitation(answerCitations[0]!, 'refund, line 2', 'sources/refund.md#l2');
+    expectCitation(answerCitations[1]!, 'line 1', 'sources/refund.md#l1');
     expect(answerParagraphs.slice(1).every((paragraph) => !paragraph.classList.contains('text-display'))).toBe(true);
     expect(screen.getByTestId('question-desk-download-markdown')).toBeInTheDocument();
     expect(answer.querySelector('[data-report-actions]')).toBeNull();
@@ -482,7 +472,7 @@ describe('Library question desk transfer boundary', () => {
     const printable = screen.getByTestId('question-desk-print-content');
     expect(printable).toHaveTextContent(request.question);
     expect(printable).toHaveTextContent('A job runs later.');
-    expectCitation(printable.querySelector<HTMLElement>('[data-source-path="sources/refund.md"]')!, 'refund.md · line 2', 'sources/refund.md#l2');
+    expectCitation(printable.querySelector<HTMLElement>('[data-source-path="sources/refund.md"]')!, 'refund, line 2', 'sources/refund.md#l2');
     expect(printable).toHaveTextContent(report.coverage);
     expect(printable).toHaveTextContent(report.limits);
     expect(printable.querySelector('[data-report-actions]')).not.toBeNull();
@@ -498,7 +488,7 @@ describe('Library question desk transfer boundary', () => {
     expect(fileName).toBe('atlas-question-report-does-refund-approval-restore-stock-20260927.md');
     // The Markdown export is the address record the screen shortens: the same text main exports.
     expect(markdown).toContain('sources/refund.md#l2');
-    expect(markdown).not.toContain('refund.md · line 2');
+    expect(markdown).not.toContain('refund, line 2');
     expect(markdown.replace(report.coverage, '<coverage>').replace(report.limits, '<limits>')).toMatchInlineSnapshot(`
       "# Ontology Atlas · Knowledge Report
 
@@ -526,7 +516,7 @@ describe('Library question desk transfer boundary', () => {
     `);
     const print = vi.spyOn(window, 'print').mockImplementation(() => {
       const printRoot = document.body.querySelector('[data-question-desk-print-root]')!;
-      expectCitation(printRoot.querySelector<HTMLElement>('[data-source-path="sources/refund.md"]')!, 'refund.md · line 2', 'sources/refund.md#l2', { printCopy: true });
+      expectCitation(printRoot.querySelector<HTMLElement>('[data-source-path="sources/refund.md"]')!, 'refund, line 2', 'sources/refund.md#l2');
     });
     fireEvent.click(screen.getByTestId('question-desk-print-pdf'));
     expect(print).toHaveBeenCalledTimes(1);
@@ -793,9 +783,38 @@ describe('Library question desk transfer boundary', () => {
     sourceMtime = 11;
     sourceLines = ['# Refund handling', 'Refund approval waits for a later job.'];
     rendered.rerender(<Desk listedMtime={11} />);
-    expect(screen.getByText(/folder changed/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('question-desk-search'));
+    // Nobody asks again: the rows stay until the new ones are here, and no line asks for a press.
+    expect(screen.getByTestId('question-desk-results')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Refund approval waits for a later job.' })).toBeInTheDocument();
+    expect(screen.queryByText(/folder changed/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps the rows while the folder is asked again, and asks once for one change', async () => {
+    const rendered = render(<Desk />);
+    await search();
+    const asked = deskAsks.length;
+    let release!: () => void;
+    deskGate = new Promise<void>((resolve) => { release = resolve; });
+    sourceMtime = 11;
+    rendered.rerender(<Desk listedMtime={11} />);
+    await waitFor(() => expect(deskAsks.length).toBeGreaterThan(asked));
+    expect(within(screen.getByTestId('question-desk-results')).getAllByTestId('question-desk-lead').length).toBeGreaterThan(0);
+    await act(async () => { release(); await Promise.allSettled(deskReplies); });
+    await waitFor(() => expect(screen.getByTestId('question-desk-search')).toBeEnabled());
+    const settled = deskAsks.length;
+    rendered.rerender(<Desk listedMtime={11} />);
+    await act(async () => {});
+    expect(deskAsks).toHaveLength(settled);
+  });
+
+  it('leaves a question the person is changing alone when the folder changes', async () => {
+    const rendered = render(<Desk />);
+    await search();
+    fireEvent.change(screen.getByTestId('question-desk-input'), { target: { value: 'Who owns the lunar' } });
+    const asked = deskAsks.length;
+    rendered.rerender(<Desk listedMtime={11} />);
+    expect(await screen.findByText(/folder changed/i)).toBeInTheDocument();
+    expect(deskAsks).toHaveLength(asked);
   });
 
   it('blocks stale evidence before a consent preview or network call', async () => {

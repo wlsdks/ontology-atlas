@@ -3,11 +3,12 @@ export {
   type AcpMapIntent,
   type AcpOntologyRelationPreview,
 } from './ui/AcpChatPanel';
+export { CHAT_OPENED_WIKI } from './ui/chat-markdown/ChatLink';
 export type { AcpChatPanelProps, AcpSessionTold } from './ui/chat-panel/chat-panel-props';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
-export { keptAwayRuntimeId, keptWaitingRuntimeId } from './model/kept-panels';
+export { keptAwayRuntimeId, keptWaitingRuntimeId, stopConversationTurn } from './model/kept-panels';
 export { nextRequestNonce } from './model/request-nonce';
-export { leaveRequests, settleRequest, useIsUnsent, useLeaving, useReplacedRequest, useRequestGivenBack, type LeftRequestEnd, type StayingRequest } from './model/left-request';
+export { leaveRequests, settleRequest, useIsToBeSent, useIsUnsent, useLeaving, useReplacedRequest, useRequestGivenBack, type LeftRequestEnd, type StayingRequest } from './model/left-request';
 export { useSayNotSent } from './model/say-not-sent';
 export type { NotSentReason } from './model/kept-panels';
 export { answerTurns } from './model/answer-turn/answer-turn-store';
@@ -17,7 +18,7 @@ export {
   type AnswerTurn,
 } from './model/answer-turn/answer-turns';
 export { folderAgents, useFolderAgents, type FolderAgents } from './model/answer-turn/folder-agents';
-export { useUnverifiedConversation, useUnverifiedDockProps } from './model/answer-turn/use-unverified-conversation';
+export { unverifiedKeepKey, useUnverifiedConversation, useUnverifiedDockProps } from './model/answer-turn/use-unverified-conversation';
 export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';
 export { AcpDockHeader } from './ui/AcpDockHeader';
 export { AgentDockFrame } from './ui/AgentDockFrame';
@@ -29,6 +30,7 @@ export {
   type VaultAgentRuntime,
 } from './model/use-vault-agent-runtime';
 export { OrganizationAgentDock } from './ui/OrganizationAgentDock';
+export { organizationKeepKey } from './model/organization-turn/organization-conversation';
 export { organizationDocumentSlug, organizationDocumentWritten } from './model/organization-turn/documents-written';
 export { organizationTurnScope, type OrganizationTurnWrite } from './model/organization-turn/organization-turn-scope';
 export { toolPathInFolder } from './model/organization-turn/tool-path';

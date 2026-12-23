@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::coded_error::coded;
 use crate::git::repo::get_current_branch;
-use crate::git::runner::{git_version_command, run_git};
+use crate::git::runner::{GitVersion, git_version, run_git};
 
 #[derive(Debug)]
 pub(super) struct MergeTerms {
@@ -78,7 +78,7 @@ impl MergeTerms {
         };
         let mut strategies = Vec::new();
         let mut named_in = None;
-        let branch = get_current_branch(repo_root).unwrap_or_default();
+        let branch = get_current_branch(repo_root)?.unwrap_or_default();
         let key = format!("branch.{branch}.mergeOptions");
         if let Some(options) = set("--no-type", &key)? {
             let setting = format!("{key} = {options}");
@@ -163,12 +163,12 @@ impl MergeTerms {
 /// Whether the strategy `recursive` is Git's own default one by another name. Before 2.50 it was a
 /// merge of its own, which finds moved files by other rules.
 fn recursive_is_ort() -> Result<bool, String> {
-    let said = git_version_command().output();
-    let said = said
-        .map_err(|error| coded("git-not-runnable", error))?
-        .stdout;
+    let said = match git_version()? {
+        GitVersion::Said(said) => said,
+        GitVersion::Unsaid => String::new(),
+        GitVersion::NoGit => return Err(coded("git-not-runnable", "")),
+    };
     // `git version 2.54.0`, and on some systems more after it.
-    let said = String::from_utf8_lossy(&said);
     let version = said.split_ascii_whitespace().nth(2).unwrap_or_default();
     let mut numbers = version.split('.').map(|part| part.parse().unwrap_or(0));
     let version: (u32, u32) = (numbers.next().unwrap_or(0), numbers.next().unwrap_or(0));

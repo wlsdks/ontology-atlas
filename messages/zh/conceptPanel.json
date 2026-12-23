@@ -6,6 +6,7 @@
     "describe": "编辑说明",
     "describeLabel": "一段话说明",
     "save": "保存",
+    "saving": "正在保存…",
     "cancel": "取消",
     "delete": "删除",
     "deleteTitle": "删除“{title}”？",

@@ -1,5 +1,6 @@
 #![expect(
     clippy::disallowed_types,
+    clippy::disallowed_methods,
     reason = "these tests start git to make the repository the check reads"
 )]
 

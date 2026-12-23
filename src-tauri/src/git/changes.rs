@@ -6,7 +6,7 @@ use vault_document::frontmatter::{Margin, unquote};
 
 use super::classify::first_nonempty_line;
 use super::document::withheld::{is_reached_without_links, is_secret_name};
-use super::runner::{filtered_files, run_git};
+use super::runner::{filtered_files, is_refused_by_settings, run_git};
 use crate::coded_error::coded;
 
 #[cfg(test)]
@@ -113,14 +113,26 @@ fn read_porcelain_status(repo_root: &Path, pathspec: &str) -> Result<Vec<Porcela
     Ok(parse_porcelain(&out.stdout))
 }
 
-/// Whole-repo status for the staged-outside-vault guard; empty on failure.
-pub(super) fn get_full_porcelain_status(repo_root: &Path) -> Vec<PorcelainRow> {
-    let mut args = PORCELAIN_STATUS.to_vec();
-    args.push("--untracked-files=all");
-    match run_git(repo_root, &args) {
-        Ok(out) if out.success => parse_porcelain(&out.stdout),
-        _ => Vec::new(),
+/// The files staged outside the vault, which a commit from here leaves alone. Asked of the index and
+/// not of `git status`, which would look at every file of a repository the vault is a corner of.
+/// Empty when the repository's own settings refuse the question.
+pub(super) fn staged_outside_vault(
+    repo_root: &Path,
+    pathspec: &str,
+) -> Result<Vec<String>, String> {
+    if pathspec == "." {
+        return Ok(Vec::new());
     }
+    let staged = ["diff", "--cached", "--name-only", "-z", "--find-renames"];
+    let out = match run_git(repo_root, &staged) {
+        Ok(out) if out.success => out,
+        Ok(_) => return Ok(Vec::new()),
+        Err(error) if is_refused_by_settings(&error) => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+    let names = out.stdout.split('\0').filter(|name| !name.is_empty());
+    let outside = names.filter(|name| !is_under_pathspec(name, pathspec));
+    Ok(outside.map(str::to_string).collect())
 }
 
 pub(super) fn classify_change(row: &PorcelainRow) -> &'static str {
@@ -372,20 +384,6 @@ pub(super) fn build_commit_message(
     format!("{subject}\n\n{}", body.join("\n"))
 }
 
-/// Reported as a warning, never mixed into the commit.
-pub(super) fn find_staged_outside_vault(rows: &[PorcelainRow], pathspec: &str) -> Vec<String> {
-    rows.iter()
-        .filter(|row| {
-            let is_staged = row.index != ' ' && row.index != '?';
-            is_staged && !is_under_pathspec(&row.path, pathspec)
-        })
-        .map(|row| row.path.clone())
-        .collect()
-}
-
 fn is_under_pathspec(path: &str, pathspec: &str) -> bool {
-    if pathspec == "." {
-        return true;
-    }
     path == pathspec || path.starts_with(&format!("{pathspec}/"))
 }

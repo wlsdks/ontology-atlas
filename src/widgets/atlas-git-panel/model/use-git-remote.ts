@@ -42,6 +42,7 @@ export function useGitRemote({
     (summary: string, ahead: number | null, behind: number | null) => {
       if (summary === "remote-no-upstream") return t("summaryNoUpstream");
       if (summary === "remote-in-sync") return t("summaryInSync");
+      if (summary === "remote-uncounted") return t("summaryUncounted");
       if (summary === "remote-diverged")
         return t("summaryDiverged", { ahead: ahead ?? 0, behind: behind ?? 0 });
       return summary;

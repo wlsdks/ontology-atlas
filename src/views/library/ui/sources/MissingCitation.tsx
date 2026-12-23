@@ -2,7 +2,7 @@ import type { useTranslations } from "use-intl";
 
 import { passageLabelFor, passageLabelText } from "@/features/library";
 
-import { useCitedPassage } from "../../lib/sources/use-cited-passage";
+import { useCitedPassage } from "@/shared/lib/library/use-cited-passage";
 
 /**
  * Why the place a citation named is not among the lines shown: the file changed, the heading repeats,

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
-import { openMapOnApp } from "../open-map-on-app";
+import { keepMapProbe, openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForMapStill, waitFrames } from "../../settle";
 import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
@@ -46,12 +46,15 @@ test("a replay clears the map and Escape brings it back, each time it is started
 for (const from of ["another screen", "the Hex view"] as const) {
   test(`Settings replays from ${from}: it closes, shows Flat and plays`, async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 860 });
+    await keepMapProbe(page);
     await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
     await openMapOnApp(page, "/en/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__atlasMap?.dial?.()?.owns === true, undefined, { timeout: 90_000 });
     await waitForMapStill(page);
-    if (from === "another screen") await page.getByTestId("app-nav-rail-item-projects").click();
-    else {
+    if (from === "another screen") {
+      await page.getByTestId("app-nav-rail-item-projects").click();
+      await expect(page.getByTestId("ontology-map-canvas"), "the map has left").toHaveCount(0);
+    } else {
       await page.locator(VIEW_SEGMENT).click();
       await page.getByTestId("topology-view-3d-choice-hex").click();
       await expect(page.locator('[data-map-view="hex"]')).toBeVisible();

@@ -11,15 +11,19 @@ import type { SchedulesRunnerValue } from '@/features/library-rounds';
 import { answerAskedClose } from '@/shared/lib/navigation/unsaved-text';
 import { AutomationsPage } from './AutomationsPage';
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), open: vi.fn() }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), open: vi.fn(), vault: {} as Record<string, unknown> }));
 vi.mock('@/entities/vault-session', () => {
- const readVault = () => ({ status: 'idle', open: mocks.open });
+ const readVault = () => ({ status: 'idle', open: mocks.open, ...mocks.vault });
  return { useLocalVault: readVault,
  useLocalVaultState: readVault,
  useLocalVaultActions: readVault };
 });
 let search = '';
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
+  getTauriVaultRootPath: () => '/shop',
+}));
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
@@ -78,6 +82,7 @@ function chooseFromRowMenu(roundId: string, itemTestId: string) {
 
 afterEach(() => {
   search = '';
+  mocks.vault = {};
   mocks.push.mockClear();
 });
 
@@ -526,8 +531,79 @@ describe('Automations manager', () => {
       startedAt: '2026-09-25T15:08:00Z', endedAt: '2026-09-25T15:08:01Z', outcome: 'stale', checked: 4, stale: ['wiki/budget'],
       written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'manual', note: 'no-agent' };
     renderPage(runner({ rounds: [round], ledger: ran(entry) }));
-    expect(screen.getByTestId('automation-summary')).toHaveTextContent('Checked 4 documents.');
+    expect(screen.getByTestId('automation-summary')).toHaveTextContent('A source changed, so 1 page needs another look');
     expect(screen.getByTestId('round-ledger-pass-no-agent')).toHaveTextContent(en.library.rounds.ledger.noAgent);
+  });
+
+  describe('what a source check found', () => {
+    const round: RoundRecord = { id: 'r', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
+      cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
+    const found = pass({ id: 'found', outcome: 'stale', checked: 13, stale: ['wiki/refunds', 'wiki/shipping'],
+      changedSources: [{ path: 'sources/terms.md', pages: ['wiki/refunds', 'wiki/shipping'] }] });
+    const hrefOf = (name: string | RegExp) => decodeURIComponent(screen.getByRole('link', { name }).getAttribute('href')!);
+
+    it('leads with the changed source, opens it and its pages in the Wiki, and offers to write them again', () => {
+      search = 'kind=documents';
+      renderPage(runner({ rounds: [round], ledger: ran(found) }));
+      expect(screen.getByTestId('automation-summary')).toHaveTextContent('2 pages · terms.md changed');
+      expect(screen.getByTestId('automation-summary')).toHaveAttribute('title', 'terms.md changed, so 2 pages need another look');
+      expect(screen.getByTestId('round-ledger-cause')).toHaveTextContent('terms.md changed, so 2 pages need another look');
+      expect(hrefOf('Open terms.md in Sources')).toBe('/library/?tab=sources&source=sources/terms.md');
+      expect(hrefOf('Open refunds in Wiki')).toBe('/library/?tab=wiki&page=wiki/refunds');
+      expect(hrefOf(en.library.rounds.ledger.writeAgain)).toBe('/library/?tab=sources');
+    });
+
+    it('groups the pages under each source when several changed, and asks only for what the newest run found', () => {
+      search = 'kind=documents';
+      const several = pass({ id: 'several', outcome: 'stale', endedAt: '2026-09-25T14:00:00Z', stale: ['wiki/refunds', 'wiki/shipping'],
+        changedSources: [{ path: 'sources/terms.md', pages: ['wiki/refunds'] }, { path: 'sources/rates.csv', pages: ['wiki/refunds', 'wiki/shipping'] }] });
+      renderPage(runner({ rounds: [round], ledger: ran(several, pass({ id: 'later' })) }));
+      expect(screen.getByTestId('round-ledger-cause')).toHaveTextContent('2 sources changed, so 2 pages need another look');
+      const groups = screen.getAllByTestId('round-ledger-source-group');
+      expect(groups.map((group) => within(group).getAllByRole('link').map((link) => link.textContent)))
+        .toEqual([['terms.md', 'refunds'], ['rates.csv', 'refunds', 'shipping']]);
+      expect(screen.queryByTestId('round-ledger-write-again')).toBeNull();
+    });
+
+    it('lists the pages a run wrote again apart from the ones still waiting', () => {
+      search = 'kind=documents';
+      renderPage(runner({ rounds: [round], ledger: ran({ ...found, outcome: 'redrafted', written: ['wiki/refunds.md', 'wiki/shipping.md'] }) }));
+      expect(screen.getByTestId('round-ledger-cause')).toHaveTextContent('terms.md changed');
+      expect(screen.getByTestId('round-ledger-cause')).not.toHaveTextContent('another look');
+      expect(screen.queryByTestId('round-ledger-write-again')).toBeNull();
+      expect(screen.getAllByRole('link', { name: /in Wiki$/ })).toHaveLength(2);
+    });
+  });
+
+  it.each([['no page', { checked: 0, places: ['notes'] }], ['saved answers alone, as older runs counted them', { checked: 2, places: ['wiki/answers'] }]])(
+    'says nothing was checked, not that nothing changed, after a source check of %s', (_what, facts) => {
+      search = 'kind=documents';
+      const round: RoundRecord = { id: 'r', kind: 'consistency', name: 'Answers', enabled: true, onStale: 'mark',
+        cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
+      renderPage(runner({ rounds: [round], ledger: ran(pass({ id: 'none', ...facts })) }));
+      expect(screen.getByTestId('automation-r')).toHaveTextContent(en.automations.outcome.nothing);
+      expect(screen.getByTestId('automation-summary')).toHaveTextContent(en.library.rounds.ledger.nothingToCheck);
+      expect(screen.getByTestId('round-ledger-pass-none')).toHaveTextContent(en.library.rounds.ledger.nothingToCheck);
+    });
+
+  describe('the lane an address without one opens', () => {
+    const folder = (shape: { map: boolean; wiki: boolean }) => ({ manifest: { docs: [], contents: { shape } } });
+
+    it.each([[{ map: false, wiki: true }, 'documents'], [{ map: true, wiki: true }, 'ontology'], [{ map: false, wiki: false }, 'ontology']] as const)(
+      'a folder that holds %o opens on %s', (shape, lane) => {
+        mocks.vault = folder(shape);
+        renderPage();
+        expect(screen.getByTestId('automations')).toHaveAttribute('data-automations-lane', lane);
+      });
+
+    it('keeps the tab the person chose for the folder on coming back', () => {
+      mocks.vault = { ...folder({ map: false, wiki: true }), handle: { name: 'shop' } };
+      const first = renderPage();
+      fireEvent.click(screen.getByTestId('automations-tab-ontology'));
+      first.unmount();
+      renderPage();
+      expect(screen.getByTestId('automations')).toHaveAttribute('data-automations-lane', 'ontology');
+    });
   });
 
   it('leads a review that never ran with the reason, and never with a sentence claiming it finished', () => {

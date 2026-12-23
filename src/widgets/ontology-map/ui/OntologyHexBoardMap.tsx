@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMapKeys } from "./input/use-map-keys";
 import { createFrameLoop, type FrameLoop } from "@/shared/lib/scheduling/frame-loop";
 import { landMapCanvasFocus, MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { copyCanvasAtCssSize, isMapLayoutMorphArmed, publishMapLayoutSnapshot } from "@/shared/lib/map-canvas/map-layout-morph-store";
@@ -96,6 +97,8 @@ export interface OntologyHexBoardMapProps {
   onReliefChange?: (on: boolean) => void;
   /** Increment to bring the board back to its rest fit (the toolbar's Fit). */
   fitViewToken?: number;
+  /** A surface over the board owns the keyboard: the board answers only keys pressed on its canvas. */
+  keysBlocked?: boolean;
   /**
    * The free camera the board reopens on; until the person moves the board or presses Fit, every
    * rest the board takes lands on it instead.
@@ -126,6 +129,7 @@ export function OntologyHexBoardMap({
   placement,
   onPlacement,
   arrivalKey = null,
+  keysBlocked = false,
   onSelect,
   onPaneClick,
   onDrawnCountChange,
@@ -441,6 +445,7 @@ export function OntologyHexBoardMap({
     [],
   );
 
+  const projectMeta = layout?.project ? labels.projectMeta(layout.project.id) : null;
   const paint = useCallback(
     (now: number): boolean => {
       const canvas = canvasRef.current;
@@ -543,7 +548,7 @@ export function OntologyHexBoardMap({
           staleFiles,
           staleByDomain,
           domainMeta,
-          projectMeta: labels.projectMeta,
+          projectMeta,
           plateFacts,
           routes,
           arrivalMs,
@@ -579,7 +584,7 @@ export function OntologyHexBoardMap({
       if (hoverRef.current) placeTipRef.current(hoverRef.current);
       return again;
     },
-    [size, layout, scene, lattice, blocked, selectedId, hoverId, focus, staleOnly, regionsOnly, trust, checkFirst, staleFiles, staleByDomain, domainMeta, labels.projectMeta, plateFacts, namesFrom, measure, reducedMotion, arrivedByMorph, arrivalKey, band, drawnR, writeMirror, clampCamera, pose, viewOf],
+    [size, layout, scene, lattice, blocked, selectedId, hoverId, focus, staleOnly, regionsOnly, trust, checkFirst, staleFiles, staleByDomain, domainMeta, projectMeta, plateFacts, namesFrom, measure, reducedMotion, arrivedByMorph, arrivalKey, band, drawnR, writeMirror, clampCamera, pose, viewOf],
   );
 
   const paintRef = useRef(paint);
@@ -1075,6 +1080,7 @@ export function OntologyHexBoardMap({
     const next = hexNeighborInDirection(layout, from, dir, rowRef.current);
     if (next) onSelect?.(next);
   };
+  useMapKeys(canvasRef, keysBlocked, onKeyDown);
 
   useEffect(() => {
     if (!new URLSearchParams(window.location.search).has("e2e")) return;

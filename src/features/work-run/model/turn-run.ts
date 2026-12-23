@@ -3,13 +3,35 @@ import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
 import type { WorkRunCardState, WorkRunToolLabel } from './work-run';
 
 /**
- * A turn that may write, held by the app session so it outlives the screen that started it: the
- * Library's, Unknowns' `settle` and `answer`, Organization's `read-sources`, Measures'
- * `find-measures`, Flow's `find-flow`, or Deliverables' `write-deliverable` and `fix-deliverable`. Its facts are what the agent reported: files are
- * counted from completed tool calls, not the disk.
+ * A turn that may write, held by the app session so it outlives the screen that started it. Its
+ * facts are what the agent reported: files are counted from completed tool calls, not the disk.
  */
 
-export type TurnRunDoor = 'compile' | 'fix' | 'import' | 'propose' | 'typed' | 'settle' | 'answer' | 'read-sources' | 'find-measures' | 'find-flow' | 'write-deliverable' | 'fix-deliverable';
+/** The screens that start a writing turn of their own. */
+export type TurnScreen = 'library' | 'unverified' | 'organization' | 'measures' | 'flow' | 'deliverables';
+
+/** What started the turn, a button or the person's own words (`typed`), and the screen it belongs to. */
+const DOOR_SCREENS = {
+  compile: 'library',
+  fix: 'library',
+  import: 'library',
+  propose: 'library',
+  typed: 'library',
+  settle: 'unverified',
+  answer: 'unverified',
+  'typed-unverified': 'unverified',
+  'read-sources': 'organization',
+  'typed-organization': 'organization',
+  'find-measures': 'measures',
+  'typed-measures': 'measures',
+  'find-flow': 'flow',
+  'typed-flow': 'flow',
+  'write-deliverable': 'deliverables',
+  'fix-deliverable': 'deliverables',
+  'typed-deliverables': 'deliverables',
+} as const satisfies Record<string, TurnScreen>;
+
+export type TurnRunDoor = keyof typeof DOOR_SCREENS;
 
 export type TurnRunPhase = 'running' | 'asking' | 'stopping' | 'written' | 'answered' | 'stopped' | 'ended' | 'switched';
 
@@ -88,17 +110,14 @@ const GIVEN_UP = new Set(['failed', 'cancelled']);
 /** The server writes nothing for these without `confirm: true` (`mcp-server/surface/tools.json`). */
 const PREVIEWS_UNLESS_CONFIRMED = new Set(['remove_relation', 'rename_concept', 'merge_concepts', 'delete_concept', 'absorb_document']);
 
-/** The screens besides the Library that start a writing turn of their own. */
-export type TurnScreen = 'library' | 'unverified' | 'organization' | 'measures' | 'flow' | 'deliverables';
-
 /** The screen that started the turn: its rail row rings for it, and its card opens there. */
 export function turnScreen(run: Pick<TurnRun, 'door'>): TurnScreen {
-  if (run.door === 'settle' || run.door === 'answer') return 'unverified';
-  if (run.door === 'read-sources') return 'organization';
-  if (run.door === 'find-measures') return 'measures';
-  if (run.door === 'find-flow') return 'flow';
-  if (run.door === 'write-deliverable' || run.door === 'fix-deliverable') return 'deliverables';
-  return 'library';
+  return DOOR_SCREENS[run.door];
+}
+
+/** Whether the person's own words started the turn, so its first line names it. */
+export function isTypedTurn(run: Pick<TurnRun, 'door'>): boolean {
+  return run.door === 'typed' || run.door.startsWith('typed-');
 }
 
 /** Whether the Library started the turn; the Library takes, marks seen and docks only these. */

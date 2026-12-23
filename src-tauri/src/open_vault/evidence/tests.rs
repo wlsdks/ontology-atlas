@@ -420,14 +420,12 @@ fn a_file_in_a_worktree_made_later_has_its_concept_and_keeps_it_once_the_worktre
     let pay = "capability:pay Exact";
     assert_eq!(holders(&held, &asked), [pay, "", "", "", ""]);
 
-    for (branch, folder) in [("one", &inside), ("two", &beside)] {
-        let folder = folder.to_str().unwrap();
+    for (branch, folder) in [("one", ".trees/one"), ("two", "../two")] {
         git(&repo, 2, &["worktree", "add", "-q", "-b", branch, folder]);
     }
     assert_eq!(holders(&held, &asked), [pay, pay, pay, "", pay]);
 
-    let folder = beside.to_str().unwrap();
-    git(&repo, 3, &["worktree", "remove", "--force", folder]);
+    git(&repo, 3, &["worktree", "remove", "--force", "../two"]);
     assert_eq!(holders(&held, &asked), [pay, pay, pay, "", pay]);
 }
 

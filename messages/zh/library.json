@@ -166,7 +166,6 @@
       "outdated": "此草稿对应的是较早的搜索或文件夹版本。导出或保存到 Wiki 前，请重新搜索并重新生成报告。",
       "citationUnavailable": "此引用无法对应到列表中来源的确切位置。",
       "externalUnavailable": "智能体草稿中的外部链接不会在此打开。",
-      "unavailableShort": "（不可用）",
       "imageUnavailable": "[智能体草稿中的图片已省略]"
     },
     "jev": {
@@ -335,7 +334,7 @@
       "nobody": "无人",
       "not-compiled": {
         "label": "无 Wiki 页面",
-        "hint": "还没有 Wiki 页面引用此文件。"
+        "hint": "还没有根据此文件写成的 Wiki 页面。"
       },
       "compiled": {
         "label": "有 Wiki 页面",
@@ -378,7 +377,9 @@
     "renamed": "{name} 已添加为 {new}，因为已有同名来源。原来的来源没有改动。",
     "renamedMore": "另有 {count, number} 个也因同样原因改名添加。",
     "seeEarlier": "查看原来的来源",
-    "seeNamed": "查看 {name}"
+    "seeNamed": "查看 {name}",
+    "rowChanged": "有改动",
+    "gone": "{name} 已不在 sources/ 中，已回到来源首页。"
   },
   "wiki": {
     "listAria": "此文件夹中的 Wiki 页面",
@@ -396,18 +397,11 @@
     "propose": "提议为概念",
     "proposeTooltip": "智能体读取这些页面并提议一个本体概念。写入前会请求许可。",
     "logLint": "上次检查 {when}：{summary}",
-    "unknownAuthor": "未知",
     "transfer": "编码智能体直接向其服务商发送请求；Atlas 不记录这部分流量。符合模板的 Wiki 页面可以自动保存，但保存的答案始终需要单独复核。",
     "compileFailed": "无法启动智能体。请重试。",
     "agentMissing": "连接编码智能体后，就可以让它检查 Wiki 并生成 Wiki 页面。",
     "writer": {
-      "human": "人工",
-      "agent": "{name}（智能体）",
-      "model": "{name}（模型）"
-    },
-    "status": {
-      "draft": "草稿",
-      "reviewed": "已复核"
+      "human": "人"
     },
     "originalMissing": "引用了 {name}，但它不在此文件夹中。",
     "compileCreateFile": "创建 {path}",
@@ -427,7 +421,7 @@
     "candidatesTooltip": "上次检查中出现在三个或更多页面、却没有自己页面的名称。只有代码所构建的内容（领域、能力或组件）才能提议为地图上的概念；人物和组织留在 Wiki 中。",
     "fileAnswer": "保存到 Wiki",
     "fileAnswerTooltip": "把上一个答案写成 wiki/answers/ 下的 Wiki 页面。所引用的来源即为它的出处，并与其他页面接受同样的格式检查。",
-    "fileAnswerDone": "已保存为 {page}。",
+    "fileAnswerDone": "已将“{page}”的回答保存到 Wiki。",
     "fileAnswerRejected": "未保存。{reason}",
     "fileAnswerFailed": "未能保存。请确认可以写入此文件夹，然后重新保存。",
     "findingKind": {
@@ -462,9 +456,8 @@
     "newPageSameTitle": "已有同名页面：<open>{path}</open>",
     "newPageOpen": "打开页面",
     "newPageFailed": "无法创建页面。请确认文件夹可写入。",
-    "askNextDone": "从下一个页面起，每次写入前都会请求许可。可在设置 › 本体文件夹中改回。",
     "undo": "撤销",
-    "undone": "已移除 {page}。",
+    "undone": "已删除“{page}”。",
     "undoChanged": "未撤销：页面在创建后被修改过，因此已保留。",
     "undoFailed": "无法撤销：文件已不存在，或文件夹不可写入。",
     "fixWithAgent": "用智能体修复",
@@ -605,7 +598,15 @@
       }
     },
     "newPagePathWaits": "标题会成为文件名。",
-    "newPageCreating": "正在创建…"
+    "newPageCreating": "正在创建…",
+    "compileAgain": "重写所有相关页面",
+    "compileSourceAgain": "重写 Wiki 页面",
+    "linkAll": "一次添加全部 {count, number} 个链接",
+    "answerPage": {
+      "seeAlso": "另请参阅：{links}",
+      "askedWhileReading": "阅读 {link} 时提出的问题。",
+      "previous": "较早的回答：{link}"
+    }
   },
   "home": {
     "guide": "使用方法",
@@ -650,7 +651,7 @@
       "unreadableUnknown": "无法读取此文件。它可能已不在文件夹中。",
       "label": {
         "line": "第 {number} 行",
-        "record": "第 {number} 条记录",
+        "record": "第 {number} 行",
         "heading": "标题：{title}",
         "sheetRow": "工作表 {sheet} · 第 {row} 行",
         "page": "第 {number} 页",
@@ -677,7 +678,9 @@
     "more": "显示更多",
     "fromStart": "从头显示",
     "citedBy": "引用此行的页面：{pages}",
-    "citedByMore": "{page} 等另外 {count, number} 篇"
+    "citedByMore": "{page} 等另外 {count, number} 篇",
+    "pagesCiting": "引用此来源的页面",
+    "opening": "正在打开"
   },
   "kindSourcesTitle": "来源",
   "kindWikiTitle": "Wiki",
@@ -837,7 +840,8 @@
     "showPages": "显示 {count} 个 Wiki 页面",
     "showSources": "显示 {count} 份来源",
     "reading": "正在读取来源 <count> · {read, number}/{total, number}</count>",
-    "capped": "部分来源因数量或大小超出上限，未搜索"
+    "capped": "部分来源因数量或大小超出上限，未搜索",
+    "inside": "在文档内容中搜索"
   },
   "conversation": {
     "open": "对话",
@@ -859,21 +863,10 @@
     },
     "alternatives": "{count, number} 个备选修订",
     "historyProblem": "修订历史需要复核",
-    "evidence": "答案依据与修订",
-    "older": "这是较早保存的答案。返回问题列表可查看之后的版本。",
+    "evidence": "回答依据与较早的回答",
     "refresh": "让智能体重写这个答案",
-    "previous": "阅读上一版本",
     "back": "返回问题",
     "refreshUnavailable": "刷新需要在桌面应用中连接编码智能体。你仍可在这里阅读答案、来源和以前的版本。",
-    "history": {
-      "none": "",
-      "invalid": "上一版本的地址无效。",
-      "missing": "上一版本缺失。",
-      "unmeasured": "上一版本的文本未记录，无法对比。",
-      "checking": "正在检查上一版本…",
-      "matches": "上一版本与本次修订所用的文本一致。",
-      "changed": "本次修订准备好之后，上一版本被编辑过。"
-    },
     "phase": {
       "preparing": "正在检查依据…",
       "running": "正在准备新答案…",
@@ -893,15 +886,20 @@
     "saved": "新答案草稿已保存。上一版本已保留。",
     "savedNeedsReview": "草稿已保存，但其对比输入需要再次检查。两个版本都已保留。",
     "refreshHint": "向已连接的编码智能体及其服务商请求草稿。智能体沿用现有的文件夹权限。在 Atlas 中对比后点击“保存为新草稿”，即可保存新答案。",
+    "refreshBlockedHistory": "修订历史需要复核。指向早期版本的链接无效，因此无法请求刷新。请修正文件顶部 frontmatter 中的 answer_thread，再重新打开此答案。",
+    "refreshFailed": "无法请求刷新草稿。请稍后重试。",
+    "replaced": "这是较早的回答，已被新的回答取代。",
+    "currentSays": "现在的回答：{answer}",
+    "openCurrent": "查看现在的回答",
+    "earlier": "{count, number} 个较早的回答",
+    "historyMissing": "文件夹中没有被此回答取代的旧回答。此回答仍可使用。",
+    "historyBroken": "与旧回答的关联有误。请检查文件顶部 frontmatter 中的 answer_previous。",
     "paths": {
       "changed": "已变更的来源",
       "missing": "缺失的来源",
       "added": "需复核的新来源",
       "rewritten": "重写自"
-    },
-    "evidenceMore": "显示观察到的内容",
-    "refreshBlockedHistory": "修订历史需要复核。指向早期版本的链接无效，因此无法请求刷新。请修正文件顶部 frontmatter 中的 answer_thread，再重新打开此答案。",
-    "refreshFailed": "无法请求刷新草稿。请稍后重试。"
+    }
   },
   "workspace": {
     "aria": "Wiki 视图",
@@ -955,10 +953,6 @@
     "deleteNamed": "删除 {name}"
   },
   "rounds": {
-    "kind": {
-      "consistency": "来源一致性检查",
-      "service": "来自服务的文档"
-    },
     "cadence": {
       "dailyChip": "每天",
       "weekdaysChip": "工作日",
@@ -985,7 +979,7 @@
       "noAgentTurn": "无智能体运行",
       "manual": "手动运行",
       "catchUp": "补上错过的运行",
-      "wrote": "写入",
+      "wrote": "导入的来源",
       "refused": "已拦截",
       "called": "调用",
       "asleep": "已关闭",
@@ -1017,15 +1011,28 @@
       "columnTime": "时间",
       "columnRound": "检查",
       "columnOutcome": "结果",
-      "includeSleep": "显示关闭时段（{count} 条）"
+      "includeSleep": "显示关闭时段（{count} 条）",
+      "saved": "保存后的首次运行",
+      "openSource": "打开来源“{source}”",
+      "changedOne": "来源 <source>{name}</source> 有变化，{count, number} 个页面需要重新查看",
+      "changedMany": "{sources, number} 份来源有变化，{count, number} 个页面需要重新查看",
+      "changedUnnamed": "来源有变化，{count, number} 个页面需要重新查看",
+      "changedOneWritten": "来源 <source>{name}</source> 有变化",
+      "changedManyWritten": "{sources, number} 份来源有变化",
+      "moreSources": "再显示 {count, number} 份有变化的来源",
+      "rewritten": "重新写过的页面",
+      "writeAgain": "在 Wiki 中重新写",
+      "nothingToCheck": "没有可检查的 Wiki 页面",
+      "changedOneShort": "{count, number} 个页面 · {name} 有变化",
+      "changedManyShort": "{count, number} 个页面 · {sources, number} 份来源有变化"
     },
     "sheet": {
       "query": "查找什么",
       "costNone": "无智能体运行。",
       "costPerPass": "每次运行智能体 1 次 · 按此频率每天约 {count, number} 次。",
       "costOnStale": "仅在需要修正草稿时运行一次智能体。",
-      "placeOwn": "我自己写的文档",
-      "placeOwnDetail": "sources/ 下不是由服务发来的文件",
+      "placeOwn": "我添加的来源",
+      "placeOwnDetail": "不含从服务导入的来源",
       "chooseFolders": "选择文件夹",
       "noFolders": "此文件夹还没有子文件夹，所以检查整个文件夹。",
       "addNoConnector": "此文件夹还没有连接任何服务。可在智能体设置连接。",
@@ -1041,10 +1048,11 @@
       "queryPlaceholderNotion": "此数据库中最近有变更的页面",
       "queryPlaceholderConfluence": "ENG 空间中最近一天有变更的页面",
       "queryPlaceholderJira": "本周在此看板关闭的问题",
-      "queryPlaceholderGeneric": "最近有变更的文档"
-    },
-    "name": {
-      "consistency": "来源一致性检查"
+      "queryPlaceholderGeneric": "最近有变更的文档",
+      "placeWiki": "Wiki 页面",
+      "placeAnswers": "已保存的回答",
+      "placeSources": "来源",
+      "placeAnswersNote": "已保存的回答在 Wiki 中单独审阅，这里不检查"
     },
     "picker": {
       "unitMinutes": "分钟",
@@ -1075,7 +1083,9 @@
     "writerAnyAgent": "由你连接的编码代理撰写",
     "batchReturned": "上次请求中有 {count, number} 份来源仍没有 Wiki 页面，已移到列表末尾。",
     "allDone": "没有待写的 Wiki 页面了",
-    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面，其中 {behind, number} 份在写成页面后有改动"
+    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份的 Wiki 页面与当前内容一致，{behind, number} 份在写成页面后有改动",
+    "reading": "正在阅读 {count, number} 份来源并撰写 Wiki 页面",
+    "writing": "{count, number} 份来源中已写好 {written, number} 份的 Wiki 页面"
   },
   "sourcesHome": {
     "aria": "按文件夹或文件类型分组的来源，以及有 Wiki 页面的来源数",
@@ -1104,7 +1114,7 @@
     "panel": {
       "nextTitle": "撰写 Wiki 页面的顺序",
       "lead": "按下“{action}”后，代理会从上往下读取下面的来源并写 Wiki 页面。",
-      "leadRunning": "代理正在从上往下写 Wiki 页面。写完的来源会从这个列表中移除。",
+      "leadRunning": "还有 {count, number} 份来源未写。智能体从上往下撰写，写完的来源会从列表中移除。",
       "privacy": "Atlas 不会把你的来源发送到任何地方，只有交给智能体的工作会经过该智能体的服务。",
       "waitingTitle": "此处待写页面的来源",
       "nextEmpty": "这里没有待写的 Wiki 页面了。",
@@ -1124,7 +1134,8 @@
         "connectThenPress": "先连接编码代理，再按下“{action}”。",
         "read": "代理会从头到尾读取来源。",
         "write": "它会把来源总结成一个 Markdown 格式的 Wiki 页面，并为每条事实注明出自来源的哪个位置。写好后会显示在这里。"
-      }
+      },
+      "shown": "{total, number} 个中的 {count, number} 个"
     },
     "sortBy": "按 {column} 排序",
     "more": "下方还有 {count, number} 个文件夹 · 滚动即可查看",
@@ -1165,7 +1176,21 @@
     "failedBody": "{agent} 在报告之前就结束了。没有文件被更改。按“检查 Wiki”可再次运行。",
     "stopped": "你已停止此检查。没有报告任何内容，也没有文件被更改。"
   },
+  "citation": {
+    "own": "原文",
+    "ownAt": "原文 {place}",
+    "at": "{name}，{place}",
+    "open": "打开原始来源 {path}",
+    "openAt": "打开原始来源 {path} · {place}",
+    "missing": "此文件夹里没有原始来源：{path}",
+    "unavailable": "无法跳转到来源：{path}"
+  },
   "wikiReader": {
+    "written": "{status, select, draft {{writer} 写的草稿} reviewed {{writer} 写的页面，已复核} other {{writer} 写的页面}}",
+    "writtenByUnknown": "{status, select, draft {未记录作者的草稿} reviewed {未记录作者的页面，已复核} other {未记录作者的页面}}",
+    "original": "原文",
+    "otherSources": "另外参考的 {count, number} 份来源",
+    "sources": "{count, number} 份来源",
     "citedSources": "引用的原文",
     "linkedFrom": "指向此页的页面",
     "concepts": "此页涉及的概念",
@@ -1175,6 +1200,7 @@
     "sourceChanged": "撰写此页后，这个文件已变更。这是它现在的内容。",
     "sourceMissing": "这个文件夹中没有这个文件。",
     "sourceTooLarge": "这个文件太大，无法在这里显示。",
+    "earlierAnswer": "{title}（之前的回答）",
     "linkMissing": "此文件夹中没有这个名称的内容。",
     "back": "返回",
     "band": {
@@ -1207,8 +1233,7 @@
       "disagreement": "与另一个页面矛盾",
       "superseded": "较新的原文说法不同",
       "stale": "写成后原文已更改",
-      "unhashed": "无法确认原文是否更改",
-      "missingLink": "应链接到相关页面"
+      "unhashed": "无法确认原文是否更改"
     },
     "day": {
       "now": "刚刚",
@@ -1226,5 +1251,30 @@
     },
     "reading": "正在读取 wiki 页面 · 目前 {count, number} 个",
     "pageGone": "{title} 已不在 wiki/ 中。已回到目录。"
+  },
+  "log": {
+    "compile": "写了页面",
+    "lint": "检查了 Wiki",
+    "fix": "修复了检查结果",
+    "new": "新建",
+    "revised": "修改",
+    "unchanged": "没有页面改动",
+    "gone": "{name}（已不存在）",
+    "older": "再显示 {count, number} 条更早的记录",
+    "empty": "还没有记录。智能体编写、检查或修复 Wiki 后，会列在这里。"
+  },
+  "request": {
+    "write": "用 {count, number} 个来源撰写 Wiki 页面",
+    "rewrite": "用 {count, number} 个有变化的来源重写 Wiki 页面",
+    "answerNew": "用新来源重写答案：{name}",
+    "answerNewMany": "用 {count, number} 个新来源重写答案",
+    "answerChanged": "用有变化的来源重写答案：{name}",
+    "answerChangedMany": "用 {count, number} 个有变化的来源重写答案",
+    "answer": "重写答案：{question}",
+    "fix": "修复检查发现的 {count, number} 项",
+    "fixPage": "修复页面：{title}",
+    "check": "检查 Wiki",
+    "propose": "提议为概念：{name}",
+    "bring": "从其他服务导入文档"
   }
 }

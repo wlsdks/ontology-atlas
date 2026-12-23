@@ -170,7 +170,7 @@ describe('sending an answer', () => {
     ['working', 'a mapping run between its requests', () => void workRuns.beginMapping({ folder: ROOT, folderName: 'vault', project: null, agent: 'Claude', figures: null, startedAt: 1 })],
     ['working', 'a scheduled run', () => void workRuns.beginScheduled({ id: 'r', roundId: 'r', name: 'Nightly', lane: 'ontology', folder: 'folder-a', startedAt: 1 })],
     ['working', 'an API-key conversation or an investigation, by its undo turn', () => beginUndoTurn(ROOT, 'api-key-chat')],
-    ['working', "another screen's turn", () => void workRuns.beginTurn({ folder: 'folder-a', folderName: 'vault', owner: 'library', runtimeId: 'claude', agent: 'Claude', door: 'compile', request: '', startedAt: 1 })],
+    ['working', "another screen's turn", () => void workRuns.beginTurn({ folder: 'folder-a', folderName: 'vault', owner: 'library', runtimeId: 'claude', agent: 'Claude', door: 'compile', request: '', startedAt: 1, stop: null })],
     ['stopped', 'a conversation waiting for permission', () => chatWaits.open('w', { agent: 'Claude', folderName: 'vault', folderRoot: ROOT, since: 1 })],
   ])('answers %s and starts nothing beside %s', async (result, _name, begin) => {
     await begin();

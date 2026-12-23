@@ -35,6 +35,8 @@ interface Dependencies {
   view3dRef: RefObject<boolean>;
   /** Writing it asks the map for a frame. */
   lastActiveMsRef: RefObject<number>;
+  /** Called when a panel beside Flat has opened, folded or changed width since the camera last measured. */
+  onSideInsetsChangeRef: RefObject<(() => void) | null>;
 }
 
 /** The chrome whose size decides where map names may draw. */
@@ -58,6 +60,7 @@ export function useTopologyCameraPolicy({
   cameraRef,
   view3dRef,
   lastActiveMsRef,
+  onSideInsetsChangeRef,
 }: Dependencies) {
   const chromeWatchRef = useRef<ChromeWatch | null>(null);
 
@@ -76,13 +79,15 @@ export function useTopologyCameraPolicy({
         const canvas = canvasRef.current;
         const insets = panelInsetsRef.current;
         if (!canvas || !insets) return;
+        const box = canvas.getBoundingClientRect();
+        const measured = measureCanvasInsets(canvas, { x: box.x, y: box.y, width: box.width, height: box.height });
+        const moved = measured.left !== insets.left || measured.right !== insets.right;
         if (view3dRef.current) {
-          const box = canvas.getBoundingClientRect();
-          const measured = measureCanvasInsets(canvas, { x: box.x, y: box.y, width: box.width, height: box.height });
-          if (measured.left === insets.left && measured.right === insets.right) return;
+          if (!moved) return;
           panelInsetsRef.current = { ...insets, left: measured.left, right: measured.right };
         } else {
           panelInsetsRef.current = { ...insets, nameObstacles: measureNameObstacles(canvas, { left: true, right: true }) };
+          if (moved) onSideInsetsChangeRef.current?.();
         }
         lastActiveMsRef.current = performance.now();
       };
@@ -106,7 +111,7 @@ export function useTopologyCameraPolicy({
       domElement.addEventListener("animationend", watch.onFadeEnd);
     }
     watch.watched = present;
-  }, [canvasRef, lastActiveMsRef, panelInsetsRef, view3dRef]);
+  }, [canvasRef, lastActiveMsRef, onSideInsetsChangeRef, panelInsetsRef, view3dRef]);
 
   // React can clean up and rerun effects on a live map (its development build does at mount); a
   // released watch kept here would observe nothing, so the next camera moment builds a new one.

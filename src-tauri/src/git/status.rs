@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use super::changes::{find_staged_outside_vault, get_folder_changes, get_full_porcelain_status};
+use super::changes::{get_folder_changes, staged_outside_vault};
 use super::repo::{
     divergence_counts, find_repo_root, get_current_branch, get_head_hash, get_head_short_hash,
     get_remote_url, get_upstream_ref, is_head_detached, operation_in_progress, vault_pathspec,
@@ -95,11 +95,10 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
         };
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
         let changes = get_folder_changes(&repo_root, &pathspec)?;
-        let full_rows = get_full_porcelain_status(&repo_root);
-        let staged_outside = find_staged_outside_vault(&full_rows, &pathspec);
-        let upstream = get_upstream_ref(&repo_root);
+        let staged_outside = staged_outside_vault(&repo_root, &pathspec)?;
+        let upstream = get_upstream_ref(&repo_root)?;
         let (ahead, behind) = match upstream.as_deref() {
-            Some(_) => divergence_counts(&repo_root),
+            Some(_) => divergence_counts(&repo_root)?,
             None => (None, None),
         };
         let only_here = read_only_here(&repo_root, &pathspec, ahead);
@@ -107,7 +106,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
         Ok(GitStatusResult {
             initialized: true,
             repo_root: Some(repo_root.to_string_lossy().into_owned()),
-            branch: get_current_branch(&repo_root),
+            branch: get_current_branch(&repo_root)?,
             upstream,
             changed_count: changes.rows.len(),
             uncompared: changes.uncompared,
@@ -118,11 +117,11 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             ahead_ids_cut: only_here.cut,
             ahead_without_merges: only_here.without_merges,
             ahead_in_folder: only_here.in_folder,
-            has_origin: get_remote_url(&repo_root, "origin").is_some(),
-            detached: is_head_detached(&repo_root),
-            head_short_hash: get_head_short_hash(&repo_root),
-            head_hash: get_head_hash(&repo_root),
-            operation: operation_in_progress(&repo_root),
+            has_origin: get_remote_url(&repo_root, "origin")?.is_some(),
+            detached: is_head_detached(&repo_root)?,
+            head_short_hash: get_head_short_hash(&repo_root)?,
+            head_hash: get_head_hash(&repo_root)?,
+            operation: operation_in_progress(&repo_root)?,
         })
     })
 }

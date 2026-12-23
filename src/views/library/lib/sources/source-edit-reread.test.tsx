@@ -4,8 +4,8 @@ import { createRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import en from "../../../../../messages/en.json";
-import { WikiCitationPopover, type WikiCitationPopoverHandle } from "../../ui/wiki/WikiCitationPopover";
-import { useCitedPassage } from "./use-cited-passage";
+import { useCitedPassage } from "@/shared/lib/library/use-cited-passage";
+import { CitationPopover, type CitationPopoverHandle } from "@/shared/ui/citation/citation-popover";
 import { useSourceText } from "./use-source-text";
 
 const client = vi.hoisted(() => ({ readSourcePassage: vi.fn(), readSourceUnits: vi.fn() }));
@@ -122,14 +122,14 @@ describe("a reply for what is no longer open", () => {
 describe("a citation popover closed before its read finished", () => {
   it("takes that Escape for itself, gives focus back to the citation and never arrives late", async () => {
     const replies = held(client.readSourcePassage);
-    const popover = createRef<WikiCitationPopoverHandle>();
+    const popover = createRef<CitationPopoverHandle>();
     function Page() {
       const t = useTranslations("library");
       return (
         <>
           <button type="button">cite</button>
-          <WikiCitationPopover ref={popover} rootPath="/vault" recordedHash={() => null} listedBytes={new Map()} canReveal
-            onOpenSource={() => {}} onReveal={() => {}} t={t} />
+          <CitationPopover ref={popover} rootPath="/vault" listedBytes={new Map()}
+            onOpenSource={() => {}} t={t} />
         </>
       );
     }

@@ -1,0 +1,70 @@
+import type { UndoChangedGroup, UndoConversationChanges, UndoHeldBack } from '@/shared/lib/agent-undo';
+
+/** What the conversation's list held when a request started. */
+export interface RequestStart {
+  groups: ReadonlySet<string>;
+  /** An earlier turn's changes were not listed yet; they join the list during this request. */
+  unrecorded: boolean;
+}
+
+export const requestStartOf = (changes: UndoConversationChanges): RequestStart => ({
+  groups: new Set(changes.groups.map((group) => group.id)),
+  unrecorded: changes.unrecorded,
+});
+
+export interface RequestChanges {
+  /** The groups the latest request wrote, oldest first. */
+  latest: readonly UndoChangedGroup[];
+  /** The other requests, the newest first; each one's groups are oldest first. */
+  earlier: readonly (readonly UndoChangedGroup[])[];
+}
+
+/**
+ * Tells the latest request's groups from the ones before it. Nothing is called the latest request's
+ * unless it is known to be: a conversation whose start was not seen, or a late record that may be
+ * an earlier turn's, counts as earlier.
+ */
+export function splitRequests(groups: readonly UndoChangedGroup[], start: RequestStart | null): RequestChanges {
+  const byTurn = new Map<number, UndoChangedGroup[]>();
+  for (const group of groups) byTurn.set(group.turn, [...(byTurn.get(group.turn) ?? []), group]);
+  const turns = [...byTurn.keys()].toSorted((one, other) => other - one);
+  const addedTurns = turns.filter((turn) => start !== null && byTurn.get(turn)!.some((group) => !start.groups.has(group.id)));
+  const isTold = addedTurns.length > (start?.unrecorded ? 1 : 0);
+  const latestTurn = isTold ? addedTurns[0]! : null;
+  return {
+    latest: latestTurn === null ? [] : byTurn.get(latestTurn)!,
+    earlier: turns.filter((turn) => turn !== latestTurn).map((turn) => byTurn.get(turn)!),
+  };
+}
+
+export interface RequestFile {
+  path: string;
+  change: UndoChangedGroup['files'][number]['change'];
+  /** Every write of it is back. */
+  undone: boolean;
+  /** Why its newest standing write cannot go back; a later write of the same request is no reason. */
+  heldBack: UndoHeldBack | null;
+}
+
+/** One line per file, in the order the request first wrote them. O(files of the groups). */
+export function filesOfRequest(groups: readonly UndoChangedGroup[]): RequestFile[] {
+  const files = new Map<string, RequestFile>();
+  for (const group of groups) {
+    for (const file of group.files) {
+      const before = files.get(file.path);
+      const change = before?.change === 'created' && file.change === 'modified' ? 'created' : file.change;
+      files.set(file.path, {
+        path: file.path,
+        change,
+        undone: group.undone && (before?.undone ?? true),
+        // Groups run oldest first, so the newest standing write has the last word.
+        heldBack: group.undone ? before?.heldBack ?? null : file.heldBack,
+      });
+    }
+  }
+  return [...files.values()];
+}
+
+/** How many files the groups still hold changed. */
+export const standingFiles = (groups: readonly UndoChangedGroup[]): number =>
+  filesOfRequest(groups).filter((file) => !file.undone).length;

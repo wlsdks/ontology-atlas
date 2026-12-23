@@ -4,12 +4,17 @@ import { libraryRowsOf, sha256Of } from "@/tests/helpers/library-through-rust";
 import { pageProblemsThroughRust } from "@/tests/helpers/page-write-judge-through-rust";
 import { noteTextThroughRust } from "@/tests/helpers/text-commands";
 
-import { answerSlug, buildAnswerPage, type AnswerPageInput } from "./answer-page";
+import { answerSlug, answerSummary, buildAnswerPage as buildPage, type AnswerPageInput } from "./answer-page";
 
 const NOW = new Date("2025-06-07T03:00:00Z");
 
+type Input = Omit<AnswerPageInput, "words"> & Partial<Pick<AnswerPageInput, "words">>;
+
+const words = { askedWhileReading: (link: string) => `${link} 문서를 읽다가 한 질문이에요.`, seeAlso: (links: string) => `함께 볼 문서: ${links}` };
+const buildAnswerPage = (input: Input) => buildPage({ words, ...input });
+
 /** The page the app builds, with what Rust finds in it after its own problems. */
-async function filed(input: AnswerPageInput) {
+async function filed(input: Input) {
   const page = buildAnswerPage(input);
   return { ...page, problems: [...page.problems, ...await pageProblemsThroughRust(page.path, page.text, input.knownSources)] };
 }
@@ -31,7 +36,7 @@ describe("filed answers do not mint source-read provenance", () => {
     expect(page.text).toContain(answer);
     expect((await noteTextThroughRust(page.text)).frontmatter.source_hash).toEqual({ [path]: "unmeasured" });
     const library = await libraryRowsOf({ [path]: bytes, [page.path]: page.text });
-    expect(library.sources[0]).toMatchObject({ state: "stale", writeUps: [{ slug: page.slug, freshness: "behind" }] });
+    expect(library.sources[0]).toMatchObject({ state: "not-compiled", writeUps: [{ slug: page.slug, freshness: "unchecked" }] });
     expect(library.needsCompile).toBe(1);
   });
 
@@ -44,7 +49,7 @@ describe("filed answers do not mint source-read provenance", () => {
     const after = await libraryRowsOf({ [path]: newBytes, "wiki/room.md": original, [page.path]: page.text });
     expect([before.needsCompile, after.needsCompile]).toEqual([1, 1]);
     expect(after.sources[0]!.state).toBe("stale");
-    expect(after.sources[0]!.writeUps!.map((row) => row.freshness)).toEqual(["behind", "behind"]);
+    expect(after.sources[0]!.writeUps!.map((row) => row.freshness)).toEqual(["unchecked", "behind"]);
   });
 });
 
@@ -99,7 +104,7 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.text).toContain("sources/site-survey.pdf: unmeasured");
     expect(page.text).toContain("## Facts\n\n- The change request moved");
     expect(page.text).toContain("## Not in sources\n\n- I could not find who signed the survey.");
-    expect(page.text).toContain("Asked while reading [[wiki/change-request]].");
+    expect(page.text).toContain("[[wiki/change-request]] 문서를 읽다가 한 질문이에요.");
   });
 
   it("preserves explicit canonical sections, including cited uncertainty and human decisions", async () => {
@@ -260,7 +265,7 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.text).toContain("## Decisions\n\n## Open questions\n\n## Not in sources");
   });
 
-  it("points at the pages that already write up a cited source, so the folder check has nothing to raise", async () => {
+  it("points at the pages about a cited source in the reader's language, on a line of their own", async () => {
     const page = await filed({
       question: "Why was the reopening moved?",
       answer: "Retaining the sashes adds eleven weeks [[src:sources/site-survey.pdf#p2]] [[src:sources/change-request.docx#p1]].",
@@ -272,7 +277,26 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
         path === "sources/site-survey.pdf" ? ["wiki/site-survey", "wiki/change-request"] : ["wiki/change-request"],
     });
     expect(page.problems).toEqual([]);
-    expect(page.text).toContain("Asked while reading [[wiki/change-request]]. See also [[wiki/site-survey]].");
+    expect(page.text).toContain("\n\n[[wiki/change-request]] 문서를 읽다가 한 질문이에요.\n함께 볼 문서: [[wiki/site-survey]]\n");
+    expect(page.text).not.toMatch(/See also|Asked while reading|An answer filed/);
+  });
+
+  it("sums a page up by the answer's own first sentence", async () => {
+    const page = await filed({
+      question: "환불은 며칠 안에 되나요?",
+      answer: "단순 변심 환불은 **받은 날부터 14일** 안에 돼요. [[src:sources/policy.md#l3]] 전에는 7일이었어요. [[src:sources/old.md#l3]]",
+      askedOn: null, writer: "agent:codex", now: NOW, knownSources: ["sources/policy.md", "sources/old.md"],
+    });
+    expect((await noteTextThroughRust(page.text)).frontmatter.summary).toBe("단순 변심 환불은 받은 날부터 14일 안에 돼요.");
+  });
+
+  it.each([
+    ["## Summary\n\n- 14일이에요 [[src:sources/a.md#l1]].\n\n## Facts", "14일이에요."],
+    ["See [[wiki/refund-policy|the refund policy]] for v2.1 rules. More.", "See the refund policy for v2.1 rules."],
+    ["返品は14日以内です。以前は7日でした。", "返品は14日以内です。"],
+    ["[[src:sources/a.md#l1]]", null],
+  ])("reads the first sentence of %j", (answer, first) => {
+    expect(answerSummary(answer)).toBe(first);
   });
 
   it("reads a citation written loosely, bare or in backticks, and files it in the wiki form", async () => {

@@ -123,6 +123,7 @@
   "summaryNoUpstream": "no remote to push to yet",
   "summaryInSync": "same as the remote",
   "summaryDiverged": "{ahead} ahead, {behind} behind",
+  "summaryUncounted": "how many commits differ is unknown",
   "historyMore": "Show older commits",
   "historyMoreBusy": "Reading…",
   "historyEnd": "This is the first commit",

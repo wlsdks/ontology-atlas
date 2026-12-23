@@ -16,14 +16,16 @@ function conceptKind(doc: VaultDoc): string | null {
 
 /**
  * Every document's title by NFC slug, from the listing already in memory. Concepts are named as the
- * map names them (`display_<locale>`, else `title`). Built once per listing, never per link.
+ * map names them (`display_<locale>`, else `title`), and an answer another has replaced says so in
+ * `earlierAnswer`'s words. Built once per listing, never per link.
  */
-export function readerLinkTargets(docs: readonly VaultDoc[], locale: string): Map<string, ReaderLinkTarget> {
+export function readerLinkTargets(docs: readonly VaultDoc[], locale: string, isReplaced: (slug: string) => boolean, earlierAnswer: (title: string) => string): Map<string, ReaderLinkTarget> {
   const targets = new Map<string, ReaderLinkTarget>();
   for (const doc of docs) {
     const kind = conceptKind(doc);
     targets.set(doc.slug.normalize("NFC"), {
-      title: kind ? resolveLocaleDisplayName(doc.frontmatter, locale, doc.title) : doc.title,
+      title: kind ? resolveLocaleDisplayName(doc.frontmatter, locale, doc.title)
+        : isReplaced(doc.slug) ? earlierAnswer(doc.title) : doc.title,
       kind,
     });
   }
@@ -88,7 +90,7 @@ export function pageNeighbours(
       self = doc;
       continue;
     }
-    if (isWikiPage(doc) && doc.linksOut.includes(slug)) linkedFrom.push({ slug: doc.slug, title: doc.title, kind: null });
+    if (isWikiPage(doc) && doc.linksOut.includes(slug)) linkedFrom.push({ slug: doc.slug, title: targets.get(doc.slug.normalize("NFC"))?.title ?? doc.title, kind: null });
   }
   const concepts = new Map<string, FootLink>();
   const take = (target: string) => {

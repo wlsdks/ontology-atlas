@@ -93,11 +93,11 @@ test('with undo ready, the write applies without a card and is listed for Undo',
 
   await expect(page.locator('[data-acp-entry="notice"]').filter({ hasText: 'Applied without review: Edit a concept · capabilities/task-review' })).toHaveCount(1);
   await expect(page.getByTestId('acp-permission-card')).toHaveCount(0);
-  const group = page.getByTestId('agent-undo-changes').getByTestId('agent-undo-group');
-  await expect(group).toHaveCount(1);
-  await group.getByTestId('agent-undo-group-button').click();
-  await expect(group).toHaveAttribute('data-undone', 'true');
-  await expect(group).toContainText('Undone');
+  const box = page.getByTestId('agent-undo-changes');
+  await expect(box).toContainText('Changed by this request');
+  await box.getByTestId('agent-undo-request-button').click();
+  await expect(box.getByTestId('agent-undo-file')).toHaveAttribute('data-undone', 'true');
+  await expect(box.getByTestId('agent-undo-saved')).toHaveText('All undone');
   const calls = await undoLog();
   const order = calls.map((call) => call.command);
   expect(order.indexOf('agent_undo_begin_turn')).toBeGreaterThanOrEqual(0);

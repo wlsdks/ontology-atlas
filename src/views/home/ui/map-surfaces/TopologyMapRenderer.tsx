@@ -1,3 +1,4 @@
+import type { DomainCensusRow } from "@/entities/knowledge-graph";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
 import type { useTopologyCreateIntent } from "../../model/authoring/use-topology-create-intent";
@@ -51,6 +52,8 @@ export interface TopologyMapRendererProps {
   expandAllActive: boolean;
   mapAssemblesOnOpen: boolean;
   combinedFitToken: number;
+  /** Raised when the concept list opens or folds beside the map. */
+  roomFitToken?: number;
   setGrowthReplaying: React.Dispatch<React.SetStateAction<boolean>>;
   topologyRelayoutToken: number;
   setTopologyVisibleCount: React.Dispatch<React.SetStateAction<number | null>>;
@@ -118,18 +121,23 @@ export interface TopologyMapRendererProps {
   flatKeySlot?: HTMLElement | null;
   /** The workarounds lens's counts on the flat map; null draws the map as it is. */
   lensMarks?: WorkaroundLensMark[] | null;
+  lensOpen?: boolean;
+  /** What each project and domain holds, as the concept list counts it. */
+  census: ReadonlyMap<string, DomainCensusRow> | null;
+  /** A form or a permission card owns the keyboard, so the map's keys wait. */
+  keysBlocked: boolean;
   /** The lens's selected concept, ringed on the map. */
   lensSelectedId?: string | null;
 }
 
 export function TopologyMapRenderer({
-  localGraphRoot, mapEntryTicket, expandAllActive, mapAssemblesOnOpen, combinedFitToken, setGrowthReplaying,
+  localGraphRoot, mapEntryTicket, expandAllActive, mapAssemblesOnOpen, combinedFitToken, roomFitToken = 0, setGrowthReplaying,
   topologyRelayoutToken, setTopologyVisibleCount, footprintVisitedIds, footprintLensActiveRef,
   footprintBrushNodeIdRef, ontologySearchOpen, topologyInspectorState, topologyRouteControls,
   topologyNavigationActions, mapRelationCaptions, topologyGraphProjection, topologyPreferences,
   topologyVaultReadModel, topologyAuthoring, topologySceneControls, topologyCanvasFocus, topologyExplorationLenses,
   topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken, flatKeySlot = null,
-  lensMarks = null,
+  lensMarks = null, lensOpen = false, census, keysBlocked,
   lensSelectedId = null,
 }: TopologyMapRendererProps) {
   const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, glyphSet, canvasBackground, neural, footprint, expand, navigationSpeed } = topologyPreferences;
@@ -258,6 +266,8 @@ export function TopologyMapRenderer({
                   nodes={nodes}
                   edges={edges}
                   insightNodes={ontologyInsight?.nodes}
+                  census={census}
+                  keysBlocked={keysBlocked}
                   vaultKey={vaultIdentity}
                   selectedId={canvasSelectedSlug}
                   onSelect={select}
@@ -267,7 +277,7 @@ export function TopologyMapRenderer({
                   reducedMotion={reducedMotion}
                   arrivedByMorph={morph.arrivedByMorph}
                   navigationSpeed={navigationSpeed}
-                  fitViewToken={combinedFitToken}
+                  fitViewToken={combinedFitToken + roomFitToken}
                   heldCamera={heldCameras.hex ?? null}
                   onFreeCameraMove={onFreeCameraMove}
                 />
@@ -293,6 +303,7 @@ export function TopologyMapRenderer({
             arrivingDocuments={arrivingDocuments}
             overviewFit={overviewFit}
             fitViewToken={combinedFitToken}
+            roomFitToken={roomFitToken}
             heldCamera={heldMapCamera}
             onFreeCameraMove={onFreeCameraMove}
             onGrowthReplayingChange={setGrowthReplaying}
@@ -324,6 +335,8 @@ export function TopologyMapRenderer({
             agentTagWords={agentTagWords}
             spotlightIds={mapLensIds}
             lensMarks={neural ? null : lensMarks}
+            lensOpen={!neural && lensOpen}
+            keysBlocked={keysBlocked}
             lensSelectedId={neural ? null : lensSelectedId}
             mapLensKind={mapLensKind}
             pathEdgeIds={pathLensEdgeIds}

@@ -49,13 +49,15 @@ import {
   OrganizationAgentDock,
   organizationDocumentSlug,
   organizationDocumentWritten,
+  organizationKeepKey,
   organizationTurnScope,
+  type OrganizationTurnWrite,
+  stopConversationTurn,
   toolPathInFolder,
   turnToolEvents,
   useChatWidth,
   useOrganizationAgent,
   useOrganizationRequestPress,
-  type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
 import { AddByHandLink, holderOf, StartActions, useAddSources, useStartBody, UnreadFilesNote, WaitingSourceRows } from '@/widgets/organization-claim';
@@ -428,16 +430,17 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     if (pending && startedIn) {
       changePageTurn(() => ({ serial, rootPath: startedIn, kind: pending.kind, sent: new Set(pending.sent.map((source) => source.normalize('NFC'))), read: new Set(), written: new Set() }));
     }
-    const turnId = pending && startedIn
+    const turnId = startedIn
       ? workRuns.beginTurn({
           folder,
           folderName: vault.handle?.name ?? '',
           owner,
           runtimeId: start.runtimeId,
           agent: agent.runtime?.label ?? '',
-          door: 'read-sources',
-          request: '',
+          door: pending ? 'read-sources' : 'typed-organization',
+          request: pending ? '' : start.text,
           startedAt: Date.now(),
+          stop: () => stopConversationTurn(organizationKeepKey(startedIn, start.runtimeId)),
         })
       : null;
     const finish = async (completion: AcpTurnCompletion) => {

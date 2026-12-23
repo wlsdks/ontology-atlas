@@ -1,4 +1,3 @@
-import type { RefObject } from 'react';
 import { Presentation } from 'lucide-react';
 
 import type { ChatSuggestion } from '@/features/acp-session';
@@ -15,9 +14,8 @@ interface TranscriptOffersProps {
   t: ChatT;
   presentation: Pick<
     PresentationState,
-    'presentationTrace' | 'presentationBlocked' | 'presentationVisible' | 'heldPresentationTrace' | 'openPresentation'
+    'presentationOfferRef' | 'presentationTrace' | 'presentationBlocked' | 'presentationVisible' | 'heldPresentationTrace' | 'openPresentation'
   >;
-  presentationOfferRef: RefObject<HTMLButtonElement | null>;
   showPostTurnSuggestions: boolean;
   postTurnSuggestionsHeld: readonly ChatSuggestion[];
   canSend: boolean;
@@ -29,7 +27,6 @@ interface TranscriptOffersProps {
 export function TranscriptOffers({
   t,
   presentation,
-  presentationOfferRef,
   showPostTurnSuggestions,
   postTurnSuggestionsHeld,
   canSend,
@@ -37,7 +34,7 @@ export function TranscriptOffers({
   onDoneWithSuggestions,
   onEscapeSuggestions,
 }: TranscriptOffersProps) {
-  const { presentationTrace, presentationBlocked, presentationVisible, heldPresentationTrace, openPresentation } = presentation;
+  const { presentationOfferRef, presentationTrace, presentationBlocked, presentationVisible, heldPresentationTrace, openPresentation } = presentation;
   return (
     <>
       <Surface

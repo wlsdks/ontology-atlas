@@ -40,7 +40,7 @@ const NOTES = { 'kickoff.md': '# Kickoff', 'notes/standup.md': '# Standup' };
 let disk: AppDisk;
 
 async function press() {
-  const { result } = renderHook(() => useOrganizationOffer({ map: false, wiki: false, organization: false, organizationDocuments: false }, '/acme'), { wrapper });
+  const { result } = renderHook(() => useOrganizationOffer({ map: false, wiki: false, organization: false, organizationDocuments: false, sources: false }, '/acme'), { wrapper });
   await act(async () => {
     await result.current?.turnIntoOrganization();
   });

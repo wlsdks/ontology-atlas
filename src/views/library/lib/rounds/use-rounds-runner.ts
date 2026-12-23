@@ -101,7 +101,7 @@ import {
   recheckUndoMessage,
   runRecheckPass,
 } from "./recheck-pass";
-import { buildFailedPassEntry, buildFinishedPassEntry, buildRevisedPagesLogLine, type PassEntryStart } from "./round-pass-entry";
+import { buildFailedPassEntry, buildFinishedPassEntry, buildRevisedPagesLogLine, changedSourcesOf, type PassEntryStart } from "./round-pass-entry";
 import { useGuardedAcpRuntime } from "./use-guarded-acp-runtime";
 import { pollAgain } from "@/shared/lib/scheduling/delays";
 
@@ -787,6 +787,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         start,
         endedAt: new Date(),
         check,
+        changedSources: library && check ? changedSourcesOf(check.staleSources, library.sources) : undefined,
         refreshed,
         failed,
         written,
@@ -841,7 +842,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   }, [agentReady, agentTurn, allowedNow, claimTurn, entriesRef, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, revisionPast, rootPath, runtimeId, store]);
 
   const runSchedule = useCallback(
-    (schedule: ScheduleRecord, trigger: RoundPassEntry["trigger"]) =>
+    (schedule: ScheduleRecord, trigger: MapCheckRun["trigger"]) =>
       schedule.kind === "mapCheck" ? runMapCheckSchedule(schedule, trigger) : runPass(schedule, trigger),
     [runMapCheckSchedule, runPass],
   );
@@ -957,7 +958,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     if (result.status === "saved") recordApproval("round", rootPath, round.id, roundFingerprint(round));
     await refresh();
     const startedNow = result.status === "saved" && round.kind === "consistency" && round.enabled && isOpenFolder() && !runningRef.current;
-    if (startedNow) void runPass(round, "manual");
+    if (startedNow) void runPass(round, "saved");
     return { ok: result.status === "saved", startedNow };
   }, [fileOfKind, isOpenFolder, refresh, rootPath, runPass]);
 

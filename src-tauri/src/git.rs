@@ -38,6 +38,7 @@ pub(crate) use runner::CONDITIONAL_SETTINGS;
 #[cfg(test)]
 pub(crate) use runner::stand_in;
 pub(crate) use runner::{
-    LocalReadFailure, checked_output, filtered_files, git_command, hardened_repository,
-    is_refused_by_settings, local_git_read, refusal_status, validate_vault_dir,
+    LocalReadFailure, LocalRun, filtered_files, git_command, hardened_repository,
+    is_refused_by_settings, local_git_read, refusal_status, run_local, run_local_with_input,
+    validate_vault_dir,
 };

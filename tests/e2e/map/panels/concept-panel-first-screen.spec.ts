@@ -296,16 +296,16 @@ test.describe("the concept panel's first screen", () => {
         expect(m.y + m.height, `${menu}: the menu sits above its trigger`).toBeLessThanOrEqual(t.y);
         expect(Math.abs(m.x + m.width - (t.x + t.width)), `${menu}: right edges align`).toBeLessThanOrEqual(1);
         expect(m.x, `${menu}: the menu stays inside the panel's left edge`).toBeGreaterThanOrEqual(p.x);
-        // One quiet border for every menu of the map; the fill and the shadow lift it off the panel.
+        // One border for every menu over the map; the fill and the shadow lift it off the panel.
         const layer = await box.evaluate((el) => {
           const probe = document.createElement("i");
-          probe.style.color = "var(--color-border-soft)";
+          probe.style.color = "var(--map-menu-border)";
           el.append(probe);
-          const soft = getComputedStyle(probe).color;
+          const shared = getComputedStyle(probe).color;
           probe.remove();
           const own = getComputedStyle(el);
           const panelFill = getComputedStyle(el.closest('[data-testid="map-detail-panel"]')!).backgroundColor;
-          return { sharedBorder: own.borderTopColor === soft, ownFill: own.backgroundColor !== panelFill, lifted: own.boxShadow !== "none" };
+          return { sharedBorder: own.borderTopColor === shared, ownFill: own.backgroundColor !== panelFill, lifted: own.boxShadow !== "none" };
         });
         expect(layer, `${menu}: the menu reads as a layer above the panel`).toEqual({ sharedBorder: true, ownFill: true, lifted: true });
         await page.keyboard.press("Escape");

@@ -588,6 +588,15 @@ export function admit(
   };
   // The focus wins over every name, then its fan's elements, then capabilities over elements.
   const ahead = (cand: Candidate) => cand.id === input.focusId || !cand.element;
+  // What the person asked for is named before anything beside it: beside its mark, else off it, else over a neighbour's.
+  const asked = input.asked ?? [];
+  for (const id of asked) {
+    const cand = pending.find((c) => c.id === id);
+    if (!cand) continue;
+    tryPlace(cand, true, false);
+    if (!ids.has(id)) placeFar(cand);
+    if (!ids.has(id)) tryPlace(cand, true);
+  }
   // A name a lens counts is never dropped for another: it goes down first, the focus's own aside.
   const tails = input.tails;
   if (tails) for (const cand of pending) if (!ids.has(cand.id) && cand.id !== input.focusId && tails.has(cand.id)) tryPlace(cand, true);
@@ -668,7 +677,7 @@ export function admit(
   // clear of chrome its own side runs under: a zoom that pushes a name under a panel moves it rather
   // than dropping it. The focus is never hidden, and a member's sides were kept above. O(names × sides).
   for (const cand of pending) {
-    const farEnd = isFarEnd(cand);
+    const farEnd = isFarEnd(cand) || asked.includes(cand.id);
     if (!farEnd && (cand.element || cand.id === input.focusId || !ids.has(cand.id) || fallbacks.has(cand.id) || alternates.has(cand.id) || !model.capabilityById.has(cand.id))) continue;
     const all = cand.tries();
     const chosen = sides.get(cand.id);

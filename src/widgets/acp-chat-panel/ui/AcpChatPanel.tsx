@@ -329,7 +329,6 @@ export function AcpChatPanelBody({
 
   const [presentationOpen, setPresentationOpen] = useState(false);
   const [presentationSceneIndex, setPresentationSceneIndex] = useState(0);
-  const presentationOfferRef = useRef<HTMLButtonElement | null>(null);
 
   const [composerFocused, setComposerFocused] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -395,7 +394,8 @@ export function AcpChatPanelBody({
     onPresentationVisibilityChange,
   });
 
-  const connecting = status === 'starting' && !connectStopped;
+  const displayStatus = displayStatusOf(connectStopped, status);
+  const connecting = displayStatus === 'starting';
   const { heldRequest, setHeldRequest, sendHeldRequest, returnHeld, giveHeldUp } = useHeldRequest({
     runtimeId,
     vaultRoot,
@@ -691,7 +691,6 @@ export function AcpChatPanelBody({
     onTurnWorkChange, onTurnStopChange, onBusyChange,
   });
 
-  const displayStatus = displayStatusOf(connectStopped, status);
   const footerStatus = awaitingAnswer ? 'awaiting' : displayStatus;
 
   const presentation = usePresentation({
@@ -706,7 +705,6 @@ export function AcpChatPanelBody({
     setPresentationOpen,
     presentationSceneIndex,
     setPresentationSceneIndex,
-    presentationOfferRef,
     inputRef,
     setHistoryOpen,
     setDraft,
@@ -728,8 +726,8 @@ export function AcpChatPanelBody({
   const jumpShown = transcriptFollow.jumpVisible && !presentationVisible;
   const transcriptMask = chatTranscriptMask(transcriptScrolled, jumpShown);
 
-  const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds } =
-    useTranscriptModel({ events, error, status, lastUserEventIndex, knownSlugs, onHoverSlug, answerFold });
+  const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds, stoppedToolIds } =
+    useTranscriptModel({ events, error, status, lastUserEventIndex, vaultRoot, stoppedRequestId: cancelledWaitTurnId, knownSlugs, onHoverSlug, answerFold });
   const tail = turnTailOf({
     busy,
     stillWanted: isTurnStillWanted(lastUserEventId, cancelledWaitTurnId, error),
@@ -743,7 +741,7 @@ export function AcpChatPanelBody({
   });
   const tailMounted = (lastUserEventId !== null && watchedTurnId === lastUserEventId) || thoughts.lastTurn.length > 0;
   const awaitingToolId = status === 'thinking' ? pending?.request.toolCallId ?? null : null;
-  const emptyStage = events.length === 0 && status !== 'starting' && !connectStopped && !folderBusy;
+  const emptyStage = events.length === 0 && !connecting && !connectStopped && !folderBusy;
   const mappingOnStage = emptyStage && mapping.run === null;
   const mappingRow = mapsTheRest && vaultRoot ? (
     <MapConversationMapping
@@ -840,9 +838,11 @@ export function AcpChatPanelBody({
           silent={turnSilent}
           awaitingToolId={awaitingToolId}
           declinedToolIds={declinedToolIds}
+          stoppedToolIds={stoppedToolIds}
           thoughts={thoughts}
           answerFold={answerFold}
           foldedAnswerIds={foldedAnswerIds}
+          keepPlace={transcriptFollow.keepPlace}
         />
         {tailMounted ? (
           <TurnTail state={tail.kind} live={tail.kind === 'live' ? tail.heading ?? t('work.thinking') : null}>
@@ -879,7 +879,6 @@ export function AcpChatPanelBody({
         <TranscriptOffers
           t={t}
           presentation={presentation}
-          presentationOfferRef={presentationOfferRef}
           showPostTurnSuggestions={showPostTurnSuggestions}
           postTurnSuggestionsHeld={postTurnSuggestionsHeld}
           canSend={canSend}
@@ -935,7 +934,7 @@ export function AcpChatPanelBody({
 
       {meaningTransitions.terminalSaveFailed ? <p role="status" className="px-3 text-caption text-[color:var(--color-text-secondary)]">{t('permission.taskReview.terminalSaveFailed')}</p> : null}
 
-      <div className="shrink-0 empty:hidden">
+      <div className="flex max-h-2/5 shrink-0 flex-col empty:hidden">
         <ChangedThisConversation rootPath={vaultRoot} conversationId={sessionId} turnRunning={busy} />
       </div>
 
@@ -1173,8 +1172,12 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
 function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: string }) {
   const typed = useRef<HeldRequest | null>(null);
   const stopped = useRef<number | null>(null);
+  /** What its running turn answers; null once the person stops it. */
+  const answering = useRef<string | null>(null);
+  const switched = useRef(false);
   const sayNotSent = useSayNotSent();
   useLeaving(null, () => {
+    if (answering.current !== null) sayNotSent(answering.current, switched.current ? 'cutOff' : 'closed');
     if (stopped.current !== null) keptPanels.settleRequest(stopped.current);
     if (!typed.current) return;
     keptPanels.keepWords(dockKey, typed.current);
@@ -1185,6 +1188,15 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
   const handed = useSyncExternalStore(keptPanels.subscribe, () => keptPanels.wordsFor(dockKey));
   const folderBusy = useFolderBusy('', props.vaultRoot);
   const [atWork, setAtWork] = useState(false);
+  const { onTurnStarted, onRuntimeChange, openingRequest } = props;
+  const turnStarted = useCallback<NonNullable<AcpChatPanelProps['onTurnStarted']>>((start) => {
+    answering.current = openingRequest?.text === start.text ? openingRequest.shown ?? start.text : start.text;
+    return onTurnStarted?.(start) ?? null;
+  }, [onTurnStarted, openingRequest]);
+  const busyChanged = useCallback<NonNullable<AcpChatPanelProps['onBusyChange']>>((busy, _readOnly, _outlives, _stop, _waiting, stopping) => {
+    setAtWork(busy);
+    if (!busy || stopping) answering.current = null;
+  }, []);
   // A kept turn can start to wait while this one runs: this one ends on screen, with its Stop, first.
   const blocked = folderBusy && !atWork ? { sessionEnabled: false, folderBusy } : null;
   return (
@@ -1192,7 +1204,12 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
       {...props}
       {...blocked}
       openingRequest={spent ? null : props.openingRequest}
-      onBusyChange={setAtWork}
+      onTurnStarted={turnStarted}
+      onBusyChange={busyChanged}
+      onRuntimeChange={onRuntimeChange && ((picked) => {
+        switched.current = picked !== props.runtimeId;
+        onRuntimeChange(picked);
+      })}
       onTypedRequestChange={(held) => {
         typed.current = held;
       }}

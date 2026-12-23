@@ -153,13 +153,12 @@ fn selected_scope(
 )]
 fn read_evidence(
     vault_path: &str,
-    vault: &Path,
     checked: &CheckedVault<'_>,
     project_slug: String,
     selected_uids: Vec<String>,
     binding: scope::BoundSource,
+    body_digest: String,
 ) -> Result<Value, String> {
-    let body_digest = vault_digest(vault)?;
     let mut reader = EvidenceReader::start(checked.folder(), &scope::SourceObservation::empty())?;
     let graph = reader.call(
         "compile_ontology",
@@ -345,14 +344,16 @@ pub fn read_gray_area_evidence(
         if binding.binding_digest != expected_binding_digest {
             return Err(json!("binding_changed"));
         }
+        // Taken before the notes may be copied, so words saved in between never pass as the ones read.
+        let body_digest = vault_digest(&vault).map_err(Value::String)?;
         let checked = CheckedVault::of(&vault).map_err(Value::String)?;
         read_evidence(
             &vault_path,
-            &vault,
             &checked,
             project_slug,
             selected_uids,
             binding,
+            body_digest,
         )
         .map_err(|code| {
             if checked.left_out().is_empty() {

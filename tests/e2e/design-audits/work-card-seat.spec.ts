@@ -81,6 +81,54 @@ test.describe("the work card in the shell's notice seat", () => {
     });
   }
 
+  test("stays under a press while a panel arrives beside it, and steps aside on the release", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await startCheck(page);
+    await goToMap(page);
+    const card = page.getByTestId("work-run-card");
+    await waitForAnimationsDone(card);
+    const press = async (target: Locator) => {
+      await target.hover();
+      await page.mouse.down();
+    };
+    const panel = (arrives: boolean) => page.evaluate(async (add) => {
+      const frame = document.querySelector('[data-testid="work-run-live"]')!.parentElement!;
+      if (add) {
+        const wall = document.createElement("div");
+        wall.id = "arriving-panel";
+        wall.dataset.toastWall = "right";
+        wall.style.cssText = "position:fixed;top:0;right:0;width:320px;height:100%;pointer-events:none";
+        frame.append(wall);
+      } else document.getElementById("arriving-panel")!.remove();
+      for (let frames = 0; frames < 10; frames += 1) await new Promise(requestAnimationFrame);
+    }, arrives);
+    const stood = (await card.boundingBox())!;
+
+    await press(card.getByTestId("work-run-title"));
+    await panel(true);
+    expect(await card.boundingBox(), "the pressed card keeps its place").toEqual(stood);
+    await page.mouse.up();
+    await expect.poll(async () => (await card.boundingBox())!.x, { message: "the released card steps aside" }).toBeLessThanOrEqual(stood.x - 300);
+    await panel(false);
+    await expect.poll(async () => (await card.boundingBox())!.x).toBe(stood.x);
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await panel(true);
+    const gliding = (await card.boundingBox())!;
+    await page.mouse.move(gliding.x + gliding.width - 24, gliding.y + 24);
+    await page.mouse.down();
+    const caught = await card.boundingBox();
+    await panel(false);
+    expect(await card.boundingBox(), "a card pressed on its way stops there").toEqual(caught);
+    await page.mouse.up();
+    await expect.poll(async () => (await card.boundingBox())!.x).toBe(stood.x);
+
+    await press(card.getByTestId("work-run-hide"));
+    await panel(true);
+    await page.mouse.up();
+    await expect(card, "the press on Hide counts").toHaveCount(0);
+  });
+
   // English runs longest and Korean wraps as CJK does; Japanese and Chinese add no other shape.
   for (const locale of ["en", "ko"] as const) {
     test(`says whole in ${locale} that an update needs a newer macOS, and offers nothing to install`, async ({ page }) => {

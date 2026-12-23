@@ -48,8 +48,11 @@ export function useContinuePress({
   );
   const press = useCallback(() => pressFor(), [pressFor]);
   const continueBatch = useMemo(
-    () => ({ next: targets, running: inFlight, rest, returned, start: press }),
-    [inFlight, press, rest, returned, targets],
+    () => ({
+      next: targets, running: inFlight, rest, returned, start: press,
+      written: inFlight.size === 0 ? 0 : sources.filter((row) => inFlight.has(row.path) && !row.needsCompile).length,
+    }),
+    [inFlight, press, rest, returned, sources, targets],
   );
   return { compileBatch, continueBatch, press, pressFor };
 }

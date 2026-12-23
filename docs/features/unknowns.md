@@ -167,6 +167,12 @@ computer before the press. The conversation's own list offers the undo.
   disabled and says that answers are written in your own folder. The typed text stays in its field until its turn starts; a request the
   agent does not start, or one whose dock is closed before it starts, leaves
   it there.
+- **A question typed in the conversation** has a card like the two above, named
+  by its first line. While the dock is closed or another screen is open, the
+  card says that the answer is ready, or that the agent ended early, and opens
+  the conversation. A turn whose end the person sees in the dock leaves none.
+- **Stop** on any of these cards presses the conversation's own Stop, and so
+  does switching the folder.
 - **Copy N as a checklist** puts
   the To decide rows on the clipboard as a Markdown checklist under each
   concept's title, for a meeting or a message.

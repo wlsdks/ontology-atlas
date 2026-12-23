@@ -22,8 +22,9 @@ import { resolveViewportReframeMode } from "../../model/camera/viewport-reframe"
 import { spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
 import { landTierAssembly } from "../../morph/tier-assembly";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
+import { readFlatGraphTokens } from "../../flat-graph/tokens";
 import { measureBottomFitObstacle } from "../../interaction/free-area";
-import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, type LensFitBand } from "./target/fit-targets";
+import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, pathCameraTarget, type LensFitBand } from "./target/fit-targets";
 import { computeFocusCameraTarget } from "./target/focus-fit";
 import { type FocusLeashPx } from "./target/pan-leash";
 import {
@@ -43,7 +44,6 @@ import {
 
 interface Dependencies {
   focusLeashPxRef?: RefObject<FocusLeashPx | null>;
-  runOverviewFit: () => void;
   worldRef: RefObject<TopologyWorld | null>;
   viewportRef: RefObject<{ width: number; height: number; dpr: number; }>;
   hasInitializedRef: RefObject<boolean>;
@@ -67,20 +67,15 @@ interface Dependencies {
   clusteredIdsRef: RefObject<ReadonlySet<string>>;
   cameraTokens: <T extends { safeInsetLeft: number; safeInsetRight: number; }>(tokens: T) => T;
   overviewScaleRef: RefObject<number>;
-  initialFitTokensRef: RefObject<{ relayout: number; fitView: number; }>;
-  relayoutToken: number;
-  fitViewToken: number;
   mapLensKindRef: RefObject<TopologyMapLensKind>;
-  mapLensKind: TopologyMapLensKind;
+  /** What the drawn path holds, null with no path answered: a new value is a new path to frame. */
+  pathKey: string | null;
   constellationFocusId: string | null;
-  constellationCameraRef: RefObject<{ returnTarget: CameraTarget; dataSourceKey: string | null; } | null>;
-  dataSourceKey: string | null;
   cameraTweenRef: RefObject<CameraTween | null>;
   cameraRef: RefObject<CameraAxes>;
   spotlightFitToken: number;
   lastProcessedSpotlightFitTokenRef: RefObject<number | null>;
   pendingSpotlightFitRef: RefObject<boolean>;
-  previousConstellationFocusIdRef: RefObject<string | null>;
   focusedSlugRef: RefObject<string | null>;
   selectedEdgeRef: RefObject<{ sourceId: string; targetId: string; relationType?: string; } | null>;
   domeFocusPendingRef: RefObject<{ slug: string | null; } | null>;
@@ -109,7 +104,6 @@ function lensFitBand(tokens: OntologyMapTokens, canvas: HTMLCanvasElement | null
 /** Own overview, spotlight, constellation, and viewport camera navigation. */
 export function useTopologyCameraNavigation({
   focusLeashPxRef,
-  runOverviewFit,
   worldRef,
   viewportRef,
   hasInitializedRef,
@@ -130,20 +124,14 @@ export function useTopologyCameraNavigation({
   runSpotlightFitRef, clusteredIdsRef,
   cameraTokens,
   overviewScaleRef,
-  initialFitTokensRef,
-  relayoutToken,
-  fitViewToken,
   mapLensKindRef,
-  mapLensKind,
+  pathKey,
   constellationFocusId,
-  constellationCameraRef,
-  dataSourceKey,
   cameraTweenRef,
   cameraRef,
   spotlightFitToken,
   lastProcessedSpotlightFitTokenRef,
   pendingSpotlightFitRef,
-  previousConstellationFocusIdRef,
   focusedSlugRef,
   selectedEdgeRef,
   domeFocusPendingRef,
@@ -152,53 +140,16 @@ export function useTopologyCameraNavigation({
   cameraGestureRevisionRef,
 }: Dependencies) {
 
-  useEffect(() => {
-    // Skip while both tokens still equal their captured mount-time values —
-    // this effect's own mount-time fire (see `initialFitTokensRef` above).
-    // `trySnapInitialCamera` already set the correct initial camera; this
-    // effect should only react to an actual "fit view"/relayout click after.
-    const initial = initialFitTokensRef.current;
-    if (relayoutToken === initial.relayout && fitViewToken === initial.fitView) return;
-    runOverviewFit();
-  }, [relayoutToken, fitViewToken, runOverviewFit, initialFitTokensRef]);
-
-  /**
-   * A path frames its source and then itself, so leaving it gives back the camera the person had
-   * before it, unless they moved the map since; opened on a path, the map has none and shows the whole.
-   * No gesture has been counted when the map mounts. It stands above the spotlight fit, which runs in the same commit as a path that opens whole.
-   */
-  const beforePathRef = useRef<{ kind: TopologyMapLensKind; camera: CameraTarget | null; userDriven: boolean; gesture: number; folder: string | null }>({ kind: mapLensKind, camera: null, userDriven: false, gesture: 0, folder: dataSourceKey });
-  useEffect(() => {
-    const before = beforePathRef.current;
-    if (before.kind === mapLensKind) return;
-    beforePathRef.current = { kind: mapLensKind, camera: mapLensKind === "path" ? { ...cameraTargetRef.current } : null, userDriven: userDrivenCameraRef.current, gesture: cameraGestureRevisionRef.current, folder: dataSourceKey };
-    // The lenses that frame something of their own take the camera from here.
-    if (before.kind !== "path" || mapLensKind !== "recent" || before.folder !== dataSourceKey) return;
-    if (before.gesture !== cameraGestureRevisionRef.current || domeRuntimeRef.current?.active || realmTransitionRef.current.phase !== "idle") return;
-    // The path's source held the pan near itself; nothing does now.
-    if (focusLeashPxRef) focusLeashPxRef.current = null;
-    if (before.camera === null) {
-      runOverviewFit();
-      return;
-    }
-    const tokens = readOntologyMapTokensOrNull();
-    if (!tokens) return;
-    cameraTargetRef.current = before.camera;
-    userDrivenCameraRef.current = before.userDriven;
-    dampingRef.current = tokens.cameraDampingDefault;
-    cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
-    lastActiveMsRef.current = performance.now();
-    beginCameraTween(before.camera);
-  }, [beginCameraTween, cameraAngularFreqRef, cameraGestureRevisionRef, cameraTargetRef, dampingRef, dataSourceKey, domeRuntimeRef, focusLeashPxRef, lastActiveMsRef, mapLensKind, realmTransitionRef, runOverviewFit, userDrivenCameraRef]);
-
   /*
    * Spotlight fit: when the recent-changes lens turns on or its window changes, frame every spotlit
    * node. Fits once per token, never after a pan or zoom; with no spotlit nodes it does not move.
    * Returns `true` on success. "Not ready" lets the caller record debt; "nothing to fit" ends there.
    */
+  const lensHasTheMap = () => mapLensKindRef.current !== "path" && constellationFocusId === null;
   const spotlightFitImplementation = (motion: SpotlightMotion = "tween"): boolean => {
     const lensIds = lensFitIdsRef.current;
-    const lensFit = lensIds !== null && lensIds.size > 0;
+    // A path or a set opened over the lens is what the person looks at.
+    const lensFit = lensIds !== null && lensIds.size > 0 && lensHasTheMap();
     const ids = lensFit ? lensIds : spotlightIdsRef.current;
     if (ids === null || ids.size === 0 || (!lensFit && !spotlightRevealsHidden(mapLensKindRef.current, ids.size))) return true; // No debt to record.
     const tokens = readOntologyMapTokensOrNull();
@@ -207,6 +158,7 @@ export function useTopologyCameraNavigation({
     if (!tokens || !world || width <= 0 || height <= 0 || !hasInitializedRef.current) return false;
     landTierAssembly(world);
 
+    const pathOnFlat = !lensFit && Boolean(world.dial?.scene.graph) && mapLensKindRef.current === "path";
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     let hit = 0;
     for (const node of world.nodes) {
@@ -224,8 +176,8 @@ export function useTopologyCameraNavigation({
     if (hit === 0) return true;
     // A path is read against the ring it sits in; fitting only its endpoints crops the rest of the
     // spine. The ring is as drawn: a hub folded behind a crowded parent counts only if the path
-    // runs through it.
-    if (!lensFit && mapLensKindRef.current === "path") {
+    // runs through it. The Flat graph has no ring: there the path fills the free map by itself.
+    if (!lensFit && !pathOnFlat && mapLensKindRef.current === "path") {
       const spine = computeDrawnSpineBounds(world, tokens, expandedParentsRef.current);
       if (spine.minX < minX) minX = spine.minX;
       if (spine.minY < minY) minY = spine.minY;
@@ -243,7 +195,9 @@ export function useTopologyCameraNavigation({
       maxX: maxX + padX,
       maxY: maxY + padY,
     };
-    const target = constellationFocusId !== null
+    const target = pathOnFlat
+      ? pathCameraTarget({ minX, minY, maxX, maxY }, width, height, cameraTokens(tokens), overviewScaleRef.current, readFlatGraphTokens().paint.selectZoomMaxRatio)
+      : constellationFocusId !== null
       ? computeOverviewCameraTarget(
         focusBounds,
         width,
@@ -254,12 +208,6 @@ export function useTopologyCameraNavigation({
       // A lens's ranks fit in the band its overlay draws them in (`lensFitBand`).
       : computeLensFitTarget(focusBounds, width, height, { ...cameraTokens(tokens), cameraScaleMin: Math.min(tokens.cameraScaleMin, overviewScaleRef.current) },
         lensFit ? lensFitBand(tokens, canvasRef.current) : undefined);
-    if (constellationFocusId !== null && constellationCameraRef.current === null) {
-      constellationCameraRef.current = {
-        returnTarget: { ...cameraTargetRef.current },
-        dataSourceKey,
-      };
-    }
     cameraTargetRef.current = target;
     userDrivenCameraRef.current = false;
     dampingRef.current = tokens.cameraDampingDefault;
@@ -292,25 +240,20 @@ export function useTopologyCameraNavigation({
   useEffect(() => {
     if (spotlightFitToken === lastProcessedSpotlightFitTokenRef.current) return;
     lastProcessedSpotlightFitTokenRef.current = spotlightFitToken;
+    if (mapLensKindRef.current === "path") return;
     if (!runSpotlightFit()) pendingSpotlightFitRef.current = true;
-  }, [spotlightFitToken, runSpotlightFit, lastProcessedSpotlightFitTokenRef, pendingSpotlightFitRef]);
+  }, [spotlightFitToken, runSpotlightFit, lastProcessedSpotlightFitTokenRef, mapLensKindRef, pendingSpotlightFitRef]);
 
+  /*
+   * A path is framed when its concepts are known, which the app answers after the address names its
+   * ends: framed on the address it would find nothing to fit, or the path before it.
+   */
+  const framedPathRef = useRef<string | null>(null);
   useEffect(() => {
-    const previousId = previousConstellationFocusIdRef.current;
-    previousConstellationFocusIdRef.current = constellationFocusId;
-    if (previousId === null || constellationFocusId !== null) return;
-    const saved = constellationCameraRef.current;
-    constellationCameraRef.current = null;
-    if (!saved || saved.dataSourceKey !== dataSourceKey) return;
-    const tokens = readOntologyMapTokensOrNull();
-    if (!tokens) return;
-    cameraTargetRef.current = saved.returnTarget;
-    userDrivenCameraRef.current = false;
-    dampingRef.current = tokens.cameraDampingDefault;
-    cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
-    lastActiveMsRef.current = performance.now();
-    beginCameraTween(saved.returnTarget);
-  }, [beginCameraTween, cameraAngularFreqRef, cameraTargetRef, constellationCameraRef, constellationFocusId, dampingRef, dataSourceKey, lastActiveMsRef, previousConstellationFocusIdRef, userDrivenCameraRef]);
+    if (pathKey === framedPathRef.current) return;
+    framedPathRef.current = pathKey;
+    if (pathKey !== null && !runSpotlightFit()) pendingSpotlightFitRef.current = true;
+  }, [pathKey, pendingSpotlightFitRef, runSpotlightFit]);
 
   /**
    * Follows docking width transitions to recalculate the viewed meaning into the new area: `tracking` moves only the spring target
@@ -351,7 +294,7 @@ export function useTopologyCameraNavigation({
       focused: focused !== null,
       pairFocused: selectedEdgeRef.current !== null,
       realmActive,
-      spotlightActive: spotlightIdsRef.current !== null && spotlightIdsRef.current.size > 0 && spotlightRevealsHidden(mapLensKindRef.current, spotlightIdsRef.current.size),
+      spotlightActive: (lensHasTheMap() && (lensFitIdsRef.current?.size ?? 0) > 0) || (spotlightIdsRef.current !== null && spotlightIdsRef.current.size > 0 && spotlightRevealsHidden(mapLensKindRef.current, spotlightIdsRef.current.size)),
     });
 
     if (mode === "preserve") return false;

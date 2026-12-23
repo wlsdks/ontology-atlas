@@ -524,7 +524,7 @@ fn uncommitted_versions(
     }
     let unread = found - files.len();
 
-    let head = get_head_hash(repo_root);
+    let head = get_head_hash(repo_root)?;
     let guard = if rows.is_empty() {
         GuardedChange::default()
     } else {

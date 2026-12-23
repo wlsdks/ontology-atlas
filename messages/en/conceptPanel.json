@@ -6,6 +6,7 @@
     "describe": "Edit description",
     "describeLabel": "What it is, in one paragraph",
     "save": "Save",
+    "saving": "Saving…",
     "cancel": "Cancel",
     "delete": "Delete",
     "deleteTitle": "Delete “{title}”?",

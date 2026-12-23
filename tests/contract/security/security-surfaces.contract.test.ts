@@ -36,7 +36,7 @@ describe('security surfaces', () => {
     const readPath = tracked.filter((path) =>
       /^src\/views\/library\/ui\/(?:check-report|wiki|questions\/desk)\/[^/]+\.tsx?$/.test(path),
     ).concat([
-      'src/views/library/lib/sources/use-cited-passage.ts',
+      'src/shared/lib/library/use-cited-passage.ts',
       'src/shared/lib/library/source-text-client.ts',
     ]);
     expect(readPath.length).toBeGreaterThan(10);

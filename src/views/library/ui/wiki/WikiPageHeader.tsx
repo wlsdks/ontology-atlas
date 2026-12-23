@@ -5,9 +5,11 @@ import { useFormatter, type useTranslations } from "use-intl";
 import type { LibraryOriginalLink, VaultDoc } from "@/entities/docs-vault";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { ownSourceOf } from "@/shared/lib/library/citation-words";
+import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 import { DocumentHead } from "@/widgets/docs-vault";
 
-import { wikiStatusLabel, writerLabel } from "../../lib/wiki/writer-label";
+import { writtenBy, type LibraryLabelT } from "../../lib/wiki/writer-label";
 
 /** The day the page records it was written: `compiled_at`, else the file's own time. */
 function writtenAt(doc: VaultDoc): Date | null {
@@ -17,20 +19,23 @@ function writtenAt(doc: VaultDoc): Date | null {
   return doc.mtime ? new Date(doc.mtime) : null;
 }
 
-/** A source of this page, on the facts line: the measure under a link that opens it. */
-const SOURCE_LINK =
-  "min-w-0 max-w-full text-[color:var(--color-text-secondary)] underline decoration-[color:var(--color-border-strong)] underline-offset-4 [overflow-wrap:anywhere]";
+const FACT_LINK =
+  "text-body leading-body text-[color:var(--color-text-secondary)] underline decoration-[color:var(--color-border-strong)] underline-offset-4";
+/** A long file name keeps its end, where the date and the extension are. */
+const ORIGINAL_NAME_END = 14;
 
 /**
- * The page's file, its title, then one line of facts: its state, who wrote it and when, and each
- * source it cites as a press that opens it. A cited file not in this folder is struck through, not a
- * door, since a press would open a pane about nothing.
+ * The page's file, its title, and its facts: who wrote it and how far it is, the day, then the
+ * original it stands for and how many other sources it was read with, whose names the foot lists. A
+ * page with no original of its own, such as an answer, counts its sources beside the day.
  */
-export function WikiPageHeader({ doc, originals, onOpenSource, actions, trailBack, compactTop = false, t }: {
+export function WikiPageHeader({ doc, originals, onOpenSource, onShowSources, actions, trailBack, compactTop = false, t }: {
   doc: VaultDoc;
   /** The sources this page cites, resolved against the folder by `buildLibraryPairing`. */
   originals: readonly LibraryOriginalLink[];
   onOpenSource: (path: string) => void;
+  /** Brings the foot's list of sources into view. */
+  onShowSources: () => void;
   /** What the person may do with the file. */
   actions: ReactNode;
   /** The page a pressed link left from, while the reader stands on the linked one. */
@@ -40,16 +45,27 @@ export function WikiPageHeader({ doc, originals, onOpenSource, actions, trailBac
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
   const format = useFormatter();
-  const status = wikiStatusLabel(typeof doc.frontmatter.status === "string" ? doc.frontmatter.status : null, t);
-  const writer = writerLabel(typeof doc.frontmatter.created_by === "string" ? doc.frontmatter.created_by : null, t);
+  const ownPath = ownSourceOf(doc.slug, originals.map((original) => original.path));
+  const own = originals.find((original) => original.path === ownPath) ?? null;
+  const others = originals.length - (own ? 1 : 0);
   const when = writtenAt(doc);
+
+  const othersLink = others > 0 ? (
+    <button
+      type="button"
+      data-testid="library-wiki-sources"
+      onClick={onShowSources}
+      className={controlClass({ shape: "link", tone: "secondary", hoverInk: "strong", className: `flex-none ${FACT_LINK}` })}
+    >
+      {own ? t("wikiReader.otherSources", { count: others }) : t("wikiReader.sources", { count: others })}
+    </button>
+  ) : null;
 
   return (
     <DocumentHead
       path={`${doc.slug}.md`}
       title={doc.title}
       className={compactTop ? "pt-3" : undefined}
-      isFactsWrapping
       actions={actions}
       before={trailBack ? (
         <button
@@ -63,38 +79,35 @@ export function WikiPageHeader({ doc, originals, onOpenSource, actions, trailBac
           {t("wikiReader.back")}
         </button>
       ) : null}
+      origin={own ? (
+        <>
+          <span className="flex min-w-0 items-center gap-1">
+            <span className="flex-none">{t("wikiReader.original")}</span>
+            {own.state === null ? (
+              <span title={t("wiki.originalMissing", { name: own.name })} data-testid={`library-wiki-source-missing-${own.path}`} className="min-w-0 truncate line-through">
+                {own.name}
+              </span>
+            ) : (
+              <button
+                type="button"
+                data-testid={`library-wiki-source-${own.path}`}
+                onClick={() => onOpenSource(own.path)}
+                className={controlClass({ shape: "link", tone: "secondary", hoverInk: "strong", className: `min-w-0 ${FACT_LINK}` })}
+              >
+                <MiddleCutName path={own.path} keepEnd={ORIGINAL_NAME_END} testId="library-wiki-original-name" />
+              </button>
+            )}
+          </span>
+          {othersLink}
+        </>
+      ) : null}
       testIds={{ head: "library-wiki-header", path: "library-wiki-file", title: "library-wiki-title", facts: "library-wiki-facts" }}
     >
-      {status ? <span data-testid="library-wiki-status">{status}</span> : null}
-      {writer ? <span>{writer}</span> : null}
+      <span data-testid="library-wiki-status" className="min-w-0 truncate">
+        {writtenBy(doc.frontmatter.created_by, doc.frontmatter.status, t as LibraryLabelT)}
+      </span>
       {when ? <time dateTime={when.toISOString()}>{format.dateTime(when, { dateStyle: "medium" })}</time> : null}
-      {originals.length > 0 ? (
-        <ul data-testid="library-wiki-sources" aria-label={t("wikiReader.citedSources")} className="contents">
-          {originals.map((original) => (
-            <li key={original.path} className="min-w-0 max-w-full">
-              {original.state === null ? (
-                <span
-                  data-testid={`library-wiki-source-missing-${original.path}`}
-                  title={t("wiki.originalMissing", { name: original.name })}
-                  className="line-through [overflow-wrap:anywhere]"
-                >
-                  {original.name}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  data-testid={`library-wiki-source-${original.path}`}
-                  title={original.path}
-                  onClick={() => onOpenSource(original.path)}
-                  className={controlClass({ shape: "link", tone: "secondary", hoverInk: "strong", className: SOURCE_LINK })}
-                >
-                  {original.name}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {own ? null : othersLink}
     </DocumentHead>
   );
 }

@@ -14,11 +14,13 @@ import { useToast } from '@/shared/ui';
 import {
   organizationDocumentSlug,
   organizationDocumentWritten,
+  organizationKeepKey,
   organizationTurnScope,
+  type OrganizationTurnWrite,
+  stopConversationTurn,
   turnToolEvents,
   useOrganizationAgent,
   useOrganizationRequestPress,
-  type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
 import { buildFindMeasuresRequest, goalsToSearch, sourcesForMeasures } from '../lib/find-measures-request';
@@ -143,8 +145,8 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
     const startedIn = turnStart.vaultRoot;
     setTurnRootPath(startedIn);
     if (pending && startedIn) changeOwnTurn(() => startedIn);
-    const turnId = pending && startedIn
-      ? workRuns.beginTurn({ folder, folderName, owner, runtimeId: turnStart.runtimeId, agent: agent.runtime?.label ?? '', door: 'find-measures', request: '', startedAt: Date.now() })
+    const turnId = startedIn
+      ? workRuns.beginTurn({ folder, folderName, owner, runtimeId: turnStart.runtimeId, agent: agent.runtime?.label ?? '', door: pending ? 'find-measures' : 'typed-measures', request: pending ? '' : turnStart.text, startedAt: Date.now(), stop: () => stopConversationTurn(organizationKeepKey(startedIn, turnStart.runtimeId)) })
       : null;
     return async (completion: AcpTurnCompletion) => {
       if (turnId !== null && startedIn) {

@@ -8,7 +8,8 @@ export interface HexBoardLabels {
   tooltip: (facts: { name: string; stale: boolean; needs: number; users: number; elements: number; dependents: number | null }) => string;
   domainMeta: (facts: { capabilities: number; elements: number }) => string;
   domainStale: (count: number | null) => string | null;
-  projectMeta: string | null;
+  /** What a project holds, beside its name; null while it is not counted. */
+  projectMeta: (projectId: string) => string | null;
   relief: string;
   /** A capability tile's state for a screen reader, with its "check first" number when it has one. */
   tileTrust: (trust: TileTrust, checkFirst: number | null) => string;

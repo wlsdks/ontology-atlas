@@ -133,12 +133,12 @@ describe('the conversations a mapping run sent its requests in', () => {
 describe('what readers see of a mapping run', () => {
   it('takes the card over a working run while asking and stands down on its own stage', () => {
     workRuns.beginTurn({
-      folder: FOLDER, folderName: 'launch', owner: 'owner', runtimeId: 'claude-acp', agent: 'Codex', door: 'typed', request: '', startedAt: 5,
+      folder: FOLDER, folderName: 'launch', owner: 'owner', runtimeId: 'claude-acp', agent: 'Codex', door: 'typed', request: '', startedAt: 5, stop: null,
     });
     begin();
     workRuns.observeMappingWork(FOLDER, waiting, 10);
     workRuns.beginTurn({
-      folder: FOLDER, folderName: 'launch', owner: 'later', runtimeId: 'claude-acp', agent: 'Codex', door: 'typed', request: '', startedAt: 20,
+      folder: FOLDER, folderName: 'launch', owner: 'later', runtimeId: 'claude-acp', agent: 'Codex', door: 'typed', request: '', startedAt: 20, stop: null,
     });
     expect(seatRuns(workRuns.read()).at(-1)?.kind).toBe('mapping');
     workRuns.enterMappingStage(FOLDER);

@@ -56,7 +56,8 @@ export function OtherSegmentLink({
 
 /**
  * The line under a search that lists nothing in either half. It says nothing matches only once the
- * pages' text and the sources were searched; until then, and after a refusal, it says what was not.
+ * pages' text and the sources were searched; until then, and after a refusal, it says what was not. The
+ * list is matched as one phrase, so the same words are offered to the search that reads each document.
  */
 export function EmptySearchNote({
   needle,
@@ -65,6 +66,7 @@ export function EmptySearchNote({
   unreadSources,
   answer = false,
   onAgain,
+  onAskInside,
   t,
 }: {
   needle: string;
@@ -74,13 +76,24 @@ export function EmptySearchNote({
   unreadSources: number;
   answer?: boolean;
   onAgain: () => void;
+  onAskInside: () => void;
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
   const tReach = useTranslations("searchWidgets.reach");
   if (text.kind === "asking" || sources === "reading") return null;
   const unsearched = unsearchedText(text);
+  const askInside = (
+    <Chip data-testid="library-search-inside" onClick={onAskInside} tone="secondary" hoverInk="strong" className={answer ? "ml-4" : "ml-3"}>
+      {t("search.inside")}
+    </Chip>
+  );
   if (unsearched === null && sources !== "refused") {
-    return <ListNote answer={answer} testId="library-search-nothing-note">{t(unreadSources > 0 ? "search.nothingInRead" : "search.nothing", { needle })}</ListNote>;
+    return (
+      <div className="flex flex-col items-start gap-1.5">
+        <ListNote answer={answer} testId="library-search-nothing-note">{t(unreadSources > 0 ? "search.nothingInRead" : "search.nothing", { needle })}</ListNote>
+        {askInside}
+      </div>
+    );
   }
   return (
     <div className="flex flex-col items-start gap-1.5">
@@ -93,6 +106,7 @@ export function EmptySearchNote({
           {tReach("again")}
         </Chip>
       ) : null}
+      {askInside}
     </div>
   );
 }

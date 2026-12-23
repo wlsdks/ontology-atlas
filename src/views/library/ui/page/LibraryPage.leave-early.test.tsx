@@ -1,4 +1,4 @@
-import { openConversation, openLibrary, press, prompted, settle, type LibraryOptions, type LibraryPage } from '@/tests/helpers/library-page-harness';
+import { askForSummary, openConversation, openLibrary, press, prompted, settle, type LibraryOptions, type LibraryPage } from '@/tests/helpers/library-page-harness';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -103,11 +103,7 @@ const LINES = 'Tidy the launch notes\n\n- merge the two plans\n- keep the dates'
 /** The message that gives `words` back. */
 const notSent = async (words: string) => (await screen.findByText(words, { selector: '[data-sonner-toast] [data-description]' })).closest('[data-sonner-toast]');
 
-async function pressReport() {
-  fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: QUESTION } });
-  press(screen.getByTestId('question-desk-search'));
-  press(await screen.findByTestId('question-desk-summarize'));
-}
+const pressReport = () => askForSummary(QUESTION);
 
 const running = () => [...workRuns.read().runs.values()].filter(({ run }) => run.phase === 'running');
 const card = () => screen.findByTestId('work-run-card');
@@ -530,7 +526,7 @@ describe('typed words that were not sent', () => {
 });
 
 describe('the sources a press named', () => {
-  const beingWritten = () => screen.queryByText(en.library.sourcesHome.panel.leadRunning);
+  const beingWritten = () => screen.queryByTestId('library-progress-writing');
   const waitAgain = async () => {
     await waitFor(() => expect(beingWritten()).toBeNull());
     await waitFor(() => expect(screen.getByTestId('library-progress-continue')).not.toHaveAttribute('aria-busy'));

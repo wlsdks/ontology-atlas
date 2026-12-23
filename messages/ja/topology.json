@@ -340,7 +340,6 @@
     "heading": "訪問履歴",
     "hint": "マップで開いた概念を開いた順に並べます。押すと戻れます。",
     "currentLabel": "現在地",
-    "justNowLabel": "たった今",
     "stepsAgoLabel": "{count}件前",
     "rowAriaLabel": "{title}へ移動",
     "stepUnrelated": "直接の関連なし",

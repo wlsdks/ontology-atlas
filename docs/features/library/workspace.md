@@ -20,7 +20,7 @@ folder with sources and no page opens on Sources and every other folder on its p
 the same screen.
 
 **The address names what is open** (2026-12-23). `?source=<path>` (with the cited place in `at`),
-`?page=<slug>` and `?view=checks` say what the reader shows beside `?tab=`, so each thing opened is one
+`?page=<slug>`, `?view=checks` and `?view=log` say what the reader shows beside `?tab=`, so each thing opened is one
 step Back returns from, and a reload opens it again. An address with a tab alone is that place's home;
 one with neither, as the rail's, gives back what this folder had open last. A step whose file has left
 the folder reads as the home. Entering Sources from Check results opens the overview.
@@ -138,7 +138,9 @@ the word rows stand with one sentence saying so, and the line says the same and 
 opens the setup dialog, which states the size and the free room before anything
 downloads. The limits sentence, saved with a report and sent in its brief, says
 the search matched words and meaning when meaning took part, and how many files meaning covered when that was partial. With nothing set up, a search that finds nothing offers setup before the
-investigation action. The field's first focus in a visit loads the model so the
+investigation action. When the folder changes under a list, the desk asks the same question again by
+itself once no turn runs, and keeps the rows until the new ones arrive; an edited field and a report are
+left for the person. The field's first focus in a visit loads the model so the
 first answer does not wait.
 A matching hash
 means the cited source bytes agree with the page's receipt; it does not verify
@@ -162,7 +164,8 @@ Picking another agent while a report is being written ends that turn, and the
 agent picked sends the request once. An answered or stopped request is not sent
 again. Opening another agent's finished conversation ends the turn too, but
 sends that agent nothing: a message names the question that did not finish. A
-refresh of a saved answer also says that it did not finish.
+refresh of a saved answer also says that it did not finish. The rule for every
+screen is in [Agent panel](../map/agent-panel.md).
 
 **Report and document (2026-09-27).** One explicit ACP action turns the current
 question into a report request: answer, cited originals, disagreements or
@@ -170,12 +173,11 @@ changed claims, and unknowns. The report stands under the field and above the
 leads, which keep their place under the head "Passages the search found", with an
 unreviewed draft label.
 Zero local word matches do not assert that a differently worded original lacks
-the answer; ACP can re-read the folder on request. Only citations to inventoried originals open
-inside Library; on screen each shows the file name and its line (the shortest
-trailing path that no other listed original shares when names repeat), with the
-full address as its description and tooltip. Any anchor other than a plain line
-number of at most seven digits shows the address as written, and a citation with
-a second `#` stays inert, as the export treats it. The draft follows the current query and file listing:
+the answer; ACP can re-read the folder on request. A citation in the report is the one the Wiki
+reader draws, after its sentence and with the same popover; a report has no original of its own, so
+each names its file. A file that is not listed is marked as the reader marks it, and a citation with
+an address that names no place, or with a second `#`, stays inert, as the export treats it. A link to
+a wiki page shows the page's title and opens it. The draft follows the current query and file listing:
 editing the question keeps it, and it leaves when a new search's rows arrive or the
 folder changes. Filing remains an explicit Wiki
 review/write action. One editorial document template preserves the question,
@@ -189,7 +191,7 @@ one motion, appended rows rise in order, and an interrupted motion continues fro
 the value last drawn; reduced-motion settings show the end state.
 
 **Retained questions and explicit revisions.** The Library landing lists saved
-questions and the tips of their answer histories. It distinguishes source-byte
+questions, each with its current answer. It distinguishes source-byte
 changes, missing or new originals and unmeasured evidence; observations never
 become source-read proof. A deliberate agent request produces a structured draft
 for comparison. Saving creates a new file, checks concurrent edits, preserves
@@ -278,7 +280,9 @@ the band stays inside 112px at 1040. The percent and the sentence's count rise t
 folder's first visit in a session, drawn only once the count starts, and later move on from what
 is drawn; at 100% the bar turns green and one light passes along it. Below `md` the chart steps
 aside. A door that names its own sources (a source's Write wiki page, a stale page's refresh)
-sends exactly those. **Under the band is the Sources overview**
+sends exactly those. While a request runs, no press stands in the band: it says how many pages the request named and how many
+are written, the overview's steps go, and its panel counts what is still to be written. Once nothing is
+left the band alone says so. **Under the band is the Sources overview**
 (`src/widgets/library-sources-overview/`), drawn from the facts the folder already holds and
 no canvas: on the left a table with one row per first-level folder under `sources/` (per file
 type when there are fewer than two folders; a switch picks either), each row its name, its
@@ -316,8 +320,11 @@ folder with even one node still opens on the map.
 
 **The Wiki reader speaks about the page in front of you** (2026-11-20, W2 in
 `docs/specs/2026-11-20-library-rooms.md`). No row stands above a page. Its head holds the file's path
-(with Back while links have been followed, and Finder), the title, and the facts: its state,
-who wrote it, when, and each source as a link, one that is gone struck through. The head, the band and the
+(with Back while links have been followed, and Finder), the title, and the facts: one phrase for who
+wrote it and how far it is ("Draft by Claude") and the day, then the page's own source as a link, its
+middle cut when long and struck through when gone, and "8 other sources", which goes to the list at
+the foot of the page. A page with no source of its own, such as a saved answer, counts its sources
+beside the day. The head, the band and the
 editor are the ones Documents draws (`src/widgets/docs-vault/`). **Edit** opens the page's Markdown in place
 of its text, with Saved or Not saved, Close and Save; words not saved are kept as in Documents
 ([Documents view](../map/documents-view.md)), and a page just made with New page opens there. A saved answer has no Edit: its refresh makes it anew and compares.
@@ -326,12 +333,21 @@ the listing already in memory (no other page is read): a concept carries its kin
 opens in the map's Documents view, a page opens in place and Back returns to the scroll it was left
 at, as does the rail after a visit to another screen, a page's link to itself is plain text, and a link to nothing keeps its written path in
 danger ink and says, on hover, focus and to a screen reader, that nothing in the folder has
-that name. A citation is a quiet chip after its sentence; pressing it reads that one file
-exactly as opening the source would and opens a popover beside the chip (above it when there
+that name. An answer another has replaced says so after its title. A citation is quiet text after
+its sentence, on one line with the sentence's last word, and says in words what it points to: the
+page's own source is "original, line 7" (the listed source with the page's own name), another file is
+its name without the extension and the place ("refund policy 2026-03, line 7"), and the place stands
+alone directly after a citation of the same file. Its tooltip, its accessible name, the printed page
+and copied text give the full address. A cited file that is not in the folder is amber with a dashed
+underline at once; a line that is no longer in its file is, once a press has read the file
+(`src/shared/ui/citation/`). An agent's message in the chat cites the same way wherever that chat
+stands, with no original of its own; opening the source from there goes to it in the Wiki, and a chat
+that covers the Wiki steps aside. Pressing a citation reads that one file
+exactly as opening the source would and opens a popover beside the citation (above it when there
 is no room below, never over it) with the cited unit and one unit either side, each line by its first 400 characters, the file and
 line, the changed or missing state, and Open the source; a file listed above 5 MB is not read
 and the popover says it is too large to show; Escape or a second press closes it and focus
-returns to the chip. Escape pressed while the file is still being read cancels that read and leaves
+returns to the citation. Escape pressed while the file is still being read cancels that read and leaves
 the page open. The page ends with three short lists by title — the sources it
 cites with their citation counts, the pages that link here, and the concepts it names — each
 row the same height and wrapped rather than cut. A desk row opens its page at the block that shows its claim
@@ -514,7 +530,8 @@ documents does.
 
 The Wiki half is the wiki's index (`docs/specs/2026-11-21-library-index-column.md`, I-2):
 the search field with a "+" for **New page** beside it, two 32px view rows — **Log**, with
-the date of the last compile or check, and **Check results**, with the count of findings,
+the date of the last compile or check, which opens the runs of `wiki/_log.md` newest first with the
+pages each one left as links, and **Check results**, with the count of findings,
 its running glyph and its unseen dot — a hairline, then the pages in two groups: *Needs a look*
 with each page's first reason, and *Pages* for the rest, so a page stands once
 (decision 2026-12-23, over the grouping by the number of sources). Every page row is 44px, two
@@ -530,7 +547,13 @@ write setting moved to Settings; filing an answer moved beside the answer. **Adv
 that misses the wiki template is listed under *Needs a look*, because the fix is in that
 page's own bytes; an advisory folder finding — `orphan-page`, `shared-source-unlinked` — is
 about where the page sits, is true of nearly every row on a young wiki, and is counted on
-the *Check results* page rather than marked on the row.
+the *Check results* page rather than marked on the row. The agent's **missing link** is advice
+in the same way: it marks no page, is asked for only between pages about one subject, and one press
+adds them all in one turn. A claim a newer page replaced marks the older page alone, and a finding a
+Fix turn settled leaves the marks and the count at once.
+**One question has one current answer.** Rust reads each answer's history
+(`folder-answers/src/library/answers.rs`); a replaced one leaves the index, the local search, the
+desk and the check, and is opened from the answer that replaced it.
 **Names without a page** keeps its list and its **Propose as node** chips on the *Check
 results* page in the pane, five at a time with the map kinds first.
 
@@ -743,8 +766,10 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   verbatim and names `wiki-validate` as the acceptance test. Enabled only while some
   source is not compiled or stale. Beside it: the coding agent's provider traffic is not
   in `.ontology-atlas/llm-audit.jsonl`. A page under `wiki/` that fits the contract is
-  written without a card and the conversation says so in one line (2026-09-07, owner
-  direction: agents act, people can step in); Settings › *When the agent writes a wiki
+  written without a card (2026-09-07, owner direction: agents act, people can step in).
+  The conversation draws a page as one row, *Write page* or *Change page*, whose path
+  opens it; above a request's first page it says once that only wiki pages are saved
+  without asking, with *Ask me first*, the same setting (2026-12-23); Settings › *When the agent writes a wiki
   page* — "Write at once" / "Ask each time" — brings the card back for every page, a
   setting rather than a door because it governs every Compile, Fix and proposal (owner,
   2026-09-07: two chips beside the doors read as scattered). A page that does not fit,

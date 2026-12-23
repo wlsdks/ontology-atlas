@@ -52,7 +52,9 @@
   "requestNotSent": {
     "beside": "This request was not sent.",
     "replaced": "This request was not sent. You pressed another one before the agent took it.",
-    "cutOff": "This request did not finish, because the conversation moved to another agent. Ask again if you still need it."
+    "cutOff": "This request did not finish, because the conversation moved to another agent. Ask again if you still need it.",
+    "displaced": "This request did not finish, because another conversation started in this folder. Ask again if you still need it.",
+    "closed": "This request did not finish, because its conversation closed. Ask again if you still need it."
   },
   "permission": {
     "title": "It wants to access something outside this folder",
@@ -252,7 +254,23 @@
     "execute": "Run",
     "fetch": "Fetch"
   },
-  "fullRequest": "Full request",
+  "step": {
+    "writePage": "Write page",
+    "changePage": "Change page",
+    "readPage": "Read page"
+  },
+  "reads": {
+    "sources": "Read {count, plural, one {# source} other {# sources}}",
+    "pages": "Read {count, plural, one {# page} other {# pages}}",
+    "files": "Read {count, plural, one {# file} other {# files}}",
+    "andMore": "{path} and {count} more"
+  },
+  "wikiRule": {
+    "writes": "Only wiki pages are saved without asking",
+    "askFirst": "Ask me first",
+    "asks": "From the next page on, you are asked before saving",
+    "writeAgain": "Save without asking"
+  },
   "sentRequest": "See what was sent",
   "firstMapRequest": "Read the code and build the first map",
   "seatedDetail": "{lines, plural, one {# instruction added by this screen} other {# instructions added by this screen}}",
@@ -382,9 +400,7 @@
     "autoRefused": "Denied without asking · {detail}. It is outside what this conversation may do.",
     "appliedWithoutReview": "Applied without review: {target}",
     "appliedWithoutReviewCount": "{count, plural, one {# file applied without review} other {# files applied without review}}",
-    "undoNotReady": "Undo is not ready for this conversation, so each write asks first.",
-    "openPage": "Open",
-    "askNext": "Ask next time"
+    "undoNotReady": "Undo is not ready for this conversation, so each write asks first."
   },
   "suggest": {
     "heading": "Next steps · a press sends it to the agent",
@@ -545,6 +561,12 @@
   "checkAnswerLine": "The check is reported on the Check results page, beside what the app checked itself.",
   "checkAnswerDoor": "Open check results",
   "checkAnswerFull": "The agent's report, verbatim",
+  "inReader": {
+    "report": "The report is open on the left.",
+    "answer": "The new answer is on the left.",
+    "seeReport": "See the report",
+    "seeAnswer": "See the new answer"
+  },
   "folderBusy": "Another conversation is working in this folder. You can ask here when it finishes. Press Stop to end it now.",
   "folderWaiting": "Another conversation in this folder is waiting for your answer. You can ask here when it finishes. Press Stop to end it now.",
   "mapRun": {

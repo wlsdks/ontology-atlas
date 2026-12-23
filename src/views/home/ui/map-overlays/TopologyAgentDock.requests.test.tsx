@@ -7,7 +7,7 @@ import { useState, type ComponentProps, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { bridge, resetPanelHarness, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
+import { bridge, replyTo, resetPanelHarness, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
 import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
 
 vi.mock('@/widgets/analysis-workbench', () => ({ AnalysisWorkbench: ({ conversation }: { conversation: ReactNode }) => conversation }));
@@ -22,11 +22,14 @@ import { TopologyAgentDock } from './TopologyAgentDock';
 type DockProps = ComponentProps<typeof TopologyAgentDock>;
 type Request = DockProps['acpRuntimeController']['agentOpeningRequest'];
 
+const TOOLS = [{ id: 'claude-acp', label: 'Claude' }, { id: 'codex-acp', label: 'Codex' }];
+
 let ask: (request: Request) => void;
 let hideDock: (hidden: boolean) => void;
 function MapScreen({ folder, investigates }: { folder: string; investigates: boolean }) {
   const [hidden, setHidden] = useState(false);
   const [request, setRequest] = useState<Request>(null);
+  const [tool, setTool] = useState(TOOLS[0]!);
   // eslint-disable-next-line react-hooks/globals -- the test presses from outside React
   ask = setRequest;
   // eslint-disable-next-line react-hooks/globals -- as above
@@ -40,8 +43,8 @@ function MapScreen({ folder, investigates }: { folder: string; investigates: boo
     topologyAgentActivity: { acpTurnStartedAtRef: { current: null }, acpMcpServers: [{ name: 'atlas-vault' }], handleAcpTurnActivityChange: noop, handleAcpWorkReceipt: noop },
     acpRuntimeController: {
       chatMounted: !hidden, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
-      agentOpeningRequest: request, setAgentOpeningRequest: setRequest, acpRuntime: { id: 'claude-acp', label: 'Claude' }, acpRuntimes: [],
-      chooseAcpRuntime: noop, setAcpPresentationVisible: noop, investigationBasis: investigates ? { vaultPath: folder, sourceRoot: '/code' } : null,
+      agentOpeningRequest: request, setAgentOpeningRequest: setRequest, acpRuntime: tool, acpRuntimes: TOOLS,
+      chooseAcpRuntime: (id: string) => setTool(TOOLS.find((one) => one.id === id)!), setAcpPresentationVisible: noop, investigationBasis: investigates ? { vaultPath: folder, sourceRoot: '/code' } : null,
     },
     homeWorkbenchController: { acpDockFrameOpen: !hidden, acpChatOpen: !hidden },
     topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleAcpMapIntent: noop },
@@ -120,6 +123,118 @@ it('gives back what was typed to an agent that reads another folder, whose panel
   await type('Tidy the notes');
   view.rerender(<App folder={null} />);
   await waitFor(() => expect(toasts()).toEqual(['connectStopped.bodyTidy the notes']));
+});
+
+const sent = (method: string) => bridge.sent.filter((message) => message.method === method);
+const prompts = () => sent('session/prompt').map(({ params }) => JSON.stringify((params as { prompt: unknown }).prompt));
+async function connect(times: number) {
+  await waitFor(() => expect(sent('initialize')).toHaveLength(times));
+  replyTo('initialize', { protocolVersion: 1 });
+  await waitFor(() => expect(sent('session/list')).toHaveLength(times));
+  replyTo('session/list', { sessions: [] });
+  await waitFor(() => expect(sent('session/new')).toHaveLength(times));
+  replyTo('session/new', { sessionId: `s-${times}` });
+}
+const runs = () => waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'thinking'));
+const pickCodex = () => act(async () => keptPanels.toolPicker('map:/vault:claude-acp')('codex-acp'));
+
+it('sends a pressed request again, once, from the tool the person picks while it runs', async () => {
+  await openMap();
+  await press('Survey the whole codebase.', 20, 'Build the first map');
+  await connect(1);
+  await runs();
+  await pickCodex();
+  await connect(2);
+  await waitFor(() => expect(sent('session/set_mode')).toHaveLength(1));
+  replyTo('session/set_mode', {});
+  await waitFor(() => expect(prompts()).toHaveLength(2));
+  expect(prompts()[1]).toContain('Survey the whole codebase.');
+  expect(toasts()).toEqual([]);
+});
+
+/** "Fix the workaround." is pressed while the first request runs, and goes out as that one ends. */
+async function runsAfterAnother(first: number) {
+  await press('Survey the whole codebase.', first, 'Build the first map');
+  await connect(1);
+  await runs();
+  await press('Fix the workaround.', first + 1);
+  await act(async () => replyTo('session/prompt', { stopReason: 'end_turn' }));
+  await waitFor(() => expect(prompts()).toHaveLength(2));
+  await runs();
+}
+
+it('sends a request that had waited behind another one again from the tool the person picks', async () => {
+  await openMap();
+  await runsAfterAnother(24);
+  await pickCodex();
+  await connect(2);
+  await waitFor(() => expect(sent('session/set_mode')).toHaveLength(1));
+  replyTo('session/set_mode', {});
+  await waitFor(() => expect(prompts()).toHaveLength(3));
+  expect(prompts()[2]).toContain('Fix the workaround.');
+  expect(toasts()).toEqual([]);
+});
+
+it('says that a request that had waited behind another one did not finish as the map of another folder’s agent goes', async () => {
+  const view = await openMap(true);
+  await runsAfterAnother(26);
+  view.rerender(<App folder={null} />);
+  await waitFor(() => expect(toasts()).toEqual(['requestNotSent.closedFix the workaround.']));
+});
+
+it('says that the switch ended typed words of an agent that reads another folder', async () => {
+  await openMap(true);
+  await type('Tidy the notes');
+  await connect(1);
+  await runs();
+  fireEvent.click(screen.getByTestId('acp-chat-runtime'));
+  fireEvent.click(await screen.findByRole('option', { name: /Codex/ }));
+  await waitFor(() => expect(toasts()).toEqual(['requestNotSent.cutOffTidy the notes']));
+});
+
+it('says nothing of a request that was sent as the next one takes its place or the person goes', async () => {
+  const view = await openMap();
+  await press('Survey the whole codebase.', 21, 'Build the first map');
+  await connect(1);
+  await runs();
+  act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
+  await press('Fix the workaround.', 22);
+  await waitFor(() => expect(prompts()).toHaveLength(2));
+  await runs();
+  await act(async () => replyTo('session/prompt', { stopReason: 'end_turn' }));
+  view.rerender(<App folder={null} />);
+  await waitFor(() => expect(bridge.stopped).toHaveLength(1));
+  view.rerender(<App folder="/vault" />);
+  await connect(2);
+  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+  expect(prompts()).toHaveLength(2);
+  expect(toasts()).toEqual([]);
+});
+
+it.each([
+  ['a pressed request', () => press('Survey the whole codebase.', 23, 'Build the first map'), 'Build the first map'],
+  ['typed words', () => type('Tidy the notes\nand the owners'), 'Tidy the notes'],
+] as const)('says that %s did not finish when the agent reads another folder and the map goes', async (_what, asks, named) => {
+  const view = await openMap(true);
+  await asks();
+  await connect(1);
+  await runs();
+  view.rerender(<App folder={null} />);
+  await waitFor(() => expect(toasts()).toEqual([`requestNotSent.closed${named}`]));
+});
+
+it.each([
+  ['had its answer', () => replyTo('session/prompt', { stopReason: 'end_turn' })],
+  ['was stopped', () => { fireEvent.click(screen.getByTestId('acp-chat-stop')); }],
+] as const)('says nothing as the map goes when a question of an agent that reads another folder %s', async (_how, ends) => {
+  const view = await openMap(true);
+  await type('Tidy the notes');
+  await connect(1);
+  await runs();
+  await act(async () => ends());
+  view.rerender(<App folder={null} />);
+  await waitFor(() => expect(bridge.stopped).toHaveLength(1));
+  expect(toasts()).toEqual([]);
 });
 
 const composer = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')!;

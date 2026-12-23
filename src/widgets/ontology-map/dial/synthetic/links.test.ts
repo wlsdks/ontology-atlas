@@ -131,7 +131,7 @@ function overview(model: DialModel, focus: string | null = null, pose?: { x: num
     units: (c, e) => `${c} capabilities · ${e} elements`, stale: n => `${n} stale`, orphans: n => `${n} elements`, more: n => `+${n} more`,
     reading: (r, t) => `${r} of ${t}`, settling: () => "settling", linksShown: (s, t) => `${s} of ${t} links`,
   } : null, evidence: null, zoomRatio: 1,
-    focusedNodeId: focus, hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null, hubCount: null,
+    focusedNodeId: focus, hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null,
     elementLabel: () => null, disclosure: resolveDialDisclosure(model, scene, { scale, viewportWidth: W, viewportHeight: H, toScreen }, free, input.attention, TOKENS),
   }, out);
   const lines = sampleStrips(out.strips);

@@ -1,3 +1,4 @@
+import { shouldSuppressGlobalShortcuts } from "../lib/keyboard/blocking-surface";
 import type { VaultAgentPrefill } from "../model/agent/agent-chat-door";
 import { useGrayAreaAsk } from "../model/gray-area/use-gray-area-ask";
 import { useTopologyGrayArea } from "../model/gray-area/use-topology-gray-area";
@@ -141,6 +142,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const localGraphRoot =
     localGraphStack.length > 0 ? localGraphStack[localGraphStack.length - 1] : null;
   const [fitViewToken, setFitViewToken] = useState(0);
+  /** Raised when the concept list opens or folds; a press of Fit raises the one above. */
+  const [roomFitToken, setRoomFitToken] = useState(0);
   const [growthReplaying, setGrowthReplaying] = useState(false);
   const [topologyVisibleCount, setTopologyVisibleCount] = useState<number | null>(null);
   const [topologyGraphStats, setTopologyGraphStats] = useState<{
@@ -337,6 +340,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     [t],
   );
   const tEditProvenance = useTranslations("editProvenance");
+  const tWorkarounds = useTranslations('topology.workarounds');
   const tSummaryFreshness = useTranslations("summaryFreshness");
   const formatEditAgeLabel = useCallback(
     (key: string, count: number) => tEditProvenance(`age.${key}`, { count }),
@@ -404,7 +408,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     // measures the new space in the render this state starts. A selection keeps its camera: an
     // overview fit would pull it off the selection.
     if (!neural && !acpDockFrameOpen && selectedSlugRef.current === null) {
-      setFitViewToken((count) => count + 1);
+      setRoomFitToken((count) => count + 1);
     }
     return () => {
       delete root.dataset.topologyIndex;
@@ -452,9 +456,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     vaultRoot: gitVaultPath,
     nodes: ontologyInsight?.nodes ?? NO_NODES,
     agentLabel: acpRuntime?.label ?? null,
-    sendToAgent: (text) => {
+    sendToAgent: (text, folder) => {
       if (!gitVaultPath) return;
-      acpRuntimeController.setAgentOpeningRequest({ text, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
+      acpRuntimeController.setAgentOpeningRequest({ text, shown: `${tWorkarounds('putOnMap')}: ${folder}`, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
       openCodingAgent();
     },
     openDock: openCodingAgent,
@@ -667,6 +671,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           expandAllActive={expandAllActive}
           mapAssemblesOnOpen={!isDeeplinkRouteState(routeState)}
           combinedFitToken={combinedFitToken}
+          roomFitToken={roomFitToken}
           setGrowthReplaying={setGrowthReplaying}
           topologyRelayoutToken={topologyRelayoutToken}
           setTopologyVisibleCount={setTopologyVisibleCount}
@@ -703,6 +708,12 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           impactLensActive={impactMode !== "none" && selectedSlug !== null}
           selectionReframeToken={codeReaderRoom.seatToken}
           lensMarks={workaroundsLens.lensMarks}
+          lensOpen={workaroundsLens.open}
+          census={conceptIndex?.census ?? null}
+          keysBlocked={shouldSuppressGlobalShortcuts({
+            createNodeOpen: topologyAuthoring.createNodeOpen,
+            agentAwaitingDecision: topologyAuthoring.acpTurnActivityFrame?.activity.state === "blocked",
+          })}
           lensSelectedId={workaroundsLens.lensSelectedId}
         />
         {/* Every panel a press on the map can open: the second press of a double click passes through them. */}

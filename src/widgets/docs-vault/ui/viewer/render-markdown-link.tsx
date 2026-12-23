@@ -3,13 +3,14 @@ import type { ExtraProps } from 'react-markdown';
 import type { useTranslations } from 'use-intl';
 import { ExternalLink } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { OntologyMapKindGlyph, controlClass } from '@/shared/ui';
+import { OntologyMapKindGlyph } from '@/shared/ui';
+import { PAGE_LINK_CLASS } from '@/shared/ui/citation/page-link-class';
+import { SourceCitation } from '@/shared/ui/citation/source-citation';
 import {
   decodeWikilinkSlug,
   parseWikilinkHref,
   resolveSourceCitation,
 } from '@/shared/lib/library/source-citation';
-import { sourceCitationWords } from '@/features/library';
 import { resolveWikilinkTargetSlug } from '../../lib/viewer/wikilink-target';
 import { resolveDocLink } from '../../lib/resolve-doc-link';
 import { MissingWikilink } from './MissingWikilink';
@@ -32,7 +33,6 @@ export interface MarkdownLinkContext {
   vaultSlugs: Set<string>;
   normalizedVaultSlugs: ReadonlySet<string>;
   normalizedOriginalPaths: ReadonlyMap<string, string> | undefined;
-  namedSource: string | undefined;
   /** Scrolls to the heading a link names once it is rendered. */
   scrollToAnchor: (anchor: string) => void;
   getDocAddress: (slug: string, hash?: string) => AppAddress;
@@ -44,22 +44,13 @@ export interface MarkdownLinkContext {
   linkTargets: ReadonlyMap<string, { title: string; kind: string | null }> | undefined;
 }
 
-/**
- * A citation the Library opens in place: a chip after the sentence, quiet until pointed at. It
- * stays inline so a long run of citations wraps with the text.
- */
-const CITATION_CHIP_CLASS =
-  'mx-0.5 inline rounded-micro bg-[color:var(--color-indigo-line-a06)] px-1 py-px align-baseline text-label leading-label text-[color:var(--color-indigo-line-a90)] [box-decoration-break:clone] whitespace-normal transition-colors hover:bg-[color:var(--color-indigo-line-a22)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--color-indigo-focus-ring)] aria-expanded:bg-[color:var(--color-indigo-line-a22)] aria-expanded:text-[color:var(--color-text-primary)]';
-const CITATION_CHIP_MISSING_CLASS =
-  'bg-transparent border-b border-dashed border-[color:var(--color-amber-source-a50)] rounded-none text-[color:var(--color-amber-source-text-a85)]';
-
 /** Renders one markdown link: a wikilink, a source citation, a page link, or an ordinary URL. */
 export function renderMarkdownLink(
   ctx: MarkdownLinkContext,
   { href, children, ...rest }: React.ComponentPropsWithoutRef<'a'> & ExtraProps,
 ) {
   const {
-    docSlug, t, libraryT, vaultSlugs, normalizedVaultSlugs, normalizedOriginalPaths, namedSource,
+    docSlug, t, libraryT, vaultSlugs, normalizedVaultSlugs, normalizedOriginalPaths,
     scrollToAnchor, getDocAddress, getProjectAddress, onNavigate, onSourceNavigate, onCitationPress,
     onConceptNavigate, linkTargets,
   } = ctx;
@@ -112,76 +103,15 @@ export function renderMarkdownLink(
         )
       : null;
     if (citation) {
-      const words = sourceCitationWords(
-        { path: citation.path ?? citation.rawPath, anchor: citation.anchor },
-        { nameFile: citation.rawPath !== namedSource },
-        libraryT,
-      );
-      const shown = labelled ? children : words.text;
-      /*
-       * The press opens the passage beside the citation rather than leaving the page. The
-       * resolution above is unchanged: `path` is the allow-listed one or null, and nothing
-       * here reads the file.
-       */
-      if (onCitationPress && citation.status !== 'unavailable') {
-        const known = citation.status === 'known' && citation.path !== null;
-        const label = words.place
-          ? t('sourceCitationTitleAt', { path: citation.path ?? citation.rawPath, place: words.place })
-          : t('sourceCitationTitle', { path: citation.path ?? citation.rawPath });
-        return (
-          <button
-            type="button"
-            aria-label={label}
-            aria-expanded={false}
-            data-source-path={citation.path ?? undefined}
-            data-source-anchor={citation.anchor}
-            data-citation-state={known ? 'known' : 'missing'}
-            onClick={(event) => onCitationPress(
-              { path: known ? citation.path : null, rawPath: citation.rawPath, anchor: citation.anchor },
-              event.currentTarget,
-            )}
-            className={known ? CITATION_CHIP_CLASS : `${CITATION_CHIP_CLASS} ${CITATION_CHIP_MISSING_CLASS}`}
-          >
-            {shown}
-          </button>
-        );
-      }
-      if (citation.status === 'known' && citation.path && onSourceNavigate) {
-        return (
-          <button
-            type="button"
-            aria-label={
-              words.place
-                ? t('sourceCitationTitleAt', { path: citation.path, place: words.place })
-                : t('sourceCitationTitle', { path: citation.path })
-            }
-            data-source-path={citation.path}
-            data-source-anchor={citation.anchor}
-            onClick={() => onSourceNavigate(citation.path!, citation.anchor)}
-            className={controlClass({
-              shape: 'link',
-              tone: 'accent',
-              hoverInk: 'strong',
-              className: 'inline align-baseline break-keep whitespace-normal',
-            })}
-          >
-            {shown}
-          </button>
-        );
-      }
+      const path = citation.status === 'known' ? citation.path : null;
+      // The press opens the passage beside the citation rather than leaving the page; nothing here reads the file.
+      const onPress = onCitationPress && citation.status !== 'unavailable'
+        ? (button: HTMLButtonElement) => onCitationPress({ path, rawPath: citation.rawPath, anchor: citation.anchor }, button)
+        : path !== null && onSourceNavigate ? () => onSourceNavigate(path, citation.anchor) : undefined;
       return (
-        <span
-          className="border-b border-dashed border-[color:var(--color-amber-source-a50)] text-[color:var(--color-amber-source-text-a85)]"
-          title={t(
-            citation.status === 'missing'
-              ? 'sourceCitationMissing'
-              : 'sourceCitationUnavailable',
-            { path: citation.rawPath },
-          )}
-          {...rest}
-        >
-          {shown}
-        </span>
+        <SourceCitation citation={citation} isNext={'data-citation-next' in rest} isLabelled={labelled} onPress={onPress} opensBeside={onCitationPress !== undefined}>
+          {children}
+        </SourceCitation>
       );
     }
     /*
@@ -220,7 +150,7 @@ export function renderMarkdownLink(
               onNavigate(wikiSlug);
               if (anchor) scrollToAnchor(anchor);
             }}
-            className="prose-link text-[color:var(--color-indigo-line-a90)] hover:decoration-[color:var(--color-indigo-accent)]"
+            className={target.kind ? 'prose-link text-[color:var(--color-indigo-line-a90)] hover:decoration-[color:var(--color-indigo-accent)]' : PAGE_LINK_CLASS}
           >
             {target.kind ? (
               <OntologyMapKindGlyph kind={target.kind} size={ICON_SIZE.sm} className="mr-1 inline-block shrink-0 align-[-0.125em]" />

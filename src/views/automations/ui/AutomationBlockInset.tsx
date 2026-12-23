@@ -11,16 +11,19 @@ import { Chip, RowButton } from '@/shared/ui';
 
 import {
   SLOT_BLOCKS,
+  blockWordsOf,
   recheckLimitOf,
   settingsTimeValid,
   type AutomationSettings,
   type ChainBlock,
   type ChainSlot,
+  type DoBlock,
 } from '../model/automation-chain';
 import { newRoundId } from '../model/round-draft';
 import { capitalize, serviceExample, serviceLabel } from '../model/round-presentation';
 import type { UsableServices } from '../model/usable-services';
 import { AutomationBlockGlyph } from './AutomationBlockGlyph';
+import { foldersToChoose, holdsSavedAnswers, useFolderLabel } from './use-folder-label';
 import styles from './automation-builder.module.css';
 
 /** Why the list of services is empty, with the next step. */
@@ -35,9 +38,10 @@ const NO_SERVICE_WORDS = {
 export type InsetView = { slot: ChainSlot; mode: 'palette' | 'settings' };
 
 /** At the column's right inset: a slot's blocks to pick from, or the placed block's settings. */
-export function AutomationBlockInset({ view, block, settings, usable, folders, onPick, onChangeBlock, onSettings }: {
+export function AutomationBlockInset({ view, block, step, settings, usable, folders, onPick, onChangeBlock, onSettings }: {
   view: InsetView;
   block: ChainBlock;
+  step: DoBlock;
   settings: AutomationSettings;
   usable: UsableServices;
   folders: readonly string[];
@@ -57,8 +61,8 @@ export function AutomationBlockInset({ view, block, settings, usable, folders, o
             <div className="flex min-w-0 items-start gap-2.5">
               <AutomationBlockGlyph block={block} />
               <div className="min-w-0 flex-1">
-                <h3 id={headingId} className="text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] break-keep">{t(`block.${block}.name`)}</h3>
-                <p className="mt-0.5 text-body leading-body text-[color:var(--color-text-tertiary)] break-keep">{t(`block.${block}.hint`)}</p>
+                <h3 id={headingId} className="text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] break-keep">{t(`block.${blockWordsOf(block, step)}.name`)}</h3>
+                <p className="mt-0.5 text-body leading-body text-[color:var(--color-text-tertiary)] break-keep">{t(`block.${blockWordsOf(block, step)}.hint`)}</p>
               </div>
             </div>
             <BlockSettings block={block} settings={settings} usable={usable} folders={folders} onSettings={onSettings} />
@@ -78,8 +82,8 @@ export function AutomationBlockInset({ view, block, settings, usable, folders, o
                     data-testid={`automation-pick-${candidate}`} onClick={() => onPick(candidate)} className="items-start gap-2.5">
                     <AutomationBlockGlyph block={candidate} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-body leading-body text-[color:var(--color-text-primary)] break-keep">{t(`block.${candidate}.name`)}</span>
-                      <span className="mt-0.5 block text-label leading-label text-[color:var(--color-text-tertiary)] break-keep">{t(`block.${candidate}.hint`)}</span>
+                      <span className="block text-body leading-body text-[color:var(--color-text-primary)] break-keep">{t(`block.${blockWordsOf(candidate, step)}.name`)}</span>
+                      <span className="mt-0.5 block text-label leading-label text-[color:var(--color-text-tertiary)] break-keep">{t(`block.${blockWordsOf(candidate, step)}.hint`)}</span>
                     </span>
                     {candidate === block ? <Check size={ICON_SIZE.sm} aria-hidden className="mt-1 flex-none" /> : null}
                   </RowButton>
@@ -203,6 +207,8 @@ function FolderList({ settings, folders, onSettings }: {
   onSettings: (change: Partial<AutomationSettings>) => void;
 }) {
   const rounds = useTranslations('library.rounds');
+  const labelOf = useFolderLabel();
+  const offered = foldersToChoose(folders, settings.vaultPaths);
   const labelId = useId();
   const toggle = (folder: string) => onSettings({
     vaultPaths: settings.vaultPaths.includes(folder) ? settings.vaultPaths.filter((path) => path !== folder) : [...settings.vaultPaths, folder],
@@ -221,17 +227,22 @@ function FolderList({ settings, folders, onSettings }: {
             {settings.ownDocumentsOnly ? <Check size={ICON_SIZE.sm} aria-hidden className="flex-none" /> : null}
           </RowButton>
         </li>
-        {folders.length === 0 ? (
+        {offered.length === 0 ? (
           <li className="px-2.5 py-1.5 text-body leading-body text-[color:var(--color-text-tertiary)]">{rounds('sheet.noFolders')}</li>
-        ) : folders.map((folder) => (
-          <li key={folder}>
+        ) : offered.map((folder) => {
+          const { name, path } = labelOf(folder);
+          return <li key={folder}>
             <RowButton size="md" active={settings.vaultPaths.includes(folder)} aria-pressed={settings.vaultPaths.includes(folder)} hoverSurface="lift"
               data-folder={folder} onClick={() => toggle(folder)}>
-              <span className="min-w-0 flex-1 truncate text-body leading-body">{folder}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-body leading-body">{name}</span>
+                {holdsSavedAnswers(folder) ? <span className="block text-label leading-label text-[color:var(--color-text-tertiary)] break-keep">{rounds('sheet.placeAnswersNote')}</span>
+                  : path ? <span className="block truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{path}</span> : null}
+              </span>
               {settings.vaultPaths.includes(folder) ? <Check size={ICON_SIZE.sm} aria-hidden className="flex-none" /> : null}
             </RowButton>
-          </li>
-        ))}
+          </li>;
+        })}
       </ul>
     </div>
   );
