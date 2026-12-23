@@ -6,6 +6,7 @@ import { showDocument } from '@/entities/docs-vault';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useDocumentDetail } from '@/features/document-detail';
 import { recentVaultRowKey } from '@/features/vault-switch';
+import { plainHeadingText } from '@/shared/lib/vault-document/heading-anchor';
 import { useVaultProblemCounts } from '@/features/vault-ontology';
 import { useDocumentTitle } from '@/shared/lib/public-pages/use-document-title';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
@@ -61,10 +62,12 @@ function DocsVaultContent({
   initialCollection,
   documentScope,
   search,
+  wayBackIsMap,
 }: {
   initialCollection: DocumentCollection;
   documentScope: 'all' | 'ontology';
   search: LibrarySearch;
+  wayBackIsMap: boolean;
 }) {
   const t = useTranslations('docsVault');
   const locale = useLocale();
@@ -254,7 +257,7 @@ function DocsVaultContent({
       onFire: () => setPaletteQuery(''),
     },
   ]);
-  const [paintedBody, setPaintedBody] = useState<{ doc: string; titled: boolean } | null>(null);
+  const [paintedBody, setPaintedBody] = useState<{ doc: string; title: string | null } | null>(null);
   const { outlineHeadings, showOutlineRail, handleHeadingNavigate } = useDocOutline({
     docHeadings: selectedDetail?.headings,
     setActiveHeadingSlug,
@@ -290,13 +293,14 @@ function DocsVaultContent({
     void openLocalVault();
   }, [openLocalVault]);
 
-  const reportPaintedBody = useCallback((doc: string, body: { titled: boolean } | null) => {
-    const titled = body?.titled ?? false;
-    setPaintedBody((previous) => (previous?.doc === doc && previous.titled === titled ? previous : { doc, titled }));
+  const reportPaintedBody = useCallback((doc: string, body: { title: string | null } | null) => {
+    const title = body?.title ?? null;
+    setPaintedBody((previous) => (previous?.doc === doc && previous.title === title ? previous : { doc, title }));
   }, []);
-  const titledBeforeBodyPaints = selectedDetail?.headings.some((heading) => heading.depth === 1);
-  const bodyTitled = paintedBody?.doc === shownSlug ? paintedBody.titled : titledBeforeBodyPaints;
-  const columnTitle = selectedDoc && !showDesktopWelcome && bodyTitled === false ? selectedDocDisplayTitle : null;
+  // The text's own first heading names the page, from the outline until the body is painted; no name is drawn before either is known.
+  const outlinedTitle = selectedDetail?.headings.find((heading) => heading.depth === 1);
+  const bodyTitle = paintedBody?.doc === shownSlug ? paintedBody.title : selectedDetail ? (outlinedTitle ? plainHeadingText(outlinedTitle.text) : null) : undefined;
+  const pageTitle = bodyTitle === undefined ? '\u00a0' : bodyTitle ?? selectedDocDisplayTitle;
   // With nothing to list, find or order, only the way to a first document is drawn.
   const emptyFolder = localVault.status === 'loaded' && selectedDoc === null && scopedDocs.length === 0;
   const headerTreeTools =
@@ -325,7 +329,7 @@ function DocsVaultContent({
         handleCloseDocTab={handleCloseDocTab}
         setPaletteQuery={setPaletteQuery}
         treeToolsHostRef={headerTreeTools ? setTreeToolsHost : undefined}
-        showPageHeading={columnTitle === null}
+        showPageHeading={selectedDoc === null || editing || showDesktopWelcome}
         onlyCreate={emptyFolder ? (canEditCurrent ? handleOpenNewDocDialog : handleOpenFolder) : null}
       />
       </div>
@@ -481,14 +485,15 @@ function DocsVaultContent({
           {selectedDoc ? (
             <DocsVaultDocumentPane
               selectedDoc={selectedDoc}
-              columnTitle={columnTitle}
+              title={pageTitle}
+              titleAnchor={outlinedTitle?.slug}
+              wayBackIsMap={wayBackIsMap}
               onBodyPainted={reportPaintedBody}
               editing={editing}
               setEditing={setEditing}
               canEditCurrent={canEditCurrent}
               handleRenameCurrent={handleRenameCurrent}
               handleDeleteCurrent={handleDeleteCurrent}
-              isLocalSourceLoaded={isLocalSourceLoaded}
               articleScrollRef={articleScrollRef}
               showOutlineRail={showOutlineRail}
               outlineHeadings={outlineHeadings}
@@ -594,10 +599,13 @@ export function DocsVaultPage({
   initialCollection = 'guides',
   documentScope = 'all',
   search,
+  wayBackIsMap = false,
 }: {
   initialCollection?: DocumentCollection;
   documentScope?: 'all' | 'ontology';
   search: LibrarySearch;
+  /** The page's own way back leads to the map, so a document offers no second one. */
+  wayBackIsMap?: boolean;
 }) {
   // Local-first core (`.claude/rules/local-first.md` §1): no auth gate before the vault picker.
   // The exported HTML holds only the neutral frame: the remembered folder is known after hydration.
@@ -610,6 +618,7 @@ export function DocsVaultPage({
         initialCollection={initialCollection}
         documentScope={documentScope}
         search={search}
+        wayBackIsMap={wayBackIsMap}
       />
     </Suspense>
   );

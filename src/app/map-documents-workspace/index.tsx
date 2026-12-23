@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { useLocalVaultState } from '@/entities/vault-session';
 import { DESTINATION_ICON } from '@/shared/config/destination-icon';
+import { useMediaQuery } from '@/shared/lib/use-media-query';
 import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-context';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
@@ -19,6 +20,8 @@ import { documentReturn } from './document-return';
 import styles from './map-documents-workspace.module.css';
 
 type DocumentsView = 'documents' | 'sets';
+
+const ROOMY = '(min-width: 1024px)';
 
 const RETURN = {
   review: { label: 'backToReview', icon: DESTINATION_ICON.changes },
@@ -44,6 +47,28 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
     void navigate({ to: '/$locale/docs/', search: { ...search, ontologyView: next }, hash: true, resetScroll: false });
   };
 
+  // The title bar holds both from a tablet's width on; under it the views keep a row of their own.
+  const roomy = useMediaQuery(ROOMY);
+  const views = (
+    <SegmentedControl<DocumentsView> value={view} onChange={selectView}
+      ariaLabel={t('views')} size="lg" testId="map-documents-views"
+      options={[
+        { value: 'documents', label: plainDocumentCount(vault.manifest) > 0 ? t('allDocuments') : t('conceptDocuments'), testId: 'map-documents-concepts' },
+        { value: 'sets', label: t('conceptSets'), testId: 'map-documents-sets' },
+      ]} />
+  );
+  const wayBack = (
+    <Link
+      {...back.address}
+      data-testid="map-documents-back"
+      data-return={back.to}
+      className={controlClass({ shape: 'chip', size: 'lg', hoverSurface: 'lift', hoverInk: 'strong', className: 'flex-none' })}
+    >
+      <AtlasIcon name={backIcon} size={ICON_SIZE.md} />
+      <span>{t(backLabel)}</span>
+    </Link>
+  );
+
   return (
     <div data-testid="map-documents" className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
       <div className="topology-ui-scale shrink-0">
@@ -51,31 +76,14 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
           frame="page"
           title={t('title')}
           titleAs="p"
-          tabs={(
-            <SegmentedControl<DocumentsView> value={view} onChange={selectView}
-              ariaLabel={t('views')} size="lg" testId="map-documents-views"
-              options={[
-                { value: 'documents', label: plainDocumentCount(vault.manifest) > 0 ? t('allDocuments') : t('conceptDocuments'), testId: 'map-documents-concepts' },
-                { value: 'sets', label: t('conceptSets'), testId: 'map-documents-sets' },
-              ]} />
-          )}
-          actions={(
-            <Link
-              {...back.address}
-              data-testid="map-documents-back"
-              data-return={back.to}
-              className={controlClass({ shape: 'chip', size: 'lg', hoverSurface: 'lift', hoverInk: 'strong' })}
-            >
-              <AtlasIcon name={backIcon} size={ICON_SIZE.md} />
-              <span>{t(backLabel)}</span>
-            </Link>
-          )}
+          tabs={roomy ? undefined : views}
+          actions={roomy ? <div className="flex items-center gap-4">{views}{wayBack}</div> : wayBack}
         />
       </div>
       <div key={view} data-testid="map-documents-panel" className={`flex min-h-0 min-w-0 flex-1 ${styles.panel}`}>
         {view === 'sets'
           ? <LibraryConstellations handle={handle} documents={vault.manifest?.docs ?? []} />
-          : <DocsVaultPage initialCollection="ontology" documentScope="ontology" search={search} />}
+          : <DocsVaultPage initialCollection="ontology" documentScope="ontology" search={search} wayBackIsMap={back.to === 'map'} />}
       </div>
     </div>
   );

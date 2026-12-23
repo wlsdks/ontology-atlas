@@ -14,10 +14,11 @@ import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { normalizeOriginalPaths, rewriteWikilinks } from '@/shared/lib/library/source-citation';
+import { plainHeadingText } from '@/shared/lib/vault-document/heading-anchor';
 import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { readerTree, type WikiSectionWords } from '../lib/viewer/reader-tree';
 import { WIKI_SECTION_MESSAGE_KEYS, WIKI_SECTION_ORDER } from '@/shared/lib/library/wiki-page-schema';
-import { remarkHeadingAnchors } from '../lib/viewer/remark-heading-anchors';
+import { remarkHeadingAnchors, remarkWithoutTitle } from '../lib/viewer/remark-heading-anchors';
 import { topologyProjectAddress } from '@/entities/project';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { createMatchHighlighter } from './viewer/create-match-highlighter';
@@ -44,12 +45,15 @@ interface Props {
    */
   namedSourcePath?: string;
   compactTop?: boolean;
+  /** The parent draws the body's first `# ` line as the page's title, so the body starts after it,
+   * and what follows the body. */
+  titleDrawnAbove?: boolean;
   /**
-   * Called once a body is painted, or with null when it failed. `titled` says the body opens its
-   * own title with a `# ` line. `citations` counts the citations
+   * Called once a body is painted, or with null when it failed. `title` is the
+   * body's first `# ` line in plain text, `titled` whether it has one. `citations` counts the citations
    * the Library reader drew, per NFC path: one inside a comment or a code block is not drawn.
    */
-  onBodyPainted?: (body: { titled: boolean } | null, citations: ReadonlyMap<string, number>) => void;
+  onBodyPainted?: (body: { titled: boolean; title: string | null } | null, citations: ReadonlyMap<string, number>) => void;
   /**
    * Titles by NFC slug, from the listing the parent already holds. When given, an unlabelled
    * wikilink says its target's title (a concept's with its kind glyph), a link to this page is
@@ -81,6 +85,7 @@ export function DocsVaultViewer({
   onSourceNavigate,
   namedSourcePath,
   compactTop = false,
+  titleDrawnAbove = false,
   onBodyPainted,
   linkTargets,
   onConceptNavigate,
@@ -96,7 +101,7 @@ export function DocsVaultViewer({
    * (`shared/lib/navigation/route-arrival-memory.ts`), so an edited file is read again. The read below still
    * runs and replaces it.
    */
-  const [read, setRead] = useArrivalMemory<{ body: string; titled: boolean } | null>(
+  const [read, setRead] = useArrivalMemory<{ body: string; title: string | null } | null>(
     `docs-vault-body:${doc.slug}:${unsavedText === null ? doc.mtime ?? 0 : 'unsaved'}`,
     null,
   );
@@ -104,7 +109,7 @@ export function DocsVaultViewer({
   const [painted, setPainted] = useState(read);
   if (read !== null && read !== painted) setPainted(read);
   const raw = (read ?? painted)?.body ?? null;
-  const titled = (read ?? painted)?.titled ?? false;
+  const title = (read ?? painted)?.title ?? null;
   const failureSentence = useFailureSentence();
   const [error, setError] = useState<{ thrown: unknown } | null>(null);
   const showSkeleton = useDelayedVisible(raw === null && error === null);
@@ -141,7 +146,7 @@ export function DocsVaultViewer({
          * href (`tests/contract/security/wikilink-url-scheme.contract.test.ts`).
          */
         cleaned = rewriteWikilinks(cleaned);
-        setRead({ body: cleaned, titled: note.firstHeading !== null });
+        setRead({ body: cleaned, title: note.firstHeading === null ? null : plainHeadingText(note.firstHeading) });
         setError(null);
       })
       .catch((caughtError) => {
@@ -155,9 +160,9 @@ export function DocsVaultViewer({
 
   const drawnCitations = useRef<ReadonlyMap<string, number>>(NO_CITATIONS);
   useLayoutEffect(() => {
-    if (raw !== null) onBodyPainted?.({ titled }, drawnCitations.current);
+    if (raw !== null) onBodyPainted?.({ titled: title !== null, title }, drawnCitations.current);
     else if (error !== null) onBodyPainted?.(null, NO_CITATIONS);
-  }, [raw, titled, error, onBodyPainted]);
+  }, [raw, title, error, onBodyPainted]);
 
   const highlightChildren = useMemo(() => createMatchHighlighter(highlightQuery), [highlightQuery]);
 
@@ -218,8 +223,8 @@ export function DocsVaultViewer({
   const remarkPlugins = useMemo(
     () => (linkTargets
       ? [remarkGfm, remarkHeadingAnchors, () => readerTree(namedSource, (counts) => { drawnCitations.current = counts; }, sectionWords)]
-      : REMARK_PLUGINS),
-    [linkTargets, namedSource, sectionWords],
+      : titleDrawnAbove ? UNTITLED_REMARK_PLUGINS : REMARK_PLUGINS),
+    [linkTargets, namedSource, sectionWords, titleDrawnAbove],
   );
   const rendered = useMemo(
     () => (raw === null ? null : (
@@ -230,7 +235,9 @@ export function DocsVaultViewer({
     [components, raw, remarkPlugins],
   );
 
-  const columnClass = compactTop
+  const columnClass = titleDrawnAbove
+    ? "mx-auto max-w-[var(--measure-doc-column)] px-10 pt-3"
+    : compactTop
     ? "mx-auto max-w-[var(--measure-doc-column)] px-10 pb-10 pt-3"
     : "mx-auto max-w-[var(--measure-doc-column)] px-10 py-10";
 
@@ -270,5 +277,7 @@ function defaultDocAddress(slug: string, hash?: string): AppAddress {
 }
 
 const REMARK_PLUGINS = [remarkGfm, remarkHeadingAnchors];
+/** The anchors are counted before the title goes, so the other headings keep theirs. */
+const UNTITLED_REMARK_PLUGINS = [...REMARK_PLUGINS, remarkWithoutTitle];
 
 const NO_CITATIONS: ReadonlyMap<string, number> = new Map();

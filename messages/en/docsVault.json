@@ -19,17 +19,11 @@
     "stripAriaLabel": "Open documents",
     "closeAria": "Close {title} tab"
   },
-  "editorHeader": {
-    "previewTab": "Preview",
-    "editTab": "Edit",
-    "localSynced": "Synced · local",
-    "unsaved": "Not saved yet"
-  },
   "frontmatterBlock": {
     "note": "The frontmatter at the top is the map: it becomes the concepts and relations on the map.",
     "definitionLabel": "Definition",
     "ariaLabel": "Map fields in the frontmatter at the top",
-    "collapsedSummary": "{count, plural, one {# field} other {# fields}}",
+    "collapsedSummary": "{count, plural, one {# property} other {# properties}}",
     "close": "Close fields",
     "editAction": "Edit kind / domain / title / names",
     "editKindLabel": "Kind",
@@ -89,8 +83,6 @@
       "malformedFrontmatterLine": "One line in the frontmatter could not be read. Check the colon and the spacing on that line.",
       "malformedQuotedScalar": "A quoted value in the frontmatter never closes its quote. Add the missing quote mark.",
       "definitionMissing": "There is no sentence yet saying what this concept is. One sentence that does not restate the title is enough.",
-      "boundaryMissing": "It does not yet say what it includes and what it leaves out. One line each under Includes and Excludes is enough.",
-      "uncertaintyMissing": "It does not yet say what could not be checked. One line under Uncertainty is enough.",
       "epistemicExclusion": "An Excludes line says there is no evidence. That is an unknown, not a product boundary, so move it to Uncertainty.",
       "slugOutsideKindFolder": "This document sits outside its kind folder. Move it inside so it groups with its kind.",
       "folderOnlyEvidence": "The evidence points only at a folder, so a code change cannot be checked. Name the one file to open first.",
@@ -107,18 +99,11 @@
     "codeLocationsCopy": "Copy",
     "codeLocationsCopied": "Copied",
     "codeLocationsCopyAriaLabel": "Copy the path {path}",
-    "issueSeverityError": "error",
-    "issueSeverityWarning": "warning",
-    "editKindUnset": "Not set yet",
-    "diagnosticAriaLabel": "Why this document is not on the map"
+    "editKindUnset": "Not set yet"
   },
   "readingAids": {
     "backToTop": "Back to top",
     "backToTopAria": "Scroll to top of document"
-  },
-  "backlinksStrip": {
-    "openInOntology": "Open in the map",
-    "empty": "No documents link here yet"
   },
   "vaultStatus": {
     "permissionNeededBanner": "Folder access is paused: allow access again to keep editing.",
@@ -323,7 +308,9 @@
   },
   "fileActions": {
     "rename": "Rename file",
-    "delete": "Delete this doc"
+    "delete": "Delete this doc",
+    "edit": "Edit",
+    "unsaved": "You have unsaved text"
   },
   "renameDialog": {
     "title": "Rename file",
@@ -377,8 +364,8 @@
   "review": {
     "writeFailed": "Could not save your review to the file. Nothing was changed.",
     "conflict": "This document changed since, so its review was left as it is.",
-    "confirmed": "Marked as checked.",
-    "released": "Marked as decided.",
+    "confirmed": "Marked as still right.",
+    "released": "The question is gone. Keep what you decided in the text.",
     "undo": "Undo"
   },
   "workspace": {
@@ -404,5 +391,62 @@
     "starterBusy": "Creating…",
     "starterFailed": "Starter documents could not be finished. Saved files are kept. Check the folder’s write permissions and available disk space, then try again. Existing files will not be overwritten.",
     "retry": "Try again"
+  },
+  "documentHead": {
+    "offMap": "Not on the map",
+    "chooseKind": "Choose a kind",
+    "properties": "{count, plural, one {# property} other {# properties}}",
+    "showOnMap": "Show on the map",
+    "changedTitle": "Last changed on {day}, which is not the day someone checked it"
+  },
+  "documentBand": {
+    "markDecided": "Mark as decided",
+    "decidedEffect": "This removes the question. Write what you decided in the text first.",
+    "noQuestion": "This document is marked as something to decide, with no question written",
+    "changed": "This document changed after you said it was right on {date}",
+    "changedBy": "This document changed after {name} said it was right on {date}",
+    "changedUndated": "This document changed after you said it was right",
+    "changedByUndated": "This document changed after {name} said it was right",
+    "stillRight": "Still right",
+    "stillRightEffect": "Press it if the text is right as it stands now. It leaves Review.",
+    "fixLine": "Fix line {line}",
+    "fault": {
+      "noKeyValue": "Line {line} is not written as “name: value”, so the document’s head cannot be read",
+      "itemWithoutKey": "Line {line} is a list item with no list name above it, so the document’s head cannot be read",
+      "indentedUnderKey": "Line {line} is indented, so the document’s head cannot be read",
+      "unsafeKey": "Line {line} uses a name that is not allowed, so the document’s head cannot be read",
+      "notAList": "Line {line} does not hold a [ ] list, so the document’s head cannot be read",
+      "quoteNeverCloses": "Line {line} opens a quote and never closes it, so the document’s head cannot be read",
+      "quoteClosesEarly": "Line {line} closes its quote in the middle of the value, so the document’s head cannot be read",
+      "bracketNeverCloses": "Line {line} opens [ and never closes it, so the document’s head cannot be read",
+      "braceNeverCloses": "Line {line} opens '{' and never closes it, so the document’s head cannot be read",
+      "headNeverCloses": "Line {line} opens --- and nothing closes it, so the document’s head cannot be read"
+    }
+  },
+  "documentEnd": {
+    "offMap": {
+      "label": "Why it is not there",
+      "wiki": "This is a wiki page about sources. The map holds concepts, and a page like this is read in the Wiki beside its source.",
+      "organization": "An organization document. It is never drawn on the code map.",
+      "kind": "The map does not draw this kind of document.",
+      "noKind": "This document has no kind, so it is not on the map.",
+      "noKindChoose": "This document has no kind, so it is not on the map. Choose one above to add it."
+    },
+    "missing": {
+      "label": "Still missing",
+      "definition": "a sentence that says what it is",
+      "boundary": "what it covers and leaves out",
+      "uncertainty": "what is not yet verified",
+      "separator": ", "
+    },
+    "toFix": "To fix",
+    "linkedFrom": "Linked from",
+    "read": {
+      "label": "After reading it",
+      "stillRight": "Still right",
+      "effect": "Records that a person checked this document.",
+      "rightOn": "Marked as still right on {date}",
+      "rightOnBy": "{name} said it was still right on {date}"
+    }
   }
 }

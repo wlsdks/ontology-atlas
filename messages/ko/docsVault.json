@@ -19,12 +19,6 @@
     "stripAriaLabel": "열린 문서",
     "closeAria": "{title} 탭 닫기"
   },
-  "editorHeader": {
-    "previewTab": "미리보기",
-    "editTab": "편집",
-    "localSynced": "동기화됨 · 로컬",
-    "unsaved": "아직 저장 안 함"
-  },
   "frontmatterBlock": {
     "note": "파일 맨 위 frontmatter가 곧 지도예요. 이 frontmatter가 지도의 개념과 관계가 돼요.",
     "definitionLabel": "정의",
@@ -89,8 +83,6 @@
       "malformedFrontmatterLine": "frontmatter의 한 줄을 읽지 못했어요. 그 줄의 콜론과 띄어쓰기를 확인해 주세요.",
       "malformedQuotedScalar": "frontmatter에서 따옴표로 연 값이 닫히지 않았어요. 빠진 따옴표를 넣어 주세요.",
       "definitionMissing": "이 개념이 무엇인지 설명하는 문장이 아직 없어요. 제목을 되풀이하지 않는 한 문장이면 돼요.",
-      "boundaryMissing": "무엇을 포함하고 무엇을 제외하는지 아직 안 적혀 있어요. Includes와 Excludes에 한 줄씩이면 돼요.",
-      "uncertaintyMissing": "무엇을 확인하지 못했는지 아직 안 적혀 있어요. Uncertainty에 한 줄이면 돼요.",
       "epistemicExclusion": "'제외'에 근거가 없다는 말이 들어 있어요. 그건 제품의 경계가 아니라 아직 모르는 것이니 Uncertainty로 옮겨 주세요.",
       "slugOutsideKindFolder": "종류 폴더 밖에 놓여 있어요. 같은 종류끼리 모이도록 폴더 안으로 옮겨 주세요.",
       "folderOnlyEvidence": "근거가 폴더만 가리켜서 코드가 바뀌었는지 확인할 수 없어요. 먼저 열어야 할 파일 하나를 적어 주세요.",
@@ -107,18 +99,11 @@
     "codeLocationsCopy": "복사",
     "codeLocationsCopied": "복사됨",
     "codeLocationsCopyAriaLabel": "{path} 경로 복사",
-    "issueSeverityError": "오류",
-    "issueSeverityWarning": "경고",
-    "editKindUnset": "아직 정해지지 않음",
-    "diagnosticAriaLabel": "이 문서가 지도에 없는 이유"
+    "editKindUnset": "아직 정해지지 않음"
   },
   "readingAids": {
     "backToTop": "맨 위로",
     "backToTopAria": "문서 맨 위로 이동"
-  },
-  "backlinksStrip": {
-    "openInOntology": "지도에서 열기",
-    "empty": "아직 이 문서를 참조한 문서가 없어요"
   },
   "vaultStatus": {
     "permissionNeededBanner": "온톨로지 폴더 접근이 멈췄어요. 편집을 이어가려면 접근을 다시 허용해 주세요.",
@@ -323,7 +308,9 @@
   },
   "fileActions": {
     "rename": "파일 이름 바꾸기",
-    "delete": "이 문서 삭제"
+    "delete": "이 문서 삭제",
+    "edit": "편집",
+    "unsaved": "저장하지 않은 글이 있어요"
   },
   "renameDialog": {
     "title": "파일 이름 바꾸기",
@@ -377,8 +364,8 @@
   "review": {
     "writeFailed": "리뷰 표시를 파일에 저장하지 못했어요. 바뀐 건 없어요.",
     "conflict": "그 뒤에 문서가 바뀌어서 확인 표시를 그대로 두었어요.",
-    "confirmed": "확인했다고 적었어요.",
-    "released": "정했다고 적었어요.",
+    "confirmed": "그대로 맞다고 적었어요.",
+    "released": "질문을 지웠어요. 정한 내용은 본문에 남겨 주세요.",
     "undo": "되돌리기"
   },
   "workspace": {
@@ -404,5 +391,62 @@
     "starterBusy": "만드는 중…",
     "starterFailed": "시작 문서를 모두 만들지 못했어요. 저장된 파일은 그대로 있어요. 폴더의 쓰기 권한과 여유 공간을 확인한 뒤 다시 시도해 주세요. 다시 시도해도 기존 파일을 덮어쓰지 않아요.",
     "retry": "다시 시도"
+  },
+  "documentHead": {
+    "offMap": "지도에 없어요",
+    "chooseKind": "종류 고르기",
+    "properties": "속성 {count}개",
+    "showOnMap": "지도에서 보기",
+    "changedTitle": "{day}에 마지막으로 바뀌었어요. 확인한 날과는 달라요"
+  },
+  "documentBand": {
+    "markDecided": "정함으로 표시",
+    "decidedEffect": "질문을 지워요. 정한 내용은 먼저 본문에 적어 주세요.",
+    "noQuestion": "정할 것이 있다고 표시된 문서예요. 질문은 적혀 있지 않아요",
+    "changed": "{date}에 맞다고 한 뒤에 이 문서가 바뀌었어요",
+    "changedBy": "{date}에 {name} 님이 맞다고 한 뒤에 이 문서가 바뀌었어요",
+    "changedUndated": "맞다고 한 뒤에 이 문서가 바뀌었어요",
+    "changedByUndated": "{name} 님이 맞다고 한 뒤에 이 문서가 바뀌었어요",
+    "stillRight": "그대로 맞음",
+    "stillRightEffect": "지금 글도 맞으면 눌러 주세요. 리뷰에서 빠져요.",
+    "fixLine": "{line}행 고치기",
+    "fault": {
+      "noKeyValue": "{line}행에 ‘이름: 값’ 모양이 없어서 문서의 머리글을 읽지 못해요",
+      "itemWithoutKey": "{line}행의 항목 위에 목록의 이름이 없어서 문서의 머리글을 읽지 못해요",
+      "indentedUnderKey": "{line}행이 들여쓰기 되어 있어서 문서의 머리글을 읽지 못해요",
+      "unsafeKey": "{line}행의 이름은 쓸 수 없어서 문서의 머리글을 읽지 못해요",
+      "notAList": "{line}행의 값이 [ ] 목록이 아니라서 문서의 머리글을 읽지 못해요",
+      "quoteNeverCloses": "{line}행의 따옴표가 닫히지 않아서 문서의 머리글을 읽지 못해요",
+      "quoteClosesEarly": "{line}행의 따옴표가 값 중간에서 닫혀서 문서의 머리글을 읽지 못해요",
+      "bracketNeverCloses": "{line}행의 [ 가 닫히지 않아서 문서의 머리글을 읽지 못해요",
+      "braceNeverCloses": "{line}행의 '{' 가 닫히지 않아서 문서의 머리글을 읽지 못해요",
+      "headNeverCloses": "{line}행에서 연 --- 가 닫히지 않아서 문서의 머리글을 읽지 못해요"
+    }
+  },
+  "documentEnd": {
+    "offMap": {
+      "label": "지도에 없는 이유",
+      "wiki": "자료를 정리한 위키 문서라서 지도에 올라가지 않아요. 지도에는 개념이 오르고, 이 문서는 위키에서 자료와 나란히 읽어요.",
+      "organization": "조직 문서라서 코드 지도에는 그려지지 않아요.",
+      "kind": "지도는 이 종류의 문서를 그리지 않아요.",
+      "noKind": "종류가 없어서 지도에 나오지 않아요.",
+      "noKindChoose": "종류가 없어서 지도에 나오지 않아요. 위에서 종류를 고르면 나와요."
+    },
+    "missing": {
+      "label": "아직 없는 부분",
+      "definition": "무엇인지 설명하는 문장",
+      "boundary": "다루는 것과 다루지 않는 것",
+      "uncertainty": "아직 확인하지 못한 것",
+      "separator": ", "
+    },
+    "toFix": "고칠 것",
+    "linkedFrom": "가리키는 문서",
+    "read": {
+      "label": "읽어 봤다면",
+      "stillRight": "그대로 맞음",
+      "effect": "이 문서를 사람이 확인했다고 적어요.",
+      "rightOn": "{date}에 그대로 맞다고 했어요",
+      "rightOnBy": "{date}에 {name} 님이 그대로 맞다고 했어요"
+    }
   }
 }

@@ -19,17 +19,11 @@
     "stripAriaLabel": "已打开的文档",
     "closeAria": "关闭标签页 {title}"
   },
-  "editorHeader": {
-    "previewTab": "预览",
-    "editTab": "编辑",
-    "localSynced": "已同步 · 本地",
-    "unsaved": "尚未保存"
-  },
   "frontmatterBlock": {
     "note": "顶部的 frontmatter 就是地图：这一块会变成地图上的概念和关系。",
     "definitionLabel": "定义",
     "ariaLabel": "顶部 frontmatter 中的地图字段",
-    "collapsedSummary": "{count} 个字段",
+    "collapsedSummary": "{count} 个属性",
     "close": "关闭 frontmatter",
     "editAction": "编辑类型 / 领域 / 标题 / 名称",
     "editKindLabel": "类型",
@@ -89,8 +83,6 @@
       "malformedFrontmatterLine": "frontmatter 中有一行无法读取。请检查该行的冒号和空格。",
       "malformedQuotedScalar": "frontmatter 中有一个带引号的值没有闭合引号。请补上缺少的引号。",
       "definitionMissing": "还没有一句话说明这个概念是什么。一句不重复标题的话就够了。",
-      "boundaryMissing": "还没有说明它包含什么、不包含什么。在“包含”和“不包含”下各写一行就够了。",
-      "uncertaintyMissing": "还没有说明哪些内容无法确认。在“不确定性”下写一行就够了。",
       "epistemicExclusion": "“不包含”中有一行说的是没有依据。那属于未知，不是产品边界，请移到“不确定性”。",
       "slugOutsideKindFolder": "这篇文档不在所属类型的文件夹里。请移进去，让它与同类型的文档归在一起。",
       "folderOnlyEvidence": "依据只指向了一个文件夹，所以代码改动无法核对。请写明最先该打开的那个文件。",
@@ -107,18 +99,11 @@
     "codeLocationsCopy": "复制",
     "codeLocationsCopied": "已复制",
     "codeLocationsCopyAriaLabel": "复制路径 {path}",
-    "issueSeverityError": "错误",
-    "issueSeverityWarning": "警告",
-    "editKindUnset": "尚未设置",
-    "diagnosticAriaLabel": "这篇文档为什么不在地图上"
+    "editKindUnset": "尚未设置"
   },
   "readingAids": {
     "backToTop": "回到顶部",
     "backToTopAria": "滚动到文档顶部"
-  },
-  "backlinksStrip": {
-    "openInOntology": "在地图中打开",
-    "empty": "还没有文档链接到这里"
   },
   "vaultStatus": {
     "permissionNeededBanner": "文件夹访问已暂停：请重新授予文件夹访问权限才能继续编辑。",
@@ -323,7 +308,9 @@
   },
   "fileActions": {
     "rename": "重命名文件",
-    "delete": "删除此文档"
+    "delete": "删除此文档",
+    "edit": "编辑",
+    "unsaved": "有未保存的文字"
   },
   "renameDialog": {
     "title": "重命名文件",
@@ -377,8 +364,8 @@
   "review": {
     "writeFailed": "无法把你的复核保存到文件，没有任何改动。",
     "conflict": "文档在那之后有改动，确认标记保持原样。",
-    "confirmed": "已标记为已确认。",
-    "released": "已标记为已决定。",
+    "confirmed": "已标记为仍然正确。",
+    "released": "问题已移除。请把决定留在正文中。",
     "undo": "撤销"
   },
   "workspace": {
@@ -404,5 +391,62 @@
     "starterBusy": "正在创建…",
     "starterFailed": "未能完成初始文档的创建。已保存的文件会保留。请检查文件夹的写入权限和可用空间，然后重试。已有文件不会被覆盖。",
     "retry": "重试"
+  },
+  "documentHead": {
+    "offMap": "不在地图上",
+    "chooseKind": "选择类型",
+    "properties": "{count} 个属性",
+    "showOnMap": "在地图上查看",
+    "changedTitle": "最后改动于 {day}，这与有人确认的日期不同"
+  },
+  "documentBand": {
+    "markDecided": "标记为已决定",
+    "decidedEffect": "这会移除问题。请先把决定写进正文。",
+    "noQuestion": "这份文档被标记为有待决定的事，但没有写下问题",
+    "changed": "{date}确认无误之后，这份文档又改动了",
+    "changedBy": "{name}于{date}确认无误之后，这份文档又改动了",
+    "changedUndated": "确认无误之后，这份文档又改动了",
+    "changedByUndated": "{name}确认无误之后，这份文档又改动了",
+    "stillRight": "仍然正确",
+    "stillRightEffect": "如果现在的内容也正确，请按下。它会离开审阅。",
+    "fixLine": "修正第 {line} 行",
+    "fault": {
+      "noKeyValue": "第 {line} 行不是“名称: 值”的形式，因此无法读取文档的头部",
+      "itemWithoutKey": "第 {line} 行的列表项上方没有列表名称，因此无法读取文档的头部",
+      "indentedUnderKey": "第 {line} 行有缩进，因此无法读取文档的头部",
+      "unsafeKey": "第 {line} 行的名称不允许使用，因此无法读取文档的头部",
+      "notAList": "第 {line} 行的值不是 [ ] 列表，因此无法读取文档的头部",
+      "quoteNeverCloses": "第 {line} 行的引号没有闭合，因此无法读取文档的头部",
+      "quoteClosesEarly": "第 {line} 行的引号在值的中间闭合，因此无法读取文档的头部",
+      "bracketNeverCloses": "第 {line} 行的 [ 没有闭合，因此无法读取文档的头部",
+      "braceNeverCloses": "第 {line} 行的 '{' 没有闭合，因此无法读取文档的头部",
+      "headNeverCloses": "第 {line} 行打开的 --- 没有闭合，因此无法读取文档的头部"
+    }
+  },
+  "documentEnd": {
+    "offMap": {
+      "label": "不在地图上的原因",
+      "wiki": "这是整理资料的 Wiki 文档，不会放到地图上。地图上是概念，这份文档在 Wiki 中与资料并排阅读。",
+      "organization": "这是组织文档，不会画在代码地图上。",
+      "kind": "地图不绘制这种类型的文档。",
+      "noKind": "没有类型，因此不在地图上。",
+      "noKindChoose": "没有类型，因此不在地图上。在上方选择类型后就会出现。"
+    },
+    "missing": {
+      "label": "还缺少的部分",
+      "definition": "说明它是什么的句子",
+      "boundary": "涵盖什么、不涵盖什么",
+      "uncertainty": "尚未确认的内容",
+      "separator": "、"
+    },
+    "toFix": "需要修正",
+    "linkedFrom": "指向它的文档",
+    "read": {
+      "label": "读完之后",
+      "stillRight": "仍然正确",
+      "effect": "记录这份文档已由人确认。",
+      "rightOn": "{date}标记为仍然正确",
+      "rightOnBy": "{name}于{date}确认仍然正确"
+    }
   }
 }
