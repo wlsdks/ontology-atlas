@@ -147,7 +147,7 @@ test("a text that cannot be held goes to the Trash, and one that nothing can kee
   await expect(said(page)).toContainText("Moved the edited b.ts to the Trash. The last commit's version is back.");
   expect(await repositoryCalls(page, "git_discard")).toEqual([expect.objectContaining({ held: false, instead: "trash" })]);
   await press(page, "src/a.ts");
-  await expect(question(page)).toContainText("It cannot be recovered.Uncommitted changes go. Atlas has no room to keep the text.");
+  await expect(question(page)).toContainText("These changes cannot be recovered.Uncommitted changes go. Atlas has no room to keep the text.");
   await expect(question(page).getByRole("button", { name: "Discard for good" })).toBeVisible();
   await question(page).getByTestId("git-discard-confirm").click();
   await expect(said(page)).toContainText("Discarded the changes in a.ts");

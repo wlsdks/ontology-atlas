@@ -39,6 +39,7 @@ import { StoppedFiles } from "./stopped/StoppedFiles";
 import { useConflicts } from "./stopped/use-conflicts";
 import { useStoppedFiles } from "./stopped/use-stopped-files";
 import { useStoppedMerge } from "./stopped/use-stopped-merge";
+import { MarkedWords } from "./MarkedWords";
 import { useDiscards } from "./use-discards";
 
 /** The past commits' heading at the foot of the files. */
@@ -447,7 +448,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
           {shown && shown.total > shown.rows.length ? (
             <ListNotice>{t("files.tooMany", { total: shown.total, shown: shown.rows.length })}</ListNotice>
           ) : null}
-          {unsettled.some(hasMarks) ? <ListNotice>{t("files.conflictNoAct")}</ListNotice> : null}
+          {unsettled.some(hasMarks) ? <ListNotice><MarkedWords says="files.conflictNoAct" /></ListNotice> : null}
           {unsettled.some((row) => !hasMarks(row)) ? <ListNotice>{t("files.conflictNoActTerminal")}</ListNotice> : null}
           {shown && !isClean ? (
             <>

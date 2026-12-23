@@ -271,7 +271,7 @@ test("lines somebody has read stay until they ask for the new ones", async ({ pa
   await nowAnswers(page, changesWith([{ ...rows[0]!, stamp: "later" }, rows[1]!]));
   await comeToFront(page);
   await expect(paneFile(page, "src/a.ts")).toContainText("This file changed after it was shown.");
-  await expect(fileRow(page, "src/a.ts")).toContainText("Read again first");
+  await expect(fileRow(page, "src/a.ts")).toContainText("Changed since shown");
   await expect(paneFile(page, "src/b.ts")).not.toContainText("changed after it was shown");
 
   await paneFile(page, "src/a.ts").getByRole("button", { name: "Read again" }).click();

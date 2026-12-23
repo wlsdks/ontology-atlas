@@ -255,7 +255,7 @@ describe("a branch and its remote", () => {
     answerWith({ git_status: NEVER_SENT, git_push_only: { pushed: true, upstreamSet: false, message: "push-tracking-not-set", guidance: null } });
     await openPage();
     await press("push");
-    expect(await screen.findByTestId("git-answer")).toHaveTextContent("커밋은 보냈지만");
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("푸시했지만");
   });
 
   it("refuses a push from a branch that changed meanwhile, and shows the new one", async () => {
@@ -269,7 +269,7 @@ describe("a branch and its remote", () => {
     });
     await openPage();
     await press("push");
-    expect(await screen.findByTestId("git-answer")).toHaveTextContent("보내지 않았어요");
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("푸시하지 않았어요");
     expect(screen.getByTestId("git-branch")).toHaveTextContent("other");
   });
 
@@ -288,7 +288,7 @@ describe("a branch and its remote", () => {
     await openPage();
     await press("push");
     expect(await screen.findByTestId("atlas-git-retry")).toBeInTheDocument();
-    expect(await screen.findByTestId("git-answer")).toHaveTextContent("커밋은 보냈지만");
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("푸시했지만");
   });
 
   it("on no branch names the commit and waits with a way out", async () => {
@@ -428,7 +428,7 @@ describe("before a folder can be recorded", () => {
     // What is made and how to undo it, before the press.
     expect(setup).toHaveTextContent("이 폴더는 아직 Git 저장소가 아니에요");
     expect(setup).toHaveTextContent(".git");
-    expect(setup).toHaveTextContent("그만두려면");
+    expect(setup).toHaveTextContent("나중에 되돌리려면");
     const steps = [...screen.getByTestId("atlas-git-ladder").querySelectorAll("li")];
     expect(steps.map((step) => step.getAttribute("data-step-state"))).toEqual(["done", "done", "current"]);
     expect(called("git_init")).toHaveLength(0);

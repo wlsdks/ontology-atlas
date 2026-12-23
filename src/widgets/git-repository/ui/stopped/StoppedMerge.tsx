@@ -121,12 +121,11 @@ export function StoppedMerge({ stopped, branch, name, run, notFinished, abortAsk
   );
 }
 
-/** Which branch goes into which. A commit, several branches and a merge on no branch have only the bare name. */
+/** What goes into which branch. With no branch checked out only the bare name stands. */
 function WhatIsMerged({ from, branch }: { from: string | null; branch: string | null }) {
   const t = useTranslations("atlasGit");
   if (from === null) return null;
-  // Git allows no space in the name of a branch.
-  if (branch === null || from.includes(" ")) {
+  if (branch === null) {
     return <p title={from} className="mt-1 truncate font-mono text-label leading-body text-[color:var(--color-text-tertiary)]">{from}</p>;
   }
   return (
