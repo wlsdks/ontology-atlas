@@ -858,7 +858,7 @@ mod tests {
             folder.root(),
             from.into(),
             "then".into(),
-            to.clone(),
+            to,
             day(),
         ))
         .unwrap();

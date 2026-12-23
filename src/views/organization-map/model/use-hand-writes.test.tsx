@@ -283,11 +283,15 @@ describe('a removal on the real file', () => {
   const removeOnce = async (view: ReturnType<typeof hands>['view']) => {
     await act(async () => view.result.current.remove(SLUG, 'Claims', view.result.current.lookAt(SLUG)));
   };
-  const press = (times = 1) => act(async () => {
+  /** Presses the toast's Undo, and waits for what it says. */
+  const press = async (times = 1) => {
+    const said = shown.length;
     const { onClick } = shown.at(-1)!.action!;
-    for (let n = 0; n < times; n += 1) onClick();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
+    await act(async () => {
+      for (let n = 0; n < times; n += 1) onClick();
+      await vi.waitFor(() => expect(shown.length).toBeGreaterThan(said));
+    });
+  };
   afterEach(() => {
     vault.handle = null;
     vi.unstubAllGlobals();

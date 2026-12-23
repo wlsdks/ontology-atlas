@@ -674,7 +674,7 @@
       },
       "notSo": {
         "action": "事実ではありません",
-        "label": "事実ではありません: {relation}、{answer}",
+        "label": "事実ではありません：{relation}、{answer}",
         "hint": "文書には除外したものとして残ります。",
         "done": "除外しました"
       }
