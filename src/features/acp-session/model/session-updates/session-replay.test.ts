@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AcpEvent } from '../conversation/acp-events';
+import { withRequestLine } from '../conversation/request-line';
 import { CLAUDE_HISTORY, CODEX_HISTORY } from '@/tests/fixtures/acp-session-load';
 import { createSessionReplay, isToldUpdate } from './session-replay';
 
@@ -46,6 +47,18 @@ describe('a conversation its agent tells again', () => {
       words('user_message_chunk', 'From the file I have open.', 'u-1'),
       words('user_message_chunk', 'Never mind.', 'u-2'),
     ]))).toEqual(['user: What takes money?\nFrom the file I have open.', 'user: Never mind.']);
+  });
+
+  it('shows a request Atlas wrote as its short line again, and what the person typed as they typed it', () => {
+    const rows = told([
+      words('user_message_chunk', withRequestLine('Read `sources/a.md`.\n\n## When done\nSay so.', 'Read the new sources'), 'u-1'),
+      words('agent_message_chunk', 'Read.', 'm-1'),
+      words('user_message_chunk', 'Who decides?', 'u-2'),
+    ]);
+    expect(rows.filter((row) => row.kind === 'user').map(({ text, shown }) => ({ text, shown }))).toEqual([
+      { text: 'Read `sources/a.md`.\n\n## When done\nSay so.', shown: 'Read the new sources' },
+      { text: 'Who decides?', shown: undefined },
+    ]);
   });
 
   it('draws nothing for a kind of update that only names something every object has', () => {

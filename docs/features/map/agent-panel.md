@@ -244,7 +244,11 @@ allowance away at once.
   (`src/features/acp-session/model/session-updates/session-replay.ts`). It returns as ordinary turns in
   their order, at once, and nothing in it is live: no card, no running line, no undo, no work record, no
   move of the map. A screen that still holds the conversation keeps its own lines. A history cut short
-  says so in one line, since the agent then starts without it.
+  says so in one line, since the agent then starts without it. A request Atlas wrote is its short line
+  again, with **See what was sent** beside it, and a past conversation it began is named by that line
+  (2026-12-24): the line opens what is sent, quoted, as ``Ontology Atlas: `Fix the shape` ``, so the agent's
+  own copy brings it back (`src/features/acp-session/model/conversation/request-line.ts`). A
+  conversation from before that date still shows the whole request.
 - **The conversation's last line says what is happening now (2026-12-23).** While a turn runs, one thing at its end is live. With no open call and no text arriving it is a line of its own: a ring and the heading of the agent's latest thought, or "Thinking". With a call open it is that call's row, which names the file, concept or query. While answer text arrives it is the text. The line's place keeps its height when it is empty, so words that come and go never move the answer above them. It is still while a permission card waits, after Stop and when the turn has gone silent, so nothing moves beside a decision or claims work nobody has heard about. A turn this panel watched end with an answer says how long it took, in the figure the composer last showed; a reopened conversation, a stopped turn and a failed one give no figure. The turn's thoughts open from the same line.
 - **What the turn has written stands above the composer (2026-12-23).** Beside the plan the agent reported, or the step of a first map being built, the count names the concepts and relations the turn has written, each once however often the turn rewrites it. With no plan, no build and nothing written there is no such line. The composer's own state reads "Working" with the elapsed time, and a screen reader hears that word when it changes, not each second.
 - **A stopped turn says so (2026-12-23).** After Stop, one quiet line under the turn says it: that nothing was written when nothing had come back, otherwise that what stands there is all that arrived, so a cut answer never reads as a whole one. The call the stop cut off reads **Stopped**, not **Failed**, though the agent reports it as failed.

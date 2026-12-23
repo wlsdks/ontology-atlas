@@ -1,6 +1,7 @@
 import { ownValue } from '@/shared/lib/own-value';
 
 import { nextEventId, type AcpEvent } from '../conversation/acp-events';
+import { readRequestLine } from '../conversation/request-line';
 import { toolRowOf, withToolUpdate } from './tool-row';
 
 /**
@@ -66,7 +67,7 @@ export function createSessionReplay(sessionId: string, alreadyShown: boolean): S
 function tellWords(rows: AcpEvent[], kind: 'user' | 'agent' | 'thought', text: string, newMessage: boolean): void {
   const last = rows.at(-1);
   if (last?.kind !== kind || (kind === 'user' && newMessage)) {
-    rows.push({ kind, id: nextEventId(), text });
+    rows.push(kind === 'user' ? { kind, id: nextEventId(), ...readRequestLine(text) } : { kind, id: nextEventId(), text });
     return;
   }
   const between = kind === 'user' ? '\n' : newMessage ? '\n\n' : '';
