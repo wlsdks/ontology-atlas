@@ -402,7 +402,7 @@ export function SkipAskingDetail({
                 className: 'text-label text-[color:var(--color-text-quaternary)] underline decoration-dotted underline-offset-2',
               })}
             >
-              <span aria-hidden>↗</span>
+              <span aria-hidden data-external-link-marker>↗</span>
               {t('toolsSource')}
             </a>
           </p>
