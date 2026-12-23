@@ -152,9 +152,10 @@ reads from the plain story down to the raw commits.
   distinct files they touched. Beside it a line saying what the page is for, then
   the period in sentences built only from the read: how many changes touched
   code behind which concepts on the map (up to three named, the rest counted),
-  how many touched only code no concept records, that the documents of those
-  concepts deserve a check, and how many changes are worth a look. When no
-  change touched a recorded concept the story says the map is unchanged; a
+  how many edited concept documents of the open folder, how many touched only
+  code no concept records, that the documents of those concepts deserve a
+  check, and how many changes are worth a look. When no change touched a
+  recorded concept or edited a document the story says the map is unchanged; a
   repository read without an ontology folder says no concept is matched. Under
   the number, the kinds of work in plain words with their counts (New features,
   Fixes, Documentation, Upkeep and so on), each title's conventional-commit type
@@ -169,8 +170,8 @@ reads from the plain story down to the raw commits.
   next steps: Show on the map and Open document. Pressing a listed change
   selects it in Every change with its detail open. A last card holds the
   changes that touched only code no concept records, with See every change,
-  which moves focus to the selected group. Without an ontology folder the
-  section is not drawn.
+  which moves focus to the selected group. Without an ontology folder, or when
+  every change only edited concept documents, the section is not drawn.
 - **Worth a look.** Cards of equal height, each leading with its reason, then
   the kind of work and the plain title, number and time, and up to three
   recorded concepts it touches, linking to the map. Pressing a card selects that
