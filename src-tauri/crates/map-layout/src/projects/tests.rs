@@ -6,12 +6,23 @@
 
 use std::cell::Cell;
 
+use super::arrange::apart;
 use super::*;
 use crate::layout_flat_graph;
 
 #[path = "../../tests/projects_input/mod.rs"]
 mod projects_input;
-use projects_input::{Folder, TOKENS, folder, folder_of};
+mod saves;
+use projects_input::{Folder, TOKENS, as_one_ground, folder_of, many_projects};
+
+/// A folder of one project for each of `projects`, `(its name, its domains, the capabilities of
+/// each)`.
+fn folder(projects: &[(&str, usize, usize)]) -> Folder {
+    let sizes: Vec<(&str, Vec<usize>)> = (projects.iter())
+        .map(|&(project, domains, capabilities)| (project, vec![capabilities; domains]))
+        .collect();
+    folder_of(&sizes)
+}
 
 thread_local! {
     /// How many grounds this thread has laid out.
@@ -32,20 +43,11 @@ fn places(layout: &FlatLayout) -> HashMap<&str, Point> {
     at.collect()
 }
 
-/// What the page keeps of a drawn layout: each project, domain and item.
-fn shown(folder: &Folder, layout: &FlatLayout) -> Pins {
-    let marks: HashSet<&String> = (folder.model.domains.iter().map(|d| &d.id))
-        .chain(
-            folder
-                .model
-                .grounds
-                .iter()
-                .filter_map(|g| g.project_id.as_ref()),
-        )
-        .collect();
-    let positions = layout.positions.iter().filter(|(id, _)| marks.contains(id));
+/// What the page keeps of a drawn layout: every concept.
+fn shown(layout: &FlatLayout) -> Pins {
+    let positions = layout.positions.iter().chain(&layout.item_at);
     Pins {
-        positions: positions.chain(&layout.item_at).cloned().collect(),
+        positions: positions.cloned().collect(),
         seeds: HashMap::new(),
         compact_titles: layout.compact_titles,
         fitted_at: layout.fitted_at,
@@ -164,7 +166,7 @@ fn a_project_that_comes_or_goes_moves_no_other() {
     for (before, after) in steps {
         let (before, after) = (folder(before), folder(after));
         let first = drawn(&before, None);
-        let mut pins = shown(&before, &first);
+        let mut pins = shown(&first);
         // A folder of one project keeps no place for its mark while that is the middle of the map.
         pins.positions.retain(|_, at| *at != ORIGIN);
         if before.model.grounds.is_empty() {
@@ -182,139 +184,40 @@ fn a_project_that_comes_or_goes_moves_no_other() {
     }
 }
 
-type Sizes = Vec<(&'static str, Vec<usize>)>;
-
-/// The next of a fixed run of numbers under `most`.
-fn drawn_lot(seed: &mut u64, most: u64) -> usize {
-    *seed = seed
-        .wrapping_mul(6_364_136_223_846_793_005)
-        .wrapping_add(1_442_695_040_888_963_407);
-    usize::try_from((*seed >> 33) % most).unwrap()
+fn units_per_px(folder: &Folder, layout: &FlatLayout) -> f64 {
+    shown_in(folder.frame.area_px.unwrap(), layout.extent)
 }
-
-/// What the page sends after `was` was drawn and the folder became `now`: what stays has its place,
-/// the scale is found again.
-fn kept(was: &Folder, layout: &FlatLayout) -> Pins {
-    let mut pins = shown(was, layout);
-    let loose = (layout.positions.iter()).filter(|(id, _)| id.starts_with("loose/"));
-    pins.positions.extend(loose.cloned());
-    pins.fitted_at = None;
-    pins
-}
-
-/// Saves `now` over `was` as drawn: every concept `was` showed must stand where it stood, but those
-/// of `takes_over`, and no two projects may be drawn over each other.
-fn saved(was: (&Folder, &FlatLayout), now: &Folder, takes_over: &str, name: &str) -> FlatLayout {
-    let mut pins = kept(was.0, was.1);
-    pins.positions
-        .retain(|id, _| takes_over.is_empty() || !id.starts_with(takes_over));
-    let layout = drawn(now, Some(&pins));
-    let stands = places(&layout);
-    for (id, at) in places(was.1) {
-        if takes_over.is_empty() || !id.starts_with(takes_over) {
-            let moved = (stands[id].x - at.x).hypot(stands[id].y - at.y);
-            assert!(moved < 1e-6, "{name}: {id} moved {moved:.0}");
-        }
-    }
-    let grounds = &now.model.grounds;
-    let of: HashMap<&str, usize> = (grounds.iter().enumerate())
-        .flat_map(|(k, g)| g.domain_ids.iter().map(move |id| (id.as_str(), k)))
-        .collect();
-    let discs: Vec<(usize, &str, Point, f64)> = (layout.clusters.iter())
-        .flat_map(|c| {
-            let k = of[c.domain_id.as_str()];
-            let items = (c.items.iter()).map(move |i| (k, i.id.as_str(), item_reach(i, &TOKENS)));
-            items.chain([(k, c.domain_id.as_str(), TOKENS.domain_clearance / 2.0)])
-        })
-        .map(|(k, id, r)| {
-            let item = layout.item_at.iter().find(|(i, _)| i == id);
-            (k, id, item.map_or_else(|| stands[id], |(_, at)| *at), r)
-        })
-        .collect();
-    for (n, (k, one, a, r)) in discs.iter().enumerate() {
-        for (other, two, b, q) in discs.iter().skip(n + 1) {
-            let clear = (a.x - b.x).hypot(a.y - b.y) >= r + q - 1e-6;
-            assert!(k == other || clear, "{name}: {one} lies over {two}");
-        }
-    }
-    layout
-}
-
-/// `sizes` with one more domain in project `k`, and with one more capability in its last domain.
-fn saves_of(sizes: &Sizes, k: usize) -> [(Sizes, &'static str); 2] {
-    let (mut domain, mut capability) = (sizes.clone(), sizes.clone());
-    domain[k].1.push(2);
-    *capability[k].1.last_mut().unwrap() += 1;
-    [(domain, "a domain"), (capability, "a capability")]
-}
-
-const NAMES: [&str; 6] = ["p0", "p1", "p2", "p3", "p4", "p5"];
 
 #[test]
-fn a_save_moves_no_concept_already_shown() {
-    let mut cases: Vec<Sizes> = vec![
-        vec![
-            ("p0", vec![4, 4]),
-            ("p1", vec![5, 5, 2, 1, 5, 3, 2]),
-            ("p2", vec![1, 4]),
-        ],
-        vec![("p0", vec![5, 3, 5, 3, 2, 3, 3]), ("p1", vec![5, 1, 5, 1, 4])],
-    ];
-    let mut seed = 7;
-    for n in 0..60 {
-        let sizes = (NAMES.iter().take(2 + n % 4))
-            .map(|&name| {
-                let domains = 1 + drawn_lot(&mut seed, 7);
-                (name, (0..domains).map(|_| 1 + drawn_lot(&mut seed, 5)).collect())
-            })
-            .collect();
-        cases.push(sizes);
-    }
-    for (n, sizes) in cases.iter().enumerate() {
-        let mut opened = folder_of(sizes);
-        if n % 3 == 2 {
-            opened.model.orphan_ids = (0..n).map(|k| format!("loose/{k}")).collect();
-        }
-        let save = |sizes: &Sizes| {
-            let mut folder = folder_of(sizes);
-            folder.model.orphan_ids.clone_from(&opened.model.orphan_ids);
-            folder
-        };
-        let first = drawn(&opened, None);
-        let mut with_another = sizes.clone();
-        with_another.push(("p5", vec![2; 1 + n % 5]));
-        let another = save(&with_another);
-        let joined_in = saved((&opened, &first), &another, "", &format!("{sizes:?} and p5"));
-        for (was, sizes, layout) in [
-            (&opened, sizes, &first),
-            (&another, &with_another, &joined_in),
-        ] {
-            for k in 0..sizes.len() {
-                for (more, what) in saves_of(sizes, k) {
-                    let name = format!("{sizes:?}, {what} in {}", sizes[k].0);
-                    let once = save(&more);
-                    let layout = saved((was, layout), &once, "", &name);
-                    // The next save must hold what this one placed.
-                    let twice = save(&saves_of(&more, k)[0].0);
-                    saved((&once, &layout), &twice, "", &format!("{name}, then a domain"));
-                }
-            }
-        }
+fn many_projects_draw_no_smaller_than_round_one_mark() {
+    for (name, folder, most) in many_projects() {
+        let own = units_per_px(&folder, &drawn(&folder, None));
+        let one = as_one_ground(&folder);
+        let one = units_per_px(&one, &drawn(&one, None));
+        assert!(
+            own <= one * most,
+            "{name}: {own:.2} units per px, {one:.2} as one ground"
+        );
     }
 }
 
 #[test]
-fn a_domain_another_project_takes_over_moves_nothing_else() {
-    for sizes in [
-        [("p0", vec![5, 3, 5, 3, 2, 3, 3]), ("p1", vec![5, 1, 5, 1, 4])],
-        [("p0", vec![4, 4, 2]), ("p1", vec![5, 5])],
-    ] {
-        let was = folder_of(&sizes);
-        let layout = drawn(&was, None);
-        let mut now = folder_of(&sizes);
-        let goes = now.model.grounds[0].domain_ids.pop().unwrap();
-        now.model.grounds[1].domain_ids.push(goes.clone());
-        saved((&was, &layout), &now, &goes, &format!("{goes} in p1"));
+fn small_packages_fill_the_window_instead_of_one_strip() {
+    for count in 6..=20 {
+        for domains in 1..=2 {
+            let names: Vec<String> = (0..count).map(|k| format!("p{k:02}")).collect();
+            let projects: Vec<(&str, usize, usize)> = names
+                .iter()
+                .map(|name| (name.as_str(), domains, 3))
+                .collect();
+            let folder = folder(&projects);
+            let at = drawn(&folder, None).extent;
+            let shape = (at.max_x - at.min_x) / (at.max_y - at.min_y);
+            assert!(
+                (0.7..=2.9).contains(&shape),
+                "{count} of {domains}: {shape:.2}"
+            );
+        }
     }
 }
 
@@ -337,7 +240,7 @@ fn five_projects_take_a_bounded_number_of_layouts() {
 
     let layout = drawn(&five, None);
     LAID_OUT.set(0);
-    let again = drawn(&five, Some(&shown(&five, &layout)));
+    let again = drawn(&five, Some(&shown(&layout)));
     assert_eq!(LAID_OUT.get(), 5, "a save that changed nothing");
     assert_eq!(again.positions.len(), layout.positions.len());
 }
@@ -354,13 +257,7 @@ fn concepts_in_no_domain_and_domains_in_no_project_are_placed_once_and_kept() {
     ids.dedup();
     assert_eq!(ids.len(), count);
     assert!(places(&layout).contains_key("loose/2"));
-    let mut pins = shown(&folder, &layout);
-    let loose = layout
-        .positions
-        .iter()
-        .filter(|(id, _)| id.starts_with("loose/"));
-    pins.positions.extend(loose.cloned());
-    let again = drawn(&folder, Some(&pins));
+    let again = drawn(&folder, Some(&shown(&layout)));
     let now = places(&again);
     for (id, at) in places(&layout) {
         assert!((now[id].x - at.x).hypot(now[id].y - at.y) < 1e-6, "{id}");

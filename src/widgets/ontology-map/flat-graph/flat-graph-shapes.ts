@@ -207,8 +207,8 @@ export interface FlatGraphMemory {
   projects: ReadonlySet<string>;
   mainProjectId: string | null;
   firstLeads: boolean;
-  /** The items each domain held, which keep their places while they stay in it, and how many elements each had. */
-  itemsByDomain: ReadonlyMap<string, ReadonlyMap<string, number>>;
+  /** The items each domain held, which keep their places while they stay in it, and the elements of each. */
+  itemsByDomain: ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>;
 }
 
 export interface FlatGraphPins {

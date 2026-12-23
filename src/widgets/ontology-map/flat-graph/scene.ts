@@ -30,9 +30,9 @@ function* itemsOf(model: DialModel, domainId: string): Generator<string> {
   if (d.directElementIds.length > 0) yield directItemId(domainId);
 }
 
-/** How many elements fan round an item. */
-const fanOf = (model: DialModel, itemId: string, domainId: string): number =>
-  (itemId === directItemId(domainId) ? model.domainById.get(domainId)!.directElementIds : (model.capabilityById.get(itemId)?.elementIds ?? [])).length;
+/** The elements that fan round an item. */
+const fanOf = (model: DialModel, itemId: string, domainId: string): readonly string[] =>
+  itemId === directItemId(domainId) ? model.domainById.get(domainId)!.directElementIds : (model.capabilityById.get(itemId)?.elementIds ?? []);
 
 /** The project a domain stands in the ground of: a folder's only project has them all. */
 const projectOf = (model: DialModel, domainId: string): string | undefined =>
@@ -70,12 +70,15 @@ export function holdMainProject(folder: string | null, model: DialModel): DialMo
 /**
  * Positions this session already showed: a domain and every member it still has keep their places,
  * so a concept that comes or goes moves nothing around it and only the new one looks for room; so do
- * the concepts outside every domain, and every project of several, or one that stands off the middle
- * since another beside it left. A domain another project took over looks for room there. A member that gained elements is a seed: it stays while its
- * larger fan still has the room, and a domain that grew over another moves off it, both in the
- * layout. A domain more than half new starts its single re-run from where it stood. Names measured in another
- * face (the product font arriving after the folder settled) pin nothing, and neither does another folder.
- * Pins are not stored yet.
+ * the concepts outside every domain. Names measured in another face (the product font arriving after
+ * the folder settled) pin nothing, and neither does another folder. Pins are not stored yet.
+ *
+ * In a folder of several projects, and in one whose only project stands off the middle since another
+ * beside it left, every project and element keeps its place too, whatever is added. In any other a
+ * member that gained elements is a seed: it stays while its larger fan still has the room, and a
+ * domain that grew over another moves off it, both in the layout; and a domain more than half new
+ * starts its single re-run from where it stood. A domain another project took over looks for room
+ * there.
  */
 export function flatGraphPins(folder: string | null, model: DialModel, face: string): RememberedPins | null {
   const memory = remembered;
@@ -83,6 +86,7 @@ export function flatGraphPins(folder: string | null, model: DialModel, face: str
   const positions = new Map<string, Point>();
   const seeds = new Map<string, Point>();
   const places = projectPlaces(model, memory);
+  const allStay = model.projects.length > 1 || [...places.values()].some(({ at }) => at.x !== 0 || at.y !== 0);
   for (const d of model.domains) {
     const project = projectOf(model, d.id);
     if (project !== undefined && model.projects.length > 1 && memory.projectByDomain.get(d.id) !== places.get(project)?.was) continue;
@@ -91,14 +95,19 @@ export function flatGraphPins(folder: string | null, model: DialModel, face: str
     if (!was || members === undefined) continue;
     const items = [...itemsOf(model, d.id)];
     const kept = items.filter((id) => members.has(id));
-    if (items.length - kept.length > Math.max(1, kept.length)) {
+    if (!allStay && items.length - kept.length > Math.max(1, kept.length)) {
       seeds.set(d.id, was);
       continue;
     }
     positions.set(d.id, was);
-    for (const id of kept) (fanOf(model, id, d.id) > members.get(id)! ? seeds : positions).set(id, memory.positions.get(id)!);
+    for (const id of kept) {
+      const fan = fanOf(model, id, d.id);
+      const had = members.get(id)!;
+      (!allStay && fan.length > had.size ? seeds : positions).set(id, memory.positions.get(id)!);
+      if (allStay) for (const element of fan) if (had.has(element)) positions.set(element, memory.positions.get(element)!);
+    }
   }
-  for (const [id, { at }] of places) if (model.projects.length > 1 || at.x !== 0 || at.y !== 0) positions.set(id, at);
+  if (allStay) for (const [id, { at }] of places) positions.set(id, at);
   // A picture with no domain left in place is fitted whole, its orphans with it.
   const orphans = model.orphanIds.filter((id) => memory.orphans.has(id));
   if (positions.size > 0) for (const id of orphans) positions.set(id, memory.positions.get(id)!);
@@ -123,7 +132,7 @@ function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: stri
     compactTitles: layout.compactTitles,
     fittedAt: (layout as FittedLayout).fittedAt ?? null,
     orphans: new Set(layout.orphanIds),
-    itemsByDomain: new Map(model.domains.map((d) => [d.id, new Map([...itemsOf(model, d.id)].map((id) => [id, fanOf(model, id, d.id)]))])),
+    itemsByDomain: new Map(model.domains.map((d) => [d.id, new Map([...itemsOf(model, d.id)].map((id) => [id, new Set(fanOf(model, id, d.id))]))])),
     projectByDomain: new Map(model.domains.flatMap((d) => { const project = projectOf(model, d.id); return project === undefined ? [] : [[d.id, project] as const]; })),
     projects: new Set(model.projects.map(({ id }) => id)),
     mainProjectId: model.projectId,

@@ -122,6 +122,34 @@ describe("a project that comes, goes or changes beside the others", () => {
     expect(movedIn(withoutMain.layout, save(folderOf({ ops: [3, 3, 3] })).layout), "the main one left").toEqual([]);
   });
 
+  /** A folder whose capabilities hold elements, saved with one thing more. */
+  it("moves no concept, elements with them, whatever a save adds to whichever project", () => {
+    type Added = { nodes: MapConcept[]; edges: MapRelation[] };
+    const sizes = { shop: [4, 4], ops: [5, 5, 2, 1, 5, 3, 2], desk: [1, 4] };
+    const within = (parent: string, id: string, kind: string): Added => ({ nodes: [{ id, label: id, kind }], edges: [{ source: parent, target: id, relationType: "contains" }] });
+    const joinAll = (parts: Added[]): Added => ({ nodes: parts.flatMap((part) => part.nodes), edges: parts.flatMap((part) => part.edges) });
+    const fans = joinAll(Object.entries(sizes).flatMap(([project, domains]) => domains.flatMap((count, d) =>
+      [...Array(count).keys()].flatMap((c) => [0, 1, 2].map((e) => within(`${project}-d${d}-c${c}`, `${project}-d${d}-c${c}-e${e}`, "element"))))));
+    const many = (count: number, parent: string, kind: string) => joinAll([...Array(count).keys()].map((k) => within(parent, `${parent}-new${k}`, kind)));
+    for (const project of Object.keys(sizes)) {
+      let at = open(folderOf(sizes, fans));
+      let all = fans;
+      // The second domain holds more new capabilities than old ones, the case one project lays out again.
+      for (const [what, added] of [
+        ["a domain", within(project, `${project}-new`, "domain")],
+        ["capabilities", many(7, `${project}-d1`, "capability")],
+        ["an element", many(1, `${project}-d1-c0`, "element")],
+        ["elements", many(9, `${project}-d0-c0`, "element")],
+      ] as const) {
+        all = joinAll([all, added]);
+        const next = save(folderOf(sizes, all));
+        expect(movedIn(at.layout, next.layout), `${what} in ${project}`).toEqual([]);
+        expect(added.nodes.filter(({ id }) => !next.layout.positions.has(id)), `${what} in ${project} is drawn`).toEqual([]);
+        at = next;
+      }
+    }
+  });
+
   it("keeps the places of a project whose id changes", () => {
     const before = open(folderOf({ shop: [6, 5, 4], ops: [3, 3, 3] }));
     const nodes = [...before.model.about.graph.nodes].map((node) => (node.id === "ops" ? { ...node, id: "desk" } : node));

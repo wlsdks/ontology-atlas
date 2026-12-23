@@ -35,13 +35,42 @@ pub(crate) struct Folder {
     pub frame: Frame,
 }
 
-/// A folder of one project for each of `projects`, `(its name, its domains, the capabilities of
-/// each)`.
-pub(crate) fn folder(projects: &[(&str, usize, usize)]) -> Folder {
-    let sizes: Vec<(&str, Vec<usize>)> = (projects.iter())
-        .map(|&(project, domains, capabilities)| (project, vec![capabilities; domains]))
-        .collect();
-    folder_of(&sizes)
+/// The same folder with every domain round one mark, as before each project had its own ground.
+pub(crate) fn as_one_ground(folder: &Folder) -> Folder {
+    Folder {
+        model: DialModel {
+            grounds: Vec::new(),
+            first_leads: false,
+            ..folder.model.clone()
+        },
+        order: folder.order.clone(),
+        frame: folder.frame.clone(),
+    }
+}
+
+/// Folders of many small or equal projects, and how much smaller each may draw than as one ground.
+pub(crate) fn many_projects() -> Vec<(&'static str, Folder, f64)> {
+    let of = |count: usize, domains: usize, capabilities: usize| -> Vec<(String, Vec<usize>)> {
+        (0..count)
+            .map(|k| (format!("p{k:02}"), vec![capabilities; domains]))
+            .collect()
+    };
+    let with = |projects: Vec<(String, Vec<usize>)>| {
+        let sizes: Vec<(&str, Vec<usize>)> = (projects.iter())
+            .map(|(name, sizes)| (name.as_str(), sizes.clone()))
+            .collect();
+        folder_of(&sizes)
+    };
+    let mut beside_a_large = of(10, 2, 3);
+    beside_a_large.insert(0, ("main".to_string(), vec![4; 8]));
+    vec![
+        ("6 of 2x3", with(of(6, 2, 3)), 1.0),
+        ("12 of 2x3", with(of(12, 2, 3)), 1.0),
+        ("20 of 2x3", with(of(20, 2, 3)), 1.0),
+        ("8x4 and 10 of 2x3", with(beside_a_large), 1.0),
+        ("30 of 3x3", with(of(30, 3, 3)), 1.15),
+        ("50 of 4x3", with(of(50, 4, 3)), 1.0),
+    ]
 }
 
 /// A folder of `projects`, each its name and how many capabilities each of its domains holds;
@@ -57,7 +86,9 @@ pub(crate) fn folder_of(projects: &[(&str, Vec<usize>)]) -> Folder {
     let mut titles = HashMap::new();
     let mut compact = HashMap::new();
     for (project, sizes) in projects {
-        let ids: Vec<String> = (0..sizes.len()).map(|d| format!("{project}/d{d}")).collect();
+        let ids: Vec<String> = (0..sizes.len())
+            .map(|d| format!("{project}/d{d}"))
+            .collect();
         titles.insert(project.to_string(), title(60.0, -72.0, 16.0));
         compact.insert(project.to_string(), title(60.0, -72.0, 16.0));
         for (d, (id, &capabilities)) in ids.iter().zip(sizes).enumerate() {

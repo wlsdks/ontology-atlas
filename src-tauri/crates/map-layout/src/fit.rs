@@ -12,7 +12,7 @@ use crate::cluster::{
 };
 use crate::domains::{Spread, place_domains, spread_domains};
 use crate::projects::{lay_out_projects, stands_beside};
-use crate::room::{Disc, Star, clear_grown};
+use crate::room::{Disc, Keep, Star, clear_grown};
 use crate::seed::{by_id, golden_angle, hypot, seed_angle};
 use crate::seeded::seeded_flat_layout;
 use crate::stop::{Stop, Stopped};
@@ -81,6 +81,9 @@ pub(crate) struct GraphBasis<'a> {
     pub(crate) centres: HashMap<String, Point>,
     pub(crate) degree: HashMap<&'a str, u32>,
     pub(crate) threads: usize,
+    /// Whether a domain with a pin stays though it grew over another: the caller makes room for what
+    /// is new. A folder of one project moves the domain instead.
+    pub(crate) shown_stay: bool,
     pub(crate) stop: &'a Stop<'a>,
 }
 
@@ -479,6 +482,7 @@ pub(crate) fn graph_basis<'a>(
         centres,
         degree,
         threads: 1,
+        shown_stay: false,
         stop,
     }
 }
@@ -499,7 +503,7 @@ impl Drop for HaltOnPanic<'_, '_> {
 /// and the results are put back in item order, so the output does not depend on the thread count.
 /// `stop` is asked before each item; a stopped map returns the items done, a prefix in order when
 /// on one thread.
-fn map_in_order<T: Sync, R: Send>(
+pub(crate) fn map_in_order<T: Sync, R: Send>(
     items: &[T],
     threads: usize,
     stop: &Stop<'_>,
@@ -550,6 +554,16 @@ pub(crate) fn fallback_title(tokens: &LayoutTokens) -> Title {
     }
 }
 
+/// One picture asked for: a graph, what holds it, and the scales its titles are read at.
+#[derive(Clone, Copy)]
+pub(crate) struct Placing<'a> {
+    pub(crate) basis: &'a GraphBasis<'a>,
+    pub(crate) pins: Option<&'a Pins>,
+    pub(crate) frame: FitFrame<'a>,
+    pub(crate) world_per_px: f64,
+    pub(crate) member_world_per_px: f64,
+}
+
 pub(crate) fn place_graph(
     basis: &GraphBasis<'_>,
     tokens: &LayoutTokens,
@@ -558,13 +572,50 @@ pub(crate) fn place_graph(
     world_per_px: f64,
     member_world_per_px: f64,
 ) -> FlatLayout {
-    let model = basis.model;
-    let no_pins = HashMap::new();
-    let pinned = pins.map_or(&no_pins, |p| &p.positions);
-    let grown = pins.map_or(&no_pins, |p| &p.seeds);
-    let title_at = |id: &str, scale: f64| {
-        let t = frame
-            .titles
+    let placing = Placing {
+        basis,
+        pins,
+        frame,
+        world_per_px,
+        member_world_per_px,
+    };
+    let locals = map_in_order(&basis.domains, basis.threads, basis.stop, |d| {
+        placing.cluster(d, tokens)
+    });
+    placing.around(&locals, tokens)
+}
+
+/// `place_graph` for each of `asked`, on up to `threads` threads: first the clusters of all of them
+/// as one list, so many small graphs fill the threads as one large one does, then each picture from
+/// its clusters. `None` once `stop` answered yes.
+pub(crate) fn place_graphs(
+    asked: &[Placing<'_>],
+    tokens: &LayoutTokens,
+    threads: usize,
+    stop: &Stop<'_>,
+) -> Option<Vec<FlatLayout>> {
+    let domains: Vec<(&Placing<'_>, &DomainBasis<'_>)> = (asked.iter())
+        .flat_map(|placing| placing.basis.domains.iter().map(move |d| (placing, d)))
+        .collect();
+    let mut locals = map_in_order(&domains, threads, stop, |(placing, d)| {
+        placing.cluster(d, tokens)
+    })
+    .into_iter();
+    let each: Vec<(&Placing<'_>, Vec<LocalCluster>)> = (asked.iter())
+        .map(|placing| {
+            let own = locals.by_ref().take(placing.basis.domains.len());
+            (placing, own.collect())
+        })
+        .collect();
+    let made = map_in_order(&each, threads, stop, |(placing, locals)| {
+        placing.around(locals, tokens)
+    });
+    (!stop.seen()).then_some(made)
+}
+
+impl Placing<'_> {
+    fn title_at(&self, id: &str, scale: f64, tokens: &LayoutTokens) -> Bounds {
+        let t = (self.frame.titles)
             .and_then(|titles| titles.get(id))
             .copied()
             .unwrap_or_else(|| fallback_title(tokens));
@@ -574,71 +625,75 @@ pub(crate) fn place_graph(
             min_y: t.top_px * scale,
             max_y: t.bottom_px * scale,
         }
-    };
-    let room_of = |id: &str| {
-        let t = title_at(id, world_per_px);
-        hypot(t.min_x, t.min_y)
+    }
+
+    fn cluster(&self, d: &DomainBasis<'_>, tokens: &LayoutTokens) -> LocalCluster {
+        let no_pins = HashMap::new();
+        let pinned = self.pins.map_or(&no_pins, |p| &p.positions);
+        let grown = self.pins.map_or(&no_pins, |p| &p.seeds);
+        let origin = Point { x: 0.0, y: 0.0 };
+        let centre = (pinned.contains_key(d.id))
+            .then(|| self.basis.centres.get(d.id).copied().unwrap_or(origin));
+        let t = self.title_at(d.id, self.world_per_px, tokens);
+        let room = hypot(t.min_x, t.min_y)
             .max(hypot(t.max_x, t.min_y))
             .max(hypot(t.min_x, t.max_y))
-            .max(hypot(t.max_x, t.max_y))
-    };
-    let member_clearance = frame.cap_disc_px * member_world_per_px;
-    let mut centres = basis.centres.clone();
-    let origin = Point { x: 0.0, y: 0.0 };
-    let locals: Vec<LocalCluster> = map_in_order(&basis.domains, basis.threads, basis.stop, |d| {
-        let centre = pinned
-            .contains_key(d.id)
-            .then(|| centres.get(d.id).copied().unwrap_or(origin));
+            .max(hypot(t.max_x, t.max_y));
         let input = ClusterInput {
             dependencies: &d.dependencies,
             domain_id: d.id,
             items: &d.items,
             outward: d.outward,
             partners: &d.partners,
-            degree: &basis.degree,
+            degree: &self.basis.degree,
             pinned,
             grown,
             centre,
-            title: title_at(d.id, member_world_per_px),
-            room: room_of(d.id),
-            member_clearance,
-            stop: basis.stop,
+            title: self.title_at(d.id, self.member_world_per_px, tokens),
+            room,
+            member_clearance: self.frame.cap_disc_px * self.member_world_per_px,
+            stop: self.basis.stop,
         };
         layout_cluster(&input, tokens)
-    });
-    let footprints: HashMap<String, f64> = basis
-        .domains
-        .iter()
-        .zip(&locals)
-        .map(|(d, local)| (d.id.to_string(), local.footprint))
-        .collect();
-    let spread = Spread {
-        footprints: &footprints,
-        pinned,
-        has_hub: model.project_id.is_some(),
-        hub_clearance: tokens.hub_clearance.max(frame.hub_px * world_per_px),
-        aspect: basis.aspect,
-    };
-    spread_domains(&mut centres, &spread, tokens, basis.stop);
-    let hub = spread.has_hub.then_some(spread.hub_clearance);
-    clear_domains(basis, &locals, pinned, &mut centres, hub, tokens, |id| {
-        title_at(id, world_per_px)
-    });
+    }
 
-    let placed = basis
-        .domains
-        .iter()
-        .zip(&locals)
-        .map(|(d, local)| (d.id, d.items.as_slice(), local));
-    assemble(
-        model,
-        placed,
-        &centres,
-        |id| title_at(id, world_per_px),
-        pinned,
-        tokens,
-        basis.stop,
-    )
+    /// The picture from the graph's `locals`, one for each of its domains.
+    fn around(&self, locals: &[LocalCluster], tokens: &LayoutTokens) -> FlatLayout {
+        let basis = self.basis;
+        let model = basis.model;
+        let no_pins = HashMap::new();
+        let pinned = self.pins.map_or(&no_pins, |p| &p.positions);
+        let mut centres = basis.centres.clone();
+        let footprints: HashMap<String, f64> = basis
+            .domains
+            .iter()
+            .zip(locals)
+            .map(|(d, local)| (d.id.to_string(), local.footprint))
+            .collect();
+        let spread = Spread {
+            footprints: &footprints,
+            pinned,
+            has_hub: model.project_id.is_some(),
+            hub_clearance: tokens
+                .hub_clearance
+                .max(self.frame.hub_px * self.world_per_px),
+            aspect: basis.aspect,
+        };
+        spread_domains(&mut centres, &spread, tokens, basis.stop);
+        let hub = spread.has_hub.then_some(spread.hub_clearance);
+        let title_of = |id: &str| self.title_at(id, self.world_per_px, tokens);
+        if !basis.shown_stay {
+            clear_domains(basis, locals, pinned, &mut centres, hub, tokens, title_of);
+        }
+        let placed = basis
+            .domains
+            .iter()
+            .zip(locals)
+            .map(|(d, local)| (d.id, d.items.as_slice(), local));
+        assemble(
+            model, placed, &centres, title_of, pinned, tokens, basis.stop,
+        )
+    }
 }
 
 /// Beside domains that keep their place, moves each one that is new or grew off those it now
@@ -680,14 +735,14 @@ fn clear_domains(
             )
         })
         .collect();
-    clear_grown(&mut stars, hub, tokens, basis.stop);
+    clear_grown(&mut stars, Keep { hub, walls: &[] }, tokens, basis.stop);
     for (d, star) in basis.domains.iter().zip(&stars) {
         centres.insert(d.id.to_string(), star.centre);
     }
 }
 
 /// The two discs that stand for a title: one round each half. O(1).
-fn title_discs(title: &Bounds) -> [Disc; 2] {
+pub(crate) fn title_discs(title: &Bounds) -> [Disc; 2] {
     let width = title.max_x - title.min_x;
     let y = f64::midpoint(title.min_y, title.max_y);
     let r = (width / 4.0).max((title.max_y - title.min_y) / 2.0);
@@ -867,20 +922,27 @@ pub(crate) fn orphan_slot(centre: Point, k: usize, pitch: f64) -> Point {
     }
 }
 
-pub(crate) struct KeptOrphans {
+struct KeptOrphans {
     /// Each orphan's place, in the order they were asked for.
-    pub(crate) places: Vec<Point>,
-    pub(crate) centre: Point,
-    pub(crate) radius: f64,
+    places: Vec<Point>,
+    centre: Point,
+    radius: f64,
 }
 
 /// Places by the pitch-sized cell they stand in, so whether one is free asks nine cells.
-struct Cells {
+pub(crate) struct Cells {
     pitch: f64,
     held: HashMap<(i64, i64), Vec<Point>>,
 }
 
 impl Cells {
+    pub(crate) fn new(pitch: f64) -> Self {
+        Self {
+            pitch,
+            held: HashMap::new(),
+        }
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a cast past the range saturates, and every place out there shares the last cell"
@@ -892,12 +954,12 @@ impl Cells {
         )
     }
 
-    fn hold(&mut self, at: Point) {
+    pub(crate) fn hold(&mut self, at: Point) {
         self.held.entry(self.cell(at)).or_default().push(at);
     }
 
     /// Whether every held place is a pitch or more from `at`. O(places in nine cells).
-    fn free(&self, at: Point) -> bool {
+    pub(crate) fn free(&self, at: Point) -> bool {
         let (x, y) = self.cell(at);
         (-1..=1).all(|dx| {
             (-1..=1).all(|dy| {
@@ -914,13 +976,13 @@ impl Cells {
 
 /// Slots tried for each orphan of the group before it is placed afresh. A held place covers about
 /// four slots, so only pins no picture had, such as one too far out to step from, use them up.
-const SLOTS_PER_ORPHAN: usize = 8;
+pub(crate) const SLOTS_PER_ORPHAN: usize = 8;
 
 /// The orphan group where a session already showed it: every orphan with a pin keeps its place and
 /// a new one takes the first free slot of the disc round them. `None` when fewer than half have a
 /// pin, when a concept in `taken` now stands inside the group, when no free slot is near, or when
 /// `stop`, asked once an orphan, answers yes. O(orphans + taken).
-pub(crate) fn kept_orphans(
+fn kept_orphans(
     orphan_ids: &[String],
     pinned: &HashMap<String, Point>,
     taken: &[(Point, f64)],
@@ -939,10 +1001,7 @@ pub(crate) fn kept_orphans(
         x: held.iter().map(|p| p.x).sum::<f64>() / count,
         y: held.iter().map(|p| p.y).sum::<f64>() / count,
     };
-    let mut cells = Cells {
-        pitch,
-        held: HashMap::new(),
-    };
+    let mut cells = Cells::new(pitch);
     for at in held {
         cells.hold(at);
     }
@@ -1085,10 +1144,7 @@ mod tests {
     fn a_new_orphan_looks_for_room_only_among_the_ones_near_it() {
         let pitch = 10.0;
         let origin = Point { x: 0.0, y: 0.0 };
-        let mut cells = Cells {
-            pitch,
-            held: HashMap::new(),
-        };
+        let mut cells = Cells::new(pitch);
         for k in 0..10_000 {
             cells.hold(orphan_slot(origin, k, pitch));
         }
