@@ -67,7 +67,7 @@ describe('WhereSettingsDialog', () => {
     fireEvent.click(within(within(dialog).getByTestId('where-settings-tool')).getByText('Codex'));
     expect(within(dialog).getByRole('heading', { name: 'Codex 설정이 있는 곳' })).toBeInTheDocument();
     expect(within(within(dialog).getByTestId('where-settings-stack')).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      expect.stringMatching(/System/), expect.stringMatching(/^사용자/), expect.stringMatching(/^프로젝트/),
+      expect.stringMatching(/^시스템/), expect.stringMatching(/^사용자/), expect.stringMatching(/^프로젝트/),
     ]);
   });
 
