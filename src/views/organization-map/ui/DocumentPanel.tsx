@@ -34,6 +34,7 @@ export function DocumentPanel({
   mapDocument,
   document,
   connections,
+  holderUnread = false,
   relationLabel,
   panelRef,
   takeFocus,
@@ -51,6 +52,8 @@ export function DocumentPanel({
   mapDocument: OrganizationMapDocument;
   document: OverviewDocument | null;
   connections: readonly Connection[];
+  /** The file of who holds it could not be read, so no holder in the table is not an answer. */
+  holderUnread?: boolean;
   relationLabel: (says: string) => string;
   panelRef?: Ref<HTMLElement>;
   /** Chosen by keyboard (the map's button list or a line in the panel): the title takes the focus, so Tab walks the panel next. */
@@ -160,6 +163,7 @@ export function DocumentPanel({
             {summary}
           </p>
         ) : null}
+        {holderUnread ? <p data-testid="organization-map-holder-unread" className={HEADING}>{t('unread.holder')}</p> : null}
         {model.rows.length > 0 || model.openQuestions > 0 ? (
           <div className="flex flex-col">
             {model.rows.length > 0 ? (

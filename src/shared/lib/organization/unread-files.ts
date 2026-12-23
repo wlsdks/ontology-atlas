@@ -9,6 +9,9 @@ const LOST_LINK = new Set(['target-missing', 'target-type']);
 /** The folders of those who hold work: a claim that points into one of them names a holder. */
 const HOLDER_DIRS = ['organization/roles/', 'organization/units/'];
 
+/** The relations that say who holds a document. */
+export const HOLDER_RELATIONS: ReadonlySet<string> = new Set(['decided_by', 'owned_by', 'access_granted_by', 'done_by']);
+
 /** The slugs of the documents that are left out whole, in the answer's order. */
 export function unreadFiles(problems: readonly OrganizationProblem[]): string[] {
   return [...new Set(problems.filter((problem) => WHOLE_FILE.has(problem.code)).map((problem) => problem.where))];

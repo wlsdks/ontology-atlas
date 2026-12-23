@@ -1,11 +1,11 @@
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { HOLDER_RELATIONS } from '@/shared/lib/organization/unread-files';
 import type { OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { holderOf, standingAnswers } from '@/widgets/organization-claim';
 
-import { HOLDER_RELATIONS } from '../model/holding-marks';
 import type { ListRow } from '../model/organization-lists';
 import { todayStamp } from '../model/use-organization-overview';
 import { problemReasonKey } from './problem-reason';

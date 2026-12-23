@@ -6,11 +6,12 @@ import en from '../../../../messages/en.json';
 import { ToastProvider } from '@/shared/ui';
 import type { OrganizationMapDocument } from '@/widgets/organization-map';
 
-const { LEAD, LEDGER, CLAIMS } = vi.hoisted(() => {
+const { LEAD, LEDGER, CLAIMS, problems } = vi.hoisted(() => {
   const doc = (slug: string, type: string, title: string) => ({ slug, type, title, x: 0, y: 0, home: null, notKnown: [], pastDue: false, degree: 0 }) as unknown as OrganizationMapDocument;
   return {
+    problems: [] as object[],
     LEAD: doc('organization/roles/lead', 'role', 'Claims team lead'),
-    LEDGER: doc('organization/systems/ledger', 'system', 'Ledger'),
+    LEDGER: { ...doc('organization/systems/ledger', 'system', 'Ledger'), notKnown: ['owned_by'] },
     CLAIMS: doc('organization/goals/claims', 'goal', 'Settle claims'),
   };
 });
@@ -32,14 +33,14 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', async (orig
   nativeOrganizationMapFind: (query: string, documents: readonly OrganizationMapDocument[]) => Promise.resolve(documents.filter((document) => document.title.toLowerCase().includes(query))),
 }));
 vi.mock('../model/use-organization-map-read', async (original) => {
-  const value = { map: { documents: [LEAD, LEDGER, CLAIMS], links: [] }, details: new Map(), problems: [] };
+  const value = { map: { documents: [LEAD, LEDGER, CLAIMS], links: [] }, details: new Map(), problems };
   const read = { value, failed: false, retry: () => undefined, reread: async () => undefined };
   return { ...(await original<object>()), useOrganizationMapRead: () => read };
 });
 vi.mock('@/widgets/organization-map', async (original) => ({
   ...(await original<object>()),
   OrganizationMap: ({ documents, onSelect }: { documents: OrganizationMapDocument[]; onSelect: (slug: string) => void }) => documents.map((document) => (
-    <button key={document.slug} type="button" onClick={() => onSelect(document.slug)}>{`node ${document.title}`}</button>
+    <button key={document.slug} type="button" onClick={() => onSelect(document.slug)}>{`node ${document.title}${document.notKnown.length > 0 ? ' ?' : ''}`}</button>
   )),
 }));
 
@@ -53,7 +54,7 @@ const findAndChoose = async (query: string) => {
 
 it('joins the relation being drawn to the document chosen in Find, and keeps drawing when that one cannot be joined', async () => {
   render(<IntlProvider locale="en" messages={en}><ToastProvider><OrganizationMapPage /></ToastProvider></IntlProvider>);
-  fireEvent.click(await screen.findByText('node Ledger'));
+  fireEvent.click(await screen.findByText('node Ledger ?'));
   // The list folds beside an open panel in a window this narrow.
   fireEvent.click(screen.getByTestId('organization-map-show-list'));
   fireEvent.click(screen.getByTestId('organization-map-draw-relation'));
@@ -64,4 +65,13 @@ it('joins the relation being drawn to the document chosen in Find, and keeps dra
   expect(screen.getByTestId('organization-map-pick-line')).toBeInTheDocument();
   await findAndChoose('lead');
   expect(screen.getByTestId('organization-map-relation-dialog').textContent).toContain('Connect Ledger and Claims team lead');
+});
+
+it('draws no Not known yet mark for an owner whose file could not be read, and says so in the panel', async () => {
+  const lost = 'organization/roles/finance';
+  problems.push({ where: lost, code: 'unreadable', detail: '' }, { where: `${LEDGER.slug} claim 1`, code: 'target-missing', detail: lost });
+  render(<IntlProvider locale="en" messages={en}><ToastProvider><OrganizationMapPage /></ToastProvider></IntlProvider>);
+  fireEvent.click(await screen.findByText('node Ledger'));
+  expect(screen.getByTestId('organization-map-holder-unread').textContent).toBe("Its holder's file could not be read");
+  problems.length = 0;
 });

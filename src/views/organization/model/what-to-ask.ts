@@ -1,8 +1,7 @@
 import type { OrganizationOverview } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { holderUnread } from '@/shared/lib/organization/unread-files';
+import { HOLDER_RELATIONS, holderUnread } from '@/shared/lib/organization/unread-files';
 
-import { HOLDER_RELATIONS } from './holding-marks';
 import { selectionGroups } from './organization-lists';
 
 export interface WhatToAskWords {

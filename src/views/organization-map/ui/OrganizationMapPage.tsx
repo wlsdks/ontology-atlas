@@ -8,7 +8,7 @@ import { useActiveTurn } from '@/features/work-run';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
-import { unreadFiles } from '@/shared/lib/organization/unread-files';
+import { holderUnread, unreadFiles } from '@/shared/lib/organization/unread-files';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import type { Basis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
@@ -21,6 +21,7 @@ import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
 import { StartStage, takeHandRequest, UnreadFilesNote } from '@/widgets/organization-claim';
 
 import { clearPlace } from '../model/clear-place';
+import { withoutUnreadHolders } from '../model/unread-holders';
 import { connectionsOf, documentsNaming } from '../model/document-panel';
 import type { HandRefusal } from '../model/hand-refusal';
 import { ofOpenFolder } from '../model/of-open-folder';
@@ -91,7 +92,8 @@ export function OrganizationMapPage() {
   const [chosen, setChosen] = useArrivalMemory<string | null>(rootPath && `${rootPath}:organization-map-document`, null);
   // Chosen by keyboard, so the panel's title takes the focus; never on a return.
   const [focusPanelOf, setFocusPanelOf] = useState<string | null>(null);
-  const documents = read.value?.map.documents;
+  const unreadHolders = useMemo(() => holderUnread(read.value?.problems ?? []), [read.value]);
+  const documents = useMemo(() => read.value && withoutUnreadHolders(read.value.map.documents, unreadHolders), [read.value, unreadHolders]);
   const state: MapState = read.failed ? 'failed' : !read.value ? 'loading' : read.value.map.documents.length === 0 ? 'empty' : 'ready';
   const select = useCallback(
     (slug: string | null, via?: 'keyboard') => {
@@ -415,10 +417,10 @@ export function OrganizationMapPage() {
     >
       <h1 className="sr-only">{t('map.label', { count: documents?.length ?? 0 })}</h1>
       <div ref={stageRef} data-testid="organization-map-stage" className="relative flex min-h-0 flex-1 overflow-hidden">
-      {state === 'ready' && read.value ? (
+      {state === 'ready' && read.value && documents ? (
         <>
           <OrganizationMap
-            documents={read.value.map.documents}
+            documents={documents}
             links={read.value.map.links}
             selectedSlug={selectedSlug}
             onSelect={select}
@@ -442,11 +444,11 @@ export function OrganizationMapPage() {
           {/* The band over the ground moves the window, as every page's title bar does; the map pans from below it. */}
           <TitleBarDragStrip place="map" />
           {listShown ? <MapListPanel
-            documents={read.value.map.documents}
+            documents={documents}
             onShowUnit={(slug) => controls.current?.showUnit(slug)}
             find={(
               <MapFind
-                documents={read.value.map.documents}
+                documents={documents}
                 documentOf={documentOf}
                 typeLabel={typeLabel}
                 picking={wayPickingDocument ? { title: wayPickingDocument.title, purpose: 'way' } : pickingDocument ? { title: pickingDocument.title, purpose: 'relation' } : null}
@@ -541,6 +543,7 @@ export function OrganizationMapPage() {
               mapDocument={selectedDocument}
               document={detail}
               connections={connections}
+              holderUnread={unreadHolders.has(selectedDocument.slug)}
               relationLabel={relationLabel}
               panelRef={panelRef}
               takeFocus={focusPanelOf === selectedDocument.slug}

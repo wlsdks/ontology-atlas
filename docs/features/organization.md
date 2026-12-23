@@ -1021,7 +1021,8 @@ then names those files in one line, each opening as a document
 Work whose holder is such a file is not called held by no one: the chart puts
 it in a tray of its own (Holder's file could not be read), the findings leave
 it out of that section, and the list and Copy what to ask say the holder's file
-could not be read instead of Nobody has said, as Today's risks do. The list's set-aside line counts
+could not be read instead of Nobody has said, as Today's risks do. The Map draws
+no Not known yet mark for it, nor counts it under its unit, and its panel says why. The list's set-aside line counts
 each reason apart, the most frequent first.
 
 **At the read.** The overview sets aside every claim with a problem and never
