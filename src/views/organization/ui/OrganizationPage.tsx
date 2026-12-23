@@ -79,6 +79,7 @@ import { addressOfRoom, roomOfAddress, toggleSeat } from '../model/meeting-room'
 import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } from '../model/organization-view';
 import { useOrganizationChart } from '../model/use-organization-chart';
 import { afterTurnParts, readDifference, type ReadDifference } from '../model/read-difference';
+import { rulingFailure } from '@/shared/lib/organization/ruling-failure';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { holderUnread } from '@/shared/lib/organization/unread-files';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
@@ -523,7 +524,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   const copyAsk = async () => {
     if (!overview) return;
-    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: t('nobodySaid'), nobodyNamed: t('nobodyNamed'), holderUnread: t('unread.holder') });
+    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: t('nobodySaid'), nobodyNamed: t('nobodyNamed'), holderUnread: t('unread.holder'), ruledOut: (date) => t('ruledOut', { date }) });
     if (await copyText(text)) toast.show(t('copied'), 'info');
   };
 
@@ -531,11 +532,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const commandFailed = async (error: unknown) => {
     const code = organizationErrorCode(error);
     if (code === 'organization-file-changed' || code === 'organization-ruling-refused' || code === 'organization-not-a-document') await readNow();
-    const words = code === 'organization-file-changed'
-      ? t('errors.fileChanged')
-      : code === 'organization-not-utf8'
-        ? t('errors.notUtf8')
-        : code === null ? t('errors.failed') : t('errors.refused');
+    const words = t(`errors.${rulingFailure(error)}`);
     const reason = code === null ? knownFailure(error) : undefined;
     toast.show(words, 'error', undefined, reason ? { description: reason } : undefined);
   };
@@ -552,7 +549,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     const otherAnswers = relation.answers.filter((other) => other.standing && other !== answer).length;
     setRuling(true);
     try {
-      const ruled = await withinAppWriteWindow(rootPath, () => nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, today: todayStamp() }));
+      const ruled = await withinAppWriteWindow(rootPath, () => nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, today: todayStamp() }), slug);
       await readNow();
       if (!ruled) return;
       // Undo puts back this ruling's claims only, never an earlier ruling of the same relation.
@@ -560,7 +557,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       toast.show(t('ruledOutToast', { count: otherAnswers }), 'success', {
         label: t('undo'),
         onClick: () => {
-          void withinAppWriteWindow(rootPath, () => nativeOrganizationRestore(rootPath, slug, ruled)).then(() => readNow(), commandFailed);
+          void withinAppWriteWindow(rootPath, () => nativeOrganizationRestore(rootPath, slug, ruled), slug).then(() => readNow(), commandFailed);
         },
       }, { description: `${titleOf(slug)} · ${relationLabel(says)}` });
     } catch (error) {

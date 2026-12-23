@@ -1,12 +1,12 @@
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { HOLDER_RELATIONS } from '@/shared/lib/organization/unread-files';
 import type { OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { holderOf, standingAnswers } from '@/widgets/organization-claim';
 
 import type { ListRow } from '../model/organization-lists';
+import { missingAnswer } from '../model/what-to-ask';
 import { todayStamp } from '../model/use-organization-overview';
 import { problemReasonKey } from './problem-reason';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
@@ -97,7 +97,7 @@ export function OrganizationRow({
           <span className="line-clamp-2 break-words">
             {row.lastAnswerEnded.length > 0
               ? t('paperNamesGone', { title: row.lastAnswerEnded.map(answerText).join(', ') })
-              : `${relationLabel(row.says)}: ${t(holderUnread.has(row.slug) && HOLDER_RELATIONS.has(row.says) ? 'unread.holder' : 'nobodySaid')}`}
+              : `${relationLabel(row.says)}: ${missingAnswer(documents.get(row.slug), row.says, holderUnread.has(row.slug), { nobodySaid: t('nobodySaid'), holderUnread: t('unread.holder'), ruledOut: (date) => t('ruledOut', { date }) })}`}
           </span>
           <DocumentLine document={documents.get(row.slug)} fallback={row.slug} />
         </span>

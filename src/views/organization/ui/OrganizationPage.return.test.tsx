@@ -48,8 +48,8 @@ vi.mock('../model/use-answer-certainty', () => ({ useAnswerCertainty: () => null
 const wroteAsApp = vi.hoisted(() => [] as boolean[]);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', async (original) => {
   const { wroteInApp } = await import('@/shared/lib/edit-provenance/app-write-windows');
-  const write = (root: string) => Promise.resolve(void wroteAsApp.push(wroteInApp(root, Date.now())));
-  return { ...(await original<object>()), nativeOrganizationRule: (root: string) => write(root).then(() => ({ claims: [0], ruledOut: '2026-11-25' })), nativeOrganizationRestore: write };
+  const write = (root: string, slug: string) => Promise.resolve(void wroteAsApp.push(wroteInApp(root, Date.now(), slug) && !wroteInApp(root, Date.now(), 'organization/another')));
+  return { ...(await original<object>()), nativeOrganizationRule: (root: string, { slug }: { slug: string }) => write(root, slug).then(() => ({ claims: [0], ruledOut: '2026-11-25' })), nativeOrganizationRestore: write };
 });
 vi.mock('./OrganizationMeeting', () => ({ OrganizationMeeting: ({ room }: { room: string[] }) => <p data-testid="room">{room.join(',')}</p> }));
 vi.mock('./OrganizationDetail', () => ({ OrganizationDetail: ({ document, onRule }: { document: { slug: string }; onRule: (relation: object, answer: object) => void }) => (
