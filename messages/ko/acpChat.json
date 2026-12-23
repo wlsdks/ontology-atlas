@@ -9,6 +9,7 @@
   "send": "보내기",
   "stop": "중지",
   "stoppedBeforeAnswer": "답하기 전에 멈췄어요. 폴더에 쓴 건 없어요.",
+  "stoppedMidway": "중지했어요. 여기까지가 받은 전부예요.",
   "turnSilent": "에이전트가 {minutes}분째 응답이 없어요",
   "turnSilentHint": "아직 작업 중일 수도 있지만, 답이 끝났는데 알리지 않은 것일 수도 있어요. 「중지」를 누르면 다시 입력할 수 있어요.",
   "status": {
@@ -238,7 +239,8 @@
     "absorb": "문서를 후보로 정리",
     "connectSource": "코드 폴더 연결",
     "disconnectSource": "코드 폴더 연결 끊기",
-    "judgeMeaning": "기록된 의미 판정"
+    "judgeMeaning": "기록된 의미 판정",
+    "findTools": "쓸 도구 찾기"
   },
   "toolKind": {
     "read": "읽기",
@@ -361,7 +363,7 @@
   },
   "notice": {
     "gateOff": "이 대화에서는 폴더 밖 파일에 접근할 때 Atlas가 대신 물어볼 수 없어요. 에이전트에 직접 해 둔 설정대로 동작해요.",
-    "diedMidTurn": "답하는 도중에 에이전트가 멈췄어요. 여기까지가 받은 전부예요. 위의 「새 대화」로 다시 물어봐 주세요.",
+    "diedMidTurn": "답하는 도중에 에이전트가 멈췄어요. 여기까지가 받은 전부예요. 아래 「새 대화」로 다시 물어봐 주세요.",
     "replayCutShort": "이 대화의 일부만 돌아왔어요. 에이전트는 여기서 새로 시작하고 위 내용을 기억하지 못해요.",
     "profileModeMoved": "에이전트가 이 대화를 로컬에 설정된 권한 프로필 {mode}(으)로 옮겼어요. 이 프로필이 파일 수정 전에 승인을 묻는지는 Atlas가 확인하지 못했어요.",
     "profileModeMovedServerGate": "에이전트가 이 대화를 로컬에 설정된 권한 프로필 {mode}(으)로 옮겼어요. 이 프로필이 파일 수정 전에 승인을 묻는지는 Atlas가 확인하지 못했어요. Atlas 도구를 거치는 변경은 그대로 Atlas의 쓰기 규칙을 따라요.",

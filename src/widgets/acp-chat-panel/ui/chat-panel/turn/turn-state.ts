@@ -27,30 +27,24 @@ export function turnClockPhaseOf(busy: boolean, awaitingAnswer: boolean): 'await
 }
 
 /**
- * The person pressed Stop on the turn and nothing came back: no finished answer and no tool call
- * after their message.
+ * What to say of the last turn when the person stopped it: `beforeAnswer` while nothing had come
+ * back, no answer text and no tool call; `midway` once something had.
  */
-export function stoppedWithoutAnswer({
+export function stoppedTurnOf({
   busy,
   events,
   lastUserEventIndex,
   cancelledWaitTurnId,
-  hasCompletedAgentAnswer,
 }: {
   busy: boolean;
   events: readonly EventRow[];
   lastUserEventIndex: number;
   cancelledWaitTurnId: string | null;
-  hasCompletedAgentAnswer: boolean;
-}): boolean {
-  return (
-    !busy
-    && lastUserEventIndex >= 0
-    && cancelledWaitTurnId !== null
-    && events[lastUserEventIndex]?.id === cancelledWaitTurnId
-    && !hasCompletedAgentAnswer
-    && !events.some((event, index) => index > lastUserEventIndex && event.kind === 'tool')
-  );
+}): 'beforeAnswer' | 'midway' | null {
+  if (busy || lastUserEventIndex < 0 || cancelledWaitTurnId === null) return null;
+  if (events[lastUserEventIndex]?.id !== cancelledWaitTurnId) return null;
+  const cameBack = events.some((event, index) => index > lastUserEventIndex && (event.kind === 'tool' || event.kind === 'agent'));
+  return cameBack ? 'midway' : 'beforeAnswer';
 }
 
 /** A turn is still wanted until the person stopped it or an error ended the session. */

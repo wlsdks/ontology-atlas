@@ -80,7 +80,7 @@ import {
   isAwaitingAnswer,
   isTextArriving,
   isTurnStillWanted,
-  stoppedWithoutAnswer as hasStoppedWithoutAnswer,
+  stoppedTurnOf,
   turnClockPhaseOf,
   turnWorkPhaseOf,
 } from './chat-panel/turn/turn-state';
@@ -536,13 +536,7 @@ export function AcpChatPanelBody({
 
   const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, pending, status, limitMs: turnSilenceLimitMs });
 
-  const stoppedWithoutAnswer = hasStoppedWithoutAnswer({
-    busy,
-    events,
-    lastUserEventIndex,
-    cancelledWaitTurnId,
-    hasCompletedAgentAnswer,
-  });
+  const stoppedTurn = stoppedTurnOf({ busy, events, lastUserEventIndex, cancelledWaitTurnId });
   const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
   // A finished turn dances only when this panel watched it run, never over a reopened conversation.
   const [watchedTurnId, setWatchedTurnId] = useState<string | null>(null);
@@ -830,7 +824,7 @@ export function AcpChatPanelBody({
         />
         <TranscriptOffers
           t={t}
-          stoppedWithoutAnswer={stoppedWithoutAnswer}
+          stoppedTurn={stoppedTurn}
           presentation={presentation}
           presentationOfferRef={presentationOfferRef}
           showPostTurnSuggestions={showPostTurnSuggestions}

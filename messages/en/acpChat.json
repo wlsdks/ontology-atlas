@@ -9,6 +9,7 @@
   "send": "Send",
   "stop": "Stop",
   "stoppedBeforeAnswer": "Stopped before the agent answered. Nothing was written.",
+  "stoppedMidway": "Stopped. What you see is everything that arrived.",
   "turnSilent": "The agent has not responded for {minutes, plural, one {# minute} other {# minutes}}",
   "turnSilentHint": "It may still be working, or it may have finished without saying so. Press Stop to type again.",
   "status": {
@@ -238,7 +239,8 @@
     "absorb": "Sort a document into candidates",
     "connectSource": "Connect a source",
     "disconnectSource": "Disconnect a source",
-    "judgeMeaning": "Judge the recorded meaning"
+    "judgeMeaning": "Judge the recorded meaning",
+    "findTools": "Find a tool"
   },
   "toolKind": {
     "read": "Read",
@@ -361,7 +363,7 @@
   },
   "notice": {
     "gateOff": "In this conversation Atlas cannot ask you before a file outside this folder is accessed. The agent follows the settings you gave it directly.",
-    "diedMidTurn": "The agent stopped in the middle of answering. What you see is everything that arrived. Start a new chat above and ask again.",
+    "diedMidTurn": "The agent stopped in the middle of answering. What you see is everything that arrived. Press New chat below and ask again.",
     "replayCutShort": "Only part of this conversation came back. The agent starts again from here and does not remember what is above.",
     "profileModeMoved": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits.",
     "profileModeMovedServerGate": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits. Changes made through Atlas tools still follow Atlas’s write rules.",

@@ -291,7 +291,7 @@ describe('while the agent writes', () => {
     const { onTurnWorkChange, onTerminalToolObservation } = turns.reportsOf(KEEP);
     onTurnWorkChange({ kind: 'reading', label: { kind: 'known', text: 'readNodes' }, target: 'capabilities/refund.md', asking: false });
     for (const target of [null, 'select:mcp__atlas-vault__get_concepts']) {
-      onTurnWorkChange({ kind: 'searching', label: { kind: 'raw', text: 'ToolSearch' }, target, asking: false });
+      onTurnWorkChange({ kind: 'searching', label: { kind: 'known', text: 'findTools' }, target, asking: false });
     }
     for (const title of ['ToolSearch', 'tool_search']) onTerminalToolObservation({ ...tool(title, 'x'), title, rawInput: { query: 'select:mcp__atlas-vault__get_concepts' } });
     // The step before it is over all the same.

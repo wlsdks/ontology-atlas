@@ -128,8 +128,11 @@ export function applySessionUpdate(
     const id = typeof update.toolCallId === 'string' ? update.toolCallId : null;
     const nextStatus = typeof update.status === 'string' ? update.status : null;
     if (!id) return;
+    // An agent reports the call a Stop cut off as failed; the person who stopped it did not see it fail.
+    const cutOff = nextStatus === 'failed' && activeTurnRef.current?.cancelRequested === true;
+    const shownUpdate = cutOff ? { ...update, status: 'cancelled' } : update;
     updateEvents((previous) =>
-      previous.map((event) => (event.kind === 'tool' && event.id === id ? withToolUpdate(event, update, evidence) : event)),
+      previous.map((event) => (event.kind === 'tool' && event.id === id ? withToolUpdate(event, shownUpdate, evidence) : event)),
     );
     if (!nextStatus || !TERMINAL_TOOL_STATES.has(nextStatus)) return;
     onToolSettledRef.current?.(id, nextStatus);

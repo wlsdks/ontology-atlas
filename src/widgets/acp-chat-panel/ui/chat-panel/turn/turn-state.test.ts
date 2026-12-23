@@ -7,7 +7,7 @@ import {
   isTextArriving,
   isTurnStillWanted,
   lastUserEventIndexOf,
-  stoppedWithoutAnswer,
+  stoppedTurnOf,
   turnClockPhaseOf,
   turnWorkPhaseOf,
 } from './turn-state';
@@ -40,21 +40,24 @@ describe('turn clock', () => {
   });
 });
 
-describe('stoppedWithoutAnswer', () => {
-  const events = [row('u1', 'user')];
-  const stopped = { busy: false, events, lastUserEventIndex: 0, cancelledWaitTurnId: 'u1', hasCompletedAgentAnswer: false };
+describe('stoppedTurnOf', () => {
+  const stopped = { busy: false, events: [row('u1', 'user')], lastUserEventIndex: 0, cancelledWaitTurnId: 'u1' };
 
-  it('is true when the stopped turn has no answer and no tool call after it', () => {
-    expect(stoppedWithoutAnswer(stopped)).toBe(true);
+  it('says the turn stopped before the answer while nothing had come back', () => {
+    expect(stoppedTurnOf(stopped)).toBe('beforeAnswer');
+    expect(stoppedTurnOf({ ...stopped, events: [row('u1', 'user'), row('h1', 'thought')] })).toBe('beforeAnswer');
   });
 
-  it('is false while busy, for another turn, with an answer, or after a tool ran', () => {
-    expect(stoppedWithoutAnswer({ ...stopped, busy: true })).toBe(false);
-    expect(stoppedWithoutAnswer({ ...stopped, cancelledWaitTurnId: 'u0' })).toBe(false);
-    expect(stoppedWithoutAnswer({ ...stopped, cancelledWaitTurnId: null })).toBe(false);
-    expect(stoppedWithoutAnswer({ ...stopped, hasCompletedAgentAnswer: true })).toBe(false);
-    expect(stoppedWithoutAnswer({ ...stopped, events: [row('u1', 'user'), row('t1', 'tool')] })).toBe(false);
-    expect(stoppedWithoutAnswer({ ...stopped, lastUserEventIndex: -1 })).toBe(false);
+  it('says it stopped midway after a tool ran or text arrived', () => {
+    expect(stoppedTurnOf({ ...stopped, events: [row('u1', 'user'), row('t1', 'tool')] })).toBe('midway');
+    expect(stoppedTurnOf({ ...stopped, events: [row('u1', 'user'), row('a1', 'agent')] })).toBe('midway');
+  });
+
+  it('says nothing while busy, for another turn, or without a stop', () => {
+    expect(stoppedTurnOf({ ...stopped, busy: true })).toBeNull();
+    expect(stoppedTurnOf({ ...stopped, cancelledWaitTurnId: 'u0' })).toBeNull();
+    expect(stoppedTurnOf({ ...stopped, cancelledWaitTurnId: null })).toBeNull();
+    expect(stoppedTurnOf({ ...stopped, lastUserEventIndex: -1 })).toBeNull();
   });
 });
 
