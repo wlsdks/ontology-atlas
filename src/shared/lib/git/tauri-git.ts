@@ -1,7 +1,7 @@
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 import { nativeErrorMessage } from '../desktop-shell/native-error';
-import type { FailureLookup } from '../failures/failure-code';
+import { failureCodeOf, type FailureLookup } from '../failures/failure-code';
 
 /**
  * Typed wrappers over the Tauri commands in `src-tauri/src/git/`, which owns the contract. The
@@ -434,13 +434,17 @@ export async function gitHistory(
   return invoke<GitCommitInfo[]>('git_history', { vaultPath, limit, path: path ?? null });
 }
 
+/** `null` also in a folder outside a repository, where no change is counted: that is no failure. */
 export async function gitDiff(
   vaultPath: string,
   options?: { includePatch?: boolean },
 ): Promise<GitDiffResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return invoke<GitDiffResult>('git_diff', { vaultPath, includePatch: options?.includePatch ?? true });
+  return invoke<GitDiffResult>('git_diff', { vaultPath, includePatch: options?.includePatch ?? true }).catch((error: unknown) => {
+    if (failureCodeOf(error) === 'git-repo-missing') return null;
+    throw error;
+  });
 }
 
 /** Rust `GitCommitDiffResult`: the patch alone, as the commit's files come with its `gitHistory` row. */

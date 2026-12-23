@@ -145,6 +145,18 @@ fn a_folder_outside_git_reads_as_no_repository() {
     assert!(!state.repository);
 }
 
+/// The app asks this of every folder it opens. A folder that is not there is still a failure.
+#[test]
+fn a_folder_outside_git_has_no_run_to_put_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let journals = dir.path().join("journals");
+    let answer = |vault: &Path| recover_in(&vault.to_string_lossy(), &journals);
+    let vault = dir.path().join("atlas-recheck-no-git");
+    fs::create_dir_all(&vault).unwrap();
+    assert!(matches!(answer(&vault), Ok(None)), "{:?}", answer(&vault));
+    assert!(answer(&dir.path().join("gone")).is_err());
+}
+
 #[test]
 fn a_run_commits_only_its_documents_and_leaves_every_other_change_as_it_was() {
     let (scratch, vault) = vault_in_repository("recheck-only-taken");

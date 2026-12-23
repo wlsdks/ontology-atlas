@@ -1171,10 +1171,19 @@ pub fn git_recheck_recover(
     app: tauri::AppHandle,
     vault_path: String,
 ) -> Result<Option<RecheckRecovered>, String> {
-    crate::blocking::in_place(|| {
-        let vault = open_vault_with_journal(&vault_path, &journal_dir(&app)?)?;
-        Ok(recover_run(&vault))
-    })
+    crate::blocking::in_place(|| recover_in(&vault_path, &journal_dir(&app)?))
+}
+
+/// The app asks this of every folder it opens. No run starts outside a repository, so there is none
+/// to put back, which is no failure.
+fn recover_in(vault_path: &str, journal_dir: &Path) -> Result<Option<RecheckRecovered>, String> {
+    if find_repo_root(&validate_vault_dir(vault_path)?)?.is_none() {
+        return Ok(None);
+    }
+    Ok(recover_run(&open_vault_with_journal(
+        vault_path,
+        journal_dir,
+    )?))
 }
 
 fn recover_run(vault: &Vault) -> Option<RecheckRecovered> {
