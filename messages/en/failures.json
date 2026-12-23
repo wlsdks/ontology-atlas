@@ -70,6 +70,7 @@
   "git-network-timeout": "git did not finish in time. Check the remote address and your sign-in, then try again.",
   "git-timeout": "Git did not finish in time, so Atlas stopped it; its change may or may not have been made. Check Commit history, then try again only if it is missing.",
   "git-repo-missing": "This folder is not a Git repository yet. Press Initialize Git repository on the Git screen.",
+  "git-holds-its-data": "This folder holds Git's data, not your files. Open the folder you work in instead.",
   "git-status-failed": "Could not read this folder's changes. Make sure the folder is still there, then try again.",
   "git-init-repo-missing": "The repository was made, but Atlas could not find it again. Check the folder's permissions.",
   "git-init-project-unavailable": "Git was not started: this project is no longer one Atlas can start it in. It may already have Git, or its folder is no longer allowed on this computer.",

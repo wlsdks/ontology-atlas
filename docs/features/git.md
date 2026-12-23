@@ -22,8 +22,11 @@ is the number of changed files in the repository, the same number the page uses.
 
 A folder that is not chosen, not in Git, or on a computer without Git shows
 what is missing and the one press that goes on. *Initialize Git repository* runs
-`git init` and nothing else. A folder inside a repository never gets a second one. The page
-works only when the open folder lies inside the working tree Git reports, so a
+`git init` and nothing else. A folder inside a repository never gets a second one, and neither
+does a folder that holds Git's own data: a bare repository, a `.git` folder, or a
+folder whose `.git` names a bare one. A second, empty one in a bare repository would be what
+everybody who has that folder as their remote reaches, so Atlas refuses to make it and the
+page offers *Pick a folder* instead. The page works only when the open folder lies inside the working tree Git reports, so a
 repository's settings cannot send it to another folder.
 
 ## The title bar

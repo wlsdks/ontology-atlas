@@ -58,6 +58,10 @@
     "download": "下载安装包",
     "recheck": "重新检查"
   },
+  "gitData": {
+    "title": "此文件夹存放的是 Git 数据，不是你的文件",
+    "body": "请改为打开你工作用的文件夹，例如此仓库的克隆。"
+  },
   "stepApp": "在应用中打开",
   "stepFolder": "选择文件夹",
   "stepStart": "初始化仓库",

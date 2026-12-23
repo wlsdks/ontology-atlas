@@ -18,7 +18,7 @@ vi.mock("@tauri-apps/api/event", () => ({
     return () => {};
   }),
 }));
-const folder = vi.hoisted(() => ({ vaultPath: "/repo/vault" as string | null, reading: "ontology" as "ontology" | "documents" | null }));
+const folder = vi.hoisted(() => ({ vaultPath: "/repo/vault" as string | null, reading: "ontology" as "ontology" | "documents" | null, pickAnother: vi.fn() }));
 vi.mock("../model/use-open-folder", () => ({ useOpenFolder: () => folder }));
 vi.mock("../model/use-ontology-graph", () => ({ useOntologyGraph: () => null }));
 vi.mock("@/widgets/atlas-git-panel", async (importOriginal) => ({ ...(await importOriginal<object>()), useStaleConcepts: () => new Set() }));
@@ -100,6 +100,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   native.invoke.mockReset();
+  folder.pickAnother.mockReset();
   clearArrivalMemory();
 });
 
@@ -445,6 +446,22 @@ describe("before a folder can be recorded", () => {
     expect(await screen.findByTestId("git-bar")).toBeInTheDocument();
     expect(called("git_init")).toHaveLength(1);
     for (const write of WRITES.filter((name) => name !== "git_init")) expect(called(write), write).toHaveLength(0);
+  });
+
+  it("offers another folder, and no new repository, where the open one is Git's own", async () => {
+    answerWith({ git_status: { ...OUTSIDE, holdsGitData: true } });
+    await openPage();
+    const pick = await screen.findByRole("button", { name: "폴더 고르기" });
+    const setup = screen.getByTestId("atlas-git-setup");
+    expect(setup).toHaveTextContent("작업 파일이 아니라 Git 데이터가 담긴 폴더예요");
+    expect(setup).toHaveTextContent("작업하는 폴더를 대신 여세요. 이 저장소를 클론한 폴더도 돼요.");
+    // Neither the press nor the command to copy: both would make an empty repository in this one.
+    expect(screen.queryByTestId("atlas-git-init")).toBeNull();
+    expect(screen.queryByTestId("atlas-git-init-copy")).toBeNull();
+    expect(folder.pickAnother).not.toHaveBeenCalled();
+    fireEvent.click(pick);
+    expect(folder.pickAnother).toHaveBeenCalledOnce();
+    expect(called("git_init")).toHaveLength(0);
   });
 
   it("lists this session's changes, and says there are none only once that is known", async () => {

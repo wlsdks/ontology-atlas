@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { FolderOpen, RefreshCw } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { useChangesSinceBaseline } from "@/features/vault-ontology";
@@ -90,6 +90,19 @@ export function Unreadable({ reason, onRetry }: { reason: string | null; onRetry
           {t("retryButton")}
         </Button>
       </div>
+    </SetupFrame>
+  );
+}
+
+/** An open folder that is Git's own: a repository made in it would take the place of the one it holds. */
+export function GitDataFolder({ onPick }: { onPick: () => void }) {
+  const t = useTranslations("atlasGit");
+  return (
+    <SetupFrame step={null} state="git-data" title={t("gitData.title")} body={t("gitData.body")}>
+      <Button variant="primary" size="sm" data-testid="atlas-git-pick-other" onClick={onPick} className={SETUP_ACTION_PLACEMENT}>
+        <FolderOpen size={ICON_SIZE.md} aria-hidden />
+        {t("noVaultAction")}
+      </Button>
     </SetupFrame>
   );
 }

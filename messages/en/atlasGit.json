@@ -58,6 +58,10 @@
     "download": "Download the installer",
     "recheck": "Check again"
   },
+  "gitData": {
+    "title": "This folder holds Git's data, not your files",
+    "body": "Open the folder you work in instead, such as a clone of this repository."
+  },
   "stepApp": "Open in the app",
   "stepFolder": "Pick a folder",
   "stepStart": "Initialize repository",
