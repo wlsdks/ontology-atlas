@@ -314,7 +314,8 @@ fn only_a_plain_file_that_git_lists_is_given_to_an_editor() {
     planted.write("ignored", "1\n");
     planted.nested("tools/other");
     let open = |path: &str| listed_file(&planted.vault(), path).unwrap();
-    assert_eq!(open("run.sh"), Some(planted.work.join("run.sh")));
+    let root = crate::verbatim::canonicalize(&planted.work).unwrap();
+    assert_eq!(open("run.sh"), Some(root.join("run.sh")));
     for refused in [
         "same.txt",
         "ignored",

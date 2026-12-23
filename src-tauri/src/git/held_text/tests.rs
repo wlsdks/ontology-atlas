@@ -8,9 +8,15 @@ fn planted(label: &str) -> Planted {
     Planted::new(label, &[("a.txt", "one\n"), ("notes/b.txt", "one\n")])
 }
 
+/// The repository as the commands name it, which is how the store knows whose a text is. On Windows
+/// it is spelled `\\?\C:\…`, unlike the plain folder that Git is given here.
+fn root(planted: &Planted) -> PathBuf {
+    crate::verbatim::canonicalize(&planted.work).unwrap()
+}
+
 /// Replaces each of `files` with `new` and holds what stood there, as one act.
 fn replaced(planted: &Planted, act: Act, files: &[&str], new: &str) -> u32 {
-    let mut taking = Taking::begin(act, &planted.work);
+    let mut taking = Taking::begin(act, &root(planted));
     for path in files {
         let was = Standing::read(&planted.work, path).expect("it can be held");
         assert!(taking.hold(path, was, false));
@@ -121,7 +127,7 @@ fn a_file_made_runnable_since_has_changed() {
 fn nothing_is_written_over_what_nobody_can_tell_the_act_left() {
     let _alone = alone();
     let planted = planted("held-unknown");
-    let mut taking = Taking::begin(Act::Discard, &planted.work);
+    let mut taking = Taking::begin(Act::Discard, &root(&planted));
     let was = Standing::read(&planted.work, "a.txt").unwrap();
     assert!(taking.hold("a.txt", was, false));
     let number = taking.finish(|_| Left::Unknown).unwrap();
@@ -217,7 +223,7 @@ fn nothing_held_is_dropped_for_a_new_text_and_room_comes_back() {
     planted.write("a.txt", &large);
     let first = replaced(&planted, Act::Discard, &["a.txt"], "one\n");
     assert!(has_room(4) && !has_room(5));
-    let mut taking = Taking::begin(Act::Discard, &planted.work);
+    let mut taking = Taking::begin(Act::Discard, &root(&planted));
     let five = Standing::File {
         bytes: b"five\n".to_vec(),
         permissions: fs::metadata(planted.work.join("a.txt"))
@@ -235,7 +241,7 @@ fn nothing_held_is_dropped_for_a_new_text_and_room_comes_back() {
 fn an_act_that_is_not_finished_holds_nothing_and_gives_its_room_back() {
     let _alone = alone();
     let planted = planted("held-dropped");
-    let mut taking = Taking::begin(Act::Discard, &planted.work);
+    let mut taking = Taking::begin(Act::Discard, &root(&planted));
     let was = Standing::read(&planted.work, "a.txt").unwrap();
     assert!(taking.hold("a.txt", was, false));
     assert!(!has_room(MOST_HELD));
@@ -248,7 +254,7 @@ fn an_act_that_is_not_finished_holds_nothing_and_gives_its_room_back() {
 fn a_withheld_text_is_not_copied_and_comes_back_once_the_newer_file_is_moved_away() {
     let _alone = alone();
     let planted = Planted::new("held-secret", &[(".env", "TOKEN=hunter2\n")]);
-    let mut taking = Taking::begin(Act::Discard, &planted.work);
+    let mut taking = Taking::begin(Act::Discard, &root(&planted));
     let was = Standing::read(&planted.work, ".env").unwrap();
     assert!(!format!("{was:?}").contains("hunter2"));
     assert!(taking.hold(".env", was, true));
@@ -295,7 +301,7 @@ fn a_link_comes_back_as_a_link() {
     let planted = planted("held-link");
     let link = planted.work.join("link");
     std::os::unix::fs::symlink("a.txt", &link).unwrap();
-    let mut taking = Taking::begin(Act::Discard, &planted.work);
+    let mut taking = Taking::begin(Act::Discard, &root(&planted));
     assert!(taking.hold(
         "link",
         Standing::read(&planted.work, "link").unwrap(),
