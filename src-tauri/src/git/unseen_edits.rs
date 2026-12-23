@@ -4,14 +4,12 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime};
 
 use super::classify::first_nonempty_line;
-use super::runner::{checked_output, file_names, git_command, run_git};
+use super::runner::{file_names, run_git, run_git_on_index};
 use crate::coded_error::coded;
 
 /// The files below `pathspec` that Git assumes unchanged and that are not what the index has, one
@@ -95,24 +93,11 @@ impl IndexCopy {
 
     /// What `git` prints when it takes this for the index and reads `stdin`.
     fn answer(&self, repo_root: &Path, args: &[&str], stdin: &[u8]) -> Result<Vec<u8>, String> {
-        let mut command = git_command(repo_root, args)?;
-        command.env("GIT_INDEX_FILE", &self.for_git);
-        command.stdin(Stdio::piped()).stdout(Stdio::piped());
-        let not_runnable = |error| coded("git-not-runnable", error);
-        let mut git = command
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(not_runnable)?;
-        if let Some(mut to_git) = git.stdin.take() {
-            // One that ended before it read this says why.
-            let _ = to_git.write_all(stdin);
-        }
-        let output = git.wait_with_output().map_err(not_runnable)?;
-        let output = checked_output(&command, output)?;
-        if output.status.success() {
+        let output = run_git_on_index(repo_root, args, &self.for_git, stdin)?;
+        if output.success() {
             return Ok(output.stdout);
         }
-        let said = first_nonempty_line(&String::from_utf8_lossy(&output.stderr));
+        let said = first_nonempty_line(&output.stderr_text());
         Err(coded("git-command-failed", said.unwrap_or_default()))
     }
 }

@@ -52,7 +52,9 @@
   "requestNotSent": {
     "beside": "This request was not sent.",
     "replaced": "This request was not sent. You pressed another one before the agent took it.",
-    "cutOff": "This request did not finish, because the conversation moved to another agent. Ask again if you still need it."
+    "cutOff": "This request did not finish, because the conversation moved to another agent. Ask again if you still need it.",
+    "displaced": "This request did not finish, because another conversation started in this folder. Ask again if you still need it.",
+    "closed": "This request did not finish, because its conversation closed. Ask again if you still need it."
   },
   "permission": {
     "title": "It wants to access something outside this folder",

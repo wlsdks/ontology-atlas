@@ -122,7 +122,13 @@ pub(crate) fn acp_start(
             managed_bin.as_deref(),
             managed_node_bin.as_deref(),
         )?;
-        let repo_root = git::find_repo_root(&root).ok().flatten();
+        // A Git that does not answer must not let in a program the repository itself brings.
+        let repo_root = git::find_repo_root(&root).unwrap_or_else(|_| {
+            let mut above = root.ancestors();
+            above
+                .find(|folder| folder.join(".git").exists())
+                .map(Path::to_path_buf)
+        });
         launch.path_env = acp::detection::search_path::path_without_vault_node_modules_bin(
             &launch.path_env,
             &root,

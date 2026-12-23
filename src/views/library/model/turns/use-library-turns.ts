@@ -449,6 +449,7 @@ export function useLibraryTurns({
             door,
             request: door === "typed" ? start.text : "",
             startedAt: Date.now(),
+            stop: null,
           })
         : null;
       return async (completion: AcpTurnCompletion) => {

@@ -133,6 +133,20 @@ the header holds the instructions the agent receives and Continue in your
 terminal. With nothing connected the dock shows examples and three rows in
 order (the coding agent, Add an API key, Use a local model) and no box.
 
+#### A turn the app ends is named (2026-12-23, desktop app only)
+On every screen with a coding agent, a turn can end before its answer without
+the person pressing Stop: another agent is picked or seated in the dock, a
+conversation of another screen starts in the same folder, or the conversation
+closes with its screen. A pressed request goes once to the agent the person
+picked while it ran. Anything else, typed questions included, is named in a
+message that says which of the three ended it. A turn that only reads, or that
+holds the folder, goes on instead. While the Library is on screen, a refresh of
+a saved answer reports its own end there, so a switch adds no second message.
+On the map, a conversation whose agent reads another folder is not kept, and a
+switch there names a pressed request instead of handing it over. The rule is in
+`src/widgets/acp-chat-panel/model/kept-panels.ts`, so a new door has it without
+asking.
+
 #### Choosing who answers (2026-12-15)
 One picker in the composer's seat lists everyone who can answer in either
 dock: **Your coding agents** (each ready tool, or the tool's models), then

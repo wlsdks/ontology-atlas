@@ -166,7 +166,7 @@ pub(super) fn standing(
     let heads = || -> Vec<Option<String>> {
         wanted
             .iter()
-            .map(|(source, _)| get_head_hash(Path::new(&source.root)))
+            .map(|(source, _)| get_head_hash(Path::new(&source.root)).ok().flatten())
             .collect()
     };
     let mut before = heads();
@@ -361,7 +361,7 @@ pub(super) fn compare_with_seen(
         let is_as_seen = root.is_some_and(|root| {
             let now = match part.source {
                 None => Some(head.to_string()),
-                Some(_) => get_head_hash(&root),
+                Some(_) => get_head_hash(&root).ok().flatten(),
             };
             cites_the_same
                 && now.is_some_and(|now| !since.reaches(&root, &part.code_head, &now, &part.files))

@@ -161,7 +161,7 @@ export function useLibraryAgent(
         return null;
       }
       const nonce = nextRequestNonce();
-      setOpeningRequest({ kind, text, shown, nonce, ...(sources ? { sources } : {}), ...(kind === "ask" ? { followsTool: true } : {}) });
+      setOpeningRequest({ kind, text, shown, nonce, ...(sources ? { sources } : {}), ...(kind === "refresh" ? { saysEnded: true } : {}) });
       setOpen(true);
       return nonce;
     },

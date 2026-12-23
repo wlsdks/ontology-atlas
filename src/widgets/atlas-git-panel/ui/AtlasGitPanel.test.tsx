@@ -1057,6 +1057,14 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
     expect(screen.queryByText(/remote-diverged/)).toBeNull();
   });
 
+  it("does not read unknown counts after a fetch as nothing to send or receive", async () => {
+    installDesktopGit({ fetch: { ok: true, upstream: "origin/main", ahead: null, behind: null, summary: "remote-uncounted" } });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-remote-fetch"));
+    await waitFor(() => expect(screen.getByText(/몇 개 다른지는 알 수 없어요/)).toBeInTheDocument());
+    expect(screen.queryByText(/커밋 0개/)).toBeNull();
+  });
+
   it("calls git_pull when Pull is pressed", async () => {
     installDesktopGit();
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);

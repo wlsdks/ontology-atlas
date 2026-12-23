@@ -123,6 +123,7 @@
   "summaryNoUpstream": "아직 푸시할 곳이 없어요",
   "summaryInSync": "원격과 같아요",
   "summaryDiverged": "로컬 커밋 {ahead}개, 원격 커밋 {behind}개",
+  "summaryUncounted": "커밋이 몇 개 다른지는 알 수 없어요",
   "historyMore": "이전 커밋 더 보기",
   "historyMoreBusy": "읽는 중…",
   "historyEnd": "여기가 첫 커밋이에요",
