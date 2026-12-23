@@ -131,9 +131,11 @@ stalls or panics holds no place against the worktree reads that follow:
   locked worktrees joins that lock's session. Windows reads no processes: the
   snapshot's `agentProcessesRead` is `{ "kind": "unknown", "why": "no-source" }`
   there, never an empty list taken for "no agent". Where macOS or Linux has a list
-  but does not give it, `why` is `refused`: a board read before stays with its
-  age, and with none the page says "Atlas could not read which agents work" and
-  asks again within ten seconds.
+  but does not give it, or gives one without Atlas itself in it, `why` is
+  `refused`: a board read before that names an agent stays with its age, judged
+  at the time it was read, so nobody on it turns quiet by the clock. With none
+  the page says "Atlas could not read which agents work", asks again within ten
+  seconds and draws only the conversations Atlas runs itself.
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
 - A worktree that an Atlas agent session (ACP) works in sits under

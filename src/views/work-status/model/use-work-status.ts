@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { readWorkStatus, readWorkStatusFingerprint, type WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { isHeld } from './held-worktree';
 import { areProcessesRefused } from '@/shared/lib/work-status/processes-refused';
 import { LATE, LATE_AGAIN_MS, inTime } from '@/shared/lib/work-status/late-read';
 
@@ -32,7 +33,8 @@ export interface WorkStatusRead {
  * nothing changes, up to `WATCH_SLOWEST_MS`, and is back to a second after a change. A read that
  * was late, or came with a part missing, is asked for again in a minute, and so is one whose digest
  * could not be taken, since that hides every change; a digest that can be taken again reads at once. A read whose
- * process list was refused never replaces a board that has one: that board stays, with its age.
+ * process list was refused never replaces a board that names an agent: that board stays, with its age. One that
+ * names none would go on saying that nobody works, so the refusal is shown instead.
  * A hidden screen asks nothing. A new `attempt` reads again at once, as after a grant of the same
  * folder, and until it ends a reason why nothing was shown is gone.
  */
@@ -76,7 +78,7 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
         if (refused && digest !== null) dueAtMs = Date.now() + REFUSED_AGAIN_MS;
         else if (!refused && snapshot?.whole !== false && digest !== UNREAD_DIGEST) dueAtMs = null;
         if (refused) {
-          setRead(held => (held.path === repositoryPath && held.snapshot?.status === 'ready' && !areProcessesRefused(held.snapshot) ? { ...held, attempt, failure: 'late' } : { path: repositoryPath, attempt, snapshot, failure: null, readAtMs: Date.now() }));
+          setRead(held => (held.path === repositoryPath && held.snapshot?.status === 'ready' && !areProcessesRefused(held.snapshot) && held.snapshot.worktrees.some(isHeld) ? { ...held, attempt, failure: 'late' } : { path: repositoryPath, attempt, snapshot, failure: null, readAtMs: Date.now() }));
           return;
         }
         setRead({ path: repositoryPath, attempt, snapshot, failure: null, readAtMs: Date.now() });
