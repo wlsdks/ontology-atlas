@@ -30,14 +30,15 @@ function projectRoom(layout: FlatGraphLayout, projects: DialModel["projects"]): 
  * overview has no room for a project's name between its mark and the nearest one, down to
  * `shrinkMin`, the scale the map draws its marks at when it is zoomed far out. From there a mark
  * keeps its size on the map as the zoom grows, until it draws at the usual one, so a name clear of
- * every mark in the overview stays clear.
+ * every mark in the overview stays clear. The zoom step that holds the overview may round to a scale
+ * under it, which is never drawn, so nothing is smaller there than in the overview.
  */
 export function drawnGrowth(model: Pick<DialModel, "projects">, layout: FlatGraphLayout, tokens: FlatGraphPaintTokens, zoomRatio: number, scale: number): number {
   const full = zoomGrowth(zoomRatio, tokens);
   if (model.projects.length < 2 || zoomRatio <= 0) return full;
   const nameRow = tokens.nameGapPx + tokens.projectNamePx + tokens.namePadPx;
   const fits = (projectRoom(layout, model.projects) * (scale / zoomRatio) - nameRow) / (tokens.projectDiscPx + tokens.domainDiscPx);
-  return Math.max(tokens.shrinkMin, Math.min(full, Math.min(1, Math.max(tokens.shrinkMin, fits)) * zoomRatio));
+  return Math.max(tokens.shrinkMin, Math.min(full, Math.min(1, Math.max(tokens.shrinkMin, fits)) * Math.max(1, zoomRatio)));
 }
 
 /** Capability radius follows the square root of its element count. */
