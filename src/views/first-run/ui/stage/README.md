@@ -26,7 +26,7 @@ The door's right pane. One picture fills it at every window size:
   with no halo. The folder's kind badge (Code or FDE) is the vault's own count
   (`VaultContents`: any folder with documents that is not an organization
   folder is Code), so a folder counted for the first time gains it then.
-- **A starter's Preview, its creation step or the Code explainer:** what that
+- **A starter's Preview, its creation step or the Code question:** what that
   starter makes. Code lifts concepts out of files (`codeScene`), FDE fills the
   seven type folders with documents (`organizationScene`), Empty grows one of
   each kind (`emptyScene`). FDE's and Empty's panels list the creation step's

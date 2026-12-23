@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { displayFolderPath } from '@/features/vault-switch';
+import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 

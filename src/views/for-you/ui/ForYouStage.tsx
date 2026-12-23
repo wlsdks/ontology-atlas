@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { displayFolderPath } from '@/features/vault-switch';
+import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';

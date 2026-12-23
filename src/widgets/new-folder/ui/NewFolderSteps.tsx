@@ -13,7 +13,7 @@ import { NewFolderPlaceStep } from './NewFolderPlaceStep';
 /**
  * The New steps, shared by the first-run screen and the switcher's dialog: the kind (Code, FDE,
  * Empty), then for FDE and Empty the creation step. Code has no such step, because its project
- * decides where; it explains itself first. Nothing is written until Create or the code confirm.
+ * decides where: it opens the system's folder window at once. Nothing is written until Create or the code confirm.
  */
 export function NewFolderSteps({
   flow,
@@ -33,7 +33,7 @@ export function NewFolderSteps({
   startKind?: NewFolderPlacedKind;
   /** Back from the kind step. Omitted where the host closes the steps itself. */
   onExit?: () => void;
-  /** Runs before a press that opens a picker or writes, so a dialog host can close first. */
+  /** Runs before a press that writes, so a dialog host can close first. */
   onCommit?: () => void;
   headingLevel: 1 | 2;
   headingId?: string;
@@ -73,10 +73,14 @@ export function NewFolderSteps({
   }, [kind, focusOnEnter, focusIntent]);
 
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
-  const commit = (run: () => void) => {
-    onCommit?.();
-    run();
-  };
+  /* The card is disabled while the system window is up, which drops its focus; cancelling gives it back. */
+  const codeRef = useRef<HTMLButtonElement>(null);
+  const choosing = useRef(false);
+  const codeAsked = flow.codeProject.location !== null;
+  useEffect(() => {
+    if (choosing.current && !flow.codeChoosing && !codeAsked) codeRef.current?.focus({ preventScroll: true });
+    choosing.current = flow.codeChoosing;
+  }, [flow.codeChoosing, codeAsked]);
 
   return (
     <div
@@ -122,7 +126,8 @@ export function NewFolderSteps({
             body={t('codeBody')}
             testId="first-run-code-project"
             disabled={busy}
-            onClick={() => commit(flow.explainCode)}
+            onClick={flow.chooseCode}
+            ref={codeRef}
           />
           <DoorCard
             ref={(node) => { cardRefs.current.organization = node; }}
