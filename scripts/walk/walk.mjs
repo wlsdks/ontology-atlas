@@ -14,8 +14,9 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+import { APP_FOLDER } from "../lib/web/built-folders.mjs";
 import { Drive, STEPS, parseWalkStep } from "./drive.mjs";
-import { applyHarness } from "./harness/edits.mjs";
+import { applyNativeHarness, applyPageHarness, checkBuiltPage } from "./harness/edits.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const APP = "Atlas Walk.app";
@@ -77,9 +78,11 @@ function build({ dir, ref }) {
   const within = { cwd: source, env: { ...process.env, ...QUICK_RELEASE } };
   must("pnpm", ["install", "--frozen-lockfile", "--offline", "--silent"], within);
   must("pnpm", ["mcp:build-binary"], within);
+  applyPageHarness(source);
   must("pnpm", ["build:app"], within);
+  checkBuiltPage(path.join(source, APP_FOLDER));
   // Last, because the steps above refuse a manifest that its lock file does not match.
-  applyHarness(source);
+  applyNativeHarness(source);
   const product = JSON.parse(readFileSync(path.join(source, "src-tauri/tauri.conf.json"), "utf8"));
   must("pnpm", ["tauri", "build", "--bundles", "app", "--config", JSON.stringify(walkConfig(product))], within);
   rmSync(path.join(dir, APP), { recursive: true, force: true });

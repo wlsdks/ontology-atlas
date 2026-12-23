@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 /** One clipboard serves the whole computer, so what a walk copies stays in its page as `window.walkCopied`. */
@@ -119,12 +119,30 @@ export function screenReaches(text) {
   return text.match(REACHES_THE_SCREEN) ?? [];
 }
 
-/** Makes every edit in a copy of the source at `root`. */
-export function applyHarness(root) {
-  const changed = new Map();
-  for (const file of new Set(HARNESS_EDITS.map((entry) => entry.file))) {
-    changed.set(file, editedText(file, readFileSync(path.join(root, file), "utf8")));
-  }
+const isNative = (file) => file.startsWith("src-tauri/");
+
+function makeEdits(root, files) {
+  const changed = new Map(files.map((file) => [file, editedText(file, readFileSync(path.join(root, file), "utf8"))]));
   for (const [file, text] of changed) writeFileSync(path.join(root, file), text);
+}
+
+const editedFiles = () => [...new Set(HARNESS_EDITS.map((entry) => entry.file))];
+
+/** Makes the page's edits in a copy of the source at `root`. Before the page is built, or they reach no walk. */
+export function applyPageHarness(root) {
+  makeEdits(root, editedFiles().filter((file) => !isNative(file)));
+}
+
+/** Makes the native edits in a copy of the source at `root`. */
+export function applyNativeHarness(root) {
+  makeEdits(root, editedFiles().filter(isNative));
   writeFileSync(path.join(root, DRIVER_TO), readFileSync(DRIVER_FROM, "utf8"));
+}
+
+/** Refuses a built page that would copy to the clipboard of the person at this computer. */
+export function checkBuiltPage(folder) {
+  const scripts = readdirSync(folder, { recursive: true }).filter((file) => file.endsWith(".js"));
+  if (!scripts.some((file) => readFileSync(path.join(folder, file), "utf8").includes("walkCopied"))) {
+    throw new Error(`${folder}: the page was built without the walk's own clipboard`);
+  }
 }
