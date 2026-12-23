@@ -1,6 +1,5 @@
-import { draftStorageKey } from '@/entities/docs-vault';
+import { draftStorageKey, readEditorDraft } from '@/entities/docs-vault';
 
-import { readEditorDraft } from './editor-draft';
 
 /** Where the editor of a document stood when it was left. */
 export interface EditorPlace {

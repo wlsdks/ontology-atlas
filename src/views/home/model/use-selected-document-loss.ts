@@ -2,6 +2,7 @@ import type { useTopologyPreferences } from "./use-topology-preferences";
 
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { resolveNodeDocument } from "@/entities/knowledge-graph";
+import { isEditorHolding, subscribeEditorHolds } from "@/entities/docs-vault";
 import { hasUnsavedText, subscribeUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import type { useToast } from "@/shared/ui";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -36,8 +37,15 @@ const documentOf = (node: KnowledgeGraphNode | null) => (node ? resolveNodeDocum
  * text is let go of.
  */
 export function useSelectedDocumentLoss({ selectedSlug, found, folder, ready, fileThere, openDocument, toast, t }: Options) {
-  const typing = useSyncExternalStore(subscribeUnsavedText, hasUnsavedText, () => false);
   const [shown, setShown] = useState<Shown | null>(null);
+  // Words a draft keeps are not asked about, yet with the file gone nothing would lead back to them.
+  const shownDocument = documentOf(shown?.node ?? null);
+  const heldInEditor = useSyncExternalStore(
+    subscribeEditorHolds,
+    () => folder !== null && shownDocument !== null && isEditorHolding(folder, shownDocument),
+    () => false,
+  );
+  const typing = useSyncExternalStore(subscribeUnsavedText, hasUnsavedText, () => false) || heldInEditor;
   const sameConcept = shown !== null && shown.slug === selectedSlug && shown.folder === folder;
   const lost = sameConcept && ready && documentOf(found) === null;
   // Adjusted during render, so no frame draws a panel without the text it held.

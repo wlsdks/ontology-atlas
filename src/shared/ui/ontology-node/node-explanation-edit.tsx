@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { PencilLine } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -14,7 +14,8 @@ import { Textarea } from '@/shared/ui/fields/input';
 /**
  * Read, edit and save for a node's prose body. Saving belongs to the caller, which keeps the
  * frontmatter; labels are props. In `shared/ui` because a widget cannot import from a view.
- * Cmd/Ctrl+Enter saves; Escape cancels, asking first when the text changed; Enter inserts a newline.
+ * Cmd/Ctrl+Enter saves; Enter inserts a newline. With `drafts`, Escape or leaving closes the editor and
+ * the words wait to be gone on with or discarded; words nobody keeps are asked about first.
  * `value` changing under the editor is the file changing elsewhere: untouched text follows it, typed
  * text stays and is saved over it only by the button that says so.
  */
@@ -30,16 +31,41 @@ export interface NodeExplanationEditLabels {
   keysHint: string;
   /** The file changed elsewhere while text was being typed, and the two texts to choose from. */
   conflict: { says: string; takeFile: string; keepMine: string; fileShown: string; backToMine: string };
+  /** Words that are kept but not saved, and the two ways on from them. */
+  unsaved: { says: string; goOn: string; discard: string };
+}
+
+interface KeptWords {
+  text: string;
+  startedFrom: string;
+  aside: string | null;
+}
+
+export interface NodeExplanationDrafts {
+  /** The words left here before, or null. */
+  waiting: KeptWords | null;
+  /** No way leads back to a draft, so leaving still asks. */
+  isGone: boolean;
+  /** Answers whether the words are really kept. */
+  keep: (words: KeptWords) => boolean;
+  forget: () => void;
+  /** Says an open editor holds words; the returned call ends that. */
+  hold: () => () => void;
 }
 
 export function NodeExplanationEdit({
   value,
   onSave,
   labels,
+  drafts,
+  onLeftWithDraft,
 }: {
   value: string;
   onSave: (next: string) => void | Promise<void>;
   labels: NodeExplanationEditLabels;
+  drafts?: NodeExplanationDrafts;
+  /** The whole editor went away while its words were kept, so the person is told elsewhere. */
+  onLeftWithDraft?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -57,7 +83,22 @@ export function NodeExplanationEdit({
   const restoreFocus = useRef(false);
   const headingId = useId();
   const dirty = draft !== value || heldMine !== null;
-  useUnsavedText(editing && dirty);
+  /** Whether the last words typed were kept as a draft. */
+  const [stored, setStored] = useState(false);
+  const isKept = stored && drafts !== undefined && !drafts.isGone;
+  const holds = editing && dirty;
+  useUnsavedText(holds && !isKept);
+  const hold = drafts?.hold;
+  useEffect(() => (holds ? hold?.() : undefined), [hold, holds]);
+  const onUnmount = useEffectEvent(() => {
+    if (holds && isKept && !saving) onLeftWithDraft?.();
+  });
+  useEffect(() => () => onUnmount(), []);
+  const keep = (text: string, from: string, aside: string | null) => {
+    if (!drafts) return;
+    if (text === value && aside === null) drafts.forget();
+    else setStored(drafts.keep({ text, startedFrom: from, aside }));
+  };
   const changedElsewhere = editing && !saving && value !== startedFrom;
   if (changedElsewhere && (!typed || draft === value)) {
     setStartedFrom(value);
@@ -74,6 +115,7 @@ export function NodeExplanationEdit({
   const type = (next: string) => {
     setDraft(next);
     setTyped(conflict || next !== startedFrom);
+    keep(next, startedFrom, heldMine);
   };
   const beginEdit = () => {
     setDraft(value);
@@ -83,22 +125,40 @@ export function NodeExplanationEdit({
     setRefusal(null);
     setEditing(true);
   };
-  const cancel = () => {
+  const goOn = (words: KeptWords) => {
+    setDraft(words.text);
+    setStartedFrom(words.startedFrom);
+    setTyped(words.text !== words.startedFrom);
+    setHeldMine(words.aside);
+    setStored(true);
+    setRefusal(null);
+    setEditing(true);
+  };
+  const leave = () => {
     restoreFocus.current = true;
     setEditing(false);
-    setDraft(value);
-    setHeldMine(null);
+  };
+  const cancel = () => {
+    leave();
+    drafts?.forget();
+  };
+  const discardWaiting = () => {
+    drafts?.forget();
+    editButton.current?.focus();
   };
   const showFileText = () => {
     setHeldMine(draft);
     setDraft(value);
     setStartedFrom(value);
     setTyped(false);
+    keep(value, value, draft);
   };
   const backToMine = () => {
-    setDraft(heldMine ?? value);
+    const mine = heldMine ?? value;
+    setDraft(mine);
     setTyped(true);
     setHeldMine(null);
+    keep(mine, startedFrom, null);
   };
   /*
    * A refused save keeps the editor open with the draft. The caller says why in a notice that
@@ -109,8 +169,9 @@ export function NodeExplanationEdit({
     setRefusal(null);
     try {
       await onSave(draft);
-      restoreFocus.current = true;
-      setEditing(false);
+      // Words put aside are in no file yet, so they outlive this save.
+      if (heldMine === null || heldMine === draft || !drafts?.keep({ text: heldMine, startedFrom: draft, aside: null })) drafts?.forget();
+      leave();
     } catch (error) {
       const read = failureSentence(error, '');
       setRefusal(read.code === null ? null : read.sentence);
@@ -120,19 +181,29 @@ export function NodeExplanationEdit({
   };
 
   if (!editing) {
+    const waiting = drafts?.waiting ?? null;
+    const shown = waiting?.text ?? value;
     return (
       <div data-testid="node-explanation-read">
         <div className="flex items-center justify-between gap-2">
           <span className="text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
             {labels.heading}
           </span>
-          <Button ref={editButton} variant="ghost" size="sm" className="-mr-2" onClick={beginEdit} data-testid="node-explanation-edit-button">
+          <Button ref={editButton} variant="ghost" size="sm" className="-mr-2" onClick={() => (waiting ? goOn(waiting) : beginEdit())} data-testid="node-explanation-edit-button">
             <PencilLine size={ICON_SIZE.sm} aria-hidden />
-            {labels.edit}
+            {waiting ? labels.unsaved.goOn : labels.edit}
           </Button>
         </div>
+        {waiting ? (
+          <div data-testid="node-explanation-waiting" className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
+            <p role="status" className="break-keep text-label leading-label text-[color:var(--color-amber-docs-a95)]">{labels.unsaved.says}</p>
+            <Button variant="ghost" size="sm" className="-mr-2" onClick={discardWaiting} data-testid="node-explanation-discard">
+              {labels.unsaved.discard}
+            </Button>
+          </div>
+        ) : null}
         {/* Rendered, not transcribed: node bodies are Markdown. The textarea edits the source. */}
-        {value ? (
+        {shown ? (
           <div
             data-testid="node-explanation-rendered"
             className={cn(
@@ -140,7 +211,7 @@ export function NodeExplanationEdit({
               MARKDOWN_PROSE_CLASS,
             )}
           >
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{value}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{shown}</ReactMarkdown>
           </div>
         ) : (
           <p className="mt-2 text-body italic leading-body text-[color:var(--color-text-quaternary)]">
@@ -175,6 +246,7 @@ export function NodeExplanationEdit({
           } else if (e.key === "Escape") {
             e.preventDefault();
             if (!dirty) cancel();
+            else if (isKept) leave();
             else closeKeepingUnsavedText(cancel);
           }
         }}
@@ -197,7 +269,7 @@ export function NodeExplanationEdit({
         ) : null}
         <span className="mr-auto min-w-0 text-label text-[color:var(--color-text-tertiary)]">{conflict ? null : labels.keysHint}</span>
         <Button variant="ghost" size="sm" onClick={cancel} disabled={saving} data-testid="node-explanation-cancel">
-          {labels.cancel}
+          {dirty ? labels.unsaved.discard : labels.cancel}
         </Button>
         <Button variant="primary" size="sm" onClick={() => void commit()} disabled={saving || draft === value} data-testid="node-explanation-save">
           {saving ? labels.saving : conflict ? labels.conflict.keepMine : labels.save}

@@ -1,10 +1,11 @@
-import { draftStorageKey } from '@/entities/docs-vault';
 import {
   parseStoredJson,
   readStoredText,
   removeStoredText,
   writeStoredJson,
 } from '@/shared/lib/preferences/preference-storage/browser-storage';
+
+import { draftStorageKey } from './editor-text';
 
 export interface EditorDraft {
   slug: string;

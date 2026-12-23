@@ -574,7 +574,7 @@
     "jsdom:src/widgets/atlas-git-panel/ui/AtlasGitPanel.test.tsx": 10.21,
     "jsdom:src/widgets/doc-reading-pane/lib/use-back-to-top.test.ts": 1.18,
     "jsdom:src/widgets/docs-quick-drawer/lib/pinned-docs-storage.test.ts": 1.172,
-    "jsdom:src/widgets/docs-vault/lib/editor/editor-draft.test.ts": 0.857,
+    "jsdom:src/entities/docs-vault/lib/editor-draft.test.ts": 0.857,
     "jsdom:src/widgets/docs-vault/lib/use-vault-text-search.test.ts": 1.66,
     "jsdom:src/widgets/docs-vault/lib/viewer/remark-heading-anchors.test.tsx": 1.411,
     "jsdom:src/widgets/docs-vault/ui/DocsVaultEditor.test.tsx": 3.346,

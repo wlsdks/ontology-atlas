@@ -9,7 +9,7 @@ import {
   VaultConflictError,
   type ReferrerRewriteReport,
 } from '@/entities/vault-session';
-import type { VaultDoc } from '@/entities/docs-vault';
+import { moveEditorDraft, type VaultDoc } from '@/entities/docs-vault';
 import {
   useOntologyInsight,
   useOpenVaultRevisionState,
@@ -35,10 +35,7 @@ import { useManualWriteUndo, type ChosenConcept } from '@/features/manual-write-
 import { useSaveTextFile } from '@/features/save-text-file';
 import { useToast } from '@/shared/ui';
 import { TimeoutError, withTimeout } from '@/shared/lib/scheduling/with-timeout';
-import {
-  bodyStartOffset,
-  moveEditorDraft,
-} from '@/widgets/docs-vault';
+import { bodyStartOffset } from '@/widgets/docs-vault';
 import { kindChangeReceipt } from '../lib/doc-actions/kind-change-receipt';
 import { reclassifyMoveTarget } from '../lib/doc-actions/kind-folder-move';
 import { buildDocsVaultPopoutHtml } from '../lib/doc-actions/popout-template';

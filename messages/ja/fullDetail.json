@@ -45,6 +45,10 @@
     "cancel": "キャンセル",
     "placeholder": "この概念を説明してください…",
     "saving": "保存中…",
-    "keysHint": "{key}Enterで保存します"
+    "keysHint": "{key}Enterで保存します",
+    "goOn": "続きを書く",
+    "discard": "書きかけの文章を破棄",
+    "leftWithDraft": "書きかけの文章を残しました。詳細をもう一度開くと続きを書けます。",
+    "draftInDocuments": "この文書には保存していない文章があります。文書の画面で続きを書けます。"
   }
 }
