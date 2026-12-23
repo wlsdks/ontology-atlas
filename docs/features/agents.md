@@ -74,26 +74,40 @@ when the plan changed since the sheet. Node.js and Claude Code land in the app's
 Node.js hash-checked (decisions 88 and 89); the connection tool lands in npm's cache. The card follows the run as step n of m with the megabytes of
 the whole download and a Stop. When it ends it starts the browser sign-in itself, so Install is
 the last press in Atlas; while the browser is open the card asks every 3 seconds whether the
-sign-in landed, and opens the chat when it did. Offline or short of disk is said before the
+sign-in landed, and opens the chat when it did. The card can open the sign-in page again, which
+takes the place of the one that waits, or cancel the sign-in. A person who leaves and comes back
+finds the card still waiting; when that sign-in lands the page refreshes where it is. Offline or short of disk is said before the
 first byte; a failed or stopped run removes everything it added and names what failed, with Try
 again. Codex keeps its guide, because its sign-in still needs the terminal.
 
-**Whose sign-in.** Opening a screen only reads. Claude counts as signed in when Atlas's own folder
-is, or when the terminal has a login that starting a chat would copy; the start copies it, and
-Claude's page then says that chats use a copy. After a sign-in press, or a copy that failed, only
-Atlas's folder is asked, and while a sign-in runs no start copies the terminal's login over it. On
+**Whose sign-in.** Opening a screen copies and changes nothing itself; it asks `claude` whether it
+is signed in, and `claude` may refresh its own files when asked. Claude counts as signed in when
+Atlas's own folder is, when the terminal has a login that starting a chat would copy (the start
+copies it), or when the sign-in is this computer's: a Console profile in the home folder, or an
+organization's managed settings, answers in an empty folder too, so nothing is copied. Claude's
+page names which one its chats use. After a sign-in press only Atlas's folder is asked. A copy the
+keychain refused stops the terminal's login from counting for a minute; a file that could not be
+linked, until Atlas restarts. While a sign-in runs no start copies the terminal's login over it. On
 the Mac the sign-in is an item in the login keychain, named `Claude Code-credentials-` and a hash
 of the folder's path; on Windows and Linux it is a file in the folder.
 
-**Remove what Atlas installed** shows whenever Atlas holds a program or a sign-in, a copied one
-included. It deletes the sign-in first, keychain item included, then the rest of Claude's folder
+**Remove** is one row that names what Atlas holds of this agent: programs, a sign-in (a copied one
+included), or a file an earlier press left. It is not offered because a keychain is silent, when
+nothing else of Atlas's is there. Its press asks once, in a dialog whose first Enter or Space
+deletes nothing. It deletes the sign-in first, keychain item included, then the rest of Claude's folder
 except past chats, then Claude Code, then Node.js. If the sign-in may still be stored it stops
-there and says so, and the reason stays on screen. It leaves the connection tool in npm's cache,
+there and says so, and the reason stays on screen. macOS may ask for the password first: the press
+waits up to two minutes for it, and after two seconds the row says what it may be waiting for. It
+leaves the connection tool in npm's cache,
 a Claude Code installed in the terminal and its sign-in, and a Node.js another agent runs on (its
 package is in Atlas's npm folder, or it starts through npx and this computer has no other
 Node.js). While a Claude chat works, starts or waits for an answer it deletes nothing and names
-the folder; it ends idle chats and a waiting browser sign-in itself. Deleting the app deletes none
-of this. Installing Atlas again brings Remove back, because it reads what is on the disk.
+the folder by its last two names; while any agent is being installed it deletes nothing and names
+that agent. It ends idle chats and a waiting browser sign-in itself, with every process that
+sign-in started, and no install, chat or sign-in begins until it is over
+(`src-tauri/src/acp/clearing.rs`). What it did, a Node.js that stayed included, stands in the row's
+place until the person leaves the agent. Deleting the app deletes none of this, except on Windows
+when Delete the application data is ticked in the uninstaller. Installing Atlas again brings Remove back, because it reads what is on the disk.
 
 **MCP** opens with this folder's server band: the folder path, whether the app carries the
 server, when the folder was last read ("just now" under a minute) and how many agents are
@@ -174,7 +188,7 @@ own. The rail tile, the composer's limit note and the mapping row read them.
   unknown; a partial response cannot authorize deleting working credential links.
 - In-app chat opens only for runtimes whose permission gate was measured.
 - **App-specific installation** — Downloads Node and tools only inside the app folder. Fixes versions, and after downloading Node, **compares hashes** (if mismatched, delete and stop). Shows the original text before executing anything. Progress and completion remain on screen — even if you close and reopen the window.
-- **Reconnection** — Deletes only what the app created, past chats excepted, and recreates it: Claude keeps `projects/`, Codex `sessions/`, `archived_sessions/` and `session_index.jsonl`. This is not "logout" of the terminal: it deletes the app's own keychain item first, a sign-in made in the app included, and relinks the login the user did in the terminal. If that item may still be stored, nothing else is deleted and the press fails.
+- **Reconnection** — Deletes only what the app created, past chats excepted, and recreates it: Claude keeps `projects/`, Codex `sessions/`, `archived_sessions/` and `session_index.jsonl`. This is not "logout" of the terminal: it deletes the app's own keychain item first, a sign-in made in the app included, and relinks the login the user did in the terminal. If that item may still be stored, nothing else is deleted and the press fails. It is refused, waits and ends idle chats as Remove does, and says beside its press that open chats end and, where the sign-in was made in Atlas, that it goes.
 
 **Why it came out of settings**: Settings is **where you choose values**, and this is **an operational task with progress state**. A modal blocks the background and owns Esc, preventing you from seeing the map while receiving 52MB. **The ontology folder remains in settings** (the axis a folder answers is different). API keys live in the Models tab below.
 
