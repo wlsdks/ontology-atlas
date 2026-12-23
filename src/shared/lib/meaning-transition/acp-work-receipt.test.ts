@@ -77,18 +77,19 @@ describe('ACP work receipts', () => {
     expect(typeof parsed.origin?.requestId).toBe(typeof requestId);
   });
 
-  it('keeps identity bounded and does not serialize task baselines or raw bodies', () => {
-    const value = receipt({
-      origin: { vaultId: '/vault', sessionGeneration: 2, sessionId: 's-1', userEventId: 'u-1', requestId: 0, toolCallId: 't-1' },
-      writerCorrelation: { status: 'verified', server: 'atlas-vault', tool: 'patch_concept', toolCall: 'structured-mcp', approval: 'structured-mcp', terminal: 'pending' },
-    });
-    const encoded = JSON.stringify(value);
-    expect(encoded).not.toContain('taskBaseline');
-    expect(encoded).not.toContain('rawInput');
-    expect(encoded).not.toContain('codeVerification');
-    const parsed = parseAcpWorkReceipts(encoded)[0]!;
-    (value.origin as { vaultId: string }).vaultId = '/mutated';
-    expect(parsed.origin?.vaultId).toBe('/vault');
+  it('reads only the fields a receipt has, so a body somebody added to a row goes no further', () => {
+    const origin = { vaultId: '/vault', sessionGeneration: 2, sessionId: 's-1', userEventId: 'u-1', requestId: 0, toolCallId: 't-1' };
+    const writerCorrelation = { status: 'verified', server: 'atlas-vault', tool: 'patch_concept', toolCall: 'structured-mcp', approval: 'structured-mcp', terminal: 'pending' } as const;
+    const known = receipt({ origin, writerCorrelation });
+    const row = {
+      ...known,
+      taskBaseline: 'a note body',
+      rawInput: { body: 'a note body' },
+      origin: { ...origin, codeVerification: 'a note body' },
+      writerCorrelation: { ...writerCorrelation, rawInput: 'a note body' },
+      items: known.items.map((item) => ({ ...item, value: 'a note body' })),
+    };
+    expect(parseAcpWorkReceipts(JSON.stringify(row))).toEqual([known]);
   });
 
   it('does not merge the same derived id across explicit session identities', () => {
