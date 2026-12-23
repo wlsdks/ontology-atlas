@@ -35,7 +35,6 @@ function navigation(selected: string | null) {
   const dome = createDomeRuntime({ coords: new Map() } as unknown as DomeModel);
   const bounds = { minX: -100, minY: -100, maxX: 100, maxY: 100 };
   const deps = {
-    runOverviewFit: vi.fn(),
     worldRef: ref({ nodes: [], nodeById: new Map(), bounds, spineBounds: bounds } as unknown as TopologyWorld),
     viewportRef: ref({ width: 1200, height: 800, dpr: 1 }),
     hasInitializedRef: ref(true),
@@ -52,25 +51,20 @@ function navigation(selected: string | null) {
     lastActiveMsRef: ref(0),
     overviewFitRef: ref("full"),
     spotlightIdsRef: ref(null),
+    lensFitIdsRef: ref(null),
     runSpotlightFitRef: ref(null),
     clusteredIdsRef: ref(new Set()),
     cameraTokens: <T,>(value: T) => value,
     overviewScaleRef: ref(1),
-    initialFitTokensRef: ref({ relayout: 0, fitView: 0 }),
-    relayoutToken: 0,
-    fitViewToken: 0,
     mapLensKindRef: ref("recent"),
-    mapLensKind: "recent",
+    pathKey: null,
     focusLeashPxRef: ref(null),
     constellationFocusId: null,
-    constellationCameraRef: ref(null),
-    dataSourceKey: null,
     cameraTweenRef: ref(null),
     cameraRef: ref(null),
     spotlightFitToken: 0,
     lastProcessedSpotlightFitTokenRef: ref(0),
     pendingSpotlightFitRef: ref(false),
-    previousConstellationFocusIdRef: ref(null),
     focusedSlugRef: ref(selected),
     selectedEdgeRef: ref(null),
     domeFocusPendingRef: ref(null),
@@ -110,46 +104,20 @@ describe("useTopologyCameraNavigation: a resize in Neural", () => {
   });
 });
 
-describe("useTopologyCameraNavigation: leaving a path", () => {
-  const before = { tx: 40, ty: -20, tscale: 0.8 };
-  const framed = { tx: 300, ty: 90, tscale: 1.6 };
-
-  /** The map in `kind`, and a way to change it as the page does. */
-  function mapIn(kind: "recent" | "path") {
+describe("useTopologyCameraNavigation: a path", () => {
+  it("is framed when its concepts arrive, not on the address that names its ends, and once", () => {
     const { deps } = navigation(null);
-    deps.cameraTargetRef.current = { ...before };
-    const view = renderHook(({ mapLensKind }) => useTopologyCameraNavigation({ ...deps, mapLensKind }), { initialProps: { mapLensKind: kind as "recent" | "path" | "all" } });
-    return { deps, turn: (mapLensKind: "recent" | "path" | "all") => view.rerender({ mapLensKind }) };
-  }
-
-  it("gives back the camera the person had, theirs if they had moved it", () => {
-    const { deps, turn } = mapIn("recent");
-    deps.userDrivenCameraRef.current = true;
-    turn("path");
-    deps.cameraTargetRef.current = { ...framed };
-    deps.userDrivenCameraRef.current = false;
-    turn("recent");
-    expect(deps.cameraTargetRef.current).toEqual(before);
-    expect(deps.userDrivenCameraRef.current).toBe(true);
-    expect(deps.beginCameraTween).toHaveBeenCalledExactlyOnceWith(before);
-  });
-
-  it("keeps the map where the person moved it while the path was open", () => {
-    const { deps, turn } = mapIn("recent");
-    turn("path");
-    deps.cameraTargetRef.current = { ...framed };
-    deps.cameraGestureRevisionRef.current += 1;
-    turn("recent");
-    expect(deps.cameraTargetRef.current).toEqual(framed);
-  });
-
-  it("shows the whole map after a path the map opened on, and leaves a lens of its own to frame itself", () => {
-    const opened = mapIn("path");
-    opened.turn("recent");
-    expect(opened.deps.runOverviewFit).toHaveBeenCalledOnce();
-    const toAll = mapIn("path");
-    toAll.turn("all");
-    expect(toAll.deps.runOverviewFit).not.toHaveBeenCalled();
-    expect(toAll.deps.beginCameraTween).not.toHaveBeenCalled();
+    const nodes = [{ id: "a", kind: "capability", x: -100, y: 0 }, { id: "b", kind: "capability", x: 100, y: 40 }];
+    Object.assign(deps.worldRef.current!, { nodes, nodeById: new Map(nodes.map((node) => [node.id, node])), childrenByParent: new Map() });
+    deps.mapLensKindRef.current = "path";
+    deps.spotlightIdsRef.current = null;
+    const view = renderHook((more: { pathKey: string | null; spotlightFitToken: number }) => useTopologyCameraNavigation({ ...deps, ...more }), { initialProps: { pathKey: null as string | null, spotlightFitToken: 0 } });
+    view.rerender({ pathKey: null, spotlightFitToken: 1 });
+    expect(deps.beginCameraTween).not.toHaveBeenCalled();
+    deps.spotlightIdsRef.current = new Set(["a", "b"]);
+    view.rerender({ pathKey: "a\nb", spotlightFitToken: 1 });
+    expect(deps.beginCameraTween).toHaveBeenCalledOnce();
+    view.rerender({ pathKey: "a\nb", spotlightFitToken: 2 });
+    expect(deps.beginCameraTween).toHaveBeenCalledOnce();
   });
 });

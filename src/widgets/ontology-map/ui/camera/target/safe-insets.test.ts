@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { computeOverviewCameraTarget } from "./fit-targets";
-import { centerForInsets, clampFitInsets, MAX_FIT_CHROME_SHARE, readSafeInsets } from "./safe-insets";
+import { centerForInsets, clampFitInsets, MAX_FIT_CHROME_SHARE, MAX_SIDE_AIR_SHARE, readSafeInsets } from "./safe-insets";
 
 describe("centerForInsets", () => {
   it("moves the camera back by half the difference of the side insets, as a shorter world distance the further in", () => {
@@ -37,6 +37,20 @@ describe("readSafeInsets", () => {
     const insets = readSafeInsets({ safeInsetLeft: 600, safeInsetRight: 600 }, 1000, 800);
     expect(insets.left + insets.right).toBeLessThanOrEqual(500);
     expect(insets.left).toBe(insets.right);
+  });
+});
+
+describe("the air beside the panels", () => {
+  const air = { safeInsetLeft: 78, safeInsetRight: 112, obstacleInsetLeft: 26, obstacleInsetRight: 0 };
+
+  it("gives way beside the chat in a narrow window, where fixed pixels would leave the map a stamp", () => {
+    const { left, right } = readSafeInsets(air, 540, 720, { left: 20, right: 20, top: 0, bottom: 0 });
+    expect(left + right - 26).toBeCloseTo((540 - 26) * MAX_SIDE_AIR_SHARE);
+    expect(left).toBeGreaterThanOrEqual(26);
+  });
+
+  it("is untouched on the widths where the map already filled its room", () => {
+    for (const width of [928, 1448]) expect(readSafeInsets(air, width, 900, { left: 10, right: 10, top: 0, bottom: 0 })).toMatchObject({ left: 88, right: 122 });
   });
 });
 

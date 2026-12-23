@@ -46,6 +46,7 @@ describe("the chrome boxes map names yield to", () => {
     document.body.append(canvas, panel, key);
     const deps = {
       canvasRef: { current: canvas },
+      onSideInsetsChangeRef: { current: null },
       panelInsetsRef: { current: null as PanelInsets | null },
       domeFitInsetsRef: { current: null },
       reducedMotionRef: { current: false },
@@ -134,6 +135,7 @@ describe("a selection's camera tween", () => {
     vi.stubGlobal("ResizeObserver", FakeResizeObserver);
     const deps = {
       canvasRef: { current: document.createElement("canvas") },
+      onSideInsetsChangeRef: { current: null },
       panelInsetsRef: { current: null as PanelInsets | null },
       domeFitInsetsRef: { current: null },
       reducedMotionRef: { current: false },
