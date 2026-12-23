@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { hasStoredDrafts } from '@/entities/docs-vault';
 import { answerQuit, followQuitAsks, tellWordsHeld } from '@/shared/lib/desktop-shell/tauri-quit';
+import { dropGrowthReplayRequest } from '@/shared/lib/map-canvas/growth-replay-request';
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
 import {
@@ -15,6 +16,7 @@ import {
   endKeepingWords,
   hasUnsavedText,
   moveDropsUnsavedText,
+  resumeUnsavedText,
   subscribeEndingLosesWords,
   subscribeUnsavedText,
   type MoveEnd,
@@ -70,7 +72,10 @@ export function LeaveQuestion() {
     enableBeforeUnload: false,
   });
   const stay = () => {
+    // The move they turned back from may have been the way to a replay on the map.
+    dropGrowthReplayRequest();
     if (closing) answerAskedClose(false);
+    else resumeUnsavedText();
     // Staying in the app also withdraws a move that was waiting under the question about quitting.
     if (!closing || ending) move.reset?.();
   };

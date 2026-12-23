@@ -42,3 +42,30 @@ test("a replay clears the map and Escape brings it back, each time it is started
     await expect.poll(() => namedDomains(page), { message: `every domain is named again after ${what}` }).toEqual(domains);
   }
 });
+
+for (const from of ["another screen", "the Hex view"] as const) {
+  test(`Settings replays from ${from}: it closes, shows Flat and plays`, async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 860 });
+    await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
+    await openMapOnApp(page, "/en/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__atlasMap?.dial?.()?.owns === true, undefined, { timeout: 90_000 });
+    await waitForMapStill(page);
+    if (from === "another screen") await page.getByTestId("app-nav-rail-item-projects").click();
+    else {
+      await page.locator(VIEW_SEGMENT).click();
+      await page.getByTestId("topology-view-3d-choice-hex").click();
+      await expect(page.locator('[data-map-view="hex"]')).toBeVisible();
+    }
+
+    await page.locator('[data-testid="app-settings-trigger"]:visible').click();
+    await page.getByTestId("app-settings-nav-map").click();
+    await page.getByTestId("app-settings-replay-growth").click();
+
+    await expect(page.locator(VIEW_SEGMENT)).toHaveAttribute("data-growth-replaying", "true", { timeout: 15_000 });
+    await expect(page.locator('[data-map-view="flat"]')).toBeVisible();
+    await expect(page.getByTestId("app-settings-popover")).toBeHidden();
+    await expect.poll(() => namedDomains(page), { message: "the replay clears the domains' names" }).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => namedDomains(page), { message: "every domain is named again" }).not.toEqual([]);
+  });
+}

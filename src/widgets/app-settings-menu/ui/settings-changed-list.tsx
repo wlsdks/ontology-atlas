@@ -24,6 +24,8 @@ export function SettingsChangedList({
   items,
   query,
   listId,
+  matchesInAll,
+  onSearchAll,
   onOpen,
   onResetAll,
   onRowReset,
@@ -31,6 +33,9 @@ export function SettingsChangedList({
   items: readonly SettingsSearchItem[];
   query: string;
   listId: string;
+  /** How many settings, changed or not, the query finds when it finds no changed one. */
+  matchesInAll: number;
+  onSearchAll: () => void;
   onOpen: (item: SettingsSearchItem) => void;
   onResetAll: () => void;
   /** After a row's reset, so focus can move on from the row that left. */
@@ -67,8 +72,13 @@ export function SettingsChangedList({
           data-testid="app-settings-changed-empty"
           className="motion-row-in flex min-w-0 items-center gap-2 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-2)] px-4 py-3 text-body leading-body text-[color:var(--color-text-secondary)]"
         >
-          <Check aria-hidden size={ICON_SIZE.sm} className="shrink-0 text-[color:var(--color-text-tertiary)]" />
-          <span className="min-w-0">{trimmed === '' ? sheet('changedEmpty') : sheet('changedEmptyQuery', { query: trimmed })}</span>
+          {trimmed === '' ? <Check aria-hidden size={ICON_SIZE.sm} className="shrink-0 text-[color:var(--color-text-tertiary)]" /> : null}
+          <span className="min-w-0 flex-1">{trimmed === '' ? sheet('changedEmpty') : sheet('changedEmptyQuery', { query: trimmed })}</span>
+          {matchesInAll > 0 ? (
+            <Button variant="outline" size="sm" data-testid="app-settings-search-all" onClick={onSearchAll}>
+              {sheet('searchAll', { count: matchesInAll })}
+            </Button>
+          ) : null}
         </p>
       ) : (
         <>

@@ -88,7 +88,7 @@ export function HarnessSessionLoad({
       role="group"
       aria-labelledby={captionId}
       data-testid="harness-session-sizes"
-      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 border-b border-[color:var(--color-divider)] px-0.5 pb-2 text-label"
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 border-b border-[color:var(--color-divider)] pb-2 text-label"
     >
       <p id={captionId} className="col-span-3 pb-0.5 text-[color:var(--color-text-tertiary)]">
         {t('sessionRead')}

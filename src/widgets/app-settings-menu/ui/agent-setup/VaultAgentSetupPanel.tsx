@@ -161,7 +161,7 @@ export function VaultAgentSetupPanel({
         event.currentTarget.focus({ preventScroll: true });
         setVerifyOpen(true);
       }}
-      className="shrink-0 whitespace-nowrap border-transparent"
+      className="shrink-0 whitespace-nowrap"
     >
       {openerLabel}
     </Chip>

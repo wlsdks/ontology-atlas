@@ -1,15 +1,43 @@
 import { motion } from 'framer-motion';
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { AgentSetupCard, requestSetupSheet } from '@/features/agent-setup';
 import { MOTION, STAGGER } from '@/shared/motion';
 import { Button, FeatureStage, FeatureStagePulse, type FeatureStageMotion } from '@/shared/ui';
 
+import { RUNTIME_OF_CLIENT } from '../../model/agent-paths';
+
+/** The one agent Atlas installs and signs in by itself (`SETS_UP_IN_APP`). */
+const CLAUDE = RUNTIME_OF_CLIENT['claude-code'];
+
 /**
  * The chat tab's detail when the computer holds no agent at all: what the tab is for, drawn, and
- * its one way in, looking again. It fills the detail pane beside the list and centres in it.
+ * setting Claude up right here first, then looking again. It fills the detail pane beside the list and centres in it.
  */
-export function ChatAgentsEmpty({ checking, onFindAgain }: { checking: boolean; onFindAgain: () => void }) {
+export function ChatAgentsEmpty({ checking, onFindAgain, onReady }: { checking: boolean; onFindAgain: () => void; onReady: (runtimeId: string) => void }) {
   const t = useTranslations('agents');
+  const tSetup = useTranslations('agentSetup');
+  const [settingUp, setSettingUp] = useState(false);
+  const findAgain = (
+    <Button
+      variant="outline"
+      size="lg"
+      data-testid="agents-find-again"
+      disabled={checking}
+      onClick={onFindAgain}
+    >
+      {checking ? t('board.finding') : t('board.findAgain')}
+    </Button>
+  );
+  if (settingUp) {
+    return (
+      <div className="grid justify-items-start gap-4 px-6 py-8 xl:px-10 xl:py-10">
+        <AgentSetupCard runtimeId={CLAUDE} opensOnRequest onReady={() => onReady(CLAUDE)} onFound={onFindAgain} onOpenChat={() => onReady(CLAUDE)} className="w-full p-6" />
+        {findAgain}
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-full flex-col px-6 py-8">
       <FeatureStage
@@ -18,15 +46,20 @@ export function ChatAgentsEmpty({ checking, onFindAgain }: { checking: boolean; 
         title={t('chat.empty.title')}
         body={t('chat.empty.body')}
         action={
-          <Button
-            variant="primary"
-            size="lg"
-            data-testid="agents-find-again"
-            disabled={checking}
-            onClick={onFindAgain}
-          >
-            {checking ? t('board.finding') : t('board.findAgain')}
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button
+              variant="primary"
+              size="lg"
+              data-testid="agents-set-up-claude"
+              onClick={() => {
+                requestSetupSheet(CLAUDE);
+                setSettingUp(true);
+              }}
+            >
+              {tSetup('card.setUp')}
+            </Button>
+            {findAgain}
+          </div>
         }
       />
     </div>

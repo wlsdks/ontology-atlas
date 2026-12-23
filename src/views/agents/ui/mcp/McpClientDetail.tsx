@@ -1,7 +1,9 @@
 import { FileCode2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import type { McpEntryOnDisk } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -11,6 +13,9 @@ import { ExternalLink, markOf, McpPress, PathMark } from '../agent-actions';
 
 const LARGE_MARK = '[&_[data-vendor-mark]]:size-14 [&_[data-vendor-mark]]:rounded-card [&_[data-vendor-mark-ink]]:size-8';
 
+/** The entry read from the file; `edited` when it is not the one Atlas writes now. */
+export type EntryOnDisk = McpEntryOnDisk & { edited: boolean };
+
 /** Found on this computer: a config that holds the entry reaches nobody while the agent is absent. */
 function isOnThisComputer(row: AgentRow): boolean {
   const state = row.runtime?.state;
@@ -18,8 +23,8 @@ function isOnThisComputer(row: AgentRow): boolean {
 }
 
 /**
- * One agent's MCP path, drawn as the file it reads: its path and state, the exact entry Connect
- * writes or a copy hands over, and the one press, so what changes on disk is seen before it does.
+ * One agent's MCP path, drawn as the file it reads: its path and state, the one press, and
+ * under it the exact entry the press writes, takes out or copies.
  */
 export function McpClientDetail({
   row,
@@ -27,7 +32,9 @@ export function McpClientDetail({
   feedback,
   configText,
   startFolder,
+  entryOnDisk,
   onConnect,
+  onDisconnect,
   onCopyFix,
   onCopyConfig,
 }: {
@@ -38,16 +45,21 @@ export function McpClientDetail({
   configText: string | null;
   /** The folder the agent is started in to reach this one. */
   startFolder: string;
+  /** What Disconnect takes out; null for a file Atlas does not take its entry out of. */
+  entryOnDisk: EntryOnDisk | null;
   onConnect: () => void;
+  onDisconnect: () => void;
   onCopyFix: () => void;
   onCopyConfig: () => void;
 }) {
   const t = useTranslations('agents');
+  const tFailure = useTranslations('failures');
   const lane = row.mcp;
   const mark = markOf(row.runtime, client);
   const writable = lane.action !== 'copyConfig' && lane.reason !== 'byHand';
   const present = isOnThisComputer(row);
   const written = lane.reason === 'connected' || lane.reason === 'written';
+  const held = written ? entryOnDisk : null;
   return (
     <article
       aria-labelledby="agents-mcp-detail-name"
@@ -119,15 +131,13 @@ export function McpClientDetail({
           </div>
           <div className="grid min-w-0 gap-4 px-5 py-5">
             <p className="max-w-[var(--measure-prose)] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
-              {writable ? t('mcp.fileWritable') : t('mcp.fileByHand')}
+              {lane.reason === 'noEntry' ? t('mcp.fileOthers') : !writable ? t('mcp.fileByHand') : held ? t('mcp.fileWritten') : t('mcp.fileWritable')}
+              {held && !held.blocked ? ` ${t(held.alone ? 'mcp.disconnectTakesFile' : 'mcp.disconnectTakesEntry')}` : null}
             </p>
-            {configText ? (
-              <figure className="grid min-w-0 gap-2">
-                <figcaption className="text-label leading-label text-[color:var(--color-text-tertiary)]">
-                  {writable ? t('mcp.entryToWrite') : t('mcp.entryToPaste')}
-                </figcaption>
-                <EntryText>{configText}</EntryText>
-              </figure>
+            {held?.blocked || held?.edited ? (
+              <p data-testid="agents-mcp-entry-note" className="max-w-[var(--measure-prose)] break-keep text-body leading-prose text-[color:var(--color-text-primary)]">
+                {held.blocked ? tFailure(held.blocked) : t('mcp.entryEdited')}
+              </p>
             ) : null}
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
               <McpPress
@@ -139,6 +149,18 @@ export function McpClientDetail({
                 onCopyFix={onCopyFix}
                 onCopyConfig={onCopyConfig}
               />
+              {held && !held.blocked ? (
+                <Button
+                  size="md"
+                  variant="outline"
+                  data-testid={`agents-lane-mcp-${row.id}-disconnect`}
+                  aria-disabled={feedback === 'busy' || undefined}
+                  aria-busy={feedback === 'busy' || undefined}
+                  onClick={feedback === 'busy' ? undefined : onDisconnect}
+                >
+                  {t('mcp.disconnect')}
+                </Button>
+              ) : null}
               {written ? (
                 <p className="break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
                   {present ? t('mcp.restartNote', { agent: row.label, folder: startFolder }) : t('mcp.absentNote', { agent: row.label })}
@@ -149,6 +171,14 @@ export function McpClientDetail({
               <p role="alert" className="text-label leading-label text-[color:var(--color-danger-text)]">
                 {t('board.mcpAction.failed')}
               </p>
+            ) : null}
+            {configText ? (
+              <figure className="grid min-w-0 gap-2">
+                <figcaption className="text-label leading-label text-[color:var(--color-text-tertiary)]">
+                  {lane.reason === 'noEntry' ? t('mcp.entryToAdd') : held ? t('mcp.entryOnDisk') : writable ? t('mcp.entryToWrite') : t('mcp.entryToPaste')}
+                </figcaption>
+                <EntryText>{held?.shown ?? configText}</EntryText>
+              </figure>
             ) : null}
           </div>
         </section>

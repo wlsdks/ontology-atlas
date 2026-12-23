@@ -3,7 +3,6 @@ import { useFormatter, useLocale, useNow } from 'use-intl';
 
 import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui';
 
 import { formatBytes, formatShare, nextCheckHours } from '../../lib/improve-format';
 import { closestKind } from './improve-board';
@@ -48,31 +47,15 @@ function Facts({ rows, testId }: { rows: { key: string; label: string; value: st
 
 /**
  * Before the first check ends: what a check does on this Mac in four facts, which are the first-check
- * notice (no check starts until they have rendered once), then Check now or, while it runs, how far
- * it has come.
+ * notice (no check starts until they have rendered once). Check now stands beside the page's title.
  */
-export function FirstCheckPanel({
-  state,
-  onNoticeRendered,
-  onCheckNow,
-  t,
-}: {
-  state: HarnessImproveState;
-  onNoticeRendered: (() => void) | null;
-  onCheckNow: () => void;
-  t: ImproveT;
-}) {
+export function FirstCheckFacts({ onNoticeRendered, t }: { onNoticeRendered: (() => void) | null; t: ImproveT }) {
   useEffect(() => {
     onNoticeRendered?.();
   }, [onNoticeRendered]);
-  const { kind, done, total } = state.status;
-  const running = kind === 'checking' || kind === 'paused';
   return (
-    <section data-testid="harness-improve-first" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <p className={KICKER}>{t('first.kicker')}</p>
-        <h3 className={PANEL_TITLE}>{t('first.title')}</h3>
-      </div>
+    <section data-testid="harness-improve-first" className="flex max-w-[var(--measure-prose)] flex-col gap-4 border-t border-[color:var(--color-border-soft)] pt-5">
+      <h3 className={PANEL_TITLE}>{t('first.title')}</h3>
       <div role="note" data-testid="harness-improve-notice">
         <Facts
           rows={(['reads', 'keeps', 'sends', 'changes'] as const).map((key) => ({
@@ -82,19 +65,6 @@ export function FirstCheckPanel({
           }))}
         />
       </div>
-      {running ? (
-        <div className="flex flex-col gap-2">
-          <CheckProgress done={done} total={total} />
-          <p className="text-label tabular-nums text-[color:var(--color-text-secondary)]">{t('first.progress', { done, total })}</p>
-        </div>
-      ) : (
-        <div className="flex flex-col items-start gap-2">
-          <Button variant="primary" size="md" data-testid="harness-improve-check-now" onClick={onCheckNow}>
-            {t('action.checkNow')}
-          </Button>
-          <p className={NOTE}>{t('first.hint')}</p>
-        </div>
-      )}
       <p className={NOTE}>{t('first.settings')}</p>
     </section>
   );

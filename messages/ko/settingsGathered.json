@@ -13,7 +13,12 @@
     "viewKeywords": "보기 방식 화면 평면 육각 뉴런 view flat hex neural",
     "reliefLabel": "입체",
     "reliefCaption": "육각 보기에서 칸마다 그것에 의존한다고 적은 개념 수만큼 솟아올라요.",
-    "reliefKeywords": "입체 높이 기울기 칸 의존 육각 relief"
+    "reliefKeywords": "입체 높이 기울기 칸 의존 육각 relief",
+    "replayLabel": "만들어진 순서 재생",
+    "replayCaption": "개념이 생긴 순서대로 다시 그려요",
+    "replayReducedMotion": "이 컴퓨터에서 동작 줄이기가 켜져 있어 재생하지 않아요.",
+    "replayAction": "재생",
+    "replayKeywords": "재생 순서 성장 다시 보기 replay"
   },
   "workshop": {
     "openLabel": "작업 현황 화면 열기",

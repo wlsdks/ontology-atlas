@@ -31,7 +31,7 @@ const scopes: HarnessScopes = {
 describe('whereRows', () => {
   it('names patterns with no counts on the web, where nothing is read', () => {
     const rows = whereRows({ tool: 'claude-code', kind: 'hooks', platform: 'windows', scopes: null, listed: null, repositoryWord: 'repo' });
-    expect(rows.map((row) => row.name)).toEqual(['Managed', 'User', 'Project', 'Local']);
+    expect(rows.map((row) => row.name.key)).toEqual(['scopes.name.managed', 'scopes.name.user', 'scopes.name.project', 'scopes.name.local']);
     expect(rows.every((row) => row.count === null && row.now === null)).toBe(true);
     expect(rows.find((row) => row.scope === 'user')?.fullPath).toBe('%USERPROFILE%\\.claude\\settings.json');
     expect(rows.find((row) => row.scope === 'project')?.fullPath).toBe('<repo>\\.claude\\settings.json');

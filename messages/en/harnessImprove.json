@@ -32,7 +32,6 @@
     "body": "Your organisation manages Claude Code on this computer, so Atlas changes no file here. Copy each change instead."
   },
   "status": {
-    "never": "Not checked yet. The first check starts once your Mac is not busy.",
     "checked": "Checked {time}",
     "checking": "Checking · {done} of {total, plural, one {# file} other {# files}}",
     "paused": "Paused while your Mac is busy · {done} of {total, plural, one {# file} other {# files}}",
@@ -44,8 +43,7 @@
     "checkedJustNow": "Checked just now",
     "read": "read {count, plural, one {# session} other {# sessions}}",
     "waitingSessions": "{count, plural, one {# session still running is read 30 minutes after it ends} other {# sessions still running are read 30 minutes after they end}}",
-    "next": "The next check can start in about {hours, plural, one {# hour} other {# hours}}.",
-    "before": "Not checked yet · the 7 days before the first check become the baseline"
+    "next": "The next check can start in about {hours, plural, one {# hour} other {# hours}}."
   },
   "before": {
     "title": "Not checked yet"
@@ -58,28 +56,23 @@
     "longSession": {
       "title": "New task, new session",
       "problem": "{count} of {total, plural, one {# session} other {# sessions}} grew past 150K tokens of context or 15 messages from you; the largest grew to {context} tokens of context over {messages, plural, one {# message} other {# messages}}. Every answer re-reads the whole context, so each new task in a long session costs more.",
-      "limit": "A note can only make the agent suggest a new session; starting one is up to you.",
-      "trigger": "Sessions past 150K tokens of context or 15 of your messages"
+      "limit": "A note can only make the agent suggest a new session; starting one is up to you."
     },
     "bigOutput": {
       "title": "Read only the part you need",
-      "problem": "{count, plural, one {# tool result} other {# tool results}} over 15,000 characters were read whole in {sessions, plural, one {# session} other {# sessions}}; the largest was {size} from {tool}. Each stays in context for every later answer.",
-      "trigger": "Tool results over 15,000 characters read whole"
+      "problem": "{count, plural, one {# tool result} other {# tool results}} over 15,000 characters were read whole in {sessions, plural, one {# session} other {# sessions}}; the largest was {size} from {tool}. Each stays in context for every later answer."
     },
     "repeatCommand": {
       "title": "Reuse a command's output",
-      "problem": "In {sessions, plural, one {# session} other {# sessions}} a command ran three times or more; the runs after the second took {minutes}. Atlas compares commands without keeping them, so open a session to see which.",
-      "trigger": "A command run a third time in one session"
+      "problem": "In {sessions, plural, one {# session} other {# sessions}} a command ran three times or more; the runs after the second took {minutes}. Atlas compares commands without keeping them, so open a session to see which."
     },
     "wideSubagent": {
       "title": "Brief subagents narrowly",
-      "problem": "{count, plural, one {# subagent} other {# subagents}} made more than 80 tool calls; the largest made {calls} tool calls and its context grew to {context} tokens.",
-      "trigger": "Subagents making more than 80 tool calls"
+      "problem": "{count, plural, one {# subagent} other {# subagents}} made more than 80 tool calls; the largest made {calls} tool calls and its context grew to {context} tokens."
     },
     "longCall": {
       "title": "Run long commands in the background",
-      "problem": "{count, plural, one {# Bash or Agent call} other {# Bash or Agent calls}} held the session for more than 3 minutes, {minutes} in all; the longest took {longest}. Calls already in the background are not counted. A call's time includes any wait for your permission, which Claude Code does not record apart.",
-      "trigger": "Commands holding the session for more than 3 minutes"
+      "problem": "{count, plural, one {# Bash or Agent call} other {# Bash or Agent calls}} held the session for more than 3 minutes, {minutes} in all; the longest took {longest}. Calls already in the background are not counted. A call's time includes any wait for your permission, which Claude Code does not record apart."
     },
     "movedPaths": {
       "title": "Paths that moved",
@@ -95,14 +88,12 @@
     },
     "waitTurns": {
       "title": "Wait for one notice, not by checking again",
-      "problem": "In {sessions, plural, one {# session} other {# sessions}} the agent spent {turns, plural, one {# turn} other {# turns}} only waiting for something to finish or checking whether it had, {largest} in the largest. Each of those turns re-read the whole conversation: {tokens} in all.",
-      "trigger": "Ten turns or more in one session that only wait or check status"
+      "problem": "In {sessions, plural, one {# session} other {# sessions}} the agent spent {turns, plural, one {# turn} other {# turns}} only waiting for something to finish or checking whether it had, {largest} in the largest. Each of those turns re-read the whole conversation: {tokens} in all."
     },
     "overlap": {
       "title": "Take turns on heavy commands",
       "problem": "In {sessions, plural, one {# session} other {# sessions}}, commands of 30 seconds or more ran at the same time as another session's for {minutes}; at the peak {peak} ran at once on this Mac. Builds and tests that overlap slow each other down and can time out.",
-      "limit": "A note can make each agent wait its turn; only a shared lock in your repository's scripts makes it certain. The (i) beside this says how.",
-      "trigger": "Commands of 30 seconds or more overlapping another session's"
+      "limit": "A note can make each agent wait its turn; only a shared lock in your repository's scripts makes it certain. The (i) beside this says how."
     }
   },
   "evidence": {
@@ -298,7 +289,6 @@
   },
   "board": {
     "group": {
-      "before": "What a check measures",
       "proposals": "Proposals",
       "kept": "Kept",
       "below": "Below the bar",
@@ -309,15 +299,14 @@
       "window": "Last 7 days"
     },
     "legend": {
-      "bar": "2% bar · A pattern becomes a proposal once it shows in 2 sessions in a week and costs more than 2% of that week",
       "kept": "Usual range before · Average before · Average after",
       "notProposed": "A pattern becomes a proposal once it shows in 2 or more sessions, and only a few show at a time."
     },
     "read": "What the last check read · {sessions, plural, one {# session} other {# sessions}}, {subagents, plural, one {# subagent run} other {# subagent runs}}, {notes, plural, one {# note} other {# notes}}"
   },
   "lead": {
-    "before": "A check measures what each of these seven patterns cost in the last 7 days. Only those past 2% become proposals.",
-    "checking": "When it ends, the bars fill and anything past 2% moves to the top.",
+    "before": "A check measures what each of seven work patterns cost in the last 7 days; only those past 2% become proposals. It takes a few seconds, and otherwise runs on its own when your Mac is idle.",
+    "checking": "When it ends, the patterns past 2% are listed here as proposals.",
     "proposals": "Each bar is that pattern's share of the last 7 days. Nothing changes until you keep one.",
     "nothing": "All seven are below the 2% bar.",
     "kept": "A kept change is judged on the 15 sessions after it, against your usual range.",
@@ -332,7 +321,6 @@
     "minutes": "{unit} · {minutes}"
   },
   "first": {
-    "kicker": "First check",
     "title": "Reads Claude Code's records on this Mac and keeps only numbers",
     "reads": {
       "label": "Reads",
@@ -350,9 +338,7 @@
       "label": "Changes",
       "value": "Nothing until you press Keep"
     },
-    "hint": "Takes a few seconds. Otherwise it runs on its own when your Mac is idle.",
-    "settings": "Turn it off or choose how long numbers stay in Settings › Privacy · data.",
-    "progress": "{done} of {total, plural, one {# file} other {# files}} · pauses while your Mac is busy"
+    "settings": "Turn it off or choose how long numbers stay in Settings › Privacy · data."
   },
   "header": {
     "auto": "Auto check",

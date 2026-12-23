@@ -526,7 +526,7 @@ export function HarnessSectionView({
       </Button>
     </div>
   ) : (
-    <div data-testid="harness-items" onKeyDown={skipBlock ? undefined : (event) => moveInPane(event, setChosenItem)} className="flex flex-col">
+    <div data-testid="harness-items" onKeyDown={skipBlock ? undefined : (event) => moveInPane(event, setChosenItem)} className="-mx-2.5 flex flex-col">
       {categories.map(groupBlock)}
     </div>
   );

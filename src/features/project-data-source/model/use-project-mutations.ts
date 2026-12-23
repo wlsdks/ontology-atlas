@@ -42,10 +42,11 @@ export interface ProjectFrontmatterPatch {
 export interface ProjectMutations {
   createProject: (input: ProjectInput) => Promise<void>;
   updateProject: (input: ProjectInput) => Promise<void>;
+  /** Answers the exact text it wrote, for an Undo; `false` when the note already said it. */
   patchProject: (
     slug: string,
     patch: ProjectFrontmatterPatch,
-  ) => Promise<void>;
+  ) => Promise<string | false>;
   /** Replaces exactly the words shown as the description: the frontmatter's, else the first paragraph. */
   describeProject: (slug: string, next: string) => Promise<void>;
   deleteProject: (slug: string) => Promise<void>;
@@ -159,9 +160,7 @@ export function useProjectMutations(): ProjectMutations {
         updates.tags = patch.tags;
       }
 
-      await vault.updateFrontmatter(existing.slug, updates, {
-        expectedMtime: existing.mtime,
-      });
+      return vault.updateFrontmatter(existing.slug, updates, { expectedMtime: existing.mtime });
     },
     [mode, vault],
   );

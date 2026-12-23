@@ -15,6 +15,7 @@ import { mcpTarget } from '../routes/-redirects/retired-address-targets';
 import { draftStorageKey } from '@/entities/docs-vault';
 import { ConnectorsPanel, useVaultConnectors } from '@/features/mcp-connectors';
 import { parseSearch, stringifySearch } from '@/shared/lib/navigation/atlas-search';
+import { growthReplayWaits, requestGrowthReplay } from '@/shared/lib/map-canvas/growth-replay-request';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { Dialog, ToastProvider } from '@/shared/ui';
@@ -192,7 +193,9 @@ describe('leaving a project with unsaved edits', () => {
 
     fireEvent.click(screen.getByTestId('project-editor-back-link'));
     await question();
+    requestGrowthReplay('shop');
     answer('keepEditing');
+    expect(growthReplayWaits('shop'), 'staying gives up the replay the move was for').toBe(false);
     await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
 
     act(() => window.history.back());

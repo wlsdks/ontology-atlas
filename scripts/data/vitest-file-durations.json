@@ -958,7 +958,6 @@
     "unit-node:src/shared/lib/search-match/hangul-match.test.ts": 0.048,
     "unit-node:src/shared/lib/search-match/highlight-match.test.ts": 0.053,
     "unit-node:src/shared/lib/string-hash.test.ts": 0.041,
-    "unit-node:src/shared/lib/treemap/binary-treemap.test.ts": 0.062,
     "unit-node:src/shared/lib/vault-document/mapping-estimate.test.ts": 0.041,
     "unit-node:src/shared/lib/vault-document/strip-duplicate-heading.test.ts": 0.053,
     "unit-node:src/shared/lib/vault-document/vault-issue-plain-message.test.ts": 0.041,

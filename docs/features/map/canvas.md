@@ -328,7 +328,10 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   ontology appearing in containment order: the project, then each domain followed
   by its capabilities and their elements. It runs on the Flat map, the one view
   that draws a concept's appear ramp; in Hex and Neural the row is disabled and
-  says so. On the Flat map the replay covers every mark
+  says so. Settings › Map has the same row with Play: from any screen or view it closes
+  Settings, shows Flat and starts there, waiting up to 15 s for the map's first frame
+  (`src/shared/lib/map-canvas/growth-replay-request.ts`); under Reduced motion that row says it
+  does not play. On the Flat map the replay covers every mark
   the map is drawing, so an opened star's elements take part. The map first
   leaves over 320 ms, then grows; a second press, Escape or a press on the
   canvas stops it, the tile rests at once and every mark not yet shown rises

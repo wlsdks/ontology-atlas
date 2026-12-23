@@ -84,6 +84,7 @@ export function LocalRunnerRow({
   const refocusIfLost = useRefocusIfLost();
   const headerCheckRef = useRef<HTMLButtonElement | null>(null);
   const detailCheckRef = useRef<HTMLButtonElement | null>(null);
+  const modelRowRef = useRef<HTMLDivElement | null>(null);
   const label = t(runner.labelKey);
   const rowKey: RowKey = `local:${runner.id}`;
 
@@ -173,6 +174,10 @@ export function LocalRunnerRow({
     onCollapse();
   };
 
+  /* The runner answered with its models and none is chosen: choosing one is the only step left. */
+  const awaitsModel = !active && headerVerify.kind === 'done' && headerVerify.reason === 'ok';
+  const showModels = () => modelRowRef.current?.querySelector('button')?.focus();
+
   const headerTone = localHeaderTone(headerVerify, active);
 
   const otherActive = editorActiveRunner !== null && editorActiveRunner !== runner.id;
@@ -225,9 +230,9 @@ export function LocalRunnerRow({
             rowKey={rowKey}
             open={expanded}
             onOpen={onExpand}
-            onClose={onCollapse}
+            onClose={awaitsModel ? showModels : onCollapse}
           >
-            {active ? t('actionReplace') : t('actionConnect')}
+            {active ? t('actionReplace') : awaitsModel ? t('actionPickModel') : t('actionConnect')}
           </OpenChip>
         </>
       }
@@ -278,7 +283,7 @@ export function LocalRunnerRow({
 
           {/* The model field appears only once there is something to choose. */}
           {models.length > 0 ? (
-            <div className="flex min-w-0 items-center gap-2" data-testid="ai-local-model-row">
+            <div ref={modelRowRef} className="flex min-w-0 items-center gap-2" data-testid="ai-local-model-row">
               <Select
                 size="md"
                 value={pickedIn?.model ?? (detailIsSaved ? local.model : '')}

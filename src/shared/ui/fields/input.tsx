@@ -150,8 +150,9 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
     element.style.height = "auto";
     const style = getComputedStyle(element);
     const line = parseFloat(style.lineHeight) || 20;
+    // Without the bottom padding: past the ceiling a field shows its next line through it, cut in half.
     const chrome =
-      parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) +
+      parseFloat(style.paddingTop) +
       parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
     const ceiling = maxRows ? maxRows * line + (Number.isFinite(chrome) ? chrome : 0) : Number.POSITIVE_INFINITY;
     const next = Math.min(element.scrollHeight, ceiling);
