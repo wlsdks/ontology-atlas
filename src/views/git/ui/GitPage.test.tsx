@@ -605,6 +605,51 @@ describe("the bar and the files", () => {
     await waitFor(() => expect(screen.getByTestId("git-fetch")).not.toHaveAttribute("aria-disabled"));
     expect(screen.getByTestId("git-branch")).toHaveTextContent("second");
     expect(called("git_status")).toHaveLength(before);
+
+    folder.vaultPath = "/repo/vault";
+    await page.rerender();
+    await waitFor(() => expect(told()).toHaveTextContent(koMessages.atlasGit.remoteDonePush));
+  });
+
+  it.each([
+    ["fetch", "git_fetch", { ok: true, upstream: "origin/main", ahead: 0, behind: 0, summary: null }, koMessages.atlasGit.remoteBusy, koMessages.atlasGit.remoteDoneFetch],
+    ["pull", "git_pull", { ok: true, upstream: "origin/main", changedFiles: 1 }, koMessages.atlasGit.track.pulling, "저장소에서 파일 1개가 바뀌었어요"],
+    ["push", "git_push_only", { pushed: true, upstreamSet: true, message: null, guidance: null }, koMessages.atlasGit.track.pushing, koMessages.atlasGit.remoteDonePush],
+  ] as const)("belong to the folder: a %s runs on while the person is on another screen, and is told once they are back", async (kind, command, answer, during, after) => {
+    let head = "a";
+    let end: () => void = () => {};
+    const git = {
+      git_status: () => ({ ...TRACKING, headHash: head, ahead: kind === "push" && head === "a" ? 1 : 0, behind: kind === "pull" && head === "a" ? 1 : 0 }),
+      [command]: () =>
+        new Promise((resolve) => {
+          end = () => {
+            head = "b";
+            resolve(answer);
+          };
+        }),
+    };
+    answerWith(git);
+    // It ends while they are back, then while they are away.
+    for (const endsAway of [false, true]) {
+      head = "a";
+      const before = called(command).length;
+      const first = await openPage();
+      await waitFor(() => expect(screen.getByTestId(`git-${kind}`)).not.toHaveAttribute("aria-disabled"));
+      await press(kind);
+      await waitFor(() => expect(told()).toHaveTextContent(during));
+      first.unmount();
+      if (endsAway) await act(async () => end());
+      const again = await openPage();
+      if (!endsAway) {
+        await waitFor(() => expect(told()).toHaveTextContent(during));
+        await press(kind);
+        expect(called(command)).toHaveLength(before + 1);
+        await act(async () => end());
+      }
+      await waitFor(() => expect(told()).toHaveTextContent(after));
+      expect(screen.getByTestId("git-fetch")).not.toHaveAttribute("aria-disabled");
+      again.unmount();
+    }
   });
 });
 

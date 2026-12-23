@@ -41,7 +41,8 @@ computer and the remote, and Fetch, Pull and Push.
   unfinished merge or rebase, or that commits stay on this computer. The counts
   are from the last fetch, so the remote may have moved since.
 - **Presses.** One runs at a time. A press that cannot act stays in place and
-  says why.
+  says why. It runs on when the person leaves the page, and they find it
+  running, or its result, when they are back.
 - **Connect a remote** appears only when the repository has none. It writes the
   address into the repository's settings and sends nothing.
 - **Agents.** When a Claude Code session started in this working copy is open,
