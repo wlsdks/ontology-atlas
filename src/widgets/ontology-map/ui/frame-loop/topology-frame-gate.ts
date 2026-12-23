@@ -314,10 +314,9 @@ export function createFrameGate({
                         domeRt.drag !== null ||
                         domeRt.poseTween !== null ||
                         /*
-                         * Every motion in flight must be named here or the idle gate freezes mid-animation: `yawSnap` keeps
-                         * closing after velocity is 0, and `entryArmed` (1500 ms) outlasts the assembly clock (1120 ms).
+                         * Every motion in flight must be named here or the idle gate freezes mid-animation:
+                         * `entryArmed` (1500 ms) outlasts the assembly clock (1120 ms).
                          */
-                        domeRt.yawSnap !== null ||
                         domeRt.morph !== null ||
                         domeRt.entryArmed ||
                         domeFocusPendingRef.current !== null ||
