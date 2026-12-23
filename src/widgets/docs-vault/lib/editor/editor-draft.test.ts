@@ -91,10 +91,9 @@ describe('resolveLoadedContent', () => {
       loadedMtime: 200,
       diskChangedSinceDraft: false,
       legacyDraftConflict: false,
-      draftSavedAt: null,
       aside: [],
     });
-    expect(resolveLoadedContent({ ...draft, content: 'disk v1' }, 'disk v1', 200).draftSavedAt).toBeNull();
+    expect(resolveLoadedContent({ ...draft, content: 'disk v1' }, 'disk v1', 200).content).toBe('disk v1');
   });
 
   it('restores a draft written against the disk text it still sees', () => {
@@ -104,7 +103,6 @@ describe('resolveLoadedContent', () => {
       loadedMtime: 200,
       diskChangedSinceDraft: false,
       legacyDraftConflict: false,
-      draftSavedAt: 5,
       aside: [],
     });
   });

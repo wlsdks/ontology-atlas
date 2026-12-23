@@ -32,6 +32,16 @@ export interface RestoreOutcome {
   failure: unknown;
 }
 
+/** Told of each document, so its caller can say how far the run is and answer for a change before it is seen. */
+export interface MoveWatcher {
+  /** `path` is about to be taken away, or put back. */
+  onStart: (path: string) => void;
+  /** `isDone` is whether its file changed. */
+  onEnd: (path: string, isDone: boolean) => void;
+}
+
+const UNWATCHED: MoveWatcher = { onStart: () => {}, onEnd: () => {} };
+
 function splitPath(path: string): { folders: string[]; name: string } {
   const segments = path.split('/').filter(Boolean);
   if (segments.some((segment) => segment === '.' || segment === '..')) throw new Error(`Path leaves the folder: "${path}"`);
@@ -96,6 +106,7 @@ export async function moveConceptDocuments(
   root: FileSystemDirectoryHandle,
   paths: readonly string[],
   stamp: string,
+  watcher: MoveWatcher = UNWATCHED,
 ): Promise<MoveOutcome> {
   const moved: string[] = [];
   const keptIn = removedFolderPath(stamp);
@@ -105,13 +116,17 @@ export async function moveConceptDocuments(
       const { text, folder, name } = await readFile(root, path);
       const kept = await folderOf(root, `${keptIn}/${path}`, true);
       await createFile(kept.folder, kept.name, text);
+      watcher.onStart(path);
       try {
         await removeFile(folder, name, { text });
       } catch (failure) {
         // The copy goes only while the document is there: a removal can fail after it took the file.
-        if (await fileExists(root, path).catch(() => false)) await removeFile(kept.folder, kept.name, { text }).catch(logged);
+        const isThere = await fileExists(root, path).catch(() => false);
+        watcher.onEnd(path, !isThere);
+        if (isThere) await removeFile(kept.folder, kept.name, { text }).catch(logged);
         throw failure;
       }
+      watcher.onEnd(path, true);
       moved.push(path);
     }
   } catch (failure) {
@@ -205,13 +220,20 @@ export async function readLastReset(
 
 type PutBack = 'restored' | 'skipped' | 'already back';
 
-async function putBack(root: FileSystemDirectoryHandle, path: string, stamp: string): Promise<PutBack> {
+async function putBack(root: FileSystemDirectoryHandle, path: string, stamp: string, watcher: MoveWatcher): Promise<PutBack> {
   const kept = `${removedFolderPath(stamp)}/${path}`;
   if (await fileExists(root, path)) return (await fileExists(root, kept)) ? 'skipped' : 'already back';
   const copy = await readFile(root, kept);
   if ((await movable([{ path, text: copy.text }])).length === 0) throw new Error(`No reset moves this file: ${path}`);
   const { folder, name } = await folderOf(root, path, true);
-  if (!(await createFileUnlessThere(folder, name, copy.text))) return 'skipped';
+  watcher.onStart(path);
+  let isMade = false;
+  try {
+    isMade = await createFileUnlessThere(folder, name, copy.text);
+  } finally {
+    watcher.onEnd(path, isMade);
+  }
+  if (!isMade) return 'skipped';
   // The document is back whether or not its copy goes.
   await removeFile(copy.folder, copy.name, { text: copy.text }).catch(logged);
   return 'restored';
@@ -222,11 +244,12 @@ export async function restoreConceptDocuments(
   root: FileSystemDirectoryHandle,
   paths: readonly string[],
   stamp: string,
+  watcher: MoveWatcher = UNWATCHED,
 ): Promise<RestoreOutcome> {
   const outcome: RestoreOutcome = { restored: [], skipped: [], failed: [], failure: null };
   for (const path of paths) {
     try {
-      const done = await putBack(root, path, stamp);
+      const done = await putBack(root, path, stamp, watcher);
       if (done !== 'already back') outcome[done].push(path);
     } catch (failure) {
       outcome.failed.push(path);

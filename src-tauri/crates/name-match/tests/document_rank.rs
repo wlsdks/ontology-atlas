@@ -1,6 +1,7 @@
 //! The documents palette's ranking equals what the app's TypeScript ranked: 2,000 recorded queries
 //! over five folders, by names alone and with the files an index handed it, and every call the
-//! TypeScript unit tests made. Order, score, and each mark.
+//! TypeScript unit tests made. Order, score, and each mark. The TypeScript kept a heading's `#`s in
+//! an excerpt; a recorded excerpt is compared without them.
 #![allow(
     clippy::indexing_slicing,
     clippy::unwrap_used,
@@ -43,6 +44,66 @@ const FOLDERS: [(&str, &[u8]); 5] = [
 ];
 const TEST_CALLS: &[u8] = include_bytes!("recorded/test-calls.json.gz");
 
+/// A recorded excerpt and its mark without the `#`s that open a heading, whose line breaks the
+/// recorder had already made spaces.
+fn without_heading_marks(text: &str, start: usize, end: usize) -> (String, usize, usize) {
+    let units: Vec<char> = text.chars().collect();
+    let mut kept = String::new();
+    let (mut at, mut read, mut dropped) = (0, 0, 0);
+    while at < units.len() {
+        let count = units[at..].iter().take_while(|&&unit| unit == '#').count();
+        let opens = at == 0 || matches!(units[at - 1], ' ' | '…');
+        let closes = matches!(units.get(at + count), Some(' ' | '…'));
+        let length = count + usize::from(units.get(at + count) == Some(&' '));
+        if count > 0 && opens && closes && (read + length <= start || read >= end) {
+            if read < start {
+                dropped += length;
+            }
+            at += length;
+            read += length;
+        } else {
+            kept.push(units[at]);
+            read += units[at].len_utf16();
+            at += 1;
+        }
+    }
+    (kept, start - dropped, end - dropped)
+}
+
+fn recorded_excerpt(excerpt: &Value) -> Value {
+    let Some(row) = excerpt.as_array() else {
+        return Value::Null;
+    };
+    let (text, start, end) = without_heading_marks(text(&row[0]), number(&row[1]), number(&row[2]));
+    json!([text, start, end])
+}
+
+/// Cut inside a heading's marks, the recorder kept the space after them and no sign of what it was.
+fn same_excerpt(want: &Value, got: &Value) -> bool {
+    let after_marks = || {
+        let rest = want[0].as_str()?.strip_prefix("… ")?;
+        Some(json!([
+            format!("…{rest}"),
+            number(&want[1]) - 1,
+            number(&want[2]) - 1
+        ]))
+    };
+    want == got || after_marks().as_ref() == Some(got)
+}
+
+/// The same for the way the unit tests recorded it.
+fn recorded_hit(hit: &Value) -> Value {
+    if hit.is_null() {
+        return Value::Null;
+    }
+    let (text, start, end) = without_heading_marks(
+        text(&hit["text"]),
+        number(&hit["hit"]["start"]),
+        number(&hit["hit"]["end"]),
+    );
+    json!({"text": text, "hit": {"start": start, "end": end}})
+}
+
 /// A row as the recorder wrote it: position, score, title and summary marks, body snippet.
 fn row_of(found: &DocumentMatch) -> Value {
     let mark = |mark: Option<name_match::Mark>| mark.map(|mark| json!([mark.start, mark.end]));
@@ -72,7 +133,7 @@ fn same(recorded: &Value, rows: &[DocumentMatch]) -> bool {
                     && want[1].as_f64() == got[1].as_f64()
                     && want[2] == got[2]
                     && want[3] == got[3]
-                    && want[4] == got[4]
+                    && same_excerpt(&recorded_excerpt(&want[4]), &got[4])
             })
 }
 
@@ -254,7 +315,7 @@ fn every_ranking_the_unit_tests_asked_for_answers_as_the_typescript_did() {
                     && want["score"].as_f64() == got["score"].as_f64()
                     && want["titleHit"] == got["titleHit"]
                     && want["summaryHit"] == got["summaryHit"]
-                    && want["bodyHit"] == got["bodyHit"]
+                    && recorded_hit(&want["bodyHit"]) == got["bodyHit"]
             });
         if !equal {
             differing.push(format!(
@@ -273,7 +334,7 @@ fn every_ranking_the_unit_tests_asked_for_answers_as_the_typescript_did() {
             .map_or(60, |context| usize::try_from(context).unwrap());
         let snippet = body_snippet(text(&args[0]), number(&args[1]), number(&args[2]), context);
         let got = json!({"text": snippet.text, "hit": {"start": snippet.mark.start, "end": snippet.mark.end}});
-        if got != call["answer"] {
+        if got != recorded_hit(&call["answer"]) {
             differing.push(format!(
                 "snippet {}: want {} got {got}",
                 args[0], call["answer"]

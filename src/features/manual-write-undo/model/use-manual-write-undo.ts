@@ -1,18 +1,14 @@
-import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
-
 import { editorHoldsText } from "@/entities/docs-vault";
+import type { LocalVaultActions, LocalVaultState } from "@/entities/vault-session";
 import { folderNameOnDisk } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { readStrictUtf8Text } from "@/shared/lib/vault-folder/strict-utf8-text";
 import { useToast } from "@/shared/ui";
 import { useCallback, useEffect, useRef } from "react";
 import { deadline } from "@/shared/lib/scheduling/delays";
-import { type ManualFileWrite, type ManualWrite, planUndo, type UndoStep } from "./manual-write-undo";
+import { type ChosenConcept, type ManualFileWrite, type ManualWrite, planUndo, type UndoStep } from "./manual-write-undo";
 
-type Vault = Pick<
-  ReturnType<typeof useTopologyVaultReadModel>["vault"],
-  "fileHandles" | "handle" | "saveDoc" | "createDoc" | "deleteDoc"
->;
+type Vault = Pick<LocalVaultState, "fileHandles" | "handle"> & Pick<LocalVaultActions, "saveDoc" | "createDoc" | "deleteDoc">;
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 interface ManualWriteRequest {
@@ -25,8 +21,8 @@ interface ManualWriteRequest {
   message: string | (() => string);
   /** What the write left, when the caller knows it; a function is read once the write is done. */
   written?: string | null | (() => string | null);
-  /** The concept the write takes off the map while it is chosen: Undo chooses it again. */
-  chosen?: string;
+  /** The concept the write takes away while it is chosen: Undo chooses it again, on either screen. */
+  chosen?: ChosenConcept;
   /** Another file the same write changes after `slug`; one Undo puts both back. */
   alsoSlug?: string;
 }
@@ -76,7 +72,7 @@ export function useManualWriteUndo({
   /** Says a document is about to leave because the person took its making back. */
   expectRemoval: (slug: string) => () => void;
   /** Chooses a concept whose document Undo has just put back. */
-  chooseAgain: (nodeId: string) => void;
+  chooseAgain: (concept: ChosenConcept) => void;
   toast: ReturnType<typeof useToast>;
   t: Translate;
 }) {
@@ -169,7 +165,7 @@ export function useManualWriteUndo({
               removalFailed();
               throw error;
             });
-          } else if (step.action === "create") await writer.createDoc(slug, step.content);
+          } else if (step.action === "create") await writer.createDoc(slug, step.content, { isEdit: false });
           else await writer.saveDoc(slug, step.content, { expectedText: step.written });
           write.files = write.files.filter((file) => file.slug !== slug);
         }

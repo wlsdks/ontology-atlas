@@ -64,6 +64,22 @@ describe("NewDocKindDialog", () => {
     expect(onSelect).toHaveBeenCalledWith("domain", "Example domain");
   });
 
+  it("asks a capability which domain it goes in, starting at the open one, and a domain nothing", () => {
+    const onSelect = vi.fn();
+    const domains = [{ slug: "domains/orders", title: "Orders" }];
+    const { unmount } = render(<NewDocKindDialog open domains={domains} openDomain="domains/orders" onSelect={onSelect} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Capability"));
+    expect(screen.getByRole("combobox", { name: /Domain it belongs to/ })).toHaveTextContent("Orders");
+    const title = screen.getByRole("textbox");
+    fireEvent.change(title, { target: { value: "Refund" } });
+    fireEvent.submit(title.closest("form")!);
+    expect(onSelect).toHaveBeenCalledWith("capability", "Refund", "domains/orders");
+    unmount();
+    render(<NewDocKindDialog open domains={domains} onSelect={onSelect} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Domain"));
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
   it("keeps the title open when creation is refused", async () => {
     renderWithTrigger();
     const onSelect = vi.fn().mockResolvedValue("Already exists");

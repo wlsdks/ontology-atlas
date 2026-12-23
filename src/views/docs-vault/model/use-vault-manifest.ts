@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { mapCensusOf } from '../lib/map-census';
 import { ontologyOfManifest, useOpenFolderManifest } from '@/entities/vault-session';
 import type { DocumentCollection } from '@/shared/lib/open-vault/validation-protocol';
 import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
@@ -53,6 +54,8 @@ export function useVaultManifest({
     [manifest],
   );
 
+  const mapCensus = useMemo(() => mapCensusOf(ontologyDerivation), [ontologyDerivation]);
+
   const vaultSlugs = useMemo(
     () => new Set(manifest.docs.map((d) => d.slug)),
     [manifest],
@@ -87,6 +90,7 @@ export function useVaultManifest({
     scopedDocSlugs,
     selectedDoc,
     ontologyDerivation,
+    mapCensus,
     docsBySlug,
     vaultSlugs,
     refSlugResolver,

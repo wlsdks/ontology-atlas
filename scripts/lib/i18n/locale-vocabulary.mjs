@@ -169,7 +169,7 @@ export const VOCABULARY = {
         'projectPages.detail.surfaceFolderScope',
         'settings.workspaceReset.dialogBody',
         'topology.bootstrap.libraryFiles',
-        'vaultWidgets.parts.meta.notOnMapWikiBody',
+        'docsVault.documentEnd.offMap.wiki',
         'vaultWidgets.viewer.sourceCitationMissing',
         'vaultWidgets.viewer.sourceCitationTitle',
         'vaultWidgets.viewer.sourceCitationTitleAt',

@@ -12,6 +12,8 @@
     "addedKind": "{kind} added outside: {name}",
     "edited": "Changed outside: {name}",
     "editedKind": "{kind} changed outside: {name}",
+    "removed": "Removed outside: {name}",
+    "removedKind": "{kind} removed outside: {name}",
     "digestAdded": "{breakdown} added",
     "digestModified": "{breakdown} edited",
     "digestRemoved": "{count} removed",
@@ -20,7 +22,8 @@
     "digestKindPlain": "{count}",
     "digestKindJoin": " · ",
     "digestJoin": ", ",
-    "outside": "Changed outside: {changes}",
+    "outsideMany": "{count, plural, one {# document} other {# documents}} changed outside",
+    "openRecent": "See the latest",
     "open": "Open document"
   },
   "folderGone": {

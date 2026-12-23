@@ -19,17 +19,11 @@
     "stripAriaLabel": "開いている文書",
     "closeAria": "{title}のタブを閉じる"
   },
-  "editorHeader": {
-    "previewTab": "プレビュー",
-    "editTab": "編集",
-    "localSynced": "同期済み · ローカル",
-    "unsaved": "まだ保存していません"
-  },
   "frontmatterBlock": {
     "note": "先頭のfrontmatterがマップの元です。このブロックがマップの概念と関係になります。",
     "definitionLabel": "定義",
     "ariaLabel": "先頭のfrontmatterにあるマップ用の項目",
-    "collapsedSummary": "項目{count}件",
+    "collapsedSummary": "プロパティ{count}件",
     "close": "frontmatterを閉じる",
     "editAction": "種類・ドメイン・タイトル・名前を編集",
     "editKindLabel": "種類",
@@ -44,7 +38,7 @@
     "editCancel": "キャンセル",
     "saveConflict": "このファイルは先に別の場所（別のエディタやエージェント）で変更されたため、何も保存されませんでした。入力した内容はそのまま残っています。変更を確認してから、もう一度保存してください。",
     "saveFailed": "保存できませんでした。入力した内容はそのまま残っています。もう一度お試しください。",
-    "danglingRefs": "このフォルダにない文書を{count}件指しています：{names}{more}。マップには、これらの参照の線が描かれません。編集から削除するか、参照先を付け替えてください。",
+    "danglingRefs": "このフォルダにない文書を{count}件指しています：{names}{more}。マップが知っているのは名前だけです。その文書を新しく書くか、編集から削除または参照先を付け替えてください。",
     "danglingRefsMore": "ほか{count}件",
     "danglingRefTitle": "この名前の文書はこのフォルダにありません",
     "misfiledRefs": "別の種類用のリストに載っている文書が{count}件あります：{names}{more}。マップとすべての件数は、文書そのものの種類ではなくリストに従って数えます。編集から、合うリストへ移すか削除してください。",
@@ -89,8 +83,6 @@
       "malformedFrontmatterLine": "frontmatterの1行を読み取れませんでした。その行のコロンとスペースを確認してください。",
       "malformedQuotedScalar": "frontmatterの引用符で囲んだ値が閉じられていません。足りない引用符を追加してください。",
       "definitionMissing": "この概念が何であるかを述べる文がまだありません。タイトルを言い換えない1文があれば十分です。",
-      "boundaryMissing": "含むものと含まないものがまだ書かれていません。IncludesとExcludesの下に1行ずつあれば十分です。",
-      "uncertaintyMissing": "確認できなかったことがまだ書かれていません。Uncertaintyの下に1行あれば十分です。",
       "epistemicExclusion": "Excludesの行が「根拠がない」と述べています。これは製品の境界ではなく不明な点なので、Uncertaintyに移してください。",
       "slugOutsideKindFolder": "この文書が種類のフォルダの外にあります。種類ごとにまとまるよう、中へ移動してください。",
       "folderOnlyEvidence": "根拠がフォルダしか指していないため、コードの変更を確認できません。最初に開くファイルを1つ示してください。",
@@ -107,18 +99,11 @@
     "codeLocationsCopy": "コピー",
     "codeLocationsCopied": "コピーしました",
     "codeLocationsCopyAriaLabel": "パス{path}をコピー",
-    "issueSeverityError": "エラー",
-    "issueSeverityWarning": "警告",
-    "editKindUnset": "未設定",
-    "diagnosticAriaLabel": "この文書がマップにない理由"
+    "editKindUnset": "未設定"
   },
   "readingAids": {
     "backToTop": "先頭へ戻る",
     "backToTopAria": "文書の先頭へスクロール"
-  },
-  "backlinksStrip": {
-    "openInOntology": "マップで開く",
-    "empty": "この文書へのリンクはまだありません"
   },
   "vaultStatus": {
     "permissionNeededBanner": "フォルダへのアクセスが止まっています。編集を続けるには、アクセスを許可し直してください。",
@@ -152,7 +137,7 @@
     "contractGraphValue": "先頭のfrontmatterがマップ",
     "contractGraphBody": "文書の種類と関係の名前が、文書一覧、マップ、チェックの各画面に反映されます。",
     "contractAgentLabel": "エージェントのチェック",
-    "contractAgentValue": "グラフチェック{count}件",
+    "contractAgentValue": "書く前にマップを調べます",
     "contractAgentBody": "Claude Code、Codex、Cursorは、書き込む前に同じローカルのグラフチェックを通る必要があります。",
     "actionsAriaLabel": "フォルダの操作",
     "openTitle": "既存のフォルダを開く",
@@ -169,26 +154,14 @@
     "recentEmpty": "最近のフォルダはまだありません。フォルダを開くか作成すると、ここに固定されます。"
   },
   "sourceContract": {
-    "filesLabel": "フォルダのファイル",
-    "filesLocalValue": "ローカルのMarkdownファイル{count}件",
-    "filesBody": "選んだフォルダが唯一の正です。オントロジーの変更はすべて、ファイル先頭のfrontmatterの変更になります。",
-    "filesChip": "ローカルmd",
-    "filesCta": "ソース",
-    "graphLabel": "グラフ",
+    "filesLabel": "文書",
+    "filesValue": "文書{count, number}件",
+    "filesBody": "フォルダ内のMarkdown文書です。変更はこれらのファイルに残ります。",
+    "graphLabel": "マップ",
     "graphValue": "概念{nodes}件 · つながり{edges}件",
-    "graphBody": "先頭のfrontmatterが、このフォルダの文書一覧、マップ、チェックに反映されます。",
-    "graphChip": "グラフ構築済み",
-    "graphCta": "閲覧",
-    "agentLabel": "エージェントのチェック",
-    "agentValue": "グラフチェック{count}件",
-    "agentBody": "Claude Code、Codex、Cursorは、書き込む前に同じグラフチェックを実行します。",
-    "agentChip": "書く前に読む",
-    "agentCta": "マップを開く",
-    "agentCopyGate": "グラフチェックをコピー",
-    "agentCopyGateAriaLabel": "文書グラフチェックのコマンドをコピー",
-    "agentCopyGateSuccess": "グラフチェックのコマンドをコピーしました。",
-    "copyFailed": "コピーできませんでした",
-    "modalSubtitle": "このオントロジーフォルダのファイル、グラフ、エージェントが通すべきチェック",
+    "graphBody": "各文書の先頭に書かれた種類とつながりから描きます。",
+    "graphLeftOut": "マップに描かない種類の文書{count, number}件はこの数に含みません。",
+    "modalSubtitle": "このフォルダから読んだ文書とマップ、そして直す必要のある文書です。",
     "closeTitle": "閉じる(Esc)",
     "filesTruncated": "フォルダの一部を読み取っていません。12階層より深いか、ファイルが100,000個を超えています。範囲の狭い文書フォルダを選んでください。",
     "filesPruned": "ビルド・依存関係のフォルダを{count}個スキップしました({names})。",
@@ -315,7 +288,7 @@
     "print": "印刷 · PDFとして保存",
     "edit": "このファイルを編集",
     "newDoc": "新しい文書を作成",
-    "rename": "この文書の名前を変更",
+    "rename": "この文書のファイル名を変更",
     "renameKeywords": "名前変更 改名 リネーム 移動 アドレス パス",
     "insertToc": "目次を挿入",
     "deleteDoc": "この文書を削除",
@@ -329,14 +302,18 @@
     "title": "新規文書",
     "subtitle": "まず、この文書がどの種類の概念かを選んでください。フォルダと初期内容はその選択に従います。",
     "cancel": "キャンセル",
+    "domainLabel": "入れるドメイン",
+    "domainNone": "ドメインなし",
     "create": "作成"
   },
   "fileActions": {
-    "rename": "名前を変更",
-    "delete": "この文書を削除"
+    "rename": "ファイル名を変更",
+    "delete": "この文書を削除",
+    "edit": "編集",
+    "unsaved": "保存していない文章があります"
   },
   "renameDialog": {
-    "title": "名前を変更",
+    "title": "ファイル名を変更",
     "body": "{title}のファイル名とslugを変更します。タイトルと表示名はそのままです。",
     "nameLabel": "新しい名前",
     "addressHint": "新しいslug · {path}",
@@ -350,13 +327,13 @@
     "errorConflict": "このファイルは先に別の場所（別のエディタやエージェント）で変更されたため、移動されませんでした。変更を確認してから、もう一度お試しください。",
     "errorFailed": "ファイル名を変更できませんでした。もう一度お試しください。",
     "cancel": "キャンセル",
-    "confirm": "名前を変更",
+    "confirm": "ファイル名を変更",
     "confirming": "変更中…"
   },
   "deleteDialog": {
     "title": "「{title}」を削除しますか？",
-    "body": "フォルダから{path}を削除します。Gitにコミットしていないものは復元できません。",
-    "referrers": "この文書を指している文書が{count}件あります。削除すると、それらの参照は何も指さなくなり、マップからその線が消えます。",
+    "body": "フォルダから{path}を削除します。削除後の通知からすぐ元に戻せます。",
+    "referrers": "この文書を指している文書がまだ{count}件あります。元に戻すまで、そこには名前だけが残り、指す先の文書がありません。",
     "referrersMore": "ほか{count}件",
     "errorConflict": "このファイルは先に別の場所（別のエディタやエージェント）で変更されたため、削除されませんでした。変更を確認してから、もう一度お試しください。",
     "errorFailed": "ファイルを削除できませんでした。もう一度お試しください。",
@@ -387,8 +364,8 @@
   "review": {
     "writeFailed": "レビューをファイルに保存できませんでした。何も変更されていません。",
     "conflict": "その後に文書が変わったため、確認の印はそのままにしました。",
-    "confirmed": "そのまま正しいと記録しました。",
-    "released": "決定済みにしました。",
+    "confirmed": "このままで正しいと記録しました。",
+    "released": "質問を消しました。決めた内容は本文に残してください。",
     "undo": "元に戻す",
     "questionOpen": "まだ決めることが残っている文書なので、何も書き込みませんでした。決めた内容を先に本文に書き、そのあと決定済みにしてください。"
   },
@@ -399,6 +376,7 @@
     "conceptSets": "概念セット",
     "backToMap": "マップに戻る",
     "backToReview": "レビューに戻る",
+    "backToNeedsYou": "確認待ちに戻る",
     "backToDomains": "ドメインに戻る",
     "allDocuments": "すべての文書"
   },
@@ -414,5 +392,62 @@
     "starterBusy": "作成中…",
     "starterFailed": "開始用ドキュメントをすべて作成できませんでした。保存済みのファイルは残っています。フォルダーの書き込み権限と空き容量を確認してから、もう一度お試しください。既存のファイルは上書きしません。",
     "retry": "再試行"
+  },
+  "documentHead": {
+    "offMap": "地図にありません",
+    "chooseKind": "種類を選ぶ",
+    "properties": "プロパティ{count}件",
+    "showOnMap": "地図で見る",
+    "changedTitle": "最後に変わったのは{day}です。確認した日とは別です"
+  },
+  "documentBand": {
+    "markDecided": "決めたことにする",
+    "decidedEffect": "質問を消します。決めた内容は先に本文に書いてください。",
+    "noQuestion": "決めることがあると印が付いた文書です。質問は書かれていません",
+    "changed": "{date}に正しいとした後で、この文書が変わりました",
+    "changedBy": "{date}に{name}さんが正しいとした後で、この文書が変わりました",
+    "changedUndated": "正しいとした後で、この文書が変わりました",
+    "changedByUndated": "{name}さんが正しいとした後で、この文書が変わりました",
+    "stillRight": "このままで正しい",
+    "stillRightEffect": "今の文章も正しければ押してください。レビューから外れます。",
+    "fixLine": "{line}行目を直す",
+    "fault": {
+      "noKeyValue": "{line}行目が名前と値をコロンでつないだ形ではないため、文書のヘッダーを読めません",
+      "itemWithoutKey": "{line}行目の項目の上にリストの名前がないため、文書のヘッダーを読めません",
+      "indentedUnderKey": "{line}行目が字下げされているため、文書のヘッダーを読めません",
+      "unsafeKey": "{line}行目の名前は使えないため、文書のヘッダーを読めません",
+      "notAList": "{line}行目の値が [ ] のリストではないため、文書のヘッダーを読めません",
+      "quoteNeverCloses": "{line}行目の引用符が閉じていないため、文書のヘッダーを読めません",
+      "quoteClosesEarly": "{line}行目の引用符が値の途中で閉じているため、文書のヘッダーを読めません",
+      "bracketNeverCloses": "{line}行目の [ が閉じていないため、文書のヘッダーを読めません",
+      "braceNeverCloses": "{line}行目の波かっこが閉じていないため、文書のヘッダーを読めません",
+      "headNeverCloses": "{line}行目で開いた区切り線が閉じていないため、文書のヘッダーを読めません"
+    }
+  },
+  "documentEnd": {
+    "offMap": {
+      "label": "地図にない理由",
+      "wiki": "資料をまとめたWikiの文書なので、地図には載りません。地図には概念が載り、この文書はWikiで資料と並べて読みます。",
+      "organization": "組織の文書なので、コードの地図には描かれません。",
+      "kind": "地図はこの種類の文書を描きません。",
+      "noKind": "種類がないため、地図に出ません。",
+      "noKindChoose": "種類がないため、地図に出ません。上で種類を選ぶと出ます。"
+    },
+    "missing": {
+      "label": "まだない部分",
+      "definition": "何であるかを説明する文",
+      "boundary": "扱うことと扱わないこと",
+      "uncertainty": "まだ確認できていないこと",
+      "separator": "、"
+    },
+    "toFix": "直すこと",
+    "linkedFrom": "リンク元の文書",
+    "read": {
+      "label": "読み終えたら",
+      "stillRight": "このままで正しい",
+      "effect": "この文書を人が確認したと記録します。",
+      "rightOn": "{date}にこのままで正しいとしました",
+      "rightOnBy": "{date}に{name}さんがこのままで正しいとしました"
+    }
   }
 }

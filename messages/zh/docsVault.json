@@ -19,17 +19,11 @@
     "stripAriaLabel": "已打开的文档",
     "closeAria": "关闭标签页 {title}"
   },
-  "editorHeader": {
-    "previewTab": "预览",
-    "editTab": "编辑",
-    "localSynced": "已同步 · 本地",
-    "unsaved": "尚未保存"
-  },
   "frontmatterBlock": {
     "note": "顶部的 frontmatter 就是地图：这一块会变成地图上的概念和关系。",
     "definitionLabel": "定义",
     "ariaLabel": "顶部 frontmatter 中的地图字段",
-    "collapsedSummary": "{count} 个字段",
+    "collapsedSummary": "{count} 个属性",
     "close": "关闭 frontmatter",
     "editAction": "编辑类型 / 领域 / 标题 / 名称",
     "editKindLabel": "类型",
@@ -44,7 +38,7 @@
     "editCancel": "取消",
     "saveConflict": "此文件已被其他途径（另一个编辑器或智能体）先改过，所以没有保存。你输入的内容还在，请先查看改动，再重新保存。",
     "saveFailed": "保存失败。你输入的内容还在，请重试。",
-    "danglingRefs": "共 {count} 处引用指向此文件夹里没有的文档：{names}{more}。地图不会为这些引用画线；请在编辑中删除，或改指到已有的文档。",
+    "danglingRefs": "共 {count} 处引用指向此文件夹里没有的文档：{names}{more}。地图只知道它们的名称。请写下这份文档，或在编辑中删除、改指到已有的文档。",
     "danglingRefsMore": "，另有 {count} 篇",
     "danglingRefTitle": "此文件夹里没有文档叫这个名字",
     "misfiledRefs": "共 {count} 篇文档列在了其他类型的列表下：{names}{more}。地图和各项计数按所在列表统计，而不是按它们实际的类型；请在编辑中把它们移到合适的列表，或删除。",
@@ -89,8 +83,6 @@
       "malformedFrontmatterLine": "frontmatter 中有一行无法读取。请检查该行的冒号和空格。",
       "malformedQuotedScalar": "frontmatter 中有一个带引号的值没有闭合引号。请补上缺少的引号。",
       "definitionMissing": "还没有一句话说明这个概念是什么。一句不重复标题的话就够了。",
-      "boundaryMissing": "还没有说明它包含什么、不包含什么。在“包含”和“不包含”下各写一行就够了。",
-      "uncertaintyMissing": "还没有说明哪些内容无法确认。在“不确定性”下写一行就够了。",
       "epistemicExclusion": "“不包含”中有一行说的是没有依据。那属于未知，不是产品边界，请移到“不确定性”。",
       "slugOutsideKindFolder": "这篇文档不在所属类型的文件夹里。请移进去，让它与同类型的文档归在一起。",
       "folderOnlyEvidence": "依据只指向了一个文件夹，所以代码改动无法核对。请写明最先该打开的那个文件。",
@@ -107,18 +99,11 @@
     "codeLocationsCopy": "复制",
     "codeLocationsCopied": "已复制",
     "codeLocationsCopyAriaLabel": "复制路径 {path}",
-    "issueSeverityError": "错误",
-    "issueSeverityWarning": "警告",
-    "editKindUnset": "尚未设置",
-    "diagnosticAriaLabel": "这篇文档为什么不在地图上"
+    "editKindUnset": "尚未设置"
   },
   "readingAids": {
     "backToTop": "回到顶部",
     "backToTopAria": "滚动到文档顶部"
-  },
-  "backlinksStrip": {
-    "openInOntology": "在地图中打开",
-    "empty": "还没有文档链接到这里"
   },
   "vaultStatus": {
     "permissionNeededBanner": "文件夹访问已暂停：请重新授予文件夹访问权限才能继续编辑。",
@@ -152,7 +137,7 @@
     "contractGraphValue": "顶部 frontmatter 就是地图",
     "contractGraphBody": "文档类型和关系名称会反映到文档列表、地图和检查页面。",
     "contractAgentLabel": "智能体检查",
-    "contractAgentValue": "{count} 项图检查",
+    "contractAgentValue": "写入前检查地图",
     "contractAgentBody": "Claude Code、Codex 和 Cursor 写入前，必须先通过同样的本地图检查。",
     "actionsAriaLabel": "文件夹操作",
     "openTitle": "打开已有文件夹",
@@ -169,26 +154,14 @@
     "recentEmpty": "还没有最近的文件夹。打开或创建一个文件夹后会固定在这里。"
   },
   "sourceContract": {
-    "filesLabel": "文件夹文件",
-    "filesLocalValue": "{count} 个本地 md 文件",
-    "filesBody": "所选文件夹是唯一的事实来源；本体的每处改动都是文件顶部 frontmatter 的改动。",
-    "filesChip": "本地 md",
-    "filesCta": "来源",
-    "graphLabel": "图",
+    "filesLabel": "文档",
+    "filesValue": "{count, number} 篇文档",
+    "filesBody": "文件夹中的 Markdown 文档。你的改动就保存在这些文件里。",
+    "graphLabel": "地图",
     "graphValue": "{nodes} 个概念 · {edges} 条关联",
-    "graphBody": "顶部 frontmatter 会反映到此文件夹的文档列表、地图和检查页面。",
-    "graphChip": "图已构建",
-    "graphCta": "浏览",
-    "agentLabel": "智能体检查",
-    "agentValue": "{count} 项图检查",
-    "agentBody": "Claude Code、Codex 和 Cursor 在写入前会运行同样的图检查。",
-    "agentChip": "先读后写",
-    "agentCta": "打开地图",
-    "agentCopyGate": "复制图检查",
-    "agentCopyGateAriaLabel": "复制文档图检查命令",
-    "agentCopyGateSuccess": "已复制图检查命令。",
-    "copyFailed": "复制失败",
-    "modalSubtitle": "这个本体文件夹的文件、图，以及智能体必须通过的检查",
+    "graphBody": "根据每篇文档顶部写明的种类和关联绘制。",
+    "graphLeftOut": "地图不绘制的种类有 {count, number} 篇文档，不计入此数。",
+    "modalSubtitle": "从此文件夹读到的文档和地图，以及需要更正的文档。",
     "closeTitle": "关闭（Esc）",
     "filesTruncated": "部分文件夹未读取：嵌套超过 12 层或文件超过 100,000 个。请选择范围更小的文档文件夹。",
     "filesPruned": "已跳过 {count} 个构建或依赖文件夹（{names}）。",
@@ -315,7 +288,7 @@
     "print": "打印 · 存为 PDF",
     "edit": "编辑此文件",
     "newDoc": "新建文档",
-    "rename": "重命名此文档",
+    "rename": "重命名此文档的文件",
     "renameKeywords": "重命名 改名 更改名称 移动 地址 路径",
     "insertToc": "插入目录",
     "deleteDoc": "删除此文档",
@@ -329,14 +302,18 @@
     "title": "新建文档",
     "subtitle": "先选择这篇文档属于哪种概念：它的文件夹和起始内容都由此决定。",
     "cancel": "取消",
+    "domainLabel": "所属领域",
+    "domainNone": "无领域",
     "create": "创建"
   },
   "fileActions": {
-    "rename": "重命名",
-    "delete": "删除此文档"
+    "rename": "重命名文件",
+    "delete": "删除此文档",
+    "edit": "编辑",
+    "unsaved": "有未保存的文字"
   },
   "renameDialog": {
-    "title": "重命名",
+    "title": "重命名文件",
     "body": "会更改 {title} 的文件名和 slug，标题和显示名称保持不变。",
     "nameLabel": "新名称",
     "addressHint": "新 slug · {path}",
@@ -350,13 +327,13 @@
     "errorConflict": "此文件已被其他途径（另一个编辑器或智能体）先改过，所以没有移动。请查看改动后重试。",
     "errorFailed": "无法重命名文件，请重试。",
     "cancel": "取消",
-    "confirm": "重命名",
+    "confirm": "重命名文件",
     "confirming": "正在重命名…"
   },
   "deleteDialog": {
     "title": "删除“{title}”？",
-    "body": "这会从文件夹中移除 {path}。未提交到 Git 的内容无法恢复。",
-    "referrers": "仍有 {count} 篇文档指向这里。删除后这些引用会指向空，地图也会去掉对应的连线。",
+    "body": "这会从文件夹中移除 {path}。删除后可在通知中立即撤销。",
+    "referrers": "仍有 {count} 份文档指向这里。在撤销之前，它们只留有名称，所指的文档已不存在。",
     "referrersMore": "，另有 {count} 篇",
     "errorConflict": "此文件已被其他途径（另一个编辑器或智能体）先改过，所以没有删除。请查看改动后重试。",
     "errorFailed": "无法删除文件，请重试。",
@@ -387,8 +364,8 @@
   "review": {
     "writeFailed": "无法把你的复核保存到文件，没有任何改动。",
     "conflict": "文档在那之后有改动，确认标记保持原样。",
-    "confirmed": "已标记为依然正确。",
-    "released": "已标记为已决定。",
+    "confirmed": "已标记为仍然正确。",
+    "released": "问题已移除。请把决定留在正文中。",
     "undo": "撤销",
     "questionOpen": "这份文档还有待定的事，所以没有写入任何内容。请先把决定写进正文，再标记为已决定。"
   },
@@ -399,6 +376,7 @@
     "conceptSets": "概念集",
     "backToMap": "返回地图",
     "backToReview": "返回审阅",
+    "backToNeedsYou": "返回等你决定",
     "backToDomains": "返回领域",
     "allDocuments": "全部文档"
   },
@@ -414,5 +392,62 @@
     "starterBusy": "正在创建…",
     "starterFailed": "未能完成初始文档的创建。已保存的文件会保留。请检查文件夹的写入权限和可用空间，然后重试。已有文件不会被覆盖。",
     "retry": "重试"
+  },
+  "documentHead": {
+    "offMap": "不在地图上",
+    "chooseKind": "选择类型",
+    "properties": "{count} 个属性",
+    "showOnMap": "在地图上查看",
+    "changedTitle": "最后改动于 {day}，这与有人确认的日期不同"
+  },
+  "documentBand": {
+    "markDecided": "标记为已决定",
+    "decidedEffect": "这会移除问题。请先把决定写进正文。",
+    "noQuestion": "这份文档被标记为有待决定的事，但没有写下问题",
+    "changed": "{date} 确认无误之后，这份文档又改动了",
+    "changedBy": "{name} 于 {date} 确认无误之后，这份文档又改动了",
+    "changedUndated": "确认无误之后，这份文档又改动了",
+    "changedByUndated": "{name} 确认无误之后，这份文档又改动了",
+    "stillRight": "仍然正确",
+    "stillRightEffect": "如果现在的内容也正确，请按下。它会离开审阅。",
+    "fixLine": "修正第 {line} 行",
+    "fault": {
+      "noKeyValue": "第 {line} 行没有用冒号连接名称和值，因此无法读取文档的头部",
+      "itemWithoutKey": "第 {line} 行的列表项上方没有列表名称，因此无法读取文档的头部",
+      "indentedUnderKey": "第 {line} 行有缩进，因此无法读取文档的头部",
+      "unsafeKey": "第 {line} 行的名称不允许使用，因此无法读取文档的头部",
+      "notAList": "第 {line} 行的值不是 [ ] 列表，因此无法读取文档的头部",
+      "quoteNeverCloses": "第 {line} 行的引号没有闭合，因此无法读取文档的头部",
+      "quoteClosesEarly": "第 {line} 行的引号在值的中间闭合，因此无法读取文档的头部",
+      "bracketNeverCloses": "第 {line} 行的 [ 没有闭合，因此无法读取文档的头部",
+      "braceNeverCloses": "第 {line} 行的 '{' 没有闭合，因此无法读取文档的头部",
+      "headNeverCloses": "第 {line} 行打开的分隔线没有闭合，因此无法读取文档的头部"
+    }
+  },
+  "documentEnd": {
+    "offMap": {
+      "label": "不在地图上的原因",
+      "wiki": "这是整理资料的 Wiki 文档，不会放到地图上。地图上是概念，这份文档在 Wiki 中与资料并排阅读。",
+      "organization": "这是组织文档，不会画在代码地图上。",
+      "kind": "地图不绘制这种类型的文档。",
+      "noKind": "没有类型，因此不在地图上。",
+      "noKindChoose": "没有类型，因此不在地图上。在上方选择类型后就会出现。"
+    },
+    "missing": {
+      "label": "还缺少的部分",
+      "definition": "说明它是什么的句子",
+      "boundary": "涵盖什么、不涵盖什么",
+      "uncertainty": "尚未确认的内容",
+      "separator": "、"
+    },
+    "toFix": "需要修正",
+    "linkedFrom": "指向它的文档",
+    "read": {
+      "label": "读完之后",
+      "stillRight": "仍然正确",
+      "effect": "记录这份文档已由人确认。",
+      "rightOn": "{date} 标记为仍然正确",
+      "rightOnBy": "{name} 于 {date} 确认仍然正确"
+    }
   }
 }

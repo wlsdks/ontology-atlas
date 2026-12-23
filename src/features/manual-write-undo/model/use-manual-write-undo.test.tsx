@@ -317,10 +317,10 @@ describe("an Undo pressed while a hand edit is on its way", () => {
 it("chooses a deleted concept again once Undo has put its document back", async () => {
   const { files, vault, chooseAgain, hook } = setup();
   await act(() => hook.result.current.runManualWrite({
-    slug: "domains/a", name: "Refund", chosen: "domain:a", write: () => vault.deleteDoc("domains/a"), written: null, message: "deleted",
+    slug: "domains/a", name: "Refund", chosen: { slug: "domains/a", nodeId: "domain:a" }, write: () => vault.deleteDoc("domains/a"), written: null, message: "deleted",
   }));
   expect(chooseAgain).not.toHaveBeenCalled();
   await act(async () => void hook.result.current.undoLastManualWrite());
   expect(files.get("domains/a")).toBe("old");
-  expect(chooseAgain).toHaveBeenCalledWith("domain:a");
+  expect(chooseAgain).toHaveBeenCalledWith({ slug: "domains/a", nodeId: "domain:a" });
 });

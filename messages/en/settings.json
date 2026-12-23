@@ -203,6 +203,8 @@
     "dialogBody": "Wiki, source and planning documents and agent settings stay. Undo stays in this Settings row until you clear again; the documents wait in .ontology-atlas/removed/ in this folder.",
     "confirm": "Clear concepts",
     "confirming": "Clearing…",
+    "clearingCount": "Clearing {done, number}/{total, number}",
+    "undoingCount": "Putting back {done, number}/{total, number}",
     "done": "Cleared {count, plural, one {# concept document} other {# concept documents}}.",
     "undo": "Undo",
     "undone": "Put back {count, plural, one {# concept document} other {# concept documents}}.",

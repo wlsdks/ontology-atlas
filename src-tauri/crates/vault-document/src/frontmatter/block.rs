@@ -11,7 +11,7 @@ use answer_format::whitespace::{is_line_terminator, is_whitespace, trim};
 use indexmap::IndexMap;
 
 use super::block_scalar::{BlockIndicator, read_block_scalar};
-use super::diagnostic::Diagnostic;
+use super::diagnostic::{Diagnostic, LineFault, unclosed_mark};
 use super::entry_line::{EntryLine, read_entry};
 use super::inline::split_top_level;
 use super::line::Line;
@@ -252,7 +252,7 @@ fn read_entry_at(lines: &[Line<'_>], index: usize, block: &mut ReadBlock) -> usi
             let members = read_inline_mapping(&value, line_number, &mut block.diagnostics);
             (Value::Map(Box::new(members)), true)
         } else {
-            report_quote_fault(&key, line_number, &value, &mut block.diagnostics);
+            report_literal_text(&key, line_number, &value, &mut block.diagnostics);
             let scalar = match parse_scalar(&value) {
                 Scalar::Text(text) => Value::Text(text),
                 Scalar::Number(number) => Value::Number(number),
@@ -425,13 +425,35 @@ fn report_quote_fault(
             "opens a quote the value never closes, so the quote is read as literal text"
         }
     };
+    let line_fault = match fault {
+        QuoteFault::ClosesEarly => LineFault::QuoteClosesEarly,
+        QuoteFault::NeverCloses => LineFault::QuoteNeverCloses,
+    };
     diagnostics.push(Diagnostic {
         code: super::diagnostic::DiagnosticCode::MalformedQuotedScalar,
         line: line_number,
         message: format!(
             "Frontmatter line {line_number} `{key}:` {how}. Close the quote or remove it{repair}"
         ),
+        fault: line_fault,
     });
+}
+
+/// What a top-level value opens and never closes: a quote, or a list or a mapping, each then read as
+/// literal text. A relation key is reported for holding no list instead.
+fn report_literal_text(
+    key: &str,
+    line_number: usize,
+    value: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    report_quote_fault(key, line_number, value, diagnostics);
+    if GRAPH_ARRAY_KEYS.contains(&key) {
+        return;
+    }
+    if let Some(fault) = unclosed_mark(value) {
+        diagnostics.push(Diagnostic::unclosed_value(line_number, key, fault));
+    }
 }
 
 /// The lines of one entry, as indexes among the lines read.
@@ -481,8 +503,11 @@ impl ReadBlock {
             return;
         }
         if check_relation && GRAPH_ARRAY_KEYS.contains(&key.as_str()) && value.as_list().is_none() {
-            self.diagnostics
-                .push(Diagnostic::relation_not_a_list(line_number, &key));
+            self.diagnostics.push(Diagnostic::relation_not_a_list(
+                line_number,
+                &key,
+                value.as_text(),
+            ));
         }
         let mut value = value;
         if let Value::List(items) = &mut value {

@@ -3,26 +3,23 @@ import { ListChecks } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { controlClass } from "@/shared/ui/control-class";
 import { Link } from "@/shared/ui/routing/link";
-import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 
 export interface ReviewQueueSectionProps {
-  rows: ReviewQueueRow[];
-  /** Still passed by the sidebar; the rows themselves are listed in Changes, not here. */
-  selectedSlug?: string | null;
-  onSelect?: (slug: string) => void;
+  /** What Review lists in the whole folder: raised questions and code that moved, a concept once. */
+  count: number;
   t: ReturnType<typeof useTranslations<"vaultWidgets.parts.sidebar">>;
 }
 
 /**
- * The review queue as one row above the tree: how many documents wait, and the way to Changes,
- * where they are listed with the code changes beside them. Nothing waiting draws nothing.
+ * The review queue as one row above the tree: how many concepts wait, and the way to Review,
+ * where they are listed. Nothing waiting draws nothing.
  */
-export function ReviewQueueSection({ rows, t }: ReviewQueueSectionProps) {
-  if (rows.length === 0) return null;
+export function ReviewQueueSection({ count, t }: ReviewQueueSectionProps) {
+  if (count === 0) return null;
   return (
     <section
       data-testid="docs-review-queue"
-      data-review-count={rows.length}
+      data-review-count={count}
       className="flex-none border-b border-[color:var(--color-overlay-2)] px-0.5 py-1"
     >
       <Link
@@ -37,7 +34,7 @@ export function ReviewQueueSection({ rows, t }: ReviewQueueSectionProps) {
         })}
       >
         <ListChecks size={ICON_SIZE.sm} aria-hidden className="shrink-0" />
-        <span className="min-w-0 truncate">{t("review.hubLink", { count: rows.length })}</span>
+        <span className="min-w-0 truncate">{t("review.hubLink", { count })}</span>
       </Link>
     </section>
   );

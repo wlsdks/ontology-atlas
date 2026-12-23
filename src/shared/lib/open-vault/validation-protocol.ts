@@ -49,7 +49,11 @@ issues: Array<DocumentIssue>,
 /**
  * References no document of the folder answers to; none for a person's own note.
  */
-dangling: Array<string>, misfiled: Array<MisfiledReference>, };
+dangling: Array<string>, misfiled: Array<MisfiledReference>,
+/**
+ * Null when every line of the head was read.
+ */
+unreadLine: UnreadLine | null, };
 
 export type DocumentIssue = {
 /**
@@ -63,6 +67,20 @@ export type IssueSeverity = "error" | "warning";
  * An entry in a list named for a kind whose document is another kind.
  */
 export type MisfiledReference = { token: string, key: string, kind: string, };
+
+/**
+ * The first line of the head the app could not read.
+ */
+export type UnreadLine = {
+/**
+ * Counted from the file's first line, which is 1.
+ */
+line: number, fault: HeadFault, };
+
+/**
+ * What is wrong with a line of the head, for the page to say in the reader's language.
+ */
+export type HeadFault = "noKeyValue" | "itemWithoutKey" | "indentedUnderKey" | "unsafeKey" | "notAList" | "quoteNeverCloses" | "quoteClosesEarly" | "bracketNeverCloses" | "braceNeverCloses" | "headNeverCloses";
 
 /**
  * A list a person can choose.
