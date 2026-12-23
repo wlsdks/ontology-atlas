@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { GitFileLines } from "@/shared/lib/git/repository/changes";
 
@@ -24,15 +24,19 @@ const answered = (path: string): GitFileLines =>
 
 beforeEach(() => {
   disk = { a: "one", b: "one" };
+  // Every look at the clock is a moment later, so a list is never read in the moment lines landed.
+  let nowMs = 0;
+  vi.spyOn(Date, "now").mockImplementation(() => (nowMs += 1));
   git.lines.mockReset().mockImplementation(async (_: string, { paths }: { paths: string[] }) => paths.map(answered));
 });
 
+afterEach(() => vi.restoreAllMocks());
+
 function open() {
-  const page = renderHook(({ readAtMs }) => useFileLines(REPO, null, readAtMs), { initialProps: { readAtMs: 1 } });
+  const page = renderHook(({ readAtMs }) => useFileLines(REPO, null, readAtMs), { initialProps: { readAtMs: 0 } });
   const lines = () => page.result.current;
   /** The list is read again; the pane draws its files a moment later. */
   const read = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 2));
     page.rerender({ readAtMs: Date.now() });
     const files = Object.keys(disk).map(file);
     await act(async () => lines().keepListed(new Set(Object.keys(disk))));
