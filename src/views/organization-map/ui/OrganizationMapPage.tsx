@@ -20,7 +20,7 @@ import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
 import { StartStage, takeHandRequest } from '@/widgets/organization-claim';
 
 import { clearPlace } from '../model/clear-place';
-import { connectionsOf } from '../model/document-panel';
+import { connectionsOf, documentsNaming } from '../model/document-panel';
 import type { HandRefusal } from '../model/hand-refusal';
 import { ofOpenFolder } from '../model/of-open-folder';
 import { joinableSlugs, readRelationTable, relationOptions, rememberTypeMade, typeToMake, type RelationOption, type RelationTable } from '../model/relation-options';
@@ -127,8 +127,14 @@ export function OrganizationMapPage() {
   }, [select, selectedSlug]);
 
   const turnRunning = useActiveTurn(useVaultSessionIdentityScope()) !== null;
-  const { addDocument, addRelation, describe, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
+  const { addDocument, addRelation, describe, remove, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
   const canWrite = rootPath !== null;
+  const namedBy = useMemo(() => (selectedSlug && read.value ? documentsNaming(selectedSlug, read.value.details) : []), [read.value, selectedSlug]);
+  const removeDocument = async (document: OrganizationMapDocument) => {
+    await remove(document.slug, document.title);
+    controls.current?.focusDocument(null);
+    select(null);
+  };
   const [table, setTable] = useState<RelationTable | null>(null);
   useEffect(() => {
     if (!canWrite) return;
@@ -539,7 +545,8 @@ export function OrganizationMapPage() {
               onFindWay={canWrite ? (via) => (way.pickingFrom ? way.leavePicking() : startWayPicking(selectedDocument.slug, via)) : undefined}
               findingWay={way.pickingFrom === selectedDocument.slug}
               onDescribe={canWrite ? (text) => describe(selectedDocument.slug, selectedDocument.title, text) : undefined}
-              describeBlocked={turnRunning ? t('turnRunning') : null}
+              writeBlocked={turnRunning ? t('turnRunning') : null}
+              removal={canWrite ? { namedBy, onRemove: () => removeDocument(selectedDocument) } : undefined}
               handUndo={undoHere ? () => void undoHandWrite(undoHere) : null}
             />
           ) : null}

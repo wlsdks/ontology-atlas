@@ -26,13 +26,15 @@ vi.mock('@/shared/ui', () => ({
   }),
 }));
 // The ledger as the folder's change toasts read it: marked once, removed by an unmark.
-const vault = vi.hoisted(() => ({ handle: null as FileSystemDirectoryHandle | null, updateFrontmatter: vi.fn() }));
+const vault = vi.hoisted(() => ({ handle: null as FileSystemDirectoryHandle | null, updateFrontmatter: vi.fn(), deleteDoc: vi.fn(), createDoc: vi.fn() }));
 vi.mock('@/entities/vault-session', async (original) => ({
   fileAt: (await original<typeof import('@/entities/vault-session')>()).fileAt,
   useLocalVaultState: () => ({ handle: vault.handle }),
   useLocalVaultActions: () => ({
     refresh: async () => undefined,
     updateFrontmatter: vault.updateFrontmatter,
+    deleteDoc: vault.deleteDoc,
+    createDoc: vault.createDoc,
     markSelfWrite: (slug: string) => marked.push(slug),
     unmarkSelfWrite: (slug: string) => {
       const at = marked.indexOf(slug);
@@ -42,7 +44,7 @@ vi.mock('@/entities/vault-session', async (original) => ({
 }));
 
 const { useHandWrites } = await import('./use-hand-writes');
-const { heldPositionsOf } = await import('./use-organization-map-read');
+const { heldPositionsOf, holdPositions } = await import('./use-organization-map-read');
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <IntlProvider locale="en" messages={enMessages} timeZone="UTC">{children}</IntlProvider>
@@ -85,6 +87,21 @@ describe('undo of a hand write', () => {
     expect(reread).toHaveBeenCalledTimes(2);
     expect(view.result.current.last).toBeNull();
     expect(shown.at(-1)).toMatchObject({ message: 'Undone', tone: 'success' });
+  });
+
+  it('stays offered after the map was left and opened again', async () => {
+    native.nativeOrganizationAddRelation.mockResolvedValue({ note: 'sources/notes/2026-12-05-1.md', receipt: RECEIPT });
+    const first = hands().view;
+    await act(async () => {
+      await first.result.current.addRelation(RELATION);
+    });
+    first.unmount();
+    const { view } = hands();
+    expect(view.result.current.last?.receipt).toBe(RECEIPT);
+    await act(async () => view.result.current.undo(RECEIPT));
+    expect(native.nativeOrganizationUndoHandWrite).toHaveBeenCalledWith('/folder', RECEIPT);
+    view.unmount();
+    expect(hands().view.result.current.last).toBeNull();
   });
 
   it('says a refused undo changed nothing, and reads nothing again', async () => {
@@ -194,5 +211,42 @@ describe('a description written by hand', () => {
     await act(async () => undo.onClick());
     await vi.waitFor(() => expect(shown.at(-1)!.tone).toBe('error'));
     expect(changed.text(`${SLUG}.md`)).toBe('written by an agent');
+  });
+});
+
+describe('a document removed by hand', () => {
+  const SLUG = 'organization/units/claims';
+  const TEXT = '---\ntype: unit\ntitle: Claims\nsummary: Claims\nclaims: []\n---\n';
+  afterEach(() => {
+    vault.handle = null;
+    vi.unstubAllGlobals();
+  });
+
+  it('goes only as the text read, and Undo puts back the same text at the same place', async () => {
+    vault.handle = openAppDisk({ [`${SLUG}.md`]: TEXT }).folder;
+    vault.deleteDoc.mockResolvedValue(undefined);
+    vault.createDoc.mockResolvedValue(undefined);
+    holdPositions('/folder', [{ slug: SLUG, x: 7, y: 9 }]);
+    const { reread, view } = hands();
+    reread.mockImplementation(async () => {
+      if (vault.createDoc.mock.calls.length === 0) holdPositions('/folder', []);
+    });
+    await act(async () => view.result.current.remove(SLUG, 'Claims'));
+    expect(vault.deleteDoc).toHaveBeenCalledWith(SLUG, { expectedText: TEXT });
+    expect(shown.at(-1)).toMatchObject({ message: 'Claims removed', action: { label: 'Undo' } });
+    await act(async () => shown.at(-1)!.action!.onClick());
+    await vi.waitFor(() => expect(shown.at(-1)!.message).toBe('Undone'));
+    expect(vault.createDoc).toHaveBeenCalledWith(SLUG, TEXT);
+    expect(heldPositionsOf('/folder')).toContainEqual({ slug: SLUG, x: 7, y: 9 });
+  });
+
+  it('says so and offers no Undo when it could not be removed', async () => {
+    vault.handle = openAppDisk({ [`${SLUG}.md`]: TEXT }).folder;
+    vault.deleteDoc.mockRejectedValue(new Error('changed'));
+    const { view } = hands();
+    await act(async () => {
+      await expect(view.result.current.remove(SLUG, 'Claims')).rejects.toThrow('changed');
+    });
+    expect(shown).toEqual([expect.objectContaining({ tone: 'error', action: undefined })]);
   });
 });

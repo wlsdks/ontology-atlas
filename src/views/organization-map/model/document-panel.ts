@@ -22,6 +22,12 @@ export function connectionsOf(slug: string, links: readonly OrganizationMapLink[
   return [...leaving, ...arriving];
 }
 
+/** The documents, `slug` itself apart, whose claims name `slug` as their answer or as who said it. */
+export function documentsNaming(slug: string, details: ReadonlyMap<string, OverviewDocument>): OverviewDocument[] {
+  return [...details.values()].filter((document) => document.slug !== slug && document.relations.some((relation) =>
+    relation.answers.some((answer) => answer.to === slug || answer.claims.some((claim) => claim.by === slug))));
+}
+
 /** One standing answer on a row. */
 export interface PanelAnswer {
   /** The answer as the overview gives it: the target's title for a link, the literal otherwise. */

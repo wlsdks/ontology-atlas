@@ -1,7 +1,9 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { fileAt, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { readArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { replaceFile, versionOf } from '@/shared/lib/vault-folder/checked-save';
 import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
 import {
@@ -27,12 +29,18 @@ interface DescriptionReceipt {
   after: string;
 }
 
+/** A document taken away by hand: its text and the place it stood at, so Undo puts both back. */
+interface RemovalReceipt {
+  removed: string;
+  text: string;
+  place: { slug: string; x: number; y: number } | null;
+}
+
 /** The last hand write of this session in a folder: memory only, never stored. */
 export interface LastHandWrite {
-  rootPath: string;
   /** The documents whose panels offer its Undo. */
   touched: ReadonlySet<string>;
-  receipt: HandReceipt | DescriptionReceipt;
+  receipt: HandReceipt | DescriptionReceipt | RemovalReceipt;
 }
 
 const slugOfPath = (path: string) => path.replace(/\.md$/u, '');
@@ -40,32 +48,39 @@ const slugOfPath = (path: string) => path.replace(/\.md$/u, '');
 /** Every file a receipt names, as the slugs the folder's change toasts know them by. */
 function receiptSlugs(receipt: LastHandWrite['receipt']): string[] {
   if ('slug' in receipt) return [receipt.slug];
+  if ('removed' in receipt) return [receipt.removed];
   return [...receipt.created, ...receipt.changed].map((file) => slugOfPath(file.path));
 }
 
 const outsideTheApp = (): HandRefusal => ({ sentence: 'general', field: 'general', code: null, taken: null });
 
 /**
- * The map's hand writes: a document, its description, a relation, and Undo of the last. Each write is marked as
+ * The map's hand writes: a document, its description, a relation, a document's removal, and Undo of the last. Each write is marked as
  * the app's own so the folder's change toasts stay quiet, re-reads the map, and offers Undo in a
- * toast; the last one stays undoable from its documents' panels until another write replaces
- * it. A refusal comes back in plain words for the form to show; the folder changing under a
+ * toast; the last one stays undoable from its documents' panels, also after the map was left, until
+ * another write replaces it. A refusal comes back in plain words for the form to show; the folder changing under a
  * write is tried once more before it is.
  */
 export function useHandWrites({ rootPath, reread }: { rootPath: string | null; reread: () => Promise<void> }) {
   const t = useTranslations('organization');
   const toast = useToast();
   const { handle } = useLocalVaultState('handle');
-  const { markSelfWrite, refresh, unmarkSelfWrite, updateFrontmatter } = useLocalVaultActions();
-  const [last, setLast] = useState<LastHandWrite | null>(null);
+  const { createDoc, deleteDoc, markSelfWrite, refresh, unmarkSelfWrite, updateFrontmatter } = useLocalVaultActions();
+  const lastKey = rootPath && `${rootPath}:organization-map-last-write`;
+  const [last, setLast] = useArrivalMemory<LastHandWrite | null>(lastKey, null);
 
   const undo = useCallback(async (receipt: LastHandWrite['receipt']) => {
     if (!rootPath) return;
     const marked = receiptSlugs(receipt);
     for (const slug of marked) markSelfWrite(slug);
-    const forget = () => setLast((current) => (current?.receipt === receipt ? null : current));
+    const forget = () => {
+      if (lastKey && readArrivalMemory<LastHandWrite>(lastKey)?.receipt === receipt) setLast(null);
+    };
     try {
-      if (!('slug' in receipt)) await nativeOrganizationUndoHandWrite(rootPath, receipt);
+      if ('removed' in receipt) {
+        await createDoc(receipt.removed, receipt.text);
+        if (receipt.place) holdPositions(rootPath, [...heldPositionsOf(rootPath).filter(({ slug }) => slug !== receipt.removed), receipt.place]);
+      } else if (!('slug' in receipt)) await nativeOrganizationUndoHandWrite(rootPath, receipt);
       else if (handle) await replaceFile(await fileAt(handle, `${receipt.slug}.md`), receipt.before, { text: receipt.after });
     } catch (error) {
       // Refused, nothing was taken back: the marks go, or the ledger would swallow the next
@@ -80,7 +95,7 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
     forget();
     await reread();
     toast.show(t('map.hand.undone'), 'success');
-  }, [handle, markSelfWrite, reread, rootPath, t, toast, unmarkSelfWrite]);
+  }, [createDoc, handle, lastKey, markSelfWrite, reread, rootPath, setLast, t, toast, unmarkSelfWrite]);
 
   // Only the last hand write is undoable: a new one takes the earlier toast, and its Undo, away.
   const offeredRef = useRef<string | null>(null);
@@ -91,7 +106,7 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
     // A toast of the same words is the same toast, already showing the new Undo.
     if (earlier !== null && earlier !== id) toast.dismiss(earlier);
     offeredRef.current = id;
-  }, [t, toast, undo]);
+  }, [setLast, t, toast, undo]);
 
   /** Writes a document of `type` titled `title`, held at `world`; its slug, or the refusal. */
   const addDocument = useCallback(async (type: OrganizationMapDocumentType, title: string, world: { x: number; y: number }): Promise<{ slug: string } | HandRefusal> => {
@@ -105,7 +120,7 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
         holdPositions(rootPath, [...heldPositionsOf(rootPath).filter((position) => position.slug !== added.slug), { slug: added.slug, ...world }]);
       }
       await reread();
-      offerUndo(t('map.hand.added', { title }), { rootPath, touched: new Set([added.slug]), receipt: added.receipt });
+      offerUndo(t('map.hand.added', { title }), { touched: new Set([added.slug]), receipt: added.receipt });
       return { slug: added.slug };
     } catch (error) {
       return readHandRefusal(error);
@@ -132,7 +147,7 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
     for (const slug of [slugOfPath(added.note), ...receiptSlugs(added.receipt)]) markSelfWrite(slug);
     try {
       await reread();
-      offerUndo(t('map.hand.relationAdded'), { rootPath, touched: new Set([relation.from, relation.to]), receipt: added.receipt });
+      offerUndo(t('map.hand.relationAdded'), { touched: new Set([relation.from, relation.to]), receipt: added.receipt });
       return null;
     } catch (error) {
       return readHandRefusal(error);
@@ -159,13 +174,28 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
       await updateFrontmatter(slug, { summary: text.replace(/\s+/gu, ' ').trim() || title }, { expectedMtime: before.at });
       const after = await read();
       await reread();
-      offerUndo(t('map.hand.description.saved'), { rootPath, touched: new Set([slug]), receipt: { slug, before: before.text, after: after.text } });
+      offerUndo(t('map.hand.description.saved'), { touched: new Set([slug]), receipt: { slug, before: before.text, after: after.text } });
     } catch (error) {
       toast.show(t('map.hand.description.failed'), 'error');
       throw error;
     }
   }, [handle, offerUndo, refresh, reread, rootPath, t, toast, updateFrontmatter]);
 
-  const shown = last && last.rootPath === rootPath ? last : null;
-  return { addDocument, addRelation, describe, undo, last: shown };
+  /** Removes the document's file, only while it still is what is read here. Throws after saying why. */
+  const remove = useCallback(async (slug: string, title: string): Promise<void> => {
+    if (!rootPath || !handle) return;
+    try {
+      const seen = await versionOf(await (await fileAt(handle, `${slug}.md`)).getFile());
+      if (!('text' in seen)) throw new Error(`${slug}.md is not UTF-8 text`);
+      const place = heldPositionsOf(rootPath).find((position) => position.slug === slug) ?? null;
+      await deleteDoc(slug, { expectedText: seen.text });
+      await reread();
+      offerUndo(t('map.hand.remove.done', { title }), { touched: new Set(), receipt: { removed: slug, text: seen.text, place } });
+    } catch (error) {
+      toast.show(t('map.hand.remove.failed'), 'error');
+      throw error;
+    }
+  }, [deleteDoc, handle, offerUndo, reread, rootPath, t, toast]);
+
+  return { addDocument, addRelation, describe, remove, undo, last };
 }

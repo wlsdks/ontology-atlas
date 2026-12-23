@@ -453,12 +453,20 @@ by hand").
   own checks would pass. Closing the dialog with a sentence typed asks first. The
   line appears, the starting node stays selected
   with the new answer in its panel's table, and a toast says so with Undo.
+- **Remove** (the bin beside the panel's close button) deletes the document's
+  file after a question in the panel, as the code map's Delete does. The
+  question names the documents whose claims name this one: those claims stay
+  and are then set aside as pointing at a document that does not exist. A
+  toast offers Undo, which puts the same text back where it stood. A file
+  changed since it was read is kept, and while an agent turn runs in the
+  folder the bin waits and says why. A relation made by hand has no Remove of
+  its own: Undo takes back the last one.
 - **Undo** sits in the toast of the last hand write; a new hand write
   dismisses the earlier toast. The last hand write also stays undoable from
-  the panels of the documents it touched (Added by hand just now · Undo)
-  until another hand write replaces it or it is undone. That line lives in
-  the Map page's state, so it is gone once the Map is left; receipts live in
-  memory only. A refused Undo says why (the file changed since, or another
+  the panels of the documents it touched (Your last change by hand · Undo)
+  until another hand write replaces it or it is undone, also after the Map was
+  left and opened again; receipts live in memory only, so closing the app
+  ends it. A refused Undo says why (the file changed since, or another
   document links to the one it would remove) and that nothing was undone,
   and removes the panel line.
 - **Refusals** read as sentences beside the field they are about, and the

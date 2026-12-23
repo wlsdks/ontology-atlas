@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { OverviewAnswer, OverviewClaim, OverviewDocument, OverviewRelation } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import type { OrganizationMapDocument, OrganizationMapLink } from '@/widgets/organization-map';
 
-import { connectionsOf, documentPanelModel, readableQuote } from './document-panel';
+import { connectionsOf, documentPanelModel, documentsNaming, readableQuote } from './document-panel';
 
 const COMMITMENT = 'organization/commitments/ledger-access';
 const ENGINEER = 'organization/roles/engineer';
@@ -120,4 +120,15 @@ describe('lines arriving at a document', () => {
       ['about', COMMITMENT],
     ]);
   });
+});
+
+it('names the documents a removal would leave pointing at nothing: those that answer with it, and those it is the speaker of', () => {
+  const said = { ...claim('The ledger is shared.'), by: FINANCE_LEAD };
+  const details = new Map([
+    [COMMITMENT, LEDGER_ACCESS],
+    [LEDGER, { ...overview([relation('state', [answer('shared', [said])])]), slug: LEDGER }],
+    [FINANCE_LEAD, { ...overview([]), slug: FINANCE_LEAD }],
+  ]);
+  expect(documentsNaming(FINANCE_LEAD, details).map((document) => document.slug)).toEqual([COMMITMENT, LEDGER]);
+  expect(documentsNaming(COMMITMENT, details)).toEqual([]);
 });

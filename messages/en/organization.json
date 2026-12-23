@@ -578,10 +578,20 @@
       "addRelation": "Add relation",
       "relationAdded": "Relation added",
       "cancel": "Cancel",
-      "handLine": "Added by hand just now",
+      "handLine": "Your last change by hand",
       "undone": "Undone",
       "showIt": "Show it",
       "codeLabel": "Code: {code}",
+      "remove": {
+        "action": "Remove",
+        "title": "Remove “{title}”?",
+        "file": "The file {path} is deleted.",
+        "named": "{count, plural, one {This document names it. What it says of this one is then set aside as pointing at a document that does not exist.} other {These # documents name it. What they say of this one is then set aside as pointing at a document that does not exist.}}",
+        "notNamed": "No other document names it.",
+        "more": "and {count} more",
+        "done": "{title} removed",
+        "failed": "It was not removed. The file may have changed since it was read."
+      },
       "refusal": {
         "type": "Choose one of the seven types.",
         "title": "A name is needed, at most 120 characters.",

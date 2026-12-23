@@ -578,10 +578,20 @@
       "addRelation": "添加关系",
       "relationAdded": "已添加关系",
       "cancel": "取消",
-      "handLine": "刚刚手动添加",
+      "handLine": "你最近一次手动更改",
       "undone": "已撤销",
       "showIt": "查看该文档",
       "codeLabel": "代码：{code}",
+      "remove": {
+        "action": "删除",
+        "title": "删除“{title}”？",
+        "file": "将删除文件 {path}。",
+        "named": "有 {count} 个文档提到此文档。删除后，相关记录会指向不存在的文档，因此会被另放。",
+        "notNamed": "没有其他文档提到此文档。",
+        "more": "还有 {count} 个",
+        "done": "已删除 {title}",
+        "failed": "未能删除。文件可能在读取之后发生了变化。"
+      },
       "refusal": {
         "type": "请从七种类型中选择一种。",
         "title": "需要名称，最多 120 个字符。",

@@ -578,10 +578,20 @@
       "addRelation": "관계 추가",
       "relationAdded": "관계 추가됨",
       "cancel": "취소",
-      "handLine": "방금 손으로 추가함",
+      "handLine": "마지막으로 직접 바꾼 내용",
       "undone": "되돌렸어요",
       "showIt": "그 문서 보기",
       "codeLabel": "코드: {code}",
+      "remove": {
+        "action": "삭제",
+        "title": "“{title}” 문서를 삭제할까요?",
+        "file": "{path} 파일을 지워요.",
+        "named": "문서 {count}개가 이 문서를 가리켜요. 삭제하면 그 기록은 없는 문서를 가리키게 되어 따로 둬요.",
+        "notNamed": "이 문서를 가리키는 다른 문서는 없어요.",
+        "more": "외 {count}개",
+        "done": "{title} 삭제함",
+        "failed": "삭제하지 못했어요. 읽은 뒤에 파일이 바뀌었을 수 있어요."
+      },
       "refusal": {
         "type": "일곱 종류 중 하나를 고르세요.",
         "title": "이름이 필요해요. 120자까지 쓸 수 있어요.",
