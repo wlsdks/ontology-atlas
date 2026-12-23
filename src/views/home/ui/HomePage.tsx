@@ -65,10 +65,10 @@ import { useHomeWorkbenchController } from "../model/use-home-workbench-controll
 import { useNodeDatasheetModel } from "../model/inspector/use-node-datasheet-model";
 import { useConceptIndex } from "../model/index-panel/use-concept-index";
 import { useTopologyGraphProjection } from "../model/map-canvas/use-topology-graph-projection";
-import { isDeeplinkRouteState, type HomeSearch } from "../model/route-state/url-state";
+import { isDeeplinkRouteState, showConceptRouteState, type HomeSearch } from "../model/route-state/url-state";
 
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
-import { refreshIndexDependentTokens } from "@/widgets/ontology-map";
+import { refreshIndexDependentTokens, resolveContainsParents } from "@/widgets/ontology-map";
 import { type IndexPanelState } from "@/widgets/topology-index-panel";
 import { useFootprintTrail } from "../model/trail/use-footprint-trail";
 import { TopologyBlockingOverlays } from "./map-overlays/TopologyBlockingOverlays";
@@ -434,8 +434,16 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   useEffect(() => {
     if (shownFixKey) openCodingAgent();
   }, [shownFixKey, openCodingAgent]);
+  const { resolvedRealmSlug } = topologyGraphProjection;
+  const showConcept = useCallback(
+    (conceptId: string) => setRouteState((current) =>
+      showConceptRouteState(current, conceptId, resolvedRealmSlug, resolveContainsParents(ontologyMapGraph.edges))),
+    [ontologyMapGraph, resolvedRealmSlug, setRouteState],
+  );
   const workaroundsLens = useWorkaroundsLens({
     routeLens: routeState.lens,
+    pathShown: analysisMode === "path",
+    showConcept,
     setRouteState,
     vaultRoot: gitVaultPath,
     nodes: ontologyInsight?.nodes ?? NO_NODES,
@@ -512,7 +520,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   );
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
-    localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
+    analysisMode, localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
     topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
     topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
     homeWorkbenchController

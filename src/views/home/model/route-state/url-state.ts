@@ -357,6 +357,26 @@ export function selectTopologyPathRouteState(
   };
 }
 
+/** The path view left, with the concept chosen before it still chosen. */
+export function leavePathRouteState(current: HomeRouteState): HomeRouteState {
+  return { ...current, analysisMode: "overview", pathSourceSlug: null, pathTargetSlug: null };
+}
+
+/**
+ * The same map with nothing that would hide `conceptId`: a path view draws its own concepts alone, and
+ * an area only what it holds.
+ */
+export function showConceptRouteState(
+  current: HomeRouteState,
+  conceptId: string,
+  realmSlug: string | null,
+  parentOf: ReadonlyMap<string, string>,
+): HomeRouteState {
+  const shown = current.analysisMode === "path" ? leavePathRouteState(current) : current;
+  const inRealm = realmSlug === null || realmSlug === conceptId || deriveDeeplinkAncestorExpansion(conceptId, parentOf, []).includes(realmSlug);
+  return inRealm ? shown : { ...shown, realmSlug: null };
+}
+
 /**
  * The one entry for a canvas node click. In path mode without a source the node becomes the source;
  * with a source a different node becomes (or replaces) the target; anything else is ordinary

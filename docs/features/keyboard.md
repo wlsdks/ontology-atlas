@@ -17,7 +17,7 @@ routes: []
 | `D` | Home / Topology | Toggle docs drawer |
 | `?` | Every screen with the rail | Toggle shortcut sheet |
 | `⌘O` | Every screen that names the open folder | Open the folder switcher; over the example, the folder chooser |
-| `Esc` | All | Close what opened last (a menu, popover, sheet, drawer or dialog) and nothing behind it; with nothing open, undo one state of the screen (leave a realm, let a concept go, close a Library page) |
+| `Esc` | All | Close what opened last (a menu, popover, sheet, drawer or dialog) and nothing behind it; with nothing open, undo one state of the screen (leave a realm, leave a path view, let a concept go, close a Library page) |
 | `Enter` | Map canvas with a selection | Zoom in to the selected node, the double-click's twin; `Esc` returns the camera unless you moved it since |
 | `↑↓` `Home` `End` | Concept list, an open menu | Move between rows or items; a menu wraps |
 | `←` `→` | Concept list | Close the branch or climb to its parent; open it or enter its first row |

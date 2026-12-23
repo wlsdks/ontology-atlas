@@ -15,6 +15,7 @@ import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
 import { useCallback } from "react";
 import { shouldSuppressGlobalShortcuts } from "../../lib/keyboard/blocking-surface";
 import { resolveTopologyEscLadderAction } from "../../lib/keyboard/topology-esc-ladder";
+import { leavePathRouteState } from "../route-state/url-state";
 import { useFocusReturnOnClose } from "./use-focus-return-on-close";
 
 const CANVAS_RETURN = ["ontology-map-canvas"] as const;
@@ -24,6 +25,7 @@ interface Options {
   setOntologySearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setDocsDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
   localGraphRoot: string | null;
   setLocalGraphStack: React.Dispatch<React.SetStateAction<string[]>>;
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
@@ -53,7 +55,7 @@ interface Options {
 }
 export function useTopologyKeyboard({
   setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
-  localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
+  analysisMode, localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
   topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
   topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
   homeWorkbenchController
@@ -87,6 +89,7 @@ export function useTopologyKeyboard({
       realmActive: resolvedRealmSlug !== null,
       selectedEdgeActive: selectedEdge !== null,
       selectedRelationActive,
+      pathActive: analysisMode === "path",
       hasSelection: canvasSelectedSlug != null,
       hasLocalGraphRoot: localGraphRoot !== null,
     });
@@ -102,6 +105,9 @@ export function useTopologyKeyboard({
         break;
       case "close-relation-lens":
         setSelectedRelationActive(false);
+        break;
+      case "close-path":
+        setRouteState(leavePathRouteState);
         break;
       case "deselect":
         handleClose();
