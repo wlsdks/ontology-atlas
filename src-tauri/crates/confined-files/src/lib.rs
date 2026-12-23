@@ -75,7 +75,7 @@ pub use background_workers::background_worker_count;
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with};
 pub use format_folders::{
-    mark_opened, prune_other_formats, prune_unopened_folder, remove_other_formats,
+    is_another_format, mark_opened, prune_other_formats, prune_unopened_folder,
 };
 #[cfg(windows)]
 pub use held_folder::{Created, HeldFolder, HeldFolderError};

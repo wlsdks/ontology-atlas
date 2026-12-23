@@ -746,3 +746,23 @@ fn copies_saved_long_ago_are_read_and_another_formats_go_once_unopened_for_thirt
     assert_eq!(read.entries.len(), 1);
     assert!(!other.parent().unwrap().exists());
 }
+
+/// The store checked its folder and holds it open; the name then leads to another folder.
+#[test]
+fn clear_deletes_in_the_checked_folder_and_never_in_one_re_resolved_by_path() {
+    let f = Fixture::new();
+    let copies = f.root.join("public-pr-copies");
+    let store = Store::open(&f.root).unwrap();
+    let outside = f.root.join("outside");
+    for folder in [&copies, &outside] {
+        fs::create_dir_all(folder.join("2/inner")).unwrap();
+        fs::write(folder.join("2/inner/copies.json"), "{}").unwrap();
+    }
+    let checked = f.root.join("checked");
+    fs::rename(&copies, &checked).unwrap();
+    std::os::unix::fs::symlink(&outside, &copies).unwrap();
+
+    store.clear().unwrap();
+    assert!(outside.join("2/inner/copies.json").exists());
+    assert!(!checked.join("2").exists());
+}

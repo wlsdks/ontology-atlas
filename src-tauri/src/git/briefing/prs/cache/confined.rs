@@ -4,10 +4,13 @@
 )]
 use super::*;
 use crate::directory_handles::{
-    entry_names, open_file_at, open_with_at, remove_file_at, try_lock_exclusive,
+    entry_facts_at, entry_names, open_file_at, open_with_at, remove_file_at, remove_folder_at,
+    try_lock_exclusive,
 };
+use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{Read, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 
 #[cfg(test)]
@@ -21,7 +24,6 @@ const LOCK: &str = "lock";
 
 pub(super) struct Store {
     directory: File,
-    path: PathBuf,
     _lock: File,
 }
 fn private(file: &File, directory: bool) -> Result<(), String> {
@@ -79,7 +81,6 @@ impl Store {
         );
         let store = Self {
             directory,
-            path,
             _lock: lock,
         };
         store.remove_interrupted_temporary()?;
@@ -194,8 +195,22 @@ impl Store {
             entries: vec![],
         })?;
         // The person clears every saved copy, whichever build of Atlas saved it.
-        ::confined_files::remove_other_formats(&self.path, FORMAT.into())
+        self.remove_other_formats()
             .map_err(|_| "unavailable".into())
+    }
+    fn remove_other_formats(&self) -> std::io::Result<()> {
+        for name in entry_names(&self.directory)? {
+            let name = name?;
+            if ::confined_files::is_another_format(
+                OsStr::from_bytes(name.to_bytes()),
+                FORMAT.into(),
+            ) && entry_facts_at(&self.directory, name.as_c_str())?.kind
+                == rustix::fs::FileType::Directory
+            {
+                remove_folder_at(&self.directory, &name)?;
+            }
+        }
+        Ok(())
     }
     #[cfg(test)]
     pub(super) fn save(

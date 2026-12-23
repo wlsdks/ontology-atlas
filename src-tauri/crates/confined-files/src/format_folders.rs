@@ -4,7 +4,6 @@
 
 use std::ffi::OsStr;
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -47,15 +46,6 @@ pub fn mark_opened(file: &Path, now: SystemTime) {
     }
 }
 
-/// Removes every other format's folder at once, whatever it holds: the person asked for the
-/// deletion of what is kept there.
-pub fn remove_other_formats(formats: &Path, own: u32) -> io::Result<()> {
-    for folder in other_formats(formats, own) {
-        fs::remove_dir_all(folder)?;
-    }
-    Ok(())
-}
-
 fn other_formats(formats: &Path, own: u32) -> Vec<PathBuf> {
     let Ok(folders) = fs::read_dir(formats) else {
         return Vec::new();
@@ -70,7 +60,8 @@ fn other_formats(formats: &Path, own: u32) -> Vec<PathBuf> {
         .collect()
 }
 
-fn is_another_format(name: &OsStr, own: u32) -> bool {
+/// Whether a folder named `name` is a build's of a format other than `own`.
+pub fn is_another_format(name: &OsStr, own: u32) -> bool {
     name.to_str()
         .filter(|name| !name.starts_with('0') && name.bytes().all(|byte| byte.is_ascii_digit()))
         .and_then(|name| name.parse::<u32>().ok())
@@ -121,9 +112,5 @@ mod tests {
         assert_eq!(left, ["1", "3", "4", "notes"]);
         assert_eq!(fs::read_dir(place.path().join("3")).unwrap().count(), 2);
         assert_eq!(fs::read_dir(place.path().join("4")).unwrap().count(), 2);
-
-        remove_other_formats(place.path(), 1).unwrap();
-        assert!(place.path().join("1").exists() && place.path().join("notes").exists());
-        assert!(!place.path().join("3").exists() && !place.path().join("4").exists());
     }
 }
