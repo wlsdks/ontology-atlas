@@ -7,18 +7,20 @@ use atlas_contract::Why;
 use machine_calls::processes::{KernelProcesses, Processes, Unlisted};
 use tokio::runtime::Handle;
 
-use crate::limits::{FIRST_REST, KEPT_FOR, LONGEST_REST, READ_DEADLINE, SHARED_FOR};
-use crate::listing::{ProcessFacts, by_pid, listed_processes, self_and_ancestors, under_agents};
+use crate::limits::{FIRST_REST, LONGEST_REST, READ_DEADLINE, SHARED_FOR, TABLE_KEPT_FOR};
+use crate::listing::{
+    Listing, ProcessFacts, by_pid, listed_processes, self_and_ancestors, under_agents,
+};
 
 #[cfg(test)]
 mod tests;
 
 /// The person's own processes at one moment.
 pub struct ProcessTable {
-    /// Of these only an agent's command tree has its working folder, which is a path lookup in the
-    /// kernel.
-    pub processes: Vec<ProcessFacts>,
-    /// The parent of each `login` right above an agent's chain, which `processes` leaves out.
+    /// Of its processes only an agent's command tree has its working folder, which is a path lookup
+    /// in the kernel.
+    pub listing: Listing,
+    /// The parent of each `login` right above an agent's chain, which `listing` leaves out.
     pub logins: HashMap<u32, u32>,
 }
 
@@ -40,7 +42,7 @@ impl MachineFacts {
             deadline: READ_DEADLINE,
             first_rest: FIRST_REST,
             longest_rest: LONGEST_REST,
-            kept_for: KEPT_FOR,
+            kept_for: TABLE_KEPT_FOR,
         };
         let processes = Lane::start(on, pace, move || TableOf(source.clone()));
         Self {
@@ -61,15 +63,15 @@ impl<P: Processes + Send + 'static> Source for TableOf<P> {
 
     fn read(&mut self) -> Result<ProcessTable, Why> {
         let Self(source) = self;
-        let mut processes = listed_processes(source).map_err(why_unknown)?.processes;
-        let wanted = under_agents(&processes);
-        for fact in &mut processes {
+        let mut listing = listed_processes(source).map_err(why_unknown)?;
+        let wanted = under_agents(&listing.processes);
+        for fact in &mut listing.processes {
             if wanted.contains(&fact.pid) {
                 fact.folder = source.working_folder(fact.pid);
             }
         }
-        let logins = logins_above_agents(&processes, source);
-        Ok(ProcessTable { processes, logins })
+        let logins = logins_above_agents(&listing.processes, source);
+        Ok(ProcessTable { listing, logins })
     }
 }
 

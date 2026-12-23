@@ -957,8 +957,8 @@ mod terminal {
 
     fn terminal(processes: Vec<ProcessFacts>, logins: &[(u32, u32)]) -> Option<TerminalProgram> {
         let table = ProcessTable {
-            processes,
             logins: logins.iter().copied().collect(),
+            ..super::table_of(processes)
         };
         credit_to_agents(&table, &[])
             .first()

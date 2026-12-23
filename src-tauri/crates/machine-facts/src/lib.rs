@@ -13,6 +13,7 @@ mod process_table;
 /// What a read of this crate answers.
 pub use actor_kit::Known;
 pub use agent_tool::AgentTool;
+pub use limits::TABLE_KEPT_FOR;
 pub use listing::{
     Birth, Listing, ProcessFacts, listed_processes, self_and_ancestors, with_folders,
 };

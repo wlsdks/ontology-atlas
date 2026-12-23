@@ -12,6 +12,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use atlas_contract::{Reading, Why};
+#[cfg(test)]
+use machine_facts::Listing;
 use machine_facts::{AgentTool, Known, ProcessFacts, ProcessTable, self_and_ancestors};
 use serde::Serialize;
 
@@ -79,9 +81,10 @@ pub(crate) struct AgentProcess {
 /// Atlas agent session (`acp_pids`) is that session's, which the page shows by its own pid.
 /// O(processes × chain length).
 pub(crate) fn credit_to_agents(table: &ProcessTable, acp_pids: &[u32]) -> Vec<AgentProcess> {
-    let facts = table.processes.iter();
+    let facts = table.listing.processes.iter();
     let by_pid: HashMap<u32, &ProcessFacts> = facts.map(|fact| (fact.pid, fact)).collect();
     let mut credited: Vec<AgentProcess> = table
+        .listing
         .processes
         .iter()
         .filter_map(|fact| {
@@ -157,6 +160,7 @@ static RECENT: Mutex<Vec<(AgentProcess, Instant)>> = Mutex::new(Vec::new());
 pub(super) fn agents_at_work(table: &ProcessTable, acp_pids: &[u32]) -> Vec<AgentProcess> {
     let live = credit_to_agents(table, acp_pids);
     let alive: HashMap<u32, Option<i64>> = table
+        .listing
         .processes
         .iter()
         .filter(|fact| fact.tool.is_some())
@@ -184,6 +188,16 @@ pub(super) fn to_compare(agents: Known<Vec<AgentProcess>>) -> Option<Vec<AgentPr
         Known::Yes(rows) | Known::AsOf(rows, _) => Some(rows),
         Known::Unknown(Why::NoSource) => Some(vec![]),
         Known::Unknown(_) => None,
+    }
+}
+
+/// The agents a list that says `read` may be placed by: those of now, since an old table names one
+/// that ended. A system without a source never has one to name.
+pub(super) fn of_now(agents: Known<Vec<AgentProcess>>) -> Option<Vec<AgentProcess>> {
+    match agents {
+        Known::Yes(rows) => Some(rows),
+        Known::Unknown(Why::NoSource) => Some(vec![]),
+        Known::AsOf(..) | Known::Unknown(_) => None,
     }
 }
 
@@ -221,11 +235,14 @@ pub(crate) fn remember(
     all
 }
 
-/// A table a test writes, with no `login` in it.
+/// A table a test writes, with no key and no `login` in it.
 #[cfg(test)]
 pub(crate) fn table_of(processes: impl Into<Vec<ProcessFacts>>) -> ProcessTable {
     ProcessTable {
-        processes: processes.into(),
+        listing: Listing {
+            processes: processes.into(),
+            births: HashMap::new(),
+        },
         logins: HashMap::new(),
     }
 }
@@ -259,6 +276,12 @@ mod tests {
             assert_eq!(to_compare(Known::Unknown(why)), None);
             let dated = Known::AsOf(vec![agent()], why);
             assert_eq!(to_compare(dated), Some(vec![agent()]));
+            let dated = Known::AsOf(vec![agent()], why);
+            assert_eq!(
+                of_now(dated),
+                None,
+                "{why:?}: an old table places no session"
+            );
         }
         assert_eq!(to_compare(Known::Unknown(Why::NoSource)), Some(vec![]));
         assert_eq!(

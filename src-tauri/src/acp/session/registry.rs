@@ -5,10 +5,12 @@ use super::fix_scope;
 use super::requests::RequestId;
 use super::send::{QUEUED_LINES, QueuedLine, spawn_stdin_writer};
 use machine_calls::process_key::ProcessKey;
+use machine_facts::TABLE_KEPT_FOR;
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 use tokio::sync::mpsc;
 
 /// The running sessions, and how often each window's page has gone, under one lock so a start
@@ -16,6 +18,8 @@ use tokio::sync::mpsc;
 #[derive(Default)]
 pub(super) struct Registry {
     pub(super) sessions: HashMap<String, Arc<AcpSessionHandle>>,
+    /// Each agent forgotten, for as long as a table of processes that names it may still be told.
+    ended: Vec<(ProcessKey, Instant)>,
     loads: HashMap<String, Generation>,
     /// Starts asked for whose session is not registered yet.
     pub(super) starting: HashMap<u64, StartingChat>,
@@ -30,6 +34,21 @@ pub(super) struct StartingChat {
 }
 
 impl Registry {
+    pub(super) fn forget(&mut self, session_id: &str, now: Instant) {
+        self.ended
+            .retain(|(_, since)| now.duration_since(*since) < TABLE_KEPT_FOR);
+        let gone = self.sessions.remove(session_id);
+        self.ended.extend(gone.map(|handle| (handle.key, now)));
+    }
+
+    pub(super) fn ended_lately(&self, now: Instant) -> Vec<ProcessKey> {
+        let ended = self.ended.iter();
+        ended
+            .filter(|(_, since)| now.duration_since(*since) < TABLE_KEPT_FOR)
+            .map(|(key, _)| *key)
+            .collect()
+    }
+
     /// A window's page went away: a start its old page asked for no longer belongs to a page.
     pub(super) fn page_gone(&mut self, window: &str) {
         self.loads.entry(window.to_string()).or_default().0 += 1;
@@ -199,6 +218,12 @@ impl AcpSessions {
         .map(drop)
     }
 
+    /// The session ends as on Stop, with no process behind it.
+    #[cfg(test)]
+    pub(crate) fn end_stand_in(&self, session_id: &str) -> Result<(), String> {
+        self.stop(session_id, |_| Ok(()))
+    }
+
     /// Registers a started session; one whose page went since `page` was read is registered
     /// orphaned.
     pub(super) fn insert_session<W: Write + Send + 'static>(
@@ -279,8 +304,14 @@ impl AcpSessions {
     }
 
     pub(super) fn remove(&self, session_id: &str) -> Result<(), String> {
-        self.map()?.sessions.remove(session_id);
+        self.map()?.forget(session_id, Instant::now());
         Ok(())
+    }
+
+    /// The agents of the sessions that ended so lately that a table of processes may still name them.
+    pub(crate) fn ended_lately(&self) -> Vec<ProcessKey> {
+        let registry = self.registry.lock();
+        registry.map_or_default(|registry| registry.ended_lately(Instant::now()))
     }
 
     /// Each running session's process and the folder it works in, for Work status.

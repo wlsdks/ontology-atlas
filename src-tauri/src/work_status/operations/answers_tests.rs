@@ -183,18 +183,48 @@ fn a_snapshot_names_the_worktree_and_an_agent_started_after_the_catalogue() {
 
 /// Atlas and one Codex that works in `folder`.
 fn computer_with_codex_in(folder: &Path) -> ScriptedProcesses {
-    const PERSON: u32 = 501;
-    let process = |pid: u32, name: &str, folder: &Path| Scripted {
+    ScriptedProcesses::running(PERSON, vec![process(40, 20, "codex", folder)])
+}
+
+const PERSON: u32 = 501;
+
+fn process(pid: u32, parent: u32, name: &str, folder: &Path) -> Scripted {
+    Scripted {
         record: ProcessRecord {
             key: ProcessKey::fixture(pid),
-            parent: 20,
+            parent,
             uid: PERSON,
             name: name.into(),
         },
         executable: Some(format!("/opt/{name}").into()),
         working_folder: Some(folder.to_path_buf()),
+    }
+}
+
+/// Its table is still shared when the next ask comes, with the agent and what it ran in it.
+#[test]
+fn an_atlas_conversation_that_just_ended_is_no_agent_outside_atlas() {
+    let folder = repository();
+    let root = crate::verbatim::canonicalize(folder.path()).expect("the folder's real path");
+    let tree = vec![
+        process(77, 30, "node", &root),
+        process(78, 77, "claude", &root),
+    ];
+    let computer = ScriptedProcesses::running(PERSON, tree);
+    let reads = Reads::open_on(computer.clone());
+    let sessions = reads.app.state::<AcpSessions>();
+    sessions
+        .insert("acp-1".into(), 77, root, std::io::sink())
+        .expect("registers");
+    let row = || {
+        let board = reads.about(folder.path(), "work_status_read", &json!({}));
+        let row = &board["worktrees"][0];
+        (row["acpPids"].clone(), row["agentProcesses"].clone())
     };
-    ScriptedProcesses::running(PERSON, vec![process(40, "codex", folder)])
+    assert_eq!(row(), (json!([77]), json!([])));
+    sessions.end_stand_in("acp-1").expect("ends");
+    assert_eq!(row(), (json!([]), json!([])));
+    assert_eq!(computer.listings(), 1, "the second ask shared the table");
 }
 
 /// The three operations of one beat, one after another: asks that overlap would share one listing

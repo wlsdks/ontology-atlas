@@ -51,6 +51,7 @@ fn on_a_paused_clock(test: impl Future<Output = ()>) {
 async fn pids(facts: &MachineFacts) -> Known<Vec<u32>> {
     facts.processes(LIMIT).await.map(|table| {
         let others = table
+            .listing
             .processes
             .iter()
             .filter(|fact| fact.name != "ontology-atlas");
@@ -110,7 +111,7 @@ fn a_panic_and_a_refusal_are_told_with_the_last_table_until_the_next_listing_aft
         source.refuse();
         tokio::time::advance(SHARED_FOR).await;
         assert_eq!(pids(&facts).await, Known::AsOf(vec![40], Why::Refused));
-        tokio::time::advance(KEPT_FOR).await;
+        tokio::time::advance(TABLE_KEPT_FOR).await;
         assert_eq!(pids(&facts).await, Known::Unknown(Why::Refused));
     });
 }
@@ -128,13 +129,17 @@ fn the_table_holds_an_agent_s_command_tree_with_its_folders_and_the_login_above_
         process(60, 1, "zsh"),
     ]);
     let table = TableOf(source.clone()).read().expect("a table");
-    let with_folder = table.processes.iter().filter(|fact| fact.folder.is_some());
+    let with_folder = table
+        .listing
+        .processes
+        .iter()
+        .filter(|fact| fact.folder.is_some());
     let with_folder: Vec<u32> = with_folder.map(|fact| fact.pid).collect();
     assert_eq!(with_folder, [53, 54]);
     assert_eq!(table.logins, HashMap::from([(51, 50)]));
     source.end_after_the_list(ProcessKey::fixture(53));
     let table = TableOf(source).read().expect("a table");
-    let ended = table.processes.iter().find(|fact| fact.pid == 53);
+    let ended = table.listing.processes.iter().find(|fact| fact.pid == 53);
     assert!(ended.is_some_and(|fact| fact.folder.is_none()));
 }
 
