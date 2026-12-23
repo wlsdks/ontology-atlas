@@ -79,7 +79,11 @@ for (const viewport of [{ width: 1512, height: 950 }, { width: 1040, height: 720
         const own = (id: string) => id.includes(key);
         let closest: { marks: (string | null)[]; shown: (string | null)[] } | null = null;
         for (let k = 0; k < 8; k += 1) {
-          const at = await page.evaluate((id) => { const n = window.__atlasMap!.nodes().find((node) => node.id === id)!; return { x: n.x, y: n.y }; }, `project:${key}`);
+          const at = await page.evaluate((id) => {
+            const n = window.__atlasMap!.nodes().find((node) => node.id === id)!;
+            const canvas = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
+            return { x: canvas.left + n.x, y: canvas.top + n.y };
+          }, `project:${key}`);
           await page.mouse.move(at.x, at.y);
           await page.mouse.wheel(0, -240);
           // A concept under the pointer always shows its name, so nothing is pointed at while it is read.
