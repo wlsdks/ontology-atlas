@@ -23,13 +23,18 @@ it("has the bar read for files that moved by themselves, and shows both at once"
   const land = vi.fn();
   let answerBar = () => {};
   const readBar = vi.fn(() => new Promise<{ land: () => void }>((resolve) => (answerBar = () => resolve({ land }))));
-  const { result } = renderHook(() => useRepositoryChanges("/repo", readBar));
-  await act(async () => {});
-  expect(result.current.read.shown).toBe(merging);
+  const visit = async () => {
+    const hook = renderHook(() => useRepositoryChanges("/repo", readBar));
+    await act(async () => {});
+    return hook;
+  };
+  const first = await visit();
+  expect(first.result.current.read.shown).toBe(merging);
   expect(readBar).not.toHaveBeenCalled();
 
+  first.unmount();
   read.mockResolvedValue(over);
-  await act(async () => void result.current.refresh());
+  const { result } = await visit();
   expect(readBar).toHaveBeenCalledOnce();
   expect(result.current.read.shown).toBe(merging);
   expect(land).not.toHaveBeenCalled();

@@ -62,6 +62,22 @@ export function landRead(before: ChangesRead, answer: RepositoryRead, nowMs: num
   };
 }
 
+/**
+ * What a read comes to for the list and for the bar, which tell of one moment: either both show it or
+ * both stay. `held`: rows would move under the pointer, so it waits until that leaves; a press of the
+ * person's own moved them itself. A short lock keeps the older rows, and the next read is near.
+ */
+export function layOver(before: ChangesRead, answer: RepositoryRead, nowMs: number, { isOver, hasActed, isOwnLock }: { isOver: boolean; hasActed: boolean; isOwnLock: boolean }): { next: ChangesRead; stands: "shown" | "kept" | "held" } {
+  const next = landRead(before, answer, nowMs, { isOwnLock, hasActed });
+  if (next.shown !== answer) return { next, stands: "kept" };
+  if (isOver && !hasActed && movesRows(before.shown, answer)) return { next: { ...before, nextInMs: next.nextInMs }, stands: "held" };
+  return { next, stands: "shown" };
+}
+
+/** Another commit, branch or unfinished act: the bar says these too. */
+export const hasMoved = (before: RepositoryRead | null, after: RepositoryRead) =>
+  before !== null && (before.head !== after.head || before.branch !== after.branch || before.operation !== after.operation);
+
 /** A read that failed says nothing about the files: the last rows stay, with the time they were read. */
 export function landFailure(before: ChangesRead): ChangesRead {
   return { ...before, notice: { kind: "readFailed" }, nextInMs: EVERY_MS };

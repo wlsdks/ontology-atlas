@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { answerCommits, commitAnswer, identityWhere, recordedNameElsewhere, statusNow, type CommitAnswers } from "./commit-answers";
 import { gitActs, installGitBridge, type GitAnswers } from "./git-bridge";
-import { answerRepository, changesWith, comeToFront, linesLike, nowAnswers, recordedChanges, repositoryCalls, rowLike } from "./repository-answers";
+import { answerRepository, changesWith, comeBackFromTerminal, comeToFront, linesLike, nowAnswers, recordedChanges, repositoryCalls, rowLike } from "./repository-answers";
 
 /** The form of the next commit: what goes in, what the press comes to, and whose name it carries. */
 
@@ -397,12 +397,10 @@ test("a commit is said to be pushed once its branch has nothing left to push, no
   await expect(page.getByTestId("git-bar-facts")).not.toContainText("unpushed");
   await expect(said).toContainText("Committed 2 files.");
 
-  // Rows under the pointer do not move, and the bar waits with them.
-  await page.mouse.move(0, 0);
   // git reset HEAD@{1} and git push
   await nowAnswers(page, after);
   await statusNow(page, { headHash: HASH });
-  await comeToFront(page);
+  await comeBackFromTerminal(page);
   await expect(said).toContainText("Committed 2 files and pushed.");
 });
 

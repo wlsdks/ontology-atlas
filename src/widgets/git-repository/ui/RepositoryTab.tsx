@@ -59,8 +59,8 @@ interface OpenedCommit {
 const NONE_MEANWHILE: readonly string[] = [];
 
 export interface RepositoryTabHandle {
-  /** Reads the files beside the bar and shows both at once. `isAfterAct`: the bar did an act. */
-  readWith: (bar: Promise<ReadBeside>, isAfterAct: boolean) => Promise<void>;
+  /** Reads the files and the bar and shows both at once. `isAfterAct`: the bar did an act. */
+  readAll: (isAfterAct: boolean) => Promise<void>;
 }
 
 /** The whole repository: every changed file with its lines, the next commit, and all past ones. */
@@ -137,17 +137,17 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
   const sectionRef = useRef<HTMLElement | null>(null);
   const { read: readName } = name;
   /** After an act, wherever it was pressed, the name and the commits are read too. */
-  const readWith = useCallback(
-    async (bar: Promise<ReadBeside>, isAfterAct: boolean) => {
-      await Promise.all([refresh(bar, isAfterAct), isAfterAct ? readName() : null]);
+  const readAll = useCallback(
+    async (isAfterAct: boolean) => {
+      await Promise.all([refresh(isAfterAct), isAfterAct ? readName() : null]);
       if (isAfterAct) setActs((before) => before + 1);
     },
     [refresh, readName],
   );
-  useImperativeHandle(ref, () => ({ readWith }), [readWith]);
+  useImperativeHandle(ref, () => ({ readAll }), [readAll]);
   const readAgain = () => {
     onActed();
-    return readWith(readBar(), true);
+    return readAll(true);
   };
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -290,7 +290,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
     },
     onRenew: (path) => {
       lines.renew(path);
-      void refresh(readBar(), true);
+      void refresh(true);
     },
     onShowInFolder: openInEditor,
     onBack: (path, chosen) => {
@@ -373,7 +373,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
       press={isClean ? null : { isUp: areCommitsUp, onPress: () => (areCommitsUp ? scrollRef.current?.scrollTo({ top: 0 }) : bringCommitsUp()) }}
     />
   );
-  const again = () => void refresh(readBar(), true);
+  const again = () => void refresh(true);
   return (
     <section
       ref={sectionRef}

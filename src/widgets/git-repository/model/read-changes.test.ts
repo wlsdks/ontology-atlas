@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import recorded from "../../../../tests/fixtures/git-screen/git_repository_changes.json";
-import { landFailure, landRead, movesRows, NOTHING_READ, type RepositoryRead } from "./read-changes";
+import { landFailure, landRead, layOver, movesRows, NOTHING_READ, type RepositoryRead } from "./read-changes";
 
 const answer = (state: string) =>
   ({ ...recorded.find((each) => each.state === state)!.answer, stopped: null }) as unknown as RepositoryRead;
@@ -66,6 +66,31 @@ describe("landRead", () => {
   it("drops the line with the first quiet answer", () => {
     expect(landRead(landRead(NOTHING_READ, locked(60), NOW), quiet, NOW).notice).toBeNull();
     expect(landRead(landFailure(NOTHING_READ), quiet, NOW).notice).toBeNull();
+  });
+});
+
+describe("layOver", () => {
+  const stood = landRead(NOTHING_READ, quiet, NOW);
+  const moved = { ...quiet, rows: quiet.rows.slice(1) };
+  const renewed = { ...quiet, rows: quiet.rows.map((row) => ({ ...row, stamp: "other" })) };
+  it.each([
+    ["other rows", moved, {}, "shown"],
+    ["other rows under the pointer", moved, { isOver: true }, "held"],
+    ["the same rows with other text under the pointer", renewed, { isOver: true }, "shown"],
+    ["other rows under the pointer after a press", moved, { isOver: true, hasActed: true }, "shown"],
+    ["rows under a short lock", locked(3), {}, "kept"],
+    ["rows under a short lock and the pointer", locked(3), { isOver: true }, "kept"],
+    ["rows under a short lock after a press", locked(3), { hasActed: true }, "shown"],
+    ["rows under a long lock", locked(12), {}, "shown"],
+    ["rows under a long lock and the pointer", locked(12), { isOver: true }, "held"],
+  ] as const)("%s", (_, answer, at, stands) => {
+    const { next, stands: came } = layOver(stood, answer, NOW + 1, { isOver: false, hasActed: false, isOwnLock: false, ...at });
+    expect(came).toBe(stands);
+    expect(next.shown).toBe(stands === "shown" ? answer : quiet);
+  });
+
+  it("holds nothing back on arrival", () => {
+    expect(layOver(NOTHING_READ, moved, NOW, { isOver: true, hasActed: false, isOwnLock: false }).stands).toBe("shown");
   });
 });
 

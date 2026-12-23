@@ -43,34 +43,38 @@ export function GitPage({ search }: { search: GitSearch }) {
   const { vaultPath, reading, pickAnother } = useOpenFolder();
   const { tab: addressed, selectTab } = useGitTab(search, vaultPath);
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
-  const { state, unreadable, readState, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
+  const { state, unreadable, readState, landed, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
   const changedFiles = useKnownChangedFileCount(vaultPath);
 
   const status = state?.status ?? null;
   const remoteState = describeRemoteState(status);
   const repositoryTab = useRef<RepositoryTabHandle | null>(null);
-  /** With the count of the changed files, which the rail reads by itself on focus. */
-  const readBar = useCallback(() => {
-    if (vaultPath) void refreshChangedFileCount(vaultPath);
-    return readState();
-  }, [vaultPath, readState]);
   /**
    * Every read of this page: the bar and, where they are on the screen, the files, shown together. By
    * the end of an act another folder may be open, which it did not touch.
    */
   const readAll = useCallback(
-    async (read: typeof readState, isAfterAct = false) => {
+    async (isAfterAct = false) => {
       if (!isOnScreen()) return null;
-      const reading = read();
-      if (repositoryTab.current) await repositoryTab.current.readWith(reading, isAfterAct);
-      else (await reading).land();
-      return (await reading).now;
+      if (repositoryTab.current) await repositoryTab.current.readAll(isAfterAct);
+      else (await readState()).land();
+      return landed.current;
     },
-    [isOnScreen],
+    [isOnScreen, readState, landed],
   );
-  const refreshAll = useCallback(() => readAll(readBar), [readAll, readBar]);
-  const refreshAfterAct = useCallback(() => readAll(readBar, true), [readAll, readBar]);
-  const readOnArrival = useEffectEvent(() => void readAll(readState));
+  /** The rail reads the count by itself on focus. */
+  const count = useCallback(() => {
+    if (vaultPath) void refreshChangedFileCount(vaultPath);
+  }, [vaultPath]);
+  const refreshAll = useCallback(
+    (isAfterAct = false) => {
+      count();
+      return readAll(isAfterAct);
+    },
+    [count, readAll],
+  );
+  const refreshAfterAct = useCallback(() => refreshAll(true), [refreshAll]);
+  const readOnArrival = useEffectEvent(() => void readAll());
   // Before the tab's own effects, so the files are not read once for the tab and once for the page.
   useLayoutEffect(() => {
     readOnArrival();
@@ -91,6 +95,10 @@ export function GitPage({ search }: { search: GitSearch }) {
     forget();
     return refreshAll();
   }, [forget, refreshAll]);
+  const onActedInFiles = () => {
+    forget();
+    count();
+  };
   /** A press was made since the person arrived, so its answer may take the focus the press leaves behind. */
   const [pressed, setPressed] = useState(false);
   const connectPress = useRef<HTMLButtonElement>(null);
@@ -246,7 +254,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               unreadable={unreadableStage}
             />
           ) : (
-            <RepositoryTab key={vaultPath} vaultPath={vaultPath} status={status} ref={repositoryTab} readBar={readBar} onActed={forget} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
+            <RepositoryTab key={vaultPath} vaultPath={vaultPath} status={status} ref={repositoryTab} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
           )}
         </div>
       ) : (
