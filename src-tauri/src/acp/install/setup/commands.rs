@@ -230,14 +230,16 @@ fn agent_folder(app_data: &Path, runtime_id: &str) -> PathBuf {
 }
 
 /// Ends the Install in flight; its run then removes what it added.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn acp_setup_stop(app: tauri::AppHandle, runtime_id: String) {
-    if let Some(job) = app
-        .try_state::<SetupJobs>()
-        .and_then(|jobs| jobs.running(&runtime_id))
-    {
-        job.stop();
-    }
+    crate::blocking::in_place(|| {
+        if let Some(job) = app
+            .try_state::<SetupJobs>()
+            .and_then(|jobs| jobs.running(&runtime_id))
+        {
+            job.stop();
+        }
+    });
 }
 
 /// Where a browser sign-in for Atlas's own folder stands.
