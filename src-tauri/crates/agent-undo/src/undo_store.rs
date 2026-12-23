@@ -16,11 +16,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
+use confined_files::StoredRecord;
 use serde::Serialize;
 
 use crate::content_store::{ContentStore, content_hash};
 use crate::conversation_record::{ConversationRecord, GroupFile, changed_files};
-use crate::cut_short_turn::{CutShortTurn, LeftMark, OpenTurnMark, unlisted_files};
+use crate::cut_short_turn::{CutShortTurn, OpenTurnMark, unlisted_files};
 use crate::durable_write::{sweep_partials, write_durably};
 use crate::held_back::held_back;
 use crate::undo_error::UndoError;
@@ -482,7 +483,7 @@ impl UndoStore {
 
     /// A turn writes the mark and the vault's path, so it begins over neither of a newer Atlas's.
     fn refuse_over_newer_records(&self) -> Result<(), UndoError> {
-        if matches!(OpenTurnMark::left_in(&self.dir), LeftMark::Newer)
+        if matches!(OpenTurnMark::read(&self.dir)?, StoredRecord::Newer)
             || matches!(RecordedRoot::read(&self.dir)?, RecordedRoot::Newer)
         {
             return Err(UndoError::WrittenByNewerAtlas);
@@ -595,9 +596,14 @@ impl UndoStore {
         if state.looked_for_cut_short {
             return state;
         }
-        let LeftMark::Own(mark) = OpenTurnMark::left_in(&self.dir) else {
-            state.looked_for_cut_short = true;
-            return state;
+        let mark = match OpenTurnMark::read(&self.dir) {
+            Ok(StoredRecord::Own(mark)) => mark,
+            Ok(StoredRecord::Absent | StoredRecord::Newer | StoredRecord::Damaged(_)) => {
+                state.looked_for_cut_short = true;
+                return state;
+            }
+            // Not known yet: the next call looks again.
+            Err(_) => return state,
         };
         let has_baseline = read_scan(&self.dir).is_some();
         let (mut state, rescanned) = self.rescan(cell, state);

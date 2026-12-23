@@ -10,7 +10,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use confined_files::fault_points::{Operation, flush, perform, write_whole};
+use confined_files::fault_points::{Operation, flush, perform, perform_read, write_whole};
 use sha2::{Digest, Sha256};
 
 use crate::durable_write::write_durably;
@@ -59,75 +59,15 @@ fn pack_name(pack: u32) -> String {
     format!("{pack:08}.pack")
 }
 
-/// One line per copy: `hash pack offset length`.
-enum IndexLine {
-    Copy(String, Location),
-    /// The start of such a line, which a crash left; it loses only that copy.
-    CutShort,
-    /// Of another shape: a newer Atlas's, naming copies this build cannot tell from unused ones.
-    Unread,
-}
-
-impl IndexLine {
-    fn parse(line: &[u8]) -> Self {
-        let Ok(line) = std::str::from_utf8(line) else {
-            return Self::Unread;
-        };
-        // A power cut can leave a file longer than what reached the disk, its end all zeros.
-        let line = line.trim_end_matches('\0');
-        Self::copy(line).unwrap_or_else(|| {
-            if is_cut_short(line) {
-                Self::CutShort
-            } else {
-                Self::Unread
-            }
-        })
-    }
-
-    fn copy(line: &str) -> Option<Self> {
-        let mut parts = line.split(' ');
-        let hash = parts.next()?;
-        let location = Location {
-            pack: parts.next()?.parse().ok()?,
-            offset: parts.next()?.parse().ok()?,
-            length: parts.next()?.parse().ok()?,
-        };
-        (hash.len() == HASH_HEX && parts.next().is_none())
-            .then(|| Self::Copy(hash.to_string(), location))
-    }
-}
-
-/// Whether `line` is the start of a `hash pack offset length` line and not a whole one.
-fn is_cut_short(line: &str) -> bool {
-    let (hash, numbers) = line
-        .split_once(' ')
-        .map_or((line, None), |(hash, rest)| (hash, Some(rest)));
-    let is_hex = hash
-        .bytes()
-        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
-    let Some(numbers) = numbers else {
-        return is_hex && hash.len() <= HASH_HEX;
-    };
-    let mut parts = numbers.split(' ').rev();
-    let last = parts.next().unwrap_or_default();
-    let earlier: Vec<&str> = parts.collect();
-    let is_number = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
-    is_hex
-        && hash.len() == HASH_HEX
-        && is_number(last)
-        && earlier
-            .iter()
-            .all(|part| !part.is_empty() && is_number(part))
-        && (earlier.len() < 2 || (earlier.len() == 2 && last.is_empty()))
-}
+/// The format of `hash pack offset length` lines, one per copy, which names no number. A later one
+/// must start with the line `format N`: that alone reads here as a newer Atlas's.
+const INDEX_FORMAT: u64 = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum IndexStanding {
-    /// Every copy the index names is known here.
-    Whole,
-    /// A line, or the file, could not be read, so what the packs hold beyond the known copies is
-    /// another build's to judge.
-    HoldsUnread,
+    Own,
+    /// Its packs hold copies this build cannot tell from unused ones.
+    Newer,
 }
 
 struct Index {
@@ -135,30 +75,54 @@ struct Index {
     standing: IndexStanding,
 }
 
-fn read_index(path: &Path) -> Index {
-    let mut index = Index {
-        copies: HashMap::new(),
-        standing: IndexStanding::Whole,
-    };
-    let bytes = match fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            if error.kind() != io::ErrorKind::NotFound {
-                index.standing = IndexStanding::HoldsUnread;
-            }
-            return index;
-        }
-    };
-    for line in bytes.split(|byte| *byte == b'\n') {
-        match IndexLine::parse(line) {
-            IndexLine::Copy(hash, location) => {
-                index.copies.insert(hash, location);
-            }
-            IndexLine::CutShort => {}
-            IndexLine::Unread => index.standing = IndexStanding::HoldsUnread,
-        }
+fn standing_of(index: &[u8]) -> IndexStanding {
+    let is_newer = index
+        .split(|byte| *byte == b'\n')
+        .next()
+        .and_then(|line| line.strip_prefix(b"format "))
+        .and_then(|number| str::from_utf8(number).ok()?.trim_end().parse().ok())
+        .is_some_and(|format: u64| format > INDEX_FORMAT);
+    if is_newer {
+        IndexStanding::Newer
+    } else {
+        IndexStanding::Own
     }
-    index
+}
+
+fn copy_line(line: &[u8]) -> Option<(String, Location)> {
+    // A power cut can leave a file longer than what reached the disk, its end all zeros.
+    let mut parts = str::from_utf8(line).ok()?.trim_end_matches('\0').split(' ');
+    let hash = parts.next().filter(|hash| hash.len() == HASH_HEX)?;
+    let location = Location {
+        pack: parts.next()?.parse().ok()?,
+        offset: parts.next()?.parse().ok()?,
+        length: parts.next()?.parse().ok()?,
+    };
+    parts.next().is_none().then(|| (hash.to_string(), location))
+}
+
+/// The index on the disk, empty where there is none. A line that is none of this format's is
+/// damage, which loses the copy it named and no other.
+fn read_index(path: &Path) -> io::Result<Index> {
+    let bytes = match perform_read(path, || fs::read(path)) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+        read => read?,
+    };
+    Ok(Index {
+        copies: bytes
+            .split(|byte| *byte == b'\n')
+            .filter_map(copy_line)
+            .collect(),
+        standing: standing_of(&bytes),
+    })
+}
+
+/// Whether a failed read of a copy says its bytes are gone, not that the system kept them back.
+fn is_lost(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::UnexpectedEof
+    )
 }
 
 /// Whether the file at `path` is empty or ends with a line break.
@@ -175,7 +139,8 @@ fn ends_its_last_line(path: &Path) -> io::Result<bool> {
 
 impl ContentStore {
     pub(crate) fn open(dir: PathBuf) -> Self {
-        let index = read_index(&dir.join(INDEX_FILE)).copies;
+        // One that cannot be read now costs only copies kept twice: a sweep reads it again.
+        let index = read_index(&dir.join(INDEX_FILE)).map_or_default(|index| index.copies);
         Self {
             dir,
             packs: Mutex::new(Packs {
@@ -208,21 +173,22 @@ impl ContentStore {
             .unwrap_or(0)
     }
 
-    /// The last pack, or one past it when an index holding a newer Atlas's lines names no copy of
-    /// this build's in it: the last pack is then that Atlas's.
+    /// The last pack, or one past it when no copy known here is in it and the index is a newer
+    /// Atlas's or cannot be read: the last pack may then be that Atlas's.
     fn pack_to_add_to(&self, known: &HashMap<String, Location>) -> u32 {
         let last = self.last_pack();
         let is_known = known.values().any(|location| location.pack == last);
-        if is_known || self.index_standing() == IndexStanding::Whole {
+        if is_known
+            || matches!(self.index_on_disk(), Ok(index) if index.standing == IndexStanding::Own)
+        {
             last
         } else {
             last + 1
         }
     }
 
-    /// Read from the disk each time: a newer Atlas may have written there since this one started.
-    fn index_standing(&self) -> IndexStanding {
-        read_index(&self.dir.join(INDEX_FILE)).standing
+    fn index_on_disk(&self) -> io::Result<Index> {
+        read_index(&self.dir.join(INDEX_FILE))
     }
 
     fn appender<'a>(&self, packs: &'a mut Packs, adding: u64) -> io::Result<&'a mut Appender> {
@@ -319,7 +285,8 @@ impl ContentStore {
     }
 
     fn read_at(&self, location: Location) -> io::Result<Vec<u8>> {
-        let mut file = File::open(self.dir.join(pack_name(location.pack)))?;
+        let path = self.dir.join(pack_name(location.pack));
+        let mut file = perform_read(&path, || File::open(&path))?;
         file.seek(SeekFrom::Start(location.offset))?;
         let mut bytes = vec![0; usize::try_from(location.length).map_err(io::Error::other)?];
         file.read_exact(&mut bytes)?;
@@ -338,6 +305,7 @@ impl ContentStore {
             .ok_or(UndoError::CopyDamaged)?;
         match self.read_at(location) {
             Ok(bytes) if content_hash(&bytes) == hash => Ok(bytes),
+            Err(error) if !is_lost(&error) => Err(error.into()),
             _ => {
                 self.packs().index.remove(hash);
                 Err(UndoError::CopyDamaged)
@@ -356,24 +324,28 @@ impl ContentStore {
     }
 
     /// Keeps only the copies named in `keep`: they are written to a new pack and every older pack
-    /// is deleted. Returns how many copies were dropped: none while the index holds a line this
-    /// build cannot read, since the packs may hold what that line names.
+    /// is deleted. Returns how many copies were dropped: none while the index is a newer Atlas's.
+    ///
+    /// What the disk names decides, never this launch's memory of it: the index may not have been
+    /// readable when the store opened, or another build may have swept since. Memory holds no copy
+    /// the disk lacks, as [`Self::append`] writes the line first.
     pub(crate) fn sweep(&self, keep: &HashSet<&str>) -> Result<usize, UndoError> {
         let mut packs = self.packs();
-        let dropped = packs
-            .index
-            .keys()
-            .filter(|hash| !keep.contains(hash.as_str()))
-            .count();
-        if dropped == 0 || self.index_standing() == IndexStanding::HoldsUnread {
+        let on_disk = self.index_on_disk()?;
+        if on_disk.standing == IndexStanding::Newer {
             return Ok(0);
         }
+        packs.index = on_disk.copies;
         let old: Vec<(String, Location)> = packs
             .index
             .iter()
             .filter(|(hash, _)| keep.contains(hash.as_str()))
             .map(|(hash, location)| (hash.clone(), *location))
             .collect();
+        let dropped = packs.index.len() - old.len();
+        if dropped == 0 {
+            return Ok(0);
+        }
         packs.appender = None;
         let pack = self.last_pack() + 1;
         let path = self.dir.join(pack_name(pack));
@@ -382,12 +354,11 @@ impl ContentStore {
         let mut index = HashMap::with_capacity(old.len());
         let mut end = 0;
         for (hash, location) in old {
-            let Ok(bytes) = self.read_at(location) else {
-                continue;
+            let bytes = match self.read_at(location) {
+                Ok(bytes) if content_hash(&bytes) == hash => bytes,
+                Err(error) if !is_lost(&error) => return Err(error.into()),
+                Ok(_) | Err(_) => continue,
             };
-            if content_hash(&bytes) != hash {
-                continue;
-            }
             write_whole(&mut file, &bytes, &path)?;
             index_text.push_str(&format!("{hash} {pack} {end} {}\n", location.length));
             index.insert(

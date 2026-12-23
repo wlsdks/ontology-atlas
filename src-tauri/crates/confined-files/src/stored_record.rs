@@ -80,16 +80,21 @@ impl<T> StoredRecord<T> {
 
     /// The record to change, `first` where there is none this build reads.
     pub fn or_first(self, first: impl FnOnce() -> T) -> Result<Kept<T>, StoredError> {
+        match self {
+            Self::Own(kept) => Ok(kept),
+            other => other.with(first()),
+        }
+    }
+
+    /// `value` in place of whatever this build may write over here.
+    pub fn with(self, value: T) -> Result<Kept<T>, StoredError> {
         let replaces = match self {
-            Self::Own(kept) => return Ok(kept),
+            Self::Own(kept) => kept.replaces,
             Self::Newer => return Err(StoredError::WrittenByNewerAtlas),
             Self::Absent => Replaces::NoFile,
             Self::Damaged(_) => Replaces::Unreadable,
         };
-        Ok(Kept {
-            value: first(),
-            replaces,
-        })
+        Ok(Kept { value, replaces })
     }
 }
 

@@ -1,3 +1,7 @@
+use std::collections::HashSet;
+
+use confined_files::fault_points::FaultRun;
+
 use super::*;
 
 const NEWER_INDEX: &[u8] =
@@ -86,11 +90,113 @@ fn a_newer_undo_pack_is_kept_as_it_is() {
     }
 }
 
+/// The file is held by another program while the store opens and given again before the sweep.
+#[test]
+fn a_sweep_keeps_the_copies_of_an_index_that_could_not_be_read_at_open() {
+    let place = Place::new();
+    place.turns_that_drop_copies();
+    let folder = place.store.dir.join(CONTENT_FOLDER);
+    let kept = content_hash(b"three\n");
+    let held = FaultRun::unreadable(&folder.join("index.txt"));
+    let content = ContentStore::open(folder);
+    drop(held);
+    content.put(&content_hash(b"added\n"), b"added\n").unwrap();
+
+    let dropped = content.sweep(&HashSet::from([kept.as_str()])).unwrap();
+
+    assert!(dropped > 0, "the copy nothing names goes");
+    assert_eq!(content.get(&kept).unwrap(), b"three\n");
+}
+
+#[test]
+fn a_sweep_that_cannot_read_a_file_of_the_store_keeps_every_copy() {
+    for unread in [
+        "content/index.txt",
+        "content/00000002.pack",
+        "conversations",
+    ] {
+        let place = Place::new();
+        place.turns_that_drop_copies();
+        let turn = place.store.begin_turn("fourth", false).unwrap().turn_id;
+        fs::write(place.vault.join("a.md"), "four\n").unwrap();
+        let packs: Vec<_> = files_below(&place.store.dir)
+            .into_iter()
+            .filter(|(path, _)| path.extension().is_some_and(|kind| kind == "pack"))
+            .collect();
+        let unread = place.store.dir.join(unread);
+        assert!(unread.exists());
+        let held = FaultRun::unreadable(&unread);
+        let _ = place.store.end_turn("fourth", &turn, false);
+        drop(held);
+        for (path, bytes) in packs {
+            let now = fs::read(&path).unwrap_or_default();
+            assert!(now.starts_with(&bytes), "{}", unread.display());
+        }
+    }
+}
+
+/// The copies a newer Atlas's record names are kept, and one that cannot be read names some too.
+#[test]
+fn a_prune_beside_a_record_that_cannot_be_read_removes_nothing() {
+    let mut place = Place::new();
+    let keeps_nothing = std::mem::replace(
+        &mut place.store.retention,
+        Retention {
+            keep_for_ms: i64::MAX,
+            keep_bytes: u64::MAX,
+        },
+    );
+    place.turn("first", "one\n");
+    place.turn("second", "two\n");
+    place.store.retention = keeps_nothing;
+    let records = ["first", "second"].map(|name| place.store.record_path(name));
+    let turn = place.store.begin_turn("third", false).unwrap().turn_id;
+    fs::write(place.vault.join("a.md"), "three\n").unwrap();
+    let held = FaultRun::unreadable(&records[0]);
+    let _ = place.store.end_turn("third", &turn, false);
+    drop(held);
+
+    let content = ContentStore::open(place.store.dir.join(CONTENT_FOLDER));
+    assert!(
+        content.keeps(&content_hash(b"start\n")),
+        "only the first names it"
+    );
+    assert!(records.iter().all(|record| record.exists()));
+}
+
+#[test]
+fn a_mark_that_cannot_be_read_is_not_written_over() {
+    let place = Place::new();
+    let mark = place.put("open-turn.json", NEWER_MARK);
+    let held = FaultRun::unreadable(&mark);
+    let begun = place.store.begin_turn("own", false).map(|_| ());
+    drop(held);
+    assert_eq!(fs::read(&mark).unwrap(), NEWER_MARK);
+    assert!(begun.is_err(), "the turn asks before each write");
+}
+
+#[test]
+fn a_mark_that_cannot_be_read_now_is_told_of_later() {
+    let place = Place::new();
+    place.store.begin_turn("own", false).unwrap();
+    fs::write(place.vault.join("b.md"), "after the last write listed\n").unwrap();
+    place.store.forget_this_launch();
+    let held = FaultRun::unreadable(&place.store.dir.join("open-turn.json"));
+    let _ = place.store.changes("own");
+    drop(held);
+    let told = place.store.changes("own").unwrap().cut_short.unwrap();
+    assert!(told.changed.iter().eq(["b.md"]), "{told:?}");
+}
+
 #[test]
 fn a_line_a_crash_cut_short_is_this_builds_and_the_index_is_swept() {
     let hash = content_hash(b"cut short\n");
     for left in [
         "",
+        // Two lines a power cut ran together, as builds before the line repair left them.
+        &format!("{hash} 0 1{hash} 0 12 9\n"),
+        "no line of any build\n",
+        "format 1\n",
         "3f",
         &hash,
         &format!("{hash} 0"),
@@ -227,6 +333,17 @@ fn a_vault_root_that_cannot_be_read_is_left_alone() {
         2,
         "nothing set aside"
     );
+}
+
+fn files_below(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    fs::read_dir(folder)
+        .unwrap()
+        .flatten()
+        .flat_map(|entry| match entry.path() {
+            path if path.is_dir() => files_below(&path),
+            path => vec![(path.clone(), fs::read(path).unwrap())],
+        })
+        .collect()
 }
 
 fn date(file: &Path, days_ago: u64) {

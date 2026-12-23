@@ -3,6 +3,8 @@
 use std::fmt;
 use std::io;
 
+use confined_files::StoredError;
+
 #[derive(Debug)]
 pub enum UndoError {
     /// Another conversation's turn is open in this vault, so its writes and this one's could not
@@ -65,6 +67,15 @@ impl std::error::Error for UndoError {}
 impl From<io::Error> for UndoError {
     fn from(error: io::Error) -> Self {
         Self::Io(error)
+    }
+}
+
+impl From<StoredError> for UndoError {
+    fn from(error: StoredError) -> Self {
+        match error {
+            StoredError::WrittenByNewerAtlas => Self::WrittenByNewerAtlas,
+            StoredError::Changed | StoredError::Io(_) => Self::Io(error.into()),
+        }
     }
 }
 
