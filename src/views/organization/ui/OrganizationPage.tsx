@@ -430,15 +430,15 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     if (pending && startedIn) {
       changePageTurn(() => ({ serial, rootPath: startedIn, kind: pending.kind, sent: new Set(pending.sent.map((source) => source.normalize('NFC'))), read: new Set(), written: new Set() }));
     }
-    const turnId = pending && startedIn
+    const turnId = startedIn
       ? workRuns.beginTurn({
           folder,
           folderName: vault.handle?.name ?? '',
           owner,
           runtimeId: start.runtimeId,
           agent: agent.runtime?.label ?? '',
-          door: 'read-sources',
-          request: '',
+          door: pending ? 'read-sources' : 'typed-organization',
+          request: pending ? '' : start.text,
           startedAt: Date.now(),
           stop: () => stopConversationTurn(organizationKeepKey(startedIn, start.runtimeId)),
         })

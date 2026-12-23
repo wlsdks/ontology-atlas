@@ -1,10 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { seedFirstRunSeen } from "../first-run-seed";
-import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
+import type { LibraryWorkHarness } from "../library-work-harness";
 import { openWikiPlace } from "../library/wiki-place";
-import { bridgeState, FIXTURE_FLOW, FIXTURE_OVERVIEW, setOverview, stubOrganizationBridge, type OrganizationBridgeOptions, type OrganizationOverviewJson } from "./organization-bridge";
-import { ORGANIZATION_FOLDER, showList } from "./organization-screen-harness";
+import { bridgeState, FIXTURE_FLOW, FIXTURE_OVERVIEW, setOverview } from "./organization-bridge";
+import { openWithAgent, showList } from "./organization-screen-harness";
 
 test.describe("organization screen", () => {
 });
@@ -18,26 +17,6 @@ const ROLE_TEXT = "---\ntype: role\ntitle: Claims team lead\n---\n";
 const STANDUP = "sources/2026-11-25-standup.md";
 const REVIEW = "sources/2026-11-26-review.md";
 const WRITTEN = "organization/units/ledger-desk.md";
-
-type WriteOptions = { permissionFile: string; permissionText: string };
-type AgentOptions = Pick<NonNullable<Parameters<typeof installLibraryWorkHarness>[1]>, "runtimeIds">;
-
-/** Opens the organization folder on its list with the work harness installed and an agent ready. */
-async function openWithAgent(page: Page, overview: OrganizationOverviewJson, bridge: OrganizationBridgeOptions = {}, write?: WriteOptions, agents: AgentOptions = {}): Promise<LibraryWorkHarness> {
-  await seedFirstRunSeen(page);
-  const harness = await installLibraryWorkHarness(page, {
-    files: ORGANIZATION_FOLDER, askBeforeEveryWrite: false, ...agents,
-    ...(write ? { scenario: "successful-write", writeMode: "auto", filePermission: true, ...write } : {}),
-  });
-  await stubOrganizationBridge(page, overview, bridge);
-  // An organization folder opens on Organization, not the map.
-  await page.goto("/en/?guides=off");
-  await page.getByTestId("first-run-open").click();
-  await page.waitForURL(/\/en\/organization\/$/, { timeout: 30_000 });
-  await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
-  await showList(page);
-  return harness;
-}
 
 test.describe("organization read-the-sources turn", () => {
   async function prompts(page: Page, harness: LibraryWorkHarness): Promise<string[]> {

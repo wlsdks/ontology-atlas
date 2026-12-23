@@ -149,8 +149,8 @@ export function useFindFlow({ rootPath, folder, folderName, locale, reread }: {
     const startedIn = turnStart.vaultRoot;
     setTurnRootPath(startedIn);
     if (pending && startedIn) changeOwnTurn(() => startedIn);
-    const turnId = pending && startedIn
-      ? workRuns.beginTurn({ folder, folderName, owner, runtimeId: turnStart.runtimeId, agent: agent.runtime?.label ?? '', door: 'find-flow', request: '', startedAt: Date.now(), stop: () => stopConversationTurn(organizationKeepKey(startedIn, turnStart.runtimeId)) })
+    const turnId = startedIn
+      ? workRuns.beginTurn({ folder, folderName, owner, runtimeId: turnStart.runtimeId, agent: agent.runtime?.label ?? '', door: pending ? 'find-flow' : 'typed-flow', request: pending ? '' : turnStart.text, startedAt: Date.now(), stop: () => stopConversationTurn(organizationKeepKey(startedIn, turnStart.runtimeId)) })
       : null;
     return async (completion: AcpTurnCompletion) => {
       if (turnId !== null && startedIn) {
