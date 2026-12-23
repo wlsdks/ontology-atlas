@@ -89,7 +89,7 @@ function pick(
       : sources.filter((row) => !inFlight.has(row.path) && (!eligible || !row.needsCompile || eligible(row)));
   const last = new Set(session.last);
   let back = 0;
-  if (last.size > 0) for (const row of open) if (last.has(row.path) && row.needsCompile) back += 1;
+  if (last.size > 0) for (const row of open) if (last.has(row.path) && row.needsCompile && row.state === "not-compiled") back += 1;
   return { batch: selectCompileBatch(open, { size, returned: session.returned }), returned: back };
 }
 
@@ -121,7 +121,7 @@ export interface CompileBatchState {
   rest: number;
   /** Paths the running request named; empty when none runs. Their rows show the running glyph. */
   inFlight: ReadonlySet<string>;
-  /** Sources the last finished request named that still wait, now last in the order; 0 while running. */
+  /** Sources the last finished request named that still have no page, now last in the order; 0 while running. */
   returned: number;
   /**
    * Call on press: picks the next batch now (or takes `named`, for a door that names its own

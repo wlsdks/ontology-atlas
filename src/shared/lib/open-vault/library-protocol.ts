@@ -177,7 +177,7 @@ isBlank?: boolean,
  */
 needsCompile?: boolean,
 /**
- * The slugs of the pages that cite it.
+ * The slugs of the pages that cite it, whether or not one is about it.
  */
 citedBy?: Array<string>,
 /**
@@ -186,7 +186,7 @@ citedBy?: Array<string>,
  */
 reviewPages?: Array<string>,
 /**
- * Of a compiled source, the reader's day of its earliest page, in days since 1970-01-01.
+ * Of a compiled source, the reader's day its first page was written, in days since 1970-01-01.
  */
 compiledDay?: number,
 /**
@@ -195,7 +195,8 @@ compiledDay?: number,
 writeUps?: Array<LibraryWriteUp>, };
 
 /**
- * Whether a source has its page.
+ * Whether a source has its page: one about it, or, once a finished run named the source, one that
+ * cites it. A saved answer is never such a page.
  */
 export type SourceCompileState = "not-compiled" | "compiled" | "partial" | "stale" | "checking" | "unreadable";
 

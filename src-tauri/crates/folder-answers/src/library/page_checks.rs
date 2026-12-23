@@ -13,9 +13,8 @@ use serde::Serialize;
 use ts_rs::TS;
 use wiki_pages::{FolderPage, PageFacts, Problem, is_advisory_code, judge_folder, recorded_path};
 
-use super::pages::{LibraryPage, concept_index};
+use super::pages::{LibraryPage, concept_index, is_answer};
 
-const ANSWERS: &str = "wiki/answers/";
 /// How long one answer reads pages before it tells the page what it has.
 const READ_FOR: Duration = Duration::from_millis(150);
 /// Judging the folder costs every page read so far, so each answer adds at least a quarter to them:
@@ -124,10 +123,8 @@ impl PageChecks {
             }
             match read_text(&root, &page.slug) {
                 Some(text) => {
-                    let answer_hash = page
-                        .slug
-                        .starts_with(ANSWERS)
-                        .then(|| sha256_hex(text.as_bytes()).into());
+                    let answer_hash =
+                        is_answer(&page.slug).then(|| sha256_hex(text.as_bytes()).into());
                     let page_read = ReadPage {
                         mtime: page.mtime,
                         facts: PageFacts::read(&text),

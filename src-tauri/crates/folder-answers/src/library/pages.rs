@@ -62,7 +62,12 @@ impl Named for LibraryPage {
 pub(super) struct Citation {
     pub slug: Arc<str>,
     pub title: Arc<str>,
-    /// The hash it recorded of the source, in lower case.
+    /// The page is about this source: its `sources:` begins with it.
+    pub is_subject: bool,
+    /// A saved answer, which its own review revises.
+    pub is_answer: bool,
+    /// The hash it recorded of the source, in lower case; `unmeasured`, as a saved answer starts,
+    /// is none.
     pub hash: Option<Box<str>>,
     /// It read only part of the source.
     pub is_truncated: bool,
@@ -79,6 +84,12 @@ pub(super) struct WikiNotes {
     pub citations: HashMap<Arc<str>, Vec<Citation>>,
     /// Sources a saved answer observed, which its comparison needs the hash of.
     pub observed: HashSet<Box<str>>,
+}
+
+/// Saved answers are revised through their own review, never by writing pages again.
+pub(super) fn is_answer(slug: &str) -> bool {
+    slug.strip_prefix(WIKI_DIR)
+        .is_some_and(|rest| rest.starts_with("/answers/"))
 }
 
 pub(super) fn is_wiki_page(note: &DocumentRow) -> bool {
@@ -125,10 +136,13 @@ impl WikiNotes {
                     .entry(recorded.clone())
                     .or_insert_with(|| reader.recorded_day(recorded))
             });
-            for path in &page.source_paths {
+            let is_answer = is_answer(&note.slug);
+            for (at, path) in page.source_paths.iter().enumerate() {
                 let citation = Citation {
                     slug: Arc::clone(&note.slug),
                     title: Arc::clone(&note.title),
+                    is_subject: at == 0,
+                    is_answer,
                     hash: hashes.get(&**path).cloned(),
                     is_truncated: truncated.contains(path),
                     compiled_day,
@@ -197,6 +211,10 @@ fn paths_under(frontmatter: &Frontmatter, key: &str) -> Vec<Arc<str>> {
     }
 }
 
+fn is_sha256(hash: &str) -> bool {
+    hash.len() == SHA256_HEX_LENGTH && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
 fn recorded_hashes(frontmatter: &Frontmatter) -> HashMap<String, Box<str>> {
     let Some(Value::Map(hashes)) = frontmatter.get("source_hash") else {
         return HashMap::new();
@@ -206,7 +224,7 @@ fn recorded_hashes(frontmatter: &Frontmatter) -> HashMap<String, Box<str>> {
             return None;
         };
         let hash = trim(hash);
-        (!hash.is_empty()).then(|| (recorded_path(path), hash.to_lowercase().into()))
+        is_sha256(hash).then(|| (recorded_path(path), hash.to_lowercase().into()))
     });
     recorded.collect()
 }
@@ -217,8 +235,7 @@ fn observe(frontmatter: &Frontmatter, observed: &mut HashSet<Box<str>>) {
     };
     for (path, hash) in observations.iter() {
         if let Scalar::Text(hash) = hash
-            && hash.len() == SHA256_HEX_LENGTH
-            && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+            && is_sha256(hash)
         {
             observed.insert(path.as_str().into());
         }

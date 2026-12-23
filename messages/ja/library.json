@@ -334,7 +334,7 @@
       "nobody": "なし",
       "not-compiled": {
         "label": "Wikiページなし",
-        "hint": "このファイルを引用しているWikiページはまだありません。"
+        "hint": "この資料から書いたWikiページはまだありません。"
       },
       "compiled": {
         "label": "Wikiページあり",
@@ -377,7 +377,9 @@
     "renamed": "{name}は、同じ名前の資料がすでにあるため{new}として追加しました。前からある資料はそのままです。",
     "renamedMore": "ほかに{count, number}件も同じ理由で名前を変えて追加しました。",
     "seeEarlier": "前からある資料を見る",
-    "seeNamed": "{name}を見る"
+    "seeNamed": "{name}を見る",
+    "rowChanged": "変更あり",
+    "gone": "{name}はsources/にもうありません。資料の最初の画面に戻りました。"
   },
   "wiki": {
     "listAria": "このフォルダのWikiページ",
@@ -603,7 +605,9 @@
         "do": "もう一度保存してください。"
       }
     },
-    "newPagePathWaits": "タイトルがファイル名になります。"
+    "newPagePathWaits": "タイトルがファイル名になります。",
+    "compileAgain": "このページを書き直す",
+    "compileSourceAgain": "Wikiページを書き直す"
   },
   "home": {
     "guide": "使い方",
@@ -675,7 +679,9 @@
     "more": "さらに表示",
     "fromStart": "最初から表示",
     "citedBy": "この行を引用しているページ：{pages}",
-    "citedByMore": "{page}ほか{count, number}件"
+    "citedByMore": "{page}ほか{count, number}件",
+    "pagesCiting": "この資料を引用したページ",
+    "opening": "開いています"
   },
   "kindSourcesTitle": "資料",
   "kindWikiTitle": "Wiki",
@@ -1071,7 +1077,7 @@
     "writerAnyAgent": "接続したコーディングエージェントが書きます",
     "batchReturned": "前回のリクエストの資料{count, number}件はまだWikiページがないため、一覧の最後に移しました。",
     "allDone": "書くWikiページはもうありません",
-    "coveredBehind": "資料{total, number}件中{compiled, number}件にWikiページがあります。そのうち{behind, number}件は、ページを書いた後に変わりました"
+    "coveredBehind": "資料{total, number}件中{compiled, number}件には今の内容のWikiページがあり、{behind, number}件はページを書いた後に変わりました"
   },
   "sourcesHome": {
     "aria": "フォルダまたはファイル形式でまとめた資料と、Wikiページがある資料の数",

@@ -334,7 +334,7 @@
       "nobody": "无人",
       "not-compiled": {
         "label": "无 Wiki 页面",
-        "hint": "还没有 Wiki 页面引用此文件。"
+        "hint": "还没有根据此文件写成的 Wiki 页面。"
       },
       "compiled": {
         "label": "有 Wiki 页面",
@@ -377,7 +377,9 @@
     "renamed": "{name} 已添加为 {new}，因为已有同名来源。原来的来源没有改动。",
     "renamedMore": "另有 {count, number} 个也因同样原因改名添加。",
     "seeEarlier": "查看原来的来源",
-    "seeNamed": "查看 {name}"
+    "seeNamed": "查看 {name}",
+    "rowChanged": "有改动",
+    "gone": "{name} 已不在 sources/ 中，已回到来源首页。"
   },
   "wiki": {
     "listAria": "此文件夹中的 Wiki 页面",
@@ -603,7 +605,9 @@
         "do": "请重新保存。"
       }
     },
-    "newPagePathWaits": "标题会成为文件名。"
+    "newPagePathWaits": "标题会成为文件名。",
+    "compileAgain": "重写此页面",
+    "compileSourceAgain": "重写 Wiki 页面"
   },
   "home": {
     "guide": "使用方法",
@@ -675,7 +679,9 @@
     "more": "显示更多",
     "fromStart": "从头显示",
     "citedBy": "引用此行的页面：{pages}",
-    "citedByMore": "{page} 等另外 {count, number} 篇"
+    "citedByMore": "{page} 等另外 {count, number} 篇",
+    "pagesCiting": "引用此来源的页面",
+    "opening": "正在打开"
   },
   "kindSourcesTitle": "来源",
   "kindWikiTitle": "Wiki",
@@ -1071,7 +1077,7 @@
     "writerAnyAgent": "由你连接的编码代理撰写",
     "batchReturned": "上次请求中有 {count, number} 份来源仍没有 Wiki 页面，已移到列表末尾。",
     "allDone": "没有待写的 Wiki 页面了",
-    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面，其中 {behind, number} 份在写成页面后有改动"
+    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份的 Wiki 页面与当前内容一致，{behind, number} 份在写成页面后有改动"
   },
   "sourcesHome": {
     "aria": "按文件夹或文件类型分组的来源，以及有 Wiki 页面的来源数",

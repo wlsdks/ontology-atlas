@@ -14,7 +14,7 @@ function failed(fromNoteVault: boolean): SourceCopyJob {
   return {
     id: "copy", phase: "done", done: 1, total: 1, added: 0, skipped: [], skippedUnlisted: {},
     failed: [{ name: "Beta.md", reason: "source-changed-since-offered" }], failureReason: "source-changed-since-offered",
-    truncatedAt: null, fromNoteVault,
+    truncatedAt: null, fromNoteVault, results: [],
   };
 }
 

@@ -141,8 +141,8 @@ fn a_source_is_compiled_only_by_a_page_that_read_all_of_it_as_it_is_now() {
         SourceCompileState::Partial
     );
     assert_eq!(
-        judged(&[&citing("plan", half), &old]),
-        SourceCompileState::Partial
+        judged(&[&citing("plan", ""), &old]),
+        SourceCompileState::Stale
     );
     assert_eq!(
         judged(&[&citing("plan", half), &citing("plan", "")]),
@@ -203,12 +203,13 @@ fn a_measurement_of_an_older_version_of_a_file_says_nothing() {
 #[test]
 fn a_source_names_each_page_written_from_it_and_those_to_write_again() {
     let current = citing("plan", "compiled_at: 2026-11-18T23:30:00Z\n");
-    let old = citing("plan", "").replace(&sha256_hex(b"plan"), "unmeasured");
+    let old = citing("plan", "").replace(&sha256_hex(b"plan"), &"f".repeat(64));
+    let answer = citing("plan", "").replace(&sha256_hex(b"plan"), "unmeasured");
     let folder = Opened::new(&[
         ("sources/plan.md", "plan"),
         ("wiki/plan.md", &current),
         ("wiki/older.md", &old),
-        ("wiki/answers/kept.md", &old),
+        ("wiki/answers/kept.md", &answer),
         (
             "wiki/filed.md",
             "---\nkind: domain\nsources: [sources/plan.md]\n---\n",
@@ -216,7 +217,7 @@ fn a_source_names_each_page_written_from_it_and_those_to_write_again() {
     ]);
     let rows = folder.settled();
     let plan = source(&rows, "sources/plan.md");
-    assert_eq!(plan.state, SourceCompileState::Compiled);
+    assert_eq!(plan.state, SourceCompileState::Stale);
     assert_eq!(
         names(&plan.cited_by),
         ["wiki/answers/kept", "wiki/older", "wiki/plan"]
@@ -227,13 +228,103 @@ fn a_source_names_each_page_written_from_it_and_those_to_write_again() {
     assert_eq!(
         freshness.collect::<Vec<_>>(),
         [
-            WriteUpFreshness::Behind,
+            WriteUpFreshness::Unchecked,
             WriteUpFreshness::Behind,
             WriteUpFreshness::Current
         ]
     );
+}
+
+#[test]
+fn a_saved_answer_neither_changes_a_source_nor_writes_it_up() {
+    let page = citing("plan", "compiled_at: 2026-11-18T23:30:00Z\n");
+    let answer = citing("plan", "").replace(&sha256_hex(b"plan"), "unmeasured");
+    let other = answer.replace("unmeasured", &"f".repeat(64));
+    let spare = citing("spare", "");
+    let folder = Opened::new(&[
+        ("sources/plan.md", "plan"),
+        ("sources/spare.md", "spare"),
+        ("wiki/plan.md", &page),
+        ("wiki/answers/one.md", &answer),
+        ("wiki/answers/two.md", &other),
+        ("wiki/answers/three.md", &spare),
+    ]);
+    let rows = folder.settled();
+    let plan = source(&rows, "sources/plan.md");
+    assert_eq!(plan.state, SourceCompileState::Compiled);
+    assert!(!plan.needs_compile && plan.review_pages.is_empty());
+    let spare = source(&rows, "sources/spare.md");
+    assert_eq!(spare.state, SourceCompileState::NotCompiled);
     // 23:30 UTC on the 18th is the 19th in Seoul.
-    assert_eq!(rows.progress.today, 1);
+    assert_eq!((rows.needs_compile, rows.progress.today), (1, 1));
+    let LibraryReply::WikiColumn(column) = folder.ask(LibraryQuestion::WikiColumn {
+        findings: Vec::new(),
+        whole: None,
+        named: vec!["wiki/answers/one".to_string()],
+    }) else {
+        panic!("the column");
+    };
+    assert!(!column.named[0].reasons.contains(&WikiRowReason::Unhashed));
+}
+
+/// `wiki/plan.md`, about `sources/plan.md`, that also cites `sources/terms.md`.
+fn citing_beside() -> String {
+    let terms = sha256_hex(b"terms");
+    citing("plan", "")
+        .replace(
+            "plan.md\nsource_hash",
+            "plan.md\n  - sources/terms.md\nsource_hash",
+        )
+        .replace(
+            "source_hash:\n",
+            &format!("source_hash:\n  sources/terms.md: {terms}\n"),
+        )
+}
+
+#[test]
+fn a_source_cited_beside_another_is_done_only_once_a_finished_run_named_it() {
+    let page = citing_beside();
+    let mut files = vec![
+        ("sources/plan.md", "plan"),
+        ("sources/terms.md", "terms"),
+        ("wiki/plan.md", &*page),
+    ];
+    let state = |files: &[(&str, &str)]| {
+        let rows = Opened::new(files).settled();
+        let terms = source(&rows, "sources/terms.md");
+        assert_eq!(names(&terms.cited_by), ["wiki/plan"]);
+        (terms.state, terms.needs_compile)
+    };
+    assert_eq!(state(&files), (SourceCompileState::NotCompiled, true));
+    let log = |sources: &str| {
+        format!(
+            "# Wiki log\n\n## [2026-11-19T01:00:00Z] compile | {sources} \u{2192} plan (new) | agent:claude\n"
+        )
+    };
+    let other = log("sources/plan.md");
+    files.push(("wiki/_log.md", &other));
+    assert_eq!(state(&files), (SourceCompileState::NotCompiled, true));
+    let named = log("sources/plan.md, sources/terms.md");
+    files.pop();
+    files.push(("wiki/_log.md", &named));
+    assert_eq!(state(&files), (SourceCompileState::Compiled, false));
+}
+
+#[test]
+fn the_changed_sources_are_one_number_everywhere() {
+    // `wiki/plan.md` is current for its own source and behind for the one it cites beside it.
+    let page = citing_beside().replace(&sha256_hex(b"terms"), &"f".repeat(64));
+    let folder = Opened::new(&[
+        ("sources/plan.md", "plan"),
+        ("sources/terms.md", "terms"),
+        ("wiki/plan.md", &page),
+        ("wiki/terms.md", &citing("terms", "")),
+    ]);
+    let rows = folder.settled();
+    let terms = source(&rows, "sources/terms.md");
+    assert_eq!(terms.state, SourceCompileState::Stale);
+    assert_eq!(names(&terms.review_pages), ["wiki/plan"]);
+    assert_eq!((rows.progress.by_state.stale, rows.needs_compile), (1, 1));
 }
 
 #[test]

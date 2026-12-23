@@ -6,6 +6,7 @@ import { isWikiPage } from "@/entities/docs-vault";
 import { useOpenWhereWaiting } from "@/features/agent-attention";
 import { opensLocally } from "@/features/vault-agent";
 import {
+  COMPILE_BATCH_SIZE,
   dismissSourceCopy,
   FindDocumentsDialog,
   questionDeskListingVersion,
@@ -16,7 +17,7 @@ import {
   useSourceCopy,
 } from "@/features/library";
 import { isRunActive, useActiveTurn, useTurnStage, useWorkRunSnapshot, workCardHoldsSeat, workRuns } from "@/features/work-run";
-import { isWrittenBeforeChange, SourcesOverview } from "@/widgets/library-sources-overview";
+import { SourcesOverview } from "@/widgets/library-sources-overview";
 import { useDocumentEditing } from "@/widgets/docs-vault";
 import { LibraryWorkActivityStrip } from "@/widgets/library-work-activity";
 import { LibraryImportDialog } from "@/widgets/library-import";
@@ -50,7 +51,7 @@ import { HeaderDoor } from "./home/HeaderDoor";
 import { LibraryHomeStrip } from "./home/LibraryHomeStrip";
 import { useLibraryReader } from "../model/reader/use-library-reader";
 import { useLibrarySources } from "../model/sources/use-library-sources";
-import { useJustAdded, type AddedSource } from "../model/sources/use-just-added";
+import { addedToWrite, useJustAdded, type AddedSource } from "../model/sources/use-just-added";
 import { useLibraryWorkActivity } from "../model/turns/use-library-work-activity";
 import { useLibraryHome } from "../model/home/use-library-home";
 import { useLibraryTurns } from "../model/turns/use-library-turns";
@@ -200,13 +201,16 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   });
   const justAdded = useJustAdded(segment, selected);
   const { arrive } = justAdded;
+  const { mark } = justAdded;
   // What came in opens, in Sources, so the person sees it instead of a count.
   const showAdded = useCallback((added: AddedSource[]) => {
     arrive(added);
     setSelected({ kind: "source", path: added[0]!.path }, "sources");
   }, [arrive, setSelected]);
+  const writeAddedRef = useRef<(added: AddedSource[]) => void>(() => {});
   const sources = useLibrarySources({
     t, toast, localVault, handle, manifest, nativeVaultRootPath, busy, setBusy, onAdded: showAdded,
+    onCopied: mark, onWriteAdded: (added) => writeAddedRef.current(added),
   });
   const {
     findOpen, setFindOpen, discovery, declinedCount, sourceImportFeedback, handleAddFiles,
@@ -289,7 +293,6 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     eligible: localRoute ? opensLocally : undefined,
     send: sendCompile,
   });
-  const changedSince = useMemo(() => model.sources.filter(isWrittenBeforeChange).length, [model.sources]);
   const overviewBatch = useMemo(() => overviewNextBatch(model.sources, continueBatch), [continueBatch, model.sources]);
 
   const turns = useLibraryTurns({
@@ -302,8 +305,16 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const {
     pendingAskRef, lastAnswer, deskReport, setDeskWorkRequest, deskWorkActivity, reportEpochRef,
     invalidateDeskReport, filingAnswer, fileAnswerNote, judgeWrite, handleFileAnswer,
-    handleFileReport, autoDecide, handleTurnStarted,
+    handleFileReport, autoDecide, handleTurnStarted, compileBlocked,
   } = turns;
+  useEffect(() => {
+    writeAddedRef.current = (added) => {
+      const rows = addedToWrite(added, model.sources);
+      // What cannot be written now opens, where the reason and the way out stand beside it.
+      if (compileBlocked !== null || turnRunning || rows.length === 0) showAdded(added);
+      else compileSources(rows.slice(0, COMPILE_BATCH_SIZE));
+    };
+  }, [compileBlocked, compileSources, model.sources, showAdded, turnRunning]);
   const answerFiling = answerFilingKind(lastAnswer, deskReport, workVaultScope);
   const agentDoor = nativeVaultRootPath !== null && (agent.route === "unavailable" || agent.route === "local");
   const { readerRef, paneBodyRef } = useLibraryFocus({
@@ -488,7 +499,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
         searchHost={searchHost} setSearchHost={setSearchHost} 
         runningSources={continueBatch.running} justAdded={justAdded.marked}
         lintRunning={lintRunning}
-        reportUnseen={reportUnseen} choose={choose} busy={busy} docs={docs} model={model}
+        reportUnseen={reportUnseen} choose={choose} busy={busy} model={model}
         openImport={openImport}
         reader={reader} sources={sources} home={home} turns={turns}
         indexColumn={indexColumn} stateFilter={sourceFilter.state} groupFilter={sourceGroupFilter}
@@ -577,7 +588,6 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
               {bandShown ? (
                 <SourceProgressBand
                   progress={model.progress}
-                  changedSince={changedSince}
                   vaultScope={workVaultScope}
                   batch={continueBatch}
                   blocked={turns.compileBlocked

@@ -334,7 +334,7 @@
       "nobody": "nobody",
       "not-compiled": {
         "label": "no wiki page",
-        "hint": "No wiki page cites this file yet."
+        "hint": "No wiki page was written from this file yet."
       },
       "compiled": {
         "label": "has wiki page",
@@ -377,7 +377,9 @@
     "renamed": "{name} was added as {new}, because a source with that name was already here. The earlier one is unchanged.",
     "renamedMore": "{count, plural, one {# more was renamed the same way.} other {# more were renamed the same way.}}",
     "seeEarlier": "See the earlier one",
-    "seeNamed": "See {name}"
+    "seeNamed": "See {name}",
+    "rowChanged": "Changed",
+    "gone": "{name} is no longer in sources/. You are back at the Sources home."
   },
   "wiki": {
     "listAria": "Wiki pages in this folder",
@@ -603,7 +605,9 @@
         "do": "Save it again."
       }
     },
-    "newPagePathWaits": "The file is named after the title."
+    "newPagePathWaits": "The file is named after the title.",
+    "compileAgain": "Rewrite this page",
+    "compileSourceAgain": "Rewrite its wiki pages"
   },
   "home": {
     "guide": "How to use",
@@ -675,7 +679,9 @@
     "more": "Show more",
     "fromStart": "From the start",
     "citedBy": "Cited by {pages}",
-    "citedByMore": "{page} and {count, number} more"
+    "citedByMore": "{page} and {count, number} more",
+    "pagesCiting": "Pages that cite this source",
+    "opening": "Opening"
   },
   "kindSourcesTitle": "Sources",
   "kindWikiTitle": "Wiki",
@@ -1071,7 +1077,7 @@
     "writerAnyAgent": "The coding agent you connected writes the pages",
     "batchReturned": "{count, plural, one {# source from the last request still has no wiki page and moved to the end of the list.} other {# sources from the last request still have no wiki page and moved to the end of the list.}}",
     "allDone": "No wiki page left to write",
-    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a wiki page. {behind, number} of them changed after the page was written"
+    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a current wiki page. {behind, number} changed after the page was written"
   },
   "sourcesHome": {
     "aria": "Sources grouped by folder or file type, with how many have a wiki page",

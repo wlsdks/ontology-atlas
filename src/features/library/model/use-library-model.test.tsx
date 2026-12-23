@@ -81,7 +81,7 @@ describe('what became of a source', () => {
   });
 
   it('hashes an unchanged file once, however often the Library is left and entered, and a changed one again', async () => {
-    const folder = await openLibraryFolder({ [PLAN]: PLAN_TEXT, 'sources/other.md': 'Other.\n', 'wiki/plan.md': page({ sources: { [PLAN]: sha256Of(PLAN_TEXT), 'sources/other.md': sha256Of('Other.\n') } }) });
+    const folder = await openLibraryFolder({ [PLAN]: PLAN_TEXT, 'sources/other.md': 'Other.\n', 'wiki/plan.md': page({ sources: { [PLAN]: sha256Of(PLAN_TEXT), 'sources/other.md': sha256Of('Other.\n') } }), 'wiki/_log.md': `## [2026-11-19T01:00:00Z] compile | ${PLAN}, sources/other.md → plan (new) | agent:claude\n` });
     const first = await drawn(folder);
     expect(hashed(folder).sort()).toEqual(['sources/other.md', PLAN]);
     first.unmount();

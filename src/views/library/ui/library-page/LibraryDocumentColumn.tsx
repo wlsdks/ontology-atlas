@@ -5,6 +5,7 @@ import type { LibrarySourceRow } from "@/entities/docs-vault";
 import { useLocalVaultActions, useLocalVaultState } from "@/entities/vault-session";
 import {
   buildAskBrief,
+  COMPILE_BATCH_SIZE,
   answerHistoryUnreadable,
   answerObservation,
   type LibraryUiModel,
@@ -34,7 +35,7 @@ import { useKeptReadingPlace } from "../../model/reader/reading-place";
 import { RetainedAnswerContext, RetainedAnswerFooter } from "../questions/RetainedAnswerContext";
 import type { LibrarySelection, LibraryHomeSurface } from "../../model/library-selection";
 import type { useLibraryReader } from "../../model/reader/use-library-reader";
-import type { AddedSource } from "../../model/sources/use-just-added";
+import { addedToWrite, type AddedSource } from "../../model/sources/use-just-added";
 import type { useLibrarySources } from "../../model/sources/use-library-sources";
 import type { useLibraryTurns } from "../../model/turns/use-library-turns";
 import type { useWikiTemplateProblems } from "../../model/reader/use-wiki-template-problems";
@@ -157,6 +158,15 @@ export function LibraryDocumentColumn({
     skipReaderFocusRef.current = true;
     choose({ kind: "source", path, anchor });
   }, [choose, skipReaderFocusRef]);
+  const writingOf = (rows: readonly LibrarySourceRow[]) => ({
+    onWrite: () => compileSources(rows),
+    busy: busy || turnRunning,
+    blocked: compileBlocked,
+    transfer: compileTransfer,
+    needsAgent: compileBlocked !== null && agentDoor,
+    fileManager,
+  });
+  const changedRows = model.sources.filter((row) => changedSources.some(({ path }) => path === row.path));
   const reveal = selectedWikiDoc && nativeVaultRootPath ? (
     <IconButton label={t("start.reveal", { fileManager })} tone="muted" hoverInk="strong" hoverSurface="lift" data-testid="library-wiki-reveal" onClick={() => revealFile(`${selectedWikiDoc.slug}.md`)} className="size-8">
       <FolderOpen size={ICON_SIZE.lg} aria-hidden />
@@ -264,6 +274,7 @@ export function LibraryDocumentColumn({
             content={band}
             onOpenSource={(path) => choose({ kind: "source", path })}
             onMend={canEdit ? write : null}
+            rewrite={changedRows.length > 0 ? writingOf(changedRows) : null}
             fix={wikiProblemFix}
             onOpenChecks={() => choose({ kind: "report" })}
           />
@@ -356,6 +367,7 @@ export function LibraryDocumentColumn({
               content={band}
               onOpenSource={(path) => choose({ kind: "source", path })}
               onMend={null}
+              rewrite={null}
               fix={null}
               onOpenChecks={() => choose({ kind: "report" })}
             />
@@ -375,15 +387,8 @@ export function LibraryDocumentColumn({
           rootPath={nativeVaultRootPath}
           asked={model.asked}
           writeUps={selectedSource.writeUps ?? EMPTY_WRITE_UPS}
-          writing={{
-            onWrite: () => compileSources([selectedSource]),
-            busy,
-            blocked: compileBlocked,
-            transfer: compileTransfer,
-            needsAgent: compileBlocked !== null && agentDoor,
-            fileManager,
-          }}
-          added={addedBand}
+          writing={writingOf([selectedSource])}
+          added={addedBand && { files: addedBand, waiting: addedToWrite(addedBand, model.sources), writing: writingOf(addedToWrite(addedBand, model.sources).slice(0, COMPILE_BATCH_SIZE)) }}
           earlierSources={knownOriginalPaths}
           onReveal={() => revealFile(selectedSource.path)}
           revealLabel={t("start.reveal", { fileManager })}
@@ -393,6 +398,8 @@ export function LibraryDocumentColumn({
           t={t}
         />
       </div>
+    ) : opened ? (
+      opened.kind === "report" ? null : <p data-testid="library-reader-opening" className="px-10 pt-10 text-body leading-body text-[color:var(--color-text-tertiary)]">{t("source.opening")}</p>
     ) : null}
     </div>
   );

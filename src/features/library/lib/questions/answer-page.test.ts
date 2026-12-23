@@ -31,7 +31,7 @@ describe("filed answers do not mint source-read provenance", () => {
     expect(page.text).toContain(answer);
     expect((await noteTextThroughRust(page.text)).frontmatter.source_hash).toEqual({ [path]: "unmeasured" });
     const library = await libraryRowsOf({ [path]: bytes, [page.path]: page.text });
-    expect(library.sources[0]).toMatchObject({ state: "stale", writeUps: [{ slug: page.slug, freshness: "behind" }] });
+    expect(library.sources[0]).toMatchObject({ state: "not-compiled", writeUps: [{ slug: page.slug, freshness: "unchecked" }] });
     expect(library.needsCompile).toBe(1);
   });
 
@@ -44,7 +44,7 @@ describe("filed answers do not mint source-read provenance", () => {
     const after = await libraryRowsOf({ [path]: newBytes, "wiki/room.md": original, [page.path]: page.text });
     expect([before.needsCompile, after.needsCompile]).toEqual([1, 1]);
     expect(after.sources[0]!.state).toBe("stale");
-    expect(after.sources[0]!.writeUps!.map((row) => row.freshness)).toEqual(["behind", "behind"]);
+    expect(after.sources[0]!.writeUps!.map((row) => row.freshness)).toEqual(["unchecked", "behind"]);
   });
 });
 

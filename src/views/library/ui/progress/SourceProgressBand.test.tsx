@@ -13,9 +13,9 @@ const progress: SourceProgress = {
   byState: { "not-compiled": 4, compiled: 2, partial: 0, stale: 0, checking: 0, unreadable: 0 },
 };
 
-function Band({ next = [], blocked = null, changedSince = 0 }: Partial<{ changedSince: number; next: unknown[]; blocked: ContinueBlocked | null }>) {
+function Band({ next = [], blocked = null, stale = 0 }: Partial<{ stale: number; next: unknown[]; blocked: ContinueBlocked | null }>) {
   const t = useTranslations("library");
-  return <SourceProgressBand progress={progress} changedSince={changedSince} vaultScope="band-figures" batch={{ next, rest: 0, running: new Set(), send: () => {} } as never}
+  return <SourceProgressBand progress={{ ...progress, byState: { ...progress.byState, stale, "not-compiled": 4 - stale } }} vaultScope="band-figures" batch={{ next, rest: 0, running: new Set(), send: () => {} } as never}
     blocked={blocked} filter={{ state: null, toggle: () => {}, clear: () => {} } as never} workLine={null} agentName={null} locale="en" t={t} />;
 }
 
@@ -42,9 +42,10 @@ describe("the Sources progress band", () => {
     }
   });
 
-  it("names the sources that have a page and still wait, so its count and the list beside it agree", () => {
-    render(<IntlProvider locale="en" messages={en}><Band changedSince={1} /></IntlProvider>);
-    expect(figures()[1]).toBe("2 of 6 sources have a wiki page. 1 of them changed after the page was written");
+  it("counts the changed sources as the legend does", () => {
+    render(<IntlProvider locale="en" messages={en}><Band stale={1} /></IntlProvider>);
+    expect(figures()[1]).toBe("2 of 6 sources have a current wiki page. 1 changed after the page was written");
+    expect(screen.getByTestId("library-source-states-stale").textContent).toContain("1");
   });
 
   it("puts the way to connect an agent in the place of a press that cannot run", () => {

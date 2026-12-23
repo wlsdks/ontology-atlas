@@ -334,7 +334,7 @@
       "nobody": "아무도",
       "not-compiled": {
         "label": "위키 문서 없음",
-        "hint": "이 파일을 인용한 위키 문서가 아직 없어요."
+        "hint": "이 자료로 쓴 위키 문서가 아직 없어요."
       },
       "compiled": {
         "label": "위키 문서 있음",
@@ -377,7 +377,9 @@
     "renamed": "{name}{nameJosa} 같은 이름의 자료가 이미 있어서 {new}{newJosa} 넣었어요. 먼저 있던 자료는 그대로예요.",
     "renamedMore": "{count, number}개도 같은 까닭으로 이름을 바꿔 넣었어요.",
     "seeEarlier": "먼저 있던 자료 보기",
-    "seeNamed": "{name} 보기"
+    "seeNamed": "{name} 보기",
+    "rowChanged": "바뀜",
+    "gone": "{name} 파일이 sources/에 더 없어요. 자료 첫 화면으로 돌아왔어요."
   },
   "wiki": {
     "listAria": "이 폴더의 위키 문서",
@@ -603,7 +605,9 @@
         "do": "다시 저장해 보세요."
       }
     },
-    "newPagePathWaits": "제목이 파일 이름이 돼요."
+    "newPagePathWaits": "제목이 파일 이름이 돼요.",
+    "compileAgain": "이 문서 다시 쓰기",
+    "compileSourceAgain": "위키 문서 다시 쓰기"
   },
   "home": {
     "guide": "사용 방법",
@@ -675,7 +679,9 @@
     "more": "더 보기",
     "fromStart": "처음부터 보기",
     "citedBy": "이 줄을 근거로 든 문서: {pages}",
-    "citedByMore": "{page} 외 {count, number}"
+    "citedByMore": "{page} 외 {count, number}",
+    "pagesCiting": "이 자료를 인용한 문서",
+    "opening": "여는 중이에요"
   },
   "kindSourcesTitle": "자료",
   "kindWikiTitle": "위키",
@@ -1071,7 +1077,7 @@
     "writerAnyAgent": "연결한 코딩 에이전트가 써요",
     "batchReturned": "지난 요청의 자료 {count, number}개는 아직 위키 문서가 없어 목록 맨 뒤로 옮겼어요.",
     "allDone": "더 쓸 위키 문서가 없어요",
-    "coveredBehind": "자료 {total, number}개 중 {compiled, number}개에 위키 문서가 있어요. 그중 {behind, number}개는 문서를 쓴 뒤 바뀌었어요"
+    "coveredBehind": "자료 {total, number}개 중 {compiled, number}개는 지금 내용 그대로 위키 문서가 있고, {behind, number}개는 문서를 쓴 뒤 바뀌었어요"
   },
   "sourcesHome": {
     "aria": "폴더나 파일 형식으로 묶은 자료와 위키 문서가 있는 자료 수",

@@ -38,7 +38,6 @@ const lit = new Set<string>();
  */
 export function SourceProgressBand({
   progress,
-  changedSince,
   vaultScope,
   batch,
   blocked,
@@ -50,8 +49,6 @@ export function SourceProgressBand({
 }: {
   /** Where the sources stand and how the pages grew, as Rust counts them for the reader's day. */
   progress: SourceProgress;
-  /** Of the sources with a page, those that changed after a page of theirs was written, so it is to write again. */
-  changedSince: number;
   vaultScope: string;
   batch: ContinueBatch;
   /** Null when Continue can run. */
@@ -89,7 +86,7 @@ export function SourceProgressBand({
   // The sources with a current page. Every other state is a press under the bar.
   const sentenceKind = progressSentence({ compiled, checking: byState.checking, stale: byState.stale, partial: byState.partial });
   const sentence = sentenceKind === "covered"
-    ? changedSince > 0 ? t("progress.coveredBehind", { compiled, total, behind: changedSince }) : t("stage.read.coveredLine", { compiled, total })
+    ? byState.stale > 0 ? t("progress.coveredBehind", { compiled, total, behind: byState.stale }) : t("stage.read.coveredLine", { compiled, total })
     : t(`progress.${sentenceKind}`);
 
   const hold = !waited && byState.checking > 0;
