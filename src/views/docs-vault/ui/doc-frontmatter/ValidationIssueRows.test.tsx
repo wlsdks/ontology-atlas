@@ -14,11 +14,11 @@ function MissingParts({ problems }: { problems: DocumentProblems }) {
   return <p data-testid="missing">{useMissingParts(problems)}</p>;
 }
 
-function draw(problems: DocumentProblems, { locale = "en" as "en" | "ko", onMove }: { locale?: "en" | "ko"; onMove?: (target: string) => void } = {}) {
+function draw(problems: DocumentProblems, { locale = "en" as "en" | "ko", onMove, onGiveUid }: { locale?: "en" | "ko"; onMove?: (target: string) => void; onGiveUid?: () => void } = {}) {
   return render(
     <IntlProvider locale={locale} messages={locale === "en" ? en : ko}>
       <MissingParts problems={problems} />
-      <ValidationIssueRows problems={problems} editing={false} kindFolderTarget={onMove ? "elements/pay" : null} onMoveToKindFolder={onMove} />
+      <ValidationIssueRows problems={problems} editing={false} kindFolderTarget={onMove ? "elements/pay" : null} onMoveToKindFolder={onMove} onGiveUid={onGiveUid} />
     </IntlProvider>,
   );
 }
@@ -36,6 +36,16 @@ it("offers the move the folder warning asks for", () => {
   draw(warnings("slug-outside-kind-folder"), { onMove });
   fireEvent.click(screen.getByTestId("doc-frontmatter-move-to-kind-folder"));
   expect(onMove).toHaveBeenCalledWith("elements/pay");
+});
+
+it("offers the id a document lacks where the folder takes a write, and nothing where it does not", () => {
+  const onGiveUid = vi.fn();
+  const { unmount } = draw(warnings("missing-uid", "invalid-uid"), { onGiveUid });
+  fireEvent.click(screen.getByRole("button", { name: "Give it an id" }));
+  expect(onGiveUid).toHaveBeenCalledTimes(1);
+  unmount();
+  draw(warnings("missing-uid"));
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
 it("gives every finding a document can have its own sentence, never its code", () => {

@@ -7,7 +7,7 @@ import { nameOrder } from "@/shared/lib/locale-text/text-order";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 /**
- * **The folders that actually exist in the open folder.**
+ * **The folders of the Wiki and its sources that actually exist in the open folder.**
  *
  * A round's vault place names folders, and spec §3.2 is explicit that a path is *picked from
  * the vault's real folder list, never typed*: a typed path that matches nothing produces a
@@ -23,6 +23,8 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
  * at a repository cannot turn the sheet into a file browser.
  */
 
+/** The Wiki's pages and its sources: a run finds nothing in any other folder. */
+const READ_BY_A_RUN: ReadonlySet<string> = new Set(["wiki", "sources"]);
 const MAX_FOLDERS = 64;
 const MAX_DEPTH = 2;
 
@@ -36,6 +38,7 @@ async function collect(
   const children: Array<{ path: string; handle: FileSystemDirectoryHandle }> = [];
   for await (const [name, entry] of handle.entries()) {
     if (entry.kind !== "directory" || vaultWalkSkipsFolder(name)) continue;
+    if (depth === 1 && !READ_BY_A_RUN.has(name)) continue;
     const path = prefix ? `${prefix}/${name}` : name;
     if (out.length >= MAX_FOLDERS) break;
     out.push(path);

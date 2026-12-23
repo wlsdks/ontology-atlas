@@ -21,7 +21,7 @@ interface Props {
   linkedFrom: readonly VaultDoc[];
   onNavigate: (slug: string) => void;
   /** Present where the folder takes a write. */
-  acts: { onMoveToKindFolder: (target: string) => void; onStillRight: () => void } | null;
+  acts: { onMoveToKindFolder: (target: string) => void; onGiveUid: () => void; onStillRight: () => void } | null;
   busy: boolean;
   /** The band above asks for another act, or for the same one. */
   bandAsks: boolean;
@@ -54,6 +54,7 @@ export function DocumentEnd({ doc, problems, offMap, linkedFrom, onNavigate, act
           kindFolderTarget={kind && acts ? kindFolderAddress(doc.slug, kind) : null}
           editing={false}
           onMoveToKindFolder={acts?.onMoveToKindFolder}
+          onGiveUid={acts?.onGiveUid}
         />
       </Row>
     ) : null,
