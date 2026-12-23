@@ -85,10 +85,16 @@ pub(crate) fn reveal_failure(error: String) -> String {
 #[cfg(target_os = "macos")]
 const OPEN_DEADLINE: std::time::Duration = std::time::Duration::from_secs(15);
 
+/// The one place that names `open`, which the hidden test app replaces (`scripts/walk`).
+#[cfg(any(target_os = "macos", test))]
+fn open_command() -> Command {
+    Command::new("open")
+}
+
 /// `-a Finder`: a folder that is a bundle is shown, never launched.
 #[cfg(any(target_os = "macos", test))]
 fn open_folder_in_finder_command(dir: &Path) -> Command {
-    let mut command = Command::new("open");
+    let mut command = open_command();
     command.arg("-a").arg("Finder").arg(dir);
     command
 }
@@ -102,7 +108,7 @@ pub(crate) fn open_folder_in_finder(dir: &Path) -> Result<(), String> {
 /// Shows `path` selected in its folder.
 #[cfg(target_os = "macos")]
 pub(crate) fn select_in_finder(path: &Path) -> Result<(), String> {
-    let mut command = Command::new("open");
+    let mut command = open_command();
     command.arg("-R").arg(path);
     finished_opening(command, OPEN_DEADLINE)
 }

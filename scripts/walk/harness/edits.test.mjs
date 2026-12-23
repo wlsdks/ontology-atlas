@@ -41,7 +41,7 @@ test("what a walk copies never reaches the clipboard the person uses", () => {
 });
 
 test("a line the source no longer has stops the build with its name", () => {
-  assert.throws(() => editedText("src-tauri/src/library/reveal.rs", "fn reveal() {}"), /reveal\.rs: expected once, found 0 times: Command::new\("open"\)/);
+  assert.throws(() => editedText("src-tauri/src/app_shell/mod.rs", "fn reveal() {}"), /app_shell\/mod\.rs: expected once, found 0 times: Command::new\("\/usr\/bin\/open"\)/);
 });
 
 test("the product holds no part of the driver", () => {
