@@ -100,6 +100,12 @@ test.describe("an Obsidian vault comes in as sources", () => {
     await expect(rows).toHaveCount(7);
     for (const row of await rows.all()) await expect(row).not.toBeChecked();
     await expect(confirm.getByTestId("library-import-note-vault-copy")).toBeDisabled();
+    await page.setViewportSize({ width: 1040, height: 520 });
+    const bare = () => confirm.getByTestId("library-import-note-vault-copy").evaluate((button) => {
+      const dialog = button.closest("[role=dialog]")!.getBoundingClientRect();
+      return Math.round(dialog.bottom - button.parentElement!.getBoundingClientRect().bottom);
+    });
+    await expect.poll(bare, { message: "nothing of the list shows below the buttons" }).toBeLessThanOrEqual(1);
     await expect(confirm.getByTestId("library-import-note-vault-copy")).toHaveText("Copy notes");
     await expect(confirm.getByTestId("library-import-note-vault-git")).toHaveCount(0);
     expect(await copiesAsked(page)).toBe(0);

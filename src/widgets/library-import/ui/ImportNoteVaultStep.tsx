@@ -224,7 +224,7 @@ export function ImportNoteVaultStep({
       </div>
 
       {/* Over the dialog's own padding and always in view: a vault of many folders is longer than the dialog. */}
-      <div className="sticky bottom-0 -mx-4 -mb-4 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[color:var(--color-divider)] bg-[color:var(--color-panel)] px-4 py-3">
+      <div className="sticky -bottom-4 -mx-4 -mb-4 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[color:var(--color-divider)] bg-[color:var(--color-panel)] px-4 py-3">
         <Button variant="ghost" onClick={onBack}>
           {tImport('back')}
         </Button>
