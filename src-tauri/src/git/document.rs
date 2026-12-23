@@ -452,7 +452,12 @@ pub fn git_restore_file(
         if let Ok(Some(operation)) = hardened_repository(&repo_root).operation_in_progress()
             && operation != OperationInProgress::Bisect
         {
-            return Err(coded("restore-during-operation", operation.name()));
+            // The page itself finishes and aborts a merge, and no other of these.
+            return Err(if operation == OperationInProgress::Merge {
+                coded("restore-during-merge", "")
+            } else {
+                coded("restore-during-operation", operation.name())
+            });
         }
         // First, because the checks below would read the stored form as another document.
         let name = std::slice::from_ref(&repo_rel);

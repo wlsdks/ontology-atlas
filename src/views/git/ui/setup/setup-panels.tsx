@@ -129,7 +129,8 @@ export function SetupFrame({
 
 /**
  * What changed this session, independent of git: the folder against its `change-baseline-store`
- * baseline, which survives a reload. Until that is known it claims neither changes nor none.
+ * baseline, which survives a reload. It counts concepts and relations only, so with none of those it
+ * says nothing: another edit may well stand on the disk.
  */
 export function SessionChangeSummary({
   changeset,
@@ -139,37 +140,33 @@ export function SessionChangeSummary({
   title: string;
 }) {
   const t = useTranslations("atlasGit");
-  const rows = changeset
-    ? (
-        [
-          ["sessionNodesAdded", changeset.addedConcepts],
-          ["sessionNodesChanged", changeset.changedConcepts],
-          ["sessionNodesRemoved", changeset.removedConcepts],
-          ["sessionEdgesAdded", changeset.addedRelations],
-          ["sessionEdgesRemoved", changeset.removedRelations],
-        ] as const
-      ).filter(([, count]) => count > 0)
-    : [];
+  if (!changeset) return null;
+  const rows = (
+    [
+      ["sessionNodesAdded", changeset.addedConcepts],
+      ["sessionNodesChanged", changeset.changedConcepts],
+      ["sessionNodesRemoved", changeset.removedConcepts],
+      ["sessionEdgesAdded", changeset.addedRelations],
+      ["sessionEdgesRemoved", changeset.removedRelations],
+    ] as const
+  ).filter(([, count]) => count > 0);
+  if (rows.length === 0) return null;
   return (
     <div
       data-testid="atlas-git-session-changes"
       className="flex w-full max-w-md flex-col items-center gap-1.5 border-t border-[color:var(--color-divider)] pt-4"
     >
       <SectionLabel>{title}</SectionLabel>
-      {rows.length > 0 ? (
-        <ul className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          <li aria-hidden className="flex items-center">
-            <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
+      <ul className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+        <li aria-hidden className="flex items-center">
+          <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
+        </li>
+        {rows.map(([key, count]) => (
+          <li key={key} className="text-body text-[color:var(--color-text-secondary)]">
+            {t(key, { count })}
           </li>
-          {rows.map(([key, count]) => (
-            <li key={key} className="text-body text-[color:var(--color-text-secondary)]">
-              {t(key, { count })}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="min-h-[1lh] text-body text-[color:var(--color-text-quaternary)]">{changeset ? t("sessionNoChanges") : null}</p>
-      )}
+        ))}
+      </ul>
     </div>
   );
 }

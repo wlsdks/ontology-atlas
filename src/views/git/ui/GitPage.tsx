@@ -150,11 +150,9 @@ export function GitPage({ search }: { search: GitSearch }) {
       case "detached":
         return t("bar.wait.detached");
       case "never-sent":
-        return t("neverSent", { branch: status?.branch ?? "" });
+        return t("neverSent");
       case "no-upstream":
         return t("upstreamUnknown");
-      case "nothing-to-pull":
-        return t("remoteDonePull", { count: 0 });
       case "nothing-to-push":
         return t("bar.wait.nothingToPush");
       case "pull-first":
@@ -166,7 +164,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const press = (kind: RemoteAction, waits: WaitReason | null) => {
     setPressed(true);
     if (waits === null) void run(kind);
-    else tell({ tone: "said", place: "bar", text: whyItWaits(waits), asOfFetch: waits === "nothing-to-pull" });
+    else tell({ tone: "said", place: "bar", text: whyItWaits(waits) });
   };
 
   const tab: GitTab = reading ? addressed : "repository";

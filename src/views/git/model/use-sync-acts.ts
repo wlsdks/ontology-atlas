@@ -22,8 +22,6 @@ export interface SyncMessage {
   tone: "said" | "failed";
   place: "bar" | "line";
   text: string;
-  /** True as of the last fetch only, so its time stands beside it at every width. */
-  asOfFetch?: boolean;
 }
 
 const said = (text: string): SyncMessage => ({ tone: "said", place: "bar", text });

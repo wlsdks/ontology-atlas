@@ -25,15 +25,15 @@ function bar(status: Partial<SyncBarInput["status"]> = {}, rest: Partial<SyncBar
 }
 
 describe("readSyncBar", () => {
-  it("at rest says nothing, or that all is committed, and only Fetch acts", () => {
-    expect(bar()).toEqual({ facts: [], presses: ["acts", "nothing-to-pull", "nothing-to-push"] });
+  it("at rest says nothing, or that all is committed, and Pull asks the remote whatever the last count was", () => {
+    expect(bar()).toEqual({ facts: [], presses: ["acts", "acts", "nothing-to-push"] });
     expect(bar({}, { changedFiles: 0 }).facts).toEqual(["clean"]);
     // Not counted yet is not "nothing to commit".
     expect(bar({}, { changedFiles: null }).facts).toEqual([]);
   });
 
   it("names each count and calls the press that answers it", () => {
-    expect(bar({ ahead: 99 })).toEqual({ facts: ["to-push 99"], presses: ["acts", "nothing-to-pull", "calls"] });
+    expect(bar({ ahead: 99 })).toEqual({ facts: ["to-push 99"], presses: ["acts", "acts", "calls"] });
     expect(bar({ behind: 2 })).toEqual({ facts: ["to-pull 2"], presses: ["acts", "calls", "pull-first"] });
     expect(bar({ ahead: 104, behind: 1221 })).toEqual({ facts: ["to-pull 1221", "to-push 104"], presses: ["acts", "calls", "pull-first"] });
   });
@@ -45,9 +45,9 @@ describe("readSyncBar", () => {
 
   it("holds back a push that would send what a commit has not said yet, and gives no reason where none would go", () => {
     for (const commit of ["running", "unnamed"] as const) {
-      expect(bar({ ahead: 1 }, { commit }).presses).toEqual(["acts", "nothing-to-pull", commit]);
+      expect(bar({ ahead: 1 }, { commit }).presses).toEqual(["acts", "acts", commit]);
       expect(bar(NO_UPSTREAM, { commit }).presses).toEqual(["acts", "never-sent", commit]);
-      expect(bar({}, { commit }).presses).toEqual(["acts", "nothing-to-pull", "nothing-to-push"]);
+      expect(bar({}, { commit }).presses).toEqual(["acts", "acts", "nothing-to-push"]);
     }
   });
 

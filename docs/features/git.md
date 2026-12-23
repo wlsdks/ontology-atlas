@@ -75,9 +75,10 @@ so before the press.
 
 ### Pull
 
-Pull fetches, then merges, and never rebases. It works on the whole repository,
-so it can change files outside the open folder. The answer says how many files
-changed.
+Pull fetches, then merges, and never rebases. It can be pressed whatever the
+last fetch counted, for it asks the remote itself, and only the remote's answer
+is told as "up to date". It works on the whole repository, so it can change
+files outside the open folder. The answer says how many files changed.
 
 Before it merges, Atlas looks at what the merge would write. If a file no commit
 holds stands there, such as an ignored `.env`, nothing is merged: the page names

@@ -35,7 +35,8 @@ export function useConnectRemote({
         const now = await refresh();
         setUrl("");
         setOpen(false);
-        onConnected(saved.replaced ? t("remoteReplaced", { previous: saved.replaced }) : t("remoteSaved"), now);
+        const hasCommits = now?.status.branch && now.status.headHash ? "yes" : "no";
+        onConnected(saved.replaced ? t("remoteReplaced", { previous: saved.replaced, hasCommits }) : t("remoteSaved", { hasCommits }), now);
       }
     } catch (failure) {
       setError(gitErrorMessage(failure, failureLookup));

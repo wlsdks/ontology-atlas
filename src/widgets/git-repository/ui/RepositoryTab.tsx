@@ -309,6 +309,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
   const conflicts = useConflicts({
     vaultPath,
     stopped,
+    listReadAtMs: read.shownAtMs,
     branch: shown?.branch ?? null,
     askLines: lines.askNear,
     discards,
@@ -370,7 +371,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
   const heading = (
     <PastCommitsHeading
       search={search}
-      onSearch={onSearch}
+      onSearch={shown?.head === null ? null : onSearch}
       press={isClean ? null : { isUp: areCommitsUp, onPress: () => (areCommitsUp ? scrollRef.current?.scrollTo({ top: 0 }) : bringCommitsUp()) }}
     />
   );
@@ -529,7 +530,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
           {past.shown && past.shown.commits.length === 0 ? (
             <p role="status" className="pt-5 pr-3 text-body text-[color:var(--color-text-secondary)]">
               {past.shown.query === null
-                ? t("history.noCommits", { count: ticked })
+                ? isClean ? t("history.nothingYet") : t("history.noCommits", { count: ticked })
                 : t("history.noMatch", { query: past.shown.query })}
             </p>
           ) : null}
