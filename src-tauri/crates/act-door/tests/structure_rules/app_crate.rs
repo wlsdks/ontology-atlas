@@ -20,6 +20,8 @@ const LOWER: &str = "`ATLAS_LOWER_LISTS=1 cargo test --manifest-path src-tauri/C
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Lists {
     pub commands: BTreeSet<String>,
+    /// The commands of `app_shell`, which need the window or the tray and stay on the handler list.
+    pub shell_commands: BTreeSet<String>,
     /// The names of commands that R-NAME-4 refuses to a new operation: one keeps its name when it
     /// moves into the catalogue.
     pub kept_names: BTreeSet<String>,
@@ -41,6 +43,7 @@ impl Lists {
         };
         Self {
             commands: list("commands"),
+            shell_commands: list("shell_commands"),
             kept_names: list("kept_names"),
             modules: list("modules"),
             edges: list("edges"),
@@ -51,6 +54,7 @@ impl Lists {
         let mut text = head.to_string();
         for (name, lines) in [
             ("commands", &self.commands),
+            ("shell_commands", &self.shell_commands),
             ("kept_names", &self.kept_names),
             ("modules", &self.modules),
             ("edges", &self.edges),
@@ -69,31 +73,21 @@ impl Lists {
         let both = |one: &BTreeSet<String>, two| one.intersection(two).cloned().collect();
         Self {
             commands: both(&self.commands, &other.commands),
+            shell_commands: both(&self.shell_commands, &other.shell_commands),
             kept_names: both(&self.kept_names, &other.kept_names),
             modules: both(&self.modules, &other.modules),
             edges: both(&self.edges, &other.edges),
         }
     }
 
-    fn mutual_pairs(&self) -> usize {
-        let is_back = |edge: &&String| self.edges.contains(&reversed(edge));
-        self.edges.iter().filter(is_back).count() / 2
-    }
-
     pub fn counts(&self) -> String {
         format!(
-            "R1: {} commands; R11: {} modules, {} edges, {} mutual pairs",
+            "R1: {} commands; R11: {} modules, {} edges",
             self.commands.len(),
             self.modules.len(),
-            self.edges.len(),
-            self.mutual_pairs()
+            self.edges.len()
         )
     }
-}
-
-fn reversed(edge: &str) -> String {
-    let (from, to) = edge.split_once(" -> ").unwrap_or_default();
-    format!("{to} -> {from}")
 }
 
 /// What stands in the source now, and where a transport or a composition names what it may not.
@@ -109,8 +103,10 @@ pub fn read(modules: &[Module], crates: &BTreeSet<String>) -> AppCrate {
         .find(|module| module.path == APP)
         .expect("the app crate has a root");
     let passed_on = passed_on(root);
+    let (shell_commands, commands) = handler_list(&words::of(root));
     let mut now = Lists {
-        commands: handler_list(&words::of(root)),
+        commands,
+        shell_commands,
         modules: tops
             .iter()
             .filter(|name| !PLACES.contains(name))
@@ -240,16 +236,17 @@ fn brought(tree: &UseTree, first: Option<&str>, names: &mut BTreeMap<String, Str
     }
 }
 
-/// The commands of `generate_handler!` that are no shell command: one of the shell is under
-/// `app_shell`.
-fn handler_list(root: &Words) -> BTreeSet<String> {
-    root.macros
+/// The commands of `generate_handler!`: those of the shell, which are under `app_shell`, and the
+/// others.
+fn handler_list(root: &Words) -> (BTreeSet<String>, BTreeSet<String>) {
+    let (shell, others): (Vec<_>, Vec<_>) = root
+        .macros
         .iter()
         .filter(|(name, _)| name == "generate_handler")
         .flat_map(|(_, list)| words::listed_paths(list.clone()))
-        .filter(|path| path.first().is_none_or(|first| first != "app_shell"))
-        .filter_map(|path| path.last().cloned())
-        .collect()
+        .partition(|path| path.first().is_some_and(|first| first == "app_shell"));
+    let names = |paths: Vec<Vec<String>>| paths.into_iter().filter_map(|mut path| path.pop());
+    (names(shell).collect(), names(others).collect())
 }
 
 /// Each line of `now` the committed lists lack, and each committed line that is gone.
@@ -260,16 +257,29 @@ pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
         .map(|name| {
             format!(
                 "[T16] `{name}` is new on the handler list: declare it as an operation: `pnpm \
-                 operation:new`; a command that needs the window or the tray goes in `app_shell/`"
+                 operation:new`"
             )
         })
         .collect();
-    let fell = committed.commands.difference(&now.commands).count();
-    if fell > 0 {
+    let new_shell = now.shell_commands.difference(&committed.shell_commands);
+    offences.extend(new_shell.map(|name| {
+        format!(
+            "[T16] `{name}` is a new shell command: declare it as an operation: `pnpm \
+             operation:new`; only one that needs the window or the tray stays, once it stands in \
+             `shell_commands` of `shrinking-lists.toml`"
+        )
+    }));
+    let fell: Vec<&str> = committed
+        .commands
+        .difference(&now.commands)
+        .chain(committed.shell_commands.difference(&now.shell_commands))
+        .map(String::as_str)
+        .collect();
+    if !fell.is_empty() {
         offences.push(format!(
-            "[R1] command names answered by the old handler list instead of the catalogue: {fell} \
-             of {} are gone: run {LOWER}",
-            committed.commands.len()
+            "[R1] gone from its place on the old handler list, and still on `shrinking-lists.toml`: {}: run \
+             {LOWER}",
+            fell.join(", ")
         ));
     }
     let unused: Vec<&str> = committed
@@ -291,13 +301,8 @@ pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
         )
     }));
     offences.extend(now.edges.difference(&committed.edges).map(|edge| {
-        let pair = if now.edges.contains(&reversed(edge)) {
-            ", and the two name each other"
-        } else {
-            ""
-        };
         format!(
-            "[R11] `{edge}` is a new edge between two modules of the app crate{pair}: pass the \
+            "[R11] `{edge}` is a new edge between two modules of the app crate: pass the \
              value in where the root calls, or put what both need in a crate"
         )
     }));

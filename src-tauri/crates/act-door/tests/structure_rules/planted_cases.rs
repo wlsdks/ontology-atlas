@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::app_crate::{self, Lists};
+use crate::inputs;
 use crate::operations::{self, OperationFile};
 use crate::shipped_source::{Module, planted};
 
@@ -34,12 +35,10 @@ fn found(list: &str, file: &str, more: &[(&str, &str)]) -> Vec<String> {
         shown: "src/shelf/operations/shelf_book.rs".into(),
         module: BOOK.into(),
     }];
-    operations::offences(
-        &files,
-        &modules,
-        &BTreeSet::from(["read_shelf_text".to_string()]),
-    )
-    .1
+    let kept = BTreeSet::from(["read_shelf_text".to_string()]);
+    let mut offences = operations::offences(&files, &modules, &kept).1;
+    offences.extend(inputs::offences(&modules));
+    offences
 }
 
 fn only(offences: &[String], wanted: &str) {
@@ -194,8 +193,6 @@ fn a_new_command_module_or_edge_fails_and_a_gone_one_lowers_the_list() {
         .filter_map(|line| line.split(' ').next())
         .collect();
     assert_eq!(starts, ["[T16]", "[T20]", "[R11]"], "{offences:#?}");
-    assert!(offences.iter().any(|line| line.contains("name each other")));
-
     let fell = app_crate::list_offences(&after, &before);
     let starts: Vec<&str> = fell
         .iter()
@@ -274,4 +271,90 @@ fn a_transport_calls_only_the_dispatcher_and_a_composition_has_no_window() {
         "[T18]",
     );
     assert!(of("compositions::rooms", "use machine_facts::Load;").is_empty());
+}
+
+#[test]
+fn a_new_shell_command_is_named_and_a_known_one_passes() {
+    let of = |list: &str| {
+        let root = format!("fn run() {{ on(tauri::generate_handler![{list}]); }}");
+        app(&root, &[("app_shell", ""), ("vault", "")]).now
+    };
+    let before = of("vault::open, app_shell::tray::hide");
+    let more = of("vault::open, app_shell::tray::hide, app_shell::rooms::room_rows");
+    only(
+        &app_crate::list_offences(&before, &more),
+        "[T16] `room_rows` is a new shell command",
+    );
+    let moved = of("app_shell::vault::open, app_shell::tray::hide");
+    let offences = app_crate::list_offences(&before, &moved);
+    assert!(
+        offences
+            .iter()
+            .any(|line| line.starts_with("[T16] `open` is a new shell command")),
+        "a command cannot leave its list for the shell's: {offences:#?}"
+    );
+    only(&app_crate::list_offences(&more, &before), "[R1]");
+}
+
+#[test]
+fn a_name_may_hold_a_number_and_ends_like_no_test_file() {
+    let named = |type_name: &str, name: &str| {
+        let file = GOOD
+            .replace("ShelfBook", type_name)
+            .replace("shelf_book", name);
+        let mut offences = found(&LISTED.replace("ShelfBook", type_name), &file, &[]);
+        offences.retain(|line| !line.starts_with("[R-NAME-16]"));
+        offences
+    };
+    assert_eq!(named("Last7Days", "last_7_days"), Vec::<String>::new());
+    only(
+        &named("LastWeek", "last_7_days"),
+        "[R-NAME-6] `LastWeek::NAME` is `last_7_days`: name the type `Last7Days`",
+    );
+    only(&named("FailingTests", "failing_tests"), "[T4]");
+}
+
+#[test]
+fn an_input_refuses_what_it_does_not_know_at_every_depth() {
+    let with = |types: &str| found(LISTED, &format!("{GOOD}{types}"), &[]);
+    let closed = "#[derive(Deserialize)] #[serde(rename_all = \"camelCase\", deny_unknown_fields)]";
+    for fine in [
+        "struct A { row: u32 }",
+        "#[serde(tag = \"kind\")] enum A { All {}, One { row: u32 }, Held(Row) }",
+    ] {
+        assert_eq!(with(&format!("{closed} {fine}")), Vec::<String>::new());
+    }
+    for nothing_to_refuse in [
+        "#[derive(Deserialize)] struct A(u32);",
+        "#[derive(Deserialize)] enum A { All, One }",
+        "#[derive(Serialize)] struct A { row: u32 }",
+        "#[cfg_attr(test, derive(Deserialize))] struct A { row: u32 }",
+    ] {
+        assert_eq!(with(nothing_to_refuse), Vec::<String>::new());
+    }
+    for open in [
+        "#[derive(Deserialize)] struct A { row: u32 }",
+        "#[derive(serde::Deserialize)] #[serde(rename_all = \"camelCase\")] enum A { One { row: u32 } }",
+    ] {
+        only(&with(open), "[T6] `A`");
+    }
+    // serde takes any field beside the tag of a variant that has none of its own.
+    let bare = format!("{closed} #[serde(tag = \"kind\")] enum A {{ All, One {{ row: u32 }} }}");
+    only(&with(&bare), "[T6] `A::All`");
+
+    let nested = format!("{closed} struct A {{ rows: Vec<Option<Row>> }}");
+    let row = "#[derive(Deserialize)] struct Row { at: u32 }";
+    let elsewhere = |path: &str| found(LISTED, &format!("{GOOD}{nested}"), &[(path, row)]);
+    only(&elsewhere("ontology_atlas::desk"), "[T6] `Row`");
+    assert!(elsewhere("another_crate::desk").is_empty());
+}
+
+#[test]
+fn an_input_has_no_field_that_says_who_calls() {
+    for field in ["caller: u32", "#[serde(rename = \"caller\")] by: u32"] {
+        let input = format!(
+            "{GOOD}#[derive(Deserialize)] #[serde(deny_unknown_fields)] struct A {{ {field} }}"
+        );
+        only(&found(LISTED, &input, &[]), "[I3] `A`");
+    }
 }

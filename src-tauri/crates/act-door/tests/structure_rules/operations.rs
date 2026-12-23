@@ -256,6 +256,11 @@ fn name_offences(operation: &Operation, kept: &BTreeSet<String>) -> Vec<String> 
             "[T4] `{name}` is not lower snake case: write it as `listening_ports`"
         ));
     }
+    if name.ends_with("_test") || name.ends_with("_tests") {
+        offences.push(format!(
+            "[T4] `{name}` ends as the file of an operation's tests does: name it otherwise"
+        ));
+    }
     if summary.len() > SUMMARY_BYTES {
         offences.push(format!(
             "[T4] the summary of `{name}` is {} bytes, over {SUMMARY_BYTES}: shorten it",
@@ -267,11 +272,10 @@ fn name_offences(operation: &Operation, kept: &BTreeSet<String>) -> Vec<String> 
     {
         offences.push(format!("[R-NAME-4] {fault}"));
     }
-    let of_type = snake(type_name);
-    if is_snake && *name != of_type {
+    let of_name = pascal(name);
+    if is_snake && *type_name != of_name {
         offences.push(format!(
-            "[R-NAME-6] `{type_name}::NAME` is `{name}`: the name is the type in snake_case, \
-             `{of_type}`"
+            "[R-NAME-6] `{type_name}::NAME` is `{name}`: name the type `{of_name}`"
         ));
     }
     offences
@@ -328,17 +332,6 @@ fn names_typed_by_hand(operations: &[Operation], modules: &[Module]) -> Vec<Stri
         }
     }
     offences
-}
-
-fn snake(type_name: &str) -> String {
-    let mut name = String::new();
-    for letter in type_name.chars() {
-        if letter.is_ascii_uppercase() && !name.is_empty() {
-            name.push('_');
-        }
-        name.push(letter.to_ascii_lowercase());
-    }
-    name
 }
 
 fn pascal(name: &str) -> String {

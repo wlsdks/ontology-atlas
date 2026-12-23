@@ -1,6 +1,6 @@
 //! What keeps the catalogue and the app crate in shape, read from the Rust the app ships
 //! (`docs/architecture/ai-extension.md` 6, `docs/architecture/quality-and-budgets.md` 4 and 6):
-//! T1 to T4 of every operation, T16 to T18 and T20 of the app crate, and the ratchets R1 and R11,
+//! T1 to T4, T6 and I3 of every operation, T16 to T18 and T20 of the app crate, and the ratchets R1 and R11,
 //! whose lists are `src-tauri/shrinking-lists.toml`.
 //!
 //! It does not see:
@@ -17,6 +17,8 @@
 
 #[path = "structure_rules/app_crate.rs"]
 mod app_crate;
+#[path = "structure_rules/inputs.rs"]
+mod inputs;
 #[path = "structure_rules/operations.rs"]
 mod operations;
 #[path = "structure_rules/planted_cases.rs"]
@@ -50,16 +52,13 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
 
     let crates = source.crates.keys().cloned().collect();
     let mut app = app_crate::read(&source.modules, &crates);
-    assert!(
-        !app.now.commands.is_empty() && !app.now.edges.is_empty(),
-        "no handler list or no edge read: {}",
-        app.now.counts()
-    );
+    assert!(!app.now.shell_commands.is_empty(), "no handler list read");
     app.now.kept_names = names
         .union(&app.now.commands)
         .filter(|name| operations::naming_fault(name).is_some())
         .cloned()
         .collect();
+    offences.extend(inputs::offences(&source.modules));
     offences.extend(app.misplaced);
     if std::env::var_os("ATLAS_LOWER_LISTS").is_some() {
         committed = committed.shared_with(&app.now);

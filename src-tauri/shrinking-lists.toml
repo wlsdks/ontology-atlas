@@ -4,7 +4,10 @@
 # line is gone from the code, that test names the command that takes it off here.
 #
 #   commands   R1: the names `generate_handler!` in `src/lib.rs` answers, without those of
-#              `src/app_shell/`, which are shell commands and stay
+#              `src/app_shell/`
+#   shell_commands
+#              T16: those of `src/app_shell/`, which need the window or the tray and stay. A line
+#              joins this one list by hand, and `pnpm review:facts` shows it to the reviewer
 #   kept_names R-NAME-4: commands named with a verb first. One that moves into the catalogue keeps its
 #              name, which a new operation could not take
 #   modules    R11: the top-level modules, without `app_shell`, `transports` and `compositions`
@@ -302,6 +305,16 @@ commands = [
   "workarounds_read",
   "write_library_collections",
   "write_vault_text_file",
+]
+
+shell_commands = [
+  "log_webview_error",
+  "open_external_url",
+  "quit_question_answered",
+  "quit_words_held",
+  "reveal_app_log_dir",
+  "save_text_file",
+  "take_install_link",
 ]
 
 kept_names = [
