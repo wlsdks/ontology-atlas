@@ -494,6 +494,31 @@ describe("the bar and the files", () => {
     expect(await facts()).not.toBe(shown[0]);
   });
 
+  it.each(["a press", "a return to the page"])("keep a chosen file that is away while another Git writes, after %s", async (way) => {
+    const rows = EVERY.rows.filter((row) => row.noTick === null && row.leftOut === null).slice(0, 3);
+    let answer: object = { ...EVERY, lock: null, rows, total: 3 };
+    answerWith({ git_repository_changes: () => answer, git_fetch: { ok: true, upstream: "origin/main", ahead: 0, behind: 0, summary: null } });
+    const first = await openPage();
+    const all = async () => (await screen.findByTestId("git-tick-all")) as HTMLInputElement;
+    // Pressed twice if all are ticked already: every choice is by hand from here on.
+    if ((await all()).checked) fireEvent.click(await all());
+    fireEvent.click(await all());
+    expect((await all()).checked).toBe(true);
+    const height = listHeight();
+
+    answer = { ...answer, rows: rows.slice(2), total: 1, lock: { file: ".git/index.lock", forSeconds: 0 } };
+    if (way === "a press") await press("fetch");
+    else {
+      first.unmount();
+      await openPage();
+    }
+    await waitFor(() => expect(listHeight()).not.toBe(height));
+    answer = { ...answer, rows, total: 3, lock: null };
+    await comeBack();
+    await waitFor(() => expect(listHeight()).toBe(height));
+    expect((await all()).checked).toBe(true);
+  });
+
   it("show nothing of the folder a push ran in once another one is open", async () => {
     let answerPush: (answer: unknown) => void = () => {};
     answerWith({

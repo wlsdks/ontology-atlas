@@ -96,7 +96,9 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
   useEffect(() => {
     // A failed read and one under a lock leave the rows as they were, so no choice is lost to them.
     if (!shown) return;
-    change({ ticks: keepListed(nextCommitOf(vaultPath).ticks, shown.rows), ...(shown.operation === "merge" ? {} : { notFinished: null }) });
+    // A file that is away while another Git writes may be back in a moment, so the choice about it stays.
+    const { ticks: chosen } = nextCommitOf(vaultPath);
+    change({ ticks: shown.lock ? chosen : keepListed(chosen, shown.rows), ...(shown.operation === "merge" ? {} : { notFinished: null }) });
     endAsked(vaultPath, shown.stopped);
   }, [vaultPath, shown, change]);
   const chooseFiles = useCallback(
