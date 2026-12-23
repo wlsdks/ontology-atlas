@@ -258,9 +258,9 @@
     "readPage": "ページを読む"
   },
   "reads": {
-    "sources": "資料を読む {count}件",
-    "pages": "ページを読む {count}件",
-    "files": "ファイルを読む {count}件",
+    "sources": "資料を{count}件読む",
+    "pages": "ページを{count}件読む",
+    "files": "ファイルを{count}件読む",
     "andMore": "{path}、ほか{count}件"
   },
   "wikiRule": {

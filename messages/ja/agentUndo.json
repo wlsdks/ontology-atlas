@@ -10,7 +10,7 @@
   "savedInFolder": "{count}件、フォルダに保存済み",
   "undoCount": "{count}件を元に戻す",
   "collapse": "折りたたむ",
-  "earlier": "以前の依頼で変わったファイル {count}件",
+  "earlier": "以前の依頼で変わったファイル{count}件",
   "allUndone": "すべて元に戻しました",
   "savedCount": "ファイル{count}件を保存済み",
   "reopen": "元に戻す…",
