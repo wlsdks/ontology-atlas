@@ -43,7 +43,7 @@ export function standingOutcome({ question, outcome, atMs }: StopAnswer, line: P
   if (nowMs - atMs >= ANSWER_STANDS_MS) return null;
   const sameServer = line?.offer?.id === question.offer.id;
   if (outcome.status === 'stopped') return line && !sameServer ? { status: 'again' } : outcome;
-  if (outcome.status === 'endedUnchecked') return line && !sameServer ? null : outcome;
+  if (outcome.status === 'endedUnchecked' || outcome.status === 'sentUnchecked') return line && !sameServer ? null : outcome;
   if (outcome.status === 'stillRunning') return sameServer ? outcome : null;
   return outcome;
 }

@@ -425,6 +425,7 @@ fn a_stop_answers_as_its_sample() {
         (ServerStop::Again, "again"),
         (ServerStop::Changed, "changed"),
         (ServerStop::EndedUnchecked, "endedUnchecked"),
+        (ServerStop::SentUnchecked, "sentUnchecked"),
     ] {
         assert_answers(&format!(r#"{{"status":"{status}"}}"#), &answer);
     }

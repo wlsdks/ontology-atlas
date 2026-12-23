@@ -219,6 +219,24 @@ fn a_port_nobody_could_check_after_the_end_is_neither_stopped_nor_in_use() {
     );
 }
 
+/// The signal went out, and the last look was refused: whether the server still runs is not known.
+#[test]
+fn a_server_nobody_could_look_at_after_the_signal_is_not_said_to_run() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    for refused_from in [1, LOOKS_FOR_ITS_END] {
+        let stopped = stop(folder.path(), move |mac, listing| {
+            mac.refuse_listing = listing >= LISTINGS_UP_TO_THE_SIGNAL + refused_from;
+        });
+        let answer = serde_json::to_value(stopped.answer).expect("serializes");
+        assert_eq!(answer, serde_json::json!({ "status": "sentUnchecked" }));
+        assert_eq!(stopped.log_at_signal.len(), 1);
+        assert_eq!(
+            logged(&stopped.log).last().expect("a line")["result"],
+            "sentUnchecked"
+        );
+    }
+}
+
 /// Nothing but the look itself may stand between the look and the signal.
 #[test]
 fn the_look_before_the_signal_comes_after_the_line_is_on_disk() {

@@ -199,6 +199,15 @@ describe('a stop whose port could not be checked', () => {
     expect(screen.getByTestId('monitor-stop-outcome').textContent).toBe(en.workStatus.act.devServer.endedUnchecked.replace('{port}', '3000'));
     expect(buttons()).toHaveLength(1);
   });
+
+  it('says a stop was only asked for when nothing could be checked, and leaves its button', async () => {
+    render(list());
+    press(buttons()[0]!);
+    vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
+    await answers({ status: 'sentUnchecked' });
+    expect(screen.getByTestId('monitor-stop-outcome').textContent).toBe(en.workStatus.act.devServer.sentUnchecked.replace('{port}', '3000'));
+    expect(buttons()).toHaveLength(2);
+  });
 });
 
 describe('a question left', () => {

@@ -164,6 +164,8 @@ export type ServerStop =
   | { status: 'again' }
   /** The server ended, and the system refused to tell whether something it left behind holds a port. */
   | { status: 'endedUnchecked' }
+  /** The signal was sent, and the system refused to tell whether the server still runs. */
+  | { status: 'sentUnchecked' }
   /** The offer is gone or its process is not the same any more, so nothing was sent. */
   | { status: 'changed' };
 

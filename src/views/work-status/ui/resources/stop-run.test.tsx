@@ -37,6 +37,13 @@ describe('an answer in its row', () => {
     expect(standingOutcome(unchecked, line(2), 1)).toBeNull();
   });
 
+  it('says a stop was asked for and not checked, until its row reads another server', () => {
+    const unchecked = answer({ status: 'sentUnchecked' });
+    expect(standingOutcome(unchecked, null, 1)).toEqual({ status: 'sentUnchecked' });
+    expect(standingOutcome(unchecked, line(1), 1)).toEqual({ status: 'sentUnchecked' });
+    expect(standingOutcome(unchecked, line(2), 1)).toBeNull();
+  });
+
   it('leaves its row after a minute', () => {
     expect(standingOutcome(stopped, null, ANSWER_STANDS_MS - 1)).not.toBeNull();
     expect(standingOutcome(stopped, null, ANSWER_STANDS_MS)).toBeNull();
