@@ -708,8 +708,9 @@ export const keptPanels = {
     if (!panel) return;
     const request = panel.props.openingRequest;
     const typed = typedRequests.get(key);
-    // On screen the failure stands there. A turn that outlives its screen has its card, and a fix its row.
-    const unseen = !panel.seated && panel.busy && !panel.outlives && !panel.props.fixId ? panel.answering : null;
+    // On screen the failure stands there. Away, a fix has its row, and a turn that outlives its screen the card of a host that hears its end.
+    const hasPlace = panel.seated || panel.props.fixId || (panel.outlives && panel.props.onTurnEnded);
+    const unseen = panel.busy && !hasPlace ? panel.answering : null;
     typedRequests.delete(key);
     if (panel.busy || panel.withdraw) {
       panel.props.onTurnEnded?.({ ended: 'failed', agentText: '', panelGone: true });

@@ -28,7 +28,7 @@ export function useTurnHandover({
   busy, held, readOnly, outlives, waiting, stopping, request, activity, asking, stop, onTurnWorkChange, onTurnStopChange, onBusyChange,
 }: TurnHandoverOptions) {
   const stopRef = useRef(stop);
-  useEffect(() => {
+  useLayoutEffect(() => {
     stopRef.current = stop;
   });
   const stopTurn = useCallback(() => stopRef.current(), []);

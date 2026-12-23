@@ -525,7 +525,9 @@ describe('a turn the app ends before its answer', () => {
   it.each([
     ['is said to have ended', {}, false, [['Who owns this?', 'closed']]],
     ['is left to the row of its fix', { fixId: 'one' }, false, []],
-    ['is left to the card of a turn that outlives its screen', {}, true, []],
+    ['is said to have ended, though its turn outlives its screen', {}, true, [['Who owns this?', 'closed']]],
+    ['is left to the card of the host that hears its turn outlive the screen', { onTurnEnded: () => {} }, true, []],
+    ['is said to have ended to a host that hears a turn with no card', { onTurnEnded: () => {} }, false, [['Who owns this?', 'closed']]],
   ] as const)('%s when its conversation breaks out of sight', (_what, extra, outlives, said) => {
     runs(extra);
     keptPanels.busyReporter(mine)(true, false, outlives);
