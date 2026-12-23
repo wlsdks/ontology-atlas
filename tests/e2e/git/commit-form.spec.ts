@@ -193,6 +193,46 @@ test("hooks run on while the person is elsewhere, and Stop ends them", async ({ 
   expect(await sent(page)).toHaveLength(1);
 });
 
+/** Git's lock has stood for `forSeconds`, and the page has read that twice. What the column says then. */
+const saysUnderALock = async (page: Page, changes: typeof before, forSeconds: number): Promise<string> => {
+  await nowAnswers(page, { ...changes, lock: { file: "/repo/.git/index.lock", forSeconds } });
+  const reads = async () => (await repositoryCalls(page, "git_repository_changes")).length;
+  for (let read = 0; read < 2; read += 1) {
+    const earlier = await reads();
+    await comeToFront(page);
+    await expect.poll(reads).toBeGreaterThan(earlier);
+  }
+  return page.getByTestId("git-column").innerText();
+};
+
+test("the lock of Atlas's own commit is not called another program's, and one that outlives it is", async ({ page }) => {
+  const withHook = { ...before, hooks: { commit: true, prePush: false } };
+  await openForm(page, { commits: [{ untilStopped: commitAnswer("stopped") }] }, { changes: withHook });
+  await title(page).fill("fix(shop): count refunds");
+  await commit(page).click();
+  await expect(page.getByTestId("git-commit-running").filter({ visible: true })).toBeVisible();
+  for (const forSeconds of [12, 700]) {
+    const said = await saysUnderALock(page, withHook, forSeconds);
+    expect(said).toContain("a.ts");
+    expect(said).not.toMatch(/Another program|locked|index\.lock/);
+  }
+  await nowAnswers(page, { ...withHook, lock: { file: "/repo/.git/index.lock", forSeconds: 12 } });
+  await page.getByTestId("git-commit-stop").click();
+  await expect(page.getByTestId("git-column")).toContainText("Another program is using Git here");
+});
+
+test("the lock of a Pull from the bar is not called another program's, also after a visit elsewhere", async ({ page }) => {
+  await openForm(
+    page,
+    { commits: [{ answer: commitAnswer("committed") }] },
+    { git: { status: { ahead: 0, behind: 1 }, pull: { answer: { updated: true, message: null, guidance: null }, then: { behind: 0 }, ms: 5_000 } } },
+  );
+  await page.getByTestId("git-bar").getByRole("button", { name: "Pull" }).click();
+  await leaveAndReturn(page);
+  expect(await saysUnderALock(page, before, 12)).not.toContain("Another program");
+  expect(await gitActs(page)).toEqual(["git_pull"]);
+});
+
 test("a commit that ended while the person was elsewhere is told when they return", async ({ page }) => {
   await openForm(page, { commits: [{ ms: 600, answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: changesWith([rowLike("src/app.ts", "src/d.ts")], { branch: "main", head: HASH }) }] });
   await title(page).fill("fix(shop): count refunds");

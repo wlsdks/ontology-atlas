@@ -45,6 +45,14 @@ describe("landRead", () => {
     expect(left.nextInMs).toBe(10_000);
   });
 
+  it("keeps the same rows and says nothing while Atlas itself holds the lock, however long", () => {
+    const stood = landRead(NOTHING_READ, quiet, NOW);
+    expect(landRead(stood, locked(3), NOW + 1, true)).toEqual({ ...stood, nextInMs: 1_000 });
+    for (const forSeconds of [0, 12, 700]) {
+      expect(landRead(NOTHING_READ, locked(forSeconds), NOW, true)).toMatchObject({ notice: null, shown: { rows: [{}] } });
+    }
+  });
+
   it("does not ask every second for a read that takes longer than that", () => {
     expect(landRead(NOTHING_READ, locked(0, 2_000), NOW).nextInMs).toBe(20_000);
   });

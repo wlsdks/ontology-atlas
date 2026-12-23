@@ -6,6 +6,7 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { pollAgain } from "@/shared/lib/scheduling/delays";
 
+import { isOwnActRunning } from "./own-acts";
 import { landFailure, landRead, movesRows, NOTHING_READ, type ChangesRead, type RepositoryRead } from "./read-changes";
 import { refreshChangedFileCount, useKnownChangedFileCount } from "./use-changed-file-count";
 
@@ -42,13 +43,15 @@ export function useRepositoryChanges(vaultPath: string) {
     const mine = asked.current;
     cancelNext.current?.();
     let next = latest.current;
+    // The act may end while this read is under way, or begin.
+    const wasOwnAct = isOwnActRunning(vaultPath);
     try {
       const files = await gitRepositoryChanges(vaultPath);
       // Read with the files every time, so nothing here remembers a merge as ready.
       const answer = files && { ...files, stopped: files.operation === null ? null : await gitStopped(vaultPath) };
       if (mine !== asked.current) return newest.current;
       if (answer) {
-        next = landRead(latest.current, answer, Date.now());
+        next = landRead(latest.current, answer, Date.now(), wasOwnAct || isOwnActRunning(vaultPath));
         held.current = null;
         if (isOver.current && !hasActed.current && next.shown && movesRows(latest.current.shown, next.shown)) {
           held.current = next.shown;

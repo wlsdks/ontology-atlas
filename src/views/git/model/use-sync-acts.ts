@@ -6,6 +6,7 @@ import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
 import type { RemoteAction } from "@/widgets/atlas-git-panel";
+import { asOwnAct } from "@/widgets/git-repository";
 
 import type { RepositoryState } from "./use-repository-state";
 
@@ -102,8 +103,10 @@ export function useSyncActs({
         wordsSince = Date.now();
         setWordsFor(kind);
       }, WORDS_AFTER_MS);
-      const answer = await act(kind).catch((error: unknown) => failed(gitErrorMessage(error, failureLookup)));
-      const now = await refresh();
+      const { answer, now } = await asOwnAct(vaultPath ?? "", async () => ({
+        answer: await act(kind).catch((error: unknown) => failed(gitErrorMessage(error, failureLookup))),
+        now: await refresh(),
+      }));
       cancelWords();
       if (wordsSince !== null) {
         const left = wordsSince + WORDS_STAY_MS - Date.now();
@@ -113,7 +116,7 @@ export function useSyncActs({
       setWordsFor(null);
       setRunning(null);
     },
-    [act, refresh, failureLookup, setTold, standing],
+    [vaultPath, act, refresh, failureLookup, setTold, standing],
   );
 
   return { running, wordsFor, message, run, tell };

@@ -7,6 +7,7 @@ import { gitConflictSettle } from "@/shared/lib/git/repository/merge";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 import { fileActs, type FileActs, type FileSaid, type SettleQuestion } from "./file-acts";
+import { asOwnAct } from "./own-acts";
 import { forgetRead } from "./read-files";
 
 /** A press of *Put back*: `number` of the act or of one file, and the act it belongs to. */
@@ -47,7 +48,7 @@ export function useFileActs(vaultPath: string, readAgain: () => Promise<unknown>
     isBusy.current = true;
     setActing(true);
     try {
-      const came = await act();
+      const came = await asOwnAct(vaultPath, act);
       if (came) change(came);
     } catch (error) {
       // It may have come part of the way.
