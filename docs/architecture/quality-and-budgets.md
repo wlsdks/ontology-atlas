@@ -183,7 +183,7 @@ Each ratchet starts in the slice that first lowers it. A count nobody has moved 
 | **R12** | lists of agent programs outside `agent-programs` | about 29 (N23) | 0 | S17 |
 | **R13** | lists of model providers outside `model-providers` | 12 (N24) | 0 | S23 |
 | **R14** | places that state a tool's kind | 5 (N25) | 1, its line in `tools.json` | S23 |
-| **R15** | test files that answer a catalogue operation by name outside the typed helper | counted when the first family moves | 0 | S04 |
+| **R15** | withdrawn: a count alone holds nothing, and the generated types refuse a wrong typed fake | | | |
 | **R16** | withdrawn: merged into R11, which counts the same modules in the same file | | | |
 
 **Why one ratchet for the app crate, and no rebuild budget.** *Problem:* the review asked whether
@@ -334,12 +334,12 @@ Their home is [quality-and-budgets.md](quality-and-budgets.md), section 8.
 | [acts.md](acts.md), section 4 | a done act's receipt carries the `(topic, revision)` pairs at which its owner showed the effect | R-PAGE-18 |
 | [facts.md](facts.md) | a query `pending_for_window`: the receipts not yet read and the cards open for this window | R-PAGE-20 |
 | [events.md](events.md), section 6 | the signal stream's first frame carries a stream id | R-PAGE-13 |
-| [ai-extension.md](ai-extension.md), section 3 | the generated file list gains `<domain>.examples.ts` and `reply.ts` | R-PAGE-2, R-PAGE-3 |
+| [ai-extension.md](ai-extension.md), section 3 | the generated file list gains `reply.ts` | R-PAGE-2 |
 
 **Not proven.** That a selector lint can catch every read of a `Known` (R-PAGE-9): ASSUMED until
 the first fact sheet moves; plan B is an opaque branded type whose only reader is `whenKnown`.
-That `ts-rs` writes rule-conforming unions for every wire type without an override: ASSUMED; the
-examples (R-PAGE-3) are what catches a miss. That a header reaches a command that falls through
+That `ts-rs` writes rule-conforming unions for every wire type without an override: held by the tests
+of `#[wire(…)]` in `atlas-contract`. That a header reaches a command that falls through
 to the old handler list: part of the probe of assumption A2.
 
 ### 8.3 [detail/persistence.md](detail/persistence.md)
@@ -419,7 +419,7 @@ Provisional ids; the integrator assigns final ones.
 | ts-3 | fakes of a port not named `Scripted…` | counted when the first port lands; no new one | not yet counted: today's traits are not yet ports |
 | ts-4 | switches that rewrite a golden | 21 today; to 1 | MEASURED |
 | ts-5 | compile-fail cases | 0 today; 4 with the act door | MEASURED; the sketch |
-| ts-6 | page test files that fake Rust by hand | 71 unit files and 30 browser files today; only falls (R15, N27 hold the same) | MEASURED |
+| ts-6 | page test files that fake Rust by hand | 71 unit files and 30 browser files today; N27 holds the same | MEASURED |
 | ts-7 | joints with no suite | 3 named by the review; to 0 | the review of this package |
 
 **Not settled here.** Which library runs compile-fail cases was not chosen: none is in the lock

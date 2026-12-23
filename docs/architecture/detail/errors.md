@@ -98,7 +98,8 @@ an `unsettled` nor a `waiting` kind. Test T21 (a crash after each door step) fai
 One reply type serves every caller: the page, the turn socket, a run and the tool server's turn tools.
 Between the page and Rust a read does not carry it: the call resolves with the bare value and rejects
 with the `failure` object, and the page's one `call` builds the reply below from either
-([acts.md](../acts.md), section 2). Field names
+([acts.md](../acts.md), section 2). A read's failure holds `code`, `class` and `retry` from S28b;
+`details` and `requestId` arrive with S10, since no read has a detail to say. Field names
 are camelCase and a union is tagged with `kind`, like every wire type (`validation-and-config.md`).
 
 ```jsonc
@@ -466,7 +467,7 @@ protocol error is often shown to nobody (systems S25). The tool server already w
 ## 11. Migration
 
 - A read's value stays bare on the wire (section 3); what changes is what it rejects with: a code
-  today, the `failure` object from S28, with the wire rules. `call` makes both a `Reply` from then on. An act's replies
+  today, the `failure` object from S28b. `call` makes both a `Reply` from then on. An act's replies
   begin with S10.
 - A family's errors become the failure object in the first slice after that which touches it. Until then a legacy command keeps `<code>` or `<code>: <detail>`, and the page helper reads
   both.

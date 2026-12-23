@@ -127,14 +127,8 @@ into a type.
 *Held by.* The generator test: "[R-VAL-2] field `title: String` in `NoteAddInput`: use `Name`,
 `Text<N>` or a newtype that states its limit".
 
-**R-VAL-3. An input over a limit is refused, never clamped and never cut short. An output that can
-be cut says so.** A clamped request is answered as if it were a different question (today: search,
-recheck, load). An output list that has a ceiling carries `truncatedAt: Count | null`.
-*Why not clamp:* the caller cannot tell a full answer from a cut one. *Why not refuse large
-outputs:* a list of 20,001 files is still worth 20,000 rows and the truth about the rest.
-*Held by.* Review for the input side (a `.min(` or `.take(` on an input is not a shape a lint can
-tell from an honest one); the generator test for the output side: "[R-VAL-3] `Vec<Row>` in an
-output with no `truncatedAt`: a list with a ceiling says when it was cut".
+**R-VAL-3. Withdrawn: no input has a number to clamp yet. The first bounded text of S10 brings the rule
+back as a type, whose decode refuses what is over its limit.**
 
 **R-VAL-4. A bad input is one failure: `invalid-input`, with `field` (a JSON pointer), `rule` and
 `limit`. It never carries the value.** The value may be a secret or megabytes long, and an agent

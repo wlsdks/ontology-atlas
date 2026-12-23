@@ -380,7 +380,13 @@ fn the_allowance_only_shrinks() {
     let left = newer_cases::NO_CASE_YET.map(|(slice, paths)| (slice, paths.len()));
     assert_eq!(
         left,
-        [("S10", 1), ("S28", 8), ("S29", 29)],
+        [
+            ("S10", 1),
+            ("S19", 2),
+            ("S28", 4),
+            ("S29", 29),
+            ("S30", 1)
+        ],
         "[T22] NO_CASE_YET may only shrink: write the case of a new file, and lower the count here \
          in the change that removes an entry"
     );

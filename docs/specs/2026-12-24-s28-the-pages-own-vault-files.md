@@ -1,0 +1,335 @@
+---
+title: "S28: the page's own vault files move behind Rust, in six parts"
+doc_type: spec
+status: current
+area: architecture
+date: 2026-12-24
+decisions: [b6aa98bb-dbd1-4ab4-9d92-86d7fcd5e2e5]
+---
+
+# S28: the page's own vault files move behind Rust, in six parts
+
+This is the accepted design for slice S28 of
+[`docs/architecture/migration.md`](../architecture/migration.md). It replaces that entry's single slice
+with parts S28a to S28f, and moves three files to later slices. Where the package and this file
+disagree, this file holds until S28a makes the corrections listed below.
+
+Marks: **[M]** measured or compiled in a sketch, **[R]** read in source, **[G]** guessed or estimated.
+
+## The answer
+
+
+1. **Split S28.** It moves reads, and the two logs. `connectors.json` waits for a slice right after S10;
+   `rounds.json` and `map-check-schedule.json` wait for S19. No new write path is built.
+2. One type and one pure parser per file, in a new crate `vault-records`; one shared line reader.
+3. The page names a vault, never a file. `AskedVault` becomes `GrantedVault` only through the grants.
+4. Each log is one bounded answer from one pass. The chunked cursor and its five commands go.
+5. A failed read is `{ code, class, retry }`. The page's late-read helper acts on `retry`, not on a code.
+6. Of the twenty rules, 15 become impossible to break, 1 stays a test, 4 go.
+7. Six of the eight page parser files lose their parser in S28; two wait with their vault files.
+
+## Framings
+
+| Framing | Verdict |
+|---|---|
+| A. All eight files move now, writes included (the brief as written) | Rejected: `src-tauri/shrinking-lists.toml` lets `commands` only shrink [R], so a new legacy write command is refused, and S10 would undo it |
+| B. Drop "all eight now": move what can move whole, leave what cannot | **Chosen** |
+| C. The obstacle does the work: the checked write `write_vault_text_file {content, over}` already compares the exact old text [R], so a file whose write needs no parse can keep it | **Chosen inside B** for the ledger, the check result and the heartbeat |
+
+The fact behind B: `connectors.json`, `rounds.json` and the schedule are read, changed and written through
+one parse [R]. Moving only the read leaves two copies of the rule, which the slice exists to end.
+
+## Decisions
+
+### Writes
+
+| File | Read | Write until then | Final writer |
+|---|---|---|---|
+| `llm-audit.jsonl` | S28d, Rust | Rust today (`llm_audit.rs`) | S28e: appended closing line |
+| `activity.jsonl` | S28c, Rust | the MCP server | unchanged |
+| `rounds-ledger.jsonl` | S28f, Rust | page, checked save; earlier lines are copied as text, never parsed [R] | S19 |
+| `map-check-result.json` | S28f, Rust | page, written whole; Rust refuses to replace a newer file | S19 |
+| `agent-activity.json` | S28f, Rust | page, written whole | S10 or later |
+| `connectors.json` | new slice after S10 | page, as today | that slice's acts |
+| `rounds.json`, `map-check-schedule.json` | S19 | page, as today | S19 |
+
+Losing options:
+- **A legacy write command**: refused by the shrinking list, undone by S10.
+- **A fetch that returns `{base, next}` for the page to write**: works, but the page becomes a courier for
+  text it must not judge, a hand-edited `connectors.json` can hold a secret in that text, and round
+  changes would be ported for callers S19 deletes.
+- **Wait with everything until S10**: the page keeps dropping newer log lines uncounted, and S05b to S24
+  have no pattern to copy.
+
+New guard, S28f: `Over::Unchecked(AppRecord)` on `map-check-result.json` reads the file's format first
+(`written_by_newer_atlas(text, "v", 1)`) and refuses with `written-by-newer-atlas`. Today a newer file is
+overwritten [R: `map-check-result.ts:114`, `save_over.rs` `Unchecked`].
+
+### Where shapes live
+
+New crate `src-tauri/crates/vault-records` (`kind = "rule"`): no file access, no clock.
+Modules `log`, `sent`, `activity`, `ledger`, `finished_check`, `heartbeat`. Operations live in
+`src-tauri/src/vault/operations.rs` and `operations/<name>.rs`.
+
+```rust
+// log.rs: O(bytes) time, O(longest line) memory
+pub const LINE_MAX_BYTES: usize = 1024 * 1024;
+pub enum LogLine<'a> { Whole(&'a [u8]), TooLong, Unended(&'a [u8]) }
+pub enum ReadTo { End, OutOfTime }
+pub fn each_line(from: impl Read, is_out_of_time: impl FnMut() -> bool,
+                 line: impl FnMut(LogLine<'_>)) -> io::Result<ReadTo>;
+
+// a whole record: what the page is told
+#[wire(output)]
+pub enum FinishedCheckRead { Absent, Finished { check: FinishedCheck }, Newer, Damaged }
+```
+
+- Each log has its own fold over `each_line`. Each record has its own enum with the same four words.
+- Losing: **one generic reader for all files** (`Record<T>` on the wire): `ts-rs` generics and one shared
+  "damaged" would hide that a damaged ledger line costs one line while a damaged result costs the file.
+- Losing: **parsers in the app crate**: works, but each test run builds the app crate.
+- S29's `stored_record.rs` is for app-data files; its own comment sends vault records to `VaultSidecar` [R].
+- "Changed since it was read" has no meaning for a read. It arrives with the first act, class `changed`.
+- Split `format_standing` so it also takes the number alone (`Option<&Value>`), or each line pays for a
+  map. Do not write a second comparison; the prototype's `is_newer` is a stand-in.
+
+New method in `confined-files`, because no present one streams:
+
+```rust
+impl VaultSidecar {
+    /// The file as it was when opened: `read` is given no byte past that size.
+    pub fn read_with<T>(&self, name: &str, read: impl FnOnce(&mut dyn Read) -> io::Result<T>)
+        -> Result<Option<T>, SidecarError>;
+}
+```
+
+It refuses with `Changed` only if the file shrank. Growth is not a change: earlier bytes of a log stay.
+
+### The path the page sends
+
+```rust
+// src-tauri/src/vault/asked_vault.rs
+#[derive(Deserialize)] pub(crate) struct AskedVault(String);       // private field, no I/O at decode
+impl AskedVault {
+    pub(crate) fn granted(&self) -> Result<GrantedVault, VaultRefused>;
+    pub(crate) fn subject(&self) -> Subject<'_>;                   // for Fetch::subject
+}
+pub(crate) struct GrantedVault(PathBuf);                           // only `granted` makes one
+impl GrantedVault { pub(crate) fn sidecar(&self) -> VaultSidecar; }
+pub(crate) enum VaultRefused { Starting, NotGranted, Missing, Unreadable }
+//                    class:   NotNow    NotAllowed  Outside  Outside
+```
+
+- **A bare `String` is no input** ("The twenty wire rules"), so an operation can take a folder only as `AskedVault` or
+  `AskedRepository`. That is what makes the check impossible to skip.
+- Compiled [M]: opening `asked.0`, forging `GrantedVault`, `asked.sidecar()` and `fs::read(&asked)` are
+  all refused; the correct use compiles.
+- Two holes compiled too [M]. (1) `as_asked() -> &str` can be opened as a path. Close it with an opaque
+  `Subject<'a>` in `atlas-contract` (Hash, Eq, no way back to text) as the return of `Fetch::subject`.
+  This touches S05a's 11 `subject` functions, in S28a. (2) `VaultSidecar::new` is public. Make it
+  a Clippy `disallowed-methods` entry; 8 callers in `src-tauri/src` [M, grep] get an `#[expect]`.
+- **`starting`**: `grants` gets `fn standing(&Path) -> Standing { Unread, Granted, NotGranted }`. Only
+  `AskedVault` uses it; the older commands keep `is_vault_granted`,
+  which answers "not granted" until then.
+- **The gate itself is closed from the start** (pull request 4997): a launch that cannot name its data
+  folder grants nothing. S28c still calls `initialize` on every path, as `starting` would otherwise last
+  for ever in such a launch.
+- `starting` cannot be seen today: setup and the invoke handler share the main thread [R]. It is a guard for
+  the day the grants are read off it, held by a unit test, not by a screen.
+- No `RelativePath` in S28: every operation names its file itself. It lands with the first that takes one.
+
+### The two logs
+
+Sizes: a sent-log line averages 440 bytes in the generated file, so 100 MB is 235,946 requests, about 6
+years at 100 a day. `activity.jsonl` is capped at 4,000 lines and 64 MiB [R].
+
+Release build, M-series Mac shared with other work (load 8 to 15), median of 7, warm file cache [M]:
+
+| Way | 1 MB | 10 MB | 100 MB | Peak memory at 100 MB |
+|---|---|---|---|---|
+| **One pass and the sent fold (chosen)** | 1.1 ms | 11.5 ms | 114 ms | 260 KiB |
+| One pass, a `Value` per line | 3.5 ms | 33.6 ms | 331 ms | 275 KiB |
+| Whole file held | 1.2 ms | 12.0 ms | 115 ms | 100 MiB |
+| Cursor, Rust side only | 0.05 ms | 0.6 ms | 6.5 ms | 1 MiB |
+| Cursor, page's parse (today's code, in Node) | 1.8 ms | 17.3 ms | 181 ms | not measured |
+
+The cursor's 101 round trips and its pauses for the page's frame are not in the table, so it is slower
+than 188 ms in the app. It also needs 5 commands, sessions with two time limits, and refuses when the file
+grows while it reads. The one pass answers a handful of rows. Tail-only (0.08 ms) loses because it cannot count.
+At about 1 GB/s a 5 s deadline is reached near 4 GB; cold-cache reads were not measured.
+
+- **Complexity**: O(file bytes) time, O(rows kept + longest line) memory. Ask the budget once per 256 KiB,
+  about 0.3 ms. Out of time is `Halt`, never a partial count.
+- **A newer line**: `v` a whole number above 1. Counted in `newer`, never shown as a row and never dropped
+  silently. No JSON, no `v`, no `at`, or over 1 MiB: `damaged`. A last line without its newline that does
+  not read whole is being written: neither.
+- **Both logs use the same pass.** 4,000 activity lines are about 1 ms, so no tail variant is built.
+- The prototype reads the repository's 10-line fixture as 8 requests, as the page's contract test does [M].
+
+```rust
+#[wire(output)] pub struct SentLog { pub rows: Vec<SentRow>, pub total: Count, pub newer: Count, pub damaged: Count }
+#[wire(output)] pub struct SentRow { pub sent_at: Moment, pub to: String, pub purpose: SentPurpose,
+                                     pub what: SentWhat, pub ended: SentEnded }
+#[wire(output)] pub enum SentEnded { Ok, Denied, Error, Open, Unknown }
+#[wire(output)] pub enum ActivityLog { Absent, Read { entries: Vec<ActivityEntry>, newer: Count, damaged: Count } }
+```
+
+`SentWhat` carries what `audit-labels.ts` shows: passages, a model download, a question's length, pasted
+length or vault length. An unreadable file is a failure, not a variant.
+
+**The closing line (S28e).** A request's line gains `"id"`; its end is appended:
+`{"v":1,"at":…,"closes":"<id>","outcome":…,"httpStatus":…,"responseChars":…,"durationMs":…}`.
+
+- No `provider` on it: an older Atlas skips such a line [R: `parseRecord`] and shows the request once, as
+  "unknown", not twice. `v` stays 1.
+- The fold applies an end to the kept row with that id. An end whose start is no longer kept adds no row.
+  An embedding or download run keeps today's `run`/`close` lines and today's own row in that case.
+- The lock is held for one append, not through the network send, so two requests at once no longer meet
+  `audit-log-busy`.
+- Both writes end with `sync_all`. `VaultSidecar::append_line` does not sync, so it does not fit as it is.
+- End a cut last line with a newline first. Today `reserve` does not [R], so after a crash mid-line the
+  next request's record would be glued to the broken one.
+- If the end cannot be written, the call fails as today. The request then reads "unknown", which is true.
+- This changes a file people keep in Git: it needs a decision record.
+
+States the fold's proof covers: two requests in flight, a crash before the end, older lines, a line cut at
+every byte, newer and damaged lines, an end without its start. Not covered: two builds writing at once
+(excluded: `flock` still orders them, but a new build's end can wait on an old build's send), Windows locks
+(S28e must run on the Windows runner), a file restored from a backup between start and end (reads
+"unknown"). Two mutants, "an end closes the last row" and "a cut line is damage", fail 2 and 1 tests [M].
+A reader that always answers "out of time" would pass the memory bound, so a test asserts the counts.
+
+### The failure object for reads
+
+```ts
+interface OperationFailure<Code> { code: Code; class: FailureClass; retry: Retry }
+type Retry = { kind: 'never' } | { kind: 'after'; afterMs: number } | { kind: 'ask' };
+type Reply<Value, Code> = { kind: 'ok'; value: Value } | { kind: 'failed'; failure: OperationFailure<Code> };
+```
+
+- Keep the seven classes. They exist; reads use six (`superseded` has no user yet). Fewer would be
+  undone by S10.
+- `details` and `requestId` are not sent yet: no read has a detail, and an always-empty field is a promise
+  no test can hold. S10 adds both; page and Rust ship together, so adding them breaks nobody.
+- `invalid-input` never carries serde's message, which can quote the value.
+- `retry` is computed in one place in `act-door` from the class. `afterMs`: 250 for `starting`; for
+  `deadline-passed`, a new `const ASK_AGAIN: Duration` on `Fetch`, default 60 s, 1 s for the command line.
+  Those are S05a's own two pauses, moved.
+- Rust rejects with the object; `call` alone turns value or rejection into a `Reply`.
+- `late-read.ts`: `inTime(reply)` returns the value or `{ late: afterMs }` when `retry.kind === 'after'`.
+  `DEADLINE_PASSED` goes. `readUntilInTime` keeps `pauseMs` only for a partial answer. After 10 s of
+  `starting` in a row it reports a failure, so nobody waits for ever.
+- Losing: **`catch` with a typed error**: TypeScript types a caught value `unknown`, so a forgotten case
+  compiles. **A code only**: the page keeps the rule about which codes come back.
+
+### The twenty wire rules
+
+A new proc-macro crate `wire-shape` (about 150 lines in the sketch; `syn` and `quote` are already in the build): the
+author writes `#[wire(input)]` or `#[wire(output)]` and may write no serde or ts word. Traits `WireInput` and
+`WireOutput` in `atlas-contract` bound every field, and `Query`/`Fetch` bound their input and output.
+
+| Rules | How | Evidence |
+|---|---|---|
+| R-SER-1, 2, 3, 4, 9, 10 | the attribute writes the spelling and refuses any other | [M] |
+| R-SER-5, 6, 8 | the bound: no `Option<Option>`, `u64`, `HashMap`, `Value` or `PathBuf` | [M] |
+| R-NAME-9, R-NAME-12, R-VAL-2 | the attribute and the bound: no text id, no quantity without its unit, no bare text in an input | [M] |
+| R-SER-7 | `Moment`, a parsed RFC 3339 type; its field ends in `_at` | name rule [M], type [G] |
+| R-VAL-4, R-ERR-3 | the failure is a `&'static str` code and a class: no text can leave | [R] |
+| R-VAL-1 | the check that exists: `act-door/tests/structure_rules/inputs.rs` (S04 part 3b), plus one malformed frame | test |
+| R-VAL-3 | drop: no S28 input has a number to clamp. S10's first bounded text brings it back as a type | - |
+| R-TEST-3, R-PAGE-3, R15 | drop: generated types already refuse a wrong fake at compile time, and R15 only counts | - |
+
+14 wrong shapes were each refused and the control compiled [M]. Losing: **a generator test that walks the
+shapes**: it reports after the fact, needs a parser of its own, and must be kept in step with serde.
+
+Costs and gaps:
+- The input and output types of Running's 12 fetches [M, grep] predate the rules. They go in one list,
+  `spelled_before_the_rules!(…)`, held by `shrinking-lists.toml`. Do not rename their wire fields.
+- A type alias hides a unit from the name rule, and `id: u32` passes. Review holds these.
+- `impl WireOutput for` by hand is an escape: allow it only in `atlas-contract`, the two `Asked…` files and
+  the list, by one line in `structure_rules.rs`.
+- The macro emits `cfg(feature = "typescript")` into the app crate, which warns [M]. Fix, compiled:
+  `[workspace.lints.rust] unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("typescript"))'] }`.
+- `syn` without `extra-traits`: compare fields with `matches!`, or it builds only in some builds [M].
+
+### What is left in TypeScript
+
+| File | After S28 |
+|---|---|
+| `llm-audit-log.ts` (335 lines) | deleted; the path constant moves beside `AuditSection` |
+| `tauri-audit-source.ts` | deleted |
+| `agent-activity-log.ts` | parser deleted; `toSlugTarget` and `activityEntriesOf` stay (view) |
+| `agent-activity-status.ts` (312) | parser deleted, and `reviewMode`, `reviewTarget`, `proof`, `refreshRequest`, `errorMessage`, `sourcePath`, which nothing outside it and `vault-sidecars.ts` reads [M, grep]. Rust answers `updatedAt` and `staleAt`; the page keeps only its timer |
+| `map-check-result.ts` | `parseFinishedMapCheck` deleted; `replace` stays until S19 |
+| `round-ledger.ts`, `map-check-run.ts` | parsers deleted; `checkedNothing`, `recheckUndonePaths`, line building and `append` stay until S19 |
+| `round-record.ts`, `round-store.ts` | unchanged until S19 |
+| `connector-record.ts`, `connector-store.ts` | unchanged until the slice after S10 |
+
+## Slices, in landing order
+
+Each works alone. S28a and S28b need S05a merged; none needs S29a, but S28c shares `stored_format.rs` with it.
+
+| Slice | Does | Owns | Red first |
+|---|---|---|---|
+| **S28a. One wire spelling** | `wire-shape`, `WireInput`/`WireOutput`, `Count`, `ByteSize`, `Millis`, `Moment`, `Subject`; the old list; `operation:new` templates | `crates/wire-shape/`, `crates/atlas-contract/`, `act-door/tests/operation_templates/`, `structure_rules.rs`, `Subject` in `work_status/operations/` | the 14 refusals as `compile_fail` doc-tests in `wrong_additions.rs`, with their control |
+| **S28b. The failure object** | reject with the object; `Reply` from `call`; `late-read.ts` acts on `retry` | `act-door/src/failure.rs`, `transports/page.rs`, `atlas-client/`, `lib/work-status/` | a late read whose code the page does not know is asked again |
+| **S28c. A named vault, and the activity log** | `AskedVault`, `standing`, `initialize` on every path, `read_with`, `vault-records` with `log` and `activity`; `vault_activity_log`; deletes `read_vault_text_tail` | `src/vault/{asked_vault,operations*,grants,read}.rs`, `lib.rs`, `vault-records/`, `vault_sidecar.rs`, `agent-activity-log.ts`, `vault-sidecars.ts` | an unread gate answers `starting`; a `v:2` line is counted |
+| **S28d. The sent log** | `vault_sent_log`; deletes five commands, `audit_read*`, two page files; one line in `AuditSection` when `newer > 0` | those files, `use-ai-connection.ts`, `ui/model-connections/`, `webview_verify/` | a `v:2` line is counted on the screen; the fixture reads as 8 |
+| **S28e. The closing line** | appended end; decision record; fixture and MCP docs | `llm_audit.rs`, `llm_audit/`, the shared fixture | two requests in flight both get their end; a cut last line does not swallow the next |
+| **S28f. Ledger, check result, heartbeat** | three fetches, the newer-file guard, the test "the page parses no vault file" with a list naming only connectors, rounds and schedule | `vault-records/`, `save_over.rs`, `library-round/model/`, `agent-activity-status.ts`, `use-rounds-runner.ts` | a newer `map-check-result.json` survives a finished check byte for byte |
+
+S28d must land before S28e. S28f can go beside S28d, apart from `vault-records/src/lib.rs`.
+Size: at most a day each [G]; S28b is the least certain, because it changes about 12 wrappers and 10 hooks.
+**Later**: a connectors slice after S10; rounds and schedule in S19.
+
+## Traps
+
+- Input decoding runs on the main thread [R]: `AskedVault` must touch no disk there.
+- `finalize` rewrites the last line in place until S28e, so S28d can meet a cut one. If the last line is
+  unended, read once more, then answer.
+- Other callers of what goes [M, grep]. The five audit commands: `tests/e2e/desktop-rail-arrival-harness.ts:1170-1203`
+  and `src-tauri/src/webview_verify/audit_read_verify.js`. `read_vault_text_tail`: the same harness at 1267,
+  `tests/helpers/library-bridge.ts:464`, `scripts/download/gateway-capture/native-bridge.mjs:194`.
+- An `at` that is no date is shown raw today; with `Moment` the line counts as damaged.
+- `appendToLedgerText` keeps earlier lines as text. Do not "tidy" it into parse and write: it would drop
+  newer lines.
+- The workarounds module has a `call` of its own; it is not the catalogue's.
+
+## Corrections to the package
+
+| Where | Says | Should say |
+|---|---|---|
+| `docs/architecture/migration.md:193` | `audit_read.rs` reads "the two logs", "four commands" | it reads `llm-audit.jsonl` only, by five: prepare, begin, pull, finish, cancel; `activity.jsonl` uses `read_vault_text_tail` |
+| `migration.md:192` | six files are "read, written and checked" in S28 | the split under "Writes", with a new slice after S10 and S19's row owning the two round files |
+| `migration.md:196` | a path enters only as a `RelativePath` | the page sends a vault; no operation of S28 takes a path in it |
+| `migration.md:196`, "Deletes" row | eight page parsers | S28 deletes six; `connector-record.ts` and `round-record.ts` keep theirs |
+| `detail/errors.md:80-90`, `page-joint.md:232` | the object has `details` and `requestId` | both arrive with S10 |
+| `detail/rulebook.md:129` and rows R-VAL-3, R-TEST-3, R-PAGE-3, R15 | planned, S28 | withdrawn, as "The twenty wire rules" says; the other "generator test" rows become "type" |
+| `src-tauri/app-files.toml:549` | `agent-activity.json` is a `record` | `scratch`: rewritten in each turn, stale after five minutes, read by the same build's server |
+| `newer_cases.rs`, `NO_CASE_YET` | eight wait for S28 | connectors waits for the new slice; rounds and schedule for S19 |
+| `detail/persistence.md:133,135` | today's faults | update as each slice lands |
+
+## What would prove this wrong
+
+- A cold 10 MB sent log takes over 1 s in the installed app: the count then needs a kept index.
+- S10 changes `Reply` or the classes for acts: S28b was too early.
+- More than three new types need a hand-written `impl WireOutput`: the attribute is too narrow, and the
+  generator test was the better choice.
+- S19 is put off for long: the ledger and result are then written in TypeScript and read in Rust, two
+  halves that can drift. Until then a round-trip test feeds the page's lines to the Rust reader.
+
+## Not measured
+
+Cold file cache, WebKit instead of Node, Windows, the real app crate's build time with the macro, the
+failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appended writer with its locks.
+
+## Revisions
+
+- 2026-12-24: written before the build, from a compiled sketch and measurements on one Mac.
+- 2026-12-24, the lead's additions when accepting it:
+  - S04 part 3b judges inputs from the source (`act-door/tests/structure_rules/inputs.rs`). S28a must
+    teach it that `#[wire(input)]` means "read, and closed", with a planted case; otherwise it refuses
+    every new input or goes blind.
+  - A write that waits for S10 or S19 keeps its page parser until then. No slice adds a second parser of
+    the same file in the other language, except the ledger and the check result, whose round-trip test
+    feeds the page's lines to the Rust reader.

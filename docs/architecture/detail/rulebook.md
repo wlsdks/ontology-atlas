@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-273 rows: 44 enforced, 16 ratcheted, 203 planned, 10 withdrawn
+273 rows: 44 enforced, 16 ratcheted, 199 planned, 14 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
@@ -28,16 +28,16 @@ from its rows:
 | LINT | 2 | 0 | 3 | 1 | 6 |
 | FLAG | 1 | 0 | 3 | 0 | 4 |
 | CHECK | 3 | 0 | 0 | 1 | 4 |
-| VAL | 1 | 0 | 5 | 0 | 6 |
+| VAL | 1 | 0 | 4 | 1 | 6 |
 | SER | 0 | 0 | 10 | 1 | 11 |
 | CFG | 1 | 0 | 8 | 0 | 9 |
-| TEST | 3 | 1 | 9 | 2 | 15 |
+| TEST | 3 | 1 | 8 | 3 | 15 |
 | ERR | 4 | 2 | 7 | 0 | 13 |
 | LIFE | 1 | 1 | 6 | 0 | 8 |
 | OBS | 1 | 1 | 3 | 1 | 6 |
 | PERS | 3 | 2 | 5 | 0 | 10 |
 | STATE | 0 | 0 | 6 | 0 | 6 |
-| PAGE | 0 | 6 | 16 | 0 | 22 |
+| PAGE | 0 | 6 | 15 | 1 | 22 |
 | JOINT | 1 | 0 | 2 | 0 | 3 |
 | FACT | 0 | 0 | 11 | 0 | 11 |
 | EVT | 0 | 0 | 10 | 0 | 10 |
@@ -47,7 +47,7 @@ from its rows:
 | invariant | 3 | 0 | 14 | 0 | 17 |
 | concurrency | 2 | 0 | 4 | 0 | 6 |
 | test | 11 | 0 | 11 | 0 | 22 |
-| ratchet | 0 | 3 | 12 | 1 | 16 |
+| ratchet | 0 | 3 | 11 | 2 | 16 |
 
 ---
 
@@ -126,13 +126,15 @@ column; a row that names two slices is listed under both.
 | S22 | R-ERR-11, R-STATE-1, R-STATE-4, R-STATE-5, R-FACT-6, R-TURN-14, R-BOT-2, R-BOT-4, R-BOT-5, R-BOT-6, R-BOT-9, R-BOT-10, R-BOT-12 |
 | S23 | R-BOT-13, T12, T14, R13, R14 |
 | S25 | R-CFG-3, R-CFG-6, R-CFG-7, T22 |
-| S28 | R-VAL-5, R-VAL-6, R-NAME-9, R-NAME-12, R-VAL-1, R-VAL-2, R-VAL-3, R-VAL-4, R-SER-1, R-SER-2, R-SER-3, R-SER-4, R-SER-5, R-SER-6, R-SER-7, R-SER-8, R-SER-9, R-SER-10, R-TEST-3, R-ERR-3, R-LIFE-7, R-PAGE-3, R15 |
+| S28a | R-NAME-9, R-NAME-12, R-VAL-1, R-VAL-2, R-SER-1, R-SER-2, R-SER-3, R-SER-4, R-SER-5, R-SER-6, R-SER-7, R-SER-8, R-SER-9, R-SER-10 |
+| S28b | R-VAL-4, R-ERR-3 |
+| S28c | R-VAL-5, R-VAL-6, R-LIFE-7 |
 | S29 | I11 |
 
 Read as an order: **S04** is done (names, the settings list, the rulebook's own test: everything the
 first typed operation needs). Then **S05** in its five parts (a deadline for every fetch, then the first
-service crates, their lint file and their scripted sources), **S28** (the wire rules, with the first
-wire types made under them), **S10** (the act door: the proofs, the crash suite, the log), then the
+service crates, their lint file and their scripted sources), **S28** in its six parts (the wire
+rules first, then the first types made under them), **S10** (the act door: the proofs, the crash suite, the log), then the
 turn engine's slices, then runs and bots.
 
 ---
@@ -147,7 +149,6 @@ list. Computed from the rows whose Mechanism starts with "review".
 | R-NAME-13 | a lint on a first word gives too many false alarms (`read_` also names plain accessors); the five trait words are fixed by the traits themselves |
 | R-DOC-3 | a tool cannot tell a reason from a restatement of the code; the cited paths and the language are checked by `docs:comment-refs` and `source:language` |
 | R-CHECK-4 | whether a pull request explains each weakening is a person's reading. The tool it relies on, `pnpm review:facts`, lists each new opt-out, list entry and switch; `#[expect(` included (`scripts/harness/weakened-checks.mjs`) |
-| R-VAL-3 | for the input half: a `.min(` or `.take(` on an input has the same shape as an honest one on other data; the output half is held by the generator test |
 | R-TEST-12 | whether a name states a law is a judgement |
 | R-TEST-13 | that the listed tests are the right ones for a slice is a person's reading; the scaffold writes the stubs, which fail until filled |
 | R-ERR-10 | "logged on the way" is not a shape a lint can name; the `log_line!` macro makes the edge the short path |
@@ -191,10 +192,10 @@ commit.
 | R-NAME-6 | [conventions.md 1.2](conventions.md) | generator test (T4) | "[R-NAME-6] `ListeningPorts::NAME` is `agent_port_list`: name the type `AgentPortList`" | enforced (`act-door/tests/structure_rules.rs`) | new |
 | R-NAME-7 | [conventions.md 1.2](conventions.md); kebab-case and uniqueness: [errors.md 3.1](errors.md) (R-ERR-2) | suite | "[R-NAME-7] `ListeningPortsFailure::Failed` has the code `failed`: say what is wrong, as `<thing>-<state>`" | enforced for a failure enum of any crate (`failure-enums.contract.test.ts`) and for every `coded(…)` under `src-tauri/src` (`coded-failure-sentences.contract.test.ts`) | new |
 | R-NAME-8 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-8] `emit(\"x-changed\")` outside the signal hub: declare a topic in `topics!`" | planned, S05e; ratchet from 7 | new |
-| R-NAME-9 | [conventions.md 1.2](conventions.md) | generator test | "[R-NAME-9] field `agentId: String` in a wire type: use `AgentId`" | planned, S28 | new |
+| R-NAME-9 | [conventions.md 1.2](conventions.md) | type (`#[wire(…)]`) | "[R-NAME-9] field `agentId: String` in a wire type: use `AgentId`" | planned, S28a | new |
 | R-NAME-10 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-10] trait `ClockPort`: name the need, `Clock`" | planned, S05c | new |
 | R-NAME-11 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-11] `struct SessionManager`: name what it holds or decides (an owner, an actor, a table)" | planned, S05e; ratchet from 1 | new |
-| R-NAME-12 | [conventions.md 1.2](conventions.md) | generator test (wire types); review elsewhere | "[R-NAME-12] `timeout: Millis` in a wire type: name it `timeoutMs`" | planned, S28 | new |
+| R-NAME-12 | [conventions.md 1.2](conventions.md) | type (`#[wire(…)]`); review elsewhere | "[R-NAME-12] `timeout: Millis` in a wire type: name it `timeoutMs`" | planned, S28a | new |
 | R-NAME-13 | [conventions.md 1.2](conventions.md) | review: a lint on a first word gives too many false alarms (`read_` also names plain accessors); the five trait words are fixed by the traits themselves | none: held by review (section 4) | planned, no check can hold it | new |
 | R-NAME-14 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-14] test `test_remove`: name the behaviour and its condition as a sentence" | planned, S05e; ratchet from 1 | all |
 | R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13: "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero | planned, S17; ratchet until zero | touched |
@@ -230,22 +231,22 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-VAL-1 | [validation-and-config.md 2.1](validation-and-config.md) | type; suite of bad frames | "[R-VAL-1] the turn socket answered `not-allowed` where the page answered `invalid-input`: a transport calls the dispatcher and checks nothing itself" | planned, S28 (page), S17 (turn socket) | new, then each moved family |
-| R-VAL-2 | [validation-and-config.md 2.3](validation-and-config.md) | generator test | "[R-VAL-2] field `title: String` in `NoteAddInput`: use `Name`, `Text<N>` or a newtype that states its limit" | planned, S28 | new |
-| R-VAL-3 | [validation-and-config.md 2.3](validation-and-config.md) | review for the input half: a `.min(` or `.take(` on an input has the same shape as an honest one on other data; the output half is held by the generator test | "[R-VAL-3] `Vec<Row>` in an output with no `truncatedAt`: a list with a ceiling says when it was cut" | planned, S28 | new |
-| R-VAL-4 | [validation-and-config.md 2.3](validation-and-config.md) | type | "[R-VAL-4] `InvalidInput` has a field `value`: a refusal names `field`, `rule` and `limit` only; the caller already holds the value" | planned, S28 | new |
-| R-VAL-5 | [validation-and-config.md 2.4](validation-and-config.md) | lint (enforced: `canonicalize`, family file); generator test | "[R-VAL-5] `rootPath: String` in an input: use `GrantedRoot` or `RelativePath`" | enforced in part; planned, S28 | all |
-| R-VAL-6 | [validation-and-config.md 2.4](validation-and-config.md) | test | "[R-VAL-6] a path was answered before the grants were read: answer `starting`, which the caller retries after `afterMs`" | planned, S28 | all |
-| R-SER-1 | [validation-and-config.md 4](validation-and-config.md) | generator test per domain | "[R-SER-1] field `size_bytes` in `FileRow` is not camelCase: name it `sizeBytes`" | planned, S28; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-2 | [validation-and-config.md 4](validation-and-config.md) | generator test per domain | "[R-SER-2] `enum Verdict` has no data and is not a kebab-case string: add `rename_all = \"kebab-case\"`" | planned, S28; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-3 | [validation-and-config.md 4](validation-and-config.md) | generator test per domain | "[R-SER-3] `enum JobState` is tagged `state`: tag a wire enum with `kind`" | planned, S28; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-4 | [validation-and-config.md 4](validation-and-config.md) | generator test per domain | "[R-SER-4] `skip_serializing_if` on `FileRow.note`: an output field is always present; use `null`" | planned, S28; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-5 | [validation-and-config.md 4](validation-and-config.md) | generator test per domain | "[R-SER-5] `Option<Known<u32>>` in `AgentRow`: cannot tell is `Known<T>`, and none inside it is `Known<Option<T>>`" | planned, S28; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-6 | [validation-and-config.md 4](validation-and-config.md) | generator test per domain | "[R-SER-6] `sizeBytes: u64` in `FileRow`: use `ByteSize`" | planned, S28; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-7 | [validation-and-config.md 4](validation-and-config.md) | generator test per domain | "[R-SER-7] `startedAt: Millis` in `AgentRow`: a moment is an RFC 3339 UTC string; a duration is `Millis`" | planned, S28; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-8 | [validation-and-config.md 4](validation-and-config.md) | generator test per domain | "[R-SER-8] `HashMap` in `PortRows`: use `BTreeMap<String, T>`, so a golden file is stable" | planned, S28; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-9 | [validation-and-config.md 4](validation-and-config.md) | generator test per domain | "[R-SER-9] `#[serde(flatten)]` in `NoteAddInput`: write the fields out, so unknown fields are refused" | planned, S28; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-10 | [validation-and-config.md 4](validation-and-config.md) | generator test per domain | "[R-SER-10] `ts(type = \"number\")` on `FileRow.size`: remove the override and use the generated type" | planned, S28; counts vc-7 to vc-10 only fall | new, then each moved family |
+| R-VAL-1 | [validation-and-config.md 2.1](validation-and-config.md) | type; suite of bad frames | "[R-VAL-1] the turn socket answered `not-allowed` where the page answered `invalid-input`: a transport calls the dispatcher and checks nothing itself" | planned, S28a (page), S17 (turn socket) | new, then each moved family |
+| R-VAL-2 | [validation-and-config.md 2.3](validation-and-config.md) | type (`#[wire(…)]`) | "[R-VAL-2] field `title: String` in `NoteAddInput`: use `Name`, `Text<N>` or a newtype that states its limit" | planned, S28a | new |
+| R-VAL-3 | [validation-and-config.md 2.3](validation-and-config.md) | withdrawn | withdrawn | withdrawn: no input has a number to clamp; the first bounded text of S10 brings it back as a type | none |
+| R-VAL-4 | [validation-and-config.md 2.3](validation-and-config.md) | type | "[R-VAL-4] `InvalidInput` has a field `value`: a refusal names `field`, `rule` and `limit` only; the caller already holds the value" | planned, S28b | new |
+| R-VAL-5 | [validation-and-config.md 2.4](validation-and-config.md) | lint (enforced: `canonicalize`, family file); generator test | "[R-VAL-5] `rootPath: String` in an input: use `GrantedRoot` or `RelativePath`" | enforced in part; planned, S28c | all |
+| R-VAL-6 | [validation-and-config.md 2.4](validation-and-config.md) | test | "[R-VAL-6] a path was answered before the grants were read: answer `starting`, which the caller retries after `afterMs`" | planned, S28c | all |
+| R-SER-1 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-1] field `size_bytes` in `FileRow` is not camelCase: name it `sizeBytes`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
+| R-SER-2 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-2] `enum Verdict` has no data and is not a kebab-case string: add `rename_all = \"kebab-case\"`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
+| R-SER-3 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-3] `enum JobState` is tagged `state`: tag a wire enum with `kind`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
+| R-SER-4 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-4] `skip_serializing_if` on `FileRow.note`: an output field is always present; use `null`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
+| R-SER-5 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-5] `Option<Known<u32>>` in `AgentRow`: cannot tell is `Known<T>`, and none inside it is `Known<Option<T>>`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
+| R-SER-6 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-6] `sizeBytes: u64` in `FileRow`: use `ByteSize`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
+| R-SER-7 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-7] `startedAt: Millis` in `AgentRow`: a moment is an RFC 3339 UTC string; a duration is `Millis`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
+| R-SER-8 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-8] `HashMap` in `PortRows`: use `BTreeMap<String, T>`, so a golden file is stable" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
+| R-SER-9 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-9] `#[serde(flatten)]` in `NoteAddInput`: write the fields out, so unknown fields are refused" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
+| R-SER-10 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-10] `ts(type = \"number\")` on `FileRow.size`: remove the override and use the generated type" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
 | R-SER-11 | [validation-and-config.md 6](validation-and-config.md) | withdrawn | withdrawn | withdrawn: folded into R-PERS-1, whose list gains the file's kind (record, derived, log, scratch) | withdrawn |
 | R-CFG-1 | [validation-and-config.md 5.1](validation-and-config.md) | generated-and-compared | "[R-CFG-1] setting `sessionNames` has no row: add it with its type, default and home" | planned, S13 | new, then touched |
 | R-CFG-2 | [validation-and-config.md 5.1](validation-and-config.md) | architecture test | "[R-CFG-2] `settings.json` is named outside the settings owner, in `x.rs`: read the setting with the query `settings`, change it with `setting_set`" | planned, S10 | new |
@@ -261,9 +262,9 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-TEST-1 | [testing.md 2.1](testing.md) | lint files per kind; ratchet R15 | "[R-TEST-1] rule crate `x` names `Clock` in a test: a rule crate is tested by inputs and outputs only, so pass the instant in"; for the page half, that of R15 | planned, S05c | new |
+| R-TEST-1 | [testing.md 2.1](testing.md) | lint files per kind | "[R-TEST-1] rule crate `x` names `Clock` in a test: a rule crate is tested by inputs and outputs only, so pass the instant in"; for the page half, that of R15 | planned, S05c | new |
 | R-TEST-2 | [testing.md 2.2](testing.md) | the joint map's test | "[R-TEST-2] joint `turn socket to tool server` names no suite" | planned, S19; package contracts do it today (24 case tables run by both sides), and no check fails when one side stops running its table | new |
-| R-TEST-3 | [testing.md 3](testing.md) | generator test; ratchet R15 | "[R-TEST-3] `ListeningPortsFailure::ProcessGone` has no example: add `.failure(\"process-gone\", …)` to `examples()`" | planned, S28 | new, then each moved family |
+| R-TEST-3 | [testing.md 3](testing.md) | withdrawn | withdrawn | withdrawn: the generated types already refuse a wrong fake when the page compiles | none |
 | R-TEST-4 | [testing.md 4](testing.md) | architecture test | "[R-TEST-4] `struct FakeProcesses` in `x_tests.rs` implements the port `Processes`: use `ScriptedProcesses`, or extend it" | planned, S05c | new |
 | R-TEST-5 | [testing.md 4](testing.md) | suite | "[R-TEST-5] `ScriptedProcesses` answered case `gone-between-list-and-read` differently from `KernelProcesses`" | planned, S05b | new |
 | R-TEST-6 | [testing.md 5](testing.md); the product-code rule: [README.md 2](../README.md) (I17); the lint file that holds both: R-LINT-5 | service lint file; count ts-1 | "[R-TEST-6] `Instant::now()` in a service crate: ask the `Clock` port" | planned, S05c; ratcheted from 68 | new, then touched |
@@ -283,7 +284,7 @@ commit.
 |---|---|---|---|---|---|
 | R-ERR-1 | [errors.md 2](errors.md) | type (one `Outcome` with three values; one reply with four kinds, two of them for acts only) and suite T21 | "[R-ERR-1] this failure may have happened: answer Outcome::Unsettled instead of Err" | planned, S10 | new |
 | R-ERR-2 | [errors.md 3.1](errors.md) | type (no default method), architecture test (no wildcard arm in an `impl FailureCode`) | "[R-ERR-2] class() has no arm for this variant: say who must act" | enforced (`atlas-contract/src/wrong_additions.rs`, `failure-enums.contract.test.ts`) | new |
-| R-ERR-3 | [errors.md 3.2](errors.md) | type (`Detail` bound), generated-and-compared | "[R-ERR-3] a failure field must be a Detail: use an id, a number, a closed enum or Label" | planned, S28 | new |
+| R-ERR-3 | [errors.md 3.2](errors.md) | type (`Detail` bound), generated-and-compared | "[R-ERR-3] a failure field must be a Detail: use an id, a number, a closed enum or Label" | planned, S28b | new |
 | R-ERR-4 | [errors.md 3.3](errors.md) | suite (the dispatcher's suite checks every reply) | "[R-ERR-4] this reply has no request id: take it from the Ask" | planned, S10 | new |
 | R-ERR-5 | [errors.md 4](errors.md) | lint (`disallowed-types`), ratchet | "[R-ERR-5] use a typed error enum: see errors.md R-ERR-5" | ratcheted, er-1; none allowed in a service crate | new, then touched |
 | R-ERR-6 | [errors.md 4](errors.md) | architecture test (no `From` for a failure enum but that of `Defect`) | "[R-ERR-6] map this error to a code by hand, or declare it a defect" | enforced (`failure-enums.contract.test.ts`) | new |
@@ -305,7 +306,7 @@ commit.
 | R-LIFE-4 | [lifecycle.md 5](lifecycle.md) | suite | "[R-LIFE-4] a second start wrote a file: do the check before stage 2" | planned, S20; the app does it today (`src-tauri/src/lib.rs:204`), and no check fails when that line goes | all |
 | R-LIFE-5 | [lifecycle.md 6](lifecycle.md) | lint (`disallowed-types`), type (`Start` has no defaults) | "[R-LIFE-5] start programs through the process port: see lifecycle.md R-LIFE-5" | ratcheted, lc-1 | new, then touched |
 | R-LIFE-6 | [lifecycle.md 7](lifecycle.md) | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" | planned, S03, S05b | new |
-| R-LIFE-7 | [lifecycle.md 2](lifecycle.md) | suite (the dispatcher's suite) | "[R-LIFE-7] answer starting or app-closing: do not hold the ask" | planned, S28 | new |
+| R-LIFE-7 | [lifecycle.md 2](lifecycle.md) | suite (the dispatcher's suite) | "[R-LIFE-7] answer starting or app-closing: do not hold the ask" | planned, S28c | new |
 | R-LIFE-8 | [lifecycle.md 7](lifecycle.md) | the engine suite's TERM-ignoring child at each of the five moments of section 7 | "[R-LIFE-8] `agent_end` sent KILL after Q22 with a person present: answer `Unsettled` and offer `agent_kill`" | planned, S16 |  |
 
 ### Observability ([observability.md](observability.md))
@@ -351,7 +352,7 @@ commit.
 |---|---|---|---|---|---|
 | R-PAGE-1 | [page-joint.md 3](page-joint.md) | lint; ratchet | "[R-PAGE-1] `invoke` is imported outside the client: call the operation with `call`, `useFact` or `useAct` from `@/shared/lib/atlas-client`" | ratcheted, 270 sites, pj-5 | new, then touched |
 | R-PAGE-2 | [page-joint.md 3](page-joint.md) | generated-and-compared; ratchet | "[R-PAGE-2] the generated files differ: `pnpm catalogue:check -- --write`" | ratcheted, 400 types, R2 | new, then touched |
-| R-PAGE-3 | [page-joint.md 3](page-joint.md) | generated-and-compared; type | "[R-PAGE-3] `<operation>` has no example of code `<code>`: add it to the examples in its operation's file" | planned, S28 | new |
+| R-PAGE-3 | [page-joint.md 3](page-joint.md) | withdrawn | withdrawn | withdrawn: the generated types already refuse a wrong fake when the page compiles | none |
 | R-PAGE-4 | [page-joint.md 4](page-joint.md) | type; lint | "[R-PAGE-4] the `failed` arm of `Reply` is not handled: show it with `FailureLine` or `treatmentOf`" | planned, S10 | new |
 | R-PAGE-5 | [page-joint.md 4](page-joint.md) | architecture test; ratchet | "[R-PAGE-5] `codedFailure('x', …)` builds a failure outside the page list: return it from the operation in Rust, or add `x` to `page-failures.ts` with its failure class" | ratcheted, 40 files, pj-1 | new, then touched |
 | R-PAGE-6 | [page-joint.md 5](page-joint.md) | generated-and-compared | "[R-PAGE-6] code `<code>` has no sentence in `<locale>`: add `failures.<code>` to `messages/<locale>/failures.json`" | planned, S10 | new, then touched |
@@ -551,5 +552,5 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | R12 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R12] lists of agent programs outside `agent-programs` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S17; from about 29 | all |
 | R13 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R13] lists of model providers outside `model-providers` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 12 | all |
 | R14 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R14] places that state a tool's kind rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 5 | all |
-| R15 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R15] test files that answer a catalogue operation by name outside the typed helper rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S28; from counted when the first family moves | all |
+| R15 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: the count held nothing by itself; the generated types refuse a wrong typed fake | none |
 | R16 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: merged into R11, which counts the same modules in the same file | withdrawn |
