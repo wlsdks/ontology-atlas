@@ -27,7 +27,8 @@
  * version, a JSON `"version"`, the MCP surface's `serverVersion`, and the ACP registry snapshot's
  * pinned package versions and cutoff) selects nothing: a release bump runs no Rust job.
  *
- * The macOS jobs run for a pull request or push only when it changes one of `MACOS_INPUTS`; an hourly
+ * The macOS jobs run for a pull request or push only when it changes one of `MACOS_INPUTS` or a file
+ * only macOS compiles; an hourly
  * run on main tests and lints every crate there and runs nothing on the other systems.
  *
  * On a push or a manual run, an earlier run of the same tree that passed every job this plan
@@ -45,6 +46,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { macosOnlyRust } from './rust-macos-files.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -83,21 +85,21 @@ const EVERY_CRATE = [
   /^src-tauri\/Cargo\.(?:toml|lock)$/,
   /^\.github\/workflows\/windows-beta-check\.yml$/,
   /^\.github\/actions\/install-cargo-nextest\//,
-  /^scripts\/ci\/rust-(?:impact|test-crates)(?:\.test)?\.mjs$/,
+  /^scripts\/ci\/rust-(?:impact|macos-files|test-crates)(?:\.test)?\.mjs$/,
 ];
 
 /**
- * What makes a pull request or push wait for macOS: a file only macOS compiles or reads, the
- * toolchain, and what decides how the macOS jobs run. macOS branches in shared files are left to the
- * hourly run: 27 of 46 Rust merges touched one, so testing for them would keep most of the wait.
+ * What makes a pull request or push wait for macOS beside the Rust only macOS compiles
+ * (`rust-macos-files.mjs`): a file only the macOS app reads, the toolchain, and what decides how the
+ * macOS jobs run. macOS branches in shared files are left to the hourly run: 27 of 46 Rust merges
+ * touched one, so testing for them would keep most of the wait.
  */
 const MACOS_INPUTS = [
-  /^src-tauri\/(?:.+\/)?macos(?:\/|\.rs$)/,
   /^src-tauri\/(?:.+\/)?[^/]+\.(?:plist|entitlements)$/,
   /^rust-toolchain\.toml$/,
   /^\.github\/workflows\/windows-beta-check\.yml$/,
   /^\.github\/actions\/install-cargo-nextest\//,
-  /^scripts\/ci\/rust-(?:impact|test-crates)\.mjs$/,
+  /^scripts\/ci\/rust-(?:impact|macos-files|test-crates)\.mjs$/,
 ];
 
 /** What the Windows goldens comparison builds and reads besides the MCP program's crates. */
@@ -365,6 +367,12 @@ export function rustFilesOf(root) {
   };
 }
 
+/** Whether only macOS compiles a file of the checkout at `root`. */
+export function macosOnlyRustOf(root) {
+  const files = rustFiles(path.join(root, 'src-tauri'), new Set(['target', 'gen']));
+  return macosOnlyRust(files.map((file) => ({ file: path.relative(root, file).split(path.sep).join('/'), text: readFileSync(file, 'utf8') })));
+}
+
 const covers = (read, file) => file === read || file.startsWith(`${read}/`);
 const BOUNDARY_PACKAGE = 'confined-files';
 
@@ -508,14 +516,14 @@ export function planOutputs(plan, sets) {
 /**
  * The outputs one event starts. A manual run keeps them all, the hourly run only macOS's, and a pull
  * request or push leaves macOS's to the hourly run unless `paths` (null when unreadable) holds one of
- * `MACOS_INPUTS`; `left` names the jobs left that had something to check.
+ * `MACOS_INPUTS` or a file `onlyMacos` compiles; `left` names the jobs left that had something to check.
  */
-export function outputsForEvent(outputs, { event, paths }) {
+export function outputsForEvent(outputs, { event, paths, onlyMacos }) {
   const without = (keys) => ({ ...outputs, ...Object.fromEntries(keys.map((key) => [key, false])) });
   if (event === 'schedule') {
     return { outputs: without(Object.keys(JOB_OF_OUTPUT).filter((key) => !MACOS_OUTPUTS.includes(key))), left: [] };
   }
-  const needsMacos = !paths || paths.some((file) => MACOS_INPUTS.some((pattern) => pattern.test(file)));
+  const needsMacos = !paths || paths.some((file) => onlyMacos(file) || MACOS_INPUTS.some((pattern) => pattern.test(file)));
   if (event === 'workflow_dispatch' || needsMacos) return { outputs, left: [] };
   return { outputs: without(MACOS_OUTPUTS), left: MACOS_OUTPUTS.filter((key) => outputs[key]).map((key) => JOB_OF_OUTPUT[key]) };
 }
@@ -651,7 +659,7 @@ function main() {
       plan = everyCratePlan(graph, `the change cannot be read (${error instanceof Error ? error.message : String(error)})`);
     }
   }
-  const started = outputsForEvent(planOutputs(plan, sets), { event: options.event, paths });
+  const started = outputsForEvent(planOutputs(plan, sets), { event: options.event, paths, onlyMacos: macosOnlyRustOf(ROOT) });
   let outputs = { ...started.outputs, run: '' };
   const runsSomething = Object.keys(JOB_OF_OUTPUT).some((key) => outputs[key]);
   if (options.event !== 'pull_request' && options.tree && runsSomething) {

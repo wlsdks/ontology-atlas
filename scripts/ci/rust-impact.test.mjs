@@ -19,6 +19,7 @@ import {
   isVersionOnlyChange,
   jobsOfIdleNotice,
   lockfileOwnEntries,
+  macosOnlyRustOf,
   manifestSections,
   outputsForEvent,
   parsePatch,
@@ -397,10 +398,12 @@ test('each plan output starts the workflow job named for it, and nothing else st
   }
 });
 
+const ONLY_MACOS = macosOnlyRustOf(process.cwd());
+
 /** The jobs an event starts for a change of `files`, by plan output. */
 function startedBy(event, files) {
   const plan = planChanges(files.map((file) => ({ path: file, versionOnly: false })), GRAPH);
-  const { outputs, left } = outputsForEvent(planOutputs(plan, SETS), { event, paths: files });
+  const { outputs, left } = outputsForEvent(planOutputs(plan, SETS), { event, paths: files, onlyMacos: ONLY_MACOS });
   return { started: Object.keys(JOB_OF_OUTPUT).filter((output) => outputs[output]), left, outputs };
 }
 
@@ -416,7 +419,7 @@ test('a pull request and a push leave the macOS jobs to the hourly run, and stil
 
 test('a change of macOS-only code, the toolchain or this workflow waits for macOS', () => {
   for (const file of [
-    'src-tauri/src/system_calls/macos/host.rs', 'src-tauri/src/system_calls/macos.rs', 'src-tauri/Info.plist',
+    'src-tauri/src/system_calls/macos/host.rs', 'src-tauri/src/app_shell/tray.rs', 'src-tauri/Info.plist',
     'rust-toolchain.toml', '.github/workflows/windows-beta-check.yml', 'scripts/ci/rust-impact.mjs',
   ]) {
     const { started, left } = startedBy('pull_request', ['docs/FEATURES.md', file]);
@@ -425,12 +428,6 @@ test('a change of macOS-only code, the toolchain or this workflow waits for macO
   }
   const unread = outputsForEvent(planOutputs(planChanges([{ path: 'src-tauri/src/main.rs' }], GRAPH), SETS), { event: 'pull_request', paths: null });
   assert.equal(unread.outputs.macos, true, 'a change that cannot be read runs everything');
-});
-
-test('this workspace: macOS-only code is where the rule looks for it', () => {
-  const files = execFileSync('git', ['ls-files', '--', 'src-tauri'], { encoding: 'utf8' }).split('\n').filter((file) => /(?:^|\/)macos(?:\/|\.rs$)/.test(file));
-  assert.ok(files.length >= 5, `found ${files.length} macOS-only files`);
-  for (const file of files) assert.equal(startedBy('pull_request', [file]).left.length, 0, file);
 });
 
 test('the hourly run checks every crate on macOS alone, and a manual run checks every system', () => {

@@ -54,11 +54,12 @@ function readGhJson(args, fail) {
 
 /**
  * The runs of `workflow` on `sha` with the `fields` the gate reads, through `gh` or `OATLAS_GH_BIN`.
+ * With `event`, only the runs it started, so another event's runs cannot fill the page.
  * With `tree`, also the manual runs on other commits that hold that tree (`sameTreeRuns`).
  */
-export function listWorkflowRuns({ repo, workflow, sha, tree = "", fields, fail }) {
+export function listWorkflowRuns({ repo, workflow, sha, tree = "", event = "", fields, fail }) {
   const onCommit = readGhJson(
-    ["run", "list", "--repo", repo, "--workflow", workflow, "--commit", sha, "--limit", String(RUN_LIMIT), "--json", fields],
+    ["run", "list", "--repo", repo, "--workflow", workflow, "--commit", sha, ...(event ? ["--event", event] : []), "--limit", String(RUN_LIMIT), "--json", fields],
     fail,
   );
   if (!tree) return onCommit;

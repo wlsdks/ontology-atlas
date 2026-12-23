@@ -53,6 +53,7 @@ export const MAIN_RUN_CHECKS = [
     planJob: PLAN_JOB,
     red: 'main is red on macOS or in its dependency audit, and pull requests do not check macOS, so fix it before other work',
     idle: 'a macOS defect merged since then is unknown',
+    unread: 'what macOS makes of main is unknown',
     staleHours: MACOS_RUN_STALE_HOURS,
     macosRun: true,
   },
@@ -61,6 +62,8 @@ const MAIN_RUN_STALE_HOURS = 48;
 
 /** A reader verdict: main's latest browser runs finished, but none of them ran the whole suite. */
 export const NO_FULL_RUN = 'no-full-run';
+/** A reader verdict: main's latest runs were read and none of the events asked for is among them. */
+export const NO_RUN = 'no-run';
 
 /**
  * The jobs of a red run that never ran because no runner took them, when those are all of its red:
@@ -78,6 +81,7 @@ export function unrunJobs({ jobs, idleJobs = [] }) {
 
 export function describeMainRun(check, run, nowMs = Date.now()) {
   if (!run) return null;
+  if (run.conclusion === NO_RUN) return check.unread ? `no ${check.name} is among main's latest runs, so ${check.unread}` : null;
   const day = String(run.createdAt ?? '').slice(0, 10);
   if (run.conclusion === NO_FULL_RUN) {
     return `main's latest ${run.examined} browser suite runs did not run the whole suite (newest: ${run.url}), so a red spec would not show here`;
@@ -124,7 +128,7 @@ export function mainHealthWarnings(deps) {
 
 /** One reader for every check on main, limited to the events whose runs speak for it. */
 function readCheckRun(deps, check) {
-  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), planJob: check.planJob }) ?? null;
+  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), planJob: check.planJob, macosRun: Boolean(check.macosRun) }) ?? null;
 }
 
 /** The red whole browser run on main, for the body of the train being cut. */
@@ -137,21 +141,24 @@ export function mainBrowserNotes(deps) {
 /** How old main's newest whole browser run may grow before a landing starts one: GitHub may skip a nightly schedule. */
 const WHOLE_RUN_EVERY_MS = 24 * 60 * 60_000;
 
-/** Whether a landing should start a run on main: none in flight, and none started within `everyMs`. */
-export function wholeRunDue({ newest, inFlight, nowMs, everyMs = WHOLE_RUN_EVERY_MS }) {
+/** Whether a landing should start a whole browser run on main: none in flight, and none started within a day. */
+export function wholeRunDue({ newest, inFlight, nowMs }) {
   if (inFlight) return false;
-  return !newest || nowMs - Date.parse(newest.createdAt) >= everyMs;
+  return !newest || nowMs - Date.parse(newest.createdAt) >= WHOLE_RUN_EVERY_MS;
 }
 
-/** Starts a run of every Rust crate on main when the hourly schedule has given no macOS verdict for hours. */
+/**
+ * Starts a run of every Rust crate on main when no hourly or manual run started there for hours. It
+ * reads when runs started, not how they ended: a run that hangs or is cut off must not make every
+ * landing start another.
+ */
 export function startMacosRunIfDue(deps) {
-  const check = MAIN_RUN_CHECKS.find((row) => row.macosRun);
-  const inFlight = deps.gh.macosRunInFlight?.();
-  if (inFlight === null || inFlight === undefined) return false;
-  const everyMs = check.staleHours * 3_600_000;
-  if (!wholeRunDue({ newest: readCheckRun(deps, check), inFlight, nowMs: deps.now(), everyMs })) return false;
+  const { staleHours } = MAIN_RUN_CHECKS.find((row) => row.macosRun);
+  const startedAt = deps.gh.newestMacosRunStart?.();
+  if (startedAt === null || startedAt === undefined) return false;
+  if (deps.now() - startedAt < staleHours * 3_600_000) return false;
   if (!deps.gh.startMacosRun?.()) return false;
-  deps.log(`started a run of every Rust crate on main: no macOS verdict for ${check.staleHours} hours, so the hourly schedule is not firing`);
+  deps.log(`started a run of every Rust crate on main: no hourly run started there for ${staleHours} hours`);
   return true;
 }
 

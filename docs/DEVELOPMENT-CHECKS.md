@@ -186,10 +186,10 @@ crate with no OS branch (`cfg(windows)`, `cfg(unix)`, `cfg(target_os)`,
 `cfg(target_family)`, `std::os::*`) and no file system or process in its
 sources tests once, on Linux; the app and every other crate test on macOS and on
 Windows. The macOS jobs run hourly on `main` with every crate; a pull request or
-push runs them only when it changes macOS-only code, the toolchain or this
-workflow (`MACOS_INPUTS` in `rust-impact.mjs`), because GitHub often has no macOS
-runner to give. When main has no macOS verdict for six hours, `pnpm pr:land`
-starts a manual run and `pnpm main:health` says so. Each job tests only the crates `node scripts/ci/rust-impact.mjs`
+push runs them only when it changes a file no other system compiles
+(`rust-macos-files.mjs`), the toolchain or this workflow, because GitHub often has
+no macOS runner to give. When none started on main for six hours, `pnpm pr:land`
+starts a manual run; `pnpm main:health` names a red, cut-off or missing one. Each job tests only the crates `node scripts/ci/rust-impact.mjs`
 selects (changed crates and their dependents; version fields alone select none;
 manual runs select every crate). `Plan Rust checks` also runs the planner's own tests on every run,
 so a file a crate reads that would not start this workflow fails the pull request, not a release. Clippy runs per OS, because it lints only the `cfg` branches its host

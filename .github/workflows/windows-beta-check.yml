@@ -27,8 +27,8 @@ name: Windows x64 Beta Check
 # **The macOS jobs run hourly on `main`, not on every pull request (2026-12-24).** Of 118 pull-request
 # runs with macOS jobs from 2026-12-20 to 23, GitHub gave no macOS runner to 48; the green ones took
 # 58 minutes at the 90th percentile against 15 without macOS, and one failure in the 118 was macOS's
-# alone. A pull request or push runs them when it changes a macOS-only file, the toolchain or this
-# workflow (`MACOS_INPUTS` in `rust-impact.mjs`). The schedule tests and lints every crate on macOS
+# alone. A pull request or push runs them when it changes a file only macOS compiles or reads, the
+# toolchain or this workflow (`MACOS_INPUTS` in `rust-impact.mjs`, `rust-macos-files.mjs`). The schedule tests and lints every crate on macOS
 # and nothing on the other systems, and reuses an earlier scheduled run of the same tree.
 # `release-macos.yml` reads this workflow's verdict on the tag's Git tree instead of testing again.
 #
@@ -60,6 +60,8 @@ on:
       - "scripts/packaging/verify-mcp-binary.mjs"
       - "scripts/ci/rust-impact.mjs"
       - "scripts/ci/rust-impact.test.mjs"
+      - "scripts/ci/rust-macos-files.mjs"
+      - "scripts/ci/rust-macos-files.test.mjs"
       - "scripts/ci/rust-test-crates.mjs"
       - "scripts/ci/rust-test-crates.test.mjs"
       - "scripts/mcp/server-build/**"
@@ -113,6 +115,8 @@ on:
       - "scripts/packaging/verify-mcp-binary.mjs"
       - "scripts/ci/rust-impact.mjs"
       - "scripts/ci/rust-impact.test.mjs"
+      - "scripts/ci/rust-macos-files.mjs"
+      - "scripts/ci/rust-macos-files.test.mjs"
       - "scripts/ci/rust-test-crates.mjs"
       - "scripts/ci/rust-test-crates.test.mjs"
       - "scripts/mcp/server-build/**"
@@ -160,8 +164,9 @@ permissions:
 # Each push to main keeps a group of its own, so the next merge never cancels the run that saves
 # main's Rust caches (run 48770872567 was cancelled by the push after it), and a push never cancels
 # a manual run on main (the scheduled run 48753989708 was cancelled by a push); pull requests and
-# manual runs still cancel their superseded runs. The hourly run is never cancelled: when runners are
-# slow, each hour would cancel the last and main would get no macOS verdict.
+# manual runs still cancel their superseded runs. A running hourly run is never cancelled: when runners
+# are slow, each hour would cancel the last and main would get no macOS verdict. One still waiting
+# gives way to the next.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'push' && format('push-{0}', github.run_id) || github.event_name == 'schedule' && 'hourly' || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
@@ -279,7 +284,7 @@ jobs:
       - name: Check which crates are portable and which a change selects
         env:
           RUSTUP_TOOLCHAIN: stable
-        run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs
+        run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs scripts/ci/rust-macos-files.test.mjs
 
       - name: Plan which Rust crates to check
         id: impact

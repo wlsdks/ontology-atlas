@@ -21,11 +21,12 @@ failure was a defect only the Mac found.
 The Mac checks run every hour on `main`, on all Rust code. A pull request runs them only when it
 changes code that only a Mac uses, the Rust version or this workflow. Windows and Linux still check
 every pull request. When no Mac result has come for six hours, the next landing starts one, and every
-new agent session is told. The rule is `MACOS_INPUTS` in `scripts/ci/rust-impact.mjs`.
+new agent session is told. The rule is in `scripts/ci/rust-impact.mjs` and
+`scripts/ci/rust-macos-files.mjs`.
 
 ## What it saved
 
-Expected, not measured: the times without Mac checks above. By the last 300 merges, 27 of 113 that
+Expected, not measured: the times without Mac checks above. By the last 300 merges, 27 of 109 that
 changed Rust would still have waited for a Mac.
 
 ## What we compared it with
@@ -43,7 +44,8 @@ not under 20 minutes, or Mac-only defects reach `main` more than twice a week.
 ## Where the idea came from
 
 The public workflow files of two busy open-source projects under the MIT licence, Orca and OpenClaw,
-which run their full or Mac checks on `main` by the hour. Read, not copied.
+which run their full or Mac checks on `main` by the hour. Read, not copied:
+[what we learned](../../research/2026-12-24-merging-many-small-changes.md).
 
 ## Commits or pull requests
 
