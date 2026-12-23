@@ -126,6 +126,17 @@ test("only the files that stay out are listed on request, and ticking one keeps 
   await expect(fileRow(page, "src/app.ts")).toBeVisible();
 });
 
+test("the box over the list keeps its dash when a press ticks all but a file left out on purpose", async ({ page }) => {
+  const rows = [rowLike("src/app.ts", "src/a.ts"), rowLike("src/app.ts", "src/b.ts"), rowLike("src/app.ts", ".env", { leftOut: "secret", startsTicked: false })];
+  await openRepository(page, { changes: [changesWith(rows)] });
+  const all = page.getByTestId("git-tick-all");
+  await tickOf(page, "src/b.ts").click();
+  await expect(commit(page)).toHaveText("Commit 1 file");
+  await all.click();
+  await expect(commit(page)).toHaveText("Commit 2 files");
+  await expect(all).toBeChecked({ indeterminate: true });
+});
+
 test("the list is one stop of the keyboard: arrows move, Space ticks", async ({ page }) => {
   const rows = manyRows(300);
   await openRepository(page, { changes: [changesWith(rows)] });

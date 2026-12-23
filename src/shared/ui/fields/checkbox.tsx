@@ -31,7 +31,7 @@ const MARK = {
   quiet: "text-[color:var(--color-text-secondary)]",
 } as const;
 
-export function Checkbox({ ref, label, tone = "full", indeterminate = false, className, ...rest }: CheckboxProps) {
+export function Checkbox({ ref, label, tone = "full", indeterminate = false, className, onChange, ...rest }: CheckboxProps) {
   // The dash is a property of the element, not an attribute.
   const setBox = useCallback(
     (box: HTMLInputElement | null) => {
@@ -49,6 +49,11 @@ export function Checkbox({ ref, label, tone = "full", indeterminate = false, cla
           type="checkbox"
           className={`${CONTROL_DISABLED_CLASS} motion-checkbox-box peer col-start-1 row-start-1 m-0 size-4 shrink-0 cursor-[inherit] appearance-none rounded-micro border focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] ${BOX[tone]}`}
           {...rest}
+          onChange={(event) => {
+            // A press takes the dash off, and nothing is drawn again when it comes to the same answer.
+            event.currentTarget.indeterminate = indeterminate;
+            onChange?.(event);
+          }}
         />
         {indeterminate ? (
           <span aria-hidden data-checkbox-dash="" className={cn("pointer-events-none col-start-1 row-start-1 h-0.5 w-2 rounded-full bg-current", MARK[tone])} />
