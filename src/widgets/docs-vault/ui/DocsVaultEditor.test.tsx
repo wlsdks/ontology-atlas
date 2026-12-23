@@ -403,6 +403,23 @@ describe('DocsVaultEditor', () => {
     expect(screen.getByDisplayValue('theirs, edited')).toBeInTheDocument();
   });
 
+  it('puts nothing aside when what is on screen is the file\'s earlier text', async () => {
+    const words = koMessages.vaultWidgets.editor;
+    let disk = 'initial';
+    const onSave = async () => {
+      throw Object.assign(new Error('changed'), { name: 'VaultConflictError' });
+    };
+    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => disk} onSave={onSave} onClose={vi.fn()} />);
+    fireEvent.change(await screen.findByDisplayValue('initial'), { target: { value: 'mine' } });
+    disk = 'theirs';
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await screen.findByRole('button', { name: words.conflictTakeFile });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'initial' } });
+    fireEvent.click(screen.getByRole('button', { name: words.conflictTakeFile }));
+    expect(await screen.findByDisplayValue('theirs')).toBeInTheDocument();
+    expect(screen.queryByTestId('editor-conflict')).toBeNull();
+  });
+
   it('keeps a text put aside through a save and a second conflict, until it is discarded by name', async () => {
     const words = koMessages.vaultWidgets.editor;
     let disk = 'initial';
@@ -451,6 +468,7 @@ describe('DocsVaultEditor', () => {
     await screen.findByDisplayValue('theirs, last');
     press(words.asideDiscard);
     expect(await screen.findByText(words.asideDiscardConfirm)).toBeVisible();
+    expect(screen.getByTestId('docs-discard-text')).toHaveTextContent('half a word');
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: words.asideDiscard }));
     await waitFor(() => expect(screen.queryByTestId('editor-conflict')).toBeNull());
   });

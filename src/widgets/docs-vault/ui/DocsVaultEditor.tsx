@@ -24,6 +24,7 @@ import {
   stripFrontmatterBlock,
   wrapSelectionEdit,
 } from '../lib/editor/editor-text-edit';
+import { fromFirstDifference } from '../lib/editor/first-difference';
 import { cycleIndex, matchMentionCandidates } from '../lib/editor/mention-candidates';
 import { saveFailureMessageKey } from '../lib/editor/save-failure';
 import {
@@ -85,12 +86,14 @@ export function DocsVaultEditor({
   const [error, setError] = useState<FailureCopy | null>(null);
   // The file changed under the edit: the person picks between its new text and theirs.
   const [conflict, setConflict] = useState(false);
-  /** Texts of their own, not in the file and not on screen; the latest first. */
+  /** Texts of their own, not in the file and not on screen; the first is the next to come back. */
   const [aside, setAside] = useState<readonly string[]>([]);
   const [saving, setSaving] = useState(false);
-  /** What Discard would drop: the text on screen with the editor, or the latest one put aside. */
+  /** What Discard would drop: the text on screen with the editor, or the one that Show would bring back. */
   const [discardOpen, setDiscardOpen] = useState<'close' | 'aside' | null>(null);
   const discardAsked = useHeldValue(discardOpen);
+  /** The one asked about, from where it parts from the text on screen: two drafts of a document begin alike. */
+  const askedText = useHeldValue(discardOpen === 'aside' && aside[0] !== undefined ? fromFirstDifference(aside[0], content ?? '') : null);
   const [savedFlash, setSavedFlash] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [legacyDraftConflict, setLegacyDraftConflict] = useState(false);
@@ -348,7 +351,7 @@ export function DocsVaultEditor({
     const mine = content;
     try {
       const text = await getDocContent(doc.slug);
-      if (mine !== null) setAside((texts) => [mine, ...texts.filter((other) => other !== mine)]);
+      if (mine !== null && dirty) setAside((texts) => [mine, ...texts.filter((other) => other !== mine)]);
       setContent(text);
       setSavedContent(text);
       baseTextRef.current = text;
@@ -358,7 +361,7 @@ export function DocsVaultEditor({
     } catch (caughtError) {
       setError(failureSentence(caughtError, t('loadFailed')));
     }
-  }, [content, doc.slug, failureSentence, getDocContent, t]);
+  }, [content, dirty, doc.slug, failureSentence, getDocContent, t]);
   // Made from the text on screen until now, so it saves over that and nothing newer. Words typed over
   // that text take the place of the one that comes back.
   const showAside = () => {
@@ -566,6 +569,11 @@ export function DocsVaultEditor({
         <h2 id="docs-discard-title" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {t(discardAsked === 'aside' ? 'asideDiscardConfirm' : 'discardConfirm')}
         </h2>
+        {discardAsked === 'aside' && askedText !== null ? (
+          <p data-testid="docs-discard-text" className="mt-3 line-clamp-6 rounded-card bg-[color:var(--color-overlay-2)] px-3 py-2 font-mono text-label leading-prose whitespace-pre-wrap [overflow-wrap:anywhere] text-[color:var(--color-text-secondary)]">
+            {askedText}
+          </p>
+        ) : null}
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setDiscardOpen(null)}>{t('discardKeep')}</Button>
           <Button variant="primary" onClick={discardAsked === 'aside' ? discardAside : discardChanges}>{t(discardAsked === 'aside' ? 'asideDiscard' : 'discardAction')}</Button>

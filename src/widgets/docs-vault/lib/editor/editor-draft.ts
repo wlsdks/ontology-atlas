@@ -12,7 +12,7 @@ export interface EditorDraft {
   diskContent: string;
   diskMtime?: number;
   updatedAt: number;
-  /** Texts of the person's own put aside while another shows, the latest first; absent when none is. */
+  /** Texts of the person's own put aside while another shows, the next to come back first; absent when none is. */
   aside?: readonly string[];
 }
 
@@ -100,7 +100,7 @@ export interface LoadedEditorContent {
   /** The file changed, and the draft carries no mtime to compare a save against. */
   legacyDraftConflict: boolean;
   draftSavedAt: number | null;
-  /** Texts of the person's own put aside, the latest first. */
+  /** Texts of the person's own put aside, the next to come back first. */
   aside: readonly string[];
 }
 
