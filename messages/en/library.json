@@ -685,6 +685,7 @@
     "passage": {
       "title": "Cited passage",
       "reading": "Reading this file now",
+      "part": "This passage is long, so only its start is shown: {shown, number} of {total, number} characters. To read the rest, open the file itself.",
       "missing": "The cited {anchor} is not in the file now · the file may have changed",
       "missingStopped": "Atlas read only part of this file. The cited {anchor} may be in the rest.",
       "ambiguous": "The same heading appears more than once in this file. Its occurrences are addressed as {candidates} today. Atlas cannot tell which one was cited, so it shows no passage.",

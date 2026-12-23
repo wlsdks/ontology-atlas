@@ -657,9 +657,22 @@ of the folder. A source file's name opens the
 file where the person stands: a centred dialog titled with its name, showing
 its text with the quote marked and scrolled into view, and Show in Finder. The
 quote is found as the quote check finds it (NFC, whitespace runs as one
-space), so a quote across a line break is marked on each line. A file with no
-text reader here (a PDF, an image) or one that cannot be read shows its name
-and Show in Finder only. Escape and Close return focus to the file's name.
+space), so a quote across a line break is marked on each line. Failing that it is
+found by its letters alone: with whitespace anywhere or nowhere between them, in a
+workbook with or without empty cells, and in an HTML file with its tags and
+references (`&amp;`), as the quote check reads that file. A quote that is still
+not there is said first, above the text: it is not in the file's text, or, when
+Atlas could read only part of the file, not in the part it read. The dialog holds
+at most 800 lines and 100,000 characters of a file, starting up to 200 lines
+and 25,000 characters above the quote, or at the file's first line when there
+is no quote to show; a line that goes on past the part shown ends or starts in
+`…`. When that is not the whole file, one line above the text says so, with the
+characters shown out of all of them, and sends the person to the file itself; a
+file Atlas could read only in part says that instead. A read that takes longer
+than 150 ms says the file is being read. A file with no text to show says in
+one line why, beside Show in Finder: Atlas has no text for its kind (a PDF, an
+image), the file is empty, or it could not be read, with the reason when it is
+known. Escape and Close return focus to the file's name.
 
 **Copy what to ask** puts the Not known yet rows on the clipboard as a
 checklist, one heading per role to ask.

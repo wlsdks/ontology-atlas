@@ -293,7 +293,14 @@
     "other": "不符合形状"
   },
   "sourceQuote": {
-    "close": "关闭"
+    "close": "关闭",
+    "missing": "此文件的文字中没有这段引文。",
+    "missingInPart": "Atlas 已读取的部分中没有这段引文。",
+    "partAround": "文件较长，这里只显示引用附近的部分：共 {total, number} 个字符，显示了 {shown, number} 个。其余内容请直接打开文件查看。",
+    "partStart": "文件较长，这里只显示开头部分：共 {total, number} 个字符，显示了 {shown, number} 个。其余内容请直接打开文件查看。",
+    "partRead": "Atlas 只读取了此文件的一部分。其余内容请直接打开文件查看。",
+    "noText": "Atlas 无法将这种格式的文件读取为文本。内容请直接打开文件查看。",
+    "noTextPdf": "Atlas 不会把 PDF 转成文本。内容请直接打开文件查看。"
   },
   "measures": {
     "title": "指标",

@@ -685,6 +685,7 @@
     "passage": {
       "title": "인용한 곳",
       "reading": "이 파일을 지금 읽고 있어요",
+      "part": "인용한 부분이 길어서 앞부분만 보여요. 전체 {total, number}자 중 {shown, number}자예요. 나머지는 파일을 직접 열어 보세요.",
       "missing": "인용한 {anchor} 주소가 지금 이 파일에 없어요 · 파일이 바뀌었을 수 있어요",
       "missingStopped": "Atlas가 이 파일을 일부만 읽었어요. 인용한 {anchor} 주소는 읽지 못한 부분에 있을 수 있어요.",
       "ambiguous": "같은 제목이 이 파일에 여러 번 나와요. 지금 이 파일에서 그 제목들의 주소는 {candidates}. 어느 쪽을 인용한 것인지는 Atlas가 알 수 없어 글을 보여 주지 않아요.",

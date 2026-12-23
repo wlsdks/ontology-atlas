@@ -1,5 +1,6 @@
 import type { useTranslations } from 'use-intl';
 
+import { textStart } from '@/shared/lib/library/drawn-part';
 import type { SourceUnit } from '@/shared/lib/library/source-text-client';
 
 type Translate = ReturnType<typeof useTranslations<'library'>>;
@@ -22,7 +23,7 @@ export type PassageLabel =
 export function passageLabelFor(anchor: string, cited: readonly SourceUnit[], path: string): PassageLabel {
   const first = cited[0];
   if (first?.kind === 'heading' || (first && anchor.startsWith('h:'))) {
-    return { kind: 'heading', title: first.heading ?? first.text };
+    return { kind: 'heading', title: textStart(first.heading ?? first.text) };
   }
   const sheetRow = /^s(\d+)r(\d+)$/.exec(anchor);
   if (sheetRow) {
