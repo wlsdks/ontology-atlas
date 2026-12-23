@@ -718,6 +718,13 @@ export function admit(
     wantsRow(cand);
     if (foldedStar !== null) stalled.add(foldedStar);
   }
+  // Of several projects no name shows that the closer step lacks (`admitOutwards`), so one its row and the
+  // slides leave out takes any clear side there is, or it would be missing from every step farther out too.
+  if (several && seed === null && input.lit === null) for (const cand of pending) {
+    if (ids.has(cand.id) || cand.element || (ceiling && !ceiling.has(cand.id)) || overBudget(cand)) continue;
+    tryPlace(cand, true, false);
+    if (ids.has(cand.id)) countName(cand.id);
+  }
   if (polylines.length > 0) {
     for (const n of names) if (input.lit!.has(n.id) && crossed(anchor(n.id), [n])) n.backed = true;
   }

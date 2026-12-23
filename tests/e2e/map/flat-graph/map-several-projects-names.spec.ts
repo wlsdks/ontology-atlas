@@ -78,6 +78,7 @@ for (const viewport of [{ width: 1512, height: 950 }, { width: 1040, height: 720
         const key = `p${String(projects.length >> 1).padStart(2, "0")}`;
         const own = (id: string) => id.includes(key);
         let closest: { marks: (string | null)[]; shown: (string | null)[] } | null = null;
+        let before = overview.shown;
         for (let k = 0; k < 8; k += 1) {
           const at = await page.evaluate((id) => {
             const n = window.__atlasMap!.nodes().find((node) => node.id === id)!;
@@ -92,7 +93,10 @@ for (const viewport of [{ width: 1512, height: 950 }, { width: 1040, height: 720
           // Names are placed for a zoom step, and a camera resting inside one draws them a fraction of a pixel off.
           const { met, shown } = await readNames(page, 0.5);
           expect(met, `zoom ${k}`).toEqual([]);
-          const marks = (await page.evaluate(() => window.__atlasMap!.nodes().filter((n) => n.kind !== "element" && n.x > 160 && n.x < innerWidth - 160 && n.y > 120 && n.y < innerHeight - 160).map((n) => n.id))).filter(own);
+          const inWindow = await page.evaluate(() => window.__atlasMap!.nodes().filter((n) => n.kind !== "element" && n.x > 160 && n.x < innerWidth - 160 && n.y > 120 && n.y < innerHeight - 160).map((n) => n.id));
+          expect(before.filter((id) => inWindow.includes(id!) && !shown.includes(id)), `zoom ${k} drops no name still in the window`).toEqual([]);
+          before = shown;
+          const marks = inWindow.filter(own);
           if (marks.length < 4) break;
           closest = { marks, shown };
         }

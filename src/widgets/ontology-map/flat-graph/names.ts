@@ -95,7 +95,7 @@ function withSelectedRadius(input: NameInput): NameInput {
  * Steps over the overview where a folder of several projects is admitted first: 8 times its scale,
  * past every step in which a name was found to go and come back.
  */
-const CLOSEST_STEP = 12;
+const CLOSEST_STEPS = 12;
 
 /**
  * A step of several projects at rest, admitted after every closer one up to `closest`, and naming only
@@ -170,7 +170,7 @@ export function admittedNames(input: NameInput): NameAdmission {
   const hit = held.rest.get(step);
   if (hit) return hit;
   const restInput = { ...input, lit: null, focusId: null, selected: false, named: NO_NAMES, reach: null, lines: [] };
-  const closest = zoomStep(floor > 0 ? floor : input.scale, input.tokens.zoomStepsPerOctave) + CLOSEST_STEP;
+  const closest = zoomStep(floor > 0 ? floor : input.scale, input.tokens.zoomStepsPerOctave) + CLOSEST_STEPS;
   if (input.model.projects.length > 1 && input.sizesAt && step <= closest) return admitOutwards(restInput, input.sizesAt, step, closest, held.rest);
   const below = nearest(held.rest, step, true);
   const above = nearest(held.rest, step, false);
