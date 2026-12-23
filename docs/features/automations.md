@@ -16,8 +16,8 @@ Settings › Folder › Automations and from a run's doors, and no rail tile is 
 running or unseen scheduled run rings the tile; on a codebase folder's rail it brings the tile
 back, with its ring or count, until the run settles and its result is read.
 
-The installed app keeps Ontology and Documents in separate tabs. A folder with a wiki and no concept
-opens on Documents, any other on Ontology, and a tab the person chose is kept on coming back. A lane with schedules is one
+The installed app keeps Ontology and Documents in separate tabs. A folder with a wiki or its
+sources and no concept opens on Documents, any other on Ontology, and a tab the person chose is kept on coming back. A lane with schedules is one
 table panel, a run history under it and the three facts after that. Every schedule row has one
 height and never unfolds: the name with its state (Scheduled, Paused, Off on this Mac, Running),
 the cadence with the next run under it, the latest result with its one-sentence summary (cut to

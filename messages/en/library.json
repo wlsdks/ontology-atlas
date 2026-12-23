@@ -615,7 +615,7 @@
   },
   "find": {
     "searchLabel": "Find by file name or path",
-    "searchHint": "Selections stay when you filter. Hidden results are not remembered as passed over.",
+    "searchHint": "Selections stay when you filter. Files the search hides are offered again next time.",
     "searchCount": "Showing {visible, number} of {total, number} · {selected, number} selected",
     "noMatches": "No file name or path matches this search.",
     "clearSearch": "Clear search",

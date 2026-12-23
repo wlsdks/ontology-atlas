@@ -138,6 +138,10 @@ fn secret_files_are_denied_to_the_agent_tools_and_ordinary_ones_are_not() {
         "k8s/kubeconfig.yaml",
         "htpasswd",
         ".claude/settings.local.json",
+        "규정/비밀번호.txt",
+        "규정/서버비번목록.csv",
+        "규정/암호.txt",
+        "\u{1107}\u{1175}\u{1106}\u{1175}\u{11af}\u{1107}\u{1165}\u{11ab}\u{1112}\u{1169}.txt",
     ] {
         assert!(denied(secret), "{secret} is readable by the agent");
     }
@@ -156,6 +160,8 @@ fn secret_files_are_denied_to_the_agent_tools_and_ordinary_ones_are_not() {
         "atlas/capabilities/password-reset.md",
         "atlas/capabilities/api-key-rotation.md",
         "atlas/domains/credentials.md",
+        "규정/암호화폐.csv",
+        "atlas/capabilities/비밀번호-변경.md",
         "package.json",
     ] {
         assert!(!denied(ordinary), "{ordinary} is hidden from the agent");

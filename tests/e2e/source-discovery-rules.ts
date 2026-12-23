@@ -165,6 +165,12 @@ export const DISCOVERY_DENIED_NAME_FRAGMENTS = [
   '.htpasswd',
 ] as const;
 
+/** The same words in other languages; must equal Rust `SECRET_WORDS_ELSEWHERE`. */
+export const SECRET_WORDS_ELSEWHERE = [
+  '비밀번호', '패스워드', '비번', '암호.', '암호 ', '암호_', '암호-', '암호목록', '인증키', '비밀키', '개인키',
+  'パスワード', '暗証番号', '秘密鍵', '密码', '密碼', '口令', '密钥', '密鑰', '私钥', '私鑰',
+] as const;
+
 /** How deep one granted root is walked. **Must equal** Rust `DISCOVERY_MAX_DEPTH`. */
 export const DISCOVERY_MAX_DEPTH = 8;
 /** How many candidates one run returns. **Must equal** Rust `DISCOVERY_MAX_CANDIDATES`. */
@@ -205,7 +211,11 @@ function stemOf(lowered: string, extension: string): string {
 /** The name rules every folder walk applies; repository guides are discovery's alone. */
 export function discoverySkipReason(name: string): DiscoverySkipReason | null {
   const lowered = name.toLowerCase();
-  if (DISCOVERY_DENIED_NAME_FRAGMENTS.some((fragment) => lowered.includes(fragment))) {
+  const composed = name.normalize('NFC');
+  if (
+    DISCOVERY_DENIED_NAME_FRAGMENTS.some((fragment) => lowered.includes(fragment)) ||
+    SECRET_WORDS_ELSEWHERE.some((word) => composed.includes(word))
+  ) {
     return 'secretName';
   }
   const extension = discoveryExtension(lowered);

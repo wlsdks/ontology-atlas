@@ -234,6 +234,15 @@ fn secret_read_patterns() -> Vec<String> {
             patterns.push(format!("*{SEPARATOR}{word}{SEPARATOR}*.{extension}"));
         }
     }
+    // These languages join words without a separator, and the matcher compares bytes.
+    for word in name_match::secret_word_spellings() {
+        for extension in DATA_EXTENSIONS {
+            patterns.push(match word.strip_suffix('.') {
+                Some(last) => format!("*{last}.{extension}"),
+                None => format!("*{word}*.{extension}"),
+            });
+        }
+    }
     patterns
 }
 

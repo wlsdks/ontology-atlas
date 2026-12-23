@@ -185,6 +185,7 @@ pub(crate) fn discovery_skip_reason(name: &str) -> Option<SkipReason> {
     if DISCOVERY_DENIED_NAME_FRAGMENTS
         .iter()
         .any(|fragment| lowered.contains(fragment))
+        || name_match::names_a_secret_elsewhere(name)
     {
         return Some(SkipReason::SecretName);
     }

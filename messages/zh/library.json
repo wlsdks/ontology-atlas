@@ -615,7 +615,7 @@
   },
   "find": {
     "searchLabel": "按文件名或路径筛选",
-    "searchHint": "更改搜索时保留选择。因筛选而隐藏的文档不会被记为跳过。",
+    "searchHint": "更改搜索时保留选择。被搜索隐藏的文件下次仍会推荐。",
     "searchCount": "共 {total, number} 个，显示 {visible, number} 个 · 已选 {selected, number} 个",
     "noMatches": "没有匹配的文件名或路径。",
     "clearSearch": "清除搜索",

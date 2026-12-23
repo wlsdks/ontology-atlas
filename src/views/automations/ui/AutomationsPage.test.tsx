@@ -597,9 +597,9 @@ describe('Automations manager', () => {
     });
 
   describe('the lane an address without one opens', () => {
-    const folder = (shape: { map: boolean; wiki: boolean }) => ({ manifest: { docs: [], contents: { shape } } });
+    const folder = (shape: { map: boolean; wiki: boolean; sources?: boolean }) => ({ manifest: { docs: [], contents: { shape } } });
 
-    it.each([[{ map: false, wiki: true }, 'documents'], [{ map: true, wiki: true }, 'ontology'], [{ map: false, wiki: false }, 'ontology']] as const)(
+    it.each([[{ map: false, wiki: true }, 'documents'], [{ map: true, wiki: true }, 'ontology'], [{ map: false, wiki: false, sources: true }, 'documents'], [{ map: false, wiki: false }, 'ontology']] as const)(
       'a folder that holds %o opens on %s', (shape, lane) => {
         mocks.vault = folder(shape);
         renderPage();

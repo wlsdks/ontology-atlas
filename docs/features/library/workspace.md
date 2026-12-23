@@ -408,7 +408,7 @@ changed after it was dropped". A copy never replaces a file in the sources folde
 taken in any letter case, even one taken a moment ago, moves to the next `(2)`. The one
 exception is an Obsidian vault brought again into `sources/obsidian/<vault>/` (below). A folder that
 is, or holds, the open folder is refused whole. A single dropped file is copied whatever its
-format unless its name reads like a password or key file. The walk stops at 20,000 files or
+format unless its name reads like a password or key file, in English, Korean, Japanese or Chinese. The walk stops at 20,000 files or
 200,000 entries and names the first 1,000 files it skipped. One copy runs per open folder: a
 drop during a copy says so, and **Add files** and the find dialog's **Add** wait. At 500 files
 or 500 MB the count and size are asked about first. Progress streams to one line with **Stop
