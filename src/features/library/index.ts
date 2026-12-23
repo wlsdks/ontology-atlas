@@ -29,7 +29,7 @@ export { buildProposeNodeBrief } from "./lib/wiki/propose-node-brief";
 export { judgePageWrite, wikiPagePathOf } from "./lib/wiki/tauri-wiki-judgement";
 export { appendWikiLog, describeCompileTurn, describeLintTurn } from "./lib/wiki/wiki-log";
 export type { PageWriteRequest, PageWriteVerdict } from "./lib/wiki/tauri-wiki-judgement";
-export { describeWikiProblem, groupWikiProblems, wikiProblemMachineLine } from "./lib/wiki/describe-wiki-problem";
+export { describeWikiProblem, wikiProblemMachineLine } from "./lib/wiki/describe-wiki-problem";
 export { passageLabelFor, passageLabelText, sourceCitationWords, type PassageLabel } from "./lib/sources/passage-label";
 export type {
   WikiProblemContext,

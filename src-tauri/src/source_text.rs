@@ -328,7 +328,7 @@ mod tests {
         let file = vault.folder.join("vault/sources/plan.pdf");
         let whole = [
             &b"%PDF-1.7\n"[..],
-            &[b'x'; 20_000],
+            &vec![b'x'; 20_000],
             b"\nstartxref\n9\n%%EOF\n",
         ]
         .concat();

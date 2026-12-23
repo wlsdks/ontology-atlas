@@ -32,7 +32,7 @@ export function PageDoors({
               size: "lg",
               tone: "strong",
               className:
-                "px-1.5 underline decoration-[color:var(--color-indigo-line-a40)] underline-offset-2 hover:decoration-[color:var(--color-indigo-accent)]",
+                "px-1.5 text-left underline decoration-[color:var(--color-indigo-line-a40)] underline-offset-2 hover:decoration-[color:var(--color-indigo-accent)]",
             })}
           >
             {pageTitle?.(slug) ?? slug.replace(/^wiki\//, "")}
