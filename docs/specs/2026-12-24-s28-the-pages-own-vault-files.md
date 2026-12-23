@@ -372,6 +372,8 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - A command's reading has no final failure, since its card would have neither Allow nor Deny: its
     screen gives `readUntilInTime` a pause for that.
   - A choice of session names that was lost is sent again before the next ask, and no list is asked for
-    until it arrived. The menu tells a fault inside Atlas apart from one of Claude Code, and promises
+    until it arrived. The other switches are not: after a lost "off" the page stops asking, or asks
+    with `steps: false`, so what Rust holds ends within 10 s, while the list goes on being asked for.
+    The menu tells a fault inside Atlas apart from one of Claude Code, and promises
     no other try once the programs are read no more. That sentence follows the board's own `stopped`,
     not a `retry`: the list's `refused` is an answer.
