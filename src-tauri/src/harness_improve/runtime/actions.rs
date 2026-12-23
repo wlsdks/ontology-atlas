@@ -24,10 +24,14 @@ use std::path::Path;
 const MIN_STARTING_SESSIONS: usize = 3;
 
 /// `notice.firstCheck` rendered for `root`: from now on the thread may check it. The notice is the
-/// consent that turns checks on, unless the person already chose (R-CFG-3).
+/// consent that turns checks on, unless the person already chose (R-CFG-3). A repository kept for
+/// a newer Atlas shows no notice, so one that arrives for it is no consent.
 pub(crate) fn notice_shown(runtime: &Runtime, root: &Path) -> io::Result<()> {
     let _guard = runtime.lock();
     let key = repo_key(root);
+    if runtime.store.keeps_for_newer_atlas(&key) {
+        return Ok(());
+    }
     if let Err(error) = runtime.store.consent_from_notice() {
         (runtime.env.log)(&format!("harness improve: checks stay off: {error}"));
         (runtime.env.changed)(&key);
@@ -280,6 +284,9 @@ pub(crate) fn undo(runtime: &Runtime, root: &Path, keep_id: &str) -> Result<(), 
     let _guard = runtime.lock();
     let store = &runtime.store;
     let key = repo_key(root);
+    if store.keeps_for_newer_atlas(&key) {
+        return Err(WriteError::WriteFailed);
+    }
     settle_pending_locked(runtime, &key);
     let mut ledger = store.ledger(&key);
     let index = ledger

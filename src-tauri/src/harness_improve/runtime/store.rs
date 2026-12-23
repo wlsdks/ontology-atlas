@@ -2,8 +2,8 @@
 //! the per-install salt, mode 0600) and one folder per repository, named by the SHA-256 of its
 //! real path, mode 0700, holding `ledger.json`, `findings.json`, `dismissed.json`, `state.json`
 //! and the `versions/` a Keep saves an index into. Every file carries `schema: 1`. One of a larger
-//! `schema` was written by a newer Atlas: it reads as absent and no write replaces it. Any other
-//! value, or a file that does not parse, reads as absent and the next check rebuilds it; settings
+//! `schema` was written by a newer Atlas and keeps its bytes; a repository with one keeps its whole
+//! folder, since its files name each other ([`Store::keeps_for_newer_atlas`]). Any other value, or a file that does not parse, reads as absent and the next check rebuilds it; settings
 //! that do not parse are set aside first (`docs/architecture/detail/persistence.md` 2.1).
 
 use super::super::contract::{
@@ -16,7 +16,7 @@ use crate::lower_hex::lower_hex;
 use confined_files::FormatStanding;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -452,12 +452,33 @@ impl Store {
         Ok(dir)
     }
 
+    /// Whether a newer Atlas wrote any of the repository's files. This build then reads, checks,
+    /// writes and deletes nothing of it.
+    pub(crate) fn keeps_for_newer_atlas(&self, key: &str) -> bool {
+        let dir = self.repo_dir(key);
+        [STATE, LEDGER, FINDINGS, DISMISSED]
+            .iter()
+            .any(|name| is_newer(&dir.join(name)))
+    }
+
+    /// The repository's folder to write in, refused while it is kept for a newer Atlas.
+    fn repo_to_write(&self, key: &str) -> io::Result<PathBuf> {
+        if self.keeps_for_newer_atlas(key) {
+            return Err(io::Error::other(WrittenByNewerAtlas(self.repo_dir(key))));
+        }
+        self.ensure_repo(key)
+    }
+
+    /// `None` too while the repository is kept for a newer Atlas.
     pub(crate) fn state(&self, key: &str) -> Option<RepoState> {
+        if self.keeps_for_newer_atlas(key) {
+            return None;
+        }
         read_json(&self.repo_dir(key).join(STATE))
     }
 
     pub(crate) fn save_state(&self, key: &str, state: &RepoState) -> io::Result<()> {
-        let dir = self.ensure_repo(key)?;
+        let dir = self.repo_to_write(key)?;
         write_json(&dir, STATE, state)
     }
 
@@ -466,7 +487,7 @@ impl Store {
     }
 
     pub(crate) fn save_ledger(&self, key: &str, ledger: &Ledger) -> io::Result<()> {
-        let dir = self.ensure_repo(key)?;
+        let dir = self.repo_to_write(key)?;
         write_json(&dir, LEDGER, ledger)
     }
 
@@ -475,7 +496,7 @@ impl Store {
     }
 
     pub(crate) fn save_findings(&self, key: &str, findings: &Findings) -> io::Result<()> {
-        let dir = self.ensure_repo(key)?;
+        let dir = self.repo_to_write(key)?;
         write_json(&dir, FINDINGS, findings)
     }
 
@@ -485,7 +506,7 @@ impl Store {
     }
 
     pub(crate) fn save_dismissed(&self, key: &str, dismissed: Vec<Dismissed>) -> io::Result<()> {
-        let dir = self.ensure_repo(key)?;
+        let dir = self.repo_to_write(key)?;
         write_json(
             &dir,
             DISMISSED,
@@ -497,7 +518,7 @@ impl Store {
     }
 
     pub(crate) fn versions(&self, key: &str) -> io::Result<PathBuf> {
-        let dir = self.ensure_repo(key)?.join(VERSIONS);
+        let dir = self.repo_to_write(key)?.join(VERSIONS);
         ensure_private_dir(&dir)?;
         Ok(dir)
     }
@@ -606,6 +627,21 @@ pub(crate) fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
         Stored::Current(value) => Some(value),
         Stored::Absent | Stored::Newer | Stored::Damaged => None,
     }
+}
+
+/// Reads only the file's `schema`: a ledger may be megabytes.
+fn is_newer(path: &Path) -> bool {
+    #[derive(Deserialize)]
+    struct Named {
+        schema: Value,
+    }
+    fs::read(path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Named>(&bytes).ok())
+        .is_some_and(|Named { schema }| {
+            confined_files::format_standing(&json!({ "schema": schema }), "schema", SCHEMA)
+                == FormatStanding::Newer
+        })
 }
 
 fn read_stored<T: DeserializeOwned>(path: &Path) -> Stored<T> {

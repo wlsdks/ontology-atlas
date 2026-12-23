@@ -38,6 +38,7 @@
     "due": "A check is due and waits until your Mac is less busy.",
     "off": "Background checks are off.",
     "offNewerSettings": "Background checks are off: a newer Atlas wrote these settings, so this Atlas keeps them as they are.",
+    "offNewerHistory": "Background checks are off here: a newer Atlas wrote what it found and changed for this repository, so this Atlas keeps it as it is. Open the newer Atlas to see it.",
     "offConsentNotSaved": "Background checks are off: Atlas could not save that they are on. It tries again the next time you open Improve.",
     "offDamagedSettings": "Background checks are off: the settings could not be read, so Atlas kept them aside. Turn checks on to start them again.",
     "checkedJustNow": "Checked just now",

@@ -286,6 +286,13 @@ describe('states', () => {
     expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(en.harnessImprove.status.offNewerSettings);
   });
 
+  it('says a newer Atlas wrote what was checked here, in place of an empty list', () => {
+    mount(improveStateFixture({ status: { kind: 'off', done: 0, total: 0, checkedAtMs: null, offReason: 'newerHistory' }, proposals: [], kept: [] }));
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(en.harnessImprove.status.offNewerHistory);
+    expect(screen.queryByTestId('harness-improve-check-now')).toBeNull();
+    expect(screen.queryByTestId('harness-improve-empty')).toBeNull();
+  });
+
   it('says checks are off because their consent could not be saved', () => {
     mount(improveStateFixture({ status: { kind: 'off', done: 0, total: 0, checkedAtMs: null, offReason: 'consentNotSaved' } }));
     expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(en.harnessImprove.status.offConsentNotSaved);

@@ -5,6 +5,7 @@
 
 mod during_a_check;
 mod memory_wiring;
+mod newer_history;
 mod numbers_only;
 mod session_boundary;
 mod store;

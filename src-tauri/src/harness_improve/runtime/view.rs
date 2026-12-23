@@ -4,8 +4,8 @@
 use super::super::analysis::raise::shown;
 use super::super::analysis::units::mean;
 use super::super::contract::{
-    CheckStatus, Dismissed, ImproveState, KeptRow, Kind, Ledger, LedgerKeep, Proposal, ReadSummary,
-    Status, WATCH_SESSIONS,
+    CheckStatus, Dismissed, Findings, ImproveState, KeptRow, Kind, Ledger, LedgerKeep, OffReason,
+    Proposal, ReadSummary, Status, WATCH_SESSIONS,
 };
 use super::check::kept_kinds;
 use super::progress;
@@ -85,10 +85,17 @@ pub(crate) fn row_for(store: &Store, key: &str, keep: &LedgerKeep) -> KeptRow {
 pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState {
     let key = repo_key(root);
     let settings = store.settings();
-    let repo = store.state(&key);
-    let ledger = store.ledger(&key);
-    let findings = store.findings(&key).unwrap_or_default();
-    let dismissed = store.dismissed(&key);
+    let keeps_for_newer = store.keeps_for_newer_atlas(&key);
+    let (repo, ledger, findings, dismissed) = if keeps_for_newer {
+        (None, Ledger::default(), Findings::default(), Vec::new())
+    } else {
+        (
+            store.state(&key),
+            store.ledger(&key),
+            store.findings(&key).unwrap_or_default(),
+            store.dismissed(&key),
+        )
+    };
     let held = repo.as_ref().map_or_default(|state| state.held.clone());
     let (proposals, more_count) = shown_proposals(&findings.proposals, &ledger, &dismissed, &held);
     let checked_at_ms = repo.as_ref().and_then(|state| state.checked_at_ms);
@@ -103,6 +110,12 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
             kind: Status::Off,
             checked_at_ms,
             off_reason: settings.off_reason(),
+            ..CheckStatus::default()
+        }
+    } else if keeps_for_newer {
+        CheckStatus {
+            kind: Status::Off,
+            off_reason: Some(OffReason::NewerHistory),
             ..CheckStatus::default()
         }
     } else if let Some(running) = progress(&key) {
@@ -175,9 +188,10 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
 
     ImproveState {
         status,
-        notice_shown: repo
-            .as_ref()
-            .is_some_and(|state| state.notice_shown_at_ms.is_some()),
+        notice_shown: keeps_for_newer
+            || repo
+                .as_ref()
+                .is_some_and(|state| state.notice_shown_at_ms.is_some()),
         managed: repo.as_ref().is_some_and(|state| state.managed),
         badge_count: u32::try_from(proposals.len()).unwrap_or(u32::MAX),
         proposals,

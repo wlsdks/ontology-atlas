@@ -130,6 +130,7 @@ written_by = ["Store::save_ledger"]
 kind = "record"
 format = 1
 format_field = "schema"
+newer_case = "a_newer_improve_ledger_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -139,6 +140,7 @@ written_by = ["Store::save_dismissed"]
 kind = "record"
 format = 1
 format_field = "schema"
+newer_case = "a_newer_improve_dismissed_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -148,6 +150,7 @@ written_by = ["Store::save_findings"]
 kind = "derived"
 format = 1
 format_field = "schema"
+newer_case = "a_newer_improve_findings_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -157,6 +160,7 @@ written_by = ["Store::save_state"]
 kind = "derived"
 format = 1
 format_field = "schema"
+newer_case = "a_newer_improve_state_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -165,6 +169,7 @@ owner = "ontology_atlas::harness_improve::memory::writes"
 written_by = ["retire", "save_version"]
 kind = "record"
 cap = "90 days"
+newer_case = "a_newer_saved_version_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
