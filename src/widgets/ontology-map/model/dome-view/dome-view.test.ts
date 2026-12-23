@@ -323,7 +323,11 @@ describe("dome-view physics: inertia, rubber band and spring", () => {
 
   it("converges the drag spring to its target without overshoot (critically damped)", () => {
     const spring = { px: 0, pz: 0, vx: 0, vz: 0 };
-    for (let i = 0; i < 200; i++) stepDomeDragSpring(spring, 100, -60, 16.7, 15);
+    for (let i = 0; i < 200; i++) {
+      stepDomeDragSpring(spring, 100, -60, 16.7, 15);
+      expect(spring.px, `past the pointer at step ${i}`).toBeLessThanOrEqual(100);
+      expect(spring.pz, `past the pointer at step ${i}`).toBeGreaterThanOrEqual(-60);
+    }
     expect(spring.px).toBeCloseTo(100, 1);
     expect(spring.pz).toBeCloseTo(-60, 1);
     expect(Math.abs(spring.vx)).toBeLessThan(0.1);
