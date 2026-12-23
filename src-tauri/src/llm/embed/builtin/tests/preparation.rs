@@ -553,6 +553,11 @@ fn the_store_reports_its_bytes_and_deletes_everything() {
 
 #[test]
 fn the_pins_name_one_commit_and_full_hashes() {
+    assert_eq!(
+        (pins::MODEL_FORMAT, pins::REVISION),
+        (1, "5617a9f61b028005a4858fdac845db406aefb181"),
+        "another revision is another format, so that two builds keep two models"
+    );
     assert_eq!(pins::REVISION.len(), 40);
     for file in pins::DOWNLOADS {
         assert_eq!(file.sha256.len(), 64);
@@ -599,4 +604,97 @@ fn what_a_download_kept_counts_its_files_and_parts_but_not_a_converted_file() {
     assert!(matches!(failed.result, Err(EmbedError::Inference(_))));
     assert_eq!(store.downloaded_for(&served.recipe()), total);
     served.clean();
+}
+
+#[test]
+fn a_newer_model_manifest_is_kept_as_it_is() {
+    let served = served("newer-model");
+    let app_data = served.tiny.dir.join("app-data");
+    let newer = ModelStore::of_format(&app_data, pins::MODEL_FORMAT + 1);
+    let held: [(&str, &[u8]); 3] = [
+        (
+            "manifest.json",
+            include_bytes!("../../../../../tests/fixtures/format-plus-one/models/manifest.json"),
+        ),
+        ("model-00001.safetensors", b"weights"),
+        ("tokenizer.json", b"{}"),
+    ];
+    fs::create_dir_all(newer.dir()).unwrap();
+    for (name, bytes) in held {
+        fs::write(newer.dir().join(name), bytes).unwrap();
+    }
+    let store = served.store();
+    for _ in 0..2 {
+        served
+            .prepare(&served.fake(), &served.recipe())
+            .result
+            .unwrap();
+        assert_eq!(store.readiness_for(&served.recipe()), Readiness::Ready);
+        store.delete().unwrap();
+    }
+    for (name, bytes) in held {
+        assert_eq!(fs::read(newer.dir().join(name)).unwrap(), bytes, "{name}");
+    }
+    served.clean();
+}
+
+#[test]
+fn a_newer_open_run_is_kept_as_it_is() {
+    const NEWER: &[u8] =
+        include_bytes!("../../../../../tests/fixtures/format-plus-one/models/open-run.json");
+    let served = served("newer-run");
+    let store = served.store();
+    let marker = store.dir().join("download/open-run.json");
+    fs::create_dir_all(marker.parent().unwrap()).unwrap();
+    fs::write(&marker, NEWER).unwrap();
+    for _ in 0..2 {
+        served
+            .prepare(&served.fake(), &served.recipe())
+            .result
+            .unwrap();
+        assert_eq!(store.readiness_for(&served.recipe()), Readiness::Ready);
+        assert_eq!(fs::read(&marker).unwrap(), NEWER);
+        assert_eq!(names(marker.parent().unwrap()), ["open-run.json"]);
+    }
+    let lines = audit_lines(&served.vault);
+    assert_eq!(lines.len(), 2, "this build's own transfer only");
+    assert!(
+        lines
+            .iter()
+            .all(|line| line["download"]["run"] != "newer-run")
+    );
+    served.clean();
+}
+
+#[test]
+fn another_formats_model_goes_once_no_build_loaded_it_for_thirty_days() {
+    let app_data = temp_dir("model-formats");
+    let day = std::time::Duration::from_hours(24);
+    let now = std::time::SystemTime::now() + 31 * day;
+    let own = ModelStore::in_app_data(&app_data);
+    let stores = [2, 3, 4].map(|format| ModelStore::of_format(&app_data, format));
+    let unrelated = app_data.join("models/bge-m3-notes");
+    for dir in stores
+        .iter()
+        .map(ModelStore::dir)
+        .chain([own.dir(), &unrelated])
+    {
+        fs::create_dir_all(dir).unwrap();
+        fs::write(dir.join("manifest.json"), "{}").unwrap();
+    }
+    let [unopened, in_use, unknown] = &stores;
+    fs::write(unknown.dir().join("shard-1"), "").unwrap();
+    in_use.note_opened(now - 29 * day);
+    own.note_opened(now);
+    assert!(!unopened.dir().exists());
+    for kept in [in_use.dir(), unknown.dir(), own.dir(), &unrelated] {
+        assert!(kept.join("manifest.json").exists(), "{kept:?}");
+    }
+    assert_eq!(
+        fs::metadata(own.dir().join("manifest.json"))
+            .unwrap()
+            .modified()
+            .unwrap(),
+        now
+    );
 }

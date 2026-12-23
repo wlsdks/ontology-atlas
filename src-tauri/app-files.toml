@@ -260,8 +260,10 @@ format_of = "Hugging Face tokenizers"
 place = "app-data"
 path = "models/bge-m3/manifest.json"
 owner = "ontology_atlas::llm::embed::builtin"
-written_by = ["ModelStore::convert_and_check"]
+written_by = ["ModelStore::convert_and_check", "ModelStore::note_opened"]
 kind = "derived"
+format = 1
+newer_case = "a_newer_model_manifest_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -292,6 +294,8 @@ path = "models/bge-m3/download/open-run.json"
 owner = "ontology_atlas::llm::embed::builtin::download"
 written_by = ["mark_open"]
 kind = "record"
+format = 1
+newer_case = "a_newer_open_run_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -379,6 +383,8 @@ path = "bin/<program>"
 owner = "ontology_atlas::agent_setup::stable_copy"
 written_by = ["install_stable_copy"]
 kind = "derived"
+told_apart_by = "ontology_atlas::agent_setup::stable_copy"
+newer_case = "a_newer_installed_program_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -386,6 +392,8 @@ path = "bin/<program>.version"
 owner = "ontology_atlas::agent_setup::stable_copy"
 written_by = ["install_stable_copy"]
 kind = "derived"
+told_apart_by = "ontology_atlas::agent_setup::stable_copy"
+newer_case = "a_newer_installed_program_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"

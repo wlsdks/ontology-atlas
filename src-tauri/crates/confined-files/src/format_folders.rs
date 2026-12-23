@@ -9,9 +9,8 @@ use std::time::{Duration, SystemTime};
 
 const OTHER_FORMAT_KEPT: Duration = Duration::from_hours(720);
 
-/// Removes each folder of `formats` named by a format number other than `own` whose files are all
-/// `files` and were all last written too long before `now`. A folder holding any other name is
-/// left whole.
+/// [`prune_unopened_folder`] for each folder of `formats` named by a format number other than
+/// `own`.
 pub fn prune_other_formats(formats: &Path, own: u32, files: &[&str], now: SystemTime) {
     let Ok(folders) = fs::read_dir(formats) else {
         return;
@@ -20,25 +19,29 @@ pub fn prune_other_formats(formats: &Path, own: u32, files: &[&str], now: System
         folder.file_type().is_ok_and(|kind| kind.is_dir())
             && is_another_format(&folder.file_name(), own)
     }) {
-        let folder = folder.path();
-        let Ok(entries) = fs::read_dir(&folder) else {
-            continue;
-        };
-        let held: Vec<_> = entries.collect();
-        let only_unopened_files = held.iter().all(|entry| {
-            entry.as_ref().is_ok_and(|entry| {
-                files.iter().any(|name| entry.file_name() == *name)
-                    && is_unopened(&entry.path(), now)
-            })
-        });
-        if held.is_empty() || !only_unopened_files {
-            continue;
-        }
-        for entry in held.iter().flatten() {
-            let _ = fs::remove_file(entry.path());
-        }
-        let _ = fs::remove_dir(&folder);
+        prune_unopened_folder(&folder.path(), files, now);
     }
+}
+
+/// Removes `folder` when its files are all `files` and were all last written too long before
+/// `now`. A folder holding any other name is left whole.
+pub fn prune_unopened_folder(folder: &Path, files: &[&str], now: SystemTime) {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return;
+    };
+    let held: Vec<_> = entries.collect();
+    let only_unopened_files = held.iter().all(|entry| {
+        entry.as_ref().is_ok_and(|entry| {
+            files.iter().any(|name| entry.file_name() == *name) && is_unopened(&entry.path(), now)
+        })
+    });
+    if held.is_empty() || !only_unopened_files {
+        return;
+    }
+    for entry in held.iter().flatten() {
+        let _ = fs::remove_file(entry.path());
+    }
+    let _ = fs::remove_dir(folder);
 }
 
 /// Removes `file`, where builds before format folders kept what now has one, once it was last

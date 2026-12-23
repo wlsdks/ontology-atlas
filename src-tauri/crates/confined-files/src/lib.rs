@@ -73,7 +73,7 @@ pub use atomic_write::{
 pub use background_workers::background_worker_count;
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with};
-pub use format_folders::{prune_earlier_file, prune_other_formats};
+pub use format_folders::{prune_earlier_file, prune_other_formats, prune_unopened_folder};
 #[cfg(windows)]
 pub use held_folder::{Created, HeldFolder, HeldFolderError};
 pub use markdown_walk::utf16_order;

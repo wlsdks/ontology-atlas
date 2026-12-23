@@ -30,7 +30,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 pub(crate) use download::DownloadReport;
 
@@ -45,6 +45,7 @@ const TOKENIZER_FILE: &str = "tokenizer.json";
 /// Written last: without it, or when it disagrees with the pins, nothing is ready.
 const MANIFEST_FILE: &str = "manifest.json";
 const DOWNLOAD_DIR: &str = "download";
+const MODEL_FILES: [&str; 3] = [WEIGHTS_FILE, TOKENIZER_FILE, MANIFEST_FILE];
 /// Room left over once preparing has written everything it needs.
 const SPACE_MARGIN: u64 = 256 * 1024 * 1024;
 
@@ -226,7 +227,11 @@ pub(crate) struct ModelStore {
 
 impl ModelStore {
     pub(crate) fn in_app_data(app_data_dir: &Path) -> Self {
-        Self::at(app_data_dir.join("models").join(MODEL_NAME))
+        Self::of_format(app_data_dir, pins::MODEL_FORMAT)
+    }
+
+    fn of_format(app_data_dir: &Path, format: u32) -> Self {
+        Self::at(app_data_dir.join("models").join(folder_name(format)))
     }
 
     pub(crate) fn at(dir: PathBuf) -> Self {
@@ -235,6 +240,33 @@ impl ModelStore {
 
     pub(crate) fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    /// Dates the manifest, by which another build knows the model is in use, and removes the
+    /// folders of other formats no build opened for 30 days.
+    fn note_opened(&self, now: SystemTime) {
+        let _ = fs::File::options()
+            .write(true)
+            .open(self.dir.join(MANIFEST_FILE))
+            .and_then(|manifest| manifest.set_modified(now));
+        let Some(folders) = self
+            .dir
+            .parent()
+            .and_then(|models| fs::read_dir(models).ok())
+        else {
+            return;
+        };
+        for folder in folders.flatten().filter(|folder| {
+            folder.file_type().is_ok_and(|kind| kind.is_dir())
+                && folder
+                    .file_name()
+                    .to_str()
+                    .and_then(folder_format)
+                    .is_some()
+                && folder.path() != self.dir
+        }) {
+            ::confined_files::prune_unopened_folder(&folder.path(), &MODEL_FILES, now);
+        }
     }
 
     fn weights(&self) -> PathBuf {
@@ -392,16 +424,12 @@ impl ModelStore {
     /// temporary file, a half-converted file or the download of a ready model.
     /// When not ready, only the download's own files stay.
     fn sweep(&self, recipe: &Recipe<'_>, ready: bool) -> Result<(), EmbedError> {
-        let kept: &[&str] = if ready {
-            &[WEIGHTS_FILE, TOKENIZER_FILE, MANIFEST_FILE]
-        } else {
-            &[DOWNLOAD_DIR]
-        };
         sweep_dir(&self.dir, &|name, meta| {
-            kept.contains(&name) && (meta.is_file() || (name == DOWNLOAD_DIR && meta.is_dir()))
+            (name == DOWNLOAD_DIR && meta.is_dir())
+                || (ready && MODEL_FILES.contains(&name) && meta.is_file())
         })?;
         if ready {
-            return Ok(());
+            return download::remove_download(&self.download_dir());
         }
         let mut names: Vec<String> = vec![download::OPEN_RUN.to_string()];
         for file in recipe.files {
@@ -561,18 +589,33 @@ impl ModelStore {
             done: 1,
             total: 1,
         });
-        match fs::remove_dir_all(downloads) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(store_error(error)),
-        }
+        download::remove_download(downloads)
     }
+}
+
+/// Format 1 keeps the folder builds before format folders used, so neither they nor this one
+/// fetch the model again. A later format's is a sibling: those builds empty their own folder of
+/// names they do not know.
+fn folder_name(format: u32) -> String {
+    match format {
+        1 => MODEL_NAME.into(),
+        format => format!("{MODEL_NAME}-{format}"),
+    }
+}
+
+fn folder_format(name: &str) -> Option<u32> {
+    let format = match name.strip_prefix(MODEL_NAME)? {
+        "" => 1,
+        rest => rest.strip_prefix('-')?.parse().ok()?,
+    };
+    (folder_name(format) == name).then_some(format)
 }
 
 fn load_from_store(store: &ModelStore) -> Result<Encoder, EmbedError> {
     if !store.is_ready() {
         return Err(EmbedError::ModelNotReady);
     }
+    store.note_opened(SystemTime::now());
     let (device, dtype) = infer::device();
     Encoder::load(
         &store.weights(),
