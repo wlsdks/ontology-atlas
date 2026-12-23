@@ -292,5 +292,10 @@
   },
   "tree": {
     "navAria": "文档列表"
+  },
+  "documentHead": {
+    "edit": "编辑",
+    "unsaved": "有未保存的文字",
+    "fixLine": "修正第 {line} 行"
   }
 }

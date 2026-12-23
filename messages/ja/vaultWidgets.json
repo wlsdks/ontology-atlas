@@ -292,5 +292,10 @@
   },
   "tree": {
     "navAria": "文書一覧"
+  },
+  "documentHead": {
+    "edit": "編集",
+    "unsaved": "保存していない文章があります",
+    "fixLine": "{line}行目を直す"
   }
 }

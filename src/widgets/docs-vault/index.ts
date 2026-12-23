@@ -16,13 +16,15 @@ export {
 } from './model/use-documents-order';
 export type { DocsTreeGroup, DocsTreeSort } from './model/use-documents-order';
 export { DocsVaultBacklinks } from './ui/DocsVaultBacklinks';
-export { DocumentBand, type DocumentBandMark } from './ui/DocumentBand';
+export { DocumentBand, DocumentBandFold, type DocumentBandMark } from './ui/DocumentBand';
+export { DOCUMENT_COLUMN, DocumentActions, DocumentHead } from './ui/DocumentHead';
 export { DocsVaultEditor } from './ui/DocsVaultEditor';
 export { DocsVaultUnifiedPalette } from './ui/DocsVaultUnifiedPalette';
 export { DocsVaultViewer } from './ui/DocsVaultViewer';
+export { readWholeNotes } from './lib/editor/read-whole-note';
+export { useDocumentEditing } from './model/use-document-editing';
 export { useWaitingDraft } from './model/use-waiting-draft';
 export { moveEditorDraft } from './lib/editor/editor-draft';
-export { keepEditorMode, wasLeftWriting } from './lib/editor/editor-place';
 export type { VaultCommand } from './model/command';
 export { bodyStartOffset } from './lib/editor/editor-text-edit';
 export { DocsVaultTree } from './ui/DocsVaultTree';

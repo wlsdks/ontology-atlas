@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
@@ -21,6 +22,7 @@ import {
 import { keepEditorPlace, keptEditorPlace } from '../lib/editor/editor-place';
 import {
   bodyStartOffset,
+  firstEmptySectionOffset,
   insertLinkEdit,
   lineRange,
   prefixLineEdit,
@@ -39,6 +41,7 @@ import {
 } from '../lib/mention-relation';
 import { Button, Chip, Dialog } from '@/shared/ui';
 import { DocumentBand, type DocumentBandMark } from './DocumentBand';
+import { DOCUMENT_COLUMN } from './DocumentHead';
 import { EditorBar } from './editor/EditorBar';
 import { EditorConflictBar } from './editor/EditorConflictBar';
 import { EditorPreview } from './editor/EditorPreview';
@@ -67,8 +70,10 @@ interface Props {
    * overwrite each other's drafts.
    */
   vaultScope: string;
+  /** The document's name, over the text, on a screen that names it nowhere else while it is written. */
+  title?: string;
   /** One line that stays above the text while it is written: the question it answers, or its fault. */
-  note?: { mark: DocumentBandMark; text: string } | null;
+  note?: { mark?: DocumentBandMark; text: string } | null;
   /** The 1-based line of the file to open on, selected. Without it the text opens at its own start. */
   openAtLine?: number | null;
 }
@@ -80,6 +85,7 @@ export function DocsVaultEditor({
   onClose,
   allDocs,
   vaultScope,
+  title,
   note = null,
   openAtLine = null,
 }: Props) {
@@ -539,19 +545,23 @@ export function DocsVaultEditor({
     if (loadedSlug !== doc.slug || content === null || !ta || caretPlacedForRef.current === doc.slug) return;
     caretPlacedForRef.current = doc.slug;
     ta.focus({ preventScroll: true });
+    const bodyStart = bodyStartOffset(content);
     if (openAtLine !== null) {
       const { start, end } = lineRange(content, openAtLine);
       ta.setSelectionRange(start, end);
-      scrollToOffset(ta, start, 'middle');
+      // The text stands from its first line, as it opens without a fault, where that shows the line too.
+      if (start >= bodyStart) scrollToOffset(ta, bodyStart, 'top');
+      const { top, lineHeight } = caretPoint(ta, start);
+      if (start < bodyStart || top + 2 * lineHeight > ta.clientHeight) scrollToOffset(ta, start, 'middle');
       return;
     }
     // The words that came back are the ones the place was kept in; the file's own open at their start.
     const kept = content === savedContent ? null : keptEditorPlace(vaultScope, doc.slug);
-    const start = kept?.selectionStart ?? bodyStartOffset(content);
+    const start = kept?.selectionStart ?? firstEmptySectionOffset(content, bodyStart) ?? bodyStart;
     ta.setSelectionRange(start, kept?.selectionEnd ?? start);
     if (kept) ta.scrollTop = kept.scrollTop;
     // The head can fill a small window: the text a person came to write stands first.
-    else scrollToOffset(ta, start, 'top');
+    else scrollToOffset(ta, bodyStart, 'top');
   }, [content, doc.slug, loadedSlug, openAtLine, savedContent, vaultScope]);
   // A layout effect, since the textarea is gone by the time an ordinary one is cleaned up.
   useLayoutEffect(() => () => {
@@ -636,6 +646,15 @@ export function DocsVaultEditor({
         onShowAside={showAside}
         onDiscardAside={() => setDiscardOpen('aside')}
       />
+      {title === undefined ? null : (
+        <h2
+          data-testid="docs-editor-title"
+          title={title}
+          className={cn(DOCUMENT_COLUMN, 'mt-6 line-clamp-2 w-full flex-none text-balance text-display leading-[1.875rem] font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]', note ? null : 'mb-2')}
+        >
+          {title}
+        </h2>
+      )}
       {note ? (
         <div role="status" className="mx-auto mt-5 mb-3 w-full max-w-[var(--measure-doc-column)] flex-none">
           <DocumentBand mark={note.mark} dense data-testid="docs-editor-note">

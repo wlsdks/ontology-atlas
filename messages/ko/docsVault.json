@@ -308,9 +308,7 @@
   },
   "fileActions": {
     "rename": "파일 이름 바꾸기",
-    "delete": "이 문서 삭제",
-    "edit": "편집",
-    "unsaved": "저장하지 않은 글이 있어요"
+    "delete": "이 문서 삭제"
   },
   "renameDialog": {
     "title": "파일 이름 바꾸기",
@@ -410,7 +408,6 @@
     "changedByUndated": "{name} 님이 맞다고 한 뒤에 이 문서가 바뀌었어요",
     "stillRight": "그대로 맞음",
     "stillRightEffect": "지금 글도 맞으면 눌러 주세요. 리뷰에서 빠져요.",
-    "fixLine": "{line}행 고치기",
     "fault": {
       "noKeyValue": "{line}행에 ‘이름: 값’ 모양이 없어서 문서의 머리글을 읽지 못해요",
       "itemWithoutKey": "{line}행의 항목 위에 목록의 이름이 없어서 문서의 머리글을 읽지 못해요",

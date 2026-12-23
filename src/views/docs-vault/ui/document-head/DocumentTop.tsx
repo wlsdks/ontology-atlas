@@ -9,11 +9,9 @@ import { isOrganizationDocumentSlug } from '@/shared/lib/vault-folder/organizati
 import { CONNECT_STAGE_LINK_CLASS } from '@/shared/ui';
 import { OntologyMapKindGlyph } from '@/shared/ui/ontology-node/map-kind-glyph';
 import { Link } from '@/shared/ui/routing/link';
+import { DocumentHead } from '@/widgets/docs-vault';
 import { topologyAddressForDoc } from '../../lib/doc-addresses/topology-address-for-doc';
 import { useDayFormat } from '../../lib/use-day-format';
-
-/** The column every part of a document stands in: the text's own width and gutters. */
-export const DOCUMENT_COLUMN = 'mx-auto max-w-[var(--measure-doc-column)] px-[var(--measure-doc-gutter)]';
 
 /** Why a document is not on the map, as a message key; `null` for one that is there. */
 export function offMapReason(doc: VaultDoc, projects: readonly FolderProject[]) {
@@ -54,55 +52,46 @@ export function DocumentTop({ doc, title, titleAnchor, projects, domainName, pro
   const kind = typeof doc.frontmatter?.kind === 'string' ? doc.frontmatter.kind.trim() : '';
   const offMap = offMapReason(doc, projects);
   return (
-    <header data-testid="docs-reading-head" className={cn(DOCUMENT_COLUMN, 'pt-7')}>
-      <div className="flex min-h-8 items-center gap-4">
-        <p data-testid="docs-editor-path" title={`${doc.slug}.md`} className="min-w-0 flex-1 truncate font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">
-          {doc.slug}.md
-        </p>
-        {actions}
-      </div>
-      <h1
-        id={titleAnchor}
-        data-testid="docs-reading-title"
-        className="mt-1.5 text-balance text-display leading-[1.875rem] font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]"
-      >
-        {title}
-      </h1>
-      <div className="mt-2 flex min-w-0 items-center gap-4 whitespace-nowrap text-body leading-body text-[color:var(--color-text-tertiary)]">
-        {kind && offMap === null ? (
-          <span data-testid="doc-map-evidence" data-in-graph="true" data-kind={kind} className="flex flex-none items-center gap-1.5">
-            <OntologyMapKindGlyph kind={kind} size={12} className="flex-none" />
-            {kindLabel(kind)}
-          </span>
-        ) : offMap !== null ? (
-          <span data-testid="doc-map-evidence" data-in-graph="false" className="flex-none">{t('offMap')}</span>
-        ) : null}
-        {offMap === 'noKind' && onChooseKind ? (
-          <button type="button" data-testid="doc-choose-kind" onClick={onChooseKind} className={cn(CONNECT_STAGE_LINK_CLASS, 'flex-none')}>
-            {t('chooseKind')}
-          </button>
-        ) : null}
-        {domainName ? <span data-testid="doc-domain" title={domainName} className="min-w-0 truncate">{domainName}</span> : null}
-        {changedAt !== null ? (
-          <span data-testid="doc-record-time" title={t('changedTitle', { day: formatDay(new Date(changedAt)) })} className="flex-none tabular-nums">
-            {formatDay(new Date(changedAt))}
-          </span>
-        ) : null}
-        <button
-          type="button"
-          data-testid="doc-frontmatter-summary"
-          aria-haspopup="dialog"
-          onClick={onOpenProperties}
-          className={cn(CONNECT_STAGE_LINK_CLASS, 'flex-none')}
-        >
-          {t('properties', { count: propertyCount })}
+    <DocumentHead
+      path={`${doc.slug}.md`}
+      title={title}
+      titleAnchor={titleAnchor}
+      actions={actions}
+      testIds={{ head: 'docs-reading-head', path: 'docs-editor-path', title: 'docs-reading-title' }}
+    >
+      {kind && offMap === null ? (
+        <span data-testid="doc-map-evidence" data-in-graph="true" data-kind={kind} className="flex flex-none items-center gap-1.5">
+          <OntologyMapKindGlyph kind={kind} size={12} className="flex-none" />
+          {kindLabel(kind)}
+        </span>
+      ) : offMap !== null ? (
+        <span data-testid="doc-map-evidence" data-in-graph="false" className="flex-none">{t('offMap')}</span>
+      ) : null}
+      {offMap === 'noKind' && onChooseKind ? (
+        <button type="button" data-testid="doc-choose-kind" onClick={onChooseKind} className={cn(CONNECT_STAGE_LINK_CLASS, 'flex-none')}>
+          {t('chooseKind')}
         </button>
-        {mapAddress && !wayBackIsMap ? (
-          <Link {...mapAddress} data-testid="doc-map-open" className={cn(CONNECT_STAGE_LINK_CLASS, 'ml-auto flex-none')}>
-            {t('showOnMap')}
-          </Link>
-        ) : null}
-      </div>
-    </header>
+      ) : null}
+      {domainName ? <span data-testid="doc-domain" title={domainName} className="min-w-0 truncate">{domainName}</span> : null}
+      {changedAt !== null ? (
+        <span data-testid="doc-record-time" title={t('changedTitle', { day: formatDay(new Date(changedAt)) })} className="flex-none tabular-nums">
+          {formatDay(new Date(changedAt))}
+        </span>
+      ) : null}
+      <button
+        type="button"
+        data-testid="doc-frontmatter-summary"
+        aria-haspopup="dialog"
+        onClick={onOpenProperties}
+        className={cn(CONNECT_STAGE_LINK_CLASS, 'flex-none')}
+      >
+        {t('properties', { count: propertyCount })}
+      </button>
+      {mapAddress && !wayBackIsMap ? (
+        <Link {...mapAddress} data-testid="doc-map-open" className={cn(CONNECT_STAGE_LINK_CLASS, 'ml-auto flex-none')}>
+          {t('showOnMap')}
+        </Link>
+      ) : null}
+    </DocumentHead>
   );
 }

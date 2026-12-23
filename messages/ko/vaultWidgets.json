@@ -292,5 +292,10 @@
   },
   "tree": {
     "navAria": "문서 목록"
+  },
+  "documentHead": {
+    "edit": "편집",
+    "unsaved": "저장하지 않은 글이 있어요",
+    "fixLine": "{line}행 고치기"
   }
 }

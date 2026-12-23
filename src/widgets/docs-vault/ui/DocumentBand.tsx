@@ -9,7 +9,8 @@ export type DocumentBandMark = 'question' | 'changed' | 'fault';
 
 /** One line about a document, over its text and wider than it, so its words keep the text's left edge. */
 export function DocumentBand({ mark, dense = false, className, children, ...rest }: {
-  mark: DocumentBandMark;
+  /** Absent where the band lists several things, each with its own press. */
+  mark?: DocumentBandMark;
   /** Beside the text being written: one quiet line with nothing to press. */
   dense?: boolean;
   className?: string;
@@ -26,10 +27,27 @@ export function DocumentBand({ mark, dense = false, className, children, ...rest
         className,
       )}
     >
-      <span aria-hidden className={cn('absolute left-4 flex w-3.5 items-center justify-center', dense ? 'top-3 h-5' : 'top-4 h-6')}>
-        <BandMark mark={mark} />
-      </span>
+      {mark ? (
+        <span aria-hidden className={cn('absolute left-4 flex w-3.5 items-center justify-center', dense ? 'top-3 h-5' : 'top-4 h-6')}>
+          <BandMark mark={mark} />
+        </span>
+      ) : null}
       {children}
+    </div>
+  );
+}
+
+/** The band's place over the text: it folds as a leaving row does once nothing is left to do. */
+export function DocumentBandFold({ exiting, children }: { exiting: boolean; children: ReactNode }) {
+  return (
+    <div
+      inert={exiting || undefined}
+      className={cn(
+        'mx-auto grid max-w-[var(--measure-doc-column)] transition-[grid-template-rows,opacity] duration-[var(--motion-fast)] ease-[var(--motion-ease)] motion-reduce:transition-none',
+        exiting ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100',
+      )}
+    >
+      <div className="min-h-0 overflow-hidden">{children}</div>
     </div>
   );
 }

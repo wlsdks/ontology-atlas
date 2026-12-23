@@ -292,5 +292,10 @@
   },
   "tree": {
     "navAria": "Document list"
+  },
+  "documentHead": {
+    "edit": "Edit",
+    "unsaved": "You have unsaved text",
+    "fixLine": "Fix line {line}"
   }
 }

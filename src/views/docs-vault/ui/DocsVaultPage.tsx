@@ -145,7 +145,7 @@ function DocsVaultContent({
     refSlugResolver,
   } = vault;
   const access = useDocAccess({ isLocalSourceLoaded, selectedSlug, vaultScope: src.recentKey });
-  const { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing } = access;
+  const { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing, openAtLine } = access;
   const shownSlug = selectedDoc?.slug ?? null;
   useEffect(() => (shownSlug === null ? undefined : showDocument(shownSlug)), [shownSlug]);
   const selectedDetail = useDocumentDetail(selectedDoc);
@@ -490,6 +490,7 @@ function DocsVaultContent({
               wayBackIsMap={wayBackIsMap}
               onBodyPainted={reportPaintedBody}
               editing={editing}
+              openAtLine={openAtLine}
               setEditing={setEditing}
               canEditCurrent={canEditCurrent}
               handleRenameCurrent={handleRenameCurrent}

@@ -308,9 +308,7 @@
   },
   "fileActions": {
     "rename": "Rename file",
-    "delete": "Delete this doc",
-    "edit": "Edit",
-    "unsaved": "You have unsaved text"
+    "delete": "Delete this doc"
   },
   "renameDialog": {
     "title": "Rename file",
@@ -410,7 +408,6 @@
     "changedByUndated": "This document changed after {name} said it was right",
     "stillRight": "Still right",
     "stillRightEffect": "Press it if the text is right as it stands now. It leaves Review.",
-    "fixLine": "Fix line {line}",
     "fault": {
       "noKeyValue": "Line {line} is not written as “name: value”, so the document’s head cannot be read",
       "itemWithoutKey": "Line {line} is a list item with no list name above it, so the document’s head cannot be read",
