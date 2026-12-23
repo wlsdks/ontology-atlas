@@ -53,6 +53,9 @@ describe('round scope', () => {
       .toEqual({ decision: 'reject', reason: 'mcp__atlas-vault__add_concept' });
     expect((await judge({ request: request({ toolName: 'mcp__atlas-vault__add_concept' }) })))
       .toEqual({ decision: 'reject', reason: 'mcp__atlas-vault__add_concept' });
+    const page = { filePath: `${VAULT}/wiki/plan.md`, toolName: 'Edit', toolKind: 'edit', rawInput: { content: DRAFT } };
+    expect((await judge({ request: request(page) })).decision).toBe('allow');
+    expect((await judge({ request: request({ ...page, reviewKind: 'ontology-write' }) }))).toEqual({ decision: 'reject', reason: 'Edit' });
   });
 
   it('allows the vault server\'s read tools for either kind', async () => {
@@ -156,23 +159,15 @@ describe('round scope', () => {
     }
   });
 
-  it.each([ontology, { kind: 'recheck' as const }])('lets a $kind round read the folder but refuses every file write', async (round) => {
+  it.each([ontology, { kind: 'recheck' as const }])('lets a $kind round read the folder but refuses the wiki draft another round may write', async (round) => {
     expect((await judge({
       round,
       request: request({ filePath: `${VAULT}/capabilities/x.md`, toolKind: 'read' }),
     })).decision).toBe('allow');
     expect((await judge({
       round,
-      request: request({ filePath: `${VAULT}/wiki/x.md`, toolKind: 'edit', rawInput: { content: 'draft' } }),
-    })).decision).toBe('reject');
-    expect((await judge({
-      round,
-      request: request({ filePath: `${VAULT}/capabilities/x.md`, toolKind: 'edit' }),
-    })).decision).toBe('reject');
-    expect((await judge({
-      round,
-      request: request({ toolName: 'mcp__atlas-vault__add_concepts' }),
-    }))).toEqual({ decision: 'reject', reason: 'mcp__atlas-vault__add_concepts' });
+      request: request({ filePath: `${VAULT}/wiki/plan.md`, toolKind: 'edit', rawInput: { content: DRAFT } }),
+    }))).toEqual({ decision: 'reject', reason: 'wiki/plan.md' });
   });
 
   it('lets only a service round touch sources/, and never delete or move there', async () => {

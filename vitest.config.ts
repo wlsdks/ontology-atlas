@@ -171,6 +171,7 @@ const domUnitFiles = [
   'src/widgets/global-search/model/use-ontology-search-page.test.ts',
   'src/widgets/new-folder/ui/focus-after-paint.test.ts',
   'src/widgets/ontology-map/board/board-paint.test.ts',
+  'src/widgets/ontology-map/dial/fit.test.ts',
   'src/widgets/ontology-map/dial/tokens.test.ts',
   'src/widgets/ontology-map/interaction/free-area.test.ts',
   'src/widgets/ontology-map/light/light-frame-stage.test.ts',

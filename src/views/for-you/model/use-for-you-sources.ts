@@ -4,7 +4,7 @@ import { useLocale } from 'use-intl';
 import { useHarnessImprove } from '@/entities/harness-improve';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { chatWaits, type ChatWait } from '@/features/agent-attention';
-import { useHarnessRepository } from '@/features/harness-report';
+import { useBoundCodeFolder } from '@/features/harness-report';
 import { statementKey, useDraftedQuestions } from '@/features/question-answer';
 import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
@@ -251,11 +251,12 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
   const [snapshot, setSnapshot] = useState<{ rootPath: string; snapshot: WorkStatusSnapshot | null; isUnread: boolean } | null>(null);
   useEffect(() => {
     if (!rootPath || !listOn) return undefined;
+    const unread = () => setSnapshot({ rootPath, snapshot: null, isUnread: true });
     return readUntilInTime({
       read: () => readWorkStatus(rootPath),
       answered: (answer) => setSnapshot({ rootPath, snapshot: answer, isUnread: false }),
-      late: () => setSnapshot({ rootPath, snapshot: null, isUnread: true }),
-      failed: () => setSnapshot({ rootPath, snapshot: null, isUnread: true }),
+      late: unread,
+      failed: unread,
     });
   }, [rootPath, listOn]);
   const held = snapshot && snapshot.rootPath === rootPath ? snapshot.snapshot : null;
@@ -282,7 +283,8 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
  * every folder read, so a read that failed recovers with the next one.
  */
 export function useHarnessRows(folderStamp: unknown): { read: SourceRead<HarnessImproveProposal>; ledger: ForYouLedger | null; actions: ForYouHarnessActions } {
-  const { load, actions } = useHarnessImprove(useHarnessRepository());
+  const { root, settled } = useBoundCodeFolder();
+  const { load, actions } = useHarnessImprove(root);
   const { reload, dismiss, restore, keep, undo } = actions;
   const readStamp = useRef(folderStamp);
   useEffect(() => {
@@ -306,7 +308,8 @@ export function useHarnessRows(folderStamp: unknown): { read: SourceRead<Harness
   );
   if (load.status === 'ready') return { read: { status: 'ready', rows: load.state.proposals }, ledger, actions: harnessActions };
   if (load.status === 'failed') return { read: { status: 'failed' }, ledger, actions: harnessActions };
-  if (load.status === 'loading') return { read: { status: 'pending' }, ledger, actions: harnessActions };
+  // Until it is known which code folder is connected, no folder is not the answer.
+  if (load.status === 'loading' || !settled) return { read: { status: 'pending' }, ledger, actions: harnessActions };
   return { read: { status: 'ready', rows: [] }, ledger, actions: harnessActions };
 }
 

@@ -18,12 +18,6 @@ function remainingAfter(ms: number, frameMs: number): number {
   return remaining;
 }
 
-function remainingAfterFixedFraction(ms: number, frameMs: number): number {
-  let remaining = 1;
-  for (let t = 0; t < ms; t += frameMs) remaining *= 1 - 0.06;
-  return remaining;
-}
-
 describe("parallaxFollow", () => {
   const HZ_120 = 1000 / 120;
   const HZ_60 = 1000 / 60;
@@ -35,13 +29,6 @@ describe("parallaxFollow", () => {
     const at30 = remainingAfter(280, HZ_30);
     expect(at60).toBeCloseTo(at120, 3);
     expect(at30).toBeCloseTo(at120, 3);
-  });
-
-  it("detects the defect it replaced, so the fix cannot be quietly reverted", () => {
-    const at120 = remainingAfterFixedFraction(280, HZ_120);
-    const at30 = remainingAfterFixedFraction(280, HZ_30);
-    // A fixed per-frame fraction would make four times the frames four times the progress.
-    expect(at30 / at120).toBeGreaterThan(3);
   });
 
   it("keeps the 60Hz feel the screen was tuned at", () => {
