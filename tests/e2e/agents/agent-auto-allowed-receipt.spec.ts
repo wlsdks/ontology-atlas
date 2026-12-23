@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import enMessages from '../../../messages/en.json' with { type: 'json' };
 
 import { seedFirstRunSeen } from '../first-run-seed';
@@ -59,7 +59,13 @@ test('an explicit question report still asks before a write when the folder allo
   expect((await harness.snapshot(page)).writes).toEqual([]);
 });
 
-async function switchReportRuntime(page: import('@playwright/test').Page, editQuestionBeforeSwitch = false) {
+type Harness = Awaited<ReturnType<typeof installLibraryWorkHarness>>;
+
+const requestsSent = async (page: Page, harness: Harness) => (await harness.snapshot(page)).calls
+  .filter((call) => call.method === 'session/prompt')
+  .map((call) => (call.params as { params: { prompt: unknown } }).params.prompt);
+
+async function investigateWithTwoAgents(page: Page) {
   await seedFirstRunSeen(page);
   const harness = await installLibraryWorkHarness(page, {
     runtimeIds: ['claude-acp', 'codex-acp'], writeMode: 'auto', filePermission: true, permissionText: FITTING_PAGE,
@@ -69,16 +75,31 @@ async function switchReportRuntime(page: import('@playwright/test').Page, editQu
   await page.getByTestId('question-desk-input').fill('What does the architecture build?');
   await page.getByTestId('question-desk-search').click();
   await page.getByTestId('question-desk-summarize').click();
-  await expect.poll(async () => (await harness.snapshot(page)).calls.filter(call => call.method === 'session/prompt').length).toBe(1);
-  if (editQuestionBeforeSwitch) await page.getByTestId('question-desk-input').fill('A different current question');
+  await expect.poll(async () => (await requestsSent(page, harness)).length).toBe(1);
+  return harness;
+}
+
+/** Waits until the other agent could take a request, so one sent on its own would have gone out. */
+async function switchToCodex(page: Page, harness: Harness) {
   await page.getByTestId('acp-chat-runtime').click();
   await page.getByRole('option', { name: 'Codex', exact: true }).click();
-  await expect.poll(async () => (await harness.snapshot(page)).calls.filter(call => call.method === 'session/prompt').length).toBe(2);
+  await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === 'session/new').length).toBe(2);
+  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+}
+
+/** A sent request is not sent again by the next agent; the person asks it with the same press. */
+async function retryReportOnCodex(page: Page) {
+  const harness = await investigateWithTwoAgents(page);
+  await switchToCodex(page, harness);
+  await page.getByTestId('question-desk-summarize').click();
+  await expect.poll(async () => (await requestsSent(page, harness)).length).toBe(2);
+  const [first, retried] = await requestsSent(page, harness);
+  expect(retried, 'the retry asks exactly what the first agent was asked').toEqual(first);
   return harness;
 }
 
 test('an exact report retry on another runtime keeps its read-only authority', async ({ page }) => {
-  const harness = await switchReportRuntime(page);
+  const harness = await retryReportOnCodex(page);
   await harness.read(page);
   await harness.wait(page);
   const permission = page.getByTestId('acp-permission-card');
@@ -89,7 +110,7 @@ test('an exact report retry on another runtime keeps its read-only authority', a
 });
 
 test('a switched-runtime report retains strict filing instead of becoming an ordinary answer', async ({ page }) => {
-  const harness = await switchReportRuntime(page);
+  const harness = await retryReportOnCodex(page);
   await harness.answer(page, 'This freeform response is not a four-section report. [[src:sources/architecture.docx#p1]]');
   const file = page.getByTestId('library-file-answer');
   await expect(file).toBeVisible();
@@ -105,12 +126,19 @@ test('a switched-runtime report retains strict filing instead of becoming an ord
   expect((await harness.snapshot(page)).writes).toEqual([]);
 });
 
-test('editing the question invalidates the old retry context without offering generic filing', async ({ page }) => {
-  const harness = await switchReportRuntime(page, true);
+test('editing the question leaves the old report nowhere to land, on this agent or the next', async ({ page }) => {
+  const harness = await investigateWithTwoAgents(page);
+  await page.getByTestId('question-desk-input').fill('A different current question');
+  const nothingOffered = async () => {
+    await expect(page.getByTestId('question-desk-input')).toHaveValue('A different current question');
+    await expect(page.getByTestId('question-desk-report')).toHaveCount(0);
+    await expect(page.getByTestId('library-file-answer')).toHaveCount(0);
+  };
   await harness.answer(page, 'An old report reply. [[src:sources/architecture.docx#p1]]');
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
-  await expect(page.getByTestId('question-desk-input')).toHaveValue('A different current question');
-  await expect(page.getByTestId('question-desk-report')).toHaveCount(0);
-  await expect(page.getByTestId('library-file-answer')).toHaveCount(0);
+  await nothingOffered();
+  await switchToCodex(page, harness);
+  await nothingOffered();
+  expect(await requestsSent(page, harness), 'the next agent was sent the old question').toHaveLength(1);
   expect((await harness.snapshot(page)).writes).toEqual([]);
 });
