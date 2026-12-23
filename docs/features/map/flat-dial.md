@@ -197,8 +197,9 @@ ground, so whose a domain is reads from where it stands:
   folder again clears the overlaps.
 
 Dependency lines pass beside every project's name and disc. Where two stand too close for a line to
-have its air, it runs midway between them. Neural and the hex board draw every project's concepts
-and group them by domain; an opened area draws the one project around it.
+have its air, it runs midway between them. Neural stands every project on a ring. The hex board
+draws every domain round the first project's tile and counts the other projects with the concepts
+no domain holds; an opened area draws the one project around it.
 
 ## Scope readout
 
