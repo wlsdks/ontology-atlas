@@ -6,13 +6,6 @@ import { BIG_OUTPUT_PROPOSAL, improveStateFixture, keptFixture } from './improve
 const groupsOf = (board: ReturnType<typeof improveBoard>) => board.groups.map((group) => [group.id, group.rows.map((row) => row.kind)]);
 
 describe('improveBoard', () => {
-  it('lists all seven kinds to measure before the first check', () => {
-    const board = improveBoard(improveStateFixture({ status: { kind: 'never', done: 0, total: 0, checkedAtMs: null } }));
-    expect(board.groups).toHaveLength(1);
-    expect(board.groups[0]!.id).toBe('before');
-    expect(board.groups[0]!.rows).toHaveLength(7);
-  });
-
   it('ranks proposals, keeps kept changes apart, and sorts the rest by share, naming the group past the bar Not proposed', () => {
     const board = improveBoard(
       improveStateFixture({

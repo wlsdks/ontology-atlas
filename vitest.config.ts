@@ -202,6 +202,7 @@ const isolatedUnitFiles = [
   'src/entities/harness-conflicts/model/use-harness-conflicts.test.ts',
   'src/entities/harness-improve/model/use-harness-improve.test.ts',
   'src/entities/library-round/model/round-record.test.ts',
+  'src/entities/vault-session/model/local-vault/vault-sidecars.agent-configs.test.ts',
   'src/entities/meaning-transition/lib/meaning-transition-coordinator.test.ts',
   'src/entities/meaning-transition/lib/meaning-transition-store.test.ts',
   'src/entities/vault-session/model/held-folder/held-open.test.ts',

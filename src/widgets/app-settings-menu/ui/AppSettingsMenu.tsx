@@ -447,6 +447,11 @@ export function AppSettingsMenu({
                         items={listed}
                         query={query}
                         listId={listId}
+                        matchesInAll={searching && listed.length === 0 ? listSettings(searchItems, query, null).length : 0}
+                        onSearchAll={() => {
+                          setChangedOnly(false);
+                          searchRef.current?.focus();
+                        }}
                         onOpen={openResult}
                         onResetAll={resetListedChanges}
                         onRowReset={() => searchRef.current?.focus()}
@@ -474,7 +479,7 @@ export function AppSettingsMenu({
                             onLocaleSwitchStart={(next) => rememberSettingsLocaleFocus(next, triggerVariant, section)}
                           />
                         ) : section === 'map' ? (
-                          <MapPane screenControls={screenControls} />
+                          <MapPane screenControls={screenControls} onClose={closePanel} />
                         ) : section === 'workshop' ? (
                           <WorkshopPane onClose={leave} />
                         ) : section === 'library' ? (

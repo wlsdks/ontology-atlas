@@ -438,6 +438,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     heldCamera,
   });
   useTopologyGrowthReplay({
+    dataSourceKey,
     growthReplayToken,
     growthReplayTokenSeenRef,
     growthReplayRef,

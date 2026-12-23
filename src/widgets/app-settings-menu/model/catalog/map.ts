@@ -86,6 +86,12 @@ export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
     available: hexIsTheView,
   },
   {
+    id: 'replay-growth',
+    section: 'map',
+    labelKey: 'settingsGathered.mapView.replayLabel',
+    keywordsKey: 'settingsGathered.mapView.replayKeywords',
+  },
+  {
     id: 'canvas-background',
     section: 'map',
     labelKey: 'nav.settingsMenu.canvasBgLabel',

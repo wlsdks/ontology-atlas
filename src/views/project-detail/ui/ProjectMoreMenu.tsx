@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { Link } from '@/shared/ui/routing/link';
 import { Button, Surface, controlClass } from "@/shared/ui";
@@ -16,6 +16,8 @@ export interface ProjectMenuItem {
   onSelect?: (trigger: HTMLButtonElement) => void;
   disabled?: boolean;
   describedBy?: string;
+  /** A rule stands above it: another kind of action begins. */
+  startsGroup?: boolean;
 }
 
 const ITEM_CLASS = controlClass({
@@ -94,10 +96,11 @@ export function ProjectMoreMenu({ label, items }: { label: string; items: readon
         {...transientSurface("menu")}
         className="absolute top-full right-0 z-[var(--z-dialog)] mt-1.5 flex min-w-56 flex-col gap-px rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-2)]"
       >
-        {items.map((item) =>
-          item.address ? (
+        {items.map((item, index) => (
+          <Fragment key={`${index}-${item.testId}`}>
+            {item.startsGroup ? <span role="separator" className="mx-1.5 my-1 h-px bg-[color:var(--color-border-soft)]" /> : null}
+            {item.address ? (
             <Link
-              key={item.testId}
               {...item.address}
               role="menuitem"
               tabIndex={-1}
@@ -110,7 +113,6 @@ export function ProjectMoreMenu({ label, items }: { label: string; items: readon
             </Link>
           ) : (
             <button
-              key={item.testId}
               type="button"
               role="menuitem"
               tabIndex={-1}
@@ -123,8 +125,9 @@ export function ProjectMoreMenu({ label, items }: { label: string; items: readon
               {item.icon}
               {item.label}
             </button>
-          ),
-        )}
+            )}
+          </Fragment>
+        ))}
       </Surface>
     </div>
   );

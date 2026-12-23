@@ -4,6 +4,7 @@
   "about": "Atlas tries each merge in a temporary folder, using the commits on this computer. It fetches nothing and changes no branch, worktree or file. A merge without conflicts can still break a build or a test.",
   "status": {
     "checked": "Compared at {time}",
+    "tried": "Tried at {time}",
     "reading": "Comparing branches",
     "again": "Compare again"
   },
@@ -48,13 +49,18 @@
     "title": "{count, plural, one {# pair not compared} other {# pairs not compared}}",
     "uncommitted": "The shared change is not committed yet on {branch}.",
     "limit": "{count, plural, one {# pair waits} other {# pairs wait}} for a later comparison. Atlas compares 200 at a time, the ones that change the same files first. Compare again for the rest.",
-    "failed": "Git could not finish this merge."
+    "failed": "Atlas could not read one of the worktree folders, or Git could not finish this merge."
   },
   "settled": "{a} and {b} no longer collide.",
   "none": {
     "title": "No branches collide",
     "soFar": "No collision found so far",
-    "body": "{count, plural, =1 {1 branch was compared with {base}. Only committed changes count.} other {# branches were compared with each other and with {base}. Only committed changes count.}}"
+    "body": "{count, plural, =1 {1 branch was compared with {base}. Only committed changes count.} other {# branches were compared with each other and with {base}. Only committed changes count.}}",
+    "bodyPart": "{compared} of {total} pairs were compared. The rest are below, with the reason. Only committed changes count."
+  },
+  "notCompared": {
+    "title": "The branches could not be compared",
+    "body": "{total, plural, one {The one pair to compare was not compared} other {None of the # pairs to compare was compared}}, so Atlas cannot say whether they collide. The reason is below."
   },
   "compared": {
     "title": "Branches compared",

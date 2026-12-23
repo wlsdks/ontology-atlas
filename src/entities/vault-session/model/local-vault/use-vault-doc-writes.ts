@@ -34,7 +34,7 @@ import {
   assertExpectedText,
   knownTime,
 } from './vault-identity-guards';
-import { resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
+import { readVaultSidecars, removeMcpJsonEntry, resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 import { FULL_STARTER_SHAPE, writeVaultStarter } from './vault-starter';
 import { ExampleReadOnlyError } from './example-vault';
 import type { VaultSessionCore } from './vault-state';
@@ -557,6 +557,30 @@ export function useVaultDocWrites(
     return result;
   }, [openState, reloadIfOpen, requireWritePermission]);
 
+  /** Shows the connection files as they are now. No note changed, so no revision will come to wait for. */
+  const showAgentConfigs = useCallback(async (handle: FileSystemDirectoryHandle) => {
+    const read = await readVaultSidecars(handle, ['agentConfigStatus']);
+    setState((s) => (s.handle === handle ? { ...s, ...read, lastLoadedAt: Date.now() } : s));
+  }, [setState]);
+
+  /**
+   * The other half of "connect" for `.mcp.json`: takes out the entry shown as `seen` and hands back its
+   * Undo, or `null` when another folder opened meanwhile, whose screen must not offer it. The Undo is
+   * bound to this folder too: pressed once another is open, it is refused.
+   */
+  const disconnectMcpJson = useCallback(async (seen: string): Promise<(() => Promise<void>) | null> => {
+    const { handle } = openState();
+    if (!handle) throw new Error('Vault is not open');
+    await requireWritePermission(handle);
+    // A refusal shows the file again too, so the person sees what is there now.
+    const undo = await removeMcpJsonEntry(handle, seen).finally(() => showAgentConfigs(handle));
+    if (stateRef.current.handle !== handle) return null;
+    return async () => {
+      openState();
+      await undo().finally(() => showAgentConfigs(handle));
+    };
+  }, [openState, requireWritePermission, showAgentConfigs, stateRef]);
+
   const folder = { handle: openFolderHandle, lookForFolder };
   return {
     saveDoc: useWriteInFolder(saveDoc, folder),
@@ -567,6 +591,7 @@ export function useVaultDocWrites(
     renameDoc: useWriteInFolder(renameDoc, folder),
     scaffoldOntology: useWriteInFolder(scaffoldOntology, folder),
     ensureAgentConfigs: useWriteInFolder(ensureAgentConfigs, folder),
+    disconnectMcpJson: useWriteInFolder(disconnectMcpJson, folder),
     updateFrontmatter: useWriteInFolder(updateFrontmatter, folder),
     reclassifyDoc: useWriteInFolder(reclassifyDoc, folder),
     selfEditTimestamps,

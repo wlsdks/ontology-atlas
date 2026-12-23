@@ -357,6 +357,7 @@ describe('local runner rows', () => {
     await waitFor(() => expect(screen.getByTestId('ai-local-verified')).toBeInTheDocument());
     expect(mocks.secretVerify).toHaveBeenCalledWith('local', '/vault', 'http://localhost:1234');
     expect(screen.getByTestId('ai-local-status-lmstudio')).toHaveTextContent(`${NS}.statusModelCount:2`);
+    expect(screen.getByTestId('ai-register-local-lmstudio')).toHaveTextContent(`${NS}.actionPickModel`);
     fireEvent.click(screen.getByTestId('ai-local-model'));
     fireEvent.click(screen.getByText('qwen3:8b'));
     await waitFor(() => expect(screen.getByTestId('ai-local-connected')).toBeInTheDocument());

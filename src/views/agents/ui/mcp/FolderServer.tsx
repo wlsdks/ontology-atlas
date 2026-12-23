@@ -100,7 +100,7 @@ export function FolderServerBand({
             {/* It reads the connection files, which an agent connected by a command never opens. */}
             {connectedCount === null ? null : (
               <>
-                <Chip size="md" tone="secondary" hoverInk="strong" hoverSurface="lift" className="border-transparent" data-testid="agents-mcp-check" disabled={checking} onClick={onCheck}>
+                <Chip size="md" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid="agents-mcp-check" disabled={checking} onClick={onCheck}>
                   {checking ? t('checking') : t('checkAgain')}
                 </Chip>
                 <AgentSetupSection openerLabel={t('howToCheck')} />
@@ -111,7 +111,6 @@ export function FolderServerBand({
               tone="secondary"
               hoverInk="strong"
               hoverSurface="lift"
-              className="border-transparent"
               data-testid="agents-mcp-proof-copy"
               onClick={() => void copy(buildMcpFirstCallsPacket(handle.name, vaultPath))}
             >

@@ -107,6 +107,12 @@ describe("useProjectMutations path-agnostic project source", () => {
     );
   });
 
+  it("hands back the exact text the save wrote, for its Undo", async () => {
+    mocks.vault.updateFrontmatter.mockResolvedValue("written");
+    const { result } = renderHook(() => useProjectMutations());
+    expect(await act(() => result.current.patchProject("project", { owner: "Payments" }))).toBe("written");
+  });
+
   it("renames starter default display_ko and display_en along with the name", async () => {
     mocks.vault.manifest = await makeManifest("project", "project", { display_ko: "내 프로젝트", display_en: "My project" });
     const { result } = renderHook(() => useProjectMutations());

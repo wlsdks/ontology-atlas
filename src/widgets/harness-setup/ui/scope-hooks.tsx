@@ -4,7 +4,6 @@ import { CircleHelp, Info } from 'lucide-react';
 import { AGENT_TOOL_LABELS } from '@/entities/agent-files';
 import {
   ScopePath,
-  SCOPE_NAMES,
   scopeHookKey,
   type ScopeFinding,
   type ScopeFindings,
@@ -45,11 +44,6 @@ export type ExplainScope = (tool: ScopeTool, row: string) => void;
 
 const NOTE = 'text-pretty text-label text-[color:var(--color-text-tertiary)]';
 const BODY = 'text-pretty text-body text-[color:var(--color-text-primary)]';
-
-/** Claude Code's own scope name; the list and the detail say it in plain words, the link to its explanation keeps it. */
-function scopeName(file: ScopeFile): string {
-  return SCOPE_NAMES[file.scope];
-}
 
 /** The message key a file's scope is named by in plain words; a picked file is its own. */
 function scopeWords(file: ScopeFile): string {
@@ -287,7 +281,7 @@ function ScopePlaceHeading({
         {onExplain ? (
           <button
             type="button"
-            title={say('scopes.help', { scope: scopeName(lead) })}
+            title={say('scopes.help', { scope: say(`scopes.name.${lead.scope}`) })}
             data-scope-explain={lead.id}
             onClick={() => onExplain(lead.tool, lead.picked ? lead.id : lead.scope)}
             className={controlClass({
@@ -899,7 +893,7 @@ export function ScopeHookDetail({
             className="mt-3 inline-flex items-center gap-1.5 rounded-chip text-label text-[color:var(--color-indigo-accent)] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
           >
             <CircleHelp size={ICON_SIZE.sm} aria-hidden />
-            {say('scopes.help', { scope: scopeName(file) })}
+            {say('scopes.help', { scope: say(`scopes.name.${file.scope}`) })}
           </button>
         ) : null}
       </Disclosure>

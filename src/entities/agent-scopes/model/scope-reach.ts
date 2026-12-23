@@ -23,13 +23,3 @@ export const SCOPE_REACH: Readonly<Record<ReachScope, ScopeReach>> = Object.free
   project: { meHere: true, othersHere: true, meElsewhere: false, othersElsewhere: false },
   local: { meHere: true, othersHere: false, meElsewhere: false, othersElsewhere: false },
 });
-
-/** The names Claude Code and Codex print for each scope; product terms, not translated. */
-export const SCOPE_NAMES: Readonly<Record<ReachScope, string>> = Object.freeze({
-  managed: 'Managed',
-  system: 'System',
-  admin: 'Admin',
-  user: 'User',
-  project: 'Project',
-  local: 'Local',
-});

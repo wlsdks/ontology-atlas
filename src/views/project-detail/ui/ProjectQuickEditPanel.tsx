@@ -9,12 +9,20 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { type Project } from "@/entities/project";
 import { isStarterProjectDescription } from "@/entities/docs-vault";
 import {
+  projectNoteOfManifest,
+  VaultConflictError,
+  useArrivingVaultIdentityScope,
+  useLocalVault,
+  useVaultSessionIdentityScope,
+} from "@/entities/vault-session";
+import { useManualWriteUndo } from "@/features/manual-write-undo";
+import {
   type ProjectFrontmatterPatch,
   useProjectMutations,
 } from "@/features/project-data-source";
 import { useBodyScrollLock } from '@/shared/lib/overlays/use-body-scroll-lock';
 import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap';
-import { Button, CloseButton, Surface, controlClass } from "@/shared/ui";
+import { Button, CloseButton, Surface, Textarea, controlClass, useToast } from "@/shared/ui";
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 import { fieldClass } from '@/shared/ui/control-class';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
@@ -37,10 +45,19 @@ interface QuickEditValues {
   tags: string;
 }
 
+/** An edit of a project's keys takes no document away, so its Undo makes none leave or come back. */
+const NOTHING_LEAVES = () => () => undefined;
+const NOTHING_CHOSEN = () => undefined;
+
 /** Query keys that put another project, or the full editor, in this page's place. */
 const REPLACED_BY = ["slug", "mode"] as const;
 
 const QUICK_EDIT_TITLE_ID = "project-quick-edit-title";
+
+const DESCRIPTION_ID = "project-quick-edit-description";
+const DESCRIPTION_LABEL_ID = `${DESCRIPTION_ID}-label`;
+/** Past this the field scrolls, so the owner and the tags under it stay within reach. */
+const DESCRIPTION_MAX_ROWS = 10;
 
 const FIELD_INPUT_CLASS = fieldClass({ size: "lg", className: "mt-1.5 w-full" });
 
@@ -148,6 +165,7 @@ export function ProjectQuickEditPanel({
   displayLocale,
 }: Props) {
   const t = useTranslations("settings.quickEdit");
+  const tDetail = useTranslations("projectPages.detail");
   const failureSentence = useFailureSentence();
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<QuickEditValues>(() =>
@@ -159,8 +177,14 @@ export function ProjectQuickEditPanel({
   const [pending, setPending] = useState(false);
   /* Panel-written refusals have a null `detail`; a rejected patch carries the vault layer's English. */
   const [error, setError] = useState<FailureCopy | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const { patchProject } = useProjectMutations();
+  const vault = useLocalVault("fileHandles", "handle", "manifest");
+  const noteSlug = projectNoteOfManifest(vault.manifest, project.slug)?.doc.slug ?? project.slug;
+  // The map names the folder the same way: one Undo is kept for every screen that edits by hand.
+  const sessionFolder = useVaultSessionIdentityScope();
+  const folder = useArrivingVaultIdentityScope() ?? sessionFolder;
+  const { runManualWrite } = useManualWriteUndo({ vault, folder, expectRemoval: NOTHING_LEAVES, chooseAgain: NOTHING_CHOSEN, toast, t: useTranslations("topology") });
 
   /*
    * Re-seed on a real subject change only: every vault refresh rebuilds the Project, and a reset
@@ -186,8 +210,8 @@ export function ProjectQuickEditPanel({
       values.tags !== baseline.tags,
     [baseline, values],
   );
-  // Closing the drawer keeps the text; leaving the page would not.
-  useUnsavedText(hasChanges, REPLACED_BY);
+  // Closing the drawer keeps the text; leaving the page would not. Staying with it shows it again.
+  useUnsavedText(hasChanges, REPLACED_BY, () => setOpen(true));
 
   const changedLabels = useMemo(() => {
     const labels: string[] = [];
@@ -200,14 +224,12 @@ export function ProjectQuickEditPanel({
 
   const handleChange = (key: keyof QuickEditValues, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
-    setNotice(null);
     setError(null);
   };
 
   const handleReset = () => {
     setValues(baseline);
     setError(null);
-    setNotice(null);
   };
 
   const handleSubmit = async () => {
@@ -220,10 +242,15 @@ export function ProjectQuickEditPanel({
 
     setPending(true);
     setError(null);
-    setNotice(null);
 
     try {
-      await patchProject(project.slug, nextPatch);
+      const message = t("noticeApplied", { labels: changedLabels.join(", ") });
+      const wrote = await runManualWrite({
+        slug: noteSlug,
+        name: nextPatch.name,
+        message,
+        write: () => patchProject(project.slug, nextPatch),
+      });
       const nextBaseline: QuickEditValues = {
         name: nextPatch.name,
         description: nextPatch.description ?? "",
@@ -232,13 +259,16 @@ export function ProjectQuickEditPanel({
       };
       setBaseline(nextBaseline);
       setValues(nextBaseline);
-      setNotice(
-        changedLabels.length > 0
-          ? t("noticeApplied", { labels: changedLabels.join(", ") })
-          : t("noticeAppliedNoLabels"),
-      );
+      // The page behind already shows the new words, so the drawer goes and the way back stays.
+      setOpen(false);
+      if (!wrote) toast.show(message, "success");
     } catch (submitError) {
-      setError(failureSentence(submitError, t("errorGeneric")));
+      const reason = failureSentence(submitError, t("errorGeneric"));
+      setError(
+        submitError instanceof VaultConflictError
+          ? { sentence: tDetail("saveErrorConflict"), detail: reason.detail }
+          : { sentence: `${reason.sentence} ${t("errorWordsKept")}`, detail: reason.detail },
+      );
     } finally {
       setPending(false);
     }
@@ -261,6 +291,19 @@ export function ProjectQuickEditPanel({
         <PencilLine size={ICON_SIZE.md} aria-hidden="true" />
         {open ? t("closeLabel") : t("openLabel")}
       </Button>
+
+      {hasChanges && !open ? (
+        <p
+          role="status"
+          data-testid="project-quick-edit-kept"
+          className="flex max-w-full flex-wrap items-center justify-end gap-x-2 text-label leading-label text-[color:var(--color-text-secondary)]"
+        >
+          {t("kept", { labels: changedLabels.join(", ") })}
+          <button type="button" onClick={() => setOpen(true)} className={controlClass({ shape: "link", size: "sm", tone: "accent" })}>
+            {t("keepEditing")}
+          </button>
+        </p>
+      ) : null}
 
       {/* Surface owns the exit and `inert`; `origin` is the trigger's side; values are local, so nothing is held. */}
       <Surface
@@ -305,19 +348,26 @@ export function ProjectQuickEditPanel({
               ) : null}
             </label>
 
-            <label className="block">
-              <FieldLabel>{t("fieldDescription")}</FieldLabel>
-              <textarea
+            <div>
+              <label id={DESCRIPTION_LABEL_ID} htmlFor={DESCRIPTION_ID}>
+                <FieldLabel>{t("fieldDescription")}</FieldLabel>
+              </label>
+              <Textarea
+                id={DESCRIPTION_ID}
+                labelledBy={DESCRIPTION_LABEL_ID}
+                autoGrow
                 data-testid="public-quick-edit-description"
                 name="projectDescription"
                 autoComplete="off"
                 value={values.description}
                 onChange={(event) => handleChange("description", event.target.value)}
                 rows={3}
-                className={fieldClass({ multiline: true, size: "lg", className: "mt-1.5 w-full" })}
+                maxRows={DESCRIPTION_MAX_ROWS}
+                size="lg"
+                className="mt-1.5"
                 placeholder={t("fieldDescriptionPlaceholder")}
               />
-            </label>
+            </div>
 
             <div className="grid gap-4 grid-cols-2">
               <label className="block">
@@ -349,16 +399,11 @@ export function ProjectQuickEditPanel({
 
             {error ? (
               <p
+                role="alert"
                 data-failure-detail={error.detail ?? undefined}
                 className="text-body text-[color:var(--color-status-danger)]"
               >
                 {error.sentence}
-              </p>
-            ) : null}
-
-            {notice ? (
-              <p role="status" className="text-body text-[color:var(--color-text-primary)]">
-                {notice}
               </p>
             ) : null}
           </div>

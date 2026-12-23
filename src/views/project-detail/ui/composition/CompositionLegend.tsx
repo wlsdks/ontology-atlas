@@ -68,6 +68,7 @@ export function CompositionLegend({
   counts,
   overlapNote,
   toReview,
+  reviewCount,
   showMarks,
 }: {
   counts: LegendCounts | null;
@@ -75,6 +76,8 @@ export function CompositionLegend({
   overlapNote: string | null;
   /** Known, still reading Git, or never available (no fold key). */
   toReview: "shown" | "reading" | "absent";
+  /** This project's concepts Review lists. */
+  reviewCount: number;
   showMarks: boolean;
 }) {
   const t = useTranslations("projectPages.detail");
@@ -98,6 +101,9 @@ export function CompositionLegend({
           <span data-testid="project-detail-review-legend" className={cn("inline-flex items-center gap-[7px] transition-opacity", toReview === "reading" && "opacity-40")}>
             <ReviewFold large />
             {toReview === "reading" ? t("legendStaleReading") : t("legendStale")}
+            {toReview === "shown" ? (
+              <b className="font-mono text-body leading-body font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">{reviewCount}</b>
+            ) : null}
           </span>
         </>
       ) : null}

@@ -602,6 +602,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     previewKindChange,
     scaffoldOntology,
     ensureAgentConfigs,
+    disconnectMcpJson,
     updateFrontmatter,
     reclassifyDoc,
   } = useVaultDocWrites(core, state.handle, lookForFolder);
@@ -682,6 +683,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     previewKindChange,
     scaffoldOntology,
     ensureAgentConfigs,
+    disconnectMcpJson,
     updateFrontmatter,
     reclassifyDoc,
     markSelfWrite,

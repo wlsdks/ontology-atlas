@@ -3,6 +3,7 @@
   "resetRow": "将 {setting} 恢复为默认值",
   "changedEmpty": "所有设置都是默认值。",
   "changedEmptyQuery": "没有与“{query}”匹配的已更改设置。",
+  "searchAll": "在所有设置中查看（{count}）",
   "resetAll": "恢复所有已更改的设置",
   "resetAllArmed": "再按一次即恢复",
   "resetAllCaption": "只把这里列出的设置恢复为默认值，本体文件夹、密钥和已允许的操作保持不变。",
