@@ -91,7 +91,7 @@ test("a reader who left the end of the conversation comes back to the line they 
   await openConversation(page, harness, readSources);
   await ask(page, harness, QUESTION);
   await page.getByTestId("acp-chat-transcript").hover();
-  await page.mouse.wheel(0, -400);
+  await page.mouse.wheel(0, -200);
   await expect(page.getByTestId("acp-chat-jump-latest")).toBeVisible();
   await waitFrames(page, 2);
   const line = await transcriptTop(page);
