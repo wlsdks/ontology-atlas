@@ -6,7 +6,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import type { OrganizationMeasures } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { keyAfterPress, listedMeasures, measureKey } from '../model/measure-selection';
-import { SparkChart, VerdictMark } from '@/widgets/organization-measure';
+import { SparkChart, VerdictMark, verdictWordKey } from '@/widgets/organization-measure';
 
 const ROW = cn(
   'grid h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-3 rounded-card border px-3 text-left transition-colors',
@@ -67,7 +67,7 @@ export function MeasureList({ measures, selected, onSelect, onAddMeasure, today,
                     <span data-testid="measure-row-latest" className="min-w-0 truncate text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]">
                       {latest ? amount(latest.value, measure.unit) : ''}
                     </span>
-                    <span className="flex min-w-0 justify-end text-label leading-label"><VerdictMark kind={measure.verdict.kind} size={12} /></span>
+                    <span className="flex min-w-0 justify-end text-label leading-label"><VerdictMark kind={measure.verdict.kind} word={verdictWordKey(measure)} size={12} /></span>
                   </button>
                 </li>
               );

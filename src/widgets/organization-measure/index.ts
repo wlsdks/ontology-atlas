@@ -5,10 +5,12 @@ export {
   gapText,
   verdictKey,
   verdictSentence,
+  verdictWordKey,
   type MeasureFormat,
   type MeasuresTranslate,
 } from './model/measure-words';
 export {
+  placeChartWords,
   runChartGeometry,
   strokesClearOfMarks,
   todayLabelFits,

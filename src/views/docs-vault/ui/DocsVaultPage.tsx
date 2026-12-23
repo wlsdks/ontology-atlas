@@ -10,6 +10,7 @@ import { plainHeadingText } from '@/shared/lib/vault-document/heading-anchor';
 import { useVaultProblemCounts } from '@/features/vault-ontology';
 import { useDocumentTitle } from '@/shared/lib/public-pages/use-document-title';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
+import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useClaimShellKey } from '@/shared/lib/keyboard/shell-key-claims';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
@@ -146,6 +147,8 @@ function DocsVaultContent({
     refSlugResolver,
   } = vault;
   const draftScope = useDocumentDraftScope();
+  // A new document here is a concept, which an organization folder does not hold.
+  const createsDocuments = !legacyDocumentMode && !isOrganizationFolder(manifest);
   const access = useDocAccess({ isLocalSourceLoaded, selectedSlug, vaultScope: draftScope });
   const { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing, openAtLine } = access;
   const shownSlug = selectedDoc?.slug ?? null;
@@ -273,7 +276,7 @@ function DocsVaultContent({
     selectedSlug,
     activeTag,
     setActiveTag,
-    legacyDocumentMode,
+    createsDocuments,
   });
   const agentFiles = useAgentFilesModel(manifest, localVault.fileHandles);
   const skillParityRoot =
@@ -453,7 +456,7 @@ function DocsVaultContent({
               collection={docCollection}
               collectionCounts={collectionCounts}
               showCollectionChooser={documentScope !== 'ontology'}
-              showCreateDocument={!legacyDocumentMode}
+              showCreateDocument={createsDocuments}
               visibleDocSlugs={collectionDocSlugs}
               onSelect={handleSelectFromSidebar}
               onCollectionChange={handleCollectionChange}

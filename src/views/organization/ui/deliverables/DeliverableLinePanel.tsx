@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useSourceName } from '@/shared/lib/organization/use-source-name';
 import type { DeliverableAnswer, DeliverableCite, DeliverableLine, OverviewClaim } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { CloseButton, controlClass } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
@@ -11,7 +12,6 @@ import { DeliverableMark } from './DeliverableMark';
 
 const DIM = 'text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]';
 
-const fileName = (path: string) => path.split('/').pop() ?? path;
 
 /** The standing claims behind one answer of a cited place, read from the folder's overview. */
 export type ClaimsBehind = (cite: DeliverableCite, answer: DeliverableAnswer) => readonly OverviewClaim[];
@@ -22,6 +22,7 @@ export type ClaimsBehind = (cite: DeliverableCite, answer: DeliverableAnswer) =>
  */
 function AnswerSources({ claims, rootPath }: { claims: readonly OverviewClaim[]; rootPath: string | null }) {
   const [open, setOpen] = useState<OverviewClaim | null>(null);
+  const nameOf = useSourceName();
   const bySource = new Map<string, OverviewClaim>();
   for (const claim of claims) if (!bySource.has(claim.source)) bySource.set(claim.source, claim);
   if (bySource.size === 0) return null;
@@ -35,9 +36,9 @@ function AnswerSources({ claims, rootPath }: { claims: readonly OverviewClaim[];
           title={claim.source}
           aria-haspopup="dialog"
           onClick={() => setOpen(claim)}
-          className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent' }), 'font-mono text-label')}
+          className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent' }), 'text-label', nameOf(claim.source).file && 'font-mono')}
         >
-          {fileName(claim.source)}
+          {nameOf(claim.source).name}
         </button>
       ))}
       {open ? <SourceQuoteDialog open onClose={() => setOpen(null)} rootPath={rootPath} source={open.source} quote={open.quote} /> : null}

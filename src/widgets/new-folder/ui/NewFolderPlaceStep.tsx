@@ -5,9 +5,9 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
-import { controlClass } from '@/shared/ui/control-class';
 import { Button } from '@/shared/ui/controls/button';
 import { Input } from '@/shared/ui/fields/input';
+import { RadioDot, radioRowClass } from '@/shared/ui/fields/radio-row';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -41,15 +41,15 @@ export function NewFolderPlaceStep({
   kind,
   flow,
   onCommit,
-  onNameChange,
+  onRootNameChange,
   onHoldsChange,
   showPreview,
 }: {
   kind: NewFolderPlacedKind;
   flow: NewFolderFlow;
   onCommit?: () => void;
-  /** The name as typed, for a host that draws the folder elsewhere too. */
-  onNameChange?: (name: string) => void;
+  /** What the new folder is called in the preview, for a host that draws the folder elsewhere too. */
+  onRootNameChange?: (rootName: string) => void;
   /** What an empty folder will hold, for a host that draws the folder elsewhere too. */
   onHoldsChange?: (holds: NewFolderHolds) => void;
   showPreview: boolean;
@@ -65,9 +65,6 @@ export function NewFolderPlaceStep({
   const problem = place === 'home' ? folderNameProblem(name) : null;
   const radio = useRovingRadioGroup({ value: place, values: PLACES, onChange: setPlace, busy });
 
-  useEffect(() => {
-    onNameChange?.(name);
-  }, [name, onNameChange]);
   useEffect(() => {
     onHoldsChange?.(holds);
   }, [holds, onHoldsChange]);
@@ -93,6 +90,9 @@ export function NewFolderPlaceStep({
 
   const createLabel = place === 'choose' ? t('createChooseAction') : t('createAction');
   const rootName = place === 'home' ? `${name.trim() || DEFAULT_FOLDER_NAME[kind]}/` : t('previewPickedRoot');
+  useEffect(() => {
+    onRootNameChange?.(rootName);
+  }, [rootName, onRootNameChange]);
 
   return (
     <form className="grid gap-4" onSubmit={submit} onKeyDown={pressCreateKey} noValidate data-testid="new-folder-place">
@@ -146,7 +146,8 @@ export function NewFolderPlaceStep({
         spellCheck={false}
         autoComplete="off"
         data-testid="new-folder-name"
-        hint={place === 'choose' ? t('nameKeptHint') : undefined}
+        /* The line keeps its place while it has nothing to say, so choosing where moves no row. */
+        hint={<span aria-hidden={place !== 'choose' || undefined} className={cn(place !== 'choose' && 'invisible')}>{t('nameKeptHint')}</span>}
         error={problem ? t(`nameProblem.${problem}`) : undefined}
       />
 
@@ -164,15 +165,7 @@ export function NewFolderPlaceStep({
                 type="button"
                 {...radio.itemProps(index)}
                 data-testid={testId}
-                className={controlClass({
-                  shape: 'row',
-                  className: cn(
-                    'grid h-full grid-cols-[28px_minmax(0,1fr)_16px] items-center gap-3 border px-3 py-2 text-left',
-                    checked
-                      ? 'border-[color:var(--color-text-quaternary)] bg-[color:var(--color-overlay-2)]'
-                      : 'border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] hover:border-[color:var(--color-border-strong)]',
-                  ),
-                })}
+                className={radioRowClass(checked, 'grid h-full grid-cols-[28px_minmax(0,1fr)_16px] px-3 py-2')}
               >
                 <span className="grid size-7 place-items-center rounded-chip border border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] text-[color:var(--color-text-tertiary)]">
                   <Icon size={ICON_SIZE.sm} aria-hidden />
@@ -185,15 +178,7 @@ export function NewFolderPlaceStep({
                     {value === 'home' ? `${HOME_PARENT_LABEL}/${name.trim()}` : t('chooseBody')}
                   </span>
                 </span>
-                <span
-                  aria-hidden
-                  className={cn(
-                    'grid size-4 place-items-center rounded-full border',
-                    checked ? 'border-[color:var(--color-text-primary)]' : 'border-[color:var(--color-border-strong)]',
-                  )}
-                >
-                  {checked ? <span className="size-2 rounded-full bg-[color:var(--color-text-primary)]" /> : null}
-                </span>
+                <RadioDot checked={checked} />
               </button>
             );
           })}

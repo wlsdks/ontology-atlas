@@ -10,6 +10,7 @@ import { Button, CloseButton, controlClass, IconButton } from '@/shared/ui';
 import { InlineEditable } from '@/shared/ui/fields/inline-editable';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Link } from '@/shared/ui/routing/link';
+import { ownSummary } from '@/widgets/organization-claim';
 import { BasisStrokeSample, DiffersMark, TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organization-map';
 
 import type { AnswerRef } from '../model/use-hand-writes';
@@ -65,11 +66,11 @@ export function DocumentPanel({
   onSelect: (slug: string) => void;
   onClose: () => void;
   /** Starts the pick-a-target state from this document; absent outside the app. */
-  onDrawRelation?: (via: 'keyboard' | 'pointer') => void;
+  onDrawRelation?: () => void;
   /** The pick-a-target state runs from this document. */
   drawing?: boolean;
   /** Starts picking the other end of a way from this document; absent outside the app. */
-  onFindWay?: (via: 'keyboard' | 'pointer') => void;
+  onFindWay?: () => void;
   /** Picking the other end of a way from this document. */
   findingWay?: boolean;
   /** Writes the document's description; absent outside the app. A failed write rejects, so the words stay. */
@@ -132,8 +133,7 @@ export function DocumentPanel({
   }, [takeFocus]);
   const model = documentPanelModel(document, connections);
   const basisWord = (basis: Basis) => (basis === 'written' ? t('map.onPaper') : t(basis));
-  // A document made by hand carries its title as its summary until someone writes one.
-  const summary = document?.summary && document.summary.trim() !== mapDocument.title.trim() ? document.summary : null;
+  const summary = document ? ownSummary(document) : null;
   const inOrganization = { to: '/$locale/organization/', search: { view: 'list', document: mapDocument.slug } } as const;
 
   return (
@@ -293,7 +293,7 @@ export function DocumentPanel({
                 size="sm"
                 aria-pressed={drawing ?? false}
                 data-testid="organization-map-draw-relation"
-                onClick={(event) => onDrawRelation(event.detail === 0 ? 'keyboard' : 'pointer')}
+                onClick={onDrawRelation}
                 className="gap-2"
               >
                 <Spline size={ICON_SIZE.sm} aria-hidden />
@@ -307,7 +307,7 @@ export function DocumentPanel({
                 size="sm"
                 aria-pressed={findingWay ?? false}
                 data-testid="organization-map-find-way"
-                onClick={(event) => onFindWay(event.detail === 0 ? 'keyboard' : 'pointer')}
+                onClick={onFindWay}
                 className="gap-2"
               >
                 <Route size={ICON_SIZE.sm} aria-hidden />

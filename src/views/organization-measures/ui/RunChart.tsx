@@ -2,23 +2,22 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { BASIS_ICON, runChartGeometry, strokesClearOfMarks, todayLabelFits, type RunChartGeometry } from '@/widgets/organization-measure';
+import { BASIS_ICON, placeChartWords, runChartGeometry, strokesClearOfMarks, todayLabelFits, type RunChartGeometry } from '@/widgets/organization-measure';
 
 /** The full chart takes the height its pane leaves it, within these bounds. */
 const CHART_MIN_HEIGHT = 240;
 const CHART_MAX_HEIGHT = 360;
-/** Half the baseline word's width at label size, and how far a sign rises to clear its line. */
-const BASELINE_LABEL_HALF_WIDTH = 24;
-const BASELINE_LABEL_LIFT = 16;
 /** One reading has no change to show yet, so its chart stays short and the words under it stay near. */
 const CHART_ONE_READING_HEIGHT = 160;
-/** The inset that holds the value labels (left), day labels (below) and marks above the line. */
-const FULL_INSET = { top: 28, right: 24, bottom: 30, left: 52 };
+/** The inset that holds the value labels (left), day labels (below) and, above the line, a mark over the baseline's word. */
+const FULL_INSET = { top: 40, right: 24, bottom: 30, left: 52 };
 /** A reading's dot, the ring that marks the baseline, and the area a press finds. The pressed one is its own ring, stronger. */
 const DOT_RADIUS = 9;
 const BASIS_GLYPH = 11;
 const BASELINE_RING = 13;
 const PRESS_RADIUS = 15;
+/** What the baseline's word and the disagreement signs take, the word at the largest text size. */
+const MARK_SIZES = { dotRadius: DOT_RADIUS, ringRadius: BASELINE_RING, signRadius: 6, wordHalfWidth: 30, wordAscent: 13, wordDescent: 4 };
 /** The line stops this far short of a mark's outermost ring, the same at every mark. */
 const LINE_GAP = 4;
 /** Two values of one day stand this far apart, and value labels at least this far. */
@@ -228,8 +227,7 @@ function ChartDots({ chart, width, height, selected, onPress, baselineWord }: {
   baselineWord: string;
 }) {
   const marks: ReactNode[] = [];
-  const labelAbove = (dot: RunChartGeometry['dots'][number]) => dot.y - BASELINE_RING - LABEL_GAP > chart.plot.top - FULL_INSET.top;
-  const baselineLabelsAbove = chart.dots.filter((dot) => dot.reading.baseline && labelAbove(dot));
+  const { words, signs } = placeChartWords(chart, MARK_SIZES, chart.plot.top - FULL_INSET.top);
   for (const dot of chart.dots) {
     const Glyph = BASIS_ICON[dot.reading.basis] ?? BASIS_ICON.written;
     marks.push(
@@ -249,7 +247,7 @@ function ChartDots({ chart, width, height, selected, onPress, baselineWord }: {
         {selected === dot.index ? <circle data-testid="measure-chart-selected" r={DOT_RADIUS} fill="none" stroke={INK.selected} strokeWidth={1.75} /> : null}
         <Glyph x={-BASIS_GLYPH / 2} y={-BASIS_GLYPH / 2} width={BASIS_GLYPH} height={BASIS_GLYPH} strokeWidth={1.75} color={selected === dot.index ? INK.selected : INK.glyph} />
         {dot.reading.baseline ? (
-          <text y={labelAbove(dot) ? -(BASELINE_RING + 6) : BASELINE_RING + 14} textAnchor="middle" className="pointer-events-none fill-[color:var(--color-text-tertiary)] text-label">
+          <text y={(words.get(dot.index) ?? dot.y) - dot.y} textAnchor="middle" className="pointer-events-none fill-[color:var(--color-text-tertiary)] text-label">
             {baselineWord}
           </text>
         ) : null}
@@ -259,11 +257,7 @@ function ChartDots({ chart, width, height, selected, onPress, baselineWord }: {
   return (
     <svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-visible">
       {marks}
-      {chart.differs.map((sign, index) => {
-        // A same-day sign over the baseline stands above its word instead of on it.
-        const overWord = baselineLabelsAbove.some((dot) => Math.abs(dot.x - sign.x) < BASELINE_LABEL_HALF_WIDTH);
-        return <DiffersSign key={index} x={sign.x} y={sign.y - DOT_RADIUS - 10 - (overWord ? BASELINE_LABEL_LIFT : 0)} />;
-      })}
+      {signs.map((sign, index) => <DiffersSign key={index} x={sign.x} y={sign.y} />)}
     </svg>
   );
 }

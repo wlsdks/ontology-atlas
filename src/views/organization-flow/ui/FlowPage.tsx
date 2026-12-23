@@ -402,7 +402,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
                 <span key={goal.slug} data-testid="flow-process-measure" className="flex items-center gap-1.5 rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-2 py-0.5 text-label leading-label text-[color:var(--color-text-secondary)]">
                   <TypeGlyphSvg type="goal" size={12} className="flex-none text-[color:var(--color-text-tertiary)]" />
                   {goalWords(goal)}
-                  {goal.measures[0] ? <VerdictMark kind={goal.measures[0].verdict} size={12} word={false} /> : null}
+                  {goal.measures[0] ? <VerdictMark kind={goal.measures[0].verdict} size={12} /> : null}
                 </span>
               ))}
               {processCommitments.map((commitment) => (

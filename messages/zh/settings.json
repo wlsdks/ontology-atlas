@@ -35,6 +35,7 @@
       "dependencies": "依赖",
       "startedAt": "开始日期",
       "launchedAt": "上线日期",
+      "pickDay": "选择日期",
       "owner": "负责人",
       "icon": "图标（表情）",
       "progress": "进度 %",

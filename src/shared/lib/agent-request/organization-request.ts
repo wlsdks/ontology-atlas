@@ -103,12 +103,18 @@ export const FLOW_RULE: Readonly<Record<'en' | 'ko', string>> = {
 /** Where a note typed by hand through Atlas lands, one file per note: `<date>-<n>.md`. */
 export const NOTES_FOLDER = 'sources/notes';
 
-const HAND_NOTE = new RegExp(`^${NOTES_FOLDER}/\\d{4}-\\d{2}-\\d{2}-\\d+\\.md$`, 'u');
+const HAND_NOTE = new RegExp(`^${NOTES_FOLDER}/(\\d{4}-\\d{2}-\\d{2})-(\\d+)\\.md$`, 'u');
 const LEADING_DAY = /^\d{4}-\d{2}-\d{2}/u;
 
 /** Whether `path` is a note typed by hand through Atlas, whose words a read or Add a value already wrote as claims. */
 export function isHandNote(path: string): boolean {
   return HAND_NOTE.test(path);
+}
+
+/** The day a hand-typed note was written and its number that day, or null for any other source. */
+export function handNoteDay(path: string): { day: string; n: number } | null {
+  const named = HAND_NOTE.exec(path);
+  return named ? { day: named[1], n: Number(named[2]) } : null;
 }
 
 /** The day a source's file name starts with (`2026-11-09-kickoff.md`), or null when it names none. */

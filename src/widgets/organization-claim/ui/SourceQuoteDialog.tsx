@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useSourceName } from '@/shared/lib/organization/use-source-name';
 import { useSourceFailureReason } from '@/shared/lib/library/use-source-failure-reason';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
@@ -11,8 +12,6 @@ import { CloseButton, controlClass, Dialog, DialogBody, useToast } from '@/share
 import type { DrawnQuote, SourceLine } from '../lib/quote-in-source';
 import { useSourceQuote, type SourceQuoteState } from '../model/use-source-quote';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
-
-const fileName = (path: string) => path.split('/').pop() ?? path;
 
 function Line({ line }: { line: SourceLine }) {
   if (!line.mark) return <p className="min-h-[1lh] whitespace-pre-wrap break-words">{line.text}</p>;
@@ -65,6 +64,7 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
 }) {
   const t = useTranslations('organization');
   const toast = useToast();
+  const name = useSourceName()(source);
   const revealFailure = useRevealFailure();
   const titleId = useId();
   const state = useSourceQuote(rootPath, source, quote, open);
@@ -86,8 +86,8 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
     <Dialog open={open} onClose={onClose} size="lg" labelledBy={titleId} testId="organization-source-quote" className="flex flex-col gap-4">
       <div className="flex shrink-0 items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 id={titleId} data-testid="organization-source-quote-title" className="break-words font-mono text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-            {fileName(source)}
+          <h2 id={titleId} data-testid="organization-source-quote-title" title={source} className={cn('break-words text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]', name.file && 'font-mono')}>
+            {name.name}
           </h2>
           {rootPath ? (
             <button

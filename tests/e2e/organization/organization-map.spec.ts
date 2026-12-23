@@ -414,15 +414,18 @@ test.describe("organization map", () => {
       await expect(row).toHaveCount(0);
       await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Field engineer");
 
-      // Draw relation by keyboard puts the focus on the first document that can be joined: from a
-      // commitment, past the other commitment (two commitments have no relation) to a decision.
+      // Draw relation by keyboard puts the caret in Find, where the document to join is typed.
       await documents.filter({ hasText: /^Ledger access,/ }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Ledger access");
       await page.getByTestId("organization-map-draw-relation").focus();
       await page.keyboard.press("Enter");
       await expect(page.getByTestId("organization-map-pick-line")).toBeVisible();
-      await expect(documents.filter({ hasText: /^Refund threshold,/ })).toBeFocused();
+      await expect(page.getByTestId("organization-map-find")).toBeFocused();
+      await page.keyboard.type("Refund threshold");
+      await expect(page.getByTestId("organization-map-find-row").first()).toContainText("Refund threshold");
+      await page.keyboard.press("Enter");
+      await expect(form).toContainText("Connect Ledger access and Refund threshold");
     });
   });
 });

@@ -24,7 +24,7 @@ export interface DoorPreview {
   starter: DoorStarter;
   run: number;
   /** The name the creation step holds, written on the folder the picture unfolds. */
-  folderName: string;
+  rootName: string;
   /** What an empty folder holds, as the creation step has it. */
   holds: NewFolderHolds;
 }
@@ -77,14 +77,14 @@ function previewComposer(starter: DoorStarter | null, rows: readonly PanelRowInp
 }
 
 /** The creation step's folder as the stage's panel rows: the folder named as typed, each note in words. */
-function usePreviewRows(starter: DoorStarter | null, folderName: string, holds: NewFolderHolds): PanelRowInput[] {
+function usePreviewRows(starter: DoorStarter | null, rootName: string, holds: NewFolderHolds): PanelRowInput[] {
   const tNote = useTranslations('vaultSwitch.new.previewNote');
   return useMemo(
     () =>
       starter === 'organization' || starter === 'empty'
         ? folderPreviewRows(starter, holds).map((row) => ({
             id: row.path || 'root',
-            text: row.depth === 0 ? `${folderName}/` : row.name,
+            text: row.depth === 0 ? rootName : row.name,
             depth: row.depth,
             icon: row.icon,
             written: row.written,
@@ -92,7 +92,7 @@ function usePreviewRows(starter: DoorStarter | null, folderName: string, holds: 
             holds: row.holds,
           }))
         : [],
-    [starter, folderName, holds, tNote],
+    [starter, rootName, holds, tNote],
   );
 }
 
@@ -157,10 +157,10 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
     },
     [example, namesKey],
   );
-  const folderName = preview?.folderName ?? '';
+  const rootName = preview?.rootName ?? '';
   const starter = preview?.starter ?? null;
   const previewNamesKey = (starter === 'empty' ? STARTER_NAMES.map((key) => t(`preview.starterNames.${key}`)) : ORGANIZATION_NAMES.map((key) => t(`preview.names.${key}`))).join('\u0000');
-  const previewRows = usePreviewRows(starter, folderName, preview?.holds ?? 'map');
+  const previewRows = usePreviewRows(starter, rootName, preview?.holds ?? 'map');
   const composePreview = useMemo(() => previewComposer(starter, previewRows, previewNamesKey), [starter, previewRows, previewNamesKey]);
 
   const summary = record?.mapSummary;

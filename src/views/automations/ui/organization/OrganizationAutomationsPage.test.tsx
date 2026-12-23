@@ -22,8 +22,9 @@ const HANDOVER = 'automations/handover.md';
 
 /** The folder: what is on its disk is what the list answers. */
 const folder = vi.hoisted(() => ({ disk: null as unknown as { folder: FileSystemDirectoryHandle; write(path: string, text: string): void; text(path: string): string | undefined; bytes(path: string): Uint8Array | undefined; remove(path: string): void }, held: new Set<string>(), own: false, failNext: false }));
-const shown = vi.hoisted(() => [] as Array<{ message: string; tone?: string; action?: { onClick: () => void } }>);
-vi.mock('@/shared/ui', async (original) => ({ ...(await original<object>()), useToast: () => ({ show: (message: string, tone?: string, action?: { onClick: () => void }) => shown.push({ message, tone, action }) }) }));
+const shown = vi.hoisted(() => [] as Array<{ message: string; tone?: string; action?: { onClick: () => void }; offer?: string }>);
+const dismissed = vi.hoisted(() => [] as string[]);
+vi.mock('@/shared/ui', async (original) => ({ ...(await original<object>()), useToast: () => ({ show: (message: string, tone?: string, action?: { onClick: () => void }, options?: { offer?: string }) => shown.push({ message, tone, action, offer: options?.offer }), dismiss: (offer: string) => dismissed.push(offer) }) }));
 vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children, to, search, ...rest }: { children: unknown; to: string; search: { slug: string } }) => <a href={`${to}?slug=${search.slug}`} {...rest}>{children as string}</a> }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (original) => ({ ...(await original<object>()), getTauriVaultRootPath: () => '/work/customer' }));
 vi.mock('@/shared/lib/automations/tauri-automations', async (original) => ({
@@ -61,6 +62,7 @@ import { OrganizationAutomationsPage } from './OrganizationAutomationsPage';
 
 beforeEach(() => {
   shown.length = 0;
+  dismissed.length = 0;
   folder.held.clear();
   folder.disk = openAppDisk({ 'automations/README.md': 'x' });
 });
@@ -69,12 +71,12 @@ const open = () => render(<IntlProvider locale="en" messages={en}><OrganizationA
 const pressUndo = () => act(async () => shown.at(-1)!.action!.onClick());
 const offered = () => screen.queryAllByTestId('ready-made-other').map((card) => card.dataset.name);
 
-it('says on every button that what it saves does not run yet', async () => {
+it('names every row\'s button by what it does', async () => {
   open();
   await screen.findByTestId('organization-automations-start');
   const rows = screen.getAllByTestId('ready-made-add');
   expect(rows).toHaveLength(readyMade.length);
-  rows.forEach((row) => expect(row).toHaveAccessibleDescription('Save as a plan (does not run yet)'));
+  rows.forEach((row) => expect(row).toHaveAccessibleDescription('Save as a plan'));
 });
 
 it("saves one as the app's own write, keeps offering the others, and takes it back with Undo", async () => {
@@ -137,6 +139,20 @@ const hold = (text: string) => {
 };
 const ask = async () => fireEvent.click(await screen.findByTestId('organization-automation-remove'));
 const confirm = () => fireEvent.click(screen.getByTestId('automation-remove-confirm'));
+
+it("takes the notice's Undo away once the page's own line undid the removal", async () => {
+  hold('my own words');
+  open();
+  await ask();
+  confirm();
+  await screen.findByTestId('last-hand-write');
+  const offer = shown.at(-1)?.offer;
+  expect(offer).toBeTruthy();
+  expect(dismissed).not.toContain(offer);
+  fireEvent.click(screen.getByTestId('last-hand-write-undo'));
+  await screen.findByTestId('organization-automation');
+  expect(dismissed).toContain(offer);
+});
 
 it('keeps a plan that changed while the question stood, and says so even after Escape', async () => {
   hold('my own words');

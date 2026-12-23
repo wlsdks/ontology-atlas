@@ -32,7 +32,7 @@ export function AutomationStartList({ children }: { children: ReactNode }) {
 }
 
 /** One thing to run: its name, what it does, and at the right what it uses and what it changes. The whole row is the button. */
-export function AutomationStartRow({ Icon, name, does, facts, unavailable = false, busy = false, failure, adds = false, onStart, buttonRef, testId, dataName }: {
+export function AutomationStartRow({ Icon, name, does, facts, unavailable = false, busy = false, failure, adds, onStart, buttonRef, testId, dataName }: {
   Icon: LucideIcon;
   name: string;
   does: string;
@@ -42,8 +42,8 @@ export function AutomationStartRow({ Icon, name, does, facts, unavailable = fals
   busy?: boolean;
   /** Why the last press came to nothing. */
   failure?: string | null;
-  /** The press itself adds the thing, with no next screen. */
-  adds?: boolean;
+  /** The press itself adds the thing, with no next screen: what it does, for a reader who cannot see the `+`. */
+  adds?: string;
   onStart: () => void;
   buttonRef?: Ref<HTMLButtonElement>;
   testId: string;
@@ -74,6 +74,7 @@ export function AutomationStartRow({ Icon, name, does, facts, unavailable = fals
           <span className="mt-1 block break-keep text-body leading-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{does}</span>
         </span>
         <span id={factsId} className="mt-0.5 min-w-0 break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">
+          {adds && facts.length === 0 ? <span className="sr-only">{adds}</span> : null}
           {facts.map((fact) => <span key={fact} className="block">{fact}</span>)}
         </span>
         {unavailable ? null : <Onward size={ICON_SIZE.lg} aria-hidden className="mt-1 justify-self-end text-[color:var(--color-text-tertiary)]" />}

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
+import { useSourceName } from '@/shared/lib/organization/use-source-name';
 import type { MeasureReading } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { CloseButton, controlClass } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
@@ -31,7 +33,7 @@ export function ReadingPanel({ reading, amount, date, goalSlug, takeFocus, onClo
     if (takeFocus) titleRef.current?.focus({ preventScroll: true });
   }, [takeFocus]);
   const Glyph = BASIS_ICON[reading.basis] ?? BASIS_ICON.written;
-  const fileName = reading.source.split('/').pop() ?? reading.source;
+  const source = useSourceName()(reading.source);
   return (
     <section
       data-testid="measure-reading"
@@ -75,8 +77,8 @@ export function ReadingPanel({ reading, amount, date, goalSlug, takeFocus, onClo
         “{reading.quote}”
       </blockquote>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <span data-testid="measure-reading-source" title={reading.source} className="min-w-0 truncate font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">
-          {fileName}
+        <span data-testid="measure-reading-source" title={reading.source} className={cn('min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]', source.file && 'font-mono')}>
+          {source.name}
         </span>
         <Link
           to="/$locale/organization/"

@@ -35,6 +35,7 @@
       "dependencies": "Dependencies",
       "startedAt": "Start date",
       "launchedAt": "Launch date",
+      "pickDay": "Pick a day",
       "owner": "Owner",
       "icon": "Icon (emoji)",
       "progress": "Progress %",

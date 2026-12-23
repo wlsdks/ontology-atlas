@@ -646,11 +646,12 @@ function traceOutline(ctx: CanvasRenderingContext2D, outline: NodeOutline, at: M
   // The diamond: four tips on the axes, each corner rounded by the same share as the hit test's.
   const { half, corner } = diamondGeometry(r);
   const tip = Math.SQRT2 * half;
-  ctx.moveTo(at.x, at.y - tip);
+  // Begun in the middle of an edge: a path begun at a tip would keep that corner sharp.
+  ctx.moveTo(at.x - tip / 2, at.y - tip / 2);
+  ctx.arcTo(at.x, at.y - tip, at.x + tip, at.y, corner);
   ctx.arcTo(at.x + tip, at.y, at.x, at.y + tip, corner);
   ctx.arcTo(at.x, at.y + tip, at.x - tip, at.y, corner);
   ctx.arcTo(at.x - tip, at.y, at.x, at.y - tip, corner);
-  ctx.arcTo(at.x, at.y - tip, at.x + tip, at.y, corner);
   ctx.closePath();
 }
 

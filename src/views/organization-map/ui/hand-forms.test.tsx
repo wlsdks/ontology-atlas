@@ -78,6 +78,20 @@ describe('the relation form', () => {
     expect(screen.queryByText(/written|on paper/iu)).toBeNull();
   });
 
+  it('draws every relation and way of knowing as one of several to choose, the chosen one marked', () => {
+    relationForm();
+    const choices = [...screen.getAllByTestId('organization-map-relation-option'), screen.getByTestId('organization-map-relation-basis-said'), screen.getByTestId('organization-map-relation-basis-seen')];
+    const filled = (row: HTMLElement) => row.querySelectorAll('.rounded-full').length === 2;
+    for (const row of choices) {
+      expect(row.getAttribute('role')).toBe('radio');
+      expect(row.querySelector('.rounded-full')).not.toBeNull();
+      fireEvent.click(row);
+      expect(filled(row)).toBe(true);
+      expect(row.getAttribute('aria-checked')).toBe('true');
+    }
+    expect(filled(choices[0]!)).toBe(false);
+  });
+
   it('shows a lone relation as text, and offers only "I saw it" when the folder has no role', () => {
     relationForm({ to: LEDGER, options: [{ from: LEDGER.slug, says: 'owned_by', to: LEAD.slug }], roles: [] });
     expect(screen.queryAllByTestId('organization-map-relation-option')).toHaveLength(0);
