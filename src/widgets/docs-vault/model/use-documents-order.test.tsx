@@ -28,7 +28,7 @@ const rows = () => screen.queryAllByRole('button').map((row) => row.textContent!
 interface Asked {
   sort?: DocsTreeSort;
   group?: DocsTreeGroup;
-  selected?: string;
+  selected?: string | null;
 }
 
 function Tree({ sort, group, selected = null }: Asked) {
