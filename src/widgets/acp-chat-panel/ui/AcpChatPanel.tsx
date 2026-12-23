@@ -391,7 +391,8 @@ export function AcpChatPanelBody({
     onPresentationVisibilityChange,
   });
 
-  const connecting = status === 'starting' && !connectStopped;
+  const displayStatus = displayStatusOf(connectStopped, status);
+  const connecting = displayStatus === 'starting';
   const { heldRequest, setHeldRequest, sendHeldRequest, returnHeld, giveHeldUp } = useHeldRequest({
     runtimeId,
     vaultRoot,
@@ -712,7 +713,6 @@ export function AcpChatPanelBody({
     onTurnWorkChange, onTurnStopChange, onBusyChange,
   });
 
-  const displayStatus = displayStatusOf(connectStopped, status);
   const footerStatus = awaitingAnswer ? 'awaiting' : displayStatus;
 
   const presentation = usePresentation({
@@ -752,7 +752,7 @@ export function AcpChatPanelBody({
   const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds } =
     useTranscriptModel({ events, error, status, lastUserEventIndex, knownSlugs, onHoverSlug, answerFold });
   const awaitingToolId = status === 'thinking' ? pending?.request.toolCallId ?? null : null;
-  const emptyStage = events.length === 0 && status !== 'starting' && !connectStopped && !folderBusy;
+  const emptyStage = events.length === 0 && !connecting && !connectStopped && !folderBusy;
   const mappingOnStage = emptyStage && mapping.run === null;
   const mappingRow = mapsTheRest && vaultRoot ? (
     <MapConversationMapping
