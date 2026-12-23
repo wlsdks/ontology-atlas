@@ -268,7 +268,8 @@ function handoverShare(own: DrawnName, rows: readonly DrawnName[]): number {
  * Lets a name that changes side, or gives up its selected size, be read in one place at a time: the row
  * it leaves is all but gone before the row it takes begins. Only the ink painted changes, at the pace a
  * name fades, never the rows' own clocks: no name waits for another in the plan, so the map draws where
- * it did. A row whose own ink falls never gains. O(names drawn × rows of a concept).
+ * it did. A row whose own ink falls takes the painted ink down with it, by the same share.
+ * O(names drawn × rows of a concept).
  */
 export function handOverNames(): void {
   let kept = 0;
@@ -285,7 +286,7 @@ export function handOverNames(): void {
       if (!F.reducedMotion && !(follows && target === row.alpha)) {
         const from = before ? row.shown : 0;
         shown = inkToward(from, target, before ? Math.min(Math.max(0, F.now - row.shownAt), MARK_STEP_MAX_MS) : ARRIVAL_STEP_MS);
-        if (before && row.alpha < row.shownOf) shown = Math.min(shown, from);
+        if (before && row.alpha < row.shownOf) shown = Math.min(shown, (from * row.alpha) / row.shownOf);
         shown = Math.min(shown, row.alpha);
       }
       if (shown !== row.alpha && row.alpha > DRAWN_INK) F.lagging = true;
