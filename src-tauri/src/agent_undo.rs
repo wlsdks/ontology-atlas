@@ -38,14 +38,19 @@ fn store_of(root_path: &str) -> Result<(UndoStore, PathBuf), String> {
 
 /// A folder taken off the app's folder list loses its store with its index. The folder may be
 /// gone, so the path names the store and is not checked against the grants.
-pub(crate) fn forget(root: &Path) {
+pub(crate) fn forget(root: &Path) -> Result<(), String> {
     let Ok(stores) = stores_root() else {
-        return;
+        return Ok(());
     };
     let root = crate::verbatim::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-    if let Err(error) = UndoStore::forget(stores, &root) {
-        log::warn!("agent undo store could not be deleted: {error}");
-    }
+    UndoStore::forget(stores, &root).map_err(|error| error.to_string())
+}
+
+/// The folder `root`'s store goes in, under `stores` unless another test set the place first.
+#[cfg(test)]
+pub(crate) fn test_store_folder(stores: &Path, root: &Path) -> PathBuf {
+    initialize(stores.join("agent-undo"));
+    stores_root().unwrap().join(vault_index::vault_key(root))
 }
 
 /// The vault-relative path as the store keys it: normal components joined by `/`.

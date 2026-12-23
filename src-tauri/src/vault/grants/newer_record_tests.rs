@@ -1,6 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use ::confined_files::fault_points::FaultRun;
+
 use super::record::GRANT_RECORD_MAX_BYTES;
 use super::*;
 
@@ -91,7 +93,7 @@ fn a_newer_source_grants_file_is_kept_as_it_is() {
 }
 
 fn past_the_cap(mut start: Vec<u8>) -> Vec<u8> {
-    start.resize(usize::try_from(GRANT_RECORD_MAX_BYTES).unwrap() + 1, b' ');
+    start.resize(GRANT_RECORD_MAX_BYTES + 1, b' ');
     start
 }
 
@@ -139,24 +141,48 @@ fn a_damaged_grants_file_is_set_aside_with_its_bytes_and_the_next_grant_is_saved
     }
 }
 
-#[cfg(unix)]
+/// Another program holds the list as Atlas starts, and may still hold it at the first choice.
 #[test]
-fn a_grants_file_that_cannot_be_read_is_left_alone() {
-    use std::os::unix::fs::PermissionsExt;
-    let launch = Launch::over(br#"["/a"]"#, b"[]");
-    let set_mode = |mode| {
-        fs::set_permissions(&launch.vaults, fs::Permissions::from_mode(mode)).unwrap();
-    };
-    set_mode(0o000);
-    if fs::read(&launch.vaults).is_ok() {
-        return;
-    }
+fn a_grants_file_that_could_not_be_read_at_launch_keeps_its_folders_beside_the_next_choices() {
+    let launch = Launch::over(b"[]", b"[]");
+    let before = launch.picked("before");
+    let listed = serde_json::to_vec(&[&before]).unwrap();
+    fs::write(&launch.vaults, &listed).unwrap();
+    let held = FaultRun::unreadable(&launch.vaults);
     let mut registry = launch.restored();
-    registry.grant(&launch.picked("vault"), None);
-    let _ = registry.persist();
-    set_mode(0o600);
-    assert_eq!(fs::read(&launch.vaults).unwrap(), br#"["/a"]"#);
-    assert_eq!(launch.files().len(), 2);
+    assert!(!registry.is_vault_granted(&before));
+    let first = launch.picked("first");
+    registry.grant(&first, None);
+    registry.persist().unwrap_err();
+    assert_eq!(fs::read(&launch.vaults).unwrap(), listed);
+    assert!(registry.is_vault_granted(&first), "held for this launch");
+
+    drop(held);
+    let second = launch.picked("second");
+    registry.grant(&second, None);
+    registry.persist().unwrap();
+
+    let next = launch.restored();
+    for chosen in [&before, &first, &second] {
+        assert!(next.is_vault_granted(chosen), "{}", chosen.display());
+    }
+    assert_eq!(launch.files().len(), 2, "nothing set aside");
+}
+
+/// Its drive is not attached at this launch.
+#[test]
+fn a_recorded_code_folder_that_is_not_there_stays_recorded_at_the_next_choice() {
+    let launch = Launch::over(b"[]", b"[]");
+    let unplugged = launch.picked("unplugged");
+    fs::remove_dir(&unplugged).unwrap();
+    fs::write(&launch.sources, serde_json::to_vec(&[&unplugged]).unwrap()).unwrap();
+    let mut registry = launch.restored();
+    assert!(!registry.is_source_granted(&unplugged));
+    registry.grant_source(&launch.picked("code"));
+    registry.persist_sources().unwrap();
+
+    launch.picked("unplugged");
+    assert!(launch.restored().is_source_granted(&unplugged));
 }
 
 #[test]

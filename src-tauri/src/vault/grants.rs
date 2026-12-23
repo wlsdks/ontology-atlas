@@ -12,7 +12,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use record::{GrantRecord, NotSaved, read_persisted, write_record};
+use ::confined_files::{StoredError, StoredRecord};
+use record::{change_record, is_root, read_persisted, read_record};
 
 mod record;
 
@@ -30,12 +31,10 @@ pub(crate) struct Registry {
     /// commands can read. A binding may name any folder inside one, so
     /// `harness_source::authorized_source_root` refuses a dot or secret folder below it.
     sources: HashSet<PathBuf>,
-    /// The code folders the person picked, the subset of `sources` `persist_sources`
-    /// records; a vault's repository is found again from the vault at each launch.
-    picked_sources: HashSet<PathBuf>,
-    /// The subset of `vaults` granted for this launch only. `persist` leaves them out,
-    /// so a verification run leaves the person's grant list as it found it.
-    launch_only: HashSet<PathBuf>,
+    /// Folders the person chose since launch that their record does not hold yet, for vaults and for
+    /// code. One the record could not take waits here for the next save.
+    unrecorded_vaults: HashSet<PathBuf>,
+    unrecorded_sources: HashSet<PathBuf>,
     /// Recorded vault roots a launch could not restore because they did not resolve: deleted, or
     /// on a drive not attached. Still the person's choices: one named again reads as missing, not
     /// as a folder never granted, and it stays in the record until it is taken off the list.
@@ -82,65 +81,65 @@ impl Registry {
         within(&self.vaults, path) || within(&self.sources, path)
     }
 
-    /// Adds `root` (already canonical) and, when given, the repository root the vault
-    /// lives in so a project-source inspection of that repo is allowed.
-    fn grant(&mut self, root: &Path, repo_root: Option<PathBuf>) {
+    /// Opens `root` (already canonical) for this launch and, when given, the repository root the
+    /// vault lives in, so a project-source inspection of that repo is allowed.
+    fn admit(&mut self, root: &Path, repo_root: Option<PathBuf>) -> PathBuf {
         let root = comparable(root).to_path_buf();
         if let Some(repo) = repo_root {
             self.sources.insert(comparable(&repo).to_path_buf());
         }
-        // A genuine choice outlives the launch even when a verification run named it first.
-        self.launch_only.remove(&root);
         self.missing.remove(&root);
-        self.vaults.insert(root);
+        self.vaults.insert(root.clone());
+        root
     }
 
-    /// Like `grant`, but a root the person had not already chosen is not persisted.
-    fn grant_for_launch(&mut self, root: &Path, repo_root: Option<PathBuf>) {
-        let root = comparable(root).to_path_buf();
-        // An earlier launch grant of the same root is in `vaults` too; it is not a choice.
-        let already_chosen = self.vaults.contains(&root) && !self.launch_only.contains(&root);
-        self.grant(&root, repo_root);
-        if !already_chosen {
-            self.launch_only.insert(root);
-        }
+    /// Grants a folder the person chose, which the next save records.
+    fn grant(&mut self, root: &Path, repo_root: Option<PathBuf>) {
+        let root = self.admit(root, repo_root);
+        self.unrecorded_vaults.insert(root);
     }
 
-    /// Adds a picked code folder (already canonical and past the picker's refusals).
+    /// Grants a picked code folder (already canonical and past the picker's refusals).
     fn grant_source(&mut self, root: &Path) {
         let root = comparable(root).to_path_buf();
         self.sources.insert(root.clone());
-        self.picked_sources.insert(root);
+        self.unrecorded_sources.insert(root);
     }
 
-    fn persist(&self) -> Result<(), NotSaved> {
-        let Some(store) = self.store.as_ref() else {
-            return Ok(());
+    fn persist(&mut self) -> Result<(), StoredError> {
+        save(self.store.as_deref(), &mut self.unrecorded_vaults, None)
+    }
+
+    fn persist_sources(&mut self) -> Result<(), StoredError> {
+        save(
+            self.source_store.as_deref(),
+            &mut self.unrecorded_sources,
+            None,
+        )
+    }
+
+    /// Takes a recorded vault root out of the record, read as it stands now. Answers whether it was
+    /// there; fails with it still there.
+    fn forget_recorded(&mut self, root: &Path) -> Result<bool, StoredError> {
+        let root = comparable(root);
+        let Some(store) = self.store.as_deref() else {
+            return Ok(false);
         };
-        let chosen = self
-            .vaults
-            .iter()
-            .filter(|root| !self.launch_only.contains(*root))
-            .chain(self.missing.iter());
-        write_record(store, chosen)
-    }
-
-    fn persist_sources(&self) -> Result<(), NotSaved> {
-        self.source_store.as_ref().map_or(Ok(()), |store| {
-            write_record(store, self.picked_sources.iter())
-        })
-    }
-
-    /// Drops a recorded root missing at launch, in the record too or not at all.
-    fn forget_missing(&mut self, root: &Path) -> Result<(), NotSaved> {
-        let Some(root) = self.missing.take(comparable(root)) else {
-            return Ok(());
+        let is_recorded = match read_record(store)? {
+            StoredRecord::Own(roots) => roots.iter().any(|recorded| is_root(recorded, root)),
+            StoredRecord::Newer => return Err(StoredError::WrittenByNewerAtlas),
+            StoredRecord::Absent | StoredRecord::Damaged(_) => false,
         };
-        let saved = self.persist();
-        if saved.is_err() {
-            self.missing.insert(root);
+        let is_unrecorded = self.unrecorded_vaults.remove(root);
+        if is_recorded && let Err(why) = save(Some(store), &mut self.unrecorded_vaults, Some(root))
+        {
+            if is_unrecorded {
+                self.unrecorded_vaults.insert(root.to_path_buf());
+            }
+            return Err(why);
         }
-        saved
+        let is_missing = self.missing.remove(root);
+        Ok(is_recorded || is_unrecorded || is_missing)
     }
 
     /// Grants what a launch restored and remembers where both records live.
@@ -149,12 +148,26 @@ impl Registry {
         self.source_store = Some(source_store);
         self.missing.extend(restored.missing);
         for (root, repo) in restored.vaults {
-            self.grant(&root, repo);
+            self.admit(&root, repo);
         }
         for root in restored.sources {
-            self.grant_source(&root);
+            self.sources.insert(comparable(&root).to_path_buf());
         }
     }
+}
+
+/// Moves `unrecorded` into the record at `store` and takes `removed` out of it, or changes neither.
+fn save(
+    store: Option<&Path>,
+    unrecorded: &mut HashSet<PathBuf>,
+    removed: Option<&Path>,
+) -> Result<(), StoredError> {
+    let Some(store) = store else {
+        return Ok(());
+    };
+    change_record(store, unrecorded, removed)?;
+    unrecorded.clear();
+    Ok(())
 }
 
 fn registry() -> &'static Mutex<Registry> {
@@ -220,7 +233,7 @@ pub(crate) fn initialize(
 
 /// The recorded roots a launch may grant again. The record is a file any process of
 /// this user can write, so each root passes the picker's refusals again; a refused one
-/// is dropped and leaves the record at its next save. Only real paths are recorded,
+/// grants nothing and stays in the record, where each launch judges it again. Only real paths are recorded,
 /// so a path that no longer resolves to itself had a part turned into a link after the
 /// grant: following it would grant a folder the person never picked, so it is dropped. The two
 /// are compared as grants compare (`comparable`), so a `\\?\` record still resolves to itself.
@@ -262,17 +275,34 @@ pub(crate) fn is_recorded_missing(path: &Path) -> bool {
     check(&lock())
 }
 
-/// A folder taken off the app's list: a recorded root missing at launch leaves the record. Fails
-/// with `folder-list-not-saved`, the root still recorded, when the record could not be written.
-pub(crate) fn forget_missing_root(root: &Path) -> Result<(), String> {
-    with_registry(|registry| registry.forget_missing(root)).map_err(|why| {
-        log::error!("a missing folder could not be taken off the folder list: {why}");
-        crate::coded_error::coded("folder-list-not-saved", why)
+/// A folder taken off the app's list leaves the record. Answers whether the record held it. Fails
+/// with it still recorded: `folder-list-newer` when a newer Atlas wrote the record, whatever
+/// folder is named, else `folder-list-not-saved`.
+pub(crate) fn forget_recorded_root(root: &Path) -> Result<bool, String> {
+    with_registry(|registry| registry.forget_recorded(root)).map_err(|why| {
+        log::error!("a folder could not be taken off the folder list: {why}");
+        let code = match why {
+            StoredError::WrittenByNewerAtlas => "folder-list-newer",
+            StoredError::Changed | StoredError::Io(_) => "folder-list-not-saved",
+        };
+        crate::coded_error::coded(code, why)
     })
 }
 
-/// A grant the record does not hold lasts until Atlas quits.
-fn log_not_saved(folders: &str, saved: Result<(), NotSaved>) {
+/// Records `root` again after [`forget_recorded_root`], as what Atlas keeps of it is still there.
+pub(crate) fn put_back_recorded_root(root: &Path) {
+    let root = comparable(root).to_path_buf();
+    with_registry(|registry| {
+        if confined_files::real_path(&root).is_err() {
+            registry.missing.insert(root.clone());
+        }
+        registry.unrecorded_vaults.insert(root);
+        log_not_saved("vault", registry.persist());
+    });
+}
+
+/// A grant the record does not hold lasts until Atlas quits, unless a later save takes it.
+fn log_not_saved(folders: &str, saved: Result<(), StoredError>) {
     if let Err(why) = saved {
         log::error!("the {folders} folder just granted is granted until Atlas quits: {why}");
     }
@@ -291,8 +321,8 @@ pub(crate) fn explain_refusal(refusal: String) -> String {
         "source-root-not-granted" => registry.source_store.clone(),
         _ => None,
     });
-    match store.as_deref().map(GrantRecord::read) {
-        Some(GrantRecord::Newer) => format!("{refusal}: {NEWER_GRANTS}"),
+    match store.as_deref().map(read_record) {
+        Some(Ok(StoredRecord::Newer)) => format!("{refusal}: {NEWER_GRANTS}"),
         _ => refusal,
     }
 }
@@ -347,7 +377,7 @@ pub(crate) fn grant_launch_vault_root(root: &Path) -> Result<PathBuf, String> {
         return Err(format!("vault-root-rejected:{reason}"));
     }
     let repo = repo_root_of(&canonical);
-    with_registry(|registry| registry.grant_for_launch(&canonical.clone(), repo));
+    with_registry(|registry| registry.admit(&canonical, repo));
     Ok(canonical)
 }
 
@@ -565,11 +595,9 @@ mod tests {
         std::fs::write(&store, truncated).unwrap();
 
         assert!(read_persisted(&store).is_empty());
-
-        assert!(
-            !store.exists(),
-            "the damaged record is still where the next save writes"
-        );
+        let chosen = HashSet::from([base.to_path_buf()]);
+        change_record(&store, &chosen, None).unwrap();
+        assert_eq!(read_persisted(&store).len(), 1);
         let aside: Vec<PathBuf> = std::fs::read_dir(&base)
             .unwrap()
             .map(|entry| entry.unwrap().path())
@@ -582,10 +610,6 @@ mod tests {
             .collect();
         assert_eq!(aside.len(), 1, "{aside:?}");
         assert_eq!(std::fs::read_to_string(&aside[0]).unwrap(), truncated);
-        assert!(
-            read_persisted(&store).is_empty(),
-            "a missing record is simply empty"
-        );
     }
 
     /// The record is replaced by a rename, never truncated in place: a hard link to the old record
@@ -630,9 +654,9 @@ mod tests {
             ..Registry::default()
         };
         reg.grant(&chosen.clone(), None);
-        reg.grant_for_launch(&fixture.clone(), None);
+        reg.admit(&fixture.clone(), None);
         // A verify list may name one folder twice, or by two spellings of one path.
-        reg.grant_for_launch(&fixture.clone(), None);
+        reg.admit(&fixture.clone(), None);
         assert!(
             reg.is_vault_granted(&fixture),
             "the fixture opens this launch"
@@ -646,7 +670,7 @@ mod tests {
             "the fixture is not kept"
         );
 
-        reg.grant_for_launch(&chosen, None);
+        reg.admit(&chosen, None);
         reg.persist().unwrap();
         assert_eq!(
             read_persisted(&store),
@@ -774,7 +798,7 @@ mod tests {
     }
 
     #[test]
-    fn a_recorded_source_root_that_is_now_rejected_is_dropped() {
+    fn a_recorded_source_root_that_is_now_rejected_grants_nothing_and_stays_recorded() {
         let base = tmp("source-rejected");
         let store = base.join("granted-vault-roots.json");
         let source_store = base.join("granted-source-roots.json");
@@ -791,7 +815,7 @@ mod tests {
         ];
         std::fs::write(&source_store, serde_json::to_vec(&recorded).unwrap()).unwrap();
 
-        let reg = restored_from(&store, &source_store);
+        let mut reg = restored_from(&store, &source_store);
         assert!(reg.is_source_granted(&kept));
         assert!(!reg.is_source_granted(&home), "the home folder is refused");
         assert!(
@@ -800,10 +824,12 @@ mod tests {
         );
 
         reg.persist_sources().unwrap();
+        let mut unchanged = recorded;
+        unchanged.sort();
         assert_eq!(
             read_persisted(&source_store),
-            vec![kept.to_string_lossy().to_string()],
-            "a refused root leaves the record at its next save"
+            unchanged,
+            "a root that grants nothing now stays for a launch that can judge it"
         );
     }
 
@@ -858,9 +884,9 @@ mod tests {
             );
         }
 
-        with_registry(|registry| registry.persist()).unwrap();
+        with_registry(Registry::persist).unwrap();
         assert_eq!(read_persisted(&store), recorded);
-        forget_missing_root(&gone).unwrap();
+        assert!(forget_recorded_root(&gone).unwrap());
         assert!(read_persisted(&store).is_empty());
         assert!(!is_recorded_missing(&gone));
     }
@@ -896,7 +922,7 @@ mod tests {
             ..Registry::default()
         };
         reg.grant(&vault, Some(repo));
-        reg.grant_for_launch(&fixture, Some(base.clone()));
+        reg.admit(&fixture, Some(base.clone()));
         reg.persist().unwrap();
         reg.persist_sources().unwrap();
 
