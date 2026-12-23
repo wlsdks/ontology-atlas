@@ -129,6 +129,9 @@ an edit Git was told not to look at. A terminal can commit most of these.
 
 ### Commit
 
+A tick is for the whole file. The hint of the one over a changed text file's lines
+says so and names `git commit -p` for a part of it.
+
 **A commit holds exactly the files the person ticked, as they were shown.**
 A subject is needed; a description is optional. *Commit and push* sends the
 branch afterwards.
@@ -177,11 +180,11 @@ only this repository names have no Discard. The Trash works on macOS; elsewhere 
 The current branch, newest first, 200 commits at a time. Search looks in the
 message, the author and the hash, not in file names. An opened commit shows its
 message, its author and co-authors, and its files against its first parent.
+The newest one, once a person opens it, also says how to take it back and keep its
+changes, unless it is a merge, the first commit, or not known to be unpushed.
 
 ### An unfinished merge
 
-The newest one, once a person opens it, also says how to take it back and keep its
-changes, unless it is a merge, the first commit, or not known to be unpushed.
 A merge can stop halfway, after a Pull or in a terminal. The title bar names it,
 and in the form's place the tab says what goes into which branch and how many
 files are left to resolve.

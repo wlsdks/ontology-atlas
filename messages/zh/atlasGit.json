@@ -314,6 +314,7 @@
     "link": "链接到：<code>{target}</code>",
     "tooMany": "共 {total, number} 个文件有更改，仅显示前 {shown, number} 个。提交这些后会显示其余文件。",
     "tick": "包含在提交中：{name}",
+    "wholeFile": "会提交整个文件。如果只想提交部分行，请让智能体来做，或在终端中运行 git commit -p。",
     "tickAll": "全选",
     "partlyStagedTicked": "提交整个文件",
     "showAll": "显示全部",

@@ -314,6 +314,7 @@
     "link": "링크: <code>{target}</code>",
     "tooMany": "바뀐 파일 {total, number}개 중 앞 {shown, number}개만 보여요. 이 파일들을 커밋하면 나머지가 나와요.",
     "tick": "커밋에 넣기: {name}",
+    "wholeFile": "파일 전체가 들어가요. 일부 줄만 커밋하려면 에이전트에게 시키거나 터미널에서 git commit -p를 쓰세요.",
     "tickAll": "모두 고르기",
     "partlyStagedTicked": "파일 전체를 커밋해요",
     "showAll": "모두 보기",

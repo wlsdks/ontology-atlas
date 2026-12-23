@@ -314,6 +314,7 @@
     "link": "Link to <code>{target}</code>",
     "tooMany": "Showing the first {shown, number} of {total, number} changed files. Commit these to see the rest.",
     "tick": "Include {name} in the commit",
+    "wholeFile": "The whole file goes in. To commit only some lines, ask your agent or run git commit -p in a terminal.",
     "tickAll": "Select all",
     "partlyStagedTicked": "Commits the whole file",
     "showAll": "Show all",

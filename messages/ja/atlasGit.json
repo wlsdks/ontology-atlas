@@ -314,6 +314,7 @@
     "link": "リンク先：<code>{target}</code>",
     "tooMany": "変更されたファイル{total, number}件のうち、最初の{shown, number}件を表示しています。これらをコミットすると残りが表示されます。",
     "tick": "コミットに含める：{name}",
+    "wholeFile": "ファイル全体が入ります。一部の行だけをコミットするには、エージェントに頼むか、ターミナルでgit commit -pを使ってください。",
     "tickAll": "すべて選択",
     "partlyStagedTicked": "ファイル全体をコミットします",
     "showAll": "すべて表示",
