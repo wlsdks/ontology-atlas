@@ -382,3 +382,25 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
     The menu tells a fault inside Atlas apart from one of Claude Code, and promises
     no other try once the programs are read no more. That sentence follows the board's own `stopped`,
     not a `retry`: the list's `refused` is an answer.
+- 2026-12-24: S28c, as built. Where this and the text above differ, this holds.
+  - `ActivityLog` does not say that it was cut. No reader treats a cut log otherwise than a whole one:
+    the bell, *Needs you* and the notice of what an outside program changed always took the last 50
+    entries, with no word of more. The two counts are of the whole file.
+  - `each_line` answers `Pass<()>` (`ToTheEnd`, `OutOfTime`) in place of `ReadTo`, and so does each log's
+    fold: one that ran out of time has no value to hand on. A blank line is no line.
+  - The sentence "this folder did not answer in time" stays. It is said of Running's reads, and none of
+    them can answer `starting`: `vault_activity_log` alone can. Nor can a person meet it there:
+    `initialize` is the first line of the app's setup, on one path for every launch, and setup ends
+    before the first ask is taken from the same thread.
+  - The log is never answered `busy`. The catalogue decides it: an ask waits for its turn within its
+    deadline and is then told `deadline-passed`.
+  - Every failure of the log is "could not be read" on the page, as before, but one: a folder that is
+    gone has no log, as before.
+  - No reader needs "only what is new": each takes the last 50 entries at each look.
+  - A `.ontology-atlas` or a log that is a link is refused now, as every other sidecar read refuses it.
+    The tail followed one that stayed inside the vault.
+  - A log line that is no UTF-8, or whose `at` is no moment, is damaged. A damaged or newer line no
+    longer takes one of the 50 places.
+  - The number of lines a newer Atlas wrote reaches the page and no screen says it. It belongs in the
+    bell's inbox, under the history, where "could not read the log" stands.
+  - The browser fakes ask `site-data serve` for the log, so the page's fakes hold no parser either.

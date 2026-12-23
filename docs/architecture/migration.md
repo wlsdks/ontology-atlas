@@ -786,3 +786,6 @@ pass the door (S10).
 - 2026-12-24: S28b, as built, is in [its design's](../specs/2026-12-24-s28-the-pages-own-vault-files.md)
   Revisions. R-VAL-4 and R-ERR-3 move to S10: a read's failure has no details yet, so neither
   `field`, `rule` and `limit` nor the `Detail` bound has a place to stand.
+- 2026-12-24: S28c, as built, is in the same Revisions. The `app-closing` half of R-LIFE-7 moves to
+  S10, whose door is the first that closes. T22 of `activity.jsonl` counts the lines of a newer format;
+  no screen says the number yet.
