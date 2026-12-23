@@ -39,7 +39,7 @@ export const handEditOnItsWay = (): boolean => onTheirWay.size > 0;
 
 /** Runs one hand edit from its press on, so Undo can wait for it before anything of it is written. */
 export function trackHandEdit<T>(edit: Promise<T>): Promise<T> {
-  const settled = Promise.allSettled([edit]).then(() => onTheirWay.delete(settled));
+  const settled: Promise<void> = Promise.allSettled([edit]).then(() => void onTheirWay.delete(settled));
   onTheirWay.add(settled);
   return edit;
 }
@@ -221,8 +221,8 @@ export function useManualWriteUndo({
     if (handEditOnItsWay()) {
       // Pressed for the edit on its way: one that fails says so itself, and nothing older goes in its place.
       const before = kept.count;
-      void handEditsLanded().then(() => {
-        if (kept.count > before && kept.write) return undoKept(kept.write.id);
+      void handEditsLanded().then(async () => {
+        if (kept.count > before && kept.write) await undoKept(kept.write.id);
       });
       return true;
     }

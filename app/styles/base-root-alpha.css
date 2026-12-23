@@ -15,8 +15,6 @@
        width is how they drift apart. */
     --tabbar-edge-fade: 22px;
 
-    --topology-relation-spine-halo: rgba(139, 151, 255, 0.34);
-    --topology-relation-spine-terminal: rgba(205, 210, 255, 0.86);
     /* R+ Planner Acknowledgment ①: 1.1~1.6px × effective alpha ~0.25 is invisible on dark canvas — cards read as "floating labels." Since affiliation/trust structure is the reason for the map's existence, raise ink by one step (target 3:1 contrast). */
     /* R+ Design Guardian verdict a5: cyan(72,184,203) was the second color system outside indigo (charter violation — "category distinction should use border style, not color"). Unify with the same indigo ink and distinguish spine(solid/strong) using dashes. */
 
