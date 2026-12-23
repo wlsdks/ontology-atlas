@@ -163,6 +163,23 @@ function gitBin() {
   return process.env.OATLAS_GIT_BIN || "git";
 }
 
+function pnpmBin() {
+  return process.env.OATLAS_PNPM_BIN || "pnpm";
+}
+
+/**
+ * This command starts a release, commits and pushes. A test hands in a stand-in for each program it
+ * runs; one that forgets any is refused here, before the real program is reached.
+ */
+function refuseRealProgramsUnderTest() {
+  const standIns = ["OATLAS_GH_BIN", "OATLAS_GIT_BIN", "OATLAS_PNPM_BIN"];
+  const missing = standIns.filter((name) => !process.env[name]);
+  const underTest = process.env.NODE_TEST_CONTEXT !== undefined || missing.length < standIns.length;
+  if (underTest && missing.length > 0) {
+    fail(`this is a test run, and it would reach the real repository: ${missing.join(" and ")} not set. Hand in a stand-in for each of ${standIns.join(", ")}.`);
+  }
+}
+
 /* `maxBuffer` is raised because `gh run watch` streams for the whole build and overflows Node's 1 MB default (`spawnSync gh ENOBUFS`). */
 function run(bin, args, { parseJson = false, allowFailure = false } = {}) {
   const result = spawnSync(bin, args, {
@@ -294,7 +311,7 @@ function refreshDownloadPage(options) {
       : { ok: result.status === 0, output: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim() };
   };
 
-  const attempt = attempted("pnpm", [
+  const attempt = attempted(pnpmBin(), [
     "download:release-facts",
     "--",
     `--tag=${options.tag}`,
@@ -307,7 +324,7 @@ function refreshDownloadPage(options) {
     return;
   }
 
-  const dirty = attempted("git", ["status", "--porcelain", "--", ...RELEASE_FACTS_FILES]);
+  const dirty = attempted(gitBin(), ["status", "--porcelain", "--", ...RELEASE_FACTS_FILES]);
   if (!dirty.output) {
     console.log(`[desktop-release-run] ${generated} already match ${options.tag}; nothing to open`);
     return;
@@ -316,12 +333,12 @@ function refreshDownloadPage(options) {
   // ⚠️ Branch off the remote head, not the working tree: the tag was cut from origin/main and
   // whatever else is checked out locally has no business riding along in a release-facts PR.
   const steps = [
-    ["git", ["fetch", "origin", "main", "--quiet"]],
-    ["git", ["checkout", "-B", branch, "origin/main", "--quiet"]],
-    ["pnpm", ["download:release-facts", "--", `--tag=${options.tag}`]],
-    ["git", ["add", "--", ...RELEASE_FACTS_FILES]],
-    ["git", ["commit", "--quiet", "-m", `chore: point /download at ${options.tag}`]],
-    ["git", ["push", "--quiet", "-u", "origin", branch]],
+    [gitBin(), ["fetch", "origin", "main", "--quiet"]],
+    [gitBin(), ["checkout", "-B", branch, "origin/main", "--quiet"]],
+    [pnpmBin(), ["download:release-facts", "--", `--tag=${options.tag}`]],
+    [gitBin(), ["add", "--", ...RELEASE_FACTS_FILES]],
+    [gitBin(), ["commit", "--quiet", "-m", `chore: point /download at ${options.tag}`]],
+    [gitBin(), ["push", "--quiet", "-u", "origin", branch]],
   ];
   for (const [bin, args, { optional = false } = {}] of steps) {
     const step = attempted(bin, args);
@@ -375,6 +392,7 @@ function listInMcpRegistry(options) {
 }
 
 const options = parseArgs(process.argv.slice(2));
+refuseRealProgramsUnderTest();
 
 if (options.refreshOnly) {
   console.log(`[desktop-release-run] refresh only: skipping dispatch for ${options.tag}`);
