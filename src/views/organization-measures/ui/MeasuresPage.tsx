@@ -185,7 +185,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
           frame="page"
           title={t('measures.title')}
           actions={place === 'header' ? findAction : null}
-          door={dockShown ? <OrganizationConversationDoor agent={find.agent} onClose={find.dock.onClose} /> : null}
+          door={dockShown ? <OrganizationConversationDoor screen="measures" agent={find.agent} onClose={find.dock.onClose} /> : null}
         />
         <div className={cn(PAGE_FRAME, state === 'rows' ? 'flex flex-1 flex-col' : PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
@@ -442,7 +442,6 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
           vaultRoot={rootPath}
           mcpServers={find.agent.mcpServers}
           openingRequest={find.agent.openingRequest}
-          onTurnActivityChange={find.agent.setActivity}
           {...find.dock}
           // A find this screen sent reads several sources and writes in one answer, quiet meanwhile.
           turnSilenceLimitMs={find.finding ? ORGANIZATION_TURN_SILENCE_MS : undefined}

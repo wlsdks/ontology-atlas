@@ -127,7 +127,7 @@ export function FlowPage() {
         <PageHeaderBar
           frame="page"
           title={tRail('flow')}
-          door={dockShown ? <OrganizationConversationDoor agent={find.agent} onClose={find.dock.onClose} /> : null}
+          door={dockShown ? <OrganizationConversationDoor screen="flow" agent={find.agent} onClose={find.dock.onClose} /> : null}
         />
         <div className="relative flex min-h-0 min-w-0 flex-1">
         {state === 'loading' ? (
@@ -222,7 +222,6 @@ export function FlowPage() {
           vaultRoot={rootPath}
           mcpServers={find.agent.mcpServers}
           openingRequest={find.agent.openingRequest}
-          onTurnActivityChange={find.agent.setActivity}
           {...find.dock}
           // A find this screen sent reads several sources and writes in one answer, quiet meanwhile.
           turnSilenceLimitMs={find.finding ? ORGANIZATION_TURN_SILENCE_MS : undefined}

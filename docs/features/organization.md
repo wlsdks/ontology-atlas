@@ -1111,7 +1111,10 @@ agent can talk, opens that conversation again and sends the agent nothing. It
 is the Wiki's own button (`ConversationDoor`): pressed in while the dock is
 open, when a second press closes the dock, and a dot in its icon's place while a
 turn of the conversation runs behind a shut dock, whichever of the screens
-started it. The screen's own action stands inside it, at its 28px height.
+started it. Pressed on another screen during that turn, it opens the screen
+that started it, as the turn's card does: the screen that docks the
+conversation decides what the turn may write. The screen's own action stands
+inside it, at its 28px height.
 
 The empty screens say the sources are being read only while they are.
 

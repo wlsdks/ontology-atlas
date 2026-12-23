@@ -688,7 +688,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         <PageHeaderBar
           frame="page"
           title={t('title')}
-          door={dockReady ? <OrganizationConversationDoor agent={agent} onClose={closeDock} /> : null}
+          door={dockReady ? <OrganizationConversationDoor screen="organization" agent={agent} onClose={closeDock} /> : null}
           tabsTestId="organization-view-switch-slot"
           tabs={hasRows && rootPath ? (
             <SegmentedControl<OrganizationView>
@@ -964,7 +964,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           vaultRoot={rootPath}
           mcpServers={agent.mcpServers}
           openingRequest={agent.openingRequest}
-          onTurnActivityChange={agent.setActivity}
           sentSources={sentSources}
           onClose={closeDock}
           autoDecide={autoDecide}

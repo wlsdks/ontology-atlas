@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import type { LibraryWorkHarness } from "../library-work-harness";
-import { FIXTURE_FLOW, FIXTURE_OVERVIEW } from "./organization-bridge";
+import { FIXTURE_DELIVERABLES, FIXTURE_FLOW, FIXTURE_OVERVIEW } from "./organization-bridge";
 import { openWithAgent } from "./organization-screen-harness";
 import { waitFrames } from "../settle";
 
@@ -124,6 +124,24 @@ test("a turn started on one screen marks the button on another until it ends", a
   await expect(door(page)).not.toHaveAttribute("data-agent-running", "true");
   await door(page).click();
   await expect(chat(page).getByText(ANSWER)).toBeInViewport();
+});
+
+test("a request to fix a file's form still knows its file after the person left and came back by the button", async ({ page }) => {
+  const [broken] = FIXTURE_DELIVERABLES.items.filter((item) => item.problem !== null);
+  // A name only this request may write: any other turn writes the names the screen makes.
+  const path = "deliverables/handover notes.md";
+  const table = { items: FIXTURE_DELIVERABLES.items.map((item) => (item === broken ? { ...item, path } : item)), documents: { ...FIXTURE_DELIVERABLES.documents, [path]: { ...FIXTURE_DELIVERABLES.documents[broken!.path]!, path } } };
+  const harness = await openWithAgent(page, OVERVIEW, { deliverables: table }, { permissionFile: path, permissionText: "---\ntype: field-note\n---\n" });
+  await go(page, "deliverables");
+  await page.locator(`[data-testid="deliverable-row"][data-path="${path}"]`).click();
+  await page.getByTestId("deliverable-fix-shape").first().click();
+  await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
+  await go(page, "flow");
+  await door(page).click();
+  await expect(page).toHaveURL(/\/en\/deliverables\//);
+  await harness.read(page);
+  await harness.wait(page);
+  await expect(page.getByTestId("acp-permission-card"), "the person is asked; the write is not refused for them").toContainText(path);
 });
 
 test("a reader who left the end of the conversation comes back to the line they were on", async ({ page }) => {

@@ -30,3 +30,7 @@ it('says each problem of a refused document once, never the English detail Atlas
 it('names what was refused when no rule of its own says why', () => {
   expect(said('ko', 'wiki/out-of-scope.md')).toBe('묻지 않고 거절했어요 · wiki/out-of-scope.md. 이 대화에 허용된 범위 밖이라서요.');
 });
+
+it('drops the characters that would hide or reorder the name the agent gave', () => {
+  expect(said('en', 'sources/a\u202Edm.md', { only: 'organization' })).toContain('· sources/adm.md. ');
+});

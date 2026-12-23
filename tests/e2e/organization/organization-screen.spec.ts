@@ -215,6 +215,21 @@ test.describe("organization read-the-sources turn", () => {
     expect((await bridgeState(page)).judged).toEqual([ROLE_PATH]);
   });
 
+  test("the Conversation button on another screen opens the screen whose turn runs, so the turn keeps its own write rule", async ({ page }) => {
+    const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] }, { refused: [RULING_CHANGED] }, { permissionFile: ROLE_PATH, permissionText: ROLE_TEXT });
+    await page.getByTestId("organization-read-sources").click();
+    await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
+    await page.getByTestId("app-nav-rail-item-deliverables").click();
+    await expect(page).toHaveURL(/\/en\/deliverables\//);
+    await page.getByTestId("organization-open-conversation").click();
+    await expect(page).toHaveURL(/\/en\/organization\//);
+    await expect(page.getByTestId("organization-open-conversation")).toHaveAttribute("aria-expanded", "true");
+    await harness.read(page);
+    await harness.wait(page);
+    await expectRefusedUnwritten(page, harness, ROLE_PATH, `${ROLE_PATH}. Only a person rules an answer out or takes that back.`);
+    expect((await bridgeState(page)).judged).toEqual([ROLE_PATH]);
+  });
+
   test("in the read-the-sources turn, a write in the folder but outside organization/ is refused", async ({ page }) => {
     const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] }, {}, { permissionFile: STANDUP, permissionText: "# Standup\n\nRewritten.\n" });
     await page.getByTestId("organization-read-sources").click();
