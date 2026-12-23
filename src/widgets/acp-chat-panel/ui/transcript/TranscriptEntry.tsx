@@ -19,7 +19,7 @@ import { controlClass } from '@/shared/ui/control-class';
 
 import { splitAppRequest } from '../request-parts';
 import { SentRequest } from './SentRequest';
-import { canonicalToolTitle, commandRowWords, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback } from '@/features/acp-session';
+import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback } from '@/features/acp-session';
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
 import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
 import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
@@ -168,7 +168,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
       outcome.kind === 'status' && (outcome.status === 'failed' || outcome.status === 'cancelled');
     const toolTargets = knownSlugs ? readToolTargets(event.rawInput, knownSlugs) : [];
 
-    const fallbackTarget = toolTargets.length === 0 ? readToolFallbackTarget(event.rawInput) : null;
+    const fallbackTarget = toolTargets.length === 0 && !isToolLookup(rawLabel) ? readToolFallbackTarget(event.rawInput) : null;
 
     const command = fallbackTarget?.kind === 'query'
       ? commandRowWords(rawLabel, readToolCommandArgument(event.rawInput))

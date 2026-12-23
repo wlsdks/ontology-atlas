@@ -216,14 +216,14 @@ describe('chat panel: the permission card really blocks', () => {
     expect(screen.queryByTestId('acp-turn-stopped')).not.toBeInTheDocument();
   });
 
-  it('a turn stopped after the agent had answered says nothing extra', async () => {
+  it('a turn stopped midway says so, for a cut answer reads as a whole one', async () => {
     await bootSession();
     await startUserTurn('Read the wiki');
     emit({ method: 'session/update', params: { update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Reading…' } } } });
     fireEvent.click(screen.getByTestId('acp-chat-stop'));
     act(() => replyTo('session/prompt', { stopReason: 'cancelled' }));
     await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
-    expect(screen.queryByTestId('acp-turn-stopped')).not.toBeInTheDocument();
+    expect(screen.getByTestId('acp-turn-stopped')).toHaveTextContent('stoppedMidway');
   });
 
   it('cancels a deferred request and does not defer a later request with the same tool call id', async () => {

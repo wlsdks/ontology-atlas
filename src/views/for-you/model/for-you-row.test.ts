@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
 import { CARD_READING_MAX, forYouGroups, forYouHead, forYouRowKey, opensAsSheet, sharedSince, waitAge, type ForYouAskRow, type ForYouQuestionRow, type ForYouSessionRow } from './for-you-row';
-import { askRowsOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
+import { askRowsOf, sessionReadOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
 import { withCommandReads } from './use-whole-commands';
 
 const ask = (key: string, since: number): ForYouAskRow => ({
@@ -157,5 +157,15 @@ describe('For you rows', () => {
       { worktreeId: 'w2', pid: 3, state: 'waitingAnswer' as const },
     ] as never;
     expect(workingWorktreesOf(rows, worktrees)).toEqual(['main-4']);
+  });
+});
+
+describe('the session list as a source', () => {
+  it('counts a computer without Claude Code as nothing waiting, never as a failed read', () => {
+    expect(sessionReadOf('notFound')).toBe('none');
+    expect(sessionReadOf('off')).toBe('none');
+    expect(sessionReadOf('noSession')).toBe('read');
+    expect(sessionReadOf('timedOut')).toBe('failed');
+    expect(sessionReadOf('unknownForm')).toBe('failed');
   });
 });

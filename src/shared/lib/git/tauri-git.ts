@@ -1,4 +1,5 @@
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
+import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 
 import { nativeErrorMessage } from '../desktop-shell/native-error';
 import type { FailureLookup } from '../failures/failure-code';
@@ -367,7 +368,7 @@ export async function gitRestoreFile(
 ): Promise<GitRestoreResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return invoke<GitRestoreResult>('git_restore_file', { vaultPath, relativePath, source, over });
+  return withinAppWriteWindow(vaultPath, () => invoke<GitRestoreResult>('git_restore_file', { vaultPath, relativePath, source, over }));
 }
 
 export async function gitStatus(vaultPath: string): Promise<GitStatusResult | null> {
@@ -465,7 +466,7 @@ export async function gitCommitDiff(
 export async function gitPull(vaultPath: string): Promise<GitPullResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return invoke<GitPullResult>('git_pull', { vaultPath });
+  return withinAppWriteWindow(vaultPath, () => invoke<GitPullResult>('git_pull', { vaultPath }));
 }
 
 /** The one network call that changes no local file; still only after an explicit click. */

@@ -1,4 +1,4 @@
-import { TOOL_LOOKUPS, VAULT_MCP_SERVER_NAME, type AcpEvent, type ToolLabel } from '@/features/acp-session';
+import { isToolLookup, TOOL_LOOKUPS, VAULT_MCP_SERVER_NAME, type AcpEvent, type ToolLabel } from '@/features/acp-session';
 
 import type { AcpTurnWork } from '../../ui/chat-panel/chat-panel-props';
 import { turnActivity } from '../../ui/turn-activity';
@@ -42,7 +42,7 @@ export function createStepLog() {
   return {
     read: () => steps,
     working(work: Pick<AcpTurnWork, 'label' | 'target'>, at: number) {
-      const label = work.label && !TOOL_LOOKUPS.has(work.label.text) ? work.label : null;
+      const label = work.label && !isToolLookup(work.label) ? work.label : null;
       const open = steps.findLast((step) => step.endedAt === null);
       if (open && label && open.label.text === label.text && open.file === work.target) return;
       endOpen(at);

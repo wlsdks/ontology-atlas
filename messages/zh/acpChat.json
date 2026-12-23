@@ -9,6 +9,7 @@
   "send": "发送",
   "stop": "停止",
   "stoppedBeforeAnswer": "智能体回答前已停止，未写入任何内容。",
+  "stoppedMidway": "已停止。你看到的就是已收到的全部内容。",
   "turnSilent": "智能体已 {minutes} 分钟没有回应",
   "turnSilentHint": "它可能仍在处理，也可能已完成但没有告知。点击“停止”后即可重新输入。",
   "status": {
@@ -238,7 +239,8 @@
     "absorb": "把文档整理成候选",
     "connectSource": "连接代码文件夹",
     "disconnectSource": "断开代码文件夹",
-    "judgeMeaning": "判定已记录的语义"
+    "judgeMeaning": "判定已记录的语义",
+    "findTools": "查找工具"
   },
   "toolKind": {
     "read": "读取",
@@ -361,7 +363,7 @@
   },
   "notice": {
     "gateOff": "在此对话中，Atlas 无法在访问此文件夹之外的文件前征求你的同意。智能体会直接按你给它的设置执行。",
-    "diedMidTurn": "智能体在回答中途停止了。你看到的就是已收到的全部内容。请在上方开始新对话并重新提问。",
+    "diedMidTurn": "智能体在回答中途停止了。你看到的就是已收到的全部内容。请在下方开始新对话并重新提问。",
     "replayCutShort": "这段对话只恢复了一部分。智能体从这里重新开始，不记得上面的内容。",
     "profileModeMoved": "智能体把此对话切换到了本地配置的权限配置文件“{mode}”。Atlas 尚未确认它是否会在编辑文件前请求批准。",
     "profileModeMovedServerGate": "智能体把此对话切换到了本地配置的权限配置文件“{mode}”。Atlas 尚未确认它是否会在编辑文件前请求批准。通过 Atlas 工具做出的更改，仍遵循 Atlas 的写入规则。",

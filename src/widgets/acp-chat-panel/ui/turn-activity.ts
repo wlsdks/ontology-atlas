@@ -1,7 +1,7 @@
 import { atlasCallIntent, parseAtlasToolCall, readToolCommandArgument, readToolFallbackTarget, type AcpEvent } from '@/features/acp-session';
 import { isBuildFromCodePrompt } from '@/features/first-run-starter';
 
-import { canonicalToolTitle, commandRowWords, toolLabel, withKindFallback, type ToolLabel } from '@/features/acp-session';
+import { canonicalToolTitle, commandRowWords, isToolLookup, toolLabel, withKindFallback, type ToolLabel } from '@/features/acp-session';
 import { ownValue } from '@/shared/lib/own-value';
 
 /**
@@ -166,7 +166,7 @@ export function turnActivity(
     const label = withKindFallback(toolLabel(title, vaultServerName, open.rawInput), title, vaultServerName, open.toolKind);
     const command = commandRowWords(label, readToolCommandArgument(open.rawInput));
     if (command) return result({ kind: kindOf(open, command.label), label: command.label, target: command.target, steps, written });
-    return result({ kind: kindOf(open, label), label, target: readToolFallbackTarget(open.rawInput)?.value ?? null, steps, written });
+    return result({ kind: kindOf(open, label), label, target: isToolLookup(label) ? null : readToolFallbackTarget(open.rawInput)?.value ?? null, steps, written });
   }
   const answering = textArriving && last?.kind === 'agent' && last.text.trim().length > 0;
   return result({ kind: answering ? 'answering' : 'thinking', label: null, target: null, steps, written });

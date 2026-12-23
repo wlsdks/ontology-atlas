@@ -58,6 +58,7 @@ export {
   isVaultTool,
   labelWithoutRepeatedPath,
   TOOL_LOOKUPS,
+  isToolLookup,
   toolLabel,
   withKindFallback,
   type ToolLabel,

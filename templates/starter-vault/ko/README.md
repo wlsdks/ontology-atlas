@@ -20,7 +20,7 @@ https://github.com/wlsdks/ontology-atlas/blob/main/docs/ONTOLOGY-ATLAS-SPEC.md#2
 ## 5분 만에 시작하기
 
 1. `project.md` 를 열어 프로젝트 이름과 설명을 씁니다.
-2. 새 노드는 공방이나 MCP `add_concepts`로 만듭니다. 이 작성 경로가 불변 UID를
+2. 새 노드는 지도의 편집기나 MCP `add_concepts`로 만듭니다. 이 작성 경로가 불변 UID를
    발급하므로 스타터 파일과 정체성을 복사하지 마세요.
 3. 기능과 컴포넌트도 같은 작성 경로로 만듭니다.
 4. AI 에이전트(Claude Code, Cursor, …)를 연결하면 같은 문서함을 읽고 쓰면서
