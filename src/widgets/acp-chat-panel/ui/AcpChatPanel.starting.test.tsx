@@ -794,6 +794,6 @@ describe('chat panel: the presentation over a finished answer', () => {
     await waitFor(() => expect(screen.queryByTestId('acp-presentation-open')).toBeNull());
 
     fireEvent.keyDown(presentation, { key: 'Escape' });
-    await waitFor(() => expect(screen.getByTestId('acp-presentation-open')).toHaveFocus(), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByTestId('acp-presentation-open')).toHaveFocus());
   });
 });
