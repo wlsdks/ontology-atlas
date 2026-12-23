@@ -56,7 +56,8 @@ const KO_MESSAGES: Record<string, string> = {
   'vaultDiffToaster.editedKind': '밖에서 바뀐 {kind}: {name}',
   'vaultDiffToaster.removed': '밖에서 삭제됨: {name}',
   'vaultDiffToaster.removedKind': '밖에서 삭제된 {kind}: {name}',
-  'vaultDiffToaster.outside': '밖에서 바뀜: {changes}',
+  'vaultDiffToaster.outsideMany': '밖에서 문서 {count}개가 바뀌었어요',
+  'vaultDiffToaster.openRecent': '최근 순으로 보기',
   'vaultDiffToaster.open': '문서 열기',
   'vaultDiffToaster.digestAdded': '{breakdown} 추가',
   'vaultDiffToaster.digestModified': '{breakdown} 편집',
@@ -114,6 +115,9 @@ function lastMessage(): string {
   const calls = toastMocks.show.mock.calls;
   return String(calls[calls.length - 1]?.[0] ?? '');
 }
+
+/** What the last notice counts, under its sentence. */
+const lastBreakdown = () => String((toastMocks.show.mock.calls.at(-1) as unknown[] | undefined)?.[3] && ((toastMocks.show.mock.calls.at(-1) as unknown[])[3] as { description?: string }).description);
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -546,6 +550,21 @@ describe('VaultDiffToaster', () => {
       expect(lastMessage()).toBe('밖에서 추가됨: b');
     });
 
+    it('folds news that keeps coming into one notice that counts, and never queues them', () => {
+      const docs = (count: number) => [seed, ...Array.from({ length: count }, (_, at) => ({ slug: `elements/e${at}`, mtime: 5, frontmatter: { kind: 'element' } }))];
+      const read = follow([seed]);
+      read(docs(2));
+      expect(toastMocks.show).toHaveBeenCalledTimes(2);
+      read(docs(4));
+      expect(toastMocks.dismiss.mock.calls).toEqual([['id of 밖에서 추가된 요소: e0'], ['id of 밖에서 추가된 요소: e1']]);
+      expect(lastMessage()).toBe('밖에서 문서 4개가 바뀌었어요');
+      read(docs(5));
+      expect(toastMocks.show).toHaveBeenCalledTimes(4);
+      expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 문서 5개가 바뀌었어요', 'info', { label: '최근 순으로 보기', onClick: expect.any(Function) }, { offer: 'outside-changes', description: '요소 5 추가' });
+      read(docs(4));
+      expect(lastBreakdown()).toBe('요소 4 추가, 1개 삭제');
+    });
+
     it('offers no opening of the document already on screen', () => {
       const leave = showDocument('capabilities/pay');
       const read = follow([seed, pay(5)]);
@@ -628,9 +647,8 @@ describe('VaultDiffToaster', () => {
       ];
       burst(many);
 
-      expect(lastMessage()).toBe('밖에서 바뀜: 요소 12 · 역량 3 추가');
-      expect(lastMessage()).not.toContain('capabilities/');
-      expect(lastMessage()).not.toContain('elements/');
+      expect(lastMessage()).toBe('밖에서 문서 15개가 바뀌었어요');
+      expect(lastBreakdown()).toBe('요소 12 · 역량 3 추가');
     });
 
     it('does not invent a kind when none is found: a single entry has no kind, a group reads "N other"', () => {
@@ -646,7 +664,7 @@ describe('VaultDiffToaster', () => {
       ]);
       // The unknown kind is always last regardless of count — with "other" first, what is unknown
       // would be read before what is known.
-      expect(lastMessage()).toBe('밖에서 바뀜: 역량 1 · 그 외 3 추가');
+      expect(lastBreakdown()).toBe('역량 1 · 그 외 3 추가');
     });
   });
 });

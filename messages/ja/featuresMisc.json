@@ -22,7 +22,8 @@
     "digestKindPlain": "{count}件",
     "digestKindJoin": " · ",
     "digestJoin": "、",
-    "outside": "外部で変更：{changes}",
+    "outsideMany": "外部で文書{count}件が変わりました",
+    "openRecent": "新しい順に見る",
     "open": "文書を開く"
   },
   "folderGone": {

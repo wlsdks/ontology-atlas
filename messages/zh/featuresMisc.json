@@ -22,7 +22,8 @@
     "digestKindPlain": "{count}",
     "digestKindJoin": " · ",
     "digestJoin": "、",
-    "outside": "在外部更改：{changes}",
+    "outsideMany": "外部更改了 {count} 篇文档",
+    "openRecent": "按最近更改查看",
     "open": "打开文档"
   },
   "folderGone": {

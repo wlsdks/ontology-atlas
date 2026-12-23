@@ -22,7 +22,8 @@
     "digestKindPlain": "{count}개",
     "digestKindJoin": " · ",
     "digestJoin": ", ",
-    "outside": "밖에서 바뀜: {changes}",
+    "outsideMany": "밖에서 문서 {count}개가 바뀌었어요",
+    "openRecent": "최근 순으로 보기",
     "open": "문서 열기"
   },
   "folderGone": {

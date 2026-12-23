@@ -22,7 +22,8 @@
     "digestKindPlain": "{count}",
     "digestKindJoin": " · ",
     "digestJoin": ", ",
-    "outside": "Changed outside: {changes}",
+    "outsideMany": "{count, plural, one {# document} other {# documents}} changed outside",
+    "openRecent": "See the latest",
     "open": "Open document"
   },
   "folderGone": {

@@ -3,11 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { openAppDisk, type AppDisk } from '@/tests/helpers/app-disk';
 
+import { readResetRun } from './reset-runs';
 import { useOntologyReset, type ClearedConcepts } from './use-ontology-reset';
 
-const session = vi.hoisted(() => ({ handle: null as unknown, manifest: null as unknown, refresh: async () => {} }));
+const session = vi.hoisted(() => ({ handle: null as unknown, manifest: null as unknown, refresh: async () => {}, marked: new Set<string>() }));
 vi.mock('@/entities/vault-session', () => ({
-  useLocalVault: () => ({ status: 'loaded', handle: session.handle, manifest: session.manifest, refresh: session.refresh, markSelfWrite: () => {} }),
+  useLocalVault: () => ({ status: 'loaded', handle: session.handle, manifest: session.manifest, refresh: session.refresh, markSelfWrite: (slug: string) => void session.marked.add(slug), unmarkSelfWrite: (slug: string) => void session.marked.delete(slug) }),
 }));
 vi.mock('@/entities/local-fs-handle', () => ({ verifyHandlePermission: async () => 'granted' }));
 
@@ -24,6 +25,7 @@ beforeEach(() => {
   session.handle = disk.folder;
   session.refresh = async () => readFolder();
   readFolder();
+  session.marked.clear();
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -59,4 +61,42 @@ it('puts a clear back once when Undo is pressed twice, from two screens', async 
     expect(await running).toMatchObject({ restored: NOTES, failed: [] });
   });
   expect(kept()).toEqual([]);
+});
+
+it('answers for each document before the folder can show it changed, and for none that did not', async () => {
+  const { result } = renderHook(() => useOntologyReset());
+  const seen: [string, boolean][] = [];
+  // A read of the folder may land at any command; by then the change about to happen is the app's own.
+  disk.before(({ command, path }) => {
+    if (path.includes('/removed/') || !['remove_vault_entry', 'write_vault_text_file'].includes(command)) return;
+    const slug = path.replace(/\.md$/, '');
+    if (slug.startsWith('notes/')) seen.push([slug, session.marked.has(slug)]);
+    if (command === 'write_vault_text_file' && slug === 'notes/b') throw new Error('locked');
+  });
+  let cleared: ClearedConcepts | undefined;
+  await act(async () => { cleared = await result.current.clear(); });
+  session.marked.clear();
+  await act(async () => { await result.current.undo(cleared!); });
+  expect(seen).toEqual([...NOTES, ...NOTES].map((path) => [path.replace('.md', ''), true]));
+  expect([...session.marked]).toEqual(['notes/a', 'notes/c']);
+});
+
+it('says how far a run is, and reads the copies again only at its end', async () => {
+  const { result, rerender } = renderHook(() => useOntologyReset());
+  let cleared: ClearedConcepts | undefined;
+  await act(async () => { cleared = await result.current.clear(); });
+  expect(result.current.run).toBeNull();
+  await act(() => new Promise((done) => setTimeout(done)));
+  disk.calls.length = 0;
+  const said: unknown[] = [];
+  disk.before(({ command, path }) => {
+    if (command !== 'write_vault_text_file' || path.includes('/removed/')) return;
+    said.push(readResetRun(disk.folder));
+    // The folder is read again in the middle, as the watcher does.
+    readFolder();
+    rerender();
+  });
+  await act(async () => { await result.current.undo(cleared!); });
+  expect(said).toEqual([0, 1, 2].map((done) => ({ act: 'undo', done, total: 3 })));
+  expect(disk.calls.filter(({ command, path }) => command.startsWith('read') && path.includes('/removed/') && path.endsWith('.md'))).toHaveLength(3);
 });
