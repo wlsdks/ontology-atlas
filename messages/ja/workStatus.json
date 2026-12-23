@@ -243,10 +243,10 @@
       "gitStopped": "Gitが削除の前に止まりました。ターミナルでgit worktree removeを実行すると理由がわかります。",
       "morePaths": "{paths}ほか{more}件",
       "main": "メインのチェックアウトなので片付けません",
-      "base": "{base} ブランチそのものです",
-      "noWork": "独自のコミットがありません。まだコミットしていないか、{base} がそのまま追いついています。",
-      "folderGone": "フォルダーがなくなり、Git の一覧にだけ残っています。ターミナルで git worktree prune を実行してください。",
-      "unmatched": "Git の記録と照合できませんでした"
+      "base": "{base}ブランチそのものです",
+      "noWork": "独自のコミットがありません。まだコミットしていないか、{base}がそのまま追いついています。",
+      "folderGone": "フォルダーがなくなり、Gitの一覧にだけ残っています。ターミナルでgit worktree pruneを実行してください。",
+      "unmatched": "Gitの記録と照合できませんでした"
     },
     "putBack": {
       "button": "元に戻す",
@@ -421,7 +421,7 @@
     "copy": "コマンドをコピー",
     "copied": "コピーしました",
     "copyFailed": "コピーできませんでした",
-    "lastCommit": "最後のコミット {age}",
+    "lastCommit": "最後のコミット{age}",
     "days": "{days}日",
     "files": "未コミットのファイル",
     "inGit": "Gitで見る",

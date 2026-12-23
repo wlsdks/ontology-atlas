@@ -128,7 +128,7 @@ function CommandLine({ command }: { command: string }) {
   return (
     <div className="flex min-w-0 max-w-full items-center gap-6 rounded-card bg-[color:var(--color-canvas)] py-2 pl-4.5 pr-2">
       <code data-testid="monitor-start-command" title={command} className="flex min-w-0 whitespace-pre font-mono text-body-lg text-[color:var(--color-text-primary)]">
-        <span aria-hidden className="mr-3 flex-none select-none text-[color:var(--color-text-quaternary)]">$</span>
+        <span aria-hidden className="mr-3 flex-none select-none text-[color:var(--color-text-tertiary)]">$</span>
         <span className="min-w-0 truncate">{command.slice(0, cut)}</span>
         <span className="flex-none">{command.slice(cut)}</span>
       </code>
