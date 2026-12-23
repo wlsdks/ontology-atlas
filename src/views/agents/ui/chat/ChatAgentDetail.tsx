@@ -67,7 +67,11 @@ export function ChatAgentDetail({
     },
     [onKeepSelected, forgetCheck],
   );
-  const setupProps = { runtimeId: runtime.id, removed, onRemoved, onFacts: setFacts };
+  const onRemoveCutOff = useCallback(() => {
+    forgetCheck();
+    onKeepSelected();
+  }, [forgetCheck, onKeepSelected]);
+  const setupProps = { runtimeId: runtime.id, removed, onRemoved, onRemoveCutOff, onFacts: setFacts };
   /* A setup or sign-in finished here: every screen asks detection again, and the chat opens. */
   const setUpReady = () => {
     forgetCheck();

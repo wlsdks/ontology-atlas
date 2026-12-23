@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
-import { clearingErrorOf, isRefusal } from '@/shared/lib/agent-chat/clearing-error';
+import { beganDeleting, clearingErrorOf, isRefusal } from '@/shared/lib/agent-chat/clearing-error';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
@@ -125,7 +125,14 @@ function phaseOf({ plan, error }: PlanRead): SetupPhase {
  */
 export function useAgentSetup(
   runtimeId: string,
-  { onReady, onFound, onRemoved, deps = NATIVE }: { onReady?: () => void; onFound?: () => void; onRemoved?: (removed: RemovedSetup | null) => void; deps?: AgentSetupDeps } = {},
+  { onReady, onFound, onRemoved, onRemoveCutOff, deps = NATIVE }: {
+    onReady?: () => void;
+    onFound?: () => void;
+    onRemoved?: (removed: RemovedSetup | null) => void;
+    /** Remove stopped after it had begun to delete. */
+    onRemoveCutOff?: () => void;
+    deps?: AgentSetupDeps;
+  } = {},
 ) {
   const [plan, setPlan] = useState<SetupPlan | null>(null);
   const [phase, setPhase] = useState<SetupPhase>({ kind: 'checking' });
@@ -141,6 +148,7 @@ export function useAgentSetup(
   const onReadyRef = useLatestRef(onReady);
   const onFoundRef = useLatestRef(onFound);
   const onRemovedRef = useLatestRef(onRemoved);
+  const onRemoveCutOffRef = useLatestRef(onRemoveCutOff);
   const depsRef = useLatestRef(deps);
 
   const becomeReady = useCallback(() => {
@@ -372,11 +380,12 @@ export function useAgentSetup(
         return;
       }
       setRemoveError(runtimeId, error);
+      if (beganDeleting(error)) onRemoveCutOffRef.current?.();
     }
     announceAcpRuntimesChanged();
     const read = await refresh();
     if (live.current) setPhase(phaseOf(read));
-  }, [runtimeId, plan, phase, refresh, depsRef, onRemovedRef]);
+  }, [runtimeId, plan, phase, refresh, depsRef, onRemovedRef, onRemoveCutOffRef]);
 
   return {
     plan,

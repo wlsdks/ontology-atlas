@@ -136,7 +136,7 @@ the folder by its last two names; while any agent is being installed it deletes 
 that agent. It ends idle chats and a waiting browser sign-in itself, with every process that
 sign-in started, and no install, chat or sign-in begins until it is over
 (`src-tauri/src/acp/clearing.rs`). What it did, a Node.js that stayed included, stands in the row's
-place until the person leaves the agent, and the connection check made before it goes. Deleting the app deletes none of this, except on Windows
+place until the person leaves the agent, and the connection check made before it goes, also when Remove stopped partway. Deleting the app deletes none of this, except on Windows
 when Delete the application data is ticked in the uninstaller. Installing Atlas again brings Remove back, because it reads what is on the disk.
 
 **MCP** opens with this folder's server band: the folder path, whether the app carries the
@@ -218,7 +218,7 @@ own. The rail tile, the composer's limit note and the mapping row read them.
   unknown; a partial response cannot authorize deleting working credential links.
 - In-app chat opens only for runtimes whose permission gate was measured.
 - **App-specific installation** — Downloads Node and tools only inside the app folder. Fixes versions, and after downloading Node, **compares hashes** (if mismatched, delete and stop). Shows the original text before executing anything. Progress and completion remain on screen — even if you close and reopen the window.
-- **Reconnection** — Deletes only what the app created, past chats excepted, and recreates it: Claude keeps `projects/`, Codex `sessions/`, `archived_sessions/` and `session_index.jsonl`. This is not "logout" of the terminal: it deletes the app's own keychain item first, a sign-in made in the app included, and relinks the login the user did in the terminal. If that item may still be stored, nothing else is deleted and the press fails. It is refused, waits and ends idle chats as Remove does, and says beside its press that open chats end and, where the sign-in was made in Atlas, that it goes.
+- **Reconnection** — Deletes only what the app created, past chats excepted, and recreates it: Claude keeps `projects/`, Codex `sessions/`, `archived_sessions/` and `session_index.jsonl`. This is not "logout" of the terminal: it deletes the app's own keychain item first, a sign-in made in the app included, and relinks the login the user did in the terminal. If that item may still be stored, nothing else is deleted and the press fails. It is refused, waits and ends idle chats as Remove does, and says beside its press that open chats end and, where the sign-in was made in Atlas, that it goes. One that stopped partway takes the check back and keeps its own press.
 
 **Why it came out of settings**: Settings is **where you choose values**, and this is **an operational task with progress state**. A modal blocks the background and owns Esc, preventing you from seeing the map while receiving 52MB. **The ontology folder remains in settings** (the axis a folder answers is different). API keys live in the Models tab below.
 

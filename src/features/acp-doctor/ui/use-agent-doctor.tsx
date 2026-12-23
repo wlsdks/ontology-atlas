@@ -6,7 +6,7 @@ import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react'
 import { Chip, IconButton } from '@/shared/ui/controls/controls';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { clearingErrorOf, installedProgramName, isRefusal, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
+import { beganDeleting, clearingErrorOf, installedProgramName, isRefusal, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
@@ -147,7 +147,9 @@ export function useAgentDoctor(
     try {
       setChecks(await resetAgentConnection(runtimeId));
     } catch (raw) {
-      setFailed(clearingErrorOf(raw));
+      const error = clearingErrorOf(raw);
+      if (beganDeleting(error)) setChecks(null);
+      setFailed(error);
     } finally {
       setBusy(null);
       onChanged?.();
@@ -219,6 +221,10 @@ export function useAgentDoctor(
     [checks],
   );
 
+  /** One cut off partway leaves no check to stand on, and its sentence asks for this press again. */
+  const reconnectCutOff = failed !== null && failed !== 'check' && failed.code !== 'install' && beganDeleting(failed);
+  const reconnectOffered = reconnectCutOff || (checks !== null && !prerequisiteBlocked);
+
   const blocked = useMemo(
     () => (checks ?? []).filter((check) => check.state !== 'ok'),
     [checks],
@@ -237,7 +243,7 @@ export function useAgentDoctor(
       >
         <Stethoscope size={ICON_SIZE.sm} aria-hidden />
       </IconButton>
-      {checks && !prerequisiteBlocked ? (
+      {reconnectOffered ? (
         <IconButton
           size="sm"
           tone="secondary"
@@ -267,7 +273,7 @@ export function useAgentDoctor(
       {busy === 'scan' ? t('scanning') : t('scan')}
     </Chip>
     {/* Reconnect, not log out of the terminal: it rebuilds only what the app made. Offered only after check results, or it reads as a sign of trouble. */}
-    {checks && !prerequisiteBlocked ? (
+    {reconnectOffered ? (
       <Chip
         size="lg"
         tone="default"
@@ -577,9 +583,9 @@ export function useAgentDoctor(
     scanButton,
     /** What Reconnect ends, to stand beside it; null while it is not on screen. */
     resetNote:
-      checks === null || prerequisiteBlocked
+      !reconnectOffered
         ? null
-        : t(checks.some((check) => check.id === 'login' && check.detail === 'app') ? 'resetNote' : 'resetNoteChats'),
+        : t(checks?.some((check) => check.id === 'login' && check.detail === 'app') ? 'resetNote' : 'resetNoteChats'),
     result,
     scan: run,
     scanning: busy === 'scan',

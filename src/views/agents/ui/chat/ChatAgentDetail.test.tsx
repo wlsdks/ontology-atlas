@@ -79,8 +79,26 @@ it('draws no answer of a check that ran while Remove did', async () => {
   expect(screen.queryByTestId('agent-doctor')).toBeNull();
 });
 
-it('keeps the check when Remove was refused, since nothing changed', async () => {
-  await show('ready', { acp_setup_remove: () => { throw { code: 'busy', folder: 'work/shop', chatsEnded: false }; } });
+it.each([
+  { code: 'leftBehind', detail: 'x', chatsEnded: true },
+  { code: 'signInKept', by: 'keychain', detail: 'x', chatsEnded: true },
+  { code: 'failed', detail: 'x', chatsEnded: true },
+])('takes the check back when Remove stopped partway: $code', async (error) => {
+  await show('ready', { acp_setup_remove: () => { throw error; } });
+  fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+  await screen.findByTestId('agent-doctor-reset');
+  await pressRemove();
+  await screen.findByTestId('agent-setup-remove-error');
+  expect(screen.queryByTestId('agent-doctor-all-clear')).toBeNull();
+  expect(screen.queryByTestId('agent-doctor-reset')).toBeNull();
+});
+
+it.each([
+  { code: 'busy', folder: 'work/shop', chatsEnded: false },
+  { code: 'installing', runtimeId: 'codex-acp', chatsEnded: false },
+  { code: 'chatStillRunning', detail: 'x', chatsEnded: true },
+])('keeps the check when Remove deleted nothing: $code', async (refusal) => {
+  await show('ready', { acp_setup_remove: () => { throw refusal; } });
   fireEvent.click(screen.getByTestId('agent-doctor-scan'));
   await screen.findByTestId('agent-doctor-all-clear');
   await pressRemove();

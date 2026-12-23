@@ -31,6 +31,7 @@ export function AgentSetupCard({
   removeOnly = false,
   removed = null,
   onRemoved,
+  onRemoveCutOff,
   onFacts,
   opensOnRequest = false,
   deps,
@@ -49,15 +50,16 @@ export function AgentSetupCard({
   /** What the last Remove did, held by the page: another card takes this one's place when it ends. */
   removed?: RemovedSetup | null;
   onRemoved?: (removed: RemovedSetup | null) => void;
+  onRemoveCutOff?: () => void;
   /** The plan's facts, for what the page says beside this card. */
   onFacts?: (facts: SetupPlan['facts']) => void;
-  /** The map's own press for this setup opens the sheet here. */
+  /** A press on the map for this setup opens the sheet here. */
   opensOnRequest?: boolean;
   deps?: AgentSetupDeps;
   className?: string;
 }) {
   const t = useTranslations('agentSetup');
-  const setup = useAgentSetup(runtimeId, { onReady, onFound, onRemoved, deps });
+  const setup = useAgentSetup(runtimeId, { onReady, onFound, onRemoved, onRemoveCutOff, deps });
   const titleId = useId();
   const { plan } = setup;
   /* An install that failed while nobody looked says so to whoever comes back, but not beside what a Remove just did or could not do. */

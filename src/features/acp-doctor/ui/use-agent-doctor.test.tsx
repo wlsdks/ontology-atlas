@@ -255,6 +255,21 @@ describe('completion that survives unmount', () => {
     return screen.findByTestId('agent-doctor-reset');
   };
 
+  it.each<[unknown, boolean]>([
+    [{ code: 'leftBehind', detail: 'x', chatsEnded: true }, false],
+    [{ code: 'signInKept', by: 'file', detail: 'x', chatsEnded: true }, false],
+    [{ code: 'failed', detail: 'x', chatsEnded: true }, false],
+    [{ code: 'busy', folder: 'work/shop', chatsEnded: false }, true],
+    [{ code: 'installing', runtimeId: 'codex-acp', chatsEnded: false }, true],
+  ])('after a Reconnect that ended with %j, stands on the old check: %s', async (raw, stands) => {
+    const reset = await scanned([{ ...ok('login'), detail: 'app' }]);
+    resetAgentConnection.mockRejectedValue(raw);
+    fireEvent.click(reset);
+    await screen.findByTestId('agent-doctor-failure');
+    expect(screen.getByTestId('reset-note')).toHaveTextContent(stands ? words.resetNote : words.resetNoteChats);
+    expect(screen.getByTestId('agent-doctor-reset'), 'the sentence asks for it again').toBeEnabled();
+  });
+
   it('says before the press what Reconnect ends, the sign-in only where it was made in Atlas', async () => {
     await scanned([{ ...ok('login'), detail: 'app' }]);
     expect(screen.getByTestId('reset-note')).toHaveTextContent(words.resetNote);
