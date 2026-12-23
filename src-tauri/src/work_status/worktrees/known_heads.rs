@@ -14,7 +14,7 @@ const AUTHOR_MAX_CHARS: usize = 200;
 /// How many `git` processes ask about heads at once on a busy Mac.
 pub(super) const WORKERS: usize = 6;
 /// What one question may take of the budget all of them share, so one that hangs leaves its worker
-/// to the rest.
+/// to the rest. A head that needed more goes last at the next ask, and may take all that is left.
 const QUESTION_LIMIT: Duration = Duration::from_secs(5);
 
 static LAST_READ: Mutex<Option<Arc<KnownHeads>>> = Mutex::new(None);
@@ -90,6 +90,7 @@ impl KnownHeads {
             root,
             base_head: wanted.base_head,
             budget: *budget,
+            late_before: known.late.clone(),
             known: Mutex::new(Self {
                 late: HashSet::new(),
                 ..known
@@ -126,6 +127,8 @@ struct Asking<'a> {
     base_head: Option<&'a str>,
     budget: Budget,
     known: Mutex<KnownHeads>,
+    /// Heads Git was late for the time before.
+    late_before: HashSet<String>,
 }
 
 impl Asking<'_> {
@@ -154,12 +157,20 @@ impl Asking<'_> {
         self.known.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn turn_of(&self, head: &str) -> Budget {
+        if self.late_before.contains(head) {
+            self.budget
+        } else {
+            self.budget.up_to(QUESTION_LIMIT)
+        }
+    }
+
     fn one(&self, question: Question, head: &str) {
         // A commit that does not open cannot be counted from either.
         if self.known().late.contains(head) {
             return;
         }
-        let read = |args: &[&str]| git_read(self.root, args, &self.budget.up_to(QUESTION_LIMIT));
+        let read = |args: &[&str]| git_read(self.root, args, &self.turn_of(head));
         let answer = match question {
             Question::LastCommit => read(&[
                 "log",
@@ -219,5 +230,24 @@ pub(super) fn from_last_read() -> Arc<KnownHeads> {
 pub(super) fn keep(known: KnownHeads) {
     if let Ok(mut held) = LAST_READ.lock() {
         *held = Some(Arc::new(known));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_head_git_was_late_for_gets_more_time_than_a_first_ask() {
+        let asking = Asking {
+            root: Path::new(""),
+            base_head: None,
+            budget: Budget::of(3 * QUESTION_LIMIT),
+            known: Mutex::default(),
+            late_before: HashSet::from(["slow".to_string()]),
+        };
+        let time_of = |head| asking.turn_of(head).left().expect("time is left");
+        assert!(time_of("new") <= QUESTION_LIMIT);
+        assert!(time_of("slow") > 2 * QUESTION_LIMIT);
     }
 }

@@ -75,7 +75,7 @@ const only = (patch: Partial<RunningBoardInput>, memory?: RunningMemory): Runnin
 };
 
 function activity(patch: Partial<WorktreeActivity> = {}): WorktreeActivity {
-  return { stamp: 's', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, ...patch };
+  return { stamp: 's', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true, ...patch };
 }
 
 const sessionLoad = (patch: Partial<SessionLoad>): SessionLoad => ({ memoryBytes: 1, cpuCores: 1, groups: [{ tool: 'agent', count: 1, memoryBytes: 1, cpuCores: 1 }], ...patch });

@@ -58,7 +58,7 @@ describe('nextToRead', () => {
 describe('useWorktreeActivity', () => {
   const KEYS = ['feat-a'];
   const NONE_RUNNING: ReadonlySet<string> = new Set();
-  const READ: WorktreeActivity = { stamp: 's1', commits: [], onBase: false, uncommitted: 2, latestFile: 'a.ts', files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0 };
+  const READ: WorktreeActivity = { stamp: 's1', commits: [], onBase: false, uncommitted: 2, latestFile: 'a.ts', files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true };
   const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
   const DEADLINE_MS = 15_000;
 
@@ -144,9 +144,9 @@ describe('useWorktreeActivity', () => {
   });
 
   it.each([
-    ['for the files', () => native.readWorktreeActivity.mockResolvedValueOnce({ ...READ, uncommitted: null })],
+    ['for the files', () => native.readWorktreeActivity.mockResolvedValueOnce({ ...READ, uncommitted: null, whole: false })],
     ['before the deadline', () => native.readWorktreeActivity.mockImplementationOnce(lateAfter(DEADLINE_MS))],
-    ['for the commits', () => native.readWorktreeActivity.mockResolvedValueOnce({ ...READ, commits: null })],
+    ['for the commits', () => native.readWorktreeActivity.mockResolvedValueOnce({ ...READ, commits: null, whole: false })],
   ])('asks again in a minute, not on every beat, when Git ran out of time %s', async (_when, answerLate) => {
     answerLate();
     const { result } = renderHook(() => useWorktreeActivity('/repo', 'main', KEYS, NONE_RUNNING));
@@ -167,13 +167,31 @@ describe('useWorktreeActivity', () => {
     expect(native.readWorktreeActivity.mock.calls.length).toBeGreaterThan(count + 5);
   });
 
-  it('keeps the commits and files it showed when a later read is late', async () => {
+  it('asks once about worktrees whose branch Git can never compare with the base', async () => {
+    const keys = ['pages-0', 'pages-1', 'pages-2'];
+    native.readActivityStamps.mockResolvedValue(Object.fromEntries(keys.map(key => [key, 's1'])));
+    native.readWorktreeActivity.mockResolvedValue({ ...READ, committedCount: null });
+    renderHook(() => useWorktreeActivity('/repo', 'main', keys, NONE_RUNNING));
+    await settle(10 * 60_000);
+    expect(native.readWorktreeActivity).toHaveBeenCalledTimes(3);
+  });
+
+  it('shows new commits beside the files it held when Git was late for the files alone', async () => {
+    const { result } = renderHook(() => useWorktreeActivity('/repo', 'main', KEYS, NONE_RUNNING));
+    await settle(0);
+    native.readWorktreeActivity.mockResolvedValue({ ...READ, stamp: 's2', uncommitted: null, latestFile: null, readAtMs: 9, unpushed: 3, whole: false });
+    native.readActivityStamps.mockResolvedValue({ 'feat-a': 's2' });
+    await settle(20_000);
+    expect(result.current.get('feat-a')).toEqual({ ...READ, stamp: 's2', unpushed: 3, whole: false });
+  });
+
+  it('keeps the commits and files it showed when a later read is late, without the count a push would send', async () => {
     const { result } = renderHook(() => useWorktreeActivity('/repo', 'main', KEYS, NONE_RUNNING));
     await settle(0);
     native.readWorktreeActivity.mockImplementation(lateAfter(DEADLINE_MS));
     native.readActivityStamps.mockResolvedValue({ 'feat-a': 's2' });
     await settle(60_000);
     expect(native.readWorktreeActivity).toHaveBeenCalledTimes(2);
-    expect(result.current.get('feat-a')).toBe(READ);
+    expect(result.current.get('feat-a')).toEqual({ ...READ, unpushed: null });
   });
 });

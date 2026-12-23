@@ -3,7 +3,7 @@ import type { WorktreeActivity } from '../tauri-work-status';
 import { creditedFilesOf } from './computer-table';
 
 function activity(patch: Partial<WorktreeActivity> = {}): WorktreeActivity {
-  return { stamp: 's', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, ...patch };
+  return { stamp: 's', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true, ...patch };
 }
 
 describe('files credited', () => {

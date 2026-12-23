@@ -36,6 +36,16 @@ pub(super) struct Seen {
     pub(super) worktrees: Vec<WorktreeAtWork>,
 }
 
+impl Seen {
+    /// A snapshot Git was late for a part of is taken again at the next ask.
+    pub(super) fn of(fingerprint: Option<String>, snapshot: &Value) -> Self {
+        Self {
+            fingerprint: fingerprint.filter(|_| snapshot["whole"] == true),
+            worktrees: worktrees_in(snapshot),
+        }
+    }
+}
+
 /// One worktree row of Workshop's snapshot, by the path Git lists it under.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct WorktreeAtWork {
@@ -136,10 +146,7 @@ fn seen_now(running: &Running, root: &Path, known: Option<&str>) -> Result<Optio
         repository_path: root.into(),
     };
     let snapshot = serde_json::to_value(in_time::<WorkStatusRead>(running, input)?);
-    Ok(Some(Seen {
-        fingerprint,
-        worktrees: snapshot.as_ref().map_or_default(worktrees_in),
-    }))
+    Ok(Some(Seen::of(fingerprint, &snapshot.unwrap_or_default())))
 }
 
 fn in_time<F: Fetch<Failure = Infallible>>(

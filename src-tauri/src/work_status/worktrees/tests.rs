@@ -865,7 +865,16 @@ fn a_head_git_cannot_read_costs_its_own_row_and_the_next_read_asks_only_about_it
     assert_eq!(row(&rows, "feat/other").ahead, Some(1));
     assert!(row(&rows, "feat/other").last_commit_at.is_some());
 
+    let started = std::time::Instant::now();
+    let again = read_within(&repo, Duration::from_secs(3));
+    assert!(!again.is_whole);
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "nothing changed, and Git ran for the stuck head again"
+    );
+
     pipe.lift();
+    repo.git(&repo.main, &["config", "atlas.moved", "lifted"]);
     let _answered_before = PlantedPipe::over(&repo.main, &other);
     let read = read_within(&repo, Duration::from_secs(3));
     assert!(read.is_whole);
@@ -907,10 +916,27 @@ fn heads_git_cannot_read_go_last_in_the_next_read() {
         behind_them, None,
         "every turn was held, or this proves nothing"
     );
+    repo.git(&repo.main, &["config", "atlas.moved", "again"]);
     assert_eq!(
         last_row(read_within(&repo, Duration::from_secs(2)).rows),
         Some(1)
     );
+}
+
+/// Naming the base asks Git some six things. A Git of most of a second each names it still.
+#[cfg(unix)]
+#[test]
+fn a_slow_git_still_names_the_base() {
+    let repo = Repo::new("slow");
+    let ahead = repo.worktree("feat/ahead");
+    repo.commit(&ahead, "a.md");
+    let stand_ins = repo.dir.join("stand-ins");
+    fs::create_dir_all(&stand_ins).unwrap();
+    crate::git::stand_in::git_that_waits(&stand_ins, "--verify", "2");
+    let _installed = crate::git::stand_in::install(&stand_ins, Duration::from_secs(30));
+    let read = read_within(&repo, Duration::from_secs(30));
+    assert_eq!(read.base_branch.as_deref(), Some("main"));
+    assert_eq!(row(&read.rows, "feat/ahead").ahead, Some(1));
 }
 
 /// Each step the listing can do without, on the thread that asks: its rows are unknown for this

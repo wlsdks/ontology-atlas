@@ -22,15 +22,15 @@ use crate::git::{LocalReadFailure, Refusal};
 
 use super::agent_processes::{AgentProcess, AgentTool, TerminalProgram};
 use super::fingerprint::{modified, repository_stamp};
-use super::git_read::{git_read, read_admin_file, read_first_line};
+use super::git_read::{git_read, read_admin_file, read_first_line, unless_late};
 use super::unread::Unread;
 use kept_listing::Listing;
 use known_heads::{KnownHeads, Wanted};
 use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
 
 /// The shares of one listing's deadline that its parts get. A part that is late is unknown in that
-/// answer, which is then not kept, so the next ask reads the part again.
-const NAMING_SHARE: Duration = Duration::from_secs(5);
+/// answer. The answer stands while Git's records do, for a minute at most; then the part is read again.
+const NAMING_SHARE: Duration = Duration::from_secs(10);
 const HEADS_SHARE: Duration = Duration::from_secs(15);
 const BASE_LINE_SHARE: Duration = Duration::from_secs(10);
 
@@ -212,9 +212,7 @@ pub(super) fn read_repository(
         listing
     } else {
         let listing = Arc::new(list_repository(chosen, budget)?);
-        if listing.read.is_whole {
-            kept_listing::keep(Arc::clone(&listing));
-        }
+        kept_listing::keep(Arc::clone(&listing));
         listing
     };
     let mut read = listing.read.clone();
@@ -254,20 +252,19 @@ fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unrea
         .collect();
 
     let naming = budget.share(NAMING_SHARE);
-    let (host, slug) = remote::origin(&root, &naming);
+    let origin = unless_late(&root, &naming, remote::origin);
+    let named = unless_late(&root, &naming, |read| {
+        let line = crate::git::base_line::base_line(&read)?;
+        let head = verified_head(read, &line.reference);
+        Some((line.branch, head))
+    });
+    let has_names = origin.is_ok() && named.is_ok();
+    let (host, slug) = origin.unwrap_or_default();
     let repository = slug.unwrap_or_else(|| folder_name(&root));
-    let base =
-        crate::git::base_line::base_line(&|args: &[&str]| git_read(&root, args, &naming).ok());
-    let base_head = base
-        .as_ref()
-        .and_then(|line| verified_head(&root, &line.reference, &naming));
-    // A read cut short passes for "no such branch", so a late base may be another branch's.
-    let is_base_late = naming.left().is_err();
-    let (base_branch, base_head) = if is_base_late {
-        (None, None)
-    } else {
-        (base.map(|line| line.branch), base_head)
-    };
+    let (base_branch, base_head) = named
+        .ok()
+        .flatten()
+        .map_or((None, None), |(branch, head)| (Some(branch), head));
     let admin_ids = admin_ids_by_worktree(&common_dir);
 
     let mut rows: Vec<WorktreeRow> = entries
@@ -302,7 +299,7 @@ fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unrea
     let (known, has_heads) = measure_heads(&root, &mut rows, base, &known, budget);
     known_heads::keep(known);
     let has_line = judge_standing(&root, &common_dir, &mut rows, base, budget);
-    let is_whole = !is_base_late && has_heads && has_line;
+    let is_whole = has_names && has_heads && has_line;
     Ok(Listing {
         chosen: chosen.to_path_buf(),
         common_dir,
@@ -423,15 +420,10 @@ fn base_row(
     }
 }
 
-fn verified_head(root: &Path, reference: &str, budget: &Budget) -> Option<String> {
-    git_read(
-        root,
-        &["rev-parse", "--verify", "--quiet", reference],
-        budget,
-    )
-    .ok()
-    .map(|head| head.trim().to_string())
-    .filter(|head| !head.is_empty())
+fn verified_head(read: &dyn Fn(&[&str]) -> Option<String>, reference: &str) -> Option<String> {
+    read(&["rev-parse", "--verify", "--quiet", reference])
+        .map(|head| head.trim().to_string())
+        .filter(|head| !head.is_empty())
 }
 
 /// What the worktrees are measured against.

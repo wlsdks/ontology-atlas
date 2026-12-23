@@ -273,7 +273,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         { ...cleanupItem("fix/landing-train", 24), reason: { kind: "terminal" } },
       ],
     });
-    const nothingToSay = { behind: 0, unpushed: 0, committedFiles: [], committedCount: 0 };
+    const nothingToSay = { behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true };
 
     /** As Rust: everything for a page that holds nothing, nothing for the serial it holds, else what the spec set. */
     const sinceSerial = <T extends { serial: number; whole: boolean }>(held: T, since: unknown, nothing: Partial<T>): T =>

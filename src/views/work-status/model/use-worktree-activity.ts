@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { readActivityStamps, readWorktreeActivity, type WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { LATE, LATE_AGAIN_MS, inTime } from '@/shared/lib/work-status/late-read';
+import { LATE, LATE_AGAIN_MS, inTime, type Late } from '@/shared/lib/work-status/late-read';
 
 /** How often the visible screen stats each worktree's `HEAD`, `index` and reflog right after a read. */
 export const STAMP_INTERVAL_MS = 1000;
@@ -42,11 +42,18 @@ interface Visit {
  * What a room holds after Git did not answer for its worktree: the shape Rust sends when `git log` and
  * `git status` fail, so the room says its files were not read instead of reading forever.
  */
-export const ACTIVITY_NOT_READ: WorktreeActivity = Object.freeze({ stamp: '', commits: null, onBase: false, uncommitted: null, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: null, unpushed: null, committedFiles: [], committedCount: null });
+export const ACTIVITY_NOT_READ: WorktreeActivity = Object.freeze({ stamp: '', commits: null, onBase: false, uncommitted: null, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: null, unpushed: null, committedFiles: [], committedCount: null, whole: false });
 
-/** Whether Git left a question unanswered: the files, or one about the commits beside a known base. */
-const missesPart = (read: WorktreeActivity, base: string | null) =>
-  read.uncommitted === null || (base !== null && [read.commits, read.behind, read.unpushed, read.committedCount].includes(null));
+/**
+ * What to show after a read. Files Git did not list are the ones held, with the time they were read,
+ * beside the new commits; a late read leaves all but the count a push would send, which may have grown.
+ */
+function shownAfter(read: WorktreeActivity | Late, held: WorktreeActivity | undefined): WorktreeActivity {
+  if (read === LATE) return held ? { ...held, unpushed: null } : ACTIVITY_NOT_READ;
+  if (read.uncommitted !== null || !held) return read;
+  const { uncommitted, latestFile, files, removedFiles, readAtMs } = held;
+  return { ...read, uncommitted, latestFile, files, removedFiles, readAtMs };
+}
 
 type ActivityDue = 'changed' | 'beat';
 
@@ -153,17 +160,14 @@ export function useWorktreeActivity(
           if (read === null) continue;
           if (read !== ACTIVITY_NOT_READ) {
             const endedAtMs = Date.now();
-            const isMissingPart = read === LATE || missesPart(read, base);
+            const isMissingPart = read === LATE || !read.whole || read.uncommitted === null;
             visits.set(key, { atMs: isMissingPart ? endedAtMs : nowMs, stamp: read === LATE ? stamps?.[key] ?? null : read.stamp, again: isMissingPart ? 'inAMinute' : null });
             // A late read was an ask too: Rust renews its lists as it ends.
             listsHeldAtMs = endedAtMs;
           }
           setState(current => {
             const held = current.root === root ? current.activity : EMPTY;
-            if (read === LATE && held.has(key)) return current;
-            const activity = new Map(held);
-            activity.set(key, read === LATE ? ACTIVITY_NOT_READ : read);
-            return { root, activity };
+            return { root, activity: new Map(held).set(key, shownAfter(read, held.get(key))) };
           });
         }
       } finally {

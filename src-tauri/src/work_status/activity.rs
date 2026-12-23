@@ -21,10 +21,11 @@ use atlas_contract::{Budget, Halt, Late};
 use serde::Serialize;
 
 use crate::git::LocalReadFailure;
+use crate::git::base_line::base_reference;
 
 use super::file_pulse::now_ms;
 use super::fingerprint::common_dir;
-use super::git_read::{base_reference, git_read, read_admin_file};
+use super::git_read::{git_read, read_admin_file, unless_late};
 use super::worktrees::{is_plain_ref_name, points_back};
 use uncommitted::{Change, Uncommitted, UncommittedFile};
 
@@ -119,6 +120,9 @@ pub(crate) struct WorktreeActivity {
     pub(crate) committed_files: Vec<String>,
     /// How many paths `base...HEAD` changed, so a list cut at 60 still says how many.
     pub(crate) committed_count: Option<u32>,
+    /// `false` when Git was late for a part, which stands here as none and is read at the next ask.
+    /// What Git refused is none as well, and no ask changes that.
+    pub(crate) whole: bool,
 }
 
 /// Leaves out the names and subjects, so no log line, error or panic message can carry them.
@@ -178,6 +182,13 @@ struct CommitFacts {
 }
 
 impl CommitFacts {
+    fn has_answer(&self) -> bool {
+        matches!(self.unpushed, Answer::Known(_))
+            || matches!(self.commits, Answer::Known(_))
+            || matches!(self.behind, Answer::Known(_))
+            || matches!(self.committed, Answer::Known(_))
+    }
+
     fn unanswered(&self) -> u32 {
         [
             matches!(self.unpushed, Answer::NotYet),
@@ -220,7 +231,7 @@ pub(super) fn activity_stamps(root: &Path) -> Option<BTreeMap<String, String>> {
 
 /// Reads one worktree, named by its administrative id, never by a path the page sends. Returns
 /// `None` while another read runs, or when the id names no worktree of this repository. Late only
-/// when Git did not say in time which files are uncommitted.
+/// when Git answered nothing in time.
 pub(super) fn read_activity(
     root: &Path,
     id: &str,
@@ -254,8 +265,8 @@ impl Drop for Reading {
     }
 }
 
-/// The files come first and have most of the time: without them the read is late as a whole. What
-/// Git says of the commits has a share of its own, and is unknown where that ran out.
+/// The files come first and have most of the time; the questions about the commits have what is left,
+/// also when the files were late. Late as a whole only when Git answered nothing.
 fn read_worktree(
     root: &Path,
     id: &str,
@@ -268,7 +279,7 @@ fn read_worktree(
         return Ok(None);
     };
     let stamp = stamp_of(&admin);
-    let files = uncommitted(root, id, &folder, &budget.share(FILES_SHARE))?;
+    let files = uncommitted(root, id, &folder, &budget.share(FILES_SHARE));
     let on_base = base_branch.is_some_and(|branch| stands_on(&admin, branch));
     let facts = commit_facts(
         &admin,
@@ -277,6 +288,10 @@ fn read_worktree(
         on_base,
         &budget.share(COMMITS_SHARE),
     );
+    if files.is_err() && !facts.has_answer() {
+        return Err(Late);
+    }
+    let whole = files.is_ok() && facts.unanswered() == 0;
     let committed = facts.committed.known();
     Ok(Some(WorktreeActivity {
         stamp,
@@ -289,7 +304,8 @@ fn read_worktree(
         commits: facts.commits.known(),
         behind: facts.behind.known(),
         unpushed: facts.unpushed.known(),
-        ..files
+        whole,
+        ..files.unwrap_or_else(|Late| nothing_known())
     }))
 }
 
@@ -373,9 +389,10 @@ fn commit_facts(
     facts
         .unpushed
         .fill(&mut turn, |budget| unpushed_of(folder, budget));
-    let base = base_branch.and_then(|branch| base_reference(folder, branch, budget));
-    // A read cut short passes for "no such branch", so a late base may name the wrong one.
-    if budget.left().is_ok() {
+    let base = unless_late(folder, budget, |read| {
+        base_branch.and_then(|branch| base_reference(&read, branch))
+    });
+    if let Ok(base) = base {
         let base = base.as_deref().ok_or(LocalReadFailure::Refused);
         facts.commits.fill(&mut turn, |budget| {
             let range = if on_base {
@@ -666,19 +683,31 @@ fn uncommitted(
             .map(|(files, counted)| Uncommitted::of(files, counted)),
     );
     Ok(WorktreeActivity {
-        stamp: String::new(),
-        commits: None,
-        on_base: false,
         uncommitted: counted.map(|count| u32::try_from(count).unwrap_or(u32::MAX)),
         latest_file: files.first().map(|file| file.path.clone()),
         files,
         removed_files,
         read_at_ms,
+        ..nothing_known()
+    })
+}
+
+fn nothing_known() -> WorktreeActivity {
+    WorktreeActivity {
+        stamp: String::new(),
+        commits: None,
+        on_base: false,
+        uncommitted: None,
+        latest_file: None,
+        files: vec![],
+        removed_files: vec![],
+        read_at_ms: now_ms(),
         behind: None,
         unpushed: None,
         committed_files: vec![],
         committed_count: None,
-    })
+        whole: false,
+    }
 }
 
 /// The paths `git status --porcelain=v2 -z` lists as changed, unmerged or untracked, and how each
