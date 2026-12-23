@@ -71,7 +71,6 @@ for (const locale of ['en', 'ko'] as const) {
     const atEveryWidth = async (state: string) => {
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 });
-        if (process.env.LOOK_OUT) { await waitFrames(page, 6); await page.screenshot({ path: `${process.env.LOOK_OUT}/toolbar-${state}-${locale}-${width}.png`, clip: { x: 0, y: 0, width, height: 120 } }); }
         await expectNothingOverlaps(page, `${state} at ${width}`);
       }
     };
