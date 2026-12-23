@@ -117,7 +117,7 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
           </span>
           <span data-testid="automation-summary" title={summary} data-run-note={lead?.note ?? undefined}
             className={cn('mt-0.5 block truncate text-body', lead?.warning || lastIsUnrecorded ? WARNING_INK : 'text-[color:var(--color-text-secondary)]')}>
-            {summary}
+            {lead?.note === 'no-agent' ? t('noAgentShort') : summary}
           </span>
           <span className="mt-0.5 block min-h-[var(--leading-label)] truncate text-label text-[color:var(--color-text-tertiary)]">
             {last ? <time dateTime={last.endedAt}>{automationDate(locale, last.endedAt)}</time> : null}

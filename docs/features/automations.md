@@ -12,7 +12,7 @@ routes: [/automations]
 
 A wiki folder's and an organization folder's rail carry an Automations tile; a codebase folder's
 rail, and the rail with no folder open, do not. There the page opens by address, with `g u`, from
-Settings › Folder › Scheduled checks and from a run's doors, and no rail tile is active on it. A
+Settings › Folder › Automations and from a run's doors, and no rail tile is active on it. A
 running or unseen scheduled run rings the tile; on a codebase folder's rail it brings the tile
 back, with its ring or count, until the run settles and its result is read.
 
@@ -20,24 +20,26 @@ The installed app keeps Ontology and Documents in separate tabs. A lane with sch
 table panel, a run history under it and the three facts after that. Every schedule row has one
 height and never unfolds: the name with its state (Scheduled, Paused, Off on this Mac, Running),
 the cadence with the next run under it, the latest result with its one-sentence summary (cut to
-one line, the full sentence on hover) and its time, and at the right end **Run now** and a `…`
+one line, the full sentence on hover; a run that found no agent says only that) and its time, and at the right end **Run now** and a `…`
 menu holding Edit, Pause or Resume, and Remove. The menu opens above its trigger, right edges
 aligned. Remove asks under the row before it removes, and focus returns to the menu's button
 when the question is cancelled. Pressing a row, or Enter on it, selects it: the run history then
 reads "Run history · <name>", shows only that schedule's runs, and a **Show all** chip clears the
 selection. The row's own buttons never select it. With nothing selected the history shows every
-run of the lane. An empty lane presents one first schedule action. While a lane has no schedule, or the screen cannot hold one yet, the page is
-one stage centred in the window: an artwork of an example schedule (its name marked "e.g. …", with
-the default cadence) drawn as a real row, over a dial whose hand passes the run mark, Moru reading on
-each pass, and a "Waiting for review" tray that takes one proposal per pass up to three and then
-clears; then a title, two sentences (what a schedule leaves behind, and that a check changes
-nothing while a recheck's edits are undone from Run history) and the one action. The scene loops while visible;
-under reduced motion it rests with one proposal waiting. Saving the first schedule fades the stage into the list while the new row
-rises. The new-schedule button keeps its place in the header bar. The header bar starts at the page
+run of the lane. While a lane has no schedule the page
+asks one question, "Choose what to run on a schedule", over a row for each thing the lane can run:
+Recheck concepts whose code changed, Propose one ontology improvement and Check the map by fixed
+rules on Ontology; Check sources against the wiki and Import from a connected service on Documents.
+A row is a button as wide as the page: the block's own name and sentence, and at its right whether a
+run uses an agent and what it changes in the folder, both read from the chain the row starts on.
+With no agent on the computer the rows stay and say "Needs an agent". Outside a Git repository the
+recheck says it works only in one and cannot be pressed. Pressing a row opens the builder on that
+block. There is no other button: **New automation** joins the header bar once one automation
+exists. Saving the first one fades the rows into the list while the new row rises. The header bar starts at the page
 gutter like every destination's; the body wears the 960px column centred at every width, as Agents does.
 Without a folder, the installed app opens a folder in place.
-Cancelling a new schedule, or pressing Escape in the builder, returns to the list without writing
-and returns keyboard focus to the header action in both lanes.
+Cancelling a new schedule, or pressing Escape in the builder, returns without writing, with
+keyboard focus on the row that opened it in an empty lane, else on the header action.
 
 **New automation** and Edit open one builder in place of the list, in the same column: three
 blocks joined left to right, **When → Do → Then**. When is On a schedule; Do is Check sources
@@ -72,7 +74,7 @@ moves to the new version as the save starts, so the old version cannot start a r
 file is written, and it moves back if the save fails. A pass checks the allowance again just
 before its agent turn, and does not start the turn for a version this Mac no longer allows.
 
-A missing schedule file is a valid empty collection and offers the first schedule action.
+A missing schedule file is a valid empty collection and offers the rows of an empty lane.
 Unreadable or malformed files remain protected from overwrite; when Atlas cannot read
 `.ontology-atlas/rounds.json`, as after the folder moved, the screen names that file and asks
 to check the folder is where Atlas opened it, instead of asking for the file to be fixed.
@@ -260,11 +262,10 @@ the question opened. The last file added or removed stays undoable on the page a
 also after leaving, until it is undone, replaced, closed, or its file is no longer what was left. There is no editing of the blocks themselves here
 yet. The chosen automation and the page's place wait for the person's return. A refused file shows each refusal with
 the block and field it names, and its neighbours still draw. A folder with no automation yet
-shows the ready-made one that fits an organization folder (*After a meeting*) drawn large and the
-other five as small chains in cards of one height, each with its sentence and **Add to this
-folder**, which writes that file to `automations/<name>.md`: the page sends only the name and
+shows the six ready-made ones as the same rows an empty lane above shows, each with its sentence
+and, at its right, that it is saved as a plan that does not run yet. Pressing a row writes that file to `automations/<name>.md`: the page sends only the name and
 the app's language, Rust holds the text, and a file already there is kept and the add refused
-with that said beside the button. The toast after an add offers Undo, which removes the file
+with that said under the row. The toast after an add offers Undo, which removes the file
 only while it still is what was added, and the new one is chosen. A folder with automations
 keeps the ready-made ones it does not hold under its own list, as small chains. With the app in Korean the six are the Korean files (titles,
 questions, AI step names and instructions in Korean); every other language reads the English

@@ -47,9 +47,9 @@
   "updateChangeAria": "Change the automatic update check in About",
   "allowances": {
     "title": "Allow list",
-    "keywords": "consent approval allow revoke mcp server scheduled check",
-    "empty": "Nothing is allowed yet. A folder's MCP servers and scheduled checks wait until you allow them.",
-    "counts": "{connectors, plural, =0 {} one {# MCP server} other {# MCP servers}}{both, select, yes { · } other {}}{rounds, plural, =0 {} one {# scheduled check} other {# scheduled checks}}",
+    "keywords": "consent approval allow revoke mcp server scheduled check automation",
+    "empty": "Nothing is allowed yet. A folder's MCP servers and automations wait until you allow them.",
+    "counts": "{connectors, plural, =0 {} one {# MCP server} other {# MCP servers}}{both, select, yes { · } other {}}{rounds, plural, =0 {} one {# automation} other {# automations}}",
     "forget": "Revoke",
     "forgetArmed": "Press again to revoke",
     "forgetAll": "Revoke all",
