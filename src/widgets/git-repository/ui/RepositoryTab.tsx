@@ -513,7 +513,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
           {past.shown && past.shown.commits.length === 0 ? (
             <p role="status" className="pt-5 pr-3 text-body text-[color:var(--color-text-secondary)]">
               {past.shown.query === null
-                ? t("history.noCommits", { count: shown?.total ?? 0 })
+                ? t("history.noCommits", { count: ticked })
                 : t("history.noMatch", { query: past.shown.query })}
             </p>
           ) : null}

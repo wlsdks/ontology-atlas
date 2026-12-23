@@ -350,7 +350,7 @@
     "noMatch": "No commit matches “{query}”. File names are not searched.",
     "found": "{count, plural, one {# commit} other {# commits}}",
     "foundMore": "{count, number} commits or more",
-    "noCommits": "No commits in this repository yet. {count, plural, one {# file} other {# files}} to commit.",
+    "noCommits": "No commits in this repository yet.{count, plural, =0 {} one { # file to commit.} other { # files to commit.}}",
     "backToFiles": "Back to uncommitted changes",
     "parentNotFetched": "This copy of the repository does not have what came before this commit, so its changes cannot be shown."
   },

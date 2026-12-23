@@ -350,7 +350,7 @@
     "noMatch": "没有与“{query}”匹配的提交。不搜索文件名。",
     "found": "{count, number} 个",
     "foundMore": "{count, number} 个以上",
-    "noCommits": "此仓库还没有提交。有 {count, number} 个文件待提交。",
+    "noCommits": "此仓库还没有提交。{count, plural, =0 {} other {有 # 个文件待提交。}}",
     "backToFiles": "返回未提交的更改",
     "parentNotFetched": "此仓库副本没有该提交之前的内容，因此无法显示更改。"
   },

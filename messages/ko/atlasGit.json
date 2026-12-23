@@ -350,7 +350,7 @@
     "noMatch": "‘{query}’에 맞는 커밋이 없어요. 파일 이름은 찾지 않아요.",
     "found": "{count, number}개",
     "foundMore": "{count, number}개 이상",
-    "noCommits": "이 저장소의 커밋이 아직 없어요. 커밋할 파일이 {count, number}개 있어요.",
+    "noCommits": "이 저장소의 커밋이 아직 없어요.{count, plural, =0 {} other { 커밋할 파일이 #개 있어요.}}",
     "backToFiles": "커밋 안 한 변경으로 돌아가기",
     "parentNotFetched": "이 저장소 사본에 이 커밋 앞의 내용이 없어서 바뀐 곳을 보여 줄 수 없어요."
   },

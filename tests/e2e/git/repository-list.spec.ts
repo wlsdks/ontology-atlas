@@ -137,6 +137,17 @@ test("the box over the list keeps its dash when a press ticks all but a file lef
   await expect(all).toBeChecked({ indeterminate: true });
 });
 
+test("before the first commit only the files that go in are counted", async ({ page }) => {
+  const rows = [rowLike("src/new.ts", "src/a.ts"), rowLike("src/new.ts", "src/b.ts"), rowLike("src/new.ts", ".env", { leftOut: "secret", startsTicked: false })];
+  await openRepository(page, { changes: [changesWith(rows, { head: null })], commits: [] });
+  await expect(commit(page)).toHaveText("Commit 2 files");
+  const says = page.getByTestId("git-column").getByRole("status");
+  await expect(says).toHaveText("No commits in this repository yet. 2 files to commit.");
+  await tickOf(page, "src/a.ts").click();
+  await tickOf(page, "src/b.ts").click();
+  await expect(says).toHaveText("No commits in this repository yet.");
+});
+
 test("the list is one stop of the keyboard: arrows move, Space ticks", async ({ page }) => {
   const rows = manyRows(300);
   await openRepository(page, { changes: [changesWith(rows)] });
