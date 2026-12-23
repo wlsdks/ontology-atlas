@@ -323,15 +323,20 @@ export function paintNeuralNames(ctx: CanvasRenderingContext2D, frame: FrameInpu
     const disc = { x: centre, y: (pool.minY + pool.maxY) / 2, r: Math.max(pool.maxX - pool.minX, pool.maxY - pool.minY) / 2 };
     titles.push({ id: domainId, box, disc, depth: pool.depth, label: node.label, meta, x, nameY, metaY, nameBox, nameOnly, aloneX, aloneY, a: pool.alpha });
   }
-  const projectLabels: { i: number; x: number; align: CanvasTextAlign; box: Box }[] = [];
+  // The project's name is always written, so it takes the first of its four sides no cell stands on.
+  const projectLabels: { i: number; x: number; y: number; align: CanvasTextAlign; box: Box }[] = [];
   if (!hot) {
     ctx.font = font;
     for (let i = 0; i < world.nodes.length; i += 1) {
       if (world.nodes[i].kind !== "project" || sa[i] <= 0.05) continue;
       const gap = sr[i] + t.nameGapPx;
-      const sides: [number, number, CanvasTextAlign][] = [[sx[i] + gap, sy[i], "left"], [sx[i] - gap, sy[i], "right"]];
-      const [x, , align] = insideFirst(sides, world.nodes[i].label)[0];
-      projectLabels.push({ i, x, align, box: boxFor(world.nodes[i].label, x, sy[i], align, t.namePx) });
+      const label = world.nodes[i].label;
+      const sides: [number, number, CanvasTextAlign][] = [
+        [sx[i] + gap, sy[i], "left"], [sx[i] - gap, sy[i], "right"],
+        [sx[i], sy[i] + gap + t.namePx * 0.5, "center"], [sx[i], sy[i] - gap - t.namePx * 0.5, "center"],
+      ];
+      const placed = insideFirst(sides, label).map(([x, y, align]) => ({ i, x, y, align, box: boxFor(label, x, y, align, t.namePx) }));
+      projectLabels.push(placed.find(({ box }) => !cells.hits(box)) ?? placed[0]);
     }
   }
   const standing = standingDomainTitles(titles, projectLabels.map((label) => label.box));
@@ -360,9 +365,9 @@ export function paintNeuralNames(ctx: CanvasRenderingContext2D, frame: FrameInpu
   }
 
   if (!hot) {
-    for (const { i, x, align, box } of projectLabels) {
+    for (const { i, x, y, align, box } of projectLabels) {
       const label = world.nodes[i].label;
-      write(label, x, sy[i], align, font, ink.name, 0.9 * neural, t.nameHaloPx);
+      write(label, x, y, align, font, ink.name, 0.9 * neural, t.nameHaloPx);
       names.add(box);
       boxes.push({ nodeId: world.nodes[i].id, text: label, ...box });
     }
