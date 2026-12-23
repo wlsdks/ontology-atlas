@@ -231,7 +231,7 @@ export async function startAnswerRefresh(page: Page): Promise<LibraryWorkHarness
   await openFolderFromFirstRun(page, "en");
   await rail(page).getByTestId("app-nav-rail-item-library").click();
   await page.getByTestId("library-questions-open").click();
-  await page.getByTestId("answer-refresh-start").click();
+  await page.getByTestId("answer-refresh-again").click();
   await expect.poll(() => harnessCalls(page), { message: "the refresh reaches the agent" }).toContain("session/prompt");
   return harness;
 }

@@ -41,7 +41,7 @@ import { holdFor } from "@/shared/lib/scheduling/delays";
 const SOURCE_ROW_ESTIMATE_PX = 32;
 /** Every page the wiki list can show for one query; the app's search command caps at the same. */
 const LIBRARY_INDEX_HITS = 5000;
-const NO_SOURCES: ReadonlySet<string> = new Set();
+const NONE: ReadonlySet<string> = new Set();
 const NO_FINDINGS: readonly LintFinding[] = [];
 const VIEW_CLOCK_TICK_MS = 60_000;
 /** Under this a state is a flicker rather than a message. */
@@ -104,6 +104,8 @@ export interface LibrarySectionProps {
   busy: boolean;
   /** Sources the Continue request in flight named; their rows show it running, then their check draws. */
   runningSources?: ReadonlySet<string>;
+  /** The saved answers a new one waits for, by slug. */
+  newAnswers?: ReadonlySet<string>;
   /** Sources that came in with the last Add, until the person leaves Sources. */
   justAdded?: ReadonlySet<string>;
   /** The state the band's press narrows the list to, or null for every source. */
@@ -137,8 +139,9 @@ export function LibrarySection({
   segment,
   onSegmentChange,
   busy,
-  runningSources = NO_SOURCES,
-  justAdded = NO_SOURCES,
+  runningSources = NONE,
+  newAnswers = NONE,
+  justAdded = NONE,
   stateFilter = null,
   groupFilter = null,
   t,
@@ -406,6 +409,7 @@ export function LibrarySection({
         onEmptyPress={hasSources ? () => onSegmentChange("sources") : onAddFiles}
         readingCount={readingCount}
         matches={needle ? visiblePages : null}
+        newAnswers={newAnswers}
       />
     </section>
   );

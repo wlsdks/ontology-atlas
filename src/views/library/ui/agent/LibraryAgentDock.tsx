@@ -36,6 +36,7 @@ export interface LibraryAgentRuntime {
 
 export function LibraryAgentDock({
   open,
+  worksShut = false,
   runtime,
   runtimes,
   onRuntimeChange,
@@ -64,6 +65,8 @@ export function LibraryAgentDock({
   indexBeside = false,
 }: {
   open: boolean;
+  /** A request the page itself follows runs here with the dock shut: the conversation stands and its agent starts. */
+  worksShut?: boolean;
   runtime: LibraryAgentRuntime;
   runtimes: readonly LibraryAgentRuntime[];
   onRuntimeChange: (runtimeId: string) => void;
@@ -130,12 +133,13 @@ export function LibraryAgentDock({
    * `Surface` mounted through a close: deriving it from `open` would unmount the panel, stop its ACP
    * session and kill the turn a person left running.
    */
-  const [standing, setStanding] = useState(open);
+  const wanted = open || worksShut;
+  const [standing, setStanding] = useState(wanted);
   /*
    * Adjusted during render: in an effect it would be one frame late, the first frame of the opening, so
    * the panel would mount after the width had begun moving. The condition keeps it from looping.
    */
-  if (open && !standing) setStanding(true);
+  if (wanted && !standing) setStanding(true);
   /*
    * The conversation's first mount is the opening's heaviest work, so a dock that opens draws its frame
    * and surface on time and mounts the panel after the browser's next turn, as a transition that yields
@@ -304,7 +308,7 @@ export function LibraryAgentDock({
     vaultRoot,
     askDoor: DESTINATION_ADDRESS.library,
     mcpServers,
-    sessionEnabled: open && settled,
+    sessionEnabled: worksShut || (open && settled),
     resumeLatest: true,
     putAway: !open,
     openingRequest,

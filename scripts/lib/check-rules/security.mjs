@@ -53,7 +53,7 @@ export const rules = [
       /^src\/widgets\/docs-vault\/lib\/(?:editor|viewer)\/(?!.*\.test\.ts$)[^/]+\.ts$/,
       /^src\/features\/project-edit\/ui\/MarkdownField\.tsx$/,
       /^src\/views\/gateway-doc\/ui\/GatewayDocPage\.tsx$/,
-      /^src\/views\/library\/ui\/(?:LibraryPage\.tsx|library-page\/[^/]+\.tsx?|questions\/(?:AnswerRevisionComparison|LibraryQuestionDesk)\.tsx|questions\/desk\/[^/]+\.tsx?|(?:check-report|wiki)\/[^/]+\.tsx?)$/,
+      /^src\/views\/library\/ui\/(?:LibraryPage\.tsx|library-page\/[^/]+\.tsx?|questions\/(?:AnswerSentence|LibraryQuestionDesk)\.tsx|questions\/desk\/[^/]+\.tsx?|(?:check-report|wiki)\/[^/]+\.tsx?)$/,
       /^src\/views\/library\/model\/.+\.tsx?$/,
       /^src\/shared\/lib\/library\/use-cited-passage\.ts$/,
       /^src\/views\/project-detail\/ui\/ProjectDetailPage\.tsx$/,

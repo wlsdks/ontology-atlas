@@ -1093,8 +1093,8 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   so the polling toaster reports external changes without duplicating File's
   success and Undo feedback.
 - Retained answer refresh lives in `src/features/library/lib/questions/answer-revision.ts`
-  and `answer-revision-store.ts`; view hooks own the proposal and comparison
-  lifecycle. ACP returns a draft, and an explicit save exclusively creates its
+  and `answer-revision-store.ts`; `views/library/lib/questions/answer-rewrites.ts` holds
+  each folder's running rewrite and waiting drafts for the session. ACP returns a draft, and an explicit save exclusively creates its
   Markdown revision after checking previous text and observed source bytes.
   These observations are separate from source-read provenance. The record and
   concurrency limits are defined in [Retained answers](contracts/retained-answers.md).

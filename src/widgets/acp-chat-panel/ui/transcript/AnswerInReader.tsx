@@ -6,7 +6,7 @@ import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 
 import type { AnswerFold } from '../chat-panel/chat-panel-props';
-import { firstSentence } from '../first-sentence';
+import { firstSentence } from '@/shared/lib/agent-chat/first-sentence';
 
 /** An answer that stands in the reader: its first sentence with the citations, then where the rest is. */
 export function AnswerInReader({ text, fold, streaming, components }: {

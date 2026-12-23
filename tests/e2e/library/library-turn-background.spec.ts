@@ -207,10 +207,10 @@ test.describe("a Library turn waiting on its card waits for the person", () => {
     await dock.getByTestId("acp-permission-reject").click();
     await expect.poll(() => answers(page), { message: "the card answers the request it held" }).toEqual({ [asked]: "reject" });
 
-    // The refresh ends on the Library the person came back to, which reviews it as if they had stayed.
+    // The refresh ends on the Library the person came back to, which shows it as if they had stayed.
     await harnessAnswer(page, "## Summary\nThe architecture source.\n## Facts\n- Architecture evidence. [[src:sources/architecture.docx#l1]]\n## Decisions\n## Open questions\n## Not in sources\n");
-    await page.getByTestId("answer-review-open").click();
-    await expect(page.getByTestId("answer-comparison")).toBeVisible();
+    await expect(page.getByTestId("answer-band")).toHaveAttribute("data-state", "ready");
+    await expect(page.getByTestId("answer-use-new")).toBeVisible();
   });
 });
 

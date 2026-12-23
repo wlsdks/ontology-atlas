@@ -47,6 +47,7 @@ export {
   useWorkRunSnapshot,
   useWorkRunStage,
   workCardHoldsSeat,
+  useWaitedLabel,
 } from './model/use-work-run';
 export { useWorkRunCopy, type WorkRunMarks } from './ui/use-work-run-copy';
 export { useScheduledRunCopy } from './ui/use-scheduled-run-copy';

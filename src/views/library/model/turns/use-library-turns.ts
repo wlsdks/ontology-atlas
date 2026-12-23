@@ -470,7 +470,7 @@ export function useLibraryTurns({
           page.setLibraryWorkActivity(clearLibraryWork);
           if (refreshTurn) receiveAnswerRefresh(refreshTurn,
             [...completion.events].reverse().find((event) => event.kind === 'agent')?.text ?? null,
-            completion.outcome);
+            completion);
           return;
         }
         // A cancelled or failed turn reported nothing: reading its absence as "nothing to fix"

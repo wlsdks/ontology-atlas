@@ -191,12 +191,16 @@ one motion, appended rows rise in order, and an interrupted motion continues fro
 the value last drawn; reduced-motion settings show the end state.
 
 **Retained questions and explicit revisions.** The Library landing lists saved
-questions, each with its current answer. It distinguishes source-byte
-changes, missing or new originals and unmeasured evidence; observations never
-become source-read proof. A deliberate agent request produces a structured draft
-for comparison. Saving creates a new file, checks concurrent edits, preserves
-the previous page and exposes competing branches. Narrow comparisons switch
-between old and new text. The [record and boundaries](../../contracts/retained-answers.md) describe
+questions, each with its current answer. **An answer asks for a review only when
+something about it moved**: a source it cites, a page it links, or a new source about its
+question, which the folder's own search decides in Rust. One band in the answer then holds the
+whole exchange: what came in, the agent at work with its Stop, and the new answer's first
+sentence under the earlier one's with *Use the new answer* and *Keep the earlier one*. The
+conversation stays shut unless the agent asks for permission or cannot be reached. Under the band the
+new answer reads as a page that is not saved yet, its index row says *New answer ready*, and it
+waits while the app is open. A person who has read past the band keeps the text they are reading.
+Using it writes a new file, keeps the earlier answer one press away, and Undo takes it
+back while the file is as written. Leaving the Wiki while it is being written stops it. The [record and boundaries](../../contracts/retained-answers.md) describe
 the Markdown metadata and the limits of those checks.
 
 Library validation follows the current folder membership. Removing or restoring a
@@ -327,7 +331,7 @@ the foot of the page. A page with no source of its own, such as a saved answer, 
 beside the day. The head, the band and the
 editor are the ones Documents draws (`src/widgets/docs-vault/`). **Edit** opens the page's Markdown in place
 of its text, with Saved or Not saved, Close and Save; words not saved are kept as in Documents
-([Documents view](../map/documents-view.md)), and a page just made with New page opens there. A saved answer has no Edit: its refresh makes it anew and compares.
+([Documents view](../map/documents-view.md)), and a page just made with New page opens there. A saved answer has no Edit: the agent writes it anew, from the band or from the foot of the page.
 The folder's counts stay in Check results. A link reads as its target's title from
 the listing already in memory (no other page is read): a concept carries its kind glyph and
 opens in the map's Documents view, a page opens in place and Back returns to the scroll it was left
@@ -522,11 +526,8 @@ and nowhere inline on the home.
 the top — its position is odd too, right?"*). This surface claims `bottom-right` where the
 rest of the app keeps the bottom centre of its free lane (2026-09-24), and the two walls it stops a 16px gutter short of are
 the pane's rather than the window's: the conversation's left edge from `xl` up, and the
-bottom tab bar's top below `lg`. While the answer comparison stands — the one
-`size="viewport"` dialog this view has left since the graph became the home — both gutters
-grow to that dialog's inset plus its padding, so the box lands inside the dialog instead of
-across its edge; a dialog that asks a question clears toasts instead, which is what Find
-documents does.
+bottom tab bar's top below `lg`. A dialog that asks a question clears toasts, which is what
+Find documents does.
 
 The Wiki half is the wiki's index (`docs/specs/2026-11-21-library-index-column.md`, I-2):
 the search field with a "+" for **New page** beside it, two 32px view rows — **Log**, with

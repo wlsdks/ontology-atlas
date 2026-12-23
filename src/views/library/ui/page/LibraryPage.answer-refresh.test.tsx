@@ -1,4 +1,4 @@
-import { openLibrary, pathsUnder, press, prompted, tabbable } from '@/tests/helpers/library-page-harness';
+import { openLibrary, pathsUnder, press, prompted } from '@/tests/helpers/library-page-harness';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import enMessages from '../../../../../messages/en.json';
 
+const en = enMessages.library.answers.band;
 const SOURCE = 'sources/storage.md';
 const AUDIT = 'sources/audit.md';
 const ANSWER = 'wiki/answers/original.md';
@@ -71,93 +72,153 @@ async function open(options: Parameters<typeof openLibrary>[0] = {}) {
   return page;
 }
 
-async function generateDraft(page: Awaited<ReturnType<typeof open>>) {
-  press(await screen.findByTestId('answer-refresh-start'));
-  await prompted(page.bridge);
-  page.bridge.agent.answer(NEW_BODY);
-  press(await screen.findByTestId('answer-review-open'));
-  return screen.findByTestId('answer-comparison');
+const band = () => screen.getByTestId('answer-band');
+const bandSays = (state: string) => waitFor(() => expect(band()).toHaveAttribute('data-state', state));
+
+/** The open answer, once the change of its source is known. */
+async function openChanged() {
+  const page = await open();
+  press(await screen.findByTestId('library-questions-open'));
+  await screen.findByTestId('retained-answer-footer');
+  expect(screen.queryByTestId('answer-band')).toBeNull();
+  page.bridge.write(SOURCE, REVISED);
+  await screen.findByTestId('answer-band');
+  return page;
 }
 
+async function openDraft() {
+  const page = await openChanged();
+  press(screen.getByTestId('answer-refresh-start'));
+  await prompted(page.bridge);
+  page.bridge.agent.answer(NEW_BODY);
+  await bandSays('ready');
+  return page;
+}
+
+const saved = (page: Awaited<ReturnType<typeof open>>) => pathsUnder(page.bridge, 'wiki/answers').filter((path) => path !== ANSWER);
+
 describe('Library retained answer refresh', () => {
-  it('turns a changed original into a compared, retained revision that keeps the earlier uncertainty', async () => {
-    const page = await open();
-    press(await screen.findByTestId('library-questions-open'));
-    await waitFor(() => expect(screen.getByTestId('answer-evidence-state')).toHaveAttribute('data-state', 'unchanged'));
-    page.bridge.write(SOURCE, REVISED);
-    await waitFor(() => expect(screen.getByTestId('answer-evidence-state')).toHaveAttribute('data-state', 'changed'));
-    const comparison = await generateDraft(page);
-    expect(within(comparison).getByTestId('answer-comparison-before')).toHaveTextContent('24 days');
-    expect(within(comparison).getByTestId('answer-comparison-after')).toHaveTextContent('Both accounts remain unresolved');
+  it('writes a changed answer again where it was pressed, and puts it in place on one press', async () => {
+    const page = await openDraft();
+    expect(screen.queryByRole('button', { name: 'Close conversation' })).toBeNull();
+    expect(screen.getByTestId('answer-band-before')).toHaveTextContent('The recorded period is 24 days.');
+    expect(screen.getByTestId('answer-band-after')).toHaveTextContent('The storage guidance changed to 18 days');
+    expect(screen.getByTestId('library-reader')).toHaveTextContent(en.unsaved);
+    await waitFor(() => expect(screen.getByTestId('library-reader')).toHaveTextContent('Both accounts remain unresolved'));
     expect(pathsUnder(page.bridge, 'wiki/answers')).toEqual([ANSWER]);
 
-    press(within(comparison).getByTestId('answer-comparison-after').querySelector<HTMLElement>(`button[data-source-path="${SOURCE}"][data-source-anchor="l1"]`)!);
-    await waitFor(() => expect(screen.queryByTestId('answer-comparison')).toBeNull());
-    expect(await screen.findByTestId('library-source-arrival')).toHaveAttribute('data-anchor', 'l1');
-    const review = screen.getByTestId('answer-review-open');
-    press(review);
-    const reopened = await screen.findByTestId('answer-comparison');
-    expect(tabbable(within(reopened).getByTestId('answer-revision-save'))).toBe(true);
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('answer-comparison')).toBeNull());
-    await waitFor(() => expect(screen.getByTestId('answer-review-open')).toHaveFocus());
-
-    press(screen.getByTestId('answer-review-open'));
-    press(await screen.findByTestId('answer-revision-save'));
-    await waitFor(() => expect(screen.queryByTestId('answer-comparison')).toBeNull());
-    fireEvent.click(await screen.findByText('1 earlier answer'));
-    const nextPath = pathsUnder(page.bridge, 'wiki/answers').find((path) => path !== ANSWER)!;
+    press(screen.getByTestId('answer-use-new'));
+    await screen.findByText(en.used);
+    const [nextPath] = saved(page);
     expect(page.bridge.text(ANSWER)).toBe(OLD_PAGE);
-    expect(page.bridge.text(SOURCE)).toBe(REVISED);
-    const next = await noteTextThroughRust(page.bridge.text(nextPath)!);
+    const next = await noteTextThroughRust(page.bridge.text(nextPath!)!);
     expect(next.frontmatter.answer_previous).toBe('wiki/answers/original');
     expect(next.frontmatter.source_hash).toEqual({ [SOURCE]: 'unmeasured', [AUDIT]: 'unmeasured' });
-    expect(next.body).toContain('## Open questions\n- The audit worksheet is not yet reviewed.');
+    expect(next.body).toContain('## Summary\nThe storage guidance changed to 18 days');
     expect(next.body).toContain('Human note: do not announce externally');
+
     // The earlier answer opens from the one that replaced it, and leads back.
-    press(screen.getByTestId('answer-earlier-open'));
-    const replaced = await screen.findByTestId('replaced-answer-context');
-    expect(replaced).toHaveTextContent('This is an earlier answer. A newer one has replaced it.');
-    expect(replaced).toHaveTextContent('The storage guidance changed to 18 days');
+    fireEvent.click(await screen.findByText('1 earlier answer'));
+    await bandSays('replaced');
+    expect(band()).toHaveTextContent('Current answer: The storage guidance changed to 18 days');
     expect(screen.queryByTestId('answer-refresh-start')).toBeNull();
     press(screen.getByTestId('answer-open-current'));
-    expect(await screen.findByTestId('answer-refresh-start')).toBeEnabled();
+    expect(await screen.findByText('1 earlier answer')).toBeVisible();
     press(screen.getByRole('button', { name: 'Back to questions' }));
     const door = await screen.findByTestId('library-questions-open');
     door.focus();
     expect(await screen.findByRole('tooltip')).toHaveTextContent('What is the retention policy?');
   });
 
+  it('takes the new answer back on Undo, and it waits again as it was', async () => {
+    const page = await openDraft();
+    for (let round = 0; round < 2; round += 1) {
+      press(screen.getByTestId('answer-use-new'));
+      await waitFor(() => expect(saved(page)).toHaveLength(1));
+      press(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(saved(page)).toEqual([]));
+      await bandSays('ready');
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
+    }
+    expect(page.bridge.text(ANSWER)).toBe(OLD_PAGE);
+  });
+
+  it('leaves a new answer somebody edited since, and says so', async () => {
+    const page = await openDraft();
+    press(screen.getByTestId('answer-use-new'));
+    await screen.findByText(en.used);
+    const [path] = saved(page);
+    const edited = `${page.bridge.text(path!)}\nA line of my own.\n`;
+    page.bridge.write(path!, edited);
+    press(screen.getByRole('button', { name: 'Undo' }));
+    await screen.findByText(enMessages.library.wiki.undoChanged);
+    expect(page.bridge.text(path!)).toBe(edited);
+  });
+
+  it('opens the earlier answer whole and comes back to the new one, which leaves when it is not wanted', async () => {
+    const page = await openDraft();
+    press(screen.getByTestId('answer-see-saved'));
+    await bandSays('waits');
+    await waitFor(() => expect(screen.getByTestId('library-reader')).toHaveTextContent('The recorded period is 24 days.'));
+    press(screen.getByTestId('answer-see-draft'));
+    await bandSays('ready');
+    press(screen.getByTestId('answer-keep-saved'));
+    await bandSays('asks');
+    expect(page.bridge.text(ANSWER)).toBe(OLD_PAGE);
+    expect(saved(page)).toEqual([]);
+  });
+
   it('refuses to save over a human edit made during the refresh, and the edit survives', async () => {
-    const page = await open();
-    press(await screen.findByTestId('library-questions-open'));
-    page.bridge.write(SOURCE, REVISED);
-    await waitFor(() => expect(screen.getByTestId('answer-evidence-state')).toHaveAttribute('data-state', 'changed'));
-    const comparison = await generateDraft(page);
+    const page = await openDraft();
     const corrected = `${OLD_PAGE}\nHuman correction made during the review.\n`;
     page.bridge.write(ANSWER, corrected);
     await waitFor(() => expect(page.bridge.text(ANSWER)).toBe(corrected));
-    press(within(comparison).getByTestId('answer-revision-save'));
-    expect(await within(comparison).findByRole('alert')).toHaveTextContent('changed');
+    press(screen.getByTestId('answer-use-new'));
+    expect(await within(band()).findByRole('alert')).toHaveTextContent('changed');
+    expect(screen.queryByTestId('answer-use-new')).toBeNull();
     expect(page.bridge.text(ANSWER)).toBe(corrected);
-    expect(pathsUnder(page.bridge, 'wiki/answers')).toEqual([ANSWER]);
+    expect(saved(page)).toEqual([]);
   });
 
-
-  it('keeps a running refresh reopenable after its conversation closes, and Stop leaves the answer as it was', async () => {
-    const page = await open();
-    press(await screen.findByTestId('library-questions-open'));
-    expect(await screen.findByTestId('answer-refresh-start')).toHaveTextContent(enMessages.library.answers.refresh);
+  it('stops from the page with the conversation shut, and the answer is as it was', async () => {
+    const page = await openChanged();
     press(screen.getByTestId('answer-refresh-start'));
     await prompted(page.bridge);
-    press(screen.getByRole('button', { name: 'Close conversation' }));
-    const reopen = await screen.findByTestId('library-open-conversation');
-    expect(reopen).toHaveTextContent('Conversation');
-    press(reopen);
-    press(await screen.findByRole('button', { name: 'Stop' }));
-    await waitFor(() => expect(screen.getByTestId('answer-refresh-start')).toBeEnabled());
-    await waitFor(() => expect(screen.getByTestId('retained-answer-context')).toHaveTextContent(enMessages.failures['answer-turn-incomplete']));
+    press(await screen.findByTestId('answer-refresh-stop'));
+    await bandSays('stopped');
+    expect(screen.getByTestId('answer-refresh-start')).toHaveTextContent(en.again);
     expect(page.bridge.text(ANSWER)).toBe(OLD_PAGE);
+  });
+
+  it('keeps the new answer waiting while the person is on another screen', async () => {
+    const page = await openDraft();
+    await page.away();
+    await page.back();
+    press(await screen.findByTestId('library-questions-open'));
+    await bandSays('ready');
+    expect(screen.getByTestId('answer-band-after')).toHaveTextContent('The storage guidance changed to 18 days');
+  });
+
+  it('says a rewrite stopped once the person left while it was written, and can start it again', async () => {
+    const page = await openChanged();
+    press(screen.getByTestId('answer-refresh-start'));
+    await prompted(page.bridge);
+    await page.away();
+    await page.back();
+    press(await screen.findByTestId('library-questions-open'));
+    await bandSays('stopped');
+    press(screen.getByTestId('answer-refresh-start'));
+    await prompted(page.bridge, 2);
+    page.bridge.agent.answer(NEW_BODY);
+    await bandSays('ready');
+  });
+
+  it('writes an answer nothing moved under again from its foot', async () => {
+    const page = await open();
+    press(await screen.findByTestId('library-questions-open'));
+    press(await screen.findByTestId('answer-refresh-again'));
+    await prompted(page.bridge);
+    await bandSays('writing');
   });
 
   it.each([
@@ -172,7 +233,7 @@ describe('Library retained answer refresh', () => {
     });
     if (kind === 'refresh') {
       press(await screen.findByTestId('library-questions-open'));
-      press(await screen.findByTestId('answer-refresh-start'));
+      press(await screen.findByTestId('answer-refresh-again'));
     } else {
       press(await screen.findByTestId('library-progress-continue'));
     }

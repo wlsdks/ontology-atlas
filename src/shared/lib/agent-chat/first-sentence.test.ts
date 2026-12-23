@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { firstSentence } from './first-sentence';
 
 describe('firstSentence', () => {
+  it('takes the cited sentence along after a bare verdict, and no second one without a citation', () => {
+    expect(firstSentence('안 돼요. 창고 확인 뒤에 돌려줘야 해요. [[src:sources/a.md#p6]] 더.')).toBe('안 돼요. 창고 확인 뒤에 돌려줘야 해요. [[src:sources/a.md#p6]]');
+    expect(firstSentence('No. It waits. Then more. [[src:sources/a.md]]')).toBe('No.');
+  });
+
   it('keeps the citations that stand with the sentence and leaves the rest', () => {
     expect(firstSentence('## Answer\n\n먼저 돌려주지 않아요. [[src:sources/a.md#p6]] 창고가 먼저 봐요. [[src:sources/a.md#p7]]'))
       .toBe('먼저 돌려주지 않아요. [[src:sources/a.md#p6]]');
