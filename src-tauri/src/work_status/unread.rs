@@ -1,0 +1,25 @@
+use serde::Serialize;
+
+/// Why nothing was read of a repository.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Unread {
+    Ungranted,
+    Unreadable,
+    NotRepository,
+    /// Git refused a folder that holds a `.git`.
+    GitRefused,
+    GitMissing,
+}
+
+impl Unread {
+    pub(super) fn code(self) -> &'static str {
+        match self {
+            Self::Ungranted => "ungranted",
+            Self::Unreadable => "unreadable",
+            Self::NotRepository => "not-repository",
+            Self::GitRefused => "git-refused",
+            Self::GitMissing => "git-missing",
+        }
+    }
+}

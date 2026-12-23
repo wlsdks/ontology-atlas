@@ -6,6 +6,8 @@ use tauri::{AppHandle, Manager, Runtime};
 use crate::acp::session::AcpSessions;
 use crate::child_process::process_key::ProcessKey;
 
+use super::pids_of;
+
 /// The agent sessions Atlas itself started.
 trait AtlasAgents: Send + Sync {
     /// Each one running now, with the folder it works in.
@@ -37,11 +39,7 @@ impl Running {
         self.agents.session_roots()
     }
 
-    /// The pid of each running Atlas agent session, which the process reads credit to that session.
     pub(super) fn agent_pids(&self) -> Vec<u32> {
-        self.agent_roots()
-            .iter()
-            .map(|(key, _)| key.pid())
-            .collect()
+        pids_of(&self.agent_roots())
     }
 }

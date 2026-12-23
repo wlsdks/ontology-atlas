@@ -6,10 +6,9 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use worktree_conflicts::Agent;
 
-use crate::acp::session::AcpSessions;
 use crate::work_status::{work_status_fingerprint, work_status_read};
 
 /// The agents last seen at work. Workshop's snapshot runs Git without a time limit, so it is taken
@@ -112,12 +111,11 @@ impl Drop for Asking {
 /// Workshop's snapshot of the repository at `root`, or `last` while its fingerprint stands.
 pub(super) fn from_workshop(app: &AppHandle, root: &Path, last: Seen) -> Seen {
     let root = root.to_string_lossy().into_owned();
-    let sessions = app.state::<AcpSessions>();
-    let fingerprint = work_status_fingerprint(sessions.clone(), root.clone());
+    let fingerprint = work_status_fingerprint(app.clone(), root.clone());
     if fingerprint.is_some() && fingerprint == last.fingerprint {
         return last;
     }
-    let snapshot = serde_json::to_value(work_status_read(sessions, root));
+    let snapshot = serde_json::to_value(work_status_read(app.clone(), root));
     Seen {
         fingerprint,
         worktrees: snapshot.as_ref().map_or_default(worktrees_in),

@@ -19,7 +19,20 @@ static MINT: LazyLock<Arc<PageMint>> =
     LazyLock::new(|| Arc::new(PageMint::take().expect("no test installs the app's own handler")));
 
 /// Names the catalogue and the command list both hold while a family moves. Only ever falls to none.
-const IN_BOTH: [&str; 1] = ["work_status_agent_sessions"];
+const IN_BOTH: [&str; 12] = [
+    "work_status_read",
+    "work_status_fingerprint",
+    "work_status_activity_stamps",
+    "work_status_activity",
+    "work_status_agent_sessions",
+    "work_status_command_line",
+    "work_status_file_pulse",
+    "work_status_load",
+    "work_status_step_trail",
+    "work_status_field",
+    "work_status_field_names",
+    "work_status_field_lights",
+];
 
 fn shelf_catalogue(_: &AppHandle<MockRuntime>) -> Result<Catalogue, DuplicateOperation> {
     let mut builder = CatalogueBuilder::default();

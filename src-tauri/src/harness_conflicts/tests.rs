@@ -363,7 +363,7 @@ fn workshops_snapshot_still_names_the_worktree_and_its_agents() {
     let app = tauri::test::mock_app();
     app.manage(AcpSessions::default());
     let root = fixture.repository.to_string_lossy().into_owned();
-    let read = crate::work_status::work_status_read(app.state(), root);
+    let read = crate::work_status::work_status_read(app.handle().clone(), root);
     let snapshot = serde_json::to_value(read).expect("json");
     let rows = snapshot["worktrees"].as_array().expect("rows");
     assert_eq!(rows.len(), 3);

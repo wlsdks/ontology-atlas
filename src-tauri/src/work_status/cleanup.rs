@@ -179,7 +179,7 @@ pub fn work_status_cleanup_plan(
     repository_path: String,
 ) -> Result<PlanView, String> {
     crate::blocking::in_place(|| {
-        let chosen = super::granted_root(&repository_path).map_err(str::to_string)?;
+        let chosen = super::granted_root(&repository_path).map_err(|why| why.code().to_string())?;
         if held().running {
             return Err("cleanup-running".into());
         }

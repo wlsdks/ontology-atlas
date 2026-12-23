@@ -178,7 +178,7 @@ impl AcpSessions {
     }
 
     #[cfg(test)]
-    pub(super) fn insert<W: Write + Send + 'static>(
+    pub(crate) fn insert<W: Write + Send + 'static>(
         &self,
         session_id: String,
         pid: u32,
