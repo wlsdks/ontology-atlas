@@ -50,7 +50,7 @@
     }
   },
   "kept": {
-    "does": "Write what you decided in the document, then press Mark as decided. It leaves this list.",
+    "does": "Write what you decided in the document, then press Mark as decided. {open, select, yes {Questions still written in it stay in this list.} other {It leaves this list.}}",
     "nothing": "The document does not say what to decide",
     "unread": "Atlas could not read the document. Open it to see why."
   },

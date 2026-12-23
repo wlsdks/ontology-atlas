@@ -85,7 +85,7 @@ function KeptStage({ row, onOpen }: { row: ForYouKeptRow; onOpen: (row: ForYouRo
           {others.map((question) => <li key={question.line}>{question.statement}</li>)}
         </ul>
       ) : null}
-      <div className="mt-6"><StageAct action={<OpenButton row={row} onOpen={onOpen}>{t('action.decide')}</OpenButton>}>{t('kept.does')}</StageAct></div>
+      <div className="mt-6"><StageAct action={<OpenButton row={row} onOpen={onOpen}>{t('action.decide')}</OpenButton>}>{t('kept.does', { open: questions.length ? 'yes' : 'no' })}</StageAct></div>
     </StageItem>
   );
 }

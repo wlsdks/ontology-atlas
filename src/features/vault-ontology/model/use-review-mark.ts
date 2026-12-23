@@ -6,9 +6,11 @@ import { VaultConflictError, useAskOpenFolder, useLocalVaultActions, useLocalVau
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
 import { editText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
-import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
+import { CodedFailure } from '@/shared/lib/failures/failure-code';
+import { versionOf } from '@/shared/lib/vault-folder/checked-save';
+import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { useToast } from '@/shared/ui';
-import { keepReviewTime, localDay } from './reviewed-evidence';
+import { reviewMoment } from './reviewed-evidence';
 
 const REVIEW_KEYS = ['review_state', 'review_note', 'reviewed_by', 'reviewed_at', 'reviewed_digest'] as const;
 type ReviewPatch = Record<(typeof REVIEW_KEYS)[number], string | null>;
@@ -18,7 +20,7 @@ const RELEASED: ReviewPatch = { review_state: null, review_note: null, reviewed_
 
 /** A review written here, kept for the app's run so its Undo stays where it was pressed. */
 export interface ReviewMark {
-  /** The whole file before the press, which its Undo writes back over `after` alone. */
+  /** The whole file before the press, a byte order mark included, which its Undo writes back over `after` alone. */
   before: string;
   after: string;
   /** The review keys the press wrote. */
@@ -62,9 +64,13 @@ export function useReviewMark() {
     setMarks(next);
   }, [setMarks]);
   const [busy, setBusy] = useState(false);
+  /** The documents a press here is still answering for: a second one on the same document is the same press. */
+  const pressed = useRef(new Set<string>());
 
   /** Runs one write and says why it failed; `null` when it did. */
-  const saving = useCallback(async <Result,>(write: () => Promise<Result>): Promise<Result | null> => {
+  const saving = useCallback(async <Result,>(slug: string, write: () => Promise<Result>): Promise<Result | null> => {
+    if (pressed.current.has(slug)) return null;
+    pressed.current.add(slug);
     setBusy(true);
     try {
       return await write();
@@ -73,40 +79,41 @@ export function useReviewMark() {
       console.error('[review-mark] write failed', error);
       return null;
     } finally {
-      setBusy(false);
+      pressed.current.delete(slug);
+      setBusy(pressed.current.size > 0);
     }
   }, [toast, t]);
 
   const undo = useCallback(async (slug: string) => {
     const mark = written.current[slug];
     if (!mark) return;
-    const isBack = await saving(async () => {
-      await saveDoc(slug, mark.before, { expectedText: mark.after });
+    const isBack = await saving(slug, async () => {
+      await saveDoc(slug, mark.before, { expectedText: withoutByteOrderMark(mark.after) });
       return true;
     });
     if (!isBack) return;
-    keepReviewTime(identity, slug, null);
     const { [slug]: _undone, ...rest } = written.current;
     keep(rest);
-  }, [identity, keep, saveDoc, saving]);
+  }, [keep, saveDoc, saving]);
 
-  const press = useCallback(async (doc: ReviewedDocument, keys: ReviewPatch, settled: boolean, message: string, name = doc.title) => {
-    const texts = await saving(async () => {
+  /** `keysOf` gives the review keys to write; a second press waits for nothing it asks. */
+  const press = useCallback(async (doc: ReviewedDocument, keysOf: () => Promise<ReviewPatch>, settled: boolean, message: string, name = doc.title) => {
+    const mark = await saving(doc.slug, async (): Promise<ReviewMark> => {
+      const keys = await keysOf();
       const file = await fileHandles.get(doc.slug)?.getFile();
       if (!file) throw new Error(`no file handle for "${doc.slug}"`);
-      const before = await readStrictUtf8Text(file, `${doc.slug}.md`);
-      const after = await editText(before, keys);
-      keepReviewTime(identity, doc.slug, keys.review_state === 'confirmed' ? new Date().toISOString() : null);
-      await saveDoc(doc.slug, after, { expectedText: before, expectedMtime: doc.mtime });
-      return { before, after };
+      const seen = await versionOf(file);
+      if (!('text' in seen)) throw new CodedFailure('not-utf8', `${doc.slug}.md`);
+      const before = seen.text;
+      const text = withoutByteOrderMark(before);
+      const after = before.slice(0, before.length - text.length) + (await editText(text, keys));
+      await saveDoc(doc.slug, after, { expectedText: text, expectedMtime: doc.mtime });
+      return { before, after, keys, settled };
     });
-    if (!texts) {
-      keepReviewTime(identity, doc.slug, null);
-      return;
-    }
-    keep({ ...written.current, [doc.slug]: { ...texts, keys, settled } });
+    if (!mark) return;
+    keep({ ...written.current, [doc.slug]: mark });
     toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(doc.slug) }, { description: name });
-  }, [fileHandles, identity, keep, saveDoc, saving, t, toast, undo]);
+  }, [fileHandles, keep, saveDoc, saving, t, toast, undo]);
 
   /** `waited`: the document was listed for this review. `message` says what the press did when it is more than that, `name` what the pressed row calls the concept. */
   const confirm = useCallback(async (doc: ReviewedDocument, { waited, message, name }: { waited: boolean; message?: string; name?: string }) => {
@@ -115,19 +122,15 @@ export function useReviewMark() {
       toast.show(t('questionOpen'), 'warning', undefined, { description: name ?? doc.title });
       return;
     }
-    let digest: string;
-    try {
-      digest = (await askOpenFolder((at) => askValidation(at, { type: 'reviewDigest', slug: doc.slug }))).digest;
-    } catch (error) {
-      toast.show(t('writeFailed'), 'error');
-      console.error('[review-mark] digest failed', error);
-      return;
-    }
-    await press(doc, { ...reviewKeysOf(doc), review_state: 'confirmed', review_note: null, reviewed_at: localDay(new Date()), reviewed_digest: digest }, waited, message ?? t('confirmed'), name);
+    const approved = async (): Promise<ReviewPatch> => {
+      const { digest } = await askOpenFolder((at) => askValidation(at, { type: 'reviewDigest', slug: doc.slug }));
+      return { ...reviewKeysOf(doc), review_state: 'confirmed', review_note: null, reviewed_at: reviewMoment(new Date()), reviewed_digest: digest };
+    };
+    await press(doc, approved, waited, message ?? t('confirmed'), name);
   }, [askOpenFolder, press, t, toast]);
 
   const release = useCallback(
-    (doc: ReviewedDocument) => press(doc, RELEASED, true, t('released')),
+    (doc: ReviewedDocument) => press(doc, () => Promise.resolve(RELEASED), true, t('released')),
     [press, t],
   );
 

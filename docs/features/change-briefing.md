@@ -94,13 +94,15 @@ Each row names the concept and offers **Open document** (the Documents view) and
   conversation for the person to read and send; a branch switched there or in a terminal is seen when the
   window is focused again, or within a minute.
 - **Still right where the document changed or the cited file is gone** is the Documents view's own press
-  (`useReviewMark`): it writes today's date and does not commit. The line under each press says which of the two
+  (`useReviewMark`): it writes the date and time of the review and does not commit. The line under each press says which of the two
   it does. Undo puts back the file's exact text, and is refused when the file changed since the press.
 
 A review counts at once, committed or not (`src/features/vault-ontology/model/reviewed-evidence.ts`): one made
-after the cited code changed takes the concept off the list, here, on the map and in Domains alike. One made on
-the same day as the change counts while the app stays open, and the message says to commit the document, which
-makes it hold for good. A concept whose file is gone stays listed and counted, last in its group with the day
+after the cited code changed takes the concept off the list, here, on the map and in Domains alike. `reviewed_at`
+holds the moment with its time zone, so one made the same day still counts after a restart. A document that
+holds only a day counts from the next day on. A day or time that is unreadable or still to come counts for
+nothing, and neither does an approval whose document changed since or that names no version of it. When the
+code of a changed document moved too, its row shows that change, because the one press answers both. A concept whose file is gone stays listed and counted, last in its group with the day
 it was checked, because nothing about the file is settled.
 
 A group a person opened, folded or showed whole stands that way when they come back, by Back or by the

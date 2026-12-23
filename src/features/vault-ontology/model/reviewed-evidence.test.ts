@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import type { MapEvidence } from './use-map-evidence-states';
-import { afterReviews, standingReviews, type StandingReview } from './reviewed-evidence';
+import { afterReviews, readReviewTime, reviewMoment, standingReviews } from './reviewed-evidence';
 
-const NOON = '2026-12-10T12:00:00';
+const NOON = '2026-12-10T12:00:00+09:00';
+/** Three days after: no review below is of the future. */
+const NOW = Date.parse('2026-12-13T12:00:00Z');
 const source = { root: '/code', connected: false, reached: true, cited: true };
 const evidence = (stale: { gone?: boolean; changedAt?: string | null; docSlug?: string | null } = {}): MapEvidence => ({
   availability: 'measured',
@@ -14,47 +16,53 @@ const evidence = (stale: { gone?: boolean; changedAt?: string | null; docSlug?: 
   }])),
   unreached: [],
 });
-const paid = (review: StandingReview) => new Map([['capabilities/pay', review]]);
+const PAY = 'capabilities/pay';
+const reviewed = (reviewed_at: unknown, current: readonly string[] = [PAY]) =>
+  standingReviews([{ slug: PAY, frontmatter: { review_state: 'confirmed', reviewed_at } }] as never, current, NOW);
+const isListed = (reviewed_at: unknown, stale?: Parameters<typeof evidence>[0]) => afterReviews(evidence(stale), reviewed(reviewed_at)).stalePaths.has('capability:pay');
 
 describe('the code evidence once people have reviewed', () => {
   it('takes a concept reviewed after its code moved off every list at once, and leaves the others', () => {
-    const heard = afterReviews(evidence(), paid({ day: '2026-12-11' }));
+    const heard = afterReviews(evidence(), reviewed('2026-12-11'));
     expect([...heard.stalePaths.keys()]).toEqual(['capability:ship']);
     expect([...heard.movedPaths.keys()]).toEqual(['capability:ship']);
     expect(heard.states.get('capability:pay')).toBe('current');
   });
 
   it.each([
-    ['the day before', { day: '2026-12-09' }],
-    ['that day, at a time nobody kept', { day: '2026-12-10' }],
-    ['that day, before the code moved', { day: '2026-12-10', at: '2026-12-10T11:00:00' }],
-  ])('keeps a concept reviewed %s', (_when, review) => {
-    const before = evidence();
-    expect(afterReviews(before, paid(review))).toBe(before);
-  });
+    ['the day before', '2026-12-09'],
+    ['that day, with no time written', '2026-12-10'],
+    ['that day, before the code moved', '2026-12-10T11:59:59+09:00'],
+    ['before the code moved, though its own clock reads later', '2026-12-10T12:30:00+14:00'],
+  ])('keeps a concept reviewed %s', (_when, at) => expect(isListed(at)).toBe(true));
 
-  it('hears a review written that same day once the code had moved', () => {
-    expect(afterReviews(evidence(), paid({ day: '2026-12-10', at: '2026-12-10T12:30:00' })).stalePaths.has('capability:pay')).toBe(false);
+  it.each(['2026-12-10T12:00:00+09:00', '2026-12-10T03:30:00Z', '2026-12-09T22:30:00-05:00'])('hears a review written at %s, from the file alone', (at) => {
+    expect(isListed(at)).toBe(false);
   });
 
   it('keeps a concept whose file is gone, with the day it was reviewed since', () => {
-    const day = (changedAt: string | null, reviewed: string) => afterReviews(evidence({ gone: true, changedAt }), paid({ day: reviewed })).stalePaths.get('capability:pay')!.reviewedOn;
+    const day = (changedAt: string | null, at: string) => afterReviews(evidence({ gone: true, changedAt }), reviewed(at)).stalePaths.get('capability:pay')!.reviewedOn;
     expect(day(NOON, '2026-12-09')).toBeUndefined();
     expect(day(NOON, '2026-12-10')).toBe('2026-12-10');
+    expect(day(NOON, '2026-12-10T11:00:00+09:00')).toBeUndefined();
     expect(day(null, '2026-12-01')).toBe('2026-12-01');
   });
 
   it('gives no concept the review of a document that only names it', () => {
-    expect(afterReviews(evidence({ docSlug: null }), paid({ day: '2026-12-11' })).stalePaths.has('capability:pay')).toBe(true);
+    expect(isListed('2026-12-11', { docSlug: null })).toBe(true);
   });
 
-  it('counts a review only while its document stands as reviewed', () => {
-    const doc = (slug: string, frontmatter: Record<string, string>) => ({ slug, frontmatter });
-    const docs = [
-      doc('stands', { review_state: 'confirmed', reviewed_at: '2026-12-10' }),
-      doc('changed', { review_state: 'confirmed', reviewed_at: '2026-12-10' }),
-      doc('asked', { review_state: 'human_decides', reviewed_at: '2026-12-10' }),
-    ];
-    expect([...standingReviews(docs, [{ slug: 'changed' }], { stands: NOON })]).toEqual([['stands', { day: '2026-12-10', at: NOON }]]);
+  it.each(['zzzz', '9', '2026-13-01', '2026-02-31', '2026-12-11 or so', '2026-12-11T25:00:00Z', '2027-01-01', '2026-12-13T12:00:01Z', '', null, 20261211])('hears nothing in %j, which is no day or time that has been', (at) => {
+    expect(isListed(at)).toBe(true);
+  });
+
+  it('counts a review only while Rust says that its approval still describes the document', () => {
+    expect(reviewed('2026-12-11', []).size).toBe(0);
+    expect(reviewed('2026-12-11').size).toBe(1);
+  });
+
+  it('writes a moment that reads back as itself, to the second', () => {
+    const at = new Date('2026-12-10T03:04:05.678Z');
+    expect(readReviewTime(reviewMoment(at))).toEqual({ day: at.toLocaleDateString('sv-SE'), at: Date.parse('2026-12-10T03:04:05Z') });
   });
 });

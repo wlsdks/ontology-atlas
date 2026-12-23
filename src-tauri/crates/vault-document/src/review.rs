@@ -48,3 +48,20 @@ pub fn describe_review<'a>(frontmatter: &'a Frontmatter, body: &str) -> Review<'
         agent_guidance,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Document;
+
+    /// An agent gets the time as the document has it, a day or a moment with its zone.
+    #[test]
+    fn an_agent_reads_the_review_time_as_written() {
+        for at in ["2026-12-23", "2026-12-23T14:05:12+09:00"] {
+            let text = format!("---\nreview_state: confirmed\nreviewed_at: {at}\n---\n");
+            let document = Document::from_text(&text);
+            let review = describe_review(document.frontmatter(), "");
+            assert_eq!(review.reviewed_at.and_then(Value::as_text), Some(at));
+        }
+    }
+}
