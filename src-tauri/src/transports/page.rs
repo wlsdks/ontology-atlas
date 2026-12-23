@@ -7,44 +7,44 @@ use serde_json::Value;
 use tauri::ipc::{Invoke, InvokeBody, InvokeResolver, Response};
 use tauri::{AppHandle, Manager, Runtime};
 
-use crate::work_status;
-use crate::work_status::running::Running;
-
 #[cfg(test)]
 pub(crate) mod tests;
 
-/// The app's invoke handler: the catalogue answers the names it holds, and `command_list` answers
-/// every other name as if nothing stood before it.
+/// Adds every operation the app answers, each bound to what it reads of the app.
+pub(crate) type Register<R> = fn(&AppHandle<R>, &mut CatalogueBuilder);
+
+/// The app's invoke handler: the catalogue of what `register` adds answers the names it holds, and
+/// `command_list` answers every other name as if nothing stood before it.
 pub(crate) fn handler<R: Runtime>(
+    register: Register<R>,
     command_list: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     let mint = PageMint::take().expect("the app installs one invoke handler");
-    PageTransport::new(Arc::new(mint), app_catalogue).before(command_list)
+    PageTransport::new(Arc::new(mint), register).before(command_list)
 }
 
-/// Every operation the app answers, each bound to what it reads of `app`. A name used twice fails
-/// here, in a test before any launch.
-fn app_catalogue<R: Runtime>(app: &AppHandle<R>) -> Result<Catalogue, DuplicateOperation> {
+fn catalogue_of<R: Runtime>(
+    app: &AppHandle<R>,
+    register: Register<R>,
+) -> Result<Catalogue, DuplicateOperation> {
     let mut catalogue = CatalogueBuilder::default();
-    work_status::operations::register(&mut catalogue, &Running::of(app));
+    register(app, &mut catalogue);
     catalogue.build()
 }
-
-type Declares<R> = fn(&AppHandle<R>) -> Result<Catalogue, DuplicateOperation>;
 
 /// The handler is installed before the app and its state exist, so the first call builds the
 /// catalogue: a call carries the app.
 struct PageTransport<R: Runtime> {
     mint: Arc<PageMint>,
-    declares: Declares<R>,
+    register: Register<R>,
     catalogue: OnceLock<Catalogue>,
 }
 
 impl<R: Runtime> PageTransport<R> {
-    fn new(mint: Arc<PageMint>, declares: Declares<R>) -> Self {
+    fn new(mint: Arc<PageMint>, register: Register<R>) -> Self {
         Self {
             mint,
-            declares,
+            register,
             catalogue: OnceLock::new(),
         }
     }
@@ -76,13 +76,18 @@ impl<R: Runtime> PageTransport<R> {
             InvokeBody::Json(input) => input,
             InvokeBody::Raw(_) => &Value::Null,
         };
-        self.catalogue_of(message.webview_ref().app_handle())
-            .dispatch(&self.mint.caller(), message.command(), input)
+        self.catalogue(message.webview_ref().app_handle()).dispatch(
+            &self.mint.caller(),
+            message.command(),
+            input,
+        )
     }
 
-    fn catalogue_of(&self, app: &AppHandle<R>) -> &Catalogue {
-        self.catalogue
-            .get_or_init(|| (self.declares)(app).expect("every operation has a name of its own"))
+    /// A name used twice fails here, in a test before any launch.
+    fn catalogue(&self, app: &AppHandle<R>) -> &Catalogue {
+        self.catalogue.get_or_init(|| {
+            catalogue_of(app, self.register).expect("every operation has a name of its own")
+        })
     }
 }
 

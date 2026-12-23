@@ -111,6 +111,20 @@ use webview_verify::{
     map_entry_diagnostic,
 };
 
+/// Every operation the app answers: one line for each family, bound to what it reads of `app`.
+fn register_operations<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    catalogue: &mut act_door::CatalogueBuilder,
+) {
+    work_status::operations::register(catalogue, &work_status::running::Running::of(app));
+}
+
+fn operations_before<R: tauri::Runtime>(
+    command_list: impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static,
+) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
+    transports::page::handler(register_operations, command_list)
+}
+
 const MAIN_WINDOW_LABEL: &str = "main";
 /// Small on purpose: enough evidence for a bug report, not a history of the machine.
 const APP_LOG_MAX_FILE_BYTES: u128 = 5 * 1024 * 1024;
@@ -413,7 +427,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(transports::page::handler(tauri::generate_handler![
+        .invoke_handler(operations_before(tauri::generate_handler![
             acp::runtime::acp_detect_runtimes,
             acp::runtime::acp_diagnose,
             acp::runtime::acp_repair,

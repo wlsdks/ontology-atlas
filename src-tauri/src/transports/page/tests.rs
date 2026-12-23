@@ -1,7 +1,7 @@
 use std::sync::{Arc, LazyLock, Mutex};
 use std::thread;
 
-use act_door::{Catalogue, CatalogueBuilder, DuplicateOperation, PageMint};
+use act_door::{Catalogue, CatalogueBuilder, PageMint};
 use atlas_contract::{Answers, FailureCode, Fetch, Fetches, Operation, Query};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -9,7 +9,7 @@ use tauri::ipc::{CallbackFn, Channel, Invoke, InvokeBody, InvokeResponseBody};
 use tauri::test::MockRuntime;
 use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use super::{PageTransport, app_catalogue};
+use super::{PageTransport, catalogue_of};
 use crate::acp::session::AcpSessions;
 
 /// The process has one page mint, so every transport here shares it.
@@ -33,12 +33,10 @@ const OPERATIONS: [&str; 12] = [
     "work_status_step_trail",
 ];
 
-fn shelf_catalogue(_: &AppHandle<MockRuntime>) -> Result<Catalogue, DuplicateOperation> {
-    let mut builder = CatalogueBuilder::default();
-    builder.query::<ShelfBook>(Shelf);
-    builder.query::<NamedTwice>(Shelf);
-    builder.fetch::<ReaderThread>(Shelf);
-    builder.build()
+fn register_shelf(_: &AppHandle<MockRuntime>, catalogue: &mut CatalogueBuilder) {
+    catalogue.query::<ShelfBook>(Shelf);
+    catalogue.query::<NamedTwice>(Shelf);
+    catalogue.fetch::<ReaderThread>(Shelf);
 }
 
 struct Shelf;
@@ -224,7 +222,7 @@ impl Page {
 }
 
 fn composed() -> Page {
-    let transport = PageTransport::new(Arc::clone(&MINT), shelf_catalogue);
+    let transport = PageTransport::new(Arc::clone(&MINT), register_shelf);
     Page::answered_by(transport.before(command_list()))
 }
 
@@ -329,15 +327,15 @@ fn the_apps_catalogue_builds_and_shares_no_name_with_the_command_list() {
     assert!(commands.contains(&"read_vault_binary_file"));
     assert!(commands.len() > 250, "only {} read", commands.len());
     let page = composed();
-    let catalogue =
-        app_catalogue(page.app.handle()).expect("every operation has a name of its own");
+    let catalogue = catalogue_of(page.app.handle(), crate::register_operations)
+        .expect("every operation has a name of its own");
     assert_eq!(names_of(&catalogue), OPERATIONS);
     let in_both: Vec<_> = commands
         .iter()
         .filter(|name| OPERATIONS.contains(name))
         .collect();
     assert!(in_both.is_empty(), "take {in_both:?} off the command list");
-    let shelf = shelf_catalogue(page.app.handle()).expect("three names, none twice");
+    let shelf = catalogue_of(page.app.handle(), register_shelf).expect("three names, none twice");
     assert_eq!(
         names_of(&shelf),
         ["named_twice", "reader_thread", "shelf_book"]
