@@ -224,6 +224,8 @@ fn a_second_install_waits_can_be_stopped_and_finds_the_first() {
     let (unpacking, is_unpacking) = std::sync::mpsc::channel();
     let (go, wait_to_go) = std::sync::mpsc::channel::<()>();
     std::thread::scope(|scope| {
+        // Dropped with this closure, so a failure below lets the first go on instead of waiting.
+        let go = go;
         let first = scope.spawn(move || {
             install(app_data, &AtomicBool::new(false), &|_| {
                 unpacking.send(()).unwrap();

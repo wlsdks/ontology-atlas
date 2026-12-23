@@ -151,16 +151,14 @@ pub(crate) fn acp_setup_plan(
     runtime_id: String,
 ) -> Result<PlanView, InstallError> {
     crate::blocking::in_place(|| {
-        let plan = plan_for(&app, &runtime_id)?;
         let jobs = app.try_state::<SetupJobs>().ok_or(Reason::Unsupported)?;
+        // Before the plan: a run that ends in between must not leave an old plan beside "not running".
+        let running = jobs.running(&runtime_id).is_some();
+        let plan = plan_for(&app, &runtime_id)?;
         if plan.install_steps().next().is_none() {
             jobs.forget_failure(&runtime_id);
         }
-        Ok(plan_view(
-            &plan,
-            jobs.running(&runtime_id).is_some(),
-            jobs.last_failure(&runtime_id),
-        ))
+        Ok(plan_view(&plan, running, jobs.last_failure(&runtime_id)))
     })
 }
 

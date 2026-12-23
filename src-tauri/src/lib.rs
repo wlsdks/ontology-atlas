@@ -895,6 +895,28 @@ mod shutdown_tests {
         assert!(!crate::blocking::is_closing());
     }
 
+    /// The three commands that install need the running app, so their hold on a quit is pinned in
+    /// the code; `blocking`'s own test proves what the hold does.
+    #[test]
+    fn a_quit_waits_for_the_clean_up_of_every_install() {
+        let commands = include_str!("acp/install/setup/commands.rs");
+        let runtime = include_str!("acp/runtime.rs");
+        for (file, name) in [
+            (commands, "acp_setup_run"),
+            (runtime, "acp_install_node"),
+            (runtime, "acp_install_cli"),
+        ] {
+            let (_, body) = file
+                .split_once(&format!("fn {name}("))
+                .expect("the command is in this file");
+            let body = body.split("#[tauri::command").next().unwrap_or(body);
+            assert!(
+                body.contains("blocking::in_place_to_the_end("),
+                "quitting cuts {name} off before it takes away what it added"
+            );
+        }
+    }
+
     /// `run` needs a live event loop, so its call is pinned in the code above this module only;
     /// the whole file would also match this test's own text.
     #[test]

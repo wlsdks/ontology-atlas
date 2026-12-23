@@ -260,11 +260,11 @@ impl Effects for Recorder {
                 .collect();
             let prefix = PathBuf::from(&args[2]);
             let bin = cli::System::HERE.bin_dir(&prefix);
+            let modules = cli::System::HERE.modules_dir(&prefix);
             line("npm notice");
-            std::fs::create_dir_all(prefix.join("lib/node_modules/@anthropic-ai/claude-code"))
-                .unwrap();
+            std::fs::create_dir_all(modules.join("@anthropic-ai/claude-code")).unwrap();
             if self.neighbour {
-                std::fs::create_dir_all(prefix.join("lib/node_modules/@openai/codex")).unwrap();
+                std::fs::create_dir_all(modules.join("@openai/codex")).unwrap();
                 std::fs::write(bin.join(exe_name("codex")), b"").unwrap();
             }
             if let Some(line) = self.npm_fails {
@@ -617,19 +617,20 @@ fn each_disk_is_asked_for_what_lands_on_it() {
 fn a_failed_run_leaves_another_agent_s_files() {
     let computer = Computer::with_node();
     let prefix = cli::managed_cli_prefix(&computer.app_data);
+    let modules = cli::System::HERE.modules_dir(&prefix);
     let plan = computer.claude_plan();
     let mut recorder = Recorder::new(Vec::new());
     recorder.neighbour = true;
     for (fails, stopped) in [(Some("npm error code ECONNRESET"), false), (None, true)] {
         recorder.npm_fails = fails;
         run_plan(&plan, &recorder, &AtomicBool::new(stopped), &quiet).unwrap_err();
-        assert!(prefix.join("lib/node_modules/@openai/codex").exists());
+        assert!(modules.join("@openai/codex").exists());
         assert!(
             cli::managed_cli_bin_dir(&computer.app_data)
                 .join(exe_name("codex"))
                 .exists()
         );
-        assert!(!prefix.join("lib/node_modules/@anthropic-ai").exists());
+        assert!(!modules.join("@anthropic-ai").exists());
         assert!(
             !cli::managed_cli_bin_dir(&computer.app_data)
                 .join(exe_name("claude"))

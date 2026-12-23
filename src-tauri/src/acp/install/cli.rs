@@ -87,7 +87,8 @@ impl System {
         }
     }
 
-    fn modules_dir(self, prefix: &Path) -> PathBuf {
+    /// Where npm puts the global packages themselves.
+    pub(crate) fn modules_dir(self, prefix: &Path) -> PathBuf {
         match self {
             Self::Unix => prefix.join("lib").join("node_modules"),
             Self::Windows => prefix.join("node_modules"),
