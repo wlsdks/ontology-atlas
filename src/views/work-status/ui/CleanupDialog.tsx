@@ -9,6 +9,8 @@ import { BranchName } from './BranchName';
 
 const SHORT_SHA = 7;
 const PATHS_SHOWN = 3;
+/** Another worktree holds the same branch, so the folder is what tells this one. */
+const BY_FOLDER: ReadonlySet<CleanupKeptReason['kind']> = new Set(['base', 'unmatched']);
 const TEXT_SECONDARY = 'text-body leading-body text-[color:var(--color-text-secondary)]';
 const TEXT_TERTIARY = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
 
@@ -37,8 +39,6 @@ function useReasonText(base: string) {
   };
   return (reason: CleanupKeptReason): string => {
     switch (reason.kind) {
-      case 'notInBase':
-        return t('kept.notInBase', { base });
       case 'inOther':
         return t('kept.inOther', { branch: reason.branch, base });
       case 'files':
@@ -46,7 +46,7 @@ function useReasonText(base: string) {
       case 'filtered':
         return t(`kept.${reason.kind}`, { paths: paths(reason.paths, reason.more) });
       default:
-        return t(`kept.${reason.kind}`);
+        return t(`kept.${reason.kind}`, { base });
     }
   };
 }
@@ -87,7 +87,7 @@ function ItemName({ branch, worktree }: { branch: string | null; worktree: strin
 
 /**
  * The cleanup in the centre of the screen: the plan on a Mac's first press, then each item going
- * from waiting to removed with its sha, what stayed grouped by reason, and Put back until Close.
+ * from waiting to removed with its sha, what stayed by name under its reason, and Put back until Close.
  */
 export function CleanupDialog({ state, actions }: { state: CleanupState; actions: CleanupDialogActions }) {
   const t = useTranslations('workStatus.cleanup');
@@ -151,19 +151,19 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
         {groups.length > 0 && phase !== 'fetching' && phase !== 'removing' ? (
           <section className="flex min-h-0 flex-col gap-1" data-testid="cleanup-kept">
             <h3 className={cn('font-[var(--font-weight-emphasis)]', TEXT_SECONDARY)}>{t('kept.heading', { count: plan?.kept.length ?? 0 })}</h3>
-            <div className="atlas-scroll-quiet flex max-h-48 flex-col overflow-y-auto">
+            <div className={cn('atlas-scroll-quiet flex flex-col overflow-y-auto', state.rows.length > 0 && 'max-h-48')}>
               {groups.map(group => (
-                <details key={group.key} className="group px-0.5 py-1" data-kept-group={group.reason.kind}>
-                  <summary className={cn('flex items-baseline gap-2', TEXT_SECONDARY)}>
+                <div key={group.key} className="px-0.5 py-1" data-kept-group={group.reason.kind}>
+                  <h4 className={cn('flex items-baseline gap-2 font-normal', TEXT_SECONDARY)}>
                     <span className="min-w-0 flex-1">{reasonText(group.reason)}</span>
                     <span className="shrink-0 tabular-nums text-[color:var(--color-text-tertiary)]">{group.items.length}</span>
-                  </summary>
+                  </h4>
                   <ul className="mt-1 flex flex-col">
                     {group.items.map(item => (
-                      <li key={item.key} className="flex h-7 items-center gap-3 pl-4"><ItemName branch={item.branch} worktree={item.worktree} /></li>
+                      <li key={item.key} className="flex h-7 items-center gap-3 pl-4"><ItemName branch={BY_FOLDER.has(item.reason.kind) ? null : item.branch} worktree={item.worktree} /></li>
                     ))}
                   </ul>
-                </details>
+                </div>
               ))}
             </div>
           </section>

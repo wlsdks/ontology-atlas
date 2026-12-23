@@ -25,7 +25,7 @@ routes: []
   leaving or Escape puts it away. With proposals waiting in Harness › Improve, the Harness tile counts
   them and names the count "N proposals waiting in Improve". MCP is a tab of Agents; `/mcp` redirects
   there and has no tile. Automations (`/automations`, `g u`) has no tile on this rail while no run
-  is going or unread: it opens by address, its `G` key, Settings › Folder › Scheduled checks and a
+  is going or unread: it opens by address, its `G` key, Settings › Folder › Automations and a
   run's doors, and on its page no tile is active. While a run is going or its result is unread its
   tile draws last, so its coming and going moves no other tile.
   Library's tabs are the `LibraryTab` type in

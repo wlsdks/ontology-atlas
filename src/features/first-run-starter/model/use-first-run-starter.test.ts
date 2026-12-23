@@ -319,7 +319,7 @@ describe('build a map from my code', () => {
     );
   });
 
-  it('moves up one level when the atlas folder itself was chosen and says so', async () => {
+  it('moves up one level when the atlas folder itself was chosen', async () => {
     mocks.pickedProject = '/Users/dana/my-product/atlas';
     mocks.found = { projectRoot: null, map: '', isCode: false, atlasTaken: false };
     const { result } = renderHook(() => useFirstRunStarter());
@@ -327,7 +327,7 @@ describe('build a map from my code', () => {
       await result.current.build.chooseProject();
     });
 
-    expect(result.current.build.pickedMapFolder).toBe(true);
+    expect(result.current.build.location?.projectRoot).toBe('/Users/dana/my-product');
     expect(
       result.current.build.location?.displayPath,
       'proposed atlas inside atlas',

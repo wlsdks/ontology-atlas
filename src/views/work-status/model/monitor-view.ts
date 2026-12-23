@@ -82,6 +82,8 @@ export interface Monitor {
   repository: string;
   baseBranch: string | null;
   map: MapOfRepository;
+  /** The Git screen, which reads the open folder's repository, opens the main checkout of this one. */
+  gitOpensHere: boolean;
   platform: 'macos' | 'linux' | 'windows';
   switches: { list: boolean; names: boolean; steps: boolean; pulse: boolean; load: boolean };
   sessionList: SessionListStatus;

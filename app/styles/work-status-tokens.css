@@ -11,8 +11,8 @@
     /*
      * One hue a session, 1 to 5, and one neutral from 6 up: marks, tiles, areas and bars, never text,
      * and always beside the session's number. `-unheld` is what runs outside every session, `-body`
-     * the same inside a bar that carries primary text. A field dot is a file nobody touched, `-quiet`
-     * one in a folder quiet for 15 minutes.
+     * the same inside a bar that carries primary text. A field dot is a file nobody touched: 3.1:1 on
+     * the inner plate.
      */
     --work-session-1: #3394c0;
     --work-session-2: #7edac8;
@@ -22,8 +22,7 @@
     --work-session-more: #cfcdc6;
     --work-unheld: #8d8b84;
     --work-unheld-body: #65635d;
-    --work-field-dot: color-mix(in srgb, var(--color-text-secondary) 20%, transparent);
-    --work-field-dot-quiet: color-mix(in srgb, var(--color-text-secondary) 10%, transparent);
+    --work-field-dot: color-mix(in srgb, var(--color-text-secondary) 45%, transparent);
 
     /*
      * Workshop's measure forms (src/shared/ui/measure). Fine is grey;

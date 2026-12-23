@@ -79,6 +79,18 @@ pub(crate) enum KeptReason {
     Outside,
     Changed,
     GitStopped,
+    /// The main checkout, which is never a candidate.
+    Main,
+    /// A worktree on the base branch itself.
+    Base,
+    /// Its head is on the base's own line, or never moved since it was made: nothing says that
+    /// work was done here and merged.
+    NoWork,
+    /// Git still lists the worktree, and its folder is not there.
+    FolderGone,
+    /// Git's record of the worktree could not be told: no administrative id, no head, or a branch
+    /// checked out in two worktrees.
+    Unmatched,
 }
 
 /// The checks that keep an item. Tests switch one off to prove it is the one that holds.
@@ -134,7 +146,7 @@ pub(super) struct Item {
 pub(super) enum Verdict {
     Remove,
     Keep(KeptReason),
-    /// Not a cleanup candidate at all: the main checkout, the base, a branch that never moved.
+    /// Not a cleanup candidate, and no worktree the page shows: a branch alone that never moved.
     Unlisted,
 }
 
@@ -354,9 +366,10 @@ impl Census {
     }
 
     /// Every candidate with its verdict: one per local branch other than the base, with the
-    /// worktree it is checked out in, and one per detached worktree.
+    /// worktree it is checked out in, and one per detached worktree. Then each worktree that is no
+    /// candidate with why, so that every worktree has an answer.
     pub(super) fn items(&self) -> Vec<(Item, Verdict)> {
-        let mut out = Vec::new();
+        let mut out: Vec<(Item, Verdict)> = Vec::new();
         for (name, sha, at) in &self.branches {
             if *name == self.base_branch {
                 continue;
@@ -387,22 +400,52 @@ impl Census {
             let verdict = self.judge(&item, worktree.map(|(entry, _)| entry));
             out.push((item, verdict));
         }
-        for (entry, id) in self.entries.iter().skip(1) {
-            let (Some(id), None, Some(head)) = (id, &entry.branch, &entry.head) else {
+        let answered: HashSet<PathBuf> = out
+            .iter()
+            .filter_map(|(item, _)| item.worktree.as_ref())
+            .map(|target| target.path.clone())
+            .collect();
+        for (index, (entry, id)) in self.entries.iter().enumerate().skip(1) {
+            if answered.contains(Path::new(&entry.path)) {
                 continue;
+            }
+            if let (Some(id), None, Some(head)) = (id, &entry.branch, &entry.head) {
+                let item = Item {
+                    key: format!("worktree:{id}"),
+                    branch: None,
+                    sha: head.clone(),
+                    worktree: Some(Self::target(entry, id.clone())),
+                    last_commit_at: None,
+                    upstream: None,
+                };
+                let verdict = self.judge(&item, Some(entry));
+                out.push((item, verdict));
+                continue;
+            }
+            let reason = if entry.branch.as_ref() == Some(&self.base_branch) {
+                KeptReason::Base
+            } else {
+                KeptReason::Unmatched
             };
-            let item = Item {
-                key: format!("worktree:{id}"),
-                branch: None,
-                sha: head.clone(),
-                worktree: Some(Self::target(entry, id.clone())),
-                last_commit_at: None,
-                upstream: None,
-            };
-            let verdict = self.judge(&item, Some(entry));
-            out.push((item, verdict));
+            out.push(Self::standing(index, entry, reason));
+        }
+        if let Some((main, _)) = self.entries.first() {
+            out.push(Self::standing(0, main, KeptReason::Main));
         }
         out
+    }
+
+    /// A worktree that is never removed, by its place in Git's list: it has no item key of its own.
+    fn standing(index: usize, entry: &PorcelainEntry, reason: KeptReason) -> (Item, Verdict) {
+        let item = Item {
+            key: format!("listed:{index}"),
+            branch: entry.branch.clone(),
+            sha: entry.head.clone().unwrap_or_default(),
+            worktree: Some(Self::target(entry, String::new())),
+            last_commit_at: None,
+            upstream: None,
+        };
+        (item, Verdict::Keep(reason))
     }
 
     fn target(entry: &PorcelainEntry, id: String) -> WorktreeTarget {
@@ -436,14 +479,16 @@ impl Census {
         if self.on(Guard::Moved)
             && (self.first_parent.contains(&item.sha) || !self.moved_since_created(item))
         {
-            return Verdict::Unlisted;
+            return item.worktree.as_ref().map_or(Verdict::Unlisted, |target| {
+                Verdict::Keep(self.without_work(&target.path))
+            });
         }
         if let (Some(target), Some(entry)) = (&item.worktree, entry) {
             if entry.head.as_deref() != Some(item.sha.as_str()) {
                 return Verdict::Keep(KeptReason::Changed);
             }
             if !target.path.exists() {
-                return Verdict::Unlisted;
+                return Verdict::Keep(KeptReason::FolderGone);
             }
             let path = normalize(&entry.path);
             if self.on(Guard::Outside) && !path.starts_with(&self.main) {
@@ -482,6 +527,21 @@ impl Census {
             }
         }
         Verdict::Remove
+    }
+
+    /// Why a worktree without a commit of its own stays: who works there or what is not committed
+    /// goes before saying that nothing was done.
+    fn without_work(&self, worktree: &Path) -> KeptReason {
+        if !worktree.exists() {
+            return KeptReason::FolderGone;
+        }
+        let path = normalize(&worktree.to_string_lossy());
+        self.held(&path)
+            .or_else(|| {
+                self.files(&path)
+                    .filter(|reason| *reason == KeptReason::Uncommitted)
+            })
+            .unwrap_or(KeptReason::NoWork)
     }
 
     /// The branch whose history holds this one, when another local branch does.

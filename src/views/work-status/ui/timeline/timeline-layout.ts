@@ -1,4 +1,4 @@
-import type { Moment, Peak, TimeWindow } from './timeline-series';
+import type { Moment, Peak, ShownWindow, TimeWindow } from './timeline-series';
 import type { SessionStep } from './timeline-work';
 
 /** Where everything on the plot stands, in px from the plot pane's corner. */
@@ -46,9 +46,9 @@ export const xOf = ({ left, width }: PlotFrame, { fromMs, toMs }: TimeWindow) =>
 export const yOf = ({ top, foot }: PlotFrame, scaleTop: number) => (value: number): number => foot - ((foot - top) * value) / scaleTop;
 export const timeOf = ({ left, width }: PlotFrame, { fromMs, toMs }: TimeWindow, x: number): number => fromMs + ((x - left) / width) * (toMs - fromMs);
 
-/** The times named under the plot, oldest first: every five minutes of fifteen, or every one of five. */
-export function timeLabelsOf({ fromMs, toMs, minutes }: TimeWindow & { minutes: 5 | 15 }): number[] {
-  const parts = minutes === 5 ? 5 : 3;
+/** The times named under the plot, oldest first: every five minutes of fifteen, or every one of five; the ends and the middle of a record still growing. */
+export function timeLabelsOf({ fromMs, toMs, minutes, growing }: ShownWindow): number[] {
+  const parts = growing ? 2 : minutes === 5 ? 5 : 3;
   return Array.from({ length: parts + 1 }, (_, index) => fromMs + ((toMs - fromMs) * index) / parts);
 }
 

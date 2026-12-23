@@ -10,7 +10,7 @@
   "runsTitle": "実行一覧",
   "runsDescription": "アプリのどの画面に移っても、それぞれ実行が続きます。",
   "scheduled": {
-    "title": "{name}・定期チェック",
+    "title": "{name}・自動化",
     "figures": "{checked, plural, =0 {まだ確認した文書はありません} other {<count>#</count>件の文書を確認}}・{elapsed}",
     "checking": "フォルダーを読み込み中",
     "agent": "エージェントが作業中",

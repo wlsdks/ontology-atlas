@@ -42,7 +42,13 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   and Review, an edit shows the sample notice, and answers on Review's Unverified tab are disabled
   with the reason. A failed fetch keeps the door and says so, with Try again;
 - **New**: three cards of one height, Code, FDE and Empty, pressed by 1, 2 and
-  3. Code explains itself, then its **Choose code folder** button picks the project and confirms `<project>/atlas` (below). FDE and
+  3. Code opens the system's folder window at once, then asks one question that
+  names the project and shows `<project>/atlas`; cancelling the window comes back
+  to the cards. Enter creates. When an agent is ready the question also names it
+  and the company its reading goes to, because Create starts it; without that
+  line nothing starts, and the map's start screen says the same beside its own
+  button. A project that has a map goes on with it, and an `atlas` folder that
+  holds something else offers the project as it is or another folder. FDE and
   Empty then ask where in the pane: the home folder (`~/Ontology Atlas/`, no
   picker) or a chosen empty folder, with Empty's Holds choice above. A code
   folder chosen for a map gets the question Code asks, for `<project>/atlas`. Back

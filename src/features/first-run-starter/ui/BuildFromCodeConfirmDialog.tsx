@@ -1,27 +1,46 @@
-import { Fragment } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { agentProvider } from '@/shared/lib/agent-chat/agent-provider';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
+import { Button } from '@/shared/ui/controls/button';
 import { Dialog } from '@/shared/ui/surfaces/dialog';
-import { controlClass } from '@/shared/ui/control-class';
 
-import type { useBuildFromCode } from '../model/use-build-from-code';
+import { projectFolderName, type useBuildFromCode } from '../model/use-build-from-code';
 
-/** A centred modal: the path, warning and two controls do not fit the ~240px INDEX column. Nothing is created until the button is pressed, with the exact path on screen. */
+/**
+ * The one question before anything is written into the person's project: it names the project and shows
+ * the exact folder. Its lead button holds the focus, so Enter answers it.
+ */
 export function BuildFromCodeConfirmDialog({
   build,
-  onOpenAsIs,
+  offerOpenAsIs = false,
+  agent = null,
 }: {
   build: ReturnType<typeof useBuildFromCode>;
   /** A folder picked to open may still be opened as it is, such as a docs site with a manifest. */
-  onOpenAsIs?: () => void;
+  offerOpenAsIs?: boolean;
+  /** The agent that reads the code as soon as the folder is made; null when none starts by itself. */
+  agent?: { id: string; label: string } | null;
 }) {
   const t = useTranslations('firstRunStarter');
   const failureSentence = useFailureSentence();
-  const location = build.location;
-  const creating = build.stage === 'creating';
-  const failure =
-    build.errorText !== null ? failureSentence(build.errorText, t('buildFromCodeFailed')) : null;
+  const { location, atlasTaken, reusesExisting } = build;
+  const waiting = build.stage !== 'confirm';
+  const failure = build.errorText !== null ? failureSentence(build.errorText, t('buildFromCodeFailed')) : null;
+  const project = location ? projectFolderName(location) : '';
+
+  const leadRef = useRef<HTMLButtonElement>(null);
+  const focusIntent = useFocusIntent();
+  const asked = location?.vaultRoot ?? null;
+  useEffect(() => {
+    if (asked !== null) focusIntent.focus(leadRef, { preventScroll: true });
+  }, [asked, focusIntent]);
+
+  const title = atlasTaken ? 'buildFromCodeTakenTitle' : reusesExisting ? 'buildFromCodeReuse' : 'buildFromCodeWillCreate';
+  const sentence = atlasTaken ? 'buildFromCodeAtlasTaken' : reusesExisting ? 'buildFromCodeSafetyReuse' : 'buildFromCodeSafety';
 
   return (
     <Dialog
@@ -30,121 +49,88 @@ export function BuildFromCodeConfirmDialog({
       labelledBy="build-from-code-confirm-title"
       testId="build-from-code-confirm"
       size="md"
+      initialFocus="none"
+      className="rounded-sheet bg-[color:var(--color-elevated)] p-6"
     >
-      <p
+      <h2
         id="build-from-code-confirm-title"
-        className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
+        className="break-keep text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]"
       >
-        {build.atlasTaken
-          ? t('buildFromCodeTakenTitle')
-          : build.reusesExisting ? t('buildFromCodeReuse') : t('buildFromCodeWillCreate')}
-      </p>
-      {build.atlasTaken ? null : (
-        <p className="mt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
-          {build.reusesExisting ? t('buildFromCodeSafetyReuse') : t('buildFromCodeSafety')}
-        </p>
-      )}
-
-      {build.pickedMapFolder ? (
-        <p
-          data-testid="build-from-code-stepped-up"
-          className="mt-1 text-label leading-label text-[color:var(--color-status-warning)]"
-        >
-          {t('buildFromCodeSteppedUp')}
-        </p>
-      ) : null}
-
-      {build.atlasTaken ? (
-        <p
-          data-testid="build-from-code-atlas-taken"
-          className="mt-1 text-label leading-label text-[color:var(--color-status-warning)]"
-        >
-          {t('buildFromCodeAtlasTaken')}
-        </p>
-      ) : null}
-
-      {/* `<wbr>` after each separator: the path wraps only there, because `break-all` split tokens and `dir="rtl"` hid its beginning. */}
-      <code
-        data-testid="build-from-code-path"
-        className="mt-3 block rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-2.5 py-2 font-mono text-label leading-label text-[color:var(--color-text-secondary)]"
-      >
-        {(location?.displayPath ?? '').split('/').map((segment, index) => (
-          <Fragment key={`${index}-${segment}`}>
-            {index === 0 ? segment : `/${segment}`}
-            <wbr />
-          </Fragment>
-        ))}
-      </code>
-
+        {t(title, { project })}
+      </h2>
       {failure !== null ? (
         <p
+          role="alert"
           data-testid="build-from-code-error"
           data-failure-detail={failure.detail ?? undefined}
-          className="mt-2 text-label leading-label text-[color:var(--color-danger-text)]"
+          className="mt-1 break-keep text-body text-[color:var(--color-danger-text)]"
         >
           {failure.sentence}
         </p>
+      ) : (
+        <p data-testid="build-from-code-sentence" className="mt-1 break-keep text-body text-[color:var(--color-text-secondary)]">
+          {t(sentence)}
+        </p>
+      )}
+
+      {location ? <NewFolderPath vaultRoot={location.vaultRoot} projectRoot={location.projectRoot} /> : null}
+
+      {agent !== null && !atlasTaken ? (
+        <p data-testid="build-from-code-agent-reads" className="mt-3 break-keep text-body text-[color:var(--color-text-tertiary)]">
+          {t('buildFromCodeAgentReads', {
+            agent: agent.label,
+            provider: agentProvider(agent.id) ?? t('buildFromCodeUnknownProvider', { agent: agent.label }),
+          })}
+        </p>
       ) : null}
 
-      <div className="mt-4 flex items-center justify-end gap-2">
-        {onOpenAsIs ? (
-          <button
-            type="button"
-            data-testid="build-from-code-open-as-is"
-            disabled={creating}
-            onClick={onOpenAsIs}
-            className={controlClass({
-              shape: 'card',
-              size: 'md',
-              hoverBorder: 'strong',
-              hoverInk: 'strong',
-              className: 'mr-auto justify-center whitespace-nowrap',
-            })}
-          >
-            {t('buildFromCodeOpenAsIs')}
-          </button>
-        ) : null}
-        <button
-          type="button"
-          data-testid="build-from-code-cancel"
-          disabled={creating}
-          onClick={build.reset}
-          className={controlClass({
-            shape: 'card',
-            size: 'md',
-            hoverBorder: 'strong',
-            hoverInk: 'strong',
-            className: 'justify-center whitespace-nowrap',
-          })}
-        >
+      <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+        <Button variant="outline" size="sm" data-testid="build-from-code-cancel" disabled={waiting} onClick={build.reset}>
           {t('buildFromCodeCancel')}
-        </button>
-        {build.atlasTaken ? null : (
-          <button
-            type="button"
-            data-testid="build-from-code-go"
-            disabled={creating}
-            onClick={() => {
-              void build.confirm();
-            }}
-            className={controlClass({
-              shape: 'card',
-              size: 'md',
-              tone: 'accent',
-              hoverBorder: 'strong',
-              hoverInk: 'strong',
-              className:
-                'justify-center whitespace-nowrap border-[color:var(--color-indigo-line-a45)]',
-            })}
+        </Button>
+        {offerOpenAsIs || atlasTaken ? (
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="build-from-code-open-as-is"
+            disabled={waiting}
+            onClick={() => void build.openAsIs()}
+            className="min-w-0 max-w-full"
           >
-            {creating
-              ? t('buildFromCodeCreating')
-              : build.reusesExisting
-                ? t('buildFromCodeReuseGo')
-                : t('buildFromCodeCreateGo')}
-          </button>
+            <span className="truncate">{t('buildFromCodeOpenAsIs', { project })}</span>
+          </Button>
+        ) : null}
+        {atlasTaken ? (
+          <Button ref={leadRef} size="sm" data-testid="build-from-code-choose-another" disabled={waiting} onClick={() => void build.chooseProject()}>
+            {t('buildFromCodeChooseAnother')}
+          </Button>
+        ) : (
+          <Button ref={leadRef} size="sm" data-testid="build-from-code-go" disabled={waiting} onClick={() => void build.confirm()}>
+            {build.stage === 'creating' ? t('buildFromCodeCreating') : reusesExisting ? t('buildFromCodeReuseGo') : t('buildFromCodeCreateGo')}
+          </Button>
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** The map's folder on one line: the way to the project gives way first, the folder's own name never. */
+function NewFolderPath({ vaultRoot, projectRoot }: { vaultRoot: string; projectRoot: string }) {
+  const separator = projectRoot.includes('\\') && !projectRoot.includes('/') ? '\\' : '/';
+  const project = displayFolderPath(projectRoot);
+  const nameAt = project.lastIndexOf(separator) + 1;
+  return (
+    <code
+      data-testid="build-from-code-path"
+      title={vaultRoot}
+      className="mt-4 flex min-w-0 rounded-card bg-[color:var(--color-canvas)] px-3.5 py-2.5 font-mono text-body text-[color:var(--color-text-secondary)]"
+    >
+      <span className="min-w-0 truncate whitespace-pre">{project.slice(0, nameAt)}</span>
+      <span className="max-w-3/5 shrink-0 truncate whitespace-pre">{project.slice(nameAt)}</span>
+      <span className="shrink-0 whitespace-pre">{separator}</span>
+      <strong className="shrink-0 whitespace-pre font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+        {vaultRoot.slice(projectRoot.length + 1)}
+      </strong>
+    </code>
   );
 }

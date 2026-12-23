@@ -249,6 +249,24 @@ export function useOffersLeaveWith(scope: string | null): void {
   }, [scope, toasts]);
 }
 
+/** What another notice says while it stands; one shell mounts one such notice. */
+let saidElsewhere: string | null = null;
+
+/**
+ * While a notice that stays says why nothing works, no toast says `sentence` beside it: one standing
+ * leaves, and one that only names it as its reason comes without it.
+ */
+export function useSaidElsewhere(sentence: string | null): void {
+  useEffect(() => {
+    if (sentence === null) return undefined;
+    saidElsewhere = sentence;
+    for (const shown of sonnerToast.getToasts()) if ('title' in shown && shown.title === sentence) sonnerToast.dismiss(shown.id);
+    return () => {
+      saidElsewhere = null;
+    };
+  }, [sentence]);
+}
+
 /**
  * Lets the toaster give the focus back before the action runs. sonner returns it to where it was once
  * the focus leaves the toast, so an action that moves it (a row it selects, a field it opens) would
@@ -273,6 +291,8 @@ export function useToast(): ToastApi {
       const id =
         metadata?.offer ??
         (metadata?.description ? JSON.stringify([tone, message, metadata.description]) : `${tone}:${message}`);
+      if (message === saidElsewhere) return id;
+      const description = metadata?.description === saidElsewhere ? undefined : metadata?.description;
       // Measured before the box mounts, so it arrives where it will stay.
       publishToastLane();
       forgetToastMove();
@@ -288,7 +308,7 @@ export function useToast(): ToastApi {
           },
         } : {}),
         ...(action || tone === 'error' ? { duration: LONG_TOAST_STAY_MS } : {}),
-        ...(metadata?.description ? { description: metadata.description } : {}),
+        ...(description ? { description } : {}),
       };
       switch (tone) {
         case 'error':

@@ -216,8 +216,23 @@ holds the newest steps, the files read and not committed, each list opening to
 the last 15 minutes, its commits, its subagents and background jobs, and the map
 concepts that cite its files.
 
-**The field**, at the right, is one dot for each file of the repository, grouped
-by folder; in a large repository a dot is 2, 4 or 8 files, and the heading says
+**With no session on the page** the list and the field give way to what the last
+agents left behind; a finished session still listed counts as one. **No agent is
+working in this folder now** stands over the command that starts one there
+(`cd ~/dev/shop && claude`, else `codex`), with **Copy command**, and the last commit
+of the main checkout. Then two lists: the main checkout's uncommitted files, each
+changed, deleted or new, with the other worktrees' counts in a line under them; and
+the servers a program with a script or a folder of its own still holds open, never
+macOS or an app. Eight rows each, and the rest is a count. **See in Git** stands only
+while the open folder lies in the main checkout, since that is what Git opens.
+Files, commit and servers come from the reads every tab shares; the one look of its
+own is which coding agents are installed. The headline claims only what is read: with
+an agent here that Atlas does not read in a terminal it names Claude Code and Codex,
+and with the session list off or unreadable it says that instead, with the press that
+turns it on or reads it again.
+
+**The field**, at the right, is one dot for each file of the repository, all of
+one size, grouped by folder; in a large repository a dot is 2, 4 or 8 files, and the heading says
 so. The dot of a file a session certainly opened is lit in that session's colour:
 a disc when read, a square while it is not committed, a glow for the first minute, and
 a ring when it is not committed in two worktrees, with **See 7 files** to list
@@ -236,7 +251,9 @@ while nothing changes.
 ## Timeline
 
 Cores or memory over 5 or 15 minutes, for the whole computer split by session, or
-for the one chosen. The record starts when Monitor first reads the load, lives in
+for the one chosen. Until a span is chosen the time begins at the first reading and
+grows to fifteen minutes; a chosen span is shown whole, with **Recorded from** and
+no line before the record. The record starts when Monitor first reads the load, lives in
 memory only and stays while the page is left; a failed read, a hide, or a stretch
 of more than 12 seconds without a sample breaks the line, and the time the screen
 was closed says so. Under the line: commands of 30 seconds or more, commits, waits
@@ -273,7 +290,8 @@ Programs outside sessions that run a script of one name in one folder for one ho
 started within a minute, share a row that counts them (**2 programs**) and gives the older time.
 
 Then the programs of each session, and last the largest outside sessions by name,
-with what no name covers as **macOS and everything else**. A program under an
+with what no name covers as **macOS and everything else**. That row comes first of them
+once it holds more cores or more memory than all the named ones together. A program under an
 agent this page does not list has no name there. Why: the decisions on [where and whose](../records/decisions/2026-12-22-port-rows-say-where-and-whose-05d8f261-26c0-49ca-923d-1d5a82cedc63.md)
 and on [the script's name](../records/decisions/2026-12-22-monitor-names-a-servers-script-f3b4bb8a-7185-4d25-bdf8-9e7413c0339d.md).
 
@@ -453,13 +471,16 @@ When the repository has a worktree besides the main checkout, the Worktrees tab 
 folder). One press runs `git fetch --prune origin` (the `git-remote` outbound
 row), then Rust lists every worktree and local branch whose head
 `origin/<base>` holds by the merged rule above, and keeps any of them that is
-the main checkout or the base, never moved, has uncommitted or untracked
+the main checkout or the base, has no commit of its own (never moved, or on the
+base's own line), has uncommitted or untracked
 changes, a live lock, any of the person's processes working inside (an idle
 terminal shell included), a folder outside the repository folder, an
 `origin/<branch>` with commits it lacks, a nested `.git`, a secret name, or an
 ignored path the main checkout does not also have, ignored, at the same place.
 A failed fetch judges from the last fetched `origin/<base>` and says when that
-was; a repository without `origin` judges from the local base.
+was; a repository without `origin` judges from the local base. Every worktree has
+an answer: what is not removed is named with why, the main checkout and one whose
+folder is gone included; a branch without a worktree that never moved is left out.
 
 The cleanup dialog opens in the centre. Only the first press on this Mac shows
 the plan with **Remove N** and Cancel (Cancel holds the focus); the plan lasts
@@ -474,7 +495,7 @@ Waiting, Removing… and Removed · sha; the removing row wears the run-stage
 pulse, still under Reduce Motion, and the count and the time left (from the
 items that finished) count up. **Hide** closes the dialog and the button reads
 `cleanup.header.running`; pressing it reopens the dialog. At the end the dialog
-shows the disk space this disk gained, the kept items grouped by reason, folded,
+shows the disk space this disk gained, every kept item by name under its reason,
 and **Put back**, which recreates each branch at its sha and each worktree at
 its path until **Close**; a name taken meanwhile is skipped and named. Ignored
 build folders are not put back. Removing a worktree with a 5.1 GB `target`
@@ -491,8 +512,9 @@ took 1.6 s on this Mac. Spec:
 | Git missing | `atlasGit.install.*` |
 | Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose another folder; no native error text |
 | Reading | the tabs and labels without a figure, rows without words, and **Listing file names** on the field |
-| No coding agent on this computer (Claude Code's record is absent and no chat agent is found) | `workStatus.noAgentHere.title` in the list's place and Set up an agent, which opens Agents; never a failed read |
-| No agent at work | `workStatus.start.none.title` and `workStatus.empty.body`; the field in grey; this computer alone on Timeline and Resources |
+| No coding agent on this computer (no chat agent is found and Claude Code answered no list) | `workStatus.noAgentHere.title` across the tab and Set up an agent, which opens Agents; never a failed read |
+| No agent at work | `workStatus.idle.title`, how to start one and what is left behind, across the whole tab; this computer alone on Timeline and Resources |
+| No agent at work, session list off or unreadable | `workStatus.idle.offTitle` or `workStatus.idle.unreadTitle` with its press; the same lists |
 | One session | its row stands open |
 | A load sample failed | **CPU not read** in the toolbar; Resources keeps the last figures dim; Timeline breaks its line; the return is spoken |
 | Git listed no file names | `workStatus.field.failed`; the list stays |

@@ -88,9 +88,10 @@ describe('Automations manager', () => {
     renderPage(value);
     expect(screen.getByTestId('automations')).toHaveAttribute('data-automations-state', 'ready');
     expect(screen.queryByText(en.automations.malformedTitle)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('automations-new'));
+    const step = lane === 'ontology' ? 'recheckConcepts' : 'checkSources';
+    fireEvent.click(screen.getByTestId(`automation-start-${step}`));
     expect(screen.getByTestId('automation-builder')).toHaveAttribute('data-chain-valid', 'true');
-    expect(screen.getByTestId('automation-block-do')).toHaveAttribute('data-block', lane === 'ontology' ? 'reviewOntology' : 'checkSources');
+    expect(screen.getByTestId('automation-block-do')).toHaveAttribute('data-block', step);
     expect(screen.getByTestId('automation-block-do')).toHaveFocus();
     expect(value.save).not.toHaveBeenCalled();
   });
@@ -101,7 +102,7 @@ describe('Automations manager', () => {
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(en.automations.title);
     expect(screen.getByTestId('automations-tab-ontology')).toHaveAttribute('aria-selected', 'true');
-    fireEvent.click(screen.getByTestId('automations-new'));
+    fireEvent.click(screen.getByTestId('automation-start-reviewOntology'));
     expect(screen.getByRole('heading', { name: en.automations.builder.newTitle })).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('automation-save'));
@@ -119,7 +120,7 @@ describe('Automations manager', () => {
 
   it('starts a fresh ontology draft after cancellation', async () => {
     renderPage();
-    fireEvent.click(screen.getByTestId('automations-new'));
+    fireEvent.click(screen.getByTestId('automation-start-reviewOntology'));
     fireEvent.change(screen.getByTestId('automation-name'), { target: { value: 'Discard this name' } });
     fireEvent.change(screen.getByTestId('automation-focus'), { target: { value: 'Discard this scope' } });
     fireEvent.click(screen.getByTestId('automation-block-when'));
@@ -127,8 +128,8 @@ describe('Automations manager', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     act(() => answerAskedClose(true));
     await waitFor(() => expect(screen.queryByTestId('automation-builder')).not.toBeInTheDocument());
-    expect(screen.getByTestId('automations-new')).toHaveFocus();
-    fireEvent.click(screen.getByTestId('automations-new'));
+    expect(screen.getByTestId('automation-start-reviewOntology')).toHaveFocus();
+    fireEvent.click(screen.getByTestId('automation-start-reviewOntology'));
     expect(screen.getByTestId('automation-name')).toHaveValue(en.automations.ontology.defaultName);
     expect(screen.getByTestId('automation-focus')).toHaveValue('');
     fireEvent.click(screen.getByTestId('automation-block-when'));
@@ -176,38 +177,56 @@ describe('Automations manager', () => {
     expect(screen.getByRole('dialog', { name: en.automations.toolActivity })).toHaveTextContent('query_ontology');
   });
 
-  it.each(['ontology', 'documents'] as const)('draws an empty %s lane as one stage around an example schedule', (lane) => {
-    search = `kind=${lane}`;
+  const factsOf = (step: string) => screen.getByTestId(`automation-start-${step}`).textContent;
+
+  it('asks one question over the things a lane can run, each saying what it uses and changes', () => {
     renderPage(runner({ storeStatus: 'missing' }));
-    const stage = screen.getByTestId('automations-empty-workbench');
-    expect(within(stage).getByRole('heading', { name: en.automations.stageTitle })).toBeInTheDocument();
-    const example = within(stage).getByTestId('automations-ghost-row');
-    expect(example.closest('[aria-hidden="true"]')).not.toBeNull();
-    expect(example).toHaveTextContent(lane === 'ontology' ? en.automations.ontology.defaultName : en.library.rounds.name.consistency);
-    expect(example).toHaveTextContent(lane === 'ontology' ? en.automations.cadence['6h'] : en.automations.cadence.hour);
-    expect(within(stage).getByTestId('automations-stage-new')).toHaveTextContent(en.automations.builder.new);
-    expect(screen.queryByTestId('automations-list-panel')).toBeNull();
+    const { start, builder } = en.automations;
+    const page = screen.getByTestId('automations-empty-workbench');
+    expect(within(page).getByRole('heading', { name: start.title })).toBeInTheDocument();
+    expect(within(page).getAllByRole('button').map((row) => row.dataset.testid)).toEqual(
+      ['automation-start-recheckConcepts', 'automation-start-reviewOntology', 'automation-start-checkMap']);
+    expect(factsOf('recheckConcepts')).toBe([builder.block.recheckConcepts.name, builder.block.recheckConcepts.hint, start.agent.used, start.change.commitsMarks].join(''));
+    expect(factsOf('checkMap')).toBe([builder.block.checkMap.name, builder.block.checkMap.hint, start.agent.none, start.change.changesNothing].join(''));
+    expect(screen.queryByTestId('automations-new')).toBeNull();
+  });
+
+  it('says a source check left for review uses no agent, and an import adds sources', () => {
+    search = 'kind=documents';
+    renderPage(runner({ storeStatus: 'missing', agent: 'none' }));
+    const { start } = en.automations;
+    expect(factsOf('checkSources')).toContain(start.agent.none + start.change.changesNothing);
+    expect(factsOf('importService')).toContain(start.agent.missing + start.change.addsSourcesAndDrafts);
+  });
+
+  it('offers no recheck outside a Git repository, and says why', () => {
+    renderPage(runner({ storeStatus: 'missing', inRepository: false }));
+    const row = screen.getByTestId('automation-start-recheckConcepts');
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(row).toHaveAccessibleDescription(en.automations.start.onlyInGit);
+    fireEvent.click(row);
+    expect(screen.queryByTestId('automation-builder')).toBeNull();
   });
 
   it('offers the folder, not a schedule, where no schedule can exist yet', () => {
     renderPage(runner({ storeStatus: 'no-vault' }));
     const stage = screen.getByTestId('automations-empty-workbench');
     expect(stage).toHaveTextContent(en.automations.openFolderDescription);
-    expect(screen.queryByTestId('automations-stage-new')).toBeNull();
+    expect(within(stage).getAllByRole('button')).toEqual([screen.getByTestId('automations-open-vault')]);
     expect(screen.queryByTestId('automations-new')).toBeNull();
   });
 
-  it('swaps the stage for the list when the first schedule is saved, keeping the header button in its slot', () => {
+  it('swaps the stage for the list when the first schedule is saved, and offers the header button from then on', () => {
     const round: RoundRecord = { id: 'first', kind: 'ontology', name: 'Morning review', enabled: true,
       cadence: { every: '6h' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T14:00:00Z' };
     const view = renderPage(runner({ storeStatus: 'missing' }));
-    const button = screen.getByTestId('automations-new');
+    expect(screen.queryByTestId('automations-new')).toBeNull();
     view.rerender(
       <IntlProvider locale="en" messages={en}>
         <AutomationsPage search={parseSearch(search)} runner={runner({ rounds: [round], state: { v: 1, rounds: [round] } })} />
       </IntlProvider>,
     );
-    expect(screen.getByTestId('automations-new')).toBe(button);
+    expect(screen.getByTestId('automations-new')).toBeInTheDocument();
     expect(screen.getByTestId('automations-list-count')).toHaveTextContent('1');
     const row = screen.getByTestId('automation-first');
     expect(row).toHaveAttribute('aria-selected', 'false');
@@ -272,11 +291,11 @@ describe('Automations manager', () => {
 
     expect(screen.getByTestId('automations-tab-documents')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'automations-tabpanel-documents');
-    fireEvent.click(screen.getByTestId('automations-new'));
+    fireEvent.click(screen.getByTestId('automation-start-checkSources'));
     expect(screen.getByRole('tabpanel')).toContainElement(screen.getByTestId('automation-builder'));
     fireEvent.keyDown(screen.getByTestId('automation-block-do'), { key: 'Escape' });
     expect(screen.queryByTestId('automation-builder')).not.toBeInTheDocument();
-    expect(screen.getByTestId('automations-new')).toHaveFocus();
+    expect(screen.getByTestId('automation-start-checkSources')).toHaveFocus();
     expect(value.save).not.toHaveBeenCalled();
   });
   it('opens the folder picker in the app without offering to download the app again', () => {
@@ -523,7 +542,7 @@ describe('Automations manager', () => {
       { ...base, id: 'no-agent', note: 'no-agent', agentTurns: 0, endedAt: '2026-09-25T14:00:00Z' },
     ];
     renderPage(runner({ rounds: [round], ledger: ran(...ledger) }));
-    expect(screen.getByTestId('automation-summary')).toHaveTextContent(en.automations.noAgentReview);
+    expect(screen.getByTestId('automation-summary')).toHaveTextContent(en.automations.noAgentShort);
     const last = screen.getByTestId('automations-last-run');
     expect(last).toHaveTextContent(en.automations.noAgentReview);
     expect(last).not.toHaveTextContent(en.automations.noSummary);
