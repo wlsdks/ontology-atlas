@@ -86,7 +86,7 @@ fn a_session_lights_the_tracked_file_it_opened_until_its_steps_are_let_go() {
     let listed = listed(&csv, SESSION_ID);
     let steps_read = || {
         let mut guard = READER.lock().expect("the reader");
-        let reader = guard.insert(Reader::default());
+        let reader = guard.insert(Reader::switched_on());
         reader.steps_for_ask(Some(&main));
         let joined = joined(&listed, &SESSIONS, &worktrees);
         let homes = [home.clone()];

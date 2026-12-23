@@ -490,7 +490,7 @@ mod with_posix_paths {
         let worktrees = [(PathBuf::from("/repo"), "main".to_string())];
         let sessions = [(41, Some(1_700_000_000))];
         let waiting = || vec![listed(41, 1_700_000_037_000, "/repo")];
-        let mut reader = Reader::default();
+        let mut reader = Reader::switched_on();
         reader.take(ReadStatus::Read, waiting());
         let first = reader.answer(&sessions, &worktrees, None, true);
         assert_eq!(first.rows.as_ref().map(Vec::len), Some(1));

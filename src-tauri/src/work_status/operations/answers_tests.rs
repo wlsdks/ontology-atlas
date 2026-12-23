@@ -21,8 +21,26 @@ use crate::transports::page::tests::MINT;
 use crate::vault::grants::EnforcedScope;
 use crate::work_status::running::Running;
 use crate::work_status::start_no_program;
-#[cfg(target_os = "macos")]
-use crate::work_status::work_status_set_load;
+use crate::work_status::{
+    work_status_set_agent_sessions_read, work_status_set_file_pulse, work_status_set_load,
+    work_status_set_session_names, work_status_set_steps_read,
+};
+
+/// The person's five privacy switches, as the page sends them.
+const SWITCHES: [fn(bool); 5] = [
+    work_status_set_agent_sessions_read,
+    work_status_set_session_names,
+    work_status_set_steps_read,
+    work_status_set_file_pulse,
+    work_status_set_load,
+];
+
+fn app_on(computer: ScriptedProcesses) -> tauri::App<MockRuntime> {
+    let app = tauri::test::mock_app();
+    let runtime = tauri::async_runtime::handle();
+    app.manage(MachineFacts::of(runtime.inner(), computer));
+    app
+}
 
 struct Reads {
     app: tauri::App<MockRuntime>,
@@ -37,10 +55,7 @@ impl Reads {
 
     /// The processes are those `computer` tells of, not those of the computer the test runs on.
     fn open_on(computer: ScriptedProcesses) -> Self {
-        let app = tauri::test::mock_app();
-        let runtime = tauri::async_runtime::handle();
-        app.manage(MachineFacts::of(runtime.inner(), computer));
-        Self::reading_on(Builder::new_multi_thread(), app)
+        Self::reading_on(Builder::new_multi_thread(), app_on(computer))
     }
 
     /// No folder is granted on any thread a fetch reads on.
@@ -50,7 +65,14 @@ impl Reads {
         Self::reading_on(pool, tauri::test::mock_app())
     }
 
-    fn reading_on(mut pool: Builder, app: tauri::App<MockRuntime>) -> Self {
+    fn reading_on(pool: Builder, app: tauri::App<MockRuntime>) -> Self {
+        for send in SWITCHES {
+            send(true);
+        }
+        Self::with_no_switch_sent(pool, app)
+    }
+
+    fn with_no_switch_sent(mut pool: Builder, app: tauri::App<MockRuntime>) -> Self {
         app.manage(AcpSessions::default());
         let mut catalogue = CatalogueBuilder::default();
         register(&mut catalogue, &Running::of(app.handle()));
@@ -230,6 +252,50 @@ fn a_beat_of_the_board_lists_the_processes_once_and_a_refusal_is_told_as_one() {
         Value::Null
     );
     assert_eq!(ask("work_status_fingerprint", json!({})), Value::Null);
+}
+
+/// An answer of `null` alone would not show it: the list looks for its sessions before it reads.
+#[test]
+fn until_a_switch_is_sent_and_while_it_is_off_nothing_it_covers_is_read() {
+    let folder = repository();
+    let computer = computer_with_codex_in(folder.path());
+    let app = app_on(computer.clone());
+    let reads = Reads::with_no_switch_sent(Builder::new_multi_thread(), app);
+    let ask = |name: &str, more: Value| reads.about(folder.path(), name, &more);
+    let nothing_is_read = |choice: &str| {
+        for (name, more) in [
+            ("work_status_agent_sessions", json!({ "steps": true })),
+            ("work_status_step_trail", json!({})),
+            ("work_status_file_pulse", json!({ "worktreeIds": ["main"] })),
+        ] {
+            assert_eq!(ask(name, more), Value::Null, "{name}, switch {choice}");
+        }
+        if cfg!(target_os = "macos") {
+            let load = ask("work_status_load", json!({}));
+            assert!(load.is_null(), "load, switch {choice}");
+        }
+        assert_eq!(
+            computer.listings(),
+            0,
+            "[R-FACT-7] processes were listed for a read whose switch is {choice}"
+        );
+    };
+    nothing_is_read("unread");
+    for send in SWITCHES {
+        send(false);
+    }
+    nothing_is_read("off");
+
+    start_no_program();
+    work_status_set_agent_sessions_read(true);
+    let read = ask("work_status_agent_sessions", json!({ "steps": true }));
+    assert!(read.is_object());
+    assert_eq!(computer.listings(), 1);
+    assert_eq!(
+        ask("work_status_step_trail", json!({})),
+        Value::Null,
+        "[R-FACT-7] steps were read with their switch off"
+    );
 }
 
 #[test]

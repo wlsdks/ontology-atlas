@@ -29,6 +29,7 @@ pub(crate) mod operations;
 mod process_signal;
 pub(crate) mod running;
 mod step_trail;
+mod switch;
 mod tracked_files;
 mod unread;
 mod worktrees;
@@ -80,7 +81,7 @@ pub fn work_status_stop_server(
     })
 }
 
-/// The person switched the steps read on or off (on by default). Off holds in Rust: the session
+/// The person switched the steps read on or off (on by default, on the page). Off holds in Rust: the session
 /// files are read without tool names, inputs or results, and every step held leaves memory.
 #[tauri::command(async)]
 pub fn work_status_set_steps_read(on: bool) {

@@ -9,7 +9,7 @@ use crate::work_status::file_pulse::PulseRead;
 use crate::work_status::running::Running;
 
 /// Watches the folders asked for that Git lists for the repository, one watcher for all, and answers
-/// from memory; at most one `git check-ignore` per worktree in 10 s. `None` while switched off, and on
+/// from memory; at most one `git check-ignore` per worktree in 10 s. `None` until switched on, and on
 /// every platform but macOS.
 pub(crate) struct WorkStatusFilePulse;
 

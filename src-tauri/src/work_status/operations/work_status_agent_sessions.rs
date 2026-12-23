@@ -5,12 +5,12 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
 use serde::Deserialize;
 
 use crate::work_status::agent_processes::to_compare;
-use crate::work_status::agent_sessions::{SessionsRead, sessions_read};
+use crate::work_status::agent_sessions::{SessionsRead, list_is_on, sessions_read};
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
 
 /// One `claude agents --json` every ten seconds, or a second after a Claude Code process appears or
-/// ends, with no network; `None` while one runs or while the person has the read switched off.
+/// ends, with no network; `None` while one runs, and until the person's choice to read it is here.
 pub(crate) struct WorkStatusAgentSessions;
 
 #[derive(Deserialize)]
@@ -51,6 +51,9 @@ impl Fetches<WorkStatusAgentSessions> for Running {
         let Ok(root) = input.repository_path.granted() else {
             return Ok(None);
         };
+        if !list_is_on() {
+            return Ok(None);
+        }
         let agents = to_compare(self.agents_outside(&self.agent_pids(), budget)?);
         let read = || {
             sessions_read(

@@ -8,7 +8,7 @@ use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
 use crate::work_status::step_trail::{self, StepTrailRead};
 
-/// From memory alone. `None` while the steps read is off.
+/// From memory alone. `None` until the steps read is on.
 pub(crate) struct WorkStatusStepTrail;
 
 #[derive(Deserialize)]

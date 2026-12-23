@@ -56,6 +56,7 @@ use spent::Totals;
 #[cfg(target_os = "macos")]
 use super::lease::Lease;
 use super::process_signal::{StopTarget, Surroundings};
+use super::switch::Switch;
 use machine_facts::{Listing, ProcessFacts, self_and_ancestors};
 
 /// The page asks every 5 s; an ask sooner than this answers from the last sample.
@@ -472,8 +473,8 @@ struct AskedFor {
 
 #[derive(Default)]
 struct Sampler {
-    /// The person switched load off: no ask samples, whoever sends it.
-    off: bool,
+    /// Only while this is on does an ask sample, whoever sends it.
+    switch: Switch,
     asked_for: Option<AskedFor>,
     previous: Option<Sample>,
     last: Option<(Instant, LoadRead)>,
@@ -485,8 +486,8 @@ static SAMPLER: Mutex<Option<Sampler>> = Mutex::new(None);
 impl Sampler {
     /// The load of each of the first `MAX_SESSION_PIDS` of
     /// `session_pids` and of this Mac. Samples when `SAMPLE_GAP` has passed or another repository
-    /// or other sessions are asked about, else answers with the last sample; `None` while load is
-    /// switched off.
+    /// or other sessions are asked about, else answers with the last sample; `None` unless load is
+    /// switched on.
     fn answer(
         &mut self,
         source: &mut impl LoadSource,
@@ -495,7 +496,7 @@ impl Sampler {
         now: Instant,
         now_epoch_seconds: i64,
     ) -> Option<LoadRead> {
-        if self.off {
+        if !self.switch.is_on() {
             return None;
         }
         let asked = Asked {
@@ -552,8 +553,8 @@ impl Sampler {
     }
 
     fn switch(&mut self, on: bool) {
-        self.off = !on;
-        if self.off {
+        self.switch = Switch::of(on);
+        if !on {
             self.forget();
         }
     }

@@ -109,6 +109,11 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        clippy::disallowed_types,
+        reason = "only a program that runs shows what the kernel tells of one whose file is gone"
+    )]
     fn a_running_agent_whose_program_file_was_deleted_is_still_an_agent() {
         use std::io::Read;
         use std::process::{Command, Stdio};

@@ -52,6 +52,28 @@ fn sessions_sent(mac: &mut FakeMac, acp_pids: &[u32], sent: &[u32]) -> LoadRead 
 
 /// Two Claude Code sessions share the main checkout; each figure is its own tree, wherever its
 /// commands work, and only a pid the page sent comes back.
+fn switched_on() -> Sampler {
+    let mut sampler = Sampler::default();
+    sampler.switch(true);
+    sampler
+}
+
+#[test]
+fn until_the_switch_is_sent_and_while_it_is_off_the_source_is_not_called() {
+    let mut mac = FakeMac::with_cpu();
+    mac.before_listing = Some(Box::new(|_, _| {
+        panic!("[R-FACT-7] load was read with its switch unread or off")
+    }));
+    let mut sampler = Sampler::default();
+    let mut answers = |sampler: &mut Sampler| {
+        let read = sampler.answer(&mut mac, &[], Asked::new(&[], &[]), Instant::now(), 0);
+        read.is_some()
+    };
+    assert!(!answers(&mut sampler));
+    sampler.switch(false);
+    assert!(!answers(&mut sampler));
+}
+
 #[test]
 fn a_session_sums_its_own_tree_and_only_a_sent_pid_comes_back() {
     let mut mac = FakeMac::with_cpu();
@@ -144,7 +166,7 @@ fn a_last_sample_answers_only_the_ask_it_was_taken_for() {
     let mut mac = FakeMac::with_cpu();
     mac.add(20, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 300);
     mac.add(30, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 200);
-    let mut sampler = Sampler::default();
+    let mut sampler = switched_on();
     let at = Instant::now();
     let mut ask = |sampler: &mut Sampler, root: &str, sent: &[u32]| {
         let read = sampler
@@ -179,7 +201,7 @@ fn an_ask_past_the_session_cap_answers_only_the_first_pids() {
         mac.add(pid, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 1);
         sent.push(pid);
     }
-    let read = Sampler::default()
+    let read = switched_on()
         .answer(
             &mut mac,
             &worktrees(),
@@ -422,7 +444,7 @@ fn offer_in(read: Option<LoadRead>) -> u64 {
 fn a_yes_three_samples_later_names_the_process_its_question_named_or_none() {
     let mut mac = FakeMac::with_cpu();
     dev_server(&mut mac);
-    let mut sampler = Sampler::default();
+    let mut sampler = switched_on();
     let start = Instant::now();
     let ask = |sampler: &mut Sampler, mac: &mut FakeMac, sample: u32| {
         offer_in(sampler.answer(
@@ -455,7 +477,7 @@ fn a_yes_three_samples_later_names_the_process_its_question_named_or_none() {
 fn another_repository_and_a_forgotten_sampler_drop_the_offers_and_give_no_number_twice() {
     let mut mac = FakeMac::with_cpu();
     dev_server(&mut mac);
-    let mut sampler = Sampler::default();
+    let mut sampler = switched_on();
     let now = Instant::now();
     let mut ask = |sampler: &mut Sampler, root: &str| {
         let asked = Asked {
@@ -501,7 +523,7 @@ fn another_repository_and_a_forgotten_sampler_drop_the_offers_and_give_no_number
 fn only_switching_off_drops_the_offers() {
     let mut mac = FakeMac::with_cpu();
     dev_server(&mut mac);
-    let mut sampler = Sampler::default();
+    let mut sampler = switched_on();
     let now = Instant::now();
     let asked = Asked::new(&[], &[20]);
     let id = offer_in(sampler.answer(&mut mac, &worktrees(), asked, now, EPOCH_SECONDS));
@@ -525,7 +547,7 @@ fn a_folder_is_read_once_in_a_processs_life_and_held_no_longer_than_the_sample()
     mac.add(40, 1, "node", None, "/base", 90);
     mac.ports.insert(40, vec![3000]);
     mac.add(41, 1, "Safari", None, "/", 90);
-    let mut sampler = Sampler::default();
+    let mut sampler = switched_on();
     let start = Instant::now();
     let ask = |sampler: &mut Sampler, mac: &mut FakeMac, sample: u32| {
         let at = start + Duration::from_secs(5) * sample;
@@ -581,7 +603,7 @@ fn a_script_is_read_once_in_a_programs_life_and_only_of_node_and_python_with_a_p
     ] {
         mac.ports.insert(pid, vec![port]);
     }
-    let mut sampler = Sampler::default();
+    let mut sampler = switched_on();
     let start = Instant::now();
     let ask = |sampler: &mut Sampler, mac: &mut FakeMac, sample: u32| {
         let at = start + Duration::from_secs(5) * sample;
