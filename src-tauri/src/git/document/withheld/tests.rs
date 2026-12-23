@@ -1,5 +1,5 @@
 use super::raw_diff::{DiffedFile, moved_names};
-use super::{LOGIN_FILES, READERS, is_secret_name, read_together};
+use super::{LOGIN_FILES, READERS, is_reached_without_links, is_secret_name, read_together};
 use crate::git::commits::{git_commit_diff, git_diff};
 use crate::git::document::git_document_diff;
 use crate::git::passages::git_passages;
@@ -294,4 +294,23 @@ fn a_reader_that_stops_answers_for_all_it_was_given() {
     assert_eq!(read.len(), items.len());
     assert!(read[3..6].iter().all(Result::is_err));
     assert_eq!(read.last(), Some(&Ok(items.len() - 1)));
+}
+
+#[test]
+fn a_name_that_steps_out_of_its_folder_leads_nowhere() {
+    let scratch = Scratch::new("withheld-steps");
+    let top = &scratch.work;
+    fs::create_dir_all(top.join("folder")).unwrap();
+    fs::write(top.join("folder/a.md"), "a\n").unwrap();
+    let is_reached = |name: &str| is_reached_without_links(top, &top.join(name));
+    assert!(is_reached("folder/a.md"));
+    for out in [
+        "../work/folder/a.md",
+        "folder/../folder/a.md",
+        "folder/..",
+        "..",
+        "/etc/hosts",
+    ] {
+        assert!(!is_reached(out), "{out}");
+    }
 }
