@@ -107,6 +107,7 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
 
   const undo = useCallback((receipt: LastHandWrite['receipt']) => undoOnce(receipt, async () => {
     if (!rootPath || !lastKey) return false;
+    toast.dismiss(lastKey);
     const marked = 'ruledOn' in receipt ? [] : receiptSlugs(receipt);
     for (const slug of marked) markSelfWrite(slug);
     const forget = () => {
@@ -141,14 +142,10 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
   }), [createDoc, handle, knownFailure, lastKey, markSelfWrite, reread, rootPath, spent, t, toast, unmarkSelfWrite]);
 
   // Only the last hand write is undoable: a new one takes the earlier toast, and its Undo, away.
-  const offeredRef = useRef<string | null>(null);
   const offerUndo = useCallback((message: string, write: LastHandWrite) => {
-    if (lastKey) keepLastWrite(lastKey, write);
-    const earlier = offeredRef.current;
-    const id = toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(write.receipt) });
-    // A toast of the same words is the same toast, already showing the new Undo.
-    if (earlier !== null && earlier !== id) toast.dismiss(earlier);
-    offeredRef.current = id;
+    if (!lastKey) return;
+    keepLastWrite(lastKey, write);
+    toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(write.receipt) }, { offer: lastKey });
   }, [lastKey, t, toast, undo]);
 
   /** Writes a document of `type` titled `title`, held at `world`; its slug, or the refusal. */

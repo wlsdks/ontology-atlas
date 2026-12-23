@@ -20,7 +20,7 @@ const native = vi.hoisted(() => ({
   nativeOrganizationRestore: vi.fn(),
   organizationErrorCode: (error: unknown) => ['organization-ruling-refused', 'organization-file-changed'].find((code) => String(error).startsWith(code)) ?? null,
 }));
-const shown = vi.hoisted(() => [] as Array<{ message: string; tone?: string; action?: { label: string; onClick: () => void }; metadata?: { description?: string } }>);
+const shown = vi.hoisted(() => [] as Array<{ message: string; tone?: string; action?: { label: string; onClick: () => void }; metadata?: { description?: string; offer?: string } }>);
 const marked = vi.hoisted(() => [] as string[]);
 const dismissed = vi.hoisted(() => [] as string[]);
 
@@ -153,13 +153,18 @@ describe('a relation made by hand', () => {
     await act(async () => {
       await view.result.current.addDocument('role', 'Field engineer', { x: 0, y: 0 });
     });
-    const first = String(shown.length);
-    expect(dismissed).toEqual([]);
+    const first = shown.at(-1)!.metadata?.offer;
     await act(async () => {
       await view.result.current.addRelation(RELATION);
     });
-    expect(dismissed).toEqual([first]);
+    // The toast of the same offer takes the place of the one before it.
+    expect(first).toBeTruthy();
+    expect(shown.at(-1)!.metadata?.offer).toBe(first);
+    expect(dismissed).toEqual([]);
     expect(view.result.current.last?.receipt).toBe(RECEIPT);
+    // Undone from a panel, the toast's offer goes with it.
+    await act(async () => { await view.result.current.undo(RECEIPT); });
+    expect(dismissed).toEqual([first]);
   });
 
   it('leaves no mark on its files when it is refused, so an outside change to them is still announced', async () => {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,14 +15,14 @@ import { useAddValue } from '../model/use-add-value';
 import { AddValueDialog } from './AddValueDialog';
 import { SetTargetDialog } from './SetTargetDialog';
 
-const mocks = vi.hoisted(() => ({ toast: { show: vi.fn(), dismiss: vi.fn() }, undo: vi.fn(), log: vi.fn() }));
+const mocks = vi.hoisted(() => ({ toast: { show: vi.fn(), dismiss: vi.fn() }, undo: vi.fn(), add: vi.fn(), log: vi.fn() }));
 vi.mock('@/entities/vault-session', () => ({
   useLocalVaultActions: () => ({ markSelfWrite: vi.fn(), unmarkSelfWrite: vi.fn() }) as unknown as ReturnType<typeof useLocalVaultActions>,
 }));
 vi.mock('@/shared/ui', async (load) => ({ ...(await load<object>()), useToast: () => mocks.toast }));
 vi.mock('@/shared/lib/failures/report-webview-error', () => ({ reportWebviewError: mocks.log }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', async (load) => ({
-  ...(await load<object>()), nativeOrganizationUndoHandWrite: mocks.undo,
+  ...(await load<object>()), nativeOrganizationUndoHandWrite: mocks.undo, nativeOrganizationAddReading: mocks.add,
 }));
 
 const RAW = 'organization-hand-judged: claims[2] quote-not-found';
@@ -84,6 +84,29 @@ describe.each([['en', en], ['ko', ko]] as const)('a refused write on Measures (%
     expect(mocks.toast.show.mock.calls).toEqual([[words.organization.map.hand.refusal.changedSince, 'error', undefined, undefined]]);
     expect(mocks.undo).not.toHaveBeenCalled();
   });
+});
+
+it('keeps the Undo of a value while the editor holds unsaved words for its note, and withdraws its toast', async () => {
+  const receipt = { created: [{ path: 'sources/notes/a.md', version: 'v1' }], changed: [] };
+  mocks.add.mockResolvedValue({ note: 'sources/notes/a.md', name: 'Open claims', receipt });
+  const { result } = renderHook(() => useAddValue({ rootPath: '/folder', reread: () => Promise.resolve(null), onAdded: () => {} }), {
+    wrapper: ({ children }: { children: ReactNode }) => <IntlProvider locale="en" messages={en} timeZone="UTC">{children}</IntlProvider>,
+  });
+  await act(async () => {
+    await result.current.addValue({ goal: GOAL.slug, name: 'Open claims', value: '9', basis: 'seen', by: null, when: '2026-12-22', sample: null, sentence: 'I counted nine.' });
+  });
+  const { offer } = mocks.toast.show.mock.calls.at(-1)![3] as { offer: string };
+  expect(offer).toBeTruthy();
+  const release = holdEditorText('local:folder', 'sources/notes/a');
+  await act(() => result.current.undo(receipt));
+  expect(mocks.toast.dismiss.mock.calls).toEqual([[offer]]);
+  expect(mocks.undo).not.toHaveBeenCalled();
+  expect(result.current.last?.receipt).toBe(receipt);
+  release();
+  mocks.undo.mockResolvedValue(undefined);
+  await act(() => result.current.undo(receipt));
+  expect(mocks.undo).toHaveBeenCalledTimes(1);
+  expect(result.current.last).toBeNull();
 });
 
 describe('a half-filled measure form', () => {
