@@ -17,10 +17,11 @@ use std::collections::BTreeSet;
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    CurrentFile, Day, Deliverables, MeetingBrief, OrganizationChart, OrganizationReport, Overview,
-    READ_LOG_PATH, READ_LOG_SLUG, RulingRefusal, Unreadable, WriteJudgement, append_read_entry,
-    deliverables, is_read_time, judge_write, meeting_brief, overview, read_folder, read_sources,
-    reads_back_as_written, refuse_outside_organization, restore_ruled_out, rule_out,
+    CurrentFile, Day, Deliverables, FolderRead, MeetingBrief, OrganizationChart,
+    OrganizationReport, Overview, READ_LOG_PATH, READ_LOG_SLUG, Ruled, RulingRefusal, Unreadable,
+    WriteJudgement, append_read_entry, deliverables, is_read_time, judge_write, meeting_brief,
+    overview, read_folder, read_sources, reads_back_as_written, refuse_outside_organization,
+    restore_ruled_out, rule_answer_out, rule_out,
 };
 use serde::Serialize;
 
@@ -260,13 +261,11 @@ pub(crate) async fn organization_judge_write(
     .await?)
 }
 
-/// The ruling of `says` on `slug` as `answer`, made from one read of the document.
-fn prepare_rule(
+/// The ruling `rule` makes on `slug`, made from one read of the document.
+fn prepare_ruling(
     vault: &VaultRoot,
     slug: &str,
-    says: &str,
-    answer: &str,
-    today: &Day,
+    rule: impl FnOnce(FolderRead) -> Result<Ruled, RulingRefusal>,
 ) -> Result<PreparedWrite, String> {
     refuse_outside_organization(slug).map_err(ruling_error)?;
     let read = read_text(vault, slug)?
@@ -278,12 +277,38 @@ fn prepare_rule(
     if folder_text != Some(read.as_str()) {
         return Err(coded(FILE_CHANGED, format!("{slug}.md")));
     }
-    let ruled = rule_out(&folder, slug, says, answer, today).map_err(ruling_error)?;
+    let ruled = rule(folder).map_err(ruling_error)?;
     Ok(PreparedWrite {
         relative_path: format!("{slug}.md"),
         text: ruled.text,
         claims: Some(ruled.claims),
         read: Some(read),
+    })
+}
+
+/// The ruling of `says` on `slug` as `answer`.
+fn prepare_rule(
+    vault: &VaultRoot,
+    slug: &str,
+    says: &str,
+    answer: &str,
+    today: &Day,
+) -> Result<PreparedWrite, String> {
+    prepare_ruling(vault, slug, |folder| {
+        rule_out(&folder, slug, says, answer, today)
+    })
+}
+
+/// The ruling that `answer` is not so for `says` on `slug`.
+fn prepare_rule_out(
+    vault: &VaultRoot,
+    slug: &str,
+    says: &str,
+    answer: &str,
+    today: &Day,
+) -> Result<PreparedWrite, String> {
+    prepare_ruling(vault, slug, |folder| {
+        rule_answer_out(folder, slug, says, answer, today)
     })
 }
 
@@ -346,6 +371,28 @@ pub(crate) async fn organization_rule(
     let on = today.to_string();
     let prepared = run_on(Pool::Folder, move || {
         Ok(prepare_rule(&vault, &slug, &says, &answer, &today))
+    })
+    .await??;
+    let claims = write_prepared(root_path, prepared).await?;
+    Ok(Ruling { claims, on })
+}
+
+/// Says `answer` is not so for `says` on the document `slug`: the claims that give it are ruled out
+/// on `today`, and stay in the file. An answer that does not stand is refused. Answers the claims
+/// ruled out, which [`organization_restore`] puts back. Only a person's press calls it.
+#[tauri::command]
+pub(crate) async fn organization_rule_out(
+    root_path: String,
+    slug: String,
+    says: String,
+    answer: String,
+    today: String,
+) -> Result<Ruling, String> {
+    let today = day_of(&today)?;
+    let vault = open(&root_path)?;
+    let on = today.to_string();
+    let prepared = run_on(Pool::Folder, move || {
+        Ok(prepare_rule_out(&vault, &slug, &says, &answer, &today))
     })
     .await??;
     let claims = write_prepared(root_path, prepared).await?;
@@ -482,6 +529,20 @@ mod tests {
         rule_on(folder, slug, answer, "2026-11-25")
     }
 
+    fn not_so_on(folder: &Folder, slug: &str, answer: &str, today: &str) -> Result<Ruling, String> {
+        block_on(organization_rule_out(
+            folder.root(),
+            slug.into(),
+            "threshold".into(),
+            answer.into(),
+            today.into(),
+        ))
+    }
+
+    fn not_so(folder: &Folder, slug: &str, answer: &str) -> Result<Ruling, String> {
+        not_so_on(folder, slug, answer, "2026-11-25")
+    }
+
     fn ruling(claims: &[usize], on: &str) -> Ruling {
         Ruling {
             claims: claims.to_vec(),
@@ -555,7 +616,7 @@ mod tests {
     }
 
     /// A day sent unpadded, with another separator, a time-zone suffix, a five-digit year, a
-    /// non-ASCII digit or empty is refused by each of the sixteen commands that read or write on a
+    /// non-ASCII digit or empty is refused by each of the seventeen commands that read or write on a
     /// day, before anything is read or written: compared as text, `2026-12-1` would put every
     /// December due date before the 10th past due, and a ruling would write it into the file.
     #[test]
@@ -574,13 +635,14 @@ mod tests {
             let root = folder.root();
             let day = || wrong.to_string();
             let some = |text: &str| Some(text.to_string());
-            let answers: [Result<(), String>; 16] = [
+            let answers: [Result<(), String>; 17] = [
                 block_on(organization_overview(root.clone(), day())).map(drop),
                 block_on(organization_meeting_brief(root.clone(), vec![], day())).map(drop),
                 block_on(organization_chart(root.clone(), day())).map(drop),
                 block_on(organization_report(root.clone(), day())).map(drop),
                 block_on(organization_deliverables(root.clone(), day())).map(drop),
                 rule_on(&folder, SLUG, "700", wrong).map(drop),
+                not_so_on(&folder, SLUG, "700", wrong).map(drop),
                 block_on(map::organization_map(root.clone(), day(), vec![])).map(drop),
                 block_on(map::organization_map_ways(
                     root.clone(),
@@ -707,6 +769,105 @@ mod tests {
             std::fs::read_to_string(folder.path("capabilities/x.md")).unwrap(),
             concept
         );
+    }
+
+    #[test]
+    fn an_answer_that_is_not_so_is_marked_once_and_restored_to_the_same_bytes() {
+        let folder = Folder::plant("not-so");
+        let file = folder.path(&format!("{SLUG}.md"));
+        let text = || std::fs::read_to_string(&file).unwrap();
+        let ruled = not_so(&folder, SLUG, "700").unwrap();
+        assert_eq!(ruled, ruling(&[1], "2026-11-25"));
+        let marked = text();
+        assert_eq!(
+            marked,
+            RULED_DOCUMENT.replace(
+                "    quote: \"now 700\"\n",
+                "    quote: \"now 700\"\n    ruled_out: 2026-11-25\n"
+            )
+        );
+        // Pressed again, and an answer nobody gave: neither stands, and the file is not touched.
+        for answer in ["700", "900"] {
+            let refused = not_so(&folder, SLUG, answer).unwrap_err();
+            assert!(refused.starts_with(RULING_REFUSED), "{refused}");
+        }
+        assert_eq!(text(), marked);
+        assert_eq!(restore(&folder, SLUG, &ruled), Ok(1));
+        assert_eq!(text(), RULED_DOCUMENT);
+    }
+
+    #[test]
+    fn an_answer_that_is_not_so_is_refused_outside_the_granted_folder_and_its_documents() {
+        let folder = Folder::plant("not-so-outside");
+        let elsewhere = folder.base.join("elsewhere");
+        let refused = block_on(organization_rule_out(
+            elsewhere.to_string_lossy().to_string(),
+            SLUG.into(),
+            "threshold".into(),
+            "700".into(),
+            "2026-11-25".into(),
+        ));
+        assert_eq!(refused, Err("vault-root-not-granted".to_string()));
+        for slug in ["capabilities/x", "organization/_log", "../elsewhere/x"] {
+            assert_eq!(
+                not_so(&folder, slug, "700"),
+                Err(coded(NOT_A_DOCUMENT, slug))
+            );
+        }
+    }
+
+    #[test]
+    fn a_change_between_the_read_and_a_not_so_is_refused_not_overwritten() {
+        let folder = Folder::plant("not-so-changed");
+        let day = Day::parse("2026-11-25").unwrap();
+        let prepared = prepare_rule_out(&folder.open(), SLUG, "threshold", "700", &day).unwrap();
+        let edited = RULED_DOCUMENT.replace("title: Threshold", "title: Limit");
+        let file = folder.path(&format!("{SLUG}.md"));
+        rewrite_keeping_its_time(&file, edited.as_bytes());
+        assert_eq!(
+            block_on(write_prepared(folder.root(), prepared)),
+            Err(coded(FILE_CHANGED, format!("{SLUG}.md")))
+        );
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), edited);
+    }
+
+    #[test]
+    fn a_relation_that_is_not_so_leaves_the_map_and_the_flow_until_it_is_restored() {
+        let folder = Folder::plant("not-so-map");
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("crates/organization-documents/tests/fixtures/flow-folder");
+        copy_folder(&fixture, &folder.vault);
+        let from = "organization/work/register-the-claim";
+        let day = || "2026-11-25".to_string();
+        let drawn = || {
+            let map = block_on(map::organization_map(folder.root(), day(), vec![])).unwrap();
+            let flow = block_on(flow::organization_flow(folder.root(), day())).unwrap();
+            let map = serde_json::to_value(&map).unwrap();
+            let next: Vec<serde_json::Value> = map["links"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|link| link["from"] == from && link["says"] == "then")
+                .map(|link| link["to"].clone())
+                .collect();
+            (next, serde_json::to_value(&flow).unwrap())
+        };
+        let before = drawn();
+        let to = before.0[0].as_str().unwrap().to_string();
+        let ruled = block_on(organization_rule_out(
+            folder.root(),
+            from.into(),
+            "then".into(),
+            to.clone(),
+            day(),
+        ))
+        .unwrap();
+        assert_eq!(ruled.claims.len(), 1);
+        let after = drawn();
+        assert_eq!(after.0, before.0[1..], "only the relation picked goes");
+        assert_ne!(after.1, before.1);
+        assert_eq!(restore(&folder, from, &ruled), Ok(1));
+        assert_eq!(drawn(), before);
     }
 
     /// Each change keeps the file's time, as one inside the clock's grain does: only the text the

@@ -522,6 +522,7 @@ pub fn run() {
             automations::map_check::map_check_may_start,
             organization::organization_judge_write,
             organization::organization_rule,
+            organization::organization_rule_out,
             organization::organization_restore,
             organization::organization_log_read,
             organization::hand::organization_add_document,

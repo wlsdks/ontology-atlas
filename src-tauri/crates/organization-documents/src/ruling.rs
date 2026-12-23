@@ -1,8 +1,10 @@
-//! The one write a person makes: say which answer is how it is. Every other standing claim of the
-//! relation gains `ruled_out: <date>` as a line of its own, and Undo removes those lines again
-//! from the claims that ruling named, and only where they still carry its date.
+//! What a person rules: which answer is how it is, so every other standing claim of the relation is
+//! ruled out, or that one answer is not so. A ruled-out claim gains `ruled_out: <date>` as a line of
+//! its own, and Undo removes those lines again from the claims that ruling named, and only where
+//! they still carry its date.
 //! Every other byte of the file stays: key order, quoting, comments, line endings, the body.
 
+use crate::document_judgement::Claim;
 use crate::folder_read::FolderRead;
 use crate::frontmatter_lines::{RegionLines, only_claims_differ};
 use crate::organization_document::{OrganizationDocument, RawClaim};
@@ -67,24 +69,8 @@ pub fn rule_out(
     today: &Day,
 ) -> Result<Ruled, RulingRefusal> {
     refuse_outside_organization(slug)?;
-    let Some((at, read)) = folder
-        .documents
-        .iter()
-        .enumerate()
-        .find(|(_, read)| read.slug == slug)
-    else {
-        return Err(RulingRefusal::NoDocument(slug.to_string()));
-    };
-    let signals = folder_signals(folder, today);
-    let status = signals.status.get(at).map_or_default(Vec::as_slice);
-    let standing: Vec<_> = read
-        .judgement
-        .claims
-        .iter()
-        .zip(status)
-        .filter(|(claim, why)| claim.says == says && why.is_none())
-        .map(|(claim, _)| claim)
-        .collect();
+    let at = document_at(folder, slug)?;
+    let standing = standing_claims(folder, at, says, today);
     let answer = crate::source_text::squash(answer);
     if !standing.iter().any(|claim| claim.answer == answer) {
         return Err(RulingRefusal::NotStanding {
@@ -97,7 +83,86 @@ pub fn rule_out(
         .filter(|claim| claim.answer != answer)
         .map(|claim| claim.index)
         .collect();
-    rule_claims_out(&read.document.raw, &others, today)
+    rule_claims_out(raw_at(folder, at), &others, today)
+}
+
+/// Rules out, on `today`, `answer` (a link's target slug, or the literal) to `says` on `slug`: every
+/// standing claim that gives it, and any older claim giving the same answer that would stand again
+/// once those are gone, so the answer is no longer how it is. Claims of other answers are left. Takes
+/// the folder because it marks each claim there to read what then stands.
+pub fn rule_answer_out(
+    mut folder: FolderRead,
+    slug: &str,
+    says: &str,
+    answer: &str,
+    today: &Day,
+) -> Result<Ruled, RulingRefusal> {
+    refuse_outside_organization(slug)?;
+    let at = document_at(&folder, slug)?;
+    let answer = crate::source_text::squash(answer);
+    let mut chosen: Vec<usize> = Vec::new();
+    loop {
+        let giving: Vec<usize> = standing_claims(&folder, at, says, today)
+            .into_iter()
+            .filter(|claim| claim.answer == answer)
+            .map(|claim| claim.index)
+            .collect();
+        if giving.is_empty() {
+            break;
+        }
+        if let Some(read) = folder.documents.get_mut(at) {
+            for claim in &mut read.judgement.claims {
+                if giving.contains(&claim.index) {
+                    claim.ruled_out = Some(today.to_string());
+                }
+            }
+        }
+        chosen.extend(giving);
+    }
+    if chosen.is_empty() {
+        return Err(RulingRefusal::NotStanding {
+            says: says.to_string(),
+            answer,
+        });
+    }
+    rule_claims_out(raw_at(&folder, at), &chosen, today)
+}
+
+/// Where the document `slug` is in the folder's list.
+fn document_at(folder: &FolderRead, slug: &str) -> Result<usize, RulingRefusal> {
+    folder
+        .documents
+        .iter()
+        .position(|read| read.slug == slug)
+        .ok_or_else(|| RulingRefusal::NoDocument(slug.to_string()))
+}
+
+/// The text of the document at `at`.
+fn raw_at(folder: &FolderRead, at: usize) -> &str {
+    folder
+        .documents
+        .get(at)
+        .map_or("", |read| read.document.raw.as_str())
+}
+
+/// The claims of `says` that stand on `today` in the document at `at`.
+fn standing_claims<'a>(
+    folder: &'a FolderRead,
+    at: usize,
+    says: &str,
+    today: &Day,
+) -> Vec<&'a Claim> {
+    let signals = folder_signals(folder, today);
+    let status = signals.status.get(at).map_or_default(Vec::as_slice);
+    folder
+        .documents
+        .get(at)
+        .map_or_default(|read| read.judgement.claims.as_slice())
+        .iter()
+        .zip(status)
+        .filter(|(claim, why)| claim.says == says && why.is_none())
+        .map(|(claim, _)| claim)
+        .collect()
 }
 
 /// Adds `ruled_out: <date>` as the last line of each claim at `claim_indexes` (places in the
@@ -482,5 +547,81 @@ mod tests {
             &day("2026-11-25"),
         );
         assert_eq!(on_fact.unwrap().claims, [3]);
+    }
+
+    /// A folder of one document `slug` whose claims are `claims`, its sources not readable here.
+    fn folder_of(slug: &str, kind: &str, claims: &str) -> FolderRead {
+        let text = format!(
+            "---\ntype: {kind}\ntitle: T\nsummary: S.\nclaims:\n{claims}---\n\n## Summary\n\n## Open questions\n\n## My reading\n"
+        );
+        crate::folder_read::judge_folder(
+            vec![(
+                slug.to_string(),
+                OrganizationDocument::read(text).map_err(|reason| reason.to_string()),
+            )],
+            |cited| {
+                cited
+                    .into_iter()
+                    .map(|path| (path, crate::source_text::SourceText::NotReadableHere))
+                    .collect()
+            },
+            Vec::new(),
+            std::collections::BTreeSet::new(),
+        )
+    }
+
+    fn threshold(value: &str, when: &str, since: &str) -> String {
+        format!(
+            "  - says: threshold\n    value: \"{value}\"\n    basis: seen\n    when: {when}\n{since}    source: sources/manual.md\n    quote: \"{value} on {when}\"\n"
+        )
+    }
+
+    const THRESHOLD: &str = "organization/decisions/threshold";
+
+    #[test]
+    fn an_answer_ruled_out_takes_every_standing_claim_that_gives_it_and_no_other() {
+        let claims = [
+            threshold("300", "2026-11-01", ""),
+            threshold("700", "2026-11-02", ""),
+            threshold("300", "2026-11-03", ""),
+        ]
+        .concat();
+        let folder = folder_of(THRESHOLD, "decision", &claims);
+        let on = day("2026-11-25");
+        let ruled = rule_answer_out(folder.clone(), THRESHOLD, "threshold", "300", &on).unwrap();
+        assert_eq!(ruled.claims, [0, 2]);
+        let alone = folder_of(THRESHOLD, "decision", &threshold("300", "2026-11-01", ""));
+        assert_eq!(
+            rule_answer_out(alone, THRESHOLD, "threshold", "300", &on)
+                .unwrap()
+                .claims,
+            [0]
+        );
+        for (says, answer) in [
+            ("threshold", "900"),
+            ("threshold", ""),
+            ("decided_by", "300"),
+        ] {
+            assert!(
+                matches!(
+                    rule_answer_out(folder.clone(), THRESHOLD, says, answer, &on),
+                    Err(RulingRefusal::NotStanding { .. })
+                ),
+                "{says} {answer:?}"
+            );
+        }
+    }
+
+    /// The older claim was replaced by the newer one, so it would stand again with the same answer.
+    #[test]
+    fn an_older_claim_of_the_same_answer_does_not_stand_again_once_the_newer_is_ruled_out() {
+        let on = day("2026-11-25");
+        let newer = threshold("300", "2026-11-20", "    since: 2026-11-10\n");
+        for (older, claims) in [("300", vec![0, 1]), ("200", vec![1])] {
+            let text = threshold(older, "2025-06-01", "") + &newer;
+            let folder = folder_of(THRESHOLD, "decision", &text);
+            let ruled = rule_answer_out(folder, THRESHOLD, "threshold", "300", &on);
+            assert_eq!(ruled.unwrap().claims, claims, "older {older}");
+        }
     }
 }
