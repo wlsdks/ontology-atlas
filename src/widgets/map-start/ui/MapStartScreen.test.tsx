@@ -7,7 +7,7 @@ import { MapStartScreen, type MapStartScreenProps, type MapStartStage } from './
 
 function show(change: Partial<MapStartScreenProps> = {}) {
   const act = {
-    onBuild: vi.fn(), onSetUpAgent: vi.fn(), onOpenConversation: vi.fn(), onStop: vi.fn(), onCreateByHand: vi.fn(),
+    onBuild: vi.fn(), onSetUpAgent: vi.fn(), onShowSetup: vi.fn(), onOpenConversation: vi.fn(), onStop: vi.fn(), onCreateByHand: vi.fn(),
     onChooseFolder: vi.fn(), onOpenDocuments: vi.fn(), onOpenMcp: vi.fn(), onUseAsOrganization: vi.fn(),
   };
   render(

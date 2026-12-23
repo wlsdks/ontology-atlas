@@ -19,7 +19,7 @@ export type MapStartStage =
   | { kind: 'no-agent' }
   /** The dock beside the map shows the setup. */
   | { kind: 'setting-up' }
-  /** The same with the dock shut. */
+  /** Setup runs, and nothing beside the map shows it. */
   | { kind: 'under-way'; what: 'installing' | 'signingIn' }
   | { kind: 'ready'; agent: string }
   | { kind: 'connecting'; agent: string }
@@ -43,6 +43,8 @@ export interface MapStartScreenProps {
   prompt: string;
   onBuild: () => void;
   onSetUpAgent: () => void;
+  /** Where the setup that runs is shown. */
+  onShowSetup: () => void;
   onOpenConversation: () => void;
   onStop: (() => void) | null;
   onCreateByHand: () => void;
@@ -137,7 +139,7 @@ function Column({ title, body, note, children }: { title: ReactNode; body: React
   </>;
 }
 
-function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onOpenConversation, onCreateByHand, onOpenDocuments, onOpenMcp, onUseAsOrganization, organizationBusy }: MapStartScreenProps) {
+function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onShowSetup, onCreateByHand, onOpenDocuments, onOpenMcp, onUseAsOrganization, organizationBusy }: MapStartScreenProps) {
   const t = useTranslations('mapStart');
   const { state: copyState, copy } = useCopyFeedback();
   const checkingShown = useDelayedVisible(stage.kind === 'checking');
@@ -181,7 +183,7 @@ function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onOpenCo
       ) : stage.kind === 'no-agent' ? (
         <Button size="lg" data-testid="map-start-set-up" onClick={onSetUpAgent}>{t('noAgent.action')}</Button>
       ) : stage.kind === 'under-way' ? (
-        <Button size="lg" data-testid="map-start-show-setup" onClick={onOpenConversation}>{t('underWay.action')}</Button>
+        <Button size="lg" data-testid="map-start-show-setup" onClick={onShowSetup}>{t('underWay.action')}</Button>
       ) : stage.kind === 'ready' ? (
         <Button size="lg" data-testid="map-start-build" onClick={onBuild}>{t('build')}</Button>
       ) : null}
