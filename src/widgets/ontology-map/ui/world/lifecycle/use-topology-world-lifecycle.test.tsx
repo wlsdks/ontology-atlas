@@ -13,6 +13,7 @@ import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type { FlatLayoutRequest, FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
 import { useTopologyWorldLifecycle, type ArrangeFailure } from "./use-topology-world-lifecycle";
+import { isLeaving } from "./project-exit";
 import { isWorldBuilding } from "./world-swap";
 
 const builds = vi.hoisted(() => ({
@@ -732,6 +733,38 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
     turn();
     expect(places()).toEqual({ a: [0, 0], b: [150, 300], c: [100, 100], d: [200, 200] });
     expect(springs().get("b")!.x).toEqual({ value: 150, velocity: 300 });
+    hook.unmount();
+  });
+
+  it("keeps the drawn world while a project taken out of it fades, then swaps; one concept that leaves goes at once", async () => {
+    const project = (id: string) => concept(id, id, { kind: "project" });
+    const [shop, ops, a, b] = [project("shop"), project("ops"), domain("a"), domain("b")];
+    const opened = graphOf([shop, a, concept("c"), ops, b]);
+    const { hook, worldRef } = openFolder(opened.nodes);
+
+    const smaller = graphOf([shop, a, ops, b]);
+    hook.rerender({ nodes: smaller.nodes });
+    turn();
+    expect(worldRef.current, "no project left").toBe(smaller.world);
+
+    const alone = graphOf([shop, a]);
+    hook.rerender({ nodes: alone.nodes });
+    turn();
+    expect(worldRef.current, "ops is still fading").toBe(smaller.world);
+    expect(["shop", "a", "ops", "b"].filter((id) => isLeaving(smaller.world, id))).toEqual(["ops", "b"]);
+    expect(isWorldBuilding(worldRef)).toBe(true);
+    // A save that brings the project back while it fades leaves nothing fading.
+    const back = graphOf([shop, a, ops, b, concept("d")]);
+    hook.rerender({ nodes: back.nodes });
+    expect(isLeaving(smaller.world, "ops")).toBe(false);
+    turn();
+    expect(worldRef.current).toBe(back.world);
+
+    const gone = graphOf([shop, a, concept("e")]);
+    hook.rerender({ nodes: gone.nodes });
+    turn();
+    expect(worldRef.current).toBe(back.world);
+    await vi.waitFor(() => expect(worldRef.current).toBe(gone.world));
     hook.unmount();
   });
 

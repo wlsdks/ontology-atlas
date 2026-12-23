@@ -203,6 +203,10 @@ export interface FlatGraphMemory {
   signatureByDomain: ReadonlyMap<string, string>;
   /** The project each domain was in, none left out. */
   projectByDomain: ReadonlyMap<string, string>;
+  /** The folder's projects, the one the map took as its main one, and whether that one led the others. */
+  projects: ReadonlySet<string>;
+  mainProjectId: string | null;
+  firstLeads: boolean;
   /** The items each domain held, which keep their places while they stay in it, and how many elements each had. */
   itemsByDomain: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }

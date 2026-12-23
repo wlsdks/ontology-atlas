@@ -98,9 +98,9 @@ function readBlocks(from: Point, to: Point, scale: number, hubs: readonly HubBlo
 /**
  * The bow a line takes past every project's block. One project keeps `bowPastHub`; of several, the
  * line runs in the gap between two blocks that asks least of the usual bow, chosen at the least zoom
- * (`floorShare` of `scale`), where blocks stand closest together; where none has the air, in
- * the one that lacks least. Which blocks a gap lies between is
- * the same at every zoom, so zooming never throws a line across a name. O(blocks²).
+ * (`floorShare` of `scale`), where blocks stand closest together; where none has the air, in the one
+ * that lacks least. Which blocks a gap lies between is the same at every zoom, so zooming never
+ * throws a line across a name. O(blocks²).
  */
 export function bowPastHubs(from: Point, to: Point, scale: number, hubs: readonly HubBlock[], bow: number, floorShare = 1): number {
   if (hubs.length === 0) return bow;

@@ -51,6 +51,23 @@ function projectPlaces(model: DialModel, memory: FlatGraphMemory): Map<string, {
 }
 
 /**
+ * The main project the open map already chose, held while the folder still has it, so a saved concept
+ * that makes another project the fullest changes neither the main one nor whether lines to the domains
+ * rest. Another choice is made as the folder is opened, or when that project goes; which lines rest is
+ * read again whenever a project comes or goes. O(projects).
+ */
+export function holdMainProject(folder: string | null, model: DialModel): DialModel {
+  const memory = remembered;
+  if (memory === null || !isRemembered(folder) || model.projects.length < 2) return model;
+  const main = model.projects.find(({ id }) => id === memory.mainProjectId);
+  if (!main) return model;
+  const same = memory.projects.size === model.projects.length && model.projects.every(({ id }) => memory.projects.has(id));
+  const firstLeads = same ? memory.firstLeads : model.firstLeads;
+  if (main.id === model.projectId && firstLeads === model.firstLeads) return model;
+  return { ...model, projectId: main.id, projectLabel: main.label, firstLeads };
+}
+
+/**
  * Positions this session already showed: a domain and every member it still has keep their places,
  * so a concept that comes or goes moves nothing around it and only the new one looks for room; so do
  * the concepts outside every domain, and every project of several, or one that stands off the middle
@@ -108,6 +125,9 @@ function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: stri
     orphans: new Set(layout.orphanIds),
     itemsByDomain: new Map(model.domains.map((d) => [d.id, new Map([...itemsOf(model, d.id)].map((id) => [id, fanOf(model, id, d.id)]))])),
     projectByDomain: new Map(model.domains.flatMap((d) => { const project = projectOf(model, d.id); return project === undefined ? [] : [[d.id, project] as const]; })),
+    projects: new Set(model.projects.map(({ id }) => id)),
+    mainProjectId: model.projectId,
+    firstLeads: model.firstLeads,
     signatureByDomain: new Map(model.domains.map((d) => [d.id, domainSignature(model, d.id)])),
   };
 }

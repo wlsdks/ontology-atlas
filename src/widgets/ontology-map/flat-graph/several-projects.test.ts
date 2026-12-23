@@ -1,0 +1,201 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
+import { layOutFlatGraph } from "../../../../tests/helpers/flat-layout";
+import { mapModelOf } from "../../../../tests/helpers/map-model";
+import type { DialLabels, DialModel, Point } from "../dial/dial-shapes";
+import { cachedGraphAttention } from "./attention";
+import type { FittedLayout, FlatGraphFrame } from "./flat-graph-shapes";
+import { bowPastHubs, type HubBlock } from "./line-bow";
+import { domainTitleBlocks, hubBlocksOf, projectBlock, restingCaption } from "./names/titles";
+import { claimFlatGraphFolder, flatGraphPins, holdMainProject, settleFlatGraph } from "./scene";
+import { resolveFlatGraphTokens } from "./tokens";
+
+const css = new Map<string, string>();
+for (const file of ["app/styles/map-graph-tokens.css", "app/styles/tokens.css", "app/styles/base-map-tokens.css"]) {
+  for (const m of readFileSync(join(process.cwd(), file), "utf8").matchAll(/(--[\w-]+):\s*([^;]+);/g)) if (!css.has(m[1]!)) css.set(m[1]!, m[2]!.trim());
+}
+const TOKENS = resolveFlatGraphTokens((v) => css.get(v) ?? "");
+const LABELS: DialLabels = {
+  units: (c, e) => `${c}/${e}`, stale: String, orphans: String, more: String, reading: () => "", settling: () => "", linksShown: () => "",
+  reachNone: () => "No dependencies", project: () => "Project", noDomains: () => "No domains yet", noProject: () => "In no project",
+};
+const measure = (text: string, font: string) => text.length * (Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) || 12) * 0.6;
+const FACE = "sans-serif";
+const FOLDER = "several-projects";
+
+/** Projects by the capabilities each of their domains holds. */
+function folderOf(projects: Record<string, number[]>, more: { nodes?: MapConcept[]; edges?: MapRelation[] } = {}): DialModel {
+  const nodes: MapConcept[] = [];
+  const edges: MapRelation[] = [];
+  for (const [project, domains] of Object.entries(projects)) {
+    nodes.push({ id: project, label: project, kind: "project" });
+    domains.forEach((count, d) => {
+      const domain = `${project}-d${d}`;
+      nodes.push({ id: domain, label: domain, kind: "domain" });
+      edges.push({ source: project, target: domain, relationType: "contains" });
+      for (let c = 0; c < count; c += 1) {
+        nodes.push({ id: `${domain}-c${c}`, label: `c${c}`, kind: "capability" });
+        edges.push({ source: domain, target: `${domain}-c${c}`, relationType: "contains" });
+      }
+    });
+  }
+  return mapModelOf([...nodes, ...(more.nodes ?? [])], [...edges, ...(more.edges ?? [])]);
+}
+
+function frameOf(model: DialModel): FlatGraphFrame {
+  const input = { model, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: FACE };
+  return { areaPx: { width: 1300, height: 800 }, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: 0 };
+}
+
+/** One save of the open folder: the model as the map holds it, laid out from the places shown before. */
+function save(model: DialModel): { model: DialModel; layout: FittedLayout } {
+  const held = holdMainProject(FOLDER, model);
+  const layout = layOutFlatGraph(held, TOKENS.layout, flatGraphPins(FOLDER, held, FACE), frameOf(held));
+  settleFlatGraph(FOLDER, held, layout, "settled", FACE);
+  return { model: held, layout };
+}
+
+const open = (model: DialModel) => {
+  claimFlatGraphFolder("another");
+  claimFlatGraphFolder(FOLDER);
+  return save(model);
+};
+
+/** The concepts of `before` that stand elsewhere in `after`. */
+const movedIn = (before: FittedLayout, after: FittedLayout, of: (id: string) => boolean = () => true) =>
+  [...before.positions].filter(([id, at]) => {
+    const now = after.positions.get(id);
+    return of(id) && now !== undefined && Math.hypot(now.x - at.x, now.y - at.y) > 1e-6;
+  }).map(([id]) => id);
+
+describe("the fullest project of an open folder", () => {
+  beforeEach(() => claimFlatGraphFolder("another"));
+
+  it("stays the main one, and nothing moves, when two saves make the other the fuller", () => {
+    // 3 domains with 38 and 39 capabilities: 41 and 42 concepts.
+    const first = open(folderOf({ shop: [13, 13, 12], ops: [13, 13, 13] }));
+    expect(first.model.projectId).toBe("ops");
+
+    const tied = save(folderOf({ shop: [13, 13, 13], ops: [13, 13, 13] }));
+    const passed = save(folderOf({ shop: [14, 13, 13], ops: [13, 13, 13] }));
+    expect(folderOf({ shop: [14, 13, 13], ops: [13, 13, 13] }).projectId, "Rust alone would choose the other").toBe("shop");
+    for (const [step, before, now] of [["tied", first, tied], ["passed", tied, passed]] as const) {
+      expect(now.model.projectId, step).toBe("ops");
+      expect(movedIn(before.layout, now.layout), step).toEqual([]);
+    }
+    expect(passed.layout.positions.has("shop-d0-c13"), "the saved concept is on the map").toBe(true);
+
+    expect(open(folderOf({ shop: [14, 13, 13], ops: [13, 13, 13] })).model.projectId, "opened again").toBe("shop");
+  });
+
+  it("takes the first by id where two hold as many, whatever order the folder lists them in", () => {
+    expect(open(folderOf({ shop: [3, 3, 3], ops: [3, 3, 3] })).model.projectId).toBe("ops");
+    expect(open(folderOf({ ops: [3, 3, 3], shop: [3, 3, 3] })).model.projectId).toBe("ops");
+  });
+
+  it("keeps the lines to the domains as they rest while one save takes it past two thirds", () => {
+    const at = open(folderOf({ shop: [5, 5, 4], ops: [4, 3] }));
+    const past = folderOf({ shop: [5, 5, 5], ops: [4, 3] });
+    expect([at.model.firstLeads, past.firstLeads]).toEqual([false, true]);
+    expect(save(past).model.firstLeads).toBe(false);
+    expect(open(past).model.firstLeads).toBe(true);
+  });
+
+  it("gives way to the fullest left once it leaves the folder", () => {
+    open(folderOf({ shop: [9, 9, 9], ops: [4, 4, 4], desk: [2, 2, 2] }));
+    const left = save(folderOf({ ops: [4, 4, 4], desk: [2, 2, 2] }));
+    expect(left.model.projectId).toBe("ops");
+  });
+});
+
+describe("a project that comes, goes or changes beside the others", () => {
+  it("moves no concept of the first when a second is added, and none of those left when one goes", () => {
+    const alone = open(folderOf({ shop: [6, 5, 4] }));
+    const beside = save(folderOf({ shop: [6, 5, 4], desk: [2] }));
+    expect(movedIn(alone.layout, beside.layout)).toEqual([]);
+    const gone = save(folderOf({ shop: [6, 5, 4] }));
+    expect(movedIn(beside.layout, gone.layout)).toEqual([]);
+    const withoutMain = open(folderOf({ shop: [6, 5, 4], ops: [3, 3, 3] }));
+    expect(movedIn(withoutMain.layout, save(folderOf({ ops: [3, 3, 3] })).layout), "the main one left").toEqual([]);
+  });
+
+  it("keeps the places of a project whose id changes", () => {
+    const before = open(folderOf({ shop: [6, 5, 4], ops: [3, 3, 3] }));
+    const nodes = [...before.model.about.graph.nodes].map((node) => (node.id === "ops" ? { ...node, id: "desk" } : node));
+    const edges = [...before.model.about.graph.edges].map((edge) => (edge.source === "ops" ? { ...edge, source: "desk" } : edge));
+    const after = save(mapModelOf(nodes, edges));
+    expect(movedIn(before.layout, after.layout)).toEqual([]);
+    expect(after.layout.positions.get("desk")).toEqual(before.layout.positions.get("ops"));
+  });
+});
+
+describe("a project's name and lines beside its domains", () => {
+  const model = folderOf({ shop: [4, 3, 3], ops: [3, 2, 2], empty: [] }, { nodes: [{ id: "stray", label: "stray", kind: "domain" }], edges: [{ source: "ops", target: "shop-d0", relationType: "contains", listedOnly: true }] });
+  const layout = layOutFlatGraph(model, TOKENS.layout, null, frameOf(model));
+  const input = { model, layout, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: FACE, zoomFloorScale: 0.5, discRadius: (id: string) => (model.projects.some((p) => p.id === id) ? TOKENS.paint.projectDiscPx : TOKENS.paint.domainDiscPx) };
+  const wordsOf = (id: string) => projectBlock(input, model.projects.find((p) => p.id === id)!).map((line) => line.text);
+
+  it("says which mark is a project, that one holds no domain, and which domain is in none", () => {
+    expect(wordsOf("shop")).toEqual(["shop", "Project"]);
+    expect(wordsOf("empty")).toEqual(["empty", "Project · No domains yet"]);
+    expect(restingCaption(LABELS, model, "stray")).toBe("In no project · No dependencies");
+    expect(restingCaption(LABELS, model, "shop-d1")).toBe("No dependencies");
+    const one = folderOf({ shop: [2] });
+    const oneInput = { ...input, model: one, layout: layOutFlatGraph(one, TOKENS.layout, null, frameOf(one)) };
+    expect(projectBlock(oneInput, one.projects[0]!).map((line) => line.text), "alone it needs no caption").toEqual(["shop"]);
+  });
+
+  it("stands its name under the disc where a domain's title would read as its first line", () => {
+    const shop = layout.positions.get("shop")!;
+    const far = new Map([...layout.positions].map(([id, at]) => [id, { x: at.x + 9000, y: at.y }]));
+    // Nearer than this the title stands over the disc itself, which no side of the name can answer.
+    const nearest = domainTitleBlocks(input).get("shop-d0")!.bottomPx + TOKENS.paint.projectDiscPx + 2 * TOKENS.paint.projectNameAirPx;
+    const sides = [...Array(300).keys()].filter((gap) => gap > nearest).map((gap) => {
+      const positions = new Map(far).set("shop", shop).set("shop-d0", { x: shop.x, y: shop.y - gap / input.zoomFloorScale });
+      const [name] = projectBlock({ ...input, layout: { ...layout, positions } }, model.projects.find((p) => p.id === "shop")!);
+      const above = domainTitleBlocks(input).get("shop-d0")!.bottomPx - gap;
+      return { under: name!.dy > 0, air: name!.box.minY - above };
+    });
+    expect(sides.filter(({ under }) => under).length, "a title close above").toBeGreaterThan(10);
+    expect(sides.at(-1)!.under, "a title far above").toBe(false);
+    // The text itself, inside its box's pad, has at least the token's air from the title above it.
+    expect(Math.min(...sides.filter(({ under }) => !under).map(({ air }) => air))).toBeGreaterThanOrEqual(TOKENS.paint.projectNameAirPx);
+  });
+
+  it("lights a project's own domains and those it lists, and tints only its own", () => {
+    const { lit, tinted } = cachedGraphAttention(model, "ops", true) as { lit: ReadonlySet<string>; tinted: ReadonlySet<string> };
+    expect(["ops", "ops-d0", "ops-d0-c0", "shop-d0", "shop-d0-c0"].filter((id) => !lit.has(id))).toEqual([]);
+    expect(["shop", "shop-d1", "stray"].filter((id) => lit.has(id))).toEqual([]);
+    expect([tinted.has("ops-d0"), tinted.has("shop-d0")]).toEqual([true, false]);
+  });
+
+  it("gives the lines a block per project to pass beside", () => {
+    expect(hubBlocksOf(input).map(({ id }) => id).sort()).toEqual(["empty", "ops", "shop"]);
+  });
+});
+
+describe("a line past several projects", () => {
+  const block = (id: string, x: number, y: number): HubBlock => ({ id, at: { x, y }, halfWidthPx: 40, upPx: 40, downPx: 20 });
+  const from: Point = { x: 0, y: 0 };
+  const to: Point = { x: 600, y: 0 };
+  /** Whether the curve of `bow` enters the block. */
+  const enters = (bow: number, hub: HubBlock) => [...Array(201).keys()].some((k) => {
+    const t = k / 200;
+    const y = 2 * t * (1 - t) * bow * 600;
+    return Math.abs(t * 600 - hub.at.x) < hub.halfWidthPx && y > hub.at.y - hub.upPx && y < hub.at.y + hub.downPx;
+  });
+
+  it("clears each of them, on whichever side bends it least", () => {
+    for (const hubs of [[block("a", 200, 20), block("b", 420, 10)], [block("a", 200, 60), block("b", 420, -60)], [block("a", 300, 0)]]) {
+      const bow = bowPastHubs(from, to, 1, hubs, 0.1);
+      expect(hubs.filter((hub) => enters(bow, hub)).map(({ id }) => id), `bow ${bow}`).toEqual([]);
+    }
+  });
+
+  it("keeps the usual bow where nothing stands in its way", () => {
+    expect(bowPastHubs(from, to, 1, [block("a", 300, 300), block("b", 100, -200)], 0.1)).toBe(0.1);
+  });
+});

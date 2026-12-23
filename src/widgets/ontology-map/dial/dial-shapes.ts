@@ -104,7 +104,7 @@ export interface DialModel {
   order: readonly string[];
   /** The lines each domain draws when opened: each joined pair of capabilities once. */
   ownLinks: ReadonlyMap<string, number>;
-  /** The folder's project; of several, the fullest. */
+  /** The folder's project; of several, the fullest as the folder was opened, by id where two hold as many. */
   projectId: string | null; projectLabel: string;
   /** Every project, the fullest first. One alone holds every domain; of several, a domain may be in none. */
   projects: readonly DialProject[];
