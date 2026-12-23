@@ -568,7 +568,7 @@ written_by = [
   "delete_locked",
   "empty_in_place",
   "open_existing",
-  "open_store_reader",
+  "open_store_snapshot",
   "retire_file",
   "retire_for_open",
   "set_aside",
@@ -587,7 +587,7 @@ written_by = [
   "create",
   "delete_locked",
   "open_existing",
-  "open_store_reader",
+  "open_store_snapshot",
   "retire_file",
   "retire_for_open",
 ]
@@ -607,7 +607,7 @@ also_written_by = [
   "vault_index::lifecycle::create",
   "vault_index::lifecycle::delete_locked",
   "vault_index::lifecycle::open_existing",
-  "vault_index::lifecycle::open_store_reader",
+  "vault_index::lifecycle::open_store_snapshot",
   "vault_index::lifecycle::retire_file",
   "vault_index::lifecycle::retire_for_open",
 ]
