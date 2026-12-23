@@ -31,15 +31,9 @@ pub(crate) fn base_line(read: &impl Fn(&[&str]) -> Option<String>) -> Option<Bas
 /// branch; any other checkout reads the integration branch holding the most of its history,
 /// the one with the fewest of HEAD's commits outside it, `origin/HEAD`'s first on a tie.
 /// `Err` when a read failed, so a caller never mistakes a failed read for "no branch".
-/// One `show-ref` finds every candidate, then one count per candidate when there are several.
-pub(crate) fn merged_line(
-    read: &impl Fn(&[&str]) -> Option<String>,
-) -> Result<Option<BaseLine>, ()> {
-    merged_line_and_tips(read).map(|(line, _)| line)
-}
-
-/// The line, and the tip of every candidate by its reference.
-fn merged_line_and_tips(
+/// One `show-ref` finds every candidate, then one count per candidate when there are several. The
+/// tips of all it found come with it, by their references.
+fn merged_line(
     read: &impl Fn(&[&str]) -> Option<String>,
 ) -> Result<(Option<BaseLine>, HashMap<String, String>), ()> {
     let mut names: Vec<String> = remote_default(read).into_iter().collect();
@@ -106,7 +100,7 @@ fn merged_line_and_tips(
 pub(crate) fn merged_line_tip(
     read: &impl Fn(&[&str]) -> Option<String>,
 ) -> Option<(String, Option<String>)> {
-    let (line, mut tips) = merged_line_and_tips(read).ok()?;
+    let (line, mut tips) = merged_line(read).ok()?;
     if let Some(BaseLine { branch, reference }) = line {
         return Some((tips.remove(&reference)?, Some(branch)));
     }

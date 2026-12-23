@@ -122,10 +122,6 @@ pub fn plain_git_lenient(cwd: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-pub fn seed_identity(cwd: &Path) {
-    test_git_settings::set(cwd, &test_git_settings::TESTER);
-}
-
 pub fn new_repository(base: &TempDir, name: &str) -> PathBuf {
     let repo = base.join(name);
     test_git_settings::repository(&repo, &test_git_settings::TESTER);

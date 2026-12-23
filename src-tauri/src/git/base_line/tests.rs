@@ -49,6 +49,7 @@ impl Repository {
                 .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
         };
         merged_line(&read)
+            .map(|(line, _)| line)
             .unwrap()
             .map(|line| (line.branch, line.reference))
     }

@@ -5,6 +5,12 @@
 //! and under a Git hook the exported `GIT_DIR` points a test at the real repository. A test about
 //! the person's settings plants its own. Only ever a dev-dependency: the app obeys those settings.
 
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "it makes the plain repository that a test then runs the hardened Git in"
+)]
+
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::Path;
@@ -48,11 +54,6 @@ pub const TESTER: [(&str, &str); 2] = [
 /// # Panics
 ///
 /// When the folder cannot be made or Git refuses it.
-#[expect(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "it makes the plain repository that a test then runs the hardened Git in"
-)]
 pub fn repository(folder: &Path, settings: &[(&str, &str)]) {
     fs::create_dir_all(folder).expect("the repository's folder");
     let made = Command::new("git")

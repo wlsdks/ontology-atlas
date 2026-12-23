@@ -38,7 +38,7 @@ fn assert_filter_refused(cwd: &Path, args: &[&str], files: &[&str]) {
 
 #[cfg(unix)]
 mod executing_config {
-    use super::support::{plain_git, seed_identity};
+    use super::support::plain_git;
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
@@ -82,7 +82,7 @@ mod executing_config {
         )
         .expect("config");
         plain_git(&upstream, &["init", "-q"]);
-        seed_identity(&upstream);
+        test_git_settings::set(&upstream, &test_git_settings::TESTER);
         plain_git(&upstream, &["add", "-A"]);
         plain_git(&upstream, &["commit", "-qm", "seed"]);
         let clone = base.join("clone");

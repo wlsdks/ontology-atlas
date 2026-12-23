@@ -339,7 +339,7 @@ mod planted_programs {
         commit_note(&origin);
         plain_git(base.path(), &["clone", "-q", "origin", "repo"]);
         let repo = base.join("repo");
-        support::seed_identity(&repo);
+        test_git_settings::set(&repo, &test_git_settings::TESTER);
         for (folder, file) in [(&origin, "theirs.md"), (&repo, "ours.md")] {
             std::fs::write(folder.join(file), "x\n").expect("file");
             plain_git(folder, &["add", file]);
@@ -526,7 +526,7 @@ mod planted_programs {
         commit_note(&origin);
         plain_git(base.path(), &["clone", "-q", "origin", "repo"]);
         let repo = base.join("repo");
-        support::seed_identity(&repo);
+        test_git_settings::set(&repo, &test_git_settings::TESTER);
         set(&repo, "include.path", "../settings.conf");
         std::fs::write(origin.join("settings.conf"), settings).expect("settings");
         std::fs::write(origin.join("theirs.md"), "x\n").expect("theirs");
