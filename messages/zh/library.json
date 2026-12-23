@@ -951,8 +951,8 @@
       "sourceReference": "来源引用",
       "wikiReference": "Wiki 引用"
     },
-    "editNamed": "编辑{name}",
-    "deleteNamed": "删除{name}"
+    "editNamed": "编辑 {name}",
+    "deleteNamed": "删除 {name}"
   },
   "rounds": {
     "kind": {

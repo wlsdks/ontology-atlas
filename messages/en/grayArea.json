@@ -18,7 +18,7 @@
     "codeHint": "Check that the connected code folder is still in its place, then try again."
   },
   "leftOut": {
-    "title": "Checked without the documents that no uid tells apart.",
+    "title": "Some documents were left out of this check because their uid does not identify them.",
     "blocked": "Not checked: a document this scope needs has a problem with its uid. Open it, repair it and try again.",
     "missing": "has no uid",
     "invalid": "its uid is not in the right form",
