@@ -16,7 +16,7 @@ routes: [/topology]
 | `N` | Open the create card, its place prefilled from the selection (an open folder only) |
 | `?` | Toggle shortcut sheet |
 | `⌘O` | Open a local Markdown folder from the static sample |
-| `Esc` | Close the highest-priority open layer or addressed map state |
+| `Esc` | Close the highest-priority open layer or addressed map state. Closing a concept's panel puts the keyboard on its row in the concept list, or on the closed row that holds it, never in the list's search field |
 
 ---
 
