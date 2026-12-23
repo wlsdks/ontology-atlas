@@ -25,12 +25,14 @@ start. `open` gets 15 seconds. Clippy refuses the calls that wait without a limi
 (`src-tauri/clippy.toml`).
 
 An end needs an honest answer. Several callers took "no answer" for "no": a fix was called fixed
-because its file could not be read. They now tell the two apart.
+because its file could not be read. They now tell the two apart. The Git screen's one look at the
+whole repository asks only the index, so a huge one does not run into the limit.
 
 ## What it saved
 
 No shipped call is left, from 19. A `git rev-parse` through the new function took 7.9 ms at the
-median against 7.3 ms (150 each, an M-series Mac, debug build).
+median against 7.3 ms (150 each, an M-series Mac, debug build). That one look took 15 ms
+instead of 74 (13,594 files, 7 runs each).
 
 ## What we compared it with
 
