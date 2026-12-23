@@ -2490,6 +2490,34 @@ describe('trying again after a failure', () => {
     await act(async () => { await result.current.stop(); });
   });
 });
+describe('an agent that exits with nothing under way', () => {
+  it('rests without a failure, starts only when asked, and then opens the same session', async () => {
+    let servers: unknown[] = [];
+    const view = renderHook(() => useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/vault', mcpServers: servers }));
+    let going!: Promise<unknown>;
+    const release = async (at: number) => {
+      await waitFor(() => expect(bridge.starts).toBe(at));
+      await act(async () => { bridge.release?.(); await going; });
+    };
+    act(() => { going = view.result.current.start(); });
+    await release(1);
+    await act(async () => { await view.result.current.send('What is a refund?'); });
+    for (const round of [2, 3]) {
+      await act(async () => { bridge.exits.get(`acp-${round - 1}`)?.(); });
+      expect(view.result.current).toMatchObject({ resting: true, error: null, sessionId: 's-1', agentPid: null, sessionsUnreadable: false });
+      expect(view.result.current.events.map((event) => event.kind)).toEqual(['user']);
+      servers = [];
+      view.rerender();
+      await act(async () => { await view.result.current.start(); });
+      expect(bridge.starts, 'a start nobody asked for').toBe(round - 1);
+      act(() => { going = view.result.current.reopen(); });
+      await release(round);
+      expect(view.result.current).toMatchObject({ resting: false, status: 'ready', sessionId: 's-1' });
+    }
+    expect(bridge.sent.filter((m) => m.method === 'session/load')).toHaveLength(2);
+    await act(async () => { await view.result.current.stop(); });
+  });
+});
 describe('explicit investigation prompt guard', () => {
   const servers=[{name:'atlas-vault',command:'/verified/mcp',args:[],env:[{name:'OATLAS_WRITE_CONSENT',value:'on'}]}];
   async function ready() {
@@ -2700,7 +2728,7 @@ describe('a card waiting for an answer is refused, never allowed, when the conve
     await act(async () => { bridge.exits.get('acp-1')?.(); });
     await waitFor(() => expect(answerOf(801)).toBe('reject'));
     expect(result.current.pending).toBeNull();
-    expect(result.current.status).toBe('exited');
+    expect(result.current).toMatchObject({ status: 'exited', error: 'agent-exited' });
   });
 
   it('refuses it when the conversation is closed', async () => {

@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bootSession, bridge, emit, replyTo, resetPanelHarness, startUserTurn, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
 
+import { keptPanels } from '../model/kept-panels';
 import { AcpChatPanel } from './AcpChatPanel';
+import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 
 /** What a person has in front of them after an answer failed: the question, the thread and the way on. */
 
@@ -29,6 +31,7 @@ function answerNative(signIn: () => Promise<string>, repair: () => Promise<unkno
 
 afterEach(() => {
   resetPanelHarness();
+  keptPanels.reset();
   native.invoke = null;
   calls.length = 0;
 });
@@ -62,6 +65,12 @@ async function reopenAt(initializes: number) {
   await answerStart(initializes);
   await act(async () => replyTo('session/load', { sessionId: 's-1' }));
   await waitFor(() => expect(panel()).toHaveAttribute('data-acp-status', 'ready'));
+}
+
+async function reopenAtPrompt(initializes: number) {
+  await answerStart(initializes);
+  await act(async () => replyTo('session/load', { sessionId: 's-1' }));
+  await waitFor(() => expect(count('session/prompt')).toBe(initializes));
 }
 
 const errorButtons = () => [...screen.getByTestId('acp-chat-error').querySelectorAll('button')]
@@ -183,6 +192,74 @@ describe('an answer that failed', () => {
     act(() => bridge.exit?.(1));
     expect(screen.getByTestId('acp-chat-error').textContent).toContain('trouble.exited.kept trouble.again');
     expect(box().value).toBe('');
+  });
+});
+
+describe('an agent that exits while idle', () => {
+  async function answeredThenExited(props: Parameters<typeof bootSession>[0] = {}) {
+    if (props.keepKey) render(<AcpChatPanelKeeper />);
+    const view = await bootSession(props);
+    await startUserTurn('What is a refund?');
+    await act(async () => { say('Money returned to the buyer.'); replyTo('session/prompt', { stopReason: 'end_turn' }); });
+    await waitFor(() => expect(panel()).toHaveAttribute('data-acp-status', 'ready'));
+    await act(async () => bridge.exit?.(1));
+    return view;
+  }
+
+  it.each([['ends with its screen', {}], ['is kept', { keepKey: 'exit:/vault' }]])(
+    'asks nothing of the person, and their next message starts the same session and goes out: a panel that %s', async (_name, props) => {
+      await answeredThenExited(props);
+      expect(panel()).toHaveAttribute('data-acp-status', 'ready');
+      expect(screen.queryByTestId('acp-chat-error')).toBeNull();
+      expect(document.querySelector('[data-acp-entry="notice"]')).toBeNull();
+      expect(box()).toBeEnabled();
+      expect(count('initialize')).toBe(1);
+
+      fireEvent.change(box(), { target: { value: 'And a chargeback?' } });
+      fireEvent.click(screen.getByTestId('acp-chat-send'));
+      expect((await screen.findByTestId('acp-starting-held')).textContent).toContain('And a chargeback?');
+      await answerStart(2);
+      await act(async () => replyTo('session/load', { sessionId: 's-1' }));
+      await waitFor(() => expect(count('session/prompt')).toBe(2));
+      expect(JSON.stringify(bridge.sent.findLast((m) => m.method === 'session/prompt'))).toContain('And a chargeback?');
+      expect(screen.getByTestId('acp-chat-transcript').textContent).toContain('Money returned to the buyer.');
+      expect(box().value).toBe('');
+    },
+  );
+
+  it.each([['ends with its screen', {}], ['is kept', { keepKey: 'exit-fail:/vault' }]])(
+    'puts the message back in the box under the card when that start fails: a panel that %s', async (_name, props) => {
+      await answeredThenExited(props);
+      fireEvent.change(box(), { target: { value: 'And a chargeback?' } });
+      fireEvent.click(screen.getByTestId('acp-chat-send'));
+      await waitFor(() => expect(count('initialize')).toBe(2));
+      await act(async () => refuse('initialize', 'fetch failed'));
+      await screen.findByTestId('acp-chat-error');
+      await waitFor(() => expect(box().value).toBe('And a chargeback?'));
+      expect(screen.getByTestId('acp-chat-transcript').textContent).toContain('Money returned to the buyer.');
+      expect(count('initialize')).toBe(2);
+    },
+  );
+
+  it('starts for a door\'s request too, once', async () => {
+    const view = await answeredThenExited();
+    view.rerenderPanel({ openingRequest: { text: 'Check the wiki.', nonce: 11 } });
+    await reopenAtPrompt(2);
+    expect(count('session/new')).toBe(1);
+    expect(JSON.stringify(bridge.sent.findLast((m) => m.method === 'session/prompt'))).toContain('Check the wiki.');
+  });
+});
+
+describe('a door pressed on a failed chat', () => {
+  it('opens the same chat again and asks there, so the thread stays', async () => {
+    const view = await bootSession();
+    await startUserTurn('What is a refund?');
+    await failWith('fetch failed');
+    view.rerenderPanel({ openingRequest: { text: 'Check the wiki.', nonce: 12 } });
+    await reopenAtPrompt(2);
+    expect(count('session/new')).toBe(1);
+    expect(screen.getByTestId('acp-chat-transcript').textContent).toContain('What is a refund?');
+    expect(box().value).toBe('What is a refund?');
   });
 });
 

@@ -15,12 +15,11 @@ interface OpeningRequestOptions {
     vaultRoot: string | null;
   }>;
   status: SessionState['status'];
+  resting: SessionState['resting'];
   pending: SessionState['pending'];
   send: SessionState['send'];
   sendInvestigation: SessionState['sendInvestigation'];
-  switchSession: SessionState['switchSession'];
   reopen: SessionState['reopen'];
-  sessionId: SessionState['sessionId'];
   /** Every request a door sends to this conversation is one Atlas wrote. */
   appWritten: boolean;
   connectStoppedRef: RefObject<boolean>;
@@ -46,12 +45,11 @@ export function useOpeningRequest({
   vaultRoot,
   liveOpeningRequest,
   status,
+  resting,
   pending,
   send,
   sendInvestigation,
-  switchSession,
   reopen,
-  sessionId,
   appWritten,
   connectStoppedRef,
   markConnectStopped,
@@ -100,7 +98,11 @@ export function useOpeningRequest({
       restartedOpeningNonceRef.current = openingNonce;
       setHistoryOpen(false);
       markConnectStopped(false);
-      void (status === 'error' && sessionId === null ? reopen() : switchSession(null));
+      void reopen();
+      return;
+    }
+    if (resting) {
+      void reopen();
       return;
     }
     const stuck = status === 'error' || status === 'exited' || connectStoppedRef.current;
@@ -126,7 +128,7 @@ export function useOpeningRequest({
       setSentOpeningNonce(openingNonce);
       if (!sent) onOpeningRequestUnsent?.(openingNonce);
     });
-  }, [openingNonce, openingText, openingShown, openingInvestigation, openingScopeMismatch, runtimeId, vaultRoot, liveOpeningRequest, status, pending, send, sendInvestigation, switchSession, reopen, sessionId, appWritten, markConnectStopped, onOpeningRequestSent, onOpeningRequestRejected, onOpeningRequestUnsent, onOpeningRequestStuck, connectStoppedRef, setHistoryOpen, heldRequest, sendHeldRequest, onOpeningTakesTurn]);
+  }, [openingNonce, openingText, openingShown, openingInvestigation, openingScopeMismatch, runtimeId, vaultRoot, liveOpeningRequest, status, resting, pending, send, sendInvestigation, reopen, appWritten, markConnectStopped, onOpeningRequestSent, onOpeningRequestRejected, onOpeningRequestUnsent, onOpeningRequestStuck, connectStoppedRef, setHistoryOpen, heldRequest, sendHeldRequest, onOpeningTakesTurn]);
 
   const openingWaiting = openingNonce !== null && Boolean(openingText) && !openingScopeMismatch
     && sentOpeningNonce !== openingNonce

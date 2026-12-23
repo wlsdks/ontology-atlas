@@ -253,7 +253,12 @@ allowance away at once.
   nothing. A question the agent had not begun returns to an empty box; a request Atlas wrote (a map run, a
   fix, an investigation) never does. When the agent refuses to reopen the session, one line says so and the
   rows stay. When nothing had opened yet, the start is the first start again. The same trouble after a retry
-  names New chat, except a usage limit.
+  names New chat, except a usage limit. A door pressed on a failed chat asks its request in that same chat.
+- **An agent that exits with nothing under way asks nothing (2026-12-23).** The chat stays as it was and the
+  box stays open. The next message, next step or door request starts the same session, waits in sight and is
+  sent once; if that start fails, the error card appears and a typed message returns to the box. Nothing else
+  starts the agent, so one that keeps exiting is not started in a loop. An exit in the middle of an answer or
+  while a permission card waits draws the error card.
 - **A Claude sign-in that ended (2026-12-23).** Only on that error the card asks whose sign-in it is. For one
   made in Atlas, or none, **Sign in to Claude** comes first, and Try again follows by itself once the browser
   sign-in worked; for the terminal's, or until the app knows, **Try again** comes first. Both are always

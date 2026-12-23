@@ -215,6 +215,16 @@ export function useAcpSession({
     resumeLatestRef.current = resumeLatest;
     resumeFirstRef.current = resumeFirst;
   }, [resumeLatest, resumeFirst]);
+  /**
+   * The process ended by itself with nothing under way: `session` is the conversation on screen. Only a
+   * message starts it again, so an agent that keeps exiting is never started in a loop.
+   */
+  const [rest, setRest] = useState<{ session: string | null } | null>(null);
+  const restingRef = useRef(false);
+  const setResting = useCallback((next: { session: string | null } | null) => {
+    restingRef.current = next !== null;
+    setRest(next);
+  }, []);
   // `clientRef` fills only after everything finishes, so it is late as a guard.
   const startingRef = useRef(false);
   // Incremented on every `stop()`. `start()` checks it after each await and, when stale, cleans up
@@ -389,7 +399,7 @@ export function useAcpSession({
     if (!vaultRoot || disposedRef.current) return;
     // Take the lock before the first await: `clientRef` fills only after spawn, so a second `start()`
     // (dev double invocation, a new `mcpServers` array each render) would start two adapters.
-    if (clientRef.current || startingRef.current) return;
+    if (clientRef.current || startingRef.current || restingRef.current) return;
     startingRef.current = true;
     const generation = generationRef.current;
     const stale = () => generationRef.current !== generation;
@@ -460,7 +470,24 @@ export function useAcpSession({
         onExit: () => {
           // A late callback from an old session must not clear the current ref.
           if (stale() || acpSessionRef.current !== acpSessionId) return;
-          const midAnswer = statusRef.current === 'thinking';
+          if (statusRef.current === 'ready' && openAsksRef.current === 0) {
+            const session = sessionIdRef.current;
+            generationRef.current += 1;
+            clientRef.current?.dispose();
+            clientRef.current = null;
+            unlistenRef.current?.();
+            unlistenRef.current = null;
+            acpSessionRef.current = null;
+            sessionIdRef.current = null;
+            startingRef.current = false;
+            resumeIdRef.current = eventsRef.current.some((event) => event.kind !== 'notice') ? session : null;
+            setAgentPid(null);
+            setResting({ session });
+            setStatusTracked('idle');
+            void stopAcpSession(acpSessionId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
+            return;
+          }
+          const midAnswer = statusRef.current === 'thinking' || openAsksRef.current > 0;
           const stopAsked = activeTurnRef.current?.cancelRequested === true;
           if (midAnswer && !stopAsked) setError(AGENT_EXITED);
           finishTurn('failed', 'process_exited');
@@ -557,12 +584,13 @@ export function useAcpSession({
       // The list is filled after the session stands, so it does not hold up the frame the screen appears in.
       void client.listSessions(vaultRoot).then(
         (list) => {
-          if (disposedRef.current) return;
+          if (disposedRef.current || stale()) return;
           // Newest first, the order the resume chose from: the top history row and the reopened conversation must match.
           setSessions(orderSessionsByRecency(list));
           setSessionsUnreadable(false);
         },
         (failure: unknown) => {
+          if (stale()) return;
           // This conversation still stands; the history says the list could not be read instead of looking empty.
           reportWebviewError('unhandledrejection', failure);
           if (!disposedRef.current) setSessionsUnreadable(true);
@@ -608,6 +636,7 @@ export function useAcpSession({
     rememberChoices,
     setApprovedOntologyWriteTracked,
     setChoices,
+    setResting,
     setStatusTracked,
     updateEvents,
     vaultRoot,
@@ -800,11 +829,12 @@ export function useAcpSession({
     const acpSessionId = acpSessionRef.current;
     acpSessionRef.current = null;
     setAgentPid(null);
+    setResting(null);
     sessionIdRef.current = null;
     setReportedPlan(null);
     if (acpSessionId) await stopAcpSession(acpSessionId);
     setStatusTracked('idle');
-  }, [emitWorkReceipt, finishTurn, setApprovedOntologyWriteTracked, setStatusTracked]);
+  }, [emitWorkReceipt, finishTurn, setApprovedOntologyWriteTracked, setResting, setStatusTracked]);
 
   const stopIdleChain = useCallback(async () => {
     const settled = statusRef.current === 'ready' || statusRef.current === 'error';
@@ -842,7 +872,9 @@ export function useAcpSession({
 
   return {
     status,
-    sessionId,
+    /** No agent runs and none starts until `reopen`; to the person the conversation is as ready as before. */
+    resting: rest !== null,
+    sessionId: rest?.session ?? sessionId,
     agentPid,
     lastTurnUpdateAt,
     events,

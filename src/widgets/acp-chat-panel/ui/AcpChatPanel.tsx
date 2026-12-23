@@ -216,7 +216,8 @@ export function AcpChatPanelBody({
     runTurnStartRef,
   });
   const {
-    status,
+    status: sessionStatus,
+    resting,
     lastTurnUpdateAt,
     sessionId,
     agentPid,
@@ -267,6 +268,7 @@ export function AcpChatPanelBody({
     rememberChoices: true,
     fixId,
   });
+  const status = resting ? 'ready' : sessionStatus;
   useTurnEnd({ status, events, stopping: turnStopping, onTurnEnded });
 
   const [connectStopped, setConnectStopped] = useState(false);
@@ -392,7 +394,7 @@ export function AcpChatPanelBody({
   const { heldRequest, setHeldRequest, sendHeldRequest, returnHeld, giveHeldUp } = useHeldRequest({
     runtimeId,
     vaultRoot,
-    status,
+    status: sessionStatus,
     connectStopped,
     setDraft,
     setSeatedDetail,
@@ -410,13 +412,12 @@ export function AcpChatPanelBody({
     runtimeId,
     vaultRoot,
     liveOpeningRequest,
-    status,
+    status: sessionStatus,
+    resting,
     pending,
     send,
     sendInvestigation,
-    switchSession,
     reopen,
-    sessionId,
     appWritten: fixId !== null,
     connectStoppedRef,
     markConnectStopped,
@@ -430,6 +431,12 @@ export function AcpChatPanelBody({
     onOpeningTakesTurn: giveHeldUp,
   });
 
+  /** The request waits in sight while the agent that had exited starts again, and goes out when it is ready. */
+  const sendOnceBack = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'seatedDetail'>) => {
+    setHeldRequest({ ...request, runtimeId, vaultRoot });
+    void reopen();
+  }, [reopen, runtimeId, setHeldRequest, vaultRoot]);
+
   const chooseSuggestion = (suggestion: ChatSuggestion, allowAppAction: boolean) => {
     if (allowAppAction && onSuggestionAction?.(suggestion)) return;
     const request = t(`suggest.${suggestion.kind}.prompt`, suggestion.params);
@@ -437,6 +444,10 @@ export function AcpChatPanelBody({
     if (!isSendableSuggestion(suggestion)) {
       setDraft(request);
       inputRef.current?.focus();
+      return;
+    }
+    if (resting) {
+      sendOnceBack({ text: request, lead: request, seatedDetail: null });
       return;
     }
     if (status !== 'ready') return;
@@ -480,10 +491,14 @@ export function AcpChatPanelBody({
   useComposerSizing({ draft, inputRef, mirrorRef, panelRef, composerFocusRequest });
 
   const submit = useCallback(() => {
-    const plan = planSubmit({ draft, status, connecting, seatedDetail });
+    const plan = planSubmit({ draft, status: sessionStatus, connecting: connecting || resting, seatedDetail });
     if (!plan) return;
     setDraft('');
     setSeatedDetail(null);
+    if (resting) {
+      sendOnceBack({ text: plan.text, lead: plan.lead, seatedDetail });
+      return;
+    }
     if (plan.hold) {
       returnHeld();
       setHeldRequest({ text: plan.text, lead: plan.lead, seatedDetail, runtimeId, vaultRoot });
@@ -491,7 +506,7 @@ export function AcpChatPanelBody({
     }
     setNextStepsDismissed(false);
     sendAsPerson(plan.text);
-  }, [connecting, draft, returnHeld, runtimeId, seatedDetail, sendAsPerson, setHeldRequest, setNextStepsDismissed, setSeatedDetail, status, vaultRoot]);
+  }, [connecting, draft, resting, returnHeld, runtimeId, seatedDetail, sendAsPerson, sendOnceBack, sessionStatus, setHeldRequest, setNextStepsDismissed, setSeatedDetail, vaultRoot]);
 
   const busy = status === 'thinking';
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
@@ -615,7 +630,7 @@ export function AcpChatPanelBody({
     folderName: vaultRoot ? folderNameOf(vaultRoot) : '',
     agent: runtimeLabel,
     session: {
-      status,
+      status: sessionStatus,
       waitingForAnswer: pending !== null,
       lastTurnUpdateAt,
       work: mappingWork,
