@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { useRef, useState, type ReactElement } from 'react';
@@ -16,8 +16,8 @@ const bridge = vi.hoisted(() => ({
   deleteRejects: false,
   /** Makes `connector_secret_status` reject, as a keychain that cannot be opened does. */
   statusRejects: false,
-  /** What each keychain read waits on before it answers. */
-  statusAfter: Promise.resolve(),
+  /** What a keychain read of a reference waits on before it answers; one with no entry answers at once. */
+  statusAfter: new Map<string, Promise<void>>(),
   stored: new Map<string, string>(),
 }));
 const toasts = vi.hoisted(() => ({ warning: vi.fn() }));
@@ -53,7 +53,7 @@ vi.mock('@/shared/lib/connectors/tauri-connector-secrets', async () => {
   return {
     ...actual,
     connectorSecretStatus: async (secretRef: string) => {
-      await bridge.statusAfter;
+      await bridge.statusAfter.get(secretRef);
       if (bridge.statusRejects) throw new Error('no keychain here');
       return { secretRef, stored: bridge.stored.has(secretRef), last4: bridge.stored.get(secretRef) ?? null };
     },
@@ -204,7 +204,7 @@ beforeEach(() => {
   bridge.secretDeletes = [];
   bridge.deleteRejects = false;
   bridge.statusRejects = false;
-  bridge.statusAfter = Promise.resolve();
+  bridge.statusAfter = new Map();
   bridge.stored = new Map();
   toasts.warning.mockClear();
 });
@@ -410,23 +410,75 @@ describe('connectors panel explains what runs before enabling', () => {
     await waitFor(() => expect(screen.getByTestId('connectors-item-toggle')).toBeEnabled());
   });
 
-  it('holds a switch that needs a token off until the keychain answers, and no other switch', async () => {
+  const mail = { ...stdioRecord, id: 'c3', name: 'mail', env: [{ name: 'MAIL_TOKEN', secretRef: 'connector:c3:MAIL_TOKEN' }] };
+  /** Holds the keychain's answer about `ref` until the returned function is called. */
+  function holdAnswer(ref: string) {
     let answer!: () => void;
-    bridge.statusAfter = new Promise((resolve) => { answer = resolve; });
-    bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
-    const vault = fakeVault(seeded(
-      stdioRecord,
-      { ...stdioRecord, id: 'c2', name: 'files', env: [] },
-      { ...stdioRecord, id: 'c3', name: 'mail', env: [{ name: 'MAIL_TOKEN', secretRef: 'connector:c3:MAIL_TOKEN' }] },
-    ));
-    draw(<Panel handle={vault.handle} />);
-    const switches = await screen.findAllByTestId('connectors-item-toggle');
-    expect(switches.map((toggle) => (toggle as HTMLInputElement).disabled)).toEqual([true, false, true]);
-    expect(screen.queryByTestId('connectors-item-problem')).toBeNull();
+    bridge.statusAfter.set(ref, new Promise((resolve) => { answer = resolve; }));
+    return () => act(async () => answer());
+  }
+  const off = () => screen.getAllByTestId('connectors-item-toggle').map((toggle) => (toggle as HTMLInputElement).disabled);
+  const waits = () => screen.queryAllByTestId('connectors-item-keychain-wait').map((line) => line.textContent);
 
-    answer();
-    await waitFor(() => expect(switches.map((toggle) => (toggle as HTMLInputElement).disabled)).toEqual([false, false, true]));
-    expect(screen.getAllByTestId('connectors-item-problem')).toHaveLength(1);
+  it('holds only the switch whose token the keychain has not answered for, and says why once a person would notice', async () => {
+    const answer = holdAnswer('connector:c1:NOTION_TOKEN');
+    bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
+    bridge.stored.set('connector:c3:MAIL_TOKEN', 'alue');
+    const vault = fakeVault(seeded(stdioRecord, { ...stdioRecord, id: 'c2', name: 'files', env: [] }, mail));
+    draw(<Panel handle={vault.handle} />);
+    await screen.findAllByTestId('connectors-item-toggle');
+    await waitFor(() => expect(off()).toEqual([true, false, false]));
+    expect(screen.queryByTestId('connectors-item-problem')).toBeNull();
+    expect(waits(), 'a quick answer draws no line').toEqual([]);
+    await waitFor(() => expect(waits()).toEqual([ko.connectors.keychainAsked]));
+
+    await answer();
+    expect(off()).toEqual([false, false, false]);
+    expect(waits()).toEqual([]);
+  });
+
+  it('says that the keychain has not answered after five seconds, and still takes the answer when it comes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      const answer = holdAnswer('connector:c1:NOTION_TOKEN');
+      bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
+      const vault = fakeVault(seeded(stdioRecord));
+      draw(<Panel handle={vault.handle} />);
+      await screen.findByTestId('connectors-item-toggle');
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      expect(waits()).toEqual([ko.connectors.keychainAsked]);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(waits()).toEqual([ko.connectors.keychainLate]);
+      expect(off()).toEqual([true]);
+      openDetail();
+      expect(screen.queryByTestId('connectors-item-secret-missing'), 'nobody knows that it is missing').toBeNull();
+
+      await answer();
+      expect(waits()).toEqual([]);
+      expect(off()).toEqual([false]);
+      expect(screen.getByTestId('connectors-item-secret-stored')).toBeInTheDocument();
+    } finally {
+      // A timer left faked never fires, and the dialogs of the next tests then stay open.
+      cleanup();
+      await vi.runOnlyPendingTimersAsync();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['its token is missing', false],
+    ['the keychain has not answered', true],
+  ])('turns a server off at once although %s', async (_why, isHeld) => {
+    if (isHeld) void holdAnswer('connector:c1:NOTION_TOKEN');
+    const vault = fakeVault(seeded({ ...stdioRecord, enabled: true }));
+    draw(<Panel handle={vault.handle} />);
+    if (!isHeld) expect(await screen.findByTestId('connectors-item-problem')).toBeInTheDocument();
+    const toggle = await screen.findByTestId('connectors-item-toggle');
+    expect(toggle).toBeChecked();
+    expect(toggle).toBeEnabled();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    expect(toggle).toBeDisabled();
   });
 
   it('says the token is missing when the keychain cannot be read, as a locked one reads', async () => {
@@ -1233,10 +1285,23 @@ describe('a connector a shared folder switched on, in the app', () => {
     expect(passes).toHaveTextContent('NOTION_TOKEN(키체인에서)');
     expect(passes).toHaveTextContent('NOTION_VERSION=2022-06-28');
 
-    fireEvent.click(screen.getByTestId('connectors-item-allow'));
+    const allow = screen.getByTestId('connectors-item-allow');
+    await waitFor(() => expect(allow).toBeEnabled());
+    fireEvent.click(allow);
     await waitFor(() => expect(row).toHaveAttribute('data-connector-enabled', 'true'));
     expect(screen.queryByTestId('connectors-item-waiting')).not.toBeInTheDocument();
     expect(vault.files.get('.ontology-atlas/connectors.json')).toBe(before);
+  });
+
+  it('cannot be allowed until the keychain has said that its token is there', async () => {
+    let answer!: () => void;
+    bridge.statusAfter.set('connector:c1:NOTION_TOKEN', new Promise((resolve) => { answer = resolve; }));
+    const vault = fakeVault(seeded({ ...stdioRecord, enabled: true }), '/Users/probe/other-clone');
+    draw(<Panel handle={vault.handle} />);
+    expect(await screen.findByTestId('connectors-item-allow')).toBeDisabled();
+    answer();
+    expect(await screen.findByTestId('connectors-item-problem')).toHaveTextContent(ko.connectors.problem['value-missing']);
+    expect(screen.getByTestId('connectors-item-allow')).toBeDisabled();
   });
 });
 

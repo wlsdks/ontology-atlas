@@ -71,6 +71,8 @@
   "valuePlaceholder": "值",
   "secretMissing": "本机还没有这个值，没有它 MCP 服务器无法启动。",
   "keychainRefused": "钥匙串拒绝了此更改，因此没有任何变化。请重试。",
+  "keychainAsked": "正在检查钥匙串中的令牌…",
+  "keychainLate": "钥匙串尚未响应，可能正在等待你允许访问。",
   "secretSave": "保存",
   "customBody": "用于尚未在任何地方注册的服务器。",
   "transportLabel": "传输方式",
