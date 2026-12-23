@@ -166,7 +166,6 @@
       "outdated": "此草稿对应的是较早的搜索或文件夹版本。导出或保存到 Wiki 前，请重新搜索并重新生成报告。",
       "citationUnavailable": "此引用无法对应到列表中来源的确切位置。",
       "externalUnavailable": "智能体草稿中的外部链接不会在此打开。",
-      "unavailableShort": "（不可用）",
       "imageUnavailable": "[智能体草稿中的图片已省略]"
     },
     "jev": {
@@ -398,18 +397,11 @@
     "propose": "提议为概念",
     "proposeTooltip": "智能体读取这些页面并提议一个本体概念。写入前会请求许可。",
     "logLint": "上次检查 {when}：{summary}",
-    "unknownAuthor": "未知",
     "transfer": "编码智能体直接向其服务商发送请求；Atlas 不记录这部分流量。符合模板的 Wiki 页面可以自动保存，但保存的答案始终需要单独复核。",
     "compileFailed": "无法启动智能体。请重试。",
     "agentMissing": "连接编码智能体后，就可以让它检查 Wiki 并生成 Wiki 页面。",
     "writer": {
-      "human": "人工",
-      "agent": "{name}（智能体）",
-      "model": "{name}（模型）"
-    },
-    "status": {
-      "draft": "草稿",
-      "reviewed": "已复核"
+      "human": "人"
     },
     "originalMissing": "引用了 {name}，但它不在此文件夹中。",
     "compileCreateFile": "创建 {path}",
@@ -659,7 +651,7 @@
       "unreadableUnknown": "无法读取此文件。它可能已不在文件夹中。",
       "label": {
         "line": "第 {number} 行",
-        "record": "第 {number} 条记录",
+        "record": "第 {number} 行",
         "heading": "标题：{title}",
         "sheetRow": "工作表 {sheet} · 第 {row} 行",
         "page": "第 {number} 页",
@@ -1184,7 +1176,21 @@
     "failedBody": "{agent} 在报告之前就结束了。没有文件被更改。按“检查 Wiki”可再次运行。",
     "stopped": "你已停止此检查。没有报告任何内容，也没有文件被更改。"
   },
+  "citation": {
+    "own": "原文",
+    "ownAt": "原文 {place}",
+    "at": "{name}，{place}",
+    "open": "打开原始来源 {path}",
+    "openAt": "打开原始来源 {path} · {place}",
+    "missing": "此文件夹里没有原始来源：{path}",
+    "unavailable": "无法跳转到来源：{path}"
+  },
   "wikiReader": {
+    "written": "{status, select, draft {{writer} 写的草稿} reviewed {{writer} 写的页面，已复核} other {{writer} 写的页面}}",
+    "writtenByUnknown": "{status, select, draft {未记录作者的草稿} reviewed {未记录作者的页面，已复核} other {未记录作者的页面}}",
+    "original": "原文",
+    "otherSources": "另外参考的 {count, number} 份来源",
+    "sources": "{count, number} 份来源",
     "citedSources": "引用的原文",
     "linkedFrom": "指向此页的页面",
     "concepts": "此页涉及的概念",
@@ -1194,6 +1200,7 @@
     "sourceChanged": "撰写此页后，这个文件已变更。这是它现在的内容。",
     "sourceMissing": "这个文件夹中没有这个文件。",
     "sourceTooLarge": "这个文件太大，无法在这里显示。",
+    "earlierAnswer": "{title}（之前的回答）",
     "linkMissing": "此文件夹中没有这个名称的内容。",
     "back": "返回",
     "band": {

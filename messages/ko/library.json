@@ -166,7 +166,6 @@
       "outdated": "이 초안은 이전 검색 또는 폴더 버전을 가리켜요. 내보내거나 위키에 저장하기 전에 다시 검색하고 보고서를 다시 만드세요.",
       "citationUnavailable": "이 인용은 목록에 있는 자료의 정확한 자리로 연결되지 않아요.",
       "externalUnavailable": "에이전트 초안의 외부 링크는 여기서 열지 않아요.",
-      "unavailableShort": "(열 수 없음)",
       "imageUnavailable": "[에이전트 초안의 이미지는 표시하지 않음]"
     },
     "jev": {
@@ -398,18 +397,11 @@
     "propose": "개념으로 제안",
     "proposeTooltip": "에이전트가 이 문서들을 읽고 온톨로지 개념 하나를 제안해요. 쓰기 전에 권한을 요청해요.",
     "logLint": "마지막 검사 {when}: {summary}",
-    "unknownAuthor": "미상",
     "transfer": "코딩 에이전트가 제공자에게 직접 요청하며 Atlas는 그 통신을 기록하지 않아요. 서식에 맞는 위키 문서는 자동으로 저장할 수 있지만, 저장한 답은 항상 따로 리뷰해야 해요.",
     "compileFailed": "에이전트를 실행하지 못했어요. 다시 시도해 주세요.",
     "agentMissing": "코딩 에이전트를 연결하면 위키 검사와 위키 문서 만들기를 맡길 수 있어요.",
     "writer": {
-      "human": "사람",
-      "agent": "{name}(에이전트)",
-      "model": "{name}(모델)"
-    },
-    "status": {
-      "draft": "초안",
-      "reviewed": "리뷰됨"
+      "human": "사람"
     },
     "originalMissing": "근거로 인용한 {name}, 이 폴더에는 없어요.",
     "compileCreateFile": "{path} 만들기",
@@ -659,7 +651,7 @@
       "unreadableUnknown": "이 파일을 읽지 못했어요. 폴더에서 사라졌을 수 있어요.",
       "label": {
         "line": "{number}행",
-        "record": "레코드 {number}",
+        "record": "{number}행",
         "heading": "제목: {title}",
         "sheetRow": "시트 {sheet} · {row}행",
         "page": "{number}쪽",
@@ -1184,7 +1176,21 @@
     "failedBody": "{agent}가 보고하기 전에 끝났어요. 바뀐 파일은 없어요. 「위키 검사」를 누르면 다시 실행해요.",
     "stopped": "이 검사를 중지했어요. 보고된 것도, 바뀐 파일도 없어요."
   },
+  "citation": {
+    "own": "원본",
+    "ownAt": "원본 {place}",
+    "at": "{name}, {place}",
+    "open": "자료 열기 {path}",
+    "openAt": "자료 열기 {path} · {place}",
+    "missing": "폴더에 자료 없음: {path}",
+    "unavailable": "자료 탐색을 사용할 수 없음: {path}"
+  },
   "wikiReader": {
+    "written": "{status, select, draft {{writer}{josa} 쓴 초안} reviewed {{writer}{josa} 쓰고 리뷰를 마친 문서} other {{writer}{josa} 쓴 문서}}",
+    "writtenByUnknown": "{status, select, draft {누가 썼는지 적혀 있지 않은 초안} reviewed {누가 썼는지 적혀 있지 않은, 리뷰를 마친 문서} other {누가 썼는지 적혀 있지 않은 문서}}",
+    "original": "원본",
+    "otherSources": "함께 본 자료 {count, number}개",
+    "sources": "자료 {count, number}개",
     "citedSources": "인용한 자료",
     "linkedFrom": "이 문서를 가리키는 문서",
     "concepts": "이 문서가 다루는 개념",
@@ -1194,6 +1200,7 @@
     "sourceChanged": "문서를 쓴 뒤에 이 파일이 바뀌었어요. 지금 내용이에요.",
     "sourceMissing": "이 폴더에 이 파일이 없어요.",
     "sourceTooLarge": "여기서 보여 주기엔 파일이 너무 커요.",
+    "earlierAnswer": "{title} (이전 답)",
     "linkMissing": "이 폴더에 이 이름을 가진 것이 없어요.",
     "back": "뒤로",
     "band": {

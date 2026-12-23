@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import { useTranslations } from "use-intl";
 
 import type { LibraryOriginalLink, VaultDoc } from "@/entities/docs-vault";
 import { changedSinceWritten, pageNeighbours, readerLinkTargets, recordedSourceHashes } from "./wiki-reader-facts";
@@ -18,7 +19,8 @@ export function useWikiReaderFacts({ docs, locale, page, describes, originals, h
   /** The sha256 of each source's bytes as last measured, by path. */
   hashes: ReadonlyMap<string, string>;
 }) {
-  const linkTargets = useMemo(() => readerLinkTargets(docs, locale), [docs, locale]);
+  const t = useTranslations("library");
+  const linkTargets = useMemo(() => readerLinkTargets(docs, locale, (title) => t("wikiReader.earlierAnswer", { title })), [docs, locale, t]);
   const neighbours = useMemo(
     () => (page ? pageNeighbours(page.slug, docs, linkTargets, describes, locale) : null),
     [describes, docs, linkTargets, locale, page],

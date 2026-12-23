@@ -166,7 +166,6 @@
       "outdated": "This draft refers to an older search or folder version. Search and write the report again before exporting or saving to the wiki.",
       "citationUnavailable": "This citation does not lead to an exact place in a listed source.",
       "externalUnavailable": "External links in an agent draft are not opened here.",
-      "unavailableShort": "(unavailable)",
       "imageUnavailable": "[image omitted from agent draft]"
     },
     "jev": {
@@ -398,18 +397,11 @@
     "propose": "Propose as concept",
     "proposeTooltip": "The agent reads these pages and proposes one ontology concept. The write waits for your permission.",
     "logLint": "Last check {when}: {summary}",
-    "unknownAuthor": "unknown",
     "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic. Wiki pages that fit the template can be saved automatically. Saved answers always need separate review.",
     "compileFailed": "Could not start the agent. Try again.",
     "agentMissing": "Connect a coding agent to check the wiki and write wiki pages from sources.",
     "writer": {
-      "human": "a person",
-      "agent": "{name} (agent)",
-      "model": "{name} (model)"
-    },
-    "status": {
-      "draft": "draft",
-      "reviewed": "reviewed"
+      "human": "a person"
     },
     "originalMissing": "Cites {name}, which is not in this folder.",
     "compileCreateFile": "Create {path}",
@@ -659,7 +651,7 @@
       "unreadableUnknown": "This file could not be read. It may have left the folder.",
       "label": {
         "line": "line {number}",
-        "record": "record {number}",
+        "record": "row {number}",
         "heading": "heading: {title}",
         "sheetRow": "sheet {sheet} · row {row}",
         "page": "page {number}",
@@ -1184,7 +1176,21 @@
     "failedBody": "{agent} ended before it reported. No file was changed. Press Check wiki to run it again.",
     "stopped": "You stopped this check. Nothing was reported, and no file was changed."
   },
+  "citation": {
+    "own": "original",
+    "ownAt": "original, {place}",
+    "at": "{name}, {place}",
+    "open": "Open original source {path}",
+    "openAt": "Open original source {path} · {place}",
+    "missing": "Original source not in this folder: {path}",
+    "unavailable": "Source navigation is unavailable: {path}"
+  },
   "wikiReader": {
+    "written": "{status, select, draft {Draft by {writer}} reviewed {Written by {writer}, reviewed} other {Written by {writer}}}",
+    "writtenByUnknown": "{status, select, draft {Draft, writer not recorded} reviewed {Reviewed, writer not recorded} other {Writer not recorded}}",
+    "original": "Original",
+    "otherSources": "{count, plural, one {# other source} other {# other sources}}",
+    "sources": "{count, plural, one {# source} other {# sources}}",
     "citedSources": "Sources cited",
     "linkedFrom": "Pages that link here",
     "concepts": "Concepts this page touches",
@@ -1194,6 +1200,7 @@
     "sourceChanged": "This file changed after the page was written. This is its text now.",
     "sourceMissing": "This file is not in the folder.",
     "sourceTooLarge": "This file is too large to show here.",
+    "earlierAnswer": "{title} (earlier answer)",
     "linkMissing": "Nothing in this folder has this name.",
     "back": "Back",
     "band": {

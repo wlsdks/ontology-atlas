@@ -18,6 +18,7 @@ import {
 } from "@/widgets/docs-vault";
 import { recordedInstantMs } from "@/shared/lib/library/recorded-date";
 import { cn } from "@/shared/lib/cn";
+import { CitationPopover, type CitationPopoverHandle, type ReaderCitation } from "@/shared/ui/citation/citation-popover";
 import { IconButton } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { pageBandContent, problemNote } from "../../model/reader/page-band";
@@ -30,9 +31,9 @@ import { SelectionAsk } from "../questions/SelectionAsk";
 import { SourceReader } from "../sources/SourceReader";
 import { WikiPageHeader } from "../wiki/WikiPageHeader";
 import { WikiPageBand } from "../wiki/WikiPageBand";
-import { WikiCitationPopover, type WikiCitationPopoverHandle, type ReaderCitation } from "../wiki/WikiCitationPopover";
 import { WikiPageFoot, createPaintedBody } from "../wiki/WikiPageFoot";
 import { wikiDayText } from "../../model/index-column/wiki-day-text";
+import { changedSinceWritten } from "../../model/reader/wiki-reader-facts";
 import { landAtLine, type ReaderLanding } from "../../model/reader/reader-landing";
 import { useKeptReadingPlace } from "../../model/reader/reading-place";
 import { ReplacedAnswerContext, RetainedAnswerContext, RetainedAnswerFooter, type AnswerLink } from "../questions/RetainedAnswerContext";
@@ -119,7 +120,7 @@ export function LibraryDocumentColumn({
     setMending(problem);
     setEditing(true, problem?.line ?? null);
   };
-  const citationPopoverRef = useRef<WikiCitationPopoverHandle>(null);
+  const citationPopoverRef = useRef<CitationPopoverHandle>(null);
   const listedBytes = useMemo(() => new Map(model.sources.map((row) => [row.path, row.bytes])), [model.sources]);
   /* Stable, so opening a popover hands the press over without rendering the page body again. */
   const onCitationPress = useCallback((citation: ReaderCitation, button: HTMLButtonElement) => {
@@ -128,6 +129,7 @@ export function LibraryDocumentColumn({
   // One painted body per page, so a page never shows the foot of the one before it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const painted = useMemo(() => createPaintedBody(), [pageSlug]);
+  const footSourcesRef = useRef<HTMLElement>(null);
   const paintedSlugRef = useRef<string | null>(null);
   const landingCleanupRef = useRef<(() => void) | null>(null);
   /* A page that arrives clears the last one's landing itself; this covers leaving the reader. */
@@ -283,6 +285,11 @@ export function LibraryDocumentColumn({
           doc={selectedWikiDoc}
           originals={selectedOriginals}
           onOpenSource={(path) => choose({ kind: "source", path })}
+          onShowSources={() => {
+            const sources = footSourcesRef.current;
+            sources?.focus({ preventScroll: true });
+            sources?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+          }}
           actions={canEdit ? (
             <DocumentActions
               isTextWaiting={unsavedText !== null}
@@ -331,7 +338,6 @@ export function LibraryDocumentColumn({
             getDocContent={getDocContent}
             resolveImage={resolveImage}
             knownOriginalPaths={knownOriginalPaths}
-            namedSourcePath={selectedOriginals.length === 1 ? selectedOriginals[0]!.path : undefined}
             titleDrawnAbove
             unsavedText={unsavedText}
             onSourceNavigate={openSourceAt}
@@ -369,6 +375,7 @@ export function LibraryDocumentColumn({
         {neighbours ? (
           <WikiPageFoot
             painted={painted}
+            sourcesRef={footSourcesRef}
             originals={selectedOriginals}
             isPresent={(path) => knownOriginalPaths.has(path)}
             linkedFrom={neighbours.linkedFrom}
@@ -379,15 +386,14 @@ export function LibraryDocumentColumn({
             t={t}
           />
         ) : null}
-        <WikiCitationPopover
+        <CitationPopover
           key={selectedWikiDoc.slug}
           ref={citationPopoverRef}
           rootPath={nativeVaultRootPath}
-          recordedHash={recordedHash}
+          isChanged={(path, hash) => changedSinceWritten(recordedHash(path), hash)}
           listedBytes={listedBytes}
-          canReveal={nativeVaultRootPath !== null}
           onOpenSource={openSourceAt}
-          onReveal={revealFile}
+          reveal={nativeVaultRootPath !== null ? { label: t("start.reveal", { fileManager }), onPress: revealFile } : null}
           t={t}
         />
         {selectedAnswer ? (
