@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../../messages/ko.json';
 import { type RoundLedger, type RoundRecord, createMemoryRoundLedger, createMemoryRoundStore, parseRoundLedger, roundFingerprint } from '@/entities/library-round';
-import { replaceWikiFile } from '@/features/library';
+import { appendWikiLog, replaceWikiFile } from '@/features/library';
 import { proposedPageText } from '@/shared/lib/agent-writes/proposed-page-text';
 import { recordApproval } from '@/shared/lib/connectors/machine-approvals';
 import { WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
@@ -232,6 +232,11 @@ describe('a document pass judges each write against the page as its earlier writ
       write('/vault/wiki/refunds.md', WIKI_PAGE_TEMPLATE.replace(/sources\/<file>/g, 'sources/refunds.md')),
     ]);
     expect(decisions).toEqual(['write sources/refunds.md', 'write wiki/refunds.md']);
+  });
+
+  it('tells a page the pass created from one it revised, in the wiki log', async () => {
+    await pass([write(PAGE, onDisk.replace('<the page name>', 'Plan')), write('/vault/wiki/refunds.md', onDisk)]);
+    expect(vi.mocked(appendWikiLog).mock.lastCall?.[1].summary).toBe('confluence → plan (revised), refunds (new)');
   });
 });
 

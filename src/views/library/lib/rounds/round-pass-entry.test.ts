@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RoundRecord, RoundUndone } from "@/entities/library-round";
 
-import { buildFailedPassEntry, buildFinishedPassEntry, buildRevisedPagesLogLine, changedSourcesOf, type PassEntryStart } from "./round-pass-entry";
+import { buildFailedPassEntry, buildFinishedPassEntry, buildWrittenPagesLogLine, changedSourcesOf, type PassEntryStart } from "./round-pass-entry";
 
 const start: PassEntryStart = {
   v: 1,
@@ -95,11 +95,11 @@ describe("buildFailedPassEntry", () => {
   });
 });
 
-describe("buildRevisedPagesLogLine", () => {
+describe("buildWrittenPagesLogLine", () => {
   it("names the changed sources a consistency pass wrote from, and each revised page without its folder or extension", () => {
     const changedSources = changedSourcesOf(["sources/a.md", "sources/b.pdf"], [{ path: "sources/a.md", reviewPages: ["wiki/a"] }]);
     const entry = finished({ check: { checked: 4, stalePages: ["wiki/a"], staleSources: ["sources/a.md", "sources/b.pdf"] } as never, changedSources });
-    expect(buildRevisedPagesLogLine(round, entry)).toEqual({
+    expect(buildWrittenPagesLogLine(round, entry, [])).toEqual({
       at: endedAt.toISOString(),
       kind: "compile",
       summary: "sources/a.md, sources/b.pdf → a (revised)",
@@ -110,10 +110,10 @@ describe("buildRevisedPagesLogLine", () => {
   it("names the connector for a service pass", () => {
     const service = { ...round, kind: "service", connectorName: "Drive" } as RoundRecord;
     const entry = finished({ round: service, check: null, refreshed: 2 });
-    expect(buildRevisedPagesLogLine(service, entry)?.summary).toBe("Drive → a (revised)");
+    expect(buildWrittenPagesLogLine(service, entry, [])?.summary).toBe("Drive → a (revised)");
   });
 
   it("writes no line when no wiki page was written", () => {
-    expect(buildRevisedPagesLogLine(round, finished({ written: ["notes/x.md"] }))).toBeNull();
+    expect(buildWrittenPagesLogLine(round, finished({ written: ["notes/x.md"] }), [])).toBeNull();
   });
 });

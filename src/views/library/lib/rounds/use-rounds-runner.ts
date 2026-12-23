@@ -101,7 +101,7 @@ import {
   recheckUndoMessage,
   runRecheckPass,
 } from "./recheck-pass";
-import { buildFailedPassEntry, buildFinishedPassEntry, buildRevisedPagesLogLine, changedSourcesOf, type PassEntryStart } from "./round-pass-entry";
+import { buildFailedPassEntry, buildFinishedPassEntry, buildWrittenPagesLogLine, changedSourcesOf, type PassEntryStart } from "./round-pass-entry";
 import { useGuardedAcpRuntime } from "./use-guarded-acp-runtime";
 import { pollAgain } from "@/shared/lib/scheduling/delays";
 
@@ -614,6 +614,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const services = servicePlaces(places);
     const start: PassEntryStart = { v: 1, id: passId, roundId: round.id, roundName: round.name, kind: round.kind, startedAt: startedAt.toISOString(), places: roundPlaceLabels(places), trigger };
     let entry: RoundPassEntry;
+    let created: string[] = [];
     try {
       const data: PassData | null = isOntologyRoundKind(round.kind)
         ? emptyPassData()
@@ -672,6 +673,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           restore: (path, text, over) => replaceWikiFile(vault, path, text, over),
           remove: (path, over) => deleteWikiFile(vault, path, over),
         });
+        created = data.pages.touched().filter((page) => page.start === null).map((page) => page.path);
         return { ...result, ...settled, agentTurns: 1 };
       };
 
@@ -813,7 +815,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       const files = staysDue ? [] : await moveOn(round, new Date(entry.endedAt));
       const logged = await ledger.append(entry).then(() => true, () => false);
       if (!logged) files.push(LEDGER_FILE);
-      const logLine = buildRevisedPagesLogLine(round, entry);
+      const logLine = buildWrittenPagesLogLine(round, entry, created);
       if (handle && logLine && !(await appendWikiLog(handle, logLine).then(() => true, () => false))) files.push(WIKI_LOG_FILE);
       if (isOpenFolder()) setUnrecorded((current) => {
         if (files.length === 0 && !current.has(round.id)) return current;

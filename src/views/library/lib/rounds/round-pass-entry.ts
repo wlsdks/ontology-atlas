@@ -91,12 +91,15 @@ export function buildFailedPassEntry(input: {
   return entry;
 }
 
-/** The wiki log line for a pass that revised pages, or null when it wrote none. */
-export function buildRevisedPagesLogLine(
+/** The wiki log line for a pass that wrote pages, or null when it wrote none; `created` is the paths no file stood at before it. */
+export function buildWrittenPagesLogLine(
   round: RoundRecord,
   entry: RoundPassEntry,
+  created: readonly string[],
 ): { at: string; kind: "compile"; summary: string; writer: string } | null {
-  const pages = entry.written.filter((path) => path.startsWith("wiki/")).map((path) => path.replace(/^wiki\//, "").replace(/\.md$/, ""));
+  const pages = entry.written
+    .filter((path) => path.startsWith("wiki/"))
+    .map((path) => `${path.replace(/^wiki\//, "").replace(/\.md$/, "")} (${created.includes(path) ? "new" : "revised"})`);
   if (pages.length === 0) return null;
   const sources = round.kind === "consistency"
     ? (entry.changedSources ?? []).map(({ path }) => path).join(", ")
@@ -104,7 +107,7 @@ export function buildRevisedPagesLogLine(
   return {
     at: entry.endedAt,
     kind: "compile",
-    summary: `${sources} → ${pages.map((page) => `${page} (revised)`).join(", ")}`,
+    summary: `${sources} → ${pages.join(", ")}`,
     writer: `round:${round.name}`,
   };
 }
