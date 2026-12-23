@@ -39,6 +39,7 @@ import { withOpenBranch } from "../realm/branch-model";
 import { buildTopologyWorldSteps, type TopologyWorld } from "../topology-world";
 import { dialOverviewFit } from "../framing/dial-world-framing";
 import { recomputeWorldGeometry } from "../geometry/world-geometry";
+import { endProjectExit, startProjectExit } from "./project-exit";
 import { runStepsSliced } from "./run-steps-sliced";
 import { announceWorldSwap, isWorldBuilding, markWorldBuilding } from "./world-swap";
 import type { FlatPlacedStore } from "../../loop/topology-loop-contract";
@@ -47,6 +48,7 @@ import { readDialTokens } from "../../../dial/tokens";
 import type { MapModelSource } from "../../../model/map-model";
 import type { RadialLayoutSource } from "../../../model/layout/layout";
 import { createRunningLayouts } from "../../../flat-graph/running-layout";
+import { FLAT_MOTION } from "../../../flat-graph/motion";
 import { claimFlatGraphFolder, settleFlatGraph } from "../../../flat-graph/scene";
 import { heldMapGraph, holdMapGraph } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { readFlatGraphTokens } from "../../../flat-graph/tokens";
@@ -679,6 +681,7 @@ export function useTopologyWorldLifecycle({
       announceWorldSwap(worldRef);
     };
     let cancelSteps = () => {};
+    let exitTask: CancelDelay | undefined;
     const built = { nodes, edges };
     const build: RunningBuild = {
       inputs,
@@ -689,6 +692,8 @@ export function useTopologyWorldLifecycle({
         build.running = false;
         markWorldBuilding(worldRef, false);
         cancelSteps();
+        exitTask?.();
+        endProjectExit(worldRef.current);
         releaseWatch.abort();
         simTask?.();
       },
@@ -710,10 +715,22 @@ export function useTopologyWorldLifecycle({
         return;
       }
       if (!inHand()) {
-        swapIn(world);
+        const drawnWorld = worldRef.current;
+        const still = view3dRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (still || drawnWorld === null || !startProjectExit(drawnWorld, world)) {
+          swapIn(world);
+          return;
+        }
+        // A project taken out of the folder fades where it stands before its world goes.
+        lastActiveMsRef.current = performance.now();
+        exitTask = holdFor(() => swapOnRelease(world), FLAT_MOTION.exitMs);
         return;
       }
       nameDrawnWorld();
+      swapOnRelease(world);
+    };
+    /** Swaps `world` in now, or as the person lets go of the node they hold. */
+    const swapOnRelease = (world: TopologyWorld) => {
       // The release itself: the map's own pointer handling lets go first, as the event reaches the
       // window after the canvas.
       const look = () => {
@@ -728,6 +745,7 @@ export function useTopologyWorldLifecycle({
       for (const type of ["pointerup", "pointercancel", "lostpointercapture", "keyup"] as const) {
         window.addEventListener(type, look, { signal: releaseWatch.signal });
       }
+      look();
     };
     // The previous world stays drawn until this build swaps in; a newer graph cancels it first, but
     // not the layout a save overtook, which the next build waits for (`flat-graph/running-layout.ts`).
