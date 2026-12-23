@@ -18,6 +18,7 @@ export interface OrganizationOpeningRequest {
   /** The one line the conversation shows for it. */
   shown: string;
   nonce: number;
+  followsTool: true;
 }
 
 /**
@@ -30,7 +31,7 @@ export function useOrganizationAgent(vaultRoot: string | null) {
   const [request, setRequest] = useState<(OrganizationOpeningRequest & { vaultRoot: string | null }) | null>(null);
 
   const start = useCallback((text: string, shown: string, kind: OrganizationRequestKind = 'read-sources') => {
-    setRequest({ kind, text, shown, nonce: nextRequestNonce(), vaultRoot });
+    setRequest({ kind, text, shown, nonce: nextRequestNonce(), followsTool: true, vaultRoot });
     setOpen(true);
   }, [vaultRoot]);
 
@@ -40,9 +41,15 @@ export function useOrganizationAgent(vaultRoot: string | null) {
     setRequest((current) => (current?.nonce === nonce ? { ...current, text: '' } : current));
   }, []);
 
+  /**
+   * Read as a turn ends: whether switching agent cut it off, so the agent picked sends its request
+   * again. The screen then waits for that start as it did for the first.
+   */
+  const goesOn = useCallback((nonce: number | null) => nonce !== null && !keptPanels.isSpent(nonce), []);
+
   const pressed = request && request.vaultRoot === vaultRoot && request.text ? request : null;
   const openingRequest = useMemo<OrganizationOpeningRequest | null>(
-    () => (pressed ? { kind: pressed.kind, text: pressed.text, shown: pressed.shown, nonce: pressed.nonce } : null),
+    () => (pressed ? { kind: pressed.kind, text: pressed.text, shown: pressed.shown, nonce: pressed.nonce, followsTool: true } : null),
     [pressed],
   );
   useRequestGivenBack({
@@ -51,5 +58,5 @@ export function useOrganizationAgent(vaultRoot: string | null) {
     request: openingRequest,
     nameOf: (asked) => asked.shown,
   });
-  return { route, runtime, runtimes, setRuntimeId, mcpServers, open, setOpen, openingRequest, start, withdraw };
+  return { route, runtime, runtimes, setRuntimeId, mcpServers, open, setOpen, openingRequest, start, withdraw, goesOn };
 }

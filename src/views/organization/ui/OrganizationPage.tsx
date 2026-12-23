@@ -381,7 +381,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     void prepare(rootPath, async () => request, send);
   };
   // A request the session did not start, or one the person closed the dock on, is taken back.
-  const { withdraw } = agent;
+  const { withdraw, goesOn } = agent;
   const openingNonce = agent.openingRequest?.nonce ?? null;
   const giveBackRequest = useCallback((nonce: number) => {
     if (nonce !== openingNonce || startingRef.current === null) return;
@@ -427,7 +427,12 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       setTurnRootPath((current) => (current === startedIn ? null : current));
       // A turn that ends after the folder was switched says nothing about the folder now open.
       if (!startedIn || openRootRef.current !== startedIn) return;
-      if (!pending) {
+      const again = pending !== null && goesOn(openingNonce);
+      if (again) {
+        startingRef.current = pending;
+        setStarting(pending);
+      }
+      if (!pending || again) {
         await readNow();
         return;
       }
@@ -458,7 +463,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         changePageTurn((current) => (current?.serial === serial ? null : current));
       }
     };
-  }, [agent.runtime?.label, agentName, changePageTurn, folder, locale, owner, prepare, readNow, replaceSearch, send, t, vault.handle?.name]);
+  }, [agent.runtime?.label, agentName, changePageTurn, folder, goesOn, locale, openingNonce, owner, prepare, readNow, replaceSearch, send, t, vault.handle?.name]);
 
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
