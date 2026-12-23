@@ -17,8 +17,8 @@ const REFUND = [
   "",
 ].join("\n");
 
-async function openRefund(page: Page) {
-  await installDesktopRailRuntime(page, { ...HEALTHY_VAULT, "capabilities/refund.md": REFUND }, undefined, { replaceFixture: true, writable: true });
+async function openRefund(page: Page, refund = REFUND) {
+  await installDesktopRailRuntime(page, { ...HEALTHY_VAULT, "capabilities/refund.md": refund }, undefined, { replaceFixture: true, writable: true });
   await mountDesktopVault(page, "en");
   await page.goto("/en/docs/?guides=off&slug=capabilities%2Frefund");
   await expect(page.getByTestId("docs-editor-path")).toHaveText("capabilities/refund.md", { timeout: 20_000 });
@@ -51,6 +51,31 @@ test("a renamed document keeps the text that was typed and not saved", async ({ 
   await mode(page, "Preview").click();
   await expect(page.getByTestId("docs-local-synced")).toBeVisible();
   await expect(page.locator("[data-docs-viewer]")).toContainText("A draft line nobody saved.");
+});
+
+test("a concept written by hand saves twice, and the editor shows the uid its first save gave it", async ({ page }) => {
+  await openRefund(page, REFUND.replace(/^uid: .*\n/m, ""));
+  await typeDraft(page);
+  await editor(page).press("Meta+s");
+  await expect(editor(page)).toHaveValue(/^uid: [0-9a-f-]{36}$/m);
+  await expect(editor(page)).toHaveValue(/A draft line nobody saved\.$/);
+  const uid = (await editor(page).inputValue()).match(/^uid: .*$/m)?.[0] ?? "";
+  // The caret is still by the last word typed, so typing goes on where it was.
+  await editor(page).pressSequentially(" And one more.");
+  await editor(page).press("Meta+s");
+  await mode(page, "Preview").click();
+  await expect(page.getByTestId("docs-local-synced")).toBeVisible();
+  await expect(page.locator("[data-docs-viewer]")).toContainText("A draft line nobody saved. And one more.");
+  await mode(page, "Edit").click();
+  await expect(editor(page)).toHaveValue(new RegExp(`^${uid}$`, "m"));
+
+  // The uid line taken out comes back; another one is refused, and the notice says how to go on.
+  await editor(page).fill((await editor(page).inputValue()).replace(`${uid}\n`, ""));
+  await editor(page).press("Meta+s");
+  await expect(editor(page)).toHaveValue(new RegExp(`^${uid}$`, "m"));
+  await editor(page).fill((await editor(page).inputValue()).replace(uid, "uid: 88888888-8888-4888-8888-888888888888"));
+  await editor(page).press("Meta+s");
+  await expect(page.getByText("delete only that line and save", { exact: false })).toBeVisible();
 });
 
 test("Preview draws the text that is not saved yet and does not call it synced", async ({ page }) => {
