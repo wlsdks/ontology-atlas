@@ -657,9 +657,13 @@ of the folder. A source file's name opens the
 file where the person stands: a centred dialog titled with its name, showing
 its text with the quote marked and scrolled into view, and Show in Finder. The
 quote is found as the quote check finds it (NFC, whitespace runs as one
-space), so a quote across a line break is marked on each line. A file with no
-text reader here (a PDF, an image) or one that cannot be read shows its name
-and Show in Finder only. Escape and Close return focus to the file's name.
+space), so a quote across a line break is marked on each line. The dialog holds
+at most 800 lines and 100,000 characters of a file, starting up to 200 lines
+and 25,000 characters above the quote, or at the file's first line when there
+is no quote to show; a line that goes on past the part shown ends or starts in
+`…`. A file with no text reader here (a PDF, an image) shows its name and Show
+in Finder only, and one that cannot be read says why when the reason is known.
+Escape and Close return focus to the file's name.
 
 **Copy what to ask** puts the Not known yet rows on the clipboard as a
 checklist, one heading per role to ask.

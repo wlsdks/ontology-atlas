@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 
 import { readSourceUnits } from '@/shared/lib/library/source-text-client';
 
-import { quoteInSource, type QuoteInSource } from '../lib/quote-in-source';
+import { drawnQuote, quoteInSource, type DrawnQuote } from '../lib/quote-in-source';
 
-/** What the dialog draws: the text with the quote marked, or only the file's name. */
+/** What the dialog draws: the text around the marked quote, or only the file's name. */
 export type SourceQuoteState =
   | { phase: 'reading' }
-  | ({ phase: 'text' } & QuoteInSource)
+  | ({ phase: 'text' } & DrawnQuote)
   | { phase: 'not-text' }
   /** `error` is the read's rejection; `useSourceFailureReason` says it in words. */
   | { phase: 'failed'; error: unknown };
@@ -25,7 +25,7 @@ export function useSourceQuote(rootPath: string | null, source: string, quote: s
     let live = true;
     readSourceUnits(rootPath, source).then(
       ({ units }) => {
-        if (live) setRead({ key: wanted, state: units.length > 0 ? { phase: 'text', ...quoteInSource(units, quote) } : { phase: 'not-text' } });
+        if (live) setRead({ key: wanted, state: units.length > 0 ? { phase: 'text', ...drawnQuote(quoteInSource(units, quote)) } : { phase: 'not-text' } });
       },
       (error: unknown) => {
         if (live) setRead({ key: wanted, state: { phase: 'failed', error } });

@@ -4,6 +4,8 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
+import { DRAWN_CHARS } from '@/shared/lib/library/drawn-part';
+
 import koMessages from '../../../../messages/ko.json';
 import { SourceQuoteDialog } from './SourceQuoteDialog';
 
@@ -65,6 +67,32 @@ describe('SourceQuoteDialog', () => {
     render(<Opener source="sources/plan.docx" quote="anything" />);
     fireEvent.click(screen.getByRole('button', { name: 'sources/plan.docx' }));
     expect((await screen.findByTestId('organization-source-quote-failed')).textContent).toBe(koMessages.failures['source-damaged']);
+  });
+
+  describe('a source with more text than the dialog draws', () => {
+    const QUOTE = '보상팀장이 승인해요';
+    /** What the dialog shows of `units`, once the read has landed. */
+    const openOn = async (units: Array<{ text: string }>, quote = QUOTE) => {
+      client.readSourceUnits.mockResolvedValue({ units: units.map((unit, index) => ({ anchor: `l${index + 1}`, kind: 'line', ...unit })) });
+      render(<Opener source="sources/log.txt" quote={quote} />);
+      fireEvent.click(screen.getByRole('button', { name: 'sources/log.txt' }));
+      const text = await screen.findByTestId('organization-source-quote-text');
+      return { text, drawn: text.textContent! };
+    };
+
+    it.each([
+      ['start', 0],
+      ['middle', 1_000_000],
+      ['end', 2_000_000],
+    ])('draws a bounded stretch of one endless line around a quote at its %s', async (_where, before) => {
+      const line = `${'가'.repeat(before)}${QUOTE}${'나'.repeat(2_000_000 - before)}`;
+      const { text, drawn } = await openOn([{ text: line }]);
+      expect(drawn.length).toBeLessThanOrEqual(DRAWN_CHARS + 2);
+      expect(text.querySelector('mark')).toHaveTextContent(QUOTE);
+      const [above, below] = drawn.split(QUOTE);
+      if (before > 0) expect(above).toMatch(/^…가{20000,}$/);
+      if (before < 2_000_000) expect(below).toMatch(/^나{20000,}…$/);
+    });
   });
 
   it('drops the text of a source that is no longer the one open', async () => {

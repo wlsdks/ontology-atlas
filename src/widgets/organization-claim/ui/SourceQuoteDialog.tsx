@@ -11,10 +11,6 @@ import type { SourceLine } from '../lib/quote-in-source';
 import { useSourceQuote } from '../model/use-source-quote';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 
-/** Lines drawn at most: a long file shows the stretch around the quote. */
-const LINES_DRAWN = 800;
-const LINES_BEFORE = 200;
-
 const fileName = (path: string) => path.split('/').pop() ?? path;
 
 function Line({ line }: { line: SourceLine }) {
@@ -51,16 +47,14 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
   const failureReason = useSourceFailureReason()(state.phase === 'failed' ? state.error : null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const shown = state.phase === 'text' ? state : null;
-  const start = shown && shown.lines.length > LINES_DRAWN && shown.first !== null ? Math.max(0, shown.first - LINES_BEFORE) : 0;
-  const lines = shown ? shown.lines.slice(start, start + LINES_DRAWN) : [];
-  const hasMark = shown?.first !== null && shown?.first !== undefined;
+  const hasMark = shown?.found ?? false;
 
   useEffect(() => {
     if (!open || !hasMark) return;
     const marked = bodyRef.current?.querySelector<HTMLElement>('mark');
     // Optional call: jsdom has no scroller.
     marked?.scrollIntoView?.({ block: 'center' });
-  }, [hasMark, open, start, state.phase]);
+  }, [hasMark, open, state.phase]);
 
   return (
     <Dialog open={open} onClose={onClose} size="lg" labelledBy={titleId} testId="organization-source-quote" className="flex flex-col gap-4">
@@ -90,7 +84,7 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
             data-quote-found={hasMark || undefined}
             className="flex min-w-0 flex-col pb-2 text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]"
           >
-            {lines.map((line, index) => <Line key={start + index} line={line} />)}
+            {shown.lines.map((line, index) => <Line key={index} line={line} />)}
           </div>
         </DialogBody>
       ) : failureReason ? (

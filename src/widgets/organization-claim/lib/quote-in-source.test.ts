@@ -25,6 +25,12 @@ describe('quoteInSource', () => {
     expect(marked(result)).toEqual([[0, '보상팀장이']]);
   });
 
+  it('reads the signs of a quote as they are written, and its letters in their own case', () => {
+    const text = 'Refunds (over $500) go to Finance.';
+    expect(marked(quoteInSource(lines(text), '(over $500)'))).toEqual([[0, '(over $500)']]);
+    expect(quoteInSource(lines(text), 'finance.').first).toBeNull();
+  });
+
   it('marks nothing for a quote the file does not hold, or an empty one', () => {
     expect(quoteInSource(lines('One line.'), 'two lines').first).toBeNull();
     expect(marked(quoteInSource(lines('One line.'), '   '))).toEqual([]);
