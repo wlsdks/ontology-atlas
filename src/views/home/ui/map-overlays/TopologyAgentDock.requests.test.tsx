@@ -183,6 +183,20 @@ it.each([
   await waitFor(() => expect(toasts()).toEqual([`requestNotSent.closed${named}`]));
 });
 
+it.each([
+  ['had its answer', () => replyTo('session/prompt', { stopReason: 'end_turn' })],
+  ['was stopped', () => { fireEvent.click(screen.getByTestId('acp-chat-stop')); }],
+] as const)('says nothing as the map goes when a question of an agent that reads another folder %s', async (_how, ends) => {
+  const view = await openMap(true);
+  await type('Tidy the notes');
+  await connect(1);
+  await runs();
+  await act(async () => ends());
+  view.rerender(<App folder={null} />);
+  await waitFor(() => expect(bridge.stopped).toHaveLength(1));
+  expect(toasts()).toEqual([]);
+});
+
 const composer = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')!;
 
 it('says once that typed words were not sent when the dock goes, and shows them in its composer again', async () => {

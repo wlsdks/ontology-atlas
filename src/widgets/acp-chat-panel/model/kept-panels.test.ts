@@ -505,6 +505,17 @@ describe('a turn the app ends before its answer', () => {
     expect(say).not.toHaveBeenCalled();
   });
 
+  it('is said once to have ended when it goes on from its card with its screen gone', () => {
+    runs({ parksTurns: 'chosen' });
+    keptPanels.busyReporter(mine)(true, false, false, null, true);
+    leave();
+    expect(keys()).toContain(mine);
+    expect(say).not.toHaveBeenCalled();
+    keptPanels.busyReporter(mine)(true);
+    expect(keys()).not.toContain(mine);
+    expect(say.mock.calls).toEqual([['Who owns this?', 'closed']]);
+  });
+
   it('goes on in a folder where no other conversation starts', () => {
     runs();
     leave();
