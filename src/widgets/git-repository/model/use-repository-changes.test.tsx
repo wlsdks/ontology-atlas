@@ -18,7 +18,7 @@ afterEach(() => {
   clearArrivalMemory();
 });
 
-it("shows a merge that ended elsewhere only when the bar can show it too", async () => {
+it("has the bar read for files that moved by themselves, and shows both at once", async () => {
   read.mockResolvedValue(merging);
   const land = vi.fn();
   let answerBar = () => {};
@@ -29,7 +29,7 @@ it("shows a merge that ended elsewhere only when the bar can show it too", async
   expect(readBar).not.toHaveBeenCalled();
 
   read.mockResolvedValue(over);
-  await act(async () => void window.dispatchEvent(new Event("focus")));
+  await act(async () => void result.current.refresh());
   expect(readBar).toHaveBeenCalledOnce();
   expect(result.current.read.shown).toBe(merging);
   expect(land).not.toHaveBeenCalled();

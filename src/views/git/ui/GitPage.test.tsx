@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import koMessages from "../../../../messages/ko.json";
 import recordedChanges from "../../../../tests/fixtures/git-screen/git_repository_changes.json";
+import stoppedFixture from "../../../../tests/fixtures/git-screen/git_stopped.json";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { addressOf, renderScreenInRouter } from "@/tests/helpers/app-router";
 
@@ -416,6 +417,99 @@ describe("a branch and its remote", () => {
     fireEvent.keyDown(screen.getByTestId("git-connect-address"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("git-connect-address")).toBeNull());
     expect(screen.getByTestId("git-connect")).toHaveFocus();
+  });
+});
+
+describe("the bar and the files", () => {
+  const MERGING = recordedChanges.find((each) => each.state === "merge")!.answer!;
+  const EVERY = recordedChanges.find((each) => each.state === "every kind")!.answer! as unknown as { rows: Array<{ path: string; noTick: string | null; leftOut: string | null }> };
+  const takesAMoment = (ms: number) => act(async () => void (await new Promise((resolve) => setTimeout(resolve, ms))));
+  const comeBack = () => act(async () => void window.dispatchEvent(new Event("focus")));
+  /** Stands for the rows: jsdom has no height, so none of them is drawn. */
+  const listHeight = () => screen.getByTestId("git-files").style.height;
+  const barSays = () => screen.getByTestId("git-bar-facts").textContent!.includes(koMessages.atlasGit.merge.title);
+
+  /** Git in the middle of a merge, until `ends` is called as a terminal would. The files take longer to read. */
+  function mergeOutside() {
+    let isOver = false;
+    const answers = async (ms: number, during: unknown, after: unknown) => {
+      const answer = isOver ? after : during;
+      if (isOver) await new Promise((resolve) => setTimeout(resolve, ms));
+      return answer;
+    };
+    answerWith({
+      git_status: () => answers(10, { ...TRACKING, operation: "merge" }, { ...TRACKING, headHash: "b" }),
+      git_repository_changes: () => answers(60, MERGING, { ...CHANGES, head: "b" }),
+      git_stopped: stoppedFixture.find((each) => (each.answer as { operation?: string } | null)?.operation === "merge")!.answer,
+    });
+    return () => void (isOver = true);
+  }
+  /** Each pair of what the bar and the list said, once, until both are done with the merge. */
+  async function pairsSeen(start: () => unknown) {
+    const seen = new Set<string>();
+    const look = () => void seen.add(`bar ${barSays() ? "merges" : "done"}, list ${screen.queryByTestId("git-stopped") ? "merges" : "done"}`);
+    look();
+    start();
+    await waitFor(() => {
+      look();
+      expect([...seen]).toContain("bar done, list done");
+    }, { interval: 3 });
+    return [...seen];
+  }
+
+  it("leave a merge that ended in a terminal at once, when the window comes back", async () => {
+    const ends = mergeOutside();
+    await openPage();
+    await screen.findByTestId("git-stopped");
+    expect(await pairsSeen(() => (ends(), window.dispatchEvent(new Event("focus"))))).toEqual(["bar merges, list merges", "bar done, list done"]);
+  });
+
+  it("leave it at once when the page is opened again", async () => {
+    const ends = mergeOutside();
+    const first = await openPage();
+    await screen.findByTestId("git-stopped");
+    first.unmount();
+    ends();
+    await openPage();
+    expect(await pairsSeen(() => {})).toEqual(["bar merges, list merges", "bar done, list done"]);
+  });
+
+  it("stay as they are under a pointer on the list, and move together when it leaves", async () => {
+    let head = "a";
+    const rows = EVERY.rows;
+    answerWith({
+      git_status: () => ({ ...TRACKING, headHash: head, ahead: head === "a" ? 1 : 2 }),
+      git_repository_changes: () => ({ ...EVERY, lock: null, head, rows: head === "a" ? rows : rows.slice(3) }),
+    });
+    await openPage();
+    const list = (await screen.findByTestId("git-files")).parentElement!;
+    list.dispatchEvent(new Event("pointerenter"));
+    const shown = [await facts(), listHeight()];
+    head = "b";
+    await comeBack();
+    await takesAMoment(30);
+    expect([await facts(), listHeight()]).toEqual(shown);
+    await act(async () => void list.dispatchEvent(new Event("pointerleave")));
+    await waitFor(() => expect(listHeight()).not.toBe(shown[1]));
+    expect(await facts()).not.toBe(shown[0]);
+  });
+
+  it("show nothing of the folder a push ran in once another one is open", async () => {
+    let answerPush: (answer: unknown) => void = () => {};
+    answerWith({
+      git_status: (args: { vaultPath: string }) => (args.vaultPath === "/repo/vault" ? { ...TRACKING, ahead: 2 } : { ...TRACKING, repoRoot: "/two", branch: "second", headHash: "f" }),
+      git_push_only: () => new Promise((resolve) => (answerPush = resolve)),
+    });
+    const page = await openPage();
+    await press("push");
+    folder.vaultPath = "/two/vault";
+    await page.rerender();
+    await waitFor(() => expect(screen.getByTestId("git-branch")).toHaveTextContent("second"));
+    const before = called("git_status").length;
+    await act(async () => answerPush({ pushed: true, upstreamSet: true, message: null, guidance: null }));
+    await takesAMoment(30);
+    expect(screen.getByTestId("git-branch")).toHaveTextContent("second");
+    expect(called("git_status")).toHaveLength(before);
   });
 });
 

@@ -59,8 +59,8 @@ interface OpenedCommit {
 const NONE_MEANWHILE: readonly string[] = [];
 
 export interface RepositoryTabHandle {
-  /** The bar did an act and reads again: the files are read too, and both are shown at once. */
-  readWith: (bar: Promise<ReadBeside>) => Promise<void>;
+  /** Reads the files beside the bar and shows both at once. `isAfterAct`: the bar did an act. */
+  readWith: (bar: Promise<ReadBeside>, isAfterAct: boolean) => Promise<void>;
 }
 
 /** The whole repository: every changed file with its lines, the next commit, and all past ones. */
@@ -136,16 +136,16 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
   const { read: readName } = name;
   /** After any act, wherever it was pressed: the files, the name and the commits, under what the person reads. */
   const readWith = useCallback(
-    async (bar: Promise<ReadBeside>) => {
-      await Promise.all([refresh(bar), readName()]);
-      setActs((before) => before + 1);
+    async (bar: Promise<ReadBeside>, isAfterAct: boolean) => {
+      await Promise.all([refresh(bar, isAfterAct), isAfterAct ? readName() : null]);
+      if (isAfterAct) setActs((before) => before + 1);
     },
     [refresh, readName],
   );
   useImperativeHandle(ref, () => ({ readWith }), [readWith]);
   const readAgain = () => {
     onActed();
-    return readWith(readBar());
+    return readWith(readBar(), true);
   };
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -288,7 +288,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
     },
     onRenew: (path) => {
       lines.renew(path);
-      void refresh(readBar());
+      void refresh(readBar(), true);
     },
     onShowInFolder: openInEditor,
     onBack: (path, chosen) => {
@@ -371,7 +371,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
       press={isClean ? null : { isUp: areCommitsUp, onPress: () => (areCommitsUp ? scrollRef.current?.scrollTo({ top: 0 }) : bringCommitsUp()) }}
     />
   );
-  const again = () => void refresh(readBar());
+  const again = () => void refresh(readBar(), true);
   return (
     <section
       ref={sectionRef}
