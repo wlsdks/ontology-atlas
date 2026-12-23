@@ -436,7 +436,6 @@ export function ProjectDetailPage({
           name={projectName}
           description={description.text}
           descriptionEditable={canManageProject && description.editable}
-          updated={updated && t("heroUpdatedAt", { date: updated })}
           editable={canManageProject}
           onSaveName={(next) => saveProjectField("name", next)}
           onSaveDescription={(next) => saveProjectField("description", next)}
@@ -468,6 +467,7 @@ export function ProjectDetailPage({
 
         <CompositionLegend
           counts={holdings}
+          updated={updated && t("heroUpdatedAt", { date: updated })}
           overlapNote={domainsOverlap ? t("domainOverlapNote") : null}
           toReview={evidenceMeasured || toCheck.reviewIds.size > 0 ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
           reviewCount={toCheck.reviewIds.size}
