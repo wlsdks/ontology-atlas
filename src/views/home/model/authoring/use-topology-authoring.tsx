@@ -4,6 +4,7 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 import { domainAround, edgeAuthoredByFromNode, holderByConcept, type KnowledgeGraphNode, type MeaningEditRelation, meaningEditRelationForEdgeType, parseOntologyMeaningEditParam, resolveNodeDocument } from "@/entities/knowledge-graph";
 import { useAgentServer, VaultConflictError } from "@/entities/vault-session";
 import type { AcpTurnActivity } from "@/features/acp-session";
+import { useManualWriteUndo } from "@/features/manual-write-undo";
 import { type MeaningEditorPreview, type MeaningEditorRelationRow, type MeaningEditorWrite } from "@/features/ontology-meaning-editor";
 import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
 import { editDescription } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
@@ -18,7 +19,6 @@ import { resolveAgentFocusNodeId, resolveOntologyRelationPreview } from "../../l
 import { resolveNodeVaultRef, resolveTopologyNodeEditTarget, resolveUnreadableDocument, resolveUnwrittenNodeSlug, type TopologyNodeEditTarget } from "../../lib/authoring/topology-node-edit";
 import { type CreateNodeInput, type CreatePlace } from "../../ui/create/CreateNodeForm";
 import { type CreateSelection, firstKindToMake, newNodeRequestOf } from "./create-defaults";
-import { useManualWriteUndo } from "./use-manual-write-undo";
 import { selectTopologyNodeRouteState } from "../route-state/url-state";
 import { useAgentConnectModel } from "../agent/use-agent-connect-model";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
