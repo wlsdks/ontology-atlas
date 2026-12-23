@@ -56,7 +56,7 @@ describe('OrganizationOnly', () => {
     expect(screens).toContain('organizationMap');
     for (const [locale, messages] of Object.entries({ en, ko, ja, zh })) {
       for (const id of screens) {
-        said.pathname = DESTINATION_ADDRESS[id].to.replace('$locale', locale);
+        said.pathname = DESTINATION_ADDRESS[id]!.to.replace('$locale', locale);
         const missing: string[] = [];
         render(
           <IntlProvider locale={locale} messages={messages} onError={(error) => missing.push(error.message)}>
