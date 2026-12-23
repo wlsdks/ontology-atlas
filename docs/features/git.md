@@ -22,8 +22,11 @@ is the number of changed files in the repository, the same number the page uses.
 
 A folder that is not chosen, not in Git, or on a computer without Git shows
 what is missing and the one press that goes on. *Initialize Git repository* runs
-`git init` and nothing else. A folder inside a repository never gets a second one. The page
-works only when the open folder lies inside the working tree Git reports, so a
+`git init` and nothing else. A folder inside a repository never gets a second one, and neither
+does a folder that holds Git's own data: a bare repository, a `.git` folder, or a
+folder whose `.git` names a bare one. A second, empty one in a bare repository would be what
+everybody who has that folder as their remote reaches, so Atlas refuses to make it and the
+page offers *Pick a folder* instead. The page works only when the open folder lies inside the working tree Git reports, so a
 repository's settings cannot send it to another folder.
 
 ## The title bar
@@ -31,7 +34,8 @@ repository's settings cannot send it to another folder.
 It is the same over both tabs: the folder, the branch, what stands between this
 computer and the remote, and Fetch, Pull and Push.
 
-- **Where the branch is.** Its remote branch is in the hint. With no branch
+- **Where the branch is.** Its remote branch is in the hint, with how to
+  switch: an agent or `git switch` does it, Atlas does not. With no branch
   checked out, a short commit hash and "No branch" stand there.
 - **What to do next.** Commits to pull, unpushed commits, the last fetch, an
   unfinished merge or rebase, or that commits stay on this computer. The counts
@@ -125,6 +129,9 @@ an edit Git was told not to look at. A terminal can commit most of these.
 
 ### Commit
 
+A tick is for the whole file. The hint of the one over a changed text file's lines
+says so and names `git commit -p` for a part of it.
+
 **A commit holds exactly the files the person ticked, as they were shown.**
 A subject is needed; a description is optional. *Commit and push* sends the
 branch afterwards.
@@ -173,6 +180,8 @@ only this repository names have no Discard. The Trash works on macOS; elsewhere 
 The current branch, newest first, 200 commits at a time. Search looks in the
 message, the author and the hash, not in file names. An opened commit shows its
 message, its author and co-authors, and its files against its first parent.
+The newest one, once a person opens it, also says how to take it back and keep its
+changes, unless it is a merge, the first commit, or not known to be unpushed.
 
 ### An unfinished merge
 

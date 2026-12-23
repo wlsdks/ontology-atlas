@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useTranslations } from "use-intl";
 
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
+import { Tooltip } from "@/shared/ui/hints/tooltip";
 
 /** Characters of a long branch name's end that never give way, as the file list keeps them. */
 const NAME_END = 14;
@@ -56,9 +57,10 @@ function fit(name: HTMLElement | null) {
 }
 
 /**
- * The branch in the title bar; its remote branch is its hint. When the bar is short the middle of the
- * name gives way, measured before paint, so no number in the bar ever does; the hint and what is
- * spoken keep it whole. On no branch it says the commit instead.
+ * The branch in the title bar; its hint names its remote branch and says how to switch, which Atlas
+ * does not do. When the bar is short the middle of the name gives way, measured before paint, so no
+ * number in the bar ever does; the hint and what is spoken keep it whole. On no branch it says the
+ * commit instead, and the notice below the bar says how to get a branch.
  */
 export function BranchName({ status }: { status: GitStatusResult }) {
   const t = useTranslations("atlasGit");
@@ -81,18 +83,30 @@ export function BranchName({ status }: { status: GitStatusResult }) {
   if (!name) return null;
   const [start, end] = piecesOf(name);
   return (
-    <span
-      ref={ref}
-      data-testid="git-branch"
-      title={status.upstream && !detached ? `${name} → ${status.upstream}` : name}
-      className="inline-flex min-w-0 items-baseline gap-2 text-[color:var(--color-text-tertiary)]"
+    <Tooltip
+      side="bottom"
+      align="start"
+      // It lies over the tabs, which stay in reach of a press.
+      panelClassName="pointer-events-none max-w-[min(20rem,calc(100vw-2rem))] px-3 py-2"
+      content={
+        <div data-testid="git-branch-hint" className="flex flex-col gap-1 break-words">
+          <p>{status.upstream && !detached ? `${name} → ${status.upstream}` : name}</p>
+          {detached ? null : <p className="text-[color:var(--color-text-secondary)]">{t("bar.switchHint")}</p>}
+        </div>
+      }
     >
-      {end ? <span className="sr-only">{name}</span> : null}
-      <span aria-hidden={end ? true : undefined} className={detached ? "font-mono text-label leading-label text-[color:var(--color-text-primary)]" : "flex min-w-0 font-mono text-label leading-label"}>
-        <span className="min-w-0 truncate">{start}</span>
-        {end ? <span className="flex-none whitespace-pre">{end}</span> : null}
+      <span
+        ref={ref}
+        data-testid="git-branch"
+        className="inline-flex min-w-0 items-baseline gap-2 text-[color:var(--color-text-tertiary)]"
+      >
+        {end ? <span className="sr-only">{name}</span> : null}
+        <span aria-hidden={end ? true : undefined} className={detached ? "font-mono text-label leading-label text-[color:var(--color-text-primary)]" : "flex min-w-0 font-mono text-label leading-label"}>
+          <span className="min-w-0 truncate">{start}</span>
+          {end ? <span className="flex-none whitespace-pre">{end}</span> : null}
+        </span>
+        {detached ? <span className="flex-none text-body leading-body">{t("bar.noBranch")}</span> : null}
       </span>
-      {detached ? <span className="flex-none text-body leading-body">{t("bar.noBranch")}</span> : null}
-    </span>
+    </Tooltip>
   );
 }

@@ -477,7 +477,7 @@ Website, every row: `Out of scope — the website opens no folder; it shows toda
 | State | Web | macOS app: what is seen · what can be done |
 |---|---|---|
 | No folder | Out of scope — as above | `door.*` · Open a repository |
-| Git missing; not a repository; bare | Out of scope — as above | today's stages; bare: `stage.bare` · install; Start Git; open another |
+| Git missing; not a repository; bare | Out of scope — as above | today's stages; bare, or a `.git` folder: `gitData.*` · install; Start Git; Pick a folder |
 | Reading; read failed, with an earlier answer or none | Out of scope — as above | frame at once, quiet rows; the last answer dimmed with its time; `files.readFailed`, never *nothing to commit* · Read again |
 | Another Git holds the lock: under 10 s; longer, or on arrival; over 10 minutes | Out of scope — as above | the rows and ticks as they were; the rows as read, and `files.gitBusy`; the same, and `files.lockLeft` · read on; Atlas reads again |
 | Nothing changed | Out of scope — as above | `calm.clean`, commits directly under it · sync, read commits |
@@ -575,7 +575,8 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | `identity.line`, `identity.missing`, `identity.scope`, `identity.set` | form; before the press in 1a; its button | As {name} · {email} · Enter the name and email for your commits · Terminals and agents use them here too. Earlier commits stay as they are. · Set for this repository |
 | `identity.settingsElsewhere` | in place of the result | Nothing was written. This repository's settings file is outside it: {path} |
 | `identity.unsigned` | form | The signing key comes from another setting. The host may show this commit as unverified. |
-| `stage.open`, `stage.bare` | Git without a folder; bare repository | Open a repository · This repository has no files checked out. Open a folder that has a working copy. |
+| `stage.open` | Git without a folder | Open a repository |
+| `gitData.title`, `gitData.body` | a bare repository, or a `.git` folder | This folder holds Git's data, not your files · Open the folder you work in instead, such as a clone of this repository. |
 | `door.openedForGit`, `door.makeMap`, `door.openMap`, `door.openForGit` | once after a pick; folder menu | Opened for Git · Make a map · Open its map · Open for Git only |
 
 ## Edge cases
@@ -765,3 +766,5 @@ None.
   Its words are shorter, so the branch name keeps more of its own, and with several sessions they say how many wait.
 - 2026-12-23, as built: the words of every state were read once in the built page and changed in four languages; `messages/*/atlasGit.json` is their
   source, not the table above. A stopped merge says how to settle a text, what goes into which branch and what is left. Discard does not wait in a bisect.
+- 2026-12-23, after trying a bare repository in the app: *Initialize* made a second, empty repository inside it, and everybody who had it as a remote reached
+  that one. Atlas now makes none in Git's own data, and `gitData.*` stands there in place of `stage.bare`, whose words were not true of a `.git` folder.

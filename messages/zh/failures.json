@@ -70,6 +70,7 @@
   "git-network-timeout": "git 没有及时完成。请检查远程地址和登录状态，然后重试。",
   "git-timeout": "Git 没有及时完成，因此 Atlas 停止了它，无法确定改动是否已完成。请查看提交历史，只有在没有时才重试。",
   "git-repo-missing": "此文件夹还不是 Git 仓库。请在 Git 页面点“初始化 Git 仓库”。",
+  "git-holds-its-data": "此文件夹存放的是 Git 数据，不是你的文件。请改为打开你工作用的文件夹。",
   "git-status-failed": "无法读取此文件夹的改动。请确认文件夹仍在，然后重试。",
   "git-init-repo-missing": "仓库已创建，但 Atlas 无法再次找到它。请检查文件夹权限。",
   "git-init-project-unavailable": "未启动 Git：Atlas 已无法在这个项目中启动 Git。它可能已经有 Git，或这台电脑不再允许访问它的文件夹。",

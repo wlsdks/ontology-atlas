@@ -5,7 +5,7 @@
   "loadError": "이 폴더의 변경을 읽지 못했어요",
   "loadErrorNext": "폴더가 그대로 있는지 확인한 뒤 다시 시도해 주세요.",
   "notInitialized": "이 폴더는 아직 Git 저장소가 아니에요",
-  "notInitializedHint": "이 폴더는 이미 지도로 열려 있어요. Git 저장소로 만들면 문서를 고칠 때마다 무엇이 바뀌었는지 커밋으로 남고, 예전 내용으로 되돌릴 수 있어요.",
+  "notInitializedHint": "Git 저장소로 만들면 커밋할 때마다 무엇을 언제 누가 바꿨는지 기록으로 남아요.",
   "neverSent": "{branch}에 연결된 원격 브랜치가 없어요",
   "sendBranchHint": "이 브랜치의 커밋을 origin/{branch}에 푸시하고, 다음부터 푸시·풀도 그곳으로 해요.",
   "upstreamUnknown": "이 브랜치는 푸시할 곳이 정해지지 않았어요",
@@ -30,10 +30,10 @@
   "sessionNoChanges": "아직 없어요. 문서를 고치면 여기에 나타나요.",
   "copied": "복사했어요",
   "scopeNotice": "폴더가 속한 저장소 전체를 다루는 화면이에요.",
-  "initWhatHappens": "만들면 이 폴더 안에 .git 폴더 하나가 생겨요. 문서는 그대로 있고, 커밋은 푸시하기 전까지 이 컴퓨터에만 있어요.",
+  "initWhatHappens": "만들면 이 폴더 안에 .git 폴더 하나가 생겨요. 파일은 그대로 있고, 커밋은 푸시하기 전까지 이 컴퓨터에만 있어요.",
   "initButton": "Git 저장소 만들기",
   "initRunning": "만드는 중…",
-  "initEscape": "나중에 되돌리려면 .git 폴더를 지우세요. 문서는 남지만 그 안의 커밋은 사라져요.",
+  "initEscape": "나중에 되돌리려면 .git 폴더를 지우세요. 파일은 남지만 그 안의 커밋은 사라져요.",
   "initTerminalButton": "터미널에서 직접 하기",
   "initTerminalHint": "누르면 git init 명령이 복사돼요",
   "remoteSetupBody": "다른 기기에서 보거나 백업하려면 원격 저장소(GitHub·GitLab 등) 주소를 한 번만 알려주세요. 알려준 주소로만, 누를 때만 푸시해요.",
@@ -57,6 +57,10 @@
     "dnf": "Fedora·RHEL 계열",
     "download": "설치 파일 직접 받기",
     "recheck": "다시 확인"
+  },
+  "gitData": {
+    "title": "작업 파일이 아니라 Git 데이터가 담긴 폴더예요",
+    "body": "작업하는 폴더를 대신 여세요. 이 저장소를 클론한 폴더도 돼요."
   },
   "stepApp": "앱에서 열기",
   "stepFolder": "폴더 고르기",
@@ -199,6 +203,7 @@
     "noFetch": "페치 기록 없음",
     "noRemote": "커밋은 이 컴퓨터에 쌓여요",
     "noBranch": "브랜치 없음",
+    "switchHint": "브랜치를 바꾸려면 에이전트에게 시키거나 터미널에서 git switch를 쓰세요. 커밋 안 한 변경은 그대로 따라가지만, .env처럼 Git이 무시하는 파일은 덮어쓸 수 있어요.",
     "pushSkipsHook": "Atlas는 pre-push 훅을 건너뛰어요.",
     "pullInWay": "풀하지 않았어요. 풀하면 덮어쓰게 되는 파일을 먼저 옮기세요: {name}{more, plural, =0 {} other { 외 #개}}",
     "pullChanged": "풀하지 않았어요. 풀을 막고 있는 내 변경부터 커밋하세요: {name}{more, plural, =0 {} other { 외 #개}}",
@@ -309,6 +314,7 @@
     "link": "링크: <code>{target}</code>",
     "tooMany": "바뀐 파일 {total, number}개 중 앞 {shown, number}개만 보여요. 이 파일들을 커밋하면 나머지가 나와요.",
     "tick": "커밋에 넣기: {name}",
+    "wholeFile": "파일 전체가 들어가요. 일부 줄만 커밋하려면 에이전트에게 시키거나 터미널에서 git commit -p를 쓰세요.",
     "tickAll": "모두 고르기",
     "partlyStagedTicked": "파일 전체를 커밋해요",
     "showAll": "모두 보기",
@@ -352,7 +358,8 @@
     "foundMore": "{count, number}개 이상",
     "noCommits": "이 저장소의 커밋이 아직 없어요.{count, plural, =0 {} other { 커밋할 파일이 #개 있어요.}}",
     "backToFiles": "커밋 안 한 변경으로 돌아가기",
-    "parentNotFetched": "이 저장소 사본에 이 커밋 앞의 내용이 없어서 바뀐 곳을 보여 줄 수 없어요."
+    "parentNotFetched": "이 저장소 사본에 이 커밋 앞의 내용이 없어서 바뀐 곳을 보여 줄 수 없어요.",
+    "takeBack": "이 커밋을 취소하고 변경은 남겨 두려면 에이전트에게 시키거나 터미널에서 {command}을 실행하세요. 푸시하기 전에만 하세요."
   },
   "stale": {
     "commits": "커밋을 다시 읽지 못했어요",

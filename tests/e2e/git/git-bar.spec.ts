@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { gitActs, installGitBridge, openGit, ORDER_EDITED } from "./git-bridge";
 
 /**
@@ -117,6 +118,71 @@ for (const [width, height] of WIDTHS) {
     expect(read.overflowX).toBeLessThanOrEqual(0);
   });
 }
+
+/** The hint as it is drawn; its panel holds the same words once more for a screen reader. */
+const branchHint = (page: Page) => page.locator('.atlas-tooltip > [data-testid="git-branch-hint"]');
+
+const SWITCH_WORDS = {
+  en: ["ask your agent or run git switch", ".env can be overwritten."],
+  ko: ["에이전트에게 시키거나 터미널에서 git switch", "덮어쓸 수 있어요."],
+  ja: ["エージェントに頼むか、ターミナルでgit switch", "上書きされることがあります。"],
+  zh: ["请让智能体来做，或在终端中运行 git switch", "可能会被覆盖。"],
+} as const;
+
+for (const [width, height] of WIDTHS.slice(0, 2))
+  for (const [locale, words] of Object.entries(SWITCH_WORDS))
+    test(`the branch says where it goes and how to switch, clear of the presses (${width}, ${locale})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await installGitBridge(page, { status: { branch: LONG_BRANCH, upstream: `origin/${LONG_BRANCH}`, ahead: 2 } });
+      await mountDesktopVault(page, locale);
+      await page.getByTestId("app-nav-rail-item-git").click();
+      await page.getByTestId("git-bar").waitFor();
+      await page.waitForFunction(() => !document.documentElement.classList.contains("route-crossfade"));
+      await page.getByTestId("git-branch").hover();
+      const hint = branchHint(page);
+      await expect(hint).toBeVisible();
+      await expect(hint.locator("p")).toHaveText([`${LONG_BRANCH} → origin/${LONG_BRANCH}`, new RegExp(words.map((part) => part.replaceAll(".", "\\.")).join(".*"))]);
+      const box = await hint.evaluate(async (text) => {
+        const panel = text.closest<HTMLElement>(".atlas-tooltip")!;
+        await Promise.all(panel.getAnimations().map((each) => each.finished));
+        const { left, right, top, bottom, width: wide } = panel.getBoundingClientRect();
+        const beside = [...document.querySelectorAll('[data-testid="git-sync"] button, [data-testid="git-bar-facts"] > li, [data-testid="git-branch"]')];
+        const covered = beside.filter((el) => {
+          const part = el.getBoundingClientRect();
+          return part.width > 0 && part.left < right && left < part.right && part.top < bottom && top < part.bottom;
+        });
+        return { left, right, wide, cut: panel.scrollWidth - panel.clientWidth, covered: covered.map((el) => el.textContent) };
+      });
+      expect(box.cut, "words run out of the hint").toBeLessThanOrEqual(0);
+      expect(box.wide, "wider than a hint is").toBeLessThanOrEqual(320);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      expect(box.covered, "the hint lies over a part of the bar").toEqual([]);
+    });
+
+test("the tab under the branch's hint takes a press all the same", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await installGitBridge(page, { status: { branch: "main" } });
+  await openGit(page);
+  await page.getByTestId("git-branch").hover();
+  const hint = (await branchHint(page).boundingBox())!;
+  const tab = page.getByTestId("git-tab-ontology");
+  const under = (await tab.boundingBox())!;
+  expect(hint.x, "the hint is not over the tab any more").toBeLessThan(under.x + under.width);
+  await page.mouse.move(under.x + under.width - 6, under.y + under.height / 2, { steps: 12 });
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(branchHint(page)).toHaveCount(0);
+});
+
+test("on no branch the hint keeps to the commit, whose own notice says how to get a branch", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installGitBridge(page, { status: { branch: "HEAD", detached: true, upstream: null, ahead: null, behind: null, headShortHash: "f3e793f" } });
+  await openGit(page);
+  await page.getByTestId("git-branch").hover();
+  await expect(branchHint(page).locator("p")).toHaveText(["f3e793f"]);
+});
 
 test("the bar says that Push skips the pre-push hook, and the press says it whole to the keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 1040, height: 720 });

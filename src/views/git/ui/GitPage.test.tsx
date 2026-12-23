@@ -18,7 +18,7 @@ vi.mock("@tauri-apps/api/event", () => ({
     return () => {};
   }),
 }));
-const folder = vi.hoisted(() => ({ vaultPath: "/repo/vault" as string | null, reading: "ontology" as "ontology" | "documents" | null }));
+const folder = vi.hoisted(() => ({ vaultPath: "/repo/vault" as string | null, reading: "ontology" as "ontology" | "documents" | null, pickAnother: vi.fn() }));
 vi.mock("../model/use-open-folder", () => ({ useOpenFolder: () => folder }));
 vi.mock("../model/use-ontology-graph", () => ({ useOntologyGraph: () => null }));
 vi.mock("@/widgets/atlas-git-panel", async (importOriginal) => ({ ...(await importOriginal<object>()), useStaleConcepts: () => new Set() }));
@@ -100,6 +100,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   native.invoke.mockReset();
+  folder.pickAnother.mockReset();
   clearArrivalMemory();
 });
 
@@ -436,8 +437,9 @@ describe("before a folder can be recorded", () => {
     const setup = screen.getByTestId("atlas-git-setup");
     // What is made and how to undo it, before the press.
     expect(setup).toHaveTextContent("이 폴더는 아직 Git 저장소가 아니에요");
-    expect(setup).toHaveTextContent(".git");
-    expect(setup).toHaveTextContent("나중에 되돌리려면");
+    expect(setup).toHaveTextContent("커밋할 때마다 무엇을 언제 누가 바꿨는지 기록으로 남아요.");
+    expect(setup).toHaveTextContent("이 폴더 안에 .git 폴더 하나가 생겨요. 파일은 그대로 있고, 커밋은 푸시하기 전까지 이 컴퓨터에만 있어요.");
+    expect(setup).toHaveTextContent("나중에 되돌리려면 .git 폴더를 지우세요. 파일은 남지만 그 안의 커밋은 사라져요.");
     const steps = [...screen.getByTestId("atlas-git-ladder").querySelectorAll("li")];
     expect(steps.map((step) => step.getAttribute("data-step-state"))).toEqual(["done", "done", "current"]);
     expect(called("git_init")).toHaveLength(0);
@@ -445,6 +447,22 @@ describe("before a folder can be recorded", () => {
     expect(await screen.findByTestId("git-bar")).toBeInTheDocument();
     expect(called("git_init")).toHaveLength(1);
     for (const write of WRITES.filter((name) => name !== "git_init")) expect(called(write), write).toHaveLength(0);
+  });
+
+  it("offers another folder, and no new repository, where the open one is Git's own", async () => {
+    answerWith({ git_status: { ...OUTSIDE, holdsGitData: true } });
+    await openPage();
+    const pick = await screen.findByRole("button", { name: "폴더 고르기" });
+    const setup = screen.getByTestId("atlas-git-setup");
+    expect(setup).toHaveTextContent("작업 파일이 아니라 Git 데이터가 담긴 폴더예요");
+    expect(setup).toHaveTextContent("작업하는 폴더를 대신 여세요. 이 저장소를 클론한 폴더도 돼요.");
+    // Neither the press nor the command to copy: both would make an empty repository in this one.
+    expect(screen.queryByTestId("atlas-git-init")).toBeNull();
+    expect(screen.queryByTestId("atlas-git-init-copy")).toBeNull();
+    expect(folder.pickAnother).not.toHaveBeenCalled();
+    fireEvent.click(pick);
+    expect(folder.pickAnother).toHaveBeenCalledOnce();
+    expect(called("git_init")).toHaveLength(0);
   });
 
   it("lists this session's changes, and says there are none only once that is known", async () => {

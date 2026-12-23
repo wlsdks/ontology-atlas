@@ -36,6 +36,25 @@ pub(super) fn repo_toplevel_is_trustworthy(toplevel: &Path) -> bool {
     toplevel.join(".git").exists() && crate::vault_root_rejection(toplevel).is_none()
 }
 
+/// Whether `folder` holds what Git keeps, not files a person works on: a bare repository, a `.git`
+/// folder, any folder inside either, or a folder whose `.git` names a bare repository. None has a
+/// work tree, so [`find_repo_root`] answers as it does outside a repository. A `git init` there would
+/// put a second, empty repository where everybody who has the folder as a remote then arrives.
+///
+/// Every run here refuses to find a bare repository by itself (`hardened_git`), which would read as
+/// "no" to this question. It is allowed for this one alone: `rev-parse` starts no program.
+pub(super) fn holds_git_data(folder: &Path) -> Result<bool, String> {
+    let asked = [
+        "-c",
+        "safe.bareRepository=all",
+        "rev-parse",
+        "--is-inside-git-dir",
+        "--is-bare-repository",
+    ];
+    let out = run_git(folder, &asked)?;
+    Ok(out.success && out.stdout.lines().any(|answer| answer == "true"))
+}
+
 /// `Err` outside a repo; this never auto-inits. The `git_init` button is a separate,
 /// explicit path.
 pub(super) fn require_repo_root(vault_dir: &Path) -> Result<PathBuf, String> {

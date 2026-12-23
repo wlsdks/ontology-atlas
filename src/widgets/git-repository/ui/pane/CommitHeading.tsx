@@ -11,6 +11,9 @@ import { LineCounts } from "../files/LineCounts";
 /** The files a commit names before the rest wait for a press. */
 const FIRST_FILES = 10;
 
+/** `--soft` keeps what was staged but is not on the disk; a reset without it would lose that. */
+const TAKE_BACK = "git reset --soft HEAD~1";
+
 const NO_PATHS: readonly GitCommitPath[] = [];
 
 const partsOf = (path: string) => {
@@ -19,7 +22,7 @@ const partsOf = (path: string) => {
 };
 
 /** What a commit says of itself, and its files: a press goes to a file's lines below. */
-export function CommitHeading({ commit, listsFiles, onFile }: { commit: GitRepositoryCommit; listsFiles: boolean; onFile: (path: string) => void }) {
+export function CommitHeading({ commit, listsFiles, takesBack, onFile }: { commit: GitRepositoryCommit; listsFiles: boolean; takesBack: boolean; onFile: (path: string) => void }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
   const [showsAll, setShowsAll] = useState(false);
@@ -52,6 +55,7 @@ export function CommitHeading({ commit, listsFiles, onFile }: { commit: GitRepos
         <span>{commit.coAuthors.length > 0 ? t("commit.byWith", { author, names: commit.coAuthors.join(", ") }) : author}</span>
         <time dateTime={commit.isoTime}>{when}</time>
       </p>
+      {takesBack ? <p className="mt-2 max-w-(--git-measure) text-body text-[color:var(--color-text-tertiary)]">{t("history.takeBack", { command: TAKE_BACK })}</p> : null}
       {commit.parentNotFetched ? <p className="mt-4 max-w-(--git-measure) text-body text-[color:var(--color-text-secondary)]">{t("history.parentNotFetched")}</p> : null}
       {files.length > 0 ? (
         <ul className="-mx-2 mt-4 grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-x-6">

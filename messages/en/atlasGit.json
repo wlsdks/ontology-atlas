@@ -5,7 +5,7 @@
   "loadError": "Could not read this folder's changes",
   "loadErrorNext": "Make sure the folder is still there, then try again.",
   "notInitialized": "This folder is not a Git repository yet",
-  "notInitializedHint": "This folder is already open as a map. Make it a Git repository and every edit can be committed, read back and restored.",
+  "notInitializedHint": "As a Git repository, it keeps a record of every commit you make: what changed, when, and who changed it.",
   "neverSent": "{branch} has no remote branch yet",
   "sendBranchHint": "Pushes this branch's commits to origin/{branch}. Push and Pull use it from then on.",
   "upstreamUnknown": "No push destination set for this branch",
@@ -30,10 +30,10 @@
   "sessionNoChanges": "Nothing yet. Edit a document and it shows up here.",
   "copied": "Copied",
   "scopeNotice": "This screen covers the whole repository your folder is in.",
-  "initWhatHappens": "This adds one .git folder inside this folder. Your documents stay as they are, and commits stay on this computer until you push them.",
+  "initWhatHappens": "This adds one .git folder inside this folder. Your files stay as they are, and commits stay on this computer until you push them.",
   "initButton": "Initialize Git repository",
   "initRunning": "Initializing…",
-  "initEscape": "To undo this later, delete the .git folder. Your documents stay; the commits in it are lost.",
+  "initEscape": "To undo this later, delete the .git folder. Your files stay; the commits in it are lost.",
   "initTerminalButton": "Do it in the terminal",
   "initTerminalHint": "Copies the git init command",
   "remoteSetupBody": "To read this on another machine or keep a backup, enter the remote repository's address (GitHub, GitLab, …) once. Atlas pushes only to that address, and only when you click.",
@@ -57,6 +57,10 @@
     "dnf": "Fedora / RHEL",
     "download": "Download the installer",
     "recheck": "Check again"
+  },
+  "gitData": {
+    "title": "This folder holds Git's data, not your files",
+    "body": "Open the folder you work in instead, such as a clone of this repository."
   },
   "stepApp": "Open in the app",
   "stepFolder": "Pick a folder",
@@ -199,6 +203,7 @@
     "noFetch": "No fetch recorded",
     "noRemote": "Commits stay on this computer",
     "noBranch": "No branch",
+    "switchHint": "To switch branches, ask your agent or run git switch in a terminal. Uncommitted changes come along; an ignored file such as .env can be overwritten.",
     "pushSkipsHook": "Atlas skips the pre-push hook.",
     "pullInWay": "Not pulled. First move {count, plural, one {the file} other {the files}} Pull would replace: {name}{more, plural, =0 {} other { and # more}}",
     "pullChanged": "Not pulled. First commit your changes to {count, plural, one {this file} other {these files}}: {name}{more, plural, =0 {} other { and # more}}",
@@ -309,6 +314,7 @@
     "link": "Link to <code>{target}</code>",
     "tooMany": "Showing the first {shown, number} of {total, number} changed files. Commit these to see the rest.",
     "tick": "Include {name} in the commit",
+    "wholeFile": "The whole file goes in. To commit only some lines, ask your agent or run git commit -p in a terminal.",
     "tickAll": "Select all",
     "partlyStagedTicked": "Commits the whole file",
     "showAll": "Show all",
@@ -352,7 +358,8 @@
     "foundMore": "{count, number} commits or more",
     "noCommits": "No commits in this repository yet.{count, plural, =0 {} one { # file to commit.} other { # files to commit.}}",
     "backToFiles": "Back to uncommitted changes",
-    "parentNotFetched": "This copy of the repository does not have what came before this commit, so its changes cannot be shown."
+    "parentNotFetched": "This copy of the repository does not have what came before this commit, so its changes cannot be shown.",
+    "takeBack": "To take this commit back and keep its changes, ask your agent or run {command} in a terminal. Only before it is pushed."
   },
   "stale": {
     "commits": "Could not read the commits again",

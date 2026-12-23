@@ -24,10 +24,10 @@ import { ConnectRemote } from "./bar/ConnectRemote";
 import { SyncAnswer } from "./bar/SyncAnswer";
 import { SyncBar } from "./bar/SyncBar";
 import { OntologyTab } from "./OntologyTab";
-import { NotInitialized, NotInstalled, Unreadable } from "./setup/SetupStage";
+import { GitDataFolder, NotInitialized, NotInstalled, Unreadable } from "./setup/SetupStage";
 import { NoVaultSetup } from "./setup/setup-panels";
 
-type GitStage = "no-vault" | "loading" | "not-installed" | "error" | "not-initialized" | "ready";
+type GitStage = "no-vault" | "loading" | "not-installed" | "error" | "git-data" | "not-initialized" | "ready";
 
 /**
  * Git: one bar to sync from and two tabs under it, the whole repository first and the folder's
@@ -40,7 +40,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const failureLookup = useFailureLookup();
   // The exported HTML knows no folder yet; saying "no folder" there would flash before the app's own.
   const hydrated = useHydrated();
-  const { vaultPath, reading } = useOpenFolder();
+  const { vaultPath, reading, pickAnother } = useOpenFolder();
   const { tab: addressed, selectTab } = useGitTab(search, vaultPath);
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
   const { state, unreadable, refresh } = useRepositoryState(vaultPath, failureLookup);
@@ -92,7 +92,9 @@ export function GitPage({ search }: { search: GitSearch }) {
             ? "loading"
             : status.initialized
               ? "ready"
-              : "not-initialized";
+              : status.holdsGitData
+                ? "git-data"
+                : "not-initialized";
   const remoteAhead = useIsRemoteAhead(vaultPath, status);
   const bar =
     stage === "ready" && status ? readSyncBar({ status, remoteState, changedFiles, lastFetchMs: state?.lastFetchMs, running, remoteAhead }) : null;
@@ -237,6 +239,8 @@ export function GitPage({ search }: { search: GitSearch }) {
             />
           ) : stage === "error" ? (
             unreadableStage(unreadable, () => void refreshAll())
+          ) : stage === "git-data" ? (
+            <GitDataFolder onPick={pickAnother} />
           ) : stage === "not-initialized" ? (
             <NotInitialized
               running={init.initRunning}

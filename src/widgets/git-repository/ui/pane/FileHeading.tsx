@@ -42,6 +42,8 @@ export function FileHeading({ file, words, tick, onRenew, press, children }: {
         {tick ? (
           <Checkbox
             aria-label={t("files.tick", { name: file.path })}
+            // The system's own hint: the shared one opens on focus, and would follow every step of the keyboard.
+            title={file.row?.kind === "text" && file.change === "modified" ? t("files.wholeFile") : undefined}
             checked={tick.ticked}
             onChange={(event) => tick.onTick(file.path, event.target.checked)}
           />

@@ -22,6 +22,7 @@ import { fileOfRow, type PaneFile } from "../model/pane-file";
 import { useCommitName } from "../model/use-commit-name";
 import { useFileLines } from "../model/use-file-lines";
 import { usePastCommits } from "../model/use-past-commits";
+import { canTakeBack } from "../model/take-back";
 import { useRepositoryChanges } from "../model/use-repository-changes";
 import { FileList } from "./files/FileList";
 import { FilesHeading } from "./files/FilesHeading";
@@ -544,6 +545,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
             vaultPath={vaultPath}
             hash={commitShown}
             changedMeanwhile={opened?.changedMeanwhile ?? NONE_MEANWHILE}
+            takesBack={canTakeBack(opened?.hash ?? null, status, past.plain)}
             onEscape={() => commitListRef.current?.focus(commitShown)}
             onGone={() => setOpened(null)}
           />

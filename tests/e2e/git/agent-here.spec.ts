@@ -265,7 +265,10 @@ test("a session that comes and goes moves nothing but the end of the branch name
   expect((await places())[0]).toEqual(before[0]);
   const branch = page.getByTestId("git-branch");
   expect(await branch.evaluate((name) => [...name.querySelectorAll(".truncate")].some((part) => part.scrollWidth > part.clientWidth)), "the name is cut").toBe(true);
-  await expect(branch).toHaveAttribute("title", new RegExp(`^${LONG_BRANCH}`));
+  await branch.hover();
+  await page.clock.runFor(400);
+  await expect(page.locator('.atlas-tooltip > [data-testid="git-branch-hint"]')).toContainText(LONG_BRANCH);
+  await page.mouse.move(700, 600);
   // Spoken as one name: the two drawn pieces alone would put a space inside it.
   expect(await page.locator("[data-page-header-meta]").ariaSnapshot()).toContain(`text: ${LONG_BRANCH}\n`);
   await answerWith(page, { ...recorded("ended")!, readSerial: 99 });
