@@ -26,11 +26,11 @@ use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
 use serde::{Deserialize, Serialize};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
-    EditorAlongside, EditorNewNode, EditorRelation, FieldPatch, KeyChange, NodeFields, NodeUids,
-    PreviewRefusal, Setting, check_node_identity, editor_alongside, editor_check_patch,
-    editor_describe, editor_edit_frontmatter, editor_identify, editor_identity_error,
-    editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect,
-    editor_replace_body, editor_slug, mark_evidence_checked, preview_patch,
+    EditorAlongside, EditorIdentityError, EditorNewNode, EditorRelation, FieldPatch, KeyChange,
+    NodeFields, NodeUids, PreviewRefusal, Setting, editor_alongside, editor_check_patch,
+    editor_describe, editor_edit_frontmatter, editor_given_uid, editor_identify,
+    editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug,
+    editor_plan_redirect, editor_replace_body, editor_slug, mark_evidence_checked, preview_patch,
 };
 
 /// The files of a line could not be laid out to be read.
@@ -212,14 +212,11 @@ fn identified(
     sent: &SentUid<'_>,
     files: &BTreeMap<String, String>,
 ) -> Result<String, String> {
-    let saved = editor_identify(slug, before, after, sent)
-        .map_err(|refusal| editor_identity_error(&refusal))?;
-    if saved.claims_more {
-        let (_folder, documents) = documents_of(files)?;
-        check_node_identity(&documents, slug, &fields_of(&saved.text))
-            .map_err(|refusal| editor_identity_error(&refusal))?;
-    }
-    Ok(saved.text)
+    let others = || documents_of(files).map(|(_folder, documents)| documents);
+    editor_identify(slug, before, after, sent, others).map_err(|error| match error {
+        EditorIdentityError::Refused(refusal) => editor_identity_error(&refusal),
+        EditorIdentityError::OthersUnread(words) => words,
+    })
 }
 
 /// Every referrer the editor's plan rewrites; a referrer the plan could not rewrite is failed.
@@ -380,6 +377,10 @@ pub(super) struct BodyAsked {
     modified_ms: f64,
     body: String,
     expected_text: Option<String>,
+    #[serde(default)]
+    uid: String,
+    #[serde(default)]
+    files: BTreeMap<String, String>,
 }
 
 pub(super) fn body(asked: BodyAsked) -> Result<Saved, String> {
@@ -393,6 +394,13 @@ pub(super) fn body(asked: BodyAsked) -> Result<Saved, String> {
     let after = editor_replace_body(&asked.text, &asked.body);
     let mut saved = Saved::default();
     if after != asked.text {
+        let after = editor_given_uid(
+            &asked.slug,
+            Some(&asked.text),
+            after,
+            &SentUid(&asked.uid),
+            || documents_of(&asked.files).map(|(_folder, documents)| documents),
+        )?;
         saved.texts.insert(asked.slug.clone(), after);
         saved.reply.written.push(asked.slug);
     }

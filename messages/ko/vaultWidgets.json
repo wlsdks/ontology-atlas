@@ -151,6 +151,7 @@
     "asideDiscardConfirm": "따로 둔 글을 버릴까요? 이 글은 어디에도 저장되지 않았어요.",
     "saveIdentityUid": "이 줄(uid)은 문서 이름이 바뀌어도 같은 문서임을 알아보게 하는 고유 번호라서 바꿀 수 없어요. uid 줄을 원래대로 되돌리거나, 그 줄만 지우고 저장하면 Atlas가 맞는 번호를 넣어요.",
     "saveIdentityHistory": "이 줄(merged_uids)은 예전에 이 문서로 합쳐진 문서들의 기록이라 여기서 고칠 수 없어요. 그 줄을 원래대로 되돌리면 저장돼요.",
+    "saveIdentityKind": "이 문서는 지도에 있는 개념이고, 맨 위 --- 두 줄 사이의 내용이 그걸 알려 줘요. kind 줄과 --- 두 줄을 원래대로 되돌리면 저장돼요.",
     "discardConfirm": "저장하지 않은 변경 사항을 버리고 편집을 닫을까요?",
     "discardKeep": "계속 편집",
     "discardAction": "변경 버리기",

@@ -978,7 +978,7 @@ export async function installDesktopRailRuntime(
         const note = { text: target.files[path], modifiedMs: lastModifiedOf(target, path), uid: crypto.randomUUID() };
         const line =
           command === "vault_edit_body"
-            ? { command, slug, ...note, body: args.body, expectedText: args.expectedText }
+            ? { command, slug, ...note, body: args.body, expectedText: args.expectedText, files: notesOf(target) }
             : command === "vault_edit_rename"
               ? { command, oldSlug: slug, newSlug: args.newSlug, ...note, taken: hasEntry(target, `${String(args.newSlug)}.md`), updates: args.updates ?? [], expectedModifiedMs, moveReferrers: args.moveReferrers === true, files: notesOf(target), preview }
               : { command, slug, ...note, updates: args.updates ?? [], expectedModifiedMs, moveReferrers: args.moveReferrers === true, files: args.moveReferrers === true ? notesOf(target) : {}, relation: args.relation ?? null, heading: args.heading ?? null, preview };

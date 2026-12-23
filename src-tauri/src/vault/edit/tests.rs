@@ -287,6 +287,7 @@ fn a_note_written_by_hand_saves_from_every_door_with_a_uid_of_its_own() {
     let folder = Folder::with(&[
         ("elements/a.md", &node("a", "element")),
         ("elements/bare.md", BARE),
+        ("elements/plain.md", BARE),
     ]);
     let check = |text: &str, before: Option<&str>| {
         block_on(vault_edit_check_text(
@@ -300,6 +301,16 @@ fn a_note_written_by_hand_saves_from_every_door_with_a_uid_of_its_own() {
     let (uid, without) = given(&check(&mine, Some(BARE)).expect("a whole text"));
     assert!(vault_document::schema::is_node_uid(&uid), "{uid}");
     assert_eq!(without, mine);
+    block_on(save_body(
+        &HeldFolders::default(),
+        folder.path(),
+        "elements/plain".into(),
+        "New words\n".into(),
+        BARE.into(),
+    ))
+    .expect("a body edit");
+    let (_, without) = given(&folder.text("elements/plain.md"));
+    assert_eq!(without, BARE.replace("Words", "New words"));
     let taken = mine.replace("kind:", &format!("uid: {UID_A}\nkind:"));
     let refused = check(&taken, Some(BARE)).expect_err("another note holds it");
     assert!(refused.contains("UID collision"), "{refused}");

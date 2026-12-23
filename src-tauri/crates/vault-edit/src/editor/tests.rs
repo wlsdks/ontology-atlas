@@ -294,8 +294,23 @@ fn element(uid_line: &str, body: &str) -> String {
     format!("---\nkind: element\ntitle: A\n{uid_line}---\n\n{body}\n")
 }
 
-fn identified(before: Option<&str>, after: &str) -> Result<EditorIdentified, IdentityRefusal> {
-    editor_identify("elements/a", before, after.to_string(), &OneUid)
+fn identified(before: Option<&str>, after: &str) -> Result<String, IdentityRefusal> {
+    identified_among(&[], before, after)
+}
+
+fn identified_among(
+    others: &[LoadedDocument],
+    before: Option<&str>,
+    after: &str,
+) -> Result<String, IdentityRefusal> {
+    editor_identify("elements/a", before, after.to_string(), &OneUid, || {
+        Ok::<_, IdentityRefusal>(others.to_vec())
+    })
+    .map_err(|error| match error {
+        EditorIdentityError::Refused(refusal) | EditorIdentityError::OthersUnread(refusal) => {
+            refusal
+        }
+    })
 }
 
 #[test]
@@ -303,23 +318,41 @@ fn a_node_written_by_hand_is_given_a_uid_by_its_first_save_and_keeps_every_word(
     let given = element(&format!("uid: {FRESH}\n"), "Mine");
     for before in [Some(element("", "Old")), Some("Just a note\n".into()), None] {
         let saved = identified(before.as_deref(), &element("", "Mine")).expect("a save");
-        assert_eq!(saved.text, given, "over {before:?}");
+        assert_eq!(saved, given, "over {before:?}");
     }
     let blank = identified(None, &element("uid:\n", "Mine")).expect("a blank line filled");
-    assert_eq!(blank.text, given);
+    assert_eq!(blank, given);
 }
 
 #[test]
 fn a_text_older_than_the_note_s_uid_takes_it_back() {
-    let before = element(&format!("uid: {OWN}\n"), "Old");
-    let saved = identified(Some(&before), &element("", "Mine")).expect("a save");
+    let own = format!("uid: {OWN}\n");
+    let before = element(&own, "Old");
     assert_eq!(
-        saved,
-        EditorIdentified {
-            text: element(&format!("uid: {OWN}\n"), "Mine"),
-            claims_more: false,
-        }
+        identified(Some(&before), &element("", "Mine")),
+        Ok(element(&own, "Mine"))
     );
+}
+
+#[test]
+fn a_copied_note_whose_uid_line_is_taken_out_gets_a_uid_of_its_own() {
+    let own = format!("uid: {OWN}\n");
+    let copy = element(&own, "Old");
+    let folder = tempfile::tempdir().expect("a folder");
+    let both = vault(
+        folder.path(),
+        &[("elements/a.md", &copy), ("elements/original.md", &copy)],
+    );
+    let words = identified_among(&both, Some(&copy), &element(&own, "Mine"));
+    assert_eq!(words, Ok(element(&own, "Mine")), "words alone still save");
+    assert_eq!(
+        identified_among(&both, Some(&copy), &element("", "Mine")),
+        Ok(element(&format!("uid: {FRESH}\n"), "Mine"))
+    );
+    assert!(matches!(
+        identified_among(&both, Some(&element("", "Old")), &element(&own, "Mine")),
+        Err(IdentityRefusal::Collision { .. })
+    ));
 }
 
 #[test]
@@ -334,8 +367,10 @@ fn a_uid_that_was_no_identity_is_replaced_by_taking_its_line_out() {
             "{line}"
         );
     }
-    let saved = identified(Some(&broken), &element("", "Mine")).expect("a save");
-    assert_eq!(saved.text, element(&format!("uid: {FRESH}\n"), "Mine"));
+    assert_eq!(
+        identified(Some(&broken), &element("", "Mine")),
+        Ok(element(&format!("uid: {FRESH}\n"), "Mine"))
+    );
 }
 
 #[test]
@@ -347,10 +382,25 @@ fn another_uid_than_the_note_s_is_refused_and_a_plain_note_is_given_none() {
         Err(IdentityRefusal::Immutable)
     );
     assert_eq!(
-        identified(Some(&before), "No longer a node\n"),
-        Err(IdentityRefusal::Immutable)
+        identified(Some("A note\n"), "A longer note\n"),
+        Ok("A longer note\n".into())
     );
-    let plain = identified(Some("A note\n"), "A longer note\n").expect("a save");
-    assert_eq!(plain.text, "A longer note\n");
-    assert!(!plain.claims_more);
+}
+
+#[test]
+fn a_concept_whose_block_was_broken_is_refused_by_what_is_missing() {
+    let before = element(&format!("uid: {OWN}\n"), "Old");
+    let unclosed = before.replace("---\n\nOld", "\nOld");
+    for after in [
+        "No longer a node\n",
+        unclosed.as_str(),
+        "---\ntitle: A\n---\n\nOld\n",
+    ] {
+        assert_eq!(
+            identified(Some(&before), after),
+            Err(IdentityRefusal::KindGone),
+            "{after}"
+        );
+    }
+    assert!(editor_identity_error(&IdentityRefusal::KindGone).starts_with("identity-kind: "));
 }

@@ -20,11 +20,11 @@ mod tests;
 use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
-    EditorAlongside, EditorNewNodeRefusal, FieldPatch, KeyChange, NodeFields, NodeUids,
-    PreviewRefusal, Setting, check_node_identity, editor_alongside, editor_check_patch,
-    editor_describe, editor_edit_frontmatter, editor_identify, editor_identity_error,
-    editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect,
-    editor_replace_body, editor_slug, mark_evidence_checked, preview_patch,
+    EditorAlongside, EditorIdentityError, EditorNewNodeRefusal, FieldPatch, KeyChange, NodeFields,
+    NodeUids, PreviewRefusal, Setting, check_node_identity, editor_alongside, editor_check_patch,
+    editor_describe, editor_edit_frontmatter, editor_given_uid, editor_identify,
+    editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug,
+    editor_plan_redirect, editor_replace_body, editor_slug, mark_evidence_checked, preview_patch,
 };
 
 use self::protocol::{
@@ -106,23 +106,19 @@ impl NodeUids for FreshUids {
     }
 }
 
-/// `after` as it is saved over `before`, with the note's own `uid:` or a fresh one where a node's
-/// text has none. Refuses a change of `uid:` or `merged_uids:`, a malformed identity, and one
-/// another note claims. The vault is read for the last only when the note claims an identity it did not.
+/// `after` as it is saved over `before`, by the rule of [`editor_identify`].
 fn identified(
     vault: &VaultRoot,
     slug: &str,
     before: Option<&str>,
     after: String,
 ) -> Result<String, String> {
-    let saved = editor_identify(slug, before, after, &FreshUids)
-        .map_err(|refusal| editor_identity_error(&refusal))?;
-    if saved.claims_more {
-        let documents = load_documents(vault)?;
-        check_node_identity(&documents, slug, &fields_of(&saved.text))
-            .map_err(|refusal| editor_identity_error(&refusal))?;
-    }
-    Ok(saved.text)
+    editor_identify(slug, before, after, &FreshUids, || load_documents(vault)).map_err(|error| {
+        match error {
+            EditorIdentityError::Refused(refusal) => editor_identity_error(&refusal),
+            EditorIdentityError::OthersUnread(words) => words,
+        }
+    })
 }
 
 /// Every note that can be read; one that cannot (not UTF-8, say) holds no identity a reader sees.
@@ -420,8 +416,14 @@ async fn save_body(
             if expected_text != note.text {
                 return Err(conflict(&slug, None, Some(note.modified_ms)));
             }
+            let mut after = editor_replace_body(&note.text, &body);
+            if after != note.text {
+                after = editor_given_uid(&slug, Some(&note.text), after, &FreshUids, || {
+                    load_documents(&vault)
+                })?;
+            }
             Ok(PlannedSave {
-                after: editor_replace_body(&note.text, &body),
+                after,
                 before: note.text,
                 slug,
             })

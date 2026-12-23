@@ -360,7 +360,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
             written = made.text;
             if (!container) return;
             // Only the container's own list says it holds the new concept. A container that refuses the
-            // line (no `uid:` yet, or changed since it was read) keeps the concept, and the notice says so.
+            // line (changed since it was read) keeps the concept, and the notice says so.
             try {
               await vault.updateFrontmatter(container.vaultSlug, {}, {
                 expectedMtime: container.mtime,

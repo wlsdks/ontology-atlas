@@ -76,6 +76,10 @@ test("a concept written by hand saves twice, and the editor shows the uid its fi
   await editor(page).fill((await editor(page).inputValue()).replace(uid, "uid: 88888888-8888-4888-8888-888888888888"));
   await editor(page).press("Meta+s");
   await expect(page.getByText("delete only that line and save", { exact: false })).toBeVisible();
+  // A block broken by accident is named, not a uid line nobody touched.
+  await editor(page).fill((await editor(page).inputValue()).replace(/^kind: .*\nslug: .*\n/m, "").replace(/^uid: .*\n/m, ""));
+  await editor(page).press("Meta+s");
+  await expect(page.getByText("Put back the kind line", { exact: false })).toBeVisible();
 });
 
 test("Preview draws the text that is not saved yet and does not call it synced", async ({ page }) => {

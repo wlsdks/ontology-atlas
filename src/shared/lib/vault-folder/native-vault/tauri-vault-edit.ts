@@ -50,6 +50,7 @@ export function keyUpdatesOf(updates: Readonly<Record<string, FrontmatterUpdateV
 const EDIT_ERROR_CODES: readonly EditErrorCode[] = [
   'identity-uid',
   'identity-history',
+  'identity-kind',
   'already-exists',
   'case-only-rename',
   'invalid-title',
