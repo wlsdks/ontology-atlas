@@ -138,14 +138,16 @@ stalls or panics holds no place against the worktree reads that follow:
   says "Atlas could not read which agents work", that it tries again within about
   a minute, as each miss in a row doubles the wait from two seconds up to sixty,
   and draws only the conversations Atlas runs itself. `stopped` says that nothing
-  reads them until Atlas is opened again, and so does the page. The board, the
+  reads them until Atlas is opened again, and so does the page, under the toolbar
+  where a board is still shown. The board, the
   session list and the watch for changes share one listing a second.
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
 - A worktree that an Atlas agent session (ACP) works in sits under
   **Claude Agent in Atlas**; so does the main checkout while such a session
   works there. Each session is its own agent, so two conversations in one
-  worktree show as two (`acpPids` on the worktree's row).
+  worktree show as two (`acpPids` on the worktree's row). One that just ended is
+  never taken for an agent outside Atlas, though the shared listing still names it.
 
 ## Waiting for you
 
@@ -168,9 +170,10 @@ session list, and on macOS Monitor reads it:
   in ten seconds, or a second after such a process appears or ends, one read
   serving both and never two at once. With neither page visible, nothing runs.
   A state can therefore show up to ten seconds late.
-  While macOS refuses its list of processes nothing is asked: the answer is
+  While the processes are not read just now nothing is asked: the answer is
   `refused`, the sessions shown stay, and the reads menu and Needs you say that
-  this computer did not tell Atlas which programs run. Where the list is never
+  Atlas could not read which programs run. A switch that did not reach the app is
+  sent again before each ask, and until then the read counts as failed. Where the list is never
   read, on Windows and Linux, the answer stays `unsupported`.
 - **What is kept.** For each session: its process id, its folder, its start,
   what it says of itself and, while **Show session names** is on, its name.

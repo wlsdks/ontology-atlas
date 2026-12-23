@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { readWorkStatus, readWorkStatusFingerprint, type WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { isHeld } from './held-worktree';
-import { areProcessesRefused } from '@/shared/lib/work-status/processes-refused';
+import { areProcessesRefused, whyProcessesUnread } from '@/shared/lib/work-status/processes-refused';
 import { LATE, LATE_AGAIN_MS, inTime } from '@/shared/lib/work-status/late-read';
 
 /** How often the visible screen stats Git's worktree records right after a change; a change shows within one interval plus one read. */
@@ -21,8 +21,8 @@ const REFUSED_AGAIN_MS = 5000;
 
 export interface WorkStatusRead {
   snapshot: WorkStatusSnapshot | null;
-  /** The last read was late, or without the processes, and is asked for again, with the board read before it still here; or it failed otherwise. */
-  failure: 'late' | 'failed' | null;
+  /** The last read was late, or without the processes, and is asked for again, with the board read before it still here; `stopped`: without them until Atlas is opened again; or it failed otherwise. */
+  failure: 'late' | 'stopped' | 'failed' | null;
   /** When the shown snapshot was read, for relative times on the rows. */
   readAtMs: number;
 }
@@ -78,7 +78,7 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
         if (refused && digest !== null) dueAtMs = Date.now() + REFUSED_AGAIN_MS;
         else if (!refused && snapshot?.whole !== false && digest !== UNREAD_DIGEST) dueAtMs = null;
         if (refused) {
-          setRead(held => (held.path === repositoryPath && held.snapshot?.status === 'ready' && !areProcessesRefused(held.snapshot) && held.snapshot.worktrees.some(isHeld) ? { ...held, attempt, failure: 'late' } : { path: repositoryPath, attempt, snapshot, failure: null, readAtMs: Date.now() }));
+          setRead(held => (held.path === repositoryPath && held.snapshot?.status === 'ready' && !areProcessesRefused(held.snapshot) && held.snapshot.worktrees.some(isHeld) ? { ...held, attempt, failure: whyProcessesUnread(snapshot) === 'stopped' ? 'stopped' : 'late' } : { path: repositoryPath, attempt, snapshot, failure: null, readAtMs: Date.now() }));
           return;
         }
         setRead({ path: repositoryPath, attempt, snapshot, failure: null, readAtMs: Date.now() });

@@ -173,6 +173,17 @@ describe('useWorkStatus', () => {
     expect(result.current).toMatchObject({ snapshot: shown.snapshot, failure: null });
   });
 
+  it('keeps the board with its agents and says that nothing reads them any more once their reader stopped', async () => {
+    bridge.readWorkStatus.mockResolvedValue({ ...refused, agentProcessesRead: { kind: 'known' }, worktrees: [{ id: 'b', agentProcesses: [{ pid: 41 }], acpPids: [] }] });
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    const shown = result.current;
+    bridge.readWorkStatusFingerprint.mockResolvedValue(null);
+    bridge.readWorkStatus.mockResolvedValue({ ...refused, agentProcessesRead: { kind: 'unknown', why: 'stopped' } });
+    await settle(30_000);
+    expect(result.current).toEqual({ ...shown, failure: 'stopped' });
+  });
+
   it('does not keep a board on which nobody worked, which would go on saying so', async () => {
     bridge.readWorkStatus.mockResolvedValue({ ...refused, agentProcessesRead: { kind: 'known' }, worktrees: [{ id: 'a', agentProcesses: [], acpPids: [] }] });
     const { result } = renderHook(() => useWorkStatus('/repo'));

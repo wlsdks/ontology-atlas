@@ -43,7 +43,7 @@ const NO_ROWS: readonly AgentSessionRow[] = [];
 const NOT_ASKED: HeldRead = { root: null, rows: NO_ROWS, status: 'pending', readAtMs: 0 };
 const OFF: SessionListRead = { rows: NO_ROWS, status: 'off', readAtMs: 0 };
 const PENDING: SessionListRead = { rows: NO_ROWS, status: 'pending', readAtMs: 0 };
-/** An ask the runtime refused, told apart from every answer Rust gives. */
+/** A switch or an ask the runtime refused, told apart from every answer Rust gives. */
 const FAILED_ASK = Symbol('failed ask');
 
 const withoutName = ({ name: _name, ...row }: AgentSessionRow): AgentSessionRow => row;
@@ -92,15 +92,22 @@ export function useAgentSessions(
   useEffect(() => {
     if (!root || !enabled) return;
     let cancelled = false;
+    let isToldOn = false;
     let timer: CancelDelay | undefined;
     let heldSerial: number | null = null;
     let forgetting: CancelDelay | undefined;
     let hiddenAtMs: number | null = null;
     const isForgotten = () => hiddenAtMs !== null && Date.now() - hiddenAtMs >= HIDDEN_KEEP_MS;
+    /** Rust answers no ask before it hears "on", so one that did not arrive is sent again first. */
+    const answered = async () => {
+      if (!isToldOn) await setAgentSessionsRead(true);
+      isToldOn = true;
+      return cancelled ? null : inTime(readAgentSessions(root, heldSerial, stepsRef.current));
+    };
     const ask = async () => {
       timer = undefined;
       if (document.visibilityState === 'visible') {
-        const answer = await inTime(readAgentSessions(root, heldSerial, stepsRef.current)).catch((): typeof FAILED_ASK => FAILED_ASK);
+        const answer = await answered().catch((): typeof FAILED_ASK => FAILED_ASK);
         if (cancelled) return;
         if (answer === FAILED_ASK || answer === LATE) {
           // The rows held stay, said to be from before; the next answer is read whole.
@@ -145,11 +152,7 @@ export function useAgentSessions(
       void ask();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    // Rust hears "on" before the first ask, since it answers none before the choice arrives.
-    // A refused switch reaches the app log; the ask still runs, and Rust's answer says how it went.
-    void setAgentSessionsRead(true).finally(() => {
-      if (!cancelled) void ask();
-    });
+    void ask();
     return () => {
       cancelled = true;
       timer?.();

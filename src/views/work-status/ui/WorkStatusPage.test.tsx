@@ -13,6 +13,8 @@ const env = vi.hoisted(() => ({
   stage: null as { goneProject: string | null; ungrantedRoot?: string } | null,
   /** The page's one read has not ended in time. */
   isLate: false,
+  /** What reads the agents ended, with a board still held. */
+  isStopped: false,
   /** When the board on screen was read, if a later read was late. */
   heldAtMs: null as number | null,
 }));
@@ -48,7 +50,7 @@ vi.mock('../model/use-work-status', () => ({
   useWorkStatus: (root: string | null) => {
     env.root = root;
     // A read that ends on a stage, so no tab is drawn: the folder asked for is what counts here.
-    if (env.heldAtMs !== null) return { snapshot: { status: 'ready', root, repository: 'shop', host: null, baseBranch: 'main', agentProcessesRead: { kind: 'known' }, loadRead: { kind: 'known' }, whole: true, worktrees: [] }, failure: 'late', readAtMs: env.heldAtMs };
+    if (env.heldAtMs !== null) return { snapshot: { status: 'ready', root, repository: 'shop', host: null, baseBranch: 'main', agentProcessesRead: { kind: 'known' }, loadRead: { kind: 'known' }, whole: true, worktrees: [] }, failure: env.isStopped ? 'stopped' : 'late', readAtMs: env.heldAtMs };
     if (env.isLate) return { snapshot: null, failure: 'late', readAtMs: 0 };
     return { snapshot: root === null ? null : { status: 'git-missing', root }, failure: null, readAtMs: null };
   },
@@ -67,7 +69,7 @@ const mount = () => render(<IntlProvider locale="en" messages={en}><WorkStatusPa
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
-    Object.assign(env, { bindings: [], gone: [], root: undefined, stage: null, isLate: false, heldAtMs: null });
+    Object.assign(env, { bindings: [], gone: [], root: undefined, stage: null, isLate: false, isStopped: false, heldAtMs: null });
   });
 
   it('says a first read was late and offers to read again, not to choose the folder again', async () => {
@@ -86,6 +88,14 @@ describe('Monitor and the connected code folder', () => {
     mount();
     expect(await screen.findByTestId('work-status-board-age')).toHaveTextContent('read 5 min ago');
     expect(screen.queryByTestId('work-status-stage')).toBeNull();
+    expect(screen.queryByTestId('work-status-stopped')).toBeNull();
+  });
+
+  it('says of a held board that Atlas has to be opened again once nothing reads its agents any more', async () => {
+    Object.assign(env, { heldAtMs: Date.now() - 5 * 60_000, isStopped: true });
+    mount();
+    expect(await screen.findByTestId('work-status-stopped')).toHaveTextContent(en.workStatus.idle.stoppedBody);
+    expect(screen.getByTestId('work-status-board-age')).toHaveTextContent('read 5 min ago');
   });
 
   it('offers a folder and reads none in place of a connected one that is gone', async () => {

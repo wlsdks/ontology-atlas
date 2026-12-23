@@ -149,7 +149,8 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       codeFolder={bound.root}
       search={search}
       conflicts={conflicts}
-      heldSinceMs={failure === 'late' ? readAtMs : null}
+      heldSinceMs={failure === 'late' || failure === 'stopped' ? readAtMs : null}
+      isStopped={failure === 'stopped'}
       chooseButton={chooseButton}
     />
   );
@@ -169,7 +170,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** The four tabs of one repository under one toolbar. */
-function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { conflicts: number; chooseButton: ReactNode }) {
+function MonitorScreen({ conflicts, isStopped, chooseButton, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; chooseButton: ReactNode }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
@@ -223,6 +224,8 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
           </>
         )}
       />
+      {/* Apart from the board's age, which shares one line with the toolbar and has no room for it. */}
+      {isStopped ? <p role="status" data-testid="work-status-stopped" className="max-w-prose px-5 pt-3 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t('idle.stoppedBody')}</p> : null}
       <div
         role="tabpanel"
         id={`monitor-tabpanel-${tab}`}

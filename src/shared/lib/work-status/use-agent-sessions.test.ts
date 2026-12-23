@@ -43,6 +43,18 @@ describe('useAgentSessions', () => {
     expect(native.readAgentSessions).toHaveBeenLastCalledWith('/repo', null, false);
   });
 
+  it('says the list was not read while the switch cannot be sent, and sends it again with each ask', async () => {
+    native.setAgentSessionsRead.mockRejectedValueOnce(new Error('ipc closed'));
+    const { result } = renderHook(() => useAgentSessions('/repo', true));
+    await settle(0);
+    expect(result.current.status).toBe('failed');
+    expect(native.readAgentSessions).not.toHaveBeenCalled();
+    await settle(SESSIONS_ASK_MS);
+    expect(result.current.status).toBe('read');
+    await settle(SESSIONS_ASK_MS);
+    expect(native.setAgentSessionsRead).toHaveBeenCalledTimes(2);
+  });
+
   it('asks nothing while the read is off, however long the screen stays open', async () => {
     const { result } = renderHook(() => useAgentSessions('/repo', false));
     await settle(SESSIONS_ASK_MS * 30);

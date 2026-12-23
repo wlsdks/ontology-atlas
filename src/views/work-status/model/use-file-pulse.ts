@@ -60,14 +60,22 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
     if (!root || !enabled) return;
     let cancelled = false;
     let asking = false;
+    let isToldOn = false;
     let timer: CancelDelay | undefined;
     const visible = () => document.visibilityState === 'visible';
+
+    /** Rust says `null` until it hears "on", so one that did not arrive is sent again first. */
+    const answered = async () => {
+      if (!isToldOn) await setFilePulseRead(true);
+      isToldOn = true;
+      return cancelled || !visible() ? LATE : inTime(readFilePulse(root, wanted.current));
+    };
 
     const ask = async () => {
       timer = undefined;
       if (!visible()) return;
       asking = true;
-      const answer = await inTime(readFilePulse(root, wanted.current)).catch((): typeof FAILED => FAILED);
+      const answer = await answered().catch((): typeof FAILED => FAILED);
       asking = false;
       if (cancelled) return;
       if (answer === null) {
@@ -96,10 +104,7 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
       }
     };
 
-    // The ask follows the switch whatever it answered; a switch that failed reaches the app log.
-    void setFilePulseRead(true).finally(() => {
-      if (!cancelled && timer === undefined && !asking) void ask();
-    });
+    void ask();
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
