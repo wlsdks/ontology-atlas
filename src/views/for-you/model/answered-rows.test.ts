@@ -6,9 +6,9 @@ import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
 import { addedWords, answerStageOf, questionStandingOf, rowMarkOf } from './answer-turn';
 import { withAnsweredRows, withGoneQuestions } from './answered-rows';
-import { forYouGroups, forYouHead, forYouRowKey, opensAsSheet, type ForYouKeptRow, type ForYouQuestionRow } from './for-you-row';
+import { forYouGroups, forYouHead, forYouRowKey, type ForYouKeptRow, type ForYouQuestionRow } from './for-you-row';
 
-const document = (definition: string, readingChars = 20): RowDocument => ({ slug: 'q', definition, excludes: [], includes: [], unverified: [], path: null, readingChars });
+const document = (definition: string): RowDocument => ({ slug: 'q', definition, excludes: [], includes: [], unverified: [], path: null });
 const question = (statement: string, line = 4): ForYouQuestionRow => ({ kind: 'question', slug: 'q', line, statement, name: 'Cache', domain: null, document: document('What it is.') });
 const turn = (next: Partial<AnswerTurn>): AnswerTurn => ({
   key: 'k', rootPath: '/v', slug: 'q', statement: 'Shared?', keepKey: 'dock', sessionId: 's-1', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 0, endedAt: 1,
@@ -30,9 +30,10 @@ describe('questions with words typed for them', () => {
   });
 
   const kept = (...statements: string[]): ForYouKeptRow => ({ kind: 'kept', slug: 'q', name: 'Cache', domain: null, note: null, questions: statements.map((statement, line) => ({ line, statement })), document: null });
-  const shownOf = (rows: ReturnType<typeof withGoneQuestions>) => forYouGroups({
+  const groupsOf = (rows: ReturnType<typeof withGoneQuestions>) => forYouGroups({
     asks: [], sessions: [], proposals: [], kept: rows.filter((row) => row.kind === 'kept'), questions: rows.filter((row) => row.kind === 'question'),
-  }).questions;
+  });
+  const shownOf = (rows: ReturnType<typeof withGoneQuestions>) => groupsOf(rows).questions;
 
   it('keeps it when its document is gone, or set aside for a decision whether or not it still asks', () => {
     const [gone] = withGoneQuestions([], { drafted, documents: none });
@@ -41,14 +42,16 @@ describe('questions with words typed for them', () => {
     // Its concept keeps the name it was last read by.
     expect(withGoneQuestions([], { drafted, documents: none, labels: new Map([['q', { name: 'Cache', domain: 'Storage' }]]) })).toMatchObject([{ name: 'Cache', domain: 'Storage' }]);
     for (const asks of ['Other?', 'Shared?']) {
-      expect(shownOf(withGoneQuestions([kept(asks)], { drafted, documents: none }))).toMatchObject([{ kind: 'kept' }, { statement: 'Shared?', gone: 'words', setAside: true }]);
+      const groups = groupsOf(withGoneQuestions([kept(asks)], { drafted, documents: none }));
+      expect(groups.kept).toHaveLength(1);
+      expect(groups.questions).toMatchObject([{ statement: 'Shared?', gone: 'words', setAside: true }]);
     }
   });
 
   it('keeps the question under the cursor though nothing is typed for it yet', () => {
     const [inHand] = drafted;
     for (const rows of [[question('Is it shared?')], [kept('Shared?')]]) {
-      expect(shownOf(withGoneQuestions(rows, { drafted: [], inHand, documents: none }))).toMatchObject([{}, { statement: 'Shared?', gone: 'empty' }]);
+      expect(shownOf(withGoneQuestions(rows, { drafted: [], inHand, documents: none })).at(-1)).toMatchObject({ statement: 'Shared?', gone: 'empty' });
     }
     const asked = [question('Shared?', 9)];
     expect(withGoneQuestions(asked, { drafted: [], inHand, documents: none })).toEqual(asked);
@@ -63,8 +66,8 @@ describe('questions with words typed for them', () => {
     expect(goneOf(left, [])).toEqual(['empty']);
     expect(goneOf(left, drafted, false)).toEqual([undefined]);
     // Its words stay in reach when the document was set aside meanwhile; a result alone does not.
-    expect(shownOf(withGoneQuestions([kept('Other?'), left], { drafted, documents: none }))).toHaveLength(2);
-    expect(shownOf(withGoneQuestions([kept('Other?'), left], { drafted: [], documents: none }))).toHaveLength(1);
+    expect(shownOf(withGoneQuestions([kept('Other?'), left], { drafted, documents: none }))).toHaveLength(1);
+    expect(shownOf(withGoneQuestions([kept('Other?'), left], { drafted: [], documents: none }))).toHaveLength(0);
   });
 });
 
@@ -80,12 +83,10 @@ describe('answered questions', () => {
   });
 
   it('keeps a question its document no longer asks, over the document as it now reads', () => {
-    const now = document('What it is. Yes, shared.', 9_000);
+    const now = document('What it is. Yes, shared.');
     const rows = withAnsweredRows([question('Other?')], kept, new Map([['q', now]]));
     expect(rows).toHaveLength(2);
     expect(rows[1]).toMatchObject({ statement: 'Shared?', left: true, document: now });
-    // The longer document does not turn the open card into a sheet.
-    expect(opensAsSheet(rows[1] as ForYouQuestionRow)).toBe(false);
   });
 
   it('takes a question out of the count from the press until its document still asks it', () => {

@@ -6,7 +6,7 @@ import { Button } from '@/shared/ui';
 
 import { forYouWaitingSince, waitAge, type ForYouHarnessRow, type ForYouRow } from '../model/for-you-row';
 import { costLineOf, evidenceCountOf, evidenceFigure, formatBytes, keepRefusalOf, kindTitle, MEMORY_INDEX_FILE, problemOf, ruleOf, type ImproveT } from './harness-text';
-import { FactRows, KEYED, KeyMark, MONO, PRIMARY, QUIET_BUTTON, SECONDARY, StageAct, StageAsk, StageCard, StageHead, StageInset, TERTIARY, type Fact } from './stage-parts';
+import { FactRows, KEYED, KeyMark, MONO, PRIMARY, QUIET_BUTTON, SECONDARY, StageAct, StageCard, StageHead, StageInset, TERTIARY, type Fact } from './stage-parts';
 
 /** A Keep pressed here: which proposal is being kept, and why each refused one was not. */
 export interface ForYouKeepState {
@@ -60,9 +60,21 @@ export function ProposalStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState,
   return (
     <StageCard
       head={
-        <StageHead glyph="harness" name={t('groupHarness')}>
+        <StageHead kind="harness" name={t('groupHarness')}>
           {since === null ? null : <span className="flex-none">{t('ago', { age: waitAge(Math.max(0, nowMs - since), locale) })}</span>}
         </StageHead>
+      }
+      ask={t('decide.harness', { title: kindTitle(tImprove, kind) })}
+      about={
+        <StageInset
+          label={
+            <span data-testid="for-you-new-file" title={memoryPath ?? undefined}>
+              <span className="font-mono">{proposal.file}</span> · {t('artifact.newFile')}
+            </span>
+          }
+        >
+          <p data-testid="for-you-rule" className={cn('break-keep text-reading leading-prose', PRIMARY)}>{ruleOf(tImprove, kind).body}</p>
+        </StageInset>
       }
       foot={
         <div className="flex flex-col gap-3">
@@ -118,17 +130,6 @@ export function ProposalStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState,
         </div>
       }
     >
-      <StageAsk>{t('decide.harness', { title: kindTitle(tImprove, kind) })}</StageAsk>
-      <StageInset
-        className="mb-6"
-        label={
-          <span data-testid="for-you-new-file" title={memoryPath ?? undefined}>
-            <span className="font-mono">{proposal.file}</span> · {t('artifact.newFile')}
-          </span>
-        }
-      >
-        <p data-testid="for-you-rule" className={cn('break-keep text-reading leading-prose', PRIMARY)}>{ruleOf(tImprove, kind).body}</p>
-      </StageInset>
       <p data-testid="for-you-evidence" className={cn('break-keep text-body leading-body', SECONDARY)}>{problemOf(tImprove, proposal, locale)}</p>
       <EvidenceRows proposal={proposal} t={tImprove} />
       <FactRows facts={facts} ruled className="mt-5" />

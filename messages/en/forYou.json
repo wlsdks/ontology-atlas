@@ -8,7 +8,7 @@
     "part": {
       "questions": "{count, plural, one {# question} other {# questions}}",
       "harness": "{count, plural, one {# memory proposal} other {# memory proposals}}",
-      "kept": "{count, plural, one {# document to decide} other {# documents to decide}}"
+      "kept": "{count, number} to decide"
     },
     "join": {
       "two": "{a} and {b}",
@@ -50,12 +50,13 @@
     }
   },
   "kept": {
-    "title": "{concept} is kept for your decision",
-    "note": "The agent's note: {note}"
+    "does": "Write what you decided in the document, then press Mark as decided. It leaves this list.",
+    "nothing": "The document does not say what to decide",
+    "unread": "Atlas could not read the document. Open it to see why."
   },
   "questionLine": "Line {line}",
   "answer": {
-    "does": "{agent} writes it into the document. You can undo it.",
+    "does": "{agent} writes it into the document. You can undo it. Your answer and the files the agent reads go to its provider.",
     "language": "It is written in the document's language.",
     "body": "Body",
     "yours": "Your answer",
@@ -68,7 +69,11 @@
     "asksNow": "Questions this document asks now",
     "move": "Move answer here",
     "discarded": "Answer discarded",
-    "questionClosed": "This question is no longer open here."
+    "questionClosed": "This question is no longer open here.",
+    "copy": "Copy answer",
+    "copied": "Copied",
+    "copyFailed": "Could not copy",
+    "preview": "What goes into the document"
   },
   "turn": {
     "connecting": "Connecting to {agent}",
@@ -121,7 +126,6 @@
   },
   "decide": {
     "harness": "{title}: add this note to Claude Code's memory?",
-    "kept": "Something in the {concept} document is left for you. Open it and decide.",
     "execute": "May it run this command?",
     "edit": "May it change this file?",
     "delete": "May it delete this?",
@@ -129,8 +133,6 @@
     "other": "May it go on?"
   },
   "artifact": {
-    "question": "The question in the document",
-    "kept": "The note and questions in the document",
     "newFile": "New file in Claude Code's memory folder"
   },
   "consequence": {
@@ -180,7 +182,8 @@
     "keep": "Keep",
     "improve": "Open in Improve",
     "notNow": "Not now",
-    "map": "Show on the map"
+    "map": "Show on the map",
+    "decide": "Decide in the document"
   },
   "keys": "↵ keep · N not now · J/K move",
   "keysOpen": "↵ open in Improve · N not now · J/K move",
@@ -231,7 +234,6 @@
     "wideSubagent": "{count, plural, one {# subagent} other {# subagents}} called tools over 80 times",
     "longCall": "{count, plural, one {# command} other {# commands}} held a session over 3 minutes"
   },
-  "privacy": "When you send an answer, your agent sends it and the files it reads to its provider. This screen sends nothing else.",
   "noFolder": "Open a folder to see what needs you",
   "more": "Show {count} more",
   "gone": "This was settled elsewhere, so nothing opened.",
@@ -246,5 +248,6 @@
     "harness": "Harness",
     "vault": "Unverified"
   },
-  "organizationRedirect": "In an organization folder, what needs you is on Today, so this opened Today."
+  "organizationRedirect": "In an organization folder, what needs you is on Today, so this opened Today.",
+  "groupKept": "To decide"
 }
