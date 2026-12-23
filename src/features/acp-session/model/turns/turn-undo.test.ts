@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { wroteInApp } from '@/shared/lib/edit-provenance/app-write-windows';
+
 import type { AcpEvent } from '../conversation/acp-events';
-import { settleTurnUndoTool, startTurnUndo } from './turn-undo';
+import { finishTurnUndo, settleTurnUndoTool, startTurnUndo } from './turn-undo';
 
 const undo = vi.hoisted(() => ({
   beginUndoTurn: vi.fn(),
@@ -37,6 +39,16 @@ describe('turn undo', () => {
     events.push(tool('read-2', 'read', 'completed'));
     settleTurnUndoTool('s', events, 'u', 'read-2');
     expect(undo.closeUndoGroup).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts the writes of a turn without undo as ours until it ends, and a later one as made outside', async () => {
+    vi.useFakeTimers({ now: 10_000 });
+    undo.beginUndoTurn.mockResolvedValueOnce({ ready: false, reason: 'turn-open-elsewhere' });
+    await startTurnUndo(start, () => true, vi.fn());
+    vi.setSystemTime(20_000);
+    finishTurnUndo('s', null, vi.fn());
+    vi.useRealTimers();
+    expect([9_000, 15_000, 21_000].map((atMs) => wroteInApp('/vault', atMs))).toEqual([false, true, false]);
   });
 
   it('says why a turn has no undo, and ends a snapshot whose turn is already gone', async () => {

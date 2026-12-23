@@ -99,13 +99,40 @@ test('what the person chose stays chosen while an agent works elsewhere, and its
   await expect.poll(async () => Object.keys((await marks(page)).discs)).toEqual([]);
 });
 
+for (const undoRefused of [false, true]) {
+  test(`the agent's own write is no outside change ${undoRefused ? 'without' : 'with'} undo, and an edit after the turn is`, async ({ page }) => {
+    const files = agentTurnFolder();
+    const turn = await openAgentTurnMap(page, { files, locale: 'en', width: 1040, height: 720, undoRefused });
+    const told = page.getByText(/changed outside/);
+    await turn.send('Fix a billing step.');
+    await turn.call('w', mcp('patch_concept'), { slug: 'capabilities/billing-2' }, 'in_progress', 'edit');
+    await turn.write({ 'capabilities/billing-2.md': `${files['capabilities/billing-2.md']}\nCharges once.\n` });
+    await turn.call('w', mcp('patch_concept'), { slug: 'capabilities/billing-2' }, 'completed', 'edit');
+    await expect.poll(async () => (await marks(page)).discs['capability:billing-2']?.rim).toBe(TEAL);
+    await page.waitForTimeout(1500);
+    // Counted once: a check that retries would wait for the notice to leave by itself.
+    expect(await told.count()).toBe(0);
+
+    await turn.harness.answer(page, 'Done.');
+    await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+    await page.waitForTimeout(500);
+    await turn.harness.writeFiles(page, { 'capabilities/orders-9.md': `${files['capabilities/orders-9.md']}\nBy hand.\n` });
+    await expect(told).toHaveText(/orders step 9/);
+  });
+}
+
 test('an agent that thinks costs no paint, and one that reads stays within its budget', async ({ page }) => {
   test.setTimeout(120_000);
   const turn = await openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'en', width: 1728, height: 1084 });
   await turn.send('Read the billing steps.');
+  await page.waitForTimeout(3000);
+  // The first read also brings the key its lines, which the names make room for.
+  const first = paints(page, 4000);
   await turn.call('r1', mcp('get_concept'), { slug: 'capabilities/orders-1' });
   await turn.call('r1', mcp('get_concept'), { slug: 'capabilities/orders-1' }, 'completed');
-  await page.waitForTimeout(4000);
+  const opening = await first;
+  test.info().annotations.push({ type: 'first read', description: `${opening.count} paints, longest ${Math.round(opening.longest)} ms` });
+  if (PERF_BARS) expect(opening.longest).toBeLessThanOrEqual(FRAME_INTERVAL_BUDGET_MS);
   expect((await paints(page, 3000)).count).toBe(0);
   const reading = paints(page, 3000);
   await turn.call('r2', mcp('get_concept'), { slug: 'capabilities/billing-4' });

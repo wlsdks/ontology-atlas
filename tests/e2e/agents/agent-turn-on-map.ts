@@ -31,8 +31,10 @@ export interface AgentTurnMap {
 }
 
 /** The map with its chat open beside it and a conversation ready, over `files`. */
-export async function openAgentTurnMap(page: Page, { files, locale, width, height, ask, reducedMotion = false }: {
+export async function openAgentTurnMap(page: Page, { files, locale, width, height, ask, undoRefused = false, reducedMotion = false }: {
   files: Record<string, string>; locale: 'ko' | 'en'; width: number; height: number;
+  /** The turn gets no snapshot, as while another agent's turn holds the folder. */
+  undoRefused?: boolean;
   /** The suite runs with reduced motion; these turns are about the motion unless a spec says so. */
   reducedMotion?: boolean;
   /** The note whose change the turn asks the person about. */
@@ -42,14 +44,15 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
   await page.setViewportSize({ width, height });
   await seedFirstRunSeen(page);
   const harness = await installLibraryWorkHarness(page, {
-    files, listsConversations: true, runtimeId: 'claude-acp', askBeforeEveryWrite: Boolean(ask),
+    files, listsConversations: true, writesNow: true, runtimeId: 'claude-acp', askBeforeEveryWrite: Boolean(ask),
     ...(ask ? { permissionKind: 'ontology-patch' as const, permissionInput: { slug: ask.slug, body: ask.body } } : {}),
   });
-  await page.addInitScript((byPath) => {
+  await page.addInitScript(({ byPath, refused }) => {
     const host = window as unknown as TurnWindow;
     const { invoke } = host.__TAURI_INTERNALS__;
     host.__turnWrites = [];
     host.__TAURI_INTERNALS__.invoke = (command, args = {}) => {
+      if (refused && command === 'agent_undo_begin_turn') return Promise.reject('turn-open-elsewhere');
       if (command === 'agent_undo_changes') {
         const written = [...new Set(host.__turnWrites)];
         return Promise.resolve({
@@ -69,7 +72,7 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
       }
       return invoke(command, args);
     };
-  }, conceptByPath(files));
+  }, { byPath: conceptByPath(files), refused: undoRefused });
   await openFolderFromFirstRun(page, locale);
   await page.goto(`/${locale}/?guides=off&e2e=1`);
   await page.getByTestId('topology-vault-agent-toggle').click();
