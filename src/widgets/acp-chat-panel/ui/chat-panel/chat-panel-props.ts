@@ -70,8 +70,8 @@ export interface OpeningRequest {
   scopeKey?: string;
   investigation?: InvestigationSendGuard;
   /**
-   * The tool the person switches to sends it again when the switch cuts its turn off. Left out by a
-   * screen that says itself that the turn ended.
+   * When a switch to another tool cuts its turn off, the tool the person picked sends it again, or a
+   * message says that it did not finish. Left out where the switch leaves it as it ended.
    */
   followsTool?: boolean;
 }

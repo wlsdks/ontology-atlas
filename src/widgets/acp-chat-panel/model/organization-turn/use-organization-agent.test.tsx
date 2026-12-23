@@ -69,6 +69,7 @@ describe('a request of an organization screen', () => {
     keptPanels.sentReporter(KEY)(screen.nonce);
     keptPanels.busyReporter(KEY)(true);
     expect(goesOn(screen.nonce)).toBe(false);
+    keptPanels.toolPicker(KEY)('codex');
     keptPanels.leave(KEY);
     keptPanels.seat('organization:/acme:codex', { ...props, runtimeId: 'codex' });
     expect(goesOn(screen.nonce)).toBe(true);

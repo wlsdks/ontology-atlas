@@ -3,9 +3,9 @@
  * and boot helpers live in `tests/helpers/acp-chat-panel-harness.tsx`.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
-import { bridge, replyTo, resetPanelHarness, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
+import { bridge, replyTo, resetPanelHarness, undo, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
 
 import { keptPanels } from '../model/kept-panels';
 import { nextRequestNonce } from '../model/request-nonce';
@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 const request = () => ({ text: 'Write the wiki pages.', nonce: nextRequestNonce(), followsTool: true });
-const app = (tool: string | null, openingRequest: OpeningRequest) => (
+const app = (tool: string | null, openingRequest: OpeningRequest, onUnsent?: () => void) => (
   <>
     <AcpChatPanelKeeper />
     {tool ? <AcpChatPanel
@@ -40,6 +40,7 @@ const app = (tool: string | null, openingRequest: OpeningRequest) => (
       mcpServers={[{ name: 'atlas-vault' }]}
       resumeLatest={false}
       openingRequest={openingRequest}
+      onOpeningRequestUnsent={onUnsent}
     /> : null}
   </>
 );
@@ -73,10 +74,30 @@ it('sends a request the switch cut off to the tool the person switches to', asyn
   await connect(1);
   await waitFor(() => expect(sentOf('session/prompt')).toHaveLength(1));
   await status('thinking');
+  act(() => keptPanels.toolPicker('project:/vault:claude-acp')('codex-acp'));
   view.rerender(app('codex-acp', pressed));
   await connectCodex();
   await waitFor(() => expect(sentOf('session/prompt')).toHaveLength(2));
   expect(bridge.stopped).toHaveLength(1);
+});
+
+it('sends it from the tool picked before the first agent heard it, whatever that one says late', async () => {
+  let taken = () => {};
+  undo.snapshot = new Promise((resolve) => {
+    taken = () => resolve({ ready: false, reason: 'store-unavailable' });
+  });
+  const pressed = request();
+  const unsent = vi.fn();
+  const view = render(app('claude-acp', pressed, unsent));
+  await connect(1);
+  await status('thinking');
+  act(() => keptPanels.toolPicker('project:/vault:claude-acp')('codex-acp'));
+  view.rerender(app('codex-acp', pressed, unsent));
+  await waitFor(() => expect(bridge.stopped).toHaveLength(1));
+  await act(async () => taken());
+  await connectCodex();
+  await waitFor(() => expect(sentOf('session/prompt')).toHaveLength(1));
+  expect(unsent).not.toHaveBeenCalled();
 });
 
 it('does not send a request again that the person stopped, though its agent has yet to end it', async () => {
@@ -88,6 +109,7 @@ it('does not send a request again that the person stopped, though its agent has 
   fireEvent.click(screen.getByTestId('acp-chat-stop'));
   await waitFor(() => expect(sentOf('session/cancel')).toHaveLength(1));
   await status('thinking');
+  act(() => keptPanels.toolPicker('project:/vault:claude-acp')('codex-acp'));
   view.rerender(app('codex-acp', pressed));
   await connectCodex();
   await status('ready');

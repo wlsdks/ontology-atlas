@@ -440,6 +440,25 @@ describe('a summary asked for while the person switches agent', () => {
     expect(toasts()).toEqual([]);
   });
 
+  it('is not sent to an agent whose conversation they only open, and is said not to have finished', async () => {
+    const page = await openLibrary({ files: FILES, address: SOURCES, runtimes: ['claude-acp', 'codex-acp'] });
+    await pressCompile();
+    await prompted(page.bridge);
+    const turnId = Number([...workRuns.read().runs.keys()][0]!.replace('turn:', ''));
+    page.bridge.agent.answer('No page changes were needed.');
+    await waitFor(() => expect(running()).toEqual([]));
+    await pick('Codex');
+    await ready();
+    await page.goTo(WIKI);
+    await pressReport();
+    await waitFor(() => expect(prompts(page)).toHaveLength(2));
+    act(() => workRuns.openTurnDoor({ turnId, kind: 'conversation' }));
+    expect(await notSent(QUESTION)).toHaveTextContent(en.acpChat.requestNotSent.cutOff);
+    await ready();
+    await settle();
+    expect(prompts(page)).toHaveLength(2);
+  });
+
   it('is given back by its question when they leave before that agent starts', async () => {
     const page = await askSummary();
     const agent = holdStarts(page);

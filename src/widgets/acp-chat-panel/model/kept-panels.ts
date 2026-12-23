@@ -2,8 +2,11 @@ import type { AcpChatPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-
 import { openingLedger } from './opening-ledger';
 import { sameDock, strayWords, type UnsentWords } from './stray-words';
 
-/** Whether anything else of the conversation goes on, which the words given back must not deny. */
-export type NotSentReason = 'alone' | 'beside' | 'replaced';
+/**
+ * Whether anything else of the conversation goes on, which the words given back must not deny. One
+ * `cutOff` was sent, and its turn ended with the switch to another tool.
+ */
+export type NotSentReason = 'alone' | 'beside' | 'replaced' | 'cutOff';
 
 /** A request its conversation has yet to send: a `door` the person pressed, or one `typed` for a starting agent. */
 export type WaitingRequest = {
@@ -45,7 +48,11 @@ export interface KeptPanel {
   /** The turn has stood on such a card, so it holds the folder until it ends, answered or not. */
   waited: boolean;
   /** The request that `followsTool` whose turn runs here; null once the person stops that turn. */
-  answering: number | null;
+  answering: OpeningRequest | null;
+  /** The request its screen passes, sent or not. */
+  asks: number | null;
+  /** The tool the person last picked in this conversation. */
+  picked: string | null;
   held: boolean;
   /**
    * Takes back a request held for an agent that is still connecting; null once its turn runs. Until
@@ -92,6 +99,8 @@ const typedSettledReporters = new Map<string, () => void>();
 const handedTakers = new Map<string, () => readonly HeldRequest[]>();
 const stopReporters = new Map<string, (nonce: number, over?: boolean) => void>();
 const stuckReporters = new Map<string, (nonce: number | null) => void>();
+const unsentReporters = new Map<string, (nonce: number) => void>();
+const toolPickers = new Map<string, (runtimeId: string) => void>();
 /** What the person typed in each panel for an agent that is still starting. */
 const typedRequests = new Map<string, TypedRequest>();
 /** Says on whatever screen is open that a request was not sent. */
@@ -124,7 +133,7 @@ function publish(next: readonly KeptPanel[]) {
     strayWords.add(panel.key, panel.props.runtimeId, typed ? [...panel.handed, { held: typed.held, told: false }] : panel.handed);
   }
   panels = next.map(withStrayWords);
-  for (const map of [busyReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, typedRequests]) {
+  for (const map of [busyReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, unsentReporters, toolPickers, typedRequests]) {
     for (const key of map.keys()) if (!next.some((panel) => panel.key === key)) map.delete(key);
   }
   announce();
@@ -222,13 +231,26 @@ function withoutRivals(key: string, props: AcpChatPanelProps): readonly KeptPane
   return rest;
 }
 
-/** A request whose turn ends elsewhere as this conversation starts is this one's to send. */
-function reopenCutOff(key: string, props: AcpChatPanelProps) {
-  const nonce = props.openingRequest?.nonce;
-  if (nonce === undefined) return;
-  const cutOff = panels.some((panel) => panel.key !== key && !panel.seated && panel.busy && panel.answering === nonce
-    && (!keptAway(panel) || isRival(panel, key, props)));
-  if (cutOff) openingLedger.reopen(nonce);
+const asksOf = (props: AcpChatPanelProps) => props.openingRequest?.nonce ?? null;
+
+/**
+ * The switch to another tool ended the turn of `cut`: the tool the person picked there sends its
+ * request again if its screen still passes it. Any other tool was not asked, so the request is said
+ * not to have finished.
+ */
+function handOver({ answering, picked }: KeptPanel, runtimeId: string | null, asks: number | null) {
+  if (answering === null) return;
+  if (picked === runtimeId && asks === answering.nonce) openingLedger.reopen(answering.nonce);
+  else sayNotSent?.(openingLedger.nameOf(answering), 'cutOff');
+}
+
+/** Hands over what the other tools of this dock were answering, where this conversation ends their turn. */
+function handOverCutOff(key: string, props: AcpChatPanelProps) {
+  const cutOff = panels.filter((panel) => panel.key !== key && !panel.seated && panel.busy && panel.answering !== null
+    && sameDock(panel.key, panel.props.runtimeId, key) && (!keptAway(panel) || isRival(panel, key, props)));
+  if (cutOff.length === 0) return;
+  publish(panels.map((panel) => (cutOff.includes(panel) ? { ...panel, answering: null } : panel)));
+  for (const panel of cutOff) handOver(panel, props.runtimeId, asksOf(props));
 }
 
 /** A screen's new request rebuilds a panel that threw: nothing else would send it. A held one keeps the failure. */
@@ -303,7 +325,7 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
   node.className = 'contents';
   node.dataset.keptAgentPanel = key;
   return {
-    key, props, node, seated, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, held: false, withdraw: null, left: null, handed: [], carried: null,
+    key, props, node, seated, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, withdraw: null, left: null, handed: [], carried: null,
     broke: null, round: 0,
   };
 }
@@ -348,7 +370,7 @@ export const keptPanels = {
     if (element) for (const panel of panels) if (!panel.seated) element.appendChild(panel.node);
   },
   seat(key: string, screenProps: AcpChatPanelProps): HTMLDivElement {
-    reopenCutOff(key, screenProps);
+    handOverCutOff(key, screenProps);
     ownRequest(key, screenProps);
     replaceCarried(key, screenProps);
     const props = withoutSpent(screenProps);
@@ -359,11 +381,11 @@ export const keptPanels = {
       const own = { ...found, carried: carried ?? found.carried };
       const back = !found.left ? own
         : { ...own, left: null, ...(found.withdraw ? { withdraw: null, stop: null } : { carried: found.props.openingRequest ?? carried }) };
-      publish(rest.map((panel) => (panel === found ? { ...back, props: propsFor(back, props), seated: true, held: false } : panel)));
+      publish(rest.map((panel) => (panel === found ? { ...back, props: propsFor(back, props), asks: asksOf(screenProps), picked: null, seated: true, held: false } : panel)));
       found.left?.taken();
       return found.node;
     }
-    const panel = { ...newPanel(key, props, true), carried };
+    const panel = { ...newPanel(key, props, true), asks: asksOf(screenProps), carried };
     publish([...rest, { ...panel, props: propsFor(panel, props) }]);
     return panel.node;
   },
@@ -463,11 +485,11 @@ export const keptPanels = {
     publish(panels.filter((candidate) => candidate !== panel));
   },
   update(key: string, screenProps: AcpChatPanelProps) {
-    reopenCutOff(key, screenProps);
+    handOverCutOff(key, screenProps);
     replaceCarried(key, screenProps);
     const props = withoutSpent(screenProps);
     const rest = withoutRivals(key, props);
-    publish(rest.map((panel) => (panel.key === key ? { ...panel, ...rebuiltFor(panel, props), props: propsFor(panel, props) } : panel)));
+    publish(rest.map((panel) => (panel.key === key ? { ...panel, ...rebuiltFor(panel, props), props: propsFor(panel, props), asks: asksOf(screenProps) } : panel)));
   },
   leave(key: string) {
     const panel = panels.find((candidate) => candidate.key === key);
@@ -509,7 +531,8 @@ export const keptPanels = {
         // Kept away only while it waited: once it runs again there, it ends as a turn left running would.
         if (before && after && !after.seated && keptAway(before) && !keptAway(after)) {
           after.node.remove();
-          if (after.answering !== null) openingLedger.reopen(after.answering);
+          const next = panels.find((panel) => panel.seated && sameDock(key, after.props.runtimeId, panel.key));
+          if (next) handOver(after, next.props.runtimeId, next.asks);
           publish(panels.filter((panel) => panel !== after));
         }
       };
@@ -524,7 +547,7 @@ export const keptPanels = {
         openingLedger.send(nonce);
         const panel = panels.find((candidate) => candidate.key === key);
         const request = panel?.props.openingRequest;
-        patch(key, { answering: request?.nonce === nonce && request.followsTool ? nonce : null });
+        patch(key, { answering: request?.nonce === nonce && request.followsTool ? request : null });
         panel?.props.onOpeningRequestSent?.(nonce);
         if (!panel?.left || panel.withdraw) return;
         patch(key, { left: null });
@@ -533,6 +556,32 @@ export const keptPanels = {
       sentReporters.set(key, reporter);
     }
     return reporter;
+  },
+  /** Hears that the agent did not take a request after all. */
+  unsentReporter(key: string) {
+    let reporter = unsentReporters.get(key);
+    if (!reporter) {
+      const own = (nonce: number) => {
+        // A panel that has gone reports late: its turn ended with it, and the request may be the next tool's.
+        if (unsentReporters.get(key) !== own) return;
+        panels.find((panel) => panel.key === key)?.props.onOpeningRequestUnsent?.(nonce);
+      };
+      reporter = own;
+      unsentReporters.set(key, own);
+    }
+    return reporter;
+  },
+  /** The person picks another tool in the conversation, which is the one way a request goes to it. */
+  toolPicker(key: string) {
+    let picker = toolPickers.get(key);
+    if (!picker) {
+      picker = (runtimeId) => {
+        patch(key, { picked: runtimeId });
+        panels.find((panel) => panel.key === key)?.props.onRuntimeChange?.(runtimeId);
+      };
+      toolPickers.set(key, picker);
+    }
+    return picker;
   },
   /** Hears what the person typed for a starting agent, and null once nothing will send it. */
   typedReporter(key: string) {

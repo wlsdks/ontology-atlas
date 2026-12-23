@@ -54,6 +54,7 @@ describe('KeptPanelSeat', () => {
     act(() => {
       keptPanels.sentReporter('library:/a:claude')(screen.openingRequest!.nonce);
       keptPanels.busyReporter('library:/a:claude')(true, false, false, () => {}, true);
+      keptPanels.toolPicker('library:/a:claude')('codex');
     });
     view.rerender(<App><KeptPanelSeat key="codex" keepKey="library:/a:codex" props={{ ...screen, runtimeId: 'codex' }} /></App>);
     const codex = () => keptPanels.read().find((panel) => panel.key === 'library:/a:codex')!.props;

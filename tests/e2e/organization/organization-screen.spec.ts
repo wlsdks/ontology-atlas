@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
 import { openWikiPlace } from "../library/wiki-place";
-import { bridgeState, FIXTURE_OVERVIEW, setOverview, stubOrganizationBridge, type OrganizationBridgeOptions, type OrganizationOverviewJson } from "./organization-bridge";
+import { bridgeState, FIXTURE_FLOW, FIXTURE_OVERVIEW, setOverview, stubOrganizationBridge, type OrganizationBridgeOptions, type OrganizationOverviewJson } from "./organization-bridge";
 import { ORGANIZATION_FOLDER, showList } from "./organization-screen-harness";
 
 test.describe("organization screen", () => {
@@ -146,6 +146,34 @@ test.describe("organization read-the-sources turn", () => {
     );
     expect(await prompts(page, harness)).toHaveLength(2);
   });
+
+  for (const [name, screen, press, atWork, after] of [
+    ["Measures", "measures", (page: Page) => page.getByTestId("measures-find-more").click(), '[data-testid="measures-find-more"][data-finding]', "measures-arrival"],
+    ["Flow", "flow", (page: Page) => page.getByTestId("flow-find").click(), '[data-testid="flow-find"][data-finding]', "flow-arrival"],
+    ["Deliverables", "deliverables", async (page: Page) => {
+      await page.getByTestId("deliverables-write").first().click();
+      await page.getByTestId("deliverables-write-kind").first().click();
+    }, '[data-testid="deliverable-row-writing"]', null],
+  ] as const) {
+    test(`a request of ${name} cut off by picking another agent is followed there to its end`, async ({ page }) => {
+      const works = (FIXTURE_FLOW as unknown as { processes: Array<{ slug: string; title: string }> }).processes
+        .filter(({ slug }) => !FIXTURE_OVERVIEW.documents.some((document) => document.slug === slug))
+        .map(({ slug, title }) => ({ ...FIXTURE_OVERVIEW.documents[0]!, slug, type: "work", title, relations: [] }));
+      const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, documents: [...FIXTURE_OVERVIEW.documents, ...works] }, {}, undefined, { runtimeIds: ["claude-acp", "codex-acp"] });
+      await page.locator(`a[href*="/${screen}/"]`).first().click();
+      await press(page);
+      await expect.poll(async () => (await prompts(page, harness)).length).toBe(1);
+      const asked = await lastPrompt(page, harness);
+      await page.getByTestId("acp-chat-runtime").click();
+      await page.getByRole("option", { name: "Codex", exact: true }).click();
+      await expect.poll(() => prompts(page, harness)).toEqual([asked, asked]);
+      await expect(page.locator(atWork)).toBeVisible();
+      await harness.answer(page, "Done.");
+      await expect(page.locator(atWork)).toHaveCount(0);
+      if (after) await expect(page.getByTestId(after)).toBeVisible();
+      expect(await prompts(page, harness)).toHaveLength(2);
+    });
+  }
 
   test("a turn that leaves a quote not in its source is followed by one repair turn, then the sentence", async ({ page }) => {
     const before = { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] };
