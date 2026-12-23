@@ -345,6 +345,10 @@ from `atlas-contract`, whose `page_types` walks each operation's types in test
 builds only and puts the operation's one-sentence summary above its name. A test fails while a file and its types differ, or while the page's
 list and the catalogue name different operations, so a renamed Rust field fails
 there and then in the page's typecheck. No line of either file is written by hand.
+A type that crosses is written with `#[wire(input)]` or `#[wire(output)]`
+(`wire-shape`), which writes its serde and TypeScript spelling and does not
+compile for a shape the page could misread; the types of Running that crossed
+before it stand on a list that only shrinks.
 
 `src-tauri/crates/confined-files/tests/family_boundary.rs` reads kinds, domains
 and edges from `cargo metadata`, fails for a crate with no kind or domain and

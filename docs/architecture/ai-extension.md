@@ -80,9 +80,7 @@ has built (`.claude/rules/surface-exceptions-workshop.md:32`).
 /// The listening TCP ports of one process and its descendants.
 pub struct ListeningPorts;
 
-#[derive(Deserialize)]
-#[cfg_attr(feature = "describe", derive(TS, JsonSchema))]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 pub struct ListeningPortsInput { pub process: ProcessKey }
 
 impl Operation for ListeningPorts {

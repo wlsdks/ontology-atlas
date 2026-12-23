@@ -18,18 +18,18 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-273 rows: 44 enforced, 16 ratcheted, 199 planned, 14 withdrawn
+273 rows: 58 enforced, 16 ratcheted, 185 planned, 14 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
-| NAME | 4 | 0 | 15 | 0 | 19 |
+| NAME | 6 | 0 | 13 | 0 | 19 |
 | SIZE | 1 | 0 | 2 | 1 | 4 |
 | DOC | 2 | 0 | 1 | 2 | 5 |
 | LINT | 2 | 0 | 3 | 1 | 6 |
 | FLAG | 1 | 0 | 3 | 0 | 4 |
 | CHECK | 3 | 0 | 0 | 1 | 4 |
-| VAL | 1 | 0 | 4 | 1 | 6 |
-| SER | 0 | 0 | 10 | 1 | 11 |
+| VAL | 3 | 0 | 2 | 1 | 6 |
+| SER | 10 | 0 | 0 | 1 | 11 |
 | CFG | 1 | 0 | 8 | 0 | 9 |
 | TEST | 3 | 1 | 8 | 3 | 15 |
 | ERR | 4 | 2 | 7 | 0 | 13 |
@@ -126,7 +126,6 @@ column; a row that names two slices is listed under both.
 | S22 | R-ERR-11, R-STATE-1, R-STATE-4, R-STATE-5, R-FACT-6, R-TURN-14, R-BOT-2, R-BOT-4, R-BOT-5, R-BOT-6, R-BOT-9, R-BOT-10, R-BOT-12 |
 | S23 | R-BOT-13, T12, T14, R13, R14 |
 | S25 | R-CFG-3, R-CFG-6, R-CFG-7, T22 |
-| S28a | R-NAME-9, R-NAME-12, R-VAL-1, R-VAL-2, R-SER-1, R-SER-2, R-SER-3, R-SER-4, R-SER-5, R-SER-6, R-SER-7, R-SER-8, R-SER-9, R-SER-10 |
 | S28b | R-VAL-4, R-ERR-3 |
 | S28c | R-VAL-5, R-VAL-6, R-LIFE-7 |
 | S29 | I11 |
@@ -134,7 +133,7 @@ column; a row that names two slices is listed under both.
 Read as an order: **S04** is done (names, the settings list, the rulebook's own test: everything the
 first typed operation needs). Then **S05** in its five parts (a deadline for every fetch, then the first
 service crates, their lint file and their scripted sources), **S28** in its six parts (the wire
-rules first, then the first types made under them), **S10** (the act door: the proofs, the crash suite, the log), then the
+rules, which S28a brought, then the first types made under them), **S10** (the act door: the proofs, the crash suite, the log), then the
 turn engine's slices, then runs and bots.
 
 ---
@@ -192,10 +191,10 @@ commit.
 | R-NAME-6 | [conventions.md 1.2](conventions.md) | generator test (T4) | "[R-NAME-6] `ListeningPorts::NAME` is `agent_port_list`: name the type `AgentPortList`" | enforced (`act-door/tests/structure_rules.rs`) | new |
 | R-NAME-7 | [conventions.md 1.2](conventions.md); kebab-case and uniqueness: [errors.md 3.1](errors.md) (R-ERR-2) | suite | "[R-NAME-7] `ListeningPortsFailure::Failed` has the code `failed`: say what is wrong, as `<thing>-<state>`" | enforced for a failure enum of any crate (`failure-enums.contract.test.ts`) and for every `coded(…)` under `src-tauri/src` (`coded-failure-sentences.contract.test.ts`) | new |
 | R-NAME-8 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-8] `emit(\"x-changed\")` outside the signal hub: declare a topic in `topics!`" | planned, S05e; ratchet from 7 | new |
-| R-NAME-9 | [conventions.md 1.2](conventions.md) | type (`#[wire(…)]`) | "[R-NAME-9] field `agentId: String` in a wire type: use `AgentId`" | planned, S28a | new |
+| R-NAME-9 | [conventions.md 1.2](conventions.md) | type (`#[wire(…)]`) | "[R-NAME-9] `round_id: String` is an id as text: use a type of its own" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-NAME-10 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-10] trait `ClockPort`: name the need, `Clock`" | planned, S05c | new |
 | R-NAME-11 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-11] `struct SessionManager`: name what it holds or decides (an owner, an actor, a table)" | planned, S05e; ratchet from 1 | new |
-| R-NAME-12 | [conventions.md 1.2](conventions.md) | type (`#[wire(…)]`); review elsewhere | "[R-NAME-12] `timeout: Millis` in a wire type: name it `timeoutMs`" | planned, S28a | new |
+| R-NAME-12 | [conventions.md 1.2](conventions.md) | type (`#[wire(…)]`); review elsewhere | "[R-NAME-12] `timeout: Millis` does not say its unit: name it `timeout_ms`" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-NAME-13 | [conventions.md 1.2](conventions.md) | review: a lint on a first word gives too many false alarms (`read_` also names plain accessors); the five trait words are fixed by the traits themselves | none: held by review (section 4) | planned, no check can hold it | new |
 | R-NAME-14 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-14] test `test_remove`: name the behaviour and its condition as a sentence" | planned, S05e; ratchet from 1 | all |
 | R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13: "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero | planned, S17; ratchet until zero | touched |
@@ -231,22 +230,22 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-VAL-1 | [validation-and-config.md 2.1](validation-and-config.md) | type; suite of bad frames | "[R-VAL-1] the turn socket answered `not-allowed` where the page answered `invalid-input`: a transport calls the dispatcher and checks nothing itself" | planned, S28a (page), S17 (turn socket) | new, then each moved family |
-| R-VAL-2 | [validation-and-config.md 2.3](validation-and-config.md) | type (`#[wire(…)]`) | "[R-VAL-2] field `title: String` in `NoteAddInput`: use `Name`, `Text<N>` or a newtype that states its limit" | planned, S28a | new |
+| R-VAL-1 | [validation-and-config.md 2.1](validation-and-config.md) | type; suite of bad frames | "[R-VAL-1] the turn socket answered `not-allowed` where the page answered `invalid-input`: a transport calls the dispatcher and checks nothing itself" | enforced for the page (`src-tauri/src/transports/page/tests.rs`, `act-door/tests/structure_rules/inputs.rs`); planned, S17 (turn socket) | new, then each moved family |
+| R-VAL-2 | [validation-and-config.md 2.3](validation-and-config.md) | type (`#[wire(…)]`) | "[R-VAL-2] a text, a list or a large number has a type that states its limit and refuses what is over it" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-VAL-3 | [validation-and-config.md 2.3](validation-and-config.md) | withdrawn | withdrawn | withdrawn: no input has a number to clamp; the first bounded text of S10 brings it back as a type | none |
 | R-VAL-4 | [validation-and-config.md 2.3](validation-and-config.md) | type | "[R-VAL-4] `InvalidInput` has a field `value`: a refusal names `field`, `rule` and `limit` only; the caller already holds the value" | planned, S28b | new |
 | R-VAL-5 | [validation-and-config.md 2.4](validation-and-config.md) | lint (enforced: `canonicalize`, family file); generator test | "[R-VAL-5] `rootPath: String` in an input: use `GrantedRoot` or `RelativePath`" | enforced in part; planned, S28c | all |
 | R-VAL-6 | [validation-and-config.md 2.4](validation-and-config.md) | test | "[R-VAL-6] a path was answered before the grants were read: answer `starting`, which the caller retries after `afterMs`" | planned, S28c | all |
-| R-SER-1 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-1] field `size_bytes` in `FileRow` is not camelCase: name it `sizeBytes`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-2 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-2] `enum Verdict` has no data and is not a kebab-case string: add `rename_all = \"kebab-case\"`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-3 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-3] `enum JobState` is tagged `state`: tag a wire enum with `kind`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-4 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-4] `skip_serializing_if` on `FileRow.note`: an output field is always present; use `null`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-5 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-5] `Option<Known<u32>>` in `AgentRow`: cannot tell is `Known<T>`, and none inside it is `Known<Option<T>>`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-6 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-6] `sizeBytes: u64` in `FileRow`: use `ByteSize`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-7 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-7] `startedAt: Millis` in `AgentRow`: a moment is an RFC 3339 UTC string; a duration is `Millis`" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-8 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-8] `HashMap` in `PortRows`: use `BTreeMap<String, T>`, so a golden file is stable" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-9 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-9] `#[serde(flatten)]` in `NoteAddInput`: write the fields out, so unknown fields are refused" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-10 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-10] `ts(type = \"number\")` on `FileRow.size`: remove the override and use the generated type" | planned, S28a; counts vc-7 to vc-10 only fall | new, then each moved family |
+| R-SER-1 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-1] `Log` derives `Deserialize`: remove it, `#[wire(…)]` writes what its way needs" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
+| R-SER-2 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-2] a word is kebab-case": the attribute writes it, so only a change of the attribute fails (`atlas-contract/tests/wire_shapes.rs`) | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
+| R-SER-3 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-3] `untagged` on `Sent`: remove it, an enum with data is told by its `kind`" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
+| R-SER-4 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-4] `skip_serializing_if` on `note`: write `Option<…>`, which an answer always holds, as `null` for none" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
+| R-SER-5 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-5] `null` is known and none: what Atlas cannot tell is a variant with its reason" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
+| R-SER-6 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-6] a 64-bit number is a `Count`, a `ByteSize` or a `Millis`" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
+| R-SER-7 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-7] `sent_at: String` is named for a moment: use `Moment`, or name it otherwise" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
+| R-SER-8 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-8] a map is a `BTreeMap<String, T>`" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
+| R-SER-9 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-9] `flatten` on `row`: write the fields out, so an unknown one is refused" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
+| R-SER-10 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-10] `#[ts(…)]` on `size`: remove it, the page's type is made from the Rust type" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
 | R-SER-11 | [validation-and-config.md 6](validation-and-config.md) | withdrawn | withdrawn | withdrawn: folded into R-PERS-1, whose list gains the file's kind (record, derived, log, scratch) | withdrawn |
 | R-CFG-1 | [validation-and-config.md 5.1](validation-and-config.md) | generated-and-compared | "[R-CFG-1] setting `sessionNames` has no row: add it with its type, default and home" | planned, S13 | new, then touched |
 | R-CFG-2 | [validation-and-config.md 5.1](validation-and-config.md) | architecture test | "[R-CFG-2] `settings.json` is named outside the settings owner, in `x.rs`: read the setting with the query `settings`, change it with `setting_set`" | planned, S10 | new |

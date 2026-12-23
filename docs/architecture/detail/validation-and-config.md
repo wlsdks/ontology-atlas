@@ -92,8 +92,7 @@ engine.
 input is refused.**
 
 ```rust
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 pub struct NoteWriteInput {
     /// The note, relative to the vault's root.
     pub path: RelativePath,            // lexical: no `..`, no root, no NUL, no `\`; at most vc-6 bytes
@@ -124,8 +123,9 @@ file beside the type: a second place to keep in step. (c) Chosen: the type is th
 decode enforces it, the generated JSON Schema states it to an agent, and the generated TypeScript
 names it. `Name`'s rule is the tool server's `require_non_blank` (`dispatch.rs:360-392`), moved
 into a type.
-*Held by.* The generator test: "[R-VAL-2] field `title: String` in `NoteAddInput`: use `Name`,
-`Text<N>` or a newtype that states its limit".
+*Held by.* The type: `#[wire(input)]` bounds each field by `WireInput`, which a bare `String`, `Vec` or
+`u64` does not have, so the input does not compile. `Name`, `Text<N>`, `List` and `Ranged` land with the
+first input that takes one.
 
 **R-VAL-3. Withdrawn: no input has a number to clamp yet. The first bounded text of S10 brings the rule
 back as a type, whose decode refuses what is over its limit.**
@@ -199,12 +199,16 @@ One spelling, so the page, an agent's tool schema and a log line agree.
 One exception to rule 9, stated once: **an operation's input refuses unknown fields, because its
 caller is the same build; a file that outlives a build keeps them** (section 6).
 
-*Held by.* One generator test per domain reads every wire type's shape and fails with the rule:
-"[R-SER-3] `enum JobState` is tagged `state`: tag a wire enum with `kind`"; "[R-SER-6] `sizeBytes:
-u64` in `FileRow`: use `ByteSize`"; "[R-SER-4] `skip_serializing_if` on `FileRow.note`: an output
-field is always present; use `null`". Old types are counted and the counts only fall (vc-7 to
-vc-10); a type that moves behind the dispatcher is rewritten to the rules in the slice that moves
-its page callers.
+*Held by.* The type. An author writes `#[wire(input)]` or `#[wire(output)]` and no serde or `ts` word:
+the attribute writes the spelling, refuses any other, and bounds each field by `WireInput` or
+`WireOutput` of `atlas-contract`. A wrong shape does not compile, and the error names the rule, the field
+and what to write: `src-tauri/crates/atlas-contract/src/wrong_shapes.rs` holds each beside a twin that
+does. An id is a type around one value, `#[wire(output)] struct RoundId(String);`. A trait of the wire
+is implemented by hand only in `atlas-contract` and on the folder a caller names (`AskedRepository`).
+
+Running's types that crossed before the rules keep their spelling on one list,
+`spelled_before_the_rules!`, whose names `src-tauri/shrinking-lists.toml` holds: a new one fails. The
+bound does not see a unit or an id behind a type alias, nor an id kept as a number; review does.
 
 ---
 

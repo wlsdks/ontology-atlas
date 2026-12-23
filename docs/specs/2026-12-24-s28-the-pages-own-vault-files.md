@@ -333,3 +333,23 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - A write that waits for S10 or S19 keeps its page parser until then. No slice adds a second parser of
     the same file in the other language, except the ledger and the check result, whose round-trip test
     feeds the page's lines to the Rust reader.
+- 2026-12-24, S28a as built. Where this list and the text above differ, this list holds.
+  - What the attribute writes names serde and `ts-rs` through `atlas-contract`, not through the crate it
+    stands in. So no crate needs a `typescript` feature or either dependency for a wire type, and the
+    `unexpected_cfgs` line under "Costs and gaps" is not needed.
+  - `Subject` owns its text (`Subject`, not `Subject<'a>`): the door copied it at once anyway.
+  - A struct around one value is a shape too, `#[wire(output)] struct RoundId(String);`. Without it the
+    refusal of a text id had nothing to send its author to, but a trait written by hand.
+  - `Reading` says by hand that it crosses and is not `Definite`, so `Option<Reading>` is refused: "cannot
+    tell" is never `null`.
+  - Two more refusals: an input's variant without fields beside one with them, which would take any
+    field, and `Vec<String>` or a map of a text named `…_ids`. The shapes held are 20, not 14. Two of the
+    sketch's 14 did not compile before the attribute either and were replaced: a second
+    `derive(Serialize)`, by a `derive(Deserialize)` on an answer; an answer used as an input, by a part of
+    an input that is open.
+  - `Moment` reads with the parser of `answer-format` and refuses a date alone and a time without its
+    offset. The three quantities are answers only: no input takes one yet.
+  - Three of Running's twelve inputs already met the rules and use the attribute; nine inputs and nine
+    answers stand on the list.
+  - The scaffold's fetch shows no folder: a read of one takes it as its domain's `Asked…`
+    type and names it in `subject`.
