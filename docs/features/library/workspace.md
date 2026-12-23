@@ -252,8 +252,8 @@ in Wiki it is the question desk. A folder with wiki pages and no source shows th
 folder's start stage there. When the folder has a source, the **progress band**
 (`docs/specs/2026-11-19-source-progress.md`) stands on top of the overview, at most 112px tall from `md` up, in four cells whose tops share one line (the number, the bar's middle, the chart's title and the button). The number: the percent of sources that
 have a wiki page, rounded down (a share above 0 and under 1% reads `under 1%`), with today's additions on
-its baseline, and under it the sentence in primary ink on one line; it carries a `title` only
-when the line is cut. The bar: a 6px state bar, each state in its own `SOURCE_STATE_INK` (has a
+its baseline, and under it the sentence in primary ink, which also
+counts the sources that changed after their page was written, since those wait too. The bar: a 6px state bar, each state in its own `SOURCE_STATE_INK` (has a
 page in the page ink, read in part hatched, changed after its wiki page in amber, checking and can't read in
 their own inks, no page grey), 280–560px wide, and under it one row of state presses in bar order, each a
 swatch, its word and a count, ending in a clear press (an × named `Show all N`) whose slot is held
@@ -280,7 +280,7 @@ type when there are fewer than two folders; a switch picks either), each row its
 source count, a state bar in the band's inks with its share, how many wait, and the day of its
 latest wiki page; under the table the five pages written last, each a light written sheet with the source it came
 from and its date on one line; on the right the files the band's write button sends next, in its
-order, each marked only when its state is not the panel's usual no-page, under the press's
+order, each marked only when its state is not the panel's usual no-page (one with a page says its source changed), under the press's
 explanation and, in the app, what leaves the computer: Atlas sends sources nowhere, and an agent
 given a page to write or a question reads the sources it needs, which may reach that agent's
 service. A short window scrolls the list, never that text or the foot. Rows arrive as
@@ -311,9 +311,12 @@ folder with even one node still opens on the map.
 
 **The Wiki reader speaks about the page in front of you** (2026-11-20, W2 in
 `docs/specs/2026-11-20-library-rooms.md`). No row stands above a page. Its head holds the file's path
-(with Back while links have been followed, and Finder), the title, and one line of facts: its state,
-who wrote it, when, and each source as a link, one that is gone struck through. The folder's counts stay in
-Check results. A link reads as its target's title from
+(with Back while links have been followed, and Finder), the title, and the facts: its state,
+who wrote it, when, and each source as a link, one that is gone struck through. The head, the band and the
+editor are the ones Documents draws (`src/widgets/docs-vault/`). **Edit** opens the page's Markdown in place
+of its text, with Saved or Not saved, Close and Save; words not saved are kept as in Documents, and a page
+just made with New page opens there. A saved answer has no Edit: its refresh makes it anew and compares.
+The folder's counts stay in Check results. A link reads as its target's title from
 the listing already in memory (no other page is read): a concept carries its kind glyph and
 opens in the map's Documents view, a page opens in place and Back returns to the scroll it was left
 at, as does the rail after a visit to another screen, a page's link to itself is plain text, and a link to nothing keeps its written path in
@@ -526,28 +529,21 @@ the *Check results* page rather than marked on the row.
 **Names without a page** keeps its list and its **Propose as node** chips on the *Check
 results* page in the pane, five at a time with the map kinds first.
 
-**The two cards above a page speak the reader's language** (owner, 2026-09-12: the cards
-read as alien script — a finding code glued to a line number, a citation grammar in
-backticks, and the names of a CLI command and an MCP tool, above the page's own Summary).
-One `describeWikiProblem` now serves the page's cards, the *Check results* rows and the
-revision dialog, so one folder is never described two ways. A finding is one sentence plus
-one action — *"No original backs up what is written at line 19 under Facts, line 20. Point
-it at one place in one original, or move it into the Not in sources section at the end of
-the page if you cannot."* — with every page and original named by its title and pressable
-(a page nobody wrote, and a file the finding itself says is missing, are named but never
-pressable), the place pressable where the page has a section to scroll to, and two findings
-that read the same folded into one row carrying both places. The card's title counts in
-words ("2 to fix · page template", "2 connections to check"). The codes, their line
-anchors, the validator's English verbatim, the page's own `wiki/<slug>.md` path and the
-sentence that `ontology-atlas wiki-validate` and `validate_wiki` report the same codes all stay whole behind one closed disclosure per card, for whoever is holding a terminal. In *Check
-results* a page goes by its title, a line stands once in a row, and a citation that cannot be read is told with the shape to write. The
-own-shape card carries exactly one action, top right: with a coding agent connected it
-starts one turn scoped to that page's shape findings (`buildWikiShapeFixBrief` — restore
-the five sections, cite a real place, and **never** invent a citation: an unverifiable
-claim moves under `## Not in sources`), and without one it reveals the file in Finder. Its
-wording names the checkpoint the person's own write mode actually runs.
-The folder card has no action at all: its findings are repaired by editing another page,
-and that page's title inside the sentence is the press.
+**The band over a page says what there is to mend** (2026-12-23, in place of two cards). At most three
+rows, each one sentence and one press: a source that changed after the page was written (**See the
+source**), then each fault with a line (**Fix line 19** opens the editor at that line, with the fault and what
+to do kept above the text until a save mends it), then what the page lacks as a whole (**Fix**). The rest
+are a link to *Check results*. How the page sits among the others (`orphan-page`,
+`shared-source-unlinked`) stands only there. With a coding agent connected the band also offers **Fix with
+agent**, one turn scoped to the page's shape findings (`buildWikiShapeFixBrief`: restore the five sections,
+cite a real place, and **never** invent a citation), whose hint names the checkpoint the person's
+write mode runs.
+
+One `describeWikiProblem` words a finding for the band's note, the *Check results* rows and the revision
+dialog: one sentence and one action, every page and source named by its title. In *Check results* a line
+stands once in a row, the codes and the validator's English stay behind one closed disclosure, and a
+citation that cannot be read is told with the shape to write. A place in capitals (`#L3`) is such a
+citation: the format is `#l3`, and the finding says so instead of saying the fact has no source.
 
 **Below `lg` the whole pane reaches a phone** (2026-09-06, third pass). None of it used to
 be drawn there: the pane was hidden whenever nothing was chosen, which is the state it

@@ -247,20 +247,25 @@ test.describe("the Library destination", () => {
       } : VAULT, "sources");
       // The menu is gone once a way is pressed, so its row is the opener.
       const opener = page.getByTestId(empty ? 'library-found-choose' : 'library-add-sources');
+      // Sources adds through a menu, so its row opens the ways and one of them opens the dialog.
+      const choose = async () => { if (!empty) await page.getByTestId('library-find-documents').click(); };
       await opener.evaluate((button) => {
         (document.activeElement as HTMLElement)?.blur();
         button.addEventListener('mousedown', (event) => event.preventDefault(), { once: true });
       });
       await opener.click();
+      await choose();
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByRole('searchbox')).toBeVisible();
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(opener).toBeFocused();
       await page.keyboard.press('Enter');
+      await choose();
       await expect(dialog.getByRole('searchbox')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(opener).toBeFocused();
       await page.keyboard.press('Enter');
+      await choose();
       await expect(dialog.getByRole('searchbox')).toBeVisible();
       await dialog.getByTestId('find-documents-close').click();
       await expect(opener).toBeFocused();
@@ -412,8 +417,9 @@ test.describe("the Library pane", () => {
     });
     expect(reachable, "the home's first row is covered by another surface").toBe(true);
 
-    // The next step is the progress band's door (in the app, Continue), not a header door or a second header row.
-    const next = page.getByTestId("library-progress-continue");
+    // The next step is the progress band's door, not a header door or a second header row; with no agent
+    // that can write, that is where one is connected.
+    const next = page.getByTestId("library-progress-blocked-door");
     await expect(next).toBeVisible();
     const pressable = await next.evaluate((element) => {
       const rect = element.getBoundingClientRect();

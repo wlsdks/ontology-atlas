@@ -40,3 +40,8 @@ export function sourceStateFill(state: SourceState, complete = false): string {
   if (state === "not-compiled") return SOURCE_NONE_LINE;
   return state === "partial" ? SOURCE_PARTIAL_HATCH : SOURCE_STATE_INK[state];
 }
+
+/** It has a page of the file as it is, and one of the file as it was: listed to write again, and why. */
+export function isWrittenBeforeChange(row: Pick<LibrarySourceRow, "state" | "writeUps">): boolean {
+  return row.state === "compiled" && (row.writeUps ?? []).some((page) => page.freshness === "behind");
+}

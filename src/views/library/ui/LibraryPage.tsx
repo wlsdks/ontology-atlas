@@ -16,7 +16,8 @@ import {
   useSourceCopy,
 } from "@/features/library";
 import { isRunActive, useActiveTurn, useTurnStage, useWorkRunSnapshot, workCardHoldsSeat, workRuns } from "@/features/work-run";
-import { SourcesOverview } from "@/widgets/library-sources-overview";
+import { isWrittenBeforeChange, SourcesOverview } from "@/widgets/library-sources-overview";
+import { useDocumentEditing } from "@/widgets/docs-vault";
 import { LibraryWorkActivityStrip } from "@/widgets/library-work-activity";
 import { LibraryImportDialog } from "@/widgets/library-import";
 import {
@@ -99,7 +100,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const locale = useLocale();
   const toast = useToast();
   const failureSentence = useFailureSentence();
-  const localVault = useLocalVault("fileHandles", "handle", "imageHandles", "manifest", "partialTotal", "sourceHandles", "status");
+  const localVault = useLocalVault("example", "fileHandles", "handle", "imageHandles", "manifest", "partialTotal", "sourceHandles", "status");
   const { markSelfWrite, unmarkSelfWrite } = localVault;
   const workVaultScope = useVaultSessionIdentityScope();
   const latestWorkVaultScopeRef = useRef(workVaultScope);
@@ -191,6 +192,12 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     selected, openPage: reader.selectedWikiDoc, articleScrollRef: reader.articleScrollRef, landingRef, choose,
   });
   const { opened, pendingAnswerFocus } = reader;
+  const writing = useDocumentEditing({
+    vaultScope: sourceCopyScope,
+    slug: reader.selectedWikiDoc?.slug ?? null,
+    // A saved answer is made anew by its own refresh, which compares it with the one before.
+    canEdit: nativeVaultRootPath !== null && !localVault.example && reader.selectedAnswer === null,
+  });
   const justAdded = useJustAdded(segment, selected);
   const { arrive } = justAdded;
   // What came in opens, in Sources, so the person sees it instead of a count.
@@ -282,11 +289,12 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     eligible: localRoute ? opensLocally : undefined,
     send: sendCompile,
   });
+  const changedSince = useMemo(() => model.sources.filter(isWrittenBeforeChange).length, [model.sources]);
   const overviewBatch = useMemo(() => overviewNextBatch(model.sources, continueBatch), [continueBatch, model.sources]);
 
   const turns = useLibraryTurns({
     t, locale, toast, failureSentence, markSelfWrite, unmarkSelfWrite, workVaultScope,
-    latestWorkVaultScopeRef, handle, nativeVaultRootPath, setSelected, latestSelectedRef,
+    latestWorkVaultScopeRef, handle, nativeVaultRootPath, setSelected, writeOnOpen: writing.setWriteOnOpen, latestSelectedRef,
     skipReaderFocusRef, setTurnRunning, setCompileRunning, choose,
     docs, model, currentDeskListingVersion, latestDeskListingVersionRef, agent,
     captureAnswerRefresh, receiveAnswerRefresh, knownSlugs, workActivity,
@@ -300,7 +308,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const agentDoor = nativeVaultRootPath !== null && (agent.route === "unavailable" || agent.route === "local");
   const { readerRef, paneBodyRef } = useLibraryFocus({
     selected, setSelected, homeSurface,
-    answerComparisonOpen, skipReaderFocusRef, placeSwitchFocusRef, indexSegment, sources, workActivity,
+    answerComparisonOpen, isWriting: writing.editing, skipReaderFocusRef, placeSwitchFocusRef, indexSegment, sources, workActivity,
   });
   const templateProblems = useWikiTemplateProblems({
     t, locale, toast, nativeVaultRootPath, turnRunning, choose, busy, model, agent, reader, turns,
@@ -468,7 +476,8 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
       data-library-state={localReviewVisible ? "local-review" : opened ? opened.kind : "nothing-open"}
       className="topology-ui-scale relative flex min-h-0 w-full flex-1 bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
     >
-      <h1 className="sr-only">{indexTitle}</h1>
+      {/* A page being read is named by its own title. */}
+      {reader.selectedWikiDoc && !writing.editing ? null : <h1 className="sr-only">{indexTitle}</h1>}
       {toolsHost ? createPortal(headerDoors, toolsHost) : null}
       {placesHost && indexFolded && !libraryIsEmpty ? (
         <LibraryPlaceSwitch host={placesHost} place={indexSegment} onChange={changeSegment} t={t} />
@@ -568,6 +577,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
               {bandShown ? (
                 <SourceProgressBand
                   progress={model.progress}
+                  changedSince={changedSince}
                   vaultScope={workVaultScope}
                   batch={continueBatch}
                   blocked={turns.compileBlocked
@@ -628,7 +638,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
               skipReaderFocusRef={skipReaderFocusRef} turnRunning={turnRunning} lintRunning={lintRunning}
               choose={choose} busy={busy} model={model} retainedAnswers={retainedAnswers}
               knownOriginalPaths={knownOriginalPaths} agent={agent} answerRefresh={answerRefresh}
-              compileSources={compileSources} reader={reader} sources={sources} turns={turns}
+              compileSources={compileSources} reader={reader} writing={writing} draftScope={sourceCopyScope} sources={sources} turns={turns}
               agentDoor={agentDoor} templateProblems={templateProblems}
               reducedMotion={reducedMotion} landingRef={landingRef} onOpenLinkedPage={openLinkedPage}
               addedBand={justAdded.band}

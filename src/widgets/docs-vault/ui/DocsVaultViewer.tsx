@@ -44,7 +44,6 @@ interface Props {
    * others also name their file.
    */
   namedSourcePath?: string;
-  compactTop?: boolean;
   /** The parent draws the body's first `# ` line as the page's title, so the body starts after it,
    * and what follows the body. */
   titleDrawnAbove?: boolean;
@@ -84,7 +83,6 @@ export function DocsVaultViewer({
   knownOriginalPaths,
   onSourceNavigate,
   namedSourcePath,
-  compactTop = false,
   titleDrawnAbove = false,
   onBodyPainted,
   linkTargets,
@@ -222,9 +220,9 @@ export function DocsVaultViewer({
   /* Only the Library reader reshapes the tree; every other surface parses exactly as before. */
   const remarkPlugins = useMemo(
     () => (linkTargets
-      ? [remarkGfm, remarkHeadingAnchors, () => readerTree(namedSource, (counts) => { drawnCitations.current = counts; }, sectionWords)]
+      ? [remarkGfm, remarkHeadingAnchors, () => readerTree(namedSource, (counts) => { drawnCitations.current = counts; }, sectionWords), ...(titleDrawnAbove ? [[remarkWithoutTitle, doc.title] as [typeof remarkWithoutTitle, string]] : [])]
       : titleDrawnAbove ? UNTITLED_REMARK_PLUGINS : REMARK_PLUGINS),
-    [linkTargets, namedSource, sectionWords, titleDrawnAbove],
+    [doc.title, linkTargets, namedSource, sectionWords, titleDrawnAbove],
   );
   const rendered = useMemo(
     () => (raw === null ? null : (
@@ -237,8 +235,6 @@ export function DocsVaultViewer({
 
   const columnClass = titleDrawnAbove
     ? "mx-auto max-w-[var(--measure-doc-column)] px-10 pt-3"
-    : compactTop
-    ? "mx-auto max-w-[var(--measure-doc-column)] px-10 pb-10 pt-3"
     : "mx-auto max-w-[var(--measure-doc-column)] px-10 py-10";
 
   if (error) {

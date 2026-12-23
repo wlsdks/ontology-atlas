@@ -106,7 +106,8 @@
       "amountFiles": "{total, number} 个文件中的 {done, number} 个",
       "offer": "即使措辞或语言不同，也能找到相同的意思。模型在这台电脑上运行。",
       "offerDownload": "即使措辞或语言不同，也能找到相同的意思。模型在这台电脑上运行，只需下载一次，大小为 {size}。",
-      "staleDroppedSentence": "已略去改动文件中的 {count, number} 段。"
+      "staleDroppedSentence": "已略去改动文件中的 {count, number} 段。",
+      "readingNow": "正在读取 {file}"
     },
     "questionLabel": "要查找的内容",
     "failed": "无法读取此文件夹来回答这个问题，下方内容并非它的答案。请再问一次。",
@@ -203,7 +204,8 @@
     "agentFromPassages": "智能体会阅读这些段落并起草报告。",
     "namesTitle": "自己查找",
     "namesCount": "Wiki {pages, number} · 来源 {sources, number}",
-    "wikiPage": "Wiki"
+    "wikiPage": "Wiki",
+    "unreadCitation": "引用写法有误，无法读取"
   },
   "workActivity": {
     "title": "Wiki 中观察到的工作",
@@ -397,8 +399,6 @@
     "transfer": "编码智能体直接向其服务商发送请求；Atlas 不记录这部分流量。符合模板的 Wiki 页面可以自动保存，但保存的答案始终需要单独复核。",
     "compileFailed": "无法启动智能体。请重试。",
     "agentMissing": "连接编码智能体后，就可以让它检查 Wiki 并生成 Wiki 页面。",
-    "offTemplateAriaLabel": "此页面与 Wiki 模板的差异",
-    "offTemplateTitle": "{count, number} 处待修正 · 页面模板",
     "writer": {
       "human": "人工",
       "agent": "{name}（智能体）",
@@ -466,17 +466,12 @@
     "undone": "已移除 {page}。",
     "undoChanged": "未撤销：页面在创建后被修改过，因此已保留。",
     "undoFailed": "无法撤销：文件已不存在，或文件夹不可写入。",
-    "linkFindingsAriaLabel": "此页面在文件夹内的关联方式",
-    "linkFindingsTitle": "{count, number} 处关联待检查",
     "fixWithAgent": "用智能体修复",
     "fixWithAgentTooltip": "智能体把此页面修正为符合模板。修正后符合模板的页面会直接保存，不符合的会在保存前请求许可。",
     "fixWithAgentTooltipAsk": "智能体把此页面修正为符合模板。写入前会请求许可。",
-    "fixMyself": "自己修复",
-    "fixMyselfTooltip": "在访达中选中此页面的文件。用任何编辑器修改，列表都会同步更新。",
     "technical": "技术细节 · 检查代码与行号",
     "technicalOpen": "查看检查代码",
     "technicalNote": "validate_wiki 工具会报告同样的代码。",
-    "technicalFile": "文件：{path}",
     "goToPlace": "前往 {place}",
     "openPage": "打开 {name}",
     "openSource": "打开 {name}",
@@ -505,11 +500,15 @@
       },
       "uncited-fact": {
         "what": "{where} 处的内容没有依据。",
-        "do": "引用来源中的一处；如果无法确认，就移到页面末尾的 Not in sources 章节。"
+        "do": "请引用来源中的一处；如果无法确认，就移到“Not in sources”下面。"
       },
       "bad-citation": {
         "what": "{where} 处的引用无法读取。",
         "do": "请同时写明来源文件和其中的位置。第 3 行写作 [[src:sources/notes.md#l3]]。"
+      },
+      "bad-citation-capitals": {
+        "what": "{where} 处的引用 {text} 无法读取，因为其中的位置用了大写。",
+        "do": "请用小写写作 {right}。"
       },
       "bad-truncation-record-shape": {
         "what": "记录读到哪里的那一行（sources_truncated）不是来源路径列表。",
@@ -716,8 +715,7 @@
     "blockedNoSources": "还没有可用于生成 Wiki 页面的来源。请在第一步添加来源。",
     "blockedNothingWaiting": "没有待写的 Wiki 页面了。",
     "transferLocalRemote": "此处保存的模型地址是 {host}，不是本机，因此不会生成 Wiki 页面：否则文档内容会被发送到该地址。Atlas 实际发出的请求都记录在 {file} 中。",
-    "close": "关闭",
-    "status": "{step}{state}"
+    "close": "关闭"
   },
   "localCompile": {
     "title": "可以写入",
@@ -1068,7 +1066,8 @@
     "writer": "由 <name>{agent}</name> 撰写",
     "writerAnyAgent": "由你连接的编码代理撰写",
     "batchReturned": "上次请求中有 {count, number} 份来源仍没有 Wiki 页面，已移到列表末尾。",
-    "allDone": "没有待写的 Wiki 页面了"
+    "allDone": "没有待写的 Wiki 页面了",
+    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面，其中 {behind, number} 份在写成页面后有改动"
   },
   "sourcesHome": {
     "aria": "按文件夹或文件类型分组的来源，以及有 Wiki 页面的来源数",
@@ -1082,7 +1081,7 @@
       "type": "文件类型",
       "sources": "来源",
       "withPage": "有 Wiki 页面",
-      "waiting": "待写页面",
+      "waiting": "待写或待更新页面",
       "latest": "最新 Wiki 页面"
     },
     "topLevel": "sources/ 根目录",
@@ -1103,7 +1102,8 @@
       "nextEmpty": "这里没有待写的 Wiki 页面了。",
       "unreadable": "这里有 {count, number} 份来源无法读取",
       "clear": "显示全部来源",
-      "leadNeedsAgent": "连接智能体后，它可以从上往下读取下面的来源并写 Wiki 页面。"
+      "leadNeedsAgent": "连接智能体后，它可以从上往下读取下面的来源并写 Wiki 页面。",
+      "changed": "来源有改动"
     },
     "recent": {
       "title": "最近写的 Wiki 页面",
@@ -1169,7 +1169,16 @@
     "sourceTooLarge": "这个文件太大，无法在这里显示。",
     "linkMissing": "此文件夹中没有这个名称的内容。",
     "back": "返回",
-    "changedBadge": "撰写后已变更"
+    "band": {
+      "changed": "写下此页面后，{file} 有改动",
+      "seeSource": "查看来源",
+      "missingPage": "第 {line} 行：此文件夹中没有页面 {name}",
+      "uncited": "第 {line} 行：没有写明这条事实来自哪个来源",
+      "unreadMark": "第 {line} 行：引用写法有误，无法读取",
+      "capitals": "第 {line} 行：引用要用小写，写作 {right}，而不是 {wrong}",
+      "more": "检查结果中还有 {count, number} 项",
+      "note": "{sentence}。{action}"
+    }
   },
   "wikiIndex": {
     "views": {

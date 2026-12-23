@@ -13,7 +13,7 @@ import {
   sharedRule,
   type StructuralRow,
 } from "../../model/check-report/structural-rows";
-import { WikiProblemSentence, type WikiProblemDoors } from "../wiki/WikiTemplateProblems";
+import { WikiProblemSentence, type WikiProblemDoors } from "./WikiProblemSentence";
 import { CheckCodesButton } from "./CheckCodesDialog";
 import { PageDoors } from "./PageDoors";
 

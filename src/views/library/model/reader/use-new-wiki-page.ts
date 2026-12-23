@@ -15,7 +15,7 @@ import { listedSlug } from "./existing-page";
  * the file again.
  */
 export function useNewWikiPage({
-  t, toast, failureSentence, handle, knownSlugs, markSelfWrite, unmarkSelfWrite, setSelected,
+  t, toast, failureSentence, handle, knownSlugs, markSelfWrite, unmarkSelfWrite, setSelected, writeOnOpen,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   toast: ReturnType<typeof useToast>;
@@ -25,6 +25,8 @@ export function useNewWikiPage({
   markSelfWrite: (slug: string) => void;
   unmarkSelfWrite: (slug: string) => void;
   setSelected: Dispatch<SetStateAction<LibrarySelection>>;
+  /** Opens a page in the editor once the folder lists it. */
+  writeOnOpen: (slug: string) => void;
 }) {
   return useCallback(
     async (title: string) => {
@@ -41,6 +43,7 @@ export function useNewWikiPage({
         markSelfWrite(page.slug);
         reserved = true;
         if (!await createWikiFile(handle, page.path, page.text)) throw new Error(`Document already exists: "${page.slug}"`);
+        writeOnOpen(page.slug);
         setSelected({ kind: "wiki", slug: page.slug });
         toast.show(
           t("wiki.newPageDone"),
@@ -67,6 +70,6 @@ export function useNewWikiPage({
         return false;
       }
     },
-    [failureSentence, handle, knownSlugs, markSelfWrite, setSelected, t, toast, unmarkSelfWrite],
+    [failureSentence, handle, knownSlugs, markSelfWrite, setSelected, t, toast, unmarkSelfWrite, writeOnOpen],
   );
 }

@@ -48,7 +48,7 @@ describe("describeWikiProblem — what, where, what to do", () => {
     const words = describeWikiProblem(UNCITED, translator("ko"));
     expect(words.sentence).toBe("Facts의 31번째 줄에 근거가 없어요.");
     expect(words.action).toBe(
-      "자료 한 곳을 달거나, 확인할 수 없으면 문서 끝에 있는 Not in sources 구획으로 옮기세요.",
+      "자료 한 곳을 달거나, 확인할 수 없으면 ‘Not in sources’ 아래로 옮겨 주세요.",
     );
     expect(words.code).toBe("uncited-fact");
   });
@@ -172,6 +172,7 @@ describe("the catalogue covers every finding the validator writes", () => {
     "section-order-sequence",
     "uncited-fact",
     "bad-citation",
+    "bad-citation-capitals",
     "bad-truncation-record-shape",
     "bad-truncation-record-path",
     "citation-target-missing-folder",

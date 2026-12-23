@@ -106,7 +106,8 @@
       "amountFiles": "{done, number} of {total, plural, one {# file} other {# files}}",
       "offer": "Finds the same meaning in other words or languages. The model runs on this computer.",
       "offerDownload": "Finds the same meaning in other words or languages. The model runs on this computer and downloads {size} once.",
-      "staleDroppedSentence": "{count, plural, one {# passage from a changed file was left out.} other {# passages from changed files were left out.}}"
+      "staleDroppedSentence": "{count, plural, one {# passage from a changed file was left out.} other {# passages from changed files were left out.}}",
+      "readingNow": "Reading {file}"
     },
     "questionLabel": "What to find",
     "failed": "Atlas could not read this folder to answer that question, so nothing below answers it. Ask again.",
@@ -203,7 +204,8 @@
     "agentFromPassages": "An agent reads these passages and drafts a report.",
     "namesTitle": "Look yourself",
     "namesCount": "{pages, plural, one {# wiki page} other {# wiki pages}} · {sources, plural, one {# source} other {# sources}}",
-    "wikiPage": "Wiki"
+    "wikiPage": "Wiki",
+    "unreadCitation": "Its citation is written wrongly and cannot be read"
   },
   "workActivity": {
     "title": "Observed wiki work",
@@ -397,8 +399,6 @@
     "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic. Wiki pages that fit the template can be saved automatically. Saved answers always need separate review.",
     "compileFailed": "Could not start the agent. Try again.",
     "agentMissing": "Connect a coding agent to check the wiki and write wiki pages from sources.",
-    "offTemplateAriaLabel": "How this page differs from the wiki template",
-    "offTemplateTitle": "{count, number} to fix · page template",
     "writer": {
       "human": "a person",
       "agent": "{name} (agent)",
@@ -466,17 +466,12 @@
     "undone": "Removed {page}.",
     "undoChanged": "Not undone: the page was changed after it was made, so it stays.",
     "undoFailed": "Could not undo: the file is already gone or the folder is not writable.",
-    "linkFindingsAriaLabel": "How this page connects inside the folder",
-    "linkFindingsTitle": "{count, plural, one {# connection} other {# connections}} to check",
     "fixWithAgent": "Fix with agent",
     "fixWithAgentTooltip": "The agent brings this page back to the template. A fixed page that fits is saved as it is; one that does not asks for your permission first.",
     "fixWithAgentTooltipAsk": "The agent brings this page back to the template. Each write asks for your permission.",
-    "fixMyself": "Fix it myself",
-    "fixMyselfTooltip": "Selects this page's file in Finder. Edit it in any editor; the list updates.",
     "technical": "Technical detail · check codes and line numbers",
     "technicalOpen": "Show check codes",
     "technicalNote": "The validate_wiki tool reports these same codes.",
-    "technicalFile": "File: {path}",
     "goToPlace": "Go to {place}",
     "openPage": "Open {name}",
     "openSource": "Open {name}",
@@ -505,11 +500,15 @@
       },
       "uncited-fact": {
         "what": "No source backs up what is written at {where}.",
-        "do": "Point it at one place in one source, or move it into the Not in sources section at the end of the page if you cannot."
+        "do": "Add a source, or move it under “Not in sources” if you cannot confirm it."
       },
       "bad-citation": {
         "what": "A citation at {where} cannot be read.",
         "do": "Write the source file and the place inside it together, like [[src:sources/notes.md#l3]] for line 3."
+      },
+      "bad-citation-capitals": {
+        "what": "The citation {text} at {where} cannot be read, because its place is in capitals.",
+        "do": "Write it in small letters: {right}."
       },
       "bad-truncation-record-shape": {
         "what": "The line that records how far a source was read (sources_truncated) is not a list of paths.",
@@ -716,8 +715,7 @@
     "blockedNoSources": "No sources to write from yet. Add them in step one.",
     "blockedNothingWaiting": "There is no wiki page left to write.",
     "transferLocalRemote": "The model server saved here is {host}, which is not this computer, so Write wiki page does not run: it would send the contents of your documents there. {file} records every request Atlas does make.",
-    "close": "Close",
-    "status": "{step} {state}"
+    "close": "Close"
   },
   "localCompile": {
     "title": "Ready to write",
@@ -1068,7 +1066,8 @@
     "writer": "<name>{agent}</name> writes the pages",
     "writerAnyAgent": "The coding agent you connected writes the pages",
     "batchReturned": "{count, plural, one {# source from the last request still has no wiki page and moved to the end of the list.} other {# sources from the last request still have no wiki page and moved to the end of the list.}}",
-    "allDone": "No wiki page left to write"
+    "allDone": "No wiki page left to write",
+    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a wiki page. {behind, number} of them changed after the page was written"
   },
   "sourcesHome": {
     "aria": "Sources grouped by folder or file type, with how many have a wiki page",
@@ -1082,7 +1081,7 @@
       "type": "File type",
       "sources": "Sources",
       "withPage": "Has a wiki page",
-      "waiting": "Pages to write",
+      "waiting": "To write or update",
       "latest": "Latest wiki page"
     },
     "topLevel": "Directly in sources/",
@@ -1103,7 +1102,8 @@
       "nextEmpty": "No wiki page left to write here.",
       "unreadable": "{count, plural, one {# source here can't be read} other {# sources here can't be read}}",
       "clear": "Show all sources",
-      "leadNeedsAgent": "Connect an agent and it can read the sources below, top first, and write their wiki pages."
+      "leadNeedsAgent": "Connect an agent and it can read the sources below, top first, and write their wiki pages.",
+      "changed": "The source changed"
     },
     "recent": {
       "title": "Recently written",
@@ -1169,7 +1169,16 @@
     "sourceTooLarge": "This file is too large to show here.",
     "linkMissing": "Nothing in this folder has this name.",
     "back": "Back",
-    "changedBadge": "Changed since written"
+    "band": {
+      "changed": "{file} changed after this page was written",
+      "seeSource": "See the source",
+      "missingPage": "Line {line}: there is no page “{name}” in this folder",
+      "uncited": "Line {line}: this fact does not say which source it came from",
+      "unreadMark": "Line {line}: the citation is written wrongly and cannot be read",
+      "capitals": "Line {line}: write the citation in small letters, {right} instead of {wrong}",
+      "more": "{count, number} more in Check results",
+      "note": "{sentence}. {action}"
+    }
   },
   "wikiIndex": {
     "views": {

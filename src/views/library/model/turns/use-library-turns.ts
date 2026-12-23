@@ -92,7 +92,7 @@ interface DeskReportOfTurn {
 
 export function useLibraryTurns({
   t, locale, toast, failureSentence, markSelfWrite, unmarkSelfWrite, workVaultScope,
-  latestWorkVaultScopeRef, handle, nativeVaultRootPath, setSelected, latestSelectedRef,
+  latestWorkVaultScopeRef, handle, nativeVaultRootPath, setSelected, writeOnOpen, latestSelectedRef,
   skipReaderFocusRef, setTurnRunning, setCompileRunning, choose,
   docs, model, currentDeskListingVersion, latestDeskListingVersionRef, agent, captureAnswerRefresh,
   receiveAnswerRefresh, knownSlugs, workActivity,
@@ -108,6 +108,8 @@ export function useLibraryTurns({
   handle: FileSystemDirectoryHandle | null;
   nativeVaultRootPath: string | null;
   setSelected: Dispatch<SetStateAction<LibrarySelection>>;
+  /** Opens a page in the editor once the folder lists it. */
+  writeOnOpen: (slug: string) => void;
   latestSelectedRef: RefObject<LibrarySelection>;
   skipReaderFocusRef: RefObject<boolean>;
   setTurnRunning: Dispatch<SetStateAction<boolean>>;
@@ -183,7 +185,7 @@ export function useLibraryTurns({
   );
 
   const handleNewPage = useNewWikiPage({
-    t, toast, failureSentence, handle, knownSlugs, markSelfWrite, unmarkSelfWrite, setSelected,
+    t, toast, failureSentence, handle, knownSlugs, markSelfWrite, unmarkSelfWrite, setSelected, writeOnOpen,
   });
 
   const handleFileAnswer = useCallback(async (answerOverride?: string) => {

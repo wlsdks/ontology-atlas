@@ -40,10 +40,13 @@ export function remarkHeadingAnchors() {
   };
 }
 
-/** Takes the first top-level heading out of the body, for a page that draws it as its own title. */
-export function remarkWithoutTitle() {
+/**
+ * Takes the first top-level heading out of the body, for a page that draws it as its own title; given
+ * the page's `title`, only a heading that says the same.
+ */
+export function remarkWithoutTitle(title?: string) {
   return (tree: ReaderNode) => {
     const at = tree.children?.findIndex((node) => node.type === 'heading' && node.depth === 1) ?? -1;
-    if (at !== -1) tree.children = tree.children!.filter((_, index) => index !== at);
+    if (at !== -1 && (title === undefined || textOf(tree.children![at]!).trim() === title.trim())) tree.children = tree.children!.filter((_, index) => index !== at);
   };
 }

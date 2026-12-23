@@ -102,11 +102,12 @@
       "continueDownload": "続きをダウンロード",
       "later": "あとで",
       "tryAgain": "もう一度試す",
-      "amountModel": "モデル {total}中{done}",
+      "amountModel": "モデル{total}中{done}",
       "amountFiles": "ファイル{total, number}件中{done, number}件",
       "offer": "表現や言語が違っても、同じ意味なら見つけます。モデルはこのコンピューターで動きます。",
       "offerDownload": "表現や言語が違っても、同じ意味なら見つけます。モデルはこのコンピューターで動き、{size}を一度だけダウンロードします。",
-      "staleDroppedSentence": "変更されたファイルの{count, number}か所は除きました。"
+      "staleDroppedSentence": "変更されたファイルの{count, number}か所は除きました。",
+      "readingNow": "{file}を読んでいます"
     },
     "questionLabel": "探す内容",
     "failed": "この質問に答えるためのフォルダを読み取れませんでした。下の内容はこの質問の答えではありません。もう一度質問してください。",
@@ -202,8 +203,9 @@
     "agentFromSources": "エージェントが資料を読み、答えの下書きを書きます。",
     "agentFromPassages": "エージェントがこれらの箇所を読み、報告の下書きを書きます。",
     "namesTitle": "自分で探す",
-    "namesCount": "Wiki {pages, number} · 資料 {sources, number}",
-    "wikiPage": "Wiki"
+    "namesCount": "Wiki {pages, number}件 · 資料{sources, number}件",
+    "wikiPage": "Wiki",
+    "unreadCitation": "引用の書き方が違うため、読み取れません"
   },
   "workActivity": {
     "title": "確認されたWikiの作業",
@@ -372,10 +374,10 @@
     "rowNoPage": "ページなし",
     "rowJustAdded": "追加したばかり",
     "addMenu": "資料を追加",
-    "renamed": "{name} は、同じ名前の資料がすでにあるため {new} として追加しました。前からある資料はそのままです。",
+    "renamed": "{name}は、同じ名前の資料がすでにあるため{new}として追加しました。前からある資料はそのままです。",
     "renamedMore": "ほかに{count, number}件も同じ理由で名前を変えて追加しました。",
     "seeEarlier": "前からある資料を見る",
-    "seeNamed": "{name} を見る"
+    "seeNamed": "{name}を見る"
   },
   "wiki": {
     "listAria": "このフォルダのWikiページ",
@@ -397,8 +399,6 @@
     "transfer": "コーディングエージェントはプロバイダに直接リクエストを送り、Atlasはその通信を記録しません。テンプレートに合うWikiページは自動で保存できますが、保存した回答には必ず別途レビューが必要です。",
     "compileFailed": "エージェントを起動できませんでした。もう一度お試しください。",
     "agentMissing": "コーディングエージェントを接続すると、Wikiの検査とWikiページの作成を任せられます。",
-    "offTemplateAriaLabel": "このページとWikiテンプレートの違い",
-    "offTemplateTitle": "修正が必要な箇所{count, number}件 · ページテンプレート",
     "writer": {
       "human": "人",
       "agent": "{name}（エージェント）",
@@ -466,17 +466,12 @@
     "undone": "{page}を削除しました。",
     "undoChanged": "元に戻していません。作成後に内容が変わったため、ページを残しました。",
     "undoFailed": "元に戻せませんでした。ファイルがすでにないか、フォルダに書き込めません。",
-    "linkFindingsAriaLabel": "このページがフォルダ内でどうつながっているか",
-    "linkFindingsTitle": "確認が必要なつながり{count, number}件",
     "fixWithAgent": "エージェントで直す",
     "fixWithAgentTooltip": "エージェントがこのページをテンプレートに合わせて直します。直したページがテンプレートに合えばそのまま保存され、合わなければ保存の前に許可を求めます。",
     "fixWithAgentTooltipAsk": "エージェントがこのページをテンプレートに合わせて直します。書き込む前に許可を求めます。",
-    "fixMyself": "自分で直す",
-    "fixMyselfTooltip": "このページのファイルをFinderで選択します。どのエディタで直しても一覧に反映されます。",
     "technical": "技術的な詳細 · チェックコードと行番号",
     "technicalOpen": "チェックコードを表示",
     "technicalNote": "validate_wikiツールも、これと同じコードを報告します。",
-    "technicalFile": "ファイル：{path}",
     "goToPlace": "{place}へ移動",
     "openPage": "{name}を開く",
     "openSource": "{name}を開く",
@@ -505,11 +500,15 @@
       },
       "uncited-fact": {
         "what": "{where}の記述に根拠がありません。",
-        "do": "資料の1か所を引用するか、確認できない場合はページ末尾の「Not in sources」セクションへ移してください。"
+        "do": "資料の1か所を引用するか、確認できない場合は「Not in sources」の下へ移してください。"
       },
       "bad-citation": {
         "what": "{where}の引用が読み取れません。",
         "do": "資料のファイルと、その中の位置を合わせて書いてください。3行目なら [[src:sources/notes.md#l3]] のように書きます。"
+      },
+      "bad-citation-capitals": {
+        "what": "{where}の引用{text}は、位置が大文字のため読み取れません。",
+        "do": "{right}のように小文字で書いてください。"
       },
       "bad-truncation-record-shape": {
         "what": "どこまで読んだかを記録する行（sources_truncated）が、資料のパスの一覧になっていません。",
@@ -671,8 +670,8 @@
     "partCharacters": "{shown}文字だけを表示しています。全{total}文字",
     "more": "さらに表示",
     "fromStart": "最初から表示",
-    "citedBy": "この行を引用しているページ: {pages}",
-    "citedByMore": "{page} ほか{count, number}"
+    "citedBy": "この行を引用しているページ：{pages}",
+    "citedByMore": "{page}ほか{count, number}件"
   },
   "kindSourcesTitle": "資料",
   "kindWikiTitle": "Wiki",
@@ -716,8 +715,7 @@
     "blockedNoSources": "Wikiページを作る資料はまだありません。ステップ1で資料を追加します。",
     "blockedNothingWaiting": "書くWikiページはもうありません。",
     "transferLocalRemote": "ここに保存されているモデルのアドレスは{host}で、このコンピュータではないため、Wikiページを作りません。作ると文書の内容がそのアドレスへ送られるためです。Atlasが実際に送るリクエストは{file}に記録されます。",
-    "close": "閉じる",
-    "status": "{step} {state}"
+    "close": "閉じる"
   },
   "localCompile": {
     "title": "書き込みの準備ができました",
@@ -1068,7 +1066,8 @@
     "writer": "<name>{agent}</name>が書きます",
     "writerAnyAgent": "接続したコーディングエージェントが書きます",
     "batchReturned": "前回のリクエストの資料{count, number}件はまだWikiページがないため、一覧の最後に移しました。",
-    "allDone": "書くWikiページはもうありません"
+    "allDone": "書くWikiページはもうありません",
+    "coveredBehind": "資料{total, number}件中{compiled, number}件にWikiページがあります。そのうち{behind, number}件は、ページを書いた後に変わりました"
   },
   "sourcesHome": {
     "aria": "フォルダまたはファイル形式でまとめた資料と、Wikiページがある資料の数",
@@ -1082,7 +1081,7 @@
       "type": "ファイル形式",
       "sources": "資料",
       "withPage": "Wikiページあり",
-      "waiting": "書くWikiページ",
+      "waiting": "書く・直すページ",
       "latest": "最新のWikiページ"
     },
     "topLevel": "sources/ 直下",
@@ -1103,7 +1102,8 @@
       "nextEmpty": "ここには、書くWikiページはもうありません。",
       "unreadable": "ここで読み込めない資料{count, number}件",
       "clear": "すべての資料を表示",
-      "leadNeedsAgent": "エージェントを接続すると、下の資料を上から読み、Wikiページを書けます。"
+      "leadNeedsAgent": "エージェントを接続すると、下の資料を上から読み、Wikiページを書けます。",
+      "changed": "資料が変わりました"
     },
     "recent": {
       "title": "最近書いたWikiページ",
@@ -1169,7 +1169,16 @@
     "sourceTooLarge": "このファイルは大きすぎてここには表示できません。",
     "linkMissing": "このフォルダにはこの名前のものがありません。",
     "back": "戻る",
-    "changedBadge": "書いた後に変更"
+    "band": {
+      "changed": "このページを書いた後に{file}が変わりました",
+      "seeSource": "資料を見る",
+      "missingPage": "{line}行目：{name}というページはこのフォルダにありません",
+      "uncited": "{line}行目：この事実をどの資料から知ったのか書かれていません",
+      "unreadMark": "{line}行目：引用の書き方が違うため、読み取れません",
+      "capitals": "{line}行目：引用は{wrong}ではなく、{right}のように小文字で書きます",
+      "more": "チェック結果にあと{count, number}件あります",
+      "note": "{sentence}。{action}"
+    }
   },
   "wikiIndex": {
     "views": {

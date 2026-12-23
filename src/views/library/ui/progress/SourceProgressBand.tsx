@@ -20,7 +20,6 @@ import { ProgressAction } from "./ProgressAction";
 import { SourceProgressChart } from "./SourceProgressChart";
 import { SourceStateLegend } from "./SourceStateLegend";
 import { useBandMotion } from "./use-band-motion";
-import { useTextCut } from "./use-text-cut";
 import { progressSentence } from "./progress-sentence";
 
 /** Folders whose band already grew their bar this session; a later visit draws the values at once. */
@@ -38,6 +37,7 @@ const lit = new Set<string>();
  */
 export function SourceProgressBand({
   progress,
+  changedSince,
   vaultScope,
   batch,
   blocked,
@@ -49,6 +49,8 @@ export function SourceProgressBand({
 }: {
   /** Where the sources stand and how the pages grew, as Rust counts them for the reader's day. */
   progress: SourceProgress;
+  /** Of the sources with a page, those that changed after a page of theirs was written, so it is to write again. */
+  changedSince: number;
   vaultScope: string;
   batch: ContinueBatch;
   /** Null when Continue can run. */
@@ -85,7 +87,9 @@ export function SourceProgressBand({
 
   // The sources with a current page. Every other state is a press under the bar.
   const sentenceKind = progressSentence({ compiled, checking: byState.checking, stale: byState.stale, partial: byState.partial });
-  const sentence = sentenceKind === "covered" ? t("stage.read.coveredLine", { compiled, total }) : t(`progress.${sentenceKind}`);
+  const sentence = sentenceKind === "covered"
+    ? changedSince > 0 ? t("progress.coveredBehind", { compiled, total, behind: changedSince }) : t("stage.read.coveredLine", { compiled, total })
+    : t(`progress.${sentenceKind}`);
 
   const hold = !waited && byState.checking > 0;
   const [started, setStarted] = useState(!intro);
@@ -105,8 +109,6 @@ export function SourceProgressBand({
     }
   });
 
-  const [sentenceEl, sentenceElRef] = useState<HTMLParagraphElement | null>(null);
-  const sentenceCut = useTextCut(sentenceEl, sentence);
   const showChart = showsProgressChart(progress.series);
   const running = batch.running.size > 0;
   // Pointing at Continue, or focusing it, shows on the bar how far its sources would take the first segment.
@@ -168,10 +170,8 @@ export function SourceProgressBand({
                 </span>
               ) : null}
               <p
-                ref={sentenceElRef}
-                title={sentenceCut ? sentence : undefined}
                 data-testid="library-progress-sentence"
-                className="col-span-2 min-w-0 truncate text-body-lg leading-body-lg text-[color:var(--color-text-primary)]"
+                className="col-span-2 min-w-0 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-primary)]"
               >
                 {sentence}
               </p>

@@ -223,14 +223,14 @@ test.describe("source progress on the Sources home", () => {
         await expect(page.getByTestId("library-work-lane")).toHaveCount(0);
         await expect(page.getByTestId("library-doors")).toBeVisible();
         await expect(page.getByTestId("library-questions-open")).toHaveCount(1);
-        // The header's pills cast no shadow across its border into the band.
+        // The header's doors cast no shadow across its border into the band; an inset one stays inside the door.
         const shadows = await page.getByTestId("library-doors").locator("button").evaluateAll((buttons) =>
           buttons.filter((button) => (button as HTMLElement).offsetWidth > 0).map((button) => getComputedStyle(button).boxShadow),
         );
         expect(shadows.length).toBeGreaterThan(0);
         // Tailwind composes `shadow-none` as transparent layers; each layer must draw nothing.
         const drawn = shadows.flatMap((shadow) => (shadow === "none" ? [] : shadow.split(/,(?![^(]*\))/)))
-          .filter((layer) => !layer.includes("rgba(0, 0, 0, 0)"));
+          .filter((layer) => !layer.includes("rgba(0, 0, 0, 0)") && !layer.includes("inset"));
         expect(drawn).toEqual([]);
         // No chevron disclosure anywhere on the Sources home.
         await expect(page.getByTestId("library-reader-landing").locator("svg.lucide-chevron-down, svg.lucide-chevron-right")).toHaveCount(0);

@@ -5,7 +5,7 @@ import type { WikiProblemContext } from "@/features/library";
 import type { WikiReport } from "@/shared/lib/library/wiki-report";
 import { Chip } from "@/shared/ui";
 
-import type { WikiProblemDoors } from "../wiki/WikiTemplateProblems";
+import type { WikiProblemDoors } from "./WikiProblemSentence";
 import { isStructurallyClean } from "../../model/check-report/structural-rows";
 import { StructuralGroup } from "./StructuralGroup";
 

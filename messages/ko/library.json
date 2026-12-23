@@ -106,7 +106,8 @@
       "amountFiles": "파일 {total, number}개 중 {done, number}개",
       "offer": "표현이나 언어가 달라도 뜻이 같으면 찾아요. 모델은 이 컴퓨터에서 돌아요.",
       "offerDownload": "표현이나 언어가 달라도 뜻이 같으면 찾아요. 모델은 이 컴퓨터에서 돌고, 한 번만 {size}를 받아요.",
-      "staleDroppedSentence": "바뀐 파일의 구절 {count, number}개는 뺐어요."
+      "staleDroppedSentence": "바뀐 파일의 구절 {count, number}개는 뺐어요.",
+      "readingNow": "{file} 읽는 중"
     },
     "questionLabel": "찾을 내용",
     "failed": "이 질문에 답하려고 폴더를 읽지 못했어요. 아래 내용은 이 질문의 답이 아니에요. 다시 물어봐 주세요.",
@@ -203,7 +204,8 @@
     "agentFromPassages": "에이전트가 이 구절을 읽고 보고서 초안을 써요.",
     "namesTitle": "직접 찾아보기",
     "namesCount": "위키 {pages, number} · 자료 {sources, number}",
-    "wikiPage": "위키"
+    "wikiPage": "위키",
+    "unreadCitation": "근거 표시가 잘못 적혀 있어 읽을 수 없어요"
   },
   "workActivity": {
     "title": "확인된 위키 작업",
@@ -397,8 +399,6 @@
     "transfer": "코딩 에이전트가 제공자에게 직접 요청하며 Atlas는 그 통신을 기록하지 않아요. 서식에 맞는 위키 문서는 자동으로 저장할 수 있지만, 저장한 답은 항상 따로 리뷰해야 해요.",
     "compileFailed": "에이전트를 실행하지 못했어요. 다시 시도해 주세요.",
     "agentMissing": "코딩 에이전트를 연결하면 위키 검사와 위키 문서 만들기를 맡길 수 있어요.",
-    "offTemplateAriaLabel": "이 문서가 위키 서식과 다른 점",
-    "offTemplateTitle": "고칠 곳 {count, number}개 · 서식",
     "writer": {
       "human": "사람",
       "agent": "{name}(에이전트)",
@@ -466,17 +466,12 @@
     "undone": "{page} 문서를 지웠어요.",
     "undoChanged": "되돌리지 않았어요. 만든 뒤에 내용이 바뀌어서 문서를 그대로 뒀어요.",
     "undoFailed": "되돌리지 못했어요. 파일이 이미 없거나 폴더에 쓸 수 없어요.",
-    "linkFindingsAriaLabel": "이 문서가 폴더 안에서 이어지는 방식",
-    "linkFindingsTitle": "확인할 연결 {count, number}개",
     "fixWithAgent": "에이전트로 고치기",
     "fixWithAgentTooltip": "에이전트가 이 문서를 서식에 맞게 고쳐요. 고친 문서가 서식에 맞으면 바로 저장되고, 맞지 않으면 저장 전에 권한을 요청해요.",
     "fixWithAgentTooltipAsk": "에이전트가 이 문서를 서식에 맞게 고쳐요. 쓰기 전에 권한을 요청해요.",
-    "fixMyself": "직접 고치기",
-    "fixMyselfTooltip": "Finder에서 이 문서 파일을 선택해요. 어느 편집기에서 고쳐도 목록에 반영돼요.",
     "technical": "기술 정보 · 점검 코드와 줄 번호",
     "technicalOpen": "점검 코드 보기",
     "technicalNote": "validate_wiki 도구가 아래와 같은 코드를 알려 줘요.",
-    "technicalFile": "파일: {path}",
     "goToPlace": "{place}로 가기",
     "openPage": "{name} 열기",
     "openSource": "{name} 열기",
@@ -505,11 +500,15 @@
       },
       "uncited-fact": {
         "what": "{where}에 근거가 없어요.",
-        "do": "자료 한 곳을 달거나, 확인할 수 없으면 문서 끝에 있는 Not in sources 구획으로 옮기세요."
+        "do": "자료 한 곳을 달거나, 확인할 수 없으면 ‘Not in sources’ 아래로 옮겨 주세요."
       },
       "bad-citation": {
         "what": "{where}에 달린 근거 표시를 읽을 수 없어요.",
         "do": "자료 파일과 그 안의 위치를 함께 적으세요. 3행이면 [[src:sources/notes.md#l3]]처럼 적어요."
+      },
+      "bad-citation-capitals": {
+        "what": "{where}에 달린 근거 표시 {text}의 위치가 대문자라 읽을 수 없어요.",
+        "do": "{right}처럼 소문자로 적으세요."
       },
       "bad-truncation-record-shape": {
         "what": "어디까지 읽었는지 적는 칸(sources_truncated)이 자료 경로 목록이 아니에요.",
@@ -716,8 +715,7 @@
     "blockedNoSources": "아직 위키 문서를 만들 자료가 없어요. 1단계에서 자료를 넣어요.",
     "blockedNothingWaiting": "더 쓸 위키 문서가 없어요.",
     "transferLocalRemote": "여기 저장된 모델 주소는 {host}라서 이 컴퓨터가 아니므로 위키 문서를 만들지 않아요. 만들면 문서 내용이 그 주소로 전송되기 때문이에요. Atlas가 실제로 보내는 요청은 {file}에 기록돼요.",
-    "close": "닫기",
-    "status": "{step} {state}"
+    "close": "닫기"
   },
   "localCompile": {
     "title": "쓸 준비가 됐어요",
@@ -1068,7 +1066,8 @@
     "writer": "<name>{agent}</name>가 써요",
     "writerAnyAgent": "연결한 코딩 에이전트가 써요",
     "batchReturned": "지난 요청의 자료 {count, number}개는 아직 위키 문서가 없어 목록 맨 뒤로 옮겼어요.",
-    "allDone": "더 쓸 위키 문서가 없어요"
+    "allDone": "더 쓸 위키 문서가 없어요",
+    "coveredBehind": "자료 {total, number}개 중 {compiled, number}개에 위키 문서가 있어요. 그중 {behind, number}개는 문서를 쓴 뒤 바뀌었어요"
   },
   "sourcesHome": {
     "aria": "폴더나 파일 형식으로 묶은 자료와 위키 문서가 있는 자료 수",
@@ -1082,7 +1081,7 @@
       "type": "파일 형식",
       "sources": "자료",
       "withPage": "위키 문서 있음",
-      "waiting": "쓸 위키 문서",
+      "waiting": "쓰거나 고칠 문서",
       "latest": "최근 위키 문서"
     },
     "topLevel": "sources/ 바로 안",
@@ -1103,7 +1102,8 @@
       "nextEmpty": "여기에는 더 쓸 위키 문서가 없어요.",
       "unreadable": "여기서 읽을 수 없는 자료 {count, number}개",
       "clear": "전체 자료 보기",
-      "leadNeedsAgent": "에이전트를 연결하면 아래 자료를 위에서부터 읽고 위키 문서를 쓸 수 있어요."
+      "leadNeedsAgent": "에이전트를 연결하면 아래 자료를 위에서부터 읽고 위키 문서를 쓸 수 있어요.",
+      "changed": "자료가 바뀌었어요"
     },
     "recent": {
       "title": "최근에 쓴 위키 문서",
@@ -1169,7 +1169,16 @@
     "sourceTooLarge": "여기서 보여 주기엔 파일이 너무 커요.",
     "linkMissing": "이 폴더에 이 이름을 가진 것이 없어요.",
     "back": "뒤로",
-    "changedBadge": "쓴 뒤 달라짐"
+    "band": {
+      "changed": "이 문서를 쓴 뒤에 {file}{fileJosa} 바뀌었어요",
+      "seeSource": "자료 보기",
+      "missingPage": "{line}행: {name} 문서가 이 폴더에 없어요",
+      "uncited": "{line}행: 이 사실을 어느 자료에서 알았는지 적혀 있지 않아요",
+      "unreadMark": "{line}행: 근거 표시가 잘못 적혀 있어 읽을 수 없어요",
+      "capitals": "{line}행: 근거 표시는 {wrong}{wrongJosa} 아니라 {right}처럼 소문자로 적어요",
+      "more": "검사 결과에 {count, number}개 더 있어요",
+      "note": "{sentence}. {action}"
+    }
   },
   "wikiIndex": {
     "views": {

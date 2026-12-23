@@ -18,7 +18,7 @@ async function openOntology(page: Page, slug?: string) {
   const query = new URLSearchParams({ guides: 'off' });
   if (slug) query.set('slug', slug);
   await page.goto(`/en/docs/?${query}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Ontology' })).toBeVisible();
+  await expect(page.locator('[data-docs-viewer]')).toBeVisible();
 }
 
 async function pinCurrentDocument(page: Page) {
@@ -47,8 +47,7 @@ test('out-of-scope URLs and crosslinks use one exact Document reader and return 
 
   await page.getByRole('link', { name: 'Ordinary wiki note', exact: true }).click();
   await expect(page).toHaveURL(/\/en\/docs\/.+slug=wiki%2Fsettlement-note/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Document' })).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1, name: 'Ontology' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Ordinary wiki note']);
   await expect(page.locator('[data-docs-viewer]')).toContainText(
     'General knowledge must stay outside the Ontology tab',
   );
@@ -64,15 +63,14 @@ test('out-of-scope URLs and crosslinks use one exact Document reader and return 
   await expect(page.locator('[data-docs-viewer]')).toContainText('Schedules funds after capture');
   expect(new URL(page.url()).searchParams.get('slug')).toBe('capabilities/settlement');
   expect(new URL(page.url()).hash).toBe('');
-  await expect(page.getByRole('heading', { level: 1, name: 'Ontology' })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Settlement']);
   await expect(page.locator('[data-docs-header-zone="tabs"]')).toContainText('Settlement');
   await expect(page.locator('[data-docs-header-zone="tabs"]')).not.toContainText('Ordinary wiki note');
 
-  await page.goto('/en/library/?tab=ontology&slug=README&view=raw&source=local#details');
+  await page.goto('/en/library/?tab=ontology&slug=README&source=local#details');
   await expect(page).toHaveURL(/\/en\/docs\/.+slug=README/);
-  expect(new URL(page.url()).searchParams.get('view')).toBe('raw');
   expect(new URL(page.url()).hash).toBe('#details');
-  await expect(page.getByRole('heading', { level: 1, name: 'Document' })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Vault instructions']);
 });
 
 test('pinned, recent, and restored tabs stay inside the ontology scope', async ({ page }) => {
@@ -88,7 +86,7 @@ test('pinned, recent, and restored tabs stay inside the ontology scope', async (
   await pinCurrentDocument(page);
 
   await page.getByRole('link', { name: 'Vault instructions', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Document' })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Vault instructions']);
   await pinCurrentDocument(page);
   await page.getByTestId('docs-compatibility-library-return').click();
 

@@ -11,7 +11,11 @@ const state = () => screen.getByTestId('library-page').getAttribute('data-librar
 const openSource = (name: string) => press(screen.getByTestId(`library-source-sources/${name}`));
 const chosen = () => screen.getByTestId('library-source-list').querySelector('[aria-current="true"]')?.getAttribute('data-testid') ?? null;
 const address = () => decodeURIComponent(window.location.search);
-const back = () => act(async () => { window.history.back(); await new Promise((resolve) => setTimeout(resolve, 50)); });
+const back = () => act(async () => {
+  const stepped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+  window.history.back();
+  await stepped;
+});
 
 describe('Back in the Wiki', () => {
   it('walks back through the sources opened one after another, each named in the address', async () => {
@@ -46,7 +50,6 @@ describe('the Sources place entered from Check results', () => {
     await waitFor(() => expect(state()).toBe('report'));
     press(screen.getByTestId('library-open-sources'));
     await screen.findByTestId('library-sources');
-    console.log('CURRENT', screen.getByTestId('library-index-home').outerHTML.slice(0, 600), state());
     expect(screen.queryByTestId('library-report-pane')).toBeNull();
     expect(state()).toBe('nothing-open');
   });

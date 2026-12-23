@@ -63,7 +63,7 @@ export function WikiPageFoot({ painted, originals, isPresent, linkedFrom, concep
   return (
     <footer
       data-testid="wiki-page-foot"
-      className="mx-auto mb-10 w-full max-w-[var(--measure-doc-column)] px-10"
+      className="mx-auto mt-12 mb-10 w-full max-w-[var(--measure-doc-column)] px-10"
     >
       <div className="grid gap-x-8 gap-y-6 border-t border-[color:var(--color-border-soft)] pt-6 grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
         {cited.length > 0 ? (

@@ -29,9 +29,9 @@ export function useWikiReaderFacts({ docs, locale, page, describes, originals, h
     (path: string) => changedSinceWritten(recordedHash(path), hashes.get(path)),
     [hashes, recordedHash],
   );
-  const selectedSourceChanged = useMemo(
-    () => originals.some((original) => sourceChangedSince(original.path)),
+  const changedSources = useMemo(
+    () => originals.filter((original) => sourceChangedSince(original.path)),
     [originals, sourceChangedSince],
   );
-  return { linkTargets, neighbours, recordedHash, sourceChangedSince, selectedSourceChanged };
+  return { linkTargets, neighbours, recordedHash, changedSources };
 }

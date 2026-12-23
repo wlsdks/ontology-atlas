@@ -55,7 +55,7 @@ export function DeskLeadRow({ lead, reason, citationState, jev, jevResult, rise,
   const place = (citation: DeskCitation) => passageLabelText(passageLabelFor(citation.anchor, [], citation.path), citation.anchor, t);
   const states = lead.kind === 'claim' ? lead.claim.citations.map(citationState) : [];
   const attention = lead.kind !== 'claim' ? null
-    : lead.claim.citations.length === 0 ? t('questionDesk.noCitation')
+    : lead.claim.citations.length === 0 ? t(lead.claim.text.includes('[[src:') ? 'questionDesk.unreadCitation' : 'questionDesk.noCitation')
       : states.includes('missing') ? t('questionDesk.sourceState.missing')
         : states.includes('stale') ? t('questionDesk.sourceState.stale') : null;
   const cited = lead.kind === 'claim' ? lead.claim.citations.slice(0, CITED_PRESSES) : [];

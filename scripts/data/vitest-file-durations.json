@@ -512,8 +512,6 @@
     "jsdom:src/views/library/ui/questions/LibraryQuestions.test.tsx": 2.67,
     "jsdom:src/views/library/ui/questions/RetainedAnswerContext.test.tsx": 1.731,
     "jsdom:src/views/library/ui/questions/SelectionAsk.test.tsx": 2.563,
-    "jsdom:src/views/library/ui/wiki/use-steady-fix.test.ts": 0.926,
-    "jsdom:src/views/library/ui/wiki/WikiTemplateProblems.test.tsx": 2.76,
     "jsdom:src/views/organization-map/model/use-hand-writes.test.tsx": 1.493,
     "jsdom:src/views/organization-map/ui/hand-forms.test.tsx": 2.827,
     "jsdom:src/views/organization-measures/model/use-find-measures.test.ts": 1.274,
