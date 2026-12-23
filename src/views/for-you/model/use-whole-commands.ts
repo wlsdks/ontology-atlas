@@ -18,6 +18,11 @@ export function useWholeCommands(rows: readonly ForYouAskRow[]): ReadonlyMap<str
   const [whole, setWhole] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const asked = useRef(new Map<string, CancelDelay>());
   useEffect(() => {
+    for (const [command, withdraw] of asked.current) {
+      if (commands.includes(command) || whole.has(command)) continue;
+      withdraw();
+      asked.current.delete(command);
+    }
     for (const command of commands) {
       if (asked.current.has(command)) continue;
       const settle = (is: boolean) => setWhole((was) => new Map(was).set(command, is));
@@ -31,7 +36,7 @@ export function useWholeCommands(rows: readonly ForYouAskRow[]): ReadonlyMap<str
         pauseMs: COMMAND_AGAIN_MS,
       }));
     }
-  }, [commands]);
+  }, [commands, whole]);
   useEffect(() => {
     const held = asked.current;
     return () => {

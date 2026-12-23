@@ -26,8 +26,8 @@ import type {
   HarnessImproveState,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-/** One source's read: `pending` before its first answer, `failed` when it could not be read. */
-export type SourceRead<T> = { status: 'pending' } | { status: 'ready'; rows: readonly T[] } | { status: 'failed' };
+/** One source's read: `pending` before its first answer, `failed` when it could not be read. `isLate`: these rows are from before a read that was late. */
+export type SourceRead<T> = { status: 'pending' } | { status: 'ready'; rows: readonly T[]; isLate?: boolean } | { status: 'failed' };
 
 /** What Improve already decided, for the calm page: its kept changes, its Not now and never, its last check. */
 export interface ForYouLedger {
@@ -270,7 +270,7 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
   if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { read: { status: 'ready', rows: [] }, working: null };
   if (listRead === 'failed') return { read: { status: 'failed' }, working: null };
   if (listRead === 'pending' || !worktrees) return { read: { status: 'pending' }, working: null };
-  return { read: { status: 'ready', rows }, working };
+  return { read: { status: 'ready', rows, isLate: list.status === 'late' }, working };
 }
 
 /**

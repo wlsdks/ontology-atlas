@@ -35,7 +35,7 @@ interface UntilInTime<T> {
   pauseMs?: number;
 }
 
-/** One read for a screen that asks once: asked again until it answers in time. Returns its withdrawal. */
+/** One read for a screen that asks once: asked again until it answers in time, never while hidden. Returns its withdrawal. */
 export function readUntilInTime<T>({ read, answered, late, failed, isPartial, pauseMs = LATE_AGAIN_MS }: UntilInTime<T>): CancelDelay {
   let isOver = false;
   let next: CancelDelay | undefined;
@@ -45,10 +45,14 @@ export function readUntilInTime<T>({ read, answered, late, failed, isPartial, pa
       if (isOver) return;
       if (answer === LATE) late?.();
       else answered(answer);
-      if (answer === LATE || isPartial?.(answer)) next = pollAgain(() => void ask(), pauseMs);
+      if (answer === LATE || isPartial?.(answer)) next = pollAgain(again, pauseMs);
     } catch (error) {
       if (!isOver) failed(error);
     }
+  };
+  const again = () => {
+    if (document.visibilityState === 'visible') void ask();
+    else next = pollAgain(again, pauseMs);
   };
   void ask();
   return () => {

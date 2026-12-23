@@ -89,14 +89,14 @@ describe('useWorkStatus', () => {
   const DEADLINE_MS = 30_000;
   const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-  it('keeps the board on screen through late reads and asks again a minute after each ended', async () => {
+  it('keeps the board on screen through late reads, says so, and asks again a minute after each ended', async () => {
     const { result } = renderHook(() => useWorkStatus('/repo'));
     await flush();
     const shown = result.current;
     bridge.readWorkStatusFingerprint.mockImplementation(async () => `moved-${Date.now()}`);
     bridge.readWorkStatus.mockImplementation(lateAfter(DEADLINE_MS));
     await settle(10 * 60_000);
-    expect(result.current).toBe(shown);
+    expect(result.current).toEqual({ ...shown, failure: 'late' });
     expect(bridge.readWorkStatus.mock.calls.length).toBeLessThanOrEqual(8);
     expect(bridge.readWorkStatus.mock.calls.length).toBeGreaterThanOrEqual(6);
   });
@@ -108,6 +108,34 @@ describe('useWorkStatus', () => {
     expect(result.current).toMatchObject({ snapshot: null, failure: 'late' });
     await settle(65_000);
     expect(result.current).toMatchObject({ snapshot: { root: '/repo' }, failure: null });
+  });
+
+  it('reads a folder that answers again at once, not at the end of the pause', async () => {
+    bridge.readWorkStatusFingerprint.mockImplementation(lateAfter(5000));
+    bridge.readWorkStatus.mockImplementationOnce(lateAfter(DEADLINE_MS));
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await settle(DEADLINE_MS + 5000);
+    expect(result.current.failure).toBe('late');
+    bridge.readWorkStatusFingerprint.mockResolvedValue('back');
+    await settle(10_000);
+    expect(result.current).toMatchObject({ snapshot: { root: '/repo' }, failure: null });
+  });
+
+  it('shows that it reads when asked again after a late read, and keeps a board and the words of an ungranted folder', async () => {
+    bridge.readWorkStatus.mockImplementation(lateAfter(DEADLINE_MS));
+    const { result, rerender } = renderHook(({ attempt }) => useWorkStatus('/repo', attempt), { initialProps: { attempt: 0 } });
+    await settle(DEADLINE_MS);
+    expect(result.current.failure).toBe('late');
+    rerender({ attempt: 1 });
+    expect(result.current).toMatchObject({ snapshot: null, failure: null });
+    for (const [attempt, status] of ['ready', 'ungranted'].entries()) {
+      bridge.readWorkStatus.mockResolvedValue({ status, root: '/repo', whole: true, worktrees: [] });
+      rerender({ attempt: 2 * attempt + 2 });
+      await settle(1000);
+      rerender({ attempt: 2 * attempt + 3 });
+      expect(result.current.snapshot).toMatchObject({ status });
+      await settle(1000);
+    }
   });
 
   it('asks for the rest of a board with a late part within a minute, and no more once it is whole', async () => {

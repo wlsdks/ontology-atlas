@@ -16,7 +16,7 @@ const UNREAD_DIGEST = 'unread';
 
 export interface WorkStatusRead {
   snapshot: WorkStatusSnapshot | null;
-  /** Why nothing is shown: the read was late and is asked for again, or it failed otherwise. */
+  /** The last read was late and is asked for again, with the board read before it still here, or it failed otherwise. */
   failure: 'late' | 'failed' | null;
   /** When the shown snapshot was read, for relative times on the rows. */
   readAtMs: number;
@@ -27,11 +27,12 @@ export interface WorkStatusRead {
  * stat digest each interval, and a full read only when it changed. The interval doubles while
  * nothing changes, up to `WATCH_SLOWEST_MS`, and is back to a second after a change. A read that
  * was late, or came with a part missing, is asked for again in a minute, and so is one whose digest
- * could not be taken, since that hides every change. A hidden screen asks nothing.
+ * could not be taken, since that hides every change; a digest that can be taken again reads at once.
+ * A hidden screen asks nothing. A new `attempt` reads again at once, as after a grant of the same
+ * folder, and until it ends a reason why nothing was shown is gone.
  */
-/** A new `attempt` reads again at once, as after a grant of the same folder. */
 export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkStatusRead {
-  const [read, setRead] = useState<WorkStatusRead & { path: string | null }>({ path: null, snapshot: null, failure: null, readAtMs: 0 });
+  const [read, setRead] = useState<WorkStatusRead & { path: string | null; attempt: number }>({ path: null, attempt, snapshot: null, failure: null, readAtMs: 0 });
 
   useEffect(() => {
     if (!repositoryPath) return;
@@ -58,7 +59,7 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
         isResting = snapshot === LATE;
         if (snapshot === LATE) {
           fingerprint = digest;
-          setRead(held => (held.path === repositoryPath && held.snapshot?.status === 'ready' ? held : { path: repositoryPath, snapshot: null, failure: 'late', readAtMs: Date.now() }));
+          setRead(held => (held.path === repositoryPath && held.snapshot?.status === 'ready' ? { ...held, attempt, failure: 'late' } : { path: repositoryPath, attempt, snapshot: null, failure: 'late', readAtMs: Date.now() }));
           return;
         }
         if (snapshot?.root && snapshot.root !== watchRoot) {
@@ -67,9 +68,9 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
         }
         fingerprint = digest;
         if (snapshot?.whole !== false && digest !== UNREAD_DIGEST) dueAtMs = null;
-        setRead({ path: repositoryPath, snapshot, failure: null, readAtMs: Date.now() });
+        setRead({ path: repositoryPath, attempt, snapshot, failure: null, readAtMs: Date.now() });
       } catch {
-        if (!cancelled) setRead({ path: repositoryPath, snapshot: null, failure: 'failed', readAtMs: Date.now() });
+        if (!cancelled) setRead({ path: repositoryPath, attempt, snapshot: null, failure: 'failed', readAtMs: Date.now() });
       }
     };
 
@@ -84,7 +85,8 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
       try {
         const next = await fingerprintOf(watchRoot);
         const isDue = dueAtMs !== null && Date.now() >= dueAtMs;
-        const changed = !cancelled && (isDue || (!isResting && next !== fingerprint));
+        const isBack = fingerprint === UNREAD_DIGEST && next !== UNREAD_DIGEST;
+        const changed = !cancelled && (isDue || ((!isResting || isBack) && next !== fingerprint));
         if (changed) await load();
         wait = changed ? WATCH_INTERVAL_MS : Math.min(WATCH_SLOWEST_MS, wait * 2);
       } finally {
@@ -125,5 +127,6 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
     };
   }, [repositoryPath, attempt]);
 
-  return read.path === repositoryPath ? read : { snapshot: null, failure: null, readAtMs: 0 };
+  const outlivesAttempt = read.snapshot?.status === 'ready' || read.snapshot?.status === 'ungranted';
+  return read.path === repositoryPath && (read.attempt === attempt || outlivesAttempt) ? read : { snapshot: null, failure: null, readAtMs: 0 };
 }

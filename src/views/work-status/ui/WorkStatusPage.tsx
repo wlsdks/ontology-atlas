@@ -33,6 +33,7 @@ import { CleanupDialog, type CleanupDialogActions } from './CleanupDialog';
 import { ResourcesTab } from './resources/ResourcesTab';
 import { forgetPorts } from './resources/stop-run';
 import { SessionsTab } from './sessions/SessionsTab';
+import { useAge } from './sessions/use-age';
 import { TimelineTab } from './timeline/TimelineTab';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WorkStatusReads } from './WorkStatusReads';
@@ -113,7 +114,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   if (!native || !rootKnown) return stagePage(null);
   const choose = () => void chooseRepository();
   const readAgain = () => setReadAttempt(attempt => attempt + 1);
-  const status = failure === 'late' ? 'late' : failure === 'failed' ? 'unreadable' : snapshot?.status;
+  const status = failure === 'late' && snapshot === null ? 'late' : failure === 'failed' ? 'unreadable' : snapshot?.status;
   if (!root || status === 'ungranted' || (readPending && previewHeld)) {
     return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
   }
@@ -148,6 +149,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       codeFolder={bound.root}
       search={search}
       conflicts={conflicts}
+      heldSinceMs={failure === 'late' ? readAtMs : null}
       chooseButton={chooseButton}
     />
   );
@@ -159,8 +161,15 @@ function unreadHere({ platform, address: { tab } }: Monitor): 'windows' | 'linux
   return platform === 'linux' && (tab === 'timeline' || tab === 'resources') ? 'linux' : null;
 }
 
+/** How old the board is, said while later reads of it are late. */
+function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
+  const t = useTranslations('workStatus');
+  const { words } = useAge(sinceMs, nowMs);
+  return <span data-testid="work-status-board-age" className="ml-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('trees.read', { age: t('age.ago', { age: words }) })}</span>;
+}
+
 /** The four tabs of one repository under one toolbar. */
-function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { conflicts: number; chooseButton: ReactNode }) {
+function MonitorScreen({ conflicts, heldSinceMs, chooseButton, ...read }: MonitorRead & { conflicts: number; heldSinceMs: number | null; chooseButton: ReactNode }) {
   const t = useTranslations('workStatus');
   const monitor = useMonitor(read);
   const cleanup = useCleanup();
@@ -183,7 +192,7 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
       <PageHeaderBar
         frame="panes"
         title={t('title')}
-        meta={chooseButton}
+        meta={heldSinceMs === null ? chooseButton : <>{chooseButton}<BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} /></>}
         tabsTestId="monitor-tabs"
         tabs={(
           <>
