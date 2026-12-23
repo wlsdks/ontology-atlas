@@ -165,9 +165,9 @@ export function useTopologyCameraNavigation({
   /**
    * A path frames its source and then itself, so leaving it gives back the camera the person had
    * before it, unless they moved the map since; opened on a path, the map has none and shows the whole.
-   * It stands above the spotlight fit, which runs in the same commit as a path that opens whole.
+   * No gesture has been counted when the map mounts. It stands above the spotlight fit, which runs in the same commit as a path that opens whole.
    */
-  const beforePathRef = useRef<{ kind: TopologyMapLensKind; camera: CameraTarget | null; userDriven: boolean; gesture: number; folder: string | null }>({ kind: mapLensKind, camera: null, userDriven: false, gesture: cameraGestureRevisionRef.current, folder: dataSourceKey });
+  const beforePathRef = useRef<{ kind: TopologyMapLensKind; camera: CameraTarget | null; userDriven: boolean; gesture: number; folder: string | null }>({ kind: mapLensKind, camera: null, userDriven: false, gesture: 0, folder: dataSourceKey });
   useEffect(() => {
     const before = beforePathRef.current;
     if (before.kind === mapLensKind) return;
