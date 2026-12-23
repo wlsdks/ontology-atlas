@@ -15,6 +15,7 @@ describe("who wrote a page and how far it is", () => {
     expect(writtenBy("agent:codex", "reviewed", inEnglish)).toBe("Written by Codex, reviewed");
     expect(writtenBy("agent:other-tool", "draft", inEnglish)).toBe("Draft by other-tool");
     expect(writtenBy("model:llama3.1", "draft", inEnglish)).toBe("Draft by llama3.1");
+    expect(writtenBy("round:밤 정리", "draft", inKorean)).toBe("밤 정리가 쓴 초안");
     expect(writtenBy("human", "draft", inKorean)).toBe("사람이 쓴 초안");
   });
 

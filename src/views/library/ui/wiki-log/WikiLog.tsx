@@ -6,7 +6,7 @@ import { Button } from "@/shared/ui/controls/button";
 
 import { localizeWikiLogSummary } from "../../lib/wiki/wiki-log-summary";
 import { pagesOfLogSummary } from "../../lib/wiki/wiki-log-pages";
-import { writerLabel } from "../../lib/wiki/writer-label";
+import { writerName } from "../../lib/wiki/writer-label";
 import { wikiDayText } from "../../model/index-column/wiki-day-text";
 import { PageDoors } from "../check-report/PageDoors";
 
@@ -64,7 +64,7 @@ export function WikiLog({
               <li key={`${entries.length - index}`} data-testid="library-log-run" data-run-kind={entry.kind} className="py-3">
                 <p className="flex flex-wrap items-baseline justify-between gap-x-4">
                   <span className="text-body leading-body text-[color:var(--color-text-primary)]">{t(`log.${entry.kind}`)}</span>
-                  <span className="text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{when(entry.at)} · {writerLabel(entry.writer, t)}</span>
+                  <span className="text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{when(entry.at)} · {writerName(entry.writer, t)}</span>
                 </p>
                 {pages ? (
                   <>

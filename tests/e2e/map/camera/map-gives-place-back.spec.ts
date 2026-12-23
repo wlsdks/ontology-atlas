@@ -186,7 +186,6 @@ test("a set gives the place back when it is let go, and when it is deleted while
   await openList();
   await page.getByRole("button", { name: words.edit, exact: true }).click();
   await page.getByRole("button", { name: words.delete, exact: true }).click();
-  await page.getByRole("button", { name: words.confirmDelete, exact: true }).click();
   await expect(chip).toHaveCount(0);
   await waitForMapStill(page);
   expect(await camera(page), "deleted while open").toEqual(place);

@@ -5,12 +5,12 @@ export type LibraryLabelT = (key: string, values?: Record<string, string | numbe
 /** Each is read in Korean with an open last syllable, which decides its particle. */
 const RUNTIME_NAMES: Record<string, string> = { claude: "Claude", codex: "Codex", gemini: "Gemini" };
 
-function writerName(createdBy: string, t: LibraryLabelT): string {
+export function writerName(createdBy: string, t: LibraryLabelT): string {
   if (createdBy === "human") return t("wiki.writer.human");
   const [, kind, id] = /^(agent|model|round):(.+)$/.exec(createdBy) ?? [];
   if (!id) return createdBy;
-  // A `round:` carries the name the person gave an automation. `agent:claude-acp`, `agent:codex-acp`: the runtime id carries a suffix the greeting adds; the
-  // person knows the tool by its first word.
+  // A `round:` carries the name the person gave an automation. `agent:claude-acp`, `agent:codex-acp`:
+  // the runtime id carries a suffix the greeting adds; the person knows the tool by its first word.
   const known = kind === "agent" ? Object.keys(RUNTIME_NAMES).find((key) => id === key || id.startsWith(`${key}-`)) : undefined;
   return known ? RUNTIME_NAMES[known]! : id;
 }

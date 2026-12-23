@@ -67,7 +67,7 @@ describe("the Hex tiles", () => {
 
 describe("the count beside a project's name", () => {
   it("is what that project holds, not what the folder does", () => {
-    const census = new Map([["shop", { capabilityCount: 3, elementCount: 4, total: 7 }]]);
+    const census = new Map([["shop", { domainCount: 0, capabilityCount: 3, elementCount: 4, total: 7 }]]);
     render(
       <IntlProvider locale="en" messages={messages}>
         <TopologyHexBoardSurface {...surface} census={census} />

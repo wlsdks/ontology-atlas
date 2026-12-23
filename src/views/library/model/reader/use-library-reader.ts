@@ -121,7 +121,7 @@ export function useLibraryReader({
   const facts = useWikiReaderFacts({
     docs: manifest?.docs ?? EMPTY_ORIGINALS, locale, page: selectedWikiDoc, originals: selectedOriginals,
     describes: selectedPage?.describes ?? EMPTY_ORIGINALS,
-    hashes: model.hashes,
+    hashes: model.hashes, pagesBySlug: model.pagesBySlug,
   });
   const getDocContent = useMemo<((slug: string) => Promise<string>) | undefined>(() => {
     if (localVault.fileHandles.size === 0) return undefined;

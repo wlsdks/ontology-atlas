@@ -1,5 +1,4 @@
 import { isWikiPage, type VaultDoc } from "@/entities/docs-vault";
-import { isRetainedAnswerPath, retainedAnswerHeads } from "@/features/library";
 import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
 import { nameOrder } from "@/shared/lib/locale-text/text-order";
 
@@ -20,14 +19,13 @@ function conceptKind(doc: VaultDoc): string | null {
  * map names them (`display_<locale>`, else `title`), and an answer another has replaced says so in
  * `earlierAnswer`'s words. Built once per listing, never per link.
  */
-export function readerLinkTargets(docs: readonly VaultDoc[], locale: string, earlierAnswer: (title: string) => string): Map<string, ReaderLinkTarget> {
+export function readerLinkTargets(docs: readonly VaultDoc[], locale: string, isReplaced: (slug: string) => boolean, earlierAnswer: (title: string) => string): Map<string, ReaderLinkTarget> {
   const targets = new Map<string, ReaderLinkTarget>();
-  const current = new Set(retainedAnswerHeads(docs).map((answer) => answer.slug));
   for (const doc of docs) {
     const kind = conceptKind(doc);
     targets.set(doc.slug.normalize("NFC"), {
       title: kind ? resolveLocaleDisplayName(doc.frontmatter, locale, doc.title)
-        : isRetainedAnswerPath(doc.slug) && !current.has(doc.slug) ? earlierAnswer(doc.title) : doc.title,
+        : isReplaced(doc.slug) ? earlierAnswer(doc.title) : doc.title,
       kind,
     });
   }
