@@ -72,15 +72,20 @@ pub trait Resources {
     fn usage(&self, pid: u32) -> Option<Usage>;
     /// The TCP ports it listens on, ascending and each once.
     fn listening_ports(&self, pid: u32) -> Option<Vec<u16>>;
-    /// Fills `block` with the argument count, the program's path, the arguments and the environment
-    /// of `pid`, and answers how many bytes were written. The caller owns the block and erases it.
-    fn arguments(&self, pid: u32, block: &mut [u8]) -> Option<usize>;
     fn computer(&self) -> Result<ComputerUse, Unmeasured>;
 }
 
 /// What Atlas itself uses.
 pub fn own_usage() -> Option<Usage> {
     KernelProcesses.usage(KernelProcesses.atlas())
+}
+
+/// Where the arguments of a program are read. It stands apart from [`Resources`] so that only a
+/// reader that names it can ask: the block holds the program's environment too.
+pub trait ProgramArguments {
+    /// Fills `block` with the argument count, the program's path, the arguments and the environment
+    /// of `pid`, and answers how many bytes were written. The caller owns the block and erases it.
+    fn arguments(&self, pid: u32, block: &mut [u8]) -> Option<usize>;
 }
 
 impl Resources for KernelProcesses {
@@ -92,11 +97,13 @@ impl Resources for KernelProcesses {
         system::listening_ports(pid)
     }
 
-    fn arguments(&self, pid: u32, block: &mut [u8]) -> Option<usize> {
-        system::arguments(pid, block)
-    }
-
     fn computer(&self) -> Result<ComputerUse, Unmeasured> {
         system::computer()
+    }
+}
+
+impl ProgramArguments for KernelProcesses {
+    fn arguments(&self, pid: u32, block: &mut [u8]) -> Option<usize> {
+        system::arguments(pid, block)
     }
 }

@@ -306,6 +306,10 @@ fn until_a_switch_is_sent_and_while_it_is_off_nothing_it_covers_is_read() {
         if cfg!(target_os = "macos") {
             let load = ask("work_status_load", json!({}));
             assert!(load.is_null(), "load, switch {choice}");
+            assert!(
+                offers_of(reads.app.handle()).lock().is_empty(),
+                "[R-FACT-7] a folder is held for a read whose switch is {choice}"
+            );
         }
         assert_eq!(
             computer.listings(),

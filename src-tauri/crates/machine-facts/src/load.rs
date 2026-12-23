@@ -21,8 +21,9 @@ use actor_kit::{Earlier, Known, Lane, Source};
 use atlas_contract::Why;
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::Processes;
-use machine_calls::resources::{ComputerUse, CpuTicks, Resources, Unmeasured, Usage};
-use tokio::runtime::Handle;
+use machine_calls::resources::{
+    ComputerUse, CpuTicks, ProgramArguments, Resources, Unmeasured, Usage,
+};
 
 use crate::limits::{RATE_LAPSE, READ_DEADLINE};
 use crate::listing::{ProcessFacts, self_and_ancestors};
@@ -87,7 +88,7 @@ impl Load {
     /// What `computer` spends, of the processes in `table`, with rates since `earlier`. The oldest
     /// process is read first, so a child that ends meanwhile is not in its parent's count while its
     /// own is still read. O(processes × chain length + listeners²).
-    fn read<C: Processes + Resources>(
+    fn read<C: Processes + Resources + ProgramArguments>(
         table: Arc<ProcessTable>,
         computer: &C,
         script_name: ScriptName,
@@ -198,7 +199,7 @@ impl Load {
 
     /// One reading of a table a test writes, without a lane.
     #[cfg(any(test, feature = "test-hooks"))]
-    pub fn read_once<C: Processes + Resources>(
+    pub fn read_once<C: Processes + Resources + ProgramArguments>(
         table: ProcessTable,
         computer: &C,
         script_name: ScriptName,
@@ -261,7 +262,9 @@ impl Server<'_> {
     }
 }
 
-/// Every server but the agent programs themselves.
+/// Every server but the agent programs themselves. What is a server is ruled here and again in the app
+/// crate, for the rows of the page (`work_status/load/ports.rs`). This rule must stay the wider: a
+/// server only the other one knows would have no folder and no script.
 fn servers<'a>(
     listed: &'a [Listed<'a>],
     processes: &'a [ProcessLoad],
@@ -321,21 +324,24 @@ pub(crate) struct LoadOf<C> {
     pub(crate) processes: Arc<Lane<ProcessTable>>,
     pub(crate) computer: C,
     pub(crate) script_name: ScriptName,
-    pub(crate) on: Handle,
 }
 
-impl<C: Processes + Resources + Send + 'static> Source for LoadOf<C> {
+impl<C: Processes + Resources + ProgramArguments + Send + 'static> Source for LoadOf<C> {
     type Reading = Load;
+    type Needs = Arc<ProcessTable>;
 
-    fn read(&mut self, earlier: Option<Earlier<'_, Load>>) -> Result<Load, Why> {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a lane reads on a blocking thread, and this wait has its own end"
-        )]
-        let table = self.on.block_on(self.processes.ask(READ_DEADLINE));
-        match table {
-            Known::Yes(table) => Load::read(table, &self.computer, self.script_name, earlier),
+    async fn needs(&mut self) -> Result<Arc<ProcessTable>, Why> {
+        match self.processes.ask(READ_DEADLINE).await {
+            Known::Yes(table) => Ok(table),
             Known::AsOf(_, why) | Known::Unknown(why) => Err(why),
         }
+    }
+
+    fn read(
+        &mut self,
+        table: Arc<ProcessTable>,
+        earlier: Option<Earlier<'_, Load>>,
+    ) -> Result<Load, Why> {
+        Load::read(table, &self.computer, self.script_name, earlier)
     }
 }

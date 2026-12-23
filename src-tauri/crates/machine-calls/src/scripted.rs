@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::process_key::ProcessKey;
 use crate::processes::{Listed, ProcessRecord, Processes, Unlisted};
-use crate::resources::{ComputerUse, CpuTicks, Memory, Resources, Unmeasured, Usage};
+use crate::resources::{
+    ComputerUse, CpuTicks, Memory, ProgramArguments, Resources, Unmeasured, Usage,
+};
 
 /// One process as a test writes it. One named `login` was started by the person, whoever runs it.
 #[derive(Debug, Clone)]
@@ -310,6 +312,19 @@ impl Resources for ScriptedProcesses {
         Some(ports)
     }
 
+    fn computer(&self) -> Result<ComputerUse, Unmeasured> {
+        let held = self.script().held.take();
+        if let Some(held) = held {
+            // Its sender only goes; it never sends.
+            let _ = held.recv();
+        }
+        let mut script = self.script();
+        script.reads.computers += 1;
+        script.computer
+    }
+}
+
+impl ProgramArguments for ScriptedProcesses {
     /// Written as macOS writes it: the count, the path, filling to a multiple of eight, the
     /// arguments and an environment.
     fn arguments(&self, pid: u32, block: &mut [u8]) -> Option<usize> {
@@ -326,16 +341,5 @@ impl Resources for ScriptedProcesses {
         let written = [&count.to_ne_bytes(), strings.as_slice()].concat();
         block.get_mut(..written.len())?.copy_from_slice(&written);
         (written.len() < block.len()).then_some(written.len())
-    }
-
-    fn computer(&self) -> Result<ComputerUse, Unmeasured> {
-        let held = self.script().held.take();
-        if let Some(held) = held {
-            // Its sender only goes; it never sends.
-            let _ = held.recv();
-        }
-        let mut script = self.script();
-        script.reads.computers += 1;
-        script.computer
     }
 }

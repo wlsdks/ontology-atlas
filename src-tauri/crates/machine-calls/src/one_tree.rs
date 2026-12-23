@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use crate::process_key::ProcessKey;
 use crate::processes::{KernelProcesses, Listed, ProcessRecord, Processes, Unlisted};
-use crate::resources::{ComputerUse, Resources, Unmeasured, Usage};
+use crate::resources::{ComputerUse, ProgramArguments, Resources, Unmeasured, Usage};
 
 /// Lists the tree of process `root` and what `keeps_beside` lets in, so no other program can be
 /// offered, signalled or asked for its arguments.
@@ -68,11 +68,13 @@ impl Resources for OneTree {
         KernelProcesses.listening_ports(pid)
     }
 
-    fn arguments(&self, pid: u32, block: &mut [u8]) -> Option<usize> {
-        KernelProcesses.arguments(pid, block)
-    }
-
     fn computer(&self) -> Result<ComputerUse, Unmeasured> {
         KernelProcesses.computer()
+    }
+}
+
+impl ProgramArguments for OneTree {
+    fn arguments(&self, pid: u32, block: &mut [u8]) -> Option<usize> {
+        KernelProcesses.arguments(pid, block)
     }
 }

@@ -134,7 +134,7 @@ fn the_table_holds_an_agent_s_command_tree_with_its_folders_and_the_login_above_
         process(54, 53, "make"),
         process(60, 1, "zsh"),
     ]);
-    let table = TableOf(source.clone()).read(None).expect("a table");
+    let table = TableOf(source.clone()).read((), None).expect("a table");
     let with_folder = table
         .listing
         .processes
@@ -144,7 +144,7 @@ fn the_table_holds_an_agent_s_command_tree_with_its_folders_and_the_login_above_
     assert_eq!(with_folder, [53, 54]);
     assert_eq!(table.logins, HashMap::from([(51, 50)]));
     source.end_after_the_list(ProcessKey::fixture(53));
-    let table = TableOf(source).read(None).expect("a table");
+    let table = TableOf(source).read((), None).expect("a table");
     let ended = table.listing.processes.iter().find(|fact| fact.pid == 53);
     assert!(ended.is_some_and(|fact| fact.folder.is_none()));
 }

@@ -298,14 +298,14 @@ fn the_payload_speaks_the_page_contract() {
     );
 }
 
-/// macOS hands over a process's arguments and environment in one block. One function asks for it and
-/// one place asks the port for it, with the function that takes a script's name.
+/// macOS hands over a process's arguments and environment in one block. One function asks for it, and
+/// only the reading of load names the trait it is asked through, without which nothing compiles.
 #[test]
 fn one_place_asks_for_a_programs_arguments() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut unread = vec![source.join("src"), source.join("crates")];
     let mut files = 0;
-    let (mut asking, mut calling) = (vec![], vec![]);
+    let (mut asking, mut naming) = (vec![], vec![]);
     while let Some(path) = unread.pop() {
         if path.is_dir() {
             let entries = std::fs::read_dir(&path).expect("a source folder");
@@ -322,19 +322,20 @@ fn one_place_asks_for_a_programs_arguments() {
         if text.to_lowercase().contains(&["proc", "args"].concat()) {
             asking.push(name.clone());
         }
-        if text.contains(&[".arguments", "(pid"].concat())
+        if text.contains(&["Program", "Arguments"].concat())
             && !name.ends_with("tests.rs")
             && !name.contains("/tests/")
         {
-            calling.push(name);
+            naming.push(name);
         }
     }
     assert!(files > 200, "only {files} files were read");
     let asks = "crates/machine-calls/src/macos/program_arguments.rs";
     assert_eq!(asking, [asks]);
-    calling.sort_unstable();
-    let for_tests = "crates/machine-calls/src/one_tree.rs";
-    assert_eq!(calling, [for_tests, "crates/machine-facts/src/load.rs"]);
+    naming.retain(|name| !name.starts_with("crates/machine-calls/"));
+    naming.sort_unstable();
+    let reading = ["load.rs", "owner.rs"].map(|file| format!("crates/machine-facts/src/{file}"));
+    assert_eq!(naming, reading);
 }
 
 /// The real kernel reads on this Mac.

@@ -267,7 +267,7 @@ mod on_this_mac {
     use crate::work_status::load::{Asked, LoadRead};
     use machine_calls::one_tree::OneTree;
     use machine_calls::processes::KernelProcesses;
-    use machine_calls::resources::Resources as _;
+    use machine_calls::resources::ProgramArguments as _;
 
     /// Sleeps, after writing `TITLE` over its arguments as Node.js does when a program names itself.
     const STAND_IN: &str = r#"

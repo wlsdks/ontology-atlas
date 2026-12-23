@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::future::ready;
 
 use actor_kit::{Earlier, Source};
 use atlas_contract::Why;
@@ -24,8 +25,13 @@ pub(crate) struct TableOf<P>(pub(crate) P);
 
 impl<P: Processes + Send + 'static> Source for TableOf<P> {
     type Reading = ProcessTable;
+    type Needs = ();
 
-    fn read(&mut self, _: Option<Earlier<'_, ProcessTable>>) -> Result<ProcessTable, Why> {
+    fn needs(&mut self) -> impl Future<Output = Result<(), Why>> + Send {
+        ready(Ok(()))
+    }
+
+    fn read(&mut self, (): (), _: Option<Earlier<'_, ProcessTable>>) -> Result<ProcessTable, Why> {
         let Self(source) = self;
         let mut listing = listed_processes(source).map_err(why_unknown)?;
         let wanted = under_agents(&listing.processes);

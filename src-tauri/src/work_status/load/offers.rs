@@ -115,6 +115,11 @@ impl Offers {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.held.is_empty() && self.last_asks.is_empty()
+    }
+
     /// Drops every offer; the next number still follows the last one given.
     pub(crate) fn clear(&mut self) {
         self.held.clear();

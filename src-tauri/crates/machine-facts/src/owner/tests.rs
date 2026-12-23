@@ -1,9 +1,11 @@
 use std::sync::Weak;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
 use atlas_contract::Why;
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::ProcessRecord;
-use machine_calls::scripted::{Reads, Scripted, ScriptedProcesses};
+use machine_calls::resources::Usage;
+use machine_calls::scripted::{Reads, Scripted, ScriptedProcesses, ScriptedUse};
 use tokio::task::yield_now;
 use tokio::time::advance;
 
@@ -241,6 +243,107 @@ fn switching_off_waits_for_who_still_reads_the_figures_but_not_for_a_read_that_h
         off.await.expect("off, though the read still hangs");
         assert!(asking.await.expect("an answer"));
         drop(ends);
+    });
+}
+
+/// Each read that hangs holds a thread of the pool every read of the app shares.
+#[test]
+fn off_and_on_again_during_a_read_that_hangs_begins_no_other() {
+    on_a_paused_clock(async {
+        let (source, facts) = measured();
+        facts.switch_load(true).await;
+        let ends = source.hold_the_computer();
+        let asked = facts.clone();
+        let asking = tokio::spawn(async move { asked.load(SECOND).await.is_some() });
+        until("the read begins", || source.reads().usages == 2).await;
+        for _ in 0..2 {
+            let off = tokio::spawn({
+                let facts = facts.clone();
+                async move { facts.switch_load(false).await }
+            });
+            yield_now().await;
+            advance(LOAD_READ_DEADLINE).await;
+            off.await.expect("off");
+            assert!(facts.load(LIMIT).await.is_none());
+            facts.switch_load(true).await;
+            assert_eq!(rated(&facts).await, Known::Unknown(Why::Late));
+        }
+        assert!(asking.await.expect("an answer"));
+        assert_eq!(source.reads().usages, 2, "a second read began beside it");
+        drop(ends);
+        until("the read ends", || {
+            facts.load.measuring.borrow().is_last_gone()
+        })
+        .await;
+        assert_eq!(rated(&facts).await, Known::Yes(false));
+    });
+}
+
+/// The table came at once for the first reading and after a second and a half for the next: one core
+/// kept busy from the first to the second is one core.
+#[test]
+fn a_rate_covers_the_time_between_its_reads_and_not_the_wait_for_a_table() {
+    on_a_paused_clock(async {
+        let (source, facts) = measured();
+        let busy_for = |time: Duration| ScriptedUse {
+            usage: Some(Usage {
+                memory_bytes: 1,
+                cpu_ns: u64::try_from(time.as_nanos()).expect("short"),
+                children_cpu_ns: 0,
+            }),
+            ..ScriptedUse::default()
+        };
+        source.uses(40, busy_for(Duration::ZERO));
+        facts.switch_load(true).await;
+        rated(&facts).await;
+
+        let waits = Arc::new([AtomicBool::new(false), AtomicBool::new(false)]);
+        source.before_each_listing({
+            let waits = Arc::clone(&waits);
+            move |_, _| {
+                let [has_begun, may_end] = &*waits;
+                has_begun.store(true, SeqCst);
+                while !may_end.load(SeqCst) {
+                    std::thread::yield_now();
+                }
+            }
+        });
+        let [has_begun, may_end] = &*waits;
+        advance(LOAD_SHARED_FOR).await;
+        let asking = tokio::spawn({
+            let facts = facts.clone();
+            async move { facts.load(LIMIT).await }
+        });
+        until("the listing begins", || has_begun.load(SeqCst)).await;
+        let wait = Duration::from_millis(1500);
+        advance(wait).await;
+        source.uses(40, busy_for(LOAD_SHARED_FOR + wait));
+        may_end.store(true, SeqCst);
+        let Some(Known::Yes(load)) = asking.await.expect("an answer") else {
+            panic!("a reading");
+        };
+        let codex = load.processes.iter().find(|process| process.pid == 40);
+        let cores = codex.and_then(|codex| codex.cores).expect("a rate");
+        assert!((cores - 1.0).abs() < 0.01, "{cores} cores");
+    });
+}
+
+/// The table's owner rests after a miss of its own, so load need not.
+#[test]
+fn load_is_read_again_as_soon_as_there_is_a_table() {
+    on_a_paused_clock(async {
+        let (source, facts) = measured();
+        facts.switch_load(true).await;
+        source.refuse();
+        let refused = facts.processes(LIMIT).await;
+        assert!(matches!(refused, Known::Unknown(Why::Refused)));
+        advance(SECOND).await;
+        assert_eq!(rated(&facts).await, Known::Unknown(Why::Refused));
+        source.becomes(Ok(vec![codex(40)]));
+        advance(SECOND).await;
+        assert!(matches!(facts.processes(LIMIT).await, Known::Yes(_)));
+        let told = rated(&facts).await;
+        assert_eq!(told, Known::Yes(false), "load rested on the table's miss");
     });
 }
 

@@ -79,7 +79,7 @@ impl Clock {
     }
 
     fn read(&mut self) -> Vec<(u32, u64)> {
-        let table = TableOf(self.computer.clone()).read(None);
+        let table = TableOf(self.computer.clone()).read((), None);
         self.read_of(table.expect("a table"))
     }
 
@@ -103,7 +103,7 @@ impl Clock {
     }
 
     fn table(&self) -> crate::ProcessTable {
-        let table = TableOf(self.computer.clone()).read(None);
+        let table = TableOf(self.computer.clone()).read((), None);
         table.expect("a table")
     }
 

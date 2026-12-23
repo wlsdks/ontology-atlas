@@ -11,9 +11,10 @@ use syn::{Item, UseTree, Visibility};
 use crate::shipped_source::Module;
 
 /// Each port with a scripted stand-in, and the crate both live in.
-const PORTS: [(&str, &str); 2] = [
+const PORTS: [(&str, &str); 3] = [
     ("Processes", "machine-calls"),
     ("Resources", "machine-calls"),
+    ("ProgramArguments", "machine-calls"),
 ];
 
 /// The folder of each workspace crate whose manifest says it is a service.

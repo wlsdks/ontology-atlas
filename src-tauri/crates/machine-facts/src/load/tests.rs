@@ -58,7 +58,7 @@ fn a_script(_: Runtime, read: &mut dyn FnMut(&mut [u8]) -> Option<usize>) -> Opt
 
 fn read(computer: &ScriptedProcesses, earlier: Option<&Load>) -> Load {
     let earlier = earlier.map(|reading| (reading, GAP));
-    let table = TableOf(computer.clone()).read(None).expect("a table");
+    let table = TableOf(computer.clone()).read((), None).expect("a table");
     let load = Load::read_once(table, computer, a_script, earlier);
     load.expect("a reading")
 }
@@ -137,7 +137,7 @@ fn a_folder_is_read_once_in_a_process_s_life_and_only_of_a_server_and_whom_it_ru
         source.uses(pid, listens_on(port));
     }
     let of_the_load = |source: &ScriptedProcesses, earlier: Option<&Load>| {
-        let table = TableOf(source.clone()).read(None).expect("a table");
+        let table = TableOf(source.clone()).read((), None).expect("a table");
         let before = source.reads().folders.len();
         let earlier = earlier.map(|reading| (reading, GAP));
         let load = Load::read_once(table, source, a_script, earlier);
@@ -213,7 +213,7 @@ fn a_rate_needs_a_reading_no_longer_than_fifteen_seconds_before() {
     source.uses(40, using(10_000_000_000));
     busy(24, 75);
     let after = |ago| {
-        let table = TableOf(source.clone()).read(None).expect("a table");
+        let table = TableOf(source.clone()).read((), None).expect("a table");
         let load = Load::read_once(table, &source, a_script, Some((&first, ago)));
         load.expect("a reading")
     };
@@ -233,7 +233,7 @@ fn a_reading_makes_one_read_of_each_kind_per_process_and_one_of_the_computer() {
         let tree = [process(20, 1, "codex"), process(21, 20, "make")];
         let beside = (0..others).map(|number| process(1_000 + number, 1, "Safari"));
         let source = computer(tree.into_iter().chain(beside));
-        let table = TableOf(source.clone()).read(None).expect("a table");
+        let table = TableOf(source.clone()).read((), None).expect("a table");
         let before = source.reads();
         let load = Load::read_once(table, &source, a_script, None).expect("a reading");
         let after = source.reads();

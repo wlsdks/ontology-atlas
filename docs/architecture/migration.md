@@ -801,6 +801,13 @@ pass the door (S10).
     about its own. A stop whose every look was refused is told as asked for and not checked.
   - Load answers a late or failed read by its reason. A late one is refused as late, so the page keeps
     what it showed; `null` means switched off or not granted, and no longer "another sample runs".
+  - S05d, after review: what a read needs of another owner is waited for before it begins
+    (`Source::needs`). So the time between two readings leaves out the wait for a table, a table that
+    does not come lengthens no rest of load's, and the wait holds no thread.
+  - After off during a read that hangs, on starts no lane until that read returned; until then load is
+    late. A program's arguments have a port of their own, `ProgramArguments`, which only the reading of
+    load names. The page sends "off" when its last screen with load on goes, not when another
+    repository's takes its place.
 - 2026-12-24: S28b, as built, is in [its design's](../specs/2026-12-24-s28-the-pages-own-vault-files.md)
   Revisions. R-VAL-4 and R-ERR-3 move to S10: a read's failure has no details yet, so neither
   `field`, `rule` and `limit` nor the `Detail` bound has a place to stand.

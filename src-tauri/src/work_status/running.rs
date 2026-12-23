@@ -98,12 +98,14 @@ impl Running {
         let running = self.agent_pids();
         // Read after `running`, so a session that ends between the two is in one of them.
         let ended = self.agents.ended_lately();
-        self.offers.keep_for(root);
         let told = tauri::async_runtime::block_on(self.machine.load(budget.left()?));
+        let Some(told) = told else {
+            return Ok(None);
+        };
+        self.offers.keep_for(root);
         let load = match told {
-            None => return Ok(None),
-            Some(Known::Yes(load)) => load,
-            Some(Known::AsOf(_, why) | Known::Unknown(why)) => {
+            Known::Yes(load) => load,
+            Known::AsOf(_, why) | Known::Unknown(why) => {
                 return match why {
                     Why::Late => Err(Late),
                     Why::NoSource => Ok(Some(LoadAnswer::NoSource)),
@@ -122,7 +124,6 @@ impl Running {
         };
         // `load` is held until the offers are made, and switching off waits for it to be let go.
         let read = joined(&load, asked, &mut self.offers.lock(), Instant::now());
-        self.offers.keep_for(root);
         drop(load);
         Ok(Some(LoadAnswer::Read(Box::new(read))))
     }

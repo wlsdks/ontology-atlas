@@ -5,7 +5,9 @@ use std::path::PathBuf;
 
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::{ProcessRecord, Processes, Unlisted};
-use machine_calls::resources::{ComputerUse, CpuTicks, Memory, Resources, Unmeasured, Usage};
+use machine_calls::resources::{
+    ComputerUse, CpuTicks, Memory, ProgramArguments, Resources, Unmeasured, Usage,
+};
 use machine_calls::scripted::{Scripted, ScriptedProcesses, ScriptedUse};
 
 /// A computer on which `person` runs one stand-in.
@@ -105,7 +107,7 @@ fn cases<S: Processes>() -> [Case<S>; 10] {
 }
 
 /// What only a system with counters for them tells.
-fn use_cases<S: Processes + Resources>() -> [Case<S>; 5] {
+fn use_cases<S: Processes + Resources + ProgramArguments>() -> [Case<S>; 5] {
     [
         ("its-memory-and-its-time", |scene| {
             let usage = scene.source.usage(scene.stand_in.pid());
