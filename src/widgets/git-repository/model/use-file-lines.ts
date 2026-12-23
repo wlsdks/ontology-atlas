@@ -5,8 +5,10 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 import { filesToAsk, type HeldLines, type LinesState } from "./file-lines";
 import type { PaneFile } from "./pane-file";
+import { forgetRead, readFiles } from "./read-files";
 
-const without = (set: ReadonlySet<string>, path: string) => new Set([...set].filter((each) => each !== path));
+/** What a past commit holds does not change, so nothing is kept of having read it. */
+const NONE_SEEN: LinesState["seen"] = new Map();
 
 const unread = (path: string): GitFileLines => ({
   path, stamp: null, changed: null, shown: 0, content: { form: "none", why: "unreadable" },
@@ -20,7 +22,8 @@ export function useFileLines(vaultPath: string, commit: string | null, listReadA
   const [near, setNear] = useState<readonly PaneFile[]>([]);
   const [held, setHeld] = useState<ReadonlyMap<string, HeldLines>>(() => new Map());
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
-  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
+  const [{ files }, changeRead] = readFiles.use(vaultPath);
+  const seen = commit === null ? files : NONE_SEEN;
   const isAsking = useRef(false);
 
   const state: LinesState = useMemo(() => ({ held, opened, seen, listReadAtMs }), [held, opened, seen, listReadAtMs]);
@@ -60,7 +63,8 @@ export function useFileLines(vaultPath: string, commit: string | null, listReadA
     (path: string) => {
       gitFileLines(vaultPath, { commit, paths: [path], open: [path].filter((each) => opened.has(each)) }).then(
         (answers) => {
-          setSeen((before) => without(before, path));
+          const isRead = answers?.some((answer) => answer.path === path) === true;
+          if (isRead && commit === null) forgetRead(vaultPath, (each) => each === path);
           land([path], answers ?? []);
         },
         (error: unknown) => {
@@ -71,18 +75,27 @@ export function useFileLines(vaultPath: string, commit: string | null, listReadA
     },
     [vaultPath, commit, opened, land],
   );
-  const markSeen = useCallback((paths: readonly string[]) => {
-    setSeen((before) => (paths.every((path) => before.has(path)) ? before : new Set([...before, ...paths])));
-  }, []);
+  /** The lines of `paths` stand on the screen. A file read before keeps the state it was read in. */
+  const markSeen = useCallback(
+    (paths: readonly string[]) => {
+      if (commit !== null) return;
+      const { files: before } = readFiles.of(vaultPath);
+      const read = paths.flatMap((path) => {
+        const lines = held.get(path);
+        return !before.has(path) && lines?.answer.stamp ? [[path, { stamp: lines.answer.stamp, landedAtMs: lines.landedAtMs }] as const] : [];
+      });
+      if (read.length > 0) changeRead({ files: new Map([...before, ...read]) });
+    },
+    [vaultPath, commit, held, changeRead],
+  );
 
-  /** Drops the lines of files that left the list: one that is changed again later has nothing old on the screen. */
+  /** For uncommitted files. Drops the lines of those that left the list: one that is changed again later has nothing old on the screen. */
   const keepListed = useCallback((paths: ReadonlySet<string>) => {
     const isGone = (path: string) => !paths.has(path);
     setHeld((before) => ([...before.keys()].some(isGone) ? new Map([...before].filter(([path]) => paths.has(path))) : before));
-    const kept = (before: ReadonlySet<string>) => ([...before].some(isGone) ? new Set([...before].filter((path) => paths.has(path))) : before);
-    setSeen(kept);
-    setOpened(kept);
-  }, []);
+    setOpened((before) => ([...before].some(isGone) ? new Set([...before].filter((path) => paths.has(path))) : before));
+    forgetRead(vaultPath, isGone);
+  }, [vaultPath]);
 
   const askNear = useCallback((files: readonly PaneFile[]) => setNear(files), []);
   return { state, askNear, open, renew, markSeen, keepListed };

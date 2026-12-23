@@ -5,6 +5,7 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
 
 import { changeNextCommit, nextCommitOf, type CommitRun, type CommitSaid, type PushStanding } from "./next-commit";
+import { forgetRead } from "./read-files";
 
 /** A run that ends sooner shows no words of its own; words once shown stay long enough to read. */
 const WORDS_AFTER_MS = 200;
@@ -68,6 +69,10 @@ export function commit(
     const answer = await gitCommitChosen(vaultPath, { ...message, branch: way.branch });
     if (!answer) return null;
     const said = (standing: PushStanding): CommitSaid => ({ kind: "answered", answer, branch: way.branch, push: standing });
+    if (answer.state === "committed") {
+      const committed = new Set(message.files.map((file) => file.path));
+      forgetRead(vaultPath, (path) => committed.has(path));
+    }
     if (answer.state !== "committed" || !pushesToo) return said({ state: "unasked" });
     if (answer.alsoHeld.length > 0 || answer.stopped) return said({ state: "held" });
     changeRun(vaultPath, { step: "push" });

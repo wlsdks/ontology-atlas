@@ -254,8 +254,8 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
   }, [outcome]);
 
   const tickedRows = () => rows.filter((row) => isTicked(ticks, row));
-  /** The state the person saw: that of the lines on the screen, else of the row. */
-  const shownStamp = (row: GitChangedRow) => (lines.state.seen.has(row.path) && lines.state.held.get(row.path)?.answer.stamp) || row.stamp;
+  /** The state the person saw: that of the lines they read, else of the row. */
+  const shownStamp = (row: GitChangedRow) => lines.state.seen.get(row.path)?.stamp ?? row.stamp;
   const listedFiles = useMemo(() => (operation === null ? listed.map(fileOfRow) : atStop.files), [operation, listed, atStop.files]);
   const discards = useDiscards({
     vaultPath,

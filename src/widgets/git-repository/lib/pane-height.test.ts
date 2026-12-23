@@ -12,7 +12,7 @@ const file = (more: Partial<PaneFile> = {}): PaneFile => ({
 });
 const state = (content?: GitFileLines["content"]): LinesState => ({
   held: new Map(content ? [["a.ts", { answer: { path: "a.ts", stamp: "1", changed: 4, shown: 4, content }, landedAtMs: 1 }]] : []),
-  opened: new Set(), seen: new Set(), listReadAtMs: 0,
+  opened: new Set(), seen: new Map(), listReadAtMs: 0,
 });
 
 it("guesses a file's height from its counts until its lines are here, then goes by the lines", () => {

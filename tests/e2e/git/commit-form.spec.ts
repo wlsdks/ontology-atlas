@@ -394,6 +394,40 @@ test("a file read in another state holds the commit until it is read again", asy
   expect(asked!.files[0]!.stamp).toBe("a later state");
 });
 
+const elsewhere = {
+  "another screen": { go: "app-nav-rail-item-map", back: "app-nav-rail-item-git" },
+  "the other tab": { go: "git-tab-ontology", back: "git-tab-repository" },
+};
+for (const [name, { go, back }] of Object.entries(elsewhere)) {
+  test(`a file read before a visit to ${name} and changed meanwhile holds the commit too`, async ({ page }) => {
+    await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }) }] });
+    await title(page).fill("fix(shop): count refunds");
+    const read = page.locator('[data-pane-file="src/a.ts"]');
+    await expect(read.locator("[data-line]").first()).toBeVisible();
+    await page.getByTestId(go).click();
+    await expect(page.getByTestId("git-commit-place")).toHaveCount(0);
+    const later = structuredClone(before);
+    later.rows[0]!.stamp = "an agent wrote";
+    await nowAnswers(page, later);
+    await page.getByTestId(back).click();
+
+    const place = page.getByTestId("git-commit-place");
+    await expect(place).toContainText("Changed after it was shown: a.ts");
+    await expect(read).toContainText("This file changed after it was shown.");
+    await expect(page.locator('[data-pane-file="src/b.ts"] [data-line]').first()).toBeVisible();
+    await title(page).press("Enter");
+    await expect(place.getByRole("button", { name: "Read again" })).toBeFocused();
+    expect(await sent(page)).toEqual([]);
+
+    await read.getByRole("button", { name: "Read again" }).click();
+    await expect(read.locator("[data-line]").first()).toBeVisible();
+    await commit(page).click();
+    await expect.poll(async () => (await sent(page)).length).toBe(1);
+    const [asked] = (await sent(page)) as { files: { stamp: string }[] }[];
+    expect(asked!.files.map((file) => file.stamp)).toEqual(["an agent wrote", "stamp of src/b.ts", "stamp of src/c.ts"]);
+  });
+}
+
 test("with no email Commit waits for one, which only its own press writes and Undo takes back", async ({ page }) => {
   await openForm(page, { commits: [{ answer: commitAnswer("committed") }], identity: identityWhere({ name: "Kim", email: null }) });
   const place = page.getByTestId("git-commit-place");

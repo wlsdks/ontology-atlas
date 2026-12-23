@@ -6,6 +6,7 @@ import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory
 
 import { commit, finishMerge, pushCommitted, type PushWay } from "./commit-press";
 import { changeNextCommit, isRemoteAhead, landRun, nextCommitOf, saidAfterAnEdit, type CommitSaid } from "./next-commit";
+import { readFiles } from "./read-files";
 import { isTicked, keepListed, leftOutOf, NO_TICKS, setTick } from "./ticks";
 
 const git = vi.hoisted(() => ({
@@ -89,6 +90,18 @@ it("uses the words up with a commit, and leaves out by hand what was left out", 
   expect(holdsKeptWords()).toBe(false);
   expect(rows.map((each) => isTicked(ticks, each))).toEqual([true, false, true]);
   expect(isTicked(ticks, row("d.ts"))).toBe(true);
+});
+
+it("ends what was read of the committed files alone, and only once they are committed", async () => {
+  const read = { stamp: "1", landedAtMs: 0 };
+  readFiles.change(REPO, { files: new Map([["a.ts", read], ["b.ts", read]]) });
+  git.commit.mockResolvedValueOnce({ state: "stopped", stillStaged: [] });
+  await press();
+  expect([...readFiles.of(REPO).files.keys()]).toEqual(["a.ts", "b.ts"]);
+  changeNextCommit(REPO, landRun(nextCommitOf(REPO)));
+  git.commit.mockResolvedValueOnce(made());
+  await press();
+  expect([...readFiles.of(REPO).files.keys()]).toEqual(["b.ts"]);
 });
 
 it("takes the words of a commit that was made but could not be compared", async () => {

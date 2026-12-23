@@ -217,7 +217,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               unreadable={unreadableStage}
             />
           ) : (
-            <RepositoryTab vaultPath={vaultPath} status={status} barActs={barActs} onActed={refreshAll} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
+            <RepositoryTab key={vaultPath} vaultPath={vaultPath} status={status} barActs={barActs} onActed={refreshAll} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
           )}
         </div>
       ) : (
