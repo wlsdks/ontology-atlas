@@ -24,6 +24,7 @@ const TEMPLATES = 'src-tauri/crates/act-door/tests/operation_templates';
 const FAMILY = 'src-tauri/crates/confined-files/tests/family_boundary.rs';
 const APP = 'src-tauri/src';
 const CLIENT = 'src/shared/lib/atlas-client/call.ts';
+const MAIN_THREAD = 'tests/contract/desktop/command-main-thread.contract.test.ts';
 const LISTS = 'src-tauri/shrinking-lists.toml';
 const MANIFEST = 'src-tauri/Cargo.toml';
 const REGISTER = 'docs/ARCHITECTURE.md';
@@ -361,12 +362,13 @@ export function nextSteps(made, ask) {
   const moved = [
     `${APP}/lib.rs: take \`${ask.name}\` off \`generate_handler!\`, and delete its \`#[tauri::command]\` function once its body is in the operation.`,
     `src/: ask with \`call('${ask.name}', …)\` of @/shared/lib/atlas-client/call where \`invoke('${ask.name}', …)\` stands, and take its types from ${CONTRACT}/. Delete those the page wrote by hand; those an older test generates into a \`*-protocol.ts\`, take off that test.`,
-    `tests/contract/desktop/command-main-thread.contract.test.ts: delete the row of \`${ask.name}\`, as an operation names no thread.`,
+    `${MAIN_THREAD}: delete the row of \`${ask.name}\`, as an operation names no thread.`,
     'ATLAS_LOWER_LISTS=1 pnpm catalogue:check -- --write takes the command off the lists that only shrink.',
   ];
   return [
     `${operation.path}: the fields it takes, what it answers${ask.kind === 'fetch' ? ', its deadline' : ''} and its body. A failure of its own is an enum that implements \`FailureCode\`, with a sentence in each messages/<locale>/failures.json.`,
     `${tests.path}: two stubs that fail until you write them.`,
+    ...(ask.kind === 'query' ? [`${MAIN_THREAD}: name \`${pascal(ask.name)}\` under QUERIES with why it never waits; if it can wait, it is a fetch.`] : []),
     ...(made.isMoved ? moved : ['pnpm catalogue:check -- --write']),
     `pnpm rust:test -p ${made.crate} ${ask.name}`,
   ].map((step, at) => `  ${at + 1}. ${step}`).join('\n');
