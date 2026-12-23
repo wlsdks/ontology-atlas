@@ -397,6 +397,8 @@ test("a commit is said to be pushed once its branch has nothing left to push, no
   await expect(page.getByTestId("git-bar-facts")).not.toContainText("unpushed");
   await expect(said).toContainText("Committed 2 files.");
 
+  // Rows under the pointer do not move, and the bar waits with them.
+  await page.mouse.move(0, 0);
   // git reset HEAD@{1} and git push
   await nowAnswers(page, after);
   await statusNow(page, { headHash: HASH });
