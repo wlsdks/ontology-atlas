@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import type { LibraryWorkHarness } from "../library-work-harness";
-import { FIXTURE_FLOW, FIXTURE_OVERVIEW } from "./organization-bridge";
+import { FIXTURE_DELIVERABLES, FIXTURE_FLOW, FIXTURE_OVERVIEW } from "./organization-bridge";
 import { openWithAgent } from "./organization-screen-harness";
 import { waitFrames } from "../settle";
 
@@ -37,7 +37,7 @@ async function ask(page: Page, harness: LibraryWorkHarness, question: string) {
   await expect.poll(() => sent(page, harness, "session/prompt")).toBe(before + 1);
 }
 
-/** Opens the screen's conversation the only way there is, its button, and lets that request end. */
+/** Opens the screen's conversation by the action that sends a request, and lets that request end. */
 async function openConversation(page: Page, harness: LibraryWorkHarness, press: (page: Page) => Promise<void>) {
   await press(page);
   await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
@@ -85,6 +85,64 @@ for (const [name, screen, elsewhere, press] of [
     await expect(card(page)).toHaveCount(0);
   });
 }
+
+const door = (page: Page) => page.getByTestId("organization-open-conversation");
+
+test("the conversation opens again from its button on each of the four screens, at its answer, and sends nothing", async ({ page }) => {
+  // An idle conversation closes with its screen; the next one asks the agent to tell it again.
+  const harness = await openWithAgent(page, OVERVIEW, {}, undefined, { listsConversations: true });
+  await openConversation(page, harness, readSources);
+  await expect(door(page)).toHaveAttribute("aria-expanded", "true");
+  await door(page).click();
+  await expect(page.getByTestId("organization-agent-dock-frame")).toHaveAttribute("data-dock-state", "put-away");
+
+  for (const screen of ["organization", "measures", "flow", "deliverables"]) {
+    if (screen !== "organization") await go(page, screen);
+    for (const press of ["first", "second"]) {
+      await expect(door(page), `${screen}, before the ${press} press`).toHaveAttribute("aria-expanded", "false");
+      await door(page).click();
+      await expect(chat(page).getByText("Line 30 of what the sources say."), `${screen}, ${press} press`).toBeInViewport();
+      await door(page).click();
+      await expect(page.getByTestId("organization-agent-dock-frame")).toHaveAttribute("data-dock-state", "put-away");
+    }
+  }
+  expect(await sent(page, harness, "session/prompt"), "opening a conversation asks the agent nothing").toBe(1);
+});
+
+test("a turn started on one screen marks the button on another until it ends", async ({ page }) => {
+  const harness = await openWithAgent(page, OVERVIEW);
+  await readSources(page);
+  await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
+  await expect(door(page), "an open dock shows the turn itself").not.toHaveAttribute("data-agent-running", "true");
+  const width = (await door(page).boundingBox())!.width;
+
+  await go(page, "flow");
+  await expect(door(page)).toHaveAttribute("data-agent-running", "true");
+  await expect(door(page)).toHaveAccessibleName(/is still working/);
+  expect((await door(page).boundingBox())!.width, "the dot takes the icon's place").toBe(width);
+  await harness.answer(page, ANSWER);
+  await expect(door(page)).not.toHaveAttribute("data-agent-running", "true");
+  await door(page).click();
+  await expect(chat(page).getByText(ANSWER)).toBeInViewport();
+});
+
+test("a request to fix a file's form still knows its file after the person left and came back by the button", async ({ page }) => {
+  const [broken] = FIXTURE_DELIVERABLES.items.filter((item) => item.problem !== null);
+  // A name only this request may write: any other turn writes the names the screen makes.
+  const path = "deliverables/handover notes.md";
+  const table = { items: FIXTURE_DELIVERABLES.items.map((item) => (item === broken ? { ...item, path } : item)), documents: { ...FIXTURE_DELIVERABLES.documents, [path]: { ...FIXTURE_DELIVERABLES.documents[broken!.path]!, path } } };
+  const harness = await openWithAgent(page, OVERVIEW, { deliverables: table }, { permissionFile: path, permissionText: "---\ntype: field-note\n---\n" });
+  await go(page, "deliverables");
+  await page.locator(`[data-testid="deliverable-row"][data-path="${path}"]`).click();
+  await page.getByTestId("deliverable-fix-shape").first().click();
+  await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
+  await go(page, "flow");
+  await door(page).click();
+  await expect(page).toHaveURL(/\/en\/deliverables\//);
+  await harness.read(page);
+  await harness.wait(page);
+  await expect(page.getByTestId("acp-permission-card"), "the person is asked; the write is not refused for them").toContainText(path);
+});
 
 test("a reader who left the end of the conversation comes back to the line they were on", async ({ page }) => {
   const harness = await openWithAgent(page, OVERVIEW);

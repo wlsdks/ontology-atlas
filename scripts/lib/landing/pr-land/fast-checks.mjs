@@ -1,6 +1,7 @@
 /**
  * The checks that take seconds, run on the trial merge before a landing spends a CI run or a train
- * on it: `pnpm knip`, and the `node --test` lanes CI plans for the change. Only a check that fails
+ * on it: `pnpm knip`, and of CI's plan for the change the checks that only read files and the
+ * `node --test` lanes. Only a check that fails
  * twice on the trial merge and passes on `main` refuses; whatever keeps a check from giving a
  * verdict (no packages, no time, `main` red on it too) lets the landing go on to CI.
  */
@@ -35,24 +36,34 @@ const SETUP = [
 ];
 
 const NODE_TEST_STEP = /^(?:pnpm exec )?node (?:--[\w.=-]+ )*--test /;
+/**
+ * The folders whose checks only read the checkout: records, documents, languages, colours, messages.
+ * 8 of 13 red `Types · Lint · Docs` jobs from 2026-12-22 to 23 were one of these, under a second each.
+ */
+const FILE_CHECK_STEP = /^node (?!--test )(?:--[\w.=-]+ )*(?:scripts\/(?:records|docs|quality|design|i18n)|\.agents)\/[\w./-]+\.mjs(?: |$)/;
 /** 10 to 28 s each on an 18-core Mac (2026-12-22): beside knip they would spend the whole budget. */
 const SLOW_LANES = /^pnpm test:(?:claude:hooks|pr:land|harness:bar|desktop:check)$|\/prepush\.test\.mjs/;
 /** These start the Rust `site-data` program, which the trial merge does not have. */
-const PROGRAM_LANES = /^pnpm test:(?:benchmark|vault:validate|vault:audit)$/;
+const PROGRAM_LANES = /^pnpm (?:agents:check|test:(?:benchmark|vault:validate|vault:audit))$|\/perf-graph\.test\.mjs/;
 
 /** The steps a command runs, a package script read through to its own. */
 function steps(command, scripts) {
   return command.split('&&').flatMap((part) => {
     const step = part.trim();
-    const script = scripts[/^pnpm ([\w:.-]+)$/.exec(step)?.[1]];
-    return script ? steps(script, scripts) : [step];
+    const [, name, args = ''] = /^pnpm ([\w:.-]+)( -- .+)?$/.exec(step) ?? [];
+    return scripts[name] ? steps(`${scripts[name]}${args}`, scripts) : [step];
   });
 }
 
-/** The planned gates that only run Node's own tests: no linter, compiler, browser or script that builds. */
+/**
+ * The planned gates that only read files or run Node's own tests: no linter, compiler, browser or
+ * script that builds. Those that only read come first, so a spent budget leaves out a test instead.
+ */
 export function fastGates(commands, scripts) {
-  return commands.filter((command) => !SLOW_LANES.test(command) && !PROGRAM_LANES.test(command)
-    && steps(command, scripts).every((step) => NODE_TEST_STEP.test(step)));
+  const readsOnly = (command) => steps(command, scripts).every((step) => FILE_CHECK_STEP.test(step));
+  const fast = commands.filter((command) => !SLOW_LANES.test(command) && !PROGRAM_LANES.test(command)
+    && steps(command, scripts).every((step) => FILE_CHECK_STEP.test(step) || NODE_TEST_STEP.test(step)));
+  return [...fast.filter(readsOnly), ...fast.filter((command) => !readsOnly(command))];
 }
 
 /** What CI's own planner in `worktree` selects for its difference from `main`. */
@@ -63,19 +74,21 @@ function plannedGates({ worktree, scratch, main, env }) {
   });
   if (run.status !== 0) throw new Error(`CI's plan could not be read (exit ${run.status})`);
   const { scripts = {} } = JSON.parse(readFileSync(join(worktree, 'package.json'), 'utf8'));
-  return fastGates(decodePlan(/^plan=(.*)$/m.exec(readFileSync(output, 'utf8'))?.[1]).lanes.gates.commands, scripts);
+  const { commands } = decodePlan(/^plan=(.*)$/m.exec(readFileSync(output, 'utf8'))?.[1]).lanes.gates;
+  // The lane runner adds this one to every pull request's plan (`run-ci-lane.mjs`).
+  return fastGates([`pnpm decisions:check -- --base=${main}`, ...commands.filter((command) => command !== 'pnpm decisions:check')], scripts);
 }
 
 /**
- * The environment of the checks: nothing of this lander's own, and a `cargo` that refuses, so no
- * test can start a Rust build.
+ * The environment of the checks: nothing of this lander's own, `main` as what a check of added lines
+ * compares with, and a `cargo` that refuses, so no test can start a Rust build.
  */
-function checkEnvironment(scratch) {
+function checkEnvironment(scratch, main) {
   const bin = join(scratch, 'bin');
   mkdirSync(bin);
   writeFileSync(join(bin, 'cargo'), '#!/bin/sh\necho "the fast checks build no Rust" >&2\nexit 1\n', { mode: 0o755 });
   const { NODE_TEST_CONTEXT: _context, CI: _ci, ATLAS_PR_LAND_CONDUCTOR: _conductor, ATLAS_MAIN_COPY_RUNNING: _copy, ...env } = process.env;
-  return { ...env, PATH: `${bin}${delimiter}${env.PATH ?? ''}` };
+  return { ...env, DECISION_BASE_REF: main, PATH: `${bin}${delimiter}${env.PATH ?? ''}` };
 }
 
 /**
@@ -92,10 +105,10 @@ export function runFastChecks({ repo, main, head, accepted = [], onExit, setup =
     const tree = trialTree({ repo, main, head });
     if (!tree) return skipped('the head does not merge cleanly onto main');
     const store = createPassStore(passStoreDirectory({ cwd: repo }));
-    const key = createHash('sha256').update(['pr:land fast checks', main, tree, process.version].join('\0')).digest('hex');
+    const key = createHash('sha256').update(['pr:land fast checks', FILE_CHECK_STEP.source, main, tree, process.version].join('\0')).digest('hex');
     if (store?.find(key)) return end('reused');
     return withTrialMerge({ repo, main, head, onExit, hooks: false, failed: skipped }, ({ worktree, scratch }) => {
-      const env = checkEnvironment(scratch);
+      const env = checkEnvironment(scratch, main);
       const prepare = (deadline) => {
         for (const [program, args] of setup) {
           const run = spawnSync(program, args, { cwd: worktree, encoding: 'utf8', env, timeout: Math.max(1, deadline - Date.now()) });
@@ -144,7 +157,7 @@ export function refusedByFastChecks({ pr, deps, args }) {
   try {
     const main = git.fetch(['main', pr.headRefName]) ? git.revParse('origin/main') : null;
     if (!main) throw new Error('origin/main could not be read');
-    log(`fast checks: knip and the node tests CI plans, on the trial merge ${short(main)}+${short(pr.headRefOid)}`);
+    log(`fast checks: knip, and the file checks and node tests CI plans, on the trial merge ${short(main)}+${short(pr.headRefOid)}`);
     result = deps.fastChecks({ main, head: pr.headRefOid, accepted: args.allowFailing, onExit: deps.onExit });
   } catch (cause) {
     result = { state: 'skipped', detail: cause.message, seconds: 0 };
