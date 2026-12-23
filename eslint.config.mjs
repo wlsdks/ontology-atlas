@@ -321,8 +321,7 @@ export const colorLiteralSelectors = [
       'Design charter: no rgb()/rgba()/hsl() literals (template literal). Reference --color-* tokens via var().',
   },
   {
-    selector:
-      'JSXAttribute[name.name="style"] Property[key.name=/^(?:color|backgroundColor|background|borderColor|outlineColor|fill|stroke|caretColor|accentColor)$/] > Literal[value=/#[0-9a-fA-F]{3,8}/]',
+    selector: `Property[key.name=/^(?:color|background|backgroundColor|border(?:Top|Right|Bottom|Left)?(?:Color)?|outline|outlineColor|boxShadow|textShadow|textDecorationColor|fill|stroke|caretColor|accentColor)$/] :matches(Literal[value=/#[0-9a-fA-F]{3,8}/], TemplateElement[value.raw=/#[0-9a-fA-F]{3,8}/])`,
     message:
       'Design charter: no hex colors in an inline style; it creates no class, so the bracket-hex gate cannot see it. Reference --color-* tokens via var().',
   },
@@ -1022,6 +1021,7 @@ const eslintConfig = defineConfig([
           message:
             'Do not use the docs-surface decorative quarantine amber in the settings sheet (template literal). Use the --color-amber-source-* / --color-amber-source-text-* ladders.',
         },
+        ...colorLiteralSelectors,
         ...closureScopeSelectors,
         ...handAssembledRoleSelectors,
         ...swallowedFailureSelectors,
