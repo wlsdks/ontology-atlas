@@ -660,7 +660,8 @@ quote is found as the quote check finds it (NFC, whitespace runs as one
 space), so a quote across a line break is marked on each line. Failing that it is
 found by its letters alone: with whitespace anywhere or nowhere between them, in a
 workbook with or without empty cells, and in an HTML file with its tags and
-references (`&amp;`), as the quote check reads that file. A quote that is still
+references (`&amp;`). The quote check accepts an HTML quote either way: as its
+words read, which is what `read_source` gives an agent, or as the file spells it. A quote that is still
 not there is said first, above the text: it is not in the file's text, or, when
 Atlas could read only part of the file, not in the part it read. The dialog holds
 at most 800 lines and 100,000 characters of a file, starting up to 200 lines

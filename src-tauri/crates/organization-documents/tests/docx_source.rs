@@ -1,4 +1,4 @@
-//! A quote from a DOCX or XLSX source is looked for in the text of its units, read through
+//! A quote from a DOCX, XLSX or HTML source is looked for in the text of its units, read through
 //! `raw-source-text`: one inside the document passes, one that is not there is refused.
 
 #![expect(
@@ -192,5 +192,36 @@ fn a_workbook_quote_matches_whether_or_not_it_keeps_an_empty_cells_place() {
             "organization/decisions/wrong claim 1",
             "quote-not-in-source"
         )]
+    );
+}
+
+#[test]
+fn a_quote_from_html_passes_as_its_words_read_or_as_the_file_spells_it() {
+    let folder = tempfile::tempdir().unwrap();
+    plant(
+        folder.path(),
+        "sources/policy.html",
+        b"<p>Refunds &amp; returns are <b>approved</b> by the finance lead.</p>",
+    );
+    for (name, quote) in [
+        ("as-read", "Refunds & returns are approved by"),
+        ("as-spelled", "Refunds &amp; returns are <b>approved</b> by"),
+        ("missing", "Refunds & returns are refused by"),
+    ] {
+        plant(
+            folder.path(),
+            &format!("organization/decisions/{name}.md"),
+            decision_from(name, "sources/policy.html", quote).as_bytes(),
+        );
+    }
+    let read = read_folder(&VaultRoot::open(folder.path()).unwrap());
+    let problems: Vec<String> = overview(&read, &day("2026-11-25"))
+        .problems
+        .iter()
+        .map(|problem| format!("{} {}", problem.location, problem.code))
+        .collect();
+    assert_eq!(
+        problems,
+        ["organization/decisions/missing claim 1 quote-not-in-source"]
     );
 }
