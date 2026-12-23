@@ -147,6 +147,7 @@ pub(crate) fn once_nothing_runs<T>(
             detail: "sign-in-still-running".to_string(),
         })
     })?;
+    let _no_questions = isolation::hold_questions(config_dir);
     clear().map(|done| (done, chats_ended)).map_err(after)
 }
 

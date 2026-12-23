@@ -175,3 +175,55 @@ fn the_sign_in_is_held_while_it_is_deleted() {
         .unwrap();
     });
 }
+
+/// `claude` may write the login again while it is asked whether it is signed in. A question that
+/// runs ends before the first deletion, and one that comes meanwhile is not put.
+#[cfg(unix)]
+#[test]
+fn no_question_to_claude_runs_while_its_login_is_deleted() {
+    use crate::acp::isolation::ClaudeFolder;
+    let base = crate::test_folder::TestFolder::new("clear-questions");
+    let (cli, folder) = (
+        base.join("claude"),
+        base.join("app/agent-config/claude-acp"),
+    );
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(".credentials.json"), "{}").unwrap();
+    let (asked, go, answered) = (base.join("asked"), base.join("go"), base.join("answered"));
+    crate::test_program::write_stand_in(
+        &cli,
+        &format!(
+            "echo >> {asked}\nwhile [ ! -e {go} ]; do /bin/sleep 0.01; done\n/usr/bin/touch {answered}\necho '{{\"loggedIn\":true}}'",
+            asked = asked.display(),
+            go = go.display(),
+            answered = answered.display()
+        ),
+    );
+    let signed_in = || {
+        ClaudeFolder {
+            cli: &cli,
+            app_data_dir: &base.join("app"),
+            path_env: "/bin",
+        }
+        .signed_in()
+    };
+    let app = App::default();
+    std::thread::scope(|scope| {
+        let running = scope.spawn(signed_in);
+        while !asked.exists() {
+            assert!(!running.is_finished(), "`claude` was never asked");
+            std::thread::yield_now();
+        }
+        scope.spawn(|| std::fs::write(&go, "").unwrap());
+        once_nothing_runs(app.users(), "claude-acp", &folder, || {
+            assert!(answered.exists(), "deleted under a question");
+            assert_eq!(signed_in(), None);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(running.join().unwrap(), Some(true));
+    });
+    let times = std::fs::read_to_string(&asked).unwrap().lines().count();
+    assert_eq!(times, 1, "asked while the login was deleted");
+    assert_eq!(signed_in(), Some(true));
+}

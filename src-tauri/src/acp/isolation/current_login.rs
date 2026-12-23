@@ -13,6 +13,7 @@ use super::credential_mirror::claude_credentials_service;
 use super::credential_mirror::{a_profile_login_would_be_copied, terminal_login_is_copyable};
 #[cfg(target_os = "macos")]
 use super::keychain::{Lookup, look_up};
+use super::login_lock::ask_about;
 use super::{isolation_for, probe_isolated_logged_out, sign_in, signed_in_here};
 
 /// The sign-in a conversation started now would use.
@@ -44,13 +45,14 @@ impl ClaudeFolder<'_> {
     }
 
     /// Whether Atlas's own folder is signed in now, whatever the terminal says; `None` when
-    /// `claude` gives no answer.
+    /// `claude` gives no answer, or the folder's login is being deleted.
     pub(crate) fn signed_in(&self) -> Option<bool> {
         let dir = self.dir();
         // Asked about a folder that holds no login, `claude` would only make its files there.
         if holds_login(&dir) == Some(false) || !dir.is_dir() {
             return Some(false);
         }
+        let _asking = ask_about(&dir)?;
         probe_isolated_logged_out(self.cli, &dir, self.path_env).map(|logged_out| !logged_out)
     }
 

@@ -8,7 +8,7 @@ mod sign_in;
 pub(crate) use current_login::{ClaudeFolder, CurrentLogin, holds_app_login};
 #[cfg(all(target_os = "macos", test))]
 pub(crate) use keychain::test_support as test_keychain;
-pub(crate) use login_lock::hold_login;
+pub(crate) use login_lock::{hold_login, hold_questions};
 pub(crate) use removal::{
     KeptSignIn, NotRemoved, PASSWORD_DIALOG_TIME, clear_app_folder, gone, kept_for,
     remove_app_login,
