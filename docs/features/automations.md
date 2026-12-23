@@ -255,7 +255,9 @@ side fading, only below the narrowest block; a block grows with the app's text s
 sentence parts Rust gives, names the start, what is read, each AI step, each way of each branch
 and each thing made or sent, in the person's language. Beside the file's path, **Open the
 file to edit it** opens it in the document editor, and **Remove** deletes it after a question,
-with Undo while nothing has taken its place. There is no editing of the blocks themselves here
+with Undo while nothing has taken its place; confirming removes only the file as it stood when
+the question opened. The last file added or removed stays undoable on the page after the toast,
+also after leaving, until it is undone, replaced, closed, or its file is no longer what was left. There is no editing of the blocks themselves here
 yet. The chosen automation and the page's place wait for the person's return. A refused file shows each refusal with
 the block and field it names, and its neighbours still draw. A folder with no automation yet
 shows the ready-made one that fits an organization folder (*After a meeting*) drawn large and the

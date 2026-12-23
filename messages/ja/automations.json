@@ -558,6 +558,9 @@
       "sectionNoBlockOwns": "「## {heading}」の節に対応するAIステップがありません。",
       "repeatedSection": "「## {heading}」の節が二つあります。",
       "unclosedFence": "「## {heading}」の節でコードブロックが閉じていません。"
-    }
+    },
+    "handLine": "最後に手で変更した内容",
+    "letGo": "閉じる",
+    "undoRefused": "元に戻せませんでした。何も変えていません。"
   }
 }

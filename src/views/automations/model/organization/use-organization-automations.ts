@@ -91,7 +91,8 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
   }, []);
 
   const reread = useCallback(() => {
-    if (rootPath) readNow(rootPath);
+    // A write that ends after another folder opened must not replace that folder's read.
+    if (rootPath && readRootRef.current === rootPath) readNow(rootPath);
   }, [readNow, rootPath]);
   const shown = read && read.rootPath === rootPath ? read : null;
   return {

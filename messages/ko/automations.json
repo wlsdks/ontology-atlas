@@ -558,6 +558,9 @@
       "sectionNoBlockOwns": "“## {heading}” 단락의 주인인 AI 단계가 없어요.",
       "repeatedSection": "“## {heading}” 단락이 두 번 있어요.",
       "unclosedFence": "“## {heading}” 단락에서 코드 블록이 닫히지 않아요."
-    }
+    },
+    "handLine": "마지막으로 직접 바꾼 내용",
+    "letGo": "닫기",
+    "undoRefused": "되돌리지 못했어요. 아무것도 바꾸지 않았어요."
   }
 }

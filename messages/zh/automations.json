@@ -558,6 +558,9 @@
       "sectionNoBlockOwns": "段落“## {heading}”不属于任何 AI 步骤。",
       "repeatedSection": "有两个标题为“## {heading}”的段落。",
       "unclosedFence": "段落“## {heading}”中的代码块没有闭合。"
-    }
+    },
+    "handLine": "你最近一次手动更改",
+    "letGo": "关闭",
+    "undoRefused": "无法撤销，没有更改任何内容。"
   }
 }

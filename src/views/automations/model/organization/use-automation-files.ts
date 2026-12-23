@@ -1,10 +1,11 @@
 import { useCallback } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { fileAt, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
+import { isStillAsLeft, lookAtFile, textLookedAt, useLocalVaultActions, useLocalVaultState, type FileLook } from '@/entities/vault-session';
 import { addReadyMadeAutomation } from '@/shared/lib/automations/tauri-automations';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
-import { versionOf } from '@/shared/lib/vault-folder/checked-save';
+import { keepLastWrite, lastWriteKept, undoOnce, useLastWrite } from '@/shared/lib/organization/last-hand-write';
+import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { useToast } from '@/shared/ui';
 
 interface AutomationFile {
@@ -12,12 +13,20 @@ interface AutomationFile {
   path: string;
 }
 
+/** The last file added or removed here, with the text its Undo needs. */
+export interface AutomationWrite {
+  kind: 'added' | 'removed';
+  path: string;
+  text: string;
+}
+
 const slugOf = (path: string) => path.replace(/\.md$/u, '');
 
 /**
  * Adding a ready-made automation and removing one from the folder at `rootPath`. Each says what it
  * did with Undo, which acts only while the file still is what this wrote, or while none has taken
- * its place, and `reread` runs after every write. Both reject when nothing was written.
+ * its place; `last` keeps that Undo after the toast is gone and the screen was left. `reread` runs
+ * after every write. Both reject when nothing was written.
  */
 export function useAutomationFiles(rootPath: string | null, reread: () => void) {
   const t = useTranslations('automations.organization');
@@ -26,46 +35,66 @@ export function useAutomationFiles(rootPath: string | null, reread: () => void) 
   const { handle } = useLocalVaultState('handle');
   const { createDoc, deleteDoc } = useLocalVaultActions();
 
-  const textOf = useCallback(async (path: string): Promise<string> => {
-    if (!handle) throw new Error('no-open-folder');
-    const seen = await versionOf(await (await fileAt(handle, path)).getFile());
-    if (!('text' in seen)) throw new Error(`${path} is not UTF-8 text`);
-    return seen.text;
-  }, [handle]);
+  const lastKey = rootPath && `${rootPath}:automations-last-write`;
+  const last = useLastWrite<AutomationWrite>(lastKey);
 
-  const offerUndo = useCallback((message: string, takeBack: () => Promise<void>) => {
-    const undo = async () => {
-      try {
-        await takeBack();
-      } catch {
-        toast.show(t('undoFailed'), 'error');
-        return;
-      }
-      reread();
-      toast.show(t('undone'), 'success');
+  /** The file as it stands when its removal is asked about, so confirming removes only what stood then. */
+  const lookAt = useCallback((path: string) => lookAtFile(handle, path), [handle]);
+
+  const undo = useCallback((write: AutomationWrite) => undoOnce(write, async () => {
+    const forget = () => {
+      if (lastKey && lastWriteKept<AutomationWrite>(lastKey) === write) keepLastWrite(lastKey, null);
     };
-    toast.show(message, 'success', { label: t('undo'), onClick: () => void undo() });
-  }, [reread, t, toast]);
+    try {
+      if (write.kind === 'removed') await createDoc(slugOf(write.path), write.text);
+      else await deleteDoc(slugOf(write.path), { expectedText: withoutByteOrderMark(write.text) });
+    } catch {
+      // The line goes only when no later try could succeed.
+      const over = !(await isStillAsLeft(handle, write.path, write.kind === 'removed' ? null : write.text));
+      if (over) forget();
+      toast.show(t(over ? 'undoFailed' : 'undoRefused'), 'error');
+      return over;
+    }
+    forget();
+    reread();
+    toast.show(t('undone'), 'success');
+    return true;
+  }), [createDoc, deleteDoc, handle, lastKey, reread, t, toast]);
+
+  const offerUndo = useCallback((write: AutomationWrite) => {
+    if (lastKey) keepLastWrite(lastKey, write);
+    toast.show(t(write.kind, { path: write.path }), 'success', { label: t('undo'), onClick: () => void undo(write) });
+  }, [lastKey, t, toast, undo]);
+
+  const letGo = useCallback(() => {
+    if (lastKey) keepLastWrite(lastKey, null);
+  }, [lastKey]);
 
   const add = useCallback(async ({ name, path }: AutomationFile): Promise<void> => {
     if (!rootPath) throw new Error('no-open-folder');
-    await withinAppWriteWindow(rootPath, () => addReadyMadeAutomation(rootPath, name, locale));
+    await withinAppWriteWindow(rootPath, () => addReadyMadeAutomation(rootPath, name, locale), slugOf(path));
     reread();
     try {
-      const text = await textOf(path);
-      offerUndo(t('added', { path }), () => deleteDoc(slugOf(path), { expectedText: text }));
+      offerUndo({ kind: 'added', path, text: textLookedAt(await lookAt(path)) });
     } catch {
       // The file is there, so the add is told; only its Undo needs the text that could not be read.
       toast.show(t('added', { path }), 'success');
     }
-  }, [deleteDoc, locale, offerUndo, reread, rootPath, t, textOf, toast]);
+  }, [locale, lookAt, offerUndo, reread, rootPath, t, toast]);
 
-  const remove = useCallback(async ({ path }: AutomationFile): Promise<void> => {
-    const text = await textOf(path);
-    await deleteDoc(slugOf(path), { expectedText: text });
+  /** Removes the file at `path`, only while it still holds `seen` (`lookAt`). */
+  const remove = useCallback(async (path: string, seen: Promise<FileLook>): Promise<void> => {
+    const text = textLookedAt(await seen);
+    try {
+      await deleteDoc(slugOf(path), { expectedText: withoutByteOrderMark(text) });
+    } catch (error) {
+      // The page shows what stands now before the removal is confirmed again.
+      reread();
+      throw error;
+    }
     reread();
-    offerUndo(t('removed', { path }), () => createDoc(slugOf(path), text));
-  }, [createDoc, deleteDoc, offerUndo, reread, t, textOf]);
+    offerUndo({ kind: 'removed', path, text });
+  }, [deleteDoc, offerUndo, reread]);
 
-  return { add, remove };
+  return { add, letGo, lookAt, remove, undo, last };
 }

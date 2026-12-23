@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { docsVaultAddress } from '@/entities/docs-vault';
-import { useLocalVaultState } from '@/entities/vault-session';
+import { useLocalVaultState, type FileLook } from '@/entities/vault-session';
 import type { ListedAutomation } from '@/shared/lib/automations/automation-listing';
 import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
@@ -11,6 +11,7 @@ import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { Button, controlClass, PageHeaderBar, RowButton, WaitStage } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
+import { LastHandWriteLine } from '@/shared/ui/status/last-hand-write-line';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
@@ -73,6 +74,16 @@ export function OrganizationAutomationsPage() {
         <PageHeaderBar frame="page" title={tPage('title')} />
         <div className={cn(PAGE_FRAME, '@container/automations flex flex-col gap-6', state === 'list' || state === 'empty' ? 'pb-16' : PAGE_STAGE_FILL)}>
           <p data-testid="organization-automations-purpose" className="max-w-[var(--measure-stage-column)] break-words text-body leading-body text-[color:var(--color-text-secondary)]">{t('purpose')}</p>
+          {files.last ? (
+            <LastHandWriteLine
+              label={t('handLine')}
+              what={t(files.last.kind, { path: files.last.path })}
+              undoLabel={t('undo')}
+              closeLabel={t('letGo')}
+              onUndo={() => void files.undo(files.last!)}
+              onLetGo={files.letGo}
+            />
+          ) : null}
           {state === 'reading' ? (
             <WaitStage mark="reading" delayed data-testid="organization-automations-reading" className={PAGE_WAIT_LIFT} title={t('reading')} />
           ) : state === 'failed' ? (
@@ -107,7 +118,8 @@ export function OrganizationAutomationsPage() {
                 automation={selected}
                 takeFocus={justAdded === selected.path}
                 onFocusTaken={() => setJustAdded(null)}
-                onRemove={() => files.remove(selected)}
+                look={() => files.lookAt(selected.path)}
+                onRemove={(seen) => files.remove(selected.path, seen)}
               />
             </div>
             {notHeld.length > 0 ? (
@@ -149,14 +161,26 @@ function AutomationRow({ automation, selected, onSelect }: { automation: ListedA
 }
 
 /** The chosen automation: its file to edit or remove, its chain and sentence, or why its file is not an automation. */
-function ChosenAutomation({ automation, takeFocus, onFocusTaken, onRemove }: {
+function ChosenAutomation({ automation, takeFocus, onFocusTaken, look, onRemove }: {
   automation: ListedAutomation;
   takeFocus: boolean;
   onFocusTaken: () => void;
-  onRemove: () => Promise<void>;
+  /** The file's text as it stands when the removal is asked about. */
+  look: () => Promise<FileLook>;
+  /** Removes the file only while it still holds that text. */
+  onRemove: (seen: Promise<FileLook>) => Promise<void>;
 }) {
   const titleRef = useRef<HTMLHeadingElement | null>(null);
-  const [removing, setRemoving] = useState(false);
+  const [asked, setAsked] = useState<Promise<FileLook> | null>(null);
+  const remove = async (seen: Promise<FileLook>) => {
+    try {
+      await onRemove(seen);
+    } catch (error) {
+      // Confirming again is about what stands now.
+      setAsked(look());
+      throw error;
+    }
+  };
   useEffect(() => {
     if (!takeFocus) return;
     titleRef.current?.focus();
@@ -174,13 +198,13 @@ function ChosenAutomation({ automation, takeFocus, onFocusTaken, onRemove }: {
           <Link {...docsVaultAddress({ slug: automation.path.replace(/\.md$/u, '') })} data-testid="organization-automation-open" className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}>
             {t('openFile')}
           </Link>
-          <button type="button" onClick={() => setRemoving(true)} data-testid="organization-automation-remove" className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'gap-1.5' })}>
+          <button type="button" onClick={() => setAsked(look())} data-testid="organization-automation-remove" className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'gap-1.5' })}>
             <Trash2 size={ICON_SIZE.sm} aria-hidden />
             {t('remove')}
           </button>
         </div>
       </div>
-      {removing ? <RemoveAutomationDialog title={rowTitle(automation)} path={automation.path} onRemove={onRemove} onClose={() => setRemoving(false)} /> : null}
+      {asked ? <RemoveAutomationDialog title={rowTitle(automation)} path={automation.path} onRemove={() => remove(asked)} onClose={() => setAsked(null)} /> : null}
       {answer.state === 'judged' ? (
         <>
           <AutomationChainDrawing automation={answer.automation} layout={answer.layout} size="large" label={t('chainLabel', { title: answer.automation.title })} />

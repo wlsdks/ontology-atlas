@@ -20,7 +20,7 @@ const readyMade = ['after-a-meeting', 'handover'].map((name) => ({
 const HANDOVER = 'automations/handover.md';
 
 /** The folder: what is on its disk is what the list answers. */
-const folder = vi.hoisted(() => ({ disk: null as unknown as { folder: FileSystemDirectoryHandle; write(path: string, text: string): void; text(path: string): string | undefined }, held: new Set<string>(), own: false }));
+const folder = vi.hoisted(() => ({ disk: null as unknown as { folder: FileSystemDirectoryHandle; write(path: string, text: string): void; text(path: string): string | undefined; bytes(path: string): Uint8Array | undefined; remove(path: string): void }, held: new Set<string>(), own: false, failNext: false }));
 const shown = vi.hoisted(() => [] as Array<{ message: string; tone?: string; action?: { onClick: () => void } }>);
 vi.mock('@/shared/ui', async (original) => ({ ...(await original<object>()), useToast: () => ({ show: (message: string, tone?: string, action?: { onClick: () => void }) => shown.push({ message, tone, action }) }) }));
 vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children, to, search, ...rest }: { children: unknown; to: string; search: { slug: string } }) => <a href={`${to}?slug=${search.slug}`} {...rest}>{children as string}</a> }));
@@ -30,20 +30,26 @@ vi.mock('@/shared/lib/automations/tauri-automations', async (original) => ({
   listAutomations: async () => ({ automations: readyMade.filter(({ path }) => folder.held.has(path)), notListed: 0 }),
   readyMadeAutomations: async () => readyMade,
   addReadyMadeAutomation: async (rootPath: string, name: string) => {
-    folder.own = wroteInApp(rootPath, Date.now());
+    folder.own = wroteInApp(rootPath, Date.now(), `automations/${name}`) && !wroteInApp(rootPath, Date.now(), 'automations/another');
     folder.disk.write(`automations/${name}.md`, `the ${name} plan`);
     folder.held.add(`automations/${name}.md`);
   },
 }));
 vi.mock('@/entities/vault-session', async (original) => ({
-  fileAt: (await original<typeof import('@/entities/vault-session')>()).fileAt,
+  ...(({ isStillAsLeft, lookAtFile, textLookedAt }) => ({ isStillAsLeft, lookAtFile, textLookedAt }))(await original<typeof import('@/entities/vault-session')>()),
   useLocalVaultState: () => ({ handle: folder.disk.folder, manifest: null }),
   useLocalVaultActions: () => ({
     deleteDoc: async (slug: string, { expectedText }: { expectedText: string }) => {
-      if (folder.disk.text(`${slug}.md`) !== expectedText) throw new Error('changed');
+      if (folder.disk.text(`${slug}.md`)?.replace(/^\uFEFF/u, '') !== expectedText) throw new Error('changed');
+      folder.disk.remove(`${slug}.md`);
       folder.held.delete(`${slug}.md`);
     },
     createDoc: async (slug: string, text: string) => {
+      if (folder.failNext) {
+        folder.failNext = false;
+        throw new Error('Too many open files');
+      }
+      if (folder.disk.text(`${slug}.md`) !== undefined) throw new Error('Document already exists');
       folder.disk.write(`${slug}.md`, text);
       folder.held.add(`${slug}.md`);
     },
@@ -102,8 +108,47 @@ it('removes a plan after a question, offers it again, and Undo puts back the sam
   expect(folder.held.has(HANDOVER)).toBe(true);
   fireEvent.click(screen.getByTestId('automation-remove-confirm'));
   await screen.findByTestId('ready-made-fits');
-  folder.disk.write(HANDOVER, '');
   await pressUndo();
   await screen.findByTestId('organization-automation');
   expect(folder.disk.text(HANDOVER)).toBe('my own words');
+});
+
+const hold = (text: string) => {
+  folder.disk.write(HANDOVER, text);
+  folder.held.add(HANDOVER);
+};
+const ask = async () => fireEvent.click(await screen.findByTestId('organization-automation-remove'));
+const confirm = () => fireEvent.click(screen.getByTestId('automation-remove-confirm'));
+
+it('keeps a plan that changed while the question stood, and says so even after Escape', async () => {
+  hold('my own words');
+  open();
+  await ask();
+  await act(async () => undefined);
+  folder.disk.write(HANDOVER, 'edited meanwhile');
+  confirm();
+  fireEvent.keyDown(screen.getByTestId('automation-remove-dialog'), { key: 'Escape' });
+  expect(await screen.findByTestId('automation-remove-failed')).toBeInTheDocument();
+  expect(folder.disk.text(HANDOVER)).toBe('edited meanwhile');
+});
+
+it('keeps the Undo of a removal on the page after leaving, through a failed try, and undoes it once', async () => {
+  // A byte order mark is no reason to refuse, and comes back with the file.
+  hold('\uFEFFmy own words');
+  const first = open();
+  await ask();
+  confirm();
+  await screen.findByTestId('last-hand-write');
+  first.unmount();
+  open();
+  folder.failNext = true;
+  fireEvent.click(await screen.findByTestId('last-hand-write-undo'));
+  await waitFor(() => expect(shown.at(-1)).toMatchObject({ message: 'It could not be undone, and nothing was changed.', tone: 'error' }));
+  const undo = screen.getByTestId('last-hand-write-undo');
+  fireEvent.click(undo);
+  fireEvent.click(undo);
+  await screen.findByTestId('organization-automation');
+  expect([...folder.disk.bytes(HANDOVER)!.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  await waitFor(() => expect(screen.queryByTestId('last-hand-write')).toBeNull());
+  expect(shown.slice(-2).map(({ message }) => message)).toEqual(['It could not be undone, and nothing was changed.', 'Undone']);
 });

@@ -5,6 +5,7 @@ export { ownWrite } from './model/local-vault/own-write';
 export type { VaultOpenOptions, VaultOpenResult } from './model/local-vault/vault-starter';
 export { starterScaffold } from './lib/starter-scaffold';
 export { copyIntoSources, fileAt, takeBack, type WrittenFile } from './model/local-vault/copy-into-sources';
+export { isStillAsLeft, lookAtFile, textLookedAt, type FileLook } from './model/local-vault/file-look';
 export type { ReferrerListKept, ReferrerListMove, ReferrerRewriteReport } from './model/local-vault/native-edit-reply';
 export type {
   AgentActivityFocus,
