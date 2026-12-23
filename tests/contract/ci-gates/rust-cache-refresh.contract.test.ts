@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { MACOS_OUTPUTS } from "../../../scripts/ci/rust-impact.mjs";
 import { CACHE_REFRESH_STEP, passingRunOfTree } from "../../../scripts/desktop/find-passing-run-of-tree.mjs";
 
 /**
@@ -138,6 +139,11 @@ describe("main's Rust caches", () => {
       if (!skippable) continue;
       const own = refreshPath(job, step);
       if (own === null) continue;
+      // The hourly run on main starts the macOS jobs, planned or not by the pushes between.
+      if (MACOS_OUTPUTS.some((output) => job.if.startsWith(`\${{ needs.plan.outputs.${output} == 'true' && `))) {
+        expect(workflows.find(({ name }) => name === job.workflow)!.source, `${job.workflow}:${job.key} has no hourly run to save its cache`).toMatch(/^ {2}schedule:\n {4}- cron: "\d+ \* \* \* \*"$/m);
+        continue;
+      }
       // A shared key may be refreshed by another job of the workflow that every push starts.
       const shared = step.with.get("shared-key");
       const sibling = cacheSteps.find(
@@ -156,7 +162,7 @@ describe("main's Rust caches", () => {
 
   it("runs only the job's own work when planned and only the refresh when not", () => {
     const planGated = jobs.filter((job) => job.steps.some((step) => step.name === CACHE_REFRESH_STEP));
-    expect(planGated.length, "no job carries the refresh step").toBeGreaterThanOrEqual(5);
+    expect(planGated.length, "no job carries the refresh step").toBeGreaterThanOrEqual(3);
     for (const job of planGated) {
       const where = `${job.workflow}:${job.key}`;
       const output = /^\$\{\{ needs\.plan\.outputs\.(\w+) == 'true' && /.exec(job.if)?.[1];

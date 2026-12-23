@@ -449,29 +449,24 @@ describe('focused check suggestions', () => {
     );
   });
 
-  it('routes every ACP launch-boundary input to the registry compatibility gate', () => {
+  it('asks the outside ACP registry only for a change that refreshes it', () => {
     const subjects = [
       'scripts/registry-snapshots/build-acp-registry.mjs',
       'scripts/registry-snapshots/build-acp-registry.test.mjs',
       'src-tauri/src/acp-registry.json',
-      'src-tauri/src/acp.rs',
-      'src-tauri/src/acp/isolation.rs',
-      'src-tauri/src/acp/launch/runtime_environment/tests.rs',
-      '.github/workflows/release-macos.yml',
     ];
-    assert.ok(subjects.length > 0, 'the ACP launch-boundary subject inventory must not be empty');
     for (const subject of subjects) {
       assert.ok(
         commandNames(suggestFocusedChecks([subject])).includes('pnpm acp:registry:check'),
-        `${subject} must recommend the ACP registry compatibility gate`,
+        `${subject} must recommend the ACP registry check`,
       );
     }
-    assert.ok(
-      !commandNames(suggestFocusedChecks(['src/views/home/ui/HomePage.tsx'])).includes(
-        'pnpm acp:registry:check',
-      ),
-      'an unrelated screen must not trigger a network registry scan',
-    );
+    for (const other of ['src-tauri/src/acp.rs', 'src-tauri/src/acp/isolation.rs', '.github/workflows/release-macos.yml', 'src/views/home/ui/HomePage.tsx']) {
+      assert.ok(
+        !commandNames(suggestFocusedChecks([other])).includes('pnpm acp:registry:check'),
+        `${other} must not fail because someone else published a version`,
+      );
+    }
   });
 
   it('suggests desktop readiness checks for macOS desktop distribution files', () => {
@@ -899,7 +894,6 @@ describe('focused check suggestions', () => {
       'pnpm docs:language',
       'pnpm docs:links',
       'pnpm test:mcp:docs',
-      'pnpm acp:registry:check',
       'pnpm test:mcp:package',
     ]);
     assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm package:check']);
@@ -935,13 +929,13 @@ describe('focused check suggestions', () => {
     assert.equal(result.commands.filter((item) => item.importGraph).length, 1);
 
     // Code outside src joins the Vitest rows when a suite reaches it.
-    const script = suggestFocusedChecks(['scripts/lib/desktop-release/release-secret-env.mjs']).commands.filter((item) => item.importGraph);
-    assert.match(script[0].command, /^pnpm exec vitest related .* scripts\/lib\/desktop-release\/release-secret-env\.mjs /);
+    const script = suggestFocusedChecks(['scripts/lib/records/record-ledgers.mjs']).commands.filter((item) => item.importGraph);
+    assert.match(script[0].command, /^pnpm exec vitest related .* scripts\/lib\/records\/record-ledgers\.mjs /);
     assert.equal(script.length, 1);
 
     // A deleted file is gone from Vitest's graph; the suites still importing it run by name.
-    const deleted = suggestFocusedChecks([], { deletedPaths: ['scripts/lib/desktop-release/release-secret-env.mjs'] }).commands;
-    const stale = 'src/views/download/lib/release/release-facts.test.ts';
+    const deleted = suggestFocusedChecks([], { deletedPaths: ['scripts/lib/records/record-ledgers.mjs'] }).commands;
+    const stale = 'src/views/gateway-doc/lib/vault-doc.test.ts';
     assert.ok(deleted.some((item) => item.importGraph && item.command.split(' ').includes(stale)));
   });
 

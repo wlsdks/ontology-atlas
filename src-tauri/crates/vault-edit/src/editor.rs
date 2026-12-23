@@ -21,7 +21,9 @@ use std::sync::LazyLock;
 use answer_format::whitespace::trim;
 
 use regex::{Captures, Regex};
-use vault_document::schema::is_node_uid;
+use vault_document::schema::{
+    Currentness, REVIEWED_DIGEST_KEY, is_node_uid, review_currentness, review_digest,
+};
 use vault_document::{Document, LoadedDocument, RawShape};
 
 use crate::backlink_rewrite::{
@@ -553,7 +555,8 @@ impl<E> From<IdentityRefusal> for EditorIdentityError<E> {
 /// `after`, saved over `before`, with a `uid:` where a node's text has no such line: the note's own,
 /// or a fresh one when it has none or another note (a copied file) claims the same. A person who
 /// wrote the note by hand, or whose draft is older than the line, has nothing to restore. `others`
-/// reads the folder's notes, and only when the note's own uid is to be put back.
+/// reads the folder's notes, and only when the note's own uid is to be put back. An approval bound to
+/// the text as it was sent is bound to it with the uid: the line says nothing the person did not read.
 pub fn editor_given_uid<E>(
     slug: &str,
     before: Option<&str>,
@@ -571,9 +574,16 @@ pub fn editor_given_uid<E>(
         Some(own) if held_elsewhere(&others()?, slug, std::slice::from_ref(&own)).is_none() => own,
         _ => uids.mint(),
     };
+    let given = editor_edit_frontmatter(&after, &[KeyChange::set("uid", Setting::Text(uid))]);
+    let sent = Document::from_text(&after);
+    if review_currentness(sent.frontmatter(), &sent.body()) != Currentness::Current {
+        return Ok(given);
+    }
+    let saved = Document::from_text(&given);
+    let digest = review_digest(saved.frontmatter(), &saved.body());
     Ok(editor_edit_frontmatter(
-        &after,
-        &[KeyChange::set("uid", Setting::Text(uid))],
+        &given,
+        &[KeyChange::set(REVIEWED_DIGEST_KEY, Setting::Text(digest))],
     ))
 }
 

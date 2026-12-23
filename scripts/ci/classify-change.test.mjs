@@ -142,7 +142,7 @@ test('the sharded affected run finds what imports a changed file, and only the f
 });
 
 test('code outside app and src runs every suite its importers reach', () => {
-  assert.equal(buildImpactPlan({ files: ['scripts/lib/desktop-release/release-secret-env.mjs'] }).lanes.unit.affected, true, 'a src suite imports this release script module');
+  assert.equal(buildImpactPlan({ files: ['scripts/lib/records/record-ledgers.mjs'] }).lanes.unit.affected, true, 'a src suite imports this script module');
   assert.equal(buildImpactPlan({ files: ['cli/package.json'] }).lanes.unit.affected, false, 'no src suite imports or reads it');
 });
 
@@ -152,8 +152,8 @@ test('a message part runs the suites importing the composed catalogue as a relat
 });
 
 test('a deleted file still imported somewhere runs the suites that import it by name', () => {
-  const unit = buildImpactPlan({ files: [], deletedFiles: ['scripts/lib/desktop-release/release-secret-env.mjs'] }).lanes.unit;
-  const stale = 'src/views/download/lib/release/release-facts.test.ts';
+  const unit = buildImpactPlan({ files: [], deletedFiles: ['scripts/lib/records/record-ledgers.mjs'] }).lanes.unit;
+  const stale = 'src/views/gateway-doc/lib/vault-doc.test.ts';
   assert.ok(unit.extraCommands.some((command) => command.split(' ').includes(stale)));
 });
 

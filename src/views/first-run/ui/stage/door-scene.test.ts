@@ -221,17 +221,18 @@ describe('the door stage pictures', () => {
           }
         }
       });
-
-      it(`${name} walks its light only along relations it draws in a ${width} x ${height} box`, () => {
-        const picture = compose(width, height);
-        const drawn = new Set(picture.edges.flatMap((edge) => [`${edge.from}>${edge.to}`, `${edge.to}>${edge.from}`]));
-        for (let index = 1; index < picture.tour.length; index += 1) {
-          const hop = `${picture.tour[index - 1]}>${picture.tour[index]}`;
-          expect(drawn.has(hop), hop).toBe(true);
-        }
-      });
     }
   }
+
+  /* A walk names the same marks in every box and language, so one box shows it. */
+  it('walks its light only along relations it draws, in every picture that has a walk', () => {
+    const walks = Object.entries(SCENES).map(([name, compose]) => ({ name, ...compose(...BOXES[0]) })).filter(({ tour }) => tour.length > 1);
+    expect(walks.map(({ name }) => name)).toEqual(expect.arrayContaining(['sales-pipeline (en)', 'fde-logistics (en)', 'summary']));
+    for (const { name, edges, tour } of walks) {
+      const drawn = new Set(edges.flatMap((edge) => [`${edge.from}>${edge.to}`, `${edge.to}>${edge.from}`]));
+      for (const [index, to] of tour.entries()) if (index > 0) expect(drawn.has(`${tour[index - 1]}>${to}`), `${name}: ${tour[index - 1]}>${to}`).toBe(true);
+    }
+  });
 
   it('fills the box rather than sitting small in its middle', () => {
     for (const name of [...DOOR_EXAMPLES.map((example) => `${example.id} (ko)`), 'placeholder']) {
