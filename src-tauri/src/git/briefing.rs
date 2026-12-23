@@ -74,6 +74,13 @@ impl ChangeBriefing {
             partial_reasons: vec![],
         }
     }
+
+    fn refused(refusal: &Refusal) -> Self {
+        Self {
+            source_root: refusal.source_root(),
+            ..Self::unavailable(refusal.status())
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -90,6 +97,56 @@ impl ChangeBriefingPatch {
             patch: String::new(),
             truncated: false,
         }
+    }
+}
+
+/// Why no history is read: the status the page is told, and the folder a new grant would open.
+#[derive(Debug)]
+pub(super) struct Refusal {
+    status: String,
+    ungranted: Option<PathBuf>,
+}
+
+impl Refusal {
+    /// `root` refused by `canonical_source_root` with `refusal`.
+    fn of_source(refusal: String, root: &Path) -> Self {
+        let status = crate::vault::grants::source_refusal_status(refusal);
+        Self {
+            status: status.into(),
+            ungranted: status.starts_with("ungranted").then(|| root.into()),
+        }
+    }
+
+    pub(super) fn status(&self) -> &str {
+        &self.status
+    }
+
+    /// Empty when no grant is missing.
+    pub(super) fn source_root(&self) -> String {
+        self.ungranted
+            .as_ref()
+            .map_or_default(|root| root.to_string_lossy().into_owned())
+    }
+}
+
+impl From<&str> for Refusal {
+    fn from(status: &str) -> Self {
+        String::from(status).into()
+    }
+}
+
+impl From<String> for Refusal {
+    fn from(status: String) -> Self {
+        Self {
+            status,
+            ungranted: None,
+        }
+    }
+}
+
+impl From<Refusal> for String {
+    fn from(refusal: Refusal) -> Self {
+        refusal.status
     }
 }
 
@@ -165,16 +222,11 @@ fn merged_line_tip(root: &Path) -> Result<(String, Option<String>), String> {
         }
     })
 }
-pub(super) fn identity(vault_path: &str, project: &str) -> Result<Identity, String> {
+pub(super) fn identity(vault_path: &str, project: &str) -> Result<Identity, Refusal> {
     let vault = validate_vault_dir(vault_path).map_err(|_| "unreadable")?;
     let binding = resolve_binding_metadata(&vault, project).map_err(|_| "no-source")?;
-    crate::canonical_source_root(&binding.root.to_string_lossy()).map_err(|reason| {
-        if reason == "source-root-not-granted" {
-            "ungranted"
-        } else {
-            "unreadable"
-        }
-    })?;
+    crate::canonical_source_root(&binding.root.to_string_lossy())
+        .map_err(|refusal| Refusal::of_source(refusal, &binding.root))?;
     verify_identity(&binding).map_err(|_| "stale")?;
     if binding.kind != "git" {
         return Err("not-repository".into());
@@ -215,14 +267,9 @@ pub(super) fn identity(vault_path: &str, project: &str) -> Result<Identity, Stri
         object,
     })
 }
-pub(super) fn picked_identity(source_path: &str) -> Result<Identity, String> {
-    let root = crate::canonical_source_root(source_path).map_err(|reason| {
-        if reason == "source-root-not-granted" {
-            "ungranted"
-        } else {
-            "unreadable"
-        }
-    })?;
+pub(super) fn picked_identity(source_path: &str) -> Result<Identity, Refusal> {
+    let root = crate::canonical_source_root(source_path)
+        .map_err(|refusal| Refusal::of_source(refusal, Path::new(source_path)))?;
     let repository = text_git(&root, &["rev-parse", "--show-toplevel"])
         .map_err(|_| refusal_status(iter::once(root.as_path())))?;
     if crate::verbatim::canonicalize(repository).ok().as_ref() != Some(&root) {
@@ -531,7 +578,7 @@ pub fn git_source_briefing(
 }
 
 fn measure_identity(
-    resolve: impl Fn() -> Result<Identity, String>,
+    resolve: impl Fn() -> Result<Identity, Refusal>,
     start: i64,
     end: i64,
     after_read: impl FnOnce(),
@@ -541,7 +588,7 @@ fn measure_identity(
     }
     let before = match resolve() {
         Ok(value) => value,
-        Err(status) => return ChangeBriefing::unavailable(&status),
+        Err(refusal) => return ChangeBriefing::refused(&refusal),
     };
     let since = format!("--since-as-filter=@{}", start.saturating_sub(1));
     let until = format!("--until=@{}", end - 1);
@@ -648,7 +695,7 @@ pub fn git_source_release_span(
 /// `base` reads from the first commit. Returns the date read's shape so the digest, Originals and
 /// patches read it unchanged.
 pub(super) fn measure_span(
-    resolve: impl Fn() -> Result<Identity, String>,
+    resolve: impl Fn() -> Result<Identity, Refusal>,
     list_snapshot: &str,
     base: Option<&str>,
     tip: &str,
@@ -659,7 +706,7 @@ pub(super) fn measure_span(
     }
     let before = match resolve() {
         Ok(value) => value,
-        Err(status) => return ChangeBriefing::unavailable(&status),
+        Err(refusal) => return ChangeBriefing::refused(&refusal),
     };
     if let Err(status) = super::releases::span_issued(&before, list_snapshot, base, tip) {
         return ChangeBriefing::unavailable(status);
@@ -802,7 +849,7 @@ pub fn git_source_briefing_patch(
 }
 
 fn read_patch_identity(
-    resolve: impl Fn() -> Result<Identity, String>,
+    resolve: impl Fn() -> Result<Identity, Refusal>,
     head: &str,
     base: Option<&str>,
     tip: &str,

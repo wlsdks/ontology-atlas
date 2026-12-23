@@ -188,6 +188,7 @@
     "title": "一眼看到智能体在哪里工作",
     "chooseBody": "连接代码文件夹后，即可看到每个工作树里是哪个智能体在改什么。",
     "ungrantedBody": "在这台电脑上选择一次 {name} 文件夹，就能立即看到每个工作树里是哪个智能体在改什么。",
+    "ungrantedNewerBody": "您选择的代码文件夹列表由较新的 Atlas 写入，因此此 Atlas 保留原样。选择 {name} 即可在退出 Atlas 前读取它。",
     "chooseNamed": "选择 {name}"
   },
   "cleanup": {

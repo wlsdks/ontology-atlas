@@ -45,7 +45,7 @@ use worktrees::WorktreeRow;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkStatusSnapshot {
-    /// `ready`, or why nothing was read: `ungranted`, `unreadable`, `not-repository`,
+    /// `ready`, or why nothing was read: `ungranted`, `ungranted-newer`, `unreadable`, `not-repository`,
     /// `git-refused`, `git-missing`.
     status: String,
     /// The repository's top folder; the page watches it through `work_status_fingerprint`.
@@ -81,13 +81,8 @@ impl WorkStatusSnapshot {
 
 /// The repository the page chose, or the one its open vault lives in; both are source grants.
 fn granted_root(repository_path: &str) -> Result<PathBuf, &'static str> {
-    crate::canonical_source_root(repository_path).map_err(|reason| {
-        if reason == "source-root-not-granted" {
-            "ungranted"
-        } else {
-            "unreadable"
-        }
-    })
+    crate::canonical_source_root(repository_path)
+        .map_err(crate::vault::grants::source_refusal_status)
 }
 
 /// The pid of each running Atlas agent session, which the process reads credit to that session.
@@ -383,6 +378,16 @@ pub fn work_status_set_load(on: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_in_a_newer_atlass_list_answers_that_a_choice_lasts_until_quit() {
+        let folder = crate::test_folder::TestFolder::canonical("running-newer-grants");
+        let _scope = crate::vault::grants::EnforcedScope::beside_newer_sources(&folder, &[]);
+        assert_eq!(
+            granted_root(&folder.to_string_lossy()),
+            Err("ungranted-newer")
+        );
+    }
 
     #[test]
     fn an_unavailable_snapshot_says_what_this_system_can_read() {

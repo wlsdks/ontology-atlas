@@ -37,6 +37,7 @@ import { emptyState, type VaultSessionCore } from './vault-state';
 import { readListedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
 import { readListedFolderPictures, waitForPageIdle } from '../listed-folder-pictures/read-listed-folder-pictures';
 import { hasUnsavedText, leaveUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { ABSENT_AGENT_ACTIVITY_LOG } from '@/shared/lib/agent-activity/agent-activity-log';
 
@@ -297,17 +298,19 @@ export function useVaultChoice({
       const unopened = stateRef.current.status === 'error' ? stateRef.current.handle : null;
       const unopenedRoot = unopened ? getTauriVaultRootPath(unopened) : null;
       for (const record of records) {
-        await forgetRecentLocalFsHandle(record);
         // The app's search index holds the folder's words; it goes with the folder's place in the list.
         if (record.desktopRootPath) {
-          // A refused delete leaves a cache the two-week sweep removes; the list still lets go, and
-          // the app log says which index stayed.
-          await forgetVaultIndex(record.desktopRootPath).catch((error: unknown) =>
-            reportWebviewError('unhandledrejection', error),
-          );
+          await forgetVaultIndex(record.desktopRootPath).catch((error: unknown) => {
+            // The app still lists the folder and deleted nothing: the page lists it too.
+            if (parseNativeError(error).code === 'folder-list-not-saved') throw error;
+            // A refused delete leaves a cache the two-week sweep removes; the list still lets go,
+            // and the app log says which index stayed.
+            reportWebviewError('unhandledrejection', error);
+          });
           // Search by meaning lives beside the index; its stored choice goes with the folder too.
           vaultVectorSource.clear(record.desktopRootPath);
         }
+        await forgetRecentLocalFsHandle(record);
       }
       // A folder that would not open and is now forgotten is no longer the one to restore: kept, every
       // launch would report it missing with nothing left in the list to say which folder that is.

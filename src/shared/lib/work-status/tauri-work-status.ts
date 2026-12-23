@@ -276,8 +276,13 @@ export interface UnknownReading {
   why: 'no-source';
 }
 
+/** The person has to choose the code folder before Running reads it. */
+export const isUngranted = (status: WorkStatusSnapshot['status'] | undefined): boolean =>
+  status === 'ungranted' || status === 'ungranted-newer';
+
 export interface WorkStatusSnapshot {
-  status: 'ready' | 'ungranted' | 'unreadable' | 'git-refused' | 'not-repository' | 'git-missing';
+  /** `ungranted-newer`: a newer Atlas wrote the grants, so choosing the folder holds until Atlas quits. */
+  status: 'ready' | 'ungranted' | 'ungranted-newer' | 'unreadable' | 'git-refused' | 'not-repository' | 'git-missing';
   root: string;
   repository: string;
   host: string | null;

@@ -715,11 +715,17 @@ pub(crate) async fn vault_path_exists(
     relative_path: String,
     kind: String,
 ) -> Result<bool, String> {
-    run_blocking(move || {
-        vault_path_exists_blocking(&root_path, &relative_path, &kind)
-            .map_err(super::grants::explain_refusal)
-    })
-    .await
+    run_blocking(move || answer_path_exists(&root_path, &relative_path, &kind)).await
+}
+
+/// [`vault_path_exists_blocking`], its refusal saying when a newer Atlas wrote the grants.
+pub(super) fn answer_path_exists(
+    root_path: &str,
+    relative_path: &str,
+    kind: &str,
+) -> Result<bool, String> {
+    vault_path_exists_blocking(root_path, relative_path, kind)
+        .map_err(super::grants::explain_refusal)
 }
 
 pub(crate) fn vault_path_exists_blocking(

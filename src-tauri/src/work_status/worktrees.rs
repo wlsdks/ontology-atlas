@@ -211,7 +211,8 @@ fn list_repository(chosen: &Path) -> Result<Listing, &'static str> {
     let read_at = Instant::now();
     let refused = |failure| failure_status(failure, chosen);
     let toplevel = git_read(chosen, &["rev-parse", "--show-toplevel"]).map_err(refused)?;
-    let root = crate::canonical_source_root(toplevel.trim()).map_err(|_| "ungranted")?;
+    let root = crate::canonical_source_root(toplevel.trim())
+        .map_err(crate::vault::grants::source_refusal_status)?;
     let common_dir = git_read(
         &root,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],

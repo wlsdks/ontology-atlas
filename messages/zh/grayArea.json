@@ -29,6 +29,7 @@
   },
   "sourceAccessRequired": "应用需要权限才能读取所连接的代码文件夹。",
   "sourceAccessHint": "请选择所连接的文件夹：{path}。之后你再确认检查。",
+  "sourceAccessNewerHint": "您选择的代码文件夹列表由较新的 Atlas 写入，因此此 Atlas 保留原样。选择已连接的文件夹即可在退出 Atlas 前读取它：{path}。之后再确认是否检查。",
   "selectSourceFolder": "选择所连接的代码文件夹",
   "sourcePickerTitle": "选择所连接的代码文件夹",
   "sourceSelectionFailed": "Atlas 无法使用该文件夹选择。请重新选择所连接的代码文件夹。",

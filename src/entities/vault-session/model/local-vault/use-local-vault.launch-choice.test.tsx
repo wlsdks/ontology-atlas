@@ -291,6 +291,26 @@ describe('taking a folder off the list', () => {
     expect(vaultVectorSource.read('/Users/dana/vaults/old-notes')).toBeNull();
     expect(vaultVectorSource.read('/Users/dana/vaults/kept')).not.toBeNull();
   });
+
+  it('keeps the folder listed and says so when the app could not write its folder list', async () => {
+    vaultVectorSource.write('/Users/dana/vaults/old-notes', { kind: 'builtin' });
+    forgetVaultIndex.mockRejectedValueOnce('folder-list-not-saved: a newer Atlas wrote the record');
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.status).not.toBe('restoring'));
+    await act(async () => {
+      await expect(hook.result.current.forgetRecent(record('old-notes'))).rejects.toContain('folder-list-not-saved');
+    });
+    expect(store.forgetRecentLocalFsHandle).not.toHaveBeenCalled();
+    expect(vaultVectorSource.read('/Users/dana/vaults/old-notes')).not.toBeNull();
+  });
+
+  it('lets the folder go when only its search index could not be deleted', async () => {
+    forgetVaultIndex.mockRejectedValueOnce('could not delete the index');
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.status).not.toBe('restoring'));
+    await act(() => hook.result.current.forgetRecent(record('old-notes')));
+    expect(store.forgetRecentLocalFsHandle).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('useLocalVaultInternal launch path', () => {

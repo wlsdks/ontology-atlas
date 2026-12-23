@@ -25,7 +25,7 @@ export interface StartProjectGit {
  * connects its code folder here for every screen, the folder's own repository first; without one,
  * the folder picked is read on this page alone. Git starts only on the person's press.
  */
-export function BriefingRepositoryStage({ vaultHandle, projectSlug, docs, onConnected, onChoose, ungrantedRoot, untrackedProject, startGit, onChooseOther }: {
+export function BriefingRepositoryStage({ vaultHandle, projectSlug, docs, onConnected, onChoose, ungrantedRoot, newerGrants = false, untrackedProject, startGit, onChooseOther }: {
   vaultHandle: FileSystemDirectoryHandle | null;
   /** The name the project's connection is recorded under, or null with no project. */
   projectSlug: string | null;
@@ -34,6 +34,8 @@ export function BriefingRepositoryStage({ vaultHandle, projectSlug, docs, onConn
   onChoose: () => void;
   /** The repository this ontology folder reads, when this Mac has not granted it. */
   ungrantedRoot?: string;
+  /** A newer Atlas wrote the grants, so choosing the folder holds until Atlas quits. */
+  newerGrants?: boolean;
   /** The project above an Atlas-made folder when Git tracks none of it. */
   untrackedProject?: string | null;
   startGit?: StartProjectGit;
@@ -69,7 +71,7 @@ export function BriefingRepositoryStage({ vaultHandle, projectSlug, docs, onConn
       <ConnectStage
         folder={{ name, path: ungrantedRoot }}
         title={t('startTitle')}
-        body={t('startUngrantedBody', { name })}
+        body={t(newerGrants ? 'startUngrantedNewerBody' : 'startUngrantedBody', { name })}
         action={<Button size="lg" data-briefing-choose onClick={onChoose}>
           <FolderGit2 size={ICON_SIZE.lg} aria-hidden />
           {t('chooseNamed', { name })}
