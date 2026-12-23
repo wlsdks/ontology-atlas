@@ -192,7 +192,11 @@
     "closeTitle": "关闭（Esc）",
     "filesTruncated": "部分文件夹未读取：嵌套超过 12 层或文件超过 100,000 个。请选择范围更小的文档文件夹。",
     "filesPruned": "已跳过 {count} 个构建或依赖文件夹（{names}）。",
-    "filesSkippedNotes": "{count} 个构建输出文件夹（{names}）中的文档不会显示；如需显示，请移到其他文件夹。"
+    "filesSkippedNotes": "{count} 个构建输出文件夹（{names}）中的文档不会显示；如需显示，请移到其他文件夹。",
+    "problemsLabel": "问题",
+    "problemsValue": "{count} 篇有问题的文档",
+    "problemsBody": "文件仍在文件夹中，但顶部的 frontmatter 有读不出或对不上的地方。打开文档就能看到要改哪里。",
+    "problemsMore": "共 {count} 篇，显示 {shown} 篇"
   },
   "agentSetup": {
     "ariaLabel": "MCP 连接",

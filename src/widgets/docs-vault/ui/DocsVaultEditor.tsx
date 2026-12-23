@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
+import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import { holdEditorText, type VaultDoc } from '@/entities/docs-vault';
@@ -17,6 +18,7 @@ import {
   writeEditorDraft,
   type EditorDraft,
 } from '../lib/editor/editor-draft';
+import { keepEditorPlace, keptEditorPlace } from '../lib/editor/editor-place';
 import {
   bodyStartOffset,
   insertLinkEdit,
@@ -340,7 +342,9 @@ export function DocsVaultEditor({
       if (messageKey !== 'saveConflict') setError(
         messageKey
           ? { sentence: t(messageKey), detail: null }
-          : failureSentence(caughtError, t('saveFailed')),
+          : failureCodeOf(caughtError) === 'write-refused'
+            ? { sentence: t('saveRefused', { file: `${doc.slug}.md` }), detail: null }
+            : failureSentence(caughtError, t('saveFailed')),
       );
     } finally {
       setSaving(false);
@@ -526,10 +530,18 @@ export function DocsVaultEditor({
     const ta = taRef.current;
     if (loadedSlug !== doc.slug || content === null || !ta || caretPlacedForRef.current === doc.slug) return;
     caretPlacedForRef.current = doc.slug;
-    const start = bodyStartOffset(content);
     ta.focus({ preventScroll: true });
-    ta.setSelectionRange(start, start);
-  }, [content, doc.slug, loadedSlug]);
+    // The words that came back are the ones the place was kept in; the file's own open at their start.
+    const kept = content === savedContent ? null : keptEditorPlace(vaultScope, doc.slug);
+    const start = kept?.selectionStart ?? bodyStartOffset(content);
+    ta.setSelectionRange(start, kept?.selectionEnd ?? start);
+    if (kept) ta.scrollTop = kept.scrollTop;
+  }, [content, doc.slug, loadedSlug, savedContent, vaultScope]);
+  // A layout effect, since the textarea is gone by the time an ordinary one is cleaned up.
+  useLayoutEffect(() => () => {
+    const ta = taRef.current;
+    if (ta) keepEditorPlace(vaultScope, doc.slug, { selectionStart: ta.selectionStart, selectionEnd: ta.selectionEnd, scrollTop: ta.scrollTop });
+  }, [doc.slug, vaultScope]);
 
   const loading = loadedSlug !== doc.slug;
   /* Deferred like the viewer's skeleton so switching documents does not flash it for a frame. */

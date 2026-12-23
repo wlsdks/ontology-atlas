@@ -4,7 +4,7 @@ import type { useDocWriteActions } from '../model/use-doc-write-actions';
 import type { useVaultManifest } from '../model/use-vault-manifest';
 import type { useDocOutline } from '../model/use-doc-outline';
 import type { useDocsVaultAddress } from '../model/use-docs-vault-url';
-import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
 import { TextCursorInput, Trash2 } from 'lucide-react';
@@ -21,6 +21,7 @@ import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for
 import { topologyAddressForDoc } from '../lib/doc-addresses/topology-address-for-doc';
 import { DocMetaBar } from './DocMetaBar';
 import { DocFrontmatterBlock } from './DocFrontmatterBlock';
+import { UnreadFrontmatterNotice } from './doc-frontmatter/UnreadFrontmatterNotice';
 
 function splitVaultSlugPath(slug: string): { dir: string; name: string } {
   const parts = slug.split('/');
@@ -68,7 +69,7 @@ export function DocsVaultDocumentPane({
   columnTitle: string | null;
   onBodyPainted: (doc: string, body: { titled: boolean } | null) => void;
   editing: boolean;
-  setEditing: Dispatch<SetStateAction<boolean>>;
+  setEditing: (editing: boolean) => void;
   canEditCurrent: boolean;
   handleRenameCurrent: () => void;
   handleDeleteCurrent: () => void;
@@ -240,18 +241,21 @@ export function DocsVaultDocumentPane({
             )}
           </header>
             {editing && canEditCurrent && editResolver ? (
-              <DocsVaultEditor
-                key={`edit:${vaultScope}:${selectedDoc.slug}`}
-                vaultScope={vaultScope}
-                doc={selectedDoc}
-                getDocContent={editResolver}
-                onSave={(slug, content, expectedText) =>
-                  // A refusal reaches the editor, which stays dirty and says what happened.
-                  saveDoc(slug, content, { expectedText })
-                }
-                onClose={() => setEditing(false)}
-                allDocs={manifest.docs}
-              />
+              <>
+                <UnreadFrontmatterNotice slug={selectedDoc.slug} />
+                <DocsVaultEditor
+                  key={`edit:${vaultScope}:${selectedDoc.slug}`}
+                  vaultScope={vaultScope}
+                  doc={selectedDoc}
+                  getDocContent={editResolver}
+                  onSave={(slug, content, expectedText) =>
+                    // A refusal reaches the editor, which stays dirty and says what happened.
+                    saveDoc(slug, content, { expectedText })
+                  }
+                  onClose={() => setEditing(false)}
+                  allDocs={manifest.docs}
+                />
+              </>
             ) : (
               <>
                 <DocFrontmatterBlock

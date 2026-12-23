@@ -380,6 +380,10 @@ slug: string, path: string, title: string, description?: string, tags: Array<str
  */
 diagnostics?: Array<FrontmatterDiagnostic>,
 /**
+ * The file opens with `---` and no line closes it, so no key of it was read.
+ */
+frontmatterUnclosed?: true,
+/**
  * The whole first paragraph; a concept's summary on every surface.
  */
 definitionPreview?: string,

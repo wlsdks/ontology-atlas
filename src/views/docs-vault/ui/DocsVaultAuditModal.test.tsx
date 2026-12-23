@@ -17,7 +17,7 @@ const { DocsVaultAuditModal } = await import('./DocsVaultAuditModal');
 function Checks() {
   const t = useTranslations('docsVault');
   const tSkillParity = useTranslations('skillParity');
-  return <DocsVaultAuditModal open manifest={{ docs: [] } as unknown as VaultManifest} nodeCount={0} edgeCount={0} graphAddress={{ to: '/$locale/ontology/' }} onClose={() => undefined} t={t} tSkillParity={tSkillParity} />;
+  return <DocsVaultAuditModal open manifest={{ docs: [] } as unknown as VaultManifest} nodeCount={0} edgeCount={0} graphAddress={{ to: '/$locale/ontology/' }} problems={null} documentAddress={() => ({ to: '/$locale/docs/' })} onClose={() => undefined} t={t} tSkillParity={tSkillParity} />;
 }
 
 describe('Folder checks', () => {

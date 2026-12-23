@@ -9,5 +9,7 @@
   "restartBody": "保存も送信もしていない文章があります。再起動すると消えます。",
   "keepWorking": "作業を続ける",
   "discardAndQuit": "破棄して終了",
-  "discardAndRestart": "破棄して再起動"
+  "discardAndRestart": "破棄して再起動",
+  "quitBodyDrafts": "保存も送信もしていない文章があり、終了すると失われます。文書エディタで書いていた文章は下書きとして残ります。",
+  "restartBodyDrafts": "保存も送信もしていない文章があり、再起動すると失われます。文書エディタで書いていた文章は下書きとして残ります。"
 }

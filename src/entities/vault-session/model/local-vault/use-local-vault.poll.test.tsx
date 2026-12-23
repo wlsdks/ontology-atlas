@@ -161,4 +161,30 @@ describe('keeping an open vault current', () => {
     await vi.waitFor(() => expect(heldOpens.check).toHaveBeenCalledTimes(1));
     expect(heldOpens.opens).toHaveLength(1);
   });
+
+  it('keeps the screen of a folder that is gone, says so, and reads it again once it is back', async () => {
+    const hook = await openVault();
+    const shown = hook.result.current.manifest;
+    expect(hook.result.current.folderGone).toBe(false);
+
+    tauri.tauriVaultPathExists.mockRejectedValue('No such file or directory (os error 2)');
+    act(() => heldOpens.opens.at(-1)?.fail('folder-gone'));
+    expect(hook.result.current).toMatchObject({ folderGone: true, status: 'loaded', manifest: shown });
+    await act(() => hook.result.current.refresh());
+    expect(hook.result.current).toMatchObject({ folderGone: true, status: 'loaded', manifest: shown });
+    expect(heldOpens.check).not.toHaveBeenCalled();
+
+    const back = builtVault();
+    heldOpens.read.mockResolvedValue(back);
+    tauri.tauriVaultPathExists.mockResolvedValue(true);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6_000)));
+    expect(hook.result.current).toMatchObject({ folderGone: false, status: 'loaded', manifest: back.manifest });
+  });
+
+  it('notices on its own check a folder whose going no watcher told', async () => {
+    const hook = await openVault();
+    tauri.tauriVaultPathExists.mockResolvedValue(false);
+    await idleMinutes(1);
+    expect(hook.result.current.folderGone).toBe(true);
+  });
 });

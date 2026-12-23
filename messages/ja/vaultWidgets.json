@@ -175,7 +175,8 @@
     "mentionRelationAdded": "関係を追加しました。マップに線で表示されます",
     "mentionRelationExists": "すでに関係があります",
     "mentionRelationFailed": "関係を追加できませんでした。何も変更していません。",
-    "mentionHint": "次につながりを選びます"
+    "mentionHint": "次につながりを選びます",
+    "saveRefused": "「{file}」を保存できませんでした。このファイルを変更する権限がありません。ロックを外すか書き込みを許可してから、もう一度保存してください。編集中の文章はそのまま残っています。"
   },
   "palette": {
     "dialogAriaLabel": "オントロジー文書のパレット",

@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useDocumentDetail } from '@/features/document-detail';
 import { recentVaultRowKey } from '@/features/vault-switch';
+import { useVaultProblemCounts } from '@/features/vault-ontology';
 import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for-doc';
 import { useDocumentTitle } from '@/shared/lib/public-pages/use-document-title';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
@@ -117,6 +118,7 @@ function DocsVaultContent({
   } = src;
 
   const [contractOpen, setContractOpen] = useState(false);
+  const problemCounts = useVaultProblemCounts(contractOpen);
   const closePopovers = useCallback(() => {
     setAdvancedOpen(false);
     setPaletteQuery(null);
@@ -139,7 +141,7 @@ function DocsVaultContent({
     vaultSlugs,
     refSlugResolver,
   } = vault;
-  const access = useDocAccess({ isLocalSourceLoaded, selectedSlug });
+  const access = useDocAccess({ isLocalSourceLoaded, selectedSlug, vaultScope: src.recentKey });
   const { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing } = access;
   const selectedDetail = useDocumentDetail(selectedDoc);
   const tabs = useDocTabs({ address, vault, src });
@@ -336,6 +338,8 @@ function DocsVaultContent({
         graphAddress={
           (selectedDoc ? ontologyAddressForDoc(selectedDoc) : null) ?? { to: '/$locale/ontology/' }
         }
+        problems={problemCounts}
+        documentAddress={getDocAddress}
         onClose={closeContract}
         t={t}
       />

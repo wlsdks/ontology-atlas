@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useLocalVaultState } from '@/entities/vault-session';
+import { keepEditorMode, wasLeftWriting } from '@/widgets/docs-vault';
 import { vaultImageUrl } from '@/shared/lib/library/vault-image-url';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 
@@ -16,22 +17,36 @@ function readVaultFileText(handles: Pick<Map<string, { getFile(): Promise<File> 
 export function useDocAccess({
   isLocalSourceLoaded,
   selectedSlug,
+  vaultScope,
 }: {
   isLocalSourceLoaded: boolean;
   selectedSlug: string | null;
+  vaultScope: string;
 }) {
   const localVault = useLocalVaultState('example', 'fileHandles', 'imageHandles');
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditingNow] = useState(false);
   /** A document made by hand a moment ago: it opens in the editor, since the person came to write it. */
   const [writeOnOpen, setWriteOnOpen] = useState<string | null>(null);
-  // Opening another document, or losing write access, ends the edit; adjusted during render, so the
-  // editor never paints over the next document.
-  const [editScope, setEditScope] = useState({ selectedSlug, isLocalSourceLoaded });
-  if (editScope.selectedSlug !== selectedSlug || editScope.isLocalSourceLoaded !== isLocalSourceLoaded) {
-    setEditScope({ selectedSlug, isLocalSourceLoaded });
-    setEditing(isLocalSourceLoaded && writeOnOpen !== null && writeOnOpen === selectedSlug);
-    if (writeOnOpen === selectedSlug) setWriteOnOpen(null);
+  /*
+   * Opening another document, or losing write access, ends the edit; adjusted during render, so the
+   * editor never paints over the next document. One left in the editor with words not saved opens in
+   * it again, unless the address asks for a heading of the page.
+   */
+  const [editScope, setEditScope] = useState<{ selectedSlug: string | null; isLocalSourceLoaded: boolean; vaultScope: string } | null>(null);
+  if (editScope?.selectedSlug !== selectedSlug || editScope.isLocalSourceLoaded !== isLocalSourceLoaded || editScope.vaultScope !== vaultScope) {
+    setEditScope({ selectedSlug, isLocalSourceLoaded, vaultScope });
+    const opensToWrite = selectedSlug !== null && isLocalSourceLoaded && !localVault.example &&
+      (writeOnOpen === selectedSlug || (window.location.hash === '' && wasLeftWriting(vaultScope, selectedSlug)));
+    setEditingNow(opensToWrite);
+    if (writeOnOpen === selectedSlug) {
+      if (opensToWrite && selectedSlug !== null) keepEditorMode(vaultScope, selectedSlug, true);
+      setWriteOnOpen(null);
+    }
   }
+  const setEditing = useCallback((next: boolean) => {
+    if (selectedSlug !== null) keepEditorMode(vaultScope, selectedSlug, next);
+    setEditingNow(next);
+  }, [selectedSlug, vaultScope]);
   const getDocContent = useMemo<
     ((slug: string) => Promise<string>) | undefined
   >(() => {

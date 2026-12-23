@@ -210,9 +210,9 @@ export function ToastProvider({
             toast:
               'app-toast group inset-x-0 mx-auto flex w-fit max-w-full items-center data-[x-position=right]:mr-0 gap-2.5 rounded-[var(--radius-card)] border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] py-2.5 pl-3 pr-11 text-body leading-body text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-1)] [@media(pointer:coarse)]:pr-14',
             content: 'flex min-w-0 flex-1 flex-col items-stretch',
-            // A long sentence wraps to a second line instead of losing its end to an ellipsis.
+            // A long sentence wraps to a second line; a failure is told whole, since its end says what to do.
             title:
-              'min-w-0 font-[var(--font-weight-signature)] line-clamp-2 [overflow-wrap:anywhere] [word-break:keep-all]',
+              'min-w-0 font-[var(--font-weight-signature)] line-clamp-2 group-data-[type=error]:line-clamp-none [overflow-wrap:anywhere] [word-break:keep-all]',
             description:
               'min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]',
             icon: 'flex shrink-0 items-center justify-center self-start pt-[calc((var(--leading-body)-var(--icon-md))/2)] [&>svg]:block',

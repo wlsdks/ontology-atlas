@@ -25,8 +25,11 @@ No node click opens it: the map's compact panel stays the first read.
 
 The reader, editor, and palette serve the five explicitly authored schema kinds: `project`,
 `domain`, `capability`, `element`, and `document`. Paths, `describes`, README metadata, and
-architecture-profile metadata do not make an ordinary file an ontology node. Its tree, search,
-counts, pinned and recent lists, restored tabs, palette, and defaults all use that same fixed
+architecture-profile metadata do not make an ordinary file an ontology node. A file whose
+frontmatter never closes, or whose `kind` is empty or not one of the known ones, stays in the
+list and the search too, outside `wiki/`, `organization/` and `deliverables/`: the app could not
+read which kind was meant. Its tree, search,
+counts, pinned and recent lists, restored tabs (each named in the app's language as it is now), palette, and defaults all use that same fixed
 scope; the generic All/Guides/Ontology chooser is absent.
 
 `/docs` without a slug, with a missing slug, or with an ontology-node slug opens the concept
@@ -38,7 +41,7 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Back-to-workspace link · `Workspace` label · right-aligned engraved census (`concepts · relations`, mono numerals, sm+)
 
 #### Header (always visible)
-- Mobile tree-open button (<lg) · **folder checks button**: opens the checks dialog, which counts the folder's files, concepts and relations and leads to the documents and the map; it validates nothing itself. The open folder is named and switched only in the title bar
+- Mobile tree-open button (<lg) · **folder checks button**: opens the checks dialog, which names the documents with a problem, each a link to it, counts the folder's files, concepts and relations, and leads to the documents and the map. The open folder is named and switched only in the title bar
 - From `lg`, with the list open, the list's search, order and new tools stand after that button as 36px tiles over the list column; the list starts with its own rows (2026-10-15)
 - Folder management lives in Settings → Ontology folder (B2 2026-07 — the vault tools dropdown was retired)
 - **Palette button** (`⌘K`)
@@ -52,6 +55,9 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Visible when `source=local && (status='error' || status='permission-needed')`
 - Shows error message · "Open picker" button to reauth/re-pick
 - Stops the silent server-fallback that was confusing users
+
+#### When the open folder is gone
+On every screen (`src/app/providers/FolderGoneNotice.tsx`): once nothing stands at the open folder's path, moved or deleted while the app runs, a strip under the screen names the folder and offers **Look again** and **Open another folder**. The screen and the words typed in it stay as they were, and a save answers that the folder is not there. Atlas looks when the window comes back, once a minute, and after a write that failed; while the folder is gone it looks every five seconds and reads the folder again by itself once it is back.
 
 #### Sidebar (`DocsSidebarBody`, persistent 280px pane on lg+, docs-vault-final spec)
 - One row at the top points at `/library`, where Sources and Wiki went on 2026-09-06.
@@ -87,12 +93,14 @@ action, and **Back to concept documents** reopens the list without that slug.
 
 #### Editor mode (`DocsVaultEditor`, local only)
 - Top bar: slug eyebrow · dirty indicator · saved flash · Preview toggle · Save · Cancel
+- Leaving the editor with words not saved and coming back, by a tab, another document or another screen, opens the editor with the caret and the scroll where they were; Preview, once chosen, stays chosen, and after a restart the document opens to read
 - Save contract: `Auto backup` shows whether an unsaved local draft exists; `Final save` shows whether the markdown file on disk still needs the Save button / `⌘S`
 - Format toolbar: Bold / Italic / Code / H1-3 / Bullet / Numbered / Checkbox / Quote / Link
 - Editor: textarea, monospace, optional 50/50 live preview (200 ms debounce)
 - Wikilink autocomplete (`[[…`): top 8 matching docs, `↑↓ Tab Enter`
 - Mention list (`@…`): finds a document by its title or by its name in the screen's language; after `Esc` or a pick it stays closed until the caret leaves that word
-- Inline error red banner on save failure
+- Inline error red banner on save failure; when the operating system refuses the write it names the file that was not saved (the map says why beside its description editor, until the next save)
+- When the saved file's kind or frontmatter cannot be read, a line above the editor says so and stays until a save mends it
 - Keyboard: `⌘S` save · `⌘B` bold · `⌘I` italic · `⌘K` insert link · `Esc` close (with discard confirm)
 - `beforeunload` blocks navigation when dirty
 

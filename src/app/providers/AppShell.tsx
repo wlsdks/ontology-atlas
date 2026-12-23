@@ -52,6 +52,7 @@ import { VaultSwitchChip } from "@/features/vault-switch";
 import { PickedCodeProjectDialog } from "@/views/first-run";
 import { NewFolderDialog } from "@/widgets/new-folder";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
+import { FolderGoneNotice } from "./FolderGoneNotice";
 import { ShellFrame, useShellSetup } from "./ShellFrame";
 import { MapNavigationOverlay } from "./MapNavigationOverlay";
 import { MeaningRunSeat } from "./MeaningRunSeat";
@@ -129,6 +130,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
       footer={
         /* Owned by the shell so every screen surfaces an update and a long run. */
         <>
+          <FolderGoneNotice />
           <MeaningRunSeat />
           <WorkRunSeat />
           <AgentAttentionWatcher runs={workRunStore} />

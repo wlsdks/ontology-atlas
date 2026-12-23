@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
+import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { closeKeepingUnsavedText, useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { MARKDOWN_PROSE_CLASS } from "@/shared/ui/tokens/markdown-prose";
 import { Button } from '@/shared/ui/controls/button';
@@ -49,6 +50,9 @@ export function NodeExplanationEdit({
   /** The person's text, put aside while they read the file's. */
   const [heldMine, setHeldMine] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  /** Why the last save was refused, when the failure has a sentence of its own. */
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const failureSentence = useFailureSentence();
   const editButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const headingId = useId();
@@ -76,6 +80,7 @@ export function NodeExplanationEdit({
     setStartedFrom(value);
     setTyped(false);
     setHeldMine(null);
+    setRefusal(null);
     setEditing(true);
   };
   const cancel = () => {
@@ -96,17 +101,19 @@ export function NodeExplanationEdit({
     setHeldMine(null);
   };
   /*
-   * A refused save keeps the editor open with the draft; the caller says why, since this
-   * primitive has no strings.
+   * A refused save keeps the editor open with the draft. The caller says why in a notice that
+   * leaves by itself; a reason the failures catalogue knows stays here until the next save.
    */
   const commit = async () => {
     setSaving(true);
+    setRefusal(null);
     try {
       await onSave(draft);
       restoreFocus.current = true;
       setEditing(false);
-    } catch {
-      // The draft is still the person's, and the caller has reported the refusal.
+    } catch (error) {
+      const read = failureSentence(error, '');
+      setRefusal(read.code === null ? null : read.sentence);
     } finally {
       setSaving(false);
     }
@@ -175,6 +182,11 @@ export function NodeExplanationEdit({
       />
       {/* Under the text and in view while a long one is written, away from the window's own close button. */}
       <div className="sticky bottom-0 flex flex-wrap items-center gap-2 bg-[color:var(--color-panel)] py-2">
+        {refusal && !conflict ? (
+          <p data-testid="node-explanation-refusal" className="w-full break-keep text-label leading-label text-[color:var(--color-status-danger)] [overflow-wrap:anywhere]">
+            {refusal}
+          </p>
+        ) : null}
         {conflict || heldMine !== null ? (
           <div data-testid="node-explanation-conflict" className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 break-keep text-label leading-label text-[color:var(--color-text-secondary)]">
             <p role="status">{conflict ? labels.conflict.says : labels.conflict.fileShown}</p>
