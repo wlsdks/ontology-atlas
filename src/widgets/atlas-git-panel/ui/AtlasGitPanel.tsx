@@ -250,7 +250,6 @@ export function AtlasGitPanel({
         <WaitStage
           mark="reading"
           title={t("loading")}
-          detail={t("scopeNotice")}
           delayed
           data-testid="atlas-git-loading"
           className={PAGE_WAIT_LIFT}

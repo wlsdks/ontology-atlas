@@ -217,7 +217,7 @@
     "finish": "Finish merge",
     "finishScope": "Commits the resolved files, the rest of the merge, and anything else staged.",
     "abort": "Abort merge",
-    "abortBody": "Anything you resolved or edited in {count, plural, one {# conflicted file} other {# conflicted files}} goes, and cannot be recovered.",
+    "abortBody": "Anything you resolved or edited in {count, plural, one {# conflicted file} other {# conflicted files}} goes.",
     "deletedHere": "Deleted on this branch",
     "deletedThere": "Deleted on the other side",
     "abortTitle": "Abort this merge?",
@@ -257,7 +257,7 @@
     "abortWaitsTitle": "This merge cannot be aborted yet",
     "close": "Close",
     "finished": "Merge finished.",
-    "notReady": "Resolve {count, plural, one {# more file} other {# more files}} to finish: {names}"
+    "notReady": "Not finished. Still unresolved: {names}"
   },
   "stopped": {
     "title": "{operation} not finished",

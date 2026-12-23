@@ -217,7 +217,7 @@
     "finish": "完成合并",
     "finishScope": "提交已解决的文件、合并的其余内容，以及其他所有已暂存的更改。",
     "abort": "中止合并",
-    "abortBody": "你在 {count, number} 个冲突文件中解决或编辑的内容会丢失，无法找回。",
+    "abortBody": "你在 {count, number} 个冲突文件中解决或编辑的内容会丢失。",
     "deletedHere": "在此分支上已删除",
     "deletedThere": "在对方分支上已删除",
     "abortTitle": "中止合并？",
@@ -257,7 +257,7 @@
     "abortWaitsTitle": "暂时无法中止合并",
     "close": "关闭",
     "finished": "已完成合并。",
-    "notReady": "再解决 {count, number} 个文件即可完成：{names}"
+    "notReady": "未完成。尚未解决的文件：{names}"
   },
   "stopped": {
     "title": "未完成的操作：{operation}",

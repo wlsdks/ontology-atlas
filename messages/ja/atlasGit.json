@@ -217,7 +217,7 @@
     "finish": "マージを完了",
     "finishScope": "解決したファイルと残りのマージ内容、そのほかのステージ済みの変更をすべてコミットします。",
     "abort": "マージを中止",
-    "abortBody": "コンフリクトしたファイル{count, number}件で解決または編集した内容は失われ、復元できません。",
+    "abortBody": "コンフリクトしたファイル{count, number}件で解決または編集した内容は失われます。",
     "deletedHere": "このブランチで削除",
     "deletedThere": "相手側で削除",
     "abortTitle": "マージを中止しますか？",
@@ -257,7 +257,7 @@
     "abortWaitsTitle": "まだマージを中止できません",
     "close": "閉じる",
     "finished": "マージを完了しました。",
-    "notReady": "あと{count, number}件のファイルを解決すると完了できます：{names}"
+    "notReady": "完了していません。未解決のファイル：{names}"
   },
   "stopped": {
     "title": "完了していない操作：{operation}",
