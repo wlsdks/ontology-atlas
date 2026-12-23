@@ -165,6 +165,28 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
     ? t("mapCheck.unread", { file: MAP_CHECK_SCHEDULE_PATH }) : null;
   const broken = state === "malformed" || state === "unavailable";
 
+  const ledgerSection = history && runner ? <section data-testid="automations-run-ledger" data-history-round={selected?.id}
+    aria-labelledby="automations-run-ledger-title" className="flex min-w-0 flex-col gap-3">
+    {lane === "documents" && history.ran ? (
+      <>
+        <AutomationUnrecorded unrecorded={history.unrecorded} />
+        <RoundsLedger entries={history.passes} locale={locale} titleFor={history.titleFor}
+          running={runner.running && (selected ? runner.running.roundId === selected.id : rounds.some((round) => round.id === runner.running?.roundId)) ? runner.running : null}
+          landedRunId={landedRunId}
+          heading={<AutomationHistoryHeading name={selected?.name ?? null} onShowAll={() => setSelectedId(null)} />} />
+      </>
+    ) : (
+      <>
+        <AutomationHistoryHeading name={selected?.name ?? null} onShowAll={() => setSelectedId(null)} />
+        {selected && "query" in selected && selected.query ? <p className="break-words text-body text-[color:var(--color-text-secondary)]">
+          <span className="text-[color:var(--color-text-tertiary)]">{t("scopeLabel")} · </span>{selected.query}</p> : null}
+        <AutomationUnrecorded unrecorded={history.unrecorded} />
+        {history.ran || history.unrecorded.length === 0 ? <AutomationRunHistory key={selected?.id ?? ""} entries={history.runs} named={!selected} landedRunId={landedRunId}
+          ledger={linesOf(runner.ledger)} onUndoRecheck={runner.undoRecheck} /> : null}
+      </>
+    )}
+  </section> : null;
+
   return (
     <main id="main" tabIndex={-1} data-testid="automations" data-automations-state={state} data-automations-lane={lane}
       className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
@@ -225,6 +247,8 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                     </AutomationStartList>
                   )}
                 </AutomationStarts>
+                {/* What ran before its schedule was removed stays, and a recheck is undone from there. */}
+                {ledgerSection && staged ? <div className="mt-12">{ledgerSection}</div> : null}
               </section>
             ) : null}
             {staged && broken ? (
@@ -251,27 +275,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                       selected={selected?.id === round.id} tabbable={selected ? selected.id === round.id : index === 0}
                       onSelect={() => setSelectedId(round.id)} onEdit={() => openBuilder(round)} arrival={arrival(round.id)} />)}
                   </AutomationListPanel>
-                  {history ? <section data-testid="automations-run-ledger" data-history-round={selected?.id}
-                    aria-labelledby="automations-run-ledger-title" className="flex min-w-0 flex-col gap-3">
-                    {lane === "documents" && history.ran ? (
-                      <>
-                        <AutomationUnrecorded unrecorded={history.unrecorded} />
-                        <RoundsLedger entries={history.passes} locale={locale} titleFor={history.titleFor}
-                          running={runner.running && (selected ? runner.running.roundId === selected.id : rounds.some((round) => round.id === runner.running?.roundId)) ? runner.running : null}
-                          landedRunId={landedRunId}
-                          heading={<AutomationHistoryHeading name={selected?.name ?? null} onShowAll={() => setSelectedId(null)} />} />
-                      </>
-                    ) : (
-                      <>
-                        <AutomationHistoryHeading name={selected?.name ?? null} onShowAll={() => setSelectedId(null)} />
-                        {selected && "query" in selected && selected.query ? <p className="break-words text-body text-[color:var(--color-text-secondary)]">
-                          <span className="text-[color:var(--color-text-tertiary)]">{t("scopeLabel")} · </span>{selected.query}</p> : null}
-                        <AutomationUnrecorded unrecorded={history.unrecorded} />
-                        {history.ran || history.unrecorded.length === 0 ? <AutomationRunHistory key={selected?.id ?? ""} entries={history.runs} named={!selected} landedRunId={landedRunId}
-                          ledger={linesOf(runner.ledger)} onUndoRecheck={runner.undoRecheck} /> : null}
-                      </>
-                    )}
-                  </section> : null}
+                  {ledgerSection}
                   <AutomationLaneFacts facts={[
                     { title: t(`${lane}.facts.runs.title`), body: lane === "ontology" ? t("recheck.facts.runs") : t(`${lane}.facts.runs.body`) },
                     { title: t(`${lane}.facts.when.title`), body: t(`${lane}.facts.when.body`) },

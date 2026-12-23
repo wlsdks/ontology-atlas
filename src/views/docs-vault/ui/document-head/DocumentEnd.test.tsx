@@ -18,7 +18,7 @@ const { DocumentEnd } = await import('./DocumentEnd');
 const note = (slug: string, frontmatter: VaultDoc['frontmatter'] = { kind: 'capability' }): VaultDoc => ({
   slug, path: `${slug}.md`, title: slug, tags: [], linksOut: [], updatedAt: '2026-06-05T12:00:00.000Z', frontmatter,
 });
-const acts = { onMoveToKindFolder: vi.fn(), onStillRight: vi.fn() };
+const acts = { onMoveToKindFolder: vi.fn(), onGiveUid: vi.fn(), onStillRight: vi.fn() };
 const lacking: DocumentProblems = { issues: [{ code: 'boundary-missing', severity: 'warning' }], dangling: ['capabilities/gone'], misfiled: [], unreadLine: null };
 
 function end(props: Partial<Parameters<typeof DocumentEnd>[0]> = {}) {

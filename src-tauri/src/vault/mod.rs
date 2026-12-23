@@ -5,6 +5,7 @@ pub(crate) mod document_answers;
 pub(crate) mod edit;
 pub(crate) mod for_you;
 pub(crate) mod grants;
+pub(crate) mod history_stamp;
 pub(crate) mod index;
 pub(crate) mod last_place;
 pub(crate) mod library_collections;
