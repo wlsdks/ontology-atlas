@@ -59,6 +59,7 @@
     "removed": "つながりを削除しました：{source} → {target}"
   },
   "back": "つながりの一覧",
+  "title": "関係を編集",
   "editOne": "つながりを編集",
   "count": "つながり{count}件",
   "writtenHere": "この概念に書かれたつながり{count}件",

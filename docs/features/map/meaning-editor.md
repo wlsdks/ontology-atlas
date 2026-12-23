@@ -48,8 +48,9 @@ permission card (below).
 ### Relations (`?workbench=edit`)
 
 - **Edit relations** swaps the concept panel, at the same anchor, into
-  `MeaningEditorPanel`. Its fixed header names the concept, what it is inside
-  and how many relations it has. Below, one line per relation says it as a
+  `MeaningEditorPanel`. Its fixed header reads **Edit relations**, then the concept,
+  what it is inside and how many relations it has. The concept list stays as it was, so the
+  toolbar does not move. Below, one line per relation says it as a
   sentence, first those the concept's document declares (`Depends on Orders`),
   then those other documents declare toward it (`Billing depends on this`).
   Command K opens the search from here too.

@@ -235,11 +235,18 @@ export function enterRealmRouteState(
   };
 }
 
-export function exitRealmRouteState(current: HomeRouteState): HomeRouteState {
+/** What was chosen before inside-only opened: a person who had nothing chosen goes back to nothing chosen. */
+export interface OutsideRealm {
+  selectedSlug: string | null;
+  expandedParents: string[];
+}
+
+/** Leaves inside-only for where the person was; with no memory of it (a link straight inside) its own concept is chosen. */
+export function exitRealmRouteState(current: HomeRouteState, outside: OutsideRealm | null = null): HomeRouteState {
   return {
     ...current,
     realmSlug: null,
-    selectedSlug: current.realmSlug,
+    ...(outside ?? { selectedSlug: current.realmSlug }),
     focusedHubSlug: null,
     analysisMode: current.analysisMode === "path" ? "overview" : current.analysisMode,
     pathSourceSlug: null,

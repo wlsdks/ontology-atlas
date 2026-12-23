@@ -767,6 +767,13 @@ describe("realm expansion (?realm=)", () => {
     expect(exited.pathTargetSlug).toBeNull();
   });
 
+  it("exitRealmRouteState goes back to where the person was, with nothing chosen when nothing was", () => {
+    const inRealm = { ...DEFAULT_HOME_ROUTE_STATE, realmSlug: "capability:y", selectedSlug: "element:z" };
+    expect(exitRealmRouteState(inRealm, { selectedSlug: null, expandedParents: ["domain:a"] })).toMatchObject({
+      realmSlug: null, selectedSlug: null, expandedParents: ["domain:a"],
+    });
+  });
+
   it("exitRealmRouteState restores the realm root selection on the full map", () => {
     const inRealm = { ...DEFAULT_HOME_ROUTE_STATE, realmSlug: "capability:y", selectedSlug: "element:z" };
     const exited = exitRealmRouteState(inRealm);
