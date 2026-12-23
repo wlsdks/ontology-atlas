@@ -143,7 +143,7 @@ test('the sharded affected run finds what imports a changed file, and only the f
 });
 
 test('code outside app and src runs every suite its importers reach', () => {
-  assert.equal(buildImpactPlan({ files: ['scripts/lib/desktop-release/release-secret-env.mjs'] }).lanes.unit.affected, true, 'a src suite imports this release script module');
+  assert.equal(buildImpactPlan({ files: ['scripts/lib/records/record-ledgers.mjs'] }).lanes.unit.affected, true, 'a src suite imports this script module');
   assert.equal(buildImpactPlan({ files: ['cli/package.json'] }).lanes.unit.affected, false, 'no src suite imports or reads it');
 });
 

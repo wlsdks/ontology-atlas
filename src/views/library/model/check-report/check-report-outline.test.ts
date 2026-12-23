@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { LintFinding } from "@/features/library";
 
-import { findingKey, findingKindKey, reportOutline } from "./check-report-outline";
+import { findingKey, reportOutline } from "./check-report-outline";
 
 const t = Object.assign((key: string) => key, { has: () => false }) as unknown as Parameters<typeof reportOutline>[3];
 const finding = (code: LintFinding["code"]) => ({ code, pages: ["wiki/a", "wiki/b"], summary: "s" }) as LintFinding;
@@ -24,12 +24,5 @@ describe("findingKey", () => {
   it("joins the kind, the pages and the sentence, and tells two sentences apart", () => {
     expect(findingKey(finding("disagreement"))).toBe("disagreement␟wiki/a,wiki/b␟s");
     expect(findingKey({ ...finding("disagreement"), summary: "other" })).not.toBe(findingKey(finding("disagreement")));
-  });
-});
-
-describe("findingKindKey", () => {
-  it("camel-cases only the missing link", () => {
-    expect(findingKindKey("missing-link")).toBe("missingLink");
-    expect(findingKindKey("superseded")).toBe("superseded");
   });
 });

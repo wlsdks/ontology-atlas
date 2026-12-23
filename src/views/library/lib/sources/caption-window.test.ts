@@ -26,8 +26,8 @@ describe("the search caption's window", () => {
   });
 
   it("cuts on a word boundary rather than inside a word", () => {
-    const windowed = captionWindow(RECORD, "t+2");
-    expect(windowed).not.toMatch(/^…[a-z]/);
+    const line = "Wholesale refunds are settled once the reconciliation closes each quarter.";
+    expect(captionWindow(line, "closes")).toBe("…reconciliation closes each quarter.");
   });
 
   it("shows the same of a long passage from the part of it the app sends", () => {
