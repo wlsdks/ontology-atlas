@@ -90,6 +90,7 @@ action, and **Back to concept documents** reopens the list without that slug.
 
 #### Editor mode (`DocsVaultEditor`, local only)
 - Top bar: slug eyebrow · dirty indicator · saved flash · Preview toggle · Save · Cancel
+- Leaving the editor with words not saved and coming back, by a tab, another document or another screen, opens the editor with the caret and the scroll where they were; Preview, once chosen, stays chosen, and after a restart the document opens to read
 - Save contract: `Auto backup` shows whether an unsaved local draft exists; `Final save` shows whether the markdown file on disk still needs the Save button / `⌘S`
 - Format toolbar: Bold / Italic / Code / H1-3 / Bullet / Numbered / Checkbox / Quote / Link
 - Editor: textarea, monospace, optional 50/50 live preview (200 ms debounce)

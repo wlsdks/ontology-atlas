@@ -4,7 +4,7 @@ import type { useDocWriteActions } from '../model/use-doc-write-actions';
 import type { useVaultManifest } from '../model/use-vault-manifest';
 import type { useDocOutline } from '../model/use-doc-outline';
 import type { useDocsVaultAddress } from '../model/use-docs-vault-url';
-import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
 import { TextCursorInput, Trash2 } from 'lucide-react';
@@ -69,7 +69,7 @@ export function DocsVaultDocumentPane({
   columnTitle: string | null;
   onBodyPainted: (doc: string, body: { titled: boolean } | null) => void;
   editing: boolean;
-  setEditing: Dispatch<SetStateAction<boolean>>;
+  setEditing: (editing: boolean) => void;
   canEditCurrent: boolean;
   handleRenameCurrent: () => void;
   handleDeleteCurrent: () => void;

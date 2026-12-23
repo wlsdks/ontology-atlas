@@ -141,7 +141,7 @@ function DocsVaultContent({
     vaultSlugs,
     refSlugResolver,
   } = vault;
-  const access = useDocAccess({ isLocalSourceLoaded, selectedSlug });
+  const access = useDocAccess({ isLocalSourceLoaded, selectedSlug, vaultScope: src.recentKey });
   const { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing } = access;
   const selectedDetail = useDocumentDetail(selectedDoc);
   const tabs = useDocTabs({ address, vault, src });

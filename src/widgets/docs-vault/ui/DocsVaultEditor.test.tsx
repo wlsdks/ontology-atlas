@@ -52,6 +52,19 @@ describe('DocsVaultEditor', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it('comes back to unsaved words with the caret where it was left', async () => {
+    const editor = () => <DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'original'} onSave={vi.fn()} onClose={vi.fn()} />;
+    const view = render(editor());
+    const field = await screen.findByDisplayValue<HTMLTextAreaElement>('original');
+    fireEvent.change(field, { target: { value: 'first words, last words' } });
+    field.setSelectionRange(5, 11);
+    view.unmount();
+    render(editor());
+    const back = await screen.findByDisplayValue<HTMLTextAreaElement>('first words, last words');
+    expect([back.selectionStart, back.selectionEnd]).toEqual([5, 11]);
+    expect(back).toHaveFocus();
+  });
+
   it('knows a Korean document by its name whether a disk spells it whole or in parts', () => {
     const release = holdEditorText('local:상점', '결정');
     expect(editorHoldsText(`/Users/me/${'상점'.normalize('NFD')}`, `${'결정'.normalize('NFD')}.md`)).toBe(true);
