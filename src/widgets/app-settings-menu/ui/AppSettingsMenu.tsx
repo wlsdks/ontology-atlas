@@ -49,8 +49,8 @@ import { readStoredJson, removeStoredText, writeStoredJson } from '@/shared/lib/
 
 type SettingsTriggerVariant = 'header-pill' | 'rail-tile' | 'chrome-tile';
 
-/** The shared `Dialog`'s modal box and its scrim. */
-const PANE_DIALOG_LAYER = '[aria-modal="true"], [data-overlay-spring]';
+/** What stands above the sheet: the shared `Dialog`'s modal box and its scrim, and a notice. */
+const LAYERS_ABOVE = '[aria-modal="true"], [data-overlay-spring], [data-sonner-toast]';
 
 const SETTINGS_LOCALE_FOCUS_KEY = 'ontology-atlas:settings-locale-focus';
 const SETTINGS_LOCALE_FOCUS_MAX_AGE_MS = 10_000;
@@ -240,8 +240,8 @@ export function AppSettingsMenu({
       const target = event.target as Node;
       // The overlay is portalled to body, so a press inside it is not inside `details`.
       if (detailsRef.current?.contains(target) || overlayRef.current?.contains(target)) return;
-      // A pane's own dialog portals to body above the sheet; a press on it or its scrim is the sheet's.
-      if (target instanceof Element && target.closest(PANE_DIALOG_LAYER)) return;
+      // They portal to body: a press in a pane's dialog, or on a notice's Undo, leaves the sheet open.
+      if (target instanceof Element && target.closest(LAYERS_ABOVE)) return;
       setOpen(false);
     };
     document.addEventListener('mousedown', handleMouseDown);
