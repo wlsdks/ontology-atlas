@@ -385,7 +385,9 @@ export function FullDetail({
                   <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
                 </span>
                 <span className="min-w-0 break-words">
-                  {tCode(changedEvidence.gone ? "row.gone" : "row.changed", { path: changedEvidence.path })}
+                  {codePaths.length === 1 && codePaths[0] === changedEvidence.path
+                    ? tCode(changedEvidence.gone ? "row.goneHere" : "row.changedHere")
+                    : tCode(changedEvidence.gone ? "row.gone" : "row.changed", { path: changedEvidence.path })}
                 </span>
               </p>
             ) : null}
@@ -406,7 +408,6 @@ export function FullDetail({
             directLinks: (count) => t("groups.directLinks", { count }),
             domainCount: (count) => t("groups.domainCount", { count }),
             domainLinks: (count) => t("groups.domainLinks", { count }),
-            caption: t("groups.caption"),
             empty: tDatasheet("noConnections"),
             showAll: (count) => t("groups.showAll", { count }),
             showFewer: t("groups.showFewer"),

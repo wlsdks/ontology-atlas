@@ -35,6 +35,20 @@ describe('useTypingShortcuts', () => {
     expect(onFire).toHaveBeenCalledTimes(1);
   });
 
+  it('answers from a field held while it saves, and leaves one being typed in alone', () => {
+    const onFire = vi.fn();
+    renderHook(() => useTypingShortcuts([{ combo: { key: 'z', meta: true }, onFire }]));
+    const field = document.body.appendChild(document.createElement('input'));
+    const undo = () => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', metaKey: true, bubbles: true }));
+
+    undo();
+    expect(onFire).not.toHaveBeenCalled();
+    field.disabled = true;
+    undo();
+    expect(onFire).toHaveBeenCalledTimes(1);
+    field.remove();
+  });
+
   it('leaves the Shift form alone when the combo asks for Shift up', () => {
     const onFire = vi.fn();
     renderHook(() => useTypingShortcuts([{ combo: { key: 'z', meta: true, withoutShift: true }, onFire }]));

@@ -4,7 +4,9 @@
     "open": "Read {path}",
     "cites": "{count, plural, one {# cited range} other {# cited ranges}}",
     "changed": "{path} changed after this document was written.",
-    "gone": "{path} is not at that path in this repository."
+    "gone": "{path} is not at that path in this repository.",
+    "changedHere": "The code changed after this document was written.",
+    "goneHere": "This file is not at that path in this repository."
   },
   "title": "Code for {concept}",
   "lines": {

@@ -57,12 +57,14 @@ test('admits a question and a kept concept, its questions in its detail, and wri
 
   const rows = page.getByTestId('for-you-row');
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toHaveAttribute('data-row-kind', 'kept');
-  await expect(rows.nth(0)).toContainText('Payment is kept for your decision');
-  await expect(rows.nth(1)).toContainText('Catalog');
-  await expect(rows.nth(1)).toHaveText(/Is the catalog cached per region\?/);
-  await expect(page.getByTestId('for-you-evidence')).toContainText('Who owns refunds?');
-  await expect(page.getByTestId('for-you-evidence')).toContainText('Which currency first?');
+  await expect(rows.nth(0)).toHaveText(/Is the catalog cached per region\?/);
+  await expect(rows.nth(0)).toContainText('Catalog');
+  await expect(rows.nth(1)).toHaveAttribute('data-row-kind', 'kept');
+  await expect(rows.nth(1)).toContainText('Who owns refunds?');
+  await expect(rows.nth(1)).toContainText('Payment · Checkout');
+  await rows.nth(1).click();
+  await expect(page.getByTestId('for-you-ask')).toHaveText('Who owns refunds?');
+  await expect(page.getByTestId('for-you-others')).toContainText('Which currency first?');
 
   const sent = await page.evaluate(() => (window as unknown as CommandLog).__forYouCommands);
   expect(sent.filter((command) => /write|save|patch|delete|remove|rename|apply|keep_|undo/.test(command))).toEqual([]);
@@ -479,22 +481,11 @@ const overflowing = (page: Page) =>
     return wide;
   });
 
-/** Where the first line of an element's text stands: a box with no height sits on the baseline. */
-const baseline = (page: Page, selector: string) =>
-  page.locator(selector).first().evaluate((element) => {
-    const mark = document.createElement('span');
-    mark.style.cssText = 'display:inline-block;width:0;height:0';
-    element.prepend(mark);
-    const { bottom } = mark.getBoundingClientRect();
-    mark.remove();
-    return bottom;
-  });
-
 test.describe('the two panes fill the window', () => {
   test.use({ colorScheme: 'dark' });
 
   for (const size of WINDOWS) {
-    test(`at ${size.width}: both reach the foot, their first lines share a baseline, and nothing runs wide`, async ({ page }) => {
+    test(`at ${size.width}: both reach the foot, every headline stands in one place, and nothing runs wide`, async ({ page }) => {
       await page.setViewportSize(size);
       await openScene(page, 'question', 'en');
       for (const pane of ['for-you-queue', 'for-you-stage']) {
@@ -503,8 +494,7 @@ test.describe('the two panes fill the window', () => {
       }
       const stageBox = (await page.getByTestId('for-you-stage').boundingBox())!;
       expect(Math.abs(stageBox.x + stageBox.width - size.width)).toBeLessThanOrEqual(1);
-      const [group, head] = [await baseline(page, '[data-testid="for-you-group-questions"] h2'), await baseline(page, '[data-testid="for-you-who"] b')];
-      expect(Math.abs(group - head)).toBeLessThanOrEqual(1);
+      const headline = (await page.getByTestId('for-you-quote').boundingBox())!;
       await expect(page.getByTestId('for-you-sheet')).toBeVisible();
       await expect(page.locator(SEND)).toBeInViewport({ ratio: 1 });
       // The answer is typed with the document in view: its first lines at every supported width.
@@ -515,20 +505,8 @@ test.describe('the two panes fill the window', () => {
       await expect(page.getByTestId('for-you-detail-leaving')).toHaveCount(0);
       await expect(page.getByTestId('for-you-action')).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId('for-you-not-now')).toBeInViewport({ ratio: 1 });
-      expect(await overflowing(page)).toEqual([]);
-    });
-
-    test(`at ${size.width}: a short question is one card, its free height split two above and three below`, async ({ page }) => {
-      await page.setViewportSize(size);
-      await openScene(page, 'short', 'en');
-      const card = (await page.getByTestId('for-you-card').boundingBox())!;
-      const stage = (await page.getByTestId('for-you-stage').boundingBox())!;
-      const [left, right] = [card.x - stage.x, stage.x + stage.width - card.x - card.width];
-      expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
-      const [above, below] = [card.y - stage.y, stage.y + stage.height - card.y - card.height];
-      expect(above).toBeGreaterThanOrEqual(16);
-      if (above > 40) expect(below / above).toBeCloseTo(1.5, 0);
-      await expect(page.locator(SEND)).toBeInViewport({ ratio: 1 });
+      const next = (await page.getByTestId('for-you-ask').boundingBox())!;
+      expect({ x: next.x, y: next.y }).toEqual({ x: headline.x, y: headline.y });
       expect(await overflowing(page)).toEqual([]);
     });
   }

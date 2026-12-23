@@ -1,6 +1,8 @@
+import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { Button } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 /**
  * What stands besides the text on screen: a file that changed first, or texts of the person's own put
@@ -22,18 +24,19 @@ export function EditorConflictBar({ conflict, dirty, saving, aside, onShowFile, 
   return (
     <div
       data-testid="editor-conflict"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 break-keep border-b border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] px-4 py-1.5 text-label leading-label text-[color:var(--color-text-secondary)]"
+      className="flex flex-none items-center gap-3 border-b border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] px-4 py-2.5 text-body leading-body text-[color:var(--color-text-secondary)]"
     >
-      <p role="status">{conflict ? t('saveConflict') : dirty ? t('asideMore', { count: aside }) : t('conflictFileShown')}</p>
+      <TriangleAlert size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-status-warning)]" />
+      <p role="status" className="min-w-0 flex-1 break-keep">{conflict ? t('saveConflict') : dirty ? t('asideMore', { count: aside }) : t('conflictFileShown')}</p>
       {conflict ? (
         <>
           <Button type="button" size="sm" variant="outline" disabled={saving} onClick={onShowFile}>{t('conflictTakeFile')}</Button>
-          <Button type="button" size="sm" variant="ghost" disabled={saving || !dirty} onClick={onSaveMine}>{t('conflictKeepMine')}</Button>
+          <Button type="button" size="sm" variant="outline" disabled={saving || !dirty} onClick={onSaveMine}>{t('conflictKeepMine')}</Button>
         </>
       ) : (
         <>
           <Button type="button" size="sm" variant="outline" disabled={saving} onClick={onShowAside}>{t(dirty ? 'asideShow' : 'conflictBackToMine')}</Button>
-          <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onDiscardAside}>{t('asideDiscard')}</Button>
+          <Button type="button" size="sm" variant="outline" disabled={saving} onClick={onDiscardAside}>{t('asideDiscard')}</Button>
         </>
       )}
     </div>

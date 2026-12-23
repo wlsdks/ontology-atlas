@@ -20,7 +20,8 @@ export { ToastProvider, useOffersLeaveWith, useToast, useToastAnchor } from './t
 export { EmptyState } from './status/empty-state';
 export { FeatureStage, FeatureStagePulse, type FeatureStageMotion } from './status/feature-stage';
 export { WaitStage } from './status/wait-stage';
-export { PreviewStage, PREVIEW_STAGE_LINK_CLASS } from './status/preview-stage/PreviewStage';
+export { ConnectStage, CONNECT_STAGE_LINK_CLASS } from './status/connect-stage';
+export { PreviewStage } from './status/preview-stage/PreviewStage';
 export { Select } from './fields/select';
 export { InlineEditable } from './fields/inline-editable';
 /* A new primitive ships with consumers and a gate: `docs/DECISIONS.md`, two dead primitives. */

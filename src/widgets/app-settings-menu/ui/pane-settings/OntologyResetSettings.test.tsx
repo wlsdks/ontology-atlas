@@ -38,6 +38,7 @@ vi.mock('@/entities/vault-session', () => {
     manifest: { docs: state.docs },
     refresh: state.refresh,
     markSelfWrite: vi.fn(),
+    unmarkSelfWrite: vi.fn(),
   });
   return {
     useLocalVault: readVault,
@@ -101,7 +102,7 @@ describe('OntologyResetSettings', () => {
     fireEvent.click(undo);
 
     await waitFor(() => expect(state.toast.show).toHaveBeenCalledWith('Put back 2 concept documents.', 'success'));
-    expect(state.undone).toHaveBeenCalledWith(state.handle, ['domains/orders.md', 'project.md'], '20261118-093005');
+    expect(state.undone).toHaveBeenCalledWith(state.handle, ['domains/orders.md', 'project.md'], '20261118-093005', expect.anything());
     // The clear's own toast, wherever it still stands, no longer offers the same Undo.
     expect(state.toast.dismiss).toHaveBeenCalledWith('concepts-cleared');
   });

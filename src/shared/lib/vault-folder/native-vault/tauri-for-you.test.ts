@@ -32,7 +32,6 @@ describe('readForYouRows', () => {
           includes: [],
           unverified: [{ line: 8, statement: '한 번 실행한다.' }],
           path: 'src/import.ts',
-          readingChars: 22,
         },
       ],
     };

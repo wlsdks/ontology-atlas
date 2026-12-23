@@ -9,6 +9,12 @@ export interface ManualFileWrite {
  * One manual write, with every file it touched in the order they were written. Undo puts the before
  * bytes back, last file first, and only while each file still holds its after bytes.
  */
+/** A concept that was chosen; only the map knows its id there, and it finds one by slug too. */
+export interface ChosenConcept {
+  slug: string;
+  nodeId?: string;
+}
+
 export interface ManualWrite {
   id: number;
   /** The concept changed, for the notice that says it was undone. */
@@ -16,6 +22,8 @@ export interface ManualWrite {
   /** The folder the write was made in; Undo never writes into another one. */
   folder: string | null;
   files: ManualFileWrite[];
+  /** The concept that was chosen when the write took it away. */
+  chosen?: ChosenConcept;
 }
 
 export type UndoStep =

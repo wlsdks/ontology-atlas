@@ -211,7 +211,7 @@ export function planLensMarks(input: LensPlanInput): LensPlan {
     } else if (!name && mark.rank !== null && counted) {
       place(disc.id, mark.count, disc.x + disc.r + gap, disc.y, font(FONT_WEIGHT.signature, tokens.namePx, tokens.fontFamily), tokens.name, ramp * tokens.countInk, tokens.nameHaloPx);
     }
-    if (mark.rank !== null) ranked.push({ disc, rank: mark.rank, name });
+    if (mark.rank !== null && !mark.level) ranked.push({ disc, rank: mark.rank, name });
   }
   // Rank order, so the first rank takes its place before a lower one beside it.
   ranked.sort((x, y) => x.rank - y.rank);

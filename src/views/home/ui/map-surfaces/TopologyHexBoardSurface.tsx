@@ -5,9 +5,8 @@ import { type MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation
 import type { HexCamera } from "@/shared/lib/navigation/last-place";
 import { useHexRelief, writeHexRelief } from "@/shared/lib/preferences/map-view-preferences";
 import { OntologyHexBoardMap, type HexBoardLabels, type OntologyMapEdge, type OntologyMapNode } from "@/widgets/ontology-map";
-import { useToReviewCounts } from "../map-readouts/use-to-review-counts";
 import { useHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
-import { useMapEvidenceStates, useRecheckedConcepts, type MapEvidenceAvailability } from "@/features/vault-ontology";
+import { useMapEvidenceStates, useRecheckedConcepts, useToReviewCounts, type MapEvidenceAvailability } from "@/features/vault-ontology";
 
 const HEX_SWATCH = "15,7 11.5,13 4.5,13 1,7 4.5,1 11.5,1";
 

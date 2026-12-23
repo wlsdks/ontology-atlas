@@ -3,10 +3,30 @@ import { useTranslations } from "use-intl";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import type { DocumentProblems, IssueSeverity } from "@/shared/lib/open-vault/validation-protocol";
 import { mapVaultIssueCodeToPlainMessage, type VaultIssuePlainMessageDict } from "@/shared/lib/vault-document/vault-issue-plain-message";
-import { controlClass } from "@/shared/ui";
+import { cn } from "@/shared/lib/cn";
+import { CONNECT_STAGE_LINK_CLASS } from "@/shared/ui";
 import { useReferrerListName } from "../../model/use-doc-write-actions";
 
 const DANGLING_NAMED_MAX = 3;
+
+/** The parts a concept's text still lacks, in the order a person writes them. */
+const MISSING_PARTS = [
+  ["definition-missing", "definition"],
+  ["boundary-missing", "boundary"],
+  ["uncertainty-missing", "uncertainty"],
+] as const;
+
+const isMissingPart = (code: string) => MISSING_PARTS.some(([part]) => part === code);
+
+/** The parts still missing, named in one line; `null` when the text has them all. */
+export function useMissingParts(problems: DocumentProblems | null): string | null {
+  const t = useTranslations("docsVault.documentEnd.missing");
+  const codes = new Set(problems?.issues.map(({ code }) => code));
+  const parts = MISSING_PARTS.filter(([code]) => codes.has(code)).map(([, part]) => t(part));
+  if (parts.length === 0) return null;
+  const line = parts.join(t("separator"));
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
 
 /** One row per sentence: two findings with one code read alike, so the row says how many it stands for. */
 function rowsOf(issues: DocumentProblems["issues"]) {
@@ -19,6 +39,11 @@ function rowsOf(issues: DocumentProblems["issues"]) {
   return [...rows.values()];
 }
 
+/** Whether `ValidationIssueRows` has anything to say; the missing parts are a line of their own. */
+export function hasIssueRows(problems: DocumentProblems): boolean {
+  return problems.dangling.length > 0 || problems.misfiled.length > 0 || problems.issues.some(({ code }) => !isMissingPart(code));
+}
+
 interface Props {
   problems: DocumentProblems;
   /** Where the folder warning's one-press move would send the document, or null. */
@@ -27,7 +52,7 @@ interface Props {
   onMoveToKindFolder?: (target: string) => void;
 }
 
-/** The warnings under the frontmatter: validator issues, dangling references, misfiled entries. */
+/** What the folder check says of a document, a sentence each: findings, dangling references, misfiled entries. */
 export function ValidationIssueRows({
   problems: { issues: validationIssues, dangling: danglingRefs, misfiled: misfiledRefs },
   kindFolderTarget,
@@ -56,9 +81,6 @@ export function ValidationIssueRows({
       "non-canonical-merged-uids": t("validatorIssues.nonCanonicalMergedUids"),
       "malformed-frontmatter-line": t("validatorIssues.malformedFrontmatterLine"),
       "malformed-quoted-scalar": t("validatorIssues.malformedQuotedScalar"),
-      "definition-missing": t("validatorIssues.definitionMissing"),
-      "boundary-missing": t("validatorIssues.boundaryMissing"),
-      "uncertainty-missing": t("validatorIssues.uncertaintyMissing"),
       "epistemic-exclusion": t("validatorIssues.epistemicExclusion"),
       "slug-outside-kind-folder": t("validatorIssues.slugOutsideKindFolder"),
       "folder-only-evidence": t("validatorIssues.folderOnlyEvidence"),
@@ -67,49 +89,33 @@ export function ValidationIssueRows({
     [t],
   );
 
-  const issueRowClass = (severity: IssueSeverity) =>
-    // Only the tone varies by severity; duplicating the class raises the utility ratchet.
-    `flex items-start gap-2 rounded-micro border px-2 py-1.5 text-label leading-label ${
-      severity === "error"
-        ? "border-[color:var(--color-danger-a32)] bg-[color:var(--color-danger-a08)] text-[color:var(--color-status-danger)]"
-        : "border-[color:var(--color-amber-docs-a18)] bg-[color:var(--color-amber-source-a08)] text-[color:var(--color-amber-docs-a92)]"
-    }`;
-  const severityTag = (severity: IssueSeverity, count = 1) => (
-    <span className="mr-1.5 font-mono text-caption uppercase tracking-[var(--tracking-caps-08)]">
-      {severity === "error" ? t("issueSeverityError") : t("issueSeverityWarning")}
-      {count > 1 ? ` ×${count}` : null}
-    </span>
-  );
-  if (validationIssues.length === 0 && danglingRefs.length === 0 && misfiledRefs.length === 0) return null;
+  const issues = validationIssues.filter(({ code }) => !isMissingPart(code));
+  const countOf = (count: number) => (count > 1 ? ` ×${count}` : null);
+  if (issues.length === 0 && danglingRefs.length === 0 && misfiledRefs.length === 0) return null;
   return (
     <div
       data-testid="doc-frontmatter-validator-warnings"
       aria-label={t("validatorWarningsAriaLabel")}
-      className="mt-2 flex flex-col gap-1 font-sans"
+      className="flex flex-col gap-1.5 font-sans text-body leading-body text-[color:var(--color-text-secondary)]"
     >
-      {rowsOf(validationIssues).map((issue) => (
+      {rowsOf(issues).map((issue) => (
         <div
           key={`${issue.severity}-${issue.code}`}
           data-testid="doc-frontmatter-issue"
           data-severity={issue.severity}
           data-issue-code={issue.code}
-          className={issueRowClass(issue.severity)}
+          className="flex items-baseline gap-3"
         >
           <p className="min-w-0 flex-1">
-            {severityTag(issue.severity, issue.count)}
             {mapVaultIssueCodeToPlainMessage(issue.code, issueMessageDict)}
+            {countOf(issue.count)}
           </p>
           {issue.code === "slug-outside-kind-folder" && kindFolderTarget && !editing ? (
             <button
               type="button"
               onClick={() => onMoveToKindFolder?.(kindFolderTarget)}
               data-testid="doc-frontmatter-move-to-kind-folder"
-              className={controlClass({
-                shape: "link",
-                hoverInk: "strong",
-                className:
-                  "flex-none font-[var(--font-weight-signature)] text-[color:var(--color-amber-docs-a92)] underline decoration-[color:var(--color-amber-docs-a18)] underline-offset-2",
-              })}
+              className={cn(CONNECT_STAGE_LINK_CLASS, "flex-none")}
             >
               {t("moveToKindFolder", {
                 folder: `${kindFolderTarget.slice(0, kindFolderTarget.lastIndexOf("/") + 1)}`,
@@ -123,10 +129,8 @@ export function ValidationIssueRows({
           data-testid="doc-frontmatter-issue"
           data-severity="warning"
           data-issue-code="dangling-graph-reference"
-          className={issueRowClass("warning")}
         >
           <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-            {severityTag("warning")}
             {t("danglingRefs", {
               count: danglingRefs.length,
               names: danglingRefs.slice(0, DANGLING_NAMED_MAX).join(", "),
@@ -143,10 +147,8 @@ export function ValidationIssueRows({
           data-testid="doc-frontmatter-issue"
           data-severity="warning"
           data-issue-code="kind-list-mismatch"
-          className={issueRowClass("warning")}
         >
           <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-            {severityTag("warning")}
             {t("misfiledRefs", {
               count: misfiledRefs.length,
               names: misfiledRefs

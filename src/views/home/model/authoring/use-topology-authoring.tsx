@@ -1,9 +1,11 @@
+import { leftWithoutAParent } from "../../lib/authoring/left-without-a-parent";
 import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
 import { domainAround, edgeAuthoredByFromNode, holderByConcept, type KnowledgeGraphNode, type MeaningEditRelation, meaningEditRelationForEdgeType, parseOntologyMeaningEditParam, resolveNodeDocument } from "@/entities/knowledge-graph";
 import { useAgentServer, VaultConflictError } from "@/entities/vault-session";
 import type { AcpTurnActivity } from "@/features/acp-session";
+import { trackHandEdit, useManualWriteUndo, type ChosenConcept } from "@/features/manual-write-undo";
 import { type MeaningEditorPreview, type MeaningEditorRelationRow, type MeaningEditorWrite } from "@/features/ontology-meaning-editor";
 import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
 import { editDescription } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
@@ -18,7 +20,6 @@ import { resolveAgentFocusNodeId, resolveOntologyRelationPreview } from "../../l
 import { resolveNodeVaultRef, resolveTopologyNodeEditTarget, resolveUnreadableDocument, resolveUnwrittenNodeSlug, type TopologyNodeEditTarget } from "../../lib/authoring/topology-node-edit";
 import { type CreateNodeInput, type CreatePlace } from "../../ui/create/CreateNodeForm";
 import { type CreateSelection, firstKindToMake, newNodeRequestOf } from "./create-defaults";
-import { useManualWriteUndo } from "./use-manual-write-undo";
 import { selectTopologyNodeRouteState } from "../route-state/url-state";
 import { useAgentConnectModel } from "../agent/use-agent-connect-model";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
@@ -60,7 +61,11 @@ interface Options {
 export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEditorIntent, meaningEditParam, toast, topologyVaultReadModel, topologyPreferences }: Options) {
   const { selectedOntologyNode, vault, ontologyInsight, setNeedsVaultReason, recentChanges, docFreshnessIndex, updatedAgoNowMs, vaultIdentity, documentLost, expectRemoval, expectMade, placeRoot } = topologyVaultReadModel;
   const { tMeaningEditor, t, relationVocabulary, relationRegister, activeLocale } = topologyPreferences;
-  const { runManualWrite, undoLastManualWrite } = useManualWriteUndo({ vault, folder: vaultIdentity, expectRemoval, toast, t });
+  const chooseAgain = useCallback(({ slug, nodeId = slug }: ChosenConcept) => {
+    expectMade(nodeId);
+    setRouteState((current) => ({ ...current, selectedSlug: nodeId }));
+  }, [expectMade, setRouteState]);
+  const { runManualWrite, undoLastManualWrite } = useManualWriteUndo({ vault, folder: vaultIdentity, expectRemoval, chooseAgain, toast, t });
 
   const heldEditTarget = useMemo(
     () =>
@@ -664,6 +669,15 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
       return { slug: fromSlug, title: typeof localized === "string" && localized ? localized : doc?.title ?? fromSlug };
     });
   }, [activeLocale, nodeEditTarget, vault.manifest]);
+  /** The concepts only this document lists: they stay on the map, in nothing, once it is gone. */
+  const deleteLeft = useMemo(() => {
+    if (!selectedOntologyNode || !ontologyInsight) return [];
+    const inside = leftWithoutAParent(selectedOntologyNode.id, ontologyInsight.edges);
+    const naming = new Set(deleteReferrers.map((referrer) => referrer.slug));
+    return ontologyInsight.nodes
+      .filter((node) => inside.has(node.id) && node.hasOwnDocument !== false && !naming.has(resolveNodeVaultRef(node)))
+      .map((node) => ({ slug: resolveNodeVaultRef(node), title: nameOf(node) }));
+  }, [deleteReferrers, ontologyInsight, selectedOntologyNode]);
   const deleteConcept = useCallback(async () => {
     if (!nodeEditTarget || !selectedOntologyNode) return;
     const slug = nodeEditTarget.vaultSlug;
@@ -674,6 +688,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
         name: nameOf(selectedOntologyNode),
         write: () => vault.deleteDoc(slug, { expectedMtime: nodeEditTarget.mtime }),
         written: null,
+        chosen: { slug, nodeId: selectedOntologyNode.id },
         message: t("conceptEdit.deleted", { name: nameOf(selectedOntologyNode) }),
       });
       setRouteState((current) => ({ ...current, selectedSlug: null }));
@@ -683,16 +698,26 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
       throw error;
     }
   }, [expectRemoval, nodeEditTarget, runManualWrite, selectedOntologyNode, setRouteState, t, toast, vault]);
+  // Tracked from the press on: reading the document first is part of the edit, and an Undo pressed then waits for it.
+  const handEdits = useMemo(() => {
+    const tracked = <A extends unknown[], R>(edit: (...args: A) => Promise<R>) => (...args: A) => trackHandEdit(edit(...args));
+    return {
+      saveNodeExplanation: tracked(saveNodeExplanation), applyMeaningEditor: tracked(applyMeaningEditor),
+      createNode: tracked(createNodeFromForm), addConceptInGroup: tracked(addConceptInGroup),
+      renameConcept: tracked(renameConcept), saveConceptDescription: tracked(saveConceptDescription), deleteConcept: tracked(deleteConcept),
+    };
+  }, [addConceptInGroup, applyMeaningEditor, createNodeFromForm, deleteConcept, renameConcept, saveConceptDescription, saveNodeExplanation]);
   return {
+    ...handEdits,
     canCreateNode, createNodeOpen, setCreateNodeOpen, nodeEditTarget, agentActivityStatus,
     agentFocusNodeId, agentServer, acpTurnActivityFrame, setAcpTurnActivityFrame, nodeBody,
-    saveNodeExplanation, meaningEditorState, meaningEditorSource, edgePanelOpen, setHoverEdge,
+    meaningEditorState, meaningEditorSource, edgePanelOpen, setHoverEdge,
     setMeaningEditorState, setSelectedEdge, closeCreateNode, selectedEdge,
-    createNode: createNodeFromForm, createNodePlaces, createSelection, firstKindToMake: toMakeFirst,
-    runManualWrite, undoLastManualWrite, addConceptInGroup, renameConcept, saveConceptDescription, conceptUnwritten: unwrittenSlug !== null, unreadableDocument, deleteReferrers, deleteConcept,
+    createNodePlaces, createSelection, firstKindToMake: toMakeFirst,
+    runManualWrite, undoLastManualWrite, conceptUnwritten: unwrittenSlug !== null, unreadableDocument, deleteReferrers, deleteLeft,
     agentAttributedRecentNodeId, agentConnect, handleHoverEdge, mapRelationPreview,
     handleHoverCluster, openMeaningEditor, heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview,
-    applyMeaningEditor, closeMeaningEditor, meaningEditorRelations, hoverEdgeCardModel, clusterHoverCardModel, heldEdgePanelModel,
+    closeMeaningEditor, meaningEditorRelations, hoverEdgeCardModel, clusterHoverCardModel, heldEdgePanelModel,
     edgePanelModel, setAcpRelationPreview
   } as const;
 }

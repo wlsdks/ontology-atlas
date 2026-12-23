@@ -2,7 +2,7 @@ import type { QuestionRow, RowDocument } from '../../src/shared/lib/vault-folder
 
 /**
  * Documents as `for_you_rows` hands them to the page. The long one is this repository's own
- * `docs/ontology/capabilities/organization-folder.md`, word for word, so the sheet is judged on
+ * `docs/ontology/capabilities/organization-folder.md`, word for word, so the item is judged on
  * text a person wrote rather than on filler.
  */
 const ORGANIZATION_DOCUMENT: RowDocument = {
@@ -24,10 +24,9 @@ const ORGANIZATION_DOCUMENT: RowDocument = {
     { line: 31, statement: 'Run once to the end in the installed app with a real agent, on seven planted Korean sources: no shell command and no approval card, 55 documents, nothing set aside, a ruling written and shown, the brief and the report drawn from the result. The sixth sealed run, outside the app, wrote 197 claims of which 47 are facts. No run has read real material, and whether an engineer keeps the facts an agent writes is not known.' },
   ],
   path: 'src/views/organization/ui/OrganizationPage.tsx',
-  readingChars: 2995,
 };
 
-/** Short enough to open as a card. */
+/** One of a few lines. */
 const ARCHIVE_DOCUMENT: RowDocument = {
   slug: 'capabilities/export-archive',
   definition: 'Writes the whole folder as one archive a person can keep or hand over, with the map it drew beside the documents.',
@@ -35,7 +34,6 @@ const ARCHIVE_DOCUMENT: RowDocument = {
   includes: ['The documents as they stand on disk, and the pictures they cite (`src/features/export/write-archive.ts`).'],
   unverified: [],
   path: 'src/features/export/write-archive.ts',
-  readingChars: 235,
 };
 
 type Locale = 'ko' | 'en';
@@ -45,7 +43,7 @@ export interface AskedQuestion {
   document: RowDocument;
 }
 
-/** A question whose document takes the whole sheet. */
+/** A question whose document runs long. */
 export const longQuestion = (locale: Locale): AskedQuestion => ({
   question: {
     slug: ORGANIZATION_DOCUMENT.slug,
@@ -57,7 +55,7 @@ export const longQuestion = (locale: Locale): AskedQuestion => ({
   document: ORGANIZATION_DOCUMENT,
 });
 
-/** A question whose document fits a card. */
+/** A question whose document is a few lines. */
 export const shortQuestion = (locale: Locale): AskedQuestion => ({
   question: {
     slug: ARCHIVE_DOCUMENT.slug,

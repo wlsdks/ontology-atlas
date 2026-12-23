@@ -21,8 +21,8 @@ import type { TopologyPointerHandlers } from "./topology-pointer-types";
  * children and keeps the selection instead of undoing the first tap.
  */
 export const DOUBLE_TAP_WINDOW_MS = 350;
-/** How far apart (CSS px) two presses may land and still be one 3D double-click. */
-const DOUBLE_TAP_SLOP_PX = 8;
+/** How far apart (CSS px) two presses may land and still be one double-click. */
+export const DOUBLE_TAP_SLOP_PX = 8;
 
 export function createPointerReleaseHandlers(
   ctx: PointerContext,
@@ -185,21 +185,22 @@ export function createPointerReleaseHandlers(
     }
     // A double-click on a node opens its children and keeps it selected. A second
     // quick tap on a leaf keeps the selection too: a repeated click is never an undo.
-    if (commitClick !== null && commitClick.nodeId !== null && lastTapRef) {
+    if (commitClick !== null && lastTapRef) {
       const now = performance.now();
       const last = lastTapRef.current;
       /*
-       * 3D: a double-click belongs to the node the first click hit; a neighbour name can land under the
-       * cursor, so two presses within a few pixels count as one gesture on one thing.
+       * A double-click belongs to the node the first click hit. That click already moves the camera to
+       * it, so bare ground or a neighbour's name can stand under the cursor at the second press: two
+       * presses within a few pixels are one gesture on one thing.
        */
-      const sameSpot = domeInteractive() !== null &&
-        last !== null &&
+      const sameSpot = last !== null &&
+        now - last.at <= DOUBLE_TAP_WINDOW_MS &&
         clickPoint !== null &&
         last.x !== undefined &&
         last.y !== undefined &&
         Math.hypot(clickPoint.x - last.x, clickPoint.y - last.y) <= DOUBLE_TAP_SLOP_PX;
       const nodeId = sameSpot && last !== null ? last.nodeId : commitClick.nodeId;
-      if (last !== null && last.nodeId === nodeId && now - last.at <= DOUBLE_TAP_WINDOW_MS) {
+      if (last !== null && nodeId !== null && last.nodeId === nodeId && now - last.at <= DOUBLE_TAP_WINDOW_MS) {
         lastTapRef.current = null;
         if (focusedSlugRef.current !== nodeId)
           onSelect?.(nodeId, "canvas-dblclick");
@@ -219,7 +220,7 @@ export function createPointerReleaseHandlers(
         onFlyToNode?.(nodeId);
         return;
       }
-      lastTapRef.current = { nodeId, at: now, x: clickPoint?.x, y: clickPoint?.y };
+      lastTapRef.current = nodeId === null ? null : { nodeId, at: now, x: clickPoint?.x, y: clickPoint?.y };
     }
     const action = resolveClickAction(commitClick, focusedSlugRef.current);
     if (action.type === "select") {

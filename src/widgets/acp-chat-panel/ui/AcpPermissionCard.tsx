@@ -93,6 +93,7 @@ export function AcpPermissionCard({
   const rejectRef = useRef<HTMLButtonElement | null>(null);
   const titleRef = useRef<HTMLParagraphElement | null>(null);
   const { scrollRef, contentRef, edge, measure, mask } = useScrollEdgeFade();
+  const { scrollRef: questionRef, contentRef: headerRef, measure: measureQuestion, mask: questionMask } = useScrollEdgeFade();
   const initiallyTaskBound = useRef(taskBound);
   useEffect(() => {
     if (initiallyTaskBound.current) titleRef.current?.focus({ preventScroll: true });
@@ -145,120 +146,134 @@ export function AcpPermissionCard({
         className={cn(
           'ai-row-swap flex max-h-full min-h-0 flex-col gap-3 rounded-panel border p-[var(--card-pad)]',
           ontologyWrite
-            ? 'border-[color:var(--color-indigo-a28)] bg-[color:var(--color-indigo-a08)] [@media(max-width:480px)]:overflow-y-auto [@media(max-height:520px)]:overflow-y-auto'
+            ? 'border-[color:var(--color-indigo-a28)] bg-[color:var(--color-indigo-a08)]'
             : locality !== 'elsewhere'
               ? 'border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] shadow-[var(--shadow-elevation-2)]'
               : 'border-[color:var(--color-amber-source-a35)] bg-[color:var(--color-elevated)] bg-[image:linear-gradient(var(--color-amber-source-a08),var(--color-amber-source-a08))] shadow-[var(--shadow-elevation-2)]',
         )}
       >
-        <PermissionHeader
-          titleRef={titleRef}
-          titleText={titleText}
-          bodyText={bodyText}
-          taskBound={taskBound}
-          ontologyWrite={ontologyWrite}
-          locality={locality}
-          changeSet={changeSet}
-          activeReviewItem={activeReviewItem}
-          activeItemIndex={activeItemIndex}
-          depth={review.depth}
-          onDepthChange={review.setDepth}
-          executionBlocked={taskReview?.executionBlocked}
-        />
-
+        {/* Scrolls only where the header leaves the question no room; the answers stay under it either way. */}
         <div
-          ref={scrollRef}
-          data-testid="acp-permission-body-scroll"
-          data-edge={edge.top || edge.bottom ? `${edge.top ? 'top' : ''}${edge.top && edge.bottom ? '-' : ''}${edge.bottom ? 'bottom' : ''}` : undefined}
-          onScroll={measure}
-          style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
-          className="atlas-scroll-quiet flex min-h-0 shrink flex-col overflow-y-auto [@media(max-width:480px)]:flex-none [@media(max-width:480px)]:overflow-visible [@media(max-height:520px)]:flex-none [@media(max-height:520px)]:overflow-visible"
+          ref={questionRef}
+          data-testid="acp-permission-question"
+          onScroll={measureQuestion}
+          style={questionMask ? { maskImage: questionMask, WebkitMaskImage: questionMask } : undefined}
+          className="atlas-scroll-quiet -m-1 flex min-h-0 shrink flex-col gap-3 overflow-y-auto p-1"
         >
-          <div ref={contentRef} className="flex flex-col gap-3">
-          {taskBound && changeSet && taskOrigin ? (
-            <TaskReview
+          <div ref={headerRef} className="shrink-0">
+            <PermissionHeader
+              titleRef={titleRef}
+              titleText={titleText}
+              bodyText={bodyText}
+              taskBound={taskBound}
+              ontologyWrite={ontologyWrite}
+              locality={locality}
               changeSet={changeSet}
-              taskOrigin={taskOrigin}
-              taskReview={taskReview}
-              request={request}
-              vaultPath={vaultPath}
-              review={review}
-              summary={summary}
-              coverageLine={coverageLine}
+              activeReviewItem={activeReviewItem}
               activeItemIndex={activeItemIndex}
-              onActiveItemChange={onActiveItemChange}
-              legendId={legendId}
-              canCorrect={Boolean(onRequestCorrection)}
-              canDefer={Boolean(onDefer)}
-              allowEffect={allowEffectText}
+              depth={review.depth}
+              onDepthChange={review.setDepth}
+              executionBlocked={taskReview?.executionBlocked}
             />
-          ) : changeSet ? (
-            <OntologyChangeReview changeSet={changeSet} activeItemIndex={activeItemIndex} onActiveItemChange={onActiveItemChange} />
-          ) : askedSentence ? (
-            <p
-              data-testid="acp-permission-ask"
-              className="wrap-anywhere text-body leading-prose text-[color:var(--color-text-primary)]"
-            >
-              {askedSentence}
-            </p>
-          ) : (
-            <div className="grid gap-1 rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2.5">
+          </div>
+
+          <div
+            ref={scrollRef}
+            data-testid="acp-permission-body-scroll"
+            data-edge={edge.top || edge.bottom ? `${edge.top ? 'top' : ''}${edge.top && edge.bottom ? '-' : ''}${edge.bottom ? 'bottom' : ''}` : undefined}
+            onScroll={measure}
+            style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
+            className={cn(
+              'atlas-scroll-quiet flex shrink flex-col overflow-y-auto [@media(max-width:480px)]:flex-none [@media(max-width:480px)]:overflow-visible [@media(max-height:520px)]:flex-none [@media(max-height:520px)]:overflow-visible',
+              taskBound ? 'min-h-24' : 'min-h-0',
+            )}
+          >
+            <div ref={contentRef} className="flex flex-col gap-3">
+            {taskBound && changeSet && taskOrigin ? (
+              <TaskReview
+                changeSet={changeSet}
+                taskOrigin={taskOrigin}
+                taskReview={taskReview}
+                request={request}
+                vaultPath={vaultPath}
+                review={review}
+                summary={summary}
+                coverageLine={coverageLine}
+                activeItemIndex={activeItemIndex}
+                onActiveItemChange={onActiveItemChange}
+                legendId={legendId}
+                canCorrect={Boolean(onRequestCorrection)}
+                canDefer={Boolean(onDefer)}
+                allowEffect={allowEffectText}
+              />
+            ) : changeSet ? (
+              <OntologyChangeReview changeSet={changeSet} activeItemIndex={activeItemIndex} onActiveItemChange={onActiveItemChange} />
+            ) : askedSentence ? (
               <p
-                data-testid="acp-permission-intent"
-                data-intent={intent}
-                className="text-label leading-label text-[color:var(--color-text-primary)]"
+                data-testid="acp-permission-ask"
+                className="wrap-anywhere text-body leading-prose text-[color:var(--color-text-primary)]"
               >
-                {t(`intent.${intent}`)}
+                {askedSentence}
               </p>
-              {!ontologyWrite && statedOnly && request.title ? (
-                <p data-testid="acp-permission-stated-title" className="wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]">
-                  {request.title}
+            ) : (
+              <div className="grid gap-1 rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2.5">
+                <p
+                  data-testid="acp-permission-intent"
+                  data-intent={intent}
+                  className="text-label leading-label text-[color:var(--color-text-primary)]"
+                >
+                  {t(`intent.${intent}`)}
                 </p>
-              ) : null}
-              {ontologyWrite ? null : targetPaths.length > 0 ? (
-                targetPaths.map((path) => (
-                  <p
-                    key={path}
-                    data-testid="acp-permission-path"
-                    className="break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]"
-                  >
-                    {path}
+                {!ontologyWrite && statedOnly && request.title ? (
+                  <p data-testid="acp-permission-stated-title" className="wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]">
+                    {request.title}
                   </p>
-                ))
-              ) : (
-                <p className="wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]">
-                  {request.title ?? t('unknownTarget')}
-                </p>
-              )}
-            </div>
-          )}
+                ) : null}
+                {ontologyWrite ? null : targetPaths.length > 0 ? (
+                  targetPaths.map((path) => (
+                    <p
+                      key={path}
+                      data-testid="acp-permission-path"
+                      className="break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]"
+                    >
+                      {path}
+                    </p>
+                  ))
+                ) : (
+                  <p className="wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]">
+                    {request.title ?? t('unknownTarget')}
+                  </p>
+                )}
+              </div>
+            )}
 
-          {(changeSet || askedSentence) && !ontologyWrite && request.filePath ? (
-            <p
-              data-testid="acp-permission-path"
-              className="break-all rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2.5 font-mono text-label leading-label text-[color:var(--color-text-primary)]"
-            >
-              {request.filePath}
-            </p>
-          ) : null}
-
-          {pending.removals ? (
-            <div data-testid="acp-permission-removals" className="grid gap-1 rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2.5">
-              <p className="text-label leading-label text-[color:var(--color-text-primary)]">
-                {t('removals.title', { count: pending.removals.slugs.length })}
+            {(changeSet || askedSentence) && !ontologyWrite && request.filePath ? (
+              <p
+                data-testid="acp-permission-path"
+                className="break-all rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2.5 font-mono text-label leading-label text-[color:var(--color-text-primary)]"
+              >
+                {request.filePath}
               </p>
-              <p className="text-label leading-label text-[color:var(--color-text-secondary)]">{t('removals.body')}</p>
-              <ul className="grid list-none gap-0.5">
-                {pending.removals.slugs.map((slug) => (
-                  <li key={slug} data-testid="acp-permission-removal" className="break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]">
-                    {slug}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+            ) : null}
 
-          {writeVerdict ? <PermissionWriteVerdict verdict={writeVerdict} /> : null}
+            {pending.removals ? (
+              <div data-testid="acp-permission-removals" className="grid gap-1 rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2.5">
+                <p className="text-label leading-label text-[color:var(--color-text-primary)]">
+                  {t('removals.title', { count: pending.removals.slugs.length })}
+                </p>
+                <p className="text-label leading-label text-[color:var(--color-text-secondary)]">{t('removals.body')}</p>
+                <ul className="grid list-none gap-0.5">
+                  {pending.removals.slugs.map((slug) => (
+                    <li key={slug} data-testid="acp-permission-removal" className="break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]">
+                      {slug}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {writeVerdict ? <PermissionWriteVerdict verdict={writeVerdict} /> : null}
+            </div>
           </div>
         </div>
 

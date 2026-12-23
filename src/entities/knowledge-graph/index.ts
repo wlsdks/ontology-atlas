@@ -59,8 +59,6 @@ export {
   restorePersistedBaseline,
   setChangeBaselineScope,
   shouldAutoMarkBaseline,
-  DOGFOOD_MCP_WALK_CHECK_COUNT,
-  DOGFOOD_MCP_WALK_COMMAND,
   filterTreeExcludeKind,
   useChangeBaseline,
   formatAgentPostChangeSyncPacket,

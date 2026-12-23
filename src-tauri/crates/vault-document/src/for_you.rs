@@ -413,7 +413,6 @@ mod tests {
                             },
                         ],
                         path: Some("src/import.ts".to_string()),
-                        reading_chars: 13 + 8 + 27 + 20 + 31,
                     },
                     RowDocument {
                         slug: "domains/billing".to_string(),
@@ -421,7 +420,6 @@ mod tests {
                             line: 11,
                             statement: "Run the refund job.".to_string(),
                         }],
-                        reading_chars: 19,
                         ..RowDocument::default()
                     },
                 ],
@@ -607,7 +605,6 @@ mod tests {
                     line: 6,
                     statement: "Not read.".to_string(),
                 }],
-                reading_chars: 9,
                 ..RowDocument::default()
             }]
         );
@@ -675,7 +672,6 @@ mod tests {
                     line: 8,
                     statement: "Run it.".to_string(),
                 }],
-                reading_chars: 7,
                 ..RowDocument::default()
             }],
         };
@@ -703,7 +699,6 @@ mod tests {
                     "includes": [],
                     "unverified": [{ "line": 8, "statement": "Run it." }],
                     "path": null,
-                    "readingChars": 7,
                 }],
             })
         );

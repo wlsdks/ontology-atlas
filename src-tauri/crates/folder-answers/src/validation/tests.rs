@@ -670,3 +670,57 @@ fn a_cite_is_a_path_and_lines_however_the_prose_holds_it() {
         assert_eq!(entry("title: a", body), expected, "{body}");
     }
 }
+
+/// A person fixes a head by its line, so the answer names the first line that was not read and why.
+#[test]
+fn the_first_line_of_a_head_that_was_not_read_is_named_with_its_fault() {
+    let head = |lines: &str| format!("---\n{lines}\n---\n\nText.\n");
+    for (lines, line, fault) in [
+        (
+            "kind: capability\ntitle: [Pay",
+            3,
+            HeadFault::BracketNeverCloses,
+        ),
+        (
+            "title: {ko: Pay\nkind: capability",
+            2,
+            HeadFault::BraceNeverCloses,
+        ),
+        (
+            "kind: domain\nrelates: [a, b",
+            3,
+            HeadFault::BracketNeverCloses,
+        ),
+        ("kind: domain\nrelates: a", 3, HeadFault::NotAList),
+        ("kind: domain\ntitle: \"Pay", 3, HeadFault::QuoteNeverCloses),
+        (
+            "kind: domain\ntitle: \"Pay\" now",
+            3,
+            HeadFault::QuoteClosesEarly,
+        ),
+        ("kind: domain\nPay", 3, HeadFault::NoKeyValue),
+        ("  - Pay\nkind: domain\nPay", 2, HeadFault::ItemWithoutKey),
+    ] {
+        let folder = held(&[("capabilities/pay.md", &head(lines))]);
+        let found = folder.problems("capabilities/pay", None).unread_line;
+        assert_eq!(found, Some(UnreadLine { line, fault }), "{lines}");
+    }
+    let unclosed = held(&[("pay.md", "---\nkind: domain\n\nText.\n")]);
+    let found = unclosed.problems("pay", None).unread_line;
+    assert_eq!(
+        found,
+        Some(UnreadLine {
+            line: 1,
+            fault: HeadFault::HeadNeverCloses
+        })
+    );
+    for read in [
+        "title: [WIP] Pay",
+        "title: \"[Pay\"",
+        "title: Pay [",
+        "tags: [a, b]",
+    ] {
+        let folder = held(&[("pay.md", &head(read))]);
+        assert_eq!(folder.problems("pay", None).unread_line, None, "{read}");
+    }
+}

@@ -5,7 +5,7 @@ import { useLocalVaultState, useOpenFolderManifest } from '@/entities/vault-sess
 import { projectSlugsOfDocs, useCodeFolderOffer } from '@/features/project-source-binding';
 import { useOntologyInsight } from '@/features/vault-ontology';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
-import { Button, PREVIEW_STAGE_LINK_CLASS, PreviewStage } from '@/shared/ui';
+import { Button, CONNECT_STAGE_LINK_CLASS, PreviewStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 const NO_NODES: NonNullable<ReturnType<typeof useOntologyInsight>['insight']>['nodes'] = [];
@@ -49,7 +49,7 @@ export function WorkshopPreviewStage({ goneProject, ungrantedRoot, onChoose, onC
         {name ? <FolderGit2 size={ICON_SIZE.lg} aria-hidden /> : <FolderCode size={ICON_SIZE.lg} aria-hidden />}
         {name ? t('preview.chooseNamed', { name }) : connect('connect')}
       </Button>}
-      link={name ? <button type="button" className={PREVIEW_STAGE_LINK_CLASS} onClick={onChooseOther}>{connect('chooseOther')}</button> : offer?.link}
+      link={name ? <button type="button" className={CONNECT_STAGE_LINK_CLASS} onClick={onChooseOther}>{connect('chooseOther')}</button> : offer?.link}
       note={offer?.note}
     />
   </div>;

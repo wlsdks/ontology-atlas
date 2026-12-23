@@ -26,6 +26,17 @@ export function useTopologyExplorationLenses({ routeState, setRouteState, topolo
     if (vault.status !== 'loaded' || !vault.manifest || !ontologyInsight) return [];
     const insightById = new Map(ontologyInsight.nodes.map((node) => [node.id, node]));
     const docsBySlug = new Map(vault.manifest.docs.map((document) => [document.slug, document]));
+    const parents = resolveContainsParents(ontologyMapGraph.edges);
+    const mapNodes = new Map(ontologyMapGraph.nodes.map((node) => [node.id, node]));
+    const domainOf = (id: string): string | undefined => {
+      const seen = new Set([id]);
+      for (let at = parents.get(id); at !== undefined && !seen.has(at); at = parents.get(at)) {
+        const holder = mapNodes.get(at);
+        if (holder?.kind === 'domain') return holder.label;
+        seen.add(at);
+      }
+      return undefined;
+    };
     return ontologyMapGraph.nodes.flatMap((mapNode) => {
       const insightNode = insightById.get(mapNode.id);
       const ownSlug = insightNode ? resolveNodeDocument(insightNode).ownSlug : null;
@@ -42,9 +53,10 @@ export function useTopologyExplorationLenses({ routeState, setRouteState, topolo
         lastKnownPath: document.path,
         label: mapNode.label,
         kind: mapNode.kind,
+        domain: mapNode.kind === 'domain' ? undefined : domainOf(mapNode.id),
       }];
     });
-  }, [ontologyInsight, ontologyMapGraph.nodes, vault]);
+  }, [ontologyInsight, ontologyMapGraph.edges, ontologyMapGraph.nodes, vault]);
   const [activeConstellation, setActiveConstellation] = useState<{
     id: string;
     memberSlugs: ReadonlySet<string>;

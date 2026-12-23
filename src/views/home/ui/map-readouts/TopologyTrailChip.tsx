@@ -108,6 +108,8 @@ export function TopologyTrailChip({
     [entries, stepCaptions],
   );
 
+  const anyReason = recentFirstEntries.some(({ caption, oldest }) => !oldest && trailStepCaptionText(caption, labels.stepUnrelatedLabel) !== "");
+
   const anchorOf = useCallback(() => {
     const chip = triggerRef.current;
     return opener === "chip" && chip && chip.offsetWidth > 0 ? chip : viewSegmentRef.current;
@@ -232,14 +234,14 @@ export function TopologyTrailChip({
                   onMouseLeave={() => onHoverEntry?.(null)}
                   onFocus={() => onHoverEntry?.(entry.id)}
                   onBlur={() => onHoverEntry?.(null)}
-                  // One fixed height (28px title + 14px caption), or rows with a reason read as a
-                  // different kind.
-                  className="flex h-[42px] shrink-0 items-stretch gap-2"
+                  // One height for every row: the 28px name line, and the reason's line under it when any
+                  // step has one. The mark stands on the name's line either way.
+                  className={`flex shrink-0 items-stretch gap-2 ${anyReason ? "h-[42px]" : "h-7"}`}
                 >
                   <span className="relative flex w-4 shrink-0 flex-col items-center">
                     <span
                       aria-hidden
-                      className={`w-px flex-1 ${stepsBack === 0 ? "bg-transparent" : "bg-[color:var(--color-divider)]"}`}
+                      className={`w-px shrink-0 ${isCurrent ? "h-[7px]" : "h-[5.5px]"} ${stepsBack === 0 ? "bg-transparent" : "bg-[color:var(--color-divider)]"}`}
                     />
                     {isCurrent ? (
                       <span
@@ -255,8 +257,8 @@ export function TopologyTrailChip({
                       className={`w-px flex-1 ${stepsBack === recentFirstEntries.length - 1 ? "bg-transparent" : "bg-[color:var(--color-divider)]"}`}
                     />
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col justify-center">
-                    <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex h-7 min-w-0 items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -284,20 +286,18 @@ export function TopologyTrailChip({
                     </span>
                     </span>
                     {/* How this step follows the last: relation word plus `relation_notes`.
-                       Outside the button so the aria-label stays the destination; the oldest
-                       row keeps the empty slot for equal height. */}
+                       Outside the button so the aria-label stays the destination. */}
                     {(() => {
                       const text = oldest ? "" : trailStepCaptionText(caption, labels.stepUnrelatedLabel);
-                      return (
+                      return anyReason ? (
                         <span
                           data-testid="topology-trail-step-link"
                           title={text || undefined}
-                          // The empty slot keeps its line box, or the oldest title drops 7px.
                           className="min-h-[var(--leading-caption)] truncate px-2 text-caption leading-caption text-[color:var(--color-text-quaternary)]"
                         >
                           {text}
                         </span>
-                      );
+                      ) : null;
                     })()}
                   </span>
                 </li>

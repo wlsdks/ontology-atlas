@@ -1,37 +1,40 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { IntlProvider, useTranslations } from 'use-intl';
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
-import type { VaultManifest } from '@/entities/docs-vault';
-import { ToastProvider } from '@/shared/ui';
-import en from '../../../../messages/en.json';
-import ja from '../../../../messages/ja.json';
-import ko from '../../../../messages/ko.json';
-import zh from '../../../../messages/zh.json';
+import enMessages from '../../../../messages/en.json';
+import { docsVaultAddress, type VaultManifest } from '@/entities/docs-vault';
+import { DocsVaultAuditModal } from './DocsVaultAuditModal';
 
-// No router mounts here; the link is an anchor whose href names the address it opens.
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
-const { DocsVaultAuditModal } = await import('./DocsVaultAuditModal');
+const manifest: VaultManifest = {
+  version: '1', generatedAt: '', docs: [], backlinkSources: {}, tags: {}, tree: { name: 'root', path: '', type: 'dir' },
+};
 
-function Checks() {
-  const t = useTranslations('docsVault');
-  const tSkillParity = useTranslations('skillParity');
-  return <DocsVaultAuditModal open manifest={{ docs: [] } as unknown as VaultManifest} nodeCount={0} edgeCount={0} graphAddress={{ to: '/$locale/ontology/' }} problems={null} documentAddress={() => ({ to: '/$locale/docs/' })} onClose={() => undefined} t={t} tSkillParity={tSkillParity} />;
+function Check({ onClose }: { onClose: () => void }) {
+  return (
+    <DocsVaultAuditModal
+      open
+      manifest={manifest}
+      conceptCount={129}
+      relationCount={263}
+      offMapCount={1}
+      problems={{ errors: 21, warnings: 0, documentsWithErrors: 21, withErrors: [{ slug: 'capabilities/pay' }] }}
+      documentAddress={(slug) => docsVaultAddress({ slug })}
+      onClose={onClose}
+      t={useTranslations('docsVault')}
+      tSkillParity={useTranslations('skillParity')}
+    />
+  );
 }
 
-describe('Folder checks', () => {
-  it.each([
-    ['en', en, 'Open the map'],
-    ['ko', ko, '지도 열기'],
-    ['ja', ja, 'マップを開く'],
-    ['zh', zh, '打开地图'],
-  ] as const)('names the press that opens the map for what it does (%s)', (locale, messages, name) => {
-    render(
-      <IntlProvider locale={locale} messages={messages}>
-        <ToastProvider><Checks /></ToastProvider>
-      </IntlProvider>,
-    );
-    expect(screen.getByRole('link', { name }).getAttribute('href')).toContain('/topology/');
-  });
+it('names the files the app could not read whole and says when more are left', () => {
+  render(<IntlProvider locale="en" messages={enMessages}><Check onClose={vi.fn()} /></IntlProvider>);
+  const problems = within(screen.getByTestId('docs-audit-problems'));
+  expect(problems.getByRole('link', { name: 'capabilities/pay.md' })).toHaveAttribute('href', expect.stringContaining('capabilities'));
+  expect(problems.getByText('Showing 1 of 21')).toBeInTheDocument();
+  // The map's own count, and why a document is not in it.
+  expect(screen.getByText('129 concepts · 263 relations')).toBeInTheDocument();
+  expect(screen.getByText(/1 document of a kind the map does not draw is not counted here/)).toBeInTheDocument();
 });

@@ -56,6 +56,7 @@ import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controll
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
 import { useLastPlaceWrites } from "../model/route-state/use-last-place";
+import { letsSecondPressThrough, SECOND_PRESS_CLASS } from "../model/second-press";
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
 import { useShownFixConversation } from "@/features/workarounds-fix";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
@@ -64,10 +65,10 @@ import { useHomeWorkbenchController } from "../model/use-home-workbench-controll
 import { useNodeDatasheetModel } from "../model/inspector/use-node-datasheet-model";
 import { useConceptIndex } from "../model/index-panel/use-concept-index";
 import { useTopologyGraphProjection } from "../model/map-canvas/use-topology-graph-projection";
-import { isDeeplinkRouteState, type HomeSearch } from "../model/route-state/url-state";
+import { isDeeplinkRouteState, showConceptRouteState, type HomeSearch } from "../model/route-state/url-state";
 
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
-import { refreshIndexDependentTokens } from "@/widgets/ontology-map";
+import { refreshIndexDependentTokens, resolveContainsParents } from "@/widgets/ontology-map";
 import { type IndexPanelState } from "@/widgets/topology-index-panel";
 import { useFootprintTrail } from "../model/trail/use-footprint-trail";
 import { TopologyBlockingOverlays } from "./map-overlays/TopologyBlockingOverlays";
@@ -433,8 +434,16 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   useEffect(() => {
     if (shownFixKey) openCodingAgent();
   }, [shownFixKey, openCodingAgent]);
+  const { resolvedRealmSlug } = topologyGraphProjection;
+  const showConcept = useCallback(
+    (conceptId: string) => setRouteState((current) =>
+      showConceptRouteState(current, conceptId, resolvedRealmSlug, resolveContainsParents(ontologyMapGraph.edges))),
+    [ontologyMapGraph, resolvedRealmSlug, setRouteState],
+  );
   const workaroundsLens = useWorkaroundsLens({
     routeLens: routeState.lens,
+    pathShown: analysisMode === "path",
+    showConcept,
     setRouteState,
     vaultRoot: gitVaultPath,
     nodes: ontologyInsight?.nodes ?? NO_NODES,
@@ -511,7 +520,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   );
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
-    localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
+    analysisMode, localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
     topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
     topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
     homeWorkbenchController
@@ -684,6 +693,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           lensMarks={workaroundsLens.lensMarks}
           lensSelectedId={workaroundsLens.lensSelectedId}
         />
+        {/* Every panel a press on the map can open: the second press of a double click passes through them. */}
+        <div ref={letsSecondPressThrough} className={`contents ${SECOND_PRESS_CLASS}`}>
         {workaroundsLens.lensProps ? <WorkaroundsLens {...workaroundsLens.lensProps} /> : null}
         {/* The band over the ground moves the window, as every page's title bar does; the map pans
            from below it. Right after the ground, so the chrome stays above it. */}
@@ -714,6 +725,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyCreateIntent={topologyCreateIntent}
           codeReaderRoom={codeReaderRoom}
         />
+        </div>
         {/* Node and project selections go through `handleSelect`, since the palette's
            default would leave the map for `/ontology/?node=`. The hotkeys come from
            the `useTypingShortcuts` call above. */}
@@ -724,6 +736,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           setShortcutsOpen={setShortcutsOpen}
           docsDrawerOpen={docsDrawerOpen}
           setDocsDrawerOpen={setDocsDrawerOpen}
+          topologyPreferences={topologyPreferences}
           topologyAuthoring={topologyAuthoring}
           topologyNavigationActions={topologyNavigationActions}
           topologyRouteControls={topologyRouteControls}

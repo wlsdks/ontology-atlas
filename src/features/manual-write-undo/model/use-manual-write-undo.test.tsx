@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { holdEditorText } from "@/entities/docs-vault";
 import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 
-import { useManualWriteUndo } from "./use-manual-write-undo";
+import { waitFor } from "@/tests/helpers/wait-for";
+import { handEditOnItsWay, trackHandEdit, useManualWriteUndo } from "./use-manual-write-undo";
 
 /** A body in EUC-KR: bytes that are not UTF-8. */
 const NOT_UTF8 = Uint8Array.from([0x23, 0x20, 0xb0, 0xe1, 0x0a]);
@@ -22,9 +23,10 @@ function setup() {
     deleteDoc: vi.fn(async (slug: string) => void files.delete(slug)),
   };
   const toast = { show: vi.fn(), dismiss: vi.fn() };
+  const chooseAgain = vi.fn();
   const open = (folder = "local:a") => renderHook(
     (props: { folder: string }) =>
-      useManualWriteUndo({ vault: vault as never, folder: props.folder, expectRemoval: () => () => undefined, toast, t: (key) => key }),
+      useManualWriteUndo({ vault: vault as never, folder: props.folder, expectRemoval: () => () => undefined, chooseAgain, toast, t: (key) => key }),
     { initialProps: { folder } },
   );
   const hook = open();
@@ -36,7 +38,7 @@ function setup() {
         message: "saved",
       }),
     );
-  return { files, vault, toast, hook, open, edit };
+  return { files, vault, toast, chooseAgain, hook, open, edit };
 }
 
 describe("undo of a manual write from the keyboard", () => {
@@ -241,4 +243,84 @@ describe("the Undo a notice offers", () => {
     expect(toast.dismiss).toHaveBeenCalledWith("notice:first");
     expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info");
   });
+});
+
+describe("an Undo pressed while a hand edit is on its way", () => {
+  /** An edit held at its own reading, before it writes anything. */
+  function held(vault: ReturnType<typeof setup>["vault"], hook: ReturnType<typeof setup>["hook"], write: () => Promise<unknown>) {
+    let go!: () => void;
+    const read = new Promise<void>((resolve) => void (go = resolve));
+    const edit = trackHandEdit(read.then(() => hook.result.current.runManualWrite({ slug: "domains/a", name: "Refund", write, message: "saved again" })));
+    void Promise.allSettled([edit]);
+    return { go, edit };
+  }
+
+  it("waits for it and takes that one back, not the edit before", async () => {
+    const { files, vault, toast, hook, edit } = setup();
+    await edit();
+    const next = held(vault, hook, () => vault.saveDoc("domains/a", "newer"));
+    expect(handEditOnItsWay()).toBe(true);
+    act(() => void expect(hook.result.current.undoLastManualWrite()).toBe(true));
+    await act(async () => {
+      next.go();
+      await next.edit;
+    });
+    await waitFor(() => expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info"));
+    expect(files.get("domains/a")).toBe("new");
+    expect(toast.show).not.toHaveBeenCalledWith("manualWrite.undoChanged", "error");
+    expect(handEditOnItsWay()).toBe(false);
+  });
+
+  it("takes two presses for one Undo", async () => {
+    const { files, toast, hook, edit } = setup();
+    await edit();
+    await act(async () => {
+      hook.result.current.undoLastManualWrite();
+      hook.result.current.undoLastManualWrite();
+    });
+    expect(files.get("domains/a")).toBe("old");
+    expect(toast.show.mock.calls.map(([message]) => message)).toEqual(["saved", "manualWrite.undone"]);
+  });
+
+  it("touches nothing older when that edit fails, whose own notice says so", async () => {
+    const { files, vault, toast, hook, edit } = setup();
+    await edit();
+    const next = held(vault, hook, () => Promise.reject(new Error("disk")));
+    act(() => void hook.result.current.undoLastManualWrite());
+    await act(async () => {
+      next.go();
+      await Promise.allSettled([next.edit]);
+    });
+    expect(files.get("domains/a")).toBe("new");
+    expect(toast.show).not.toHaveBeenCalledWith("manualWrite.undone", "info");
+  });
+
+  it("waits until the folder shows a file the edit just made", async () => {
+    const { files, vault, toast, hook } = setup();
+    const shown = Object.getOwnPropertyDescriptor(vault, "fileHandles")!.get!;
+    const before = shown.call(vault) as Map<string, unknown>;
+    Object.defineProperty(vault, "fileHandles", { configurable: true, get: () => before });
+    await act(() => hook.result.current.runManualWrite({
+      slug: "domains/b", name: "Refund", write: () => vault.createDoc("domains/b", "made"), written: "made", message: "created",
+    }));
+    act(() => void hook.result.current.undoLastManualWrite());
+    await act(async () => undefined);
+    expect(toast.show).toHaveBeenLastCalledWith("created", "success", expect.anything());
+
+    Object.defineProperty(vault, "fileHandles", { configurable: true, get: shown });
+    hook.rerender({ folder: "local:a" });
+    await waitFor(() => expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info"));
+    expect(files.has("domains/b")).toBe(false);
+  });
+});
+
+it("chooses a deleted concept again once Undo has put its document back", async () => {
+  const { files, vault, chooseAgain, hook } = setup();
+  await act(() => hook.result.current.runManualWrite({
+    slug: "domains/a", name: "Refund", chosen: { slug: "domains/a", nodeId: "domain:a" }, write: () => vault.deleteDoc("domains/a"), written: null, message: "deleted",
+  }));
+  expect(chooseAgain).not.toHaveBeenCalled();
+  await act(async () => void hook.result.current.undoLastManualWrite());
+  expect(files.get("domains/a")).toBe("old");
+  expect(chooseAgain).toHaveBeenCalledWith({ slug: "domains/a", nodeId: "domain:a" });
 });

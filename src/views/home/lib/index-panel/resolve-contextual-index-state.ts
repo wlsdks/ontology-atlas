@@ -4,7 +4,7 @@ export const SELECTION_KEEPS_INDEX_FROM_PX = 1280;
 
 export interface ContextualIndexStateInputs {
   baseState: IndexPanelState;
-  meaningEditorOpen: boolean;
+  /** A concept's panel or its relation editor stands at the right; they take the same room. */
   selectionActive: boolean;
   selectionManualExpand: boolean;
   selectionKeepsIndex: boolean;
@@ -17,7 +17,6 @@ export interface ContextualIndexStateInputs {
 
 export function resolveContextualIndexState({
   baseState,
-  meaningEditorOpen,
   selectionActive,
   selectionManualExpand,
   selectionKeepsIndex,
@@ -27,7 +26,7 @@ export function resolveContextualIndexState({
   codeReaderHoldsRoom,
 }: ContextualIndexStateInputs): IndexPanelState {
   if (baseState === "collapsed") return "collapsed";
-  if (meaningEditorOpen || agentDockOpen || codeReaderHoldsRoom) return "collapsed";
+  if (agentDockOpen || codeReaderHoldsRoom) return "collapsed";
   if (selectionActive && !selectionManualExpand && !selectionKeepsIndex) return "collapsed";
   if (graphEmpty && !emptyManualExpand) return "collapsed";
   return "expanded";

@@ -6,7 +6,7 @@ import { useCodeFolderOffer } from '@/features/project-source-binding';
 import { useOntologyInsight } from '@/features/vault-ontology';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
-import { Button, PREVIEW_STAGE_LINK_CLASS, PreviewStage } from '@/shared/ui';
+import { Button, CONNECT_STAGE_LINK_CLASS, ConnectStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { plainFolderPath } from '../model/plain-folder-path';
 
@@ -41,7 +41,6 @@ export function BriefingRepositoryStage({ vaultHandle, projectSlug, docs, onConn
 }) {
   const t = useTranslations('gitBriefing');
   const connect = useTranslations('codeFolder');
-  const preview = useTranslations('previewStage');
   const reduced = usePrefersReducedMotion();
   const { insight } = useOntologyInsight();
   const { offer, loading } = useCodeFolderOffer({ vaultHandle, projectSlug: ungrantedRoot ? null : projectSlug, docs, nodes: insight?.nodes ?? NO_NODES, onConnected });
@@ -49,9 +48,7 @@ export function BriefingRepositoryStage({ vaultHandle, projectSlug, docs, onConn
   if (untrackedPath && startGit) {
     const untracked = { name: folderName(untrackedPath), path: untrackedPath };
     return <div data-testid="briefing-stage" data-briefing-state="untracked-project" data-reduced-motion={reduced} className="flex flex-1 flex-col">
-      <PreviewStage
-        copy={preview}
-        specimen="merge"
+      <ConnectStage
         folder={untracked}
         title={t('untrackedTitle')}
         body={t('untrackedBody', { name: untracked.name })}
@@ -62,16 +59,14 @@ export function BriefingRepositoryStage({ vaultHandle, projectSlug, docs, onConn
         note={startGit.error
           ? <span role="alert" className="text-[color:var(--color-danger-text)]">{startGit.error}</span>
           : t('startGitNote', { name: untracked.name })}
-        link={<button type="button" className={PREVIEW_STAGE_LINK_CLASS} onClick={offer?.pick ?? onChoose}>{connect('chooseOther')}</button>}
+        link={<button type="button" className={CONNECT_STAGE_LINK_CLASS} onClick={offer?.pick ?? onChoose}>{connect('chooseOther')}</button>}
       />
     </div>;
   }
   if (ungrantedRoot) {
     const name = folderName(ungrantedRoot);
     return <div data-testid="briefing-stage" data-briefing-state="ungranted" data-reduced-motion={reduced} className="flex flex-1 flex-col">
-      <PreviewStage
-        copy={preview}
-        specimen="merge"
+      <ConnectStage
         folder={{ name, path: ungrantedRoot }}
         title={t('startTitle')}
         body={t('startUngrantedBody', { name })}
@@ -79,14 +74,12 @@ export function BriefingRepositoryStage({ vaultHandle, projectSlug, docs, onConn
           <FolderGit2 size={ICON_SIZE.lg} aria-hidden />
           {t('chooseNamed', { name })}
         </Button>}
-        link={onChooseOther ? <button type="button" className={PREVIEW_STAGE_LINK_CLASS} onClick={onChooseOther}>{connect('chooseOther')}</button> : undefined}
+        link={onChooseOther ? <button type="button" className={CONNECT_STAGE_LINK_CLASS} onClick={onChooseOther}>{connect('chooseOther')}</button> : undefined}
       />
     </div>;
   }
   return <div data-testid="briefing-stage" data-briefing-state="no-repository" data-reduced-motion={reduced} className="flex flex-1 flex-col">
-    <PreviewStage
-      copy={preview}
-      specimen="merge"
+    <ConnectStage
       folder={offer?.folder}
       reserveFolderLine={projectSlug !== null}
       title={t('startTitle')}

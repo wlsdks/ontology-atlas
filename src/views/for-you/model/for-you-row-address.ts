@@ -1,4 +1,4 @@
-import { docsVaultAddress } from '@/entities/docs-vault';
+import { docsVaultAddress, OPENED_FROM_NEEDS_YOU } from '@/entities/docs-vault';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
 
@@ -16,7 +16,7 @@ export function forYouRowAddress(row: ForYouRow): AppAddress {
     case 'session':
       return DESTINATION_ADDRESS.workStatus;
     case 'kept':
-      return docsVaultAddress({ slug: row.slug });
+      return docsVaultAddress({ slug: row.slug, via: OPENED_FROM_NEEDS_YOU });
     case 'question':
       return unverifiedLineAddress(row.slug, row.line);
     case 'harness':

@@ -9,12 +9,12 @@ import { openFolderFromFirstRun } from "./open-folder";
 import { setTextSize, SMALLEST_WINDOW } from "./page-fit";
 
 /**
- * Recheck as a person settles it: the stale part reads as one plain line, Still true commits the one
+ * Recheck as a person settles it: the stale part reads as one plain line, Still right commits the one
  * `evidence_checked` line, the page says all is settled and points to what was merged, and Undo puts
  * the document's bytes back. Git is the stub's; the write rules are Rust's (`src-tauri/src/git/recheck.rs`).
  */
 for (const locale of FIT_LOCALES) {
-  test(`Still true settles a part with one line and Undo puts it back, in ${locale}`, async ({ page }) => {
+  test(`Still right settles a part with one line and Undo puts it back, in ${locale}`, async ({ page }) => {
     const t = words(locale, "changeBriefing.recheck");
     const tabs = words(locale, "changeBriefing.tabs");
     await installMapCheckBridge(page);
@@ -30,7 +30,7 @@ for (const locale of FIT_LOCALES) {
     await expect(row).toContainText("Pay an invoice");
     await expect(row).not.toContainText("src/pay.ts");
     await expect(page.getByTestId("recheck-pane-path")).toHaveText(PAY.path);
-    await expect(page.getByTestId("recheck-group-title")).toContainText("charge a card in two steps");
+    await expect(row).toContainText("charge a card in two steps");
     await expectToFit(page, '[data-testid="recheck-section"]', `one part to recheck in ${locale}`);
 
     const before = await page.evaluate(() => (window as unknown as { __roundsStubFiles: Record<string, string> }).__roundsStubFiles["capabilities/pay.md"]);
@@ -41,7 +41,7 @@ for (const locale of FIT_LOCALES) {
     const added = press.documents[0].after.split("\n").filter((line) => !press.documents[0].before.split("\n").includes(line));
     expect(added).toEqual([`evidence_checked: ${"d".repeat(40)}`]);
     await expect(section.getByRole("heading", { level: 2 })).toHaveText(t("allSettled"));
-    await expect(page.getByTestId("recheck-progress")).toContainText(t("progress", { done: 1, total: 1 }));
+    await expect(page.getByTestId("recheck-progress")).toContainText(t("progress", { done: 1 }));
     await expect(page.getByTestId("recheck-empty")).toHaveCount(0);
 
     await page.getByTestId("recheck-undo").click();
@@ -75,7 +75,7 @@ for (const locale of ["en", "ko"]) {
 }
 
 for (const locale of ["en", "ko"]) {
-  test(`the chosen part's reason reads whole beside Still true in the smallest window with larger text, in ${locale}`, async ({ page }) => {
+  test(`the chosen part's reason reads whole beside Still right in the smallest window with larger text, in ${locale}`, async ({ page }) => {
     await page.setViewportSize(SMALLEST_WINDOW);
     await setTextSize(page, "larger");
     await installMapCheckBridge(page);

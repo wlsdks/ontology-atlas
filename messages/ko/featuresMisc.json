@@ -12,6 +12,8 @@
     "addedKind": "밖에서 추가된 {kind}: {name}",
     "edited": "밖에서 바뀜: {name}",
     "editedKind": "밖에서 바뀐 {kind}: {name}",
+    "removed": "밖에서 삭제됨: {name}",
+    "removedKind": "밖에서 삭제된 {kind}: {name}",
     "digestAdded": "{breakdown} 추가",
     "digestModified": "{breakdown} 편집",
     "digestRemoved": "{count}개 삭제",
@@ -20,7 +22,8 @@
     "digestKindPlain": "{count}개",
     "digestKindJoin": " · ",
     "digestJoin": ", ",
-    "outside": "밖에서 바뀜: {changes}",
+    "outsideMany": "밖에서 문서 {count}개가 바뀌었어요",
+    "openRecent": "최근 순으로 보기",
     "open": "문서 열기"
   },
   "folderGone": {

@@ -54,8 +54,6 @@ export interface RowDocument {
   unverified: UnverifiedLine[];
   /** The frontmatter's `path`, as written. */
   path: string | null;
-  /** The characters of the definition, both lists and the unverified lines. */
-  readingChars: number;
 }
 
 /** The folder's rows for For you: reserved documents by slug, then questions by slug and line. */

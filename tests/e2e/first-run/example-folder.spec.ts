@@ -85,6 +85,19 @@ async function expectNothingStored(page: Page, before: string) {
   expect(await storedState(page)).toBe(before);
 }
 
+test('Back leaves the example for the start screen, from the map and from another screen', async ({ page }) => {
+  await openExample(page, 'en');
+  await page.goBack();
+  await expect(page.getByTestId('door-example')).toBeVisible();
+  await page.getByTestId('door-example-open').click();
+  await page.getByTestId('app-nav-rail-item-projects').click();
+  await expect(page).toHaveURL(/\/en\/project/);
+  await page.goBack();
+  await expect(page.getByTestId('ontology-map-canvas')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('door-example')).toBeVisible();
+});
+
 test('the door opens the example as a read-only map, named Example, in General, on the reading rail', async ({ page }) => {
   await openExample(page, 'en');
 
@@ -151,10 +164,9 @@ test('a document opened from Changes reads as the example and keeps no edit, tab
   await page.getByTestId('recheck-row').filter({ hasText: 'Account Closure' }).click();
   await page.getByTestId('recheck-pane').getByRole('link', { name: 'Open the document of Account Closure' }).click();
   await expect(page.getByTestId('docs-example-label')).toHaveText('Example · read only');
-  await expect(page.getByTestId('docs-example-read-only')).toContainText('The example is read only.');
+  await expect(page.getByTestId('docs-example-label')).toHaveAttribute('title', /The example is read only\./);
   await expect(page.getByTestId('docs-example-open-mine')).toHaveText('Open my folder');
-  await expect(page.getByTestId('docs-local-synced')).toHaveCount(0);
-  await expect(page.getByTestId('docs-editor-mode')).toHaveCount(0);
+  await expect(page.getByTestId('docs-edit')).toHaveCount(0);
   await expect(page.getByTestId('docs-file-rename')).toHaveCount(0);
   await expect(page.getByTestId('doc-review-action')).toHaveCount(0);
   // An edit attempted from the keyboard: the shortcut, typed words and a save.

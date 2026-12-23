@@ -2,7 +2,9 @@
 
 The stage a screen shows while it has nothing to read yet: a plate labelled
 Sample drawing what the screen shows once connected, on sample data, then the
-words and the one way in. Merge history, Harness and Workshop use it.
+words and the one way in. Harness and Workshop use it. A stage with no example is
+`ConnectStage` (`../connect-stage.tsx`), which Review's Merged uses; both draw the
+same words.
 
 ## Use
 
@@ -12,13 +14,13 @@ One call from the host, inside a parent that wears `PAGE_STAGE_FILL`:
 const preview = useTranslations('previewStage');
 
 <PreviewStage
-  specimen="merge"
+  specimen="workshop"
   copy={preview}
   folder={{ name: 'storefront', path: '/source/storefront' }}
   title={t('startTitle')}
   body={t('startUngrantedBody', { name: 'storefront' })}
   action={<Button size="lg" onClick={choose}>{t('chooseNamed', { name: 'storefront' })}</Button>}
-  link={<button type="button" className={PREVIEW_STAGE_LINK_CLASS} onClick={chooseOther}>{connect('chooseOther')}</button>}
+  link={<button type="button" className={CONNECT_STAGE_LINK_CLASS} onClick={chooseOther}>{connect('chooseOther')}</button>}
 />
 ```
 

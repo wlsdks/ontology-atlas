@@ -2,7 +2,6 @@ import { Bot, Check, Clipboard, FilePlus, FolderOpen, HardDrive, Network, Termin
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useTranslations } from "use-intl";
 import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
-import { DOGFOOD_MCP_WALK_CHECK_COUNT } from "@/entities/knowledge-graph";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { Chip, StaggeredFadeIn } from "@/shared/ui";
 import { RecentVaultList } from "@/features/vault-switch";
@@ -82,9 +81,7 @@ export function DesktopVaultWelcome({
     {
       icon: Bot,
       label: t("desktopWelcome.contractAgentLabel"),
-      value: t("desktopWelcome.contractAgentValue", {
-        count: DOGFOOD_MCP_WALK_CHECK_COUNT,
-      }),
+      value: t("desktopWelcome.contractAgentValue"),
       body: t("desktopWelcome.contractAgentBody"),
     },
   ] as const;

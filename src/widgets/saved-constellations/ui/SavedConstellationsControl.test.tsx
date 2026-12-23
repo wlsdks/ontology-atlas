@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -128,6 +128,23 @@ describe('SavedConstellationsControl — the member picker', () => {
     fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));
     fireEvent.click(await screen.findByTestId('saved-constellations-create'));
     for (const checkbox of await screen.findAllByRole('checkbox')) expect(checkbox).not.toBeChecked();
+  });
+
+  it('groups the concepts by domain and keeps the chosen ones above the list', async () => {
+    const inOrder = { ...candidates[1], domain: '주문' };
+    const order = { ...candidates[2], label: '주문', kind: 'domain' as const };
+    renderControl([candidates[0], inOrder, order], candidates[1].mapId);
+    fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));
+    fireEvent.click(await screen.findByTestId('saved-constellations-create'));
+
+    const groups = within(await screen.findByTestId('constellation-member-picker')).getAllByRole('group');
+    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['주문', '도메인 밖']);
+    expect(within(groups[0]).getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['주문도메인', '두 번째컴포넌트']);
+
+    const chosen = screen.getByRole('group', { name: '고른 개념 1개' });
+    fireEvent.click(within(chosen).getByRole('button', { name: '두 번째 빼기' }));
+    expect(screen.queryByTestId('constellation-chosen')).toBeNull();
+    expect(screen.getByRole('checkbox', { name: /두 번째/ })).not.toBeChecked();
   });
 
   it('builds no member row until the editor opens, then one per concept', async () => {

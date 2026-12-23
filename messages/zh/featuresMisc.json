@@ -12,6 +12,8 @@
     "addedKind": "在外部新增的 {kind}：{name}",
     "edited": "在外部更改：{name}",
     "editedKind": "在外部更改的 {kind}：{name}",
+    "removed": "在外部移除：{name}",
+    "removedKind": "在外部移除的 {kind}：{name}",
     "digestAdded": "新增 {breakdown}",
     "digestModified": "编辑 {breakdown}",
     "digestRemoved": "移除 {count} 项",
@@ -20,7 +22,8 @@
     "digestKindPlain": "{count}",
     "digestKindJoin": " · ",
     "digestJoin": "、",
-    "outside": "在外部更改：{changes}",
+    "outsideMany": "外部更改了 {count} 篇文档",
+    "openRecent": "按最近更改查看",
     "open": "打开文档"
   },
   "folderGone": {

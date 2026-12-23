@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { verifyHandlePermission } from '@/entities/local-fs-handle';
 import { useLocalVault } from '@/entities/vault-session';
@@ -11,8 +11,10 @@ import {
   resetStamp,
   restoreConceptDocuments,
   type MoveOutcome,
+  type MoveWatcher,
   type RestoreOutcome,
 } from './move-concept-documents';
+import { asResetRun, readResetRun, subscribeResetRuns } from './reset-runs';
 
 export interface ClearedConcepts {
   stamp: string;
@@ -47,12 +49,15 @@ export function useOntologyReset() {
   const handle = loaded ? localVault.handle : null;
   const manifest = loaded ? localVault.manifest : null;
   const paths = useMemo(() => (manifest ? conceptDocumentPaths(manifest.docs) : []), [manifest]);
-  const { refresh, markSelfWrite } = localVault;
+  const { refresh, markSelfWrite, unmarkSelfWrite } = localVault;
+  const run = useSyncExternalStore(subscribeResetRuns, useCallback(() => readResetRun(handle), [handle]), () => null);
+  const isRunning = run !== null;
 
   const [last, setLast] = useState<{ handle: FileSystemDirectoryHandle; cleared: ClearedConcepts | null } | null>(null);
-  // The manifest is a dependency because each clear, undo and outside change ends in a new one.
+  // The manifest is a dependency because each clear, undo and outside change ends in a new one. While
+  // a run goes on the folder is read many times over, and each would read every copy again.
   useEffect(() => {
-    if (!handle) return undefined;
+    if (!handle || isRunning) return undefined;
     let current = true;
     readLastReset(handle).then(
       (cleared) => { if (current) setLast({ handle, cleared }); },
@@ -62,7 +67,7 @@ export function useOntologyReset() {
       },
     );
     return () => { current = false; };
-  }, [handle, manifest]);
+  }, [handle, isRunning, manifest]);
   const undoable = useMemo((): ClearedConcepts | null => {
     if (!manifest || !last?.cleared || last.handle !== handle) return null;
     const there = new Set(manifest.docs.map((doc) => doc.path));
@@ -70,12 +75,29 @@ export function useOntologyReset() {
     return moved.length > 0 ? { stamp: last.cleared.stamp, moved } : null;
   }, [handle, last, manifest]);
 
+  /**
+   * Marks each document as the app's own change before it happens, since the folder is read again
+   * while the run goes on, and takes the mark back from one that did not change. A file taken away
+   * and put back as it was is no edit by the person.
+   */
+  const watch = (step: () => void): MoveWatcher => {
+    const slugOf = (path: string) => path.replace(/\.md$/, '');
+    return {
+      onStart: (path) => markSelfWrite(slugOf(path), { isEdit: false }),
+      onEnd: (path, isDone) => {
+        if (!isDone) unmarkSelfWrite(slugOf(path), { isEdit: false });
+        step();
+      },
+    };
+  };
+
   const clear = async (): Promise<ClearedConcepts> => {
     const root = await writableRoot(handle);
     const stopped = unfinishedClears.get(root);
     // A document written again since then would replace its own copy, so that clear gets a folder of its own.
     const goesOn = stopped && !(await keepsCopyOf(root, stopped.stamp, paths)) ? stopped : null;
-    const outcome: MoveOutcome = await moveConceptDocuments(root, paths, goesOn?.stamp ?? resetStamp(new Date()));
+    const outcome: MoveOutcome = await asResetRun(root, 'clear', paths.length, (step) =>
+      moveConceptDocuments(root, paths, goesOn?.stamp ?? resetStamp(new Date()), watch(step)));
     const cleared = { stamp: outcome.stamp, moved: [...(goesOn?.moved ?? []), ...outcome.moved] };
     if (outcome.failure) unfinishedClears.set(root, cleared);
     else unfinishedClears.delete(root);
@@ -87,8 +109,8 @@ export function useOntologyReset() {
   const putBack = async (cleared: ClearedConcepts): Promise<RestoreOutcome> => {
     const root = await writableRoot(handle);
     unfinishedClears.delete(root);
-    const outcome = await restoreConceptDocuments(root, cleared.moved, cleared.stamp);
-    for (const path of outcome.restored) markSelfWrite(path.replace(/\.md$/, ''));
+    const outcome = await asResetRun(root, 'undo', cleared.moved.length, (step) =>
+      restoreConceptDocuments(root, cleared.moved, cleared.stamp, watch(step)));
     if (outcome.restored.length > 0) await refresh();
     return outcome;
   };
@@ -102,5 +124,5 @@ export function useOntologyReset() {
     return putBack(cleared).finally(() => running.delete(cleared.stamp));
   };
 
-  return { conceptCount: paths.length, ready: loaded, undoable, clear, undo };
+  return { conceptCount: paths.length, ready: loaded, undoable, run, clear, undo };
 }

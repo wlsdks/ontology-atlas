@@ -1,6 +1,6 @@
 import { useLocale, useNow, useTranslations } from 'use-intl';
 import type { RecheckRow } from '../../model/recheck';
-import type { TriageGroup } from '../../model/recheck-triage';
+import type { TriageChange, TriageGroup } from '../../model/recheck-triage';
 import type { RecheckReading } from '../../model/use-recheck';
 
 /** Commit types the digest names a kind of work for; any other reads as Other. */
@@ -58,14 +58,24 @@ export function useGroupTitle(): (group: TriageGroup) => string {
       case 'gone':
         return t('fileGone');
       case 'other':
-        return t('otherChanges', { count: group.rows.length });
+        return t('otherChanges');
       case 'reason':
-        return t(REASON_TITLES[group.reason as keyof typeof REASON_TITLES] ?? 'unverifiableHeader', { count: group.rows.length });
+        return t(REASON_TITLES[group.reason as keyof typeof REASON_TITLES] ?? 'unverifiableHeader');
     }
   };
 }
 
 const REASON_TITLES = { raised: 'raisedHeader', 'changed-since-review': 'changedHeader', unverifiable: 'unverifiableHeader' } as const;
+
+/** A change's title, kind and day in one line, or '' while Git has not named it. */
+export function useChangeLine(): (change: Partial<TriageChange> | undefined) => string {
+  const t = useTranslations('changeBriefing.recheck');
+  const locale = useLocale();
+  const kind = useKindLabel();
+  return (change) => change?.title && change.committedAt
+    ? `${change.title} · ${t('causeMeta', { kind: kind(change.type), date: shortDate(locale, new Date(change.committedAt)) })}`
+    : '';
+}
 
 /** A row's one plain line: where it sits on the map, when its code changed and which file, or the note a person left. */
 export function useRowLine(areaOf: (row: RecheckRow) => string | null): (row: RecheckRow) => string {

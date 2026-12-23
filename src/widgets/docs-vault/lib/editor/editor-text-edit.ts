@@ -18,6 +18,18 @@ export function bodyStartOffset(content: string): number {
   return block + (/^\n*/.exec(content.slice(block))?.[0].length ?? 0);
 }
 
+/** Where the 1-based `line` starts and ends, its line break left out; the last line when it has fewer. */
+export function lineRange(content: string, line: number): { start: number; end: number } {
+  let start = 0;
+  for (let at = 1; at < line; at += 1) {
+    const next = content.indexOf('\n', start);
+    if (next === -1) break;
+    start = next + 1;
+  }
+  const end = content.indexOf('\n', start);
+  return { start, end: end === -1 ? content.length : end };
+}
+
 /** Wraps the selection (or the placeholder when nothing is selected) and selects the wrapped text. */
 export function wrapSelectionEdit(
   content: string,
