@@ -23,7 +23,7 @@ import type {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { Button, buttonVariants, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { Button, buttonVariants, controlClass, FeatureStage, HEADER_CONTROL, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { StartStage, UnreadFilesNote } from '@/widgets/organization-claim';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -31,6 +31,7 @@ import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/
 import {
   ORGANIZATION_TURN_SILENCE_MS,
   OrganizationAgentDock,
+  OrganizationConversationDoor,
   organizationKeepKey,
   type OrganizationRequestKind,
   type OrganizationTurnWrite,
@@ -120,8 +121,6 @@ export function DeliverablesPage() {
   const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
   const [starting, setStarting] = useState<StartingRequest | null>(null);
   const startingRef = useRef<StartingRequest | null>(null);
-  // The request of the turn now running, kept past its start for the write rule.
-  const turnTargetRef = useRef<StartingRequest | null>(null);
   const startingHere = starting !== null && starting.rootPath === rootPath ? starting : null;
   const [writing, setWriting] = useState<{ rootPath: string; path: string; kind: DeliverableKind } | null>(null);
   const running = (rootPath !== null && turnRootPath === rootPath) || folderTurnActive || startingHere !== null;
@@ -258,7 +257,6 @@ export function DeliverablesPage() {
       setStarting(null);
     }
     const startedIn = start.vaultRoot;
-    turnTargetRef.current = pending;
     setTurnRootPath(startedIn);
     if (pending && startedIn && pending.kind === 'write-deliverable' && pending.deliverableKind) setWriting({ rootPath: startedIn, path: pending.path, kind: pending.deliverableKind });
     // Registered as Organization's read is: the rail rings, the board shows it, and it holds the
@@ -272,12 +270,12 @@ export function DeliverablesPage() {
           agent: agent.runtime?.label ?? '',
           door: pending ? pending.kind : 'typed-deliverables',
           request: pending ? '' : start.text,
+          rewrites: pending?.shapeFix ? pending.path : undefined,
           startedAt: Date.now(),
           stop: () => stopConversationTurn(organizationKeepKey(startedIn, start.runtimeId)),
         })
       : null;
     return async (completion: AcpTurnCompletion) => {
-      if (turnTargetRef.current === pending) turnTargetRef.current = null;
       if (turnId !== null && startedIn) {
         workRuns.finishTurn(turnId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
       }
@@ -317,9 +315,8 @@ export function DeliverablesPage() {
       if (relative?.startsWith('deliverables/')) markSelfWrite(relative.replace(/\.md$/, ''));
     }
     // A shape fix may rewrite its own file under whatever name it has; any other turn, only the screen's names.
-    const running = startingRef.current ?? turnTargetRef.current;
-    return deliverableWriteScope(request, rootPath, running?.shapeFix ? running.path : null);
-  }, [markSelfWrite, rootPath]);
+    return deliverableWriteScope(request, rootPath, workRuns.activeTurn(folder)?.rewrites ?? null);
+  }, [folder, markSelfWrite, rootPath]);
 
   // The text decides: none while a place holds the copy, and the press then shows that place.
   const copy = async (deliverable: Deliverable) => {
@@ -461,10 +458,11 @@ export function DeliverablesPage() {
         <PageHeaderBar
           frame="page"
           title={t('deliverables.title')}
+          door={dockReady ? <OrganizationConversationDoor screen="deliverables" agent={agent} onClose={closeDock} /> : null}
           actions={hasRows ? (
             agentMissing ? (
               // Who writes is missing, so the press that would write becomes the way to connect it.
-              <Link {...AGENTS_CHAT_ADDRESS} data-testid="deliverables-agent-setup" className={cn(buttonVariants({ size: 'sm' }), 'gap-2')}>
+              <Link {...AGENTS_CHAT_ADDRESS} data-testid="deliverables-agent-setup" className={cn(buttonVariants({ size: 'sm' }), HEADER_CONTROL)}>
                 <Plug size={ICON_SIZE.sm} aria-hidden />
                 {t('start.connect')}
               </Link>

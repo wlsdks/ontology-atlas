@@ -1,9 +1,13 @@
 import { forwardRef, type ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
-import { Button, Tooltip, type ButtonProps } from "@/shared/ui";
+import { Button, type ButtonProps } from "../controls/button";
+import { Tooltip } from "../hints/tooltip";
 
-/** One of the Wiki's doors in the title bar, 28 px. While what it opens is on screen it stays pressed in. */
+/** The size of a control in the title bar, 28 px; its label, in a `truncate` span, gives way when the row is narrow. */
+export const HEADER_CONTROL = "h-7 min-w-0 gap-1.5 px-2.5 text-label" as const;
+
+/** A door in the title bar, 28 px. While what it opens is on screen it stays pressed in. */
 export const HeaderDoor = forwardRef<HTMLButtonElement, ButtonProps & { icon?: ReactNode }>(
   ({ icon, className, children, title, ...props }, ref) => {
     const door = (
@@ -11,7 +15,7 @@ export const HeaderDoor = forwardRef<HTMLButtonElement, ButtonProps & { icon?: R
         ref={ref}
         variant="outline"
         size="sm"
-        className={cn("h-7 min-w-0 max-w-56 gap-1.5 px-2.5 text-label aria-expanded:bg-[color:var(--color-overlay-3)]", className)}
+        className={cn(HEADER_CONTROL, "max-w-56 aria-expanded:bg-[color:var(--color-overlay-3)]", className)}
         {...props}
       >
         {icon}

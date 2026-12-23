@@ -20,7 +20,7 @@ import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
+import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, useChatWidth } from '@/widgets/acp-chat-panel';
 import { StartStage, UnreadFilesNote, useFolderProblems } from '@/widgets/organization-claim';
 import { amountText, cautionLines, useMeasureFormat, verdictSentence, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
 
@@ -181,7 +181,12 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
         onKeyDown={letGoOnEscape}
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
-        <PageHeaderBar frame="page" title={t('measures.title')} actions={place === 'header' ? findAction : null} />
+        <PageHeaderBar
+          frame="page"
+          title={t('measures.title')}
+          actions={place === 'header' ? findAction : null}
+          door={dockShown ? <OrganizationConversationDoor screen="measures" agent={find.agent} onClose={find.dock.onClose} /> : null}
+        />
         <div className={cn(PAGE_FRAME, state === 'rows' ? 'flex flex-1 flex-col' : PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage mark="reading" delayed data-testid="measures-reading" className={PAGE_WAIT_LIFT} title={t('measures.reading')} />

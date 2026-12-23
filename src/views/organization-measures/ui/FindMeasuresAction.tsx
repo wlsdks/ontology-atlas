@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
-import { Button, controlClass } from '@/shared/ui';
+import { Button, controlClass, HEADER_CONTROL } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -59,10 +59,10 @@ export function FindMeasuresAction({ place, dockReady, connecting, finding, runn
       disabled={running}
       title={running && !finding ? t('turnRunning') : undefined}
       onClick={onPress}
-      className="gap-2"
+      className={stage ? 'gap-2' : HEADER_CONTROL}
     >
-      <FileSearch size={ICON_SIZE.sm} aria-hidden />
-      {t(stage ? 'measures.find' : 'measures.findMore')}
+      <FileSearch size={ICON_SIZE.sm} aria-hidden className="flex-none" />
+      <span className="min-w-0 truncate">{t(stage ? 'measures.find' : 'measures.findMore')}</span>
     </Button>
   );
 }

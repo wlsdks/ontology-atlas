@@ -300,6 +300,12 @@
     "partOfItself": "工作不能是自己的步骤，请让 part_of 指向它的流程",
     "ifNotOnThen": "只有 then 能带 if，请把条件移到它所选择的 then 上",
     "badIf": "if 是 1 到 80 个字符的一行，请缩短或填写",
+    "rulingChanged": "只有人能排除答案或取消排除",
+    "readingChanged": "My reading 之下只有人能写",
+    "mineChanged": "Mine 之下只有人能写",
+    "currentUnreadable": "无法读取现有文件，因此无法确认人写的内容是否会丢失",
+    "outsideOrganization": "智能体只能写各类型文件夹内的文档",
+    "deliverableKindKey": "交付物的种类写在 type 下，而不是 kind 下",
     "other": "不符合形状"
   },
   "sourceQuote": {

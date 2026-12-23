@@ -5,7 +5,7 @@ import type { AcpWorkDecision, AcpWorkReceipt } from '@/shared/lib/meaning-trans
 
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 import type { AcpPermissionRequest } from './permission-request';
-import { nextEventId, type AcpEvent, type AcpSessionStatus } from '../conversation/acp-events';
+import { nextEventId, type AcpEvent, type AcpRefusal, type AcpSessionStatus } from '../conversation/acp-events';
 import { hasVaultMcpServer, VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
 import { modeCopyKey } from '../session-choices/mode-copy';
 import type { TaskBaselineCaptureResult } from '../tauri-task-baseline';
@@ -36,10 +36,10 @@ export interface PendingPermission {
 }
 
 /**
- * A note allows without a card, `{ reject }` refuses, `{ ask }` keeps the card even where the write
- * would apply without one, and null leaves the request to the write rules.
+ * A note allows without a card, `{ reject }` refuses what it names, `{ ask }` keeps the card even
+ * where the write would apply without one, and null leaves the request to the write rules.
  */
-export type AcpAutoDecision = string | { reject: string } | { ask: true } | null;
+export type AcpAutoDecision = string | AcpRefusal | { ask: true } | null;
 
 export function isPromise<Value>(value: Value | Promise<Value>): value is Promise<Value> {
   return typeof (value as Promise<Value> | null)?.then === 'function';
@@ -197,7 +197,7 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
   };
   const presentDecided = (decided: AcpAutoDecision, tracked: boolean, organizationFits: string | null) => new Promise<string | null>((resolve) => {
     if (decided !== null && typeof decided === 'object' && 'reject' in decided) {
-      push({ kind: 'notice', id: nextEventId(), text: 'auto-refused', detail: decided.reject });
+      push({ kind: 'notice', id: nextEventId(), text: 'auto-refused', detail: decided.reject, ...(decided.because ? { because: decided.because } : {}) });
       resolve(null);
       return;
     }
