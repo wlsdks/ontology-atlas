@@ -329,7 +329,6 @@ export function AcpChatPanelBody({
 
   const [presentationOpen, setPresentationOpen] = useState(false);
   const [presentationSceneIndex, setPresentationSceneIndex] = useState(0);
-  const presentationOfferRef = useRef<HTMLButtonElement | null>(null);
 
   const [composerFocused, setComposerFocused] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -706,7 +705,6 @@ export function AcpChatPanelBody({
     setPresentationOpen,
     presentationSceneIndex,
     setPresentationSceneIndex,
-    presentationOfferRef,
     inputRef,
     setHistoryOpen,
     setDraft,
@@ -879,7 +877,6 @@ export function AcpChatPanelBody({
         <TranscriptOffers
           t={t}
           presentation={presentation}
-          presentationOfferRef={presentationOfferRef}
           showPostTurnSuggestions={showPostTurnSuggestions}
           postTurnSuggestionsHeld={postTurnSuggestionsHeld}
           canSend={canSend}
