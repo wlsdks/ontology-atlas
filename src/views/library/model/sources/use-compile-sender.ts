@@ -6,6 +6,7 @@ import { buildCompileBrief, type LibraryUiModel } from "@/features/library";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import type { useToast } from "@/shared/ui";
 
+import { compileLine } from "../../lib/agent/request-lines";
 import type { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import { compileWriterId } from "../turns/writer-id";
 
@@ -24,8 +25,11 @@ export function useCompileSender({ agent, model, locale, nativeVaultRootPath, t,
 }) {
   return useCallback((batch: readonly LibrarySourceRow[]): number | null | false => {
     try {
-      return agent.start(
-        buildCompileBrief({
+      return agent.start({
+        kind: 'compile',
+        shown: compileLine(batch, t),
+        sources: batch.map((row) => row.path),
+        text: buildCompileBrief({
           sources: batch,
           existingPages: model.wikiPages,
           hashes: model.hashes,
@@ -35,9 +39,7 @@ export function useCompileSender({ agent, model, locale, nativeVaultRootPath, t,
           vaultRoot: nativeVaultRootPath ?? "",
           now: new Date(),
         }),
-        'compile',
-        batch.map((row) => row.path),
-      );
+      });
     } catch (error) {
       reportWebviewError("error", error);
       toast.show(t("wiki.compileFailed"), "error");

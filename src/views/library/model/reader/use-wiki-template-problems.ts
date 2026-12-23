@@ -56,16 +56,17 @@ export function useWikiTemplateProblems({
           // A cancelled Fix leaves its findings in `pendingFixRef`; clearing it here keeps this
           // repair's completion from marking those fixed.
           pendingFixRef.current = [];
-          agent.start(
-            buildWikiShapeFixBrief({
+          agent.start({
+            kind: "fix",
+            shown: t("request.fixPage", { title: selectedWikiDoc.title }),
+            text: buildWikiShapeFixBrief({
               page: selectedWikiDoc.slug,
               findings: shape,
               locale,
               vaultRoot: nativeVaultRootPath,
               hasTemplate: model.pagesBySlug.has(WIKI_TEMPLATE_SLUG),
             }),
-            "fix",
-          );
+          });
         } catch (error) {
           reportWebviewError("error", error);
           toast.show(t("wiki.compileFailed"), "error");

@@ -1262,5 +1262,19 @@
     "gone": "{name}(今はありません)",
     "older": "以前の記録をさらに{count, number}件表示",
     "empty": "まだ記録がありません。エージェントがWikiページを書いたり検査したりすると、ここに残ります。"
+  },
+  "request": {
+    "write": "資料{count, number}件からWikiページを書く",
+    "rewrite": "変わった資料{count, number}件からWikiページを書き直す",
+    "answerNew": "新しい資料で答えを書き直す：{name}",
+    "answerNewMany": "新しい資料{count, number}件で答えを書き直す",
+    "answerChanged": "変わった資料で答えを書き直す：{name}",
+    "answerChangedMany": "変わった資料{count, number}件で答えを書き直す",
+    "answer": "答えを書き直す：{question}",
+    "fix": "検査で見つかった{count, number}件を直す",
+    "fixPage": "ページを直す：{title}",
+    "check": "Wikiを検査する",
+    "propose": "概念として提案する：{name}",
+    "bring": "ほかのサービスから資料を取り込む"
   }
 }
