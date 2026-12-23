@@ -1,7 +1,13 @@
-import { forwardRef, type ButtonHTMLAttributes } from 'react';
+import { forwardRef, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/shared/lib/cn';
-import { CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION } from '@/shared/ui/control-class';
+import {
+  CONTROL_DISABLED_CLASS,
+  CONTROL_PRESS_TRAVEL,
+  CONTROL_TRANSITION,
+  PRIMARY_DISABLED_CLASS,
+} from '@/shared/ui/control-class';
+import { useBusyLabel } from './use-busy-label';
 
 const buttonVariants = cva(
   [
@@ -13,7 +19,7 @@ const buttonVariants = cva(
     'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--color-canvas)]',
     CONTROL_PRESS_TRAVEL,
     // Disabled keeps pointer events so hovering still answers "why won't this press".
-    'disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none',
+    CONTROL_DISABLED_CLASS,
   ].join(' '),
   {
     variants: {
@@ -22,7 +28,7 @@ const buttonVariants = cva(
         // so `primary` wins attention by its filled plane. The ink is `--color-text-on-accent`
         // because `--color-text-primary` on filled indigo falls under WCAG AA.
         primary:
-          'bg-[color:var(--color-indigo-brand)] text-[color:var(--color-text-on-accent)] shadow-[inset_0_1px_0_var(--color-border-strong)] hover:border-[color:var(--color-indigo-pale-a28)] hover:bg-[color:var(--color-indigo-brand-hover)] active:shadow-[inset_0_1px_0_var(--color-divider),var(--shadow-control-press)]',
+          `bg-[color:var(--color-indigo-brand)] text-[color:var(--color-text-on-accent)] shadow-[inset_0_1px_0_var(--color-border-strong)] hover:border-[color:var(--color-indigo-pale-a28)] hover:bg-[color:var(--color-indigo-brand-hover)] active:shadow-[inset_0_1px_0_var(--color-divider),var(--shadow-control-press)] ${PRIMARY_DISABLED_CLASS}`,
         ghost:
           'bg-transparent text-[color:var(--color-text-primary)] hover:border-[color:var(--color-border-soft)] hover:bg-[color:var(--color-overlay-2)] active:bg-[color:var(--color-border-soft)] active:shadow-[var(--shadow-control-press)]',
         outline:
@@ -52,12 +58,35 @@ const buttonVariants = cva(
   },
 );
 
+/** A press on a busy button does nothing, so the button stops answering the pointer as pressable. */
+const BUSY_CLASS = 'cursor-progress active:translate-none';
+const BUSY_PRIMARY_CLASS =
+  'hover:border-transparent hover:bg-[color:var(--color-indigo-brand)] active:shadow-[inset_0_1px_0_var(--color-border-strong)]';
+
+/** Both labels share one cell, so the button is as wide as the wider one from the start. */
+const LABEL_CLASS = 'col-start-1 row-start-1 inline-flex min-w-0 items-center justify-center gap-[inherit]';
+
 export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {}
+    VariantProps<typeof buttonVariants> {
+  /**
+   * Doing what it was asked. Not disabled: it keeps its look, its place and the focus, and ignores
+   * further presses, a form's submit included. Wins over `disabled` until the work and its label end.
+   */
+  busy?: boolean;
+  /** What it says while `busy`, such as "Saving…"; pass it at rest too, since it holds the width. */
+  busyLabel?: ReactNode;
+}
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, ...props }, ref) => {
+  ({ className, variant, size, busy = false, busyLabel, disabled, onClick, children, ...props }, ref) => {
+    const labelled = busyLabel !== undefined;
+    const saysBusy = useBusyLabel(busy && labelled);
+    const working = busy || saysBusy;
+    const ignorePress = (event: MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
     return (
       <button
         ref={ref}
@@ -66,9 +95,24 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
          * come after, so `type="submit"` still wins.
          */
         type="button"
-        className={cn(buttonVariants({ variant, size }), className)}
+        className={cn(
+          buttonVariants({ variant, size }),
+          className,
+          working && BUSY_CLASS,
+          working && (variant ?? 'primary') === 'primary' && BUSY_PRIMARY_CLASS,
+        )}
         {...props}
-      />
+        {...(working ? { 'aria-busy': true, 'aria-disabled': true } : null)}
+        disabled={disabled && !working}
+        onClick={working ? ignorePress : onClick}
+      >
+        {labelled ? (
+          <span className="grid min-w-0 gap-[inherit]">
+            <span aria-hidden={saysBusy || undefined} className={cn(LABEL_CLASS, saysBusy && 'invisible')}>{children}</span>
+            <span aria-hidden={!saysBusy || undefined} className={cn(LABEL_CLASS, !saysBusy && 'invisible')}>{busyLabel}</span>
+          </span>
+        ) : children}
+      </button>
     );
   },
 );
