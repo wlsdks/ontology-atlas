@@ -24,6 +24,7 @@ const FOR_TESTS: Record<string, string> = {
   'folder-views: is_alike': 'the recorded lists read which rows stand for several folders',
   'folder-views: rows_under': 'the edit batches compare a patched list with one built anew',
   'machine-calls: end_after_the_list': 'a process that ends between the listing and a read of it, in the scripted source other crates test with',
+  'machine-calls: panic_once': 'a listing that panics, in the scripted source other crates test with',
   'map-layout: decode_reply': 'the page decodes a reply in TypeScript; Rust tests read their own answer back with it',
   'map-layout: title_bounds': 'the unit layout tests measure overlaps with the box the layout keeps clear',
   'map-layout: write_settings': 'the page writes a request in TypeScript; Rust tests write theirs with it',

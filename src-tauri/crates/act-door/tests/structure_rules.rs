@@ -43,11 +43,9 @@ use app_crate::Lists;
 
 #[test]
 fn a_service_crate_is_closed_and_a_port_has_one_fake() {
-    let budgets = service_crates::budgets(&workspace());
     let services = service_crates::folders(&workspace());
-    assert!(!budgets.is_empty() && !services.is_empty(), "none was read");
-    let of_service =
-        |(name, folder): &(String, PathBuf)| service_crates::offences(name, folder, &budgets);
+    assert!(!services.is_empty(), "none was read");
+    let of_service = |(name, folder): &(String, PathBuf)| service_crates::offences(name, folder);
     let mut offences: Vec<String> = services.iter().flat_map(of_service).collect();
     for file in service_crates::all_files(&workspace()) {
         let place = file.to_string_lossy().replace('\\', "/");

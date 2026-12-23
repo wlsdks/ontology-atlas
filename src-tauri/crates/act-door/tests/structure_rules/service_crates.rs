@@ -12,7 +12,6 @@ use crate::shipped_source::Module;
 
 /// Each port with a scripted stand-in, and the crate both live in.
 const PORTS: [(&str, &str); 1] = [("Processes", "machine-calls")];
-const BUDGETS: &str = "../docs/architecture/quality-and-budgets.md";
 
 /// The folder of each workspace crate whose manifest says it is a service.
 pub fn folders(workspace: &Path) -> Vec<(String, PathBuf)> {
@@ -33,22 +32,10 @@ pub fn folders(workspace: &Path) -> Vec<(String, PathBuf)> {
     services
 }
 
-/// The ids of the budgets, as `Q3`.
-pub fn budgets(workspace: &Path) -> Vec<String> {
-    let text = fs::read_to_string(workspace.join(BUDGETS)).expect("the budgets");
-    let rows = text.lines().filter_map(|line| line.strip_prefix("| **Q"));
-    rows.filter_map(|row| row.split_once("**"))
-        .map(|(number, _)| format!("Q{number}"))
-        .collect()
-}
-
-pub fn offences(name: &str, folder: &Path, budgets: &[String]) -> Vec<String> {
+pub fn offences(name: &str, folder: &Path) -> Vec<String> {
     let read = |file: &str| fs::read_to_string(folder.join("src").join(file)).ok();
     let mut offences = surface_offences(name, &read("lib.rs").expect("a library"));
-    offences.extend(limit_offences(
-        &read("limits.rs").unwrap_or_default(),
-        budgets,
-    ));
+    offences.extend(limit_offences(&read("limits.rs").unwrap_or_default()));
     offences
 }
 
@@ -99,15 +86,16 @@ fn has_glob(tree: &UseTree) -> bool {
     }
 }
 
+/// Whether the cited budget exists is for `pnpm architecture:check`, which reads the budgets.
 /// Reads lines, since `syn` keeps no comment; `cargo fmt` leaves a constant's comment at its end.
-pub fn limit_offences(limits: &str, budgets: &[String]) -> Vec<String> {
+pub fn limit_offences(limits: &str) -> Vec<String> {
     let parsed = syn::parse_file(limits).expect("the limits parse");
     let constants = parsed.items.iter().filter_map(|item| match item {
         Item::Const(constant) => Some(constant.ident.to_string()),
         _ => None,
     });
     constants
-        .filter(|name| !cites(limits, name, budgets))
+        .filter(|name| !cites(limits, name))
         .map(|name| {
             format!(
                 "[R-NAME-18] limit `{name}` cites no budget: add `// Q<n>`, or say \
@@ -117,14 +105,15 @@ pub fn limit_offences(limits: &str, budgets: &[String]) -> Vec<String> {
         .collect()
 }
 
-fn cites(limits: &str, name: &str, budgets: &[String]) -> bool {
+fn cites(limits: &str, name: &str) -> bool {
     let declared = format!("const {name}:");
     let from = limits.lines().skip_while(|line| !line.contains(&declared));
     let comment = from
         .take_while(|line| !line.is_empty())
         .find_map(|line| line.split_once("; // "));
     comment.is_some_and(|(_, said)| {
-        budgets.iter().any(|id| id == said)
+        said.strip_prefix('Q')
+            .is_some_and(|number| number.parse::<u16>().is_ok())
             || said
                 .strip_prefix("not a budget: ")
                 .is_some_and(|reason| !reason.is_empty())

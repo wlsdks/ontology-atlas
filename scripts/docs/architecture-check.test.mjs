@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AT_LEAST, check, countProblems, enforcedRowProblems, ID_NOT_PRINTED_YET, jointProblems, lintIds, ownerStatements, packageProblems, printedIdProblems, printedIds, ruleText, rulebookRows, unprovenScripts } from './architecture-check.mjs';
+import { AT_LEAST, check, citedBudgetProblems, countProblems, enforcedRowProblems, ID_NOT_PRINTED_YET, jointProblems, lintIds, ownerStatements, packageProblems, printedIdProblems, printedIds, ruleText, rulebookRows, unprovenScripts } from './architecture-check.mjs';
 
 const RULEBOOK = 'docs/architecture/detail/rulebook.md';
 const ERRORS = 'docs/architecture/detail/errors.md';
@@ -187,6 +187,13 @@ test('R-TEST-14: a walk that read nothing fails instead of passing', () => {
   const { problems } = check({}, {}, []);
   const idle = problems.filter((problem) => /^\[R-TEST-14\] check `architecture:check` read only 0 /.test(problem));
   assert.equal(idle.length, Object.keys(AT_LEAST).length);
+});
+
+test('R-NAME-18: a limit cites a budget that exists', () => {
+  const found = (text, file = 'src-tauri/crates/a/src/limits.rs') => citedBudgetProblems('| **Q3** | one listing |', { [file]: text });
+  assert.deepEqual(found('const A: u8 = 1; // Q3\nconst B: u8 = 1; // not a budget: it ends a loop'), []);
+  only(found('const A: u8 = 1; // Q3\nconst B: u8 = 1; // Q4'), /limits\.rs:2 cites Q4/);
+  assert.deepEqual(found('const A: u8 = 1; // Q4', 'src-tauri/src/other.rs'), []);
 });
 
 test('--rule prints the sentence from its owner', () => {

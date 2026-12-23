@@ -588,7 +588,7 @@ fn a_service_crate_that_is_open_or_may_be_unsafe_is_named() {
 
 #[test]
 fn a_limit_without_its_budget_is_named() {
-    let of = |limit: &str| service_crates::limit_offences(limit, &["Q3".into(), "Q40".into()]);
+    let of = service_crates::limit_offences;
     for cited in [
         "const SHARED: Duration = secs(1); // Q3",
         "pub(crate) const LINKS: usize = 64; // not a budget: it ends a loop",
@@ -598,7 +598,7 @@ fn a_limit_without_its_budget_is_named() {
     }
     for bare in [
         "const SHARED: Duration = secs(1);",
-        "const SHARED: Duration = secs(1); // Q4",
+        "const SHARED: Duration = secs(1); // Quick",
         "const SHARED: Duration = secs(1); // not a budget: ",
         "const SHARED: Duration = secs(1);\n\nconst REST: u8 = 1; // Q3",
     ] {
