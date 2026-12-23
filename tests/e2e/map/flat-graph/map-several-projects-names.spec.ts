@@ -77,7 +77,7 @@ for (const viewport of [{ width: 1512, height: 950 }, { width: 1040, height: 720
         // Closer and closer to one project, until its own marks have left the window.
         const key = `p${String(projects.length >> 1).padStart(2, "0")}`;
         const own = (id: string) => id.includes(key);
-        let closest: { marks: string[]; shown: string[] } | null = null;
+        let closest: { marks: (string | null)[]; shown: (string | null)[] } | null = null;
         for (let k = 0; k < 8; k += 1) {
           const at = await page.evaluate((id) => { const n = window.__atlasMap!.nodes().find((node) => node.id === id)!; return { x: n.x, y: n.y }; }, `project:${key}`);
           await page.mouse.move(at.x, at.y);
