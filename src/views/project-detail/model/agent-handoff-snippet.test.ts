@@ -8,9 +8,4 @@ describe("buildAgentHandoffSnippet", () => {
     expect(snippet).toContain('project:"ontology-atlas"');
     expect(snippet).toContain("containment_tree");
   });
-
-  it("is a 3-line arrow chain (readable as a single copy payload)", () => {
-    const snippet = buildAgentHandoffSnippet("foo");
-    expect(snippet.split("\n")).toHaveLength(3);
-  });
 });

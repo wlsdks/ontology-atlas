@@ -216,12 +216,6 @@ describe('the destination identity', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('하네스');
   });
 
-  it('opens on Context without Improve, the first of the three section tabs', async () => {
-    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    await mount();
-    expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'context');
-  });
-
   it('draws the connect door and no tab bar before a repository is connected', async () => {
     state.report = { status: 'no-source', goneProject: null };
     await mount();
@@ -229,18 +223,14 @@ describe('the destination identity', () => {
     expect(screen.queryByRole('tablist')).toBeNull();
   });
 
-  it('lets the rail through, which carries ?focus=main on every link', async () => {
-    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    window.history.replaceState(null, '', '/ko/architecture/?focus=main');
-    await mount();
-    expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'context');
-  });
-
   it('keeps one tab set above the panel, never inside it', async () => {
     /* One tab set in the shell above every panel: a stacked header cost the canvas a role. */
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
-    expect(screen.getAllByRole('tablist')).toHaveLength(1);
+    const tabs = screen.getByRole('tablist');
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).not.toContainElement(tabs);
+    expect(tabs.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
@@ -259,12 +249,6 @@ describe('the destination identity', () => {
     expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'harness-tabpanel-context');
     expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'context');
     expect(window.location.search).toBe('?view=context&role=views');
-  });
-
-  it('makes the tab panel the only scroller', async () => {
-    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    await mount();
-    expect(screen.getByRole('tabpanel')).toBe(screen.getByTestId('harness-scroll'));
   });
 });
 

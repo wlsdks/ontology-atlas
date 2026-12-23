@@ -27,8 +27,13 @@
  * version, a JSON `"version"`, the MCP surface's `serverVersion`, and the ACP registry snapshot's
  * pinned package versions and cutoff) selects nothing: a release bump runs no Rust job.
  *
+ * The macOS jobs run for a pull request or push only when it changes one of `MACOS_INPUTS` or a file
+ * only macOS compiles; an hourly
+ * run on main tests and lints every crate there and runs nothing on the other systems.
+ *
  * On a push or a manual run, an earlier run of the same tree that passed every job this plan
- * would run (`scripts/desktop/find-passing-run-of-tree.mjs`) is reused and nothing runs.
+ * would run (`scripts/desktop/find-passing-run-of-tree.mjs`) is reused and nothing runs. An hourly run
+ * reuses only an hourly run: a pull request's macOS jobs may have tested a share of the crates.
  * A job whose tests several machines share (`PARTS_OF_JOB`) is the verdict of its parts; the parts are
  * named here so an idle one is exempt from reuse as its verdict is.
  *
@@ -41,6 +46,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { macosOnlyRust } from './rust-macos-files.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -56,9 +62,11 @@ export const JOB_OF_OUTPUT = Object.freeze({
   windows: 'Test Rust on Windows',
   windowsLint: 'Lint Rust on Windows',
   lint: 'Lint Rust on macOS',
-  platform: 'Test Rust on macOS',
+  macos: 'Test Rust on macOS',
   full: 'Every Rust crate',
 });
+/** The outputs whose jobs run on macOS: hourly on main, and before merge only for `MACOS_INPUTS`. */
+export const MACOS_OUTPUTS = Object.freeze(['lint', 'macos']);
 /** How many machines share a job's tests, by its `name:`; that job is then the verdict of its parts. */
 export const PARTS_OF_JOB = Object.freeze({ [JOB_OF_OUTPUT.windows]: 3 });
 /** The name of one part as the workflow writes it; GitHub reports it unfilled when the matrix job is skipped. */
@@ -77,7 +85,21 @@ const EVERY_CRATE = [
   /^src-tauri\/Cargo\.(?:toml|lock)$/,
   /^\.github\/workflows\/windows-beta-check\.yml$/,
   /^\.github\/actions\/install-cargo-nextest\//,
-  /^scripts\/ci\/rust-(?:impact|test-crates)(?:\.test)?\.mjs$/,
+  /^scripts\/ci\/rust-(?:impact|macos-files|test-crates)(?:\.test)?\.mjs$/,
+];
+
+/**
+ * What makes a pull request or push wait for macOS beside the Rust only macOS compiles
+ * (`rust-macos-files.mjs`): a file only the macOS app reads, the toolchain, and what decides how the
+ * macOS jobs run. macOS branches in shared files are left to the hourly run: 27 of 46 Rust merges
+ * touched one, so testing for them would keep most of the wait.
+ */
+const MACOS_INPUTS = [
+  /^src-tauri\/(?:.+\/)?[^/]+\.(?:plist|entitlements)$/,
+  /^rust-toolchain\.toml$/,
+  /^\.github\/workflows\/windows-beta-check\.yml$/,
+  /^\.github\/actions\/install-cargo-nextest\//,
+  /^scripts\/ci\/rust-(?:impact|macos-files|test-crates)\.mjs$/,
 ];
 
 /** What the Windows goldens comparison builds and reads besides the MCP program's crates. */
@@ -345,6 +367,12 @@ export function rustFilesOf(root) {
   };
 }
 
+/** Whether only macOS compiles a file of the checkout at `root`. */
+export function macosOnlyRustOf(root) {
+  const files = rustFiles(path.join(root, 'src-tauri'), new Set(['target', 'gen']));
+  return macosOnlyRust(files.map((file) => ({ file: path.relative(root, file).split(path.sep).join('/'), text: readFileSync(file, 'utf8') })));
+}
+
 const covers = (read, file) => file === read || file.startsWith(`${read}/`);
 const BOUNDARY_PACKAGE = 'confined-files';
 
@@ -476,12 +504,28 @@ export function planOutputs(plan, sets) {
     platform,
     installed,
     windows: platform || installed || plan.windowsScripts,
+    macos: platform,
     windowsLint: platform,
     goldens: plan.goldens || selected.has(MCP_PACKAGE),
     lint: selected.size > 0,
     app: selected.has(APP_PACKAGE),
     full: selected.size === total,
   };
+}
+
+/**
+ * The outputs one event starts. A manual run keeps them all, the hourly run only macOS's, and a pull
+ * request or push leaves macOS's to the hourly run unless `paths` (null when unreadable) holds one of
+ * `MACOS_INPUTS` or a file `onlyMacos` compiles; `left` names the jobs left that had something to check.
+ */
+export function outputsForEvent(outputs, { event, paths, onlyMacos }) {
+  const without = (keys) => ({ ...outputs, ...Object.fromEntries(keys.map((key) => [key, false])) });
+  if (event === 'schedule') {
+    return { outputs: without(Object.keys(JOB_OF_OUTPUT).filter((key) => !MACOS_OUTPUTS.includes(key))), left: [] };
+  }
+  const needsMacos = !paths || paths.some((file) => onlyMacos(file) || MACOS_INPUTS.some((pattern) => pattern.test(file)));
+  if (event === 'workflow_dispatch' || needsMacos) return { outputs, left: [] };
+  return { outputs: without(MACOS_OUTPUTS), left: MACOS_OUTPUTS.filter((key) => outputs[key]).map((key) => JOB_OF_OUTPUT[key]) };
 }
 
 function idleOutputJobs(outputs) {
@@ -520,7 +564,7 @@ export function jobsOfIdleNotice(message) {
 
 /** Every job idle: what a reused verdict, or a plan with nothing to run, starts. */
 export function reusedOutputs(outputs, run) {
-  const idle = Object.fromEntries(Object.keys(JOB_OF_OUTPUT).concat(['installed', 'app']).map((key) => [key, false]));
+  const idle = Object.fromEntries(Object.keys(JOB_OF_OUTPUT).concat(['platform', 'installed', 'app']).map((key) => [key, false]));
   return { ...outputs, ...idle, mode: 'reused', reason: `run ${run} passed every job this plan would run on this tree`, run: String(run) };
 }
 
@@ -583,7 +627,8 @@ function passingRunOfTree(options, exempt) {
   const result = spawnSync(
     process.execPath,
     [path.join(ROOT, 'scripts/desktop/find-passing-run-of-tree.mjs'), `--repo=${options.repo}`, `--workflow=${WORKFLOW}`,
-      `--tree=${options.tree}`, `--exclude-run=${options.excludeRun}`, ...exempt.map((job) => `--exempt-job=${job}`)],
+      `--tree=${options.tree}`, `--exclude-run=${options.excludeRun}`, ...exempt.map((job) => `--exempt-job=${job}`),
+      ...(options.event === 'schedule' ? ['--event=schedule'] : [])],
     { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: '' } },
   );
   process.stderr.write(result.stderr ?? '');
@@ -602,16 +647,20 @@ function main() {
   const sets = rustTestCrates(workspace);
   const target = baseFor(options);
   let plan;
+  let paths = null;
   if (target.every) {
     plan = everyCratePlan(graph, target.every);
   } else {
     try {
-      plan = planChanges(changesSince(target.base, options.head, graph), graph);
+      const changes = changesSince(target.base, options.head, graph);
+      plan = planChanges(changes, graph);
+      paths = changes.filter((change) => !change.versionOnly).map((change) => change.path);
     } catch (error) {
       plan = everyCratePlan(graph, `the change cannot be read (${error instanceof Error ? error.message : String(error)})`);
     }
   }
-  let outputs = { ...planOutputs(plan, sets), run: '' };
+  const started = outputsForEvent(planOutputs(plan, sets), { event: options.event, paths, onlyMacos: macosOnlyRustOf(ROOT) });
+  let outputs = { ...started.outputs, run: '' };
   const runsSomething = Object.keys(JOB_OF_OUTPUT).some((key) => outputs[key]);
   if (options.event !== 'pull_request' && options.tree && runsSomething) {
     const run = passingRunOfTree(options, idleJobs(outputs));
@@ -622,8 +671,10 @@ function main() {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
   const notice = idleJobsNotice(outputs);
   if (process.env.GITHUB_ACTIONS === 'true' && notice) console.log(notice);
+  const left = started.left.length > 0 ? `Left to the hourly run on main: ${started.left.join(', ')}.` : '';
+  if (left) console.error(`[rust-impact] ${left}`);
   if (process.env.GITHUB_STEP_SUMMARY) {
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Rust impact: ${outputs.mode}\n\n${outputs.reason}\n\nCrates: ${outputs.crates || '(none)'}\n`);
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Rust impact: ${outputs.mode}\n\n${outputs.reason}\n\nCrates: ${outputs.crates || '(none)'}\n${left && `\n${left}\n`}`);
   }
 }
 

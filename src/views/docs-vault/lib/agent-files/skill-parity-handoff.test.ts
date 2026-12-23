@@ -9,7 +9,7 @@ const diverged: SkillParityRow = {
   name: 'motion-verify',
   verdict: 'diverged',
   presentIn: ['.agents/skills', '.claude/skills'],
-  files: ['SKILL.md'],
+  files: ['guides/meaning.md', 'SKILL.md'],
 };
 const oneSided: SkillParityRow = {
   name: 'chief-only',
@@ -26,11 +26,11 @@ describe('buildSkillParityHandoff', () => {
   });
 
   it('says which file diverged so the agent knows what to open', () => {
-    expect(buildSkillParityHandoff([diverged], ROOT)).toContain('SKILL.md');
+    expect(buildSkillParityHandoff([diverged], ROOT)).toContain('motion-verify — guides/meaning.md, SKILL.md');
   });
 
-  it('says which side a one-sided skill lives on', () => {
-    expect(buildSkillParityHandoff([oneSided], ROOT)).toContain('.claude/skills');
+  it.each(['.claude/skills', '.agents/skills'] as const)('says that a one-sided skill lives only in %s', (side) => {
+    expect(buildSkillParityHandoff([{ ...oneSided, presentIn: [side] }], ROOT)).toContain(`chief-only — only in ${side}`);
   });
 
   /** No installed `ontology-atlas` command exists (`.claude/rules/surfaces.md`). */
