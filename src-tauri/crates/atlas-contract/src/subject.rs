@@ -5,7 +5,7 @@
 /// let same = atlas_contract::Subject::of("/shop") == atlas_contract::Subject::of("/shop");
 /// ```
 /// ```compile_fail,E0277
-/// let opened = std::fs::read(atlas_contract::Subject::of("/shop"));
+/// let folder = std::path::Path::new(&atlas_contract::Subject::of("/shop"));
 /// ```
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Subject(Box<str>);
