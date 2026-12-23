@@ -313,6 +313,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   would without them. Their stored values are never read and go on the next
   pick.
 
+  An opened constellation dims the rest of the map to the ink a chosen concept leaves it, so the set reads as one.
   In Map, **My constellations** saves a named set of current ontology concepts
   with its purpose. Opening a saved constellation focuses that whole set through
   `?constellation=<folder UUID>`; `?constellation=new` opens the creation editor.
@@ -339,7 +340,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   inferred layout, not a new domain or an accepted relation. A concept is a filled
   cell in the strong ink, a capability larger and with a dark nucleus, both growing
   with the square root of their dependency count; the domain is the ringed heart of
-  its cluster and the project its own ink, named beside it at rest. In the app the cell of a concept to review is
+  its cluster and the project the same neutral ink, named beside it at rest. In the app the cell of a concept to review is
   amber, by the rule the MCP server uses (one Git walk); a folder without Git history
   has nothing amber and the legend's quiet line says why. Kind is not drawn
   by colour, and containment is not drawn as a line: only declared `depends_on`
