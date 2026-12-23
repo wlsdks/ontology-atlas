@@ -362,3 +362,16 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - S28c implements `WireInput` and `Definite` by hand on `AskedVault`, as `AskedRepository` does, and
     adds its file to `BY_HAND` in `act-door/tests/structure_rules/wire_types.rs`.
   - `ActivityLog` as drafted cannot say that it was cut; S28c settles that.
+- 2026-12-24: S28b, as built.
+  - `code` is a `string` on the page: a wire type takes no parameter, and nothing but `starting` is told
+    apart by its code. `Reply` is written by hand around the generated `OperationFailure`.
+  - `readsInTime()` gives each asking loop its own judge, which holds since when a read has only been
+    starting. The hooks share that judge and no loop: each keeps a pace of its own.
+  - A read with nothing to ask (outside the app) answers `ok` with `null`, as before.
+  - No operation answers `starting` yet. The ten seconds hold for the first that does.
+  - A command's reading has no final failure, since its card would have neither Allow nor Deny: its
+    screen gives `readUntilInTime` a pause for that.
+  - A choice of session names that was lost is sent again before the next ask, and no list is asked for
+    until it arrived. The menu tells a fault inside Atlas apart from one of Claude Code, and promises
+    no other try once the programs are read no more. That sentence follows the board's own `stopped`,
+    not a `retry`: the list's `refused` is an answer.

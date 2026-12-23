@@ -133,7 +133,7 @@ again. A config read that did not end is late, whatever limit ended it. Refused 
 part is unknown and `whole` stays `true`. A branch with no history in common with the base is one.
 
 **On the page** a late read says nothing, so what was shown stays, and the read is asked for again after
-a pause counted from its end (`late-read.ts`), or at once when a folder that did not answer is back. It
+the pause its failure names, counted from its end (`late-read.ts`), or at once when a folder that did not answer is back. It
 never becomes an empty answer or a folder that was not allowed. What stays says that it is old: the board
 its age, Resources dimmed figures and no Stop, For you the sentence that sessions were not read. A push
 question shows no count from before a late read.

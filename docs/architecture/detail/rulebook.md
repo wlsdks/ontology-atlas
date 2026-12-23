@@ -112,7 +112,7 @@ column; a row that names two slices is listed under both.
 | S07 | R-FACT-4, R-FACT-11 |
 | S08 | R-PAGE-9, R-PAGE-12, R-PAGE-15, R-PAGE-21, R-FACT-9, R-FACT-10, R-EVT-7, R-EVT-8, R3, R-OBS-5, T8, R-FACT-2, R-PROC-1 |
 | S09 | R-EVT-2, R-EVT-4, I4, R7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2, R-TEST-1, R-ERR-10, R-OBS-2, R-OBS-6, R-FACT-1, R-EVT-3, I17 |
-| S10 | R-NAME-5, R-CFG-2, R-ERR-1, R-ERR-4, R-ERR-8, R-ERR-11, R-ERR-12, R-LIFE-3, R-OBS-4, R-PERS-4, R-PERS-5, R-PERS-8, R-PERS-10, R-STATE-2, R-PAGE-4, R-PAGE-6, R-PAGE-7, R-PAGE-8, R-PAGE-10, R-PAGE-16, R-PAGE-17, R-PAGE-18, R-PAGE-19, R-PAGE-20, R-JOINT-3, R-FACT-5, R-EVT-6, R-EVT-10, R-PROC-3, I2, I5, I6, I14, C6, T7, T9, T10, T21, R5, R10, R-LIFE-1, R-LIFE-2, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2 |
+| S10 | R-NAME-5, R-CFG-2, R-VAL-4, R-ERR-1, R-ERR-3, R-ERR-4, R-ERR-8, R-ERR-11, R-ERR-12, R-LIFE-3, R-OBS-4, R-PERS-4, R-PERS-5, R-PERS-8, R-PERS-10, R-STATE-2, R-PAGE-4, R-PAGE-6, R-PAGE-7, R-PAGE-8, R-PAGE-10, R-PAGE-16, R-PAGE-17, R-PAGE-18, R-PAGE-19, R-PAGE-20, R-JOINT-3, R-FACT-5, R-EVT-6, R-EVT-10, R-PROC-3, I2, I5, I6, I14, C6, T7, T9, T10, T21, R5, R10, R-LIFE-1, R-LIFE-2, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2 |
 | S11 | R5 |
 | S13 | R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8, R-TURN-14 |
 | S14 | R-FLAG-3 |
@@ -126,7 +126,6 @@ column; a row that names two slices is listed under both.
 | S22 | R-ERR-11, R-STATE-1, R-STATE-4, R-STATE-5, R-FACT-6, R-TURN-14, R-BOT-2, R-BOT-4, R-BOT-5, R-BOT-6, R-BOT-9, R-BOT-10, R-BOT-12 |
 | S23 | R-BOT-13, T12, T14, R13, R14 |
 | S25 | R-CFG-3, R-CFG-6, R-CFG-7, T22 |
-| S28b | R-VAL-4, R-ERR-3 |
 | S28c | R-VAL-5, R-VAL-6, R-LIFE-7 |
 | S29 | I11 |
 
@@ -233,7 +232,7 @@ commit.
 | R-VAL-1 | [validation-and-config.md 2.1](validation-and-config.md) | type; suite of bad frames | "[R-VAL-1] the turn socket answered `not-allowed` where the page answered `invalid-input`: a transport calls the dispatcher and checks nothing itself" | enforced for the page (`src-tauri/src/transports/page/tests.rs`, `act-door/tests/structure_rules/inputs.rs`); planned, S17 (turn socket) | new, then each moved family |
 | R-VAL-2 | [validation-and-config.md 2.3](validation-and-config.md) | type (`#[wire(…)]`) | "[R-VAL-2] a text, a list or a 64-bit number has a type that states its limit and refuses what is over it" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-VAL-3 | [validation-and-config.md 2.3](validation-and-config.md) | withdrawn | withdrawn | withdrawn: no input has a number to clamp; the first bounded text of S10 brings it back as a type | none |
-| R-VAL-4 | [validation-and-config.md 2.3](validation-and-config.md) | type | "[R-VAL-4] `InvalidInput` has a field `value`: a refusal names `field`, `rule` and `limit` only; the caller already holds the value" | planned, S28b | new |
+| R-VAL-4 | [validation-and-config.md 2.3](validation-and-config.md) | type | "[R-VAL-4] `InvalidInput` has a field `value`: a refusal names `field`, `rule` and `limit` only; the caller already holds the value" | planned, S10 | new |
 | R-VAL-5 | [validation-and-config.md 2.4](validation-and-config.md) | lint (enforced: `canonicalize`, family file); generator test | "[R-VAL-5] `rootPath: String` in an input: use `GrantedRoot` or `RelativePath`" | enforced in part; planned, S28c | all |
 | R-VAL-6 | [validation-and-config.md 2.4](validation-and-config.md) | test | "[R-VAL-6] a path was answered before the grants were read: answer `starting`, which the caller retries after `afterMs`" | planned, S28c | all |
 | R-SER-1 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-1] `Log` derives `Deserialize`: remove it, `#[wire(…)]` writes what its way needs" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
@@ -283,7 +282,7 @@ commit.
 |---|---|---|---|---|---|
 | R-ERR-1 | [errors.md 2](errors.md) | type (one `Outcome` with three values; one reply with four kinds, two of them for acts only) and suite T21 | "[R-ERR-1] this failure may have happened: answer Outcome::Unsettled instead of Err" | planned, S10 | new |
 | R-ERR-2 | [errors.md 3.1](errors.md) | type (no default method), architecture test (no wildcard arm in an `impl FailureCode`) | "[R-ERR-2] class() has no arm for this variant: say who must act" | enforced (`atlas-contract/src/wrong_additions.rs`, `failure-enums.contract.test.ts`) | new |
-| R-ERR-3 | [errors.md 3.2](errors.md) | type (`Detail` bound), generated-and-compared | "[R-ERR-3] a failure field must be a Detail: use an id, a number, a closed enum or Label" | planned, S28b | new |
+| R-ERR-3 | [errors.md 3.2](errors.md) | type (`Detail` bound), generated-and-compared | "[R-ERR-3] a failure field must be a Detail: use an id, a number, a closed enum or Label" | planned, S10 | new |
 | R-ERR-4 | [errors.md 3.3](errors.md) | suite (the dispatcher's suite checks every reply) | "[R-ERR-4] this reply has no request id: take it from the Ask" | planned, S10 | new |
 | R-ERR-5 | [errors.md 4](errors.md) | lint (`disallowed-types`), ratchet | "[R-ERR-5] use a typed error enum: see errors.md R-ERR-5" | ratcheted, er-1; none allowed in a service crate | new, then touched |
 | R-ERR-6 | [errors.md 4](errors.md) | architecture test (no `From` for a failure enum but that of `Defect`) | "[R-ERR-6] map this error to a code by hand, or declare it a defect" | enforced (`failure-enums.contract.test.ts`) | new |

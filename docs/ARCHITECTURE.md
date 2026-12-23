@@ -324,7 +324,8 @@ which says it is not whole, and is read again after a pause. What Git refuses is
 unknown too, and nothing is asked again for it. The page keeps what it showed
 through a late read, says that it is old, and asks again after a pause
 (`src/shared/lib/work-status/late-read.ts`). A panic in either fails that one call. The page receives the
-value alone, or the failure's code as the rejection, as a command sends them.
+value alone, or `{ code, class, retry }` as the rejection. `retry` says whether the same call can help
+later and is computed from the class in one place, `act-door/src/failure.rs`.
 The handler builds the catalogue on the first call, the first moment it holds
 the app. The root (`register_operations` in `lib.rs`) names each family, so the
 transport names none. The catalogue holds the twelve reads of Running
@@ -338,10 +339,11 @@ fetch took (design:
 `docs/architecture/acts.md`, section 2).
 
 The page asks the catalogue through one function,
-`src/shared/lib/atlas-client/call.ts`. Its names, inputs and answers are typed by
+`src/shared/lib/atlas-client/call.ts`, which never rejects: it answers `ok` with the value or `failed`
+with the failure, and only `late-read.ts` decides from its `retry` about asking again. Its names, inputs and answers are typed by
 files written from the Rust operations into `src/shared/contract/` and
 committed: `work-status.ts` from the app crate, `reading.ts` (known, or why not)
-from `atlas-contract`, whose `page_types` walks each operation's types in test
+and `failure.ts` from `atlas-contract`, whose `page_types` walks each operation's types in test
 builds only and puts the operation's one-sentence summary above its name. A test fails while a file and its types differ, or while the page's
 list and the catalogue name different operations, so a renamed Rust field fails
 there and then in the page's typecheck. No line of either file is written by hand.

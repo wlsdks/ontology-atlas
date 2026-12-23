@@ -211,7 +211,7 @@ read alone would leave two copies of its rule.
 | Owns | `act-door/src/failure.rs`; `src-tauri/src/transports/page.rs`; the page's `atlas-client` and `src/shared/lib/work-status/` |
 | Needs | S05a |
 | Keeps | every sentence and every pause |
-| Fails today | a late read whose code the page does not know is not asked again (R-ERR-3) |
+| Fails today | a late read whose code the page does not know is not asked again |
 | Rollback | revert |
 | Deletes | `DEADLINE_PASSED` on the page |
 | On Linux, Windows | the same on all three |
@@ -783,3 +783,6 @@ pass the door (S10).
   - S05c, after review: a table may be older than the end of a conversation Atlas ran, and its agent
     then read as one outside Atlas. The registry keeps each ended key as long as a table can be told
     (Q57). The session list answers `refused` and not `read` when its processes are not from now.
+- 2026-12-24: S28b, as built, is in [its design's](../specs/2026-12-24-s28-the-pages-own-vault-files.md)
+  Revisions. R-VAL-4 and R-ERR-3 move to S10: a read's failure has no details yet, so neither
+  `field`, `rule` and `limit` nor the `Detail` bound has a place to stand.
