@@ -6,7 +6,7 @@ import { DESTINATION_ICON } from '@/shared/config/destination-icon';
 import { useMediaQuery } from '@/shared/lib/use-media-query';
 import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-context';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
-import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
+import { isOrganizationFolder, plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
 import { PageHeaderBar, controlClass } from '@/shared/ui';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
@@ -40,8 +40,10 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
   const navigate = useNavigate({ from: '/$locale' });
   const vault = useLocalVaultState('handle', 'manifest', 'status');
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
-  const view: DocumentsView = search.ontologyView ?? 'documents';
-  const back = documentReturn(search.via, useMapReadingContext(vault.handle).selectedId);
+  // An organization holds no concept, so it has neither concept documents nor sets of them.
+  const organizationFolder = isOrganizationFolder(vault.manifest);
+  const view: DocumentsView = organizationFolder ? 'documents' : search.ontologyView ?? 'documents';
+  const back = documentReturn(search.via, useMapReadingContext(vault.handle).selectedId, organizationFolder);
   const { label: backLabel, icon: backIcon } = RETURN[back.to];
   const selectView = (next: DocumentsView) => {
     void navigate({ to: '/$locale/docs/', search: { ...search, ontologyView: next }, hash: true, resetScroll: false });
@@ -49,7 +51,7 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
 
   // The title bar holds both from a tablet's width on; under it the views keep a row of their own.
   const roomy = useMediaQuery(ROOMY);
-  const views = (
+  const views = organizationFolder ? undefined : (
     <SegmentedControl<DocumentsView> value={view} onChange={selectView}
       ariaLabel={t('views')} size="lg" testId="map-documents-views"
       options={[
