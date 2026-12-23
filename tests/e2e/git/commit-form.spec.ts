@@ -531,6 +531,21 @@ test("the name that may be the wrong one stands before the press, and says where
   await expect(page.getByTestId("git-name-email")).toHaveValue("kim@home.example");
 });
 
+test("a name that cannot be taken back says why where Undo stands, beside the way to enter it", async ({ page }) => {
+  await openForm(page, { identity: identityWhere({ email: "kim@work.example" }), undoNameError: "git-identity-undo-gone: " });
+  await page.getByTestId("git-name-change").click();
+  await page.getByTestId("git-name-email").fill("kim@home.example");
+  await page.getByTestId("git-name-set").click();
+  const undo = page.getByTestId("git-name-undo");
+  await expect(undo).toBeFocused();
+  await undo.click();
+  await expect(page.getByTestId("git-commit-place").getByRole("alert").filter({ hasText: "Atlas no longer holds the earlier name and email." })).toBeVisible();
+  await expect(undo).toBeFocused();
+  await expect(page.getByTestId("git-commit-name")).toContainText("As Kim at work · kim@home.example");
+  await page.getByTestId("git-name-change").click();
+  await expect(page.getByTestId("git-name-email")).toHaveValue("kim@home.example");
+});
+
 test("Commit and push says that it skips the pre-push hook, under the name where that stands too", async ({ page }) => {
   await openForm(page, { identity: identityWhere({ email: "kim@work.example" }) }, { changes: { ...before, hooks: { commit: false, prePush: true } } });
   const place = page.getByTestId("git-commit-place");

@@ -50,11 +50,13 @@ export interface CommitAnswers {
   identity?: GitIdentity;
   /** The answer to setting a name; one that sets it when absent. */
   setName?: { answer?: unknown; error?: string };
+  /** Why the name cannot be taken back. */
+  undoNameError?: string;
 }
 
 /** Call after `answerRepository`. */
 export async function answerCommits(page: Page, answers: CommitAnswers): Promise<void> {
-  await page.addInitScript(({ commits, identity, setName }: CommitAnswers) => {
+  await page.addInitScript(({ commits, identity, setName, undoNameError }: CommitAnswers) => {
     type Call = { command: string; args: Record<string, unknown> };
     const held = window as unknown as {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
@@ -130,6 +132,7 @@ export async function answerCommits(page: Page, answers: CommitAnswers): Promise
           return { state: "set", undo: 1, identity: structuredClone(name) };
         }
         case "git_identity_undo":
+          if (undoNameError) throw undoNameError;
           name = before;
           return structuredClone(name);
         default:

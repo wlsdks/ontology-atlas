@@ -9,9 +9,9 @@ export interface NameWords {
   email: string;
 }
 
-/** What setting a name came to; `set` can be undone. */
+/** What setting a name came to; `set` can be undone, and `notUndone` is why the last try did not. */
 export type NameSaid =
-  | { kind: "set"; undo: number }
+  | { kind: "set"; undo: number; notUndone?: unknown }
   | ({ kind: "elsewhere" } & GitSettingsElsewhere)
   | { kind: "failed"; error: unknown };
 
@@ -88,9 +88,13 @@ export function useCommitName(vaultPath: string, head: string | null | undefined
       }),
     undo: (undo: number) =>
       act(async () => {
-        const answer = await gitIdentityUndo(vaultPath, undo);
-        if (answer) setIdentity(answer);
-        return null;
+        try {
+          const answer = await gitIdentityUndo(vaultPath, undo);
+          if (answer) setIdentity(answer);
+          return null;
+        } catch (error) {
+          return { kind: "set", undo, notUndone: error };
+        }
       }),
   };
 }
