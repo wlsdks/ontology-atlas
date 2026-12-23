@@ -123,6 +123,7 @@ export function LibraryDocumentColumn({
   // One painted body per page, so a page never shows the foot of the one before it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const painted = useMemo(() => createPaintedBody(), [pageSlug]);
+  const footSourcesRef = useRef<HTMLElement>(null);
   const paintedSlugRef = useRef<string | null>(null);
   const landingCleanupRef = useRef<(() => void) | null>(null);
   /* A page that arrives clears the last one's landing itself; this covers leaving the reader. */
@@ -246,6 +247,11 @@ export function LibraryDocumentColumn({
           doc={selectedWikiDoc}
           originals={selectedOriginals}
           onOpenSource={(path) => choose({ kind: "source", path })}
+          onShowSources={() => {
+            const sources = footSourcesRef.current;
+            sources?.focus({ preventScroll: true });
+            sources?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+          }}
           actions={canEdit ? (
             <DocumentActions
               isTextWaiting={unsavedText !== null}
@@ -328,6 +334,7 @@ export function LibraryDocumentColumn({
         {neighbours ? (
           <WikiPageFoot
             painted={painted}
+            sourcesRef={footSourcesRef}
             originals={selectedOriginals}
             isPresent={(path) => knownOriginalPaths.has(path)}
             linkedFrom={neighbours.linkedFrom}

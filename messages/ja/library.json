@@ -395,18 +395,11 @@
     "propose": "概念として提案",
     "proposeTooltip": "エージェントがこれらのページを読み、オントロジーの概念を1つ提案します。書き込む前に許可を求めます。",
     "logLint": "前回の検査{when}：{summary}",
-    "unknownAuthor": "不明",
     "transfer": "コーディングエージェントはプロバイダに直接リクエストを送り、Atlasはその通信を記録しません。テンプレートに合うWikiページは自動で保存できますが、保存した回答には必ず別途レビューが必要です。",
     "compileFailed": "エージェントを起動できませんでした。もう一度お試しください。",
     "agentMissing": "コーディングエージェントを接続すると、Wikiの検査とWikiページの作成を任せられます。",
     "writer": {
-      "human": "人",
-      "agent": "{name}（エージェント）",
-      "model": "{name}（モデル）"
-    },
-    "status": {
-      "draft": "下書き",
-      "reviewed": "レビュー済み"
+      "human": "人"
     },
     "originalMissing": "{name}を引用していますが、このフォルダにはありません。",
     "compileCreateFile": "{path}を作成",
@@ -1171,6 +1164,11 @@
     "unavailable": "資料へ移動できません：{path}"
   },
   "wikiReader": {
+    "written": "{status, select, draft {{writer}が書いた下書き} reviewed {{writer}が書いた、レビュー済みのページ} other {{writer}が書いたページ}}",
+    "writtenByUnknown": "{status, select, draft {書いた人の記録がない下書き} reviewed {書いた人の記録がない、レビュー済みのページ} other {書いた人の記録がないページ}}",
+    "original": "原本",
+    "otherSources": "ほかに読んだ資料 {count, number}件",
+    "sources": "資料 {count, number}件",
     "citedSources": "引用した資料",
     "linkedFrom": "このページを指すページ",
     "concepts": "このページが扱う概念",

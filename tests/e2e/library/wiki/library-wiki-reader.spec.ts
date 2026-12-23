@@ -200,6 +200,10 @@ test('the page ends with what it cites, what links here and the concepts it touc
   await expect(foot.getByTestId('wiki-foot-sources')).toContainText('returns.md73 citations');
   await expect(foot.getByTestId('wiki-foot-linked-from')).toContainText('Settlement reconciliation check');
   await expect(foot.getByTestId('wiki-foot-concepts')).toContainText('Refund processing');
+  // The head names the page's own source, and no list of others where there is none.
+  await expect(page.getByTestId('library-wiki-status')).toHaveText('Draft by Claude');
+  await expect(page.getByTestId('library-wiki-original-name')).toHaveText('returns.md');
+  await expect(page.getByTestId('library-wiki-sources')).toHaveCount(0);
   const heights = await foot.getByTestId('wiki-foot-row').evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
   expect(new Set(heights).size).toBe(1);
 
@@ -210,6 +214,15 @@ test('the page ends with what it cites, what links here and the concepts it touc
   await expect(foot.getByTestId('wiki-foot-sources')).toContainText('gone.md1 citation');
   await expect(foot.getByTestId('wiki-foot-linked-from')).toContainText('Return policy');
   await expect(foot.getByTestId('wiki-foot-concepts')).toHaveCount(0);
+
+  // A page with no source of its own counts them beside the day; the count leads to the list.
+  await page.setViewportSize({ width: 1040, height: 520 });
+  await expect(foot.getByTestId('wiki-foot-sources')).not.toBeInViewport();
+  const count = page.getByTestId('library-wiki-sources');
+  await expect(count).toHaveText('2 sources');
+  await count.click();
+  await expect(foot.getByTestId('wiki-foot-sources')).toBeInViewport({ ratio: 1 });
+  await expect(foot.getByTestId('wiki-foot-sources')).toBeFocused();
 });
 
 test('a link opens its page in place, and Back returns to the scroll it left, without a long frame', async ({ page }) => {

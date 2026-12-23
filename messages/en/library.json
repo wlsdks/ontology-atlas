@@ -395,18 +395,11 @@
     "propose": "Propose as concept",
     "proposeTooltip": "The agent reads these pages and proposes one ontology concept. The write waits for your permission.",
     "logLint": "Last check {when}: {summary}",
-    "unknownAuthor": "unknown",
     "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic. Wiki pages that fit the template can be saved automatically. Saved answers always need separate review.",
     "compileFailed": "Could not start the agent. Try again.",
     "agentMissing": "Connect a coding agent to check the wiki and write wiki pages from sources.",
     "writer": {
-      "human": "a person",
-      "agent": "{name} (agent)",
-      "model": "{name} (model)"
-    },
-    "status": {
-      "draft": "draft",
-      "reviewed": "reviewed"
+      "human": "a person"
     },
     "originalMissing": "Cites {name}, which is not in this folder.",
     "compileCreateFile": "Create {path}",
@@ -1171,6 +1164,11 @@
     "unavailable": "Source navigation is unavailable: {path}"
   },
   "wikiReader": {
+    "written": "{status, select, draft {Draft by {writer}} reviewed {Written by {writer}, reviewed} other {Written by {writer}}}",
+    "writtenByUnknown": "{status, select, draft {Draft, writer not recorded} reviewed {Reviewed, writer not recorded} other {Writer not recorded}}",
+    "original": "Original",
+    "otherSources": "{count, plural, one {# other source} other {# other sources}}",
+    "sources": "{count, plural, one {# source} other {# sources}}",
     "citedSources": "Sources cited",
     "linkedFrom": "Pages that link here",
     "concepts": "Concepts this page touches",

@@ -395,18 +395,11 @@
     "propose": "개념으로 제안",
     "proposeTooltip": "에이전트가 이 문서들을 읽고 온톨로지 개념 하나를 제안해요. 쓰기 전에 권한을 요청해요.",
     "logLint": "마지막 검사 {when}: {summary}",
-    "unknownAuthor": "미상",
     "transfer": "코딩 에이전트가 제공자에게 직접 요청하며 Atlas는 그 통신을 기록하지 않아요. 서식에 맞는 위키 문서는 자동으로 저장할 수 있지만, 저장한 답은 항상 따로 리뷰해야 해요.",
     "compileFailed": "에이전트를 실행하지 못했어요. 다시 시도해 주세요.",
     "agentMissing": "코딩 에이전트를 연결하면 위키 검사와 위키 문서 만들기를 맡길 수 있어요.",
     "writer": {
-      "human": "사람",
-      "agent": "{name}(에이전트)",
-      "model": "{name}(모델)"
-    },
-    "status": {
-      "draft": "초안",
-      "reviewed": "리뷰됨"
+      "human": "사람"
     },
     "originalMissing": "근거로 인용한 {name}, 이 폴더에는 없어요.",
     "compileCreateFile": "{path} 만들기",
@@ -1171,6 +1164,11 @@
     "unavailable": "자료 탐색을 사용할 수 없음: {path}"
   },
   "wikiReader": {
+    "written": "{status, select, draft {{writer}{josa} 쓴 초안} reviewed {{writer}{josa} 쓰고 리뷰를 마친 문서} other {{writer}{josa} 쓴 문서}}",
+    "writtenByUnknown": "{status, select, draft {누가 썼는지 적혀 있지 않은 초안} reviewed {누가 썼는지 적혀 있지 않은, 리뷰를 마친 문서} other {누가 썼는지 적혀 있지 않은 문서}}",
+    "original": "원본",
+    "otherSources": "함께 본 자료 {count, number}개",
+    "sources": "자료 {count, number}개",
     "citedSources": "인용한 자료",
     "linkedFrom": "이 문서를 가리키는 문서",
     "concepts": "이 문서가 다루는 개념",

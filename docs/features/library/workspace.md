@@ -316,8 +316,11 @@ folder with even one node still opens on the map.
 
 **The Wiki reader speaks about the page in front of you** (2026-11-20, W2 in
 `docs/specs/2026-11-20-library-rooms.md`). No row stands above a page. Its head holds the file's path
-(with Back while links have been followed, and Finder), the title, and the facts: its state,
-who wrote it, when, and each source as a link, one that is gone struck through. The head, the band and the
+(with Back while links have been followed, and Finder), the title, and the facts: one phrase for who
+wrote it and how far it is ("Draft by Claude") and the day, then the page's own source as a link, its
+middle cut when long and struck through when gone, and "8 other sources", which goes to the list at
+the foot of the page. A page with no source of its own, such as a saved answer, counts its sources
+beside the day. The head, the band and the
 editor are the ones Documents draws (`src/widgets/docs-vault/`). **Edit** opens the page's Markdown in place
 of its text, with Saved or Not saved, Close and Save; words not saved are kept as in Documents
 ([Documents view](../map/documents-view.md)), and a page just made with New page opens there. A saved answer has no Edit: its refresh makes it anew and compares.

@@ -7,6 +7,8 @@ import { Button } from '@/shared/ui';
 /** The column every part of a document stands in: the text's own width and gutters. */
 export const DOCUMENT_COLUMN = 'mx-auto max-w-[var(--measure-doc-column)] px-[var(--measure-doc-gutter)]';
 
+const FACTS_ROW = 'flex min-w-0 items-center gap-4 whitespace-nowrap text-body leading-body text-[color:var(--color-text-tertiary)]';
+
 interface Props {
   /** The document's file, from the folder. */
   path: string;
@@ -17,16 +19,16 @@ interface Props {
   before?: ReactNode;
   /** What the person may do with the file, at the right end of its line. */
   actions?: ReactNode;
-  /** Whether the facts may take a second line; else the one fact that may be cut is. */
-  isFactsWrapping?: boolean;
   /** The few facts a reader weighs the document by. */
   children: ReactNode;
+  /** Where the document came from, on a row of its own right under the facts. */
+  origin?: ReactNode;
   className?: string;
   testIds: { head: string; path: string; title: string; facts?: string };
 }
 
-/** A document's file, its name, and a line of facts: the head of every document read in the app. */
-export function DocumentHead({ path, title, titleAnchor, before, actions, isFactsWrapping = false, children, className, testIds }: Props) {
+/** A document's file, its name, and its facts: the head of every document read in the app. */
+export function DocumentHead({ path, title, titleAnchor, before, actions, children, origin, className, testIds }: Props) {
   return (
     <header data-testid={testIds.head} className={cn(DOCUMENT_COLUMN, 'pt-7', className)}>
       <div className="flex min-h-8 items-center gap-4">
@@ -45,13 +47,11 @@ export function DocumentHead({ path, title, titleAnchor, before, actions, isFact
       </h1>
       <div
         data-testid={testIds.facts}
-        className={cn(
-          'mt-2 flex min-w-0 items-center gap-4 text-body leading-body text-[color:var(--color-text-tertiary)]',
-          isFactsWrapping ? 'flex-wrap gap-y-1' : 'whitespace-nowrap',
-        )}
+        className={cn('mt-2', FACTS_ROW)}
       >
         {children}
       </div>
+      {origin ? <div className={FACTS_ROW}>{origin}</div> : null}
     </header>
   );
 }
