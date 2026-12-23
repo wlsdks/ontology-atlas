@@ -335,26 +335,16 @@ export function LibraryQuestionDesk({
     && report.question === result.question && report.listingVersion === result.listingVersion
     && report.vaultScope === vaultScope
     ? report : null;
-  const changeQuestion = (next: string) => {
-    /* A report on screen stays until new rows arrive; one still being written stops answering. */
-    if (!activeReport) onInvalidateReport();
-    searchId.current += 1;
-    jev.reset();
-    setQuestion(next);
-    setReading(false);
-    setReadCount(0);
-  };
-  /* A question typed in the index's name field: put in this field, then searched as if pressed here. */
+  /* A question typed in the index's name field stands in this one already; it is searched as if pressed here. */
   const [askedOutside, setAskedOutside] = useKeptDeskState<string | null>(vaultScope, 'askedOutside', null);
-  useEffect(() => {
-    if (askedOutside === null || !visible) return;
-    if (question !== askedOutside) {
-      changeQuestion(askedOutside);
-      return;
-    }
+  const searchAskedOutside = useLatestRef((asked: string) => {
     setAskedOutside(null);
-    void search();
+    if (question === asked) void search();
   });
+  const canSearchNow = visible && !reading && !jev.sending;
+  useEffect(() => {
+    if (askedOutside !== null && canSearchNow) searchAskedOutside.current(askedOutside);
+  }, [askedOutside, canSearchNow, searchAskedOutside]);
   const hasLocalMatches = Boolean(result && result.leads.length > 0);
   const reportAction = result && vaultRoot !== null && agentReady ? <Button size="sm" variant="primary"
     disabled={turnRunning || reading || outdated} onClick={() => {
@@ -421,7 +411,15 @@ export function LibraryQuestionDesk({
         <form id="question-desk-question-form" onSubmit={(event) => { event.preventDefault(); void search(); }}>
           <div className="flex h-12 items-center gap-3 rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-panel)] pl-4 pr-2 transition-colors focus-within:border-[color:var(--color-indigo-focus-ring)]">
             <Search size={ICON_SIZE.md} className="flex-none text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
-            <Input frame="bare" size="lg" aria-label={t('questionLabel')} placeholder={t(meaningSearch.searchable ? 'placeholderMeaning' : 'placeholderWords')} value={question} readOnly={jev.sending} onChange={(event) => changeQuestion(event.target.value)} onFocus={meaningSearch.warm} className="min-w-0 flex-1" data-testid="question-desk-input" />
+            <Input frame="bare" size="lg" aria-label={t('questionLabel')} placeholder={t(meaningSearch.searchable ? 'placeholderMeaning' : 'placeholderWords')} value={question} readOnly={jev.sending} onChange={(event) => {
+              /* A report on screen stays until new rows arrive; one still being written stops answering. */
+              if (!activeReport) onInvalidateReport();
+              searchId.current += 1;
+              jev.reset();
+              setQuestion(event.target.value);
+              setReading(false);
+              setReadCount(0);
+            }} onFocus={meaningSearch.warm} className="min-w-0 flex-1" data-testid="question-desk-input" />
             {/* Pressing keeps focus in the field, so asking again goes on from the keyboard. */}
             <Button type="submit" onMouseDown={(event) => event.preventDefault()} size="sm" variant={!question.trim() || (result && agentReady) ? 'outline' : 'primary'} className="flex-none" disabled={!question.trim() || reading || jev.sending} data-testid="question-desk-search">{reading ? t('reading', { read: readCount }) : t('search')}</Button>
           </div>

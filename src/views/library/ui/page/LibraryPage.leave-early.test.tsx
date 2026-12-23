@@ -106,7 +106,10 @@ const notSent = async (words: string) => (await screen.findByText(words, { selec
 async function pressReport() {
   fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: QUESTION } });
   press(screen.getByTestId('question-desk-search'));
-  press(await screen.findByTestId('question-desk-summarize'));
+  // It takes a press once the answer it stands under is of the folder as it is now.
+  const write = await screen.findByTestId('question-desk-summarize');
+  await waitFor(() => expect(write).toBeEnabled());
+  press(write);
 }
 
 const running = () => [...workRuns.read().runs.values()].filter(({ run }) => run.phase === 'running');
