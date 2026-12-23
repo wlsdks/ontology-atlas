@@ -5,7 +5,7 @@ use atlas_contract::{Fetch, Fetches, Operation};
 use serde::Deserialize;
 
 use crate::work_status::activity::activity_stamps;
-use crate::work_status::granted_root;
+use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
 
 /// One stamp per worktree from stats of its `HEAD`, `index` and reflog; the page reads a
@@ -15,7 +15,7 @@ pub(crate) struct WorkStatusActivityStamps;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusActivityStampsInput {
-    pub(crate) repository_path: String,
+    pub(crate) repository_path: AskedRepository,
 }
 
 impl Operation for WorkStatusActivityStamps {
@@ -33,7 +33,9 @@ impl Fetches<WorkStatusActivityStamps> for Running {
         &self,
         input: WorkStatusActivityStampsInput,
     ) -> Result<Option<BTreeMap<String, String>>, Infallible> {
-        Ok(granted_root(&input.repository_path)
+        Ok(input
+            .repository_path
+            .granted()
             .ok()
             .and_then(|root| activity_stamps(&root)))
     }

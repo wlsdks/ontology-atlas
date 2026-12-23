@@ -13,6 +13,7 @@
 mod activity;
 mod agent_processes;
 mod agent_sessions;
+pub(crate) mod asked_repository;
 pub(crate) mod cleanup;
 mod command_line;
 #[cfg(test)]
@@ -41,19 +42,8 @@ use crate::child_process::process_key::ProcessKey;
 #[cfg(test)]
 pub(crate) use agent_sessions::start_no_program;
 pub(crate) use agent_sessions::worktree_folders;
+use asked_repository::AskedRepository;
 pub(crate) use fingerprint::{common_dir, modified};
-use unread::Unread;
-
-/// The repository the page chose, or the one its open vault lives in; both are source grants.
-fn granted_root(repository_path: &str) -> Result<PathBuf, Unread> {
-    crate::canonical_source_root(repository_path).map_err(|reason| {
-        if reason == "source-root-not-granted" {
-            Unread::Ungranted
-        } else {
-            Unread::Unreadable
-        }
-    })
-}
 
 /// The pid of each running Atlas agent session, which the process reads credit to that session.
 fn acp_pids(sessions: &AcpSessions) -> Vec<u32> {
@@ -79,11 +69,11 @@ pub fn work_status_set_agent_sessions_read(on: bool) {
 pub fn work_status_stop_server(
     app: AppHandle,
     sessions: State<'_, AcpSessions>,
-    repository_path: String,
+    repository_path: AskedRepository,
     offer_id: u64,
 ) -> Option<dev_server_stop::ServerStop> {
     crate::blocking::in_place(|| {
-        let root = granted_root(&repository_path).ok()?;
+        let root = repository_path.granted().ok()?;
         let log_folder = app.path().app_data_dir().ok()?;
         let acp_pids = acp_pids(&sessions);
         dev_server_stop::stop(&root, offer_id, &acp_pids, &log_folder)

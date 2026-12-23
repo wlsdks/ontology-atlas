@@ -4,7 +4,7 @@ use atlas_contract::{Fetch, Fetches, Operation};
 use serde::Deserialize;
 
 use crate::work_status::activity::{WorktreeActivity, read_activity};
-use crate::work_status::granted_root;
+use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
 
 /// What one worktree is doing: its newest commit subjects beyond the base branch and its
@@ -14,7 +14,7 @@ pub(crate) struct WorkStatusActivity;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusActivityInput {
-    pub(crate) repository_path: String,
+    pub(crate) repository_path: AskedRepository,
     pub(crate) worktree_id: String,
     pub(crate) base_branch: Option<String>,
 }
@@ -34,7 +34,7 @@ impl Fetches<WorkStatusActivity> for Running {
         &self,
         input: WorkStatusActivityInput,
     ) -> Result<Option<WorktreeActivity>, Infallible> {
-        Ok(granted_root(&input.repository_path).ok().and_then(|root| {
+        Ok(input.repository_path.granted().ok().and_then(|root| {
             read_activity(&root, &input.worktree_id, input.base_branch.as_deref())
         }))
     }

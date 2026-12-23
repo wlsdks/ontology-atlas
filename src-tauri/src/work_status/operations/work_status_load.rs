@@ -4,9 +4,10 @@ use std::convert::Infallible;
 use atlas_contract::{Fetch, Fetches, Operation};
 use serde::Deserialize;
 
+use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::load::{Asked, LoadAnswer, load_read};
 use crate::work_status::running::Running;
-use crate::work_status::{granted_root, worktree_folders};
+use crate::work_status::worktree_folders;
 
 /// Memory and CPU per session the page sends, by tool, and this Mac's memory, CPU and GPU, sampled
 /// at most once in 4 s. `None` while switched off and while a sample runs; where this system has no
@@ -16,7 +17,7 @@ pub(crate) struct WorkStatusLoad;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusLoadInput {
-    pub(crate) repository_path: String,
+    pub(crate) repository_path: AskedRepository,
     pub(crate) session_pids: Option<Vec<u32>>,
     /// By session pid, when its step now started: its answer then has the cores of the programs that
     /// step started.
@@ -35,7 +36,7 @@ impl Fetch for WorkStatusLoad {
 
 impl Fetches<WorkStatusLoad> for Running {
     fn fetch(&self, input: WorkStatusLoadInput) -> Result<Option<LoadAnswer>, Infallible> {
-        Ok(granted_root(&input.repository_path).ok().and_then(|root| {
+        Ok(input.repository_path.granted().ok().and_then(|root| {
             load_read(
                 &worktree_folders(&root),
                 Asked {

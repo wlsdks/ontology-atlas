@@ -3,9 +3,10 @@ use std::convert::Infallible;
 use atlas_contract::{Fetch, Fetches, Operation};
 use serde::Deserialize;
 
+use crate::work_status::agent_processes;
 use crate::work_status::agent_sessions::{SessionsRead, sessions_read};
+use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
-use crate::work_status::{agent_processes, granted_root};
 
 /// What each Claude Code session in the repository's worktrees says of itself (waiting for its
 /// person, working, or done replying) and how the last read of the list went. One
@@ -16,7 +17,7 @@ pub(crate) struct WorkStatusAgentSessions;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusAgentSessionsInput {
-    pub(crate) repository_path: String,
+    pub(crate) repository_path: AskedRepository,
     /// The serial of the answer the page holds, a plain integer and nothing else: an answer that
     /// has not changed since comes without rows.
     pub(crate) read_serial: Option<u64>,
@@ -42,7 +43,7 @@ impl Fetches<WorkStatusAgentSessions> for Running {
     ) -> Result<Option<SessionsRead>, Infallible> {
         let read = || {
             sessions_read(
-                &granted_root(&input.repository_path).ok()?,
+                &input.repository_path.granted().ok()?,
                 agent_processes::agent_processes(&self.agent_pids()).rows(),
                 self.data_folder.as_deref()?,
                 input.read_serial,

@@ -3,10 +3,11 @@ use std::convert::Infallible;
 use atlas_contract::{Fetch, Fetches, Operation, Reading};
 use serde::{Deserialize, Serialize};
 
+use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
 use crate::work_status::unread::Unread;
 use crate::work_status::worktrees::{self, WorktreeRow};
-use crate::work_status::{agent_processes, granted_root, load, pids_of};
+use crate::work_status::{agent_processes, load, pids_of};
 
 /// Which agent session holds which worktree of a repository, and how each worktree stands.
 pub(crate) struct WorkStatusRead;
@@ -14,7 +15,7 @@ pub(crate) struct WorkStatusRead;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusReadInput {
-    pub(crate) repository_path: String,
+    pub(crate) repository_path: AskedRepository,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -75,7 +76,7 @@ impl Fetch for WorkStatusRead {
 impl Fetches<WorkStatusRead> for Running {
     fn fetch(&self, input: WorkStatusReadInput) -> Result<WorkStatusSnapshot, Infallible> {
         let read = || {
-            let root = granted_root(&input.repository_path)?;
+            let root = input.repository_path.granted()?;
             let agents = self.agent_roots();
             let processes = agent_processes::agent_processes(&pids_of(&agents));
             let read = worktrees::read_repository(&root, &agents, processes.rows())?;

@@ -3,8 +3,8 @@ use std::convert::Infallible;
 use atlas_contract::{Fetch, Fetches, Operation};
 use serde::Deserialize;
 
+use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::field::{self, FieldRead, MAX_SIDE_PX, MIN_SIDE_PX};
-use crate::work_status::granted_root;
 use crate::work_status::running::Running;
 
 /// Every tracked file of the listed worktrees among those asked for as one dot, laid out by folder.
@@ -14,7 +14,7 @@ pub(crate) struct WorkStatusField;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusFieldInput {
-    pub(crate) repository_path: String,
+    pub(crate) repository_path: AskedRepository,
     pub(crate) worktree_ids: Vec<String>,
     /// px, held to `MIN_SIDE_PX` to `MAX_SIDE_PX`, as `height` is.
     pub(crate) width: u32,
@@ -34,7 +34,7 @@ impl Fetch for WorkStatusField {
 impl Fetches<WorkStatusField> for Running {
     fn fetch(&self, input: WorkStatusFieldInput) -> Result<Option<FieldRead>, Infallible> {
         let side = |px: u32| px.clamp(MIN_SIDE_PX, MAX_SIDE_PX);
-        Ok(granted_root(&input.repository_path).ok().and_then(|root| {
+        Ok(input.repository_path.granted().ok().and_then(|root| {
             field::read(
                 &root,
                 &input.worktree_ids,

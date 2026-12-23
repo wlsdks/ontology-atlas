@@ -114,16 +114,18 @@ impl Drop for Asking {
 
 /// Workshop's snapshot of the repository at `root`, or `last` while its fingerprint stands.
 pub(super) fn from_workshop(app: &AppHandle, root: &Path, last: Seen) -> Seen {
-    let repository_path = root.to_string_lossy().into_owned();
+    let root = root.to_string_lossy().into_owned();
     let running = Running::of(app);
     let input = WorkStatusFingerprintInput {
-        repository_path: repository_path.clone(),
+        repository_path: root.clone().into(),
     };
     let Ok(fingerprint) = Fetches::<WorkStatusFingerprint>::fetch(&running, input);
     if fingerprint.is_some() && fingerprint == last.fingerprint {
         return last;
     }
-    let input = WorkStatusReadInput { repository_path };
+    let input = WorkStatusReadInput {
+        repository_path: root.into(),
+    };
     let Ok(snapshot) = Fetches::<WorkStatusRead>::fetch(&running, input);
     let snapshot = serde_json::to_value(snapshot);
     Seen {

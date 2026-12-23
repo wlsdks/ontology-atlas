@@ -366,7 +366,7 @@ fn workshops_snapshot_still_names_the_worktree_and_its_agents() {
     let app = tauri::test::mock_app();
     app.manage(AcpSessions::default());
     let input = WorkStatusReadInput {
-        repository_path: fixture.repository.to_string_lossy().into_owned(),
+        repository_path: fixture.repository.to_string_lossy().into_owned().into(),
     };
     let Ok(read) = Fetches::<WorkStatusRead>::fetch(&Running::of(app.handle()), input);
     let snapshot = serde_json::to_value(read).expect("json");

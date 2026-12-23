@@ -3,7 +3,7 @@ use std::convert::Infallible;
 use atlas_contract::{Fetch, Fetches, Operation};
 use serde::Deserialize;
 
-use crate::work_status::granted_root;
+use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
 use crate::work_status::step_trail::{self, StepTrailRead};
 
@@ -14,7 +14,7 @@ pub(crate) struct WorkStatusStepTrail;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusStepTrailInput {
-    pub(crate) repository_path: String,
+    pub(crate) repository_path: AskedRepository,
     /// The serial of the answer the page holds.
     pub(crate) since: Option<u64>,
 }
@@ -31,7 +31,9 @@ impl Fetch for WorkStatusStepTrail {
 
 impl Fetches<WorkStatusStepTrail> for Running {
     fn fetch(&self, input: WorkStatusStepTrailInput) -> Result<Option<StepTrailRead>, Infallible> {
-        Ok(granted_root(&input.repository_path)
+        Ok(input
+            .repository_path
+            .granted()
             .ok()
             .and_then(|root| step_trail::read(&root, input.since)))
     }

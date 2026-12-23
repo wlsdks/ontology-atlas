@@ -3,8 +3,8 @@ use std::convert::Infallible;
 use atlas_contract::{Fetch, Fetches, Operation};
 use serde::Deserialize;
 
+use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::field;
-use crate::work_status::granted_root;
 use crate::work_status::running::Running;
 
 /// The names of the files one dot of a field stands for, 8 at most.
@@ -13,7 +13,7 @@ pub(crate) struct WorkStatusFieldNames;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusFieldNamesInput {
-    pub(crate) repository_path: String,
+    pub(crate) repository_path: AskedRepository,
     pub(crate) generation: u64,
     pub(crate) dot: u32,
 }
@@ -30,7 +30,9 @@ impl Fetch for WorkStatusFieldNames {
 
 impl Fetches<WorkStatusFieldNames> for Running {
     fn fetch(&self, input: WorkStatusFieldNamesInput) -> Result<Option<Vec<String>>, Infallible> {
-        Ok(granted_root(&input.repository_path)
+        Ok(input
+            .repository_path
+            .granted()
             .ok()
             .and_then(|root| field::names(&root, input.generation, input.dot)))
     }

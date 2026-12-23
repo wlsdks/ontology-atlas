@@ -3,9 +3,10 @@ use std::convert::Infallible;
 use atlas_contract::{Fetch, Fetches, Operation};
 use serde::Deserialize;
 
+use crate::work_status::agent_processes;
+use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::fingerprint::admin_fingerprint;
 use crate::work_status::running::Running;
-use crate::work_status::{agent_processes, granted_root};
 
 /// A digest of the Git administrative files that change when a worktree is added, removed,
 /// locked, unlocked or committed to, plus which agent works in which worktree; the page rereads
@@ -15,7 +16,7 @@ pub(crate) struct WorkStatusFingerprint;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusFingerprintInput {
-    pub(crate) repository_path: String,
+    pub(crate) repository_path: AskedRepository,
 }
 
 impl Operation for WorkStatusFingerprint {
@@ -31,7 +32,9 @@ impl Fetch for WorkStatusFingerprint {
 impl Fetches<WorkStatusFingerprint> for Running {
     fn fetch(&self, input: WorkStatusFingerprintInput) -> Result<Option<String>, Infallible> {
         let processes = || agent_processes::agent_processes(&self.agent_pids());
-        Ok(granted_root(&input.repository_path)
+        Ok(input
+            .repository_path
+            .granted()
             .ok()
             .and_then(|root| admin_fingerprint(&root, processes().rows())))
     }

@@ -3,8 +3,8 @@ use std::convert::Infallible;
 use atlas_contract::{Fetch, Fetches, Operation};
 use serde::Deserialize;
 
+use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::field::{self, FieldLightsRead};
-use crate::work_status::granted_root;
 use crate::work_status::running::Running;
 
 /// The files sessions opened or left uncommitted that changed since the answer the page holds, on
@@ -14,7 +14,7 @@ pub(crate) struct WorkStatusFieldLights;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusFieldLightsInput {
-    pub(crate) repository_path: String,
+    pub(crate) repository_path: AskedRepository,
     /// The field the page draws.
     pub(crate) generation: u64,
     /// The serial of the answer the page holds.
@@ -36,7 +36,9 @@ impl Fetches<WorkStatusFieldLights> for Running {
         &self,
         input: WorkStatusFieldLightsInput,
     ) -> Result<Option<FieldLightsRead>, Infallible> {
-        Ok(granted_root(&input.repository_path)
+        Ok(input
+            .repository_path
+            .granted()
             .ok()
             .and_then(|root| field::lights(&root, input.generation, input.since)))
     }
