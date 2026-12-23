@@ -16,7 +16,6 @@
   "missing": "Unresolved",
   "purposeUnknown": "Purpose not provided",
   "focus": "Show only this set",
-  "clearFocus": "Clear concept set focus",
   "clearFocusNamed": "Clear {name} focus",
   "prepare": "Ask agent",
   "edit": "Edit",

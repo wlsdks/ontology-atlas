@@ -318,8 +318,9 @@ export function AgentActivityChip({
             }
           >
             {/* With a count to show, below 1200px or beside a docked panel the word folds into the
-               accessible name, so the agent surface keeps the command bar's row. */}
-            <span className={cn(badgeCount > 0 && (compact ? 'sr-only' : 'max-[1199px]:sr-only'))}>
+               accessible name, so the agent surface keeps the command bar's row; without one it is the last
+               word the map's toolbar gives up (`data-toolbar-folded`). */}
+            <span className={cn('group-data-[toolbar-folded~=bell-word]/map-toolbar:sr-only', badgeCount > 0 && (compact ? 'sr-only' : 'max-[1199px]:sr-only'))}>
               {t('notificationTitle')}
             </span>
           </ChromeSegment>

@@ -16,7 +16,6 @@
   "missing": "未解決",
   "purposeUnknown": "目的は未入力です",
   "focus": "このセットだけ表示",
-  "clearFocus": "概念セットの絞り込みを解除",
   "clearFocusNamed": "「{name}」の絞り込みを解除",
   "prepare": "エージェントに聞く",
   "edit": "編集",
