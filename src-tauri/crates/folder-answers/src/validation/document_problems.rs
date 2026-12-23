@@ -6,7 +6,7 @@ use std::sync::Arc;
 use answer_format::whitespace::trim;
 use open_folder::DocumentRow;
 use serde::{Deserialize, Serialize};
-use vault_document::frontmatter::{Frontmatter, ReadEntry, Value};
+use vault_document::frontmatter::{Frontmatter, LineFault, ReadEntry, Value};
 use vault_document::schema::kind_absent_by_contract;
 use vault_document::{DuplicateClaims, Issue, ReferenceIndex, Severity, VaultIssues, VaultNote};
 use vault_validation::contained_slugs;
@@ -47,6 +47,51 @@ pub struct DocumentIssue {
     pub severity: IssueSeverity,
 }
 
+/// What is wrong with a line of the head, for the page to say in the reader's language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum HeadFault {
+    NoKeyValue,
+    ItemWithoutKey,
+    IndentedUnderKey,
+    UnsafeKey,
+    NotAList,
+    QuoteNeverCloses,
+    QuoteClosesEarly,
+    BracketNeverCloses,
+    BraceNeverCloses,
+    /// The `---` that opens the head has no `---` after it.
+    HeadNeverCloses,
+}
+
+impl From<LineFault> for HeadFault {
+    fn from(fault: LineFault) -> Self {
+        match fault {
+            LineFault::NoKeyValue => Self::NoKeyValue,
+            LineFault::ItemWithoutKey => Self::ItemWithoutKey,
+            LineFault::IndentedUnderKey => Self::IndentedUnderKey,
+            LineFault::UnsafeKey => Self::UnsafeKey,
+            LineFault::NotAList => Self::NotAList,
+            LineFault::QuoteNeverCloses => Self::QuoteNeverCloses,
+            LineFault::QuoteClosesEarly => Self::QuoteClosesEarly,
+            LineFault::BracketNeverCloses => Self::BracketNeverCloses,
+            LineFault::BraceNeverCloses => Self::BraceNeverCloses,
+        }
+    }
+}
+
+/// The first line of the head the app could not read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadLine {
+    /// Counted from the file's first line, which is 1.
+    #[cfg_attr(feature = "typescript", ts(type = "number"))]
+    pub line: usize,
+    pub fault: HeadFault,
+}
+
 /// An entry in a list named for a kind whose document is another kind.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
@@ -66,6 +111,8 @@ pub struct DocumentProblems {
     /// References no document of the folder answers to; none for a person's own note.
     pub dangling: Vec<String>,
     pub misfiled: Vec<MisfiledReference>,
+    /// Null when every line of the head was read.
+    pub unread_line: Option<UnreadLine>,
 }
 
 /// The keys whose entries name documents, in the order they are reported.
@@ -140,6 +187,7 @@ pub(super) fn document_problems(
         issues: errors.into_iter().chain(warnings).collect(),
         dangling: Vec::new(),
         misfiled: Vec::new(),
+        unread_line: unread_line(note),
     };
     if claims_to_be_a_concept(&note.frontmatter) {
         problems.dangling = dangling_references(&note.frontmatter, &index);
@@ -148,6 +196,20 @@ pub(super) fn document_problems(
         problems.misfiled = misfiled_references(notes, &note.frontmatter);
     }
     problems
+}
+
+fn unread_line(note: &DocumentRow) -> Option<UnreadLine> {
+    if note.frontmatter_unclosed.is_some() {
+        return Some(UnreadLine {
+            line: 1,
+            fault: HeadFault::HeadNeverCloses,
+        });
+    }
+    let first = note.diagnostics.iter().min_by_key(|found| found.line)?;
+    Some(UnreadLine {
+        line: first.line,
+        fault: first.fault.into(),
+    })
 }
 
 fn written(key: &str, value: Value) -> ReadEntry {
