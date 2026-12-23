@@ -157,4 +157,26 @@ mod tests {
         assert!(!place_file(&app).exists());
         assert_eq!(std::fs::read_to_string(&newer).ok().as_deref(), Some(text));
     }
+
+    /// npm named a computer-wide place once; the person's own `~/.npmrc` names another since. A
+    /// value only npm can read leaves the remembered place in force.
+    #[test]
+    fn the_persons_own_npmrc_outranks_a_remembered_place() {
+        let app = crate::test_folder::TestFolder::new("npx-cache-npmrc");
+        let (home, wide, own) = (app.join("home"), app.join("wide/_npx"), app.join("own"));
+        for dir in [&home, &wide] {
+            std::fs::create_dir_all(dir).expect("a folder");
+        }
+        remember(&app, &home, &wide);
+        let root = |npmrc: String| {
+            std::fs::write(home.join(".npmrc"), npmrc).expect("the person's npmrc");
+            super::super::npx_cache_root(Some(&home))
+        };
+        assert_eq!(root(String::new()), Some(wide.clone()));
+        assert_eq!(root("cache=${HOME}/own\n".to_string()), Some(wide));
+        assert_eq!(
+            root(format!("cache={}\n", own.display())),
+            Some(own.join("_npx"))
+        );
+    }
 }

@@ -8,35 +8,39 @@ use super::{AcpLaunch, adapter_bin_name};
 // npx never repairs, so the entry is checked and deleted before launch. The hash is
 // npm's first 16 hex of `sha512(<spec>)`; a formula change only makes the check fail open.
 
-/// The place npm itself named at a fetch, else the expected one.
+/// The place the person's own `~/.npmrc` names; else the one npm itself named at a fetch, which a
+/// later `~/.npmrc` outranks; else npm's default.
 pub(crate) fn npx_cache_root(home: Option<&Path>) -> Option<PathBuf> {
     let home = home?;
-    Some(place::known(home).unwrap_or_else(|| expected_root(home)))
+    Some(
+        named_by_the_person(home)
+            .or_else(|| place::known(home))
+            .unwrap_or_else(|| default_root(home)),
+    )
 }
 
 /// `npm_config_*` is stripped, so only `$HOME/.npmrc` `cache=` and the platform
 /// default remain; a global npmrc is invisible here, and `place` holds what npm says of it.
 fn expected_root(home: &Path) -> PathBuf {
-    if let Ok(text) = std::fs::read_to_string(home.join(".npmrc")) {
-        for line in text.lines() {
-            let Some((key, value)) = line.split_once('=') else {
-                continue;
-            };
-            // Exact key match, or `cache-min=` would redirect the search.
-            if key.trim() != "cache" {
-                continue;
-            }
-            let value = value.trim();
-            if value.is_empty() {
-                continue;
-            }
-            let base = match value.strip_prefix("~/") {
-                Some(rest) => home.join(rest),
-                None => PathBuf::from(value),
-            };
-            return base.join("_npx");
-        }
-    }
+    named_by_the_person(home).unwrap_or_else(|| default_root(home))
+}
+
+/// `None` as well for a value only npm can read, one with a variable or in quotes.
+fn named_by_the_person(home: &Path) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(home.join(".npmrc")).ok()?;
+    let cache = text.lines().find_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        // Exact key match, or `cache-min=` would redirect the search.
+        Some(value.trim()).filter(|value| key.trim() == "cache" && !value.is_empty())
+    })?;
+    let cache = match cache.strip_prefix("~/") {
+        Some(rest) => home.join(rest),
+        None => PathBuf::from(cache),
+    };
+    cache.is_absolute().then(|| cache.join("_npx"))
+}
+
+fn default_root(home: &Path) -> PathBuf {
     let default_cache = if cfg!(windows) {
         home.join("AppData").join("Local").join("npm-cache")
     } else {
