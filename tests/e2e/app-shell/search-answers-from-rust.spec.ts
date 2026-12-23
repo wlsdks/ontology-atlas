@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import en from "../../../messages/en.json" with { type: "json" };
 import ko from "../../../messages/ko.json" with { type: "json" };
+import { LOCALE_OWN_NAME } from "../../../src/i18n/locales";
 import {
   holdDesktopReads,
   installDesktopRailRuntime,
@@ -259,9 +260,7 @@ async function switchLanguage(page: Page, locale: Locale): Promise<void> {
   const popover = page.getByTestId("app-settings-popover");
   await page.locator('[data-testid="app-settings-trigger"]:visible').click();
   await expect(popover).toBeVisible();
-  const option = page.getByRole("radio", { name: new RegExp(`^${locale}`, "i") });
-  if (!(await option.isVisible())) await popover.locator('[data-settings-section="screen"]').first().click();
-  await option.click();
+  await popover.getByRole("radio", { name: LOCALE_OWN_NAME[locale], exact: true }).click();
   await page.waitForURL(`**/${locale}/**`);
   await expect(async () => {
     if (await popover.isVisible()) await page.keyboard.press("Escape");
