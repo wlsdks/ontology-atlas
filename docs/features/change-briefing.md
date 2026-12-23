@@ -54,9 +54,12 @@ repository results. Cancelling the picker restores focus to the action.
 To review lists, by concept, what a person should look at again
 (`src/views/change-briefing/ui/recheck/RecheckSection.tsx`, `model/recheck.ts`). It reads the same
 review queue the Documents view reads, the same Git walk the map's evidence uses, and the last
-finished map check's file ([`automations.md`](automations.md)), so it makes no other request. The rows fall into groups, each with its count:
+finished map check's file ([`automations.md`](automations.md)), so it makes no other request. The tab, the headline and
+the list count the same thing: what is left. How many are settled stands beside the headline once one is.
+Each row leads with the concept's name and tells the change or the reason under it; a group of one row has
+no box round it. The rows fall into groups:
 
-- **Needs a decision**: a document whose `review_state` is `human_decides`, with the agent's note.
+- **To decide**: a document whose `review_state` is `human_decides`, with the agent's note.
 - **Changed after review**: a document someone confirmed whose content changed afterwards.
 - **Code changed after its document**: a capability whose cited source file changed, or is gone,
   after its document's last commit. A part that cites a missing file stands with the missing files,
@@ -82,17 +85,25 @@ the first one added; the section's total counts each concept once across all gro
 
 Each row names the concept and offers **Open document** (the Documents view) and **Show on map**
 (the map focused on that concept with its compact panel). The pane's one filled press answers the row:
-**Still true** where code moved, **Mark as checked** where a person was asked or the cited file is gone.
-Still true commits, and never on the remote's default branch. With that branch checked out, or while Git
-can make no commit, a note over the list says so before any press, the pane's press is disabled and the
-rows offer none. No screen switches a branch, so on the default branch the note offers **Ask an agent for a
-branch**, which leaves a request in the map's conversation for the person to read and send; a branch
-switched there or in a terminal is seen when the window is focused again, or within a minute.
-Mark as checked is the Documents view's own press (`useReviewMark`): it says what it did, with Undo in the
-message and, while the review stands as written, on the pane. A concept whose file is gone stays listed,
-last in its group with the day it was checked, and counts as settled; a review made before the file was
-deleted does not count. A concept whose code moved and whose document was checked since, without a commit,
-says it leaves the list once the document is committed.
+**Decide in the document** where a question is open, **Still right** everywhere else.
+
+- **Decide in the document** opens the document and writes nothing. No press here removes a question: it stays
+  until the person marks the document as decided there.
+- **Still right where code moved** adds one line to the document and commits it, never on the remote's default
+  branch. With that branch checked out, or while Git can make no commit, the press is disabled, a line under it
+  says so, and the rows offer none; a row that needs no commit shows no such line. No screen switches a branch,
+  so on the default branch the line offers **Ask an agent for a branch**, which leaves a request in the map's
+  conversation for the person to read and send; a branch switched there or in a terminal is seen when the
+  window is focused again, or within a minute.
+- **Still right where the document changed or the cited file is gone** is the Documents view's own press
+  (`useReviewMark`): it writes today's date and does not commit. The line under each press says which of the two
+  it does. Undo puts back the file's exact text, and is refused when the file changed since the press.
+
+A review counts at once, committed or not (`src/features/vault-ontology/model/reviewed-evidence.ts`): one made
+after the cited code changed takes the concept off the list, here, on the map and in Domains alike. One made on
+the same day as the change counts while the app stays open, and the message says to commit the document, which
+makes it hold for good. A concept whose file is gone stays listed and counted, last in its group with the day
+it was checked, because nothing about the file is settled.
 
 A group a person opened, folded or showed whole stands that way when they come back, by Back or by the
 menu.
