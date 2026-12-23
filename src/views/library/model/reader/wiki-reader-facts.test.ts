@@ -39,6 +39,14 @@ describe("the Wiki reader's facts", () => {
     expect([...targets.values()].map((target) => target.title)).toEqual(["May we refund first? (earlier answer)", "May we refund first?"]);
   });
 
+  it("tells an earlier answer that links here from the current one", () => {
+    const answers = ["old", "new"].map((name) => doc(`wiki/answers/${name}`, "May we refund first?", { linksOut: ["wiki/returns"] }));
+    const listed = [doc("wiki/returns", "Return policy"), ...answers];
+    const targets = readerLinkTargets(listed, "en", (slug) => slug === "wiki/answers/old", (title) => `${title} (earlier answer)`);
+    expect(pageNeighbours("wiki/returns", listed, targets, [], "en").linkedFrom.map((link) => link.title))
+      .toEqual(["May we refund first?", "May we refund first? (earlier answer)"]);
+  });
+
   it("finds the pages linking here and the concepts named, never the page itself or a concept linking in", () => {
     const { linkedFrom, concepts } = pageNeighbours("wiki/returns", docs, readerLinkTargets(docs, "en", () => false, String), ["domains/payments"], "en");
     expect(linkedFrom.map((link) => link.slug)).toEqual(["wiki/settlement"]);

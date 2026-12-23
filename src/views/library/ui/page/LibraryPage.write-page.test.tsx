@@ -113,6 +113,29 @@ describe('writing a wiki page', () => {
     expect(await screen.findByTestId('docs-save-state')).toHaveTextContent('Saved');
   });
 
+  it('keeps the page a save made anew on screen until the folder lists it', async () => {
+    const { bridge } = await openLibrary({ files: { ...files, 'wiki/other.md': OLD.replace('Old refunds', 'Other') }, address: at });
+    press(await screen.findByTestId('library-wiki-edit'));
+    await editor();
+    type(`${OLD}Mine.\n`);
+    await act(async () => {
+      await bridge.invoke('remove_vault_entry', { rootPath: bridge.root, relativePath: 'wiki/old-refunds.md', over: { text: OLD } });
+    });
+    await screen.findByTestId('editor-gone');
+    const list = bridge.holdChanges();
+    press(screen.getByRole('button', { name: 'Save as a new document' }));
+    await waitFor(() => expect(bridge.text('wiki/old-refunds.md')).toBe(`${OLD}Mine.\n`));
+    await waitFor(() => expect(screen.getByTestId('docs-save-state')).toHaveTextContent('Saved'));
+    await settle();
+    expect(text().value).toBe(`${OLD}Mine.\n`);
+    expect(screen.queryByTestId('editor-gone')).toBeNull();
+    expect(screen.getByTestId('library-wiki-count')).toHaveTextContent('1');
+    await act(async () => list());
+    await waitFor(() => expect(screen.getByTestId('library-wiki-count')).toHaveTextContent('2'));
+    expect(text().value).toBe(`${OLD}Mine.\n`);
+    expect(screen.queryByText(/Showing the index/)).toBeNull();
+  });
+
   it('goes back to the index once the words over a page that is gone are let go of', async () => {
     const { bridge } = await openLibrary({ files: { ...files, 'wiki/other.md': OLD.replace('Old refunds', 'Other') }, address: at });
     press(await screen.findByTestId('library-wiki-edit'));

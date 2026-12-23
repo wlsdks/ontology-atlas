@@ -1,8 +1,8 @@
 {
-  "recordedFrom": "the script server (library/wiki-schema.mjs, wiki-folder.mjs, wiki-judgement.mjs) on 2026-11-28; `generatedFolder` from the app's TypeScript judges on 2026-12-18, which gave that server's answers, over the pages the Library lists (those with no `kind:`)",
+  "recordedFrom": "the script server (library/wiki-schema.mjs, wiki-folder.mjs, wiki-judgement.mjs) on 2026-11-28; `generatedFolder` from the app's TypeScript judges on 2026-12-18, which gave that server's answers, over the pages the Library lists (those with no `kind:`); `shared-source-unlinked` since 2026-12-23 only between pages whose first source is the same, as the Library asks it",
   "generatedFolder": {
     "libraryPages": 573,
-    "libraryFindingsSha256": "0318fdaa46d17fa6118f4007787baf985dfc9e04a554caa78af4b3c3b3058712"
+    "libraryFindingsSha256": "089b80ce6320639d11167fe7e720c4ace19201ba3b5abce85a68e7eac58a69fe"
   },
   "requiredFields": [
     "title",
@@ -220,65 +220,18 @@
         ]
       }
     ],
-    "a source a page merely cites does not fan out: only a primary source shared without a link is reported": [
+    "a source a page merely cites asks for no link, even beside the page written from it": [
       {
         "path": "wiki/a.md",
-        "problems": [
-          {
-            "code": "shared-source-unlinked",
-            "message": "`wiki/c.md` also lists `sources/minutes.txt` and neither page links the other. Two write-ups of one document that do not know about each other cannot carry a disagreement between them.",
-            "detail": {
-              "key": "shared-source-unlinked",
-              "values": {
-                "other": "wiki/c.md",
-                "sources": "`sources/minutes.txt`"
-              }
-            }
-          }
-        ]
+        "problems": []
       },
       {
         "path": "wiki/b.md",
-        "problems": [
-          {
-            "code": "shared-source-unlinked",
-            "message": "`wiki/c.md` also lists `sources/minutes.txt` and neither page links the other. Two write-ups of one document that do not know about each other cannot carry a disagreement between them.",
-            "detail": {
-              "key": "shared-source-unlinked",
-              "values": {
-                "other": "wiki/c.md",
-                "sources": "`sources/minutes.txt`"
-              }
-            }
-          }
-        ]
+        "problems": []
       },
       {
         "path": "wiki/c.md",
-        "problems": [
-          {
-            "code": "shared-source-unlinked",
-            "message": "`wiki/a.md` also lists `sources/minutes.txt` and neither page links the other. Two write-ups of one document that do not know about each other cannot carry a disagreement between them.",
-            "detail": {
-              "key": "shared-source-unlinked",
-              "values": {
-                "other": "wiki/a.md",
-                "sources": "`sources/minutes.txt`"
-              }
-            }
-          },
-          {
-            "code": "shared-source-unlinked",
-            "message": "`wiki/b.md` also lists `sources/minutes.txt` and neither page links the other. Two write-ups of one document that do not know about each other cannot carry a disagreement between them.",
-            "detail": {
-              "key": "shared-source-unlinked",
-              "values": {
-                "other": "wiki/b.md",
-                "sources": "`sources/minutes.txt`"
-              }
-            }
-          }
-        ]
+        "problems": []
       },
       {
         "path": "wiki/d.md",
@@ -504,130 +457,36 @@
         ]
       }
     ],
-    "a page listing another page's primary source second is paired, whichever comes first in the input": [
+    "a page listing another page's primary source second is not paired, whichever comes first in the input": [
       {
         "path": "wiki/b.md",
-        "problems": [
-          {
-            "code": "shared-source-unlinked",
-            "message": "`wiki/a.md` also lists `sources/a.pdf` and neither page links the other. Two write-ups of one document that do not know about each other cannot carry a disagreement between them.",
-            "detail": {
-              "key": "shared-source-unlinked",
-              "values": {
-                "other": "wiki/a.md",
-                "sources": "`sources/a.pdf`"
-              }
-            }
-          }
-        ]
+        "problems": []
       },
       {
         "path": "wiki/a.md",
-        "problems": [
-          {
-            "code": "shared-source-unlinked",
-            "message": "`wiki/b.md` also lists `sources/a.pdf` and neither page links the other. Two write-ups of one document that do not know about each other cannot carry a disagreement between them.",
-            "detail": {
-              "key": "shared-source-unlinked",
-              "values": {
-                "other": "wiki/b.md",
-                "sources": "`sources/a.pdf`"
-              }
-            }
-          },
-          {
-            "code": "shared-source-unlinked",
-            "message": "`wiki/e.md` also lists `sources/a.pdf` and neither page links the other. Two write-ups of one document that do not know about each other cannot carry a disagreement between them.",
-            "detail": {
-              "key": "shared-source-unlinked",
-              "values": {
-                "other": "wiki/e.md",
-                "sources": "`sources/a.pdf`"
-              }
-            }
-          }
-        ]
+        "problems": []
       },
       {
         "path": "wiki/e.md",
-        "problems": [
-          {
-            "code": "shared-source-unlinked",
-            "message": "`wiki/a.md` also lists `sources/a.pdf` and neither page links the other. Two write-ups of one document that do not know about each other cannot carry a disagreement between them.",
-            "detail": {
-              "key": "shared-source-unlinked",
-              "values": {
-                "other": "wiki/a.md",
-                "sources": "`sources/a.pdf`"
-              }
-            }
-          }
-        ]
+        "problems": []
       },
       {
         "path": "wiki/c.md",
         "problems": []
       }
     ],
-    "a page paired through two sources names its partners in input order": [
+    "a page whose further sources are other pages' primary ones is not paired through them": [
       {
         "path": "wiki/p0.md",
-        "problems": [
-          {
-            "code": "shared-source-unlinked",
-            "message": "`wiki/p1.md` also lists `sources/b.pdf` and neither page links the other. Two write-ups of one document that do not know about each other cannot carry a disagreement between them.",
-            "detail": {
-              "key": "shared-source-unlinked",
-              "values": {
-                "other": "wiki/p1.md",
-                "sources": "`sources/b.pdf`"
-              }
-            }
-          },
-          {
-            "code": "shared-source-unlinked",
-            "message": "`wiki/p2.md` also lists `sources/a.pdf` and neither page links the other. Two write-ups of one document that do not know about each other cannot carry a disagreement between them.",
-            "detail": {
-              "key": "shared-source-unlinked",
-              "values": {
-                "other": "wiki/p2.md",
-                "sources": "`sources/a.pdf`"
-              }
-            }
-          }
-        ]
+        "problems": []
       },
       {
         "path": "wiki/p1.md",
-        "problems": [
-          {
-            "code": "shared-source-unlinked",
-            "message": "`wiki/p0.md` also lists `sources/b.pdf` and neither page links the other. Two write-ups of one document that do not know about each other cannot carry a disagreement between them.",
-            "detail": {
-              "key": "shared-source-unlinked",
-              "values": {
-                "other": "wiki/p0.md",
-                "sources": "`sources/b.pdf`"
-              }
-            }
-          }
-        ]
+        "problems": []
       },
       {
         "path": "wiki/p2.md",
-        "problems": [
-          {
-            "code": "shared-source-unlinked",
-            "message": "`wiki/p0.md` also lists `sources/a.pdf` and neither page links the other. Two write-ups of one document that do not know about each other cannot carry a disagreement between them.",
-            "detail": {
-              "key": "shared-source-unlinked",
-              "values": {
-                "other": "wiki/p0.md",
-                "sources": "`sources/a.pdf`"
-              }
-            }
-          }
-        ]
+        "problems": []
       },
       {
         "path": "wiki/hub.md",

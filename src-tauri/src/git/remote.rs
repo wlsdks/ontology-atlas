@@ -13,7 +13,7 @@ use super::repo::{
     require_repo_root,
 };
 use super::runner::{
-    GitRun, StoppableRun, refuse_named_program, replaces_a_filter, run_git, run_git_until_stopped,
+    GitRun, refuse_named_program, replaces_a_filter, run_git, run_git_with_input, run_git_write,
     run_merge_half_of_pull, run_network_git, validate_vault_dir,
 };
 use crate::coded_error::coded;
@@ -43,7 +43,7 @@ pub enum GitPullResult {
 /// Counted from the two commits. The last line git prints is its own English, and after a pull that
 /// brings a new file it is that file's mode.
 fn files_changed_since(repo_root: &Path, before: Option<String>) -> Option<usize> {
-    let (before, after) = (before?, get_head_hash(repo_root)?);
+    let (before, after) = (before?, get_head_hash(repo_root).ok().flatten()?);
     if before == after {
         return Some(0);
     }
@@ -143,17 +143,15 @@ impl Fetched {
     /// Merges these very commits, as `git pull --no-rebase` would, message included. `FETCH_HEAD`
     /// itself is not merged: another program may have fetched since what it named was looked at.
     fn merge(&self, repo_root: &Path) -> Result<GitRun, String> {
-        let written = run_git_until_stopped(
+        let written = GitRun::from(run_git_with_input(
             repo_root,
             &["fmt-merge-msg", "--no-log"],
             self.noted.as_bytes(),
-            &|| false,
-        )?;
-        let message = match written {
-            StoppableRun::Finished(run) if run.success => run.stdout,
-            StoppableRun::Finished(run) => return Ok(run),
-            StoppableRun::Stopped => return Err(coded("git-command-failed", "git fmt-merge-msg")),
-        };
+        )?);
+        if !written.success {
+            return Ok(written);
+        }
+        let message = written.stdout;
         let mut args = vec!["merge"];
         // `git pull --no-rebase` reads `pull.ff` this way, `only` included.
         let forward = run_git(
@@ -172,7 +170,10 @@ impl Fetched {
 
 /// `git pull`'s own answer when the remote no longer has the branch this one follows.
 fn nothing_fetched_to_merge(repo_root: &Path) -> GitRun {
-    let branch = get_current_branch(repo_root).unwrap_or_default();
+    let branch = get_current_branch(repo_root)
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let key = format!("branch.{branch}.merge");
     let followed = run_git(repo_root, &["config", "--get", &key]).map(|out| out.stdout);
     GitRun {
@@ -193,12 +194,12 @@ pub fn git_pull(vault_path: String) -> Result<GitPullResult, String> {
         let vault_dir = validate_vault_dir(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
 
-        let Some(upstream) = get_upstream_ref(&repo_root) else {
-            let branch = get_current_branch(&repo_root).unwrap_or_else(|| "<branch>".into());
+        let Some(upstream) = get_upstream_ref(&repo_root)? else {
+            let branch = get_current_branch(&repo_root)?.unwrap_or_else(|| "<branch>".into());
             return Err(coded("no-upstream", format!("git push -u origin {branch}")));
         };
 
-        let before = get_head_hash(&repo_root);
+        let before = get_head_hash(&repo_root)?;
         let out = match run_pull(&repo_root)? {
             Pull::Ran(out) => out,
             Pull::InWay(in_way) => return Ok(GitPullResult::InWay { ok: false, in_way }),
@@ -233,7 +234,7 @@ pub fn git_fetch(vault_path: String) -> Result<GitFetchResult, String> {
     crate::blocking::in_place(|| {
         let vault_dir = validate_vault_dir(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
-        let Some(upstream) = get_upstream_ref(&repo_root) else {
+        let Some(upstream) = get_upstream_ref(&repo_root)? else {
             return Ok(GitFetchResult {
                 ok: false,
                 upstream: String::new(),
@@ -249,7 +250,8 @@ pub fn git_fetch(vault_path: String) -> Result<GitFetchResult, String> {
             let info = classify_git_error(&out.stderr, "fetch");
             return Err(classified_error_string(&info));
         }
-        let (ahead, behind) = divergence_counts(&repo_root);
+        // The fetch is done, so counts that do not come are unknown.
+        let (ahead, behind) = divergence_counts(&repo_root).unwrap_or_default();
         Ok(GitFetchResult {
             ok: true,
             upstream,
@@ -257,7 +259,8 @@ pub fn git_fetch(vault_path: String) -> Result<GitFetchResult, String> {
             behind,
             summary: match (ahead, behind) {
                 (Some(0), Some(0)) => "remote-in-sync".to_string(),
-                (_, _) => "remote-diverged".to_string(),
+                (Some(_), Some(_)) => "remote-diverged".to_string(),
+                (_, _) => "remote-uncounted".to_string(),
             },
         })
     })
@@ -320,10 +323,10 @@ pub fn git_set_remote(vault_path: String, url: String) -> Result<GitSetRemoteRes
         let repo_root = require_repo_root(&vault_dir)?;
         let clean = validate_remote_url(&url)?;
 
-        let existing = get_remote_url(&repo_root, "origin");
+        let existing = get_remote_url(&repo_root, "origin")?;
         // `add` fails when origin exists.
         let subcommand = if existing.is_some() { "set-url" } else { "add" };
-        let out = run_git(
+        let out = run_git_write(
             &repo_root,
             &["remote", subcommand, "origin", clean.as_str()],
         )?;

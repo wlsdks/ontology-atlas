@@ -12,7 +12,6 @@ export interface ProjectAgentOpeningRequest {
   /** The press in its own words: what the conversation shows for `text`. */
   shown: string;
   nonce: number;
-  followsTool: true;
 }
 
 export function useProjectAgent(vaultRoot: string | null) {
@@ -22,7 +21,7 @@ export function useProjectAgent(vaultRoot: string | null) {
   const [request, setRequest] = useState<(ProjectAgentOpeningRequest & { vaultRoot: string | null }) | null>(null);
 
   const start = useCallback((text: string, kind: ProjectAgentOpeningRequest["kind"] = "brief") => {
-    setRequest({ kind, text, shown: t(kind === "build" ? "emptyAskAgent" : "briefAskOpen"), nonce: nextRequestNonce(), followsTool: true, vaultRoot });
+    setRequest({ kind, text, shown: t(kind === "build" ? "emptyAskAgent" : "briefAskOpen"), nonce: nextRequestNonce(), vaultRoot });
     setOpen(true);
   }, [t, vaultRoot]);
   // Another folder never sends a request pressed in this one.

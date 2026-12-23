@@ -49,6 +49,32 @@ test('an answer still being written survives a visit to another screen', async (
   expect(await sessionStarts(page)).toBe(1);
 });
 
+test('a question is said not to have finished when a conversation of another screen ends it', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 982 });
+  await seedFirstRunSeen(page);
+  await installLibraryWorkHarness(page, {});
+  await openFolderFromFirstRun(page, 'en');
+  await page.goto('/en/topology/?guides=off');
+
+  await openMapChat(page);
+  const chat = page.getByTestId('acp-chat-panel');
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await chat.getByRole('textbox').fill('Which pages went stale?');
+  await page.getByTestId('acp-chat-send').click();
+  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+
+  await page.getByTestId('app-nav-rail-item-library').click();
+  await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+  await page.getByTestId('library-open-conversation').click();
+  await expect.poll(() => sessionStarts(page), { message: 'the Library starts its own conversation' }).toBe(2);
+  await expect(chat).toHaveCount(1);
+  const said = page.locator('[data-sonner-toast]');
+  await expect(said).toHaveCount(1);
+  await expect(said).toContainText('another conversation started in this folder');
+  await expect(said).toContainText('Which pages went stale?');
+});
+
 test('a conversation at rest is not kept running after its screen is left', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 982 });
   await seedFirstRunSeen(page);

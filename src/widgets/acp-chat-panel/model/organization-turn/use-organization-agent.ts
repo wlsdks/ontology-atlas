@@ -18,7 +18,6 @@ export interface OrganizationOpeningRequest {
   /** The one line the conversation shows for it. */
   shown: string;
   nonce: number;
-  followsTool: true;
 }
 
 /**
@@ -31,7 +30,7 @@ export function useOrganizationAgent(vaultRoot: string | null) {
   const [request, setRequest] = useState<(OrganizationOpeningRequest & { vaultRoot: string | null }) | null>(null);
 
   const start = useCallback((text: string, shown: string, kind: OrganizationRequestKind = 'read-sources') => {
-    setRequest({ kind, text, shown, nonce: nextRequestNonce(), followsTool: true, vaultRoot });
+    setRequest({ kind, text, shown, nonce: nextRequestNonce(), vaultRoot });
     setOpen(true);
   }, [vaultRoot]);
 
@@ -49,7 +48,7 @@ export function useOrganizationAgent(vaultRoot: string | null) {
 
   const pressed = request && request.vaultRoot === vaultRoot && request.text ? request : null;
   const openingRequest = useMemo<OrganizationOpeningRequest | null>(
-    () => (pressed ? { kind: pressed.kind, text: pressed.text, shown: pressed.shown, nonce: pressed.nonce, followsTool: true } : null),
+    () => (pressed ? { kind: pressed.kind, text: pressed.text, shown: pressed.shown, nonce: pressed.nonce } : null),
     [pressed],
   );
   useRequestGivenBack({

@@ -30,7 +30,7 @@ import { RollingCount } from './RollingCount';
 import { MeaningRunMoru, WorkRunMoru } from './WorkRunMoru';
 import { useMeaningRunCopy, type MeaningFigure } from './use-meaning-run-copy';
 import { WorkRunsDialog } from './WorkRunsDialog';
-import { seatTranslate, useCornerSeat } from '@/shared/ui/toast/use-corner-seat';
+import { useCornerSeat } from '@/shared/ui/toast/use-corner-seat';
 import { WORK_CARD_ATTRIBUTE } from './use-clear-of-work-card';
 import { mappingTint, useMappingRunCopy, usePacedLine } from './use-mapping-run-copy';
 import { installWorkRunProbe } from './work-run-probe';
@@ -120,7 +120,7 @@ function CardBox({ entry, open, others, onOpenList }: {
   const reducedMotion = usePrefersReducedMotion();
   const layers = useLeavingLayer(entry);
   const cardRef = useRef<HTMLDivElement>(null);
-  const { probe, ...seat } = useCornerSeat(open, cardRef);
+  const probe = useCornerSeat(open, cardRef);
   const tint = seatTintOf(entry);
   return (
     <div
@@ -138,7 +138,6 @@ function CardBox({ entry, open, others, onOpenList }: {
         'right-4 bottom-[var(--app-work-card-bottom-offset,var(--app-toast-bottom-offset,calc(var(--app-toast-bottom-reserve,0px)_+_16px)))]',
         'rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] shadow-[var(--shadow-elevation-2)]',
       )}
-      style={seatTranslate(seat)}
     >
       <span ref={probe} aria-hidden className="pointer-events-none invisible absolute h-0 w-[var(--app-toast-right-offset,16px)]" />
       <MoruLight tint={tint} tintKey={entry.kind === 'scheduled' ? tint : entry.run.phase} />

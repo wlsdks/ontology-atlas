@@ -207,7 +207,7 @@ describe('Done on a result', () => {
 
 describe('the door to an answer\'s conversation', () => {
   const withRun = (next: Partial<AnswerTurn> = {}) => {
-    workRuns.beginTurn({ folder: 'f', folderName: 'f', owner: 'dock', runtimeId: 'claude', agent: 'Claude Code', door: 'answer', request: '', startedAt: 1 });
+    workRuns.beginTurn({ folder: 'f', folderName: 'f', owner: 'dock', runtimeId: 'claude', agent: 'Claude Code', door: 'answer', request: '', startedAt: 1, stop: null });
     return answers(turnOf(next));
   };
 

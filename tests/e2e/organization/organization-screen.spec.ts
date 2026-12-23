@@ -1,10 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { seedFirstRunSeen } from "../first-run-seed";
-import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
+import type { LibraryWorkHarness } from "../library-work-harness";
 import { openWikiPlace } from "../library/wiki-place";
-import { bridgeState, FIXTURE_FLOW, FIXTURE_OVERVIEW, setOverview, stubOrganizationBridge, type OrganizationBridgeOptions, type OrganizationOverviewJson } from "./organization-bridge";
-import { ORGANIZATION_FOLDER, showList } from "./organization-screen-harness";
+import { bridgeState, FIXTURE_FLOW, FIXTURE_OVERVIEW, setOverview } from "./organization-bridge";
+import { openWithAgent, showList } from "./organization-screen-harness";
 
 test.describe("organization screen", () => {
 });
@@ -18,26 +17,6 @@ const ROLE_TEXT = "---\ntype: role\ntitle: Claims team lead\n---\n";
 const STANDUP = "sources/2026-11-25-standup.md";
 const REVIEW = "sources/2026-11-26-review.md";
 const WRITTEN = "organization/units/ledger-desk.md";
-
-type WriteOptions = { permissionFile: string; permissionText: string };
-type AgentOptions = Pick<NonNullable<Parameters<typeof installLibraryWorkHarness>[1]>, "runtimeIds">;
-
-/** Opens the organization folder on its list with the work harness installed and an agent ready. */
-async function openWithAgent(page: Page, overview: OrganizationOverviewJson, bridge: OrganizationBridgeOptions = {}, write?: WriteOptions, agents: AgentOptions = {}): Promise<LibraryWorkHarness> {
-  await seedFirstRunSeen(page);
-  const harness = await installLibraryWorkHarness(page, {
-    files: ORGANIZATION_FOLDER, askBeforeEveryWrite: false, ...agents,
-    ...(write ? { scenario: "successful-write", writeMode: "auto", filePermission: true, ...write } : {}),
-  });
-  await stubOrganizationBridge(page, overview, bridge);
-  // An organization folder opens on Organization, not the map.
-  await page.goto("/en/?guides=off");
-  await page.getByTestId("first-run-open").click();
-  await page.waitForURL(/\/en\/organization\/$/, { timeout: 30_000 });
-  await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
-  await showList(page);
-  return harness;
-}
 
 test.describe("organization read-the-sources turn", () => {
   async function prompts(page: Page, harness: LibraryWorkHarness): Promise<string[]> {
@@ -127,6 +106,20 @@ test.describe("organization read-the-sources turn", () => {
     await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "2");
     // The review was sent and never read: it stays unread.
     expect((await bridgeState(page)).logged).toEqual([{ sources: [STANDUP], writer: expect.stringMatching(/^agent:/) }]);
+  });
+
+  test("Stop on the card of a read left running reaches the agent", async ({ page }) => {
+    const before = structuredClone(FIXTURE_OVERVIEW);
+    before.sourcesUnread = [STANDUP];
+    const harness = await openWithAgent(page, before);
+    await page.getByTestId("organization-read-sources").click();
+    await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
+    await page.getByTestId("app-nav-rail-item-flow").click();
+    await expect(page.getByTestId("organization")).toHaveCount(0);
+    const card = page.locator('[data-testid="work-run-card"][data-state="open"]');
+    await card.getByTestId("work-run-stop").click();
+    await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === "session/cancel").length).toBe(1);
+    await expect(card).toHaveCount(0);
   });
 
   test("a read cut off by picking another agent is read by that one, and the sentence follows it", async ({ page }) => {

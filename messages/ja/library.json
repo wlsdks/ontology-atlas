@@ -599,13 +599,13 @@
     },
     "newPagePathWaits": "タイトルがファイル名になります。",
     "newPageCreating": "作成中…",
-    "compileAgain": "このページを書き直す",
+    "compileAgain": "関連ページをすべて書き直す",
     "compileSourceAgain": "Wikiページを書き直す",
     "linkAll": "リンク{count, number}件をまとめて追加",
     "answerPage": {
-      "seeAlso": "関連文書: {links}",
-      "askedWhileReading": "{link} を読みながらの質問です。",
-      "previous": "以前の回答: {link}"
+      "seeAlso": "関連文書：{links}",
+      "askedWhileReading": "{link}を読みながらの質問です。",
+      "previous": "以前の回答：{link}"
     }
   },
   "home": {
@@ -889,11 +889,11 @@
     "refreshBlockedHistory": "改訂履歴の確認が必要です。以前のバージョンへのリンクが無効なため、更新を依頼できません。ファイル先頭のfrontmatterにあるanswer_threadを直してから、この回答を開き直してください。",
     "refreshFailed": "更新の下書きを依頼できませんでした。しばらくしてからもう一度試してください。",
     "replaced": "以前の回答です。新しい回答に置き換えられました。",
-    "currentSays": "今の回答: {answer}",
+    "currentSays": "今の回答：{answer}",
     "openCurrent": "今の回答を見る",
-    "earlier": "以前の回答 {count, number}件",
+    "earlier": "以前の回答{count, number}件",
     "historyMissing": "この回答が置き換えた以前の回答がフォルダにありません。この回答はそのまま使えます。",
-    "historyBroken": "以前の回答へのリンクが正しくありません。ファイル先頭の frontmatter の answer_previous を確認してください。",
+    "historyBroken": "以前の回答へのリンクが正しくありません。ファイル先頭のfrontmatterのanswer_previousを確認してください。",
     "paths": {
       "changed": "変更された資料",
       "missing": "見つからない資料",
@@ -1262,5 +1262,19 @@
     "gone": "{name}(今はありません)",
     "older": "以前の記録をさらに{count, number}件表示",
     "empty": "まだ記録がありません。エージェントがWikiページを書いたり検査したりすると、ここに残ります。"
+  },
+  "request": {
+    "write": "資料{count, number}件からWikiページを書く",
+    "rewrite": "変わった資料{count, number}件からWikiページを書き直す",
+    "answerNew": "新しい資料で答えを書き直す：{name}",
+    "answerNewMany": "新しい資料{count, number}件で答えを書き直す",
+    "answerChanged": "変わった資料で答えを書き直す：{name}",
+    "answerChangedMany": "変わった資料{count, number}件で答えを書き直す",
+    "answer": "答えを書き直す：{question}",
+    "fix": "検査で見つかった{count, number}件を直す",
+    "fixPage": "ページを直す：{title}",
+    "check": "Wikiを検査する",
+    "propose": "概念として提案する：{name}",
+    "bring": "ほかのサービスから資料を取り込む"
   }
 }

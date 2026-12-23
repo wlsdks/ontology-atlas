@@ -8,7 +8,7 @@ const FOLDER = 'local:launch';
 const ROOT = '/Users/probe/launch';
 const OWNER = `${ROOT}:claude-acp`;
 const begin = () => workRuns.beginTurn({
-  folder: FOLDER, folderName: 'launch', owner: OWNER, runtimeId: 'claude-acp', agent: 'Claude Agent', door: 'compile', request: '', startedAt: 1_000,
+  folder: FOLDER, folderName: 'launch', owner: OWNER, runtimeId: 'claude-acp', agent: 'Claude Agent', door: 'compile', request: '', startedAt: 1_000, stop: null,
 });
 const turn = (id: number) => {
   const entry = workRuns.read().runs.get(`turn:${id}`);
@@ -44,7 +44,7 @@ describe('a Library turn that may write, held by the app session', () => {
   it('leaves an Unknowns turn off the Library ring, which still follows a Library turn', () => {
     for (const door of ['settle', 'answer'] as const) {
       workRuns.beginTurn({
-        folder: FOLDER, folderName: 'launch', owner: `unknowns:${OWNER}`, runtimeId: 'claude-acp', agent: 'Claude Agent', door, request: '', startedAt: 500,
+        folder: FOLDER, folderName: 'launch', owner: `unknowns:${OWNER}`, runtimeId: 'claude-acp', agent: 'Claude Agent', door, request: '', startedAt: 500, stop: null,
       });
     }
     expect(libraryRingRun(workRuns.read(), FOLDER)).toBeNull();
@@ -186,6 +186,15 @@ describe('a turn that ends early with work still open', () => {
 });
 
 describe('the screen a turn belongs to', () => {
+  it('sends a typed question back to the screen it was asked on', () => {
+    expect(turnScreen({ door: 'typed-organization' })).toBe('organization');
+    expect(turnScreen({ door: 'typed-measures' })).toBe('measures');
+    expect(turnScreen({ door: 'typed-flow' })).toBe('flow');
+    expect(turnScreen({ door: 'typed-deliverables' })).toBe('deliverables');
+    expect(turnScreen({ door: 'typed-unverified' })).toBe('unverified');
+    expect(turnScreen({ door: 'typed' })).toBe('library');
+  });
+
   it("sends a deliverable's write and fix to Deliverables, the read to Organization, the find to Measures, and the rest to the Library", () => {
     expect(turnScreen({ door: 'write-deliverable' })).toBe('deliverables');
     expect(turnScreen({ door: 'fix-deliverable' })).toBe('deliverables');
@@ -197,7 +206,7 @@ describe('the screen a turn belongs to', () => {
   });
 
   it("holds the folder for a deliverable's turn as for any other, so a second screen sees it active", () => {
-    const id = workRuns.beginTurn({ folder: 'deliverables-folder', folderName: 'acme', owner: 'deliverables:/acme:claude', runtimeId: 'claude', agent: 'Claude', door: 'write-deliverable', request: '', startedAt: 1 });
+    const id = workRuns.beginTurn({ folder: 'deliverables-folder', folderName: 'acme', owner: 'deliverables:/acme:claude', runtimeId: 'claude', agent: 'Claude', door: 'write-deliverable', request: '', startedAt: 1, stop: null });
     expect(workRuns.activeTurn('deliverables-folder')?.id).toBe(id);
     expect(workRuns.turnOwnedBy('deliverables:/acme:claude')).toBe(id);
     workRuns.finishTurn(id, { outcome: 'completed', events: [], vaultRoot: '/acme' }, 2);

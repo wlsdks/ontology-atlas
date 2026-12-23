@@ -599,7 +599,7 @@
     },
     "newPagePathWaits": "标题会成为文件名。",
     "newPageCreating": "正在创建…",
-    "compileAgain": "重写此页面",
+    "compileAgain": "重写所有相关页面",
     "compileSourceAgain": "重写 Wiki 页面",
     "linkAll": "一次添加全部 {count, number} 个链接",
     "answerPage": {
@@ -1262,5 +1262,19 @@
     "gone": "{name}（已不存在）",
     "older": "再显示 {count, number} 条更早的记录",
     "empty": "还没有记录。智能体编写、检查或修复 Wiki 后，会列在这里。"
+  },
+  "request": {
+    "write": "用 {count, number} 个来源撰写 Wiki 页面",
+    "rewrite": "用 {count, number} 个有变化的来源重写 Wiki 页面",
+    "answerNew": "用新来源重写答案：{name}",
+    "answerNewMany": "用 {count, number} 个新来源重写答案",
+    "answerChanged": "用有变化的来源重写答案：{name}",
+    "answerChangedMany": "用 {count, number} 个有变化的来源重写答案",
+    "answer": "重写答案：{question}",
+    "fix": "修复检查发现的 {count, number} 项",
+    "fixPage": "修复页面：{title}",
+    "check": "检查 Wiki",
+    "propose": "提议为概念：{name}",
+    "bring": "从其他服务导入文档"
   }
 }

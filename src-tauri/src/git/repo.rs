@@ -88,102 +88,83 @@ pub(super) fn vault_pathspec(repo_root: &Path, vault_dir: &Path) -> String {
     }
 }
 
+/// What Git printed to a question about the repository. `Ok(None)` when it answered that there is no
+/// such thing; a Git that did not answer is an error, never "there is none".
+fn answer(repo_root: &Path, args: &[&str]) -> Result<Option<String>, String> {
+    let out = run_git(repo_root, args)?;
+    let said = out.stdout.trim();
+    Ok((out.success && !said.is_empty()).then(|| said.to_string()))
+}
+
 /// The checked-out branch, `HEAD` when a commit is, or `None` before the first commit. Read from the
 /// full ref: the short form of a branch that shares its name with a tag is `heads/<name>`, and no
 /// branch setting is stored under that.
-pub(super) fn get_current_branch(repo_root: &Path) -> Option<String> {
-    let out = run_git(repo_root, &["rev-parse", "--symbolic-full-name", "HEAD"]).ok()?;
-    let full = out.stdout.trim();
-    let name = full.strip_prefix("refs/heads/").unwrap_or(full);
-    (out.success && !name.is_empty()).then(|| name.to_string())
+pub(super) fn get_current_branch(repo_root: &Path) -> Result<Option<String>, String> {
+    let full = answer(repo_root, &["rev-parse", "--symbolic-full-name", "HEAD"])?;
+    Ok(full.map(|full| {
+        full.strip_prefix("refs/heads/")
+            .unwrap_or(&full)
+            .to_string()
+    }))
 }
 
 /// The branch this one follows, as `<remote>/<name>`, or a bare name for a local one. Read from the
 /// full ref: a local branch named `origin/x` makes Git shorten the remote one to `remotes/origin/x`.
-pub(super) fn get_upstream_ref(repo_root: &Path) -> Option<String> {
-    let out = run_git(repo_root, &["rev-parse", "--symbolic-full-name", "@{u}"]).ok()?;
-    let full = out.stdout.trim();
-    let name = full
-        .strip_prefix("refs/remotes/")
-        .or_else(|| full.strip_prefix("refs/heads/"))
-        .unwrap_or(full);
-    (out.success && !name.is_empty()).then(|| name.to_string())
+pub(super) fn get_upstream_ref(repo_root: &Path) -> Result<Option<String>, String> {
+    let full = answer(repo_root, &["rev-parse", "--symbolic-full-name", "@{u}"])?;
+    Ok(full.map(|full| {
+        full.strip_prefix("refs/remotes/")
+            .or_else(|| full.strip_prefix("refs/heads/"))
+            .unwrap_or(&full)
+            .to_string()
+    }))
 }
 
-/// As of the last fetch, so the screen needs a separate Fetch to refresh them.
-pub(super) fn divergence_counts(repo_root: &Path) -> (Option<usize>, Option<usize>) {
-    let out = match run_git(
-        repo_root,
-        &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
-    ) {
-        Ok(o) if o.success => o,
-        // A vanished upstream or broken ref is unknown, not 0.
-        _ => return (None, None),
-    };
-    let mut parts = out.stdout.split_whitespace();
+/// As of the last fetch, so the screen needs a separate Fetch to refresh them. A vanished upstream
+/// or broken ref is unknown, not 0.
+pub(super) fn divergence_counts(
+    repo_root: &Path,
+) -> Result<(Option<usize>, Option<usize>), String> {
+    let counts = ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"];
+    let said = answer(repo_root, &counts)?.unwrap_or_default();
+    let mut parts = said.split_whitespace();
     let ahead = parts.next().and_then(|v| v.parse::<usize>().ok());
     let behind = parts.next().and_then(|v| v.parse::<usize>().ok());
-    (ahead, behind)
+    Ok((ahead, behind))
 }
 
-pub(super) fn get_head_hash(repo_root: &Path) -> Option<String> {
-    let out = run_git(repo_root, &["rev-parse", "HEAD"]).ok()?;
-    if !out.success {
-        return None;
-    }
-    let trimmed = out.stdout.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
+pub(super) fn get_head_hash(repo_root: &Path) -> Result<Option<String>, String> {
+    answer(repo_root, &["rev-parse", "HEAD"])
 }
 
-pub(super) fn get_remote_url(repo_root: &Path, remote_name: &str) -> Option<String> {
-    let out = run_git(repo_root, &["remote", "get-url", remote_name]).ok()?;
-    if !out.success {
-        return None;
-    }
-    let trimmed = out.stdout.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
+pub(super) fn get_remote_url(
+    repo_root: &Path,
+    remote_name: &str,
+) -> Result<Option<String>, String> {
+    answer(repo_root, &["remote", "get-url", remote_name])
 }
 
-/// `git symbolic-ref -q HEAD` fails exactly then; if git cannot run, report not detached.
 /// A merge or rebase git stopped in the middle of, read from the marker files git leaves in its
 /// directory. While one stands, a commit, Pull or Push would act on a half-finished state.
-pub(super) fn operation_in_progress(repo_root: &Path) -> Option<&'static str> {
-    let marker = |name: &str| {
-        run_git(repo_root, &["rev-parse", "--git-path", name])
-            .ok()
-            .filter(|out| out.success)
-            .is_some_and(|out| repo_root.join(out.stdout.trim()).exists())
+pub(super) fn operation_in_progress(repo_root: &Path) -> Result<Option<&'static str>, String> {
+    let marker = |name: &str| -> Result<bool, String> {
+        let place = answer(repo_root, &["rev-parse", "--git-path", name])?;
+        Ok(place.is_some_and(|place| repo_root.join(place).exists()))
     };
-    if marker("rebase-merge") || marker("rebase-apply") {
+    Ok(if marker("rebase-merge")? || marker("rebase-apply")? {
         Some("rebase")
-    } else if marker("MERGE_HEAD") {
+    } else if marker("MERGE_HEAD")? {
         Some("merge")
     } else {
         None
-    }
+    })
 }
 
-pub(super) fn is_head_detached(repo_root: &Path) -> bool {
-    run_git(repo_root, &["symbolic-ref", "-q", "HEAD"]).is_ok_and(|out| !out.success)
+/// `git symbolic-ref -q HEAD` fails exactly then.
+pub(super) fn is_head_detached(repo_root: &Path) -> Result<bool, String> {
+    Ok(!run_git(repo_root, &["symbolic-ref", "-q", "HEAD"])?.success)
 }
 
-pub(super) fn get_head_short_hash(repo_root: &Path) -> Option<String> {
-    let out = run_git(repo_root, &["rev-parse", "--short", "HEAD"]).ok()?;
-    if !out.success {
-        return None;
-    }
-    let trimmed = out.stdout.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
+pub(super) fn get_head_short_hash(repo_root: &Path) -> Result<Option<String>, String> {
+    answer(repo_root, &["rev-parse", "--short", "HEAD"])
 }

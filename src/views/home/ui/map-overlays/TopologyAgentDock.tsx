@@ -146,6 +146,7 @@ export function TopologyAgentDock({
     [chatSuggestions, composerSubject, subjectRef],
   );
   const { chatKnownSlugs, chatKnownRelations, handleChatHoverSlug } = topologyCanvasFocus;
+  const keepsConversation = !(investigationBasis?.vaultPath === gitVaultPath && investigationBasis.sourceRoot);
   useMapRequestsGivenBack({
     vaultRoot: gitVaultPath, runtimeId: acpRuntime?.id ?? null, fixKey: fixConversation?.conversation.key ?? null,
     request: agentOpeningRequest, setRequest: setAgentOpeningRequest,
@@ -290,7 +291,7 @@ export function TopologyAgentDock({
                   // A session is bound to one process, so changing the runtime rebuilds the panel.
                   key={`${gitVaultPath}:${acpRuntime.id}:${investigationBasis?.vaultPath===gitVaultPath?investigationBasis.sourceRoot??'':''}`}
                   keepKey={`map:${gitVaultPath}:${acpRuntime.id}`}
-                  kept={!(investigationBasis?.vaultPath===gitVaultPath&&investigationBasis.sourceRoot)}
+                  kept={keepsConversation}
                   runtimeId={acpRuntime.id}
                   runtimeLabel={acpRuntime.label}
                   runtimes={acpRuntimes}
@@ -306,7 +307,12 @@ export function TopologyAgentDock({
                   openingRequest={agentOpeningRequest}
                   requestScopeKey={JSON.stringify([gitVaultPath, 'meaning'])}
                   draftStore={draftStore}
-                  onOpeningRequestSent={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(false);}}
+                  onOpeningRequestSent={(nonce) => {
+                    settleRequest(nonce);
+                    // Kept past its send, so the tool the person picks while it runs can take it over.
+                    setAgentOpeningRequest((current) => current?.nonce === nonce && (!keepsConversation || current.investigation) ? null : current);
+                    setInvestigationRefused(false);
+                  }}
                   onOpeningRequestRejected={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(true);}}
                   suggestions={dockSuggestions}
                   composerSubject={composerSubject}

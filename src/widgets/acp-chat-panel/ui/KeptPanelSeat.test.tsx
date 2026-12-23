@@ -5,6 +5,8 @@ import { IntlProvider } from 'use-intl';
 import en from '../../../../messages/en.json';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { AcpTurnStart } from '@/features/acp-session';
+
 import { keptPanels } from '../model/kept-panels';
 import type { AcpChatPanelProps } from './chat-panel/chat-panel-props';
 import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
@@ -49,9 +51,10 @@ describe('KeptPanelSeat', () => {
     ['closes', false, 190],
     ['is stopped', true, null],
   ] as const)('sends the request of a turn left on its card with the next tool only if the card %s', (_how, stopping, sent) => {
-    const screen: AcpChatPanelProps = { ...props, parksTurns: 'chosen', openingRequest: { text: 'why', nonce: sent ?? 191, followsTool: true } };
+    const screen: AcpChatPanelProps = { ...props, parksTurns: 'chosen', openingRequest: { text: 'why', nonce: sent ?? 191 } };
     const view = render(<App><KeptPanelSeat key="claude" keepKey="library:/a:claude" props={screen} /></App>);
     act(() => {
+      keptPanels.turnReporter('library:/a:claude')({ text: 'why' } as AcpTurnStart);
       keptPanels.sentReporter('library:/a:claude')(screen.openingRequest!.nonce);
       keptPanels.busyReporter('library:/a:claude')(true, false, false, () => {}, true);
       keptPanels.toolPicker('library:/a:claude')('codex');

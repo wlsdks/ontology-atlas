@@ -90,7 +90,7 @@ export function pageNeighbours(
       self = doc;
       continue;
     }
-    if (isWikiPage(doc) && doc.linksOut.includes(slug)) linkedFrom.push({ slug: doc.slug, title: doc.title, kind: null });
+    if (isWikiPage(doc) && doc.linksOut.includes(slug)) linkedFrom.push({ slug: doc.slug, title: targets.get(doc.slug.normalize("NFC"))?.title ?? doc.title, kind: null });
   }
   const concepts = new Map<string, FootLink>();
   const take = (target: string) => {

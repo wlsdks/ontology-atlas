@@ -4,7 +4,8 @@ import { isEditorHolding, subscribeEditorHolds, type VaultDoc } from '@/entities
 
 /**
  * The document a screen shows. One whose file leaves the folder stays, with `isGone`, while its editor
- * holds words that are in no file, until the person saves them, lets them go or opens another address.
+ * holds words that are in no file, until the folder lists the file they are saved in, or the person lets
+ * them go or opens another address.
  */
 export function useHeldDocument({ vaultScope, address, found, isRead }: {
   vaultScope: string;

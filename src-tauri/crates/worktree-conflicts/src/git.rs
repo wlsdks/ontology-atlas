@@ -117,7 +117,7 @@ impl Git {
         }
         let mut invocation = GitInvocation::new(folder, &args);
         invocation.max_output = MAX_OUTPUT;
-        invocation.timeout = Some(self.each_run.min(left));
+        invocation.timeout = self.each_run.min(left);
         invocation.stdin = stdin;
         invocation.environment = Some(environment);
         run_git(invocation).map_err(|error| {

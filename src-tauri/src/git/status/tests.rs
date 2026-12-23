@@ -103,6 +103,27 @@ fn status_tells_no_remote_from_a_branch_never_sent_from_a_detached_head() {
     assert_eq!(status.head_short_hash.as_deref(), Some(head.as_str()));
 }
 
+/// Each of these would otherwise be shown as an answer: no branch to follow, no remote, no merge
+/// left open.
+#[cfg(unix)]
+#[test]
+fn a_status_git_never_finishes_answering_is_an_error_and_not_an_empty_answer() {
+    let scratch = Scratch::new("status-unanswered");
+    scratch.add_origin();
+    let programs = scratch.work.join(".git/stand-ins");
+    std::fs::create_dir_all(&programs).unwrap();
+    for argument in ["@{u}", "get-url", "MERGE_HEAD", "symbolic-ref"] {
+        crate::git::stand_in::git_that_never_finishes(&programs, argument);
+        let _installed =
+            crate::git::stand_in::install(&programs, std::time::Duration::from_secs(2));
+        let error = git_status(scratch.vault()).map(|_| ()).unwrap_err();
+        assert!(
+            error.starts_with("git-read-timeout:"),
+            "{argument}: {error}"
+        );
+    }
+}
+
 #[test]
 fn status_names_a_merge_git_stopped_in_the_middle_of() {
     let scratch = Scratch::new("status-merge");

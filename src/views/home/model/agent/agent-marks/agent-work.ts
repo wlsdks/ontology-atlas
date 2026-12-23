@@ -96,6 +96,8 @@ interface Folder {
 }
 
 const NO_IDS: ReadonlyMap<string, string> = new Map();
+/** The concepts of a folder let go: they come back with it, and until then its marks stand as they were last said. */
+const LET_GO: FolderGraph = { ids: NO_IDS, at: null, look: 0 };
 const sameItems = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((item, i) => item === b[i]);
 const lastPart = (path: string): string => path.split(/[\\/]/).findLast(Boolean) ?? path;
 const revisionOf = (at: OpenVaultIdentity): string => `${at.openId}:${at.revision}`;
@@ -131,8 +133,11 @@ export class AgentWork {
     return folder;
   }
 
-  /** The concepts the folder holds now. */
+  /** The concepts the folder holds now. Those of another folder, where no turn goes on, are let go. */
   setGraph(path: string, graph: FolderGraph): void {
+    for (const [other, left] of this.folders) {
+      if (other !== path && [...left.turns.values()].every((turn) => turn.phase === 'ended')) left.graph = LET_GO;
+    }
     const folder = this.folder(path);
     folder.graph = graph;
     this.settle(path, folder);
@@ -141,7 +146,7 @@ export class AgentWork {
   /** No screen holds the folder's revision any more; what was heard of it stands. */
   leaveGraph(path: string): void {
     const folder = this.folder(path);
-    folder.graph = { ...folder.graph, at: null };
+    if (folder.graph !== LET_GO) folder.graph = { ...folder.graph, at: null };
   }
 
   setOutside(path: string, outside: OutsideAgent | null): void {
@@ -311,6 +316,7 @@ export class AgentWork {
   }
 
   private settle(path: string, folder: Folder): void {
+    if (folder.graph === LET_GO) return;
     this.ask(path, folder);
     this.ports.publish(path, agentMarksOf(this.turnsOf(folder), folder.openedAt));
   }

@@ -9,9 +9,14 @@
 // outside that module even when it carries a `SAFETY:` comment; `unsafe_confined.rs` refuses
 // an `allow` that would reopen it and an `unsafe` under another platform's `cfg`.
 #![deny(unsafe_code)]
+// The methods `clippy.toml` refuses are ones shipped code must not call. A test may wait on the
+// program it started: the test runner ends one that hangs.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 use std::io::Write;
 use tauri::{Manager, RunEvent};
+#[cfg(test)]
+use test_git_settings as _;
 
 mod acp;
 mod agent_attention;

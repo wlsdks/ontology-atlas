@@ -599,7 +599,7 @@
     },
     "newPagePathWaits": "The file is named after the title.",
     "newPageCreating": "Creating…",
-    "compileAgain": "Rewrite this page",
+    "compileAgain": "Rewrite all related pages",
     "compileSourceAgain": "Rewrite its wiki pages",
     "linkAll": "Add all {count, number} links",
     "answerPage": {
@@ -1262,5 +1262,19 @@
     "gone": "{name} (no longer here)",
     "older": "Show {count, number} earlier runs",
     "empty": "Nothing yet. When an agent writes, checks or fixes the wiki, the run is listed here."
+  },
+  "request": {
+    "write": "Write {count, plural, one {a wiki page from 1 source} other {wiki pages from # sources}}",
+    "rewrite": "Rewrite wiki pages from {count, plural, one {1 changed source} other {# changed sources}}",
+    "answerNew": "Rewrite the answer with a new source: {name}",
+    "answerNewMany": "Rewrite the answer with {count, number} new sources",
+    "answerChanged": "Rewrite the answer with a changed source: {name}",
+    "answerChangedMany": "Rewrite the answer with {count, number} changed sources",
+    "answer": "Rewrite the answer: {question}",
+    "fix": "Fix {count, plural, one {1 item} other {# items}} the check found",
+    "fixPage": "Fix the page: {title}",
+    "check": "Check the wiki",
+    "propose": "Propose as a concept: {name}",
+    "bring": "Bring in documents from another service"
   }
 }

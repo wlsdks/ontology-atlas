@@ -237,7 +237,7 @@ impl Folder {
             });
         }
         let old = Some(Text::Read(text.clone()));
-        let head = get_head_hash(&self.repo_root);
+        let head = get_head_hash(&self.repo_root)?;
         let at_head = match head.as_deref() {
             Some(head) if head == source => old.clone(),
             Some(head) => {

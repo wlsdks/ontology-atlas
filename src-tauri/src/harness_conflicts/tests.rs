@@ -46,10 +46,8 @@ impl Fixture {
         let identity = ["-c", "user.name=F", "-c", "user.email=f@example.invalid"];
         let status = Command::new("git")
             .args(identity)
-            .args(["-c", "commit.gpgsign=false", "-c", "core.excludesFile=none"])
             .args(args)
             .current_dir(self.folder.join(folder))
-            .env("GIT_CONFIG_NOSYSTEM", "1")
             .status()
             .expect("git runs");
         assert!(status.success(), "git {args:?}");

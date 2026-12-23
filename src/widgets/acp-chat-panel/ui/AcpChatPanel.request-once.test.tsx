@@ -27,7 +27,7 @@ afterEach(() => {
   keptPanels.reset();
 });
 
-const request = () => ({ text: 'Write the wiki pages.', nonce: nextRequestNonce(), followsTool: true });
+const request = () => ({ text: 'Write the wiki pages.', nonce: nextRequestNonce() });
 const app = (tool: string | null, openingRequest: OpeningRequest, onUnsent?: () => void) => (
   <>
     <AcpChatPanelKeeper />

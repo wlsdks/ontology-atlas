@@ -28,6 +28,19 @@ export async function openFirstMapOnApp(page: Page, mapAddress: string): Promise
   await page.getByTestId("first-run-open").click();
 }
 
+/**
+ * Keeps the map's probe (`window.__atlasMap`) on every address: it opens only under `?e2e=1`, which the
+ * app's own links to the map do not carry. Call before the first visit.
+ */
+export async function keepMapProbe(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const has = URLSearchParams.prototype.has;
+    URLSearchParams.prototype.has = function (name, value) {
+      return name === "e2e" || has.call(this, name, value);
+    };
+  });
+}
+
 const READY_RUNTIME = {
   id: "codex-acp", label: "Codex", verified: true, isolated: true, icon: null, brandInk: null, description: "", website: null,
   license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: "@agentclientprotocol/codex-acp", state: "ready",

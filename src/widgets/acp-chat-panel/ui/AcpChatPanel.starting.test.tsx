@@ -215,6 +215,25 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
     expect(prompts()).toHaveLength(1);
   });
 
+  it('holds a request pressed while the dock still opens, before the agent is asked to start', async () => {
+    const panel = (sessionEnabled: boolean) => (
+      <AcpChatPanel resumeLatest={false} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} sessionEnabled={sessionEnabled} />
+    );
+    const view = render(panel(false));
+    expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'starting');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Summarise the budget page' } });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    expect(screen.getByTestId('acp-starting-held')).toHaveTextContent('Summarise the budget page');
+    expect(screen.getByRole('textbox')).toHaveValue('');
+
+    view.rerender(panel(true));
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
+    replyTo('initialize', { protocolVersion: 1 });
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/new')).toBe(true));
+    replyTo('session/new', { sessionId: 's-1' });
+    await waitFor(() => expect(bridge.sent.filter((m) => m.method === 'session/prompt')).toHaveLength(1));
+  });
+
   it('drops a held request when the runtime changes, putting it back in the box unsent', async () => {
     const props = { runtimeLabel: 'Claude Code', vaultRoot: '/vault', mcpServers: [{ name: 'atlas-vault' }] };
     const view = render(<AcpChatPanel resumeLatest={false} runtimeId="claude-acp" {...props} />);
@@ -767,5 +786,14 @@ describe('chat panel: the presentation over a finished answer', () => {
     fireEvent.click(screen.getByTestId('acp-presentation-open'));
     fireEvent.click(await screen.findByTestId('acp-presentation-ask'));
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
+  });
+
+  it('gives focus back to its opener after it was read long enough for the opener to leave', async () => {
+    const presentation = await openPresentation();
+    await waitFor(() => expect(presentation).toHaveFocus());
+    await waitFor(() => expect(screen.queryByTestId('acp-presentation-open')).toBeNull());
+
+    fireEvent.keyDown(presentation, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByTestId('acp-presentation-open')).toHaveFocus());
   });
 });

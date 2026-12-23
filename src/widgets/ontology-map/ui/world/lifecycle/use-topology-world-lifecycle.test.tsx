@@ -127,7 +127,7 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
 }
 
 describe("useTopologyWorldLifecycle with a build spanning several slices", () => {
-  it("lays the first world out for the map's layout size while the entry fade still scales it", () => {
+  it("lays the first world out for the map's layout size while an ancestor still scales it", () => {
     const nodes = ownConcept();
     builds.worlds.set(nodes, worldOf());
     builds.dialInputs.length = 0;
@@ -136,7 +136,7 @@ describe("useTopologyWorldLifecycle with a build spanning several slices", () =>
     container.style.height = "800px";
     // A detached element has no computed size, as in a browser.
     document.body.append(container);
-    // The entry fade paints the map at 0.995 of its size while the first build reads it.
+    // The map is painted at 0.995 of its size while the first build reads it.
     container.getBoundingClientRect = () => new DOMRect(3.04, 2, 1216 * 0.995, 800 * 0.995);
     const worldRef = ref<TopologyWorld | null>(null);
     const hook = renderHook(() => {
