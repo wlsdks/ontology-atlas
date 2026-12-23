@@ -86,8 +86,8 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * answered by the app's own Rust code, through the `site-data serve` program the first such call
  * starts (`scripts/design/look/source-text-program.mjs`), and so is each file a source search
  * (`search_source_units`, `fake-source-search.ts`) looks in. Nothing here reads a source. The map
- * analysis record (`read_map_analysis_record`) is read by the same program: only a folder without
- * the file is answered here, as `absent`. Without the
+ * analysis record (`read_map_analysis_record`) and the activity log (`vault_activity_log`) are read by
+ * the same program: only a folder without the file is answered here, as `absent`. Without the
  * program, or with one older than its sources, the test fails with the command that builds it.
  *
  * The map's layouts, Flat, hex board and tree: `open_vault_layout` is answered by the app's own Rust code too, as every
@@ -1264,13 +1264,16 @@ export async function installDesktopRailRuntime(
               return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
             });
           }
-          case "read_vault_text_tail": {
-            if (!target) return gone();
-            const path = relative(args.relativePath);
-            if (!(path in target.files)) return Promise.reject(enoent(path));
-            const lines = target.files[path].split(/\r?\n/);
-            if (lines.at(-1) === "") lines.pop();
-            return slow(lines.slice(Math.max(0, lines.length - Number(args.maxLines))).join("\n"));
+          case "vault_activity_log": {
+            const vaultPath = String(args.vaultPath);
+            if ((input.ungrantedFolders ?? []).includes(vaultPath)) return Promise.reject({ code: "vault-root-not-granted", class: "not-allowed", retry: { kind: "never" } });
+            const vault = servedAt(vaultPath);
+            if (!vault) return Promise.reject({ code: "vault-missing", class: "outside", retry: { kind: "ask" } });
+            const path = ".ontology-atlas/activity.jsonl";
+            if (!(path in vault.files)) return slow({ kind: "absent" });
+            return (window as unknown as { __readSourceText: ReadSourceText })
+              .__readSourceText({ command, content: vault.files[path] })
+              .then((answered) => ("ok" in answered ? slow(answered.ok) : Promise.reject(answered.error)));
           }
           // The native answer for a vault that never saved a constellation is `null`
           // (`read_library_collections` returns `Ok(None)` for an absent sidecar or file).

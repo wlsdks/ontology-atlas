@@ -165,6 +165,10 @@ fn read_portable_record(root_path: &str, file_name: &str) -> Result<String, Stri
     Ok(text)
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the vault was granted where its command began"
+)]
 fn append_after_open(
     root_path: &str,
     file_name: String,

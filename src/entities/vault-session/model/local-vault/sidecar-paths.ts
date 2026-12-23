@@ -5,7 +5,8 @@ import { AGENT_ACTIVITY_RELATIVE_PATH } from '../agent-activity-status';
 export const MCP_CONFIG_PATH = '.mcp.json';
 export const MCP_CONFIG_EXAMPLE_PATH = '.mcp.json.example';
 export const CODEX_CONFIG_PATH = '.codex/config.toml';
-export const ACTIVITY_LOG_PATH = `${VAULT_SIDECAR_DIR}/activity.jsonl`;
+/** Read by Rust (`ACTIVITY_LOG` in `src-tauri/crates/vault-records`). */
+const ACTIVITY_LOG_PATH = `${VAULT_SIDECAR_DIR}/activity.jsonl`;
 export const ACP_WORK_RECEIPT_PATH = `${VAULT_SIDECAR_DIR}/${ACP_WORK_RECEIPT_FILE}`;
 /** Read by Rust (`RECORD_FILE` in `src-tauri/crates/map-analysis-record`). */
 const MAP_ANALYSIS_RECORD_PATH = `${VAULT_SIDECAR_DIR}/map-analysis.jsonl`;

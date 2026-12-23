@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AgentActivityEntry } from "./agent-activity-log";
+import type { ActivityEntry } from "@/shared/contract/vault";
 import {
   AGENT_TASK_IDLE_MS,
   activeSession,
@@ -10,9 +10,8 @@ import {
 
 const NOW = Date.parse("2026-08-01T12:00:00.000Z");
 
-function entry(overrides: Partial<AgentActivityEntry> & { at: string }): AgentActivityEntry {
+function entry(overrides: Partial<ActivityEntry> & { at: string }): ActivityEntry {
   return {
-    v: 1,
     tool: "add_concept",
     target: "capabilities/checkout",
     summary: "add_concept capability:capabilities/checkout",
@@ -97,7 +96,6 @@ describe("deriveAgentWorkSessions", () => {
   it("when the summary wording changes the count falls to 1 instead of breaking", () => {
     expect(
       entryWeight({
-        v: 1,
         at: at(0),
         tool: "add_concepts",
         target: "(batch)",

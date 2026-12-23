@@ -872,6 +872,10 @@ impl Vault {
     }
 
     /// Keeps `text` under `.ontology-atlas/undone/<pass>/<path>`; answers the folder.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the vault was granted where its command began"
+    )]
     fn keep_undone(&self, pass_id: &str, relative: &str, text: &str) -> Option<String> {
         let folder = format!("{UNDONE_FOLDER}/{pass_id}");
         let target = format!("{folder}/{relative}");

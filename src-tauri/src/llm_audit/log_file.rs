@@ -71,6 +71,10 @@ pub(super) fn canonical_vault_dir(vault_dir: &Path) -> Result<PathBuf, String> {
 
 /// The folder and its `.gitignore`, made by the one owner of `.ontology-atlas/`. A link or a file
 /// where the folder belongs is tampering; the log is then opened below without following links.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the vault was granted where its command began"
+)]
 #[cfg(any(unix, windows))]
 pub(super) fn create_sidecar_folder(canonical_vault: &Path) -> Result<(), String> {
     use ::confined_files::{SidecarError, VaultSidecar};

@@ -77,6 +77,10 @@ pub(crate) fn append_meaning_transition_bundle_blocking(
     clippy::too_many_lines,
     reason = "kept whole until the function-size follow-up splits it"
 )]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the vault was granted where its command began"
+)]
 fn append_bundle_after_artifacts(
     root_path: String,
     expected: MeaningTransitionRootIdentity,

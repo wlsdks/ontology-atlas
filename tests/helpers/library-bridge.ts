@@ -461,12 +461,12 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         if (body === undefined) throw new Error(`missing ${path}`);
         return { text: body, lastModified: mtimes.get(path) ?? nextMtime };
       }
-      case 'read_vault_text_tail': {
-        const body = text(relative(args.relativePath));
-        if (body === undefined) throw new Error('No such file or directory (os error 2)');
-        const lines = body.split(/\r?\n/);
-        if (lines.at(-1) === '') lines.pop();
-        return lines.slice(Math.max(0, lines.length - Number(args.maxLines))).join('\n');
+      case 'vault_activity_log': {
+        const content = text('.ontology-atlas/activity.jsonl');
+        if (content === undefined) return { kind: 'absent' };
+        const answered = await askServeProgram({ command, content });
+        if ('ok' in answered) return answered.ok;
+        throw answered.error;
       }
       case 'read_vault_binary_file': {
         const path = relative(args.relativePath);

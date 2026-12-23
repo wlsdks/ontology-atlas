@@ -87,6 +87,10 @@ pub(crate) async fn write_library_collections(
     .await
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the vault was granted where its command began"
+)]
 fn write_library_collections_blocking(
     root_path: String,
     expected_content: Option<&String>,

@@ -74,6 +74,10 @@ fn stored_in(sidecar: &VaultSidecar) -> Result<Stored, SidecarError> {
 
 /// Every recorded copy folder, by its name; none when the record is absent, damaged, a newer
 /// Atlas's or cannot be read, so nothing is replaced on its word.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the vault was granted where its command began"
+)]
 pub(super) fn recorded_folders(root: &Path) -> BTreeMap<String, RecordedFolder> {
     match stored_in(&VaultSidecar::new(root.to_path_buf())) {
         Ok(Stored::Own(record, _)) => record.folders,
@@ -87,6 +91,10 @@ pub(super) fn recorded_folders(root: &Path) -> BTreeMap<String, RecordedFolder> 
 
 /// Adds what one import placed to what the record says of its folder, keeping every other folder's
 /// part as it was.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the vault was granted where its command began"
+)]
 fn record_folder(
     root: &Path,
     bring: &NoteVaultBring,

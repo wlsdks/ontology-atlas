@@ -1,5 +1,6 @@
-use super::grants;
+use super::grants::{self, Standing};
 use std::fs;
+use std::io;
 use std::path::{Component, Path, PathBuf};
 
 pub(crate) fn normalize_relative_path(relative_path: &str) -> Result<PathBuf, String> {
@@ -26,11 +27,34 @@ pub(super) fn resolve_inside(root_path: &str, relative_path: &str) -> Result<Pat
 /// root the user actually granted (picker, app container, restored prior choice) may be operated
 /// on, and every other path answers `vault-root-not-granted` alone, whether it exists or not.
 pub(crate) fn canonical_root(root_path: &str) -> Result<PathBuf, String> {
-    granted_folder(
-        root_path,
-        grants::is_vault_granted,
-        "vault-root-not-granted",
-    )
+    granted_vault_folder(root_path).map_err(|refused| refused.said("vault-root-not-granted"))
+}
+
+/// [`canonical_root`], with each refusal told apart.
+pub(super) fn granted_vault_folder(root_path: &str) -> Result<PathBuf, FolderRefused> {
+    granted_folder(root_path, grants::vault_standing)
+}
+
+/// Why a folder the page named was not opened.
+#[derive(Debug)]
+pub(super) enum FolderRefused {
+    /// The grants are not read yet.
+    Unread,
+    NotGranted,
+    /// It is one the person chose, and the system gives none.
+    Unresolved(io::Error),
+    NotAFolder,
+}
+
+impl FolderRefused {
+    /// The text the older commands fail with, `ungranted` being the word of the grant asked.
+    fn said(self, ungranted: &str) -> String {
+        match self {
+            Self::Unread | Self::NotGranted => ungranted.into(),
+            Self::Unresolved(error) => error.to_string(),
+            Self::NotAFolder => "vault root must be a directory".into(),
+        }
+    }
 }
 
 /// Whether the disk may be asked about a path read from a file. A relative one names no place, and
@@ -59,40 +83,41 @@ pub(crate) fn may_look_at(path: &Path) -> bool {
 /// Like `canonical_root`, but also admits the repository a granted vault lives in, for
 /// project-source inspection and document discovery.
 pub(crate) fn canonical_source_root(root_path: &str) -> Result<PathBuf, String> {
-    granted_folder(
-        root_path,
-        grants::is_source_granted,
-        "source-root-not-granted",
-    )
+    granted_folder(root_path, grants::source_standing)
+        .map_err(|refused| refused.said("source-root-not-granted"))
 }
 
-/// The real path of `root_path` once `is_granted` holds it, refused with `refusal` before the disk
+/// The real path of `root_path` once `standing` says it is granted, refused by its grant before the disk
 /// says anything about a path outside every grant: whether it exists, or is a file. A path spelled
 /// inside a folder the person chose, with no `..` to climb out, keeps its own failure: a granted
 /// folder deleted since, or a recorded one missing at launch (`grants::is_recorded_missing`). Any
 /// other spelling (a link, `/tmp` for `/private/tmp`) is judged where it leads.
 fn granted_folder(
     root_path: &str,
-    is_granted: fn(&Path) -> bool,
-    refusal: &str,
-) -> Result<PathBuf, String> {
+    standing: fn(&Path) -> Standing,
+) -> Result<PathBuf, FolderRefused> {
+    let ungranted = |path: &Path| match standing(path) {
+        Standing::Granted => None,
+        Standing::Unread => Some(FolderRefused::Unread),
+        Standing::NotGranted => Some(FolderRefused::NotGranted),
+    };
     let named = Path::new(root_path);
     let spelled_inside_a_choice = named.is_absolute()
         && !named
             .components()
             .any(|part| matches!(part, Component::ParentDir))
-        && (is_granted(named) || grants::is_recorded_missing(named));
+        && (ungranted(named).is_none() || grants::is_recorded_missing(named));
     let root = match crate::verbatim::canonicalize(named) {
         Ok(root) => root,
-        Err(error) if spelled_inside_a_choice => return Err(error.to_string()),
-        Err(_) => return Err(refusal.into()),
+        Err(error) if spelled_inside_a_choice => return Err(FolderRefused::Unresolved(error)),
+        Err(_) => return Err(ungranted(named).unwrap_or(FolderRefused::NotGranted)),
     };
-    if !is_granted(&root) {
-        return Err(refusal.into());
+    if let Some(refused) = ungranted(&root) {
+        return Err(refused);
     }
-    let metadata = fs::metadata(&root).map_err(|err| err.to_string())?;
+    let metadata = fs::metadata(&root).map_err(FolderRefused::Unresolved)?;
     if !metadata.is_dir() {
-        return Err("vault root must be a directory".into());
+        return Err(FolderRefused::NotAFolder);
     }
     Ok(root)
 }

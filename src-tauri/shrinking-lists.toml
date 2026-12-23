@@ -233,7 +233,6 @@ commands = [
   "read_source_units",
   "read_vault_binary_file",
   "read_vault_text_file",
-  "read_vault_text_tail",
   "ready_made_automations",
   "recorded_unknown_counts",
   "recorded_unknowns",
@@ -350,7 +349,6 @@ kept_names = [
   "read_source_units",
   "read_vault_binary_file",
   "read_vault_text_file",
-  "read_vault_text_tail",
 ]
 
 spelled_before_the_rules = [

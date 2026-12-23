@@ -39,6 +39,18 @@ pub(crate) struct Registry {
     store: Option<PathBuf>,
     /// Where picked code folders persist across launches; `None` in tests.
     source_store: Option<PathBuf>,
+    /// Whether this launch has read its records, or found that it has none to read.
+    is_read: bool,
+}
+
+/// What the grants say of a folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Standing {
+    /// The launch has not read its records yet, so a folder the person chose before may still be
+    /// granted.
+    Unread,
+    Granted,
+    NotGranted,
 }
 
 /// The spelling grants are kept and compared in: on Windows the plain `C:\…` where it names the
@@ -75,6 +87,22 @@ impl Registry {
 
     fn is_source_granted(&self, path: &Path) -> bool {
         within(&self.vaults, path) || within(&self.sources, path)
+    }
+
+    fn vault_standing(&self, path: &Path) -> Standing {
+        self.standing(self.is_vault_granted(path))
+    }
+
+    fn source_standing(&self, path: &Path) -> Standing {
+        self.standing(self.is_source_granted(path))
+    }
+
+    const fn standing(&self, is_granted: bool) -> Standing {
+        match (is_granted, self.is_read) {
+            (true, _) => Standing::Granted,
+            (false, true) => Standing::NotGranted,
+            (false, false) => Standing::Unread,
+        }
     }
 
     /// Opens `root` (already canonical) for this launch and, when given, the repository root the
@@ -140,6 +168,7 @@ impl Registry {
 
     /// Grants what a launch restored and remembers where both records live.
     fn restore(&mut self, store: PathBuf, source_store: PathBuf, restored: Restored) {
+        self.is_read = true;
         self.store = Some(store);
         self.source_store = Some(source_store);
         self.missing.extend(restored.missing);
@@ -215,15 +244,29 @@ fn read_restorable(
     }
 }
 
+/// Where a launch keeps what the person chose.
+pub(crate) struct GrantRecords {
+    pub(crate) vaults: PathBuf,
+    pub(crate) sources: PathBuf,
+    /// The app's own folder of vaults, granted at each launch.
+    pub(crate) app_vault_container: Option<PathBuf>,
+}
+
 /// Production startup: remember where to persist, re-grant the app's own vault container, every
-/// vault and every code folder a prior launch recorded.
-pub(crate) fn initialize(
-    store: PathBuf,
-    source_store: PathBuf,
-    app_vault_container: Option<PathBuf>,
-) {
-    let restored = read_restorable(&store, &source_store, app_vault_container);
-    lock().restore(store, source_store, restored);
+/// vault and every code folder a prior launch recorded. Every launch calls it, one that cannot name
+/// its data folder with no `records`: nothing is granted then, and until it runs each folder is
+/// [`Standing::Unread`].
+pub(crate) fn initialize(records: Option<GrantRecords>) {
+    let Some(records) = records else {
+        with_registry(|registry| registry.is_read = true);
+        return;
+    };
+    let restored = read_restorable(
+        &records.vaults,
+        &records.sources,
+        records.app_vault_container,
+    );
+    with_registry(|registry| registry.restore(records.vaults, records.sources, restored));
 }
 
 /// The recorded roots a launch may grant again. The record is a file any process of
@@ -397,7 +440,11 @@ pub(crate) fn grant_launch_vault_root(root: &Path) -> Result<PathBuf, String> {
 
 /// Gate for vault content, git and archive commands.
 pub(crate) fn is_vault_granted(path: &Path) -> bool {
-    is_granted(|registry| registry.is_vault_granted(path))
+    vault_standing(path) == Standing::Granted
+}
+
+pub(crate) fn vault_standing(path: &Path) -> Standing {
+    standing(|registry| registry.vault_standing(path))
 }
 
 /// Whether `path` (canonical) is a granted vault root or a folder above one. A drop of such a
@@ -417,17 +464,21 @@ pub(crate) fn holds_a_vault_root(path: &Path) -> bool {
 /// Gate for project-source inspection, which may target the repo a granted vault
 /// lives in.
 pub(crate) fn is_source_granted(path: &Path) -> bool {
-    is_granted(|registry| registry.is_source_granted(path))
+    source_standing(path) == Standing::Granted
+}
+
+pub(crate) fn source_standing(path: &Path) -> Standing {
+    standing(|registry| registry.source_standing(path))
 }
 
 #[cfg(not(test))]
-fn is_granted(check: impl Fn(&Registry) -> bool) -> bool {
-    check(&lock())
+fn standing(ask: impl Fn(&Registry) -> Standing) -> Standing {
+    ask(&lock())
 }
 
 #[cfg(test)]
-fn is_granted(check: impl Fn(&Registry) -> bool) -> bool {
-    thread_override(check).unwrap_or(true)
+fn standing(ask: impl Fn(&Registry) -> Standing) -> Standing {
+    thread_override(ask).unwrap_or(Standing::Granted)
 }
 
 /// The most specific granted root holding `path` (canonical); none before `initialize`
@@ -443,7 +494,7 @@ pub(crate) fn nearest_granted_root(path: &Path) -> Option<PathBuf> {
 }
 
 #[cfg(not(test))]
-fn thread_override(_check: impl Fn(&Registry) -> bool) -> Option<bool> {
+fn thread_override<T>(_check: impl Fn(&Registry) -> T) -> Option<T> {
     None
 }
 
@@ -454,7 +505,7 @@ thread_local! {
 }
 
 #[cfg(test)]
-fn thread_override(check: impl Fn(&Registry) -> bool) -> Option<bool> {
+fn thread_override<T>(check: impl Fn(&Registry) -> T) -> Option<T> {
     THREAD_REGISTRY.with(|slot| slot.borrow().as_ref().map(check))
 }
 
@@ -476,8 +527,17 @@ pub(crate) struct EnforcedScope;
 
 #[cfg(test)]
 impl EnforcedScope {
+    /// As a launch is before it has read its records.
+    pub(crate) fn before_the_records_are_read() -> Self {
+        THREAD_REGISTRY.with(|slot| *slot.borrow_mut() = Some(Registry::default()));
+        Self
+    }
+
     pub(crate) fn granting(vaults: &[PathBuf]) -> Self {
-        let mut reg = Registry::default();
+        let mut reg = Registry {
+            is_read: true,
+            ..Registry::default()
+        };
         for vault in vaults {
             reg.grant(&vault.clone(), None);
         }
