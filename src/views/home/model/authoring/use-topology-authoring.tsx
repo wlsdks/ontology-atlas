@@ -332,6 +332,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
   const agentConnect = useAgentConnectModel({ agentActivityStatus });
   // The AI connection sheet never opens by itself after a folder opens: a modal over the first map
   // makes the first interaction "close". Connection intent comes only from a click.
+  const failureSentence = useFailureSentence();
   const createNode = useCallback(
     async (
       input: CreateNodeInput,
@@ -341,8 +342,8 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
       let built: { slug: string };
       try {
         built = { slug: await editorSlug(node.title, node.kind) };
-      } catch {
-        toast.show(t("createNode.toastError"), "error");
+      } catch (error) {
+        toast.show(failureSentence(error, t("createNode.toastError")).sentence, "error");
         return false;
       }
       if (vault.fileHandles.has(built.slug)) {
@@ -376,7 +377,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
         });
       } catch (caughtError) {
         const exists = caughtError instanceof Error && caughtError.message.includes("already exists");
-        toast.show(exists ? t("createNode.toastExists") : t("createNode.toastError"), "error");
+        toast.show(exists ? t("createNode.toastExists") : failureSentence(caughtError, t("createNode.toastError")).sentence, "error");
         return false;
       }
       if (!keepOpen) {
@@ -392,7 +393,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
       }
       return true;
     },
-    [expectMade, runManualWrite, setRouteState, t, toast, vault],
+    [expectMade, failureSentence, runManualWrite, setRouteState, t, toast, vault],
   );
   const documents = vault.manifest?.docs;
   /** The document whose own list says it holds a concept made inside it. */
@@ -496,7 +497,6 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
       cancelled = true;
     };
   }, [nodeEditTarget, vault.manifest, vault.fileHandles]);
-  const failureSentence = useFailureSentence();
   const whyNotSaved = useCallback(
     (error: unknown) => error instanceof VaultConflictError ? t("explanationEdit.conflict") : failureSentence(error, t("explanationEdit.error")).sentence,
     [failureSentence, t],
@@ -508,8 +508,13 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
   }, [heldEditTarget, t, toast]);
   const saveNodeExplanation = useCallback(
     async (next: string) => {
-      if (!nodeEditTarget || !selectedOntologyNode || !nodeBody || nodeBody.slug !== nodeEditTarget.vaultSlug) return;
+      if (!nodeEditTarget || !selectedOntologyNode) return;
       if (documentLost) refuseLostDocument();
+      if (nodeBody?.slug !== nodeEditTarget.vaultSlug) {
+        // Thrown so the editor stays open: closing it would drop the text as if it were saved.
+        toast.show(t("explanationEdit.error"), "error");
+        throw new Error("document-unread");
+      }
       const slug = nodeEditTarget.vaultSlug;
       const name = nameOf(selectedOntologyNode);
       try {
@@ -614,11 +619,11 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
           message: t("conceptEdit.documentMade", { name: node.title }),
         });
       } catch (error) {
-        toast.show(t("createNode.toastError"), "error");
+        toast.show(failureSentence(error, t("createNode.toastError")).sentence, "error");
         throw error;
       }
     },
-    [runManualWrite, t, toast, vault],
+    [failureSentence, runManualWrite, t, toast, vault],
   );
   const saveConceptDescription = useCallback(
     async (next: string) => {
