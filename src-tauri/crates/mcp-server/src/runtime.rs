@@ -94,6 +94,8 @@ impl Modes {
     }
 }
 
+/// What a resolution says when the root is the folder the server was started in.
+const START_FOLDER: &str = "process.cwd";
 /// What `repo_resolution` says when the start found no repository: `repo_root` is then the vault.
 const NO_REPOSITORY: &str = "none";
 
@@ -125,9 +127,12 @@ fn set_variable(lookup: &impl Fn(&str) -> Option<String>, name: &str) -> Option<
         .map(PathBuf::from)
 }
 
-/// The top of the repository `folder` is in, when it is in one.
+/// The top of the repository `folder` is in, when it is in one that may stand for the code though
+/// nobody named it. Git answers with a home folder kept in Git from any folder below it, and that
+/// one never does: whoever wants it names `OATLAS_REPO_ROOT`.
 fn repository_top(folder: &std::path::Path) -> Option<PathBuf> {
-    Repository::at(folder).top_level().ok().flatten()
+    let top = Repository::at(folder).top_level().ok().flatten()?;
+    (!is_too_wide_to_infer(&top)).then_some(top)
 }
 
 /// Whether `folder` is the vault or below it, by the rule a scan is held to.
@@ -149,7 +154,7 @@ impl Config {
         let vault_resolution = if named_vault.is_some() {
             "OATLAS_VAULT"
         } else {
-            "process.cwd"
+            START_FOLDER
         };
         let vault_root = match &named_vault {
             Some(value) => resolve_path(cwd, value),
@@ -162,18 +167,17 @@ impl Config {
         // The repository root is the one the launcher named, else the repository the vault is in,
         // else the one the server was started in (an agent opened in its project, with the vault
         // elsewhere). It is found once, here, and never again. Only the first two are grounded.
-        // The start folder itself is no evidence of a repository: a host may start the server in
-        // `/` or in the home folder, and Git answers with a home folder kept in Git from any
-        // folder below it. So it counts only inside the vault, where it widens nothing.
+        // The start folder itself is no evidence of a repository, since a host may start the server
+        // anywhere. So it counts only inside the vault, where it widens nothing.
         let named_repository = set_variable(&lookup, "OATLAS_REPO_ROOT");
         let (repo_root, repo_resolution, repo_grounded) = match named_repository {
             Some(named) => (named, "OATLAS_REPO_ROOT", true),
             None => match repository_top(&vault_root) {
                 Some(found) => (found, "git.rev-parse", true),
-                None => match repository_top(cwd).filter(|top| !is_too_wide_to_infer(top)) {
+                None => match repository_top(cwd) {
                     Some(found) => (found, "git.rev-parse", false),
                     None if is_in_vault(&vault_root, cwd) => {
-                        (cwd.to_path_buf(), "process.cwd", false)
+                        (cwd.to_path_buf(), START_FOLDER, false)
                     }
                     None => (vault_root.clone(), NO_REPOSITORY, false),
                 },
@@ -203,10 +207,15 @@ impl Config {
         }
     }
 
-    /// Whether anything stands for the repository. When nothing does, `repo_root` is the vault: a
+    /// Whether a scan that names no folder has one to read. Without it `repo_root` is the vault: a
     /// tool that needs the code must say so instead of scanning the vault for it.
-    pub fn knows_repository(&self) -> bool {
+    pub fn has_default_scan_root(&self) -> bool {
         self.repo_resolution != NO_REPOSITORY
+    }
+
+    /// Whether `repo_root` is a repository, named or found by Git, and not only the start folder.
+    pub fn knows_repository(&self) -> bool {
+        self.has_default_scan_root() && self.repo_resolution != START_FOLDER
     }
 
     /// The repository `absorb_document` judges a file against: its hidden folders are allowed only
@@ -428,12 +437,14 @@ mod tests {
             let config = started_in(inside);
             assert_eq!(config.repo_resolution, "process.cwd");
             assert_eq!(&config.repo_root, inside);
-            assert!(config.knows_repository());
+            assert!(config.has_default_scan_root());
+            assert!(!config.knows_repository());
             assert!(!config.repo_grounded);
         }
         let config = started_in(folder.path());
         assert_eq!(config.repo_resolution, "none");
         assert_eq!(config.repo_root, vault);
+        assert!(!config.has_default_scan_root());
         assert!(!config.knows_repository());
         assert!(!config.repo_grounded);
     }

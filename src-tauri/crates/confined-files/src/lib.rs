@@ -87,7 +87,7 @@ pub use probe_folder::{ProbeEntry, ProbeFacts, ProbeFolder};
 pub use raw_source_read::{
     RAW_SOURCE_PATH_MAX_BYTES, RawSourcePath, RawSourcePathRefusal, RawSourceReadRefusal,
 };
-pub use real_paths::{is_within, is_within_folding_case, real_path};
+pub use real_paths::{is_same_folder, is_within, is_within_folding_case, real_path};
 pub use repository_file_read::{RepositoryFile, RepositoryFileRefusal};
 pub use scan_root::{ScanRootRefused, ScanRoots, SourceRoot};
 pub use set_aside::{SET_ASIDE_KEPT, prune_set_aside, set_aside};

@@ -22,6 +22,27 @@ pub fn is_within(root: &Path, path: &Path) -> bool {
     plain_path(path).starts_with(plain_path(root))
 }
 
+/// Whether both paths lead to one folder, however each is spelled: macOS gives a folder a second
+/// real path below `/System/Volumes/Data`, which resolving links does not undo.
+pub fn is_same_folder(one: &Path, other: &Path) -> bool {
+    if plain_path(one) == plain_path(other) {
+        return true;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let identity = |folder: &Path| {
+            let metadata = std::fs::metadata(folder).ok()?;
+            Some((metadata.dev(), metadata.ino()))
+        };
+        identity(one).is_some_and(|found| identity(other) == Some(found))
+    }
+    #[cfg(not(unix))]
+    {
+        false
+    }
+}
+
 /// [`is_within`] with Windows comparing letters without regard to case, as `path.win32.relative`
 /// does for the scan-root and evidence-read checks. Elsewhere it is [`is_within`].
 pub fn is_within_folding_case(root: &Path, path: &Path) -> bool {

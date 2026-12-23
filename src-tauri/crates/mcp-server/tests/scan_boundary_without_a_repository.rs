@@ -40,6 +40,8 @@ const BESIDE_MARK: &str = "keptBesideTheVault";
 struct Scene {
     _folder: tempfile::TempDir,
     wide: PathBuf,
+    /// What the server is told the vault and the home folder are, a link where a test says so.
+    vault: PathBuf,
     home: PathBuf,
 }
 
@@ -55,6 +57,7 @@ impl Scene {
         let scene = Self {
             _folder: folder,
             wide: root.join("wide"),
+            vault: root.join("wide/vault"),
             home: root.join("home"),
         };
         std::fs::create_dir_all(&scene.home).expect("home");
@@ -79,7 +82,7 @@ impl Scene {
     }
 
     fn vault(&self) -> PathBuf {
-        self.wide.join("vault")
+        self.vault.clone()
     }
 
     fn beside(&self) -> PathBuf {
@@ -210,7 +213,7 @@ fn assert_all_refused(calls: &[Call], answers: &[Value], code: &str) {
         assert_eq!(answer["isError"], true, "{tool} {arguments}: {answer}");
         assert_eq!(answer["structuredContent"]["errorCode"], code, "{tool}");
         let text = text_of(answer);
-        assert!(text.contains("Set OATLAS_REPO_ROOT to"), "{tool}: {text}");
+        assert!(text.contains("Add OATLAS_REPO_ROOT"), "{tool}: {text}");
         assert!(!answer.to_string().contains(BESIDE_MARK), "{tool}: {text}");
     }
 }
@@ -279,13 +282,9 @@ fn started_in_the_vault_or_below_it_the_server_reads_that_folder_and_nothing_out
         let calls = calls_naming_nothing();
         assert_all_answered(&calls, &scene.answers(&folder, None, &calls));
 
-        for answer in scene.answers(&folder, None, &calls_naming(&scene.beside())) {
-            assert_eq!(
-                answer["structuredContent"]["errorCode"], "invalid_arguments",
-                "{answer}"
-            );
-            assert!(text_of(&answer).contains("must be inside the vault"));
-        }
+        let calls = calls_naming(&scene.beside());
+        let answers = scene.answers(&folder, None, &calls);
+        assert_all_refused(&calls, &answers, "invalid_arguments");
     }
 }
 
@@ -334,4 +333,83 @@ fn a_home_folder_kept_in_git_is_not_the_repository_of_a_server_started_below_it(
         let answers = scene.answers(folder, None, &calls);
         assert_all_refused(&calls, &answers, "invalid_arguments");
     }
+}
+
+/// `scene` with the vault below a home folder kept in Git: wherever the server starts, the home
+/// folder is not its repository.
+fn assert_home_is_not_the_repository(scene: &Scene) {
+    let calls = calls_naming(&scene.beside());
+    for (folder, resolution) in [
+        (scene.wide.clone(), "none"),
+        (scene.beside(), "none"),
+        (scene.vault(), "process.cwd"),
+    ] {
+        let connection = scene.connection(&folder);
+        assert_eq!(connection["repoResolution"], resolution, "{connection}");
+        assert_names_folder(&connection["repoRoot"], &scene.vault());
+        let answers = scene.answers(&folder, None, &calls);
+        assert_all_refused(&calls, &answers, "invalid_arguments");
+    }
+}
+
+#[test]
+fn a_home_folder_kept_in_git_is_not_the_repository_of_a_vault_below_it_unless_it_is_named() {
+    let mut scene = Scene::plant();
+    scene.home = scene.wide.clone();
+    start_git(&scene.home);
+    assert_home_is_not_the_repository(&scene);
+
+    let calls = calls_naming(&scene.beside());
+    let answers = scene.answers(&scene.wide, Some(&scene.home), &calls);
+    assert_all_answered(&calls, &answers);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_home_folder_kept_in_git_is_recognised_through_a_link_to_it() {
+    let mut scene = Scene::plant();
+    start_git(&scene.wide);
+    let link = scene.home.join("link-to-the-home-folder");
+    std::os::unix::fs::symlink(&scene.wide, &link).expect("link");
+    for (home, vault) in [
+        (&link, scene.wide.join("vault")),
+        (&scene.wide.clone(), link.join("vault")),
+        (&link, link.join("vault")),
+    ] {
+        scene.home.clone_from(home);
+        scene.vault = vault;
+        assert_home_is_not_the_repository(&scene);
+    }
+}
+
+/// macOS gives every folder of the data volume a second real path.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_home_folder_kept_in_git_is_recognised_by_its_data_volume_path() {
+    let mut scene = Scene::plant();
+    start_git(&scene.wide);
+    let real = scene.wide.canonicalize().expect("real path");
+    let other = Path::new("/System/Volumes/Data").join(real.strip_prefix("/").expect("absolute"));
+    if !other.is_dir() {
+        return;
+    }
+    scene.home = other;
+    assert_home_is_not_the_repository(&scene);
+}
+
+/// A project with its own repository keeps it, though the home folder around it is in Git too.
+#[test]
+fn a_repository_below_a_home_folder_kept_in_git_is_still_the_one_of_the_vault_in_it() {
+    let mut scene = Scene::plant();
+    scene.home = scene.wide.clone();
+    start_git(&scene.home);
+    let beside = scene.beside();
+    scene.vault = beside.join("atlas");
+    write(&scene.vault, "architecture/layers.md", PROFILE);
+    start_git(&beside);
+    let connection = scene.connection(&scene.wide);
+    assert_eq!(connection["repoResolution"], "git.rev-parse");
+    assert_names_folder(&connection["repoRoot"], &beside);
+    let calls = calls_naming(&beside);
+    assert_all_answered(&calls, &scene.answers(&scene.wide, None, &calls));
 }

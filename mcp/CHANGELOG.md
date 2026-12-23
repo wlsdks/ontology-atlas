@@ -9,14 +9,15 @@
   `analyze_repo_structure`, `infer_imports`, `inspect_architecture` and
   `validate_vault` then read nothing outside the vault, and `absorb_document`
   asks for `allowOutsideRepo` for a file outside it.
-- A home folder kept in Git is not taken as the repository of a server that was
-  only started below it.
+- A home folder kept in Git is never taken as the repository, whether Git finds
+  it from the vault or from the start folder.
 - `connection_info` reports this as `repoResolution: "none"`, a new value, with
   the vault as `repoRoot`. A tool that needs the code answers with an error that
-  names `OATLAS_REPO_ROOT`.
-- **What to change:** when the code is in no Git repository and the server is
-  started outside the vault, set `OATLAS_REPO_ROOT` to the code folder. A named
-  repository, one Git finds and a start in the vault work as before.
+  says to add `OATLAS_REPO_ROOT` and where.
+- **What to change:** when the code is in no Git repository of its own and the
+  server is started outside the vault, or the vault lies below a home folder kept
+  in Git, set `OATLAS_REPO_ROOT` to the code folder. A named repository and any
+  other repository Git finds work as before, and so does a start in the vault.
 
 ### Changed — each error code means one thing (2026-12-21)
 

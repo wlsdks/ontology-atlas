@@ -30,7 +30,7 @@ pub struct ScanTarget {
 }
 
 /// What a tool says when no repository is known, after what this call did wrong or needs.
-const NAME_THE_REPOSITORY: &str = "No repository is known for this vault: OATLAS_REPO_ROOT is not set, and Git found none around the vault. Set OATLAS_REPO_ROOT to the folder that holds the code and restart the server.";
+const NAME_THE_REPOSITORY: &str = "No repository is known for this vault: OATLAS_REPO_ROOT is not set, and Git found none around the vault (a home folder kept in Git is not taken as one). Add OATLAS_REPO_ROOT, the absolute path of the folder that holds the code, to this server's env in the agent's MCP configuration and restart the agent.";
 
 /// Why a tool that scans the repository unless told otherwise cannot start.
 fn no_repository_to_scan(config: &Config) -> ToolError {
@@ -61,7 +61,7 @@ impl ScanTarget {
     /// yet to be a folder: a tool that must name another problem first calls
     /// [`Self::require_folder`] when it reaches the scan.
     pub fn allow(context: &CallContext<'_>, root_path: Option<&str>) -> Result<Self, ToolError> {
-        if root_path.is_none() && !context.config().knows_repository() {
+        if root_path.is_none() && !context.config().has_default_scan_root() {
             return Err(no_repository_to_scan(context.config()));
         }
         Self::allow_named(context, root_path, "rootPath")

@@ -1,11 +1,11 @@
 //! The folder a call without `rootPath` binds: the git repository around the vault, else the
-//! nearest folder above it that holds a project manifest. Never the filesystem root or the home
-//! folder, a binding too wide to measure anything and more likely an accident. It only proposes:
-//! a person or `confirm` writes the binding.
+//! nearest folder above it that holds a project manifest. Never the home folder or one that holds
+//! it, a binding too wide to measure anything and more likely an accident. It only proposes: a
+//! person or `confirm` writes the binding.
 
 use std::path::{Path, PathBuf};
 
-use confined_files::ProbeFolder;
+use confined_files::{ProbeFolder, is_same_folder};
 
 use crate::git_state::find_git_root;
 
@@ -57,19 +57,33 @@ fn real_folder(path: &Path) -> Option<PathBuf> {
         .map(|folder| folder.path().to_path_buf())
 }
 
-fn home_folder() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    real_folder(Path::new(&home))
+/// Every folder this process may call the person's home, links resolved: what the environment names
+/// and, where it names none, the account's record (`std::env::home_dir`), since a host may start a
+/// server with an environment of its own.
+fn home_folders() -> Vec<PathBuf> {
+    ["HOME", "USERPROFILE"]
+        .into_iter()
+        .filter_map(std::env::var_os)
+        .map(PathBuf::from)
+        .chain(std::env::home_dir())
+        .filter(|home| !home.as_os_str().is_empty())
+        .filter_map(|home| real_folder(&home))
+        .collect()
 }
 
-fn too_wide(path: &Path, home: Option<&Path>) -> bool {
-    path.parent().is_none() || home.is_some_and(|home| path == home)
+/// Whether `path` is the filesystem root, a home folder or a folder that holds one.
+fn too_wide(path: &Path, homes: &[PathBuf]) -> bool {
+    path.parent().is_none()
+        || homes
+            .iter()
+            .flat_map(|home| home.ancestors())
+            .any(|above| is_same_folder(above, path))
 }
 
-/// Whether `folder` is the filesystem root or the home folder, which no program may take for code
-/// that nobody named. A folder that cannot be opened is not judged by what it might be: it counts.
+/// Whether `folder` is too wide to stand for code that nobody named: the filesystem root, the home
+/// folder or one that holds it, by where the path leads. One that cannot be opened counts too.
 pub fn is_too_wide_to_infer(folder: &Path) -> bool {
-    real_folder(folder).is_none_or(|real| too_wide(&real, home_folder().as_deref()))
+    real_folder(folder).is_none_or(|real| too_wide(&real, &home_folders()))
 }
 
 fn holds_manifest(folder: &Path) -> bool {
@@ -80,8 +94,8 @@ fn holds_manifest(folder: &Path) -> bool {
 /// The proposal for `vault`; `None` when no enclosing code folder exists.
 pub fn infer_source_folder(vault: &Path) -> Option<InferredFolder> {
     let vault = real_folder(vault)?;
-    let home = home_folder();
-    let allowed = |path: &Path| !too_wide(path, home.as_deref()) && vault.starts_with(path);
+    let homes = home_folders();
+    let allowed = |path: &Path| !too_wide(path, &homes) && vault.starts_with(path);
     if let Some(root) = find_git_root(&vault).and_then(|found| real_folder(&found))
         && allowed(&root)
     {
@@ -118,6 +132,17 @@ mod tests {
         assert!(is_too_wide_to_infer(filesystem_root));
         assert!(is_too_wide_to_infer(&top.path().join("gone")));
         assert!(!is_too_wide_to_infer(top.path()));
+    }
+
+    #[test]
+    fn a_home_folder_and_a_folder_that_holds_one_are_too_wide_and_a_project_in_it_is_not() {
+        let homes = [PathBuf::from("/people/dana"), PathBuf::from("/people/kim")];
+        for wide in ["/", "/people", "/people/dana", "/people/kim"] {
+            assert!(too_wide(Path::new(wide), &homes), "{wide}");
+        }
+        for project in ["/people/dana/shop", "/people/dan", "/srv/shop"] {
+            assert!(!too_wide(Path::new(project), &homes), "{project}");
+        }
     }
 
     #[test]
