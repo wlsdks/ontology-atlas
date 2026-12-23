@@ -74,17 +74,21 @@ export function useAgentDoctor(
     };
   }, [runtimeId]);
 
+  /** Counts the times the check was forgotten: an answer asked for before that is about how things were. */
+  const forgotten = useRef(0);
   const run = useCallback(async () => {
+    const mine = forgotten.current;
     setBusy('scan');
     setFailed(null);
     // A new check clears the previous install result so it does not look just finished.
     setProgress(null);
     try {
-      setChecks(await diagnoseAgent(runtimeId));
+      const found = await diagnoseAgent(runtimeId);
+      if (mine === forgotten.current) setChecks(found);
     } catch {
-      setFailed('check');
+      if (mine === forgotten.current) setFailed('check');
     } finally {
-      setBusy(null);
+      if (mine === forgotten.current) setBusy(null);
     }
   }, [runtimeId]);
 
@@ -152,8 +156,11 @@ export function useAgentDoctor(
   }, [fix]);
 
   const forget = useCallback(() => {
+    forgotten.current += 1;
     setChecks(null);
     setFailed(null);
+    setProgress(null);
+    setBusy((current) => (current === 'scan' ? null : current));
   }, []);
 
   /** Asked only when the tool is missing, so a healthy tool gets no install offer. */

@@ -48,6 +48,7 @@ export function ChatAgentDetail({
   const tSetup = useTranslations('agentSetup');
   const { runtime, lane } = entry;
   const doctor = useAgentDoctor(runtime.id, announceAcpRuntimesChanged);
+  const { forget: forgetCheck } = doctor;
   /* The check and reconnect belong to a runtime the app launches itself: the chat error card sends people here for them. */
   const guarded = isGuardedRuntime(runtime.id, runtime.isolated);
   const mark = markOf(runtime, entry.client);
@@ -59,13 +60,17 @@ export function ChatAgentDetail({
   const onRemoved = useCallback(
     (next: RemovedSetup | null) => {
       setRemoved(next);
-      if (next) onKeepSelected();
+      if (!next) return;
+      // The check found what is gone now, and its Reconnect would bring the sign-in back.
+      forgetCheck();
+      onKeepSelected();
     },
-    [onKeepSelected],
+    [onKeepSelected, forgetCheck],
   );
   const setupProps = { runtimeId: runtime.id, removed, onRemoved, onFacts: setFacts };
   /* A setup or sign-in finished here: every screen asks detection again, and the chat opens. */
   const setUpReady = () => {
+    forgetCheck();
     onRuntimesChanged();
     announceAcpRuntimesChanged(runtime.id);
     onOpenChat(runtime.id);
