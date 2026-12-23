@@ -17,7 +17,8 @@ use crate::no_source as system;
 pub enum Unlisted {
     /// Atlas has no way to ask this system, now or later.
     NoSource,
-    /// The system was asked and did not answer. A later ask may be answered.
+    /// The system was asked and did not answer, or gave a list that cannot be whole: one of this
+    /// person's processes without Atlas itself in it. A later ask may be answered.
     Refused,
 }
 
@@ -41,6 +42,18 @@ impl<T> Listed<T> {
 
     pub fn iter(&self) -> std::slice::Iter<'_, T> {
         self.0.iter()
+    }
+}
+
+impl Listed<ProcessRecord> {
+    /// `rows` as a list of the person Atlas runs as. Atlas runs while it asks, so rows without
+    /// `atlas` are a refusal.
+    pub(crate) fn own(rows: Vec<ProcessRecord>, atlas: u32) -> Result<Self, Unlisted> {
+        if rows.iter().any(|row| row.key.pid() == atlas) {
+            Ok(Self(rows))
+        } else {
+            Err(Unlisted::Refused)
+        }
     }
 }
 
@@ -81,7 +94,7 @@ pub struct ProcessRecord {
 /// Where the processes of a computer are read. A process may end between the list and a read of
 /// it, which then answers `None`.
 pub trait Processes {
-    /// The processes of the person Atlas runs as.
+    /// The processes of the person Atlas runs as, Atlas itself among them.
     fn own(&self) -> Result<Listed<ProcessRecord>, Unlisted>;
     /// The program file of every process that tells it, other users' included.
     fn programs(&self) -> Result<Listed<PathBuf>, Unlisted>;
@@ -100,7 +113,7 @@ impl Processes for KernelProcesses {
         let records = system::process_ids()?
             .into_iter()
             .filter_map(|pid| system::record_of(pid, own_uid));
-        Ok(Listed::new(records.collect()))
+        Listed::own(records.collect(), std::process::id())
     }
 
     fn programs(&self) -> Result<Listed<PathBuf>, Unlisted> {
