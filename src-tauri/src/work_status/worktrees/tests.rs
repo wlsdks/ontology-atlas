@@ -10,16 +10,16 @@ use crate::child_process::process_key::ProcessKey;
 use crate::git::test_support::PlantedPipe;
 
 use super::Unread;
-#[cfg(unix)]
-use super::known_heads::WORKERS;
 use super::lock::{
     LockState, LockTool, ProcessStart, judge_lock, parse_lock_reason, process_start,
 };
 use super::remote::host_and_slug;
 use super::{
-    Base, KnownHeads, Listing, RepositoryRead, Standing, WorktreeRow, ZeroAheadEvidence,
-    list_repository, measure_heads, parse_porcelain, read_repository, standing_of,
+    Base, KnownHeads, Listing, Standing, WorktreeRow, ZeroAheadEvidence, list_repository,
+    measure_heads, parse_porcelain, read_repository, standing_of,
 };
+#[cfg(unix)]
+use super::{RepositoryRead, known_heads::WORKERS};
 use crate::work_status::agent_processes::{
     AgentProcess, AgentTool, ProcessFacts, credit_to_agents, remember, tool_for_executable,
     under_agents,
