@@ -75,12 +75,15 @@ export function commit(
   });
 }
 
-/** Sends the commit whose push was held back or refused, and what a pull laid on it: `head` as the bar shows it. */
-export function pushCommitted(vaultPath: string, head: string, way: PushWay): Promise<void> {
+/**
+ * Sends the commit whose push was held back or refused, and what a pull laid on it: `head` as the bar
+ * shows it. It goes to the branch the commit was made on; Git refuses while another is checked out.
+ */
+export function pushCommitted(vaultPath: string, head: string, way: Omit<PushWay, "branch">): Promise<void> {
   return runPress(vaultPath, { step: "push", of: "push", runsHooks: false, listed: [] }, async () => {
     const { said } = nextCommitOf(vaultPath);
     if (said?.kind !== "answered" || said.answer.state !== "committed") return said;
-    return { ...said, push: await push(vaultPath, head, way) };
+    return { ...said, push: await push(vaultPath, head, { ...way, branch: said.branch }) };
   });
 }
 

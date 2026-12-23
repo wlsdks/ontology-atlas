@@ -82,5 +82,5 @@ export function usePastCommits(vaultPath: string, head: string | null | undefine
     if (shown?.more && isCurrent) readDownTo(shown.commits.length + 1, shown.query, shown);
   }, [shown, isCurrent, readDownTo]);
 
-  return { shown, newest: plain?.commits[0]?.hash ?? null, failed, readMore, retry };
+  return { shown, plain, newest: plain?.commits[0]?.hash ?? null, failed, readMore, retry };
 }

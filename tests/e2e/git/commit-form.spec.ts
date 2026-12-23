@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
-import { answerCommits, commitAnswer, identityWhere, recordedNameElsewhere, type CommitAnswers } from "./commit-answers";
+import { answerCommits, commitAnswer, identityWhere, recordedNameElsewhere, statusNow, type CommitAnswers } from "./commit-answers";
 import { gitActs, installGitBridge, type GitAnswers } from "./git-bridge";
 import { answerRepository, changesWith, comeToFront, linesLike, nowAnswers, recordedChanges, repositoryCalls, rowLike } from "./repository-answers";
 
@@ -255,6 +255,73 @@ test("pushes with the commit when it holds what was shown, and pulls first when 
   await said.getByRole("button", { name: "Pull" }).click();
   await said.getByRole("button", { name: "Push" }).click();
   await expect.poll(() => gitActs(page)).toEqual(["git_push_only", "git_pull", "git_push_only"]);
+});
+
+const onRelease = { branch: "release", upstream: "origin/release", headHash: "a".repeat(40), aheadHashes: ["a".repeat(40)], ahead: 1, behind: 0 };
+const pushesTo = async (page: Page) => (await repositoryCalls(page, "git_push_only")).map((asked) => [asked.expectedBranch, asked.expectedHead]);
+
+test("a commit whose push failed is sent only from its own branch", async ({ page }) => {
+  const after = changesWith([rows[2]!], { branch: "main", head: HASH });
+  await openForm(
+    page,
+    { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 2 }), then: after }] },
+    { git: { push: { answer: { pushed: false, upstreamSet: false, message: "ssh: connect to host example.com port 22", guidance: null } } } },
+  );
+  await tickOf(page, "src/c.ts").click();
+  await alsoPush(page).check();
+  await title(page).fill("fix(shop): count refunds");
+  await commit(page).click();
+  const said = page.getByTestId("git-commit-made");
+  const push = said.getByRole("button", { name: "Push" });
+  await expect(push).toBeVisible();
+  expect(await pushesTo(page)).toEqual([["main", HASH]]);
+
+  // In a terminal: git switch release
+  await nowAnswers(page, { ...after, branch: "release", head: onRelease.headHash });
+  await statusNow(page, onRelease);
+  await comeToFront(page);
+  await expect(page.getByTestId("git-branch")).toContainText("release");
+  await expect(push).toHaveCount(0);
+  await expect(said).toContainText("Committed 2 files.");
+  await expect(said).toContainText("Your commit is still on this computer.");
+
+  // And back, with another commit laid on it.
+  const onTop = "b".repeat(40);
+  await nowAnswers(page, { ...after, head: onTop });
+  await statusNow(page, { branch: "main", upstream: "origin/main", headHash: onTop, aheadHashes: [onTop, HASH], ahead: 2 });
+  await comeToFront(page);
+  await push.click();
+  await expect.poll(() => pushesTo(page)).toEqual([["main", HASH], ["main", onTop]]);
+
+  // git reset HEAD~2
+  await nowAnswers(page, before);
+  await statusNow(page, { headHash: "f".repeat(40), aheadHashes: [], ahead: 0 });
+  await comeToFront(page);
+  await expect(page.getByTestId("git-file-row")).toHaveCount(3);
+  await expect(push).toHaveCount(0);
+});
+
+test("a branch switched while the hooks run is never pushed for the commit", async ({ page }) => {
+  await openForm(
+    page,
+    { commits: [{ ms: 600, answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: changesWith([rows[2]!], { branch: "release", head: onRelease.headHash }) }] },
+    { git: { push: { error: "push-state-changed: " } } },
+  );
+  await alsoPush(page).check();
+  await title(page).fill("fix(shop): count refunds");
+  await commit(page).click();
+  await expect(page.getByTestId("git-commit-running").filter({ visible: true })).toBeVisible();
+  // Git answers a moment later than the commit, so the branch is another by the time the page reads it.
+  await page.evaluate((status) => {
+    const { __repository: repository } = window as unknown as { __repository: { status: object } };
+    let now = repository.status;
+    Object.defineProperty(repository, "status", { get: () => ({ ...now, ...status }), set: (next: object) => (now = next) });
+  }, onRelease);
+  const said = page.getByTestId("git-commit-made");
+  await expect(said).toContainText("Your commit is still on this computer.");
+  await expect(page.getByTestId("git-branch")).toContainText("release");
+  await expect(said.getByRole("button", { name: "Push" })).toHaveCount(0);
+  expect(await pushesTo(page)).toEqual([["main", HASH]]);
 });
 
 test("a branch that moved is named, and the next press goes to it; on none, Commit waits", async ({ page }) => {

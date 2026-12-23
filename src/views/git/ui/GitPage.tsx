@@ -89,7 +89,7 @@ export function GitPage({ search }: { search: GitSearch }) {
             : status.initialized
               ? "ready"
               : "not-initialized";
-  const remoteAhead = useIsRemoteAhead(vaultPath, status?.headHash);
+  const remoteAhead = useIsRemoteAhead(vaultPath, status);
   const bar =
     stage === "ready" && status ? readSyncBar({ status, remoteState, changedFiles, lastFetchMs: state?.lastFetchMs, running, remoteAhead }) : null;
   const skipsHook = usePushSkipsHook(vaultPath, bar?.presses != null && bar.presses.push.waits === null);

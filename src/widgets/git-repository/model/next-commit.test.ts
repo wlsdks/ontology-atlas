@@ -18,7 +18,8 @@ vi.mock("@/shared/lib/git/repository/merge", () => ({ gitMergeFinish: git.finish
 vi.mock("@/shared/lib/git/tauri-git", () => ({ gitPushOnly: git.push }));
 
 const REPO = "/repo";
-const way: PushWay = { branch: "main", upstream: "origin/main", isFirst: false };
+const upstream = { upstream: "origin/main", isFirst: false };
+const way: PushWay = { branch: "main", ...upstream };
 const made = (more: Partial<Extract<GitCommitAnswer, { state: "committed" }>> = {}): GitCommitAnswer => ({
   state: "committed", hash: "abc", files: 1, alsoHeld: [], stopped: false, stillStaged: [], ...more,
 });
@@ -105,7 +106,7 @@ it("pushes only a commit that holds what was shown and was not stopped", async (
   expect(git.push).not.toHaveBeenCalled();
 
   git.push.mockResolvedValue({ pushed: true, upstreamSet: true, message: null, guidance: null });
-  await pushCommitted(REPO, "after a pull", way);
+  await pushCommitted(REPO, "after a pull", upstream);
   read();
   expect(git.push).toHaveBeenCalledExactlyOnceWith(REPO, "main", "after a pull", "origin/main", false);
   expect(nextCommitOf(REPO).said).toMatchObject({ answer: { state: "committed" }, push: { state: "done" } });
@@ -121,10 +122,13 @@ it("asks for a pull only while the refused commit is the last one", async () => 
   await press(true);
   read();
   const { said: refused } = nextCommitOf(REPO);
-  expect(isRemoteAhead(refused, "abc")).toBe(true);
-  expect(isRemoteAhead(refused, "the merge on top")).toBe(false);
-  expect(isRemoteAhead({ ...refused!, push: { state: "failed", why: "push-no-upstream" } } as typeof refused, "abc")).toBe(false);
-  expect(isRemoteAhead(null, "abc")).toBe(false);
+  const onMain = { branch: "main", headHash: "abc" };
+  expect(isRemoteAhead(refused, onMain)).toBe(true);
+  expect(isRemoteAhead(refused, { ...onMain, headHash: "the merge on top" })).toBe(false);
+  // Made in a terminal from that same commit: its own remote refused nothing.
+  expect(isRemoteAhead(refused, { ...onMain, branch: "release" })).toBe(false);
+  expect(isRemoteAhead({ ...refused!, push: { state: "failed", why: "push-no-upstream" } } as typeof refused, onMain)).toBe(false);
+  expect(isRemoteAhead(null, onMain)).toBe(false);
 });
 
 it("keeps what was typed since when only the push runs", async () => {
@@ -133,7 +137,7 @@ it("keeps what was typed since when only the push runs", async () => {
   read();
   changeNextCommit(REPO, { title: "The next one" });
   git.push.mockRejectedValueOnce("push-state-changed");
-  await pushCommitted(REPO, "after a pull", way);
+  await pushCommitted(REPO, "after a pull", upstream);
   read();
   expect(nextCommitOf(REPO)).toMatchObject({ title: "The next one", said: { push: { state: "failed", why: "push-state-changed" } } });
 });

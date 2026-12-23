@@ -12,6 +12,7 @@ import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
 import { useToast } from "@/shared/ui";
 
 import { begin, isLate, isTicked, keepListed, setTick, toggleAll, type Ticks } from "../model/ticks";
+import { commitStanding } from "../model/commit-standing";
 import { commit, pushCommitted, stopCommit, type PushWay } from "../model/commit-press";
 import { isStale } from "../model/file-lines";
 import { fileActs } from "../model/file-acts";
@@ -339,7 +340,8 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
       endsMerge={made.endsMerge}
       // With nothing left to push on this branch the bar, or a pull and a push, sent it too.
       isPushed={made.push.state === "done" || (status.branch === made.branch && status.upstream !== null && status.ahead === 0)}
-      needsPull={isRemoteAhead(said, status.headHash)}
+      standing={commitStanding({ hash: made.answer.hash, branch: made.branch }, status, shown?.branch ?? null, past.plain)}
+      needsPull={isRemoteAhead(said, status)}
       onPull={onPull}
       onOpen={() => setOpened({ hash: made.answer.hash, changedMeanwhile: made.answer.alsoHeld.map((file) => file.path) })}
       // Refused once, a pull may lie on top by now; one held back sends exactly the commit it names.
