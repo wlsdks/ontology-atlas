@@ -106,9 +106,9 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm docs:links',
     'pnpm docs:meta',
     'pnpm architecture:check',
-    // A full plan can carry Rust too, so the files the app writes are held against their list here
-    // as they are in a plan of the changed paths.
-    'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory',
+    // A full plan can carry Rust too, so the files the app writes, its operations and its module
+    // graph are held here as they are in a plan of the changed paths.
+    'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules',
     'pnpm docs:move -- --check',
     // The release MCP program stays within its size ceiling. The gates lane plans it and the
     // `MCP program size` job runs it, beside the lane (`programSizePlanned`).

@@ -254,7 +254,7 @@ test('the plan says whether the program-size job runs, and the gates lane never 
   assert.deepEqual(gatesLaneCommands(full), full.filter((command) => command !== PROGRAM_SIZE_COMMAND));
   assert.deepEqual(
     gatesLaneCommands(full).filter((command) => compilesRust([command])),
-    ['cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory'],
+    ['cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules'],
     'one small test crate, and never the release program, compiles among the gates',
   );
 });

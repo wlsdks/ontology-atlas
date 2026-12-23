@@ -1,0 +1,277 @@
+//! Each rule finds its planted fault, and what is right passes.
+
+use std::collections::BTreeSet;
+
+use crate::app_crate::{self, Lists};
+use crate::operations::{self, OperationFile};
+use crate::shipped_source::{Module, planted};
+
+const LIST: &str = "ontology_atlas::shelf::operations";
+const BOOK: &str = "ontology_atlas::shelf::operations::shelf_book";
+
+const LISTED: &str = "fn register(catalogue: &mut CatalogueBuilder, shelf: &Shelf) {
+    catalogue.fetch::<ShelfBook>(shelf.clone());
+}";
+
+const GOOD: &str = r#"
+pub(crate) struct ShelfBook;
+impl Operation for ShelfBook {
+    const NAME: &'static str = "shelf_book";
+    const SUMMARY: &'static str = "The title at one place.";
+}
+impl Fetch for ShelfBook {}
+impl Fetches<ShelfBook> for Shelf {}
+"#;
+
+/// What the operation rules say of the shelf with `file` as its book and `more` beside it.
+fn found(list: &str, file: &str, more: &[(&str, &str)]) -> Vec<String> {
+    let mut modules = planted(LIST, list);
+    modules.extend(planted(BOOK, file));
+    for (path, text) in more {
+        modules.extend(planted(path, text));
+    }
+    let files = [OperationFile {
+        shown: "src/shelf/operations/shelf_book.rs".into(),
+        module: BOOK.into(),
+    }];
+    operations::offences(
+        &files,
+        &modules,
+        &BTreeSet::from(["read_shelf_text".to_string()]),
+    )
+    .1
+}
+
+fn only(offences: &[String], wanted: &str) {
+    assert!(
+        matches!(offences, [one] if one.starts_with(wanted)),
+        "wanted only {wanted}, found {offences:#?}"
+    );
+}
+
+#[test]
+fn a_listed_and_well_named_operation_passes() {
+    assert_eq!(found(LISTED, GOOD, &[]), Vec::<String>::new());
+}
+
+#[test]
+fn an_operation_no_register_lists_is_named_with_its_line() {
+    let line = "[T1] `src/shelf/operations/shelf_book.rs` is not registered: add \
+                `catalogue.fetch::<ShelfBook>(…);` to `operations.rs`";
+    only(&found("fn register() {}", GOOD, &[]), line);
+    only(&found(&LISTED.replace("fetch", "query"), GOOD, &[]), "[T1]");
+    let unread = [OperationFile {
+        shown: "src/shelf/operations/shelf_book.rs".into(),
+        module: BOOK.into(),
+    }];
+    only(
+        &operations::offences(&unread, &planted(LIST, LISTED), &BTreeSet::new()).1,
+        line,
+    );
+}
+
+#[test]
+fn a_file_holds_one_operation_of_one_kind() {
+    only(&found(LISTED, "struct Helper;", &[]), "[T3]");
+    let second = GOOD
+        .replace("ShelfBook", "ShelfRow")
+        .replace("shelf_book", "shelf_row");
+    only(&found(LISTED, &format!("{GOOD}{second}"), &[]), "[T3]");
+    only(
+        &found(LISTED, &format!("{GOOD}impl Query for ShelfBook {{}}"), &[]),
+        "[T3]",
+    );
+}
+
+#[test]
+fn a_name_is_one_operations_in_lower_snake_case_with_a_short_summary() {
+    let elsewhere = "ontology_atlas::desk::operations::shelf_book";
+    let shared = found(LISTED, GOOD, &[(elsewhere, GOOD)]);
+    assert!(
+        shared
+            .iter()
+            .any(|line| line.starts_with("[T4] `shelf_book` names an operation in each of")),
+        "{shared:#?}"
+    );
+    let named = |name: &str| found(LISTED, &GOOD.replace("shelf_book", name), &[]);
+    assert!(
+        named("shelf-book")
+            .iter()
+            .any(|line| line.starts_with("[T4]"))
+    );
+    let long = GOOD.replace("The title", &"long ".repeat(32));
+    only(
+        &found(LISTED, &long, &[]),
+        "[T4] the summary of `shelf_book` is",
+    );
+    let built = GOOD.replace("\"shelf_book\"", "BOOK_NAME");
+    only(&found(LISTED, &built, &[]), "[T4]");
+}
+
+#[test]
+fn a_name_says_what_is_returned_and_is_the_type_and_the_file() {
+    let offences = found(LISTED, &GOOD.replace("shelf_book", "get_shelf_book"), &[]);
+    for wanted in ["[R-NAME-4]", "[R-NAME-6]", "[R-NAME-16]"] {
+        assert!(
+            offences.iter().any(|line| line.starts_with(wanted)),
+            "{offences:#?}"
+        );
+    }
+    let moved = GOOD
+        .replace("ShelfBook", "ReadShelfText")
+        .replace("shelf_book", "read_shelf_text");
+    let offences = found(LISTED, &moved, &[]);
+    assert!(
+        !offences.iter().any(|line| line.contains("[R-NAME-4]")),
+        "a command that moved keeps its name: {offences:#?}"
+    );
+    let one_word = found(LISTED, &GOOD.replace("shelf_book", "book"), &[]);
+    assert!(one_word.iter().any(|line| line.starts_with("[R-NAME-4]")));
+    let outside = GOOD
+        .replace("ShelfBook", "ShelfRow")
+        .replace("shelf_book", "shelf_row");
+    only(
+        &found(LISTED, GOOD, &[("ontology_atlas::shelf", &outside)]),
+        "[R-NAME-16]",
+    );
+}
+
+#[test]
+fn a_name_typed_by_hand_elsewhere_is_named() {
+    for text in [
+        "fn ask() { call(\"shelf_book\"); }",
+        "fn ask() { log::info!(\"shelf_book\"); }",
+    ] {
+        only(
+            &found(LISTED, GOOD, &[("ontology_atlas::desk", text)]),
+            "[T2]",
+        );
+    }
+    let in_words = "fn ask() { say(\"the shelf_book is gone\"); }";
+    assert!(found(LISTED, GOOD, &[("ontology_atlas::desk", in_words)]).is_empty());
+}
+
+/// An app crate of a root and the modules given.
+fn app(root: &str, modules: &[(&str, &str)]) -> app_crate::AppCrate {
+    let mut read: Vec<Module> = planted("ontology_atlas", root);
+    for (path, text) in modules {
+        read.extend(planted(&format!("ontology_atlas::{path}"), text));
+    }
+    let crates = ["act_door", "atlas_contract", "machine_facts"].map(String::from);
+    app_crate::read(&read, &BTreeSet::from(crates))
+}
+
+#[test]
+fn a_new_command_module_or_edge_fails_and_a_gone_one_lowers_the_list() {
+    let handlers = "fn run() { on(tauri::generate_handler![vault::open, app_shell::tray::hide]); }";
+    let before = app(
+        handlers,
+        &[
+            ("vault", "fn a() {}"),
+            ("git", "use crate::vault::a;"),
+            ("app_shell", ""),
+        ],
+    )
+    .now;
+    assert_eq!(before.commands, BTreeSet::from(["open".to_string()]));
+    assert_eq!(before.edges, BTreeSet::from(["git -> vault".to_string()]));
+    assert!(app_crate::list_offences(&before, &before).is_empty());
+
+    let more = handlers.replace("vault::open", "vault::open, vault::shut");
+    let after = app(
+        &more,
+        &[
+            ("vault", "fn a() { crate::git::b() }"),
+            ("git", "use crate::vault::a;"),
+            ("rooms", ""),
+            ("compositions", ""),
+        ],
+    )
+    .now;
+    let offences = app_crate::list_offences(&before, &after);
+    let starts: Vec<&str> = offences
+        .iter()
+        .filter_map(|line| line.split(' ').next())
+        .collect();
+    assert_eq!(starts, ["[T16]", "[T20]", "[R11]"], "{offences:#?}");
+    assert!(offences.iter().any(|line| line.contains("name each other")));
+
+    let fell = app_crate::list_offences(&after, &before);
+    let starts: Vec<&str> = fell
+        .iter()
+        .filter_map(|line| line.split(' ').next())
+        .collect();
+    assert_eq!(starts, ["[R1]", "[R11]"], "{fell:#?}");
+    let renamed = Lists {
+        kept_names: BTreeSet::from(["read_shelf_text".to_string()]),
+        ..before.clone()
+    };
+    only(
+        &app_crate::list_offences(&renamed, &before),
+        "[R-NAME-4] no command or operation is named read_shelf_text now",
+    );
+    let lowered = after.shared_with(&before);
+    assert_eq!(Lists::read(&lowered.text("# head\n")), lowered);
+    assert!(app_crate::list_offences(&lowered, &before).is_empty());
+}
+
+#[test]
+fn an_edge_is_seen_however_it_is_spelled() {
+    let root = "pub(crate) use vault::scope::{canonical_root, other as renamed};";
+    for text in [
+        "use crate::vault::a;",
+        "use crate::{git::own, vault::{a, b}};",
+        "fn f() { crate::vault::a() }",
+        "fn f() { log::info!(\"{}\", crate::vault::a()) }",
+        "fn f() { super::vault::a() }",
+        "fn f() { crate::canonical_root() }",
+        "use crate::renamed;",
+        "#[derive(Serialize)] struct A { #[serde(with = \"crate::vault::ms\")] at: u64 }",
+        "fn f(a: crate::vault::A) {}",
+    ] {
+        let edges = app(root, &[("vault", ""), ("git", text)]).now.edges;
+        assert_eq!(
+            edges,
+            BTreeSet::from(["git -> vault".to_string()]),
+            "{text}"
+        );
+    }
+    let inner = app(
+        root,
+        &[
+            ("vault", ""),
+            ("git", ""),
+            ("git::log", "use super::super::vault::a; use super::own;"),
+        ],
+    );
+    assert_eq!(inner.now.edges.len(), 1);
+    let none = app(
+        root,
+        &[
+            ("vault", ""),
+            (
+                "git",
+                "/// See `crate::vault`.\nfn f() { vault::a(); say(\"crate vault\") }",
+            ),
+        ],
+    );
+    assert!(none.now.edges.is_empty());
+}
+
+#[test]
+fn a_transport_calls_only_the_dispatcher_and_a_composition_has_no_window() {
+    let of = |place: &str, text: &str| app("", &[("vault", ""), (place, text)]).misplaced;
+    only(&of("transports::page", "use crate::vault::a;"), "[T17]");
+    only(
+        &of("transports::page", "fn f() { machine_facts::load() }"),
+        "[T17]",
+    );
+    let fine = "use act_door::Catalogue; use atlas_contract::FailureClass; use tauri::Runtime;";
+    assert!(of("transports::page", fine).is_empty());
+    only(&of("compositions::rooms", "use tauri::AppHandle;"), "[T18]");
+    only(
+        &of("compositions::rooms", "fn f() { tauri_plugin_log::go() }"),
+        "[T18]",
+    );
+    assert!(of("compositions::rooms", "use machine_facts::Load;").is_empty());
+}

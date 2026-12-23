@@ -25,10 +25,26 @@ describe('what a change makes weaker', () => {
       `${SPEC}: 1 rule exception added`,
     ]);
     assert.deepEqual(weakenedChecks([changed(SPEC, '', '', { added: diff.removed, removed: diff.added })]), []);
-    const list = 'scripts/quality/dead-code/exceptions.json';
-    assert.deepEqual(weakenedChecks([changed(list, '[]', '[1]', { added: ['1', '2'], removed: ['3'] })]), [
-      `${list}: the list of allowed cases grew by 1 line`,
-    ]);
+    for (const list of ['scripts/quality/dead-code/exceptions.json', 'src-tauri/shrinking-lists.toml', 'tests/contract/architecture/bridge-types.json']) {
+      assert.deepEqual(weakenedChecks([changed(list, '[]', '[1]', { added: ['1', '2'], removed: ['3'] })]), [
+        `${list}: the list of allowed cases grew by 1 line`,
+      ]);
+      assert.deepEqual(weakenedChecks([changed(list, '[]', '[1]', { added: ['3'], removed: ['1', '2'] })]), []);
+    }
+  });
+
+  it('sees a lint silenced in Rust, however it is written, and not the expect of a test', () => {
+    const file = 'src-tauri/src/vault.rs';
+    const added = (line) => weakenedChecks([changed(file, '', '', { added: [line] })]);
+    for (const line of [
+      '#[allow(dead_code)]',
+      '#![allow(clippy::panic)]',
+      '#[expect(clippy::panic, reason = "a helper")]',
+      '    #[expect(',
+      '#![expect(',
+      '#[cfg_attr(windows, expect(dead_code, reason = "macOS alone reads it"))]',
+    ]) assert.deepEqual(added(line), [`${file}: 1 rule exception added`], line);
+    for (const line of ['    .expect("a file")', '#[cfg_attr(test, derive(ts_rs::TS))]', '#[should_panic(expected = "late")]']) assert.deepEqual(added(line), [], line);
   });
 
   it('shows an expectation whose number moved, and not one that changed otherwise', () => {
