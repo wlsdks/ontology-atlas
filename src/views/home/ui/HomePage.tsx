@@ -333,6 +333,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     [t],
   );
   const tEditProvenance = useTranslations("editProvenance");
+  const tWorkarounds = useTranslations('topology.workarounds');
   const tSummaryFreshness = useTranslations("summaryFreshness");
   const formatEditAgeLabel = useCallback(
     (key: string, count: number) => tEditProvenance(`age.${key}`, { count }),
@@ -448,9 +449,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     vaultRoot: gitVaultPath,
     nodes: ontologyInsight?.nodes ?? NO_NODES,
     agentLabel: acpRuntime?.label ?? null,
-    sendToAgent: (text) => {
+    sendToAgent: (text, folder) => {
       if (!gitVaultPath) return;
-      acpRuntimeController.setAgentOpeningRequest({ text, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
+      acpRuntimeController.setAgentOpeningRequest({ text, shown: `${tWorkarounds('putOnMap')}: ${folder}`, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
       openCodingAgent();
     },
     openDock: openCodingAgent,

@@ -65,14 +65,24 @@ export function useTranscriptModel({
     const wanted = answerFold.request.trim();
     if (!wanted) return ids;
     let inside = false;
+    // Several texts can answer one request: a report in the reader is the last, and what led to it stays.
+    let standsInReader: string | null = null;
+    const closeRequest = () => {
+      if (standsInReader !== null) ids.add(standsInReader);
+      standsInReader = null;
+    };
     for (const item of transcriptItems) {
       if (item.kind !== 'event') continue;
       if (item.event.kind === 'user') {
+        closeRequest();
         inside = item.event.text.trim() === wanted;
         continue;
       }
-      if (inside && item.event.kind === 'agent') ids.add(item.event.id);
+      if (!inside || item.event.kind !== 'agent') continue;
+      if ('inReader' in answerFold) standsInReader = item.event.id;
+      else ids.add(item.event.id);
     }
+    closeRequest();
     return ids;
   }, [answerFold, transcriptItems]);
   const thoughts = useMemo(() => transcriptThoughts(transcriptItems, status === 'thinking'), [transcriptItems, status]);

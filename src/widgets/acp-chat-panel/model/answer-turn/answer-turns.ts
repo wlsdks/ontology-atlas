@@ -400,7 +400,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       const startedAt = Date.now();
       withdrawn.delete(keepKey);
       written.delete(key);
-      const request = conversationRequests.ask(rootPath, text, keepKey);
+      const request = conversationRequests.ask(rootPath, text, typed, keepKey);
       const runId = workRuns.beginTurn({
         folder: folder.id, folderName: folder.name, owner: keepKey, runtimeId, agent: props.runtimeLabel, door: 'answer', request: '', startedAt,
       });
@@ -424,7 +424,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
         change(key, { phase: 'stopping', waitKey: null });
         endPanelTurn(keepKey);
       });
-      keeper.hold(keepKey, { ...props, ...reportsOf(keepKey), sessionEnabled: true, openingRequest: { text, nonce: request.nonce } }, () => cancelRunning(turn));
+      keeper.hold(keepKey, { ...props, ...reportsOf(keepKey), sessionEnabled: true, openingRequest: { text, shown: typed, nonce: request.nonce } }, () => cancelRunning(turn));
       return 'sent';
     },
 

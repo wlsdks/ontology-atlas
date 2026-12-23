@@ -23,8 +23,8 @@ export function useUnknownsAgent(vaultRoot: string | null) {
   const [open, setOpen] = useState(false);
   const [request, setRequest] = useState<(UnknownsOpeningRequest & { vaultRoot: string | null }) | null>(null);
 
-  const start = useCallback((kind: UnknownsRequestKind, text: string) => {
-    setRequest({ kind, text, nonce: ask(text), vaultRoot });
+  const start = useCallback((kind: UnknownsRequestKind, text: string, shown: string) => {
+    setRequest({ kind, text, nonce: ask(text, shown), vaultRoot });
     setOpen(true);
   }, [ask, vaultRoot]);
 

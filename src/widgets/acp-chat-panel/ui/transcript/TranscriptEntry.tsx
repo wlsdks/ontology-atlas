@@ -18,7 +18,8 @@ import { Chip, Disclosure } from '@/shared/ui';
 
 import { splitAppRequest } from '../request-parts';
 import type { FileStep } from '../file-step';
-import type { NoticeActions } from '../chat-panel/chat-panel-props';
+import type { AnswerFold, NoticeActions } from '../chat-panel/chat-panel-props';
+import { AnswerInReader } from './AnswerInReader';
 import { PageLink } from './PageLink';
 import { SentRequest } from './SentRequest';
 import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback } from '@/features/acp-session';
@@ -78,7 +79,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
 
   repeat?: number;
 
-  fold?: { line: string; doorLabel: string; onOpen: () => void } | null;
+  fold?: AnswerFold | null;
 }) {
   const t = useTranslations('acpChat');
   // A fix's refused shell command says what the lens says of that fix, in the same words.
@@ -113,24 +114,16 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           {parts.lead}
         </ChatUserBubble>
 
-        {parts.detail ? (
-          <Disclosure
-            className="mt-1 max-w-[85%] self-end"
-            summaryTestId="acp-chat-request-full"
-            summary={t('fullRequest')}
-          >
-            <p className="mt-1.5 whitespace-pre-wrap break-words text-left font-mono text-caption leading-caption text-[color:var(--color-text-quaternary)]">
-              {event.text}
-            </p>
-          </Disclosure>
-        ) : null}
+        {parts.detail ? <SentRequest text={event.text} /> : null}
       </>
     );
   }
   if (event.kind === 'agent') {
 
+    if (fold && 'inReader' in fold) {
+      return <AnswerInReader text={event.text} fold={fold} streaming={streaming} components={markdownComponents} />;
+    }
     if (fold) {
-
       return (
         <div data-acp-entry="agent" data-acp-folded="answer" className="flex flex-col items-start gap-1.5">
           <p className="break-keep text-body leading-body text-[color:var(--color-text-secondary)]">

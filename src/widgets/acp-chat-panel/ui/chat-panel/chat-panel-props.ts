@@ -107,12 +107,22 @@ export interface HeldRequest {
   vaultRoot: string | null;
 }
 
-export interface AnswerFold {
+/** The answer to `request` is read somewhere else on the screen, so the conversation keeps one line of it. */
+export type AnswerFold = {
   request: string;
+} & ({
   line: string;
   doorLabel: string;
   onOpen: () => void;
-}
+} | {
+  /**
+   * It stands in the reader beside the conversation: a report, or a new answer to a saved question.
+   * The conversation keeps its first sentence and says where the rest is.
+   */
+  inReader: 'report' | 'answer';
+  /** Opens it, where the conversation covers the reader or the reader moved on; null while it is in sight. */
+  onOpen: (() => void) | null;
+})
 
 export interface NoticeActions {
   /** Opens a wiki page the agent wrote; without it the path leads to the Wiki. */

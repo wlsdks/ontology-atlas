@@ -1,7 +1,7 @@
 import { fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../../messages/en.json';
 import ko from '../../../../../messages/ko.json';
@@ -39,6 +39,13 @@ describe('a request of a run in the conversation', () => {
     expect(within(screen.getByTestId('acp-chat-request-dialog')).getByText((_content, element) => element?.tagName === 'P' && element.textContent === sent)).toBeInTheDocument();
   });
 
+  it('opens a brief the person started in the same dialog, under its readable first sentence', () => {
+    renderRequest('Look at this relation.\nScope: capabilities/a');
+    expect(userLine()).toHaveTextContent(/^Look at this relation\.$/);
+    fireEvent.click(screen.getByTestId('acp-chat-request-full'));
+    expect(screen.getByTestId('acp-chat-request-dialog')).toHaveTextContent('Scope: capabilities/a');
+  });
+
   it.each([
     ['a question', 'What does billing do?'],
     ['text that opens as a run request does', '48 of the 120 abilities found in this code are on the map (40%). Map the next part now.'],
@@ -50,5 +57,33 @@ describe('a request of a run in the conversation', () => {
     expect(userLine()).toHaveAttribute('data-user-request', 'typed');
     expect(userLine()).toHaveTextContent(text);
     expect(screen.queryByTestId('acp-chat-request-full')).toBeNull();
+  });
+});
+
+describe('an answer that stands in the reader', () => {
+  const REPORT = '## Answer\n\nRefunds wait for the warehouse. [[src:sources/a.md#p6]]\n\n## Evidence\n\nA long part.';
+  const show = (onOpen: (() => void) | null, streaming = false) => render(
+    <IntlProvider locale="en" messages={en}>
+      <TranscriptEntry
+        event={{ kind: 'agent', id: 'a-1', text: REPORT }} markdownComponents={{}} live={false} awaiting={false} declined={false} streaming={streaming}
+        fold={{ request: 'q', inReader: 'report', onOpen }}
+      />
+    </IntlProvider>,
+  );
+
+  it('is its first sentence and where the rest is', () => {
+    show(null);
+    expect(screen.getByText(/Refunds wait for the warehouse\./)).toBeInTheDocument();
+    expect(screen.queryByText(/A long part/)).toBeNull();
+    expect(screen.getByTestId('acp-chat-answer-place')).toHaveTextContent('The report is open on the left.');
+    expect(screen.queryByTestId('acp-chat-answer-door')).toBeNull();
+  });
+
+  it('is a door instead where the reader is covered or moved on', () => {
+    const onOpen = vi.fn();
+    show(onOpen);
+    fireEvent.click(screen.getByRole('button', { name: 'See the report' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('acp-chat-answer-place')).toBeNull();
   });
 });
