@@ -33,6 +33,27 @@ fn a_tampered_node_archive_leaves_nothing_and_try_again_succeeds() {
     ));
 }
 
+/// The new Node.js takes the place of Atlas's older one, and only once the whole run ended well.
+#[cfg(unix)]
+#[test]
+fn an_older_node_copy_goes_when_an_install_ends_well() {
+    let computer = Computer::new();
+    let old = node::managed_node_root(&computer.app_data).join("v24.1.0");
+    std::fs::create_dir_all(&old).unwrap();
+    let (archive, sha) = node_archive(&computer.root.join("archive"));
+    let plan = computer
+        .plan("claude-acp", Some(artifact_for(&sha)), false)
+        .unwrap();
+    let mut recorder = Recorder::new(archive);
+    recorder.npm_fails = Some("npm error code ECONNRESET");
+    run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet).unwrap_err();
+    assert!(old.exists());
+
+    recorder.npm_fails = None;
+    run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet).unwrap();
+    assert!(!old.exists());
+}
+
 /// Acceptance 5: a connection that drops, during the Node download or during npm's, shows the
 /// network error and removes everything the run added, Node included.
 #[cfg(unix)]

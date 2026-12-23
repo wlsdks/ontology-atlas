@@ -57,6 +57,11 @@ pub(crate) fn remove_setup(
     }
     crate::acp::isolation::clear_app_folder(runtime_id, app_data)?;
     remove_cli(runtime_id, app_data)?;
+    // No agent starts from an older copy, so those go even where the Node.js itself stays.
+    if let Some(runs) = node::older::delete_unused(app_data).first() {
+        let err = std::io::Error::other("a program still runs from it");
+        return Err(RemoveError::left(runs, &err));
+    }
     if node_serves_another_agent(runtime_id, home, path_env, app_data, probe) {
         return Ok(());
     }

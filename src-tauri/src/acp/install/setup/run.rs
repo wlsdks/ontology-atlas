@@ -109,6 +109,9 @@ pub(crate) fn run_plan(
         done_before.set(done_before.get() + size);
     }
     added.keep();
+    if let Some(artifact) = &plan.node_artifact {
+        node::older::delete_replaced(&plan.app_data, artifact, &|node| effects.starts(node));
+    }
     Ok(())
 }
 
@@ -270,6 +273,7 @@ fn run_connector(
         runtime_id: plan.runtime_id.clone(),
         launch,
         entry,
+        home: plan.home.clone(),
         working_dir: plan.app_data.clone(),
     };
     matches_shown(&fetch_command(&fetch)?, action)?;

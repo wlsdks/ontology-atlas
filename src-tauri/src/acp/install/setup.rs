@@ -104,6 +104,9 @@ pub(crate) enum RuntimeFact {
     Missing,
     /// Only a copy Atlas installed before its pin moved is here; it does not count.
     Update,
+    /// The person has a Node.js the agents cannot use, too old say. Atlas installs its own beside
+    /// it, and the card says nothing of theirs.
+    Unusable,
 }
 
 /// What the card says is on this computer, each found or not yet.
@@ -123,6 +126,7 @@ pub(crate) struct Plan {
     pub runtime_id: String,
     pub facts: Facts,
     pub steps: Vec<Step>,
+    pub home: Option<PathBuf>,
     pub app_data: PathBuf,
     /// The PATH each command runs with: the directories the plan resolved its programs in.
     pub path_env: String,
@@ -298,6 +302,14 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, InstallError> {
     let node_found = ["node", "npm", "npx"]
         .iter()
         .all(|name| found(name).is_some());
+    let unusable_node = dirs
+        .iter()
+        .filter(|dir| Some(*dir) != managed_node_bin.as_ref())
+        .any(|dir| {
+            (inputs.probe.list_dir)(dir)
+                .iter()
+                .any(|name| name == node::NODE_FILE)
+        });
     let cli_now = found(cli_name);
 
     // After a step, its programs are where the step puts them; the later steps resolve with that.
@@ -433,6 +445,7 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, InstallError> {
             inputs.probe,
         );
     let atlas_installed = removable_node
+        || !node::older::older_copies(app_data).is_empty()
         || managed_bin.join(exe(cli_name)).exists()
         || managed_bin.join(cli_name).exists()
         || crate::acp::isolation::holds_app_login(runtime_id, app_data);
@@ -442,9 +455,12 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, InstallError> {
             program: cli_now.is_some(),
             runtime: if node_found {
                 RuntimeFact::Found
-            } else if artifact.is_some_and(|artifact| node::older_copy_present(app_data, &artifact))
+            } else if artifact
+                .is_some_and(|artifact| node::older::older_copy_present(app_data, &artifact))
             {
                 RuntimeFact::Update
+            } else if unusable_node {
+                RuntimeFact::Unusable
             } else {
                 RuntimeFact::Missing
             },
@@ -452,6 +468,7 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, InstallError> {
             atlas_installed,
         },
         steps,
+        home: inputs.home.map(Path::to_path_buf),
         app_data: app_data.to_path_buf(),
         path_env,
         connector,

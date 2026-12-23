@@ -15,7 +15,7 @@ use crate::acp::detection::search_path::is_node_modules_bin;
 use crate::acp::install::child_run::{Watch, run_to_end};
 use crate::acp::install::failure::{InstallError, Reason};
 use crate::acp::launch::AcpLaunch;
-use crate::acp::launch::npx_cache::{self, NpxCachePreflight};
+use crate::acp::launch::npx_cache::{self, NpxCachePreflight, NpxEntryHealth, place};
 use crate::acp::session::agent_process::terminate_tree;
 use crate::child_process::process_key::ProcessKey;
 
@@ -256,8 +256,9 @@ const PROGRESS_INTERVAL: Duration = Duration::from_secs(1);
 pub(crate) struct FetchPlan {
     pub runtime_id: String,
     pub launch: AcpLaunch,
-    /// Where the bytes received so far are measured.
+    /// Where the bytes received so far are measured, unless npm names another cache.
     pub entry: PathBuf,
+    pub home: Option<PathBuf>,
     /// App data, never the vault, as for the session.
     pub working_dir: PathBuf,
 }
@@ -274,24 +275,39 @@ pub(crate) fn fetch_command(plan: &FetchPlan) -> Result<Command, InstallError> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
+    set_environment(plan, &mut command);
+    Ok(command)
+}
+
+fn set_environment(plan: &FetchPlan, command: &mut Command) {
     crate::acp::launch::runtime_environment::apply_runtime_environment(
-        &mut command,
+        command,
         &plan.runtime_id,
         &path_without_package_bins(&plan.launch.path_env),
     );
-    Ok(command)
 }
 
 /// Runs the fetch where its whole tree can be ended, hands its process to `on_spawn`, and reports
 /// the bytes in the cache entry about once a second. A fetch that ends otherwise leaves no entry
-/// it made. Success is npm's word, not the entry's shape: a cache root guessed wrong
-/// (`npx_cache_root`) must not block the session, which runs npx itself.
+/// it made. Success is npm's word, not the entry's shape: a cache whose place nobody could tell
+/// must not block the session, which runs npx itself. The place of an entry that is whole is kept,
+/// so the next look finds the connector there.
 pub(crate) fn run_fetch(
     plan: &FetchPlan,
     on_spawn: &dyn Fn(ProcessKey),
     report: &dyn Fn(u64),
 ) -> FetchOutcome {
-    let entry_existed = plan.entry.exists();
+    let package = npx_cache::npx_launch_package(&plan.launch).unwrap_or_default();
+    let root = place::ask_npm(
+        &plan.launch,
+        |command| set_environment(plan, command),
+        &plan.working_dir,
+    );
+    let entry = root.as_deref().map_or_else(
+        || plan.entry.clone(),
+        |root| npx_cache::npx_cache_entry_dir(root, package),
+    );
+    let entry_existed = entry.exists();
     let outcome = run_to_end(
         fetch_command(plan)?,
         &Watch {
@@ -300,12 +316,19 @@ pub(crate) fn run_fetch(
             stop: None,
             on_start: on_spawn,
             on_line: &|_| {},
-            on_look: &|| report(npx_cache::dir_size_bytes(&plan.entry)),
+            on_look: &|| report(npx_cache::dir_size_bytes(&entry)),
         },
     )
     .map_err(InstallError::npm);
     if outcome.is_err() && !entry_existed {
-        let _ = std::fs::remove_dir_all(&plan.entry);
+        let _ = std::fs::remove_dir_all(&entry);
+    }
+    if outcome.is_ok() {
+        if npx_cache::npx_entry_health(&entry, package) != NpxEntryHealth::Usable {
+            log::warn!("the connector was fetched and is not where npm's cache should be");
+        } else if let (Some(root), Some(home)) = (&root, &plan.home) {
+            place::remember(&plan.working_dir, home, root);
+        }
     }
     outcome
 }

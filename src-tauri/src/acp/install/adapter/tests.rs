@@ -316,6 +316,7 @@ fn plan_for(program: PathBuf, dir: &std::path::Path) -> FetchPlan {
             path_env: "/usr/bin:/bin".to_string(),
         },
         entry: dir.join("entry"),
+        home: Some(dir.join("home")),
         working_dir: dir.to_path_buf(),
     }
 }
@@ -566,5 +567,73 @@ fn a_failed_fetch_leaves_no_entry_it_made() {
     let failed = run_fetch(&plan_for(program, &dir), &|_| {}, &|_| {}).unwrap_err();
     assert_eq!(failed.reason, Reason::DiskFull);
     assert!(!dir.join("entry").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Only npm knows a cache a computer-wide setting moved. After a fetch the connector is there, now
+/// and after a restart, and a person who clears that cache is asked to fetch again.
+#[cfg(unix)]
+#[test]
+fn a_connector_in_a_cache_only_npm_knows_is_there_after_the_fetch() {
+    let dir = crate::acp::test_support::scratch("adapter-cache-place");
+    let (home, cache) = (dir.join("home"), dir.join("elsewhere"));
+    std::fs::create_dir_all(&home).unwrap();
+    let package = "@agentclientprotocol/claude-agent-acp@0.110.0";
+    let entry = npx_cache::npx_cache_entry_dir(&cache.join("_npx"), package);
+    let asked = dir.join("asked");
+    crate::test_program::write_stand_in(
+        &dir.join("npm"),
+        &format!(
+            "echo \"$@\" >> '{}'; echo '{}'",
+            asked.display(),
+            cache.display()
+        ),
+    );
+    let program = fake_npx(
+        &dir,
+        &format!(
+            "/bin/mkdir -p '{0}/node_modules/.bin'; echo '{{}}' > '{0}/package.json'; \
+             echo > '{0}/node_modules/.bin/claude-agent-acp'",
+            entry.display()
+        ),
+    );
+    let plan = plan_for(program, &dir);
+    let look = || npx_cache::preflight_npx_cache(&plan.launch, Some(&home));
+    assert_eq!(look(), NpxCachePreflight::FirstDownload);
+    assert!(!asked.exists(), "a look asked npm");
+
+    assert_eq!(run_fetch(&plan, &|_| {}, &|_| {}), Ok(()));
+    assert_eq!(look(), NpxCachePreflight::CacheReady);
+    assert_eq!(
+        std::fs::read_to_string(&asked).unwrap(),
+        "config get cache\n"
+    );
+
+    place::forget_in_memory(&home);
+    assert_eq!(look(), NpxCachePreflight::FirstDownload);
+    place::load(&dir, &home);
+    assert_eq!(look(), NpxCachePreflight::CacheReady);
+
+    std::fs::remove_dir_all(&cache).unwrap();
+    assert_eq!(look(), NpxCachePreflight::FirstDownload);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// npm fails into the cache it named, and that is where the half entry goes from.
+#[cfg(unix)]
+#[test]
+fn a_failed_fetch_clears_the_cache_npm_named_and_keeps_no_place() {
+    let dir = crate::acp::test_support::scratch("adapter-cache-place-fails");
+    let cache = dir.join("elsewhere");
+    let package = "@agentclientprotocol/claude-agent-acp@0.110.0";
+    let entry = npx_cache::npx_cache_entry_dir(&cache.join("_npx"), package);
+    crate::test_program::write_stand_in(&dir.join("npm"), &format!("echo '{}'", cache.display()));
+    let program = fake_npx(
+        &dir,
+        &format!("/bin/mkdir -p '{}'; exit 1", entry.display()),
+    );
+    run_fetch(&plan_for(program, &dir), &|_| {}, &|_| {}).unwrap_err();
+    assert!(cache.join("_npx").exists() && !entry.exists());
+    assert!(!dir.join("npx-cache-place").exists());
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -2,6 +2,8 @@
 //! list checked before use, and writes only under the app's runtimes/node folder.
 //! Never `curl | bash`: an unverified remote script could run anything.
 
+pub(crate) mod older;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -118,17 +120,6 @@ pub(crate) fn managed_node_present_for(
     artifact: &ManagedNodeArtifact,
 ) -> bool {
     node_present_at(&managed_node_bin_dir_for(app_data_dir, artifact))
-}
-
-/// A complete Node.js of Atlas's own from before the pin moved. It never counts as installed: the
-/// pin moves for security releases.
-pub(crate) fn older_copy_present(app_data_dir: &Path, artifact: &ManagedNodeArtifact) -> bool {
-    std::fs::read_dir(managed_node_root(app_data_dir)).is_ok_and(|versions| {
-        versions
-            .flatten()
-            .filter(|version| version.file_name() != MANAGED_NODE_VERSION)
-            .any(|version| node_present_at(&bin_dir_of(&version.path().join(artifact.platform))))
-    })
 }
 
 pub(crate) fn managed_node_plan() -> Option<String> {

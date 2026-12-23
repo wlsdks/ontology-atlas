@@ -130,9 +130,11 @@ function Facts({ plan }: { plan: SetupPlan }) {
     { key: 'runtime', found: plan.facts.runtime === 'found' },
     { key: 'signIn', found: plan.facts.signIn !== 'signed-out' },
   ] as const;
+  /* A Node.js of theirs is here, so "not yet" would be false; the sheet names the one Atlas installs. */
+  const shown = rows.filter((row) => row.key !== 'runtime' || plan.facts.runtime !== 'unusable');
   return (
     <ul data-testid="agent-setup-facts" className="grid gap-1.5">
-      {rows.map((row) => (
+      {shown.map((row) => (
         <li key={row.key} data-fact={row.key} data-found={row.found} className="flex min-w-0 items-start gap-2 text-body leading-body">
           <span aria-hidden className="mt-0.5 shrink-0">
             {row.found ? (

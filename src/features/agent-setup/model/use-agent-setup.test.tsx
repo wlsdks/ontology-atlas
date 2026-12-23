@@ -285,6 +285,14 @@ describe('AgentSetupCard, stopped', () => {
     expect(row).toHaveAttribute('data-found', 'false');
   });
 
+  it('says nothing of a Node.js of the person\'s that the agents cannot use', async () => {
+    const { deps } = fakeComputer({ ...fromNothing, facts: { ...fromNothing.facts, runtime: 'unusable' } });
+    const { container } = showCard(deps, LANGUAGES[0]);
+    await settle();
+    expect(container.querySelectorAll('[data-fact]')).toHaveLength(2);
+    expect(screen.getByTestId('agent-setup-facts')).not.toHaveTextContent('Node.js');
+  });
+
   it('draws a moving bar, and no number, for a step that counts no bytes', async () => {
     const { deps } = fakeComputer(fromNothing);
     vi.mocked(deps.run).mockReturnValueOnce(new Promise(() => undefined));

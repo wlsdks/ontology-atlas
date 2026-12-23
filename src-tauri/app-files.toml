@@ -292,6 +292,15 @@ format_of = "Node.js"
 
 [[file]]
 place = "app-data"
+path = "npx-cache-place/1/place.json"
+owner = "ontology_atlas::acp::launch::npx_cache::place"
+written_by = ["remember"]
+kind = "derived"
+format = 1
+newer_case = "a_newer_npx_cache_place_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "managed-node/bin/.<program>.installing"
 owner = "ontology_atlas::acp::install::cli"
 written_by = ["AgentPackage::begin"]

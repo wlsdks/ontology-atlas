@@ -53,6 +53,9 @@ impl Computer {
         let root = self.root.clone();
         let is_executable = move |path: &Path| path.starts_with(&root) && path.is_file();
         let list_dir = |path: &Path| {
+            if !path.starts_with(&self.root) {
+                return Vec::new();
+            }
             std::fs::read_dir(path).map_or_default(|entries| {
                 entries
                     .flatten()
@@ -132,7 +135,12 @@ impl Computer {
 
     /// Atlas's own Node.js and Claude Code, as Install leaves them.
     fn install(&self) {
-        std::fs::create_dir_all(node::managed_node_root(&self.app_data).join("v1/x/bin")).unwrap();
+        std::fs::create_dir_all(
+            node::managed_node_root(&self.app_data)
+                .join(node::MANAGED_NODE_VERSION)
+                .join("x/bin"),
+        )
+        .unwrap();
         self.put_package("@anthropic-ai/claude-code");
         self.put_program(&cli::managed_cli_bin_dir(&self.app_data), "claude");
     }
@@ -521,6 +529,33 @@ fn an_older_node_of_atlas_s_own_is_an_update_and_never_counts() {
         panic!("npm is a command");
     };
     assert!(program.starts_with(&new_bin), "{}", program.display());
+}
+
+/// A Node.js of the person's that the agents cannot use is not missing, and not Atlas's to update.
+#[test]
+fn a_node_of_the_person_s_that_cannot_be_used_is_not_called_missing() {
+    let computer = Computer::new();
+    computer.put_program(&computer.system_bin, "node");
+    let plan = computer.claude_plan();
+    assert_eq!(plan.facts.runtime, RuntimeFact::Unusable);
+    assert_eq!(plan.steps[0].kind, StepKind::Node);
+}
+
+/// Older copies of Atlas's Node.js are Atlas's to remove, also where the new one stays for
+/// another agent.
+#[test]
+fn remove_takes_older_node_copies_and_leaves_the_one_another_agent_runs_on() {
+    let computer = Computer::new();
+    computer.install();
+    computer.put_package("@openai/codex");
+    computer.remove().unwrap();
+    assert!(!computer.atlas_installed());
+    let root = node::managed_node_root(&computer.app_data);
+    std::fs::create_dir_all(root.join("v24.1.0/x/bin")).unwrap();
+    assert!(computer.atlas_installed());
+    computer.remove().unwrap();
+    assert!(!root.join("v24.1.0").exists() && root.join(node::MANAGED_NODE_VERSION).exists());
+    assert!(!computer.atlas_installed());
 }
 
 /// Acceptance 5: Remove deletes the app's folders and its sign-in, and leaves the terminal's

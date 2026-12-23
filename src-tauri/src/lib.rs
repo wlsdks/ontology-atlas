@@ -330,6 +330,13 @@ pub fn run() {
                 );
                 vault::last_place::initialize(store.join("last-places.json"));
                 agent_undo::initialize(store.join("agent-undo"));
+                if let Some(home) = crate::home::home_folder() {
+                    acp::launch::npx_cache::place::load(&store, &home);
+                }
+                let app_data = store.clone();
+                std::thread::spawn(move || {
+                    acp::install::setup::commands::delete_replaced_node(&app_data);
+                });
                 harness_improve::runtime::commands::install(app.handle(), store);
             }
 
@@ -915,6 +922,18 @@ mod shutdown_tests {
                 "quitting cuts {name} off before it takes away what it added"
             );
         }
+    }
+
+    /// The person who is asked and stays has quit nothing: the question comes before the window
+    /// closes and before `exit`, and from `ExitRequested` on, where agents and installs end for
+    /// good, nothing in the app turns back.
+    #[test]
+    fn what_ends_for_good_at_a_quit_waits_for_an_exit_nothing_cancels() {
+        let (code, _) = include_str!("lib.rs")
+            .split_once("mod shutdown_tests {")
+            .expect("the shutdown tests follow the code they pin");
+        assert!(!code.contains("prevent_exit"));
+        assert_eq!(code.matches("setups.stop_all()").count(), 1);
     }
 
     /// `run` needs a live event loop, so its call is pinned in the code above this module only;

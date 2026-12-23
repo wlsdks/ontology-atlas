@@ -20,8 +20,11 @@ export interface SetupStep {
 /** Rust's `CurrentLogin`: the sign-in a chat started now would use, and whose it is. */
 export type SetupSignIn = 'signed-out' | 'app' | 'terminal';
 
-/** Rust's `RuntimeFact`: `update` is a Node.js of Atlas's own from before its pin moved, which does not count. */
-export type SetupRuntime = 'found' | 'missing' | 'update';
+/**
+ * Rust's `RuntimeFact`: `update` is a Node.js of Atlas's own from before its pin moved, `unusable` one of the
+ * person's that the agents cannot use. Neither counts.
+ */
+export type SetupRuntime = 'found' | 'missing' | 'update' | 'unusable';
 
 /** 1:1 with Rust's `PlanView`. */
 export interface SetupPlan {

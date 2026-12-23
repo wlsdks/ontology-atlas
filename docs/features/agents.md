@@ -96,8 +96,12 @@ version is at least the one the pinned Claude Code and connector state in `engin
 program that gives no answer in 15 seconds still counts and is asked again after 5 minutes; a
 usable one is asked again only when its file changes. An unusable Node.js gives its place on the
 search path to the first usable one, Atlas's own included. When the pin moved and only Atlas's
-older Node.js is here, the card says that Node.js needs a security update. One Node.js install
-runs at a time, from the setup or from Check connection, and the second finds the first's.
+older Node.js is here, the card says that Node.js needs a security update; the older copies are
+deleted once the new one answers, one a program still runs from at a later start of the app, and
+Remove takes them too. When the person has a Node.js the agents cannot use, the card does not
+mention Node.js and the sheet names the one Atlas installs. The connector counts where npm keeps
+its cache: a fetch asks npm for the place once (`npm config get cache`) and Atlas keeps the
+answer. One Node.js install runs at a time, from the setup or from Check connection, and the second finds the first's.
 
 **Whose sign-in.** Opening a screen only reads. Claude counts as signed in when Atlas's own folder
 is, or when the terminal has a login that starting a chat would copy; the start copies it, and

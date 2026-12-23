@@ -1,3 +1,5 @@
+pub(crate) mod place;
+
 use std::path::{Path, PathBuf};
 
 use super::{AcpLaunch, adapter_bin_name};
@@ -6,10 +8,15 @@ use super::{AcpLaunch, adapter_bin_name};
 // npx never repairs, so the entry is checked and deleted before launch. The hash is
 // npm's first 16 hex of `sha512(<spec>)`; a formula change only makes the check fail open.
 
-/// `npm_config_*` is stripped, so only `$HOME/.npmrc` `cache=` and the platform
-/// default remain; a global npmrc is invisible and fails open.
+/// The place npm itself named at a fetch, else the expected one.
 pub(crate) fn npx_cache_root(home: Option<&Path>) -> Option<PathBuf> {
     let home = home?;
+    Some(place::known(home).unwrap_or_else(|| expected_root(home)))
+}
+
+/// `npm_config_*` is stripped, so only `$HOME/.npmrc` `cache=` and the platform
+/// default remain; a global npmrc is invisible here, and `place` holds what npm says of it.
+fn expected_root(home: &Path) -> PathBuf {
     if let Ok(text) = std::fs::read_to_string(home.join(".npmrc")) {
         for line in text.lines() {
             let Some((key, value)) = line.split_once('=') else {
@@ -27,7 +34,7 @@ pub(crate) fn npx_cache_root(home: Option<&Path>) -> Option<PathBuf> {
                 Some(rest) => home.join(rest),
                 None => PathBuf::from(value),
             };
-            return Some(base.join("_npx"));
+            return base.join("_npx");
         }
     }
     let default_cache = if cfg!(windows) {
@@ -35,7 +42,7 @@ pub(crate) fn npx_cache_root(home: Option<&Path>) -> Option<PathBuf> {
     } else {
         home.join(".npm")
     };
-    Some(default_cache.join("_npx"))
+    default_cache.join("_npx")
 }
 
 pub(crate) fn npx_cache_entry_dir(npx_cache_root: &Path, package: &str) -> PathBuf {

@@ -357,6 +357,7 @@ fn prepare_adapter(app: &tauri::AppHandle, runtime_id: &str) -> Result<AdapterRe
         runtime_id: runtime_id.to_string(),
         launch: launch.clone(),
         entry,
+        home: home.clone(),
         working_dir: app_data,
     };
     let reporter = app.clone();

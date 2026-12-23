@@ -370,6 +370,16 @@ pub(crate) fn run_doctor_install(
     })
 }
 
+/// Atlas's older Node.js copies go once its new one answers; the app's start asks too, for a copy
+/// a chat still ran on when the new one arrived.
+pub(crate) fn delete_replaced_node(app_data: &Path) {
+    if let Some(artifact) = &acp::install::node::MANAGED_NODE {
+        acp::install::node::older::delete_replaced(app_data, artifact, &|node| {
+            AgentPrograms::here().starts(node)
+        });
+    }
+}
+
 /// Check connection's install of Node.js, as this runtime's job for the same reasons.
 pub(crate) fn run_doctor_node_install(
     app: &tauri::AppHandle,
@@ -380,7 +390,9 @@ pub(crate) fn run_doctor_node_install(
     let jobs = app.try_state::<SetupJobs>().ok_or(Reason::Unsupported)?;
     jobs.run_or_join(runtime_id, |job| {
         let unpack = |command: Command| run_for_job(command, job, &|_| {});
-        ensure_managed_node(app_data, &unpack, &job.stop, report).map(|_| ())
+        ensure_managed_node(app_data, &unpack, &job.stop, report)?;
+        delete_replaced_node(app_data);
+        Ok(())
     })
 }
 
