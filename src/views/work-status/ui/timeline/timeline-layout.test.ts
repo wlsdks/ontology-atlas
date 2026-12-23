@@ -14,7 +14,8 @@ const moment = (atS: number, value: number, parts: number[] = []): Moment => ({ 
 it('stands as the approved picture at 1440 by 900 does', () => {
   expect(frame).toMatchObject({ left: 24, right: 1028, top: 104, lanesTop: frame.foot + 12, usesFoot: 768 });
   expect(frameOf(1088, 808, 4, 'off').foot).toBe(frameOf(1088, 808, 4, 'off').top);
-  expect(timeLabelsOf({ ...window, minutes: 15 })).toEqual([0, 300_000, 600_000, 900_000]);
+  expect(timeLabelsOf({ ...window, minutes: 15, growing: false })).toEqual([0, 300_000, 600_000, 900_000]);
+  expect(timeLabelsOf({ fromMs: 0, toMs: 40_000, minutes: 5, growing: true })).toEqual([0, 20_000, 40_000]);
 });
 
 describe('bands', () => {

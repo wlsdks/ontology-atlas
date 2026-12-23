@@ -231,10 +231,11 @@ test.describe("Monitor's states", () => {
     expect((await bridgeCalls(page)).loadSamples).toBe(0);
   });
 
-  test("first minute: the figures come with a sample, and Timeline says from when it recorded", async ({ page }) => {
+  test("first minute: the figures come with a sample, and Timeline begins at the first", async ({ page }) => {
     await openTimeline(page, { recordedS: 30 });
     await expect(vitals(page).locator('[data-vital="cpu"]')).toHaveAttribute("data-vital-state", "read");
-    await expect(page.getByTestId("timeline-chart")).toContainText("Recorded from ");
+    await expect(page.getByTestId("timeline-now")).toBeVisible();
+    await expect(page.getByTestId("timeline-time")).toHaveText([/^\d\d:\d\d:\d\d$/, /^\d\d:\d\d:\d\d$/, /^\d\d:\d\d:\d\d$/]);
   });
 
   test("hidden over ten seconds: Timeline shows the gap, and the steps go", async ({ page }) => {

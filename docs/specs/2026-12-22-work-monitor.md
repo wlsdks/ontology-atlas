@@ -469,4 +469,5 @@ place of the picture's "can be removed", and one number from which colour stops 
   that ran it; the five programs named outside sessions are the largest by cores or memory.
 - 2026-12-23: after a designer's pass over the built page. A dot of the field was 1.3 to 1.6:1 and had three sizes: it is now
   3.1:1 or more and one radius, by the field's closest neighbours. The dimmer dot of a quiet folder is gone, since no legend
-  said what it meant. With no session, what is left behind stands in place of the list and the field.
+  said what it meant. With no session, what is left behind stands in place of the list and the field. Timeline begins at the
+  first reading in place of a hatched area before it, and Resources names what no program covers first when that is most.

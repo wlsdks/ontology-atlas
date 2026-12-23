@@ -251,7 +251,9 @@ while nothing changes.
 ## Timeline
 
 Cores or memory over 5 or 15 minutes, for the whole computer split by session, or
-for the one chosen. The record starts when Monitor first reads the load, lives in
+for the one chosen. Until a span is chosen the time begins at the first reading and
+grows to fifteen minutes; a chosen span is shown whole, with **Recorded from** and
+no line before the record. The record starts when Monitor first reads the load, lives in
 memory only and stays while the page is left; a failed read, a hide, or a stretch
 of more than 12 seconds without a sample breaks the line, and the time the screen
 was closed says so. Under the line: commands of 30 seconds or more, commits, waits
@@ -288,7 +290,8 @@ Programs outside sessions that run a script of one name in one folder for one ho
 started within a minute, share a row that counts them (**2 programs**) and gives the older time.
 
 Then the programs of each session, and last the largest outside sessions by name,
-with what no name covers as **macOS and everything else**. A program under an
+with what no name covers as **macOS and everything else**. That row comes first of them
+once it holds more cores or more memory than all the named ones together. A program under an
 agent this page does not list has no name there. Why: the decisions on [where and whose](../records/decisions/2026-12-22-port-rows-say-where-and-whose-05d8f261-26c0-49ca-923d-1d5a82cedc63.md)
 and on [the script's name](../records/decisions/2026-12-22-monitor-names-a-servers-script-f3b4bb8a-7185-4d25-bdf8-9e7413c0339d.md).
 
