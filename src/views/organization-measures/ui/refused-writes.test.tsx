@@ -48,6 +48,11 @@ describe.each([['en', en], ['ko', ko]] as const)('a refused write on Measures (%
     await refusedWith('measure-add-value');
   });
 
+  it('gives an example of something seen when only that can be chosen', () => {
+    intl(<AddValueDialog target={{ goal: GOAL, measure: { name: 'Open claims', unit: null } }} roles={[]} today="2026-12-22" onSubmit={() => Promise.resolve(null)} onClose={() => {}} />);
+    expect(screen.getByTestId('measure-add-value-sentence')).toHaveProperty('placeholder', words.organization.measures.addValue.sentencePlaceholderSeen);
+  });
+
   it('says the target was not saved, keeps what was typed and folds the refusal', async () => {
     intl(<SetTargetDialog target={{ goal: GOAL, measure: { name: 'Open claims', unit: null } }} roles={[]} onSubmit={() => Promise.resolve(REFUSAL)} onClose={() => {}} />);
     await refusedWith('measure-set-target');

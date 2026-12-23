@@ -1178,7 +1178,9 @@ does not stand yet.
   `baseline-said`\* (a said baseline beside a seen or written latest value),
   `readings-differ` (one per day with two values), `small-sample` (the latest
   value rests on under 10 cases), `no-balance` (one per goal this one pulls
-  against, either way, that has no measure).
+  against, either way, that has no measure). The page leaves `not-defined` out
+  of the lines under the verdict while every value was recorded by hand, whose
+  form asks for no definition; a `cannot-say` that rests on it still says it.
 - `counted` and `unit` are the standing definition's, the first by date when
   two stand; `target` is the standing target, the first by date when two
   stand.
@@ -1199,7 +1201,8 @@ the basis and the sentence would pass the write's own checks; whether the
 number is a plain number is the write's to say, beside the number. Escape,
 Cancel or a press outside closes the form and the focus goes back to Record a
 number; with something typed it asks first, as leaving the screen does. The form also takes a
-goal without a measure and a typed name. While the form's button is greyed, a
+goal without a measure and a typed name. The sentence's example speaks of what
+was heard or, once I saw it is chosen or alone, of what was seen. While the form's button is greyed, a
 line beside it says the first answer still missing (Choose how you know it
 first), as in Set target and the Map's relation form; Have it fixed and Ask to
 fix the form say what they wait for the same way.

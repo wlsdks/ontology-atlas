@@ -196,7 +196,7 @@ export function SetTargetDialog({
 
         <Textarea
           label={t('measures.sentenceLabel')}
-          placeholder={t('measures.setTarget.sentencePlaceholder')}
+          placeholder={t(draft.basis === 'seen' ? 'measures.setTarget.sentencePlaceholderSeen' : 'measures.setTarget.sentencePlaceholder')}
           rows={2}
           autoGrow
           maxRows={4}

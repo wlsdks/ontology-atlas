@@ -172,7 +172,7 @@ export function RelationDialog({
 
         <Textarea
           label={t('map.hand.sentence')}
-          placeholder={t('map.hand.sentencePlaceholder')}
+          placeholder={t(draft.basis === 'seen' ? 'map.hand.sentencePlaceholderSeen' : 'map.hand.sentencePlaceholder')}
           rows={2}
           autoGrow
           maxRows={4}

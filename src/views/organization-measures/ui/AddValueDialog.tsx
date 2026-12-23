@@ -211,7 +211,7 @@ export function AddValueDialog({
 
         <Textarea
           label={t('measures.sentenceLabel')}
-          placeholder={t('measures.addValue.sentencePlaceholder')}
+          placeholder={t(draft.basis === 'seen' ? 'measures.addValue.sentencePlaceholderSeen' : 'measures.addValue.sentencePlaceholder')}
           rows={2}
           autoGrow
           maxRows={4}
