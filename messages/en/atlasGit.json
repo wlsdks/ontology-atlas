@@ -6,7 +6,7 @@
   "loadErrorNext": "Make sure the folder is still there, then try again.",
   "notInitialized": "This folder is not a Git repository yet",
   "notInitializedHint": "As a Git repository, it keeps a record of every commit you make: what changed, when, and who changed it.",
-  "neverSent": "{branch} has no remote branch yet",
+  "neverSent": "No remote branch yet",
   "sendBranchHint": "Pushes this branch's commits to origin/{branch}. Push and Pull use it from then on.",
   "upstreamUnknown": "No push destination set for this branch",
   "statusAdded": "{count} added",
@@ -27,7 +27,6 @@
   "sessionNodesRemoved": "{count, plural, one {# concept} other {# concepts}} deleted",
   "sessionEdgesAdded": "{count, plural, one {# relation} other {# relations}} added",
   "sessionEdgesRemoved": "{count, plural, one {# relation} other {# relations}} removed",
-  "sessionNoChanges": "Nothing yet. Edit a document and it shows up here.",
   "copied": "Copied",
   "scopeNotice": "This screen covers the whole repository your folder is in.",
   "initWhatHappens": "This adds one .git folder inside this folder. Your files stay as they are, and commits stay on this computer until you push them.",
@@ -42,8 +41,8 @@
   "remoteSubmit": "Connect to this repository",
   "remoteHelp": "You can copy the URL from the Code button on the GitHub/GitLab repository page.",
   "remoteRunning": "Connecting…",
-  "remoteSaved": "Connected the remote repository.",
-  "remoteReplaced": "Changed the remote repository. Previous: {previous}",
+  "remoteSaved": "Connected the remote repository.{hasCommits, select, yes { Nothing was sent yet: press Push to send your commits.} other {}}",
+  "remoteReplaced": "Changed the remote repository.{hasCommits, select, yes { Nothing was sent yet: press Push to send your commits.} other {}} Previous: {previous}",
   "remoteFailedSafe": "Your commits are still on this computer.",
   "historyEmptyHint": "Edit a document, then commit it in the Repository tab.",
   "retryButton": "Check again",
@@ -212,6 +211,7 @@
     "wait": {
       "nothingToPush": "No commits to push",
       "pullFirst": "Pull first, then you can push.",
+      "unnamed": "First check on Repository what else was committed.",
       "detached": "Available once you are on a branch",
       "merging": "Finish or abort the merge first."
     }
@@ -358,6 +358,7 @@
     "found": "{count, plural, one {# commit} other {# commits}}",
     "foundMore": "{count, number} commits or more",
     "noCommits": "No commits in this repository yet.{count, plural, =0 {} one { # file to commit.} other { # files to commit.}}",
+    "nothingYet": "No commits in this repository yet. Changed files will appear here.",
     "backToFiles": "Back to uncommitted changes",
     "parentNotFetched": "This copy of the repository does not have what came before this commit, so its changes cannot be shown.",
     "takeBack": "To take this commit back and keep its changes, ask your agent or run {command} in a terminal. Only before it is pushed."

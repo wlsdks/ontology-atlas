@@ -66,6 +66,27 @@ fn a_refused_push_does_not_say_the_address() {
     told("remote-unreachable");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_push_the_remote_refuses_is_no_refused_commit() {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = Scratch::new("push-remote-refuses");
+    scratch.add_origin();
+    let hook = Path::new(&scratch.git(&["config", "remote.origin.url"])).join("hooks/pre-receive");
+    fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    for (script, words) in [
+        ("exit 1", "pre-receive hook declined"),
+        ("echo 'Ask Ann first.'\nexit 1", "Ask Ann first."),
+    ] {
+        fs::write(&hook, format!("#!/bin/sh\n{script}\n")).unwrap();
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        let answer = push(&scratch, true).unwrap();
+        assert!(!answer.pushed);
+        let told = format!("push-refused-by-remote: {words}");
+        assert_eq!(answer.message, Some(told));
+    }
+}
+
 /// Atlas starts no hook in a push, so what a repository would check there is not checked.
 #[cfg(unix)]
 #[test]

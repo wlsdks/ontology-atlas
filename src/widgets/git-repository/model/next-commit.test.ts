@@ -5,7 +5,7 @@ import { holdsKeptWords } from "@/shared/lib/navigation/kept-words";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 
 import { commit, finishMerge, pushCommitted, type PushWay } from "./commit-press";
-import { changeNextCommit, landRun, nextCommitOf, saidAfterAnEdit, type CommitSaid } from "./next-commit";
+import { changeNextCommit, landRun, nextCommitOf, pushHeldBy, saidAfterAnEdit, type CommitSaid } from "./next-commit";
 import { readFiles } from "./read-files";
 import { isTicked, keepListed, leftOutOf, NO_TICKS, setTick } from "./ticks";
 
@@ -116,6 +116,32 @@ it("ends what was read of the files a finished merge took in", async () => {
   git.finish.mockResolvedValueOnce(made());
   await finish();
   expect([...readFiles.of(REPO).files.keys()]).toEqual(["other.ts"]);
+});
+
+it("holds a push back while hooks run, and until a commit that holds more has said so", async () => {
+  const held = () => pushHeldBy(nextCommitOf(REPO));
+  expect(held()).toBeNull();
+  let answer = (_: unknown) => {};
+  git.commit.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  const pressed = press();
+  expect(held()).toBeNull();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(held()).toBe("running");
+  answer(made({ alsoHeld: [{ path: "hook.ts", oldPath: null }] }));
+  await vi.advanceTimersByTimeAsync(400);
+  await pressed;
+  expect(held()).toBe("unnamed");
+  read();
+  expect(held()).toBeNull();
+  for (const [answered, by] of [[made(), null], [{ state: "changed", paths: ["a.ts"] }, null]] as const) {
+    git.commit.mockResolvedValueOnce(answered);
+    await press();
+    expect(held()).toBe(by);
+    read();
+  }
+  git.commit.mockRejectedValueOnce("commit-made-not-compared: HEAD");
+  await press();
+  expect(held()).toBe("unnamed");
 });
 
 it("takes the words of a commit that was made but could not be compared", async () => {

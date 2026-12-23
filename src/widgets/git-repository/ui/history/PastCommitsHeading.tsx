@@ -13,7 +13,8 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
  */
 export function PastCommitsHeading({ search, onSearch, press }: {
   search: string;
-  onSearch: (text: string) => void;
+  /** `null` before the first commit: there is nothing to search. */
+  onSearch: ((text: string) => void) | null;
   /** `null` where the commits always stand under the heading. */
   press: { isUp: boolean; onPress: () => void } | null;
 }) {
@@ -38,7 +39,7 @@ export function PastCommitsHeading({ search, onSearch, press }: {
           t("history.title")
         )}
       </h2>
-      <Input
+      {onSearch ? <Input
         type="search"
         size={press ? "sm" : "md"}
         aria-label={t("history.search")}
@@ -51,7 +52,7 @@ export function PastCommitsHeading({ search, onSearch, press }: {
           "ml-auto shrink-0 [&_input:placeholder-shown::-webkit-search-cancel-button]:hidden",
           press ? "w-54 @max-[1036px]/git:w-51" : "w-60 @max-[1036px]/git:w-52",
         )}
-      />
+      /> : null}
     </>
   );
 }

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gitFileLines, type GitFileLines } from "@/shared/lib/git/repository/changes";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
-import { filesToAsk, type HeldLines, type LinesState } from "./file-lines";
+import { filesToAsk, isUnread, type HeldLines, type LinesState } from "./file-lines";
 import type { PaneFile } from "./pane-file";
 import { forgetRead, readFiles } from "./read-files";
 
@@ -63,7 +63,7 @@ export function useFileLines(vaultPath: string, commit: string | null, listReadA
     (path: string) => {
       gitFileLines(vaultPath, { commit, paths: [path], open: [path].filter((each) => opened.has(each)) }).then(
         (answers) => {
-          const isRead = answers?.some((answer) => answer.path === path) === true;
+          const isRead = answers?.some((answer) => answer.path === path && !isUnread(answer)) === true;
           if (isRead && commit === null) forgetRead(vaultPath, (each) => each === path);
           land([path], answers ?? []);
         },
@@ -90,12 +90,16 @@ export function useFileLines(vaultPath: string, commit: string | null, listReadA
   );
 
   /**
-   * Drops the lines of files that left the list: one that is changed again later has nothing old on the
-   * screen. The state it was read in stays, or a commit would take its new text unsaid.
+   * After the list was read. Drops the lines of files that left it: one that is changed again later has
+   * nothing old on the screen. The state it was read in stays, or a commit would take its new text unsaid.
+   * Lines that could not be read go too and are asked for again: a file asked for while it was away has some.
    */
   const keepListed = useCallback((paths: ReadonlySet<string>) => {
     const isGone = (path: string) => !paths.has(path);
-    setHeld((before) => ([...before.keys()].some(isGone) ? new Map([...before].filter(([path]) => paths.has(path))) : before));
+    setHeld((before) => {
+      const kept = [...before].filter(([path, { answer }]) => !isGone(path) && !isUnread(answer));
+      return kept.length < before.size ? new Map(kept) : before;
+    });
     setOpened((before) => ([...before].some(isGone) ? new Set([...before].filter((path) => paths.has(path))) : before));
   }, []);
 

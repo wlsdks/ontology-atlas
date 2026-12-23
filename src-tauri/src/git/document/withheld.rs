@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
-use std::path::Path;
+use std::path::{Component, Path};
 
 use confined_files::VaultRoot;
 use hardened_git::{BlobAt, CommitId, RepoPath};
@@ -648,11 +648,16 @@ pub(in super::super) fn read_without_links(
     }
 }
 
-/// A link on the way leads to a file whose real name was never checked, inside the folder too.
+/// A link on the way leads to a file whose real name was never checked, inside the folder too. A name
+/// that steps out of a folder is none that Git gives a file, though its list may hold one.
 pub(in super::super) fn is_reached_without_links(vault_dir: &Path, file: &Path) -> bool {
     let mut place = vault_dir.to_path_buf();
     file.strip_prefix(vault_dir)
         .ok()
+        .filter(|name| {
+            name.components()
+                .all(|part| matches!(part, Component::Normal(_)))
+        })
         .and_then(Path::parent)
         .is_some_and(|folders| {
             folders.components().all(|folder| {

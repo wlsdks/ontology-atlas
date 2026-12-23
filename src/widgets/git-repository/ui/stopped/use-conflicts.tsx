@@ -23,9 +23,10 @@ import { useSideWords } from "./use-side-words";
 const TAKEN = { ours: "ours", theirs: "theirs", keep: "kept", delete: "deleted" } as const;
 
 /** What stands with each file in conflict beside the list: its presses, its two sides, and the choices for it. */
-export function useConflicts({ vaultPath, stopped, branch, askLines, discards, canPress, linesRef, onEditor }: {
+export function useConflicts({ vaultPath, stopped, listReadAtMs, branch, askLines, discards, canPress, linesRef, onEditor }: {
   vaultPath: string;
   stopped: GitStopped | null;
+  listReadAtMs: number;
   branch: string | null;
   /** Asks for the lines of the other files near the screen. */
   askLines: (near: readonly PaneFile[]) => void;
@@ -35,7 +36,7 @@ export function useConflicts({ vaultPath, stopped, branch, askLines, discards, c
   linesRef: RefObject<PaneHandle | null>;
   onEditor: (path: string) => void;
 }) {
-  const lines = useConflictLines(vaultPath);
+  const lines = useConflictLines(vaultPath, listReadAtMs);
   const { settling, isActing } = discards;
   const t = useTranslations("atlasGit");
   const wordsOf = useSideWords();

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useEffectEvent } from "react";
 import { useTranslations } from "use-intl";
 
 import { gitErrorMessage, gitFetch, gitPull } from "@/shared/lib/git/tauri-git";
@@ -7,7 +7,7 @@ import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
 import type { RemoteAction } from "@/widgets/atlas-git-panel";
-import { asOwnAct, forgetRefusedPush, pushBranch } from "@/widgets/git-repository";
+import { asOwnAct, folderMemory, forgetRefusedPush, pushBranch } from "@/widgets/git-repository";
 
 import type { RepositoryState } from "./use-repository-state";
 
@@ -22,13 +22,23 @@ export interface SyncMessage {
   tone: "said" | "failed";
   place: "bar" | "line";
   text: string;
-  /** True as of the last fetch only, so its time stands beside it at every width. */
-  asOfFetch?: boolean;
 }
 
 const said = (text: string): SyncMessage => ({ tone: "said", place: "bar", text });
 const saidAtLength = (text: string): SyncMessage => ({ tone: "said", place: "line", text });
 const failed = (text: string): SyncMessage => ({ tone: "failed", place: "line", text });
+
+/** An act under way. It ends in Rust whatever screen the person is on by then. */
+interface SyncRun {
+  running: RemoteAction | null;
+  /** Since when its words stand in the bar. */
+  wordsSinceMs: number | null;
+  /** What it came to, held until the repository is read again: the answer never stands beside old counts. */
+  outcome: { message: SyncMessage | null } | null;
+}
+
+const NOTHING_RUNS: SyncRun = { running: null, wordsSinceMs: null, outcome: null };
+const syncRuns = folderMemory<SyncRun>("git-sync-run", NOTHING_RUNS);
 
 /** What makes an answer old: the branch, its commits, where it stands against the remote, an unfinished act. */
 export function standingOf(state: RepositoryState | null): string {
@@ -38,9 +48,9 @@ export function standingOf(state: RepositoryState | null): string {
 }
 
 /**
- * Fetch, Pull and Push, each only from its own press and one at a time. The answer is told after the
- * repository is read again, so it never stands beside old counts, and stays until the next press or
- * until the branch or its commits move.
+ * Fetch, Pull and Push, each only from its own press and one at a time in a folder. The answer is told
+ * once this folder is on the screen and read again, and stays until the next press or until the branch
+ * or its commits move.
  */
 export function useSyncActs({
   vaultPath,
@@ -59,8 +69,7 @@ export function useSyncActs({
   failureLookup: FailureLookup;
 }) {
   const t = useTranslations("atlasGit");
-  const [running, setRunning] = useState<RemoteAction | null>(null);
-  const [wordsFor, setWordsFor] = useState<RemoteAction | null>(null);
+  const [{ running, wordsSinceMs, outcome }, changeRun] = syncRuns.use(vaultPath ?? "");
   const [told, setTold] = useArrivalMemory<{ message: SyncMessage; standing: string } | null>(vaultPath && `${vaultPath}:git-told`, null);
   const standing = standingOf(state);
   const message = told?.standing === standing ? told.message : null;
@@ -109,32 +118,38 @@ export function useSyncActs({
 
   const run = useCallback(
     async (kind: RemoteAction) => {
-      setRunning(kind);
+      changeRun({ ...NOTHING_RUNS, running: kind });
       setTold(null);
-      let wordsSince: number | null = null;
-      const cancelWords = afterRest(() => {
-        wordsSince = Date.now();
-        setWordsFor(kind);
-      }, WORDS_AFTER_MS);
-      const { answer, now } = await asOwnAct(vaultPath ?? "", async () => ({
-        // The files in conflict stand under the bar, so what Git printed on the way to them stays out.
-        answer: await act(kind).catch((error: unknown) => failed(gitErrorMessage(parseNativeError(error).code === "pull-conflict" ? "pull-conflict" : error, failureLookup))),
-        now: await refresh(),
-      }));
+      const cancelWords = afterRest(() => changeRun({ wordsSinceMs: Date.now() }), WORDS_AFTER_MS);
+      // The files in conflict stand under the bar, so what Git printed on the way to them stays out.
+      const inWords = (error: unknown) => failed(gitErrorMessage(parseNativeError(error).code === "pull-conflict" ? "pull-conflict" : error, failureLookup));
+      const came = await asOwnAct(vaultPath ?? "", () => act(kind).catch(inWords));
       cancelWords();
-      if (wordsSince !== null) {
-        const left = wordsSince + WORDS_STAY_MS - Date.now();
-        if (left > 0) await new Promise<void>((resolve) => holdFor(resolve, left));
-      }
-      say(answer && { message: answer, standing: now ? standingOf(now) : standing });
-      setWordsFor(null);
-      setRunning(null);
+      changeRun({ outcome: { message: came } });
     },
-    [vaultPath, act, refresh, failureLookup, setTold, say, standing],
+    [vaultPath, act, failureLookup, setTold, changeRun],
   );
+
+  const land = useEffectEvent(async (came: NonNullable<SyncRun["outcome"]>, isLeft: () => boolean) => {
+    const now = await asOwnAct(vaultPath ?? "", refresh);
+    const left = wordsSinceMs === null ? 0 : wordsSinceMs + WORDS_STAY_MS - Date.now();
+    if (left > 0) await new Promise<void>((resolve) => holdFor(resolve, left));
+    // Whoever opens this folder next is told.
+    if (isLeft()) return;
+    say(came.message && { message: came.message, standing: now ? standingOf(now) : standing });
+    changeRun(NOTHING_RUNS);
+  });
+  useEffect(() => {
+    if (!outcome) return undefined;
+    let isLeft = false;
+    void land(outcome, () => isLeft);
+    return () => {
+      isLeft = true;
+    };
+  }, [vaultPath, outcome]);
 
   /** Another act of this screen was done, and the answer is about the one before it. */
   const forget = useCallback(() => setTold(null), [setTold]);
 
-  return { running, wordsFor, message, run, tell, forget };
+  return { running, wordsFor: wordsSinceMs === null ? null : running, message, run, tell, forget };
 }

@@ -180,6 +180,15 @@ describe("the bar over both tabs", () => {
     expect(called("git_pull")).toHaveLength(1);
   });
 
+  it("says there is nothing to pull only once the remote has answered", async () => {
+    answerWith({ git_status: { ...TRACKING, behind: 0 }, git_incoming: { lastCheck: null }, git_pull: { ok: true, upstream: "origin/main", changedFiles: 0 } });
+    await openPage();
+    expect(await screen.findByTestId("git-pull")).not.toHaveAttribute("aria-disabled");
+    await press("pull");
+    await waitFor(() => expect(told()).toHaveTextContent("이미 최신이에요"));
+    expect(called("git_pull")).toHaveLength(1);
+  });
+
   it("names the files a Pull would replace, five at most, and never reads as pulled", async () => {
     answerWith({ git_status: { ...TRACKING, behind: 1 }, git_pull: { ok: false, inWay: ["a.md", "b/", "메모 1.md", "d", "e", "f", "g"] } });
     await openPage();
@@ -254,7 +263,7 @@ describe("a branch and its remote", () => {
   it("sends a branch the remote has never seen, and follows it", async () => {
     answerWith({ git_status: NEVER_SENT, git_push_only: { pushed: true, upstreamSet: true, message: null, guidance: null } });
     await openPage();
-    expect(await facts()).toContain("feature-x에 연결된 원격 브랜치가 없어요");
+    expect(await facts()).toContain("아직 원격 브랜치가 없어요");
     expect(screen.queryByTestId("git-connect")).toBeNull();
     await press("push");
     expect(called("git_push_only")[0]).toMatchObject({ expectedBranch: "feature-x", expectedUpstream: null, setUpstream: true });
@@ -291,20 +300,18 @@ describe("a branch and its remote", () => {
       git_push_only: { pushed: false, upstreamSet: false, message: "push-non-fast-forward", guidance: "git pull" },
     });
     await openPage();
-    expect(await screen.findByTestId("git-pull")).toHaveAttribute("aria-disabled", "true");
     await press("push");
     expect(await screen.findByTestId("git-answer")).toHaveTextContent("먼저 풀한 뒤 다시 푸시해 주세요");
-    expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled");
     expect(screen.getByTestId("git-push")).toHaveAttribute("aria-disabled", "true");
 
-    const shows = async (next: Record<string, unknown>, pullWaits: boolean) => {
+    const shows = async (next: Record<string, unknown>, asksForPull: boolean) => {
       status = { ...status, ...next };
       await act(async () => void window.dispatchEvent(new Event("focus")));
-      await waitFor(() => expect(screen.getByTestId("git-pull").getAttribute("aria-disabled")).toBe(pullWaits ? "true" : null));
+      await waitFor(() => expect(screen.getByTestId("git-push").getAttribute("aria-disabled")).toBe(asksForPull ? "true" : null));
     };
-    await shows({ branch: "other" }, true);
-    await shows({ branch: "main" }, false);
-    await shows({ headHash: "the merge on top" }, true);
+    await shows({ branch: "other" }, false);
+    await shows({ branch: "main" }, true);
+    await shows({ headHash: "the merge on top" }, false);
   });
 
   it.each(["fetch", "pull"] as const)("lets the branch be pushed again after a %s that brought nothing", async (kind) => {
@@ -317,10 +324,8 @@ describe("a branch and its remote", () => {
     await openPage();
     await press("push");
     await waitFor(() => expect(screen.getByTestId("git-push")).toHaveAttribute("aria-disabled", "true"));
-    await waitFor(() => expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled"));
     await press(kind);
     await waitFor(() => expect(screen.getByTestId("git-push")).not.toHaveAttribute("aria-disabled"));
-    expect(screen.getByTestId("git-pull")).toHaveAttribute("aria-disabled", "true");
   });
 
   it("asks for no pull once a terminal sent the refused commit", async () => {
@@ -331,10 +336,11 @@ describe("a branch and its remote", () => {
     });
     await openPage();
     await press("push");
-    await waitFor(() => expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled"));
+    await press("push");
+    await waitFor(() => expect(told()).toHaveTextContent(koMessages.atlasGit.bar.wait.pullFirst));
     ahead = 0;
     await act(async () => void window.dispatchEvent(new Event("focus")));
-    await waitFor(() => expect(screen.getByTestId("git-pull")).toHaveAttribute("aria-disabled", "true"));
+    await waitFor(() => expect(screen.queryByTestId("git-answer")).toBeNull());
     await press("push");
     expect(told()).toHaveTextContent(koMessages.atlasGit.bar.wait.nothingToPush);
   });
@@ -394,7 +400,7 @@ describe("a branch and its remote", () => {
     expect(screen.getByTestId("git-connect-submit")).toBeDisabled();
     fireEvent.change(address, { target: { value: "git@github.com:me/repo.git" } });
     fireEvent.click(screen.getByTestId("git-connect-submit"));
-    expect(await screen.findByTestId("git-answer")).toHaveTextContent(koMessages.atlasGit.remoteSaved);
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("원격 저장소를 연결했어요. 아직 보낸 것은 없어요. 푸시를 누르면 커밋을 보내요.");
     expect(called("git_set_remote")).toEqual([{ vaultPath: "/repo/vault", url: "git@github.com:me/repo.git" }]);
     expect(called("git_push_only")).toHaveLength(0);
     // The branch's first push waits in the same place.
@@ -605,6 +611,51 @@ describe("the bar and the files", () => {
     await waitFor(() => expect(screen.getByTestId("git-fetch")).not.toHaveAttribute("aria-disabled"));
     expect(screen.getByTestId("git-branch")).toHaveTextContent("second");
     expect(called("git_status")).toHaveLength(before);
+
+    folder.vaultPath = "/repo/vault";
+    await page.rerender();
+    await waitFor(() => expect(told()).toHaveTextContent(koMessages.atlasGit.remoteDonePush));
+  });
+
+  it.each([
+    ["fetch", "git_fetch", { ok: true, upstream: "origin/main", ahead: 0, behind: 0, summary: null }, koMessages.atlasGit.remoteBusy, koMessages.atlasGit.remoteDoneFetch],
+    ["pull", "git_pull", { ok: true, upstream: "origin/main", changedFiles: 1 }, koMessages.atlasGit.track.pulling, "저장소에서 파일 1개가 바뀌었어요"],
+    ["push", "git_push_only", { pushed: true, upstreamSet: true, message: null, guidance: null }, koMessages.atlasGit.track.pushing, koMessages.atlasGit.remoteDonePush],
+  ] as const)("belong to the folder: a %s runs on while the person is on another screen, and is told once they are back", async (kind, command, answer, during, after) => {
+    let head = "a";
+    let end: () => void = () => {};
+    const git = {
+      git_status: () => ({ ...TRACKING, headHash: head, ahead: kind === "push" && head === "a" ? 1 : 0, behind: kind === "pull" && head === "a" ? 1 : 0 }),
+      [command]: () =>
+        new Promise((resolve) => {
+          end = () => {
+            head = "b";
+            resolve(answer);
+          };
+        }),
+    };
+    answerWith(git);
+    // It ends while they are back, then while they are away.
+    for (const endsAway of [false, true]) {
+      head = "a";
+      const before = called(command).length;
+      const first = await openPage();
+      await waitFor(() => expect(screen.getByTestId(`git-${kind}`)).not.toHaveAttribute("aria-disabled"));
+      await press(kind);
+      await waitFor(() => expect(told()).toHaveTextContent(during));
+      first.unmount();
+      if (endsAway) await act(async () => end());
+      const again = await openPage();
+      if (!endsAway) {
+        await waitFor(() => expect(told()).toHaveTextContent(during));
+        await press(kind);
+        expect(called(command)).toHaveLength(before + 1);
+        await act(async () => end());
+      }
+      await waitFor(() => expect(told()).toHaveTextContent(after));
+      expect(screen.getByTestId("git-fetch")).not.toHaveAttribute("aria-disabled");
+      again.unmount();
+    }
   });
 });
 
@@ -709,10 +760,11 @@ describe("before a folder can be recorded", () => {
     expect(called("git_init")).toHaveLength(0);
   });
 
-  it("lists this session's changes, and says there are none only once that is known", async () => {
+  it("lists this session's changes, and nothing where it knows of none", async () => {
     answerWith({ git_status: OUTSIDE });
     const unknown = await openPage();
-    expect(await screen.findByTestId("atlas-git-session-changes")).not.toHaveTextContent(koMessages.atlasGit.sessionNoChanges);
+    await screen.findByTestId("atlas-git-init");
+    expect(screen.queryByTestId("atlas-git-session-changes")).toBeNull();
     unknown.unmount();
 
     const changes = { total: 4, addedConcepts: 1, changedConcepts: 2, removedConcepts: 0, addedRelations: 1, removedRelations: 0, touched: ["a", "b", "c"] };
@@ -724,7 +776,8 @@ describe("before a folder can be recorded", () => {
 
     session.changes = { ...changes, total: 0, addedConcepts: 0, changedConcepts: 0, addedRelations: 0, touched: [] };
     await openPage();
-    expect(await screen.findByTestId("atlas-git-session-changes")).toHaveTextContent(koMessages.atlasGit.sessionNoChanges);
+    await screen.findByTestId("atlas-git-init");
+    expect(screen.queryByTestId("atlas-git-session-changes")).toBeNull();
   });
 
   it("a read that failed offers another try in the same place", async () => {

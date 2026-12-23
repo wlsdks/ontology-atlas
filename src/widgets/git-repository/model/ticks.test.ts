@@ -77,6 +77,15 @@ describe("ticks", () => {
     expect(leftOutOf(setTick(began, [row("a")], "b", true), [row("a")])).toEqual([]);
   });
 
+  it("counts no file that has no tick as left out, and says one that got its tick later is new to choose about", () => {
+    const began = begin(NO_TICKS, [row("a"), conflict]);
+    expect(leftOutOf(began, [row("a"), conflict])).toEqual([]);
+    const settled = row("clash.ts");
+    expect(ticked(began, [row("a"), settled])).toEqual(["a"]);
+    expect(isLate(began, settled)).toBe(true);
+    expect(leftOutOf(setTick(NO_TICKS, [settled], "clash.ts", false), [conflict])).toEqual(["clash.ts"]);
+  });
+
   it("forgets that a file was chosen once it left the list, so its next change is chosen anew", () => {
     const ticks = setTick(NO_TICKS, [secret, row("a")], ".env", true);
     const after = keepListed(ticks, [row("a")]);

@@ -61,6 +61,17 @@ function wasMade(said: CommitSaid): boolean {
 }
 
 /**
+ * Why no push may send the branch as it stands: a commit whose hooks may still be at work, or one that
+ * holds more than was shown and has not said so on the page. The first moment of a run holds nothing, as
+ * it shows nothing.
+ */
+export function pushHeldBy({ run }: NextCommit): "running" | "unnamed" | null {
+  if (!run?.outcome) return run?.isShown ? "running" : null;
+  const isWhole = run.outcome.kind === "answered" && run.outcome.answer.state === "committed" && run.outcome.answer.alsoHeld.length === 0;
+  return wasMade(run.outcome) && !isWhole ? "unnamed" : null;
+}
+
+/**
  * Lays what a run came to over what was prepared, once the files are read again. After a commit the
  * words are used up; a refusal takes nothing away.
  */

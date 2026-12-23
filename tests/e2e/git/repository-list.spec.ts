@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { installGitBridge } from "./git-bridge";
 import {
-  answerRepository, changesWith, comeToFront, linesLike, manyRows, nowAnswers, nowStandsOn, recordedChanges, repositoryCalls, rowLike, type RepositoryAnswers,
+  answerRepository, changesWith, comeBackFromTerminal, comeToFront, linesLike, manyRows, nowAnswers, nowStandsOn, recordedChanges, repositoryCalls, rowLike, type RepositoryAnswers,
 } from "./repository-answers";
 
 /** The left column of Repository: what changed, what goes into the next commit, and the past below. */
@@ -146,6 +146,12 @@ test("before the first commit only the files that go in are counted", async ({ p
   await tickOf(page, "src/a.ts").click();
   await tickOf(page, "src/b.ts").click();
   await expect(says).toHaveText("No commits in this repository yet.");
+  // There is nothing to search, and once no file is left it says what will stand here.
+  await expect(page.getByTestId("git-commit-search")).toHaveCount(0);
+  await nowAnswers(page, { ...changesWith([], { head: null }), total: 0 });
+  await comeBackFromTerminal(page);
+  await expect(says).toHaveText("No commits in this repository yet. Changed files will appear here.");
+  await expect(page.getByTestId("git-commit-search")).toHaveCount(0);
 });
 
 test("the list is one stop of the keyboard: arrows move, Space ticks", async ({ page }) => {
@@ -265,17 +271,19 @@ test("a file with a secret name is never asked for, and says why there is no tex
   expect((await askedFor(page)).flat()).not.toContain(".env");
 });
 
-test("only the tick over a changed text file's lines says that the whole file goes in", async ({ page }) => {
+test("both ticks of a changed text file say that the whole file goes in, and no other tick does", async ({ page }) => {
   const edited = rowLike("src/app.ts", "src/edited.ts");
   const added = rowLike("src/new.ts", "src/added.ts");
   const picture = recordedChanges("every kind").rows.find((row) => row.kind === "binary" && row.change === "modified" && row.noTick === null)!;
   await openRepository(page, { changes: [changesWith([edited, added, picture])] });
   const tickIn = (path: string) => paneFile(page, path).getByRole("checkbox", { name: `Include ${path} in the commit` });
-  await expect(tickIn(edited.path)).toHaveAttribute("title", "The whole file goes in. To commit only some lines, ask your agent or run git commit -p in a terminal.");
-  await expect(tickOf(page, edited.path)).not.toHaveAttribute("title");
+  for (const tick of [tickIn(edited.path), tickOf(page, edited.path)]) {
+    await expect(tick).toHaveAttribute("title", "The whole file goes in. To commit only some lines, ask your agent or run git commit -p in a terminal.");
+  }
   for (const { path } of [added, picture]) {
     await fileRow(page, path).getByRole("button").click();
     await expect(tickIn(path)).not.toHaveAttribute("title");
+    await expect(tickOf(page, path)).not.toHaveAttribute("title");
   }
 });
 

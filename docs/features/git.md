@@ -41,7 +41,8 @@ computer and the remote, and Fetch, Pull and Push.
   unfinished merge or rebase, or that commits stay on this computer. The counts
   are from the last fetch, so the remote may have moved since.
 - **Presses.** One runs at a time. A press that cannot act stays in place and
-  says why.
+  says why. It runs on when the person leaves the page, and they find it
+  running, or its result, when they are back.
 - **Connect a remote** appears only when the repository has none. It writes the
   address into the repository's settings and sends nothing.
 - **Agents.** When a Claude Code session started in this working copy is open,
@@ -66,15 +67,18 @@ Uncommitted files stay and hold nothing back. The first Push of a branch makes
 When the remote holds commits this computer does not, the push is refused and
 Pull can be pressed until something is fetched or pushed, or the branch or its
 commits move. No refusal shows the remote's address, which can hold a password.
+A push that a hook or a rule of the remote refuses says so, in the remote's own
+words, and that the commits are still on this computer.
 
 Atlas does not run a `pre-push` hook. Where the repository has one, the bar says
 so before the press.
 
 ### Pull
 
-Pull fetches, then merges, and never rebases. It works on the whole repository,
-so it can change files outside the open folder. The answer says how many files
-changed.
+Pull fetches, then merges, and never rebases. It can be pressed whatever the
+last fetch counted, for it asks the remote itself, and only the remote's answer
+is told as "up to date". It works on the whole repository, so it can change
+files outside the open folder. The answer says how many files changed.
 
 Before it merges, Atlas looks at what the merge would write. If a file no commit
 holds stands there, such as an ignored `.env`, nothing is merged: the page names
@@ -141,21 +145,24 @@ terminal can commit most of these.
 
 ### Commit
 
-A tick is for the whole file. The hint of the one over a changed text file's lines
-says so and names `git commit -p` for a part of it.
+A tick is for the whole file. The hint of a changed text file's tick says so, in
+the list and over its lines, and names `git commit -p` for a part of it.
 
 **A commit holds exactly the files the person ticked, as they were shown.**
 A subject is needed; a description is optional. *Commit and push* sends the
 branch afterwards.
 
 - If a ticked file or the branch changed after it was shown, nothing is
-  committed and the page says which.
+  committed and the page says which. A file whose lines Atlas could not read
+  counts as changed until they are read; that is tried again by itself.
 - What was staged and not ticked stays staged.
 - The repository's commit hooks run, with the time they have taken and *Stop*.
   They have no time limit.
 - When a hook or another program changed a file or added one while the commit
   was made, the page names it. *Commit and push* then does not push until the
-  person has looked and pressed Push.
+  person has looked and pressed Push, and Push in the bar waits until the page
+  has named it.
+- What a commit came to stands first, over whatever changed since.
 - A refused commit shows the last lines the hook, the signing program or Git
   printed. The words in the form stay.
 
@@ -164,7 +171,8 @@ out; the page says so.
 
 **Name and email.** The form says whom the commit is by when one is missing,
 when this repository sets its own, or when none of its last 200 commits carries
-that address. *Change* writes both into this repository's settings, where
+that address. That line stays under whatever the last press came to while files
+are ticked. *Change* writes both into this repository's settings, where
 terminals and agents use them too, and *Undo* takes that back. The global
 settings are never written.
 

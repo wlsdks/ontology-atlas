@@ -11,6 +11,15 @@ use crate::coded_error::coded;
 #[cfg(test)]
 mod tests;
 
+/// What a file inside `.git` holds. Anything else under its name is an error: a pipe there would hold
+/// the read for ever.
+pub(super) fn read_plain_file(file: &Path) -> std::io::Result<Vec<u8>> {
+    if !std::fs::symlink_metadata(file)?.is_file() {
+        return Err(std::io::Error::other("not a plain file"));
+    }
+    std::fs::read(file)
+}
+
 /// `Ok(None)` outside a git repo.
 pub(crate) fn find_repo_root(vault_dir: &Path) -> Result<Option<PathBuf>, String> {
     let out = run_git(vault_dir, &["rev-parse", "--show-toplevel"])?;

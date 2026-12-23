@@ -102,7 +102,7 @@ export function SyncBar({
           </li>
         ))}
         {lastFetch ? (
-          <li data-fact="last-fetch" className={cn(FACT, !message?.asOfFetch && ROOMY, "text-[color:var(--color-text-tertiary)]")}>{lastFetch}</li>
+          <li data-fact="last-fetch" className={cn(FACT, ROOMY, "text-[color:var(--color-text-tertiary)]")}>{lastFetch}</li>
         ) : neverFetched ? (
           <li data-fact="never-fetched" className={cn(FACT, "text-[color:var(--color-text-tertiary)]")}>{t("bar.noFetch")}</li>
         ) : null}
@@ -153,7 +153,7 @@ function FactWords({ fact }: { fact: BarFact }): ReactNode {
     case "to-push":
       return t("bar.toPush", { count: fact.count });
     case "never-sent":
-      return t("neverSent", { branch: fact.branch });
+      return t("neverSent");
     case "no-upstream":
       return t("upstreamUnknown");
     case "no-remote":

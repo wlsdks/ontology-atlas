@@ -4,6 +4,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use super::super::repo::read_plain_file;
 use super::super::runner::run_git;
 use super::settings::{Entry, Field, Settings, Source, Surroundings};
 use super::{SettingsElsewhere, Why};
@@ -71,7 +72,8 @@ impl Place {
 
 /// Whether the worktree whose settings `git_dir` holds is the one with this `.git`.
 fn names_back(git_dir: &Path, link: &Path) -> bool {
-    let Ok(named) = fs::read_to_string(git_dir.join("gitdir")) else {
+    let named = read_plain_file(&git_dir.join("gitdir")).ok();
+    let Some(named) = named.and_then(|named| String::from_utf8(named).ok()) else {
         return false;
     };
     let named = git_dir.join(named.trim_end_matches(['\r', '\n']));
@@ -98,8 +100,8 @@ impl<'a> LockedConfig<'a> {
         config: PathBuf,
     ) -> Result<Self, String> {
         let lock = config.with_file_name("config.lock");
-        let created = fs::File::options().write(true).create_new(true).open(&lock);
-        let mut file = created.map_err(|error| {
+        let settings = fs::metadata(&config).map_err(|error| not_written(&error))?;
+        let mut file = create_with(&lock, &settings.permissions()).map_err(|error| {
             if error.kind() == std::io::ErrorKind::AlreadyExists {
                 coded("git-settings-busy", lock.display())
             } else {
@@ -117,8 +119,7 @@ impl<'a> LockedConfig<'a> {
         };
         locked.before = fs::read(&locked.config).map_err(|error| not_written(&error))?;
         file.write_all(&locked.before)
-            .and_then(|()| fs::metadata(&locked.config))
-            .and_then(|config| file.set_permissions(config.permissions()))
+            .and_then(|()| file.set_permissions(settings.permissions()))
             .map_err(|error| not_written(&error))?;
         Ok(locked)
     }
@@ -201,6 +202,23 @@ impl Drop for LockedConfig<'_> {
             let _ = fs::remove_file(&self.lock);
         }
     }
+}
+
+/// A new file that nobody can read, from its first moment, whom `permissions` keep out.
+pub(super) fn create_with(
+    place: &Path,
+    permissions: &fs::Permissions,
+) -> std::io::Result<fs::File> {
+    let mut options = fs::File::options();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        options.mode(permissions.mode() & 0o777);
+    }
+    #[cfg(not(unix))]
+    let _ = permissions;
+    options.open(place)
 }
 
 fn not_written(error: &std::io::Error) -> String {

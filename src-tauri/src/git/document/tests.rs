@@ -53,7 +53,11 @@ fn a_restore_waits_for_a_merge_git_stopped_in_the_middle_of() {
             };
             let refused = restore(name, &source).unwrap_err();
             assert!(
-                refused.starts_with("restore-during-operation"),
+                refused.starts_with(if command == "merge" {
+                    "restore-during-merge"
+                } else {
+                    "restore-during-operation"
+                }),
                 "{command} {name}: {refused}"
             );
         }

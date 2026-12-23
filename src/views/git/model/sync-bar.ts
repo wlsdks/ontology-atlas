@@ -7,7 +7,7 @@ import type { GitRemoteState, RemoteAction } from "@/widgets/atlas-git-panel";
  */
 
 /** Why a press waits; the bar says it when the press is tried. */
-export type WaitReason = "running" | "merging" | "stopped" | "detached" | "never-sent" | "no-upstream" | "nothing-to-pull" | "nothing-to-push" | "pull-first";
+export type WaitReason = "running" | "merging" | "stopped" | "detached" | "never-sent" | "no-upstream" | "nothing-to-push" | "pull-first" | "unnamed";
 
 export interface Press {
   waits: WaitReason | null;
@@ -34,6 +34,8 @@ export interface SyncBarInput {
   running: RemoteAction | null;
   /** The remote refused this commit because it holds others, which the last fetch did not know of. */
   remoteAhead?: boolean;
+  /** Why a commit from the page holds the push back: see `pushHeldBy`. */
+  commit?: "running" | "unnamed" | null;
 }
 
 export interface SyncBar {
@@ -76,11 +78,13 @@ export function readSyncBar(input: SyncBarInput): SyncBar {
         ? "no-upstream"
         : null;
   if (held) return { facts, presses: { fetch, pull: waitsFor(held), push: waitsFor(held) } };
-  if (remoteState === "never-sent") return { facts, presses: { fetch, pull: waitsFor("never-sent"), push: CALLS } };
+  const sends = (push: Press) => (input.commit && push.waits === null ? waitsFor(input.commit) : push);
+  if (remoteState === "never-sent") return { facts, presses: { fetch, pull: waitsFor("never-sent"), push: sends(CALLS) } };
 
   // Counts Git could not read hold nothing back: the press itself finds out.
   if (behind === 0 && input.remoteAhead) return { facts, presses: { fetch, pull: CALLS, push: waitsFor("pull-first") } };
-  const pull = behind === null ? ACTS : behind > 0 ? CALLS : waitsFor("nothing-to-pull");
+  // The count is of the last fetch, and Pull asks the remote itself.
+  const pull = behind ? CALLS : ACTS;
   const push = behind ? waitsFor("pull-first") : ahead === null ? ACTS : ahead > 0 ? CALLS : waitsFor("nothing-to-push");
-  return { facts, presses: { fetch, pull, push } };
+  return { facts, presses: { fetch, pull, push: sends(push) } };
 }

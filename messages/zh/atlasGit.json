@@ -6,7 +6,7 @@
   "loadErrorNext": "请确认文件夹仍然存在，然后重试。",
   "notInitialized": "此文件夹还不是 Git 仓库",
   "notInitializedHint": "设为 Git 仓库后，每次提交都会记录改了什么、何时改的、由谁改的。",
-  "neverSent": "{branch} 还没有对应的远程分支",
+  "neverSent": "还没有远程分支",
   "sendBranchHint": "将此分支的提交推送到 origin/{branch}。此后推送和拉取都使用它。",
   "upstreamUnknown": "此分支尚未设置推送位置",
   "statusAdded": "新增 {count} 个",
@@ -27,7 +27,6 @@
   "sessionNodesRemoved": "删除 {count} 个概念",
   "sessionEdgesAdded": "新增 {count} 条关联",
   "sessionEdgesRemoved": "移除 {count} 条关联",
-  "sessionNoChanges": "暂无更改。编辑文档后会显示在这里。",
   "copied": "已复制",
   "scopeNotice": "此页面涵盖文件夹所在的整个仓库。",
   "initWhatHappens": "创建后会在此文件夹内新增一个 .git 文件夹。文件保持不变，提交在推送之前只保存在这台电脑上。",
@@ -42,8 +41,8 @@
   "remoteSubmit": "连接此仓库",
   "remoteHelp": "可在 GitHub 或 GitLab 仓库页面的 Code 按钮中复制 URL。",
   "remoteRunning": "正在连接…",
-  "remoteSaved": "已连接远程仓库。",
-  "remoteReplaced": "已更换远程仓库。原地址：{previous}",
+  "remoteSaved": "已连接远程仓库。{hasCommits, select, yes {还没有推送任何内容：点“推送”即可推送提交。} other {}}",
+  "remoteReplaced": "已更换远程仓库。{hasCommits, select, yes {还没有推送任何内容：点“推送”即可推送提交。} other {}}原地址：{previous}",
   "remoteFailedSafe": "提交仍在这台电脑上。",
   "historyEmptyHint": "编辑文档后，在“仓库”标签页中提交。",
   "retryButton": "重新检查",
@@ -212,6 +211,7 @@
     "wait": {
       "nothingToPush": "没有要推送的提交",
       "pullFirst": "先拉取，然后才能推送。",
+      "unnamed": "请先在“仓库”中查看一并提交的文件。",
       "detached": "切换到分支后即可操作",
       "merging": "请先完成或中止合并。"
     }
@@ -358,6 +358,7 @@
     "found": "{count, number} 个",
     "foundMore": "{count, number} 个以上",
     "noCommits": "此仓库还没有提交。{count, plural, =0 {} other {有 # 个文件待提交。}}",
+    "nothingYet": "此仓库还没有提交。更改的文件会显示在这里。",
     "backToFiles": "返回未提交的更改",
     "parentNotFetched": "此仓库副本没有该提交之前的内容，因此无法显示更改。",
     "takeBack": "要撤销此提交并保留其中的更改，请让智能体来做，或在终端中运行 {command}。仅限推送之前。"
