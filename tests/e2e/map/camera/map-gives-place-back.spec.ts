@@ -198,14 +198,17 @@ test("the map fills the room beside the chat in a small window, and all of it on
   const whole = await camera(page);
   await page.getByTestId("topology-vault-agent-toggle").click();
   await expect(page.getByTestId("analysis-workbench")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect().width)).toBeLessThan(700);
+  await waitForMapStill(page);
   const drawnShare = () => page.evaluate(() => {
     const map = window.__atlasMap!;
     const canvas = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
     const across = map.nodes().filter((node) => !node.hidden && node.alpha !== 0).map((node) => node.x);
-    return canvas.width < 700 ? (Math.max(...across) - Math.min(...across)) / canvas.width : 0;
+    return (Math.max(...across) - Math.min(...across)) / canvas.width;
   });
-  await expect.poll(drawnShare, { timeout: 15_000 }).toBeGreaterThan(0.62);
-  await waitForMapStill(page);
+  expect(await drawnShare()).toBeGreaterThan(0.62);
   await page.getByTestId("analysis-workbench-close").click();
-  await expect.poll(() => camera(page), { timeout: 15_000 }).toEqual(whole);
+  await expect(page.getByTestId("analysis-workbench")).toHaveCount(0);
+  await waitForMapStill(page);
+  expect(await camera(page)).toEqual(whole);
 });
