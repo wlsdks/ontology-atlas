@@ -36,8 +36,17 @@ pub(crate) struct Folder {
 }
 
 /// A folder of one project for each of `projects`, `(its name, its domains, the capabilities of
-/// each)`, every capability holding two elements and every domain needing the one before it.
+/// each)`.
 pub(crate) fn folder(projects: &[(&str, usize, usize)]) -> Folder {
+    let sizes: Vec<(&str, Vec<usize>)> = (projects.iter())
+        .map(|&(project, domains, capabilities)| (project, vec![capabilities; domains]))
+        .collect();
+    folder_of(&sizes)
+}
+
+/// A folder of `projects`, each its name and how many capabilities each of its domains holds;
+/// every capability holds two elements and every domain needs the one before it.
+pub(crate) fn folder_of(projects: &[(&str, Vec<usize>)]) -> Folder {
     let mut model = DialModel::default();
     let mut order = Vec::new();
     let title = |half_width_px, top_px, bottom_px| Title {
@@ -47,11 +56,11 @@ pub(crate) fn folder(projects: &[(&str, usize, usize)]) -> Folder {
     };
     let mut titles = HashMap::new();
     let mut compact = HashMap::new();
-    for &(project, domains, capabilities) in projects {
-        let ids: Vec<String> = (0..domains).map(|d| format!("{project}/d{d}")).collect();
+    for (project, sizes) in projects {
+        let ids: Vec<String> = (0..sizes.len()).map(|d| format!("{project}/d{d}")).collect();
         titles.insert(project.to_string(), title(60.0, -72.0, 16.0));
         compact.insert(project.to_string(), title(60.0, -72.0, 16.0));
-        for (d, id) in ids.iter().enumerate() {
+        for (d, (id, &capabilities)) in ids.iter().zip(sizes).enumerate() {
             let own: Vec<String> = (0..capabilities).map(|c| format!("{id}/c{c}")).collect();
             model.capabilities.extend(own.iter().map(|c| Capability {
                 id: c.clone(),
@@ -78,11 +87,12 @@ pub(crate) fn folder(projects: &[(&str, usize, usize)]) -> Folder {
             domain_ids: ids,
         });
     }
-    let holds =
-        |&(_, domains, capabilities): &(&str, usize, usize)| domains * (1 + 3 * capabilities);
+    let holds = |(_, sizes): &(&str, Vec<usize>)| -> usize {
+        sizes.iter().map(|capabilities| 1 + 3 * capabilities).sum()
+    };
     let all: usize = projects.iter().map(holds).sum();
     model.first_leads = projects.first().map_or(0, holds) * 3 >= all * 2;
-    model.project_id = projects.first().map(|(id, ..)| (*id).to_string());
+    model.project_id = projects.first().map(|(id, _)| (*id).to_string());
     if projects.len() < 2 {
         model.grounds.clear();
         model.first_leads = false;
