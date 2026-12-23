@@ -201,6 +201,7 @@
     "noBranch": "ブランチなし",
     "pushSkipsHook": "Atlasはpre-pushフックを実行しません。",
     "pullInWay": "プルしていません。プルで上書きされるファイルを先に移動してください：{name}{more, plural, =0 {} other {ほか#件}}",
+    "pullChanged": "プルしていません。プルの妨げになっているファイルの変更を先にコミットしてください：{name}{more, plural, =0 {} other {ほか#件}}",
     "pushSkipsHookShort": "pre-pushフックは実行なし",
     "wait": {
       "nothingToPush": "プッシュするコミットはありません",

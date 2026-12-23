@@ -201,6 +201,7 @@
     "noBranch": "不在分支上",
     "pushSkipsHook": "Atlas 会跳过 pre-push 钩子。",
     "pullInWay": "未拉取。请先移走拉取会覆盖的文件：{name}{more, plural, =0 {} other {，另有 # 个}}",
+    "pullChanged": "未拉取。请先提交这些阻碍拉取的文件更改：{name}{more, plural, =0 {} other {，另有 # 个}}",
     "pushSkipsHookShort": "跳过 pre-push 钩子",
     "wait": {
       "nothingToPush": "没有要推送的提交",

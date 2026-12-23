@@ -188,6 +188,15 @@ describe("the bar over both tabs", () => {
     expect(told()).toBeEmptyDOMElement();
   });
 
+  it("names the person's own changed files a Pull was refused over, and leaves Git's words out", async () => {
+    answerWith({ git_status: { ...TRACKING, behind: 1 }, git_pull: { ok: false, changed: ["src/app.ts", "메모.md"] } });
+    await openPage();
+    await press("pull");
+    const answer = await screen.findByTestId("git-answer");
+    expect(answer).toHaveTextContent("풀하지 않았어요. 풀을 막고 있는 내 변경부터 커밋하세요: src/app.ts, 메모.md");
+    expect(told()).toBeEmptyDOMElement();
+  });
+
   it("binds a push to the commit on show and holds the bar while it runs", async () => {
     let finish: (answer: unknown) => void = () => {};
     answerWith({ git_status: { ...TRACKING, ahead: 2 }, git_push_only: () => new Promise((resolve) => (finish = resolve)) });

@@ -201,6 +201,7 @@
     "noBranch": "No branch",
     "pushSkipsHook": "Atlas skips the pre-push hook.",
     "pullInWay": "Not pulled. First move {count, plural, one {the file} other {the files}} Pull would replace: {name}{more, plural, =0 {} other { and # more}}",
+    "pullChanged": "Not pulled. First commit your changes to {count, plural, one {this file} other {these files}}: {name}{more, plural, =0 {} other { and # more}}",
     "pushSkipsHookShort": "Skips the pre-push hook",
     "wait": {
       "nothingToPush": "No commits to push",

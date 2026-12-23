@@ -78,8 +78,9 @@ export function useSyncActs({
         const answer = await gitPull(vaultPath);
         if (!answer) return null;
         if (answer.ok) return said(answer.changedFiles === null ? t("remoteDonePullUncounted") : t("remoteDonePull", { count: answer.changedFiles }));
-        const named = answer.inWay.slice(0, FILES_NAMED);
-        return failed(t("bar.pullInWay", { count: answer.inWay.length, name: named.join(", "), more: answer.inWay.length - named.length }));
+        const files = answer.changed ?? answer.inWay;
+        const named = files.slice(0, FILES_NAMED);
+        return failed(t(answer.changed ? "bar.pullChanged" : "bar.pullInWay", { count: files.length, name: named.join(", "), more: files.length - named.length }));
       }
       const { branch, headHash, upstream } = state.status;
       if (!branch || !headHash) throw "push-state-changed";

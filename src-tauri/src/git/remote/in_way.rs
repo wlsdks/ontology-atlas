@@ -25,29 +25,14 @@ use crate::git::unseen_edits::unseen_edits;
 ///
 /// Refuses when the merge cannot be told beforehand ([`not_foreseeable`]).
 pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec<String>, String> {
-    let mut brings = Vec::new();
-    let mut has_own_commits = false;
-    for head in heads {
-        let (own, theirs) = commits_apart(repo_root, head)?;
-        if theirs > 0 {
-            brings.push(head);
-            has_own_commits |= own > 0;
-        }
-    }
-    let incoming = match brings[..] {
-        [] => return Ok(Vec::new()),
-        [head] => head,
-        // Another strategy merges several at once.
-        _ => return Err(not_foreseeable("branch.<name>.merge")),
+    let Some(incoming) = Incoming::of(repo_root, heads)? else {
+        return Ok(Vec::new());
     };
-    let terms = MergeTerms::read(repo_root)?;
-    let forwards = !has_own_commits && terms.may_forward();
-    let mut coming = if forwards {
-        changes(repo_root, &["HEAD", incoming])?
-    } else {
-        merged(repo_root, incoming, &terms)?
-    };
-    keep_what_is_laid_out(repo_root, &mut coming)?;
+    let Incoming {
+        coming,
+        forwards,
+        terms,
+    } = incoming;
 
     let held = HeldFiles::of(repo_root);
     let mut found = BTreeSet::new();
@@ -79,6 +64,74 @@ pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec
         )?);
     }
     Ok(found.iter().map(|name| readable(name)).collect())
+}
+
+/// The files with changes of the person's own over which Git refuses to merge `heads` into `HEAD`. In
+/// order of name.
+pub(super) fn changed_files(repo_root: &Path, heads: &[String]) -> Result<Vec<String>, String> {
+    let Some(incoming) = Incoming::of(repo_root, heads)? else {
+        return Ok(Vec::new());
+    };
+    let coming = &incoming.coming;
+    let staged = changes(repo_root, &["--cached", "HEAD"])?;
+    let on_disk = changes(repo_root, &["--ignore-submodules=all", "HEAD"])?;
+    let is_there_already = |name: &Vec<u8>| {
+        let (Some(comes), Some(has)) = (coming.get(name), staged.get(name)) else {
+            return false;
+        };
+        incoming.forwards && (&comes.id, &comes.mode) == (&has.id, &has.mode)
+    };
+    // A merge of two sides starts from an index that is the last commit's.
+    let stops_staged = |name: &&Vec<u8>| !incoming.forwards || coming.contains_key(*name);
+    // A file that is only missing is written again.
+    let edited = on_disk.iter().filter(|(_, it)| it.kind != Kind::Gone);
+    let edited = edited.map(|(name, _)| name);
+    let edited = edited.filter(|name| coming.contains_key(*name));
+    let found: BTreeSet<_> = staged.keys().filter(stops_staged).chain(edited).collect();
+    let found = found.into_iter().filter(|name| !is_there_already(name));
+    Ok(found.map(|name| readable(name)).collect())
+}
+
+/// What merging into `HEAD` brings.
+struct Incoming {
+    coming: Changes,
+    /// `HEAD` has no commit of its own, so its branch only moves on.
+    forwards: bool,
+    terms: MergeTerms,
+}
+
+impl Incoming {
+    /// `None` when every commit of `heads` is in `HEAD`.
+    fn of(repo_root: &Path, heads: &[String]) -> Result<Option<Self>, String> {
+        let mut brings = Vec::new();
+        let mut has_own_commits = false;
+        for head in heads {
+            let (own, theirs) = commits_apart(repo_root, head)?;
+            if theirs > 0 {
+                brings.push(head);
+                has_own_commits |= own > 0;
+            }
+        }
+        let incoming = match brings[..] {
+            [] => return Ok(None),
+            [head] => head,
+            // Another strategy merges several at once.
+            _ => return Err(not_foreseeable("branch.<name>.merge")),
+        };
+        let terms = MergeTerms::read(repo_root)?;
+        let forwards = !has_own_commits && terms.may_forward();
+        let mut coming = if forwards {
+            changes(repo_root, &["HEAD", incoming])?
+        } else {
+            merged(repo_root, incoming, &terms)?
+        };
+        keep_what_is_laid_out(repo_root, &mut coming)?;
+        Ok(Some(Self {
+            coming,
+            forwards,
+            terms,
+        }))
+    }
 }
 
 /// How many commits `HEAD` has that `head` does not, and the other way round.

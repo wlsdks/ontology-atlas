@@ -211,7 +211,10 @@ export type GitPullResult =
        */
       ok: false;
       inWay: string[];
-    };
+      changed?: undefined;
+    }
+  /** Nothing was merged over `changed`, files with changes in no commit. All of them, from the same top. */
+  | { ok: false; inWay?: undefined; changed: string[] };
 
 /** Rust `GitInitResult`. */
 export interface GitInitResult {

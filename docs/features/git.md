@@ -71,7 +71,9 @@ changed.
 Before it merges, Atlas looks at what the merge would write. If a file no commit
 holds stands there, such as an ignored `.env`, nothing is merged: the page names
 the first five such files and counts the rest. An ignored file that already
-equals the incoming one stops nothing. The fetched commits stay, so the next
+equals the incoming one stops nothing. Git itself refuses to merge over the
+person's uncommitted changes, and those files are named the same way. The
+fetched commits stay, so the next
 Pull starts from them. A file another program writes between the look and the
 merge is not seen.
 

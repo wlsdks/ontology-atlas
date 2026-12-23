@@ -201,6 +201,7 @@
     "noBranch": "브랜치 없음",
     "pushSkipsHook": "Atlas는 pre-push 훅을 건너뛰어요.",
     "pullInWay": "풀하지 않았어요. 풀하면 덮어쓰게 되는 파일을 먼저 옮기세요: {name}{more, plural, =0 {} other { 외 #개}}",
+    "pullChanged": "풀하지 않았어요. 풀을 막고 있는 내 변경부터 커밋하세요: {name}{more, plural, =0 {} other { 외 #개}}",
     "pushSkipsHookShort": "pre-push 훅 건너뜀",
     "wait": {
       "nothingToPush": "푸시할 커밋이 없어요",

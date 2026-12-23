@@ -208,7 +208,8 @@ fn a_pull_says_how_many_files_it_changed() {
 
     let changed = || match git_pull(scratch.vault()).expect("the pull merges") {
         GitPullResult::Pulled { changed_files, .. } => changed_files,
-        GitPullResult::InWay { in_way, .. } => panic!("in the way: {in_way:?}"),
+        GitPullResult::InWay { in_way: files, .. }
+        | GitPullResult::Changed { changed: files, .. } => panic!("in the way: {files:?}"),
     };
     assert_eq!(changed(), Some(1), "the other side's file, not mine");
     assert_eq!(changed(), Some(0), "nothing left to bring");
@@ -422,8 +423,7 @@ fn a_pull_puts_no_unsaved_edit_through_a_filter_it_brings() {
     assert_eq!(std::fs::read_to_string(&edited).unwrap(), "unsaved\n");
 }
 
-/// Without a stash a pull stops where it would overwrite an unsaved edit, and the screen has words
-/// for that.
+/// Without a stash a pull stops where it would overwrite an unsaved edit, and names the file.
 #[test]
 fn a_pull_over_an_unsaved_edit_stops_and_says_so() {
     let scratch = Scratch::new("pull-unsaved-edit");
@@ -436,9 +436,12 @@ fn a_pull_over_an_unsaved_edit_stops_and_says_so() {
     let before = scratch.git(&["rev-parse", "HEAD"]);
     std::fs::write(scratch.work.join("note.md"), "unsaved\n").unwrap();
 
-    let stopped = git_pull(scratch.vault()).map(|_| ()).unwrap_err();
+    let stopped = serde_json::to_value(git_pull(scratch.vault()).unwrap()).unwrap();
 
-    assert!(stopped.starts_with("local-changes"), "{stopped}");
+    assert_eq!(
+        stopped,
+        serde_json::json!({ "ok": false, "changed": ["note.md"] })
+    );
     assert_eq!(scratch.git(&["rev-parse", "HEAD"]), before);
     assert_eq!(
         std::fs::read_to_string(scratch.work.join("note.md")).unwrap(),
