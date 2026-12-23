@@ -112,6 +112,7 @@ export interface TopologyIndexPanelProps {
   totalRelations: number;
   domainCount: number;
   changedSlugs: ReadonlySet<string>;
+  agentNotes?: ReadonlyMap<string, string>;
   selectedId: string | null;
   onSelect: (nodeId: string) => void;
   searchQuery?: string;
@@ -183,6 +184,7 @@ export function TopologyIndexPanel({
   totalRelations,
   domainCount,
   changedSlugs,
+  agentNotes,
   selectedId,
   onSelect,
   onCollapse,
@@ -581,6 +583,7 @@ export function TopologyIndexPanel({
                   selectionHolderId={selectionHolderId}
                   activeRowId={tabStopRowId}
                   changedSlugs={changedSlugs}
+                  agentNotes={agentNotes}
                   agentAttributedNodeId={recentChanges?.agentAttributedNodeId ?? null}
                   domainCensus={domainCensus}
                   projectCount={projectCount}

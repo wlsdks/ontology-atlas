@@ -17,6 +17,7 @@ import { filterTreeExcludeKind } from "@/entities/knowledge-graph";
 import { useVaultLoadProgress } from "@/entities/vault-session";
 import { useVaultProblemCounts } from "@/features/vault-ontology";
 import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
+import { useAgentNotes } from "../../model/agent/agent-marks/agent-work-words";
 import type { ConceptIndexView } from "../../lib/index-panel/concept-index-view";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { strandedFocusStep } from "../../lib/keyboard/topology-focus-return";
@@ -39,6 +40,7 @@ interface TopologyIndexSlotProps {
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
     | "changedSlugs"
+    | "gitVaultPath"
     | "recentChanges"
     | "spotlightOn"
     | "vault"
@@ -66,7 +68,7 @@ export function TopologyIndexSlot({
     realmActive, realmLedgerModel
   } = topologySceneControls;
   const { canvasSelectedSlug } = topologyGraphProjection;
-  const { changedSlugs, recentChanges, spotlightOn, vault } = topologyVaultReadModel;
+  const { changedSlugs, gitVaultPath, recentChanges, spotlightOn, vault } = topologyVaultReadModel;
   const { handleSelect } = topologyNavigationActions;
   const { handleExitRealm, handleEnterRealm, handleIndexCollapse } = topologyRouteControls;
   const { t, audiencePlain, setAudiencePlain, kindCountsTitle } = topologyPreferences;
@@ -75,6 +77,7 @@ export function TopologyIndexSlot({
   const { acpRuntimes } = acpRuntimeController;
   const { handleIndexTabExpandFromAgent } = topologyAgentOrchestration;
   const loadProgress = useVaultLoadProgress();
+  const agentNotes = useAgentNotes(gitVaultPath);
   const intent = useFocusIntent();
   const tConceptIndex = useTranslations("conceptIndex");
   const { query, search, select } = useMapReadingContext(vault.handle);
@@ -169,6 +172,7 @@ export function TopologyIndexSlot({
                   totalRelations={conceptIndex?.relationCount ?? 0}
                   domainCount={conceptIndex?.domainCount ?? 0}
                   changedSlugs={changedSlugs}
+                  agentNotes={agentNotes}
                   selectedId={canvasSelectedSlug}
                   onSelect={(id) => handleSelect(id, { keepIndexOpen: true })}
                   onCollapse={() => {

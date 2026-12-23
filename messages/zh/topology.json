@@ -503,5 +503,22 @@
     "calmWatch": "新增的会在它出现的那一周显示在这里。",
     "shapeGone": "本次修复去掉 {count, number} 处",
     "showRunningFix": "查看进行中的修复"
+  },
+  "agentWork": {
+    "reading": "正在读取",
+    "readingCount": "正在读取 {count, number} 个概念",
+    "editing": "正在编辑",
+    "adding": "正在添加概念",
+    "relating": "正在添加关系",
+    "unrelating": "正在移除关系",
+    "removing": "正在删除概念",
+    "renaming": "正在重命名",
+    "notShown": "未显示在地图上",
+    "show": "显示 {name}",
+    "changedCount": "地图上有 {count, number} 处更改",
+    "changedMore": "另有 {count, number} 处",
+    "keyNow": "智能体所在位置",
+    "keyRead": "刚读取的位置",
+    "keyChanged": "已更改的位置"
   }
 }

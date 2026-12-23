@@ -503,5 +503,22 @@
     "calmWatch": "새로 생기면 생긴 주에 여기 나타나요.",
     "shapeGone": "이번 수정으로 {count, number}곳 사라짐",
     "showRunningFix": "진행 중인 수정 보기"
+  },
+  "agentWork": {
+    "reading": "읽는 중",
+    "readingCount": "개념 {count, number}개 읽는 중",
+    "editing": "고치는 중",
+    "adding": "개념 추가하는 중",
+    "relating": "관계 추가하는 중",
+    "unrelating": "관계 지우는 중",
+    "removing": "개념 지우는 중",
+    "renaming": "이름 바꾸는 중",
+    "notShown": "지도에 안 보여요",
+    "show": "{name} 보기",
+    "changedCount": "지도에서 {count, number}곳 바뀜",
+    "changedMore": "외 {count, number}곳",
+    "keyNow": "에이전트가 있는 곳",
+    "keyRead": "방금 읽은 곳",
+    "keyChanged": "바뀐 곳"
   }
 }

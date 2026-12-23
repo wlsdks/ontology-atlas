@@ -503,5 +503,22 @@
     "calmWatch": "新しく増えたら、その週にここに出ます。",
     "shapeGone": "この修正で{count, number}か所なくなる",
     "showRunningFix": "実行中の修正を表示"
+  },
+  "agentWork": {
+    "reading": "読み取り中",
+    "readingCount": "概念{count, number}件を読み取り中",
+    "editing": "編集中",
+    "adding": "概念を追加中",
+    "relating": "関係を追加中",
+    "unrelating": "関係を削除中",
+    "removing": "概念を削除中",
+    "renaming": "名前を変更中",
+    "notShown": "マップに表示されていません",
+    "show": "{name}を表示",
+    "changedCount": "マップで{count, number}か所変更",
+    "changedMore": "ほか{count, number}か所",
+    "keyNow": "エージェントの現在地",
+    "keyRead": "直前に読んだ場所",
+    "keyChanged": "変更した場所"
   }
 }

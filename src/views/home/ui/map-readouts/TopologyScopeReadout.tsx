@@ -6,6 +6,7 @@ import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { useHeldFlag } from "../../model/map-readouts/use-held-flag";
 import { FLAT_LINE_BITS, type DependencyCensus } from "@/widgets/ontology-map";
 import { useToReviewCounts, type MapEvidence } from "@/features/vault-ontology";
+import { useAgentKeys } from "../../model/agent/agent-marks/agent-work-words";
 import { ArcSwatch } from "./map-legend-swatches";
 import { useDrawnDomainLines, usePublishDrawnDomainLines } from "./drawn-domain-lines";
 import { drawsAmber, markedCounts } from "./marked-evidence";
@@ -50,7 +51,7 @@ export function TopologyScopeReadout({ total, members, readCensus }: {
   return detail ? <Tooltip content={detail}>{line}</Tooltip> : line;
 }
 
-type KeyShape = "hub" | "capability" | "element" | "stale" | "uncompared" | "rest" | "needs" | "neededBy" | "indirect" | "relates" | "broader";
+type KeyShape = "agentNow" | "agentRead" | "agentChanged" | "hub" | "capability" | "element" | "stale" | "uncompared" | "rest" | "needs" | "neededBy" | "indirect" | "relates" | "broader";
 
 function KeySample({ shape }: { shape: KeyShape }) {
   const ink = shape === "neededBy" || shape === "indirect" ? "var(--map-graph-reach)" : shape === "stale" ? "var(--color-status-warning)" : shape === "hub" || shape === "capability" || shape === "element" || shape === "uncompared" ? "currentColor" : shape === "rest" ? "var(--map-graph-name)" : "var(--map-graph-arc)";
@@ -59,6 +60,10 @@ function KeySample({ shape }: { shape: KeyShape }) {
       {/* The map draws every kind round and tells them apart by size: the project and a domain are its largest rings. */}
       {shape === "hub" ? <><circle cx="10" cy="5" r="5.6" fill="none" stroke={ink} strokeWidth="1.4" /><circle cx="10" cy="5" r="3.4" fill={ink} /></> : null}
       {shape === "capability" || shape === "stale" ? <circle cx="10" cy="5" r="3.6" fill="none" stroke={ink} strokeWidth="1.4" /> : null}
+      {/* The agent's ring round a concept, one it has read, one it changed: each as its mark is on the map. */}
+      {shape === "agentNow" ? <><circle cx="10" cy="5" r="5.4" fill="none" stroke="var(--map-amber-hub)" strokeWidth="1.6" /><circle cx="10" cy="5" r="1.8" fill="var(--map-graph-name)" /></> : null}
+      {shape === "agentRead" ? <><circle cx="10" cy="5" r="3.6" fill="none" stroke="var(--map-agent-read)" strokeWidth="1.4" /><circle cx="10" cy="5" r="1.8" fill="var(--map-agent-read)" /></> : null}
+      {shape === "agentChanged" ? <><circle cx="10" cy="5" r="3.8" fill="none" stroke="var(--map-recent-change)" strokeWidth="2" /><circle cx="10" cy="5" r="1.6" fill="var(--map-recent-change)" /></> : null}
       {/* A capability whose code was never compared: dashed and hollow, as its disc is. */}
       {shape === "uncompared" ? <circle cx="10" cy="5" r="3.8" fill="none" stroke={ink} strokeWidth="1.3" strokeDasharray="2 2" /> : null}
       {/* A capability draws as a ring round a core, as its disc does on the map. */}
@@ -161,7 +166,7 @@ const DOMAIN_SELECTION_SHAPES = [
  * null before the map has drawn, when the resting lines are what it will show. `links` is the
  * resting lines' budget, which the scope line states beside the map's other numbers.
  */
-export function TopologyFlatKey({ evidence, nodes, concepts, selected, lineKinds, links }: {
+export function TopologyFlatKey({ evidence, nodes, concepts, selected, lineKinds, links, agentMarksFolder }: {
   evidence: MapEvidence;
   nodes: readonly { id: string; kind: string }[];
   /** Every concept of the folder, which the toolbar counts what to review from. */
@@ -169,8 +174,11 @@ export function TopologyFlatKey({ evidence, nodes, concepts, selected, lineKinds
   selected: boolean;
   lineKinds: number | null;
   links: { shown: number; total: number } | null;
+  /** The folder whose agents' marks stand on the map. */
+  agentMarksFolder: string | null;
 }) {
   const t = useTranslations("mapDial");
+  const agentKeys = useAgentKeys(agentMarksFolder);
   usePublishDrawnDomainLines(links);
   const counts = useToReviewCounts(concepts, evidence);
   const { marked, uncompared } = markedCounts(evidence, counts?.due ?? NONE_DUE, nodes, false);
@@ -202,6 +210,9 @@ export function TopologyFlatKey({ evidence, nodes, concepts, selected, lineKinds
       {/* What the walk's answer adds stands after the key it holds a place for, so no key moves. */}
       {whole > marked ? <span data-legend-key data-key-shape="unmarked" className={key}>{t("keyUnmarked", { count: whole - marked })}</span> : null}
       {uncompared ? <span data-legend-key data-key-shape="uncompared" className={key}><KeySample shape="uncompared" />{t("keyUncompared")}</span> : null}
+      {agentKeys.map(({ shape, label }) => (
+        <span key={shape} data-legend-key data-key-shape={shape} className={key}><KeySample shape={shape} />{label}</span>
+      ))}
       {selected && lines.length === 0 ? <span data-legend-key>{t("keySelection")}</span> : null}
       </div>
     </div>
