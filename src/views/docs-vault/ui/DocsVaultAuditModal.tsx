@@ -1,7 +1,7 @@
 import { badgeClass } from "@/shared/ui/badge-class";
 import type { useTranslations } from "use-intl";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Bot, Check, Clipboard, GitCompareArrows, HardDrive, Network } from "lucide-react";
+import { Bot, Check, Clipboard, GitCompareArrows, HardDrive, Network, TriangleAlert } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { EXIT_TRANSITION, MOTION, useExitLockout } from "@/shared/motion";
 import { Link } from '@/shared/ui/routing/link';
@@ -13,6 +13,7 @@ import {
   DOGFOOD_MCP_WALK_COMMAND,
 } from "@/entities/knowledge-graph";
 import type { VaultManifest } from "@/entities/docs-vault";
+import type { ProblemCounts } from "@/shared/lib/open-vault/validation-protocol";
 import type { SkillParityModel, SkillParityRow } from "../lib/agent-files/skill-parity";
 import { walkNoticeLines } from "../lib/vault-walk/walk-notice";
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
@@ -31,6 +32,9 @@ export interface DocsVaultAuditModalProps {
   nodeCount: number;
   edgeCount: number;
   graphAddress: AppAddress;
+  /** `null` until Rust answers. */
+  problems: ProblemCounts | null;
+  documentAddress: (slug: string) => AppAddress;
   onClose: () => void;
   t: ReturnType<typeof useTranslations<"docsVault">>;
   tSkillParity: ReturnType<typeof useTranslations<"skillParity">>;
@@ -48,6 +52,8 @@ export function DocsVaultAuditModal({
   nodeCount,
   edgeCount,
   graphAddress,
+  problems,
+  documentAddress,
   onClose,
   tSkillParity,
   t,
@@ -176,6 +182,46 @@ export function DocsVaultAuditModal({
               />
             </div>
 
+            {problems && problems.documentsWithErrors > 0 ? (
+              <div
+                data-testid="docs-audit-problems"
+                className="grid items-start gap-3 border-t border-[color:var(--color-divider)] px-4 py-3.5 grid-cols-[36px_1fr]"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-[var(--chrome-radius-inner)] border border-[color:var(--color-amber-source-a35)] bg-[color:var(--color-amber-source-a12)] text-[color:var(--color-amber-source-a90)]">
+                  <TriangleAlert size={ICON_SIZE.md} aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <span className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-indigo-pale-a82)]">
+                    {t("sourceContract.problemsLabel")}
+                  </span>
+                  <p className="mt-0.5 truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+                    {t("sourceContract.problemsValue", { count: problems.documentsWithErrors })}
+                  </p>
+                  <p className="mt-0.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+                    {t("sourceContract.problemsBody")}
+                  </p>
+                  <ul className="mt-1.5 flex flex-col gap-1">
+                    {problems.withErrors.map(({ slug, title }) => (
+                      <li key={slug} className="min-w-0">
+                        <Link
+                          {...documentAddress(slug)}
+                          onClick={onClose}
+                          className={controlClass({ shape: "link", tone: "secondary", className: "max-w-full text-label" })}
+                        >
+                          {title ? <span className="truncate">{title}</span> : null}
+                          <span className="truncate font-mono text-[color:var(--color-text-tertiary)]">{slug}.md</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {problems.withErrors.length < problems.documentsWithErrors ? (
+                    <p className="mt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
+                      {t("sourceContract.problemsMore", { shown: problems.withErrors.length, count: problems.documentsWithErrors })}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
             {cells.map((cell) => {
               const Icon = cell.icon;
               return (

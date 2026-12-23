@@ -25,7 +25,9 @@ No node click opens it: the map's compact panel stays the first read.
 
 The reader, editor, and palette serve the five explicitly authored schema kinds: `project`,
 `domain`, `capability`, `element`, and `document`. Paths, `describes`, README metadata, and
-architecture-profile metadata do not make an ordinary file an ontology node. Its tree, search,
+architecture-profile metadata do not make an ordinary file an ontology node. A file whose
+frontmatter never closes stays in the list and the search too, because no kind of it could be
+read. Its tree, search,
 counts, pinned and recent lists, restored tabs, palette, and defaults all use that same fixed
 scope; the generic All/Guides/Ontology chooser is absent.
 
@@ -38,7 +40,7 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Back-to-workspace link · `Workspace` label · right-aligned engraved census (`concepts · relations`, mono numerals, sm+)
 
 #### Header (always visible)
-- Mobile tree-open button (<lg) · **folder checks button**: opens the checks dialog, which counts the folder's files, concepts and relations. The open folder is named and switched only in the title bar
+- Mobile tree-open button (<lg) · **folder checks button**: opens the checks dialog, which names the documents with a problem, each a link to it, and counts the folder's files, concepts and relations. The open folder is named and switched only in the title bar
 - From `lg`, with the list open, the list's search, order and new tools stand after that button as 36px tiles over the list column; the list starts with its own rows (2026-10-15)
 - Folder management lives in Settings → Ontology folder (B2 2026-07 — the vault tools dropdown was retired)
 - **Palette button** (`⌘K`)

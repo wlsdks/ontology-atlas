@@ -10,7 +10,9 @@ use std::sync::Arc;
 
 use answer_format::whitespace::{is_whitespace, trim};
 use vault_document::schema::{folder_for_kind, review_currentness};
-use vault_document::{Document, body_findings, first_heading, lead_paragraph, recorded_titles};
+use vault_document::{
+    Document, RawShape, body_findings, first_heading, lead_paragraph, recorded_titles,
+};
 
 use crate::rows::DocumentRow;
 
@@ -48,6 +50,7 @@ pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
         description: frontmatter.text("description").map(Arc::from),
         tags: tags(frontmatter.get("tags")),
         diagnostics: document.diagnostics().to_vec(),
+        frontmatter_unclosed: (document.shape() == RawShape::Unclosed).then_some(true),
         definition_unread: is_unread.then_some(true),
         meaning_evidence_paths: (frontmatter.text("kind") == Some("project"))
             .then(|| competency::evidence_paths(&body)),

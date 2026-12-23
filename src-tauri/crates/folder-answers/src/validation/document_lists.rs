@@ -8,7 +8,7 @@ use answer_format::whitespace::trim;
 use folder_views::{Collection, Document, FolderDocuments, document_address};
 use open_folder::DocumentRow;
 use serde::{Deserialize, Serialize};
-use vault_document::schema::missing_expected_fields;
+use vault_document::schema::{kind_absent_by_contract, missing_expected_fields};
 
 use super::position_set::PositionSet;
 
@@ -45,7 +45,8 @@ pub struct ListCounts {
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentLists {
-    /// The documents that state one of the kinds a person may write.
+    /// The documents that state one of the kinds a person may write, and those the app cannot read as
+    /// one: left out, a slip in a file would take it from the list and the search that find it.
     pub concepts: PositionSet,
     /// The ontology list; the guides are every other document.
     pub ontology: PositionSet,
@@ -70,6 +71,11 @@ fn listed(row: &DocumentRow) -> Document<'_, Arc<str>> {
     }
 }
 
+/// Whether the file may be a concept whose frontmatter could not be read.
+fn is_unread_concept(row: &DocumentRow) -> bool {
+    !kind_absent_by_contract(&row.slug) && row.frontmatter_unclosed.is_some()
+}
+
 /// O(notes).
 pub(super) fn document_lists(
     notes: &[Arc<DocumentRow>],
@@ -88,7 +94,11 @@ pub(super) fn document_lists(
         _ => preferred,
     };
     DocumentLists {
-        concepts: PositionSet::of(places().map(|place| folder.is_authorable(place))),
+        concepts: PositionSet::of(
+            places()
+                .zip(notes)
+                .map(|(place, row)| folder.is_authorable(place) || is_unread_concept(row)),
+        ),
         ontology: PositionSet::of(
             places().map(|place| folder.collection(place) == Some(Collection::Ontology)),
         ),
