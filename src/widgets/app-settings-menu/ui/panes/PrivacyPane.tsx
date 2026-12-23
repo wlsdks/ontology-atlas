@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FileText } from 'lucide-react';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
+import { useForgetFolders } from '@/features/vault-switch';
 import { forgetRememberedChoices } from '@/features/acp-session';
 import { useUpdateAutoCheck } from '@/features/app-update';
 import {
@@ -115,7 +116,7 @@ export function PrivacyPane({
   const approvals = useMachineApprovalList();
   const { recentVaults } = useLocalVaultState('recentVaults');
   const { forgetRecent } = useLocalVaultActions();
-  const [forgetFailed, setForgetFailed] = useState(false);
+  const forgetFolders = useForgetFolders(forgetRecent);
 
   const paths = OUTBOUND_PATHS;
   const folders = byFolder(approvals);
@@ -233,25 +234,14 @@ export function PrivacyPane({
           settingId="recent-folders"
           testId="app-settings-recent-folders"
           label={t('recent.label')}
-          caption={
-            forgetFailed
-              ? t('recent.failed')
-              : `${t('recent.count', { count: recentVaults.length })} · ${t('recent.captionDesktop')}`
-          }
-          captionTone={forgetFailed ? 'danger' : 'neutral'}
+          caption={`${t('recent.count', { count: recentVaults.length })} · ${t('recent.captionDesktop')}`}
           control={
             recentVaults.length > 0 ? (
               <ArmedChip
                 label={t('recent.forgetAll')}
                 armedLabel={t('recent.forgetAllArmed')}
                 onConfirm={async () => {
-                  try {
-                    await forgetRecent(recentVaults);
-                    forgetRememberedChoices();
-                    setForgetFailed(false);
-                  } catch {
-                    setForgetFailed(true);
-                  }
+                  if ((await forgetFolders(recentVaults)) === 'forgotten') forgetRememberedChoices();
                 }}
                 testId="app-settings-recent-forget-all"
               />

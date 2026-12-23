@@ -128,7 +128,7 @@ transport's envelope ([joints.md](joints.md)).
 
 ```ts
 // src/shared/contract/agent-facts.ts — generated; do not edit.
-// Rewrite: ATLAS_WRITE_CATALOGUE=1 cargo test -p agent-facts catalogue
+// Rewrite: pnpm catalogue:check -- --write
 export type AgentSessionsInput = { repository: RepositoryId };
 export type AgentSessions = { read: Known<null>; sessions: AgentSession[]; from: Revisions };
 export type AgentSessionsCode = 'repository-not-granted' | DoorCode;
@@ -142,7 +142,7 @@ export interface AgentFactsOperations {
 beside the Rust type). Generation from the Rust type is the only form with one author.
 
 **Held by.** T5 (generated files are current; its message is the command that rewrites them).
-Ratchet R2 (348 hand types in bridges, to 0). An architecture test over `src/shared/contract/`:
+Ratchet R2 (400 types written by hand for what crosses, to 0). An architecture test over `src/shared/contract/`:
 "`x.ts` in `src/shared/contract/` has no generated header: this folder is written by the catalogue
 tests; put hand-written code in `src/shared/lib/atlas-client/`".
 
@@ -185,7 +185,8 @@ section 2). One value, written once, serves four joints.
 ### R-PAGE-4. An answer is one tagged value; no screen catches an operation's rejection
 
 **Rule.** `call` resolves with a `Reply` and never rejects. A screen narrows on `kind`. The one
-`try`/`catch` around `invoke` is inside `call.ts`, and it turns a broken bridge into a failure of
+`try`/`catch` around `invoke` is inside `call.ts`: a read resolves on the wire with its bare value,
+which becomes `ok`, and rejects with its failure, which becomes `failed`; a broken bridge becomes a failure of
 the same shape.
 
 ```ts
@@ -225,8 +226,12 @@ switch (reply.kind) {
 |---|---|---|---|---|---|
 | **A. Keep today's**: a rejected promise with a string, or a bare `null` | −− the compiler cannot see a forgotten failure; 33 files read the code again (pj-1); five causes share one `null` (line 8 of section 1) | 0 | ++ | − | − |
 | **B. Reject with a typed object** | − `catch (error)` is still `unknown`; an act's "cannot tell" has no place but an exception | + | + | − | + |
-| **C. Resolve with a tagged value** (chosen) | ++ a `switch` without the failed arm does not compile; "cannot tell" is an arm, not an error | + one envelope per reply, about 20 bytes | + a family's replies change in the slice that moves it, with its fakes ([ai-extension.md](../ai-extension.md), 3.1) | ++ a fake answers a failure as plain data | ++ |
+| **C. Resolve with a tagged value** (chosen) | ++ a `switch` without the failed arm does not compile; "cannot tell" is an arm, not an error | + one envelope per reply, about 20 bytes | + the wire keeps a read's bare value, so no fake changes; `call` builds the envelope | ++ a fake answers a failure as plain data | ++ |
 | **D. Two calls**: one for the value, one for "what went wrong last" | −− a race between the two | + | − | − | − |
+
+**Until S28** a rejection is only a code, so `call` passes on the value or the rejection as the wire
+gives it; the failure object arrives with S28 for reads and S10 for acts, and `call` returns a
+`Reply` from then on.
 
 **Switch condition.** None foreseen: B is strictly weaker under TypeScript's typing of `catch`.
 

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
-import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { heldAfter } from '@/shared/lib/work-status/signals/step-trail';
+import { LATE, inTime } from '@/shared/lib/work-status/late-read';
 import { isWorkStatusAvailable, readStepTrail } from '@/shared/lib/work-status/tauri-work-status';
 import type { StepTrailState } from './monitor-view';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
@@ -48,11 +48,13 @@ export function useStepTrail(root: string | null, enabled: boolean): StepTrailSt
     };
     const ask = async () => {
       const asked = turn;
-      const answer = await readStepTrail(root, serial).catch((error: unknown) => {
-        reportWebviewError('unhandledrejection', error);
-        return null;
-      });
+      // eslint-disable-next-line no-restricted-syntax -- the trail is asked for again from its start; the app log holds the code
+      const answer = await inTime(readStepTrail(root, serial)).catch(() => null);
       if (asked !== turn) return;
+      if (answer === LATE) {
+        next = pollAgain(() => void ask(), TRAIL_ASK_MS);
+        return;
+      }
       if (answer) {
         serial = answer.serial;
         setTrail(held => {

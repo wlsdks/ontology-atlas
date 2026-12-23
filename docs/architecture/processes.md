@@ -67,8 +67,6 @@ when it has failed its present says *unknown* (a query never blocks).
 
 | Actor | Owns | Inbox and overflow rule | Lives | If it fails |
 |---|---|---|---|---|
-| **Lane**, one per source (processes, session list, session files, file notices), and one per repository for Git | at most one read in flight (Q26), its deadline, its back-off | 1, `Coalesce`: "read now" twice is once | while a lease needs its source | restarted; it sends the gap `Restarted` |
-| **`machine-facts`**, **`repository-state`**, **`agent-facts`** | the present of their topics and the revisions | Q10; observations `Coalesce` or `Gap` by kind ([events.md](events.md) 3) | the app's life | restarted with an empty present; its topics are `Unknown(Restarted)` until each source was read once |
 | **Act log writer** | the log file | Q10 (256), `Refuse` | the app's life | restarted; the door refuses acts with `cannot-record` while it is down (stop acts: [failure-modes.md](failure-modes.md), "Disk full") |
 | **Door** | receipts; one act at a time per target | not an actor: admit, offer and verify run on the caller's task; an act waiting on a card belongs to the card, and from the log step on the act runs on a task the door owns (section 4), so neither ends with its caller. It takes a *claim* on each target (an entry in a table, never a lock held across a wait). A second act on a claimed target waits at most Q32 | | a panic inside one act fails that act as `Unsettled` and releases its claim |
 | **Conversation**, one per conversation | the connection, the turn, the open cards, the mandate being enforced | Q10; a prompt or an answer is `Refuse`; the agent's lines are read only as fast as they are folded | from start to end of the conversation | **not restarted** (Q11): it ends as failed, its agent is ended by process key, and the row says "Atlas's conversation code failed" (core spec 14, decision 5) |
@@ -77,14 +75,25 @@ when it has failed its present says *unknown* (a query never blocks).
 | **Keeper link**, one per hosted agent | the socket to one keeper; the last acknowledged number | Q10; lines from the keeper are read only as fast as the conversation takes them | while that keeper lives | restarted; it connects and proves again, and the keeper sends from the first unacknowledged number |
 | **Page link**, one per window | that window's signal stream and attachments | per stream, Q27 | from page load to the next page load | restarted; the page opens its streams again and starts from the present |
 
+**A fact owner is a value, not an actor.** `machine-facts`, `repository-state` and `agent-facts` each
+hold their facts behind one short lock, fold an observation without waiting, and publish the result.
+Nothing in them can wait, so an inbox would protect nothing: folding 800 processes takes 28 µs under
+the lock and 33 µs through an inbox and a task. A panic while folding leaves that owner empty, and
+its topics unknown until each source is read again.
+
+**A lane is not an actor either.** It is one task that owns one source (processes, load, the session
+list, session files, file notices, and one per repository for Git) and moves it into each read, so
+two reads at once cannot be written (Q26). It has no inbox. A read that fails, passes its deadline
+or panics is one miss: the lane rests longer after each, up to Q40, and never gives up.
+
 **The hub is not an actor.** It is a table of slots behind one short lock, written by owners and
 read by links ([events.md](events.md) 6). It has no inbox to fill and nothing to restart.
 
 ### 3.1 The restart guard
 
 - It starts every actor and watches each one's task. A panic or an early return is a failure.
-- **R-PROC-2. A failed actor is started again at most Q11 times in Q11's window; past that it is
-  failed for good.** Its topics stay unknown, Settings names the actor and its last error code, and one press
+- **R-PROC-2. A failed actor that restarts at once is started again at most Q11 times in Q11's
+  window; past that it is failed for good.** Its topics stay unknown, Settings names the actor and its last error code, and one press
   starts it again. A guard that restarts without limit hides a defect and burns a core.
 - **R-PROC-3. Restart means "read again", never "continue from where it was".** This holds because of one rule
   on actors, checked by the inventory test of I11: an actor keeps no state it cannot rebuild from a
@@ -100,9 +109,9 @@ of I10 refuses `output()`, `wait()` and a blocking receive with no deadline in s
 
 | Wait | Deadline | When it passes |
 |---|---|---|
-| a local Git read | Q5 | the process group is ended; the lane sends `TimedOut`; the fact is unknown; the lane backs off |
+| a local Git read | Q5 | the process group is ended; the lane counts a miss and rests longer; the fact is "known as of" within its bound, then unknown with the reason `TimedOut` |
 | the session list | N32, kept | "no list", never "an empty list" |
-| a fetch | declared by the fetch | the caller gets `deadline-passed` (class `not-now`); newer asks had already cancelled it |
+| a fetch | declared by the fetch as its `DEADLINE`, counted from the ask; every read under it takes its limit from that one budget | the caller gets `deadline-passed` (class `not-now`); what Git answered by then is kept, so the next ask reads the rest; a late part alone is unknown in an answer that leaves in time ([concurrency.md](concurrency.md), 2.3) |
 | an act's *do* step | declared by the act | the step is cancelled where that is safe; the act goes to *settle* |
 | an act's *settle* step | declared by the act; ending a process: Q22 | the receipt is `Unsettled` |
 | a line to an agent | 45 s today (N31) | not yet started: `Failed (not sent)`. Being written: `Unsettled` |
@@ -115,7 +124,6 @@ Who cancels what:
 |---|---|---|
 | the last lease on a topic ends | cancelled; the lane sleeps (Q2) | not touched |
 | the page reloads or the window closes | that window's streams and fetches are closed; its leases are dropped | **not cancelled.** An act runs to its receipt, and the page that returns gets the receipt by its request id |
-| a newer fetch of the same kind | the older one is cancelled | |
 | the person cancels a turn or pauses a run | | a stop act of its own: the engine sends the protocol's cancel, then waits for the turn to end, with a deadline |
 | the app is closing | new reads are refused | new acts are refused with `app-closing` (today's `CLOSING`, `blocking.rs:15`); acts in flight get the exit deadline |
 | the computer sleeps | deadlines do not run while it sleeps, because they are on the awake clock | the same |
@@ -411,7 +419,7 @@ hidden.
 |---|---|---|---|---|---|
 | **A. Keep today's**: shared static locks, no restart | − a poisoned lock fails every later call (`acp/session.rs:105`); a stuck flag blocks reads for ever (`activity.rs:137-170`) | 0 | ++ | − | − each author chooses (N10) |
 | **B. Any panic ends the app** | − one bad session file ends forty agents | ++ | + | + | + |
-| **C. Actors under a restart guard with a limit** (chosen) | ++ one part fails; its facts say unknown; the limit shows a defect instead of looping | + | 0 arrives with S05, one owner at a time | ++ a planted panic in each actor, counted restarts | + one pattern |
+| **C. Actors under a restart guard with a limit** (chosen) | ++ one part fails; its facts say unknown; the limit shows a defect instead of looping | + | 0 arrives with the first actor that has an inbox (S09 or S10), one at a time | ++ a planted panic in each actor, counted restarts | + one pattern |
 | **D. Restart for ever** | − hides a defect; burns a core | − | 0 | 0 | + |
 
 **Evidence.** N10, R8. Core spec 14, decision 5 already chose "a panic in one session ends that

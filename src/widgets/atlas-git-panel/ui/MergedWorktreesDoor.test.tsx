@@ -2,6 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { IntlProvider, useTranslations } from "use-intl";
 import { afterEach, expect, it, vi } from "vitest";
 import { readWorkStatus, type WorkStatusSnapshot } from "@/shared/lib/work-status/tauri-work-status";
+import { lateAfter } from "@/tests/helpers/late-read";
 import en from "../../../../messages/en.json";
 import { MergedWorktreesDoor } from "./MergedWorktreesDoor";
 
@@ -37,4 +38,19 @@ it.each([
   await act(async () => {});
   expect(readWorkStatus).toHaveBeenCalled();
   expect(screen.queryByTestId("atlas-git-merged-worktrees")).toBeNull();
+});
+
+it("asks again after a late read instead of settling on none", async () => {
+  vi.useFakeTimers();
+  try {
+    read("base", "merged");
+    vi.mocked(readWorkStatus).mockImplementationOnce(lateAfter(30_000));
+    draw();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(screen.queryByTestId("atlas-git-merged-worktrees")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(screen.getByTestId("atlas-git-merged-worktrees")).toHaveTextContent("1 merged worktree");
+  } finally {
+    vi.useRealTimers();
+  }
 });

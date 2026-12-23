@@ -3,16 +3,23 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use crate::child_process::process_key::ProcessKey;
+use atlas_contract::{Budget, Halt};
 
+use crate::child_process::process_key::ProcessKey;
+#[cfg(unix)]
+use crate::git::test_support::PlantedPipe;
+
+use super::Unread;
 use super::lock::{
     LockState, LockTool, ProcessStart, judge_lock, parse_lock_reason, process_start,
 };
 use super::remote::host_and_slug;
 use super::{
-    KnownHeads, Listing, Standing, WorktreeRow, ZeroAheadEvidence, list_repository, measure_heads,
-    parse_porcelain, read_repository, standing_of,
+    Base, KnownHeads, Listing, Standing, WorktreeRow, ZeroAheadEvidence, list_repository,
+    measure_heads, parse_porcelain, read_repository, standing_of,
 };
+#[cfg(unix)]
+use super::{RepositoryRead, known_heads::WORKERS};
 use crate::work_status::agent_processes::{
     AgentProcess, AgentTool, ProcessFacts, credit_to_agents, remember, tool_for_executable,
     under_agents,
@@ -25,6 +32,10 @@ fn git_arg(path: &Path) -> String {
     text.strip_prefix(r"\\?\")
         .map(str::to_owned)
         .unwrap_or(text)
+}
+
+fn unhurried() -> Budget {
+    Budget::of(Duration::from_mins(1))
 }
 
 struct Repo {
@@ -93,7 +104,7 @@ impl Repo {
     }
 
     fn rows(&self) -> Vec<WorktreeRow> {
-        read_repository(&self.main, &[], &[])
+        read_repository(&self.main, &[], &[], &unhurried())
             .expect("repository reads")
             .rows
     }
@@ -170,6 +181,13 @@ fn only_a_head_merged_off_the_first_parent_line_is_merged() {
     assert_eq!(merged_rows, 1);
 }
 
+fn against(head: &str) -> Base<'_> {
+    Base {
+        branch: Some("main"),
+        head: Some(head),
+    }
+}
+
 #[test]
 fn git_is_asked_only_about_a_head_or_a_base_that_moved() {
     let repo = Repo::new("known-heads");
@@ -178,8 +196,15 @@ fn git_is_asked_only_about_a_head_or_a_base_that_moved() {
     repo.commit(&still, "a.md");
     repo.commit(&moved, "b.md");
     let base = repo.git(&repo.main, &["rev-parse", "HEAD"]);
-    let first = repo.rows();
-    let known = KnownHeads::of(&first, Some(&base), |row| !row.main_checkout);
+    let mut first = repo.rows();
+    let (known, is_whole) = measure_heads(
+        &repo.main,
+        &mut first,
+        against(&base),
+        &KnownHeads::default(),
+        &unhurried(),
+    );
+    assert!(is_whole);
 
     repo.commit(&moved, "c.md");
     let mut again = repo.rows();
@@ -192,11 +217,10 @@ fn git_is_asked_only_about_a_head_or_a_base_that_moved() {
         }
         measure_heads(
             &no_repository,
-            &no_repository,
             &mut again,
-            Some("main"),
-            Some(base_head),
+            against(base_head),
             &known,
+            &unhurried(),
         );
         let facts = |branch| {
             let row = row(&again, branch);
@@ -219,7 +243,7 @@ fn git_is_asked_only_about_a_head_or_a_base_that_moved() {
 fn a_listing_holds_until_git_or_a_folder_changes() {
     let repo = Repo::new("kept-listing");
     let worktree = repo.worktree("feat/kept");
-    let listed = || list_repository(&repo.main).expect("repository reads");
+    let listed = || list_repository(&repo.main, &unhurried()).expect("repository reads");
     let holds = |listing: &Listing| listing.holds(&repo.main, listing.read_at);
 
     let listing = listed();
@@ -518,7 +542,7 @@ fn every_worktree_the_listing_reports_has_a_row() {
     );
 
     let started = std::time::Instant::now();
-    let read = read_repository(&repo.main, &[], &[]).expect("repository reads");
+    let read = read_repository(&repo.main, &[], &[], &unhurried()).expect("repository reads");
     let elapsed = started.elapsed();
     assert_eq!(read.rows.len(), expected);
     for index in 0..12 {
@@ -668,6 +692,7 @@ fn an_agent_program_belongs_to_the_deepest_worktree_holding_its_folder() {
             process(8, &repo.main),
             process(9, &outside),
         ],
+        &unhurried(),
     )
     .expect("repository reads");
     let pids = |row: &WorktreeRow| {
@@ -700,7 +725,8 @@ fn a_running_program_named_codex_is_found_in_its_worktree() {
     let found = crate::work_status::agent_processes::agent_processes(&[]);
     let _ = child.kill();
     let _ = child.wait();
-    let read = read_repository(&repo.main, &[], found.rows()).expect("repository reads");
+    let read =
+        read_repository(&repo.main, &[], found.rows(), &unhurried()).expect("repository reads");
     let codex_row = row(&read.rows, "feat/codex-held");
     assert!(
         codex_row
@@ -794,6 +820,7 @@ fn work_in_a_removed_nested_worktree_never_falls_to_the_main_checkout() {
             folder: inside,
             terminal: None,
         }],
+        &unhurried(),
     )
     .expect("repository reads");
     assert!(read.rows.iter().all(|row| row.agent_processes.is_empty()));
@@ -804,14 +831,154 @@ fn a_repository_git_refuses_is_not_called_a_folder_without_one() {
     let repo = Repo::new("refused");
     let plain = repo.dir.join("plain");
     fs::create_dir_all(&plain).unwrap();
-    let status = |folder: &Path| read_repository(folder, &[], &[]).err();
+    let status = |folder: &Path| read_repository(folder, &[], &[], &unhurried()).err();
     assert_eq!(status(&repo.main), None);
-    assert_eq!(status(&plain), Some("not-repository"));
+    assert_eq!(status(&plain), Some(Halt::Refused(Unread::NotRepository)));
     let inner = repo.main.join("inner");
     fs::create_dir_all(&inner).unwrap();
     fs::write(repo.main.join(".git/config"), "[core\n").unwrap();
-    assert_eq!(status(&repo.main), Some("git-refused"));
-    assert_eq!(status(&inner), Some("git-refused"));
+    assert_eq!(status(&repo.main), Some(Halt::Refused(Unread::GitRefused)));
+    assert_eq!(status(&inner), Some(Halt::Refused(Unread::GitRefused)));
+}
+
+#[cfg(unix)]
+fn read_within(repo: &Repo, limit: Duration) -> RepositoryRead {
+    read_repository(&repo.main, &[], &[], &Budget::of(limit))
+        .expect("the rest of the board is answered in time")
+}
+
+/// The board without the head Git cannot read, and the next ask reads that one alone.
+#[cfg(unix)]
+#[test]
+fn a_head_git_cannot_read_costs_its_own_row_and_the_next_read_asks_only_about_it() {
+    let repo = Repo::new("planted-head");
+    let [stuck, other] = ["feat/stuck", "feat/other"].map(|branch| {
+        let path = repo.worktree(branch);
+        repo.commit(&path, &branch.replace('/', "-"));
+        repo.git(&path, &["rev-parse", "HEAD"])
+    });
+    let pipe = PlantedPipe::over(&repo.main, &stuck);
+    let read = read_within(&repo, Duration::from_secs(3));
+    assert!(!read.is_whole);
+    let rows = read.rows;
+    assert_eq!(row(&rows, "feat/stuck").standing, Standing::Unknown);
+    assert_eq!(row(&rows, "feat/other").ahead, Some(1));
+    assert!(row(&rows, "feat/other").last_commit_at.is_some());
+
+    let started = std::time::Instant::now();
+    let again = read_within(&repo, Duration::from_secs(3));
+    assert!(!again.is_whole);
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "nothing changed, and Git ran for the stuck head again"
+    );
+
+    pipe.lift();
+    repo.git(&repo.main, &["config", "atlas.moved", "lifted"]);
+    let _answered_before = PlantedPipe::over(&repo.main, &other);
+    let read = read_within(&repo, Duration::from_secs(3));
+    assert!(read.is_whole);
+    let rows = read.rows;
+    assert_eq!(
+        row(&rows, "feat/stuck").ahead,
+        Some(1),
+        "it was not asked again"
+    );
+    assert_eq!(
+        row(&rows, "feat/other").ahead,
+        Some(1),
+        "what Git answered was lost"
+    );
+}
+
+/// More heads than Git runs at once wait for ever: the ones behind them have their turn next time.
+#[cfg(unix)]
+#[test]
+fn heads_git_cannot_read_go_last_in_the_next_read() {
+    let repo = Repo::new("many-planted");
+    let heads: Vec<String> = (0..=WORKERS)
+        .map(|index| {
+            let path = repo.worktree(&format!("feat/{index}"));
+            repo.commit(&path, &format!("{index}.md"));
+            repo.git(&path, &["rev-parse", "HEAD"])
+        })
+        .collect();
+    let (last, stuck) = heads.split_last().unwrap();
+    for head in stuck {
+        let _pipe = PlantedPipe::over(&repo.main, head);
+    }
+    let last_row = |rows: Vec<WorktreeRow>| {
+        let found = rows.into_iter().find(|row| row.head.as_ref() == Some(last));
+        found.expect("its row").ahead
+    };
+    let behind_them = last_row(read_within(&repo, Duration::from_secs(2)).rows);
+    assert_eq!(
+        behind_them, None,
+        "every turn was held, or this proves nothing"
+    );
+    repo.git(&repo.main, &["config", "atlas.moved", "again"]);
+    assert_eq!(
+        last_row(read_within(&repo, Duration::from_secs(2)).rows),
+        Some(1)
+    );
+}
+
+/// Naming the base asks Git some six things. A Git of most of a second each names it still.
+#[cfg(unix)]
+#[test]
+fn a_slow_git_still_names_the_base() {
+    let repo = Repo::new("slow");
+    let ahead = repo.worktree("feat/ahead");
+    repo.commit(&ahead, "a.md");
+    let stand_ins = repo.dir.join("stand-ins");
+    fs::create_dir_all(&stand_ins).unwrap();
+    crate::git::stand_in::git_that_waits(&stand_ins, "--verify", "2");
+    let _installed = crate::git::stand_in::install(&stand_ins, Duration::from_secs(30));
+    let read = read_within(&repo, Duration::from_secs(30));
+    assert_eq!(read.base_branch.as_deref(), Some("main"));
+    assert_eq!(row(&read.rows, "feat/ahead").ahead, Some(1));
+}
+
+/// Each step the listing can do without, on the thread that asks: its rows are unknown for this
+/// answer alone.
+#[cfg(unix)]
+#[test]
+fn a_late_base_leaves_rows_unknown_and_the_counts_git_gave_kept() {
+    let repo = Repo::new("late");
+    let ahead = repo.worktree("feat/ahead");
+    repo.commit(&ahead, "a.md");
+    let head = repo.git(&ahead, &["rev-parse", "HEAD"]);
+    repo.worktree("feat/fresh");
+    assert_eq!(row(&repo.rows(), "feat/ahead").ahead, Some(1));
+
+    let stand_ins = repo.dir.join("stand-ins");
+    fs::create_dir_all(&stand_ins).unwrap();
+    let budget = Duration::from_secs(2);
+    let without = |hung_on: &str| {
+        repo.git(&repo.main, &["config", "atlas.moved", hung_on]);
+        crate::git::stand_in::git_that_never_finishes(&stand_ins, hung_on);
+        let _installed = crate::git::stand_in::install(&stand_ins, budget);
+        read_repository(&repo.main, &[], &[], &Budget::of(budget))
+    };
+    let no_base = without("refs/heads/main").expect("the rows are answered");
+    assert_eq!(no_base.base_branch, None);
+    assert!(!no_base.is_whole);
+    assert_eq!(row(&no_base.rows, "feat/ahead").standing, Standing::Unknown);
+    assert!(row(&no_base.rows, "feat/ahead").last_commit_at.is_some());
+
+    let no_line = without("--first-parent").expect("the rows are answered");
+    assert!(!no_line.is_whole);
+    assert_eq!(row(&no_line.rows, "feat/ahead").standing, Standing::Ahead);
+    assert_eq!(row(&no_line.rows, "feat/fresh").standing, Standing::Unknown);
+
+    assert_eq!(without("list").err(), Some(Halt::Late));
+
+    let _counted_before = PlantedPipe::over(&repo.main, &head);
+    let read = read_within(&repo, Duration::from_secs(3));
+    assert!(read.is_whole);
+    let rows = read.rows;
+    assert_eq!(row(&rows, "feat/ahead").standing, Standing::Ahead);
+    assert_eq!(row(&rows, "feat/fresh").standing, Standing::NoCommits);
 }
 
 mod terminal {
@@ -959,6 +1126,7 @@ fn two_conversations_in_one_worktree_both_show() {
             (ProcessKey::fixture(43), outside),
         ],
         &[],
+        &unhurried(),
     )
     .expect("repository reads");
     let wire = serde_json::to_value(row(&read.rows, "feat/two-agents")).unwrap();

@@ -421,7 +421,7 @@ of a stranger that got its number.
 | **A. Keep today's**: absent from a read means departed; a bare process id | − a failed read ends every agent on screen; a reused number resurrects one | + | ++ | − | + |
 | **B. A timeout**: no sign for N minutes means ended | −− a long build is "ended" | ++ | + | − a clock in every test | + |
 | **C. Ask every beat whether each id still exists** | + with the start time | 0 | + | + | 0 |
-| **D. A process key, the kernel's exit notice, and a probe when a key goes missing** (chosen) | ++ four proofs, each certain; no poll | ++ the notice costs nothing until it fires (M4) | 0 S03 for signals, S05 for the lane | ++ a scripted source ends, hangs and reuses an id (the fleet fixture) | + one proof type |
+| **D. A process key, the kernel's exit notice, and a probe when a key goes missing** (chosen) | ++ four proofs, each certain; no poll | ++ the notice costs nothing until it fires (M4) | 0 S03 for signals, S05c for the lane | ++ a scripted source ends, hangs and reuses an id (the fleet fixture) | + one proof type |
 
 **Evidence.** M4. A browser's process model watches each child's process handle to learn of a crash
 and contains it to one tab (SOURCE systems S13): the same idea, a certain signal per process. The
@@ -442,7 +442,7 @@ handle gives the same certainty by another call; that is the lane's second imple
 | **A. Keep today's**: the wall clock in the page (`Date.now()`) | − a closed lid is quiet time; a clock set back makes ages negative | ++ | ++ | − | + |
 | **B. One clock that runs through sleep, everywhere** | − the same fault | ++ | + | + | + |
 | **C. Ask the system for sleep and wake notices** | + exact | 0 a platform call per system | − new platform code on each system | − hard to script | 0 |
-| **D. Both clocks through one port; ages on the awake clock; a jump between them makes facts "known as of"** (chosen) | ++ no notice needed; a missed wake cannot happen because it is computed | ++ two clock reads a beat | + the port arrives with S05; the lint moves call sites | ++ tests own both clocks | + nobody calls a clock directly |
+| **D. Both clocks through one port; ages on the awake clock; a jump between them makes facts "known as of"** (chosen) | ++ no notice needed; a missed wake cannot happen because it is computed | ++ two clock reads a beat | + the lint arrives with S05c, the continuous clock with S09, the first slice that shows `Woke` | ++ tests own both clocks | + nobody calls a clock directly |
 
 **Evidence.** M8: 1.21 h of difference on this Mac. Core spec 9.4 already requires that timed
 behaviour is tested with a clock the test owns. Record `0e82da66` already records a sleep's missed starts for standing work.

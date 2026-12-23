@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { lateAfter } from '@/tests/helpers/late-read';
 import { PULSE_ASK_MS, useFilePulse } from './use-file-pulse';
 
 const native = vi.hoisted(() => ({ readFilePulse: vi.fn(), pauseFilePulse: vi.fn(), setFilePulseRead: vi.fn() }));
@@ -129,5 +130,18 @@ describe('useFilePulse', () => {
     renderHook(() => useFilePulse('/repo', IDS, true));
     await settle(PULSE_ASK_MS * 2);
     for (const call of native.readFilePulse.mock.calls) expect(call).toEqual(['/repo', IDS]);
+  });
+
+  it('keeps the counts through a late answer and asks again two seconds after it', async () => {
+    const { result } = renderHook(() => useFilePulse('/repo', IDS, true));
+    await settle(0);
+    const held = result.current;
+    expect(held.status).toBe('read');
+    native.readFilePulse.mockImplementationOnce(lateAfter(15_000));
+    await settle(PULSE_ASK_MS + 15_000);
+    expect(result.current).toBe(held);
+    expect(native.readFilePulse).toHaveBeenCalledTimes(2);
+    await settle(PULSE_ASK_MS);
+    expect(native.readFilePulse).toHaveBeenCalledTimes(3);
   });
 });

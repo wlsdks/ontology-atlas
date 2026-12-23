@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { LATE, inTime } from '@/shared/lib/work-status/late-read';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { afterRest, holdFor, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { readField, readFieldLights, type FieldLight, type FieldLightsRead, type FieldRead } from '@/shared/lib/work-status/tauri-work-status-field';
@@ -83,21 +84,25 @@ export function useField(ask: FieldAsk): FieldState {
       isFieldDue = false;
       const { worktreeIds, width: across, height: down } = wanted.current;
       laidOutFor = keyOf(wanted.current);
-      const field = await readField(root, worktreeIds, across, down);
+      // eslint-disable-next-line no-restricted-syntax -- the field held stays and is asked for again; the app log holds the code
+      const field = await inTime(readField(root, worktreeIds, across, down)).catch(() => null);
       if (isOver) return;
-      if (field === null) isFieldDue = true;
+      if (field === null || field === LATE) isFieldDue = true;
       else hold({ field, lights: field.generation === held.field?.generation ? held.lights : NO_LIGHTS });
     };
+    /** Whether the lights named a newer field, whose dots mean other files. */
     const light = async () => {
-      if (held.field === null || isFieldDue) return;
+      if (held.field === null || isFieldDue) return false;
       const { generation } = held.field;
-      const answer = await readFieldLights(root, generation, held.lights.serial);
-      if (isOver || answer === null || !isShown()) return;
-      if (answer.generation !== generation) isFieldDue = true;
-      else {
-        const lights = withLights(held.lights, answer);
-        if (lights !== held.lights) hold({ field: held.field, lights });
-      }
+      // eslint-disable-next-line no-restricted-syntax -- the lights held stay and are asked for again; the app log holds the code
+      const answer = await inTime(readFieldLights(root, generation, held.lights.serial)).catch(() => null);
+      // Git had no time to list a worktree again within the lights' deadline; the field has more.
+      if (answer === LATE) isFieldDue = true;
+      if (isOver || answer === null || answer === LATE || !isShown()) return false;
+      if (answer.generation !== generation) return true;
+      const lights = withLights(held.lights, answer);
+      if (lights !== held.lights) hold({ field: held.field, lights });
+      return false;
     };
     const round = async () => {
       if (isBusy) return;
@@ -106,9 +111,7 @@ export function useField(ask: FieldAsk): FieldState {
       isAskedAgain = false;
       try {
         if (isFieldDue) await layOut();
-        await light();
-        // The lights named a newer field: its dots mean other files.
-        if (isFieldDue && held.field !== null && !isOver) {
+        if (await light()) {
           await layOut();
           await light();
         }

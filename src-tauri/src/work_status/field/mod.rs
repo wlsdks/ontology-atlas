@@ -19,6 +19,7 @@ pub(super) const MIN_SIDE_PX: u32 = 64;
 pub(super) const MAX_SIDE_PX: u32 = 4095;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum FieldStatus {
     Read,
@@ -27,6 +28,7 @@ pub(crate) enum FieldStatus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FieldFolderKind"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum FolderKind {
     Folder,
@@ -35,6 +37,7 @@ pub(crate) enum FolderKind {
 }
 
 #[derive(Clone, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FieldFolder {
     /// From the repository's top; empty for a pooled plate.
@@ -50,7 +53,7 @@ pub(crate) struct FieldFolder {
     pub(crate) w: f64,
     pub(crate) h: f64,
     pub(crate) files: u32,
-    /// Its dots are `first_dot` to `first_dot + dots - 1`; a level 1 run holds its level 2 runs.
+    /// Its dots are `firstDot` to `firstDot + dots - 1`; a level 1 run holds its level 2 runs.
     pub(crate) first_dot: u32,
     pub(crate) dots: u32,
 }
@@ -68,6 +71,7 @@ impl std::fmt::Debug for FieldFolder {
 
 /// One leaf grid, for the size of a dot and a light.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FieldLeaf {
     pub(crate) first_dot: u32,
@@ -76,10 +80,11 @@ pub(crate) struct FieldLeaf {
 }
 
 #[derive(Clone, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FieldRead {
     pub(crate) status: FieldStatus,
-    /// Rises when a dot's index means another file; a resize that keeps `files_per_dot` keeps it.
+    /// Rises when a dot's index means another file; a resize that keeps `filesPerDot` keeps it.
     pub(crate) generation: u64,
     pub(crate) files: u32,
     /// 1, 2, 4 or 8.
@@ -105,6 +110,7 @@ impl std::fmt::Debug for FieldRead {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FieldLightHand {
     #[serde(flatten)]
@@ -114,6 +120,7 @@ pub(crate) struct FieldLightHand {
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FieldUncommitted {
     pub(crate) worktree_id: String,
@@ -132,6 +139,7 @@ impl std::fmt::Debug for FieldUncommitted {
 
 /// One lit file. Two or more `uncommitted` draw the ring.
 #[derive(Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FieldLight {
     pub(crate) dot: u32,
@@ -157,6 +165,7 @@ impl std::fmt::Debug for FieldLight {
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FieldLightsRead {
     /// The field's current generation. When it is not the page's, `lights` is empty and the page

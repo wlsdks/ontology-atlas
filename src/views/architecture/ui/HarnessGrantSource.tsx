@@ -17,11 +17,13 @@ import { HarnessUnreadStage } from './HarnessUnreadStage';
  * the page reads it again; a pick of another folder says which one this ontology folder reads, and
  * either that folder or any other can be connected here instead.
  */
-export function HarnessGrantSource({ sourceRoot, connection, lastPick, onPicked }: {
+export function HarnessGrantSource({ sourceRoot, connection, lastPick, newerGrants, onPicked }: {
   sourceRoot: string;
   connection: HarnessConnection;
   /** The folder the last pick answered, kept by the page across the read it starts. */
   lastPick: string | null;
+  /** A newer Atlas wrote the list this folder may be in, so choosing it holds until Atlas quits. */
+  newerGrants: boolean;
   onPicked: (path: string) => void;
 }) {
   const t = useTranslations('harness');
@@ -57,7 +59,7 @@ export function HarnessGrantSource({ sourceRoot, connection, lastPick, onPicked 
   return <HarnessUnreadStage
     reason="not-granted"
     folder={{ name, path: sourceRoot, testId: 'harness-grant-path' }}
-    body={t('grantBody', { name })}
+    body={t(newerGrants ? 'grantBodyNewer' : 'grantBody', { name })}
     note={note}
     action={<Button variant="primary" size="lg" busy={choosing}
       data-testid="harness-grant-pick" onClick={() => void choose()}>

@@ -1,20 +1,24 @@
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
-pub(crate) enum Why {
+pub enum Why {
+    /// This system has nothing to read it from.
     NoSource,
 }
 
+/// Whether a fact could be read, or why Atlas cannot tell it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "kebab-case")]
-pub(crate) enum Reading {
+pub enum Reading {
     Known,
     Unknown { why: Why },
 }
 
 impl Reading {
-    pub(crate) const NO_SOURCE: Self = Self::Unknown { why: Why::NoSource };
+    pub const NO_SOURCE: Self = Self::Unknown { why: Why::NoSource };
 }
 
 #[cfg(test)]

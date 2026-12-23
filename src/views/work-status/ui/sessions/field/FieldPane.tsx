@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -7,7 +7,7 @@ import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { RUN_CLOCK_SPAN_S } from '@/shared/lib/work-status/signals/step-age';
-import { readFieldNames, type FieldLight } from '@/shared/lib/work-status/tauri-work-status-field';
+import type { FieldLight } from '@/shared/lib/work-status/tauri-work-status-field';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
@@ -15,10 +15,10 @@ import type { Monitor } from '../../../model/monitor-view';
 import { withoutSteps } from '@/shared/lib/work-status/signals/session-registry';
 
 import { useField, type FieldState } from '../../../model/use-field';
-import { fitPath } from '../fit-words';
 import { PROBE, useCodeAdvance } from '../use-code-advance';
 import { useFrozen } from '../use-frozen';
 import { stepsKnownFromMs } from '../../../model/steps-known';
+import { DotName } from './DotName';
 import { FieldCanvas } from './FieldCanvas';
 import { FileCard, TwiceFiles } from './FieldCards';
 import { FieldLegend } from './FieldLegend';
@@ -266,35 +266,5 @@ function Hovered({ monitor, geometry, size, mark, light, dot, branchOf, onStay, 
       </Surface>
       {dot === null ? null : <DotName key={`${geometry.generation}:${dot}`} root={monitor.root} geometry={geometry} dot={dot} width={size.width} />}
     </div>
-  );
-}
-
-/** The names of the grey dot under the pointer, asked for then and kept no longer than it is there. */
-function DotName({ root, geometry, dot, width }: { root: string; geometry: FieldGeometry; dot: number; width: number }) {
-  const t = useTranslations('workStatus.field');
-  const [names, setNames] = useState<readonly string[]>([]);
-  const { generation } = geometry;
-  useEffect(() => {
-    let isHere = true;
-    void readFieldNames(root, generation, dot).then(answer => {
-      if (isHere && answer) setNames(answer);
-    });
-    return () => {
-      isHere = false;
-    };
-  }, [root, generation, dot]);
-  if (names.length === 0) return null;
-  const { x, y } = pointOf(geometry, dot);
-  const isRight = x > width / 2;
-  return (
-    <span
-      role="tooltip"
-      data-testid="field-dot-name"
-      className="motion-swap-in absolute flex h-6 max-w-100 items-center gap-2 whitespace-nowrap rounded-chip border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] px-2 font-mono text-label leading-label text-[color:var(--color-text-primary)]"
-      style={{ top: y < 34 ? y + 10 : y - 34, ...(isRight ? { right: width - x - 8 } : { left: x - 8 }) }}
-    >
-      {fitPath(names[0]!, 46)}
-      {names.length > 1 ? <span className="font-sans text-[color:var(--color-text-tertiary)]">{t('moreFiles', { count: names.length - 1 })}</span> : null}
-    </span>
   );
 }

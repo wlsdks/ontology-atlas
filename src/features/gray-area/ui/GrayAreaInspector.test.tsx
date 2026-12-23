@@ -31,6 +31,12 @@ it.each(['en','ko'])('offers the actual bound path and native recovery in %s', a
   expect(screen.getByText(copy.sourceAccessHint.replace('{path}',access.sourcePath))).toBeVisible();
   expect(runtime.invoke.mock.calls.every(([command])=>command === 'preview_gray_area_scope')).toBe(true);
 });
+it('says a choice lasts until Atlas quits when a newer Atlas wrote the code folders', async () => {
+  runtime.invoke.mockRejectedValue({...access,detail:'granted-by-newer-atlas'});
+  render(inspector());
+  expect(await screen.findByRole('button', {name:messages.selectSourceFolder})).toBeVisible();
+  expect(screen.getByText(messages.sourceAccessNewerHint.replace('{path}',access.sourcePath))).toBeVisible();
+});
 it.each(['vault-root-not-granted','binding_invalid','binding_ambiguous','unsafe_path','unsupported_platform'])('keeps %s out of source recovery', async error => {
   runtime.invoke.mockRejectedValue(error);
   render(inspector());
