@@ -1,0 +1,17 @@
+  # A service crate reads through a lane of `actor-kit`, which owns the threads, the waiting and the
+  # clock: a value one owner holds needs no lock, and no other wait has a deadline to end it.
+  { path = "std::thread::spawn", reason = "read through a Lane of actor-kit, which ends on time" },
+  { path = "std::thread::Builder::spawn", reason = "read through a Lane of actor-kit, which ends on time" },
+  { path = "std::thread::sleep", reason = "a Lane of actor-kit rests without holding a thread" },
+  { path = "std::sync::mpsc::channel", reason = "a queue without a bound grows until the app ends" },
+  { path = "tokio::sync::mpsc::unbounded_channel", reason = "a queue without a bound grows until the app ends" },
+  { path = "tokio::task::spawn_blocking", reason = "read through a Lane of actor-kit, which ends on time" },
+  { path = "tokio::task::block_in_place", allow-invalid = true, reason = "read through a Lane of actor-kit, which ends on time" },
+  { path = "tokio::runtime::Handle::block_on", reason = "answer with a future: its caller knows whether its thread may wait" },
+  { path = "std::time::Instant::now", reason = "actor-kit reads the clock, so a test can hold it still" },
+  { path = "std::time::Instant::elapsed", reason = "actor-kit reads the clock, so a test can hold it still" },
+  { path = "std::time::SystemTime::now", reason = "actor-kit reads the clock, so a test can hold it still" },
+  { path = "std::time::SystemTime::elapsed", reason = "actor-kit reads the clock, so a test can hold it still" },
+  { path = "tokio::time::Instant::now", reason = "actor-kit reads the clock, so a test can hold it still" },
+  { path = "tokio::time::Instant::elapsed", reason = "actor-kit reads the clock, so a test can hold it still" },
+  { path = "std::panic::catch_unwind", reason = "a Lane of actor-kit tells a panic as a failed read" },

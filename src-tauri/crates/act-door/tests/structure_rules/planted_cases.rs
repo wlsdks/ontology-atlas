@@ -7,6 +7,7 @@ use crate::inputs;
 use crate::machine_reads;
 use crate::operations::{self, OperationFile};
 use crate::shipped_source::{Module, planted};
+use crate::{service_crates, waits};
 
 const LIST: &str = "ontology_atlas::shelf::operations";
 const BOOK: &str = "ontology_atlas::shelf::operations::shelf_book";
@@ -508,4 +509,125 @@ fn a_new_read_of_a_fact_another_module_reads_is_named_and_a_gone_one_lowers_the_
     }
     let elsewhere = reads("fn f() { say(\"status\"); open(\"projects\") }");
     assert!(elsewhere.unowned_reads.is_empty());
+}
+
+#[test]
+fn a_new_lock_thread_or_endless_queue_of_the_app_is_named_and_a_gone_one_lowers_the_list() {
+    let of = |text: &str| Lists {
+        waits: waits::left(&planted("ontology_atlas::shelf", text)),
+        ..Lists::default()
+    };
+    let none = Lists::default();
+    for (text, line) in [
+        (
+            "static HELD: Mutex<Option<u8>> = Mutex::new(None);",
+            "static lock: ontology_atlas::shelf::HELD",
+        ),
+        (
+            "fn f() { static ONE: OnceLock<RwLock<u8>> = OnceLock::new(); }",
+            "static lock: ontology_atlas::shelf::ONE",
+        ),
+        (
+            "fn f() { std::thread::spawn(|| ()); }",
+            "thread start: ontology_atlas::shelf #1",
+        ),
+        (
+            "fn f() { thread::Builder::new().spawn(|| ()) }",
+            "thread start: ontology_atlas::shelf #1",
+        ),
+        (
+            "fn f() { let (a, b) = mpsc::channel(); }",
+            "queue without a bound: ontology_atlas::shelf #1",
+        ),
+        (
+            "fn f() { let (a, b) = tokio::sync::mpsc::unbounded_channel(); }",
+            "queue without a bound: ontology_atlas::shelf #1",
+        ),
+    ] {
+        let now = of(text);
+        let rose = format!(
+            "[R8] static locks, thread starts and queues without a bound rose from 0 to 1: \
+             `{line}` is new"
+        );
+        only(&app_crate::list_offences(&none, &now), &rose);
+        assert_eq!(app_crate::list_offences(&now, &now), Vec::<String>::new());
+        only(&app_crate::list_offences(&now, &none), "[R8] gone from");
+    }
+    let two = of("fn f() { std::thread::spawn(a); std::thread::spawn(b); }");
+    let one = of("fn f() { std::thread::spawn(a); }");
+    only(&app_crate::list_offences(&one, &two), "[R8] static locks");
+    assert_eq!(two.shared_with(&one), one, "one gone leaves the other");
+    let allowed = "static PAGE: OnceLock<u64> = OnceLock::new();
+        fn f(app: App) {
+            let (a, b) = oneshot::channel();
+            let (c, d) = mpsc::channel(4);
+            WebviewWindow::Builder::new(app);
+        }";
+    assert_eq!(of(allowed), none);
+}
+
+#[test]
+fn a_service_crate_that_is_open_or_may_be_unsafe_is_named() {
+    const CLOSED: &str = "#![forbid(unsafe_code)]\n#![deny(unreachable_pub)]\n";
+    let of = |lib: &str| service_crates::surface_offences("desk-facts", lib);
+    let closed = format!("{CLOSED}mod desk;\npub use desk::{{Desk, Chair}};");
+    assert_eq!(of(&closed), Vec::<String>::new());
+    for (lib, wanted) in [
+        ("#![deny(unreachable_pub)]".to_string(), "[R-LINT-6] crate"),
+        ("#![forbid(unsafe_code)]".to_string(), "[T19] `desk-facts`"),
+        (format!("{CLOSED}pub mod desk;"), "[T19] `desk-facts`"),
+        (format!("{CLOSED}pub use desk::*;"), "[T19] `desk-facts`"),
+        (
+            format!("{CLOSED}pub use desk::{{chair::*, Desk}};"),
+            "[T19] `desk-facts`",
+        ),
+    ] {
+        only(&of(&lib), wanted);
+    }
+}
+
+#[test]
+fn a_limit_without_its_budget_is_named() {
+    let of = |limit: &str| service_crates::limit_offences(limit, &["Q3".into(), "Q40".into()]);
+    for cited in [
+        "const SHARED: Duration = secs(1); // Q3",
+        "pub(crate) const LINKS: usize = 64; // not a budget: it ends a loop",
+        "const LONG: Duration =\n    Duration::from_secs(1); // Q40",
+    ] {
+        assert_eq!(of(cited), Vec::<String>::new(), "{cited}");
+    }
+    for bare in [
+        "const SHARED: Duration = secs(1);",
+        "const SHARED: Duration = secs(1); // Q4",
+        "const SHARED: Duration = secs(1); // not a budget: ",
+        "const SHARED: Duration = secs(1);\n\nconst REST: u8 = 1; // Q3",
+    ] {
+        only(&of(bare), "[R-NAME-18] limit `SHARED` cites no budget");
+    }
+}
+
+#[test]
+fn a_port_named_for_the_pattern_or_faked_twice_is_named() {
+    let of = |text: &str| service_crates::port_name_offences(&planted("desk::ports", text));
+    only(
+        &of("pub trait ClockPort {}"),
+        "[R-NAME-10] trait `ClockPort`: name the need, `Clock`",
+    );
+    only(&of("trait ClockImpl {}"), "[R-NAME-10]");
+    assert_eq!(
+        of("pub trait Clock {} trait Export {}"),
+        Vec::<String>::new()
+    );
+
+    // Spelled in two parts, or this file would be one that fakes the port.
+    let fake = &format!("impl {} for FakeProcesses {{}}", "Processes");
+    only(
+        &service_crates::fake_offences("src/work_status/x_tests.rs", fake),
+        "[R-TEST-4] `FakeProcesses` in `src/work_status/x_tests.rs`",
+    );
+    let home = "crates/machine-calls/src/scripted.rs";
+    assert_eq!(
+        service_crates::fake_offences(home, fake),
+        Vec::<String>::new()
+    );
 }

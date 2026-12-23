@@ -1,0 +1,5 @@
+  # One owner holds a fact, so a service crate has no lock.
+  { path = "std::sync::Mutex", reason = "one owner holds the value: read it through a Lane of actor-kit" },
+  { path = "std::sync::RwLock", reason = "one owner holds the value: read it through a Lane of actor-kit" },
+  { path = "tokio::sync::Mutex", reason = "one owner holds the value: read it through a Lane of actor-kit" },
+  { path = "tokio::sync::RwLock", reason = "one owner holds the value: read it through a Lane of actor-kit" },
