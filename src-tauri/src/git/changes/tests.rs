@@ -39,17 +39,28 @@ fn classify_change_maps_status_codes() {
     assert_eq!(classify_change(&mk('R', ' ')), "renamed");
 }
 
+/// A file only changed on disk is not staged, one renamed counts by its new name, and a vault that is
+/// the whole repository has no outside.
 #[test]
-fn find_staged_outside_vault_flags_staged_paths_beyond_pathspec() {
-    let rows = parse_porcelain("M  src/other.rs\0M  docs/inside.md\0?? docs/untracked.md\0");
-    let outside = find_staged_outside_vault(&rows, "docs");
-    assert_eq!(outside, vec!["src/other.rs".to_string()]);
-}
+fn only_what_is_staged_outside_the_vault_is_named() {
+    let scratch = crate::git::test_support::Scratch::new("staged-outside");
+    scratch.commit("moved.rs", "a file long enough to be known again\n");
+    let docs = scratch.work.join("docs");
+    fs::create_dir_all(&docs).unwrap();
+    for (name, text) in [
+        ("docs/in.md", "in"),
+        ("new.rs", "new"),
+        ("loose.rs", "loose"),
+    ] {
+        fs::write(scratch.work.join(name), text).unwrap();
+    }
+    scratch.git(&["add", "docs/in.md", "new.rs"]);
+    scratch.git(&["mv", "moved.rs", "renamed.rs"]);
+    fs::write(scratch.work.join("one.md"), "changed, not staged").unwrap();
 
-#[test]
-fn find_staged_outside_vault_dot_pathspec_never_flags() {
-    let rows = parse_porcelain("M  src/other.rs\0");
-    assert!(find_staged_outside_vault(&rows, ".").is_empty());
+    let outside = |pathspec| staged_outside_vault(&scratch.work, pathspec).unwrap();
+    assert_eq!(outside("docs"), ["new.rs", "renamed.rs"]);
+    assert_eq!(outside("."), Vec::<String>::new());
 }
 
 #[test]

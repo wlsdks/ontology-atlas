@@ -51,7 +51,7 @@ fn run_source_git_within(
         .collect();
     let mut invocation = hardened_git::GitInvocation::new(root, &owned);
     invocation.max_output = SOURCE_GIT_MAX_OUTPUT;
-    invocation.timeout = Some(deadline);
+    invocation.timeout = deadline;
     let output = hardened_git::run_git(invocation)
         .map_err(|err| format!("git source inspection failed: {err}"))?;
     if !output.success() {

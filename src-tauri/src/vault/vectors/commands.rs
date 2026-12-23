@@ -332,19 +332,7 @@ fn reveal_model_dir(dir: &Path) -> Result<(), String> {
     }
     #[cfg(target_os = "macos")]
     {
-        let status = std::process::Command::new("open")
-            .arg("-R")
-            .arg(dir)
-            .status()
-            .map_err(|err| crate::coded_error::coded("reveal-failed", err))?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(crate::coded_error::coded(
-                "reveal-failed",
-                format!("open exited with status {status}"),
-            ))
-        }
+        crate::app_shell::select_in_finder(dir)
     }
     #[cfg(not(target_os = "macos"))]
     {

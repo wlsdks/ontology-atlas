@@ -59,7 +59,7 @@ pub fn git_incoming(vault_path: String) -> Result<GitIncoming, String> {
         let vault_dir = validate_vault_dir(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let vault_spec = vault_pathspec(&repo_root, &vault_dir);
-        let Some(upstream) = get_upstream_ref(&repo_root) else {
+        let Some(upstream) = get_upstream_ref(&repo_root)? else {
             return Ok(GitIncoming::default());
         };
         let known = GitIncoming {
@@ -231,7 +231,7 @@ impl FollowedBranch {
         let (remote, branch) = checked_out.split_once('\0')?;
         Some(Self {
             wording: format!("branch '{}' of ", branch.strip_prefix("refs/heads/")?),
-            address: comparable_address(&get_remote_url(repo_root, remote)?).to_string(),
+            address: comparable_address(&get_remote_url(repo_root, remote).ok()??).to_string(),
         })
     }
 

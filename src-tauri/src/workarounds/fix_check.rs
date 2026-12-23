@@ -125,7 +125,7 @@ fn judge_at(
     let changed = changes::changed_files(&fix.repo_root, &fix.base_commit, &tip)?;
     let check_files = check_files(&changed);
     let (before, after) =
-        changes::recount(&fix.repo_root, &fix.base_commit, &tip, &changed, classify);
+        changes::recount(&fix.repo_root, &fix.base_commit, &tip, &changed, classify)?;
     let line = check_line.and_then(parse_check_line);
     let judged = verdict::judge(&before, &after, &check_files, line.as_ref());
     ground::drop_base(&fix);

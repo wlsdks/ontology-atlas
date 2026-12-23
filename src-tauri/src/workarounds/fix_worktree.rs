@@ -23,6 +23,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 use workaround_count::{FixRecord, FixStarted, FixState};
 
+use crate::git::LocalRun;
+
 pub(crate) use names::fix_branch;
 use repository::{
     BASE_KEY, PLACE_KEY, SHAPE_KEY, fix_folder, git, git_ok, head_commit, new_fix_place,
@@ -169,6 +171,7 @@ pub(crate) fn start_in(
     let path = worktree.to_string_lossy();
     git_ok(
         repo_root,
+        LocalRun::Write,
         &[
             "worktree",
             "add",
@@ -185,8 +188,12 @@ pub(crate) fn start_in(
     })?;
     if let Err(error) = mark(repo_root, &branch, place_id, shape, &base_commit) {
         // A fix without its settings would be one Atlas no longer recognises; take it back.
-        let _ = git(repo_root, &["worktree", "remove", "--force", &path]);
-        let _ = git(repo_root, &["branch", "-D", &branch]);
+        let _ = git(
+            repo_root,
+            LocalRun::Write,
+            &["worktree", "remove", "--force", &path],
+        );
+        let _ = git(repo_root, LocalRun::Write, &["branch", "-D", &branch]);
         return Err(error);
     }
     starts.remember(&branch, repo_root);
@@ -241,7 +248,12 @@ fn mark(
         (BASE_KEY, base_commit),
     ] {
         let name = format!("branch.{branch}.{key}");
-        git_ok(repo_root, &["config", "--local", &name, value], "mark")?;
+        git_ok(
+            repo_root,
+            LocalRun::Write,
+            &["config", "--local", &name, value],
+            "mark",
+        )?;
     }
     Ok(())
 }
@@ -347,6 +359,7 @@ fn delete(fix: &Fix, force: bool) -> Result<(), String> {
     let delete_branch = if force { "-D" } else { "-d" };
     git_ok(
         &fix.repo_root,
+        LocalRun::Write,
         &["branch", delete_branch, &fix.branch],
         "branch",
     )?;

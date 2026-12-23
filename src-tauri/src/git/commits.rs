@@ -523,7 +523,7 @@ pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDi
             String::new()
         } else {
             // Falls back to the index when there is no HEAD.
-            let has_head = get_head_hash(&repo_root).is_some();
+            let has_head = get_head_hash(&repo_root)?.is_some();
             let args: &[&str] = if has_head {
                 &["diff", "HEAD"]
             } else {

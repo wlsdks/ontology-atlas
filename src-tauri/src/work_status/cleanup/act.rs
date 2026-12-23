@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use super::act_log::ActLog;
 use super::plan::{Census, FetchState, Holder, Item, KeptReason, Plan, Verdict, recheck};
+use crate::git::LocalRun;
 
 /// What the dialog draws, item by item. Keys are the plan's item keys.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -64,18 +65,7 @@ pub(super) struct RunInputs<'a> {
 }
 
 fn git_ok(cwd: &Path, args: &[&str]) -> bool {
-    crate::git::git_command(cwd, args)
-        .ok()
-        .and_then(|mut command| {
-            command
-                .env("LC_ALL", "C")
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .ok()
-        })
-        .is_some_and(|status| status.success())
+    crate::git::run_local(cwd, LocalRun::Write, args).is_ok_and(|output| output.success())
 }
 
 fn path_arg(path: &Path) -> String {

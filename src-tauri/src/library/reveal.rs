@@ -31,16 +31,7 @@ fn sources_folder(root_path: &str) -> Result<(), String> {
 
 #[cfg(target_os = "macos")]
 fn reveal_path(path: &Path) -> Result<(), String> {
-    let status = std::process::Command::new("open")
-        .arg("-R")
-        .arg(path)
-        .status()
-        .map_err(|err| err.to_string())?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("open exited with status {status}"))
-    }
+    crate::app_shell::select_in_finder(path)
 }
 
 #[cfg(not(target_os = "macos"))]

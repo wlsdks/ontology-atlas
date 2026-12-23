@@ -36,7 +36,6 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | Each conversation costs four threads | N9; VERIFIED `acp/session.rs:74,494,602` (writer, exit watcher, line pump) |
 | One panic while the registry's lock is held makes every later call answer `session-registry-poisoned` | VERIFIED `acp/session.rs:105,122,136` |
 | State is spread over static locks, with no owner that can be restarted | N10 |
-| One Git read with no deadline can stop a kind of read for the life of the app | VERIFIED `work_status/git_read.rs:23-28`; `work_status/activity.rs:47,137,170` (a flag set and cleared with no guard between) |
 | A process is signalled by its number alone | VERIFIED `child_process/signal.rs:19-21` |
 | Nothing survives the app: every hosted agent ends at quit, crash and update | VERIFIED `lib.rs:691-708` (the exit path ends every conversation at `:697`) |
 

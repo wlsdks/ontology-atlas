@@ -31,6 +31,9 @@ disallowed-methods = [
   { path = "reqwest::Client::execute", reason = "the agent turn sends only through send_logged" },
   { path = "reqwest::RequestBuilder::send", reason = "the agent turn sends only through send_logged" },
   { path = "reqwest::get", reason = "the agent turn sends only through send_logged" },
+  { path = "std::process::Command::output", reason = "waits for ever: use child_process::command_output, or git::run_local for git" },
+  { path = "std::process::Command::status", reason = "waits for ever: use child_process::command_output, or git::run_local for git" },
+  { path = "std::process::Child::wait_with_output", reason = "waits for ever: use child_process::command_output, or git::run_local for git" },
   { path = "std::fs::canonicalize", reason = "[R-VAL-5] use confined_files::real_path, or crate::verbatim::canonicalize to compare with a `\\\\?\\` path" },
   { path = "std::path::Path::canonicalize", reason = "[R-VAL-5] use confined_files::real_path, or crate::verbatim::canonicalize to compare with a `\\\\?\\` path" },
 ]

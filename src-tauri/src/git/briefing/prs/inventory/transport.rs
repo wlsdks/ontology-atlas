@@ -3,6 +3,7 @@
     reason = "a file split out of its parent reads the parent names as its own; `expect` here is reported unfulfilled"
 )]
 use super::*;
+use std::process::Stdio;
 
 pub(super) struct Page {
     pub(super) value: Value,

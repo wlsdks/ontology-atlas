@@ -23,7 +23,7 @@ const MAX_BATCH_OUTPUT: usize = 64 * 1024 * 1024;
 /// file below it.
 const MAX_TOUCH_HISTORY_OUTPUT: usize = 64 * 1024 * 1024;
 /// A read that has not finished by now is killed.
-const READ_TIMEOUT: Duration = Duration::from_secs(120);
+pub(crate) const READ_TIMEOUT: Duration = Duration::from_secs(120);
 /// The list of ignored paths decides only which files a survey leaves out, so a repository too big
 /// to list in this time or space is surveyed as if nothing were ignored rather than waited for.
 const IGNORED_PATHS_TIMEOUT: Duration = Duration::from_secs(5);
@@ -198,7 +198,7 @@ impl Repository {
     ) -> Result<GitOutput, GitReadError> {
         let mut invocation = GitInvocation::new(&self.folder, args);
         invocation.max_output = max_output;
-        invocation.timeout = Some(timeout);
+        invocation.timeout = timeout;
         invocation.environment.clone_from(&self.environment);
         let stop = || self.is_stopped();
         invocation.stop = Some(&stop);
@@ -421,7 +421,7 @@ impl Repository {
         }
         let mut invocation = GitInvocation::new(&self.folder, &args);
         invocation.max_output = MAX_TOUCH_HISTORY_OUTPUT;
-        invocation.timeout = Some(READ_TIMEOUT);
+        invocation.timeout = READ_TIMEOUT;
         invocation.stdin = Some(input.as_bytes());
         invocation.environment.clone_from(&self.environment);
         let stop = || self.is_stopped();
@@ -596,7 +596,7 @@ impl Repository {
         let input = format!("{}\n", specs.join("\n"));
         let mut invocation = GitInvocation::new(&self.folder, &owned);
         invocation.max_output = MAX_BATCH_OUTPUT;
-        invocation.timeout = Some(READ_TIMEOUT);
+        invocation.timeout = READ_TIMEOUT;
         invocation.stdin = Some(input.as_bytes());
         invocation.environment.clone_from(&self.environment);
         let stop = || self.is_stopped();
