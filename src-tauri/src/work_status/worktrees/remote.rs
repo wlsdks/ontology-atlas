@@ -1,13 +1,8 @@
-use std::path::Path;
-
-use super::super::git_read::git_read;
-
 const SLUG_PART_MAX_LEN: usize = 100;
 
 /// The host and `owner/name` of `origin`, never its user information.
-pub(super) fn origin(root: &Path) -> (Option<String>, Option<String>) {
-    git_read(root, &["config", "--get", "remote.origin.url"])
-        .ok()
+pub(super) fn origin(read: &dyn Fn(&[&str]) -> Option<String>) -> (Option<String>, Option<String>) {
+    read(&["config", "--get", "remote.origin.url"])
         .map_or((None, None), |url| host_and_slug(url.trim()))
 }
 

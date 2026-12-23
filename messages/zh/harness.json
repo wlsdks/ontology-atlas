@@ -39,6 +39,7 @@
   "connectFoundBody": "这个本体文件夹位于 {name} 仓库中。连接后，智能体在该仓库中读取的文件、钩子和检查会显示在这里。",
   "failed": "无法读取",
   "grantBody": "在这台电脑上选择一次 {name} 文件夹，就会找出其中的指南、规则、钩子和检查，并分为三个阶段显示。",
+  "grantBodyNewer": "您选择的代码文件夹列表由较新的 Atlas 写入，因此此 Atlas 保留原样。选择 {name} 即可在退出 Atlas 前读取它。",
   "grantAction": "选择 {name}",
   "grantOtherFolder": "你选择的是 {picked}。这个本体文件夹读取的是 {path}。",
   "grantConnectOther": "改为连接 {name}",

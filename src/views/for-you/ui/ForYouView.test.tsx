@@ -350,6 +350,12 @@ describe('For you', () => {
     expect(screen.getByTestId('for-you-group-harness')).toBeInTheDocument();
   });
 
+  it('keeps the waiting sessions of a late list under a line that says it was not read', () => {
+    renderView({ ...waiting, sessions: { ...waiting.sessions, isLate: true } as ForYouSourceReads['sessions'] });
+    expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Claude Code sessions could not be read just now.');
+    expect(shownRows()).toHaveLength(5);
+  });
+
   it('moves the selection to the next row when the selected one is settled', () => {
     const { update } = renderView(waiting);
     update({ ...waiting, asks: [] });

@@ -13,7 +13,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use super::briefing::{
-    Identity, identity, picked_identity, read_bounded_git, text_git, valid_hash,
+    Identity, Refusal, identity, picked_identity, read_bounded_git, text_git, valid_hash,
 };
 use crate::lower_hex::lower_hex;
 
@@ -247,10 +247,15 @@ pub fn git_source_releases(source_path: String) -> Result<ReleaseList, String> {
     crate::blocking::in_place(|| Ok(list_releases(|| picked_identity(&source_path))))
 }
 
-pub(super) fn list_releases(resolve: impl Fn() -> Result<Identity, String>) -> ReleaseList {
+pub(super) fn list_releases(resolve: impl Fn() -> Result<Identity, Refusal>) -> ReleaseList {
     let before = match resolve() {
         Ok(value) => value,
-        Err(status) => return ReleaseList::unavailable(&status),
+        Err(refusal) => {
+            return ReleaseList {
+                source_root: refusal.source_root(),
+                ..ReleaseList::unavailable(refusal.status())
+            };
+        }
     };
     let Ok(listing) = read_listing(&before) else {
         return ReleaseList::unavailable("unreadable");
@@ -445,7 +450,7 @@ pub fn git_source_release_walk(
 /// One step of the first-parent walk from `tip`: up to `WALK_STEP` commits after the first
 /// `skip`, or fewer when their messages pass `WALK_BYTES`. O(step output).
 pub(super) fn walk(
-    resolve: impl Fn() -> Result<Identity, String>,
+    resolve: impl Fn() -> Result<Identity, Refusal>,
     snapshot: &str,
     tip: &str,
     skip: usize,
@@ -455,7 +460,7 @@ pub(super) fn walk(
     }
     let before = match resolve() {
         Ok(value) => value,
-        Err(status) => return ReleaseWalk::unavailable(&status, skip),
+        Err(refusal) => return ReleaseWalk::unavailable(refusal.status(), skip),
     };
     let receipt = match receipt_for(&before, snapshot) {
         Ok(value) => value,

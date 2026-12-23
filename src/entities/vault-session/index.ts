@@ -1,5 +1,6 @@
 export { LocalVaultProvider, useLocalVault, useLocalVaultActions, useLocalVaultState } from './model/vault-provider/LocalVaultProvider';
 export type { LocalVaultActions, LocalVaultState } from './model/vault-provider/local-vault-context';
+export { FoldersNotForgotten } from './model/local-vault/folders-not-forgotten';
 export { VaultConflictError } from './model/local-vault/vault-identity-guards';
 export { ownWrite } from './model/local-vault/own-write';
 export type { VaultOpenOptions, VaultOpenResult } from './model/local-vault/vault-starter';

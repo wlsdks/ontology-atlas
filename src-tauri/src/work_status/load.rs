@@ -41,6 +41,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use atlas_contract::Reading;
 use serde::{Serialize, Serializer};
 
 use attribute::{Measured, SessionLoad, ToolGroup, by_session, group_for};
@@ -53,7 +54,6 @@ use source::{CpuTicks, LoadSource, Pressure, Usage};
 use spent::Totals;
 
 use super::agent_processes::{Listing, ProcessFacts, self_and_ancestors};
-use super::known::Reading;
 #[cfg(target_os = "macos")]
 use super::lease::Lease;
 use super::process_signal::{StopTarget, Surroundings};
@@ -98,6 +98,7 @@ impl<'a> Asked<'a> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum LoadStatus {
     Read,
@@ -106,18 +107,19 @@ pub(crate) enum LoadStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct MacLoad {
     pub(crate) memory_used_bytes: u64,
     pub(crate) memory_total_bytes: u64,
     /// A level macOS reports outside its documented three reads as normal: no warning on doubt.
     pub(crate) pressure: Pressure,
-    /// `None` on the first sample.
+    /// None on the first sample.
     pub(crate) cpu_cores: Option<f64>,
     pub(crate) core_count: u32,
-    /// `None` when this Mac reports no GPU figure.
+    /// None when this Mac reports no GPU figure.
     pub(crate) gpu_percent: Option<u8>,
-    /// The Mac's 1-minute load average; `None` when macOS refuses it, leaving the rest standing.
+    /// The Mac's 1-minute load average; none when macOS refuses it, leaving the rest standing.
     #[serde(rename = "loadAverage1")]
     pub(crate) load_average_1: Option<f64>,
 }
@@ -125,12 +127,14 @@ pub(crate) struct MacLoad {
 /// What a load ask answers when it is answered at all: a sample, or that this system has no load
 /// source, which no later ask can change.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(untagged))]
 pub(crate) enum LoadAnswer {
     Read(Box<LoadRead>),
     #[cfg_attr(
         target_os = "macos",
         allow(dead_code, reason = "only a system without a load source answers it")
     )]
+    #[cfg_attr(test, ts(as = "Reading"))]
     NoSource,
 }
 
@@ -144,15 +148,16 @@ impl Serialize for LoadAnswer {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LoadRead {
     pub(crate) status: LoadStatus,
     /// By session pid, only pids the page sent: each session's own command tree.
     pub(crate) sessions: BTreeMap<u32, SessionLoad>,
     pub(crate) mac: Option<MacLoad>,
-    /// One row a server; `None`: not read in this sample.
+    /// One row a server; none: not read in this sample.
     pub(crate) ports: Option<Vec<PortRow>>,
-    /// `None`: not read in this sample.
+    /// None: not read in this sample.
     pub(crate) outside_programs: Option<OutsidePrograms>,
 }
 

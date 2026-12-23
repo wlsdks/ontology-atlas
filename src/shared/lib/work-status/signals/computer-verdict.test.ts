@@ -11,10 +11,10 @@ const at = (times: number, patch: Partial<MacLoad> = {}): LoadRead => {
     memoryUsedBytes: 30 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', cpuCores: 4, coreCount: CORES, gpuPercent: null,
     loadAverage1: times * CORES, ...patch,
   };
-  return { status: 'read', sessions: {}, mac };
+  return { status: 'read', sessions: {}, mac, ports: null, outsidePrograms: null };
 };
 const withPressure = (times: number, pressure: MemoryPressure) => at(times, { pressure });
-const FAILED: LoadRead = { status: 'failed', sessions: {}, mac: null };
+const FAILED: LoadRead = { status: 'failed', sessions: {}, mac: null, ports: null, outsidePrograms: null };
 
 /** Every verdict along `reads`, the first judged from `from`. */
 function verdicts(reads: readonly LoadRead[], from: ComputerJudgement = FIRST_JUDGEMENT, gpuHeld = false): ComputerVerdict[] {

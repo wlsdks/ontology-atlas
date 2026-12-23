@@ -28,17 +28,8 @@ const EXIT_POLL: Duration = Duration::from_millis(10);
 const PLAIN_PATH_PREFIX: &str = "./";
 
 /// The verdict on `relative_paths`, asked in that order, in the worktree at `folder`; `None`
-/// when Git could not say within `TIME_LIMIT`.
+/// when Git could not say within `limit`.
 pub(crate) fn ignored_paths<'a>(
-    folder: &Path,
-    relative_paths: impl Iterator<Item = &'a str>,
-) -> Option<Verdict> {
-    ignored_paths_within(folder, relative_paths, TIME_LIMIT)
-}
-
-/// [`ignored_paths`] with its time limit named, so a test of a Git that never answers waits for a
-/// short limit rather than the app's.
-pub(crate) fn ignored_paths_within<'a>(
     folder: &Path,
     relative_paths: impl Iterator<Item = &'a str>,
     limit: Duration,

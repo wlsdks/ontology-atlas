@@ -10,7 +10,9 @@ const MIN = 60 * S;
 const read = (cpuCores: number | null, sessions: LoadRead['sessions'] = {}): LoadRead => ({
   status: 'read',
   sessions,
-  mac: { memoryUsedBytes: 32, memoryTotalBytes: 64, pressure: 'normal', cpuCores, coreCount: 18, gpuPercent: null },
+  mac: { memoryUsedBytes: 32, memoryTotalBytes: 64, pressure: 'normal', cpuCores, coreCount: 18, gpuPercent: null, loadAverage1: null },
+  ports: null,
+  outsidePrograms: null,
 });
 const failed: LoadRead = { ...read(null), status: 'failed', mac: null };
 

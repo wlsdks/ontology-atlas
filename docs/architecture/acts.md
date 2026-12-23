@@ -58,6 +58,10 @@ process the same thing.
   (`src/ipc/mod.rs:554`, `:572`) and answers through the resolver (`:408`). The fakes of the browser
   tests answer by name in JavaScript before Rust is reached (VERIFIED at
   `abd83933b4`, `tests/e2e/work-status-bridge.ts:233-321`).
+- **A read's reply is its bare value.** The call resolves with the value as today's command sends it
+  and rejects with the failure. The page's one `call` makes both a `Reply`
+  ([detail/page-joint.md](detail/page-joint.md), R-PAGE-4), so a screen reads one form while the
+  wire, and every fake of it, stays as it is.
 - **A shell command is not an operation.** A command that needs the window, the tray or the app
   itself stays an ordinary Tauri command on a named list. Only the page can call it.
 - **A run calls typed.** The typed form and the name-and-JSON form reach the same code; a test calls

@@ -89,6 +89,15 @@ pub enum SidecarError {
 pub struct Revision(FileFacts);
 
 impl Revision {
+    pub(crate) fn of(facts: FileFacts) -> Self {
+        Self(facts)
+    }
+
+    /// Whether both are versions of one file, and neither replaced the other.
+    pub(crate) fn is_same_file(self, other: Self) -> bool {
+        self.0.identity == other.0.identity
+    }
+
     /// The modification time of this version, as Node reports `mtimeMs`.
     pub fn modified_time(self) -> ModifiedTime {
         ModifiedTime::from_nanoseconds(self.0.modified_ns)
