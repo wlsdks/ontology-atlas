@@ -204,7 +204,9 @@ pub(crate) fn acp_setup_run(
                 programs: AgentPrograms::here(Some(&plan.app_data)),
             };
             let send = |event| acp::runtime::send_install_progress(&app, event);
-            let report = |progress: Progress| report_step(job, &runtime_id, &progress, send);
+            let report = |progress: Progress| {
+                send(setup_progress(&runtime_id, progress.stage, Some(&progress)));
+            };
             let outcome = run_plan(&plan, &effects, &job.stop, &report);
             let end = if outcome.is_ok() { "done" } else { "failed" };
             send(setup_progress(&runtime_id, end, None));
@@ -212,18 +214,6 @@ pub(crate) fn acp_setup_run(
         })
     };
     crate::blocking::in_place_to_the_end(install).unwrap_or_else(|_| Err(Reason::Stopped.into()))
-}
-
-/// Kept before it is sent, or a screen that asks right after the event reads an older one.
-fn report_step(
-    job: &SetupJob,
-    runtime_id: &str,
-    progress: &Progress,
-    send: impl FnOnce(AcpInstallProgress),
-) {
-    let event = setup_progress(runtime_id, progress.stage, Some(progress));
-    job.note_progress(event.clone());
-    send(event);
 }
 
 fn agent_folder(app_data: &Path, runtime_id: &str) -> PathBuf {
@@ -383,13 +373,16 @@ pub(crate) fn acp_setup_remove(
 /// while an Install of this runtime runs waits for that one instead.
 pub(crate) fn run_doctor_install(
     app: &tauri::AppHandle,
-    runtime_id: &str,
+    begun: AcpInstallProgress,
     app_data: &Path,
     command: Command,
     line: &dyn Fn(&str),
 ) -> Result<(), InstallError> {
     let jobs = app.try_state::<SetupJobs>().ok_or(Reason::Unsupported)?;
+    let runtime_id = begun.install_of().ok_or(Reason::Unsupported)?.to_string();
+    let runtime_id = runtime_id.as_str();
     jobs.run_or_join(runtime_id, |job| {
+        job.note_progress(begun);
         let package = AgentPackage::of(runtime_id, app_data).ok_or(Reason::Unsupported)?;
         let run = || run_for_job(command, job, line).map_err(InstallError::npm);
         let programs = AgentPrograms::here(Some(app_data));
@@ -666,7 +659,7 @@ mod tests {
             let view = plan_view(&plan, job.as_deref(), false, None);
             serde_json::to_value(view).unwrap()["progress"].clone()
         };
-        jobs.run_or_join("claude-acp", |job| {
+        jobs.run_or_join("claude-acp", |_| {
             assert!(progress().is_null(), "nothing reported yet");
             let now = Progress {
                 step: 2,
@@ -677,9 +670,13 @@ mod tests {
                 total: Some(9),
                 note: None,
             };
-            let mut sent = None;
-            report_step(job, "claude-acp", &now, |event| sent = Some(event));
-            let event = serde_json::to_value(sent.unwrap()).unwrap();
+            let sent = setup_progress("claude-acp", now.stage, Some(&now));
+            jobs.note_progress(&sent);
+            for not_its_own in [("claude-acp", "adapter"), ("codex-acp", "cli")] {
+                let (id, of) = not_its_own;
+                jobs.note_progress(&AcpInstallProgress::at_stage(id, of, "downloading"));
+            }
+            let event = serde_json::to_value(sent).unwrap();
             assert_eq!(event["step"], 2);
             assert_eq!(event["stepKind"], "cli");
             assert_eq!(progress(), event, "not the event the screen knows");

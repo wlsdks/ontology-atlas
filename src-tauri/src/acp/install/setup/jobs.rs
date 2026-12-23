@@ -121,6 +121,13 @@ impl Drop for Running<'_> {
 }
 
 impl SetupJobs {
+    /// Kept with the install it tells of, so a screen that comes back between two reports has one.
+    pub(crate) fn note_progress(&self, progress: &AcpInstallProgress) {
+        if let Some(job) = progress.install_of().and_then(|id| self.running(id)) {
+            job.note_progress(progress.clone());
+        }
+    }
+
     pub(super) fn running(&self, runtime_id: &str) -> Option<Arc<SetupJob>> {
         hold(&self.state).running.get(runtime_id).cloned()
     }

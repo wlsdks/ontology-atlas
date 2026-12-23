@@ -81,6 +81,28 @@ pub(crate) struct AcpInstallProgressState {
     last: Mutex<HashMap<String, AcpInstallProgress>>,
 }
 
+impl AcpInstallProgress {
+    pub(crate) fn at_stage(runtime_id: &str, job: &'static str, stage: &'static str) -> Self {
+        Self {
+            runtime_id: runtime_id.to_string(),
+            job,
+            stage,
+            received: None,
+            total: None,
+            note: None,
+            step: None,
+            steps: None,
+            step_kind: None,
+            at: now_ms(),
+        }
+    }
+
+    /// The agent whose install this tells of; `None` for a chat's own fetch of its connector.
+    pub(crate) fn install_of(&self) -> Option<&str> {
+        (self.job != "adapter").then_some(&*self.runtime_id)
+    }
+}
+
 fn emit_install_progress(
     app: &tauri::AppHandle,
     runtime_id: &str,
@@ -90,21 +112,13 @@ fn emit_install_progress(
     total: Option<u64>,
     note: Option<String>,
 ) {
-    send_install_progress(
-        app,
-        AcpInstallProgress {
-            runtime_id: runtime_id.to_string(),
-            job,
-            stage,
-            received,
-            total,
-            note,
-            step: None,
-            steps: None,
-            step_kind: None,
-            at: now_ms(),
-        },
-    );
+    let progress = AcpInstallProgress {
+        received,
+        total,
+        note,
+        ..AcpInstallProgress::at_stage(runtime_id, job, stage)
+    };
+    send_install_progress(app, progress);
 }
 
 fn now_ms() -> u64 {
@@ -140,6 +154,9 @@ pub(crate) fn send_install_progress(app: &tauri::AppHandle, payload: AcpInstallP
         && let Ok(mut last) = state.last.lock()
     {
         last.insert(payload.runtime_id.clone(), payload.clone());
+    }
+    if let Some(jobs) = app.try_state::<acp::install::setup::jobs::SetupJobs>() {
+        jobs.note_progress(&payload);
     }
     let _ = app.emit(ACP_INSTALL_PROGRESS_EVENT, payload);
 }
@@ -255,7 +272,8 @@ pub(crate) fn acp_install_cli(
         let child_path = std::env::join_paths(dirs.iter())
             .map_or_default(|joined| joined.to_string_lossy().to_string());
 
-        emit_install_progress(&app, &runtime_id, "cli", "installing", None, None, None);
+        let begun = AcpInstallProgress::at_stage(&runtime_id, "cli", "installing");
+        send_install_progress(&app, begun.clone());
 
         let mut command = Command::new(&npm);
         crate::child_process::no_console::hide_console(&mut command);
@@ -276,9 +294,7 @@ pub(crate) fn acp_install_cli(
                 Some(text.to_string()),
             );
         };
-        if let Err(failure) =
-            setup::run_doctor_install(&app, &runtime_id, &app_data, command, &line)
-        {
+        if let Err(failure) = setup::run_doctor_install(&app, begun, &app_data, command, &line) {
             emit_install_progress(&app, &runtime_id, "cli", "failed", None, None, None);
             return Err(failure.to_string());
         }
