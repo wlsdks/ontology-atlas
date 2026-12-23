@@ -295,6 +295,7 @@
       "adapter": "어댑터",
       "guard": "쓰기 확인",
       "license": "라이선스",
+      "proprietary": "독점 소프트웨어",
       "verified": "Atlas 검증",
       "npx": "npm 패키지 (npx)",
       "uvx": "Python 패키지 (uvx)",

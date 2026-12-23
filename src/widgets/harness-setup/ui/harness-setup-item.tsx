@@ -101,7 +101,8 @@ function ReadBy({ tools, ruleId, t }: { tools: readonly AgentTool[]; ruleId: str
                   className: 'text-label text-[color:var(--color-text-quaternary)] underline decoration-dotted underline-offset-2',
                 })}
               >
-                ↗{t('toolsSource')}
+                <span aria-hidden data-external-link-marker>↗</span>
+                {t('toolsSource')}
               </a>
             ) : null}
           </li>

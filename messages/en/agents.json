@@ -295,6 +295,7 @@
       "adapter": "Adapter",
       "guard": "Write check",
       "license": "License",
+      "proprietary": "Proprietary",
       "verified": "Verified in Atlas",
       "npx": "npm package (npx)",
       "uvx": "Python package (uvx)",

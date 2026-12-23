@@ -295,6 +295,7 @@
       "adapter": "アダプタ",
       "guard": "書き込み確認",
       "license": "ライセンス",
+      "proprietary": "プロプライエタリ",
       "verified": "Atlasでの検証",
       "npx": "npmパッケージ（npx）",
       "uvx": "Pythonパッケージ（uvx）",

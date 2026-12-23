@@ -293,7 +293,9 @@ describe('Improve', () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
     expect(document.querySelector('#harness-tab-context')).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('harness-lead')).toHaveTextContent(koMessages.harness.explainer);
+    const lead = screen.getByTestId('harness-lead');
+    expect(lead).toHaveTextContent(koMessages.harness.explainer);
+    expect(lead.closest('[data-harness-pane="list"]'), 'above the panes it would push the inspector off the toolbar').not.toBeNull();
   });
 
   it('arrives on Context when the last check read nothing, and never on a Setup view', async () => {

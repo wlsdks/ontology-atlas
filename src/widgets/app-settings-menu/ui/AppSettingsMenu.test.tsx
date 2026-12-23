@@ -431,13 +431,14 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
   });
 
   /* A pane's dialog (Clear all concepts, the meaning-search model) portals to body above the sheet. */
-  it("a press on a pane's own dialog or its scrim keeps the sheet open; a press elsewhere closes it", async () => {
+  it("a press on a pane's own dialog, its scrim or a notice's Undo keeps the sheet open; a press elsewhere closes it", async () => {
     openSheet(
       <>
         <AppSettingsMenu mode="no-folder" />
         <Dialog open onClose={() => {}} aria-label="Pane dialog" testId="pane-dialog">
           <button type="button">Cancel</button>
         </Dialog>
+        <div data-sonner-toast><button type="button">Undo</button></div>
       </>,
     );
     const trigger = screen.getByTestId('app-settings-trigger');
@@ -446,6 +447,8 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     fireEvent.mouseDown(dialog);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     fireEvent.mouseDown(dialog.parentElement!);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseDown(screen.getByText('Undo'));
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
     fireEvent.mouseDown(document.body);

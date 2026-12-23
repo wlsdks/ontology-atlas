@@ -307,6 +307,9 @@ function AgentFacts({ entry, guarded, footer }: { entry: ChatAgentEntry; guarded
   const t = useTranslations('agents.chat.facts');
   const tChat = useTranslations('agents.chat');
   const { runtime } = entry;
+  // The registry writes an SPDX name, which is the same in every language, or this one plain word.
+  const licenseWords = (license: string | null) =>
+    license === null ? t('none') : license.toLowerCase() === 'proprietary' ? t('proprietary') : license;
   const rows: { key: string; label: string; value: string; mono?: boolean; title?: string }[] = [
     { key: 'launch', label: t('launch'), value: t(runtime.launchKind) },
     {
@@ -318,7 +321,7 @@ function AgentFacts({ entry, guarded, footer }: { entry: ChatAgentEntry; guarded
     },
     ...(runtime.adapterPackage ? [{ key: 'adapter', label: t('adapter'), value: runtime.adapterPackage, mono: true }] : []),
     { key: 'guard', label: t('guard'), value: guarded ? t('guardOn') : t('guardOff') },
-    { key: 'license', label: t('license'), value: runtime.license ?? t('none') },
+    { key: 'license', label: t('license'), value: licenseWords(runtime.license) },
     { key: 'verified', label: t('verified'), value: runtime.verified ? t('verifiedYes') : t('verifiedNo') },
   ];
   return (

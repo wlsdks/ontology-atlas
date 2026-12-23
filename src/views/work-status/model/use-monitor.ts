@@ -5,6 +5,7 @@ import { chatWaits, type ChatWait } from '@/features/agent-attention';
 import { useWaitsStage } from '@/features/work-run';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { useFilePulseEnabled, useLoadReadEnabled, useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import {
   boardAgents,
@@ -109,7 +110,7 @@ function useMonitorGo(address: MonitorAddress, setFocusPort: (pressed: Monitor['
     return {
       openTab(tab, to) {
         setFocusPort(to?.port === undefined ? null : { port: to.port });
-        void navigate({ to: '/$locale/work-status/', search: previous => searchWith(previous, addressOnTab(address, tab, to)), resetScroll: false });
+        void navigate({ to: '/$locale/work-status/', search: previous => withoutRouteFocus(searchWith(previous, addressOnTab(address, tab, to))), resetScroll: false });
       },
       select: session => replace({ ...address, session }),
       setTimeline: patch => replace({ ...address, ...patch }),

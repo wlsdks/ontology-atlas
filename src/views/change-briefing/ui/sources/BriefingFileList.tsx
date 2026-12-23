@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type MouseEvent, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 import { Check } from 'lucide-react';
+import { pathName } from '@/shared/lib/path-name';
 import { Button, RowButton } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 
@@ -28,8 +29,8 @@ export function BriefingFileList({ paths, selected, limit, query, onQuery, viewK
       {matches.slice(0, limit).map(path => <RowButton key={path} active={selected === path} tone={selected === path ? 'strong' : 'secondary'} hoverInk="strong" hoverSurface="lift" aria-pressed={selected === path} aria-label={`${t('patchAction')}: ${path}`} onClick={() => onChoose(path)}>
         <span className="flex w-full min-w-0 items-center gap-2 py-1 text-left">
           <span className="min-w-0 flex-1 space-y-1">
-            <span className="block break-all text-body font-[var(--font-weight-strong)]">{path.split('/').at(-1)}</span>
-            {path.includes('/') && <span className="block break-all text-label text-[color:var(--color-text-secondary)]">{path.slice(0, path.lastIndexOf('/') + 1)}</span>}
+            <span className="block break-all text-body font-[var(--font-weight-strong)]">{pathName(path).name}</span>
+            {pathName(path).folder && <span className="block break-all text-label text-[color:var(--color-text-secondary)]">{pathName(path).folder}</span>}
           </span>
           {selected === path && <Check size={16} aria-hidden className="shrink-0" />}
         </span>

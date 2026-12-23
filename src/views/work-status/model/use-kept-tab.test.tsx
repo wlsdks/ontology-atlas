@@ -42,6 +42,14 @@ describe('the tab Monitor was left on', () => {
     }
   });
 
+  it('stays on show when the menu is pressed on Monitor itself', async () => {
+    const { router } = await arrive('');
+    await act(() => router.navigate({ to: '.', search: { view: 'worktrees' } } as never));
+    await act(() => router.navigate({ to: '.', search: { focus: 'main' } } as never));
+    expect(tab()).toBe('worktrees');
+    expect(new URLSearchParams(window.location.search).get('view')).toBe('worktrees');
+  });
+
   it('lets the person go back to Sessions, and keeps that', async () => {
     await arrive('?view=resources');
     const { router } = await arrive(MENU);

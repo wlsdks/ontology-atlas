@@ -327,6 +327,12 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       ? { vaultHandle: localVault.handle, projectSlug: reportState.projectSlug, docs: localVault.manifest?.docs, onConnected: connected }
       : null;
   const another = connection ? <HarnessAnotherFolder connection={connection}>{connect('chooseOther')}</HarnessAnotherFolder> : null;
+  /* What Harness is, once: on Context, the first tab. A door's stage says what to do instead. */
+  const lead = door || view !== 'context' ? null : (
+    <p data-testid="harness-lead" className="break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
+      {t('explainer')}
+    </p>
+  );
   const sectionBody = (tab: HarnessSectionTab) =>
     reportState.status === 'ready' && model ? (
       <div className="architecture-result-arrive flex min-h-0 flex-1 flex-col">
@@ -338,6 +344,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           filter={filter}
           prelude={
             <>
+              {lead}
               {door ? null : firstNotice}
               <HarnessSkippedLine skipped={reportState.report.skipped} />
             </>
@@ -459,12 +466,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         * to its list pane and inspector (`HarnessPanes`).
         */}
       <main id="main" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        {/* What Harness is, once: on Context, the first tab. A door's stage says what to do instead. */}
-        {door || view !== 'context' ? null : (
-          <p data-testid="harness-lead" className={cn('shrink-0 break-keep pt-4 text-body leading-body text-[color:var(--color-text-secondary)]', HARNESS_GUTTER_X)}>
-            {t('explainer')}
-          </p>
-        )}
+        {/* With two panes the list carries the lead, so the inspector meets the toolbar. */}
+        {lead && reportState.status !== 'ready' ? <div className={cn('shrink-0 pt-4', HARNESS_GUTTER_X)}>{lead}</div> : null}
         <div
           role={door ? undefined : 'tabpanel'}
           id={door ? undefined : `harness-tabpanel-${view}`}

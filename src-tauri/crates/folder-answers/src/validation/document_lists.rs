@@ -139,18 +139,25 @@ pub struct MeaningGaps {
     pub domain: PositionSet,
 }
 
-/// O(notes): the definition was judged when each note was read.
+/// O(notes): the definition was judged when each note was read. A header with a line that cannot be
+/// read leaves nothing unsaid: that line is what to put right, and what it holds is not known.
 pub(super) fn meaning_gaps(notes: &[Arc<DocumentRow>]) -> MeaningGaps {
     let lacks_definition = |row: &DocumentRow| {
         let mut findings = row.meaning_findings.iter().flatten();
         findings.any(|code| *code == "definition-missing")
     };
+    let is_read =
+        |row: &DocumentRow| row.diagnostics.is_empty() && row.frontmatter_unclosed.is_none();
     let lacks_domain = |row: &DocumentRow| {
         let kind = trim(row.frontmatter.text("kind").unwrap_or_default());
         missing_expected_fields(kind, &row.frontmatter).contains(&"domain")
     };
     MeaningGaps {
-        definition: PositionSet::of(notes.iter().map(|row| lacks_definition(row))),
-        domain: PositionSet::of(notes.iter().map(|row| lacks_domain(row))),
+        definition: PositionSet::of(
+            notes
+                .iter()
+                .map(|row| is_read(row) && lacks_definition(row)),
+        ),
+        domain: PositionSet::of(notes.iter().map(|row| is_read(row) && lacks_domain(row))),
     }
 }
