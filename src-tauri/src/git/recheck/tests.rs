@@ -1234,7 +1234,7 @@ fn a_left_run_whose_journal_cannot_be_read_is_neither_written_over_nor_taken_for
     fs::write(&journal, left).unwrap();
     let head = scratch.git(&["rev-parse", "HEAD"]).trim().to_string();
 
-    let held = ::confined_files::fault_points::FaultRun::unreadable(&journal);
+    let in_use = ::confined_files::fault_points::FaultRun::unreadable(&journal);
     let refused = commit_documents(
         &opened,
         "round-2",
@@ -1246,7 +1246,7 @@ fn a_left_run_whose_journal_cannot_be_read_is_neither_written_over_nor_taken_for
     );
     assert!(refused.is_err());
     assert!(recover_run(&opened).is_err());
-    drop(held);
+    drop(in_use);
 
     assert_eq!(fs::read(&journal).unwrap(), left);
     assert_eq!(
