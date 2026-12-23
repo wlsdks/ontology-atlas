@@ -170,6 +170,13 @@ it: all dependencies, those between domains, and the pairs drawn. The key names 
 map draws one: the amber ring for a concept to review, whichever reason put it among them, the
 dashed circle for a capability not compared with its code, and how many concepts to review have no
 mark here, a component or a document without a concept. A larger capability holds more components.
+The figures come from the folder's files, not visible marks or zoom: the `depends_on` count and the
+sum of the `domain_matrix` rows an agent gets for the folder (`readDependencyCensus`, counted once
+per edge list from the map's own roll-up; `domain-flow-parity.contract.test.ts` binds both). A
+recorded realm shows its known member count against the folder's concept total. An unknown subset has
+no scope claim. Selection and an open dock make the line step aside. A synthetic performance
+fixture is explicitly labeled and suppresses the unrelated sample introduction; its names
+are not authored ontology data. The frame meter remains opt-in.
 
 ## What a line counts
 
