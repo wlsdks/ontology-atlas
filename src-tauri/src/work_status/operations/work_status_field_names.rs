@@ -30,6 +30,10 @@ impl Fetch for WorkStatusFieldNames {
     type Input = WorkStatusFieldNamesInput;
     type Output = Option<Vec<String>>;
     type Failure = Infallible;
+
+    fn subject(input: &WorkStatusFieldNamesInput) -> Option<&str> {
+        Some(input.repository_path.as_asked())
+    }
 }
 
 impl Fetches<WorkStatusFieldNames> for Running {

@@ -31,6 +31,10 @@ impl Fetch for WorkStatusActivityStamps {
     type Input = WorkStatusActivityStampsInput;
     type Output = Option<BTreeMap<String, String>>;
     type Failure = Infallible;
+
+    fn subject(input: &WorkStatusActivityStampsInput) -> Option<&str> {
+        Some(input.repository_path.as_asked())
+    }
 }
 
 impl Fetches<WorkStatusActivityStamps> for Running {

@@ -74,6 +74,10 @@ impl Fetch for WorkStatusRead {
     type Input = WorkStatusReadInput;
     type Output = WorkStatusSnapshot;
     type Failure = Infallible;
+
+    fn subject(input: &WorkStatusReadInput) -> Option<&str> {
+        Some(input.repository_path.as_asked())
+    }
 }
 
 impl Fetches<WorkStatusRead> for Running {

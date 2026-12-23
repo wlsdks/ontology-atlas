@@ -30,6 +30,10 @@ impl Fetch for WorkStatusStepTrail {
     type Input = WorkStatusStepTrailInput;
     type Output = Option<StepTrailRead>;
     type Failure = Infallible;
+
+    fn subject(input: &WorkStatusStepTrailInput) -> Option<&str> {
+        Some(input.repository_path.as_asked())
+    }
 }
 
 impl Fetches<WorkStatusStepTrail> for Running {

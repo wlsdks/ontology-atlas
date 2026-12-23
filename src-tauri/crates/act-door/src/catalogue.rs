@@ -4,7 +4,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::Pin;
 use std::sync::Arc;
 
-use actor_kit::{Slots, Stopped};
+use actor_kit::{AtOnce, Slots, Stopped};
 use atlas_contract::{Answers, Budget, Fetch, Fetches, Halt, Query};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -16,9 +16,14 @@ use crate::{Caller, Defect, Failure};
 #[cfg(test)]
 mod tests;
 
-/// How many reads of one fetch run at once. One that hangs leaves the other for whoever asks next;
-/// a fetch asked for faster than it answers waits for its turn within its deadline.
-const FETCHES_AT_ONCE: usize = 2;
+/// How many reads of one fetch run at once: two for each subject, so one that hangs costs the other
+/// subjects nothing, until four subjects hang. The second read of a subject helps only a reader
+/// with no lock of its own: while one of theirs hangs, activity, load and sessions answer `null`,
+/// and the field and the file pulse wait, for every repository.
+const FETCHES_AT_ONCE: AtOnce = AtOnce {
+    each_subject: 2,
+    altogether: 8,
+};
 
 type Ask = Box<dyn Fn(&Value) -> Result<Dispatched, Failure> + Send + Sync>;
 
@@ -126,11 +131,12 @@ impl CatalogueBuilder {
             F::NAME,
             Box::new(move |input| {
                 let input = decode::<F::Input>(input)?;
+                let subject = caught(|| Ok(F::subject(&input).map(str::to_owned)))?;
                 let (reader, slots) = (Arc::clone(&reader), slots.clone());
                 Ok(Dispatched::Pending(PendingFetch(Box::pin(async move {
                     let budget = Budget::of(F::DEADLINE);
                     let read = move || fetched::<F>(&*reader, input, &budget);
-                    match slots.run(F::DEADLINE, read).await {
+                    match slots.run(subject, F::DEADLINE, read).await {
                         Ok(answer) => answer,
                         Err(Stopped::DeadlinePassed) => Err(Failure::DeadlinePassed),
                         Err(Stopped::Panicked) => Err(Defect::Panicked.into()),

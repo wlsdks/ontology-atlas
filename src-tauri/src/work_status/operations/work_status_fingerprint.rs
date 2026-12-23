@@ -29,6 +29,10 @@ impl Fetch for WorkStatusFingerprint {
     type Input = WorkStatusFingerprintInput;
     type Output = Option<String>;
     type Failure = Infallible;
+
+    fn subject(input: &WorkStatusFingerprintInput) -> Option<&str> {
+        Some(input.repository_path.as_asked())
+    }
 }
 
 impl Fetches<WorkStatusFingerprint> for Running {

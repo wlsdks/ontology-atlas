@@ -31,6 +31,10 @@ impl Fetch for WorkStatusActivity {
     type Input = WorkStatusActivityInput;
     type Output = Option<WorktreeActivity>;
     type Failure = Infallible;
+
+    fn subject(input: &WorkStatusActivityInput) -> Option<&str> {
+        Some(input.repository_path.as_asked())
+    }
 }
 
 impl Fetches<WorkStatusActivity> for Running {

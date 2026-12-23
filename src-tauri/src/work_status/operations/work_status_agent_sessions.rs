@@ -36,6 +36,10 @@ impl Fetch for WorkStatusAgentSessions {
     type Input = WorkStatusAgentSessionsInput;
     type Output = Option<SessionsRead>;
     type Failure = Infallible;
+
+    fn subject(input: &WorkStatusAgentSessionsInput) -> Option<&str> {
+        Some(input.repository_path.as_asked())
+    }
 }
 
 impl Fetches<WorkStatusAgentSessions> for Running {

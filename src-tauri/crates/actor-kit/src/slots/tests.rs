@@ -33,6 +33,13 @@ impl Gate {
     }
 }
 
+fn two_each(altogether: usize) -> Slots {
+    Slots::new(AtOnce {
+        each_subject: 2,
+        altogether,
+    })
+}
+
 fn runtime() -> Runtime {
     Builder::new_multi_thread().enable_time().build().unwrap()
 }
@@ -40,11 +47,11 @@ fn runtime() -> Runtime {
 #[test]
 fn work_that_hangs_holds_its_slots_and_a_later_asker_is_told_on_time() {
     let runtime = runtime();
-    let (slots, gate) = (Slots::new(2), Gate::default());
+    let (slots, gate) = (two_each(8), Gate::default());
     let asks: Vec<_> = (0..600)
         .map(|_| {
             let (slots, gate) = (slots.clone(), gate.clone());
-            runtime.spawn(async move { slots.run(SHORT, move || gate.pass()).await })
+            runtime.spawn(async move { slots.run(None, SHORT, move || gate.pass()).await })
         })
         .collect();
     let told: Vec<_> = asks
@@ -54,8 +61,8 @@ fn work_that_hangs_holds_its_slots_and_a_later_asker_is_told_on_time() {
     let inside = gate.0.inside.load(SeqCst);
     let abandoned_work_ran = Arc::new(AtomicBool::new(false));
     let ran = Arc::clone(&abandoned_work_ran);
-    let queued = runtime.block_on(slots.run(SHORT, move || ran.store(true, SeqCst)));
-    let elsewhere = runtime.block_on(Slots::new(2).run(LONG, || 1));
+    let queued = runtime.block_on(slots.run(None, SHORT, move || ran.store(true, SeqCst)));
+    let elsewhere = runtime.block_on(two_each(8).run(None, LONG, || 1));
     gate.open();
 
     let too_late = Err(Stopped::DeadlinePassed);
@@ -63,14 +70,52 @@ fn work_that_hangs_holds_its_slots_and_a_later_asker_is_told_on_time() {
     assert_eq!(inside, 2, "a passed deadline does not free a slot");
     assert_eq!(queued, too_late);
     assert_eq!(elsewhere, Ok(1), "other work has slots of its own");
-    assert_eq!(runtime.block_on(slots.run(LONG, || 2)), Ok(2));
+    assert_eq!(runtime.block_on(slots.run(None, LONG, || 2)), Ok(2));
     assert!(!abandoned_work_ran.load(SeqCst));
 }
 
 #[test]
 fn work_that_panics_says_so_and_gives_its_slot_back() {
-    let (runtime, slots) = (runtime(), Slots::new(1));
-    let fell = runtime.block_on(slots.run(LONG, || panic!("planted")));
+    let (runtime, slots) = (runtime(), two_each(1));
+    let fell = runtime.block_on(slots.run(None, LONG, || panic!("planted")));
     assert_eq!(fell, Err::<(), _>(Stopped::Panicked));
-    assert_eq!(runtime.block_on(slots.run(LONG, || 1)), Ok(1));
+    assert_eq!(runtime.block_on(slots.run(None, LONG, || 1)), Ok(1));
+}
+
+#[test]
+fn a_subject_that_hangs_keeps_no_turn_from_another_until_all_threads_are_held() {
+    let runtime = runtime();
+    let (slots, gate) = (two_each(4), Gate::default());
+    let hang_on = |subject: &str| {
+        for _ in 0..3 {
+            let gate = gate.clone();
+            let hung = slots.run(Some(subject.to_string()), SHORT, move || gate.pass());
+            assert_eq!(runtime.block_on(hung), Err(Stopped::DeadlinePassed));
+        }
+    };
+    let about =
+        |subject: &str, limit| runtime.block_on(slots.run(Some(subject.to_string()), limit, || 5));
+
+    hang_on("dead");
+    let beside_one = about("alive", LONG);
+    hang_on("dead too");
+    let beside_two = about("alive", SHORT);
+    let inside = gate.0.inside.load(SeqCst);
+    gate.open();
+
+    assert_eq!(beside_one, Ok(5), "one dead subject starved another");
+    assert_eq!(beside_two, Err(Stopped::DeadlinePassed));
+    assert_eq!(inside, 4, "two threads for each, and no more than four");
+    assert_eq!(about("alive", LONG), Ok(5));
+}
+
+#[test]
+fn a_subject_nothing_waits_for_is_forgotten() {
+    let (runtime, slots) = (runtime(), two_each(8));
+    for subject in 0..100 {
+        let ran = runtime.block_on(slots.run(Some(subject.to_string()), LONG, || ()));
+        assert_eq!(ran, Ok(()));
+    }
+    let held = slots.0.of_subject.lock().unwrap().len();
+    assert!(held <= 1, "{held} subjects are held and nothing runs");
 }

@@ -25,7 +25,7 @@ impl Operation for WorkStatusCommandLine {
 }
 
 impl Fetch for WorkStatusCommandLine {
-    const DEADLINE: Duration = Duration::from_secs(1);
+    const DEADLINE: Duration = Duration::from_secs(5);
     type Input = WorkStatusCommandLineInput;
     type Output = CommandLineRead;
     type Failure = Infallible;

@@ -31,6 +31,10 @@ impl Fetch for WorkStatusFilePulse {
     type Input = WorkStatusFilePulseInput;
     type Output = Option<PulseRead>;
     type Failure = Infallible;
+
+    fn subject(input: &WorkStatusFilePulseInput) -> Option<&str> {
+        Some(input.repository_path.as_asked())
+    }
 }
 
 impl Fetches<WorkStatusFilePulse> for Running {
