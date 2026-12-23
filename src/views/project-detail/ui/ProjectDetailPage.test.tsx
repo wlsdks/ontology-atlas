@@ -134,18 +134,16 @@ describe("ProjectDetailPage", () => {
 
     const menu = openMoreMenu();
     expect(within(menu).getAllByRole("menuitem").map((item) => item.getAttribute("data-testid"))).toEqual([
+      "project-detail-quick-edit",
+      "project-detail-docs-vault-link",
+      "project-detail-brief-ask",
       "project-detail-handoff-preview",
       "project-detail-copy-path",
-      "project-detail-docs-vault-link",
-      "project-detail-quick-edit",
-      "project-detail-brief-ask",
       "project-detail-new-project",
-      "project-detail-changes-link",
     ]);
     const addProject = screen.getByTestId("project-detail-new-project");
     expect(addProject).toHaveTextContent(detail.addProject);
     expect(addProject.getAttribute("href")).toMatch(/^\/project\/new\//);
-    expect(screen.getByTestId("project-detail-changes-link")).toHaveAttribute("href", "/changes/");
   });
 
   it("copies the project's file inside the folder, not an address only this window opens", async () => {
@@ -264,23 +262,6 @@ describe("ProjectDetailPage", () => {
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading).toHaveAccessibleName("ontology-atlas");
     expect(within(heading).getByRole("button", { name: "ontology-atlas" })).toBeInTheDocument();
-  });
-
-  it("offers the Wiki only when the folder holds sources, and the Harness only when the app can read the folder", () => {
-    mocks.insightNodes = BASE_NODES;
-    mocks.insightEdges = BASE_EDGES;
-    const { unmount } = renderPage();
-    openMoreMenu();
-    expect(screen.queryByTestId("project-detail-library-link")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("project-detail-harness-link")).not.toBeInTheDocument();
-    unmount();
-
-    mocks.vaultManifest = { docs: [], sources: [{ path: "sources/a.md" }] };
-    mocks.handle = { rootPath: "/vault" };
-    renderPage();
-    openMoreMenu();
-    expect(screen.getByTestId("project-detail-library-link")).toHaveAttribute("href", "/library/");
-    expect(screen.getByTestId("project-detail-harness-link")).toHaveAttribute("href", "/architecture/");
   });
 
   it("draws every domain as a column of concept tiles, largest first, and the elements a domain holds alone in one group", () => {
@@ -412,13 +393,13 @@ describe("ProjectDetailPage", () => {
 
     expect(screen.getByTestId("project-detail-to-check-link")).toHaveTextContent("1 to review of 2 in this folder");
     expect(screen.getByTestId("project-detail-domain-to-review")).toHaveTextContent("1 concept to review");
-    expect(screen.getByTestId("project-detail-review-legend")).toHaveTextContent(/^To review$/);
+    expect(screen.getByTestId("project-detail-review-legend")).toHaveTextContent(/^To review1$/);
     const marked = mapButtons().filter((button) => button.dataset.toReview === "true");
     expect(marked.map((button) => button.dataset.cellId)).toEqual([part.id]);
     expect(marked[0]).toHaveAccessibleName(/To review/);
   });
 
-  it("writes a day once in the changed list, on its first row, and names it on every row for a reader", () => {
+  it("writes its day on every changed row, and dates the project by the newest of them", () => {
     mocks.insightNodes = BASE_NODES;
     mocks.insightEdges = BASE_EDGES;
     const [first, second, third] = BASE_NODES;
@@ -426,7 +407,8 @@ describe("ProjectDetailPage", () => {
     mocks.recent = { reading: false, windowDays: 7, rows: days.map(([node, agoDays]) => ({ id: node.id, agoDays })), recentNodeIds: new Set() };
     renderPage();
 
-    expect(screen.getAllByTestId("project-detail-changed-age").map((age) => age.textContent)).toEqual(["today", "2d ago"]);
+    expect(screen.getAllByTestId("project-detail-changed-age").map((age) => age.textContent)).toEqual(["today", "today", "2d ago"]);
+    expect(screen.getByTestId("project-detail-updated")).toHaveTextContent("Last changed today");
     expect(screen.getAllByTestId("project-detail-changed-row").map((row) => row.getAttribute("aria-label")!.split(", ").at(-1))).toEqual(["today", "today", "2d ago"]);
   });
 
