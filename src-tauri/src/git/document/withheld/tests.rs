@@ -1,5 +1,5 @@
 use super::raw_diff::{DiffedFile, moved_names};
-use super::{LOGIN_FILES, READERS, is_secret_name, read_together};
+use super::{GuardedChange, LOGIN_FILES, READERS, came_from_secret, is_secret_name, read_together};
 use crate::git::commits::{git_commit_diff, git_diff};
 use crate::git::document::git_document_diff;
 use crate::git::passages::git_passages;
@@ -275,4 +275,76 @@ fn a_reader_that_stops_answers_for_all_it_was_given() {
     assert_eq!(read.len(), items.len());
     assert!(read[3..6].iter().all(Result::is_err));
     assert_eq!(read.last(), Some(&Ok(items.len() - 1)));
+}
+
+/// A history where text leaves secret names in every way Git can tell, and `free.md` beside them.
+fn with_moves(name: &str) -> (Scratch, String) {
+    let scratch = Scratch::new(name);
+    let long = |word: &str| -> String {
+        let line = |n| format!("{word} line {n} of a text long enough to be told apart\n");
+        (0..30).map(line).collect()
+    };
+    let write = |file: &str, text: &str| fs::write(scratch.work.join(file), text).unwrap();
+    let commit = || {
+        scratch.git(&["add", "-f", "--all"]);
+        scratch.git(&["commit", "-qm", "next"]);
+    };
+    for word in ["one", "two", "three", "four"] {
+        write(&format!(".env.{word}"), &long(word));
+    }
+    for word in ["free", "over", "same", "grown"] {
+        write(&format!("{word}.md"), &long(word));
+    }
+    commit();
+    let from = scratch.git(&["rev-parse", "HEAD"]);
+    // A new name, another one after it, and then a text of its own.
+    scratch.git(&["mv", ".env.one", "first.md"]);
+    commit();
+    scratch.git(&["mv", "first.md", "second.md"]);
+    commit();
+    write("second.md", &long("other"));
+    commit();
+    // Over a file that was there, on a branch that is merged.
+    scratch.git(&["checkout", "-q", "-b", "side"]);
+    scratch.git(&["mv", "-f", ".env.two", "over.md"]);
+    commit();
+    scratch.git(&["checkout", "-q", "main"]);
+    write("free.md", &format!("{}more\n", long("free")));
+    commit();
+    scratch.git(&["merge", "-q", "--no-ff", "-m", "merge", "side"]);
+    // The same bytes in a file that was there, and a few lines more than the secret had.
+    scratch.git(&["mv", "-f", ".env.three", "same.md"]);
+    write("grown.md", &format!("{}{}", long("grown"), long("four")));
+    fs::remove_file(scratch.work.join(".env.four")).unwrap();
+    commit();
+    (scratch, from)
+}
+
+/// Backwards from one file or forwards from every secret, the same names are withheld.
+#[test]
+fn a_files_origin_is_the_one_that_following_every_secret_finds() {
+    let (scratch, from) = with_moves("withheld-origin");
+    let range = format!("{from}..HEAD");
+    let mut followed = GuardedChange::default();
+    followed.follow_secrets(&scratch.work, &range);
+    let origin = |name: &str| came_from_secret(&scratch.work, &range, name);
+    for moved in ["first.md", "second.md", "over.md", "same.md"] {
+        assert!(followed.would_print(moved), "{moved}");
+        assert_eq!(origin(moved), Some(true), "{moved}");
+    }
+    for name in ["free.md", "grown.md", "none.md"] {
+        assert_eq!(origin(name), Some(followed.would_print(name)), "{name}");
+    }
+    assert_eq!(origin("free.md"), Some(false));
+}
+
+/// Only a file is read backwards; the files of a folder are followed from the secrets.
+#[test]
+fn a_folder_is_not_read_backwards() {
+    let (scratch, from) = with_secret("withheld-origin-folder");
+    fs::create_dir_all(scratch.work.join("docs")).unwrap();
+    scratch.git(&["mv", ".env", "docs/notes.md"]);
+    scratch.git(&["commit", "-qm", "move"]);
+    let range = format!("{from}..HEAD");
+    assert_eq!(came_from_secret(&scratch.work, &range, "docs"), None);
 }

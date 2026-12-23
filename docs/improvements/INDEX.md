@@ -70,6 +70,7 @@ What these files are and how to write one: [README.md](README.md).
 ## Speed of the app
 
 - [A folder of thousands of notes gets its dates in one question](app-speed/a-crowded-folder-is-dated-in-one-question.md): 5,000 notes in one folder: from no dates after two minutes to all of them in about 1 s (2026-12-22)
+- [The changed lines of a finding are checked for secrets back from the file](app-speed/a-files-past-is-read-back-from-the-file.md): opening the changed lines of one finding: 6.2 s to 0.70 s (median of 71 on this repository) (2026-12-24)
 - [A folder is read once, by Rust, and the page gets only what it shows](app-speed/a-folder-is-read-once-in-rust.md): 20,000 files: first open from 1.64 s to 1.30 s, peak memory from 1,092 to 819 MB (2026-12-18)
 - [Opening a group of 20,000 documents no longer froze the Library](app-speed/a-group-opens-without-comparing-all-names.md): from 54.6 s to 317 ms until the first picture (2026-11-20, no longer in use)
 - [A long list builds only the rows that can be seen](app-speed/a-long-list-draws-only-what-is-visible.md): 3,000 rows: from 33,000 page elements to 662 (2026-09-18)

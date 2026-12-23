@@ -7,8 +7,8 @@ use std::path::Path;
 use hardened_git::CommitId;
 
 use super::super::super::runner::{hardened_repository, run_git};
-use super::is_secret_name;
 use super::raw_diff::{DiffedFile, SUBMODULE, TEXTS_GONE, read_changes};
+use super::{COMMITS_PER_RUN, is_secret_name, read_together};
 use crate::coded_error::coded;
 
 /// Below this many letters and digits a line is `end` or `]);` and says nothing.
@@ -43,16 +43,28 @@ impl SecretLines {
     ) -> Result<Self, String> {
         let failed = |error| coded("git-command-failed", error);
         let log = [
-            &["log", "--diff-merges=separate", "--format=%x00%H"],
+            &[
+                "log",
+                "--no-walk",
+                "--diff-merges=separate",
+                "--format=%x00%H",
+            ][..],
             &TEXTS_GONE[..],
         ];
-        let changes = read_changes(repo_root, &log.concat(), &[&format!("{from}..{to}")], &[])?;
-        let mut ids: BTreeSet<String> = changes
-            .into_iter()
-            .flat_map(|change| change.files)
-            .filter(|file| file.name_left().is_some_and(is_secret_name))
-            .map(|DiffedFile { old_id, .. }| old_id)
-            .collect();
+        let log = log.concat();
+        let commits = commits_between(repo_root, from, to)?;
+        let commits: Vec<&str> = commits.lines().collect();
+        let runs: Vec<_> = commits.chunks(COMMITS_PER_RUN).collect();
+        let read = read_together(&runs, |commits| {
+            let changes = read_changes(repo_root, &log, commits, &[])?;
+            let files = changes.into_iter().flat_map(|change| change.files);
+            let secret = files.filter(|file| file.name_left().is_some_and(is_secret_name));
+            Ok(secret
+                .map(|DiffedFile { old_id, .. }| old_id)
+                .collect::<Vec<_>>())
+        });
+        let read: Result<Vec<_>, String> = read.into_iter().collect();
+        let mut ids: BTreeSet<String> = read?.into_iter().flatten().collect();
         for commit in [from, to] {
             ids.extend(secrets_at(repo_root, commit)?);
         }
@@ -115,6 +127,13 @@ impl SecretLines {
             })
         })
     }
+}
+
+fn commits_between(repo_root: &Path, from: &str, to: &str) -> Result<String, String> {
+    let out = run_git(repo_root, &["rev-list", &format!("{from}..{to}")])?;
+    out.success
+        .then_some(out.stdout)
+        .ok_or_else(|| coded("git-command-failed", out.stderr))
 }
 
 /// The texts under a secret name in the commit's tree.

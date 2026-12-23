@@ -104,12 +104,7 @@ pub(super) fn moved_names(files: &[DiffedFile], also: &BTreeSet<String>) -> BTre
         return BTreeSet::new();
     }
     let ids: BTreeSet<&str> = gone.iter().map(|file| file.old_id.as_str()).collect();
-    let unpaired = |letter: char| {
-        files
-            .iter()
-            .filter(move |file| file.code.starts_with(letter) || file.is_rewritten())
-    };
-    let is_unread = unpaired('D').count() * unpaired('A').count() > RENAME_LIMIT * RENAME_LIMIT;
+    let is_unread = is_past_limit(files);
     let holds_it = files.iter().filter(|file| {
         ids.contains(file.new_id.as_str())
             || file
@@ -117,12 +112,41 @@ pub(super) fn moved_names(files: &[DiffedFile], also: &BTreeSet<String>) -> BTre
                 .first()
                 .is_some_and(|name| file.names.len() > 1 && is_secret(name))
     });
-    let any_new = unpaired('A').filter(|_| is_unread);
+    let is_new = |file: &&DiffedFile| file.code.starts_with('A') || file.is_rewritten();
+    let any_new = files.iter().filter(is_new).filter(|_| is_unread);
     gone.into_iter()
         .chain(holds_it)
         .chain(any_new)
         .flat_map(|file| file.names.clone())
         .collect()
+}
+
+/// The names whose text one of `names` took over among `files`: [`moved_names`] read from its end,
+/// for every file that left its name and not only for a secret one.
+pub(super) fn origins<'a>(files: &'a [DiffedFile], names: &[&str]) -> Vec<&'a str> {
+    let gone = || files.iter().filter(|file| file.name_left().is_some());
+    let is_unread = is_past_limit(files);
+    let taken = files
+        .iter()
+        .filter(|file| file.names.iter().any(|name| names.contains(&name.as_str())))
+        .flat_map(|file| {
+            let old_name = file.names.first().filter(|_| file.names.len() > 1);
+            let is_new = is_unread && (file.code.starts_with('A') || file.is_rewritten());
+            gone()
+                .filter(move |gone| is_new || gone.old_id == file.new_id)
+                .filter_map(|gone| gone.names.first())
+                .chain(old_name)
+        });
+    taken.map(String::as_str).collect()
+}
+
+/// Whether Git had too many files gone and new to compare each with each.
+fn is_past_limit(files: &[DiffedFile]) -> bool {
+    let unpaired = |letter: char| {
+        let is_one = |file: &&DiffedFile| file.code.starts_with(letter) || file.is_rewritten();
+        files.iter().filter(is_one).count()
+    };
+    unpaired('D') * unpaired('A') > RENAME_LIMIT * RENAME_LIMIT
 }
 
 /// `--raw -z` output: `:<mode> <mode> <old id> <new id> <status>`, then one name or two, each ended

@@ -23,11 +23,13 @@ use crate::code_reader::HIDDEN;
 use crate::code_reader::refusal::path_refusal;
 use crate::coded_error::coded;
 
+mod origin;
 mod raw_diff;
 mod secret_lines;
 #[cfg(test)]
 mod tests;
 
+pub(in super::super) use origin::came_from_secret;
 pub(in super::super) use raw_diff::DiffedFile;
 use raw_diff::{Change, RENAMES, RENAMES_OVER, TEXTS_GONE, UNPAIRED, moved_names, read_changes};
 pub(in super::super) use secret_lines::SecretLines;
@@ -209,14 +211,31 @@ impl GuardedChange {
         to: &str,
         range: &str,
     ) -> Result<Self, String> {
+        let mut change = Self::of_ends(repo_root, from, to)?;
+        change.follow_secrets(repo_root, range);
+        Ok(change)
+    }
+
+    /// [`Self::between`] as its two ends tell it: a text that left a secret name in one commit and
+    /// was rewritten in a later one is not seen until [`Self::follow_secrets`] or
+    /// [`came_from_secret`] looks at the commits.
+    pub(in super::super) fn of_ends(
+        repo_root: &Path,
+        from: &str,
+        to: &str,
+    ) -> Result<Self, String> {
         let ends = [from, to];
         let mut change = Self::read(repo_root, &["diff"], &ends)?;
-        let moved = moves_among(repo_root, ".", &[range], true);
-        change.withhold(moved.ok().and_then(|moved| all_of(moved.into_values())));
         if !change.secrets_gone().is_empty() {
             change.withhold(moved_in_diff(repo_root, &["diff"], &ends, &[]));
         }
         Ok(change)
+    }
+
+    /// Withholds every name that a commit of `range` gave a secret file's text.
+    pub(in super::super) fn follow_secrets(&mut self, repo_root: &Path, range: &str) {
+        let moved = moves_among(repo_root, ".", &[range], true);
+        self.withhold(moved.ok().and_then(|moved| all_of(moved.into_values())));
     }
 
     /// What no commit holds yet. A file is withheld too when Git's index renamed it from a secret
