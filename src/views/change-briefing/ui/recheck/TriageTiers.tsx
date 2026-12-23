@@ -130,7 +130,7 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
   }, [memory, open, openByDefault, showAll]);
   const place: PressPlace = { groupKey: group.key, tier, title, meta };
   const markable = group.rows.filter(canMarkStillTrue);
-  const bulk = tier === 'tidy' && markable.length > 0 && board.canWrite;
+  const bulk = tier === 'tidy' && markable.length > 0 && board.canWrite && board.hold === null;
   const presses = Object.entries(board.presses).filter(([, press]) => press.place.groupKey === group.key);
   if (group.rows.length === 0) return <SettledCard presses={presses} board={board} />;
   const edited = new Set(Object.values(board.notices).flatMap((notice) => (notice.kind === 'edited' ? notice.keys : [])));
@@ -179,7 +179,7 @@ function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
 }) {
   const t = useTranslations('changeBriefing.recheck');
   const scope = rowScope(row);
-  const markable = canMarkStillTrue(row) && board.canWrite;
+  const markable = canMarkStillTrue(row) && board.canWrite && board.hold === null;
   return <div data-testid="recheck-row" data-reason={row.reason} data-selected={selected || undefined}
     className={cn('group/row relative scroll-mt-32 scroll-mb-4 pr-3', selected && 'bg-[color:var(--color-indigo-a16)]')}>
     <div className={cn(ROW_GRID, 'min-h-[2.125rem]')}>

@@ -83,6 +83,11 @@ the first one added; the section's total counts each concept once across all gro
 Each row names the concept and offers **Open document** (the Documents view) and **Show on map**
 (the map focused on that concept with its compact panel). The pane's one filled press answers the row:
 **Still true** where code moved, **Mark as checked** where a person was asked or the cited file is gone.
+Still true commits, and never on the remote's default branch. With that branch checked out, or while Git
+can make no commit, a note over the list says so before any press, the pane's press is disabled and the
+rows offer none. No screen switches a branch, so on the default branch the note offers **Ask an agent for a
+branch**, which leaves a request in the map's conversation for the person to read and send; a branch
+switched there or in a terminal is seen when the window is focused again, or within a minute.
 Mark as checked is the Documents view's own press (`useReviewMark`): it says what it did, with Undo in the
 message and, while the review stands as written, on the pane. A concept whose file is gone stays listed,
 last in its group with the day it was checked, and counts as settled; a review made before the file was
