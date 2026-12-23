@@ -542,8 +542,15 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
     async (edit: ConceptEdit, content: string, message: string) => {
       const slug = edit.target.vaultSlug;
       const expected = { expectedMtime: edit.target.mtime, expectedText: edit.raw };
+      let saved = content;
       try {
-        await runManualWrite({ slug, name: nameOf(edit.node), write: () => vault.saveDoc(slug, content, expected), written: content, message });
+        await runManualWrite({
+          slug,
+          name: nameOf(edit.node),
+          write: async () => { saved = await vault.saveDoc(slug, content, expected); },
+          written: () => saved,
+          message,
+        });
       } catch (error) {
         toast.show(whyNotSaved(error), "error");
         throw error;

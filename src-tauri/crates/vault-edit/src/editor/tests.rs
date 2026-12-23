@@ -278,3 +278,79 @@ fn a_rename_follows_the_title_heading_only_when_it_names_the_old_title() {
         "Plain.\n"
     );
 }
+
+const OWN: &str = "0f1e2d3c-4b5a-4678-9abc-def012345678";
+const FRESH: &str = "1f1e2d3c-4b5a-4678-9abc-def012345678";
+
+struct OneUid;
+
+impl NodeUids for OneUid {
+    fn mint(&self) -> String {
+        FRESH.to_string()
+    }
+}
+
+fn element(uid_line: &str, body: &str) -> String {
+    format!("---\nkind: element\ntitle: A\n{uid_line}---\n\n{body}\n")
+}
+
+fn identified(before: Option<&str>, after: &str) -> Result<EditorIdentified, IdentityRefusal> {
+    editor_identify("elements/a", before, after.to_string(), &OneUid)
+}
+
+#[test]
+fn a_node_written_by_hand_is_given_a_uid_by_its_first_save_and_keeps_every_word() {
+    let given = element(&format!("uid: {FRESH}\n"), "Mine");
+    for before in [Some(element("", "Old")), Some("Just a note\n".into()), None] {
+        let saved = identified(before.as_deref(), &element("", "Mine")).expect("a save");
+        assert_eq!(saved.text, given, "over {before:?}");
+    }
+    let blank = identified(None, &element("uid:\n", "Mine")).expect("a blank line filled");
+    assert_eq!(blank.text, given);
+}
+
+#[test]
+fn a_text_older_than_the_note_s_uid_takes_it_back() {
+    let before = element(&format!("uid: {OWN}\n"), "Old");
+    let saved = identified(Some(&before), &element("", "Mine")).expect("a save");
+    assert_eq!(
+        saved,
+        EditorIdentified {
+            text: element(&format!("uid: {OWN}\n"), "Mine"),
+            claims_more: false,
+        }
+    );
+}
+
+#[test]
+fn a_uid_that_was_no_identity_is_replaced_by_taking_its_line_out() {
+    let broken = element("uid: a-1\n", "Old");
+    for line in ["uid: a-1\n", "uid: 12\n", "uid: [a]\n"] {
+        assert!(
+            matches!(
+                identified(Some(&broken), &element(line, "Mine")),
+                Err(IdentityRefusal::Malformed(_))
+            ),
+            "{line}"
+        );
+    }
+    let saved = identified(Some(&broken), &element("", "Mine")).expect("a save");
+    assert_eq!(saved.text, element(&format!("uid: {FRESH}\n"), "Mine"));
+}
+
+#[test]
+fn another_uid_than_the_note_s_is_refused_and_a_plain_note_is_given_none() {
+    let before = element(&format!("uid: {OWN}\n"), "Old");
+    let other = element(&format!("uid: {FRESH}\n"), "Mine");
+    assert_eq!(
+        identified(Some(&before), &other),
+        Err(IdentityRefusal::Immutable)
+    );
+    assert_eq!(
+        identified(Some(&before), "No longer a node\n"),
+        Err(IdentityRefusal::Immutable)
+    );
+    let plain = identified(Some("A note\n"), "A longer note\n").expect("a save");
+    assert_eq!(plain.text, "A longer note\n");
+    assert!(!plain.claims_more);
+}

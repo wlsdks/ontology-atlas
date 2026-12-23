@@ -26,9 +26,9 @@ use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
 use serde::{Deserialize, Serialize};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
-    EditorAlongside, EditorNewNode, EditorRelation, FieldPatch, KeyChange, NodeFields,
-    PreviewRefusal, Setting, check_node_identity, editor_alongside, editor_check_identity,
-    editor_check_patch, editor_describe, editor_edit_frontmatter, editor_identity_error,
+    EditorAlongside, EditorNewNode, EditorRelation, FieldPatch, KeyChange, NodeFields, NodeUids,
+    PreviewRefusal, Setting, check_node_identity, editor_alongside, editor_check_patch,
+    editor_describe, editor_edit_frontmatter, editor_identify, editor_identity_error,
     editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect,
     editor_replace_body, editor_slug, mark_evidence_checked, preview_patch,
 };
@@ -196,19 +196,30 @@ fn documents_of(
     Ok((folder, documents))
 }
 
-fn check_identity(
-    slug: &str,
-    before: Option<&NodeFields>,
-    after: &NodeFields,
-    files: &BTreeMap<String, String>,
-) -> Result<(), String> {
-    let claims_more = editor_check_identity(slug, before, after)
-        .map_err(|refusal| editor_identity_error(&refusal))?;
-    if !claims_more {
-        return Ok(());
+/// The uid the caller minted for a note that has none, as the app would mint it.
+struct SentUid<'a>(&'a str);
+
+impl NodeUids for SentUid<'_> {
+    fn mint(&self) -> String {
+        self.0.to_string()
     }
-    let (_folder, documents) = documents_of(files)?;
-    check_node_identity(&documents, slug, after).map_err(|refusal| editor_identity_error(&refusal))
+}
+
+fn identified(
+    slug: &str,
+    before: Option<&str>,
+    after: String,
+    sent: &SentUid<'_>,
+    files: &BTreeMap<String, String>,
+) -> Result<String, String> {
+    let saved = editor_identify(slug, before, after, sent)
+        .map_err(|refusal| editor_identity_error(&refusal))?;
+    if saved.claims_more {
+        let (_folder, documents) = documents_of(files)?;
+        check_node_identity(&documents, slug, &fields_of(&saved.text))
+            .map_err(|refusal| editor_identity_error(&refusal))?;
+    }
+    Ok(saved.text)
 }
 
 /// Every referrer the editor's plan rewrites; a referrer the plan could not rewrite is failed.
@@ -310,6 +321,8 @@ pub(super) struct FrontmatterAsked {
     updates: Vec<KeyUpdate>,
     expected_modified_ms: Option<f64>,
     #[serde(default)]
+    uid: String,
+    #[serde(default)]
     move_referrers: bool,
     #[serde(default)]
     files: BTreeMap<String, String>,
@@ -323,8 +336,8 @@ pub(super) struct FrontmatterAsked {
 pub(super) fn frontmatter(asked: &FrontmatterAsked) -> Result<Saved, String> {
     check_version(&asked.slug, asked.expected_modified_ms, asked.modified_ms)?;
     let changes = changes_of(&asked.updates);
-    let before = fields_of(&asked.text);
-    editor_check_patch(&before, &changes).map_err(|refusal| editor_identity_error(&refusal))?;
+    editor_check_patch(&fields_of(&asked.text), &changes)
+        .map_err(|refusal| editor_identity_error(&refusal))?;
     let along = alongside(asked.relation.as_ref(), asked.heading.as_ref());
     let after = editor_alongside(editor_edit_frontmatter(&asked.text, &changes), &along)
         .map_err(|refusal| format!("edit-refused: {refusal}"))?;
@@ -332,7 +345,13 @@ pub(super) fn frontmatter(asked: &FrontmatterAsked) -> Result<Saved, String> {
     if after == asked.text {
         return Ok(saved);
     }
-    check_identity(&asked.slug, Some(&before), &fields_of(&after), &asked.files)?;
+    let after = identified(
+        &asked.slug,
+        Some(&asked.text),
+        after,
+        &SentUid(&asked.uid),
+        &asked.files,
+    )?;
     let kind = asked
         .move_referrers
         .then(|| editor_kind_change(&asked.text, &changes))
@@ -465,6 +484,8 @@ pub(super) struct RenameAsked {
     updates: Vec<KeyUpdate>,
     expected_modified_ms: Option<f64>,
     #[serde(default)]
+    uid: String,
+    #[serde(default)]
     move_referrers: bool,
     #[serde(default)]
     files: BTreeMap<String, String>,
@@ -495,13 +516,14 @@ pub(super) fn rename(asked: RenameAsked) -> Result<Saved, String> {
         asked.modified_ms,
     )?;
     let changes = changes_of(&asked.updates);
-    let before = fields_of(&asked.text);
-    editor_check_patch(&before, &changes).map_err(|refusal| editor_identity_error(&refusal))?;
+    editor_check_patch(&fields_of(&asked.text), &changes)
+        .map_err(|refusal| editor_identity_error(&refusal))?;
     let after = editor_moved_self(&asked.text, &asked.old_slug, &asked.new_slug, &changes);
-    check_identity(
+    let after = identified(
         &asked.new_slug,
-        Some(&before),
-        &fields_of(&after),
+        Some(&asked.text),
+        after,
+        &SentUid(&asked.uid),
         &asked.files,
     )?;
     let kind = editor_kind_change(&asked.text, &changes);
@@ -557,15 +579,17 @@ pub(super) struct CheckTextAsked {
     text: String,
     before: Option<String>,
     #[serde(default)]
+    uid: String,
+    #[serde(default)]
     files: BTreeMap<String, String>,
 }
 
-pub(super) fn check_text(asked: &CheckTextAsked) -> Result<(), String> {
-    let before = asked.before.as_deref().map(fields_of);
-    check_identity(
+pub(super) fn check_text(asked: &CheckTextAsked) -> Result<String, String> {
+    identified(
         &asked.slug,
-        before.as_ref(),
-        &fields_of(&asked.text),
+        asked.before.as_deref(),
+        asked.text.clone(),
+        &SentUid(&asked.uid),
         &asked.files,
     )
 }

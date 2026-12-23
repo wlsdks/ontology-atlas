@@ -271,6 +271,60 @@ fn an_identity_change_is_refused_by_its_code() {
     assert!(collision.contains("UID collision"), "{collision}");
 }
 
+/// The uid line a save gave `text`, with `text` as it was without it.
+fn given(text: &str) -> (String, String) {
+    let line = text
+        .lines()
+        .find(|line| line.starts_with("uid: "))
+        .expect("a uid line");
+    let uid = line.trim_start_matches("uid: ").to_string();
+    (uid, text.replacen(&format!("{line}\n"), "", 1))
+}
+
+#[test]
+fn a_note_written_by_hand_saves_from_every_door_with_a_uid_of_its_own() {
+    const BARE: &str = "---\nkind: element\ntitle: Bare\nslug: elements/bare\n---\n\nWords\n";
+    let folder = Folder::with(&[
+        ("elements/a.md", &node("a", "element")),
+        ("elements/bare.md", BARE),
+    ]);
+    let check = |text: &str, before: Option<&str>| {
+        block_on(vault_edit_check_text(
+            folder.path(),
+            "elements/bare".into(),
+            text.into(),
+            before.map(Into::into),
+        ))
+    };
+    let mine = BARE.replace("Words", "More words");
+    let (uid, without) = given(&check(&mine, Some(BARE)).expect("a whole text"));
+    assert!(vault_document::schema::is_node_uid(&uid), "{uid}");
+    assert_eq!(without, mine);
+    let taken = mine.replace("kind:", &format!("uid: {UID_A}\nkind:"));
+    let refused = check(&taken, Some(BARE)).expect_err("another note holds it");
+    assert!(refused.contains("UID collision"), "{refused}");
+
+    block_on(save_frontmatter(
+        &HeldFolders::default(),
+        folder.path(),
+        "elements/bare".into(),
+        vec![text("title", "Named")],
+        folder.seen("elements/bare"),
+        None,
+        None,
+        None,
+    ))
+    .expect("a key edit");
+    let (kept, without) = given(&folder.text("elements/bare.md"));
+    assert_eq!(without, BARE.replace("title: Bare", "title: Named"));
+    let (again, _) =
+        given(&check(&mine, Some(&folder.text("elements/bare.md"))).expect("an older draft"));
+    assert_eq!(
+        again, kept,
+        "a draft from before the line keeps the note's uid"
+    );
+}
+
 #[test]
 fn a_new_note_is_made_at_the_editor_s_address_and_never_over_another() {
     let folder = Folder::with(&[("capabilities/pay-by-card.md", "taken\n")]);

@@ -84,6 +84,7 @@ the Markdown files + the local stdio MCP genuinely can't serve them.
 - **Graph diff pulse** — newly appearing slugs amber-pulse for 5s on `/topology`
 - **Toasts** — `Added: <slug>` (info) / `Edited: <slug>` (success, mtime change) on every page
 - **Save-conflict guard** — if a file changed on disk between read and write, `/docs` editor save surfaces a localized conflict notice and keeps the buffer dirty instead of silently overwriting unsaved edits. Show the file's new text puts the person's own aside, and the draft keeps every text put aside, through leaving, a save and another conflict, until they go back to it or press Discard the text set aside
+- **A concept without a `uid:` line** — an editor save, a key edit or a rename gives it one, as an agent's first write does; a text older than the note's `uid:` line takes it back. Another `uid:` than the note's is refused, and the notice says how to go on
 - Effect: When files are edited via IDE · AI agent, the graph updates and toasts appear within ~1.5–5s without the user needing to reload.
 
 #### Read tools (13)

@@ -21,6 +21,7 @@ use std::sync::LazyLock;
 use answer_format::whitespace::trim;
 
 use regex::{Captures, Regex};
+use vault_document::schema::is_node_uid;
 use vault_document::{Document, LoadedDocument, RawShape};
 
 use crate::backlink_rewrite::{
@@ -31,7 +32,7 @@ use crate::document_edit::{
 };
 use crate::editor_relation::{EditorRelation, editor_relation_change, editor_relation_removal};
 use crate::editor_slug::{editor_domain_ref, editor_kind_folder, editor_slug};
-use crate::identity::{IdentityRefusal, check_identity_patch, check_node_identity};
+use crate::identity::{IdentityRefusal, NodeUids, check_identity_patch, check_node_identity};
 use crate::key_patch::patch_frontmatter;
 use crate::new_node::{NewNode, new_node_fields};
 use crate::node_fields::NodeFields;
@@ -522,25 +523,76 @@ pub fn editor_check_patch(
     check_identity_patch(before, &patch)
 }
 
-/// Refuses a save that changes a settled `uid:` or `merged_uids:`, or leaves a malformed identity.
-/// `Ok(true)` when the note now claims an identity it did not, so the caller must also ask
-/// [`check_node_identity`] against every other note.
-pub fn editor_check_identity(
+/// A note's text as a save leaves it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditorIdentified {
+    pub text: String,
+    /// The note now claims an identity it did not, so the caller must also ask
+    /// [`check_node_identity`] against every other note.
+    pub claims_more: bool,
+}
+
+/// `after` as it is saved over `before`, with the node's identity in it. A node's text without a
+/// `uid:` line takes back the one the note has, or a fresh one when it has none: a person who wrote
+/// the note by hand, or whose draft is older than the line, has nothing to restore. Refuses another
+/// `uid:` than the note's, a changed `merged_uids:` and a malformed identity.
+pub fn editor_identify(
     slug: &str,
-    before: Option<&NodeFields>,
-    after: &NodeFields,
-) -> Result<bool, IdentityRefusal> {
-    if let Some(before) = before {
-        if before.has_settled_uid() && before.get("uid") != after.get("uid") {
+    before: Option<&str>,
+    after: String,
+    uids: &dyn NodeUids,
+) -> Result<EditorIdentified, IdentityRefusal> {
+    let before = before.map(fields_of);
+    let given = given_uid(before.as_ref(), &fields_of(&after), uids);
+    let text = match given {
+        Some(uid) => editor_edit_frontmatter(
+            &after,
+            &[KeyChange::Set {
+                key: "uid".to_string(),
+                value: Setting::Text(uid),
+            }],
+        ),
+        None => after,
+    };
+    let after = fields_of(&text);
+    if let Some(before) = &before {
+        if valid_uid(before).is_some() && before.get("uid") != after.get("uid") {
             return Err(IdentityRefusal::Immutable);
         }
         if before.get("merged_uids") != after.get("merged_uids") {
             return Err(IdentityRefusal::MergeOwned);
         }
     }
-    check_node_identity(&[], slug, after)?;
-    let claimed_before = before.map_or_default(claims);
-    Ok(after.node_kind().is_some() && claims(after) != claimed_before)
+    check_node_identity(&[], slug, &after)?;
+    let claimed_before = before.as_ref().map_or_default(claims);
+    Ok(EditorIdentified {
+        claims_more: after.node_kind().is_some() && claims(&after) != claimed_before,
+        text,
+    })
+}
+
+fn fields_of(text: &str) -> NodeFields {
+    NodeFields::from_frontmatter(Document::from_text(text).frontmatter())
+}
+
+fn valid_uid(fields: &NodeFields) -> Option<&str> {
+    fields.text("uid").filter(|uid| is_node_uid(uid))
+}
+
+/// The `uid:` a node's text lacks: the note's own, else a fresh one.
+fn given_uid(
+    before: Option<&NodeFields>,
+    after: &NodeFields,
+    uids: &dyn NodeUids,
+) -> Option<String> {
+    after.node_kind()?;
+    match after.get("uid") {
+        None | Some(Setting::Null) => {}
+        Some(Setting::Text(line)) if trim(line).is_empty() => {}
+        Some(_) => return None,
+    }
+    let own = before.and_then(valid_uid).map(str::to_string);
+    Some(own.unwrap_or_else(|| uids.mint()))
 }
 
 static FRONTMATTER_BLOCK: LazyLock<Regex> = LazyLock::new(|| {
