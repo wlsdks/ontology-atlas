@@ -7,6 +7,7 @@ const world = vi.hoisted(() => ({
   route: 'agent' as string,
   opening: null as { text: string; nonce: number } | null,
   marked: [] as string[],
+  goesOn: false,
 }));
 
 vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
@@ -42,6 +43,7 @@ vi.mock('@/widgets/acp-chat-panel', async () => ({
     openingRequest: world.opening,
     setOpen: vi.fn(),
     withdraw: vi.fn(),
+    goesOn: () => world.goesOn,
     start: (text: string, shown: string, kind: string) => world.started.push({ text, shown, kind }),
   }),
   useOrganizationRequestPress: (await vi.importActual<typeof import('@/widgets/acp-chat-panel/model/organization-turn/use-organization-request-press')>('@/widgets/acp-chat-panel/model/organization-turn/use-organization-request-press')).useOrganizationRequestPress,
@@ -62,6 +64,7 @@ describe('useFindMeasures', () => {
     world.route = 'agent';
     world.marked = [];
     world.opening = null;
+    world.goesOn = false;
   });
 
   it('frees the screen when its panel throws before the request was sent', async () => {
@@ -124,6 +127,31 @@ describe('useFindMeasures', () => {
       dock.autoDecide({ toolKind: 'edit', filePath: '/acme/organization/goals/other.md' } as never);
     });
     expect(world.marked).toEqual(['organization/goals/faster', 'organization/goals/other']);
+  });
+
+  it.each([
+    ['still finds, and follows the turn of the agent picked, when a switch cut its turn off', true],
+    ['is free once its turn was stopped', false],
+  ] as const)('%s', async (_what, goesOn) => {
+    const hook = render();
+    await act(async () => {
+      await hook.result.current.press();
+    });
+    const start = { text: world.started[0]!.text, vaultRoot: '/acme', runtimeId: 'claude' } as never;
+    let end!: ReturnType<typeof hook.result.current.dock.onTurnStarted>;
+    act(() => {
+      end = hook.result.current.dock.onTurnStarted(start);
+    });
+    world.goesOn = goesOn;
+    await act(async () => {
+      await end({ outcome: 'cancelled', events: [] } as never);
+    });
+    expect(hook.result.current.finding).toBe(goesOn);
+    act(() => {
+      hook.result.current.dock.onTurnStarted(start);
+      hook.result.current.dock.autoDecide({ toolKind: 'edit', filePath: '/acme/organization/goals/faster.md' } as never);
+    });
+    expect(world.marked).toEqual(goesOn ? ['organization/goals/faster'] : []);
   });
 
   it('sends nothing with no agent set up', async () => {

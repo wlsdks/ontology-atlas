@@ -20,12 +20,13 @@ const REVIEW = "sources/2026-11-26-review.md";
 const WRITTEN = "organization/units/ledger-desk.md";
 
 type WriteOptions = { permissionFile: string; permissionText: string };
+type AgentOptions = Pick<NonNullable<Parameters<typeof installLibraryWorkHarness>[1]>, "runtimeIds">;
 
 /** Opens the organization folder on its list with the work harness installed and an agent ready. */
-async function openWithAgent(page: Page, overview: OrganizationOverviewJson, bridge: OrganizationBridgeOptions = {}, write?: WriteOptions): Promise<LibraryWorkHarness> {
+async function openWithAgent(page: Page, overview: OrganizationOverviewJson, bridge: OrganizationBridgeOptions = {}, write?: WriteOptions, agents: AgentOptions = {}): Promise<LibraryWorkHarness> {
   await seedFirstRunSeen(page);
   const harness = await installLibraryWorkHarness(page, {
-    files: ORGANIZATION_FOLDER, askBeforeEveryWrite: false,
+    files: ORGANIZATION_FOLDER, askBeforeEveryWrite: false, ...agents,
     ...(write ? { scenario: "successful-write", writeMode: "auto", filePermission: true, ...write } : {}),
   });
   await stubOrganizationBridge(page, overview, bridge);
@@ -126,6 +127,24 @@ test.describe("organization read-the-sources turn", () => {
     await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "2");
     // The review was sent and never read: it stays unread.
     expect((await bridgeState(page)).logged).toEqual([{ sources: [STANDUP], writer: expect.stringMatching(/^agent:/) }]);
+  });
+
+  test("a read cut off by picking another agent is read by that one, and the sentence follows it", async ({ page }) => {
+    const before = { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] };
+    const harness = await openWithAgent(page, before, {}, undefined, { runtimeIds: ["claude-acp", "codex-acp"] });
+    await page.getByTestId("organization-read-sources").click();
+    await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
+    const asked = await lastPrompt(page, harness);
+    await page.getByTestId("acp-chat-runtime").click();
+    await page.getByRole("option", { name: "Codex", exact: true }).click();
+    await expect.poll(() => prompts(page, harness), { timeout: 30_000 }).toEqual([asked, asked]);
+    await expect(page.getByTestId("organization-after-turn")).toHaveCount(0);
+    await setOverview(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [] });
+    await harness.answer(page, "Done.");
+    await expect(page.getByTestId("organization-after-turn")).toHaveText(
+      "0 claims added · 0 new places where accounts differ · 0 things no longer unknown",
+    );
+    expect(await prompts(page, harness)).toHaveLength(2);
   });
 
   test("a turn that leaves a quote not in its source is followed by one repair turn, then the sentence", async ({ page }) => {
