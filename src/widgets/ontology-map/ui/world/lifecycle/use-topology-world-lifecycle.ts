@@ -415,25 +415,31 @@ export function useTopologyWorldLifecycle({
       keptOverviewRef.current = { target: { ...target }, width, height };
       return;
     }
-    keptOverviewRef.current = null;
     aimOverview(world, tokens, false);
+    // Concepts that travel there change the drawn bounds the overview is measured from, so what was aimed is kept.
+    keptOverviewRef.current = domeRuntimeRef.current?.active ? null : { target: { ...cameraTargetRef.current }, width, height };
     cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
   };
 
   /**
-   * Springs every concept the hand left away from its place from there to its place in `world`, as a
-   * release without a new map does, one already springing at its own speed; the others stand where the new map puts them.
+   * Lets every concept whose place in `world` is not where it was last drawn travel there, one already
+   * travelling at its own speed; the others, and a concept the map did not have, stand at their places.
+   * Past the arrival's ceiling nothing travels. The frame places them at once under reduced motion. O(nodes + edges).
    */
-  const easeFromHand = (previousWorld: TopologyWorld, world: TopologyWorld, tokens: OntologyMapTokens, inFlight: ReadonlyMap<string, HomeSpringState>) => {
+  const travelToPlaces = (previousWorld: TopologyWorld, world: TopologyWorld, tokens: OntologyMapTokens, inFlight: ReadonlyMap<string, HomeSpringState>) => {
     const springs = new Map<string, HomeSpringState>();
     for (const node of world.nodes) {
       const before = previousWorld.nodeById.get(node.id);
-      if (!before || Math.hypot(before.x - before.homeX, before.y - before.homeY) <= RESTS_HOME_WITHIN) continue;
+      if (!before || Math.hypot(before.x - node.x, before.y - node.y) <= RESTS_HOME_WITHIN) continue;
       springs.set(node.id, inFlight.get(node.id) ?? createHomeSpring(before.x, before.y));
+    }
+    if (springs.size === 0 || springs.size > ARRIVAL_GLIDE_CONCEPT_CEILING) return;
+    for (const node of world.nodes) {
+      if (!springs.has(node.id)) continue;
+      const before = previousWorld.nodeById.get(node.id)!;
       node.x = before.x;
       node.y = before.y;
     }
-    if (springs.size === 0) return;
     recomputeWorldGeometry(world, tokens);
     homeSpringsRef.current = springs;
     homingActiveRef.current = true;
@@ -441,24 +447,6 @@ export function useTopologyWorldLifecycle({
 
   /** Concepts replaced the fitted ones while no source was named; the source named next is theirs and owes them the opening fit. */
   const unnamedConceptsRef = useRef(false);
-
-  const glideArrivedWorld = (previousWorld: TopologyWorld, world: TopologyWorld, tokens: OntologyMapTokens, still: boolean) => {
-    aimOverview(world, tokens, still);
-    if (still || isTierAssembling(world)) return;
-    const springs = new Map<string, HomeSpringState>();
-    for (const node of world.nodes) {
-      const before = previousWorld.nodeById.get(node.id);
-      if (!before || (before.x === node.x && before.y === node.y)) continue;
-      springs.set(node.id, createHomeSpring(before.x, before.y));
-      node.x = before.x;
-      node.y = before.y;
-    }
-    if (springs.size === 0) return;
-    recomputeWorldGeometry(world, tokens);
-    homeSpringsRef.current = springs;
-    homeTargetOverrideRef.current = null;
-    homingActiveRef.current = true;
-  };
 
   // A reopened folder's concepts can reach the map before its key; the key then claims the fit the
   // rebuild would have made, and the camera glides there from the frames already drawn.
@@ -592,7 +580,7 @@ export function useTopologyWorldLifecycle({
       namesAwaitFaceRef.current = true;
       lastActiveMsRef.current = performance.now();
     };
-    const swapIn = (world: TopologyWorld, fromHand: boolean) => {
+    const swapIn = (world: TopologyWorld) => {
       markWorldBuilding(worldRef, false);
       build.running = false;
       const marks = build.newest === build.built ? null : planWorldPatch(world, build.built, build.newest);
@@ -601,7 +589,6 @@ export function useTopologyWorldLifecycle({
       const drawnLists = marks ? build.newest : build.built;
       if (drawnLists !== build.newest) setMovedPast((count) => count + 1);
       const glidingFromArrival = arrivalGlideRef.current && homingActiveRef.current;
-      const leftByHand = fromHand || homingActiveRef.current;
       const firstPlacement = world.dial != null && placementStateRef.current === "reading" && placed.state !== "reading";
       placementStateRef.current = placed.state;
       if (world.dial) applyPlacement(world.dial);
@@ -678,9 +665,13 @@ export function useTopologyWorldLifecycle({
       } else if (!grew) {
         carryTierAssembly(previousWorld, world);
       }
-      if (grew && !armAssembly && previousWorld && hasInitializedRef.current) glideArrivedWorld(previousWorld, world, tokens, arrivalStill);
-      else if (overviewHeld && !armAssembly) followOverview(world, tokens);
-      if (leftByHand && !grew && !armAssembly && previousWorld && realmDataRef.current === null) easeFromHand(previousWorld, world, tokens, inFlight);
+      if (grew && !armAssembly && previousWorld && hasInitializedRef.current) {
+        aimOverview(world, tokens, arrivalStill);
+        if (!arrivalStill && !isTierAssembling(world)) travelToPlaces(previousWorld, world, tokens, inFlight);
+      } else {
+        if (overviewHeld && !armAssembly) followOverview(world, tokens);
+        if (!grew && !armAssembly && previousWorld && realmDataRef.current === null && !isTierAssembling(world)) travelToPlaces(previousWorld, world, tokens, inFlight);
+      }
       trySnapInitialCamera(tokens);
       lastActiveMsRef.current = performance.now();
       const namedSince = latest.current.dataSourceKey;
@@ -719,7 +710,7 @@ export function useTopologyWorldLifecycle({
         return;
       }
       if (!inHand()) {
-        swapIn(world, false);
+        swapIn(world);
         return;
       }
       nameDrawnWorld();
@@ -729,7 +720,7 @@ export function useTopologyWorldLifecycle({
         if (inHand()) return;
         releaseWatch.abort();
         try {
-          swapIn(world, true);
+          swapIn(world);
         } catch (error) {
           fail(error);
         }

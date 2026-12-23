@@ -713,6 +713,28 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
     hook.unmount();
   });
 
+  it("lets the concepts a save moved travel from where they were last drawn, and stirs no other", () => {
+    const [a, b, c, d] = ["a", "b", "c", "d"].map((id) => concept(id));
+    const { hook, fixed, worldRef } = openFolder(graphOf([a!, b!]).nodes);
+    const springs = () => fixed.homeSpringsRef.current as Map<string, { x: { value: number; velocity: number } }>;
+    const places = () => Object.fromEntries(worldRef.current!.nodes.map((node) => [node.id, [node.x, node.homeX]]));
+
+    hook.rerender({ nodes: graphOf([a!, c!, b!]).nodes });
+    turn();
+    expect([...springs().keys()], "only the moved one").toEqual(["b"]);
+    expect(places(), "a stays, the new c stands at its own place").toEqual({ a: [0, 0], b: [100, 200], c: [100, 100] });
+    expect(fixed.homingActiveRef.current).toBe(true);
+
+    // Half way there, at speed, the next save asks for a place further on.
+    springs().set("b", { x: { value: 150, velocity: 300 }, y: { value: 0, velocity: 0 } } as never);
+    worldRef.current!.nodeById.get("b")!.x = 150;
+    hook.rerender({ nodes: graphOf([a!, c!, d!, b!]).nodes });
+    turn();
+    expect(places()).toEqual({ a: [0, 0], b: [150, 300], c: [100, 100], d: [200, 200] });
+    expect(springs().get("b")!.x).toEqual({ value: 150, velocity: 300 });
+    hook.unmount();
+  });
+
   it("waits while a node is pressed, before the press becomes a drag", async () => {
     const first = graphOf([concept("a")]);
     const grown = graphOf([concept("a"), concept("b")]);

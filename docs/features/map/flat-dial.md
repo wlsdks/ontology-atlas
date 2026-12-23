@@ -427,7 +427,9 @@ way only where keeping it would draw one concept over another: a capability whos
 elements outgrew the gap beside it moves off its neighbours, and a domain that grew
 over another domain, or whose capabilities would stand nearer that one's name, moves
 whole by the least distance that gives both a first layout's room. The domains that
-did not grow stay where they are. A camera at
+did not grow stay where they are. What a change moves travels from where it was last
+drawn to its new place, nothing else stirs, and the next change turns it from there; a
+new concept appears at its own place, and reduced motion places everything at once. A camera at
 rest on the whole map stays as it is while the changed map still fits the window, and
 fits it again only when something would leave it, or when so much was removed that a
 fit would show what is left at twice the size or more. Opening another folder clears
