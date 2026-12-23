@@ -18,9 +18,12 @@ use super::pages::{LibraryPage, WikiNotes, is_answer, paths_under, sha256s_under
 use super::source_words::{Doubted, SourceWords};
 use super::sources::{Bytes, Measurements};
 
-/// Files a copy of the folder writes together may differ by this much; one written later than the
-/// answer by more was written after it. A retained answer is never edited, so its own time holds.
-const WRITTEN_TOGETHER_MS: i64 = 60_000;
+/// An answer's file is written within this long of the moment it records. A file whose time is
+/// further from it came with a copy of the folder, which gives every file a new one.
+const SAVED_WITHIN_MS: i64 = 10_000;
+/// In such a copy no time tells what the answer knew, and its files may differ by this much. Only
+/// there may a change this soon after the copy go unseen.
+const COPIED_TOGETHER_MS: i64 = 60_000;
 
 /// What moved since a current answer was written, of what it stands on. At least one list holds
 /// something.
@@ -92,22 +95,26 @@ pub(super) fn answer_reviews(given: &Reviewed<'_>, words: &mut SourceWords) -> A
         .iter()
         .map(|found| Doubted {
             question: Arc::clone(&found.question),
+            cited: found.cited.clone(),
             sources: found.came.iter().chain(&found.moved).cloned().collect(),
         })
         .filter(|doubted| !doubted.sources.is_empty())
         .collect();
     let is_reading = words.read_more(given.root, given.files, &doubted);
-    let about = |question: &Arc<str>, sources: Vec<Arc<str>>| {
-        if is_reading || sources.is_empty() {
-            return Vec::new();
-        }
-        let question = Arc::clone(question);
-        words.about(&Doubted { question, sources })
-    };
     let reviews = found.into_iter().map(|found| {
         let mut review = found.review;
-        review.arrived = about(&found.question, found.came);
-        review.changed.extend(about(&found.question, found.moved));
+        let about = |sources: Vec<Arc<str>>| {
+            if is_reading || sources.is_empty() {
+                return Vec::new();
+            }
+            words.about(&Doubted {
+                question: Arc::clone(&found.question),
+                cited: found.cited.clone(),
+                sources,
+            })
+        };
+        review.arrived = about(found.came);
+        review.changed.extend(about(found.moved));
         review
     });
     AnswerReviews {
@@ -128,6 +135,7 @@ impl AnswerReview {
 struct Found {
     review: AnswerReview,
     question: Arc<str>,
+    cited: Vec<Arc<str>>,
     came: Vec<Arc<str>>,
     moved: Vec<Arc<str>>,
 }
@@ -159,6 +167,7 @@ impl Folder<'_> {
         let mut found = Found {
             review,
             question: question_of(note),
+            cited: page.source_paths.clone(),
             came: Vec::new(),
             moved: Vec::new(),
         };
@@ -245,24 +254,31 @@ impl Folder<'_> {
     }
 }
 
-/// When an answer was written, by what it records and by its file.
+/// When an answer was written.
 struct Written {
+    /// By what it records: the moment it knew its sources.
     at_ms: i64,
-    file_ms: i64,
+    /// The last file time that may be from before it.
+    known_until_ms: i64,
 }
 
 impl Written {
     fn of(note: &DocumentRow, page: &LibraryPage) -> Self {
-        let recorded = recorded_ms(note.frontmatter.text("answer_observed_at"))
-            .or_else(|| recorded_ms(page.compiled_at.as_deref()));
+        let saved = recorded_ms(page.compiled_at.as_deref());
+        let observed = recorded_ms(note.frontmatter.text("answer_observed_at")).or(saved);
+        let is_own_time =
+            saved.is_some_and(|saved| note.mtime.saturating_sub(saved).abs() <= SAVED_WITHIN_MS);
         Self {
-            at_ms: recorded.unwrap_or(note.mtime),
-            file_ms: note.mtime,
+            at_ms: observed.unwrap_or(note.mtime),
+            known_until_ms: match observed {
+                Some(observed) if is_own_time => observed,
+                _ => note.mtime.saturating_add(COPIED_TOGETHER_MS),
+            },
         }
     }
 
     fn is_before(&self, mtime: i64) -> bool {
-        mtime > self.file_ms.saturating_add(WRITTEN_TOGETHER_MS)
+        mtime > self.known_until_ms
     }
 }
 

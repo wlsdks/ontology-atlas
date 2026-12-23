@@ -1,5 +1,5 @@
-//! What the sources of the folder say of the questions of its saved answers, by the folder's own
-//! search. A source is read once for each version of it, and only what it matched is kept.
+//! Which sources of the folder share a word with the questions of its saved answers. A source is read
+//! once for each version of it, and only which words it holds is kept.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -8,20 +8,19 @@ use std::time::{Duration, Instant};
 
 use confined_files::VaultRoot;
 use name_match::desk::{
-    AskedTerms, SOURCE_BYTES_MAX, SOURCE_FILES_MAX, SourcePassage, SourceTally, plan_source_reads,
+    AskedWords, SOURCE_BYTES_MAX, SOURCE_FILES_MAX, SourcePassage, plan_source_reads,
 };
 use open_folder::SourceFileRow;
 use raw_source_text::{SourceFile, SourceFormat, UnitKind, read_whole_source, reply_for};
 
 /// How long one answer reads sources before it tells the page what it has.
 const READ_FOR: Duration = Duration::from_millis(150);
-/// A source is about a question when one passage covers a quarter of it, rare words weighing more,
-/// or when two passages share a word with it, or the only one it has. Measured 2026-12-24: on 48 questions it finds every
-/// source about one that shares a word with it, and also names 13 in 100 of the others in a folder
-/// of mixed subjects, up to 48 in 100 where every document is about one shop. A stricter rule drops
-/// true ones first (`docs/improvements/reliability/an-answer-asks-when-it-should.md`).
-const COVERS_AT_LEAST: f64 = 0.25;
-const PASSAGES_AT_LEAST: usize = 2;
+/// A word of the question that stands in more than this share of the folder's sources tells none of
+/// them apart, so it marks nothing alone. The share is high because each lower one measured lost
+/// sources that contradict an answer (`docs/improvements/reliability/an-answer-asks-when-it-should.md`).
+const TELLS_NOTHING_ABOVE: f64 = 0.9;
+/// In a smaller folder a share says nothing, so every word counts.
+const SHARE_COUNTS_FROM: usize = 12;
 
 /// The letters a text is mostly written in, of those search by words can tell apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,10 +62,8 @@ struct ReadSource {
 struct Words {
     /// `None` for a file with nothing in it.
     writing: Option<Writing>,
-    /// How many passages it has.
-    passages: usize,
-    /// What it matched of each question it was read for.
-    tallies: HashMap<Arc<str>, SourceTally>,
+    /// Which words of each question it was read for it holds.
+    held: HashMap<Arc<str>, Box<[bool]>>,
 }
 
 #[derive(Debug, Default)]
@@ -76,11 +73,13 @@ pub(super) struct SourceWords(HashMap<Arc<str>, ReadSource>);
 #[derive(Debug)]
 pub(super) struct Doubted {
     pub question: Arc<str>,
+    /// The sources its answer cites.
+    pub cited: Vec<Arc<str>>,
     pub sources: Vec<Arc<str>>,
 }
 
 impl SourceWords {
-    /// Reads what is missing to weigh `doubted`, for a while; answers whether some is left.
+    /// Reads what is missing to judge `doubted`, for a while; answers whether some is left.
     pub fn read_more(
         &mut self,
         root: &Path,
@@ -93,7 +92,7 @@ impl SourceWords {
         let questions: HashSet<&Arc<str>> = doubted.iter().map(|asked| &asked.question).collect();
         for words in self.0.values_mut().filter_map(|read| read.words.as_mut()) {
             words
-                .tallies
+                .held
                 .retain(|question, _| questions.contains(question));
         }
         let waiting: Vec<_> = planned(files, doubted)
@@ -106,9 +105,9 @@ impl SourceWords {
         let Ok(root) = VaultRoot::open(root) else {
             return false;
         };
-        let terms: Vec<(&Arc<str>, AskedTerms)> = questions
+        let terms: Vec<(&Arc<str>, AskedWords)> = questions
             .iter()
-            .map(|question| (*question, AskedTerms::of(question)))
+            .map(|question| (*question, AskedWords::of(question)))
             .collect();
         let started = Instant::now();
         for (count, file) in waiting.iter().enumerate() {
@@ -118,10 +117,9 @@ impl SourceWords {
             let words = passages_of(&root, file).map(|passages| Words {
                 writing: (!passages.is_empty())
                     .then(|| Writing::of(passages.iter().map(SourcePassage::text))),
-                passages: passages.len(),
-                tallies: terms
+                held: terms
                     .iter()
-                    .map(|(question, terms)| (Arc::clone(question), terms.tally(&passages)))
+                    .map(|(question, terms)| (Arc::clone(question), terms.held_by(&passages)))
                     .collect(),
             });
             let mtime = file.mtime;
@@ -136,45 +134,75 @@ impl SourceWords {
             read.words.as_ref().is_none_or(|words| {
                 questions
                     .iter()
-                    .all(|question| words.tallies.contains_key(*question))
+                    .all(|question| words.held.contains_key(*question))
             })
         })
     }
 
-    /// Those of its sources a doubted question is really about, in the order given. One that words
-    /// cannot judge is among them: a source that could not be read, or one in another writing than
-    /// the question. O(sources read).
+    /// Those of its sources that share a word with a doubted question, in the order given. One that
+    /// words cannot judge is among them: a source that could not be read, or one in another writing
+    /// than the question. O(sources read × words asked).
     pub fn about(&self, doubted: &Doubted) -> Vec<Arc<str>> {
-        let terms = AskedTerms::of(&doubted.question);
         let writing = Writing::of(std::iter::once(&*doubted.question));
-        if terms.is_empty() || writing == Writing::Other {
+        if AskedWords::of(&doubted.question).is_empty() || writing == Writing::Other {
             return doubted.sources.clone();
         }
-        let (paths, tallies): (Vec<&str>, Vec<&SourceTally>) = self
-            .0
-            .iter()
-            .filter_map(|(path, read)| {
-                let tally = read.words.as_ref()?.tallies.get(&doubted.question)?;
-                Some((&**path, tally))
-            })
-            .unzip();
-        let reach: HashMap<&str, _> = paths.into_iter().zip(terms.reach(&tallies)).collect();
+        let counts = self.words_that_count(doubted);
         let is_about = |path: &Arc<str>| {
             let read = self.0.get(path).and_then(|read| read.words.as_ref());
-            let (Some(words), Some(reach)) = (read, reach.get(&**path)) else {
+            let Some((words, held)) =
+                read.and_then(|it| Some((it, it.held.get(&doubted.question)?)))
+            else {
                 return true;
             };
             words.writing.is_some_and(|written| written != writing)
-                || reach.best >= COVERS_AT_LEAST
-                || reach.passages >= PASSAGES_AT_LEAST.min(words.passages.max(1))
+                || held
+                    .iter()
+                    .zip(&counts)
+                    .any(|(held, counts)| *held && *counts)
         };
         let sources = doubted.sources.iter();
         sources.filter(|path| is_about(path)).cloned().collect()
     }
+
+    /// Which words of the question mark a source alone. One that stands in nearly every source does
+    /// not, while a rarer word of the question stands in a source its answer cites; without one the
+    /// common word may be the only useful one.
+    fn words_that_count(&self, doubted: &Doubted) -> Vec<bool> {
+        let held_by =
+            |read: &ReadSource| Some(read.words.as_ref()?.held.get(&doubted.question)?.clone());
+        let every: Vec<Box<[bool]>> = self.0.values().filter_map(held_by).collect();
+        let asked = every.first().map_or(0, |held| held.len());
+        if every.len() < SHARE_COUNTS_FROM {
+            return vec![true; asked];
+        }
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a count of files, far below 2^52"
+        )]
+        let share = |word: usize| {
+            let holding = every.iter().filter(|held| held.get(word) == Some(&true));
+            holding.count() as f64 / every.len() as f64
+        };
+        let rare: Vec<bool> = (0..asked)
+            .map(|word| share(word) <= TELLS_NOTHING_ABOVE)
+            .collect();
+        let mut cited = doubted
+            .cited
+            .iter()
+            .filter_map(|path| held_by(self.0.get(path)?));
+        let is_useful =
+            |held: Box<[bool]>| held.iter().zip(&rare).any(|(held, rare)| *held && *rare);
+        if cited.any(is_useful) {
+            rare
+        } else {
+            vec![true; asked]
+        }
+    }
 }
 
-/// The sources one weighing reads: the doubted ones, then the rest of the folder, which says how
-/// rare a word is, within what one search of the desk reads. O(n log n).
+/// The sources read: the doubted ones, then the rest of the folder, which says how rare a word is,
+/// within what one search of the desk reads. O(n log n).
 fn planned<'a>(files: &'a [Arc<SourceFileRow>], doubted: &[Doubted]) -> Vec<&'a SourceFileRow> {
     let asked: HashSet<&str> = doubted
         .iter()

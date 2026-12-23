@@ -5,6 +5,7 @@ use open_folder::{Cancellation, OpenFolder};
 
 use super::*;
 
+mod contradictions;
 mod reviews;
 
 const EMPTY: SourcesByState = SourcesByState {
