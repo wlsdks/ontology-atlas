@@ -43,7 +43,7 @@ use crate::child_process::process_key::ProcessKey;
 pub(crate) use agent_sessions::start_no_program;
 pub(crate) use agent_sessions::worktree_folders;
 use asked_repository::AskedRepository;
-pub(crate) use fingerprint::{common_dir, modified};
+pub(crate) use fingerprint::{checkout_dir, common_dir, modified};
 
 /// The pid of each running Atlas agent session, which the process reads credit to that session.
 fn acp_pids(sessions: &AcpSessions) -> Vec<u32> {

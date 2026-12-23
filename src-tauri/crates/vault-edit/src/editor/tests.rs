@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use confined_files::VaultRoot;
+use vault_document::schema::{Currentness, review_currentness, review_digest};
 use vault_document::{DocumentCache, LoadedDocument, LoadedVault};
 
 use super::*;
@@ -329,6 +330,33 @@ fn a_node_written_by_hand_is_given_a_uid_by_its_first_save_and_keeps_every_word(
     }
     let blank = identified(None, &element("uid:\n", "Mine")).expect("a blank line filled");
     assert_eq!(blank, given);
+}
+
+#[test]
+fn an_approval_still_stands_when_its_save_gives_the_note_a_uid() {
+    let standing = |text: &str| {
+        let note = Document::from_text(text);
+        review_currentness(note.frontmatter(), &note.body())
+    };
+    let unmarked = Document::from_text(&element("", "Mine"));
+    let digest = review_digest(unmarked.frontmatter(), &unmarked.body());
+    let approved = |digest: &str| {
+        element(
+            &format!("review_state: confirmed\nreviewed_digest: {digest}\n"),
+            "Mine",
+        )
+    };
+    let saved = identified(Some(&element("", "Mine")), &approved(&digest)).expect("a save");
+    assert!(saved.contains(FRESH));
+    assert_eq!(standing(&saved), Currentness::Current);
+
+    let of_other_words = "a".repeat(32);
+    let saved = identified(None, &approved(&of_other_words)).expect("a save");
+    assert!(
+        saved.contains(&of_other_words),
+        "never made to fit: {saved}"
+    );
+    assert_eq!(standing(&saved), Currentness::ChangedSinceReview);
 }
 
 #[test]

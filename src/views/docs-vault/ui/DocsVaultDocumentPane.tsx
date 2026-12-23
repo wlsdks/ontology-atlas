@@ -50,6 +50,7 @@ export function DocsVaultDocumentPane({
   domainOptions,
   handlePatchDocFrontmatter,
   handleMoveToKindFolder,
+  handleGiveUid,
   kindChangeReferrers,
   handleSelect,
   refSlugResolver,
@@ -92,6 +93,7 @@ export function DocsVaultDocumentPane({
   domainOptions: ReturnType<typeof useDocWriteActions>['domainOptions'];
   handlePatchDocFrontmatter: ReturnType<typeof useDocWriteActions>['handlePatchDocFrontmatter'];
   handleMoveToKindFolder: ReturnType<typeof useDocWriteActions>['handleMoveToKindFolder'];
+  handleGiveUid: ReturnType<typeof useDocWriteActions>['handleGiveUid'];
   kindChangeReferrers: ReturnType<typeof useDocWriteActions>['kindChangeReferrers'];
   handleSelect: (slug: string, query?: string) => void;
   refSlugResolver: ReturnType<typeof useVaultManifest>['refSlugResolver'];
@@ -236,6 +238,7 @@ export function DocsVaultDocumentPane({
           onNavigate={handleSelect}
           acts={canEditCurrent && getDocContent ? {
             onMoveToKindFolder: handleMoveToKindFolder,
+            onGiveUid: () => void handleGiveUid(),
             onStillRight: () => void handleReviewWrite('confirm'),
           } : null}
           busy={reviewBusy}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { ChevronDown, ChevronRight, FileText, Folder } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -186,6 +186,12 @@ function TreeNode({
   const [open, setOpen] = useState(() =>
     containsSelectedSlug(node, selectedSlug, visibleDocSlugs),
   );
+  // A document opened from elsewhere opens its folders; the person may then close them again.
+  const [openedFor, setOpenedFor] = useState(selectedSlug);
+  if (openedFor !== selectedSlug) {
+    setOpenedFor(selectedSlug);
+    if (containsSelectedSlug(node, selectedSlug, visibleDocSlugs)) setOpen(true);
+  }
   if (!matchesVisibleDoc(node, visibleDocSlugs)) return null;
   if (!matchesTag(node, activeTagSlugs)) return null;
   if (!containsSearchMatch(node, search, visibleDocSlugs, docsBySlug)) return null;
@@ -260,6 +266,16 @@ function TreeNode({
   );
 }
 
+/** Scrolls the list alone, to the open document's row in the middle, and only when none of that row is in sight. */
+function bringIntoView(list: HTMLElement | null): void {
+  const row = list?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!list || !row) return;
+  const seen = list.getBoundingClientRect();
+  const at = row.getBoundingClientRect();
+  if (at.bottom > seen.top && at.top < seen.bottom) return;
+  list.scrollTop += (at.top + at.bottom - seen.top - seen.bottom) / 2;
+}
+
 export function DocsVaultTree({
   tree,
   selectedSlug,
@@ -282,8 +298,14 @@ export function DocsVaultTree({
     [answeredQuery, keptSlugs],
   );
   const ordered = useDocumentsOrder(tree, sort, group);
+  const list = useRef<HTMLElement>(null);
+  const isListed = ordered !== null;
+  useLayoutEffect(() => {
+    if (isListed && selectedSlug) bringIntoView(list.current);
+  }, [isListed, selectedSlug, sort, group]);
   return (
     <nav
+      ref={list}
       aria-label={t('navAria')}
       data-testid="docs-vault-tree"
       data-answered-query={search?.query}

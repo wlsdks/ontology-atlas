@@ -3,7 +3,7 @@ import { parseNativeError } from "@/shared/lib/desktop-shell/native-error";
 
 /** Why a copy into `sources/` failed, as a key of `library.drop.failureReasons`; the rest read as `other`. */
 export type CopyFailureWord =
-  | "sourceChanged" | "copyChanged" | "sourceMissing" | "sourceUnreadable" | "notOffered" | "destination"
+  | "sourceChanged" | "copyChanged" | "sourceMissing" | "sourceUnreadable" | "notOffered" | "secretName" | "destination"
   | "permission" | "diskFull" | "nameLimit" | "unusableName" | "busy" | "other";
 
 const FAILURE_WORDS: Record<string, CopyFailureWord> = {
@@ -12,6 +12,7 @@ const FAILURE_WORDS: Record<string, CopyFailureWord> = {
   "source-missing": "sourceMissing",
   "source-unreadable": "sourceUnreadable",
   "source-not-offered": "notOffered",
+  "source-secret-name": "secretName",
   "import-destination-not-a-folder": "destination",
   "import-destination-unwritable": "destination",
   "permission-denied": "permission",
