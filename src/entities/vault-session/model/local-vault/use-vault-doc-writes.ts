@@ -34,7 +34,7 @@ import {
   assertExpectedText,
   knownTime,
 } from './vault-identity-guards';
-import { resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
+import { removeMcpJsonEntry, resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 import { FULL_STARTER_SHAPE, writeVaultStarter } from './vault-starter';
 import { ExampleReadOnlyError } from './example-vault';
 import type { VaultSessionCore } from './vault-state';
@@ -532,6 +532,19 @@ export function useVaultDocWrites(
     return result;
   }, [openState, reloadIfOpen, requireWritePermission]);
 
+  /** The other half of "connect" for `.mcp.json`: takes Atlas's entry out and hands back its Undo. */
+  const disconnectMcpJson = useCallback(async (): Promise<() => Promise<void>> => {
+    const live = openState();
+    if (!live.handle) throw new Error('Vault is not open');
+    await requireWritePermission(live.handle);
+    const undo = await removeMcpJsonEntry(live.handle);
+    await reloadIfOpen(live);
+    return async () => {
+      await undo();
+      await reloadIfOpen(live);
+    };
+  }, [openState, reloadIfOpen, requireWritePermission]);
+
   const folder = { handle: openFolderHandle, lookForFolder };
   return {
     saveDoc: useWriteInFolder(saveDoc, folder),
@@ -542,6 +555,7 @@ export function useVaultDocWrites(
     renameDoc: useWriteInFolder(renameDoc, folder),
     scaffoldOntology: useWriteInFolder(scaffoldOntology, folder),
     ensureAgentConfigs: useWriteInFolder(ensureAgentConfigs, folder),
+    disconnectMcpJson: useWriteInFolder(disconnectMcpJson, folder),
     updateFrontmatter: useWriteInFolder(updateFrontmatter, folder),
     reclassifyDoc: useWriteInFolder(reclassifyDoc, folder),
     selfEditTimestamps,

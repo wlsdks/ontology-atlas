@@ -30,6 +30,7 @@ export function McpTab({
   feedback,
   initialClient,
   onConnect,
+  onDisconnect,
   onCopyFix,
   onCopyConfig,
   configTextOf,
@@ -47,6 +48,8 @@ export function McpTab({
   feedback: Partial<Record<AgentClientId, ConnectFeedback>>;
   initialClient: AgentClientId | null;
   onConnect: (client: AgentClientId) => void;
+  /** Takes the entry out of `.mcp.json`, the one file Atlas also unwrites. */
+  onDisconnect: () => void;
   onCopyFix: (client: AgentClientId) => void;
   onCopyConfig: (client: AgentClientId) => void;
   /** The entry Connect writes or a copy hands over; null until the app's server is found. */
@@ -100,6 +103,7 @@ export function McpTab({
               client={selected.client}
               feedback={feedback[selected.client.id] ?? 'idle'}
               onConnect={() => selected.client && onConnect(selected.client.id)}
+              onDisconnect={selected.client.id === 'claude-code' ? onDisconnect : null}
               onCopyFix={() => selected.client && onCopyFix(selected.client.id)}
               onCopyConfig={() => selected.client && onCopyConfig(selected.client.id)}
               configText={configTextOf(selected.client.id)}

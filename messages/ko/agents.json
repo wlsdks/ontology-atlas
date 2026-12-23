@@ -41,7 +41,8 @@
       "notOffered": "Atlas가 쓸 설정 파일 없음",
       "written": "적어 둠 · {agent} 설치하면 연결돼요",
       "byHand": "직접 붙여 넣기",
-      "byCommand": "명령으로 연결"
+      "byCommand": "명령으로 연결",
+      "noEntry": "이 폴더의 항목 없음"
     },
     "mcpAction": {
       "connect": "연결",
@@ -134,8 +135,8 @@
     "localBaseUrlPlaceholder": "http://localhost:11434",
     "localModelLabel": "모델",
     "localModelPlaceholder": "모델 고르기",
-    "localVerified": "대화에 쓸 모델을 아래에서 고르세요.",
-    "localVerifiedWithEmbedding": "이 중 {chat}개만 대화할 수 있어요. 대화에 쓸 모델을 아래에서 고르세요.",
+    "localVerified": "대화에 쓸 모델을 고르세요.",
+    "localVerifiedWithEmbedding": "이 중 {chat}개로 대화할 수 있어요. 나머지 {rest}개는 뜻으로 글을 찾는 데만 쓰는 임베딩 모델이에요. 대화에 쓸 모델을 고르세요.",
     "localModelEmbeddingOnly": "임베딩 전용: 대화는 못 해요",
     "localSaved": "이 서버의 모델로 대화해요",
     "localDisconnect": "연결 해제",
@@ -169,6 +170,7 @@
     "statusKeyStored": "키 끝 네 자리 {last4}",
     "actionCheck": "확인",
     "actionConnect": "연결",
+    "actionPickModel": "모델 고르기",
     "actionAdd": "추가",
     "actionReplace": "바꾸기",
     "actionRun": "점검하기",
@@ -305,7 +307,9 @@
       "none": "없음"
     },
     "mcpBody": "에이전트가 자기 터미널에서 이 폴더의 개념을 읽고 써요. 앱 안 대화와 따로 연결돼요.",
-    "mcpNone": "Atlas는 이 에이전트의 MCP 설정 파일을 쓰지 않아요. 에이전트 안내대로 이 폴더의 MCP 서버를 추가해요."
+    "mcpNone": "Atlas는 이 에이전트의 MCP 설정 파일을 쓰지 않아요. 에이전트 안내대로 이 폴더의 MCP 서버를 추가해요.",
+    "showNotHere": "아직 대화할 수 없는 에이전트 {count}개 보기",
+    "hideNotHere": "아직 대화할 수 없는 에이전트 접기"
   },
   "mcp": {
     "lede": "한 번 연결하면 코딩 에이전트가 자기 터미널에서 일하기 전에 이 지도를 읽어요.",
@@ -323,6 +327,16 @@
     "othersNote": "목록에 없는 에이전트도 MCP를 쓴다면, Cursor의 설정 복사로 받은 항목을 그 에이전트의 MCP 설정에 넣으면 이 폴더에 닿아요.",
     "commandLede": "터미널에서 이 명령을 실행한 뒤 「{project}」 폴더에서 {agent}를 다시 시작하세요. Atlas가 대신 실행하지는 않아요.",
     "commandScopeClaude": "Claude Code가 자기 설정에 이 저장소용으로 저장하고, 전에 연결한 지도가 있으면 이 지도로 바꿔요.",
-    "commandScopeCodex": "Codex는 이 연결을 모든 프로젝트에서 써요. 다른 폴더의 명령을 실행하면 그 폴더로 바뀌어요."
+    "commandScopeCodex": "Codex는 이 연결을 모든 프로젝트에서 써요. 다른 폴더의 명령을 실행하면 그 폴더로 바뀌어요.",
+    "fileWritten": "이 파일에 이 폴더의 MCP 서버가 적혀 있어요. 연결을 끊으면 그 항목만 빼고 나머지는 그대로 둬요.",
+    "fileOthers": "이 파일에 다른 설정이 있어 Atlas가 덮어쓰지 않아요. 아래 항목을 이 파일의 서버 목록에 넣으세요.",
+    "entryWritten": "이 폴더의 항목",
+    "entryToAdd": "넣을 항목",
+    "disconnect": "연결 끊기",
+    "disconnected": "연결을 끊었어요. .mcp.json에서 이 폴더의 항목을 뺐어요.",
+    "disconnectFailed": "연결을 끊지 못했어요. 파일은 그대로예요.",
+    "undo": "되돌리기",
+    "reconnected": "다시 연결했어요",
+    "undoFailed": "되돌리지 못했어요. 아무것도 바꾸지 않았어요."
   }
 }

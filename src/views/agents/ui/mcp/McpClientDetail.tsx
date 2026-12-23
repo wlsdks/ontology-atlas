@@ -2,6 +2,7 @@ import { FileCode2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -18,8 +19,8 @@ function isOnThisComputer(row: AgentRow): boolean {
 }
 
 /**
- * One agent's MCP path, drawn as the file it reads: its path and state, the exact entry Connect
- * writes or a copy hands over, and the one press, so what changes on disk is seen before it does.
+ * One agent's MCP path, drawn as the file it reads: its path and state, the one press, and
+ * under it the exact entry the press writes, takes out or copies.
  */
 export function McpClientDetail({
   row,
@@ -28,6 +29,7 @@ export function McpClientDetail({
   configText,
   startFolder,
   onConnect,
+  onDisconnect,
   onCopyFix,
   onCopyConfig,
 }: {
@@ -39,6 +41,8 @@ export function McpClientDetail({
   /** The folder the agent is started in to reach this one. */
   startFolder: string;
   onConnect: () => void;
+  /** Null for a file Atlas does not take its entry out of. */
+  onDisconnect: (() => void) | null;
   onCopyFix: () => void;
   onCopyConfig: () => void;
 }) {
@@ -119,16 +123,8 @@ export function McpClientDetail({
           </div>
           <div className="grid min-w-0 gap-4 px-5 py-5">
             <p className="max-w-[var(--measure-prose)] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
-              {writable ? t('mcp.fileWritable') : t('mcp.fileByHand')}
+              {lane.reason === 'noEntry' ? t('mcp.fileOthers') : !writable ? t('mcp.fileByHand') : written && onDisconnect ? t('mcp.fileWritten') : t('mcp.fileWritable')}
             </p>
-            {configText ? (
-              <figure className="grid min-w-0 gap-2">
-                <figcaption className="text-label leading-label text-[color:var(--color-text-tertiary)]">
-                  {writable ? t('mcp.entryToWrite') : t('mcp.entryToPaste')}
-                </figcaption>
-                <EntryText>{configText}</EntryText>
-              </figure>
-            ) : null}
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
               <McpPress
                 lane={lane}
@@ -139,6 +135,18 @@ export function McpClientDetail({
                 onCopyFix={onCopyFix}
                 onCopyConfig={onCopyConfig}
               />
+              {written && onDisconnect ? (
+                <Button
+                  size="md"
+                  variant="outline"
+                  data-testid={`agents-lane-mcp-${row.id}-disconnect`}
+                  aria-disabled={feedback === 'busy' || undefined}
+                  aria-busy={feedback === 'busy' || undefined}
+                  onClick={feedback === 'busy' ? undefined : onDisconnect}
+                >
+                  {t('mcp.disconnect')}
+                </Button>
+              ) : null}
               {written ? (
                 <p className="break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
                   {present ? t('mcp.restartNote', { agent: row.label, folder: startFolder }) : t('mcp.absentNote', { agent: row.label })}
@@ -149,6 +157,14 @@ export function McpClientDetail({
               <p role="alert" className="text-label leading-label text-[color:var(--color-danger-text)]">
                 {t('board.mcpAction.failed')}
               </p>
+            ) : null}
+            {configText ? (
+              <figure className="grid min-w-0 gap-2">
+                <figcaption className="text-label leading-label text-[color:var(--color-text-tertiary)]">
+                  {lane.reason === 'noEntry' ? t('mcp.entryToAdd') : written ? t('mcp.entryWritten') : writable ? t('mcp.entryToWrite') : t('mcp.entryToPaste')}
+                </figcaption>
+                <EntryText>{configText}</EntryText>
+              </figure>
             ) : null}
           </div>
         </section>

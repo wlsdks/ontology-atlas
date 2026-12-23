@@ -41,7 +41,8 @@
       "notOffered": "没有 Atlas 写入的配置",
       "written": "已写入 · 安装 {agent} 后即可连接",
       "byHand": "手动粘贴",
-      "byCommand": "用命令连接"
+      "byCommand": "用命令连接",
+      "noEntry": "没有这个文件夹的条目"
     },
     "mcpAction": {
       "connect": "连接",
@@ -134,8 +135,8 @@
     "localBaseUrlPlaceholder": "http://localhost:11434",
     "localModelLabel": "模型",
     "localModelPlaceholder": "选择一个模型",
-    "localVerified": "请在下方选择对话要使用的模型。",
-    "localVerifiedWithEmbedding": "其中只有 {chat} 个能对话。请在下方选择对话要使用的模型。",
+    "localVerified": "请选择用于对话的模型。",
+    "localVerifiedWithEmbedding": "其中 {chat} 个可以对话。其余 {rest} 个是只用于按含义查找文本的嵌入模型。请选择用于对话的模型。",
     "localModelEmbeddingOnly": "仅支持嵌入：不能对话",
     "localSaved": "现在由这个服务器来回答",
     "localDisconnect": "断开连接",
@@ -169,6 +170,7 @@
     "statusKeyStored": "密钥末位 {last4}",
     "actionCheck": "检查",
     "actionConnect": "连接",
+    "actionPickModel": "选择模型",
     "actionAdd": "添加",
     "actionReplace": "替换",
     "actionRun": "运行检查",
@@ -305,7 +307,9 @@
       "none": "无"
     },
     "mcpBody": "智能体在自己的终端中读写这个文件夹的概念，与应用内对话分开连接。",
-    "mcpNone": "Atlas 不写入这个智能体的 MCP 配置文件。请按照智能体的说明添加这个文件夹的 MCP 服务器。"
+    "mcpNone": "Atlas 不写入这个智能体的 MCP 配置文件。请按照智能体的说明添加这个文件夹的 MCP 服务器。",
+    "showNotHere": "显示 {count} 个暂时无法对话的智能体",
+    "hideNotHere": "收起暂时无法对话的智能体"
   },
   "mcp": {
     "lede": "连接一次，编程智能体在自己的终端里开始工作前就会先读这张地图。",
@@ -323,6 +327,16 @@
     "othersNote": "列表之外的智能体只要支持 MCP，把 Cursor 的“复制配置”得到的条目放进它的 MCP 设置，也能连到这个文件夹。",
     "commandLede": "在终端中运行此命令，然后在“{project}”文件夹中重新启动 {agent}。Atlas 不会替你运行。",
     "commandScopeClaude": "Claude Code 会把此连接保存在自己的设置中，仅用于这个仓库，并替换之前连接的地图。",
-    "commandScopeCodex": "Codex 会在所有项目中使用此连接。运行另一个文件夹的命令后，会替换为那个文件夹。"
+    "commandScopeCodex": "Codex 会在所有项目中使用此连接。运行另一个文件夹的命令后，会替换为那个文件夹。",
+    "fileWritten": "此文件中已写有这个文件夹的 MCP 服务器。断开连接只会取出该条目，文件其余部分保持不变。",
+    "fileOthers": "此文件中有其他设置，因此 Atlas 不会覆盖它。请把下面的条目加入其中的服务器列表。",
+    "entryWritten": "这个文件夹的条目",
+    "entryToAdd": "要加入的条目",
+    "disconnect": "断开连接",
+    "disconnected": "已断开连接：已从 .mcp.json 中取出这个文件夹的条目",
+    "disconnectFailed": "无法断开连接。文件没有改动。",
+    "undo": "撤销",
+    "reconnected": "已重新连接",
+    "undoFailed": "无法撤销，没有更改任何内容。"
   }
 }

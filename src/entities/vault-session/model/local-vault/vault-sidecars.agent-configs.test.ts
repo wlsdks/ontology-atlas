@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { bundledServerLaunch } from '@/shared/config';
 
 import { filesForClient } from '../../lib/agent-clients';
-import { writeAgentConfigFiles } from './vault-sidecars';
+import { removeMcpJsonEntry, writeAgentConfigFiles } from './vault-sidecars';
 
 /** A folder behind the File System Access calls the config write makes, kept as path → text. */
 function folder(files: Record<string, string> = {}) {
@@ -16,12 +16,14 @@ function folder(files: Record<string, string> = {}) {
       return {
         kind: 'file',
         name,
+        getFile: async () => new File([files[path]!], name),
         createWritable: async () => ({
           write: async (text: string) => { files[path] = text; },
           close: async () => undefined,
         }),
       } as unknown as FileSystemFileHandle;
     },
+    removeEntry: async (name: string) => { delete files[`${prefix}${name}`]; },
     getDirectoryHandle: async (name: string) => directory(`${prefix}${name}/`),
   }) as unknown as FileSystemDirectoryHandle;
   return { root: directory(''), files };
@@ -48,5 +50,27 @@ describe('writeAgentConfigFiles for one agent', () => {
     const { root, files } = folder({ '.mcp.json': '{"mcpServers":{}}' });
     expect(await writeAgentConfigFiles(root, LAUNCH, filesForClient('claude-code'))).toEqual({ created: 0, skipped: 1 });
     expect(files['.mcp.json']).toBe('{"mcpServers":{}}');
+  });
+});
+
+describe('removeMcpJsonEntry', () => {
+  it('removes the file Atlas wrote, and its Undo puts the same text back', async () => {
+    const { root, files } = folder();
+    await writeAgentConfigFiles(root, LAUNCH, filesForClient('claude-code'));
+    const written = files['.mcp.json'];
+    const undo = await removeMcpJsonEntry(root);
+    expect(files).toEqual({});
+    await undo();
+    expect(files['.mcp.json']).toBe(written);
+  });
+
+  it("keeps another tool's server, and refuses an Undo over a file written since", async () => {
+    const both = `{ "mcpServers": { "other": {"command":"x"}, "ontology-atlas": {"command":"y"} } }`;
+    const { root, files } = folder({ '.mcp.json': both });
+    const undo = await removeMcpJsonEntry(root);
+    expect(files['.mcp.json']).toBe('{ "mcpServers": { "other": {"command":"x"} } }');
+    files['.mcp.json'] = '{"mcpServers":{"newer":{}}}';
+    await expect(undo()).rejects.toThrow();
+    expect(files['.mcp.json']).toBe('{"mcpServers":{"newer":{}}}');
   });
 });

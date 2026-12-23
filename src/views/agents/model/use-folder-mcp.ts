@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useTranslations } from 'use-intl';
 
 import {
   buildClaudeMcpAddCommand,
@@ -11,6 +12,9 @@ import {
 } from '@/entities/vault-session';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+
+import { useToast } from '@/shared/ui';
+import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 
 import { projectConnectedByCommand, type AgentClient, type McpFacts } from './agent-paths';
 
@@ -30,7 +34,10 @@ export function useFolderMcp() {
   const [feedback, setFeedback] = useState<Partial<Record<AgentClientId, ConnectFeedback>>>({});
   const folderOpen = vault.status === 'loaded' && vault.handle !== null;
   const status = vault.agentConfigStatus;
-  const { ensureAgentConfigs } = vault;
+  const { ensureAgentConfigs, disconnectMcpJson } = vault;
+  const t = useTranslations('agents.mcp');
+  const { show: showToast } = useToast();
+  const failureSentence = useFailureSentence();
   const vaultPath = (vault.handle && getTauriVaultRootPath(vault.handle)) || null;
   const projectRoot = projectConnectedByCommand(vaultPath);
 
@@ -42,7 +49,7 @@ export function useFolderMcp() {
       file: !status
         ? null
         : client.id === 'claude-code'
-          ? fileState(status.mcpJson, status.mcpJsonValid)
+          ? mcpJsonState(status)
           : client.id === 'codex'
             ? fileState(status.codexConfig, status.codexConfigValid)
             : null,
@@ -65,6 +72,26 @@ export function useFolderMcp() {
     },
     [ensureAgentConfigs],
   );
+
+  /** Takes this folder's entry out of `.mcp.json`, on one press as Connect wrote it, with its Undo. */
+  const disconnect = useCallback(async () => {
+    setFeedback((previous) => ({ ...previous, 'claude-code': 'busy' }));
+    try {
+      const undo = await disconnectMcpJson();
+      const putBack = async () => {
+        try {
+          await undo();
+          showToast(t('reconnected'), 'success');
+        } catch (error) {
+          showToast(failureSentence(error, t('undoFailed')).sentence, 'error');
+        }
+      };
+      showToast(t('disconnected'), 'success', { label: t('undo'), onClick: () => void putBack() });
+    } catch (error) {
+      showToast(failureSentence(error, t('disconnectFailed')).sentence, 'error');
+    }
+    setFeedback((previous) => ({ ...previous, 'claude-code': 'idle' }));
+  }, [disconnectMcpJson, failureSentence, showToast, t]);
 
   const copy = useCallback(async (client: AgentClientId, text: string) => {
     const ok = await copyText(text);
@@ -100,6 +127,7 @@ export function useFolderMcp() {
     mcpFactsOf,
     feedback,
     connect,
+    disconnect,
     copyFix,
     copyConfig,
     configTextOf,
@@ -112,6 +140,10 @@ export function useFolderMcp() {
     readAgain: vault.refresh,
     server,
   };
+}
+
+function mcpJsonState(status: { mcpJson: boolean; mcpJsonValid?: boolean; mcpJsonLacksEntry?: boolean }): McpFacts['file'] {
+  return status.mcpJsonLacksEntry ? 'noEntry' : fileState(status.mcpJson, status.mcpJsonValid);
 }
 
 function fileState(present: boolean | undefined, valid: boolean | undefined): McpFacts['file'] {

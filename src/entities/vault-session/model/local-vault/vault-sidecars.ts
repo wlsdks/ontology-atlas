@@ -3,7 +3,8 @@ import {
   buildMcpConfigJson,
   buildVaultMcpConfigJson,
 } from '../../lib/agent-mcp-config';
-import { createFileUnlessThere } from '@/shared/lib/vault-folder/checked-save';
+import { lacksAtlasEntry, withoutAtlasEntry } from '../../lib/mcp-json-entry';
+import { createFile, createFileUnlessThere, removeFile, replaceFile } from '@/shared/lib/vault-folder/checked-save';
 import { readTauriVaultTextTail } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { folderNameOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import {
@@ -45,6 +46,8 @@ export interface AgentConfigStatus {
   codexConfig: boolean;
   mcpExample: boolean;
   mcpJsonValid?: boolean;
+  /** `.mcp.json` reads as a config and names no entry for this folder: not one that cannot be read. */
+  mcpJsonLacksEntry?: boolean;
   codexConfigValid?: boolean;
   mcpExampleValid?: boolean;
   /** The command string `.codex/config.toml` registered, verbatim, so a stale path is not skipped. */
@@ -166,6 +169,7 @@ async function readAgentConfigStatus(
     codexConfig: codexConfigText !== null,
     mcpExample: mcpExampleText !== null,
     mcpJsonValid: looksLikeOmotMcpJson(mcpJsonText, { expectedVault: '.' }),
+    mcpJsonLacksEntry: lacksAtlasEntry(mcpJsonText),
     codexConfigValid: looksLikeOmotCodexToml(codexConfigText, { expectedVault: '.' }),
     codexRegisteredCommand: readOmotCodexCommand(codexConfigText),
     mcpExampleValid: looksLikeOmotMcpJson(mcpExampleText),
@@ -352,4 +356,21 @@ export async function writeAgentConfigFiles(
     skipped += 1;
   }
   return { created, skipped };
+}
+
+/**
+ * Takes Atlas's own entry out of the folder's `.mcp.json` and keeps every other byte; a file that
+ * held nothing else is removed. Returns the Undo, which puts the exact text back and is refused once
+ * anything else wrote the file.
+ */
+export async function removeMcpJsonEntry(handle: FileSystemDirectoryHandle): Promise<() => Promise<void>> {
+  const file = await handle.getFileHandle(MCP_CONFIG_PATH);
+  const before = await (await file.getFile()).text();
+  const after = withoutAtlasEntry(before);
+  if (after === null) {
+    await removeFile(handle, MCP_CONFIG_PATH, { text: before });
+    return () => createFile(handle, MCP_CONFIG_PATH, before);
+  }
+  await replaceFile(file, after, { text: before });
+  return () => replaceFile(file, before, { text: after });
 }

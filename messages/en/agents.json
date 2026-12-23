@@ -41,7 +41,8 @@
       "notOffered": "No config Atlas writes",
       "written": "Written. Connects once {agent} is installed",
       "byHand": "paste by hand",
-      "byCommand": "connect with a command"
+      "byCommand": "connect with a command",
+      "noEntry": "no entry for this folder"
     },
     "mcpAction": {
       "connect": "Connect",
@@ -134,8 +135,8 @@
     "localBaseUrlPlaceholder": "http://localhost:11434",
     "localModelLabel": "Model",
     "localModelPlaceholder": "Pick a model",
-    "localVerified": "Pick the model the conversation will use below.",
-    "localVerifiedWithEmbedding": "Only {chat} of these can chat. Pick the model the conversation will use below.",
+    "localVerified": "Pick the model to chat with.",
+    "localVerifiedWithEmbedding": "{chat} of these can chat. The other {rest} are embedding models, which only find text by meaning. Pick the model to chat with.",
     "localModelEmbeddingOnly": "Embeddings only: can't chat",
     "localSaved": "This server will answer now",
     "localDisconnect": "Disconnect",
@@ -169,6 +170,7 @@
     "statusKeyStored": "Key ending {last4}",
     "actionCheck": "Check",
     "actionConnect": "Connect",
+    "actionPickModel": "Pick a model",
     "actionAdd": "Add",
     "actionReplace": "Replace",
     "actionRun": "Run a check",
@@ -305,7 +307,9 @@
       "none": "None"
     },
     "mcpBody": "The agent reads and writes this folder's concepts from its own terminal, separately from the in-app chat.",
-    "mcpNone": "Atlas does not write this agent's MCP config. Add this folder's MCP server as the agent's guide says."
+    "mcpNone": "Atlas does not write this agent's MCP config. Add this folder's MCP server as the agent's guide says.",
+    "showNotHere": "{count, plural, one {Show # agent you cannot chat with yet} other {Show # agents you cannot chat with yet}}",
+    "hideNotHere": "Hide agents you cannot chat with yet"
   },
   "mcp": {
     "lede": "Connect once and your coding agent reads this map before it works, from its own terminal.",
@@ -323,6 +327,16 @@
     "othersNote": "An agent not listed here that speaks MCP reaches this folder too: put the entry Cursor's Copy config gives into that agent's MCP settings.",
     "commandLede": "Run this command in a terminal, then start {agent} again in the {project} folder. Atlas does not run it for you.",
     "commandScopeClaude": "Claude Code keeps this connection in its own settings for this repository, in place of the map connected there before.",
-    "commandScopeCodex": "Codex uses this connection in every project. Running the command for another folder replaces it."
+    "commandScopeCodex": "Codex uses this connection in every project. Running the command for another folder replaces it.",
+    "fileWritten": "This folder's MCP server is in this file, read back from disk. Disconnect takes out only that entry and leaves the rest of the file as it is.",
+    "fileOthers": "This file holds other settings, so Atlas does not write over it. Add the entry below to its servers.",
+    "entryWritten": "This folder's entry",
+    "entryToAdd": "The entry to add",
+    "disconnect": "Disconnect",
+    "disconnected": "Disconnected: this folder's entry is out of .mcp.json",
+    "disconnectFailed": "Couldn't disconnect. The file is unchanged.",
+    "undo": "Undo",
+    "reconnected": "Connected again",
+    "undoFailed": "This could not be undone, and nothing was changed."
   }
 }
