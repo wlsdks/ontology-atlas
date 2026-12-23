@@ -1,0 +1,45 @@
+/** What a source says before its first answer and when it could not be read; the runtime behind the reads is not real. */
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+const native = vi.hoisted(() => ({
+  readWorkStatus: vi.fn(),
+  readAgentSessions: vi.fn(async () => null),
+  setAgentSessionsRead: vi.fn(async () => undefined),
+  setSessionNamesRead: vi.fn(async () => undefined),
+}));
+vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
+const bound = vi.hoisted(() => ({ now: { root: null as string | null, goneProject: null, settled: false } }));
+vi.mock('@/features/harness-report', () => ({ useBoundCodeFolder: () => bound.now }));
+
+import { useHarnessRows, useSessionRows } from './use-for-you-sources';
+
+afterEach(cleanup);
+
+const sessionsAfter = async (answer: () => Promise<unknown>) => {
+  native.readWorkStatus.mockImplementation(answer);
+  const { result } = renderHook(() => useSessionRows('/repo'));
+  expect(result.current.read.status).toBe('pending');
+  await waitFor(() => expect(result.current.read.status).not.toBe('pending'));
+  return result.current;
+};
+
+it.each([
+  ['the read is refused', () => Promise.reject(new Error('runtime gone'))],
+  ['the folder is unreadable', async () => ({ status: 'unreadable', worktrees: [] })],
+  ['Git refuses the repository', async () => ({ status: 'git-refused', worktrees: [] })],
+])('says the sessions were not read when %s, so the page does not say nothing waits', async (_why, answer) => {
+  expect(await sessionsAfter(answer)).toEqual({ read: { status: 'failed' }, working: null });
+});
+
+it.each(['not-repository', 'git-missing', 'ungranted'])('counts a folder with no repository to read (%s) as nothing waiting', async (status) => {
+  expect(await sessionsAfter(async () => ({ status, worktrees: [] }))).toEqual({ read: { status: 'ready', rows: [] }, working: null });
+});
+
+it('waits for Harness until it is known which code folder is connected, and counts none as nothing waiting', () => {
+  const { result, rerender } = renderHook(() => useHarnessRows(null));
+  expect(result.current.read).toEqual({ status: 'pending' });
+  bound.now = { ...bound.now, settled: true };
+  rerender();
+  expect(result.current.read).toEqual({ status: 'ready', rows: [] });
+});

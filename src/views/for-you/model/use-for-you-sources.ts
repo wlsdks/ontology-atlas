@@ -4,7 +4,7 @@ import { useLocale } from 'use-intl';
 import { useHarnessImprove } from '@/entities/harness-improve';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { chatWaits, type ChatWait } from '@/features/agent-attention';
-import { useHarnessRepository } from '@/features/harness-report';
+import { useBoundCodeFolder } from '@/features/harness-report';
 import { statementKey, useDraftedQuestions } from '@/features/question-answer';
 import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
@@ -244,7 +244,7 @@ export function workingWorktreesOf(rows: readonly AgentSessionRow[], worktrees: 
 export function useSessionRows(rootPath: string | null): { read: SourceRead<ForYouSessionRow>; working: readonly string[] | null } {
   const listOn = useSessionListReadEnabled();
   const namesOn = useSessionNamesEnabled();
-  const [snapshot, setSnapshot] = useState<{ rootPath: string; snapshot: WorkStatusSnapshot | null } | null>(null);
+  const [snapshot, setSnapshot] = useState<{ rootPath: string; snapshot: WorkStatusSnapshot | null; refused?: boolean } | null>(null);
   useEffect(() => {
     if (!rootPath || !listOn) return undefined;
     let current = true;
@@ -253,7 +253,7 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
         if (current) setSnapshot({ rootPath, snapshot: answer });
       },
       () => {
-        if (current) setSnapshot({ rootPath, snapshot: null });
+        if (current) setSnapshot({ rootPath, snapshot: null, refused: true });
       },
     );
     return () => {
@@ -268,6 +268,7 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
   const working = useMemo(() => (worktrees ? workingWorktreesOf(list.rows, worktrees) : []), [list.rows, worktrees]);
   const listRead = sessionReadOf(list.status);
   if (!listOn || listRead === 'none') return { read: { status: 'ready', rows: [] }, working: null };
+  if (snapshot && snapshot.rootPath === rootPath && (snapshot.refused || held?.status === 'unreadable' || held?.status === 'git-refused')) return { read: { status: 'failed' }, working: null };
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.
   if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { read: { status: 'ready', rows: [] }, working: null };
   if (listRead === 'failed') return { read: { status: 'failed' }, working: null };
@@ -280,7 +281,8 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
  * every folder read, so a read that failed recovers with the next one.
  */
 export function useHarnessRows(folderStamp: unknown): { read: SourceRead<HarnessImproveProposal>; ledger: ForYouLedger | null; actions: ForYouHarnessActions } {
-  const { load, actions } = useHarnessImprove(useHarnessRepository());
+  const { root, settled } = useBoundCodeFolder();
+  const { load, actions } = useHarnessImprove(root);
   const { reload, dismiss, restore, keep, undo } = actions;
   const readStamp = useRef(folderStamp);
   useEffect(() => {
@@ -304,7 +306,8 @@ export function useHarnessRows(folderStamp: unknown): { read: SourceRead<Harness
   );
   if (load.status === 'ready') return { read: { status: 'ready', rows: load.state.proposals }, ledger, actions: harnessActions };
   if (load.status === 'failed') return { read: { status: 'failed' }, ledger, actions: harnessActions };
-  if (load.status === 'loading') return { read: { status: 'pending' }, ledger, actions: harnessActions };
+  // Until it is known which code folder is connected, no folder is not the answer.
+  if (load.status === 'loading' || !settled) return { read: { status: 'pending' }, ledger, actions: harnessActions };
   return { read: { status: 'ready', rows: [] }, ledger, actions: harnessActions };
 }
 
