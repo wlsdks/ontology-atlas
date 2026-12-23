@@ -96,6 +96,18 @@ describe('WorkaroundsLens states', () => {
     expect(screen.queryByTestId('workarounds-strip')).toBeNull();
   });
 
+  it('tells two concepts apart whose code shares one folder when the map gives no title', () => {
+    const [first, second] = manyReport.places.filter((place) => place.conceptId !== null);
+    const places = [
+      { ...first!, id: 'concept:capabilities/checkout' as const, conceptId: 'capabilities/checkout', folder: 'src' },
+      { ...second!, id: 'concept:capabilities/refund' as const, conceptId: 'capabilities/refund', folder: 'src' },
+    ];
+    renderLens({ report: { ...manyReport, places }, conceptName: () => undefined });
+    expect(screen.queryByText('src')).toBeNull();
+    shown('capabilities/checkout');
+    shown('capabilities/refund');
+  });
+
   it('counting: names the week while the weeks still arrive, and offers no replay yet', () => {
     renderLens({ report: countingReport, progress: { kind: 'week', index: 5, week: countingReport.weeks[4]! } });
     shown('chipCounting');

@@ -5,7 +5,7 @@ vi.mock('./vault-sidecars', () => ({
   writeAgentConfigFiles: vi.fn(),
 }));
 
-import { ORGANIZATION_TEMPLATE } from '@/shared/lib/vault-folder/organization-template';
+import { ORGANIZATION_TEMPLATE, organizationTemplateFor } from '@/shared/lib/vault-folder/organization-template';
 
 import { FULL_STARTER_SHAPE, writeVaultStarter } from './vault-starter';
 import { resolveBundledLaunch } from './vault-sidecars';
@@ -98,7 +98,7 @@ describe('writeVaultStarter for an organization', () => {
     expect([...files.keys()]).toEqual(['organization/_template.md']);
     expect(written).toEqual(['organization/_template.md']);
     expect([...folders].sort()).toEqual(['organization', 'sources']);
-    expect(files.get('organization/_template.md')).toBe(ORGANIZATION_TEMPLATE);
+    expect(files.get('organization/_template.md')).toBe(organizationTemplateFor('ko'));
     expect(ORGANIZATION_TEMPLATE.startsWith('# The shape of an organization document\n')).toBe(true);
     expect(ORGANIZATION_TEMPLATE.trimEnd().endsWith('## What never goes in')).toBe(false);
     expect(ORGANIZATION_TEMPLATE.trimEnd().split('\n').at(-1)).toBe('Write every line as if the person named in it will read it.');

@@ -147,8 +147,19 @@ impl HeldFolder {
         name: &OsStr,
         write_contents: impl FnOnce(&mut File) -> io::Result<()>,
     ) -> io::Result<Created> {
-        let placed =
-            self.create_first_free_with(std::iter::once(name.to_os_string()), write_contents)?;
+        self.create_file_checked(name, write_contents, || Ok(()))
+    }
+
+    /// [`HeldFolder::create_file_with`] with `before_rename` run right before the name is taken; an
+    /// error from it removes the temporary.
+    pub fn create_file_checked(
+        &self,
+        name: &OsStr,
+        write_contents: impl FnOnce(&mut File) -> io::Result<()>,
+        before_rename: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<Created> {
+        let names = std::iter::once(name.to_os_string());
+        let placed = self.place_first_free(names, write_contents, before_rename)?;
         Ok(placed.map_or(Created::Taken, |_| Created::New))
     }
 
@@ -159,6 +170,15 @@ impl HeldFolder {
         names: impl Iterator<Item = OsString>,
         write_contents: impl FnOnce(&mut File) -> io::Result<()>,
     ) -> io::Result<Option<OsString>> {
+        self.place_first_free(names, write_contents, || Ok(()))
+    }
+
+    fn place_first_free(
+        &self,
+        names: impl Iterator<Item = OsString>,
+        write_contents: impl FnOnce(&mut File) -> io::Result<()>,
+        before_rename: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<Option<OsString>> {
         let mut names = names.peekable();
         let Some(first) = names.peek() else {
             return Ok(None);
@@ -167,6 +187,7 @@ impl HeldFolder {
         let placed = (|| {
             write_contents(&mut file)?;
             flush(&temporary, || file.sync_all())?;
+            before_rename()?;
             for name in names {
                 match perform(Operation::Rename, &self.path.join(&name), || {
                     rename_within(&file, &self.handle, &name, Replace::Never)

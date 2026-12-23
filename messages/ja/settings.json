@@ -197,15 +197,17 @@
   "workspaceReset": {
     "label": "概念をすべてクリア",
     "caption": "マップの概念文書をすべて外して、最初から作り直せます。削除はせず、「.ontology-atlas/removed/」に移します。",
+    "captionUndo": "{when}に{count, number}件の概念文書をマップから外しました。次にクリアするまで、ここから元に戻せます。",
     "action": "クリア",
     "dialogTitle": "{count, number}件の概念文書をマップから外しますか？",
-    "dialogBody": "Wiki・資料・企画の文書とエージェント設定ファイルはそのまま残ります。外した文書はこのフォルダの「.ontology-atlas/removed/」に保管されるので、元に戻せます。",
+    "dialogBody": "Wiki・資料・企画の文書とエージェント設定ファイルはそのまま残ります。次にクリアするまで、設定のこの行から元に戻せます。外した文書はこのフォルダの「.ontology-atlas/removed/」に保管されます。",
     "confirm": "概念を外す",
     "confirming": "外しています…",
     "done": "{count, number}件の概念文書を外しました。",
     "undo": "元に戻す",
     "undone": "{count, number}件の概念文書を元に戻しました。",
     "undonePartial": "{restored, number}件を元に戻しました。同じ場所に新しいファイルがある{skipped, number}件は「.ontology-atlas/removed/」に残しています。",
+    "undoneSome": "{restored, number}件を元に戻しました。{left, number}件は元に戻せず、「.ontology-atlas/removed/」に残しています。",
     "failed": "概念文書を外せませんでした。移せなかった文書はそのまま残っています。",
     "undoFailed": "概念文書を元に戻せませんでした。コピーは「.ontology-atlas/removed/」にそのまま残っています。"
   },

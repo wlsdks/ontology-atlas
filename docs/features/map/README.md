@@ -59,7 +59,8 @@ View › **Show workarounds** opens the lens (`?lens=workarounds`), switching He
 or Neural to Flat, the only view that draws it; Escape or `W` closes it.
 Concepts with none dim, counted ones show their count by their name, and the
 five places with the most, mapped and off the map ranked together, carry 1-5 in
-amber, listed at the left inset and fitted into view. A place (pressed, or `1`-`5`)
+amber, listed at the left inset and fitted into view. A concept the map gives
+no title for is listed by its own name in the folder (`capabilities/checkout`). A place (pressed, or `1`-`5`)
 opens its inspector at the right inset: its count and the count eight weeks ago,
 the most copied shapes with one real line and `file:line`, and its files. An
 off-map row offers **Put this folder on the map**, a mapping request to the

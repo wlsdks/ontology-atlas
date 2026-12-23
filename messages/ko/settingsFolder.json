@@ -1,8 +1,7 @@
 {
   "folderLabel": "폴더",
   "folderEmpty": "선택 안 됨",
-  "folderDocCount": "문서 {docs}개 · 개념 {concepts}개",
-  "folderDocCountIssues": "문서 {docs}개 · 개념 {concepts}개 · 오류 {errors} · 경고 {warnings}",
+  "folderDocCountIssues": "{counts} · 오류 {errors} · 경고 {warnings}",
   "folderOpen": "폴더 열기",
   "folderChange": "바꾸기",
   "folderOpening": "여는 중…",
@@ -40,8 +39,8 @@
   "kept": {
     "title": "이 폴더에 저장되는 파일",
     "caption": "MCP 서버, 예약 점검, 코드 폴더 연결은 폴더 안 .ontology-atlas/에 저장돼 폴더와 함께 옮겨지고, Git은 기본으로 이를 제외해요. Git 기록은 .git/에 따로 있어요.",
-    "connectors": "MCP 서버",
-    "connectorsCount": "{count, plural, =0 {이 폴더에 없음} other {이 폴더에 #개}}",
+    "connectors": "앱 안 대화에 추가한 MCP 서버",
+    "connectorsCount": "{count, plural, =0 {추가한 서버 없음} other {이 폴더에 #개}}",
     "connectorsAllowed": "이 폴더에 {total}개 · 여기서 {count}개 허용",
     "schedules": "예약 점검",
     "schedulesCount": "{count, plural, =0 {설정한 예약 점검 없음} other {예약 점검 #개}}{paused, plural, =0 {} other { · #개 일시 중지됨}}",

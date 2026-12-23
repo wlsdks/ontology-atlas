@@ -3,7 +3,7 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 66] = [
+pub const PASSES_ON: [&str; 72] = [
     "agent_undo::durable_write::write_durably",
     "agent_undo::undo_store::write_json",
     "confined_files::atomic_write::StagedFile::beside",
@@ -12,9 +12,11 @@ pub const PASSES_ON: [&str; 66] = [
     "confined_files::durable_write::create_temporary",
     "confined_files::durable_write::write_file_durably",
     "confined_files::durable_write::write_file_durably_with",
+    "confined_files::held_folder::HeldFolder::create_file_checked",
     "confined_files::held_folder::HeldFolder::create_file_with",
     "confined_files::held_folder::HeldFolder::create_first_free_with",
     "confined_files::held_folder::HeldFolder::create_temporary",
+    "confined_files::held_folder::HeldFolder::place_first_free",
     "confined_files::held_folder::HeldFolder::write_file_with",
     "confined_files::held_folder::create_new_in",
     "confined_files::held_folder::open_relative",
@@ -42,9 +44,12 @@ pub const PASSES_ON: [&str; 66] = [
     "ontology_atlas::analysis_archive::publish_held",
     "ontology_atlas::confined_files::create_entry_atomically",
     "ontology_atlas::confined_files::create_first_free_entry_with",
+    "ontology_atlas::confined_files::publish_entry_with_guard",
     "ontology_atlas::confined_files::write_entry_atomically_with_guard",
     "ontology_atlas::directory_handles::create_new_file_at",
     "ontology_atlas::directory_handles::link_at",
+    "ontology_atlas::directory_handles::link_then_remove_at",
+    "ontology_atlas::directory_handles::move_new_at",
     "ontology_atlas::git::recheck::Vault::keep_undone",
     "ontology_atlas::git::recheck::Vault::write_over",
     "ontology_atlas::harness_improve::runtime::store::write_json",
@@ -59,6 +64,7 @@ pub const PASSES_ON: [&str; 66] = [
     "ontology_atlas::vault::grants::read_persisted",
     "ontology_atlas::vault::grants::set_aside_damaged",
     "ontology_atlas::vault::grants::write_record",
+    "ontology_atlas::vault::write::take_name",
     "ontology_atlas::vault::write::write_noting_conflict",
     "ontology_atlas::vault::write::write_vault_bytes_after_validation",
     "ontology_atlas::vault::write::write_vault_bytes_blocking",
