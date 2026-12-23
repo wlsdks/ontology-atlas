@@ -315,7 +315,7 @@
     "print": "打印 · 存为 PDF",
     "edit": "编辑此文件",
     "newDoc": "新建文档",
-    "rename": "重命名此文档",
+    "rename": "重命名此文档的文件",
     "renameKeywords": "重命名 改名 更改名称 移动 地址 路径",
     "insertToc": "插入目录",
     "deleteDoc": "删除此文档",
@@ -329,14 +329,16 @@
     "title": "新建文档",
     "subtitle": "先选择这篇文档属于哪种概念：它的文件夹和起始内容都由此决定。",
     "cancel": "取消",
+    "domainLabel": "所属领域",
+    "domainNone": "无领域",
     "create": "创建"
   },
   "fileActions": {
-    "rename": "重命名",
+    "rename": "重命名文件",
     "delete": "删除此文档"
   },
   "renameDialog": {
-    "title": "重命名",
+    "title": "重命名文件",
     "body": "会更改 {title} 的文件名和 slug，标题和显示名称保持不变。",
     "nameLabel": "新名称",
     "addressHint": "新 slug · {path}",
@@ -350,13 +352,13 @@
     "errorConflict": "此文件已被其他途径（另一个编辑器或智能体）先改过，所以没有移动。请查看改动后重试。",
     "errorFailed": "无法重命名文件，请重试。",
     "cancel": "取消",
-    "confirm": "重命名",
+    "confirm": "重命名文件",
     "confirming": "正在重命名…"
   },
   "deleteDialog": {
     "title": "删除“{title}”？",
-    "body": "这会从文件夹中移除 {path}。未提交到 Git 的内容无法恢复。",
-    "referrers": "仍有 {count} 篇文档指向这里。删除后这些引用会指向空，地图也会去掉对应的连线。",
+    "body": "这会从文件夹中移除 {path}。删除后可在通知中立即撤销。",
+    "referrers": "仍有 {count} 篇文档指向这里。在撤销之前，这些引用会指向空，地图也不会画出对应的连线。",
     "referrersMore": "，另有 {count} 篇",
     "errorConflict": "此文件已被其他途径（另一个编辑器或智能体）先改过，所以没有删除。请查看改动后重试。",
     "errorFailed": "无法删除文件，请重试。",

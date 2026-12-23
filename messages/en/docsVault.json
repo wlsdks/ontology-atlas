@@ -315,7 +315,7 @@
     "print": "Print · Save as PDF",
     "edit": "Edit this file",
     "newDoc": "Create new doc",
-    "rename": "Rename this doc",
+    "rename": "Rename this document's file",
     "renameKeywords": "change name move address path slug",
     "insertToc": "Insert table of contents",
     "deleteDoc": "Delete this doc",
@@ -329,14 +329,16 @@
     "title": "New document",
     "subtitle": "Pick what kind of concept this document is first: its folder and starter content follow that choice.",
     "cancel": "Cancel",
+    "domainLabel": "Domain it belongs to",
+    "domainNone": "No domain",
     "create": "Create"
   },
   "fileActions": {
-    "rename": "Rename",
+    "rename": "Rename file",
     "delete": "Delete this doc"
   },
   "renameDialog": {
-    "title": "Rename",
+    "title": "Rename file",
     "body": "Changes the file name and slug of {title}. The title and display names stay as they are.",
     "nameLabel": "New name",
     "addressHint": "New slug · {path}",
@@ -350,13 +352,13 @@
     "errorConflict": "This file was changed elsewhere (another editor or an agent) first, so it was not moved. Check the change, then try again.",
     "errorFailed": "Could not rename the file. Try again.",
     "cancel": "Cancel",
-    "confirm": "Rename",
+    "confirm": "Rename file",
     "confirming": "Renaming…"
   },
   "deleteDialog": {
     "title": "Delete “{title}”?",
-    "body": "This removes {path} from the folder. Anything not committed to Git cannot be recovered.",
-    "referrers": "{count, plural, one {One document still points here.} other {# documents still point here.}} Deleting leaves {count, plural, one {that reference} other {those references}} pointing at nothing, and the map drops {count, plural, one {that line} other {those lines}}.",
+    "body": "This removes {path} from the folder. The notice after it can bring it back.",
+    "referrers": "{count, plural, one {One document still points here.} other {# documents still point here.}} Until you undo it, {count, plural, one {that reference points} other {those references point}} at nothing and the map does not draw {count, plural, one {that line} other {those lines}}.",
     "referrersMore": "and {count} more",
     "errorConflict": "This file was changed elsewhere (another editor or an agent) first, so it was not deleted. Check the change, then try again.",
     "errorFailed": "Could not delete the file. Try again.",

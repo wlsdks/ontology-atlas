@@ -7,6 +7,7 @@ import type { ValidationQuestion } from '@/shared/lib/open-vault/validation-prot
 const localVault = vi.hoisted(() => ({
   fileHandles: new Map<string, { getFile(): Promise<File> }>(),
   saveDoc: vi.fn(async () => {}),
+  createDoc: vi.fn(async () => {}),
   createNodeDoc: vi.fn(async () => ({ slug: 'capabilities/legacy-flow', text: '' })),
   renameDoc: vi.fn(),
   deleteDoc: vi.fn(),
@@ -56,6 +57,8 @@ vi.mock('@/entities/vault-session', async (importOriginal) => ({
   useLocalVault: () => localVault,
   useLocalVaultState: () => localVault,
   useLocalVaultActions: () => localVault,
+  useVaultSessionIdentityScope: () => 'local:shop',
+  useArrivingVaultIdentityScope: () => null,
 }));
 vi.mock('use-intl', () => ({
   useLocale: () => 'en',
@@ -167,7 +170,7 @@ describe('creating a document next to a concept of a near title', () => {
       refusal = await created;
     });
     expect(refusal).toBeUndefined();
-    expect(localVault.createNodeDoc.mock.calls).toEqual([[{ kind: 'capability', title: 'Legacy flow', displayNames: [] }]]);
+    expect(localVault.createNodeDoc.mock.calls).toEqual([[{ kind: 'capability', title: 'Legacy flow', displayNames: [{ locale: 'en', name: 'Legacy flow' }], createdBy: 'human' }]]);
     expect(result.current.pendingSimilarDoc).toBeNull();
   });
 
@@ -236,6 +239,7 @@ describe('a write that takes the open document off the folder', () => {
     act(() => {
       done = name === 'a rename' ? result.current.actions.confirmRename('capabilities/renamed') : result.current.actions.confirmDelete();
     });
+    await vi.waitFor(() => expect(name === 'a rename' ? localVault.renameDoc : localVault.deleteDoc).toHaveBeenCalled());
     act(() => result.current.setSlugs(after));
     expect(result.current.missingQuerySlug).toBeNull();
     await act(async () => {
@@ -244,5 +248,43 @@ describe('a write that takes the open document off the folder', () => {
     });
     expect(result.current.missingQuerySlug).toBeNull();
     expect(result.current.query).toBe(query);
+  });
+});
+
+describe('the same notice and Undo as on the map', () => {
+  const lastToast = () => toast.show.mock.calls.at(-1) as [string, string, { label: string; onClick: () => void }];
+  const fileOf = (text: string) => ({ getFile: async () => new File([text], 'legacy.md', { lastModified: 1000 }) });
+  afterEach(() => localVault.fileHandles.clear());
+
+  it('puts a deleted document back as it was', async () => {
+    localVault.deleteDoc.mockReset().mockImplementation(async (slug: string) => void localVault.fileHandles.delete(slug));
+    localVault.fileHandles.set(SLUG, fileOf('# Legacy\n'));
+    const { result } = renderActions();
+    act(() => result.current.handleDeleteCurrent());
+    await act(() => result.current.confirmDelete());
+    expect(lastToast()).toEqual(['conceptEdit.deleted', 'success', { label: 'manualWrite.undo', onClick: expect.any(Function) }]);
+    await act(async () => {
+      lastToast()[2].onClick();
+      await vi.waitFor(() => expect(localVault.createDoc).toHaveBeenCalledWith(SLUG, '# Legacy\n'));
+    });
+  });
+
+  it('writes the domain asked for, and takes the new document back off the folder', async () => {
+    localVault.deleteDoc.mockReset().mockResolvedValue(undefined);
+    localVault.createNodeDoc.mockClear();
+    const { result } = renderActions();
+    await act(async () => {
+      const created = result.current.handleCreateNewDocWithKind('capability', 'Legacy flow', 'domains/orders');
+      await vi.waitFor(() => expect(nearTitle.asked.length).toBeGreaterThan(0));
+      nearTitle.asked.at(-1)?.refuse('search-failed');
+      await created;
+    });
+    expect(localVault.createNodeDoc).toHaveBeenCalledWith({ kind: 'capability', title: 'Legacy flow', domain: 'domains/orders', displayNames: [{ locale: 'en', name: 'Legacy flow' }], createdBy: 'human' });
+    expect(lastToast()[0]).toBe('createNode.toastCreated');
+    localVault.fileHandles.set('capabilities/legacy-flow', fileOf(''));
+    await act(async () => {
+      lastToast()[2].onClick();
+      await vi.waitFor(() => expect(localVault.deleteDoc).toHaveBeenCalledWith('capabilities/legacy-flow', { expectedText: '' }));
+    });
   });
 });

@@ -315,7 +315,7 @@
     "print": "인쇄 · PDF로 저장",
     "edit": "이 파일 편집",
     "newDoc": "새 문서 만들기",
-    "rename": "이 문서 이름 바꾸기",
+    "rename": "이 문서의 파일 이름 바꾸기",
     "renameKeywords": "이름 변경 주소 변경 경로 옮기기 slug",
     "insertToc": "현재 문서에 목차 삽입",
     "deleteDoc": "이 문서 삭제",
@@ -329,14 +329,16 @@
     "title": "새 문서",
     "subtitle": "이 문서가 어떤 종류의 개념인지 먼저 고르세요. 저장될 폴더와 시작 내용이 그 종류를 따라가요.",
     "cancel": "취소",
+    "domainLabel": "들어갈 도메인",
+    "domainNone": "도메인 없음",
     "create": "만들기"
   },
   "fileActions": {
-    "rename": "이름 바꾸기",
+    "rename": "파일 이름 바꾸기",
     "delete": "이 문서 삭제"
   },
   "renameDialog": {
-    "title": "이름 바꾸기",
+    "title": "파일 이름 바꾸기",
     "body": "{title} 문서의 파일 이름과 slug를 바꿔요. 제목과 표시 이름은 그대로예요.",
     "nameLabel": "새 이름",
     "addressHint": "새 slug · {path}",
@@ -350,13 +352,13 @@
     "errorConflict": "이 파일이 밖에서 (다른 편집기나 에이전트가) 먼저 바뀌어서 옮기지 않았어요. 바뀐 내용을 확인한 뒤 다시 시도해 주세요.",
     "errorFailed": "이름을 바꾸지 못했어요. 다시 시도해 주세요.",
     "cancel": "취소",
-    "confirm": "이름 바꾸기",
+    "confirm": "파일 이름 바꾸기",
     "confirming": "바꾸는 중…"
   },
   "deleteDialog": {
     "title": "‘{title}’ 문서를 삭제할까요?",
-    "body": "폴더에서 {path} 파일을 지워요. Git에 커밋하지 않은 내용은 되찾을 수 없어요.",
-    "referrers": "아직 이 문서를 가리키는 문서가 {count}개 있어요. 삭제하면 그 참조는 가리킬 곳이 없어지고, 지도에서 그 관계가 사라져요.",
+    "body": "폴더에서 {path} 파일을 지워요. 지운 뒤 알림에서 바로 되돌릴 수 있어요.",
+    "referrers": "아직 이 문서를 가리키는 문서가 {count}개 있어요. 되돌리기 전까지 그 참조는 가리킬 곳이 없고, 지도에서 그 관계가 보이지 않아요.",
     "referrersMore": "외 {count}개",
     "errorConflict": "이 파일이 밖에서 (다른 편집기나 에이전트가) 먼저 바뀌어서 삭제하지 않았어요. 바뀐 내용을 확인한 뒤 다시 시도해 주세요.",
     "errorFailed": "삭제하지 못했어요. 다시 시도해 주세요.",

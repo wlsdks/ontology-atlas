@@ -1,9 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useNavigate } from '@tanstack/react-router';
 import {
+  useArrivingVaultIdentityScope,
   useAskOpenFolder,
   useLocalVault,
+  useVaultSessionIdentityScope,
   VaultConflictError,
   type ReferrerRewriteReport,
 } from '@/entities/vault-session';
@@ -29,6 +31,7 @@ import {
   type NewNodeRequest,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
+import { useManualWriteUndo } from '@/features/manual-write-undo';
 import { useSaveTextFile } from '@/features/save-text-file';
 import { useToast } from '@/shared/ui';
 import { TimeoutError, withTimeout } from '@/shared/lib/scheduling/with-timeout';
@@ -147,7 +150,7 @@ export function useDocWriteActions({
   const { manifest, docsBySlug, selectedSlug, selectedDoc } = vault;
   const { recentKey, rememberRecent, replaceInLists, stored } = src;
   const { canEditCurrent, setWriteOnOpen } = access;
-  const localVault = useLocalVault('fileHandles');
+  const localVault = useLocalVault('fileHandles', 'handle');
   const revisionState = useOpenVaultRevisionState(useOntologyInsight().insight);
   const searchRevision = revisionState.status === 'acknowledged' ? revisionState.revision : null;
   const referrerListName = useReferrerListName();
@@ -216,6 +219,34 @@ export function useDocWriteActions({
     [manifest, localVault, recentKey, writeAddress, replaceInLists, writeTouching],
   );
 
+  // The map's own notice and Undo for a concept a person makes or deletes.
+  const tMap = useTranslations('topology');
+  const shownSlugRef = useRef<string | null>(null);
+  useEffect(() => {
+    shownSlugRef.current = selectedSlug;
+    // Undo can be pressed from another screen, whose address is not this one's to change.
+    return () => { shownSlugRef.current = null; };
+  }, [selectedSlug]);
+  const expectRemoval = useCallback(
+    (slug: string) => {
+      const isShown = shownSlugRef.current === slug;
+      if (isShown) {
+        appTouchedSlugsRef.current = new Set([slug]);
+        writeAddress({ slug: null });
+      }
+      return () => {
+        if (!isShown) return;
+        appTouchedSlugsRef.current = new Set();
+        writeAddress({ slug });
+      };
+    },
+    [appTouchedSlugsRef, writeAddress],
+  );
+  // The map names the folder the same way: one Undo is kept for both screens.
+  const sessionFolder = useVaultSessionIdentityScope();
+  const folder = useArrivingVaultIdentityScope() ?? sessionFolder;
+  const { runManualWrite } = useManualWriteUndo({ vault: localVault, folder, expectRemoval, toast, t: tMap });
+
   const [deleteTarget, setDeleteTarget] = useState<DeleteDocTarget | null>(null);
   const handleDeleteCurrent = useCallback(() => {
     if (!canEditCurrent || !selectedSlug) return;
@@ -232,11 +263,19 @@ export function useDocWriteActions({
     if (!deleteTarget) return;
     const slug = deleteTarget.slug;
     const expectedMtime = manifest.docs.find((d) => d.slug === slug)?.mtime;
-    await writeTouching([slug], () => localVault.deleteDoc(slug, { expectedMtime }));
+    await writeTouching([slug], () =>
+      runManualWrite({
+        slug,
+        name: deleteTarget.title,
+        write: () => localVault.deleteDoc(slug, { expectedMtime }),
+        written: null,
+        message: tMap('conceptEdit.deleted', { name: deleteTarget.title }),
+      }),
+    );
     setDeleteTarget(null);
     writeAddress({ slug: null });
     replaceInLists(slug, null);
-  }, [deleteTarget, manifest, localVault, writeAddress, replaceInLists, writeTouching]);
+  }, [deleteTarget, manifest, localVault, writeAddress, replaceInLists, writeTouching, runManualWrite, tMap]);
 
   const [renameTarget, setRenameTarget] = useState<RenameDocTarget | null>(null);
   const handleRenameCurrent = useCallback(() => {
@@ -305,16 +344,27 @@ export function useDocWriteActions({
   } | null>(null);
   const commitCreateDoc = useCallback(
     async (node: NewNodeRequest) => {
-      const { slug } = await localVault.createNodeDoc(node);
+      const slug = await editorSlug(node.title, node.kind);
+      let written: string | null = null;
+      await runManualWrite({
+        slug,
+        name: node.title,
+        write: async () => {
+          written = (await localVault.createNodeDoc(node)).text;
+        },
+        written: () => written,
+        message: tMap('createNode.toastCreated', { name: node.title }),
+      });
       rememberRecent(slug);
       setWriteOnOpen(slug);
       writeAddress({ slug });
     },
-    [localVault, writeAddress, rememberRecent, setWriteOnOpen],
+    [localVault, writeAddress, rememberRecent, setWriteOnOpen, runManualWrite, tMap],
   );
   const handleCreateNewDocWithKind = useCallback(
-    async (kind: NewDocKind, title: string): Promise<string | undefined> => {
-      const node: NewNodeRequest = { kind, title, displayNames: [] };
+    async (kind: NewDocKind, title: string, domain?: string): Promise<string | undefined> => {
+      // As the map writes it: the name in the language it was typed in, and the person as its author.
+      const node: NewNodeRequest = { kind, title, ...(domain ? { domain } : {}), displayNames: [{ locale, name: title }], createdBy: 'human' };
       let slug: string;
       try {
         slug = await editorSlug(title, kind);
@@ -337,7 +387,7 @@ export function useDocWriteActions({
       }
       return undefined;
     },
-    [manifest, commitCreateDoc, createFailedText, t, searchRevision],
+    [manifest, commitCreateDoc, createFailedText, locale, t, searchRevision],
   );
   const openPendingSimilarDoc = useCallback(() => {
     if (!pendingSimilarDoc) return;
@@ -428,13 +478,17 @@ export function useDocWriteActions({
         .filter((d) => d.frontmatter?.kind === 'domain')
         .map((d) => ({
           slug: d.slug,
-          title:
-            (typeof d.frontmatter?.title === 'string' && d.frontmatter.title.trim()) ||
-            d.title,
+          title: resolveLocaleDisplayName(d.frontmatter, locale, d.title),
         }))
         .sort((a, b) => nameOrder(locale)(a.title, b.title)),
     [locale, manifest],
   );
+  /** The domain a new concept most likely goes in: the open one, or the open document's own. */
+  const openDomain = useMemo(() => {
+    if (!selectedDoc) return null;
+    const named = selectedDoc.frontmatter?.kind === 'domain' ? selectedDoc.slug : selectedDoc.frontmatter?.domain;
+    return domainOptions.find(({ slug }) => slug === named || slug === `domains/${String(named)}`)?.slug ?? null;
+  }, [domainOptions, selectedDoc]);
   const docDisplayName = useCallback(
     (slug: string) => {
       const doc = docsBySlug.get(slug);
@@ -570,6 +624,7 @@ export function useDocWriteActions({
     handleInsertToc,
     handleExportDocHtml,
     domainOptions,
+    openDomain,
     kindChangeReferrers,
     handlePatchDocFrontmatter,
     handleMoveToKindFolder,

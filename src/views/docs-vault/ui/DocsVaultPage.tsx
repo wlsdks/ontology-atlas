@@ -185,6 +185,7 @@ function DocsVaultContent({
     openPendingSimilarDoc,
     createPendingDocAnyway,
     domainOptions,
+    openDomain,
     kindChangeReferrers,
     handlePatchDocFrontmatter,
     handleMoveToKindFolder,
@@ -552,6 +553,8 @@ function DocsVaultContent({
 
       <NewDocKindDialog
         open={newDocKindDialogOpen}
+        domains={domainOptions}
+        openDomain={openDomain}
         onSelect={handleCreateNewDocWithKind}
         onClose={() => setNewDocKindDialogOpen(false)}
       />
