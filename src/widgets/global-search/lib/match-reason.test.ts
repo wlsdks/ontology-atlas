@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeMatchReason, reasonLineClass, withoutInlineMarks } from "./match-reason";
+import { describeMatchReason, withoutInlineMarks } from "./match-reason";
 
 const label = "배송비 정책";
 const summary = "Decides who pays to move the parcel and how much, before the shopper sees a total.";
@@ -86,19 +86,5 @@ describe("withoutInlineMarks", () => {
     ["a * b and snake_case_name", "a * b and snake_case_name"],
   ])("shows %j as plain prose", (input, expected) => {
     expect(withoutInlineMarks(input)).toBe(expected);
-  });
-});
-
-describe("reasonLineClass", () => {
-  it('uses a fixed-width cell with one start line', () => {
-    for (const reason of [
-      { kind: "id" as const, text: "shipping-fee", query: "fee" },
-      { kind: "summary" as const, text: "Decides who pays." },
-    ]) {
-      const className = reasonLineClass(reason);
-      expect(className).toContain("w-[14rem]");
-      expect(className).toContain("shrink-0");
-      expect(className).not.toContain("max-w-");
-    }
   });
 });

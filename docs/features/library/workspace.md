@@ -231,7 +231,8 @@ matching folder-watch event is consumed instead of producing a second notificati
 
 **Concept sets (2026-09-28; in the map's Documents view since 2026-12-03; stored as saved constellations since 2026-09-15).**
 `/docs/?ontologyView=sets` lists each saved selection's name, purpose, and ontology
-concept count. The earlier Work scopes tab is a compatible URL alias:
+concept count. **Choose concepts to group** opens the form: the chosen concepts stand first, each
+removable, above a list grouped by domain. The earlier Work scopes tab is a compatible URL alias:
 `/library/?tab=collections` becomes `/docs/?ontologyView=sets`, preserving all other
 parameters and the fragment. `ontologyView` is independent of the document
 reader's legacy `view` parameter; drafts survive switching between documents and sets.
