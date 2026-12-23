@@ -66,7 +66,7 @@ async function routerPush(page: Page, url: string): Promise<void> {
 /** Opens one document, so the document store reads through this folder's handles, then returns to the map. */
 async function readOneDocument(page: Page): Promise<void> {
   await routerPush(page, "/en/docs/?slug=capabilities/synthetic-001");
-  await expect(page.getByTestId("doc-word-count")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("main article").getByText("Synthetic capability 1.")).toBeVisible({ timeout: 60_000 });
   await routerPush(page, "/en/topology/?guides=off&e2e=1");
   await page.waitForFunction(
     (count) =>
