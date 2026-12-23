@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { expect, it, vi } from 'vitest';
 
@@ -45,8 +45,16 @@ vi.mock('@/widgets/organization-claim', async (original) => ({
 vi.mock('../model/use-organization-overview', () => ({ todayStamp: () => '2026-11-25', useOrganizationOverview: () => ({ overview, failed: false, readNow: async () => overview }) }));
 vi.mock('../model/use-organization-chart', () => ({ useOrganizationChart: () => ({ chart, failed: false, readNow: () => undefined }) }));
 vi.mock('../model/use-answer-certainty', () => ({ useAnswerCertainty: () => null }));
+const wroteAsApp = vi.hoisted(() => [] as boolean[]);
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', async (original) => {
+  const { wroteInApp } = await import('@/shared/lib/edit-provenance/app-write-windows');
+  const write = (root: string) => Promise.resolve(void wroteAsApp.push(wroteInApp(root, Date.now())));
+  return { ...(await original<object>()), nativeOrganizationRule: (root: string) => write(root).then(() => ({ claims: [0], ruledOut: '2026-11-25' })), nativeOrganizationRestore: write };
+});
 vi.mock('./OrganizationMeeting', () => ({ OrganizationMeeting: ({ room }: { room: string[] }) => <p data-testid="room">{room.join(',')}</p> }));
-vi.mock('./OrganizationDetail', () => ({ OrganizationDetail: ({ document }: { document: { slug: string } }) => <p data-testid="detail">{document.slug}</p> }));
+vi.mock('./OrganizationDetail', () => ({ OrganizationDetail: ({ document, onRule }: { document: { slug: string }; onRule: (relation: object, answer: object) => void }) => (
+    <p data-testid="detail" onDoubleClick={() => onRule({ says: 'in', answers: [] }, { answer: 'a', to: null })}>{document.slug}</p>
+  ) }));
 
 import { OrganizationPage } from './OrganizationPage';
 
@@ -92,4 +100,11 @@ it('opens the document an address names over the row left', () => {
   visit({ view: 'list', document: slug });
   expect(screen.getByTestId('detail').textContent).toBe(slug);
   expect(page().organizationSelection).toBe('everything');
+});
+
+it("rules an answer out and back as the app's own writes, so neither is announced as changed from outside", async () => {
+  visit({ view: 'list', document: overview.documents[0].slug });
+  fireEvent.doubleClick(screen.getByTestId('detail'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(wroteAsApp).toEqual([true, true]));
 });

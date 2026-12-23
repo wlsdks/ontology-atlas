@@ -20,6 +20,7 @@ import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
+import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
@@ -546,7 +547,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     const otherAnswers = relation.answers.filter((other) => other.standing && other !== answer).length;
     setRuling(true);
     try {
-      const ruled = await nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, today: todayStamp() });
+      const ruled = await withinAppWriteWindow(rootPath, () => nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, today: todayStamp() }));
       await readNow();
       if (!ruled) return;
       // Undo puts back this ruling's claims only, never an earlier ruling of the same relation.
@@ -554,7 +555,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       toast.show(t('ruledOutToast', { count: otherAnswers }), 'success', {
         label: t('undo'),
         onClick: () => {
-          void nativeOrganizationRestore(rootPath, slug, ruled).then(() => readNow(), commandFailed);
+          void withinAppWriteWindow(rootPath, () => nativeOrganizationRestore(rootPath, slug, ruled)).then(() => readNow(), commandFailed);
         },
       }, { description: `${titleOf(slug)} · ${relationLabel(says)}` });
     } catch (error) {
