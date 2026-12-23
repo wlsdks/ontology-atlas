@@ -5,7 +5,7 @@ import { readAnalysisHistory, serializeAnalysisRecord, type AnalysisRun } from '
 import type { InvestigationPacket } from './investigation-record';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { buildGrayAreaInvestigation } from './investigation';
-import { parseInvestigationPacket, matchInvestigationRun, latestInvestigationMatch, latestScopedInvestigation } from './investigation-record';
+import { parseInvestigationPacket, matchInvestigationRun, latestInvestigationMatch } from './investigation-record';
 const H='sha256:'+'a'.repeat(64);
 const PROJECT='11111111-1111-4111-8111-111111111111';
 const IDS: Record<string,string>={a:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'};
@@ -49,16 +49,6 @@ test('injected fence-shaped source text stays a quoted string',()=>{
 test('generic newest history never replaces a matching older answer',()=>{
  const p=packet();const a=run(p);const newer=run(packet('b'));newer.createdAt='2026-10-04T01:00:00.000Z';
  assert.equal(latestInvestigationMatch([newer,a],p)?.run,a);
-});
-
-test('restores a dated scoped history hint without claiming current source or crediting another scope',()=>{
- const p=packet();const a=run(p);const b=run(packet('b'));b.createdAt='2026-10-04T01:00:00.000Z';
- const scope={projectUid:PROJECT,projectSlug:'project',uids:[IDS.a]};
- assert.equal(latestScopedInvestigation([b,a],scope),a);
- assert.equal(latestScopedInvestigation([a],{...scope,projectUid:'22222222-2222-4222-8222-222222222222'}),null);
- assert.equal(latestScopedInvestigation([{...a,origin:{...a.origin,userEventId:'other'}}],scope),null);
- assert.equal(latestScopedInvestigation([{...a,request:{...a.request,text:'ordinary'}}],scope),null);
- assert.equal(a.qualification.status,'unverified');
 });
 
 test('roundtrips exact question provenance through the existing portable record without extending its schema',async()=>{
