@@ -121,9 +121,9 @@ describe('useLocalVaultInternal writes', () => {
     await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
     await act(async () => void (await hook.result.current.openRecent(folder('/vaults/a', inA))));
 
-    const asked = performance.now();
+    const revisionsAwaited = vi.spyOn(heldOpens.opens.at(-1)!, 'pastRevision');
     const undo = await act(() => hook.result.current.disconnectMcpJson(readMcpJson(text).entry!.shown));
-    expect(performance.now() - asked, 'a file that is no note sends no revision').toBeLessThan(1000);
+    expect(revisionsAwaited, 'a file that is no note sends no revision').not.toHaveBeenCalled();
     expect(inA.has('.mcp.json')).toBe(false);
     expect(hook.result.current.agentConfigStatus?.mcpJson).toBe(false);
 

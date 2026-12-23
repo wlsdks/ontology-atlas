@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resumeUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import type { Project } from '@/entities/project';
+import { VaultConflictError } from '@/entities/vault-session';
 import koMessages from '../../../../messages/ko.json';
 import { ProjectQuickEditPanel } from './ProjectQuickEditPanel';
 
@@ -151,6 +152,22 @@ describe('ProjectQuickEditPanel modal contract', () => {
     await saveOwnerAndUndo();
     expect(folder.disk).toBe('owner: 결제팀\nan agent wrote this');
     expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('되돌리지 않았어요'), 'error');
+  });
+
+  it.each([
+    ['a known reason', new Error('Permission denied (os error 13)'), '접근'],
+    ['another edit first', new VaultConflictError('projects/demo-project', 1, 2), '먼저 바뀌어서'],
+    ['no reason it knows', new Error('strange'), '다시 저장해 보고'],
+  ])('says why a save failed on %s, what to do, and that the words are still there', async (_what, failure, said) => {
+    patchProject.mockRejectedValue(failure);
+    renderPanel();
+    fireEvent.click(screen.getByTestId('public-quick-edit-toggle'));
+    fireEvent.change(screen.getByTestId('public-quick-edit-owner'), { target: { value: '결제팀' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(said);
+    expect(alert).toHaveTextContent('그대로 있');
+    expect(screen.getByTestId('public-quick-edit-owner')).toHaveValue('결제팀');
   });
 
   it('follows a refreshed project while untouched, keeps typed edits on the same project, and re-seeds for another', () => {

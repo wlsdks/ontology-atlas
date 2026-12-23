@@ -337,7 +337,7 @@
     "entryToAdd": "追加する項目",
     "disconnect": "接続を解除",
     "disconnected": "接続を解除しました。.mcp.jsonからこのフォルダーの項目を取り除きました。",
-    "disconnectedFile": "接続を解除しました。ほかの内容がなかった.mcp.jsonも削除しました。",
+    "disconnectedFile": "接続を解除しました。ほかの内容がなかったため、.mcp.jsonも削除しました。",
     "disconnectFailed": "接続を解除できませんでした。ファイルは変更されていません。",
     "undo": "元に戻す",
     "reconnected": "もう一度接続しました",

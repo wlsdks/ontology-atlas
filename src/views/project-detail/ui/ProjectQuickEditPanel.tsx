@@ -10,6 +10,7 @@ import { type Project } from "@/entities/project";
 import { isStarterProjectDescription } from "@/entities/docs-vault";
 import {
   projectNoteOfManifest,
+  VaultConflictError,
   useArrivingVaultIdentityScope,
   useLocalVault,
   useVaultSessionIdentityScope,
@@ -21,7 +22,7 @@ import {
 } from "@/features/project-data-source";
 import { useBodyScrollLock } from '@/shared/lib/overlays/use-body-scroll-lock';
 import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap';
-import { Button, CloseButton, Surface, controlClass, useToast } from "@/shared/ui";
+import { Button, CloseButton, Surface, Textarea, controlClass, useToast } from "@/shared/ui";
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 import { fieldClass } from '@/shared/ui/control-class';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
@@ -52,6 +53,11 @@ const NOTHING_CHOSEN = () => undefined;
 const REPLACED_BY = ["slug", "mode"] as const;
 
 const QUICK_EDIT_TITLE_ID = "project-quick-edit-title";
+
+const DESCRIPTION_ID = "project-quick-edit-description";
+const DESCRIPTION_LABEL_ID = `${DESCRIPTION_ID}-label`;
+/** Past this the field scrolls, so the owner and the tags under it stay within reach. */
+const DESCRIPTION_MAX_ROWS = 10;
 
 const FIELD_INPUT_CLASS = fieldClass({ size: "lg", className: "mt-1.5 w-full" });
 
@@ -159,6 +165,7 @@ export function ProjectQuickEditPanel({
   displayLocale,
 }: Props) {
   const t = useTranslations("settings.quickEdit");
+  const tDetail = useTranslations("projectPages.detail");
   const failureSentence = useFailureSentence();
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<QuickEditValues>(() =>
@@ -258,7 +265,12 @@ export function ProjectQuickEditPanel({
       setOpen(false);
       if (!wrote) toast.show(message, "success");
     } catch (submitError) {
-      setError(failureSentence(submitError, t("errorGeneric")));
+      const reason = failureSentence(submitError, t("errorGeneric"));
+      setError(
+        submitError instanceof VaultConflictError
+          ? { sentence: tDetail("saveErrorConflict"), detail: reason.detail }
+          : { sentence: `${reason.sentence} ${t("errorWordsKept")}`, detail: reason.detail },
+      );
     } finally {
       setPending(false);
     }
@@ -338,19 +350,26 @@ export function ProjectQuickEditPanel({
               ) : null}
             </label>
 
-            <label className="block">
-              <FieldLabel>{t("fieldDescription")}</FieldLabel>
-              <textarea
+            <div>
+              <label id={DESCRIPTION_LABEL_ID} htmlFor={DESCRIPTION_ID}>
+                <FieldLabel>{t("fieldDescription")}</FieldLabel>
+              </label>
+              <Textarea
+                id={DESCRIPTION_ID}
+                labelledBy={DESCRIPTION_LABEL_ID}
+                autoGrow
                 data-testid="public-quick-edit-description"
                 name="projectDescription"
                 autoComplete="off"
                 value={values.description}
                 onChange={(event) => handleChange("description", event.target.value)}
                 rows={3}
-                className={fieldClass({ multiline: true, size: "lg", className: "mt-1.5 w-full" })}
+                maxRows={DESCRIPTION_MAX_ROWS}
+                size="lg"
+                className="mt-1.5"
                 placeholder={t("fieldDescriptionPlaceholder")}
               />
-            </label>
+            </div>
 
             <div className="grid gap-4 grid-cols-2">
               <label className="block">
@@ -382,6 +401,7 @@ export function ProjectQuickEditPanel({
 
             {error ? (
               <p
+                role="alert"
                 data-failure-detail={error.detail ?? undefined}
                 className="text-body text-[color:var(--color-status-danger)]"
               >
