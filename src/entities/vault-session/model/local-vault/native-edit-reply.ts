@@ -55,6 +55,7 @@ export function referrerReportOf(reply: EditReply): ReferrerRewriteReport {
 const IDENTITY_ERROR_NAMES = {
   'identity-uid': 'VaultIdentityUidError',
   'identity-history': 'VaultIdentityHistoryError',
+  'identity-kind': 'VaultIdentityKindError',
 } as const;
 
 /**
@@ -67,6 +68,6 @@ export function editFailureOf(error: unknown, slug: string): unknown {
   const code = editErrorCodeOf(error);
   if (!code) return error;
   const refusal = codedFailure(code, (toErrorMessage(error) ?? '').slice(code.length + 2));
-  if (code === 'identity-uid' || code === 'identity-history') refusal.name = IDENTITY_ERROR_NAMES[code];
+  if (code === 'identity-uid' || code === 'identity-history' || code === 'identity-kind') refusal.name = IDENTITY_ERROR_NAMES[code];
   return refusal;
 }

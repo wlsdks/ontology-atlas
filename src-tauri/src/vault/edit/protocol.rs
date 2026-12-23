@@ -244,6 +244,12 @@ pub(crate) enum EditErrorCode {
         reason = "named for the screens; `vault_edit::editor_identity_error` writes the answer"
     )]
     IdentityHistory,
+    /// The `kind:` line went, and the note's `uid:` with it.
+    #[expect(
+        dead_code,
+        reason = "named for the screens; `vault_edit::editor_identity_error` writes the answer"
+    )]
+    IdentityKind,
     /// A note already has the address.
     AlreadyExists,
     /// The old and new address differ only in letter case.
@@ -255,11 +261,12 @@ pub(crate) enum EditErrorCode {
 }
 
 impl EditErrorCode {
-    /// `identity-uid` and `identity-history` are given by `vault_edit::editor_identity_error`.
+    /// The `identity-` codes are given by `vault_edit::editor_identity_error`.
     pub(crate) fn code(self) -> &'static str {
         match self {
             Self::IdentityUid => "identity-uid",
             Self::IdentityHistory => "identity-history",
+            Self::IdentityKind => "identity-kind",
             Self::AlreadyExists => "already-exists",
             Self::CaseOnlyRename => "case-only-rename",
             Self::InvalidTitle => "invalid-title",

@@ -12,6 +12,7 @@ describe('saveFailureMessageKey', () => {
     expect(saveFailureMessageKey(named('VaultConflictError'))).toBe('saveConflict');
     expect(saveFailureMessageKey(named('VaultIdentityUidError'))).toBe('saveIdentityUid');
     expect(saveFailureMessageKey(named('VaultIdentityHistoryError'))).toBe('saveIdentityHistory');
+    expect(saveFailureMessageKey(named('VaultIdentityKindError'))).toBe('saveIdentityKind');
   });
 
   it('leaves any other failure to the generic sentence', () => {

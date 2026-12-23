@@ -7,7 +7,8 @@ export interface ManualFileWrite {
 
 /**
  * One manual write, with every file it touched in the order they were written. Undo puts the before
- * bytes back, last file first, and only while each file still holds its after bytes.
+ * bytes back, last file first, and only while each file still holds its after bytes. A concept
+ * that had no `uid:` line keeps the one the write gave it.
  */
 export interface ManualWrite {
   id: number;
