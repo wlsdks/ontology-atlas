@@ -592,8 +592,11 @@ fn a_settings_file_keeps_who_may_read_it() {
     // Not only at the end: nobody else can open the copy while it is written.
     let copy = planted.top.join("copy");
     let permissions = fs::metadata(planted.config()).unwrap().permissions();
-    let made = create_with(&copy, &permissions).unwrap();
-    assert_eq!(made.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+    let written = create_with(&copy, &permissions).unwrap();
+    assert_eq!(
+        written.metadata().unwrap().permissions().mode() & 0o777,
+        0o600
+    );
 }
 
 #[cfg(unix)]

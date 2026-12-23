@@ -92,10 +92,11 @@ export function CommitForm({
     </SentencePress>
   );
   const isStale = stalePaths.length > 0;
-  const refusal = said && isRefusal(said) ? <CommitRefused said={said} branch={branch} readAgain={isStale ? again : null} /> : null;
+  const refusedOver = said?.kind === "answered" && said.answer.state === "changed" ? said.answer.paths : [];
+  /** The refusal names every file that *Read again* renews. With one it does not name, the line under it names them. */
+  const saysChanged = isStale && stalePaths.every((path) => refusedOver.includes(path));
+  const refusal = said && isRefusal(said) ? <CommitRefused said={said} branch={branch} readAgain={saysChanged ? again : null} /> : null;
   const hasRefusal = refusal !== null && !(said?.kind === "answered" && said.answer.state === "branchMoved" && branch === null);
-  /** It names the changed files itself. */
-  const saysChanged = said?.kind === "answered" && said.answer.state === "changed" && said.answer.paths.length > 0;
   const areFieldsOpen = name.isMissing || name.isChanging;
   const saysName = (name.identity?.draw || name.said?.kind === "set") && !areFieldsOpen && !isDetached && ticked > 0;
   const saysSkip = next.pushesToo && canPush && skipsPushHook && !isDetached && ticked > 0;
