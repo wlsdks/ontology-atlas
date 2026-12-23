@@ -1,11 +1,11 @@
+use std::cell::Cell;
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::path::Path;
 
-use atlas_contract::Budget;
+use atlas_contract::{Budget, Halt, Late};
 
-/// A local read through the hardened runner, ended when `budget` is spent. A reader that takes any
-/// failure as unknown asks [`Budget::left`] before it keeps or answers what it made of it.
+/// A local read through the hardened runner, ended when `budget` is spent.
 pub(super) use crate::git::local_git_read as git_read;
 
 /// Administrative files hold one path or one line; anything larger is not Git's.
@@ -13,10 +13,23 @@ const ADMIN_FILE_CAP_BYTES: u64 = 4 * 1024;
 /// A reflog line is two object ids, an identity, a time and a short message.
 const FIRST_LINE_CAP_BYTES: u64 = 1024;
 
-/// The base branch's reference, read through this module's Git runner (`crate::git::base_line`).
-pub(super) fn base_reference(cwd: &Path, branch: &str, budget: &Budget) -> Option<String> {
-    let read = |args: &[&str]| git_read(cwd, args, budget).ok();
-    crate::git::base_line::base_reference(&read, branch)
+/// What `ask` makes of Git reads whose failure means "there is none". Late when one of them was,
+/// which would pass for "none"; Git is not asked again after it.
+pub(super) fn unless_late<T>(
+    cwd: &Path,
+    budget: &Budget,
+    ask: impl FnOnce(&dyn Fn(&[&str]) -> Option<String>) -> T,
+) -> Result<T, Late> {
+    let is_late = Cell::new(false);
+    let answer = ask(&|args| {
+        if is_late.get() {
+            return None;
+        }
+        let read = git_read(cwd, args, budget);
+        is_late.set(matches!(read, Err(Halt::Late)));
+        read.ok()
+    });
+    if is_late.get() { Err(Late) } else { Ok(answer) }
 }
 
 /// Reads a small file without following a link at its last component.

@@ -234,11 +234,11 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S05a. A fetch ends on time** |
 |---|---|
-| Does | `Fetch` declares its `DEADLINE`, its reader takes a `Budget`, and the door runs each fetch in two slots of its own (`Slots`, the first part of `actor-kit`). The budget reaches every Git read of the twelve fetches, so one deadline covers all of them. A failure names its class. `Operation` gains `SUMMARY`. The app log holds one line for a read that fails at every poll, and in a development build how long each fetch took |
+| Does | `Fetch` declares its `DEADLINE`, its reader takes a `Budget`, and the door runs each fetch in two slots for its subject (the repository) and eight in all (`Slots`, the first part of `actor-kit`). The budget reaches every Git read of the twelve fetches, so one deadline covers all of them, and each part of a read has a share of it: a late part is unknown, the rest leaves in time and is kept, and the answer says whether it is `whole`. On the page a late read keeps what was shown and says it is old (`late-read.ts`). A failure names its class. `Operation` gains `SUMMARY`. The app log holds one line for a read that fails at every poll, and in a development build how long each fetch took |
 | Owns | `atlas-contract`; `act-door`; the new crate `actor-kit`; `transports/page.rs`; `work_status/operations/`; `git_read.rs` and its callers; `git/runner.rs`; `FieldPane.tsx` |
 | Needs | S04 |
 | Keeps | every answer that comes in time; the ten seconds of a Git read outside the twelve fetches |
-| Fails today | (1) a reader that never returns: every asker hears `deadline-passed`, at most two threads are held, and another operation still answers; (2) a stand-in Git that hangs in each of activity's five reads costs one deadline, not five (I10, C4, C5); a failure with no class, or reached by `?` alone, does not build (R-ERR-2, R-ERR-6) |
+| Fails today | (1) a reader that never returns: every asker hears `deadline-passed`, at most two threads are held for its subject, and another subject and another operation still answer; (2) a stand-in Git that hangs in each of activity's five reads costs one deadline, not five (I10, C4, C5); (3) one commit Git cannot open costs its own row, not the board; a failure with no class, or reached by `?` alone, does not build (R-ERR-2, R-ERR-6) |
 | Rollback | revert |
 | Deletes | the fixed deadline of a local Git read, for these callers |
 | On Linux, Windows | the same on all three |
@@ -258,7 +258,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S05c. The process table has one owner** |
 |---|---|
-| Does | the rest of `actor-kit` that a sampled source needs (a lane, an owner as a value, what it publishes) and `machine-facts`; one listing is shared by the asks of one second; the service lint file and T19 |
+| Does | the rest of `actor-kit` that a sampled source needs (a lane, an owner as a value, what it publishes) and `machine-facts`; one listing is shared by the asks of one second; the service lint file and T19. The owner starts with the person's five privacy switches unread, and reads nothing a switch covers before the page has sent the choice |
 | Owns | `actor-kit`; the new crate `machine-facts`; `agent_processes.rs`; the read, sessions and fingerprint operations; `use-monitor.ts` |
 | Needs | S05b |
 | Keeps | the same rows; an ask after a process started shows it |
@@ -635,8 +635,15 @@ pass the door (S10).
     once, and the rule would have cancelled all but the last.
   - S05a, as built: `SUMMARY` came with it, so each operation file changes once; `catalogue:find`
     stays in S04 part 3b. A failure has its class now, and the failure object is still to come. What
-    a late read had not read is unknown for that answer only: it is kept nowhere. The twelve
+    a late read had not read is unknown for that answer only. The twelve
     deadlines are proposals until the logged times say otherwise.
+  - S05a, after review: a whole read that failed because one part was late lost more than it
+    protected. One commit Git could not open emptied the board of a repository, and the next ask
+    began again from nothing. So a part has a share of the deadline, what Git answered is kept, and
+    the board says whether it is whole (`whole`), on which the page asks for the rest. Slots are by
+    subject, because one dead repository took both slots of every other one.
+  - S05a, after a second review: one worktree's activity has `whole` too, and answers its commits when
+    its files are late, because a push question showed the count of the last read in time.
   - S04 part 3b, as built: the catalogue has no JSON file; the page's generated types carry each
     summary, and `catalogue:find` reads those. One operation is 2 new files and 6 lines in 2 files,
     not 1 line: Q24 is corrected. The lists R1 and R11 compare hold names, in

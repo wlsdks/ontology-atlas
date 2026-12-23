@@ -119,6 +119,7 @@ fn unread(status: &str) -> Value {
         "agentProcessesRead": known_on(cfg!(any(target_os = "macos", target_os = "linux"))),
         "loadRead": known_on(cfg!(target_os = "macos")),
         "worktrees": [],
+        "whole": true,
     })
 }
 
@@ -130,6 +131,7 @@ fn a_snapshot_names_the_worktree_and_an_agent_started_after_the_catalogue() {
     let read = ask(folder.path());
     assert_eq!(read["status"], "ready");
     assert_eq!(read["baseBranch"], "main");
+    assert_eq!(read["whole"], true);
     assert_eq!(read["worktrees"][0]["branch"], "main");
     assert_eq!(read["worktrees"][0]["acpPids"], json!([]));
 
@@ -514,4 +516,15 @@ fn an_optional_argument_may_be_left_out_and_an_unknown_one_is_refused() {
             assert_eq!(taken(name, &more), is_taken, "{name} {more}");
         }
     }
+}
+
+/// A list the lights cut short leaves the names before it, and nothing tells the page to ask the
+/// field for it.
+#[test]
+fn the_lights_give_git_as_long_for_a_list_as_the_field() {
+    use atlas_contract::Fetch;
+    assert_eq!(
+        super::WorkStatusFieldLights::DEADLINE,
+        super::WorkStatusField::DEADLINE
+    );
 }

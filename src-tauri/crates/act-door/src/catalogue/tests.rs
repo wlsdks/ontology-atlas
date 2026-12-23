@@ -212,8 +212,14 @@ impl Fetches<FallenReader> for Shelf {
     }
 }
 
-/// Its shelves stand on a mount that answers nobody until the test opens it.
+/// Its dead shelves stand on a mount that answers nobody until the test opens it.
 struct DeadMount;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeadMountInput {
+    shelf: String,
+}
 
 static MOUNT_OPENS: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
 static HELD_BY_THE_MOUNT: AtomicUsize = AtomicUsize::new(0);
@@ -225,13 +231,20 @@ impl Operation for DeadMount {
 
 impl Fetch for DeadMount {
     const DEADLINE: Duration = SHORT;
-    type Input = NoInput;
+    type Input = DeadMountInput;
     type Output = ();
     type Failure = ShelfBookFailure;
+
+    fn subject(input: &DeadMountInput) -> Option<&str> {
+        Some(&input.shelf)
+    }
 }
 
 impl Fetches<DeadMount> for Shelf {
-    fn fetch(&self, _: NoInput, _: &Budget) -> Result<(), Halt<ShelfBookFailure>> {
+    fn fetch(&self, input: DeadMountInput, _: &Budget) -> Result<(), Halt<ShelfBookFailure>> {
+        if input.shelf != "dead" {
+            return Ok(());
+        }
         HELD_BY_THE_MOUNT.fetch_add(1, SeqCst);
         let closed = MOUNT_OPENS.0.lock().unwrap();
         drop(MOUNT_OPENS.1.wait_while(closed, |open| !*open).unwrap());
@@ -319,11 +332,11 @@ fn a_fetch_reads_off_the_thread_that_asks() {
 }
 
 #[test]
-fn a_reader_that_never_returns_fails_on_time_and_other_operations_still_answer() {
+fn a_reader_that_never_returns_fails_on_time_and_every_other_subject_still_answers() {
     let library = library();
     let asks: Vec<_> = (0..600)
         .map(|_| {
-            let asked = library.dispatch(&MINT.caller(), "dead_mount", &json!({}));
+            let asked = library.dispatch(&MINT.caller(), "dead_mount", &json!({ "shelf": "dead" }));
             let Ok(Dispatched::Pending(fetch)) = asked else {
                 panic!("a fetch waits for its transport");
             };
@@ -337,12 +350,14 @@ fn a_reader_that_never_returns_fails_on_time_and_other_operations_still_answer()
     }
     let held = HELD_BY_THE_MOUNT.load(SeqCst);
     let elsewhere = fetched(&library, "reader_thread", &json!({}));
+    let other_shelf = fetched(&library, "dead_mount", &json!({ "shelf": "alive" }));
     *MOUNT_OPENS.0.lock().unwrap() = true;
     MOUNT_OPENS.1.notify_all();
     assert_eq!(
         held, 2,
-        "[I10] 600 asks held {held} threads: a fetch has two slots"
+        "[I10] 600 asks held {held} threads: a subject has two slots"
     );
+    assert!(other_shelf.is_ok(), "one dead shelf starved another");
     assert!(elsewhere.is_ok(), "one dead mount starved another read");
 }
 

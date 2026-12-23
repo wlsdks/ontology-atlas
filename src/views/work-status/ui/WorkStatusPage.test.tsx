@@ -11,6 +11,10 @@ const env = vi.hoisted(() => ({
   /** The folder the page last asked to read. */
   root: undefined as string | null | undefined,
   stage: null as { goneProject: string | null; ungrantedRoot?: string } | null,
+  /** The page's one read has not ended in time. */
+  isLate: false,
+  /** When the board on screen was read, if a later read was late. */
+  heldAtMs: null as number | null,
 }));
 const HANDLE = {} as FileSystemDirectoryHandle;
 const DOCS = [{ slug: 'shop', frontmatter: { kind: 'project' } }];
@@ -44,7 +48,9 @@ vi.mock('../model/use-work-status', () => ({
   useWorkStatus: (root: string | null) => {
     env.root = root;
     // A read that ends on a stage, so no tab is drawn: the folder asked for is what counts here.
-    return { snapshot: root === null ? null : { status: 'git-missing', root }, failed: false, readAtMs: null };
+    if (env.heldAtMs !== null) return { snapshot: { status: 'ready', root, repository: 'shop', host: null, baseBranch: 'main', agentProcessesRead: { kind: 'known' }, loadRead: { kind: 'known' }, whole: true, worktrees: [] }, failure: 'late', readAtMs: env.heldAtMs };
+    if (env.isLate) return { snapshot: null, failure: 'late', readAtMs: 0 };
+    return { snapshot: root === null ? null : { status: 'git-missing', root }, failure: null, readAtMs: null };
   },
 }));
 vi.mock('./WorkshopPreviewStage', () => ({
@@ -61,7 +67,25 @@ const mount = () => render(<IntlProvider locale="en" messages={en}><WorkStatusPa
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
-    Object.assign(env, { bindings: [], gone: [], root: undefined, stage: null });
+    Object.assign(env, { bindings: [], gone: [], root: undefined, stage: null, isLate: false, heldAtMs: null });
+  });
+
+  it('says a first read was late and offers to read again, not to choose the folder again', async () => {
+    env.isLate = true;
+    mount();
+    const stage = await screen.findByTestId('work-status-stage');
+    expect(stage).toHaveTextContent(en.workStatus.lateBody);
+    expect(screen.getByTestId('work-status-read-again')).toBeInTheDocument();
+    expect(stage.querySelector('[data-testid="work-status-choose"]')).toBeNull();
+    // The way out of a folder on a disk that no longer answers.
+    expect(screen.getByTestId('work-status-choose')).toHaveTextContent(en.codeFolder.chooseOther);
+  });
+
+  it('keeps a board whose later read was late, and says how old it is', async () => {
+    env.heldAtMs = Date.now() - 5 * 60_000;
+    mount();
+    expect(await screen.findByTestId('work-status-board-age')).toHaveTextContent('read 5 min ago');
+    expect(screen.queryByTestId('work-status-stage')).toBeNull();
   });
 
   it('offers a folder and reads none in place of a connected one that is gone', async () => {

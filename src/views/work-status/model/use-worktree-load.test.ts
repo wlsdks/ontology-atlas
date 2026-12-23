@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FULL_SAMPLES } from '@/shared/lib/work-status/signals/load';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
+import { lateAfter } from '@/tests/helpers/late-read';
 import { LOAD_SAMPLE_MS, useWorktreeLoad } from './use-worktree-load';
 
 const native = vi.hoisted(() => ({ readLoad: vi.fn(), setLoadRead: vi.fn() }));
@@ -209,5 +210,18 @@ describe('useWorktreeLoad', () => {
     await settle(LOAD_SAMPLE_MS * 2);
     expect(result.current.status).toBe('read');
     expect(native.setLoadRead.mock.calls.filter(([on]) => on === true).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps the sample through a late one, and says a first one that is late was not read', async () => {
+    native.readLoad.mockImplementationOnce(lateAfter(10_000));
+    const { result } = renderHook(() => useWorktreeLoad('/repo', true));
+    await settle(10_000);
+    expect(result.current).toMatchObject({ status: 'failed', sample: null });
+    await settle(LOAD_SAMPLE_MS);
+    expect(result.current.sample).toBe(SAMPLE);
+    native.readLoad.mockImplementationOnce(lateAfter(10_000));
+    await settle(LOAD_SAMPLE_MS + 10_000);
+    expect(result.current).toMatchObject({ status: 'read', sample: SAMPLE });
+    expect(native.readLoad).toHaveBeenCalledTimes(3);
   });
 });

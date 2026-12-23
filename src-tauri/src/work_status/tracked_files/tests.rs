@@ -211,11 +211,40 @@ mod lists {
         });
         assert_eq!(lists.worktree_ids().collect::<Vec<_>>(), ["main", "csv"]);
         assert_eq!(held_names(&lists), ["csv.ts", "main.ts", "shared.ts"]);
-        assert!(lists.left_out().is_empty(), "late is not a failed list");
+        assert_eq!(
+            lists.left_out(),
+            ["xml"],
+            "a worktree not asked of is named"
+        );
 
         let (lists, runs) = listed(lists, &moved, later);
         assert_eq!(runs, ["main", "xml"]);
         assert_eq!(lists.worktree_ids().count(), 3);
+        assert!(lists.left_out().is_empty());
+    }
+
+    /// A list that hangs takes one ask's time, then waits its ten seconds, so the worktrees after it
+    /// are listed at the next ask.
+    #[test]
+    fn a_list_cut_short_gives_the_next_ask_to_the_worktrees_after_it() {
+        let start = Instant::now();
+        let (lists, _) = listed(Lists::default(), &[("csv", "1")], start);
+        let worktrees = [("main", "1"), ("csv", "2"), ("xml", "1")];
+        let later = start + TEN_SECONDS;
+        let mut turns = [Ok(Err(Unlisted::Late)), Ok(Err(Unlisted::Late)), Err(Late)].into_iter();
+        let lists = lists.listing(asked(&worktrees), later, |_| turns.next().expect("a turn"));
+        assert_eq!(
+            held_names(&lists),
+            ["csv.ts", "shared.ts"],
+            "held names stay"
+        );
+        assert_eq!(lists.left_out(), ["main", "xml"]);
+
+        let (lists, runs) = listed(lists, &worktrees, later + Duration::from_secs(1));
+        assert_eq!(runs, ["xml"]);
+        let (lists, runs) = listed(lists, &worktrees, later + TEN_SECONDS);
+        assert_eq!(runs, ["main", "csv"]);
+        assert!(lists.left_out().is_empty());
     }
 
     /// Git's records of 70 worktrees beside a main checkout, without the files in them.

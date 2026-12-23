@@ -31,6 +31,10 @@ impl Fetch for WorkStatusFilePulse {
     type Input = WorkStatusFilePulseInput;
     type Output = Option<PulseRead>;
     type Failure = Infallible;
+
+    fn subject(input: &WorkStatusFilePulseInput) -> Option<&str> {
+        Some(input.repository_path.as_asked())
+    }
 }
 
 impl Fetches<WorkStatusFilePulse> for Running {
@@ -47,7 +51,7 @@ impl Fetches<WorkStatusFilePulse> for Running {
                     worktree_folders(&root),
                     &input.worktree_ids,
                     crate::app_shell::open_file_limit::soft_open_file_limit(),
-                    |batch| file_pulse::git_check(batch, budget),
+                    file_pulse::git_checks(budget),
                 )
             }))
         }

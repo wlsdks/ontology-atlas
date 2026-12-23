@@ -28,10 +28,14 @@ impl Operation for WorkStatusFieldLights {
 }
 
 impl Fetch for WorkStatusFieldLights {
-    const DEADLINE: Duration = Duration::from_secs(5);
+    const DEADLINE: Duration = Duration::from_secs(15);
     type Input = WorkStatusFieldLightsInput;
     type Output = Option<FieldLightsRead>;
     type Failure = Infallible;
+
+    fn subject(input: &WorkStatusFieldLightsInput) -> Option<&str> {
+        Some(input.repository_path.as_asked())
+    }
 }
 
 impl Fetches<WorkStatusFieldLights> for Running {

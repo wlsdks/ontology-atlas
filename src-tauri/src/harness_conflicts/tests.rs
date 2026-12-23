@@ -377,6 +377,16 @@ fn workshops_snapshot_still_names_the_worktree_and_its_agents() {
     for row in rows {
         assert!(row["path"].is_string() && row["agentProcesses"].is_array());
     }
+    let kept = Seen::of(Some("one".into()), &snapshot).fingerprint;
+    assert_eq!(kept.as_deref(), Some("one"));
+    let mut partial = snapshot.clone();
+    partial["whole"] = false.into();
+    let asked_again = Seen::of(Some("one".into()), &partial);
+    assert_eq!(
+        asked_again.fingerprint, None,
+        "a late part would stay unknown"
+    );
+    assert_eq!(asked_again.worktrees.len(), 3);
     let branches: Vec<_> = worktrees_in(&snapshot)
         .into_iter()
         .map(|row| (row.branch, row.ahead))

@@ -31,6 +31,10 @@ impl Fetch for WorkStatusField {
     type Input = WorkStatusFieldInput;
     type Output = Option<FieldRead>;
     type Failure = Infallible;
+
+    fn subject(input: &WorkStatusFieldInput) -> Option<&str> {
+        Some(input.repository_path.as_asked())
+    }
 }
 
 impl Fetches<WorkStatusField> for Running {

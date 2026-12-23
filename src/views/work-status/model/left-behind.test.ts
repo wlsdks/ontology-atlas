@@ -10,7 +10,7 @@ const worktree = (id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow => 
   lastCommitAt: AT, lastCommitAuthor: null, lock: null, acpPids: [], agentProcesses: [], ...patch,
 });
 const read = (patch: Partial<WorktreeActivity> = {}): WorktreeActivity => ({
-  stamp: 's', commits: [], onBase: true, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, ...patch,
+  stamp: 's', commits: [], onBase: true, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true, ...patch,
 });
 const trees = [worktree('main'), worktree('few'), worktree('many')];
 

@@ -31,6 +31,12 @@ pub trait Fetch: Operation {
     type Input: DeserializeOwned + Send + 'static;
     type Output: Serialize;
     type Failure: FailureCode;
+
+    /// What this ask reads, when another ask of the same fetch may read something else that can
+    /// stop answering, as each repository can: one that hangs leaves the others their turns.
+    fn subject(_: &Self::Input) -> Option<&str> {
+        None
+    }
 }
 
 pub trait Fetches<F: Fetch> {

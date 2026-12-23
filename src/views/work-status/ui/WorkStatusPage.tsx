@@ -33,6 +33,7 @@ import { CleanupDialog, type CleanupDialogActions } from './CleanupDialog';
 import { ResourcesTab } from './resources/ResourcesTab';
 import { forgetPorts } from './resources/stop-run';
 import { SessionsTab } from './sessions/SessionsTab';
+import { useAge } from './sessions/use-age';
 import { TimelineTab } from './timeline/TimelineTab';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WorkStatusReads } from './WorkStatusReads';
@@ -61,11 +62,11 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   const bound = useBoundCodeFolder(native, readAttempt);
   const settled = chosen !== null || bound.settled;
   const root = native && settled ? chosen ?? bound.root ?? (bound.goneProject === null ? vaultRoot : null) : null;
-  const { snapshot, failed, readAtMs } = useWorkStatus(root, readAttempt);
+  const { snapshot, failure, readAtMs } = useWorkStatus(root, readAttempt);
   // The preview mounts once its words are known: never before the folder restore has answered, and a read
   // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
   const rootKnown = root !== null || (vault.restoreAttempted && settled);
-  const readPending = root !== null && snapshot === null && !failed;
+  const readPending = root !== null && snapshot === null && failure === null;
   const showsPreview = (!root && rootKnown) || snapshot?.status === 'ungranted';
   const [previewHeld, setPreviewHeld] = useState(false);
   if (!readPending && previewHeld !== showsPreview) setPreviewHeld(showsPreview);
@@ -98,10 +99,10 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       <span><FolderGit2 size={ICON_SIZE.md} aria-hidden className="mr-2 inline-block align-text-bottom" />{connect('chooseOther')}</span>
     </Button>
   );
-  const stagePage = (stage: ReactNode) => (
+  const stagePage = (stage: ReactNode, meta?: ReactNode) => (
     // Keyed apart from the list's <main>: a reused node would carry the list's height into the stage's first frame.
     <main key="stage" id="main" data-work-status-surface className={MAIN_CLASS}>
-      <PageHeaderBar frame="panes" title={t('title')} />
+      <PageHeaderBar frame="panes" title={t('title')} meta={meta} />
       <section data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
         {/* Merged so the stage's bottom breath wins over the form frame's: every stage shares the wait's centre. */}
         <div className={cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL)}>{stage}</div>
@@ -113,7 +114,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   if (!native || !rootKnown) return stagePage(null);
   const choose = () => void chooseRepository();
   const readAgain = () => setReadAttempt(attempt => attempt + 1);
-  const status = failed ? 'unreadable' : snapshot?.status;
+  const status = failure === 'late' && snapshot === null ? 'late' : failure === 'failed' ? 'unreadable' : snapshot?.status;
   if (!root || status === 'ungranted' || (readPending && previewHeld)) {
     return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
   }
@@ -124,9 +125,12 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   if (status === 'unreadable') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="unreadable" title={t('unreadable', { repo: folder })} body={t('unreadableBody')} action={chooseAgain} />);
   }
+  const againAction = { label: t('readAgain'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' };
+  if (status === 'late') {
+    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="late" title={t('unreadable', { repo: folder })} body={t('lateBody')} action={againAction} />, chooseButton);
+  }
   if (status === 'git-refused') {
-    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')}
-      action={{ label: t('readAgain'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' }} />);
+    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')} action={againAction} />, chooseButton);
   }
   // Nothing was connected or picked, and the open folder holds no repository: the first connection is made here.
   if (status === 'not-repository' && chosen === null && bound.root === null) {
@@ -145,6 +149,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       codeFolder={bound.root}
       search={search}
       conflicts={conflicts}
+      heldSinceMs={failure === 'late' ? readAtMs : null}
       chooseButton={chooseButton}
     />
   );
@@ -156,8 +161,15 @@ function unreadHere({ platform, address: { tab } }: Monitor): 'windows' | 'linux
   return platform === 'linux' && (tab === 'timeline' || tab === 'resources') ? 'linux' : null;
 }
 
+/** How old the board is, said while later reads of it are late. */
+function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
+  const t = useTranslations('workStatus');
+  const { words } = useAge(sinceMs, nowMs);
+  return <span data-testid="work-status-board-age" className="ml-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('trees.read', { age: t('age.ago', { age: words }) })}</span>;
+}
+
 /** The four tabs of one repository under one toolbar. */
-function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { conflicts: number; chooseButton: ReactNode }) {
+function MonitorScreen({ conflicts, heldSinceMs, chooseButton, ...read }: MonitorRead & { conflicts: number; heldSinceMs: number | null; chooseButton: ReactNode }) {
   const t = useTranslations('workStatus');
   const monitor = useMonitor(read);
   const cleanup = useCleanup();
@@ -180,7 +192,7 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
       <PageHeaderBar
         frame="panes"
         title={t('title')}
-        meta={chooseButton}
+        meta={heldSinceMs === null ? chooseButton : <>{chooseButton}<BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} /></>}
         tabsTestId="monitor-tabs"
         tabs={(
           <>

@@ -157,6 +157,14 @@ impl VerdictBatch {
     pub(crate) fn relative_paths(&self) -> impl Iterator<Item = &str> {
         self.paths.iter().map(|(path, _)| path.as_str())
     }
+
+    fn waiting_since_ms(&self) -> Option<i64> {
+        self.paths
+            .iter()
+            .flat_map(|(_, times)| times)
+            .min()
+            .copied()
+    }
 }
 
 /// Git's answer for a batch, in the order it was asked.
@@ -303,7 +311,8 @@ impl Pulse {
         }
     }
 
-    /// The waiting paths of each worktree whose last Git call is `GIT_CALL_GAP` behind, taken out.
+    /// The waiting paths of each worktree whose last Git call is `GIT_CALL_GAP` behind, taken out,
+    /// the worktree that waited longest first.
     pub(crate) fn take_due_batches(&mut self, now: Instant) -> Vec<VerdictBatch> {
         self.git_calls
             .retain(|_, last| now.saturating_duration_since(*last) < GIT_CALL_GAP);
@@ -321,7 +330,7 @@ impl Pulse {
                 paths,
             });
         }
-        batches.sort_by(|a, b| a.worktree_id.cmp(&b.worktree_id));
+        batches.sort_by_cached_key(|batch| (batch.waiting_since_ms(), batch.worktree_id.clone()));
         batches
     }
 

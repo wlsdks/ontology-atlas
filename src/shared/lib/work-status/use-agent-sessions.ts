@@ -7,14 +7,18 @@ import {
   type AgentSessionsReadStatus,
 } from './tauri-work-status';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { LATE, inTime } from './late-read';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */
 export const SESSIONS_ASK_MS = 2000;
 /** How long a hidden page keeps steps, names of programs and ports, as Rust keeps its own after the last ask. */
 export const HIDDEN_KEEP_MS = 10_000;
 
-/** `off`: the person stopped the read. `pending` also covers an ask not answered yet. */
-export type SessionListStatus = AgentSessionsReadStatus | 'off';
+/**
+ * `off`: the person stopped the read. `pending` also covers an ask not answered yet. `late`: the last
+ * ask had no answer in time, which says nothing of the program that lists the sessions.
+ */
+export type SessionListStatus = AgentSessionsReadStatus | 'off' | 'late';
 
 export interface SessionListRead {
   rows: readonly AgentSessionRow[];
@@ -96,12 +100,13 @@ export function useAgentSessions(
     const ask = async () => {
       timer = undefined;
       if (document.visibilityState === 'visible') {
-        const answer = await readAgentSessions(root, heldSerial, stepsRef.current).catch((): typeof FAILED_ASK => FAILED_ASK);
+        const answer = await inTime(readAgentSessions(root, heldSerial, stepsRef.current)).catch((): typeof FAILED_ASK => FAILED_ASK);
         if (cancelled) return;
-        if (answer === FAILED_ASK) {
-          // The rows held stay, said to be from a read that failed; the next answer is read whole.
+        if (answer === FAILED_ASK || answer === LATE) {
+          // The rows held stay, said to be from before; the next answer is read whole.
           heldSerial = null;
-          setRead((held) => (held.root === root ? { ...held, status: 'failed' } : { ...NOT_ASKED, root, status: 'failed' }));
+          const status = answer === LATE ? 'late' : 'failed';
+          setRead((held) => ({ ...(held.root === root ? held : NOT_ASKED), root, status }));
         } else if (answer) {
           const atMs = Date.now();
           watch?.noteAnswer(atMs);

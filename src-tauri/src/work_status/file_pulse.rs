@@ -34,6 +34,9 @@ use counts::{Pulse, Verdict, VerdictBatch, WorktreePulse};
 /// The page asks every 2 s while visible. Past this long without an ask, Rust takes the screen
 /// as hidden: the watcher counts nothing and is ended, even if the page never said so.
 static ASK_LAPSE_MS: AtomicU64 = AtomicU64::new(10_000);
+/// The most one ask spends on Git's verdicts, whatever number of worktrees wait for one.
+#[cfg(target_os = "macos")]
+const CHECKS_SHARE: Duration = Duration::from_secs(10);
 /// How many times per lapse the guard looks.
 const LAPSE_CHECKS: u32 = 5;
 
@@ -133,6 +136,16 @@ pub(crate) fn pulse_read(
     }
     let worktrees = state.pulse.read(now_ms());
     Some(PulseRead { worktrees })
+}
+
+/// `git_check` for the batches of one ask. What they had no time for waits for the next ask, and the
+/// counts in memory still go in time.
+#[cfg(target_os = "macos")]
+pub(crate) fn git_checks(
+    budget: &atlas_contract::Budget,
+) -> impl FnMut(&VerdictBatch) -> Result<Option<Verdict>, Late> {
+    let budget = budget.share(CHECKS_SHARE);
+    move |batch| git_check(batch, &budget)
 }
 
 /// The real verdict: `git check-ignore` in the batch's worktree.

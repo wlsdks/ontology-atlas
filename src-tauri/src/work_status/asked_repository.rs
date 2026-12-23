@@ -12,6 +12,11 @@ use super::unread::Unread;
 pub(crate) struct AskedRepository(String);
 
 impl AskedRepository {
+    /// As the caller spelled it, before its grant is asked: it names the ask and opens nothing.
+    pub(super) fn as_asked(&self) -> &str {
+        &self.0
+    }
+
     /// The repository the page chose, or the one its open vault lives in; both are source grants.
     pub(super) fn granted(&self) -> Result<PathBuf, Unread> {
         crate::canonical_source_root(&self.0).map_err(|reason| {

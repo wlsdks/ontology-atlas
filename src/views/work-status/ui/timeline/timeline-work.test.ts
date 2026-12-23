@@ -62,7 +62,7 @@ describe('commands', () => {
 });
 
 describe('commits', () => {
-  const activity = (...agoS: number[]): WorktreeActivity => ({ stamp: '', commits: agoS.map(ago => ({ hash: `h${ago}`, subject: '', at: NOW / S - ago })), onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0 });
+  const activity = (...agoS: number[]): WorktreeActivity => ({ stamp: '', commits: agoS.map(ago => ({ hash: `h${ago}`, subject: '', at: NOW / S - ago })), onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true });
   const [one, two] = [sessionOf(1), sessionOf(2)];
   const read = new Map([['feat-sample-1', activity(300, 290, 100)], ['feat-sample-2', activity(300, 50, 2000)]]);
 

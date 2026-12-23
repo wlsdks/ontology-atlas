@@ -626,7 +626,12 @@ agentProcessesRead: Reading,
 /**
  * Whether this system has a load source, told whether or not load is switched on.
  */
-loadRead: Reading, worktrees: Array<WorktreeRow>, };
+loadRead: Reading, worktrees: Array<WorktreeRow>,
+/**
+ * `false` when Git was late for a part, which its rows leave unknown: the next ask reads that
+ * part alone.
+ */
+whole: boolean, };
 
 export type WorkStatusStepTrailInput = { repositoryPath: AskedRepository,
 /**
@@ -683,7 +688,12 @@ committedFiles: Array<string>,
 /**
  * How many paths `base...HEAD` changed, so a list cut at 60 still says how many.
  */
-committedCount: number | null, };
+committedCount: number | null,
+/**
+ * `false` when Git was late for a part, which stands here as none and is read at the next ask.
+ * What Git refused is none as well, and no ask changes that.
+ */
+whole: boolean, };
 
 export type WorktreeLock = { state: LockState, tool: LockTool, agentId: string | null, pid: number | null,
 /**

@@ -25,6 +25,7 @@
     "fallback": "在能读取之前，无法知道哪个会话在等你回复。Atlas 会在 10 秒内重试。",
     "reason": {
       "timedOut": "{tool} 在 5 秒内没有应答。",
+      "late": "这个文件夹没有及时应答。",
       "failed": "{tool} 出错结束。",
       "unknownForm": "列表的格式 Atlas 不认识，可能是新版 {tool} 改了它。"
     }
@@ -86,6 +87,7 @@
   },
   "unreadable": "未能读取 {repo}",
   "unreadableBody": "请重新选择仓库文件夹，让 Atlas 可以在这台 Mac 上读取它。",
+  "lateBody": "Git 未能在 30 秒内读完。Atlas 会继续重试。",
   "noAgentHere": {
     "title": "这台电脑上还没有编程智能体",
     "action": "准备智能体"

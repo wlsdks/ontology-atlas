@@ -8,7 +8,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
 use atlas_contract::{Budget, Halt};
-use hardened_git::{GitOutput, GitRunError};
+use hardened_git::{GitOutput, GitRunError, HardeningError};
 
 use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs};
 use crate::acp::detection::search_path::path_without_relative_or_node_modules_bin;
@@ -86,7 +86,7 @@ impl From<GitOutput> for GitRun {
 /// Rebuilt for every command (about 40 µs), so a Node installed while the app is open
 /// is found by the next commit.
 fn git_search_path() -> OsString {
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     if let Some(path) = stand_in::search_path() {
         return path;
     }
@@ -130,11 +130,11 @@ pub(crate) fn hardened_repository(root: &Path) -> hardened_git::Repository {
 /// A config that cannot be read, or that names a program that cannot be turned off, leaves no
 /// guard, so the run is refused; so is one that would store or write documents whose filter only
 /// the repository's config names.
-fn refused(error: hardened_git::HardeningError) -> String {
+fn refused(error: HardeningError) -> String {
     match error {
-        hardened_git::HardeningError::FilterReplaced(documents) => filter_refusal(&documents),
-        hardened_git::HardeningError::ConditionalSettings => CONDITIONAL_SETTINGS.to_string(),
-        hardened_git::HardeningError::FilteredFilesUnread => FILTERS_UNREAD.to_string(),
+        HardeningError::FilterReplaced(documents) => filter_refusal(&documents),
+        HardeningError::ConditionalSettings => CONDITIONAL_SETTINGS.to_string(),
+        HardeningError::FilteredFilesUnread => FILTERS_UNREAD.to_string(),
         error => coded("git-command-failed", error),
     }
 }
@@ -280,7 +280,7 @@ fn git_version_command() -> Command {
 
 /// `deadline`, or the one a test put in its place for the calling thread.
 fn unless_stood_in(deadline: Duration) -> Duration {
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     let deadline = stand_in::deadline().unwrap_or(deadline);
     deadline
 }
@@ -660,8 +660,10 @@ pub(crate) enum LocalReadFailure {
 
 /// What a local read printed, through the hardened runner (no hooks, no fsmonitor, no bare
 /// repository planted in the tree, no lazy fetch or transport, no diff, textconv or signature
-/// program the repository names), ended with the program it started when `budget` is spent. A
-/// config that cannot be read refuses the read.
+/// program the repository names), ended with the program it started within about six seconds of
+/// `budget` being spent: ending a group takes that long when it does not end by itself. A config
+/// that cannot be read refuses the read. One that did not finish reading, within limits of its own,
+/// makes it late: that says nothing of the repository, whatever is left of `budget`.
 pub(crate) fn local_git_read(
     cwd: &Path,
     args: &[&str],
@@ -670,18 +672,27 @@ pub(crate) fn local_git_read(
     let terms = RunTerms::within(budget.left()?);
     match run_in_own_group(cwd, args, terms).map_err(|failed| failed.0) {
         Ok(output) if output.success() => Ok(output.stdout_text()),
-        Ok(_) | Err(GitRunError::Hardening(_)) => Err(Halt::Refused(LocalReadFailure::Refused)),
+        Ok(_) => Err(Halt::Refused(LocalReadFailure::Refused)),
+        Err(
+            GitRunError::TimedOut
+            | GitRunError::Stopped
+            | GitRunError::Hardening(HardeningError::ConfigReadUnfinished),
+        ) => Err(Halt::Late),
+        Err(GitRunError::Hardening(_)) => {
+            budget.left()?;
+            Err(Halt::Refused(LocalReadFailure::Refused))
+        }
         Err(GitRunError::Spawn(error)) if error.kind() == std::io::ErrorKind::NotFound => {
             Err(Halt::Refused(LocalReadFailure::Missing))
         }
         Err(GitRunError::Spawn(_)) => Err(Halt::Refused(LocalReadFailure::Unstartable)),
-        Err(GitRunError::TimedOut | GitRunError::Stopped) => Err(Halt::Late),
         Err(GitRunError::OutputTooLarge) => Err(Halt::Refused(LocalReadFailure::TooLarge)),
     }
 }
 
 /// [`local_git_read`] for a caller whose own answer has no deadline: this one read has
 /// [`LOCAL_GIT_READ_DEADLINE`].
+#[cfg(not(windows))]
 pub(crate) fn lone_local_git_read(
     cwd: &Path,
     args: &[&str],
@@ -743,7 +754,7 @@ pub(super) fn run_git_read_lines_bounded(
 
 /// A `git` the test puts first on the search path, and a shorter deadline, for the calling thread
 /// alone, so reads on other threads keep the real program.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) mod stand_in {
     use std::cell::RefCell;
     use std::ffi::OsString;
@@ -787,13 +798,23 @@ pub(crate) mod stand_in {
 
     /// A `git` in `folder` that runs a minute when an argument is `hung_on`, and is the real one
     /// for every other run, so Atlas's own config pre-reads before a read still answer.
-    #[cfg(unix)]
     pub(crate) fn git_that_never_finishes(folder: &Path, hung_on: &str) {
+        let hangs = format!("[ \"$argument\" = '{hung_on}' ] && exec sleep 60");
+        write_git(folder, &hangs);
+    }
+
+    /// The real `git`, after `seconds` when an argument is `slow_on`.
+    pub(crate) fn git_that_waits(folder: &Path, slow_on: &str, seconds: &str) {
+        let waits = format!("[ \"$argument\" = '{slow_on}' ] && sleep {seconds}");
+        write_git(folder, &waits);
+    }
+
+    fn write_git(folder: &Path, for_each_argument: &str) {
         let real_path = std::env::var("PATH").expect("a search path");
         crate::test_program::write_stand_in(
             &folder.join("git"),
             &format!(
-                "for argument in \"$@\"; do [ \"$argument\" = '{hung_on}' ] && exec sleep 60; done\n\
+                "for argument in \"$@\"; do {for_each_argument}; done\n\
                  PATH='{}' exec git \"$@\"",
                 real_path.replace('\'', "'\\''")
             ),

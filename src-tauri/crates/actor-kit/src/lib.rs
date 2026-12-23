@@ -1,3 +1,3 @@
 mod slots;
 
-pub use slots::{Slots, Stopped};
+pub use slots::{AtOnce, Slots, Stopped};

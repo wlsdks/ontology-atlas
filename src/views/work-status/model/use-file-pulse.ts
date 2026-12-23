@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { pauseFilePulse, readFilePulse, setFilePulseRead, type WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { LATE, inTime } from '@/shared/lib/work-status/late-read';
 
 /** How often the visible screen asks; Rust answers from memory, so every notice in between arrives in one answer. */
 export const PULSE_ASK_MS = 2000;
@@ -66,7 +67,7 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
       timer = undefined;
       if (!visible()) return;
       asking = true;
-      const answer = await readFilePulse(root, wanted.current).catch((): typeof FAILED => FAILED);
+      const answer = await inTime(readFilePulse(root, wanted.current)).catch((): typeof FAILED => FAILED);
       asking = false;
       if (cancelled) return;
       if (answer === null) {
@@ -75,7 +76,7 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
       }
       if (answer === FAILED) {
         setState(current => (current.root === root && current.status === 'failed' ? current : { root, status: 'failed', worktrees: NO_PULSES }));
-      } else {
+      } else if (answer !== LATE) {
         setState(current => {
           const held = current.root === root ? current : NOT_ASKED;
           const worktrees = pulsesOf(held.worktrees, answer.worktrees);

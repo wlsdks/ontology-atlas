@@ -31,8 +31,8 @@ CPU is no reason to do this: today's listings cost about 20 ms a minute. The rea
 | # | Decision | Evidence | What lost, and its cost |
 |---|---|---|---|
 | 1 | **The owner's present is keyed by process and knows no repository.** `work_status_load` stays a fetch: the app crate joins the present with the granted worktrees. It becomes a query in S08. `RepositoryId` stays in S07 | Only stop offers and folder names use worktrees (`load.rs` `Surroundings`, `FolderNames`). 40 sessions from the present: 4 us, 8 allocations (today's attribution, modelled: 138 us, 4,728). 40 agents to 50 worktrees: 102 us | `RepositoryId` in S05: changes the input of 11 operations and still leaves load without worktrees or a signal. A query now: rewrites `use-worktree-load.ts` in S05 and again in S08 |
-| 2 | **`Fetch` declares `DEADLINE`; the reader gets a `Budget`; the door runs it in two slots per operation.** Deadline and slots land together | Dead mount, 600 asks: with slots 2 threads held, all told in 55 ms (50 ms deadline), another job waits 59 us. Without slots 512 threads held and no other blocking job in the app starts | A deadline alone is worse than today: the page would ask again and pile up threads. One shared pool of slots: one dead folder starves every other read |
-| 3 | **A newer call does not cancel an older one.** `Budget` is opaque, so a stop flag can join it later without touching a reader | Ten of the twelve never overlap themselves: their hooks wait for the last answer. `field_names` can, as the pointer moves, and reads memory. `command_line` is asked once per waiting command, all at once (`use-command-reads.ts`): the package's rule would cancel all but the last | The rule as written breaks Running's command lines. When a fetch does overlap, it opts in: `fn subject(&Input) -> Option<String>`, keyed by operation, caller and subject |
+| 2 | **`Fetch` declares `DEADLINE`; the reader gets a `Budget`; the door runs it in two slots per operation and subject, eight per operation.** Deadline and slots land together | Dead mount, 600 asks: with slots 2 threads held, all told in 55 ms (50 ms deadline), another job waits 59 us. Without slots 512 threads held and no other blocking job in the app starts | A deadline alone is worse than today: the page would ask again and pile up threads. One shared pool of slots: one dead folder starves every other read |
+| 3 | **A newer call does not cancel an older one.** `Budget` is opaque, so a stop flag can join it later without touching a reader | Ten of the twelve never overlap themselves: their hooks wait for the last answer. `field_names` can, as the pointer moves, and reads memory. `command_line` is asked once per waiting command, all at once (`use-command-reads.ts`): the package's rule would cancel all but the last | The rule as written breaks Running's command lines. `Fetch::subject` names what a fetch is about for its slots; a later cancel can opt in by the same name |
 | 4 | **An owner is a value, not a task**: `Mutex<Facts>` plus the last present. `fold` is synchronous; the lane calls it on the blocking thread that read | C above. The door's fresh read (R-FACT-5) becomes a call that returns, with no reply channel | A task with an inbox stays right for what waits: the act log's writer (S10), conversations (S16), keeper links (S20). Its constructor and overflow rules land with the first of them |
 | 5 | **Publish `Arc<Present>` through a `watch`; hand out only the clone** | 0.04 us at p99; 1.1 us at worst during a hung read. The lock is held for a pointer swap | `arc-swap`: a new dependency for nothing measurable. A borrowed guard: could be held across work |
 | 6 | **No restart guard. A lane rests longer after each miss: 2, 4, 8 up to 60 s, and never gives up** | A source that always panics is read 14 times in ten minutes. A panicked fold poisons the lock and the next fold starts from empty facts | "3 in 60 s, then failed for good" needs a state, a Settings row and a press, and a passing fault stays broken. The limit still suits an actor that restarts at once; land it there |
@@ -54,7 +54,7 @@ pub trait Fetch: Operation { const DEADLINE: Duration; type Input; type Output; 
 pub trait Fetches<F: Fetch> { fn fetch(&self, input: F::Input, budget: &Budget) -> Result<F::Output, Halt<F::Failure>>; }
 // act-door: `PendingFetch::run(self)` becomes async: slot, deadline, panic. New code: "deadline-passed"
 // actor-kit
-pub struct Slots;     // new(at_once); run(limit, work) -> Result<T, Stopped>. Waiting counts; a slot frees when the work returns
+pub struct Slots;     // new(AtOnce { each_subject, altogether }); run(subject, limit, work) -> Result<T, Stopped>. Waiting counts; a slot frees when the work returns
 pub struct Moment { pub awake: Instant, pub wall: SystemTime }
 pub trait Source: Send + 'static { fn read(&mut self, at: Moment) -> Result<(), Refused>; }     // folds into its owner
 pub enum Missed { Refused, TimedOut, Panicked }   pub enum Word { Missed(Missed), Unwanted }
@@ -75,20 +75,20 @@ impl MachineFacts { pub async fn processes(&self, limit) -> Known<Arc<ProcessTab
 |---|---|---|
 | `work_status_read` | 30 s | `git_read(cwd, args, budget)` at 8 call sites; processes from the owner (part 3) |
 | `work_status_activity` | 15 s | 5 Git reads of up to 10 s each today, so up to 50 s |
-| `work_status_field` | 15 s | pass the budget to the tracked-file lists |
+| `work_status_field`, `field_lights` | 15 s | pass the budget to the tracked-file lists, which either of the two may be the one to read |
 | `work_status_agent_sessions` | 15 s | its own 10 s stays; processes from the owner |
 | `work_status_file_pulse` | 15 s | pass the budget to `git_check` |
 | `work_status_fingerprint` | 5 s | processes from the owner |
 | `work_status_load` | 5 s | the join of decision 1 (part 4) |
-| `activity_stamps`, `step_trail`, `field_lights`, `field_names` | 5 s | nothing |
-| `command_line` | 1 s | nothing; it stays a fetch because a command may be 256 KiB and a query runs on the main thread |
+| `activity_stamps`, `step_trail`, `field_names` | 5 s | nothing |
+| `command_line` | 5 s | nothing; it stays a fetch because a command may be 256 KiB and a query runs on the main thread |
 
-The page already handles a refused call everywhere but one place: `DotName` (`FieldPane.tsx:279`) has no catch, so S05a adds one.
+The page did not handle a late read. `DotName` (`FieldPane.tsx:279`) had no catch, and a refusal emptied the board, blamed Claude Code, dropped the steps, or was asked again without a pause. S05a gives every read one rule (`src/shared/lib/work-status/late-read.ts`): what was shown stays, and the read is asked for again after a pause counted from its end.
 
 ## Parts, in order
 | Part | Owns | Fails today | Deletes | Size (estimate) |
 |---|---|---|---|---|
-| **S05a. A fetch ends on time** | `atlas-contract`, `act-door`, new `actor-kit` (`Slots` only), `transports/page.rs`, the 12 operation files, `FieldPane.tsx`, `git_read.rs` and its callers, `git/runner.rs` | (1) a reader that never returns: every asker hears `deadline-passed`, at most 2 threads held, another operation still answers; (2) a stand-in Git that hangs in each of activity's reads: one deadline, not five | the fixed deadline in `local_git_read`, for these callers | 400 lines, 26 files |
+| **S05a. A fetch ends on time** | `atlas-contract`, `act-door`, new `actor-kit` (`Slots` only), `transports/page.rs`, the 12 operation files, `FieldPane.tsx`, `git_read.rs` and its callers, `git/runner.rs` | (1) a reader that never returns: every asker hears `deadline-passed`, at most 2 threads held for its subject, another subject and another operation still answer; (2) a stand-in Git that hangs in each of activity's reads: one deadline, not five | the fixed deadline in `local_git_read`, for these callers | 400 lines, 26 files |
 | **S05b. `machine-calls`** | `system_calls/macos/{processes,host,accelerator,program_arguments}.rs`, `child_process/{process_key,signal,job}.rs`, the listings in `agent_processes.rs` and `acp/install/node/older.rs` | a test that only `machine-calls` lists or signals a process: 2 app modules list today, 4 implementations. The listing returns `Result`, so fault 1 cannot be written | 2 of the 4 listings | 1,226 lines move; 43 files change imports |
 | **S05c. The process table has one owner** | rest of `actor-kit`; new `machine-facts`; `agent_processes.rs`; the read, sessions and fingerprint operations; `use-monitor.ts` | (1) counting source: a board ask lists once and shows a process started since the last ask (3 listings today); (2) a refusing source answers unknown (known and empty today); (3) a planted panic: the next ask after the rest answers | static `HOPS`; the listings in 3 operations | 700 new, 500 moved |
 | **S05d. Load has one owner** | `work_status/load.rs` and `load/`; the load operation | (1) two asks at once are both answered (second gets `None` today); (2) repository A, then B: B's first figure has a rate; (3) a hung GPU read leaves the process rows fresh | statics `SAMPLER` and load's `LEASE`, `Sampler`, `AskedFor` | 900 moved, 250 new |
@@ -96,6 +96,10 @@ The page already handles a refused call everywhere but one place: `DotName` (`Fi
 | **Wire rules** (with S28, whose types are the first new ones) | the generator test | 20 rules: R-SER, R-VAL-1 to 4, R-NAME-9 and 12, R-TEST-3, R-PAGE-3, R-ERR-3, R15 | nothing | tests only |
 
 - **A trap in S05c.** `platformOf` (`use-monitor.ts:69`) reads any unknown process answer as Windows. It must test `why === 'no-source'`, or a slow Mac is called Windows. `Why` gains reasons, each with a sentence in both languages.
+- **Switches in S05c.** Five privacy switches start on until the page sends the person's choice: the list and
+  its names (`agent_sessions.rs`, `off` and `names_off`), the steps (`agent_sessions/session_files.rs`,
+  `steps_off`), the file pulse (`file_pulse.rs`, `off`) and load (`load.rs`, `off`). The owner must start
+  with them unread, a third state, and read nothing before the choice arrives.
 - **Stays until later.** `RECENT`, and `lease.rs` for its three other users, until S09. Names, masking and stop offers stay in the app crate until S07 and S11. The stop and Cleanup keep their own fresh listing: that is verification, not a second owner.
 - **Rules by part.** a: C4, C5, I10, R-ERR-2, 6. b: R-LIFE-6, R-STATE-6, R-TEST-5, R-NAME-1, R-LINT-1, R4. c: R-FACT-1 to 3, R-PROC-1, I1, I17, C1, R-LINT-5, 6, R-NAME-10, 18, 19, T19, R-TEST-1, 4, 6, R-ERR-8, 10, R-EVT-3, R-PERS-6, R-OBS-2, 6, R8.
 - **Rules that move.** C2, I16, R-EVT-1, R-EVT-5, R-PROC-2 to the first slice with an inbox (S09 or S10); C6, R-LIFE-1, 2 to S10; R-LIFE-7 to S28; I7 to S06, whose lease is the first reader of a topic; T8, Q44, R-OBS-5 to S08; R-TEST-2 to S19.
@@ -127,10 +131,33 @@ The page already handles a refused call everywhere but one place: `DotName` (`Fi
 - **If a caller dies:** its fetch ends at the deadline and the lane forgets in ten seconds. If a source hangs for ever, one thread stays held and its facts say unknown until it returns. If the lane's own task dies, facts turn unknown and stay so until restart: plant that panic in S05c.
 
 ## Not settled
-- The twelve deadlines and "two slots" are proposals; no field timing exists. Log how long each fetch takes in S05a, then tighten.
+- The twelve deadlines, the shares of their parts, and the two and eight slots are proposals; no field timing exists. Log how long each fetch takes in S05a, then tighten.
 - Page calls are derived from the timers. I did not run the app, and risk A18 (Windows sleep) stays open.
 - Whether `actor-kit` keeps its name while it holds no actor. I would keep it, because S10 brings the first.
 
 ## Revisions
 
 - 2026-12-24: written before the build, from a compiled sketch and measurements on one Mac.
+- 2026-12-24, after three reviews of S05a as first built: three rules changed.
+  - A late part is unknown and the rest leaves in time (`Budget::share`); before, the whole read was
+    late and nothing was kept. With one commit replaced by a pipe the board took 30.0 s and answered
+    nothing; now it takes 5.2 s and answers every other row. One worktree's activity took 15.0 s and
+    answered nothing; now it takes 10.0 s and names its uncommitted files.
+  - Slots are by subject: two for a repository, eight for an operation. The first build let one dead
+    repository hold both slots, so every other repository waited. A reader with a lock of its own still
+    stops the others while it hangs (`concurrency.md` 2.3); S05c and S05d take those locks away.
+  - The page keeps what it showed through a late read. This file said the page handled a refused call;
+    with a worktree that was always late it asked 38 times in ten minutes, and now 8. `command_line` has
+    5 s, as one second included the wait for a slot.
+- 2026-12-24, after a second look at S05a: late, refused and unknown were still mixed in five places.
+  - The uncommitted files are no longer the part an activity read cannot do without. A late `git status`
+    ended the answer before Git was asked about commits, so a push question could say 2 while Allow
+    pushed 3. The commits are now read, the page keeps the files it held, and a wholly late read hides
+    the push count.
+  - `WorktreeActivity` has `whole`. The page had taken every `null` for late: three idle worktrees on
+    branches with no history in common with the base were read 30 times in ten minutes, now 3 times.
+  - A config read that did not end was called refused, which put out lit files; it is late.
+  - The board without a late part is kept for its minute, naming the base has 10 s, and a head Git was
+    late for may take all that is left at the next ask. The lights have 15 s, as they can be the first
+    to list a worktree's files.
+  - What the page holds and is old says so, and a folder that is back is read at once.
