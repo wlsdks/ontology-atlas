@@ -70,10 +70,10 @@ export interface OpeningRequest {
   scopeKey?: string;
   investigation?: InvestigationSendGuard;
   /**
-   * When a switch to another tool cuts its turn off, the tool the person picked sends it again, or a
-   * message says that it did not finish. Left out where the switch leaves it as it ended.
+   * Its screen says itself that its turn ended without an answer. Any other request is sent again by
+   * the tool the person picks while it runs, or a message says that it did not finish.
    */
-  followsTool?: boolean;
+  saysEnded?: boolean;
 }
 
 interface DraftSnapshot {
