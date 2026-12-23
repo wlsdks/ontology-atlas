@@ -96,7 +96,7 @@ export function CommitForm({
   );
   const saysName = (name.identity?.draw || name.said?.kind === "set") && !areFieldsOpen;
   const saysSkip = next.pushesToo && canPush && skipsPushHook;
-  /** One thing at a time: what a press came to first, then what the next one waits for, then whose it is and what it leaves out. */
+  /** Under what the last press came to: what the next one waits for, then whose it is and what it leaves out. */
   const line = hasRefusal ? null : isDetached ? (
     <div>
       <p className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t("detached.title")}</p>
@@ -122,7 +122,7 @@ export function CommitForm({
       {saysSkip ? <FormSentence>{t("bar.pushSkipsHook")}</FormSentence> : null}
     </div>
   ) : null;
-  const showsMade = made !== null && !hasRefusal && !isDetached && stalePaths.length === 0;
+  const showsMade = made !== null && !hasRefusal;
   const stillStaged = said?.kind === "answered" && "stillStaged" in said.answer && said.answer.state !== "committed" ? said.answer.stillStaged : [];
 
   const addBody = (

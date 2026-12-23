@@ -292,6 +292,76 @@ test("a push waits when something else went in, and goes with the press beside t
   await expect(title(page)).toHaveValue("The next one");
 });
 
+const editedMeanwhile = changesWith([{ ...rows[0]!, stamp: "an agent wrote" }], { branch: "main", head: HASH });
+const barPush = (page: Page) => page.getByTestId("git-bar").getByRole("button", { name: "Push" });
+const pushes = { git: { push: { answer: { pushed: true, upstreamSet: true, message: null, guidance: null } } } };
+
+test("a commit is told though one of its files changed while it was made", async ({ page }) => {
+  await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), ms: 300, then: editedMeanwhile }] });
+  await expect(page.locator('[data-pane-file="src/a.ts"] [data-line]').first()).toBeVisible();
+  await title(page).fill("fix(shop): count refunds");
+  await commit(page).click();
+  const place = page.getByTestId("git-commit-place");
+  await expect(place).toContainText("Changed after it was shown: a.ts");
+  await expect(place).toContainText("Committed 3 files.");
+});
+
+test("what else went into a commit is named over a file that changed meanwhile, also after Read again", async ({ page }) => {
+  const answer = commitAnswer("committed with what a hook changed and added", { hash: HASH, files: 4, alsoHeld: OPENED });
+  await openForm(page, { commits: [{ answer, ms: 300, then: editedMeanwhile }] }, pushes);
+  await expect(page.locator('[data-pane-file="src/a.ts"] [data-line]').first()).toBeVisible();
+  await title(page).fill("fix(shop): count refunds");
+  await alsoPush(page).check();
+  await commit(page).click();
+  const said = page.getByTestId("git-commit-made");
+  const changed = page.getByTestId("git-commit-place").getByText("Changed after it was shown: a.ts");
+  await expect(changed).toBeVisible();
+  const names = async () => {
+    await expect(said).toContainText("Committed 4 files.");
+    await expect(said).toContainText("changed or added while committing: hook.ts");
+    await expect(said).toContainText("Not pushed yet.");
+  };
+  await names();
+  expect((await said.boundingBox())!.y).toBeLessThan((await changed.boundingBox())!.y);
+  await page.getByTestId("git-commit-place").getByRole("button", { name: "Read again" }).click();
+  await expect(changed).toHaveCount(0);
+  await names();
+  expect(await gitActs(page)).toEqual([]);
+  // Named, it may go from the bar as well.
+  await barPush(page).click();
+  await expect.poll(() => gitActs(page)).toEqual(["git_push_only"]);
+});
+
+test("the bar pushes no commit whose hooks still run, nor one with files nobody has named", async ({ page }) => {
+  const answer = commitAnswer("committed with what a hook changed and added", { hash: HASH, files: 4, alsoHeld: OPENED });
+  await openForm(page, { commits: [{ untilStopped: answer, then: changesWith([rows[1]!], { branch: "main", head: HASH }) }] }, pushes);
+  await title(page).fill("fix(shop): count refunds");
+  await commit(page).click();
+  await expect(page.getByTestId("git-commit-running").filter({ visible: true })).toBeVisible();
+  // The commit exists, and a post-commit hook runs on.
+  await statusNow(page, { ahead: 1, aheadHashes: [HASH], headHash: HASH });
+  await comeToFront(page);
+  await expect(page.getByTestId("git-bar-facts")).toContainText("1");
+  await barPush(page).click({ force: true });
+  await expect(page.getByTestId("git-bar-told")).toContainText("Available when the running task ends");
+  expect(await gitActs(page)).toEqual([]);
+
+  await page.getByTestId("git-tab-ontology").click();
+  await page.evaluate(() => (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string): Promise<unknown> } }).__TAURI_INTERNALS__.invoke("git_commit_stop"));
+  await comeToFront(page);
+  await expect(page.getByTestId("git-tab-repository")).toBeVisible();
+  await expect.poll(async () => {
+    await barPush(page).click({ force: true });
+    return page.getByTestId("git-bar-told").innerText();
+  }).toContain("First check on Repository what else was committed.");
+  expect(await gitActs(page)).toEqual([]);
+
+  await page.getByTestId("git-tab-repository").click();
+  await expect(page.getByTestId("git-commit-made")).toContainText("changed or added while committing: hook.ts");
+  await barPush(page).click();
+  await expect.poll(() => gitActs(page)).toEqual(["git_push_only"]);
+});
+
 test("a push from the bar ends what the form still waited for", async ({ page }) => {
   await openForm(
     page,

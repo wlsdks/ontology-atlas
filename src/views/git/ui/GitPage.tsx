@@ -9,7 +9,7 @@ import { PageHeaderBar, TabBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
-import { refreshChangedFileCount, RepositoryTab, useIsRemoteAhead, useKnownChangedFileCount, type RepositoryTabHandle } from "@/widgets/git-repository";
+import { pushHeldBy, refreshChangedFileCount, RepositoryTab, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, type RepositoryTabHandle } from "@/widgets/git-repository";
 
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
 import { useConnectRemote } from "../model/use-connect-remote";
@@ -127,8 +127,9 @@ export function GitPage({ search }: { search: GitSearch }) {
                 ? "git-data"
                 : "not-initialized";
   const remoteAhead = useIsRemoteAhead(vaultPath, status);
+  const [nextCommit] = useNextCommit(vaultPath ?? "");
   const bar =
-    stage === "ready" && status ? readSyncBar({ status, remoteState, changedFiles, lastFetchMs: state?.lastFetchMs, running, remoteAhead }) : null;
+    stage === "ready" && status ? readSyncBar({ status, remoteState, changedFiles, lastFetchMs: state?.lastFetchMs, running, remoteAhead, commit: pushHeldBy(nextCommit) }) : null;
   const skipsHook = usePushSkipsHook(vaultPath, bar?.presses != null && bar.presses.push.waits === null);
 
   const lastFetchMs = state?.lastFetchMs ?? null;
@@ -158,6 +159,8 @@ export function GitPage({ search }: { search: GitSearch }) {
         return t("bar.wait.nothingToPush");
       case "pull-first":
         return t("bar.wait.pullFirst");
+      case "unnamed":
+        return t("bar.wait.unnamed");
     }
   };
   const press = (kind: RemoteAction, waits: WaitReason | null) => {

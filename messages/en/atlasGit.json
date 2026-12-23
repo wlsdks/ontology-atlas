@@ -212,6 +212,7 @@
     "wait": {
       "nothingToPush": "No commits to push",
       "pullFirst": "Pull first, then you can push.",
+      "unnamed": "First check on Repository what else was committed.",
       "detached": "Available once you are on a branch",
       "merging": "Finish or abort the merge first."
     }

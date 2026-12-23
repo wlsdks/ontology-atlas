@@ -148,7 +148,9 @@ branch afterwards.
   They have no time limit.
 - When a hook or another program changed a file or added one while the commit
   was made, the page names it. *Commit and push* then does not push until the
-  person has looked and pressed Push.
+  person has looked and pressed Push, and Push in the bar waits until the page
+  has named it.
+- What a commit came to stands first, over whatever changed since.
 - A refused commit shows the last lines the hook, the signing program or Git
   printed. The words in the form stay.
 

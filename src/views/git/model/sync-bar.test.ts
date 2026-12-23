@@ -43,6 +43,14 @@ describe("readSyncBar", () => {
     expect(bar({ ahead: 1 }, { remoteAhead: true, running: "pull" }).presses).toEqual(["running", "running", "running"]);
   });
 
+  it("holds back a push that would send what a commit has not said yet, and gives no reason where none would go", () => {
+    for (const commit of ["running", "unnamed"] as const) {
+      expect(bar({ ahead: 1 }, { commit }).presses).toEqual(["acts", "nothing-to-pull", commit]);
+      expect(bar(NO_UPSTREAM, { commit }).presses).toEqual(["acts", "never-sent", commit]);
+      expect(bar({}, { commit }).presses).toEqual(["acts", "nothing-to-pull", "nothing-to-push"]);
+    }
+  });
+
   it("invents no count Git could not read, and lets the press find out", () => {
     expect(bar({ ahead: null, behind: null })).toEqual({ facts: [], presses: ["acts", "acts", "acts"] });
   });

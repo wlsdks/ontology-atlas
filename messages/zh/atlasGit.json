@@ -212,6 +212,7 @@
     "wait": {
       "nothingToPush": "没有要推送的提交",
       "pullFirst": "先拉取，然后才能推送。",
+      "unnamed": "请先在“仓库”中查看一并提交的文件。",
       "detached": "切换到分支后即可操作",
       "merging": "请先完成或中止合并。"
     }
