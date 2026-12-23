@@ -24,6 +24,11 @@ describe("sourcesMatching", () => {
     expect(sourcesMatching(sources, "zzz", idle, new Set(["readme.md"])).map((row) => row.path)).toEqual(["readme.md"]);
   });
 
+  it("matches a Hangul name macOS stored decomposed", () => {
+    const held = [source("sources/휴가규정.txt".normalize("NFD"))];
+    expect(sourcesMatching(held, "휴가", idle, null)).toEqual(held);
+  });
+
   it("keeps a file nobody has read yet while the reading phase runs, but never a Markdown one", () => {
     const reading: SourceSearchEvidence = { phase: "reading", hits: new Map(), read: new Set(["notes/memo.docx"]) };
     expect(sourcesMatching(sources, "zzz", reading, null).map((row) => row.path)).toEqual(["notes/plan.pdf"]);

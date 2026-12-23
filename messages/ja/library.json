@@ -304,6 +304,7 @@
       "sourceMissing": "ファイルがその場所にありません",
       "sourceUnreadable": "ファイルを読み取れません",
       "notOffered": "後から選んだファイルがこの一覧に置き換わりました",
+      "secretName": "パスワードやキーのファイルのような名前です。文書なら名前を変えて追加し直してください",
       "destination": "sourcesフォルダに書き込めません",
       "permission": "権限がありません",
       "diskFull": "ディスクの空き容量が足りません",
@@ -615,7 +616,7 @@
   },
   "find": {
     "searchLabel": "ファイル名・パスで絞り込む",
-    "searchHint": "検索を変えても選択は残ります。検索で隠れた文書は見送りとして記録しません。",
+    "searchHint": "検索を変えても選んだファイルは残ります。検索で隠れたファイルは次回また提案します。",
     "searchCount": "全{total, number}件中{visible, number}件 · {selected, number}件を選択",
     "noMatches": "一致するファイル名やパスはありません。",
     "clearSearch": "検索をクリア",

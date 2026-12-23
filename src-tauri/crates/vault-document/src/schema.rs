@@ -199,7 +199,7 @@ pub const REVIEW_STATE_KEY: &str = "review_state";
 pub const REVIEW_NOTE_KEY: &str = "review_note";
 pub const REVIEWED_BY_KEY: &str = "reviewed_by";
 pub const REVIEWED_AT_KEY: &str = "reviewed_at";
-const REVIEWED_DIGEST_KEY: &str = "reviewed_digest";
+pub const REVIEWED_DIGEST_KEY: &str = "reviewed_digest";
 const EVIDENCE_CHECKED_KEY: &str = "evidence_checked";
 const REVIEW_KEYS: [&str; 5] = [
     REVIEW_STATE_KEY,
