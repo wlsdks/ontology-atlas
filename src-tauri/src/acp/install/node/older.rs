@@ -10,10 +10,15 @@ use super::{
 };
 use crate::acp::install::cli::NodeVersion;
 
-/// Everything of an older version in Atlas's Node.js folder, a half-made install included.
+/// Everything of an older version in Atlas's Node.js folder, a half-made install included. A link
+/// in the folder's place leads to files Atlas did not make, so nothing there is one.
 pub(crate) fn older_copies(app_data_dir: &Path) -> Vec<PathBuf> {
     let pinned = NodeVersion::find(MANAGED_NODE_VERSION);
-    std::fs::read_dir(managed_node_root(app_data_dir)).map_or_default(|entries| {
+    let root = managed_node_root(app_data_dir);
+    if !std::fs::symlink_metadata(&root).is_ok_and(|root| root.is_dir()) {
+        return Vec::new();
+    }
+    std::fs::read_dir(root).map_or_default(|entries| {
         entries
             .flatten()
             .filter(|entry| {
@@ -163,6 +168,19 @@ mod tests {
         assert!(older_copies(&app).is_empty() && !old.exists());
         assert!(bin.join(NODE_FILE).exists());
         assert!(managed_node_root(&app).join("v99.0.0").exists());
+    }
+
+    #[test]
+    fn copies_behind_a_link_are_not_atlas_s_to_delete() {
+        let (app, artifact, old) = folder("node-older-linked");
+        let (root, theirs) = (managed_node_root(&app), app.join("theirs"));
+        std::fs::rename(&root, &theirs).unwrap();
+        std::os::unix::fs::symlink(&theirs, &root).unwrap();
+        let bin = managed_node_bin_dir_for(&app, &artifact);
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(bin.join(NODE_FILE), b"").unwrap();
+        delete_replaced(&app, &artifact, &|_| true);
+        assert!(old.exists(), "a person's own Node.js was deleted");
     }
 
     #[test]
