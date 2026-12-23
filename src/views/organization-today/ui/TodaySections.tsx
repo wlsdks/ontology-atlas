@@ -1,12 +1,14 @@
 import { FileText } from 'lucide-react';
 import { useState } from 'react';
 
+import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { buttonVariants, controlClass } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
 import { SourceQuoteDialog, WaitingSourceRows } from '@/widgets/organization-claim';
 
 import { newGroups, nextDays, partiesOf, splitQuestions } from '../model/today-layout';
@@ -196,17 +198,28 @@ const HEADLINE = 'break-words text-display leading-display font-[var(--font-weig
  * Sources nobody has read come before anything else the day says: how many wait, each opened here to
  * be read, and the way to where an agent reads them.
  */
+/**
+ * How many sources wait, and the way to have them read: Organization, whose button starts the read,
+ * or, while no agent is connected, connecting one, since that button is not there yet.
+ */
 export function UnreadHeadline({ sources, rootPath, words }: { sources: readonly string[]; rootPath: string | null; words: TodayWords }) {
   const [reading, setReading] = useState<{ path: string; open: boolean } | null>(null);
+  const agentMissing = useOrganizationAgent(rootPath).route === 'unavailable';
   return (
     <section aria-labelledby="today-unread" data-testid="today-unread" className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <h2 id="today-unread" className={HEADLINE}>{words.t('today.unread.headline', { count: sources.length })}</h2>
-        <Link to="/$locale/organization/" data-testid="today-read-in-organization" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
-          {words.t('start.readThere')}
-        </Link>
+        {agentMissing ? (
+          <Link {...AGENTS_CHAT_ADDRESS} data-testid="today-connect-agent" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
+            {words.t('start.connect')}
+          </Link>
+        ) : (
+          <Link to="/$locale/organization/" data-testid="today-read-in-organization" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
+            {words.t('start.readThere')}
+          </Link>
+        )}
       </div>
-      <WaitingSourceRows sources={sources} label={words.t('today.unread.title')} onOpen={(path) => setReading({ path, open: true })} className="-mx-2.5 max-w-[40rem]" />
+      <WaitingSourceRows rootPath={rootPath} sources={sources} label={words.t('today.unread.title')} onOpen={(path) => setReading({ path, open: true })} className="-mx-2.5 max-w-[40rem]" />
       {reading ? <SourceQuoteDialog open={reading.open} onClose={() => setReading({ ...reading, open: false })} rootPath={rootPath} source={reading.path} quote="" /> : null}
     </section>
   );
