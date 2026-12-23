@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { repositoryFiles } from '../../helpers/repository-files';
+
 /**
  * A `#[tauri::command]` without `(async)` runs on the main thread and stops the event loop, which
  * also delivers emitted progress events. Commands that wait on network, subprocess or filesystem
@@ -15,7 +17,6 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
 const crateSource = join(repoRoot, 'src-tauri/src');
-const crates = join(repoRoot, 'src-tauri/crates');
 
 /** Commands whose body waits on something the app does not control. Each must be `(async)`. */
 const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: string }[] = [
@@ -444,11 +445,10 @@ describe('slow Tauri commands do not hold the macOS main thread', () => {
   });
 
   it('answers no read on the main thread that is not named here with why it never waits', () => {
-    const isTestFile = (path: string) => /(?:^|[\\/])(?:tests?|\w+_tests)(?:\.rs$|[\\/])/.test(path);
-    const shipped = [crateSource, ...readdirSync(crates).map((crate) => join(crates, crate, 'src'))]
-      .flatMap(rustFiles)
-      .filter((path) => !isTestFile(path))
-      .map((path) => readsOf(readFileSync(path, 'utf8')));
+    const isTestFile = (path: string) => /(?:^|\/)(?:tests?|\w+_tests)(?:\.rs$|\/)/.test(path);
+    const shipped = repositoryFiles('src-tauri')
+      .filter((path) => /^src-tauri\/(?:crates\/[^/]+\/)?src\/.+\.rs$/.test(path) && !isTestFile(path))
+      .map((path) => readsOf(readFileSync(join(repoRoot, path), 'utf8')));
 
     expect(shipped.flatMap(({ fetches }) => fetches).length, 'no fetch found').toBeGreaterThanOrEqual(12);
     expect(
