@@ -215,7 +215,9 @@ Heights come from one ladder, and a height outside it is a deviation: 24 (no tok
 
 - The `link` floor is 24 (`min-h-6`), the WCAG 2.5.8 floor every control keeps. Coarse pointers reach 44 through `--control-h-*` promotion or hit expansion (`.touch-hit-expand`, a coarse-only pseudo-element for icon and hand-drawn controls, only with at least 12px clearance, or a later `::after` steals the earlier tap).
 - Links inside markdown flow are not controls: they wear `.prose-link` (underline geometry only).
-- `CONTROL_DISABLED_CLASS` (`control-class.ts`) is the one disabled treatment: opacity 55, `not-allowed`, no shadow; `hover:` itself skips a disabled control (`@custom-variant hover`, `app/globals.css`), so never write `disabled:hover:*`; dimming alone leaves a control that looks disabled and still reacts. Elements that cannot take `disabled:` use `opacity-55` directly (`disabled-affordance`).
+- A control that cannot be pressed (`control-class.ts`). Primary (`Button` primary, tone `onAccent`): `PRIMARY_DISABLED_CLASS`, a borderless `--color-overlay-2` plane with quaternary ink at full opacity, because ivory means "press me" and half-lit ivory is still the brightest shape on the screen. Everything else: `CONTROL_DISABLED_CLASS`, opacity 55, `not-allowed`, no shadow; elements that cannot take `disabled:` use `opacity-55` directly. `hover:` itself skips a disabled control (`@custom-variant hover`, `app/globals.css`), so never write `disabled:hover:*` (`disabled-affordance`).
+- Busy is not disabled. A primary doing what it was asked passes `busy` and `busyLabel`, never `disabled={saving}`: it keeps its look, place and focus, ignores presses, and is `aria-busy`; its word changes after 200ms and then stays at least 400ms, in a width that holds both words.
+- Which of three, wherever a primary can be disabled. The person can make it possible right here (a name, a question): it stays, disabled, and the field explains it. Something else must happen first (no agent, no code folder): show that act as the primary, its reason beside it in tertiary `text-body`, never the disabled button. It will never be possible here: no button.
 
 ### Fields
 

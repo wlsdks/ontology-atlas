@@ -439,9 +439,11 @@ export function ProjectQuickEditPanel({
                 type="button"
                 data-testid="public-quick-edit-apply"
                 onClick={() => void handleSubmit()}
-                disabled={!hasChanges || pending}
+                busy={pending}
+                busyLabel={t("applying")}
+                disabled={!hasChanges}
               >
-                {pending ? t("applying") : t("apply")}
+                {t("apply")}
               </Button>
             </div>
           </div>

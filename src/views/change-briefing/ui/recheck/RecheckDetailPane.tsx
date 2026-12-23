@@ -24,6 +24,7 @@ const PANE_HEADING = 'mt-4 mb-1.5 text-label font-[var(--font-weight-emphasis)] 
  */
 export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | null; place: PressPlace | null; board: RecheckBoard }) {
   const t = useTranslations('changeBriefing.recheck');
+  const tForm = useTranslations('settings.projectForm.actions');
   const reach = useTranslations('changeDigest.reach');
   const rowLine = useRowLine(board.areaOf);
   if (!row) return <p className="p-[var(--card-pad)] text-body text-[color:var(--color-text-tertiary)]">{t('pickRow')}</p>;
@@ -45,7 +46,7 @@ export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | nul
       {row.nodeId !== null ? <Link {...topologyFocusAddress(row.nodeId)} aria-label={reach('showOnMapLabel', { concept: row.name })} className={SECONDARY}>{reach('showOnMap')}</Link> : null}
     </div>
     {canMarkStillTrue(row) && board.canWrite && place ? <>
-      <Button variant="primary" size="md" data-testid="recheck-pane-still-true" className="mt-2 w-full" disabled={board.hold !== null || !board.steady || board.busy.has(scope) || board.awaiting.has(rowKey(row))}
+      <Button variant="primary" size="md" data-testid="recheck-pane-still-true" className="mt-2 w-full" busy={board.busy.has(scope)} busyLabel={tForm('saving')} disabled={board.hold !== null || !board.steady || board.awaiting.has(rowKey(row))}
         aria-label={t('stillTrueLabel', { concept: row.name })} onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Button>
       {board.hold === null ? <p className={NOTE}>{t('stillTrueNote')}</p> : <HoldNote hold={board.hold} />}
     </> : null}
@@ -80,6 +81,7 @@ function MovedCode({ row, board }: { row: RecheckRow; board: RecheckBoard }) {
 /** The person's review of the row's document: the press, or, once made for a file that is gone, its day, why the row stays, and its Undo. */
 function CheckedPart({ row, board }: { row: RecheckRow; board: RecheckBoard }) {
   const t = useTranslations('changeBriefing.recheck');
+  const tForm = useTranslations('settings.projectForm.actions');
   const locale = useLocale();
   if (row.checkedOn !== undefined) {
     const uncheck = board.uncheckOf(row);
@@ -93,7 +95,7 @@ function CheckedPart({ row, board }: { row: RecheckRow; board: RecheckBoard }) {
   const gone = row.reason === 'stale';
   const said = gone ? t('checkedGone') : undefined;
   return <>
-    <Button variant="primary" size="md" data-testid="recheck-pane-check" className="mt-2 w-full" disabled={!board.steady || board.checking}
+    <Button variant="primary" size="md" data-testid="recheck-pane-check" className="mt-2 w-full" busy={board.checking} busyLabel={tForm('saving')} disabled={!board.steady}
       aria-label={t('stillTrueLabel', { concept: row.name })} onClick={() => board.check(row, said)}>{t('stillTrue')}</Button>
     <p className={NOTE}>{t(gone ? 'goneNote' : 'checkNote')}</p>
   </>;

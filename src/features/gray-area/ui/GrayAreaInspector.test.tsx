@@ -3,6 +3,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import messages from '../../../../messages/en/grayArea.json';
+import enMessages from '../../../../messages/en.json';
 import korean from '../../../../messages/ko/grayArea.json';
 import { GrayAreaInspector } from './GrayAreaInspector';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
@@ -98,14 +99,14 @@ it('without a local folder it says so and makes no source read', async () => {
   expect(runtime.invoke).not.toHaveBeenCalled();
 });
 
+const nodeUid='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';const projectUid='11111111-1111-4111-8111-111111111111';
+const statement='src/a.ts has not been read.';
+const snapshot:GrayAreaSnapshot={contract:'grayAreaEvidence:v1',snapshotId:access.bindingDigest,measuredAt:'2026-10-04T00:00:00.000Z',
+  basis:{projectSlug:'project',selectedUids:[nodeUid],sourceId:'source',sourceFingerprint:access.bindingDigest,graphDigest:access.bindingDigest,bodyDigest:access.bindingDigest,bindingDigest:access.bindingDigest},
+  nodes:[{uid:nodeUid,slug:'elements/a',title:'A',kind:'element',path:'src/a.ts',body:'## Uncertainty\n- '+statement,bodyDigest:access.bindingDigest}],edges:[],imports:[],drift:[],
+  recordedReads:[{slug:'elements/a',kind:'unread-file',statement,paths:['src/a.ts'],ranges:[]}],witnesses:[],
+  coverage:{filesScanned:1,maxFiles:2000,importsAvailable:true,importsLimited:false,unresolvedImports:0,unsupported:[],readsLimited:false,recordedReadsTotal:1,limits:[]}};
 it('keeps opening and local inspection separate from one deliberate analysis with an exact packet',async()=>{
- const nodeUid='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';const projectUid='11111111-1111-4111-8111-111111111111';
- const statement='src/a.ts has not been read.';
- const snapshot:GrayAreaSnapshot={contract:'grayAreaEvidence:v1',snapshotId:access.bindingDigest,measuredAt:'2026-10-04T00:00:00.000Z',
-   basis:{projectSlug:'project',selectedUids:[nodeUid],sourceId:'source',sourceFingerprint:access.bindingDigest,graphDigest:access.bindingDigest,bodyDigest:access.bindingDigest,bindingDigest:access.bindingDigest},
-   nodes:[{uid:nodeUid,slug:'elements/a',title:'A',kind:'element',path:'src/a.ts',body:'## Uncertainty\n- '+statement,bodyDigest:access.bindingDigest}],edges:[],imports:[],drift:[],
-   recordedReads:[{slug:'elements/a',kind:'unread-file',statement,paths:['src/a.ts'],ranges:[]}],witnesses:[],
-   coverage:{filesScanned:1,maxFiles:2000,importsAvailable:true,importsLimited:false,unresolvedImports:0,unsupported:[],readsLimited:false,recordedReadsTotal:1,limits:[]}};
  let release!: (value:boolean)=>void;
  runtime.invoke.mockImplementation((command:string)=>command==='preview_gray_area_scope'?Promise.resolve(preview):command==='read_gray_area_evidence'?Promise.resolve(snapshot):new Promise<boolean>(resolve=>{release=resolve;}));
  const analyze=vi.fn();
@@ -134,4 +135,13 @@ it.each(['scope_limit','scope_invalid'])('offers a narrower scope after %s witho
  fireEvent.click(screen.getByRole('button',{name:messages.continuation.chooseScopeAction}));
  expect(narrow).toHaveBeenCalledOnce();expect(analyze).not.toHaveBeenCalled();
  expect(runtime.invoke.mock.calls.filter(([command])=>command==='read_gray_area_evidence')).toHaveLength(1);
+});
+
+it('with no agent here offers the way to connect one, not an analysis nobody can run',async()=>{
+ runtime.invoke.mockImplementation((command:string)=>Promise.resolve(command==='preview_gray_area_scope'?preview:snapshot));
+ render(<IntlProvider locale="en" messages={{grayArea:messages,agentConnect:enMessages.agentConnect}}><GrayAreaInspector open vaultPath="/fixture/vault" selection={{projectSlug:'project',projectUid,uids:[nodeUid],label:'A',key:'A'}} onClose={()=>{}} onFocus={()=>{}} onPrepare={()=>{}}/></IntlProvider>);
+ fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
+ expect(await screen.findByRole('link',{name:enMessages.agentConnect.title})).toBeVisible();
+ expect(screen.getByText(messages.continuation.agentUnavailable)).toBeVisible();
+ expect(screen.queryByRole('button',{name:messages.continuation.analyze})).toBeNull();
 });

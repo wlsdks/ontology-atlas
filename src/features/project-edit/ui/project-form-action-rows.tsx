@@ -39,9 +39,11 @@ export function CreateActionRow({
         onClick={() => {
           onChooseBehavior("stay");
         }}
-        disabled={submitting || deleting || writeDisabled}
+        busy={submitting}
+        busyLabel={t("actions.saving")}
+        disabled={deleting || writeDisabled}
       >
-        {submitting ? t("actions.saving") : t("actions.createAndContinue")}
+        {t("actions.createAndContinue")}
       </Button>
     </div>
   );
@@ -86,7 +88,6 @@ export function EditSaveBand({
   onChooseBehavior: (behavior: SubmitBehavior) => void;
 }) {
   const t = useTranslations("settings.projectForm");
-  const primarySubmitLabel = submitting ? t("actions.saving") : t("actions.saveAndContinue");
   const returnSubmitLabel = t("actions.saveAndReturn");
   const dirtyStateLabel = isDirty ? t("actions.dirty") : t("actions.clean");
   return (
@@ -126,10 +127,12 @@ export function EditSaveBand({
           onClick={() => {
             onChooseBehavior("stay");
           }}
-          disabled={submitting || deleting || writeDisabled}
+          busy={submitting}
+          busyLabel={t("actions.saving")}
+          disabled={deleting || writeDisabled}
           className="justify-center col-span-1 min-w-[88px]"
         >
-          {primarySubmitLabel}
+          {t("actions.saveAndContinue")}
         </Button>
       </div>
     </div>

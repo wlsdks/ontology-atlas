@@ -101,12 +101,12 @@ export function BuildFromCodeConfirmDialog({
           </Button>
         ) : null}
         {atlasTaken ? (
-          <Button ref={leadRef} size="sm" data-testid="build-from-code-choose-another" disabled={waiting} onClick={() => void build.chooseProject()}>
+          <Button ref={leadRef} size="sm" data-testid="build-from-code-choose-another" busy={waiting} onClick={() => void build.chooseProject()}>
             {t('buildFromCodeChooseAnother')}
           </Button>
         ) : (
-          <Button ref={leadRef} size="sm" data-testid="build-from-code-go" disabled={waiting} onClick={() => void build.confirm()}>
-            {build.stage === 'creating' ? t('buildFromCodeCreating') : reusesExisting ? t('buildFromCodeReuseGo') : t('buildFromCodeCreateGo')}
+          <Button ref={leadRef} size="sm" data-testid="build-from-code-go" busy={build.stage === 'creating'} disabled={waiting} busyLabel={t('buildFromCodeCreating')} onClick={() => void build.confirm()}>
+            {reusesExisting ? t('buildFromCodeReuseGo') : t('buildFromCodeCreateGo')}
           </Button>
         )}
       </div>

@@ -56,6 +56,7 @@ export function RelationDialog({
   onShowTaken: (slug: string) => void;
 }) {
   const t = useTranslations('organization');
+  const tForm = useTranslations('settings.projectForm.actions');
   const titleId = useId();
   const choices = basisChoices(roles.length);
   const [draft, setDraft] = useState<RelationDraft>(() => ({
@@ -210,7 +211,7 @@ export function RelationDialog({
           <Button variant="ghost" size="sm" onClick={close} data-testid="organization-map-relation-cancel">
             {t('map.hand.cancel')}
           </Button>
-          <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="organization-map-relation-save">
+          <Button size="sm" busy={saving} busyLabel={tForm('saving')} disabled={missing !== null} onClick={() => void save()} data-testid="organization-map-relation-save">
             {t('map.hand.addRelation')}
           </Button>
         </DialogFooter>

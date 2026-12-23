@@ -2,7 +2,7 @@ import { useId } from 'react';
 
 import type { AgentToolApproval, WaitingToolCall } from '@/features/vault-agent';
 import { cn } from '@/shared/lib/cn';
-import { controlClass } from '@/shared/ui';
+import { Button, controlClass } from '@/shared/ui';
 
 import type { ApprovalOutcome, ApprovalRowOutcome } from '../model/approval-outcome';
 
@@ -118,15 +118,9 @@ export function AgentToolApprovalCard({
           >
             {labels.cancel}
           </button>
-          <button
-            type="button"
-            data-testid="agent-tool-approval-apply"
-            disabled={busy}
-            onClick={onApply}
-            className={controlClass({ tone: 'onAccent', className: 'tracking-label' })}
-          >
-            {busy ? labels.applying : labels.apply(approval.calls.length)}
-          </button>
+          <Button size="sm" data-testid="agent-tool-approval-apply" busy={busy} busyLabel={labels.applying} onClick={onApply}>
+            {labels.apply(approval.calls.length)}
+          </Button>
         </div>
       )}
     </section>

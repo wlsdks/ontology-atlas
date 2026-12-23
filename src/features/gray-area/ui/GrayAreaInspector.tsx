@@ -5,7 +5,9 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { checkGrayAreaEvidence, grayAreaSourceAccessRequired, readGrayAreaEvidence, previewGrayAreaScope, type GrayAreaScopePreview, type GrayAreaSnapshot, type GrayAreaWitness } from '@/shared/lib/project-source/tauri-gray-area';
-import { Button, Chip, CloseButton, Disclosure, RowButton, Surface, controlClass } from '@/shared/ui';
+import { Button, Chip, CloseButton, Disclosure, RowButton, Surface, buttonVariants, controlClass } from '@/shared/ui';
+import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
+import { Link } from '@/shared/ui/routing/link';
 import { ArrowRight, Check, ChevronDown, Copy, FileSearch, RefreshCw } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
@@ -130,7 +132,7 @@ export function GrayAreaInspector({ open, vaultPath, vaultHandle, selection, onC
         <p role="status">{t('sourceAccessRequired')}</p>
         <p className="break-words text-[color:var(--color-text-secondary)]">{t('sourceAccessHint',{path:sourceAccess.sourcePath})}</p>
         {sourceSelectionState?.error ? <p role="status">{t(sourceSelectionState.error)}</p>:null}
-        <Button ref={sourcePickerRef} className="max-w-full" disabled={sourceSelectionState?.busy} aria-busy={sourceSelectionState?.busy} onClick={()=>void selectSource()}><span className="min-w-0 whitespace-normal">{t('selectSourceFolder')}</span></Button>
+        <Button ref={sourcePickerRef} className="max-w-full" busy={sourceSelectionState?.busy} onClick={()=>void selectSource()}><span className="min-w-0 whitespace-normal">{t('selectSourceFolder')}</span></Button>
       </div> : proposal?.value && scanKey!==requestKey ? <div className="space-y-4" data-testid="gray-area-scope-preview" ref={mountResults} tabIndex={-1}><p className="text-body">{t('preview')}</p><p className="break-all rounded-card border border-[color:var(--color-divider)] p-3 font-mono text-caption">{proposal.value.sourcePath}</p><p className="text-caption text-[color:var(--color-text-secondary)]">{t('previewLimit',{limit:proposal.value.maxFiles})}</p><Button className="max-w-full" onClick={()=>void start()}><span className="min-w-0 whitespace-normal">{t('inspectFolder')}</span></Button></div> : !current && (!proposal || scanKey===requestKey) ? <div role="status" className="space-y-3 text-body text-[color:var(--color-text-secondary)]"><FileSearch size={ICON_SIZE.lg}/><p>{t('reading')}</p><p className="text-caption">{t('localOnly')}</p></div> : current?.snapshot && vaultPath ?
         <Findings onReady={mountResults} enabled={open} escapeFirstRef={escapeFirstRef} key={current.snapshot.snapshotId} snapshot={current.snapshot} sourceRoot={proposal?.value?.sourcePath} vaultPath={vaultPath} vaultHandle={vaultHandle} onFocus={onFocus} onPrepare={onPrepare} onPrepareImprovement={onPrepareImprovement} onAnalyze={onAnalyze} runtimeLabel={runtimeLabel} canAnalyze={canAnalyze} busyConversation={busyConversation} projectUid={selection.projectUid} onRefresh={() => setAttempt(n=>n+1)}/> :
         <div className="space-y-3 text-body text-[color:var(--color-text-secondary)]" data-testid={current?.error||proposal?.error ? 'gray-area-unavailable' : 'gray-area-local-folder-required'}>
@@ -144,6 +146,7 @@ export function GrayAreaInspector({ open, vaultPath, vaultHandle, selection, onC
 
 function Findings({ snapshot,sourceRoot,vaultPath,vaultHandle,onFocus,onPrepare,onPrepareImprovement,onAnalyze,runtimeLabel,canAnalyze,busyConversation,projectUid,onRefresh,escapeFirstRef,enabled,onReady }: { snapshot:GrayAreaSnapshot;sourceRoot?:string; vaultPath:string;vaultHandle?:FileSystemDirectoryHandle|null; onFocus:Props['onFocus']; onPrepare:Props['onPrepare'];onPrepareImprovement?:Props['onPrepareImprovement']; onAnalyze?:Props['onAnalyze']; runtimeLabel?:string;canAnalyze?:boolean;busyConversation?:boolean;projectUid?:string; onRefresh:()=>void; escapeFirstRef:MutableRefObject<(()=>boolean)|null>;enabled:boolean;onReady:(node:HTMLDivElement|null)=>void }) {
   const t = useTranslations('grayArea');
+  const tConnect = useTranslations('agentConnect');
   const history=useInvestigationHistory(vaultHandle);
   const [dismissed,setDismissed] = useState<Set<string>>(()=>new Set());
   const page = grayAreaCandidatePage(snapshot,dismissed);
@@ -203,10 +206,12 @@ function Findings({ snapshot,sourceRoot,vaultPath,vaultHandle,onFocus,onPrepare,
           <SourceExcerpt source={witness?.candidateId===candidate.id?witness.source:null} measuredAt={snapshot.measuredAt} onClose={()=>setWitness(null)} onExited={()=>{if(sourceReturn.current?.isConnected)sourceReturn.current.focus();}}/>
           {projectUid&&history?<InvestigationResult runs={history.runs} snapshot={snapshot} candidate={candidate} projectUid={projectUid} disabled={stale||busy||Boolean(busyConversation)||!onPrepareImprovement||!sourceRoot} onPrepare={(request,row)=>void guarded(()=>onPrepareImprovement?.(request,row,snapshot,sourceRoot!))}/>:null}
           <div className="space-y-2" data-testid="gray-area-next-analysis">
-            <p className="text-caption text-[color:var(--color-text-secondary)]">{busyConversation?t('continuation.busy'):runtimeLabel?t('continuation.transfer',{runtime:runtimeLabel}):t('continuation.agentUnavailable')}</p>
+            <p className={cn(runtimeLabel||busyConversation?'text-caption text-[color:var(--color-text-secondary)]':'text-body leading-body text-[color:var(--color-text-tertiary)]')}>{busyConversation?t('continuation.busy'):runtimeLabel?t('continuation.transfer',{runtime:runtimeLabel}):t('continuation.agentUnavailable')}</p>
             {runtimeLabel?<p className="text-caption text-[color:var(--color-text-tertiary)]">{t('continuation.modelUnknown')}</p>:null}
             {request?<Disclosure summary={t('continuation.requestDetails')}><pre data-testid="gray-area-exact-request" className="whitespace-pre-wrap break-words font-mono text-caption">{request}</pre></Disclosure>:null}
-            <Button disabled={stale||busy||!canAnalyze||!onAnalyze||!request||!sourceRoot} onClick={()=>void guarded(()=>onAnalyze?.(request!,candidate,snapshot,sourceRoot!))}>{t('continuation.analyze')}</Button>
+            {runtimeLabel?<Button busy={busy} disabled={stale||!canAnalyze||!onAnalyze||!request||!sourceRoot} onClick={()=>void guarded(()=>onAnalyze?.(request!,candidate,snapshot,sourceRoot!))}>{t('continuation.analyze')}</Button>
+              /* Nobody can analyze yet, so the press becomes the way to connect who will. */
+              :<Link {...AGENTS_CHAT_ADDRESS} data-testid="gray-area-connect-agent" className={cn(buttonVariants())}>{tConnect('title')}</Link>}
             <p className="text-caption text-[color:var(--color-text-secondary)]">{t('continuation.packetLimits')}</p>
           </div>
           <div className="space-y-2"><RowButton size="md" tone="accent" hoverSurface="lift" disabled={stale||busy} onClick={()=>void guarded(()=>onFocus(candidate))}><span className="min-w-0 flex-1 break-words">{t(candidate.kind==='missing-link'?'compareConcepts':'showPath')}</span><ArrowRight size={14} className="shrink-0"/></RowButton><div className="flex flex-wrap items-center gap-2"><Chip size="sm" className="min-w-0 max-w-full" tone="secondary" hoverSurface="lift" disabled={stale||busy} onClick={()=>void guarded(async()=>{const copied=await copyText(buildGrayAreaInvestigation(snapshot,candidate));setNotice(t(copied?'copied':'copyFailed'));})}><Copy size={14} className="shrink-0"/><span className="min-w-0 whitespace-normal break-words">{t('copy')}</span></Chip>

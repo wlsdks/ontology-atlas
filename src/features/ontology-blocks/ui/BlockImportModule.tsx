@@ -17,6 +17,7 @@ import { isPickerAbort } from "@/shared/lib/failures/picker-abort";
 import { pickTauriVaultDirectory } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
 import { controlClass } from "@/shared/ui/control-class";
+import { Button } from "@/shared/ui/controls/button";
 import { CloseButton } from "@/shared/ui/controls/close-button";
 import { useLocalVaultActions, useLocalVaultState } from "@/entities/vault-session";
 import { parseBlockManifest, type BlockManifest } from "../model/block-manifest";
@@ -460,20 +461,16 @@ export function BlockImportModule({
                 >
                   {t("cancel")}
                 </button>
-                <button
-                  type="button"
+                <Button
+                  size="sm"
                   onClick={() => void confirmImport()}
-                  disabled={busy || plan.writes.length === 0}
+                  busy={busy}
+                  busyLabel={t("confirmBusy")}
+                  disabled={plan.writes.length === 0}
                   data-testid="block-import-confirm"
-                  className={controlClass({
-                    shape: "segment",
-                    size: "lg",
-                    tone: "onAccent",
-                    className: "enabled:hover:bg-[color:var(--color-indigo-brand-hover)]",
-                  })}
                 >
-                  {busy ? t("confirmBusy") : t("confirm", { count: plan.writes.length })}
-                </button>
+                  {t("confirm", { count: plan.writes.length })}
+                </Button>
               </footer>
             </motion.section>
           </motion.div>

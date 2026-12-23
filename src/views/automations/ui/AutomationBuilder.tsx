@@ -233,8 +233,8 @@ export function AutomationBuilder({
 
       <footer className="flex justify-end gap-2 border-t border-[color:var(--color-divider)] pt-4">
         <Button variant="ghost" onClick={close} disabled={saving} data-testid="automation-cancel">{t('cancel')}</Button>
-        <Button onClick={() => void save()} disabled={!canSave} data-testid="automation-save">
-          {saving ? (round ? t('savingChanges') : t('saving')) : !round ? t('allowAndSchedule') : asksToAllow ? t('allowAndSave') : t('saveChanges')}
+        <Button onClick={() => void save()} busy={saving} busyLabel={t(round ? 'savingChanges' : 'saving')} disabled={!canSave} data-testid="automation-save">
+          {!round ? t('allowAndSchedule') : asksToAllow ? t('allowAndSave') : t('saveChanges')}
         </Button>
       </footer>
     </section>

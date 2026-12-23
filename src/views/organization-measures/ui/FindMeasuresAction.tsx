@@ -53,7 +53,8 @@ export function FindMeasuresAction({ place, dockReady, connecting, finding, runn
       variant={stage ? 'primary' : 'outline'}
       data-testid={stage ? 'measures-find' : 'measures-find-more'}
       data-finding={finding || undefined}
-      aria-busy={finding || undefined}
+      busy={finding}
+      busyLabel={t('measures.finding')}
       aria-describedby={describedBy}
       disabled={running}
       title={running && !finding ? t('turnRunning') : undefined}
@@ -61,7 +62,7 @@ export function FindMeasuresAction({ place, dockReady, connecting, finding, runn
       className="gap-2"
     >
       <FileSearch size={ICON_SIZE.sm} aria-hidden />
-      {finding ? t('measures.finding') : t(stage ? 'measures.find' : 'measures.findMore')}
+      {t(stage ? 'measures.find' : 'measures.findMore')}
     </Button>
   );
 }

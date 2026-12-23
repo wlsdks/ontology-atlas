@@ -56,6 +56,7 @@ export function SetTargetDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('organization');
+  const tForm = useTranslations('settings.projectForm.actions');
   const knownFailure = useKnownFailure();
   const tFailure = useTranslations('acpChat.trouble');
   const titleId = useId();
@@ -232,7 +233,7 @@ export function SetTargetDialog({
           <Button variant="ghost" size="sm" onClick={close} data-testid="measure-set-target-cancel">
             {t('map.hand.cancel')}
           </Button>
-          <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="measure-set-target-save">
+          <Button size="sm" busy={saving} busyLabel={tForm('saving')} disabled={missing !== null} onClick={() => void save()} data-testid="measure-set-target-save">
             {t('measures.setTarget.save')}
           </Button>
         </DialogFooter>

@@ -701,20 +701,16 @@ export function SavedConstellationsControl({
               <Button variant="ghost" onClick={closeEditor} disabled={saving}>{t('cancel')}</Button>
               {conflictReview ? (
                 conflictReview.stage === 'ready' ? (
-                  <Button onClick={() => void save(conflictReview.saveAsNew)} disabled={saving}>
-                    {saving
-                      ? t('saving')
-                      : conflictReview.saveAsNew
-                        ? t('saveDraftAsNew')
-                        : t('applyDraft')}
+                  <Button onClick={() => void save(conflictReview.saveAsNew)} busy={saving} busyLabel={t('saving')}>
+                    {conflictReview.saveAsNew ? t('saveDraftAsNew') : t('applyDraft')}
                   </Button>
                 ) : (
-                  <Button onClick={() => void reviewConflict()} disabled={conflictReview.stage === 'loading'}>
-                    {conflictReview.stage === 'loading' ? t('reviewingChanges') : t('reviewChanges')}
+                  <Button onClick={() => void reviewConflict()} busy={conflictReview.stage === 'loading'} busyLabel={t('reviewingChanges')}>
+                    {t('reviewChanges')}
                   </Button>
                 )
               ) : (
-                <Button onClick={() => void save()} disabled={saving || !name.trim() || memberDrafts.size === 0}>{saving ? t('saving') : t('save')}</Button>
+                <Button onClick={() => void save()} busy={saving} busyLabel={t('saving')} disabled={!name.trim() || memberDrafts.size === 0}>{t('save')}</Button>
               )}
             </div>
           </div>
