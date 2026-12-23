@@ -3,6 +3,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use test_git_settings as _;
 
 /// A folder the operating system's temporary area holds, removed when it goes out of scope.
 /// `path` is the canonical spelling (on macOS `/private/var`, not `/var`), as git reports it.
@@ -49,23 +50,9 @@ pub fn for_git(path: &Path) -> String {
     text.strip_prefix(r"\\?\").unwrap_or(&text).to_string()
 }
 
-/// The null device, for settings that must name no file.
-pub fn null_device() -> &'static str {
-    if cfg!(windows) { "NUL" } else { "/dev/null" }
-}
-
-/// This process's environment with the person's own `git` config and editor left out, so a test
-/// depends on nothing the machine configured.
+/// This process's environment, which `test_git_settings` cleared of the person's own settings.
 pub fn isolated_environment() -> Vec<(OsString, OsString)> {
-    let mut env: Vec<(OsString, OsString)> = std::env::vars_os()
-        .filter(|(name, _)| {
-            let name = name.to_string_lossy();
-            !["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_EDITOR"].contains(&name.as_ref())
-        })
-        .collect();
-    env.push(("GIT_CONFIG_GLOBAL".into(), null_device().into()));
-    env.push(("GIT_CONFIG_NOSYSTEM".into(), "1".into()));
-    env
+    std::env::vars_os().collect()
 }
 
 /// Set only for a stand-in's first run, which then exits before its body.

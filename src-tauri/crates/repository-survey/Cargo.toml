@@ -33,6 +33,7 @@ icu_normalizer = { version = "=2.4.0", default-features = false, features = ["co
 
 [dev-dependencies]
 tempfile = "3"
+test-git-settings = { path = "../test-git-settings" }
 
 [lints]
 workspace = true

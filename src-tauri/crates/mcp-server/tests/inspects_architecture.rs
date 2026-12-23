@@ -38,7 +38,6 @@ evidence: [layers.md]\n\
 ---\n\n# Layers\n\nThe interface reaches the domain, the domain reaches the data, nothing reaches back.\n";
 
 fn git(folder: &Path, args: &[&str]) -> String {
-    let null_device = if cfg!(windows) { "NUL" } else { "/dev/null" };
     let output = Command::new("git")
         .args([
             "-c",
@@ -50,8 +49,6 @@ fn git(folder: &Path, args: &[&str]) -> String {
         ])
         .args(args)
         .current_dir(folder)
-        .env("GIT_CONFIG_GLOBAL", null_device)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         .output()
         .expect("git runs");
     assert!(

@@ -333,6 +333,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `atlas-contract` | foundation | shared | `src-tauri/crates/atlas-contract` |
 | `confined-files` | foundation | vault | `src-tauri/crates/confined-files` |
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
+| `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
 | `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |

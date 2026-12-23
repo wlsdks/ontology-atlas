@@ -10,8 +10,6 @@
  * have them and the command that runs them, which CI and `checks:changed` use.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,30 +30,17 @@ export function nextestArgs(argv) {
   return ['nextest', 'run', '--manifest-path', MANIFEST, ...extra];
 }
 
-/**
- * `env` with Git reading its settings from the empty `folder`: a global ignore file that names `.env`
- * otherwise fails tests here that pass in CI.
- */
-export function withoutOwnGitSettings(env, folder) {
-  return { ...env, XDG_CONFIG_HOME: folder, GIT_CONFIG_GLOBAL: path.join(folder, 'gitconfig') };
-}
-
 function main(argv) {
   if (!nextestInstalled(spawnSync('cargo', ['nextest', '--version'], { cwd: ROOT, stdio: 'ignore' }))) {
     console.error(NEXTEST_MISSING);
     return 1;
   }
-  const settings = mkdtempSync(path.join(tmpdir(), 'atlas-rust-test-'));
-  try {
-    const run = spawnSync('cargo', nextestArgs(argv), { cwd: ROOT, stdio: 'inherit', env: withoutOwnGitSettings(process.env, settings) });
-    if (run.error) {
-      console.error(`[rust:test] cannot start cargo: ${run.error.message}`);
-      return 1;
-    }
-    return run.status ?? 1;
-  } finally {
-    rmSync(settings, { recursive: true, force: true });
+  const run = spawnSync('cargo', nextestArgs(argv), { cwd: ROOT, stdio: 'inherit' });
+  if (run.error) {
+    console.error(`[rust:test] cannot start cargo: ${run.error.message}`);
+    return 1;
   }
+  return run.status ?? 1;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

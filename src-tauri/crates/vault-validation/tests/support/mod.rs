@@ -8,13 +8,12 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use test_git_settings as _;
 
 use confined_files::{DiskSource, ScanRoots, VaultRoot};
 use hardened_git::{RepoPath, Repository};
 use vault_document::{DocumentCache, LoadedDocument, LoadedVault};
 use vault_validation::{EvidenceHistory, KeptHistory, MapCheck, MapCode, check_map};
-
-const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
 
 pub struct Mapped {
     _scratch: tempfile::TempDir,
@@ -83,8 +82,6 @@ impl Mapped {
             .args(["-c", "core.autocrlf=false"])
             .args(args)
             .current_dir(&self.folder)
-            .env("GIT_CONFIG_GLOBAL", NULL_DEVICE)
-            .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_AUTHOR_DATE", &date)
             .env("GIT_COMMITTER_DATE", &date)
             .output()

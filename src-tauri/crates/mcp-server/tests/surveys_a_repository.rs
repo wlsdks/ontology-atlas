@@ -20,7 +20,6 @@ use serde_json::Value;
 use support::{call, run_to_end};
 
 fn git(folder: &Path, args: &[&str]) {
-    let null_device = if cfg!(windows) { "NUL" } else { "/dev/null" };
     let output = Command::new("git")
         .args([
             "-c",
@@ -31,8 +30,6 @@ fn git(folder: &Path, args: &[&str]) {
         .args(["-c", "commit.gpgsign=false"])
         .args(args)
         .current_dir(folder)
-        .env("GIT_CONFIG_GLOBAL", null_device)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         .output()
         .expect("git runs");
     assert!(
