@@ -83,13 +83,13 @@ export function footprintAnchor(
 
 /**
  * Past three visits collapses to first · … · last plus the total: the total carries "I keep coming
- * back here", and the first and last visits outrank the middle ones.
+ * back here", and the first and last visits outrank the middle ones. The total is a sign, not a
+ * word, because the canvas draws the same text in every language.
  */
-export function formatStepNumbers(steps: readonly number[], totalLabel = "총 %d회"): string {
+export function formatStepNumbers(steps: readonly number[]): string {
   if (steps.length === 0) return "";
   if (steps.length <= 3) return steps.join("·");
-  const total = totalLabel.replace("%d", String(steps.length));
-  return `${steps[0]}·…·${steps.at(-1)} (${total})`;
+  return `${steps[0]}·…·${steps.at(-1)} (×${steps.length})`;
 }
 
 export function drawFootprintSteps(

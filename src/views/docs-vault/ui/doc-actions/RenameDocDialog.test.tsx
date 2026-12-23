@@ -21,12 +21,12 @@ const target: RenameDocTarget = {
 };
 const ko = koMessages.docsVault.renameDialog;
 
-function renderDialog(onConfirm = vi.fn().mockResolvedValue(undefined)) {
+function renderDialog(onConfirm = vi.fn().mockResolvedValue(undefined), renamed: RenameDocTarget = target) {
   const taken = new Set(["capabilities/agent-connector-setup"]);
   render(
     <IntlProvider locale="ko" messages={koMessages}>
       <RenameDocDialog
-        target={target}
+        target={renamed}
         isTaken={(slug) => taken.has(slug)}
         onCancel={vi.fn()}
         onConfirm={onConfirm}
@@ -57,7 +57,7 @@ describe("RenameDocDialog", () => {
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith("capabilities/mcp-tool-host"));
   });
 
-  it("refuses a taken address and a case-only change in place, before anything is sent", async () => {
+  it("refuses a taken address and a name with no letters in place, before anything is sent", async () => {
     const { input, onConfirm } = renderDialog();
     fireEvent.change(input, { target: { value: "agent-connector-setup" } });
     expect(await screen.findByRole("alert")).toHaveTextContent("capabilities/agent-connector-setup.md");
@@ -65,6 +65,16 @@ describe("RenameDocDialog", () => {
 
     fireEvent.change(input, { target: { value: "!!!" } });
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(ko.errorNoLetters));
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  // On a disk blind to case both names are one file, so the move would clash with itself.
+  it("refuses a name that changes only capitals, before anything is sent", async () => {
+    const { input, onConfirm } = renderDialog(undefined, { ...target, slug: "capabilities/MCP-Tool-Server" });
+    fireEvent.change(input, { target: { value: "mcp-tool-server" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(ko.errorCaseOnly);
+    expect(screen.getByTestId("docs-rename-confirm")).toBeDisabled();
+    fireEvent.submit(input.closest("form")!);
     expect(onConfirm).not.toHaveBeenCalled();
   });
 

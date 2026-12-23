@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 
+import { titleWithoutRequest } from '@/features/acp-session';
 import { formatDate } from '@/shared/lib/locale-text/format-date';
 import { RowButton, Surface } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
@@ -96,7 +97,7 @@ export function HistoryPopover({
                   >
                     <span className="grid min-w-0 flex-1 gap-0.5 text-left">
                       <span className="truncate text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
-                        {run ? t('mapRun.historyRow', { count: row.sessions.length }) : row.session.title ?? t('untitled')}
+                        {run ? t('mapRun.historyRow', { count: row.sessions.length }) : row.session.title ? titleWithoutRequest(row.session.title) : t('untitled')}
                       </span>
 
                       <span className="truncate text-label leading-label text-[color:var(--color-text-quaternary)]">
