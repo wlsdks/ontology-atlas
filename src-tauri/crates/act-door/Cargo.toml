@@ -22,6 +22,10 @@ serde_json = "1.0.157"
 thiserror = "2"
 
 [dev-dependencies]
+# `tests/operation_templates.rs` compiles what `pnpm operation:new` writes, generated types included.
+# The workspace's generator tests already use both; MIT. Test dependencies only.
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+ts-rs = "12.0.1"
 serde = { version = "1", features = ["derive"] }
 # A runtime for the tests to run a fetch on; the one `actor-kit` already brings.
 tokio = { version = "1.53.3", features = ["rt-multi-thread", "time"] }
