@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { signInHolder, type SignInHolder, type useAgentDoctor } from '@/features/acp-doctor';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
 export interface ClaudeSignIn {
@@ -42,6 +43,9 @@ export function useSignInHolder(runtimeId: string, asked: boolean, handOnCard: b
     let alive = true;
     void signInHolder(runtimeId).then((holder) => {
       if (alive) setAnswer(holder);
+    }, (error: unknown) => {
+      // The card already stands on "not known": both buttons, Try again first.
+      reportWebviewError('unhandledrejection', error);
     });
     return () => {
       alive = false;
