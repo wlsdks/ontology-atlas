@@ -307,7 +307,8 @@ export function AcpChatPanelBody({
   const canChooseAnotherTool = runtimes.length > 1 && Boolean(onRuntimeChange);
   const authRepair = authRepairOf(runtimeId);
   const failed = useMemo(() => (error ? failedRequest(events, error) : null), [error, events]);
-  const doctor = useAgentDoctor(runtimeId);
+  const pressSignInRef = useRef<(() => void) | null>(null);
+  const doctor = useAgentDoctor(runtimeId, undefined, { pressSignIn: pressSignInRef });
   const showDoctor = Boolean(runtimeId);
 
   const [restoredDraft] = useState(() => {
@@ -470,6 +471,7 @@ export function AcpChatPanelBody({
   const claudeSignIn = useClaudeSignIn({
     needed: trouble?.kind === 'auth' && authRepair.tool === 'claude',
     doctor,
+    pressRef: pressSignInRef,
     retry: tryAgain,
   });
 

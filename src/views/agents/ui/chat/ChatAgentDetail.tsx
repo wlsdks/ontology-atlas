@@ -47,7 +47,14 @@ export function ChatAgentDetail({
   const t = useTranslations('agents');
   const tSetup = useTranslations('agentSetup');
   const { runtime, lane } = entry;
-  const doctor = useAgentDoctor(runtime.id, announceAcpRuntimesChanged);
+  const doctor = useAgentDoctor(runtime.id, announceAcpRuntimesChanged, {
+    onChecked: (checks) => {
+      const login = checks.find((check) => check.id === 'login')?.state;
+      const listAgrees = !(login === 'problem' && runtime.state === 'ready') && !(login === 'ok' && runtime.state === 'login-needed');
+      // A sign-in can lapse, or be made in a terminal, after the list was read.
+      if (!listAgrees) announceAcpRuntimesChanged();
+    },
+  });
   const { forget: forgetCheck } = doctor;
   /* The check and reconnect belong to a runtime the app launches itself: the chat error card sends people here for them. */
   const guarded = isGuardedRuntime(runtime.id, runtime.isolated);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react';
@@ -8,6 +8,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { beganDeleting, clearingErrorOf, installedProgramName, isRefusal, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { formatDownloadProgress } from '@/shared/lib/locale-text/progress-format';
@@ -46,7 +47,13 @@ export function useAgentDoctor(
   /** Without it the badge above and the diagnosis below would disagree. */
   onChanged?: () => void,
   /** Check and Reconnect as named icon buttons, for a row whose lane has no room for their words. */
-  { iconOnly = false }: { iconOnly?: boolean } = {},
+  { iconOnly = false, pressSignIn, onChecked }: {
+    iconOnly?: boolean;
+    /** The press the Sign in of the check makes, where a card beside it follows the sign-in to its end; null leaves it to the check. */
+    pressSignIn?: RefObject<(() => void) | null>;
+    /** What a check the person asked for found. */
+    onChecked?: (checks: readonly AcpCheck[]) => void;
+  } = {},
 ) {
   const t = useTranslations('acpChat.doctor');
   const tRemove = useTranslations('agentSetup.remove');
@@ -82,6 +89,7 @@ export function useAgentDoctor(
 
   /** Counts the times the check was forgotten: an answer asked for before that is about how things were. */
   const forgotten = useRef(0);
+  const onCheckedRef = useLatestRef(onChecked);
   const run = useCallback(async () => {
     const mine = forgotten.current;
     setBusy('scan');
@@ -90,13 +98,16 @@ export function useAgentDoctor(
     setProgress(null);
     try {
       const found = await diagnoseAgent(runtimeId);
-      if (mine === forgotten.current) setChecks(found);
+      if (mine === forgotten.current) {
+        setChecks(found);
+        onCheckedRef.current?.(found);
+      }
     } catch {
       if (mine === forgotten.current) setFailed('check');
     } finally {
       if (mine === forgotten.current) setBusy(null);
     }
-  }, [runtimeId]);
+  }, [runtimeId, onCheckedRef]);
 
   const cancelled = useRef(false);
   const [ending, setEnding] = useState(false);
@@ -457,11 +468,14 @@ export function useAgentDoctor(
                     tone="accent"
                     data-testid={`agent-doctor-fix-${check.id}`}
                     disabled={busy !== null}
-                    onClick={() => void fix(check.id)}
+                    onClick={() => {
+                      if (check.id === 'login' && pressSignIn?.current) pressSignIn.current();
+                      else void fix(check.id);
+                    }}
                     className="shrink-0 border-[color:var(--color-indigo-a46)] bg-[color:var(--color-indigo-a16)] hover:bg-[color:var(--color-indigo-a24)]"
                   >
                     {check.id === 'login'
-                      ? busy === check.id
+                      ? busy === check.id && !ending
                         ? t('signingIn')
                         : t('signIn')
                       : busy === check.id

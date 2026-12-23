@@ -2,6 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { renderInAppRouter } from '@/tests/helpers/app-router';
 import { waitFor } from '@/tests/helpers/wait-for';
@@ -116,4 +117,20 @@ it('takes back a check that found nobody signed in once the card signed in', asy
   await screen.findByTestId('agent-doctor-check-login');
   fireEvent.click(screen.getByTestId('agents-chat-sign-in'));
   await waitFor(() => expect(screen.queryByTestId('agent-doctor-check-login')).toBeNull());
+});
+
+it.each<[AcpRuntimeStatus['state'], 'ok' | 'problem' | 'unknown', number]>([
+  ['ready', 'problem', 1],
+  ['login-needed', 'ok', 1],
+  ['ready', 'ok', 0],
+  ['ready', 'unknown', 0],
+])('with the list at %s and the check at %s, asks the list again %i times', async (state, login, times) => {
+  const changed = vi.fn();
+  const stop = onAcpRuntimesChanged(changed);
+  await show(state, { acp_diagnose: () => [{ ...allWell[0], state: login }] });
+  changed.mockClear();
+  fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+  await screen.findByTestId('agent-doctor');
+  expect(changed).toHaveBeenCalledTimes(times);
+  stop();
 });

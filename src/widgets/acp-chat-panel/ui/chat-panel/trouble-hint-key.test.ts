@@ -6,7 +6,7 @@ import ko from '../../../../../messages/ko.json';
 import zh from '../../../../../messages/zh.json';
 import { troubleHintKeysOf, troubleTitleKeyOf } from './trouble-hint-key';
 
-const card = { canChooseAnotherTool: false, authTool: 'claude', signInHolder: null, failedAgain: false, begun: false } as const;
+const card = { canChooseAnotherTool: false, authTool: 'claude', signInHolder: null, signingIn: false, failedAgain: false, begun: false } as const;
 const auth = { ...card, trouble: { kind: 'auth' } };
 
 describe('troubleHintKeysOf', () => {
@@ -22,6 +22,11 @@ describe('troubleHintKeysOf', () => {
     expect(troubleHintKeysOf({ ...auth, signInHolder: 'terminal', failedAgain: true })).toEqual(['trouble.auth.hintTerminal', 'trouble.auth.keptAgain']);
     expect(troubleHintKeysOf({ ...auth, signInHolder: 'computer' })).toEqual(['trouble.auth.hint', 'trouble.auth.kept']);
     expect(troubleTitleKeyOf(auth)).toBe('trouble.auth.titleClaude');
+  });
+
+  it('names no button while its own sign-in waits, only that the chat is kept', () => {
+    expect(troubleHintKeysOf({ ...auth, signInHolder: 'atlas', signingIn: true })).toEqual(['trouble.auth.kept']);
+    expect(troubleHintKeysOf({ ...auth, signingIn: true, failedAgain: true })).toEqual(['trouble.auth.keptAgain']);
   });
 
   it('keeps the hint of the tool that holds any other sign-in', () => {
