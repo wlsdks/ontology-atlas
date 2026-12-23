@@ -29,7 +29,7 @@ architecture-profile metadata do not make an ordinary file an ontology node. A f
 frontmatter never closes, or whose `kind` is empty or not one of the known ones, stays in the
 list and the search too, outside `wiki/`, `organization/` and `deliverables/`: the app could not
 read which kind was meant. Its tree, search,
-counts, pinned and recent lists, restored tabs, palette, and defaults all use that same fixed
+counts, pinned and recent lists, restored tabs (each named in the app's language as it is now), palette, and defaults all use that same fixed
 scope; the generic All/Guides/Ontology chooser is absent.
 
 `/docs` without a slug, with a missing slug, or with an ontology-node slug opens the concept
