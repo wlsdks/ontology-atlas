@@ -7,8 +7,7 @@ use std::path::Path;
 
 use super::changes::{
     ChangeEntry, SnapshotCounts, build_change_summary, build_commit_message, count_by_status,
-    find_staged_outside_vault, format_snapshot_summary, get_full_porcelain_status,
-    get_porcelain_status,
+    format_snapshot_summary, get_porcelain_status, staged_outside_vault,
 };
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::document::withheld::GuardedChange;
@@ -328,8 +327,7 @@ pub fn git_snapshot(
         let full_message =
             build_commit_message(&subject, &auto_summary, &changes, custom.is_some());
 
-        let full_rows = get_full_porcelain_status(&repo_root)?;
-        let staged_outside = find_staged_outside_vault(&full_rows, &pathspec);
+        let staged_outside = staged_outside_vault(&repo_root, &pathspec)?;
 
         // Only untracked files inside the vault are added; tracked changes go through the
         // pathspec partial commit without touching the index.

@@ -143,10 +143,12 @@ struct CommitPlace {
 /// Read again right before every commit and undo, not only before the turn.
 fn commit_place(repo_root: &Path) -> Result<CommitPlace, String> {
     let head = get_head_hash(repo_root)?;
-    let branch = hardened_repository(repo_root)
-        .checked_out_branch()
-        .ok()
-        .flatten();
+    let branch = match hardened_repository(repo_root).checked_out_branch() {
+        Err(hardened_git::GitReadError::Run(hardened_git::GitRunError::TimedOut)) => {
+            return Err(crate::git::LocalRun::Read.timeout_code().to_string());
+        }
+        read => read.ok().flatten(),
+    };
     let remote_default = remote_default_branch(repo_root)?;
     let hold = git_hold(repo_root, head.is_some(), branch.is_none())?
         .map(|detail| RecheckHold {

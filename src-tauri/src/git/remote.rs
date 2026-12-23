@@ -259,7 +259,8 @@ pub fn git_fetch(vault_path: String) -> Result<GitFetchResult, String> {
             behind,
             summary: match (ahead, behind) {
                 (Some(0), Some(0)) => "remote-in-sync".to_string(),
-                (_, _) => "remote-diverged".to_string(),
+                (Some(_), Some(_)) => "remote-diverged".to_string(),
+                (_, _) => "remote-uncounted".to_string(),
             },
         })
     })

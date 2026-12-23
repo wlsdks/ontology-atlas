@@ -61,16 +61,21 @@ pub(super) fn init_repository(folder: &Path, vault_dir: &Path) -> Result<GitInit
         return Err(classified_error_string(&info));
     }
 
-    // Re-read for the canonical path (symlinks, /var).
-    let root = find_repo_root(vault_dir)?.ok_or_else(|| coded("git-init-repo-missing", ""))?;
+    // The history is started, so a read that gets no answer from here on is no failure of it; the
+    // page asks for the status again. Re-read for the canonical path (symlinks, /var).
+    let root = match find_repo_root(vault_dir) {
+        Ok(Some(root)) => root,
+        Ok(None) => return Err(coded("git-init-repo-missing", "")),
+        Err(_) => folder.to_path_buf(),
+    };
     let pathspec = vault_pathspec(&root, vault_dir);
-    let changed = get_porcelain_status(&root, &pathspec)?.len();
+    let changed = get_porcelain_status(&root, &pathspec).map_or(0, |rows| rows.len());
 
     Ok(GitInitResult {
         initialized: true,
         reason: None,
         repo_root: root.to_string_lossy().into_owned(),
-        branch: get_current_branch(&root)?,
+        branch: get_current_branch(&root).ok().flatten(),
         changed_count: changed,
     })
 }

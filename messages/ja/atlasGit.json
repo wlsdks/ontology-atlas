@@ -123,6 +123,7 @@
   "summaryNoUpstream": "プッシュ先のリモートはまだありません",
   "summaryInSync": "リモートと同じ",
   "summaryDiverged": "ローカルのコミット{ahead}件、リモートのコミット{behind}件",
+  "summaryUncounted": "差のあるコミット数は分かりません",
   "historyMore": "古いコミットを表示",
   "historyMoreBusy": "読み取り中…",
   "historyEnd": "これが最初のコミットです",
