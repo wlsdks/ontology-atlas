@@ -23,7 +23,7 @@
     "stopped": "Stopped"
   },
   "firstRun": {
-    "title": "Downloading the agent. This happens only once.",
+    "title": "Downloading the agent. This happens once for each new version.",
     "body": "It can take a few minutes. You can close this panel: the download keeps going while the app is open.",
     "progress": "{mb} MB downloaded so far",
     "waiting": "Starting the download",
@@ -50,7 +50,8 @@
   },
   "requestNotSent": {
     "beside": "This request was not sent.",
-    "replaced": "This request was not sent. You pressed another one before the agent took it."
+    "replaced": "This request was not sent. You pressed another one before the agent took it.",
+    "cutOff": "This request did not finish, because the conversation moved to another agent. Ask again if you still need it."
   },
   "permission": {
     "title": "It wants to access something outside this folder",
@@ -330,8 +331,15 @@
     },
     "auth": {
       "title": "Saved sign-in has expired",
-      "hint": "You do not need a separate sign-in. This app uses the same one you use in your terminal. What is in the way is a keychain entry from an earlier app-only sign-in: it hides the shared one and has already expired. Press \"Try again\" below and the app clears that entry and falls back to your real sign-in. If that still fails, paste the one-line command under \"Details\" into a terminal.",
-      "hintCodex": "Codex uses the sign-in from your terminal, and that sign-in is no longer valid. Codex keeps no keychain entry here, so the app cannot repair it for you. Sign in again once in a terminal with the command under \"Details\" (codex login), then press \"Try again\" below.",
+      "titleClaude": "Claude could not confirm your sign-in",
+      "hint": "Press \"Try again\"; if it fails again, press \"Sign in to Claude\".",
+      "hintApp": "Press \"Sign in to Claude\" and finish in your browser.",
+      "hintTerminal": "\"Try again\" uses the sign-in your terminal has now; if it fails again, press \"Sign in to Claude\".",
+      "kept": "This chat is kept.",
+      "keptAgain": "This chat is kept; if it keeps failing, press \"New chat\" below.",
+      "signIn": "Sign in to Claude",
+      "signInFailed": "The sign-in did not finish. You can press it again.",
+      "hintCodex": "Codex uses the sign-in from your terminal, and that sign-in is no longer valid. Sign in again once in a terminal with the command under \"Details\" (codex login), then press \"Try again\" below.",
       "hintOther": "This agent's sign-in is no longer valid. Sign in to it again where you set it up, usually a terminal, then press \"Try again\" below."
     },
     "install": {
@@ -357,11 +365,17 @@
     },
     "retry": "Try again",
     "details": "Details",
-    "diagnosticsLabel": "Error output"
+    "diagnosticsLabel": "Error output",
+    "exited": {
+      "title": "The agent stopped in the middle of answering",
+      "hint": "Press \"Try again\" to go on in this chat.",
+      "kept": "What it had done so far is kept."
+    },
+    "again": "If it keeps failing, press \"New chat\" below.",
+    "notReopened": "The earlier chat could not be reopened. The agent starts again from here and does not remember it."
   },
   "notice": {
     "gateOff": "In this conversation Atlas cannot ask you before a file outside this folder is accessed. The agent follows the settings you gave it directly.",
-    "diedMidTurn": "The agent stopped in the middle of answering. What you see is everything that arrived. Start a new chat above and ask again.",
     "replayCutShort": "Only part of this conversation came back. The agent starts again from here and does not remember what is above.",
     "profileModeMoved": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits.",
     "profileModeMovedServerGate": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits. Changes made through Atlas tools still follow Atlas’s write rules.",
@@ -457,18 +471,20 @@
     "fixing": "Fixing",
     "signIn": "Sign in",
     "signingIn": "Signing in in your browser",
-    "signInHint": "The app couldn't use the terminal's Claude sign-in. If the terminal is signed in, press Reconnect to bring it over again; otherwise press Sign in and sign in in your browser, and the app uses it at once.",
+    "signInHint": "The app couldn't use the terminal's Claude sign-in. If the terminal is signed in, press Reconnect to bring it over again. If not, press Sign in and finish in your browser; the app uses that sign-in at once.",
+    "signInHintNobody": "Claude is not signed in here or in the terminal. Press Sign in and finish in your browser; the app uses that sign-in at once.",
     "reset": "Reconnect",
     "resetting": "Reconnecting",
     "install": "Install for this app",
     "installing": "Installing",
     "installPlanTitle": "This is the command we run",
-    "installPlanNote": "It goes only into this app’s own folder. Your system is untouched, and it goes away with the app.",
+    "installPlanNote": "It goes only into this app’s own folder, and your terminal is not changed. Deleting the app leaves it on this computer.",
     "installNode": "Get Node",
     "installingNode": "Getting Node",
     "nodePlanTitle": "We download from here and check the hash afterwards",
     "nodePlanNote": "It lands only in this app’s own folder. Your system Node is untouched, and a hash mismatch stops it.",
     "failed": "The check could not finish. Try again in a moment.",
+    "installFailed": "The install did not finish. Open Details to see what stopped it.",
     "allClear": "No problems right now",
     "restFine": "The rest look fine",
     "whatWeChecked": "What was checked",
@@ -515,7 +531,14 @@
         "done": "Agent downloaded",
         "failed": "Could not download the agent"
       }
-    }
+    },
+    "resetNote": "Reconnect signs you out of Claude here and ends open chats. Past chats stay.",
+    "resetFailed": "Could not reconnect. Open chats may have ended, and you may need to sign in again. Past chats stay. Try again.",
+    "resetNoteChats": "Reconnect ends open chats. Past chats stay.",
+    "resetBusy": "Not reconnected. {agent} is still working in {folder}, or waiting there for your answer. Finish or stop that chat, then try again.",
+    "resetInstalling": "Not reconnected. Atlas is still installing {agent}. Try again when it ends.",
+    "resetFailedKeychain": "The keychain did not let Atlas replace the Claude sign-in. Open chats have ended; past chats stay. Try again, and enter your password if macOS asks.",
+    "resetFailedChat": "One open chat did not stop, so Reconnect could not finish. Your other open chats may have ended. Try again."
   },
   "openingScopeChanged": "This request has not been sent because its folder or analysis scope changed. Check the current context before starting another analysis.",
   "dockTitle": "Conversation",

@@ -1,7 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
+import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { KEYCHAIN_WAIT_MS } from '@/shared/lib/agent-chat/use-keychain-wait';
 
 import ko from '../../../../messages/ko.json';
 import type { AcpCheck } from '../model/acp-doctor';
@@ -15,6 +18,7 @@ const resetAgentConnection = vi.fn<(runtimeId: string) => Promise<AcpCheck[]>>()
 const agentInstallPlan = vi.fn<(runtimeId: string) => Promise<string | null>>();
 const installAgentCli = vi.fn<(runtimeId: string) => Promise<AcpCheck[]>>();
 const nodeInstallPlan = vi.fn<() => Promise<string | null>>();
+const stopSignIn = vi.fn<() => Promise<void>>();
 const installManagedNode = vi.fn<(runtimeId: string) => Promise<AcpCheck[]>>();
 let emitProgress: ((progress: unknown) => void) | null = null;
 const lastInstallProgress = vi.fn<(runtimeId: string) => Promise<unknown>>();
@@ -28,6 +32,7 @@ vi.mock('../model/acp-doctor', async () => {
     resetAgentConnection: (runtimeId: string) => resetAgentConnection(runtimeId),
     agentInstallPlan: (runtimeId: string) => agentInstallPlan(runtimeId),
     installAgentCli: (runtimeId: string) => installAgentCli(runtimeId),
+    stopSignIn: () => stopSignIn(),
     nodeInstallPlan: () => nodeInstallPlan(),
     installManagedNode: (runtimeId: string) => installManagedNode(runtimeId),
     lastInstallProgress: (runtimeId: string) => lastInstallProgress(runtimeId),
@@ -43,12 +48,15 @@ vi.mock('../model/acp-doctor', async () => {
   };
 });
 
+const onChanged = vi.fn();
+
 function Harness({ runtimeId = 'claude-acp' }: { runtimeId?: string }) {
-  const doctor = useAgentDoctor(runtimeId);
+  const doctor = useAgentDoctor(runtimeId, onChanged);
   return (
     <IntlProvider locale="ko" messages={ko}>
       <div>
         {doctor.scanButton}
+        <p data-testid="reset-note">{doctor.resetNote}</p>
         {doctor.result}
       </div>
     </IntlProvider>
@@ -70,12 +78,14 @@ beforeEach(() => {
   diagnoseAgent.mockReset();
   repairAgentCheck.mockReset();
   resetAgentConnection.mockReset();
+  onChanged.mockReset();
   agentInstallPlan.mockReset();
   agentInstallPlan.mockResolvedValue(null);
   installAgentCli.mockReset();
   nodeInstallPlan.mockReset();
   nodeInstallPlan.mockResolvedValue(null);
   installManagedNode.mockReset();
+  stopSignIn.mockReset();
   emitProgress = null;
   lastInstallProgress.mockReset();
   lastInstallProgress.mockResolvedValue(null);
@@ -96,6 +106,101 @@ describe('agent doctor screen', () => {
     expect(card).toContain('https://nodejs.org/dist/');
     expect(card).toContain('89c682593d76');
     expect(screen.getByTestId('agent-doctor-install-node')).toBeVisible();
+  });
+});
+
+describe('signing in without a scan', () => {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <IntlProvider locale="ko" messages={ko}>{children}</IntlProvider>
+  );
+  const pressed = async () => {
+    const { result } = renderHook(() => useAgentDoctor('claude-acp'), { wrapper });
+    let worked: string | undefined;
+    await act(async () => { worked = await result.current.signIn(); });
+    return worked;
+  };
+
+  it('answers whether the folder is signed in now', async () => {
+    repairAgentCheck.mockResolvedValueOnce([ok('login')]);
+    expect(await pressed()).toBe('signedIn');
+    repairAgentCheck.mockResolvedValueOnce([{ ...ok('login'), state: 'problem' }]);
+    expect(await pressed()).toBe('notFinished');
+    repairAgentCheck.mockRejectedValueOnce('repair-failed:sign-in');
+    expect(await pressed()).toBe('notFinished');
+    expect(repairAgentCheck).toHaveBeenCalledWith('claude-acp', 'login');
+  });
+});
+
+describe.each([
+  ['the program', 'cli', 'agent-doctor-install', () => installAgentCli, () => agentInstallPlan],
+  ['Node.js', 'launcher', 'agent-doctor-install-node', () => installManagedNode, () => nodeInstallPlan],
+] as const)('an install of %s that failed', (_, id, press, install, plan) => {
+  it('says so once, with the program\'s own words behind Details only', async () => {
+    const raw = 'install-failed:npm error code ENOTFOUND registry.npmjs.org';
+    diagnoseAgent.mockResolvedValue([{ ...ok(id), state: 'problem' }]);
+    plan().mockResolvedValue('npm install');
+    install().mockRejectedValue(raw);
+    const { container } = renderHarness('codex-acp');
+    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+    fireEvent.click(await screen.findByTestId(press));
+    act(() => emitProgress?.({ runtimeId: 'codex-acp', job: id === 'cli' ? 'cli' : 'node', stage: 'failed', received: null, total: null, note: null, at: Date.now() }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(ko.acpChat.doctor.installFailed);
+    expect(screen.queryByTestId('agent-doctor-progress')).toBeNull();
+    expect(container).not.toHaveTextContent('ENOTFOUND');
+    fireEvent.click(screen.getByRole('button', { name: ko.acpChat.trouble.details }));
+    expect(screen.getByText(raw)).toBeInTheDocument();
+  });
+});
+
+describe('a sign-in started from the check', () => {
+  const signedOut: AcpCheck = { ...ok('login'), state: 'problem', fixable: true };
+
+  it.each([
+    ['terminal-none', 'signInHintNobody'],
+    [null, 'signInHint'],
+    ['some later reason', 'signInHint'],
+  ] as const)('talks of the terminal\'s sign-in only where there may be one (%s)', async (detail, key) => {
+    diagnoseAgent.mockResolvedValue([{ ...signedOut, detail }]);
+    renderHarness();
+    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+    expect(await screen.findByTestId('agent-doctor-next-login-sign-in')).toHaveTextContent(ko.acpChat.doctor[key]);
+  });
+
+  it('can be cancelled, says at once that it ends, and calls the cancel no failure', async () => {
+    diagnoseAgent.mockResolvedValue([signedOut]);
+    let end!: () => void;
+    repairAgentCheck.mockReturnValueOnce(new Promise((_, reject) => { end = () => reject(new Error('repair-failed:sign-in')); }));
+    stopSignIn.mockResolvedValue(undefined);
+    renderHarness();
+    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+    fireEvent.click(await screen.findByTestId('agent-doctor-fix-login'));
+    const cancel = await screen.findByTestId('agent-doctor-cancel-sign-in');
+    expect(cancel).toHaveTextContent(ko.agentSetup.signIn.stop);
+    fireEvent.click(cancel);
+    expect(cancel).toBeDisabled();
+    expect(cancel).toHaveTextContent(ko.agentSetup.signIn.stopping);
+    expect(screen.getByTestId('agent-doctor-fix-login').textContent).toBe(ko.acpChat.doctor.signIn);
+    expect(screen.getByTestId('agent-doctor-fix-login')).toBeDisabled();
+    expect(stopSignIn).toHaveBeenCalledOnce();
+    await act(async () => end());
+    expect(screen.queryByTestId('agent-doctor-cancel-sign-in')).toBeNull();
+    expect(screen.queryByTestId('agent-doctor-failure')).toBeNull();
+    expect(screen.getByTestId('agent-doctor-fix-login')).toBeEnabled();
+
+    repairAgentCheck.mockRejectedValueOnce(new Error('repair-failed:sign-in'));
+    fireEvent.click(screen.getByTestId('agent-doctor-fix-login'));
+    expect(await screen.findByTestId('agent-doctor-failure')).toBeVisible();
+  });
+
+  it('can be cancelled again when the first cancel did not reach it', async () => {
+    diagnoseAgent.mockResolvedValue([signedOut]);
+    repairAgentCheck.mockReturnValueOnce(new Promise(() => undefined));
+    stopSignIn.mockRejectedValueOnce('sign-in-still-running');
+    renderHarness();
+    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+    fireEvent.click(await screen.findByTestId('agent-doctor-fix-login'));
+    await act(async () => fireEvent.click(screen.getByTestId('agent-doctor-cancel-sign-in')));
+    expect(screen.getByTestId('agent-doctor-cancel-sign-in')).toBeEnabled();
   });
 });
 
@@ -142,5 +247,63 @@ describe('completion that survives unmount', () => {
         'installing',
       ),
     );
+  });
+
+  const words = ko.acpChat.doctor;
+  const scanned = async (checks: AcpCheck[]) => {
+    diagnoseAgent.mockResolvedValue(checks);
+    renderHarness();
+    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+    return screen.findByTestId('agent-doctor-reset');
+  };
+
+  it.each<[unknown, boolean]>([
+    [{ code: 'leftBehind', detail: 'x', chatsEnded: true }, false],
+    [{ code: 'signInKept', by: 'file', detail: 'x', chatsEnded: true }, false],
+    [{ code: 'failed', detail: 'x', chatsEnded: true }, false],
+    [{ code: 'busy', folder: 'work/shop', chatsEnded: false }, true],
+    [{ code: 'installing', runtimeId: 'codex-acp', chatsEnded: false }, true],
+  ])('after a Reconnect that ended with %j, stands on the old check: %s', async (raw, stands) => {
+    const reset = await scanned([{ ...ok('login'), detail: 'app' }]);
+    resetAgentConnection.mockRejectedValue(raw);
+    fireEvent.click(reset);
+    await screen.findByTestId('agent-doctor-failure');
+    expect(screen.getByTestId('reset-note')).toHaveTextContent(stands ? words.resetNote : words.resetNoteChats);
+    expect(screen.getByTestId('agent-doctor-reset'), 'the sentence asks for it again').toBeEnabled();
+  });
+
+  it('says before the press what Reconnect ends, the sign-in only where it was made in Atlas', async () => {
+    await scanned([{ ...ok('login'), detail: 'app' }]);
+    expect(screen.getByTestId('reset-note')).toHaveTextContent(words.resetNote);
+    cleanup();
+    await scanned([ok('login')]);
+    expect(screen.getByTestId('reset-note')).toHaveTextContent(words.resetNoteChats);
+  });
+
+  it.each<[unknown, string]>([
+    [{ code: 'busy', folder: 'work/shop', chatsEnded: false }, words.resetBusy.replace('{agent}', 'Claude Code').replace('{folder}', 'work/shop')],
+    [{ code: 'installing', runtimeId: 'codex-acp', chatsEnded: false }, words.resetInstalling.replace('{agent}', 'Codex')],
+    [{ code: 'chatStillRunning', detail: 'x', chatsEnded: true }, words.resetFailedChat],
+    [{ code: 'signInKept', by: 'keychain', detail: 'x', chatsEnded: true }, words.resetFailedKeychain],
+    [{ code: 'leftBehind', detail: 'x', chatsEnded: true }, words.resetFailed],
+  ])('words a Reconnect that stopped at %j and has the lists ask again', async (raw, sentence) => {
+    const press = await scanned([ok('login')]);
+    resetAgentConnection.mockRejectedValue(raw);
+    fireEvent.click(press);
+    expect(await screen.findByTestId('agent-doctor-failure')).toHaveTextContent(sentence);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a long Reconnect may wait for the keychain, on a Mac', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const press = await scanned([ok('login')]);
+    resetAgentConnection.mockReturnValue(new Promise(() => undefined));
+    vi.useFakeTimers();
+    fireEvent.click(press);
+    expect(screen.queryByTestId('agent-doctor-reset-waiting')).toBeNull();
+    act(() => void vi.advanceTimersByTime(KEYCHAIN_WAIT_MS + 1));
+    expect(screen.getByTestId('agent-doctor-reset-waiting')).toHaveTextContent(ko.agentSetup.remove.waitingKeychain);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 });

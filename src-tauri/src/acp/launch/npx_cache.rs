@@ -1,3 +1,5 @@
+pub(crate) mod place;
+
 use std::path::{Path, PathBuf};
 
 use super::{AcpLaunch, adapter_bin_name};
@@ -6,36 +8,45 @@ use super::{AcpLaunch, adapter_bin_name};
 // npx never repairs, so the entry is checked and deleted before launch. The hash is
 // npm's first 16 hex of `sha512(<spec>)`; a formula change only makes the check fail open.
 
-/// `npm_config_*` is stripped, so only `$HOME/.npmrc` `cache=` and the platform
-/// default remain; a global npmrc is invisible and fails open.
+/// The place the person's own `~/.npmrc` names; else the one npm itself named at a fetch, which a
+/// later `~/.npmrc` outranks; else npm's default.
 pub(crate) fn npx_cache_root(home: Option<&Path>) -> Option<PathBuf> {
     let home = home?;
-    if let Ok(text) = std::fs::read_to_string(home.join(".npmrc")) {
-        for line in text.lines() {
-            let Some((key, value)) = line.split_once('=') else {
-                continue;
-            };
-            // Exact key match, or `cache-min=` would redirect the search.
-            if key.trim() != "cache" {
-                continue;
-            }
-            let value = value.trim();
-            if value.is_empty() {
-                continue;
-            }
-            let base = match value.strip_prefix("~/") {
-                Some(rest) => home.join(rest),
-                None => PathBuf::from(value),
-            };
-            return Some(base.join("_npx"));
-        }
-    }
+    Some(
+        named_by_the_person(home)
+            .or_else(|| place::known(home))
+            .unwrap_or_else(|| default_root(home)),
+    )
+}
+
+/// `npm_config_*` is stripped, so only `$HOME/.npmrc` `cache=` and the platform
+/// default remain; a global npmrc is invisible here, and `place` holds what npm says of it.
+fn expected_root(home: &Path) -> PathBuf {
+    named_by_the_person(home).unwrap_or_else(|| default_root(home))
+}
+
+/// `None` as well for a value only npm can read, one with a variable or in quotes.
+fn named_by_the_person(home: &Path) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(home.join(".npmrc")).ok()?;
+    let cache = text.lines().find_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        // Exact key match, or `cache-min=` would redirect the search.
+        Some(value.trim()).filter(|value| key.trim() == "cache" && !value.is_empty())
+    })?;
+    let cache = match cache.strip_prefix("~/") {
+        Some(rest) => home.join(rest),
+        None => PathBuf::from(cache),
+    };
+    cache.is_absolute().then(|| cache.join("_npx"))
+}
+
+fn default_root(home: &Path) -> PathBuf {
     let default_cache = if cfg!(windows) {
         home.join("AppData").join("Local").join("npm-cache")
     } else {
         home.join(".npm")
     };
-    Some(default_cache.join("_npx"))
+    default_cache.join("_npx")
 }
 
 pub(crate) fn npx_cache_entry_dir(npx_cache_root: &Path, package: &str) -> PathBuf {
@@ -47,7 +58,7 @@ pub(crate) fn npx_cache_entry_dir(npx_cache_root: &Path, package: &str) -> PathB
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum NpxEntryHealth {
-    /// npx downloads it on first run.
+    /// npx downloads it on first run: no entry, or one that ended before it held a package.
     Missing,
     /// npx can reuse or recover it; leave it alone.
     Usable,
@@ -86,7 +97,7 @@ pub(crate) fn npx_entry_health(entry: &Path, package: &str) -> NpxEntryHealth {
     }
     let node_modules = entry.join("node_modules");
     if !node_modules.exists() {
-        return NpxEntryHealth::Usable;
+        return NpxEntryHealth::Missing;
     }
     let has_bin = std::fs::read_dir(node_modules.join(".bin"))
         .is_ok_and(|mut entries| entries.next().is_some());

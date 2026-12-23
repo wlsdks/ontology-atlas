@@ -17,6 +17,8 @@ export type { AnalysisCaptureContext, AnalysisSaveState } from './model/analysis
 export { useAnalysisCapture } from './model/analysis-capture/use-analysis-capture';
 export { turnLiveness } from "./model/turn-liveness";
 export { readAcpTrouble } from "./model/trouble/acp-trouble";
+export { failedRequest } from "./model/trouble/failed-request";
+export type { FailedRequest } from "./model/trouble/failed-request";
 export { matchSlashCommands, slashQuery } from "./model/session-choices/slash-commands";
 export type { AcpSlashCommand } from "./model/session-choices/slash-commands";
 export { authRepairOf } from "./model/trouble/auth-repair";

@@ -61,6 +61,22 @@ describe('a request of an organization screen', () => {
     expect(said.show.mock.calls.map(([, , , said]) => said.description)).toEqual(['Read 2 sources', 'Tidy the notes']);
   });
 
+  it('goes on, and is given back again, only once the agent picked next has it to send', () => {
+    const screen = pressed();
+    const { openingRequest, goesOn } = screen.result.current;
+    const props = { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/acme', resumeLatest: false, openingRequest };
+    keptPanels.seat(KEY, props);
+    keptPanels.sentReporter(KEY)(screen.nonce);
+    keptPanels.busyReporter(KEY)(true);
+    expect(goesOn(screen.nonce)).toBe(false);
+    keptPanels.toolPicker(KEY)('codex');
+    keptPanels.leave(KEY);
+    keptPanels.seat('organization:/acme:codex', { ...props, runtimeId: 'codex' });
+    expect(goesOn(screen.nonce)).toBe(true);
+    screen.unmount();
+    expect(said.show.mock.calls).toEqual([['connectStopped.body', 'error', undefined, { description: 'Read 2 sources' }]]);
+  });
+
   it('is not given back once it was sent or taken back', () => {
     const sent = pressed();
     keptPanels.sentReporter(KEY)(sent.nonce);
