@@ -336,6 +336,8 @@ fn an_input_refuses_what_it_does_not_know_at_every_depth() {
     for nothing_to_refuse in [
         "#[derive(Deserialize)] struct A(u32);",
         "#[derive(Deserialize)] enum A { All, One }",
+        "#[wire(input)] struct A { row: u32 }",
+        "#[atlas_contract::wire(input)] enum A { All {}, One { row: u32 } }",
     ] {
         assert_eq!(with(nothing_to_refuse), Vec::<String>::new());
     }
@@ -356,8 +358,13 @@ fn an_input_refuses_what_it_does_not_know_at_every_depth() {
         ("use crate::desk::Row;", "ontology_atlas::desk"),
         ("use another_crate::desk::Row;", "another_crate::desk"),
     ] {
-        let offences = found(LISTED, &format!("{line}{nested}"), &[(place, row)]);
-        only(&offences, "[T6] `Row`");
+        for nested in [
+            &nested,
+            &asking("#[wire(input)] struct A { rows: Option<Row> }"),
+        ] {
+            let offences = found(LISTED, &format!("{line}{nested}"), &[(place, row)]);
+            only(&offences, "[T6] `Row`");
+        }
     }
 }
 
@@ -390,6 +397,7 @@ fn an_input_this_test_cannot_read_is_refused() {
         "use outside::A;",
         "struct A; impl<'de> Deserialize<'de> for A {}",
         "#[derive(Serialize)] struct A { row: u32 }",
+        "#[wire(output)] struct A { row: u32 }",
         "#[cfg_attr(test, derive(Deserialize))] struct A { row: u32 }",
     ] {
         only(&found(LISTED, &asking(types), &[]), unread);
@@ -436,4 +444,6 @@ fn an_input_has_no_field_that_says_who_calls() {
         let input = asking(&format!("{CLOSED} struct A {{ {field} }}"));
         only(&found(LISTED, &input, &[]), "[I3] `A`");
     }
+    let of_the_wire = asking("#[wire(input)] struct A { caller: u32 }");
+    only(&found(LISTED, &of_the_wire, &[]), "[I3] `A`");
 }

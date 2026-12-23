@@ -4,15 +4,15 @@
 //! An input this test cannot read is refused. A type further down is passed over when it reads itself
 //! (`impl Deserialize`), is behind an alias or belongs to a crate that is not ours.
 //!
-//! When S28a brings `#[wire(input)]`, which means both read and closed, this test must take it for
-//! `Deserialize` with `deny_unknown_fields`, with a planted case.
+//! `#[wire(input)]` is read and closed: the compiler refuses an open one, so here only its fields
+//! are judged.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use quote::ToTokens;
 use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
-use syn::{Attribute, Field, Fields, ImplItem, Item, Meta, Token, Type};
+use syn::{Attribute, Field, Fields, Ident, ImplItem, Item, Meta, Token, Type};
 
 use crate::names_in_use::{Names, last_part};
 use crate::shipped_source::Module;
@@ -20,6 +20,8 @@ use crate::shipped_source::Module;
 struct Input<'a> {
     module: &'a str,
     name: String,
+    /// `#[wire(input)]` stands on it.
+    is_of_the_wire: bool,
     serde: Vec<Meta>,
     shape: Shape<'a>,
 }
@@ -38,8 +40,8 @@ pub fn offences(modules: &[Module]) -> Vec<String> {
             match source.type_named(&module.path, &asked) {
                 Some(input) => waiting.push(input),
                 None => offences.push(format!(
-                    "[T6] the input of `{operation}` is `{}`, which this test cannot read: derive \
-                     `Deserialize` on a type of ours",
+                    "[T6] the input of `{operation}` is `{}`, which this test cannot read: write \
+                     `#[wire(input)]` on a type of ours",
                     asked.join("::")
                 )),
             }
@@ -162,14 +164,24 @@ fn inputs_of(module: &Module) -> Vec<Input<'_>> {
                 let name = derived.path().segments.last();
                 name.is_some_and(|name| name.ident == "Deserialize")
             });
-            is_read.then(|| Input {
+            let is_of_the_wire = attributes.iter().any(is_wire_input);
+            (is_read || is_of_the_wire).then(|| Input {
                 module: &module.path,
                 name: name.to_string(),
+                is_of_the_wire,
                 serde: listed(attributes, "serde"),
                 shape,
             })
         })
         .collect()
+}
+
+fn is_wire_input(attribute: &Attribute) -> bool {
+    let name = attribute.path().segments.last();
+    name.is_some_and(|name| name.ident == "wire")
+        && attribute
+            .parse_args::<Ident>()
+            .is_ok_and(|way| way == "input")
 }
 
 /// What stands in the brackets of each attribute of that name.
@@ -208,7 +220,10 @@ impl Input<'_> {
                 .any(|(_, fields)| matches!(fields, Fields::Named(_))),
         };
         let is_tagged = self.says("tag");
-        if (has_named_fields || is_tagged) && !self.says("deny_unknown_fields") {
+        if !self.is_of_the_wire
+            && (has_named_fields || is_tagged)
+            && !self.says("deny_unknown_fields")
+        {
             offences.push(format!(
                 "[T6] `{name}` of `{module}` takes a field it does not know: add \
                  `deny_unknown_fields` to its `#[serde(…)]`"
