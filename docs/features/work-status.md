@@ -231,8 +231,8 @@ an agent here that Atlas does not read in a terminal it names Claude Code and Co
 and with the session list off or unreadable it says that instead, with the press that
 turns it on or reads it again.
 
-**The field**, at the right, is one dot for each file of the repository, grouped
-by folder; in a large repository a dot is 2, 4 or 8 files, and the heading says
+**The field**, at the right, is one dot for each file of the repository, all of
+one size, grouped by folder; in a large repository a dot is 2, 4 or 8 files, and the heading says
 so. The dot of a file a session certainly opened is lit in that session's colour:
 a disc when read, a square while it is not committed, a glow for the first minute, and
 a ring when it is not committed in two worktrees, with **See 7 files** to list
