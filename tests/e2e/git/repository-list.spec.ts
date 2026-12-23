@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { installGitBridge } from "./git-bridge";
 import {
   answerRepository, changesWith, comeToFront, linesLike, manyRows, nowAnswers, recordedChanges, repositoryCalls, rowLike, type RepositoryAnswers,
@@ -8,8 +8,10 @@ import {
 
 /** The left column of Repository: what changed, what goes into the next commit, and the past below. */
 
+const SECOND_FOLDER = "/Users/probe/second-folder";
+
 async function openRepository(page: Page, answers: RepositoryAnswers): Promise<void> {
-  await installGitBridge(page, { status: { ahead: 0 } });
+  await installGitBridge(page, { status: { ahead: 0 } }, { folders: { [SECOND_FOLDER]: { "note.md": "# Note\n" } } });
   await answerRepository(page, answers);
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-git").click();
@@ -84,6 +86,31 @@ test("a file that arrives after the choice began does not join the commit", asyn
   await page.getByTestId("app-nav-rail-item-git").click();
   await expect(commit(page)).toHaveText("Commit 3 files");
   await expect(tickOf(page, "src/b.ts")).not.toBeChecked();
+});
+
+test("a folder chosen on this screen shows its files as they are, with the pointer resting where the menu was", async ({ page }) => {
+  const holding = (...paths: string[]) => changesWith(paths.map((path) => rowLike("src/app.ts", path)));
+  await openRepository(page, { changes: [holding("src/a.ts")], readMs: 300 });
+  await expect(fileRow(page, "src/a.ts")).toBeVisible();
+  const at = (await fileRow(page, "src/a.ts").boundingBox())!;
+
+  const choose = async (folder: string, now: ReturnType<typeof holding>) => {
+    await chooseDesktopFolder(page, folder);
+    await page.getByTestId("vault-switch-chip").click();
+    await nowAnswers(page, now);
+    await page.getByTestId("vault-switch-pick-other").click();
+    // The menu lies over the list, so what it leaves under the pointer is a file.
+    await page.mouse.move(at.x + 60, at.y + 10);
+    await expect(page.getByTestId("git-repository")).toHaveAttribute("data-folder", folder);
+  };
+  await choose(SECOND_FOLDER, holding("lib/b.ts", "lib/c.ts"));
+  await expect(fileRow(page, "lib/b.ts")).toBeVisible();
+  await expect(fileRow(page, "src/a.ts")).toHaveCount(0);
+
+  await choose(DESKTOP_VAULT_ROOT, holding("src/a.ts", "src/late.ts"));
+  await expect(fileRow(page, "src/late.ts")).toBeVisible();
+  await choose(SECOND_FOLDER, holding("lib/c.ts"));
+  await expect(fileRow(page, "lib/b.ts")).toHaveCount(0);
 });
 
 test("only the files that stay out are listed on request, and ticking one keeps it in view", async ({ page }) => {

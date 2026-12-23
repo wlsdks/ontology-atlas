@@ -15,7 +15,7 @@ const isInFront = () => document.visibilityState === "visible" && document.hasFo
 /**
  * The repository's changed files: read on arrival, on focus, on `refresh` after an act, and again on
  * the clock of `landRead` while the window is in front. An answer that would move the rows under a
- * pointer waits until it leaves the list of `listRef`.
+ * pointer waits until it leaves the list of `listRef`, but for the first one of a visit.
  */
 export function useRepositoryChanges(vaultPath: string) {
   const [read, setRead] = useArrivalMemory<ChangesRead>(`${vaultPath}:git-changes`, NOTHING_READ);
@@ -25,8 +25,11 @@ export function useRepositoryChanges(vaultPath: string) {
   const asked = useRef(0);
   const newest = useRef(Promise.resolve());
   const isOver = useRef(false);
-  /** A person's own press moved the rows and no read has shown it yet, whichever read comes to do so. */
-  const hasActed = useRef(false);
+  /**
+   * A person's own press moved the rows and no read has shown it yet, whichever read comes to do so.
+   * Coming here is one: the rows kept from the last visit are old, wherever the pointer rests by then.
+   */
+  const hasActed = useRef(true);
   const held = useRef<RepositoryRead | null>(null);
   const cancelNext = useRef<(() => void) | null>(null);
 
