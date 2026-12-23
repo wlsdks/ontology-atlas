@@ -609,6 +609,17 @@ mod tests {
         ))
     }
 
+    fn ask_with_nothing_shown(folder: &Folder, today: &str) -> Result<RuleOutAsk, String> {
+        block_on(organization_ask_rule_out(
+            folder.root(),
+            SLUG.into(),
+            "threshold".into(),
+            "700".into(),
+            vec![],
+            today.into(),
+        ))
+    }
+
     /// Asks as the panel does, then says it is not so.
     fn not_so(folder: &Folder, slug: &str, answer: &str) -> Result<Ruling, String> {
         not_so_to(folder, slug, "threshold", answer).map(|(_, ruled)| ruled)
@@ -716,6 +727,7 @@ mod tests {
             let root = folder.root();
             let day = || wrong.to_string();
             let some = |text: &str| Some(text.to_string());
+            let nothing = RuleOutAsk::default();
             let answers: [Result<(), String>; 18] = [
                 block_on(organization_overview(root.clone(), day())).map(drop),
                 block_on(organization_meeting_brief(root.clone(), vec![], day())).map(drop),
@@ -723,24 +735,8 @@ mod tests {
                 block_on(organization_report(root.clone(), day())).map(drop),
                 block_on(organization_deliverables(root.clone(), day())).map(drop),
                 rule_on(&folder, SLUG, "700", wrong).map(drop),
-                block_on(organization_ask_rule_out(
-                    root.clone(),
-                    SLUG.into(),
-                    "threshold".into(),
-                    "700".into(),
-                    vec![],
-                    day(),
-                ))
-                .map(drop),
-                rule_out_as(
-                    &folder,
-                    SLUG,
-                    "threshold",
-                    "700",
-                    &RuleOutAsk::default(),
-                    wrong,
-                )
-                .map(drop),
+                ask_with_nothing_shown(&folder, wrong).map(drop),
+                rule_out_as(&folder, SLUG, "threshold", "700", &nothing, wrong).map(drop),
                 block_on(map::organization_map(root.clone(), day(), vec![])).map(drop),
                 block_on(map::organization_map_ways(
                     root.clone(),
