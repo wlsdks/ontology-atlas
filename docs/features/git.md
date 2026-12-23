@@ -174,9 +174,25 @@ message, its author and co-authors, and its files against its first parent.
 
 ### An unfinished merge
 
-A merge, rebase, cherry-pick or revert can stop halfway. The title bar names it,
-and files in conflict come first in the list. Settling the conflicts, finishing
-and aborting are done in an editor and a terminal.
+A merge can stop halfway, after a Pull or in a terminal. The title bar names it,
+and in the form's place the tab says what goes into which branch and how many
+files are left to resolve.
+
+- **A text** shows both sides of each conflict with their line numbers. The
+  person keeps the wanted lines in an editor and deletes the marks; once saved,
+  the file shows as resolved, with its changes against this branch.
+- **A picture, or a file one side deleted,** is resolved by choosing a side.
+- **Finish merge** makes the merge's commit from everything staged and the
+  resolved files. It refuses while a file still holds conflict marks. Hooks run
+  as for any commit.
+- **Abort merge** goes back to before the merge. It first names the files whose
+  edits go: those in conflicted files are lost, later edits to the other files
+  can be put back until Atlas closes. If Git stops halfway, the page names every
+  file that is not as it was. With a Git older than 2.38, or several branches
+  merged at once, the page gives the command for a terminal instead.
+
+A rebase, cherry-pick, revert or bisect is named with its conflicts and the
+commands that go on or stop, to copy; those run in a terminal.
 
 ## Ontology
 
