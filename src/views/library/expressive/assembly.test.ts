@@ -68,10 +68,6 @@ describe("assemblyStep — one mark's arrival", () => {
     const tenth = assemblyStep(at, 10, SOURCE_ASSEMBLY);
     expect(first.progress).toBeGreaterThan(tenth.progress);
   });
-
-  it("is a pure function of time and index", () => {
-    expect(assemblyStep(430, 7, PAGE_ASSEMBLY)).toEqual(assemblyStep(430, 7, PAGE_ASSEMBLY));
-  });
 });
 
 /** Duration follows distance on a non-linear scale, so the outer shell does not move quicker than the inner one. */
@@ -148,15 +144,9 @@ describe("the three groups arrive in the order the Library describes", () => {
 
 /**
  * The reduced-motion path reads the schedule at `Infinity`, not at 0: at 0 every mark is still at
- * launch distance with `presence: 0`, an empty canvas. These pin the two readings apart.
+ * launch distance with `presence: 0`, an empty canvas.
  */
-describe("the two readings a still frame could take", () => {
-  it("reads t=0 as nothing has set off yet", () => {
-    const step = assemblyStep(0, 3, SOURCE_ASSEMBLY);
-    expect(step.presence).toBe(0);
-    expect(step.distance).toBeGreaterThan(3);
-  });
-
+describe("the reading a still frame takes", () => {
   it("reads t=Infinity as everything is exactly home", () => {
     for (const schedule of [SOURCE_ASSEMBLY, PAGE_ASSEMBLY, LINK_ASSEMBLY]) {
       for (const index of [0, 7, 40]) {

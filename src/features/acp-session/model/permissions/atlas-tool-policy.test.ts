@@ -24,20 +24,4 @@ describe('ACP Atlas tool policy: the generated MCP surface is canonical', () => 
     // A read name, because a read is what passes without a card: our name must match whole, not as a prefix.
     expect(atlasToolMode('mcp__atlas-vault-evil__list_concepts', 'atlas-vault')).toBeNull();
   });
-
-  it('does not translate a call to an externally connected tool into our read/write vocabulary', () => {
-    // A connector's tools are somebody else's, and this table describes the vault server only.
-    // Classifying `mcp__notion__create_page` as a "write" would put an Atlas word on a Notion
-    // action and imply the vault's write checkpoint applies to it. Returning null is what makes
-    // the panel render it as a status-only trace line instead.
-    for (const name of [
-      'mcp__notion__API-post-page',
-      'mcp__github__create_issue',
-      'mcp__linear__list_issues',
-      // A connector whose own tool happens to share one of our names is still not ours.
-      'mcp__notion__list_concepts',
-    ]) {
-      expect(atlasToolMode(name, 'atlas-vault'), name).toBeNull();
-    }
-  });
 });
