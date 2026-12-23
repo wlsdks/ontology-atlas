@@ -405,7 +405,7 @@ impl Downloader<'_> {
                     });
                 }
                 Some(open) if new_host => {
-                    mark_open(log.marker.as_deref(), &open.run, &report.hosts)?
+                    mark_open(log.marker.as_deref(), &open.run, &report.hosts)?;
                 }
                 Some(_) => {}
             }
