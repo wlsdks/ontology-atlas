@@ -11,7 +11,7 @@ routes: [/topology]
 #### Global keyboard shortcuts (all `useTypingShortcuts`-gated)
 | Key | Action |
 |---|---|
-| `⌘K` (Shift optional) | Unified ontology-node + project search |
+| `⌘K` (Shift optional) | Unified ontology-node + project search, also from a text field, which keeps its words. Over the create card it opens too; choosing a concept puts the card away with what was typed |
 | `D` | Toggle source drawer (the map only) |
 | `N` | Open the create card, its place prefilled from the selection (an open folder only) |
 | `?` | Toggle shortcut sheet |

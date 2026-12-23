@@ -70,6 +70,7 @@ export function ShellKeyboardSurfaces({ disabled }: { disabled: boolean }) {
     {
       combo: { key: "k", meta: true },
       disabled: !searchLive || searchOpen,
+      inFields: true,
       onFire: () => changeSearchOpen(true),
     },
     {

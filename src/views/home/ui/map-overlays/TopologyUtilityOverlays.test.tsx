@@ -1,0 +1,83 @@
+import { useState } from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { useTopologyKeyboard } from "../../model/keyboard/use-topology-keyboard";
+import { TopologyUtilityOverlays } from "./TopologyUtilityOverlays";
+
+vi.mock("@/widgets/global-search", () => ({
+  MountedGlobalSearch: ({ open, onSelectNode }: { open: boolean; onSelectNode: (node: { id: string }) => void }) =>
+    open ? <button type="button" onClick={() => onSelectNode({ id: "domain:orders" })}>found Orders</button> : null,
+}));
+vi.mock("@/widgets/shortcut-sheet", () => ({ ShortcutSheet: () => null }));
+vi.mock("@/widgets/docs-quick-drawer", () => ({ DocsQuickDrawer: () => null }));
+
+const closeCreateNode = vi.fn();
+const handleSelect = vi.fn();
+const setRouteState = vi.fn();
+
+type KeyboardOptions = Parameters<typeof useTopologyKeyboard>[0];
+
+/** The map's keys and its search, with a text field on the map and the create card open or not. */
+function TheMap({ creating = false, agentAsks = false }: { creating?: boolean; agentAsks?: boolean }) {
+  const [searchOpen, setSearchOpen] = useState(false);
+  const topologyAuthoring = {
+    setSelectedEdge: vi.fn(), closeCreateNode, selectedEdge: null, createNodeOpen: creating, canCreateNode: true, undoLastManualWrite: vi.fn(),
+    acpTurnActivityFrame: agentAsks ? { activity: { state: "blocked" } } : null,
+  };
+  useTopologyKeyboard({
+    setOntologySearchOpen: setSearchOpen, setShortcutsOpen: vi.fn(), setDocsDrawerOpen: vi.fn(),
+    localGraphRoot: null, setLocalGraphStack: vi.fn(), setRouteState, noFolderSettled: false, requestVaultOpen: vi.fn(),
+    topologyAgentOrchestration: { agentDockOpen: false, closeVaultAgent: vi.fn() },
+    homeWorkbenchController: { acpDockFrameOpenRef: { current: false } },
+    topologyExplorationLenses: { routedConstellation: null, setActiveConstellation: vi.fn() },
+    topologyRouteControls: { handleExitRealm: vi.fn() },
+    topologyCanvasFocus: { fullDetailOpen: false, selectedRelationActive: false, setSelectedRelationActive: vi.fn() },
+    topologyAuthoring,
+    topologyNavigationActions: { handleClose: vi.fn(), handleSelect },
+    topologyGraphProjection: { ontologyMapGraph: null, canvasSelectedSlug: null, resolvedRealmSlug: null },
+  } as unknown as KeyboardOptions);
+  return (
+    <>
+      <input aria-label="words" defaultValue="half a na" />
+      <TopologyUtilityOverlays
+        ontologySearchOpen={searchOpen} setOntologySearchOpen={setSearchOpen}
+        shortcutsOpen={false} setShortcutsOpen={vi.fn()} docsDrawerOpen={false} setDocsDrawerOpen={vi.fn()}
+        topologyRouteControls={{ selectedProject: null } as never}
+        topologyNavigationActions={{ handleSelect }}
+        topologyAuthoring={topologyAuthoring}
+      />
+    </>
+  );
+}
+
+const pressInField = (init: KeyboardEventInit) => fireEvent.keyDown(screen.getByLabelText("words"), init);
+const SEARCH_KEY = { key: "k", code: "KeyK", metaKey: true };
+
+afterEach(() => vi.clearAllMocks());
+
+describe("Cmd+K on the map from a text field", () => {
+  it("opens the search and leaves the field's words", async () => {
+    render(<TheMap />);
+    pressInField(SEARCH_KEY);
+    expect(await screen.findByText("found Orders")).toBeInTheDocument();
+    expect(screen.getByLabelText("words")).toHaveValue("half a na");
+  });
+
+  it("opens over the create card, which steps aside for the concept found", async () => {
+    render(<TheMap creating />);
+    pressInField(SEARCH_KEY);
+    const found = await screen.findByText("found Orders");
+    expect(closeCreateNode).not.toHaveBeenCalled();
+    fireEvent.click(found);
+    expect(closeCreateNode).toHaveBeenCalledTimes(1);
+    expect(handleSelect).toHaveBeenCalledWith("domain:orders", { exitPath: "when-complete" });
+  });
+
+  it("covers no question an agent is waiting on, and leaves the letter keys to the field", () => {
+    render(<TheMap agentAsks />);
+    pressInField(SEARCH_KEY);
+    pressInField({ key: "n", code: "KeyN" });
+    expect(screen.queryByText("found Orders")).toBeNull();
+    expect(setRouteState).not.toHaveBeenCalled();
+  });
+});
