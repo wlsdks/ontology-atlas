@@ -108,7 +108,7 @@ slice measures it first and may lower the number, never raise it without a line 
 |---|---|---|---|
 | **Q1** | page calls in an idle minute, Running visible, nothing changing | at most 6, all lease renewals (today N17) | S08 |
 | **Q2** | reads with Running hidden, no run active and no standing job allowed | 0 lane timers, 0 source reads, 0 watchers, 0 exit notices for outside agents, from the lease's expiry (Q6). With a standing job allowed and nothing else, the one timer is the sleep to its next due time; still 0 source reads | S06 |
-| **Q3** | process listings in one beat | exactly 1, shared by every owner (up to 3 an ask until S05c; load takes its own until S05d) | S05c |
+| **Q3** | process listings in one beat | exactly 1, shared by every owner and by load (up to 3 an ask until S05c, and one more for load until S05d) | S05c, S05d |
 | **Q4** | Git processes | a full board at 50 worktrees: at most 51. One batch of file notices touching one worktree: at most 2. At most 4 at once | S07 |
 | **Q5** | deadline of one local Git read | 10 s, then its process group is ended and the fact is unknown | S01 |
 | **Q6** | the lease | renewed every 10 s while its screen is visible; gone 20 s after the last renewal; dropped at once when the page hides | S06 |
@@ -162,6 +162,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q55** | an automatic Allow | one `request_answer` act, so one fully flushed line, about 4 ms (M14), for each request that is allowed today with no card (`src/features/acp-session/model/permissions/permission-answer.ts:51-73`: Atlas's reads, and read or search tools inside the vault or a fix worktree). Paid on the conversation's task, never the page's; a turn of 100 such reads adds about 0.4 s. *Proposed*: the price of answering "what did Atlas allow without me?" from one log | S16 |
 | **Q56** | a revocation reaching a holder that cannot be narrowed | 1 s: a process holding a removed secret, or a keeper not answering by then whose agent holds one, is ended; any other unreachable keeper is narrowed at reattach. A turn or a run is narrowed by writing the cell beside its inbox, which does not wait, so it is never ended by this limit. *Proposed*: the cell write and the stored mandate's line (R-TURN-12) take milliseconds | S16 |
 | **Q57** | the table of processes | a listing that takes 2 s counts as a miss; a table is told for 10 s and dropped 10 s after the last ask. *Proposed*: a listing takes 2.4 ms (M1), so one that takes 2 s hangs; ten seconds is how long a hidden page keeps names | S05c |
+| **Q58** | the reading of load | shared for 4 s, under the page's 5 s, so each of its asks gets a new one; a reading that takes 4 s, its table's 2 s included, is late, which is under the fetch's 5 s; a rate needs a reading at most 15 s before. Kept as long as a table (Q57). *Proposed*: the three numbers but the second are those the sampler had | S05d |
 | **Q25** | turn tools offered under one mandate | at most 24, chosen by the mandate, never the whole catalogue (today's largest set is 24; the API runner is given 16) | S17 |
 
 ## 4. Counts that may only fall

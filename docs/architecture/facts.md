@@ -21,7 +21,7 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 |---|---|
 | The page drives every read with its own timers | five timers (N6); 114 calls an idle minute, 126 with Sessions open (N17) |
 | One source is read several times for one screen | the process listing runs inside three commands with no shared result: VERIFIED `work_status/mod.rs:84,114,143`, `agent_processes.rs:281-282` |
-| Caches are one per process, not one per repository | VERIFIED `agent_sessions.rs:134` (`READER`), `load.rs:332` (`SAMPLER`), `file_pulse.rs:72` (`WATCHER`), `agent_processes.rs:271` (`RECENT`). The load sampler answers a second repository with the first one's sample inside its gap (`load.rs:362`) |
+| Caches are one per process, not one per repository | VERIFIED `agent_sessions.rs:134` (`READER`), `file_pulse.rs:72` (`WATCHER`). Load's went in S05d: its reading names no repository |
 | Every read command takes one repository path | VERIFIED at `abd83933b4` `work_status/mod.rs:72-290`: fourteen commands, seven of them (the reads) take `repository_path: String`, the other seven are switches or `work_status_command_line` |
 | A Git read can hang for ever | VERIFIED `work_status/git_read.rs:23-28`: `.output()` with no deadline, while a runner with one exists at `git/runner.rs:185-248` |
 | One stuck read silences a whole kind of fact | the `READING` flag has no guard: a panic between its swap and its store, or a hung Git read, turns every later activity read into "none" for the life of the app. VERIFIED at `abd83933b4` `work_status/activity.rs:47,137,170` |
@@ -73,8 +73,15 @@ owners, as the Running board does, a composition in the app crate joins two quer
 agent's command tree and the `login` above each agent, all from one listing. The board, the session list
 and the fingerprint ask it (`src-tauri/crates/machine-facts/src/process_table.rs`). Stop, Cleanup and the
 Windows job keep a listing of their own: that is verification just before an act (R-FACT-5), not a
-second owner. Load joins in S05d, `agent-facts` in S09. Nothing in the crate can be printed or
-serialized, because a table names folders.
+second owner. `agent-facts` comes in S09. Nothing in the crate can be printed or serialized, because
+a table names folders.
+
+**As built in S05d.** Load is the crate's second lane (`src-tauri/crates/machine-facts/src/load.rs`). A
+reading takes the owner's table, so a board ask with load lists once, and names processes only: no
+repository, worktree or page. The app crate joins one reading with each ask
+(`src-tauri/src/work_status/load.rs`), so an ask never empties another's. The lane exists only while
+load is switched on; off drops it and waits until it is gone (R-FACT-7). The offers of a stop are made
+in the join and kept beside the reading, each for one repository.
 
 **R-FACT-1. The process lane makes one full read per round and hands it to both owners that use
 it.** *Held by.* A suite with a counting process source (Q3).
