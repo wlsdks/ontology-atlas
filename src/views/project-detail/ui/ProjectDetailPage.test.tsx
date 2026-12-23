@@ -521,12 +521,14 @@ describe("ProjectDetailPage", () => {
   it("frames a project with no domains and hands building its map to the agent, or copies the instructions", () => {
     mocks.insightNodes = [];
     mocks.insightEdges = [];
+    // Reading Git draws the key to the review mark over any project with a map.
+    mocks.evidence = { ...mocks.evidence, availability: "reading" };
     const { unmount } = renderPage();
     const empty = screen.getByTestId("project-detail-composition-empty");
     expect(empty).toHaveTextContent(detail.domainEmptyTitle);
     expect(within(empty).getByTestId("project-detail-composition-empty-action")).toHaveAttribute("href", "/topology/?p=project%3Aontology-atlas&workbench=create");
     expect(within(empty).getByTestId("project-detail-empty-copy-prompt")).toHaveTextContent(detail.emptyCopyPrompt);
-    expect(screen.queryByTestId("project-detail-stale-legend")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("project-detail-review-legend")).not.toBeInTheDocument();
     expect(screen.queryByTestId("project-detail-drift")).not.toBeInTheDocument();
     unmount();
 
