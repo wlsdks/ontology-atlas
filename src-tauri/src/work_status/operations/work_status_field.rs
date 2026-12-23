@@ -12,11 +12,12 @@ use crate::work_status::running::Running;
 pub(crate) struct WorkStatusField;
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusFieldInput {
     pub(crate) repository_path: AskedRepository,
     pub(crate) worktree_ids: Vec<String>,
-    /// px, held to `MIN_SIDE_PX` to `MAX_SIDE_PX`, as `height` is.
+    /// px, held to 64 to 4,095, as `height` is.
     pub(crate) width: u32,
     pub(crate) height: u32,
 }

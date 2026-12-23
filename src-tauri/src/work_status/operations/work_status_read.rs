@@ -13,6 +13,7 @@ use crate::work_status::{agent_processes, load, pids_of};
 pub(crate) struct WorkStatusRead;
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusReadInput {
     pub(crate) repository_path: AskedRepository,

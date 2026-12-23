@@ -12,6 +12,7 @@ use crate::work_status::step_trail::{self, StepTrailRead};
 pub(crate) struct WorkStatusStepTrail;
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusStepTrailInput {
     pub(crate) repository_path: AskedRepository,

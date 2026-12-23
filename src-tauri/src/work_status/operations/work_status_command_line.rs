@@ -13,6 +13,7 @@ use crate::work_status::running::Running;
 pub(crate) struct WorkStatusCommandLine;
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusCommandLineInput {
     pub(crate) command: String,

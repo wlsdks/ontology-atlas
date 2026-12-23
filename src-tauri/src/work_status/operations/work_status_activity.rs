@@ -12,6 +12,7 @@ use crate::work_status::running::Running;
 pub(crate) struct WorkStatusActivity;
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusActivityInput {
     pub(crate) repository_path: AskedRepository,

@@ -15,6 +15,7 @@ use crate::work_status::running::Running;
 pub(crate) struct WorkStatusAgentSessions;
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusAgentSessionsInput {
     pub(crate) repository_path: AskedRepository,

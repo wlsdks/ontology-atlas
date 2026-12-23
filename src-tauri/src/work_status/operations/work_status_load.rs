@@ -15,6 +15,7 @@ use crate::work_status::worktree_folders;
 pub(crate) struct WorkStatusLoad;
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkStatusLoadInput {
     pub(crate) repository_path: AskedRepository,

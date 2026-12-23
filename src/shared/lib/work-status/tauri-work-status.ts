@@ -4,6 +4,8 @@ import type {
   AgentSessionsRead, CommandLineRead, FilePulseRead, LoadAnswer, ServerStopOffer, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
 } from '@/shared/contract/work-status';
 
+import { call } from '../atlas-client/call';
+
 export type * from '@/shared/contract/work-status';
 
 /**
@@ -25,22 +27,22 @@ export function isWorkStatusAvailable(): boolean {
 }
 
 export async function readWorkStatus(repositoryPath: string): Promise<WorkStatusSnapshot | null> {
-  return isWorkStatusAvailable() ? invoke<WorkStatusSnapshot>('work_status_read', { repositoryPath }) : null;
+  return isWorkStatusAvailable() ? call('work_status_read', { repositoryPath }) : null;
 }
 
 /** Changes when a worktree is added, removed, locked, unlocked or committed to; costs no process. */
 export async function readWorkStatusFingerprint(repositoryPath: string): Promise<string | null> {
-  return isWorkStatusAvailable() ? invoke<string | null>('work_status_fingerprint', { repositoryPath }) : null;
+  return isWorkStatusAvailable() ? call('work_status_fingerprint', { repositoryPath }) : null;
 }
 
 /** One stamp per worktree id from stats of its `HEAD`, `index` and reflog; costs no process. */
 export async function readActivityStamps(repositoryPath: string): Promise<Record<string, string> | null> {
-  return isWorkStatusAvailable() ? invoke<Record<string, string> | null>('work_status_activity_stamps', { repositoryPath }) : null;
+  return isWorkStatusAvailable() ? call('work_status_activity_stamps', { repositoryPath }) : null;
 }
 
 /** One worktree's newest commit subjects and uncommitted files: two `git` processes, one read at a time. */
 export async function readWorktreeActivity(repositoryPath: string, worktreeId: string, baseBranch: string | null): Promise<WorktreeActivity | null> {
-  return isWorkStatusAvailable() ? invoke<WorktreeActivity | null>('work_status_activity', { repositoryPath, worktreeId, baseBranch }) : null;
+  return isWorkStatusAvailable() ? call('work_status_activity', { repositoryPath, worktreeId, baseBranch }) : null;
 }
 
 /**
@@ -53,7 +55,7 @@ export async function readWorktreeActivity(repositoryPath: string, worktreeId: s
 export async function readAgentSessions(repositoryPath: string, heldSerial: number | null, steps = false): Promise<AgentSessionsRead | null> {
   if (!isWorkStatusAvailable()) return null;
   const readSerial = heldSerial !== null && Number.isSafeInteger(heldSerial) && heldSerial >= 0 ? heldSerial : null;
-  return invoke<AgentSessionsRead | null>('work_status_agent_sessions', { repositoryPath, readSerial, steps });
+  return call('work_status_agent_sessions', { repositoryPath, readSerial, steps });
 }
 
 /**
@@ -77,7 +79,7 @@ export async function setSessionNamesRead(on: boolean): Promise<void> {
  * answer of serial `since`; `null`: not now, so the caller keeps what it had.
  */
 export async function readStepTrail(repositoryPath: string, since: number | null): Promise<StepTrailRead | null> {
-  return isWorkStatusAvailable() ? invoke<StepTrailRead | null>('work_status_step_trail', { repositoryPath, since }) : null;
+  return isWorkStatusAvailable() ? call('work_status_step_trail', { repositoryPath, since }) : null;
 }
 
 /**
@@ -86,7 +88,7 @@ export async function readStepTrail(repositoryPath: string, since: number | null
  * in one answer. `null` where this system has no pulse.
  */
 export async function readFilePulse(repositoryPath: string, worktreeIds: readonly string[]): Promise<FilePulseRead | null> {
-  return isWorkStatusAvailable() ? invoke<FilePulseRead | null>('work_status_file_pulse', { repositoryPath, worktreeIds }) : null;
+  return isWorkStatusAvailable() ? call('work_status_file_pulse', { repositoryPath, worktreeIds }) : null;
 }
 
 /** The screen is hidden or closed: the watcher ends, and the counts it had stay for the hour. */
@@ -107,7 +109,7 @@ export async function setStepsRead(on: boolean): Promise<void> {
  * session-file step. `null` where this system has no work status.
  */
 export async function readCommandLine(command: string): Promise<CommandLineRead | null> {
-  return isWorkStatusAvailable() ? invoke<CommandLineRead | null>('work_status_command_line', { command }) : null;
+  return isWorkStatusAvailable() ? call('work_status_command_line', { command }) : null;
 }
 
 /** Tells Rust whether the person leaves the pulse on. Off ends the watcher and drops every count. */
@@ -133,13 +135,13 @@ export async function readLoad(
 ): Promise<LoadAnswer | null> {
   if (!isWorkStatusAvailable()) return null;
   const pids = sessionPids.slice(0, MAX_SESSION_PIDS);
-  if (stepStartsMs === undefined) return invoke<LoadAnswer | null>('work_status_load', { repositoryPath, sessionPids: pids });
+  if (stepStartsMs === undefined) return call('work_status_load', { repositoryPath, sessionPids: pids });
   const starts: Record<number, number> = {};
   for (const pid of pids) {
     const at = stepStartsMs[pid];
     if (at !== undefined && Number.isSafeInteger(at)) starts[pid] = at;
   }
-  return invoke<LoadAnswer | null>('work_status_load', { repositoryPath, sessionPids: pids, stepStartsMs: starts });
+  return call('work_status_load', { repositoryPath, sessionPids: pids, stepStartsMs: starts });
 }
 
 /**

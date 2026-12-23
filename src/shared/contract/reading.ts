@@ -1,4 +1,4 @@
-// Generated from `src-tauri/crates/atlas-contract/src/reading.rs`; do not edit. Regenerate with
+// Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p atlas-contract --test generated_types`.
 
 /**

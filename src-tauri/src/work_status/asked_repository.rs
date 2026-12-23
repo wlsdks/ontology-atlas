@@ -8,7 +8,7 @@ use super::unread::Unread;
 /// when a read runs and never while the input decodes: decoding runs on the main thread, where a
 /// folder on a drive that does not answer would freeze the window.
 #[derive(Deserialize)]
-#[serde(transparent)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct AskedRepository(String);
 
 impl AskedRepository {

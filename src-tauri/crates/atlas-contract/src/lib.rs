@@ -1,5 +1,7 @@
 mod failure;
 mod operation;
+#[cfg(feature = "typescript")]
+pub mod page_types;
 mod reading;
 #[cfg(doctest)]
 mod wrong_additions;
