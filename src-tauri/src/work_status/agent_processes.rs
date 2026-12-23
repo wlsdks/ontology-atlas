@@ -338,6 +338,12 @@ impl ProcessesRead {
         }
     }
 
+    /// The rows, or nothing when the system refused them just now: whoever compares them with what
+    /// it holds would take an empty list for every agent gone.
+    pub(crate) fn unless_refused(&self) -> Option<&[AgentProcess]> {
+        (*self != Self::Unknown(Why::Refused)).then(|| self.rows())
+    }
+
     pub(crate) fn reading(&self) -> Reading {
         match self {
             Self::Known(_) => Reading::Known,
@@ -580,6 +586,11 @@ mod tests {
             serde_json::to_value(read.reading()).expect("serializes"),
             serde_json::json!({ "kind": "unknown", "why": "refused" })
         );
+        assert_eq!(read.unless_refused(), None);
+        assert_eq!(
+            ProcessesRead::Unknown(Why::NoSource).unless_refused(),
+            Some(&[][..])
+        );
     }
 
     #[test]
@@ -646,7 +657,8 @@ mod tests {
     fn a_running_agent_whose_program_file_was_deleted_is_still_an_agent() {
         const ROLE: &str = "ATLAS_DELETED_PROGRAM_TEST";
         const LONGEST_RUN: Duration = Duration::from_secs(60);
-        if std::env::var_os(ROLE).is_some() {
+        if let Some(running) = std::env::var_os(ROLE) {
+            std::fs::write(running, b"").expect("the stand-in says that it runs");
             std::thread::sleep(LONGEST_RUN);
             return;
         }
@@ -656,6 +668,7 @@ mod tests {
             ("codex", AgentTool::Codex),
         ] {
             let program = folder.path().join(name);
+            let running = folder.path().join(format!("{name}-runs"));
             std::fs::copy(std::env::current_exe().expect("this program"), &program)
                 .expect("a stand-in program");
             let (_, module) = module_path!().split_once("::").expect("a module");
@@ -666,11 +679,16 @@ mod tests {
                         "{module}::a_running_agent_whose_program_file_was_deleted_is_still_an_agent"
                     ),
                 ])
-                .env(ROLE, "1")
+                .env(ROLE, &running)
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .spawn()
                 .expect("the stand-in starts");
+            // macOS kills a program whose file goes before it has started.
+            let deadline = Instant::now() + LONGEST_RUN;
+            while !running.exists() && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(5));
+            }
             std::fs::remove_file(&program).expect("its file is deleted");
             let path = KernelProcesses.executable(stand_in.id());
             let listed = listed_processes(&KernelProcesses)

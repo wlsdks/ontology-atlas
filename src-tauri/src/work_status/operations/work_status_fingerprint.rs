@@ -41,11 +41,11 @@ impl Fetches<WorkStatusFingerprint> for Running {
         input: WorkStatusFingerprintInput,
         _: &Budget,
     ) -> Result<Option<String>, Halt<Infallible>> {
-        let processes = || agent_processes::agent_processes(&self.agent_pids());
-        Ok(input
-            .repository_path
-            .granted()
-            .ok()
-            .and_then(|root| admin_fingerprint(&root, processes().rows())))
+        let digest = || {
+            let root = input.repository_path.granted().ok()?;
+            let processes = agent_processes::agent_processes(&self.agent_pids());
+            admin_fingerprint(&root, processes.unless_refused()?)
+        };
+        Ok(digest())
     }
 }

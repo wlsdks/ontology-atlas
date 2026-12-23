@@ -32,6 +32,16 @@ it('says the sessions were not read while the board is late, and shows who waits
   expect(result.current.read).toMatchObject({ status: 'ready', rows: [{ kind: 'session', worktree: expect.anything() }] });
 });
 
+it('says the sessions were not read, not that none waits, while the system refuses its processes', async () => {
+  native.readWorkStatus.mockResolvedValue({ ...BOARD, agentProcessesRead: { kind: 'unknown', why: 'refused' } });
+  native.readAgentSessions.mockResolvedValueOnce(null);
+  const { result } = renderHook(() => useSessionRows('/repo'));
+  await settle(0);
+  expect(result.current).toEqual({ read: { status: 'failed' }, working: null });
+  await settle(2000);
+  expect(result.current.read).toMatchObject({ status: 'ready', rows: [{ kind: 'session' }] });
+});
+
 it('keeps the sessions it shows when a later list is late, and says that list was not read', async () => {
   const { result } = renderHook(() => useSessionRows('/repo'));
   await settle(0);

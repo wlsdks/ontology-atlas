@@ -85,6 +85,8 @@ export interface Monitor {
   /** The Git screen, which reads the open folder's repository, opens the main checkout of this one. */
   gitOpensHere: boolean;
   platform: 'macos' | 'linux' | 'windows';
+  /** The system refused its process list, so the page cannot say who works, nor that nobody does. */
+  processesRefused: boolean;
   switches: { list: boolean; names: boolean; steps: boolean; pulse: boolean; load: boolean };
   sessionList: SessionListStatus;
   /** Held while the pointer or focus is in the list. */

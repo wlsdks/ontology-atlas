@@ -10,6 +10,7 @@ import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
+import { areProcessesRefused } from '@/shared/lib/work-status/processes-refused';
 import { readUntilInTime } from '@/shared/lib/work-status/late-read';
 import { useAgentSessions, type SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
@@ -269,6 +270,8 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.
   if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { read: { status: 'ready', rows: [] }, working: null };
   if (listRead === 'failed') return { read: { status: 'failed' }, working: null };
+  // Refused on the first ask, the list has no answer yet; the next one replaces this.
+  if (listRead === 'pending' && areProcessesRefused(held)) return { read: { status: 'failed' }, working: null };
   if (listRead === 'pending' || !worktrees) return { read: { status: 'pending' }, working: null };
   return { read: { status: 'ready', rows, isLate: list.status === 'late' }, working };
 }

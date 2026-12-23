@@ -63,6 +63,7 @@ function ReadingBars() {
 /** What is true of the agents here, and the one press that goes on from it. */
 function Lead({ monitor, agents }: { monitor: Monitor; agents: AgentsHere }) {
   const t = useTranslations('workStatus');
+  if (monitor.processesRefused) return <Said state="unreadable" title={t('idle.unreadTitle')} body={t('sessions.fallback')} />;
   const list = sessionListLine(monitor.sessionList);
   // A list Claude Code answered says it is here, whatever the search found.
   const answered = monitor.sessionList === 'read';
@@ -83,12 +84,12 @@ function Lead({ monitor, agents }: { monitor: Monitor; agents: AgentsHere }) {
   );
 }
 
-function Said({ state, title, body, children }: { state: string; title: string; body: ReactNode; children: ReactNode }) {
+function Said({ state, title, body, children }: { state: string; title: string; body: ReactNode; children?: ReactNode }) {
   return (
     <div data-testid="monitor-nobody-lead" data-state={state}>
       <h2 className="break-keep text-hero leading-hero-lg font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">{title}</h2>
       <p className="mt-2 max-w-prose break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{body}</p>
-      <div className="mt-5 flex min-w-0">{children}</div>
+      {children ? <div className="mt-5 flex min-w-0">{children}</div> : null}
     </div>
   );
 }
