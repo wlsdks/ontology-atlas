@@ -352,6 +352,46 @@ test("a side that would take an edit nothing can hold asks first", async ({ page
   expect((await repositoryCalls(page, "git_conflict_settle")).map(({ replace }) => replace)).toEqual([undefined, undefined, true]);
 });
 
+test("a question about a file in conflict ends with its merge, and does not stand again in the next", async ({ page }) => {
+  const stopped = onlyOf("every shape", PICTURE);
+  await openStopped(page, { stopped, settles: { "*": [settleComesTo("no room to hold it")] } });
+  const column = page.getByTestId("git-column");
+  const asks = page.getByTestId("git-settle-asks");
+  await inPane(page, PICTURE).getByRole("button", { name: /^Use this branch's file/ }).click();
+  await expect(asks).toBeVisible();
+  await expect.poll(() => opacityOf(column)).toBeLessThan(1);
+
+  // In a terminal: git merge --abort, then an edit.
+  await mergeNow(page, { stopped: null });
+  await nowAnswers(page, changesWith([brought(CLEAN)], { branch: "main" }));
+  await comeToFront(page);
+  await expect(page.getByTestId("git-commit-place")).toBeVisible();
+  await expect.poll(() => opacityOf(column)).toBe(1);
+
+  await mergeNow(page, { stopped });
+  await nowAnswers(page, during(stopped));
+  await comeToFront(page);
+  await expect(inPane(page, PICTURE).getByRole("button", { name: /^Use this branch's file/ })).toBeVisible();
+  await expect(asks).toHaveCount(0);
+  await expect.poll(() => opacityOf(column)).toBe(1);
+});
+
+test("the question of Abort ends with its merge too", async ({ page }) => {
+  const stopped = stoppedAt("all settled");
+  await openStopped(page, { stopped, asks: abortAsks("an edit on top of the merge") });
+  await abort(page).click();
+  await expect(question(page)).toBeVisible();
+  await mergeNow(page, { stopped: null });
+  await nowAnswers(page, changesWith([brought(CLEAN)], { branch: "main" }));
+  await comeToFront(page);
+  await expect(page.getByTestId("git-commit-place")).toBeVisible();
+  await mergeNow(page, { stopped });
+  await nowAnswers(page, during(stopped));
+  await comeToFront(page);
+  await expect(abort(page)).toBeVisible();
+  await expect(question(page)).toHaveCount(0);
+});
+
 test.describe("a side that was not taken says why under the file", () => {
   for (const [state, words] of [
     ["a file changed since", "Nothing was done. cover.png changed after it was shown."],

@@ -16,7 +16,7 @@ import { commitStanding } from "../model/commit-standing";
 import { commit, pushCommitted, stopCommit, type PushWay } from "../model/commit-press";
 import { isStale } from "../model/file-lines";
 import { fileActs } from "../model/file-acts";
-import { mergeActs } from "../model/merge-acts";
+import { endAsked, mergeActs } from "../model/merge-acts";
 import { changeNextCommit, isRemoteAhead, landRun, nextCommitOf, saidAfterAnEdit, useNextCommit, type NextCommit } from "../model/next-commit";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
 import { useCommitName } from "../model/use-commit-name";
@@ -88,6 +88,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
     // A failed read and one under a lock leave the rows as they were, so no choice is lost to them.
     if (!shown) return;
     change({ ticks: keepListed(nextCommitOf(vaultPath).ticks, shown.rows), ...(shown.operation === "merge" ? {} : { notFinished: null }) });
+    endAsked(vaultPath, shown.stopped);
   }, [vaultPath, shown, change]);
   const chooseFiles = useCallback(
     (choose: (ticks: Ticks) => Ticks) => {

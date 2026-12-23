@@ -1,5 +1,6 @@
-import type { GitAbortAnswer, GitAbortQuestion } from "@/shared/lib/git/repository/merge";
+import type { GitAbortAnswer, GitAbortQuestion, GitStopped } from "@/shared/lib/git/repository/merge";
 
+import { fileActs } from "./file-acts";
 import { folderMemory } from "./folder-memory";
 
 /** The question in the form's place, or the files that a person has to move first. */
@@ -19,4 +20,11 @@ export type AbortDone = Extract<GitAbortAnswer, { state: "aborted" }>;
 
 export function abortDone({ said }: MergeActs): AbortDone | null {
   return said?.kind === "answered" && said.answer.state === "aborted" ? said.answer : null;
+}
+
+/** A question ends with the merge or the conflict it is about, or it would stand again in the next one. */
+export function endAsked(vaultPath: string, stopped: GitStopped | null): void {
+  if (!stopped && mergeActs.of(vaultPath).asked) mergeActs.change(vaultPath, { asked: null });
+  const { settling } = fileActs.of(vaultPath);
+  if (settling && !stopped?.files.some((file) => file.path === settling.path)) fileActs.change(vaultPath, { settling: null });
 }
