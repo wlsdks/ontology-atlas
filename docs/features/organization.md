@@ -111,7 +111,7 @@ plan, the answer's shape and the hand test that set its order live in
   `sources/notes/<date>-<n>.md`, the same path as Organization's Add note,
   and a toast says the same (the file's name after it) and offers Undo. Undo removes the note
   while its text is still what was typed, and refuses with a warning when it
-  changed since. No agent turn starts and nothing leaves the computer.
+  changed since or the editor holds unsaved words for it. No agent turn starts and nothing leaves the computer.
 - **To check first** (the risks). Each kind has a plain name: Promise past
   due (Promise due soon while it is not yet late), Work relies on it, no
   clear answer, Goals that clash, Work piled on one seat, Much rests on
@@ -551,7 +551,9 @@ First run asks what the folder will hold. The first three choices stand under
 **Your code and documents**, and the fourth, under its own label, **For
 engineers working inside a customer (FDE)**. That choice, **An
 organization**, writes `organization/_template.md` (the shape contract every
-writer is handed, one English text, from `templates/organization/_template.md`)
+writer is handed, one English text, from `templates/organization/_template.md`; made
+in Korean, it opens with a Korean introduction for the person who opens the file,
+from `templates/organization/ko/_template-opening.md`)
 and an empty `sources/`. It writes no concept starter, agent guide, agent
 skills or MCP configuration: those describe code.
 
@@ -713,9 +715,23 @@ of the folder. A source file's name opens the
 file where the person stands: a centred dialog titled with its name, showing
 its text with the quote marked and scrolled into view, and Show in Finder. The
 quote is found as the quote check finds it (NFC, whitespace runs as one
-space), so a quote across a line break is marked on each line. A file with no
-text reader here (a PDF, an image) or one that cannot be read shows its name
-and Show in Finder only. Escape and Close return focus to the file's name.
+space), so a quote across a line break is marked on each line. Failing that it is
+found by its letters alone: with whitespace anywhere or nowhere between them, in a
+workbook with or without empty cells, and in an HTML file with its tags and
+references (`&amp;`). The quote check accepts an HTML quote either way: as its
+words read, which is what `read_source` gives an agent, or as the file spells it. A quote that is still
+not there is said first, above the text: it is not in the file's text, or, when
+Atlas could read only part of the file, not in the part it read. The dialog holds
+at most 800 lines and 100,000 characters of a file, starting up to 200 lines
+and 25,000 characters above the quote, or at the file's first line when there
+is no quote to show; a line that goes on past the part shown ends or starts in
+`…`. When that is not the whole file, one line above the text says so, with the
+characters shown out of all of them, and sends the person to the file itself; a
+file Atlas could read only in part says that instead. A read that takes longer
+than 150 ms says the file is being read. A file with no text to show says in
+one line why, beside Show in Finder: Atlas has no text for its kind (a PDF, an
+image), the file is empty, or it could not be read, with the reason when it is
+known. Escape and Close return focus to the file's name.
 
 **Copy what to ask** puts the Not known yet rows on the clipboard as a
 checklist, one heading per role to ask.
@@ -997,9 +1013,9 @@ them corrected and the repair turn after a read, Find measures in the
 sources), the page makes it the app's text through the folder's own file
 handle. The file is the app's, so one a person edited is replaced too, but
 never silently: an absent file is written and nothing is said; a file with
-another text is replaced and one quiet toast says Atlas brought
-organization/_template.md up to date; a file that is already the app's text is
-not touched and nothing is said. The folder's change toasts leave the file out. A failed write sends nothing and says Atlas could not write the file.
+another text is replaced, with its opening in the app's language, and one quiet
+toast says Atlas brought organization/_template.md up to date; a file that is
+already the app's text, in English or Korean, is not touched and nothing is said. The folder's change toasts leave the file out. A failed write sends nothing and says Atlas could not write the file.
 
 Every write and read of these screens that a file or the folder stopped (locked,
 gone) says which of those it was in the app's shared failure sentences, under the

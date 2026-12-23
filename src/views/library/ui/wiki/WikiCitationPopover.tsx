@@ -5,6 +5,7 @@ import { FileText, FolderOpen } from "lucide-react";
 
 import { passageLabelFor, passageLabelText } from "@/features/library";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
+import { textStart } from "@/shared/lib/library/drawn-part";
 import type { SourceUnit } from "@/shared/lib/library/source-text-client";
 import { useSourceFailureReason } from "@/shared/lib/library/use-source-failure-reason";
 import { cn } from "@/shared/lib/cn";
@@ -15,10 +16,8 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useCitedPassage } from "../../lib/sources/use-cited-passage";
 import { changedSinceWritten } from "../../model/reader/wiki-reader-facts";
 
-/** Lines of the cited unit shown at most; the rest is one press away, in the source. */
+/** Lines of the cited unit shown at most, each by its start; the rest is one press away, in the source. */
 export const POPOVER_CITED_LINES = 12;
-/** Characters of one cited line shown at most, so a single enormous line cannot fill the page. */
-export const POPOVER_LINE_CHARS = 400;
 /** A source listed above this many bytes is not read on a press; the source pane is one press away. */
 export const POPOVER_READ_LIMIT_BYTES = 5_000_000;
 const GAP = 8;
@@ -307,21 +306,13 @@ function CitationPanel({ entry, onClose, onShown, onExited, rootPath, recordedHa
 function ContextLine({ unit }: { unit: SourceUnit }) {
   return (
     <p className="whitespace-pre-wrap text-label leading-body text-[color:var(--color-text-tertiary)] [overflow-wrap:break-word]">
-      {unit.text}
+      {textStart(unit.text)}
     </p>
   );
-}
-
-/** One line cut at `POPOVER_LINE_CHARS`, never inside a surrogate pair, then an ellipsis. */
-function clipLine(line: string): string {
-  if (line.length <= POPOVER_LINE_CHARS) return line;
-  const last = line.charCodeAt(POPOVER_LINE_CHARS - 1);
-  const end = last >= 0xd800 && last <= 0xdbff ? POPOVER_LINE_CHARS - 1 : POPOVER_LINE_CHARS;
-  return `${line.slice(0, end)}…`;
 }
 
 /** The cited units' text, cut after `limit` lines; `clipped` counts the lines left in the source. */
 export function clipLines(units: readonly SourceUnit[], limit: number): { text: string; clipped: number } {
   const lines = units.map((unit) => unit.text).join("\n").split("\n");
-  return { text: lines.slice(0, limit).map(clipLine).join("\n"), clipped: Math.max(0, lines.length - limit) };
+  return { text: lines.slice(0, limit).map((line) => textStart(line)).join("\n"), clipped: Math.max(0, lines.length - limit) };
 }

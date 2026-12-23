@@ -9,5 +9,7 @@
   "restartBody": "Text you typed is not saved or sent. Restarting loses it.",
   "keepWorking": "Keep working",
   "discardAndQuit": "Discard and quit",
-  "discardAndRestart": "Discard and restart"
+  "discardAndRestart": "Discard and restart",
+  "quitBodyDrafts": "Some text you typed is not saved or sent, and quitting loses it. What you wrote in the document editor is kept as a draft.",
+  "restartBodyDrafts": "Some text you typed is not saved or sent, and restarting loses it. What you wrote in the document editor is kept as a draft."
 }

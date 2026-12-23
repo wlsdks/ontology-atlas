@@ -443,14 +443,13 @@ fn run_install_command(
         while let Ok(text) = receiver.try_recv() {
             line(&text);
         }
-        match child.try_wait() {
+        match acp::session::agent_process::try_wait_tree(&mut child, key) {
             Ok(Some(status)) => break Ok(status),
             Ok(None) => {}
             Err(err) => break Err(format!("install-failed:{err}")),
         }
         if stop.load(Ordering::SeqCst) || started.elapsed() > deadline {
-            let _ = acp::session::agent_process::terminate_tree(key);
-            let _ = child.wait();
+            let _ = acp::session::agent_process::end_tree(&mut child, key);
             break Err(if stop.load(Ordering::SeqCst) {
                 "stopped".to_string()
             } else {
@@ -461,7 +460,7 @@ fn run_install_command(
     };
     *job.process.lock().unwrap_or_else(PoisonError::into_inner) = None;
     if let Some(handle) = pump {
-        let _ = handle.join();
+        crate::child_process::join_reader(&handle);
     }
     let status = status?;
     if status.success() {
@@ -521,6 +520,61 @@ mod tests {
         );
         assert_eq!(outcome, Ok(()));
         assert!(started.elapsed() < Duration::from_secs(20));
+    }
+
+    /// npm crashes while a script it started runs on: the script ends with it, and the install
+    /// answers now, not when the script lets go of the error stream it was given.
+    #[test]
+    fn an_install_that_is_killed_ends_what_it_started_and_answers() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let script = folder.path().join("script");
+        let started = Instant::now();
+        let failed = run_install_command(
+            shell(&format!(
+                "sleep 30 & echo $! > '{}'; echo 'npm error code KILLED' >&2; kill -KILL $$",
+                script.display()
+            )),
+            &SetupJob::default(),
+            &AtomicBool::new(false),
+            Duration::from_secs(60),
+            &|_| {},
+        );
+        assert!(started.elapsed() < Duration::from_secs(20), "it waited");
+        assert_eq!(
+            failed,
+            Err("install-failed:npm error code KILLED".to_string())
+        );
+        let pid = std::fs::read_to_string(&script).expect("the script started");
+        let pid = pid.trim().parse().expect("a pid");
+        let ended = Instant::now();
+        while crate::child_process::signal::process_is_signallable(pid) {
+            assert!(ended.elapsed() < Duration::from_secs(5), "{pid} runs on");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// A script of npm's starts a program that leaves npm's group with the error stream in hand, so
+    /// nothing ends it: the install answers without it, with what npm said.
+    #[test]
+    fn a_program_that_left_npm_with_its_error_stream_does_not_hold_the_install() {
+        let left = crate::acp::test_support::LeftProgram::new();
+        let started = Instant::now();
+        let failed = run_install_command(
+            shell(&format!(
+                "{}; echo 'npm error code LEFT' >&2; exit 1",
+                left.script()
+            )),
+            &SetupJob::default(),
+            &AtomicBool::new(false),
+            Duration::from_secs(60),
+            &|_| {},
+        );
+        assert!(started.elapsed() < Duration::from_secs(15), "it waited");
+        assert_eq!(
+            failed,
+            Err("install-failed:npm error code LEFT".to_string())
+        );
+        assert!(left.runs(), "the program was not the one that held it");
     }
 
     #[test]

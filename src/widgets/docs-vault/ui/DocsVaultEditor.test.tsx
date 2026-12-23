@@ -1,9 +1,10 @@
-import { act, cleanup, fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render as rtlRender, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'use-intl';
 import koMessages from '../../../../messages/ko.json';
-import type { VaultDoc } from '@/entities/docs-vault';
+import { documentsWithUnsavedText, editorHoldsText, holdEditorText, type VaultDoc } from '@/entities/docs-vault';
+import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { VaultSwitchChip } from '@/features/vault-switch';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
 import { DocsVaultEditor } from './DocsVaultEditor';
@@ -50,6 +51,53 @@ describe('DocsVaultEditor', () => {
     view.unmount();
     expect(JSON.parse(window.localStorage.getItem(draftKey)!)).toMatchObject({ content: 'last keystroke', diskContent: 'original', slug: doc.slug });
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('names the file a refused save did not write, and keeps saying it', async () => {
+    const onSave = vi.fn().mockRejectedValue(codedFailure('write-refused', `${doc.slug}.md`));
+    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'original'} onSave={onSave} onClose={vi.fn()} />);
+    const field = await screen.findByDisplayValue('original');
+    fireEvent.change(field, { target: { value: 'typed' } });
+    fireEvent.keyDown(field, { key: 's', metaKey: true });
+    expect(await screen.findByText(/ARCHITECTURE\.md 파일에 저장하지 못했어요/)).toBeInTheDocument();
+    expect(field).toHaveValue('typed');
+  });
+
+  it('comes back to unsaved words with the caret where it was left', async () => {
+    const editor = () => <DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'original'} onSave={vi.fn()} onClose={vi.fn()} />;
+    const view = render(editor());
+    const field = await screen.findByDisplayValue<HTMLTextAreaElement>('original');
+    fireEvent.change(field, { target: { value: 'first words, last words' } });
+    field.setSelectionRange(5, 11);
+    view.unmount();
+    render(editor());
+    const back = await screen.findByDisplayValue<HTMLTextAreaElement>('first words, last words');
+    expect([back.selectionStart, back.selectionEnd]).toEqual([5, 11]);
+    expect(back).toHaveFocus();
+  });
+
+  it('knows a Korean document by its name whether a disk spells it whole or in parts', () => {
+    const release = holdEditorText('local:상점', '결정');
+    expect(editorHoldsText(`/Users/me/${'상점'.normalize('NFD')}`, `${'결정'.normalize('NFD')}.md`)).toBe(true);
+    release();
+    expect(editorHoldsText('/Users/me/상점', '결정.md')).toBe(false);
+  });
+
+  it('is known to hold unsaved words from the first keystroke until they are saved, closed or not', async () => {
+    const editor = (onSave = vi.fn()) => <DocsVaultEditor vaultScope="local:shop" doc={doc} getDocContent={async () => 'original'} onSave={onSave} onClose={vi.fn()} />;
+    const holds = () => editorHoldsText('/Users/me/shop', `${doc.slug}.md`);
+    const view = render(editor());
+    const field = await screen.findByDisplayValue('original');
+    expect(holds()).toBe(false);
+    fireEvent.change(field, { target: { value: 'typed' } });
+    expect(holds()).toBe(true);
+    view.unmount();
+    expect(holds()).toBe(true);
+    expect(editorHoldsText('/Users/me/other', `${doc.slug}.md`)).toBe(false);
+    expect(documentsWithUnsavedText('/Users/me/shop')).toEqual([doc.slug]);
+    render(editor(vi.fn().mockResolvedValue(undefined)));
+    fireEvent.keyDown(await screen.findByDisplayValue('typed'), { key: 's', metaKey: true });
+    await waitFor(() => expect(holds()).toBe(false));
   });
 
   it('shows a static native character only while the actual save is pending', async () => {
@@ -346,6 +394,107 @@ describe('DocsVaultEditor', () => {
     fireEvent.click(await screen.findByRole('button', { name: words.conflictKeepMine }));
     await waitFor(() => expect(disk).toBe('mine'));
     await waitFor(() => expect(screen.queryByTestId('editor-conflict')).not.toBeInTheDocument());
+  });
+
+  it('keeps the person\'s own text beside the file\'s through leaving and coming back', async () => {
+    const words = koMessages.vaultWidgets.editor;
+    let disk = 'initial';
+    const onSave = async (_slug: string, _content: string, seen: string) => {
+      if (seen !== disk) throw Object.assign(new Error('changed'), { name: 'VaultConflictError' });
+    };
+    const open = () => render(<DocsVaultEditor vaultScope="local:shop" doc={doc} getDocContent={async () => disk} onSave={onSave} onClose={vi.fn()} />);
+    const first = open();
+    fireEvent.change(await screen.findByDisplayValue('initial'), { target: { value: 'mine' } });
+    disk = 'theirs';
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    fireEvent.click(await screen.findByRole('button', { name: words.conflictTakeFile }));
+    expect(await screen.findByDisplayValue('theirs')).toBeInTheDocument();
+    expect(documentsWithUnsavedText('/Users/me/shop')).toEqual([doc.slug]);
+    first.unmount();
+
+    disk = 'theirs, once more';
+    const second = open();
+    expect(await screen.findByDisplayValue('theirs, once more')).toBeInTheDocument();
+    // What they then type over the file's text is kept as well as their own.
+    fireEvent.change(screen.getByDisplayValue('theirs, once more'), { target: { value: 'theirs, edited' } });
+    second.unmount();
+
+    open();
+    expect(await screen.findByDisplayValue('theirs, edited')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: words.asideShow }));
+    expect(screen.getByDisplayValue('mine')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: words.asideShow }));
+    expect(screen.getByDisplayValue('theirs, edited')).toBeInTheDocument();
+  });
+
+  it('puts nothing aside when what is on screen is the file\'s earlier text', async () => {
+    const words = koMessages.vaultWidgets.editor;
+    let disk = 'initial';
+    const onSave = async () => {
+      throw Object.assign(new Error('changed'), { name: 'VaultConflictError' });
+    };
+    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => disk} onSave={onSave} onClose={vi.fn()} />);
+    fireEvent.change(await screen.findByDisplayValue('initial'), { target: { value: 'mine' } });
+    disk = 'theirs';
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await screen.findByRole('button', { name: words.conflictTakeFile });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'initial' } });
+    fireEvent.click(screen.getByRole('button', { name: words.conflictTakeFile }));
+    expect(await screen.findByDisplayValue('theirs')).toBeInTheDocument();
+    expect(screen.queryByTestId('editor-conflict')).toBeNull();
+  });
+
+  it('keeps a text put aside through a save and a second conflict, until it is discarded by name', async () => {
+    const words = koMessages.vaultWidgets.editor;
+    let disk = 'initial';
+    const onSave = async (_slug: string, content: string, seen: string) => {
+      if (seen !== disk) throw Object.assign(new Error('changed'), { name: 'VaultConflictError' });
+      disk = content;
+    };
+    const onClose = vi.fn();
+    const open = () => render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => disk} onSave={onSave} onClose={onClose} />);
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const type = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+    const conflictWith = async (theirs: string) => {
+      disk = theirs;
+      press('저장');
+      fireEvent.click(await screen.findByRole('button', { name: words.conflictTakeFile }));
+      await screen.findByDisplayValue(theirs);
+    };
+    const view = open();
+    await screen.findByDisplayValue('initial');
+    type('mine');
+    await conflictWith('theirs');
+    type('theirs, merged');
+    await conflictWith('theirs again');
+
+    // Both of their texts come round, whatever the file did meanwhile.
+    press(words.conflictBackToMine);
+    expect(screen.getByRole('textbox')).toHaveValue('theirs, merged');
+    press('저장');
+    await waitFor(() => expect(disk).toBe('theirs, merged'));
+    expect(screen.getByTestId('editor-conflict')).toHaveTextContent(words.conflictFileShown);
+    press(words.conflictBackToMine);
+    expect(screen.getByRole('textbox')).toHaveValue('mine');
+
+    // Closing discards what is on screen and nothing that was put aside.
+    type('mine, and more');
+    press('저장');
+    await waitFor(() => expect(disk).toBe('mine, and more'));
+    type('half a word');
+    await conflictWith('theirs, last');
+    type('typed over it');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: words.discardAction }));
+    expect(onClose).toHaveBeenCalledOnce();
+    view.unmount();
+    open();
+    await screen.findByDisplayValue('theirs, last');
+    press(words.asideDiscard);
+    expect(await screen.findByText(words.asideDiscardConfirm)).toBeVisible();
+    expect(screen.getByTestId('docs-discard-text')).toHaveTextContent('half a word');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: words.asideDiscard }));
+    await waitFor(() => expect(screen.queryByTestId('editor-conflict')).toBeNull());
   });
 
   // A save blocked by the identity guard is translated like a conflict.

@@ -572,6 +572,14 @@ fn judge_claim(
                 );
             }
         }
+        Some(SourceText::Html(html)) => {
+            if !html.holds(&quote) {
+                report(
+                    "quote-not-in-source".into(),
+                    quote.chars().take(80).collect(),
+                );
+            }
+        }
         Some(SourceText::Units(units)) => {
             if !units.holds(&quote) {
                 let detail = if units.stops.is_empty() {

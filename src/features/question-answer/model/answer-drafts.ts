@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
@@ -8,12 +8,15 @@ import { statementKey } from '../lib/statement-key';
 /** Answers typed and not sent, by `answerDraftKey`. Memory only. */
 export type AnswerDrafts = Readonly<Record<string, string>>;
 
+/** What parts a key, here and in `statementKey`. */
+const KEY_CUT = '\u0000';
+
 /**
  * Where a half-written answer belongs: its folder, its document and the question's own words. Not its
  * line, which moves when an agent writes another answer into the same document.
  */
 export function answerDraftKey(rootPath: string | null, row: Pick<RecordedUnknown, 'slug' | 'statement'>): string {
-  return `${rootPath ?? ''}\u0000${statementKey(row)}`;
+  return `${rootPath ?? ''}${KEY_CUT}${statementKey(row)}`;
 }
 
 const MEMORY = 'unknowns:answer-drafts';
@@ -47,4 +50,17 @@ function updateDrafts(change: (drafts: AnswerDrafts) => AnswerDrafts): void {
  */
 export function useAnswerDrafts(): [AnswerDrafts, (change: (drafts: AnswerDrafts) => AnswerDrafts) => void] {
   return [useSyncExternalStore(subscribeDrafts, readDrafts, () => NONE), updateDrafts];
+}
+
+/** The folder's questions that hold a half-written answer; the same list until one joins or leaves it. */
+export function useDraftedQuestions(rootPath: string | null): readonly Pick<RecordedUnknown, 'slug' | 'statement'>[] {
+  const [drafts] = useAnswerDrafts();
+  const keys = JSON.stringify(Object.keys(drafts).filter((key) => key.startsWith(`${rootPath ?? ''}${KEY_CUT}`) && drafts[key]!.trim() !== ''));
+  return useMemo(
+    () => (JSON.parse(keys) as string[]).map((key) => {
+      const [, slug = '', statement = ''] = key.split(KEY_CUT);
+      return { slug, statement };
+    }),
+    [keys],
+  );
 }

@@ -13,7 +13,7 @@ import { type AcpMapIntent } from "@/widgets/acp-chat-panel";
 import { useCallback, useMemo } from "react";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
-import { restoreTopologyFocusAfterDatasheetClose } from "../lib/keyboard/topology-focus-return";
+import { restoreTopologyFocusAfterDatasheetClose, rowHoldingSelection } from "../lib/keyboard/topology-focus-return";
 import { resolveTopologyNodeClickRouteState } from "./route-state/url-state";
 
 interface Options {
@@ -123,7 +123,7 @@ export function useTopologyNavigationActions({
   }, [interactionSelectedSlugRef, setFullDetailSlug, setSelectedRelationActive, setRouteState]);
 
   const handleDatasheetClose = useCallback(() => {
-    const focusReturnNodeId = panelDatasheetModel?.nodeId ?? null;
+    const focusReturnRows = [panelDatasheetModel?.nodeId ?? null, rowHoldingSelection()];
     // In Neural ✕ only folds the panel (the first Esc step, `nodePopoverDismissed`) and keeps the
     // selection; Neural has no expansion to collapse. Deselect is a background click or the second Esc.
     if (neural) {
@@ -131,7 +131,7 @@ export function useTopologyNavigationActions({
     } else {
       handleClose();
     }
-    intent.step(() => restoreTopologyFocusAfterDatasheetClose(focusReturnNodeId) !== null);
+    intent.step(() => restoreTopologyFocusAfterDatasheetClose(focusReturnRows) !== null);
   }, [handleClose, intent, panelDatasheetModel?.nodeId, neural, setNodePopoverDismissed]);
   return { handleClose, handleSelect, handleDatasheetClose, handleChatSuggestionAction, handleAcpMapIntent } as const;
 }

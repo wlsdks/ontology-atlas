@@ -58,17 +58,17 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 type Write = (...args: unknown[]) => Promise<unknown>;
 
 function renderAuthoring(
-  writes: { saveDoc?: Write; saveDocBody?: Write; updateFrontmatter?: Write; createNodeDoc?: Write; deleteDoc?: Write } = {},
+  writes: { readDoc?: () => Promise<File>; saveDoc?: Write; saveDocBody?: Write; updateFrontmatter?: Write; createNodeDoc?: Write; deleteDoc?: Write } = {},
   ask: { meaningEditorIntent: boolean; meaningEditParam: string | null; seen?: unknown[] } = { meaningEditorIntent: false, meaningEditParam: null },
   selected?: KnowledgeGraphNode,
 ) {
   const toast = { show: vi.fn(), dismiss: vi.fn() };
   const fileHandle = {
-    getFile: async () => ({
+    getFile: writes.readDoc ?? (async () => ({
       text: async () => RAW,
       arrayBuffer: async () => new TextEncoder().encode(RAW).buffer,
       lastModified: 1000,
-    }),
+    })),
   } as unknown as FileSystemFileHandle;
   const manifest = {
     version: "1",
@@ -158,6 +158,14 @@ describe("useTopologyAuthoring — a concept only other documents name", () => {
     });
   });
 
+  it("names the file standing at its address, and offers no new one, when that file does not read as a concept", () => {
+    const broken = node({ ...unwritten, id: "capability:doctor", kind: "capability", evidenceIds: ["domains/agent-access"], ref: "capabilities/doctor" });
+    const { result } = renderAuthoring({}, undefined, broken);
+    expect(result.current.unreadableDocument).toBe("capabilities/doctor");
+    expect(result.current.conceptUnwritten).toBe(false);
+    expect(renderAuthoring({}, undefined, unwritten).result.current.unreadableDocument).toBeNull();
+  });
+
   it("deletes nothing", async () => {
     const deleteDoc = vi.fn(async () => {});
     const { result } = renderAuthoring({ deleteDoc }, undefined, unwritten);
@@ -174,6 +182,8 @@ describe("useTopologyAuthoring — a concept only other documents name", () => {
 });
 
 describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
+  const NAMED = { description: "capabilities/doctor.md" };
+
   it("names a conflict as a conflict and rejects, so the editor keeps the draft", async () => {
     const saveDocBody = vi.fn(async () => {
       throw new VaultConflictError("capabilities/doctor", 1000, 2000);
@@ -186,8 +196,8 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
         await result.current.saveNodeExplanation("My draft.");
       }),
     ).rejects.toBeInstanceOf(VaultConflictError);
-    expect(toast.show).toHaveBeenCalledWith("explanationEdit.conflict", "error");
-    expect(toast.show).not.toHaveBeenCalledWith("explanationEdit.error", "error");
+    expect(toast.show).toHaveBeenCalledWith("explanationEdit.conflict", "error", undefined, NAMED);
+    expect(toast.show).not.toHaveBeenCalledWith("explanationEdit.error", "error", undefined, NAMED);
   });
 
   it("saves the explanation and a concept edit checked against the text each was made from", async () => {
@@ -208,6 +218,26 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
     expect(saveDoc.mock.calls.map((call) => (call as unknown[])[2])).toEqual([{ expectedMtime: 1000, expectedText: RAW }]);
   });
 
+  it("rejects and says so when the text it was made from could not be read", async () => {
+    const saveDocBody = vi.fn(async () => {});
+    const { result, toast } = renderAuthoring({ saveDocBody });
+    expect(result.current.nodeBody).toBeNull();
+    await expect(result.current.saveNodeExplanation("My draft.")).rejects.toThrow("document-unread");
+    expect(saveDocBody).not.toHaveBeenCalled();
+    expect(toast.show).toHaveBeenCalledWith("explanationEdit.error", "error", undefined, NAMED);
+    await waitFor(() => expect(result.current.nodeBody?.slug).toBe("capabilities/doctor"));
+  });
+
+  it("rejects, says so and names the file when a concept edit cannot read its document", async () => {
+    const saveDoc = vi.fn(async () => {});
+    const readDoc = async () => { throw new Error("No such file or directory (os error 2)"); };
+    const { result, toast } = renderAuthoring({ saveDoc, readDoc });
+    await expect(result.current.saveConceptDescription("A doctor.")).rejects.toThrow("No such file");
+    await expect(result.current.renameConcept("Doctor")).rejects.toThrow("No such file");
+    expect(saveDoc).not.toHaveBeenCalled();
+    expect(toast.show.mock.calls.map((call) => [call[1], call[3]])).toEqual([["error", NAMED], ["error", NAMED]]);
+  });
+
   it("keeps the generic sentence for a failure that is not a conflict", async () => {
     const saveDocBody = vi.fn(async () => {
       throw new Error("disk full");
@@ -220,7 +250,7 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
         await result.current.saveNodeExplanation("My draft.");
       }),
     ).rejects.toThrow("disk full");
-    expect(toast.show).toHaveBeenCalledWith("explanationEdit.error", "error");
+    expect(toast.show).toHaveBeenCalledWith("explanationEdit.error", "error", undefined, NAMED);
   });
 
   it("says why when the computer gave a reason", async () => {
@@ -232,7 +262,7 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
     await expect(act(async () => {
       await result.current.saveNodeExplanation("My draft.");
     })).rejects.toThrow();
-    expect(toast.show).toHaveBeenCalledWith(failures["permission-denied"], "error");
+    expect(toast.show).toHaveBeenCalledWith(failures["permission-denied"], "error", undefined, NAMED);
   });
 });
 

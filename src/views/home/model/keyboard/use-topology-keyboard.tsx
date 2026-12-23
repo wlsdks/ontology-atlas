@@ -131,12 +131,10 @@ export function useTopologyKeyboard({
     [setRouteState],
   );
 
+  // `blocked`: the agent stopped and the permission card waits.
+  const agentAwaitingDecision = acpTurnActivityFrame?.activity.state === "blocked";
   // One predicate (`blocking-surface`) silences global shortcuts while a blocking surface is open.
-  const shortcutsSuppressed = shouldSuppressGlobalShortcuts({
-    createNodeOpen,
-    // `blocked`: the agent stopped and the permission card waits.
-    agentAwaitingDecision: acpTurnActivityFrame?.activity.state === "blocked",
-  });
+  const shortcutsSuppressed = shouldSuppressGlobalShortcuts({ createNodeOpen, agentAwaitingDecision });
 
   // The map answers ⌘K and `?` itself (`shell-key-claims.ts`), so both join the Esc order and
   // suppression.
@@ -146,8 +144,10 @@ export function useTopologyKeyboard({
   useTypingShortcuts([
     {
       combo: { key: "k", meta: true },
+      inFields: true,
       onFire: () => {
-        if (shortcutsSuppressed) return;
+        // The create card keeps its words while the search stands over it.
+        if (agentAwaitingDecision) return;
         setOntologySearchOpen((v) => !v);
       },
     },

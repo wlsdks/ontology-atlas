@@ -229,7 +229,7 @@ export function HarnessConflictsView({ repoRoot, conflicts }: { repoRoot: string
   return (
     <section data-testid="harness-conflicts" data-state={answer.state} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
       <HarnessPanes columns={selected ? 'reading' : 'single'}>
-        <HarnessListPane className="gap-6">
+        <HarnessListPane className="gap-6" scrollKey={repoRoot && `${repoRoot}:conflicts`}>
           <div className="flex flex-col gap-4">
             {header}
             {status}

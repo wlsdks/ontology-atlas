@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { useWorkaroundFixes, useWorkaroundsReport } from '@/entities/workarounds';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { shouldSuppressGlobalShortcuts } from '../../lib/keyboard/blocking-surface';
@@ -23,6 +24,8 @@ import {
   conceptOf,
   marksOfReport,
   marksOfWeek,
+  marksOnMap,
+  nodesByDocument,
   placeOfRank,
   withSteps,
   type WorkaroundLensMark,
@@ -38,8 +41,8 @@ interface Options {
   setRouteState: (updater: Partial<HomeRouteState>, options?: HomeRouteStateUpdateOptions) => void;
   /** The open folder's path in the app; null on the website and before a folder opens. */
   vaultRoot: string | null;
-  /** A concept's name on the map, for the list and the inspector. */
-  conceptName: (conceptId: string) => string | undefined;
+  /** The map's concepts, for the marks, the ring and the names in the list. */
+  nodes: readonly KnowledgeGraphNode[];
   /** The in-app agent the dock runs, by the name the dock shows, or null when none is ready. */
   agentLabel: string | null;
   /** Opens the agent dock with Atlas's text as the conversation's first message. */
@@ -81,7 +84,7 @@ export function useWorkaroundsLens({
   routeLens,
   setRouteState,
   vaultRoot,
-  conceptName,
+  nodes,
   agentLabel,
   sendToAgent,
   openDock,
@@ -171,11 +174,13 @@ export function useWorkaroundsLens({
     },
   });
 
+  const nodeByDocument = useMemo(() => nodesByDocument(nodes), [nodes]);
   const nowMarks = useMemo(() => marksOfReport(report), [report]);
   const [steps, setSteps] = useState<{ base: WorkaroundLensMark[] | null; marks: WorkaroundLensMark[] | null }>({ base: null, marks: null });
   if (steps.base !== nowMarks) setSteps({ base: nowMarks, marks: withSteps(nowMarks, steps.marks) });
   const weekMarks = useMemo(() => (shownWeek ? marksOfWeek(shownWeek) : null), [shownWeek]);
-  const lensMarks = open ? (shownWeek ? weekMarks : steps.marks) : null;
+  const countedMarks = open ? (shownWeek ? weekMarks : steps.marks) : null;
+  const lensMarks = useMemo(() => marksOnMap(countedMarks, nodeByDocument), [countedMarks, nodeByDocument]);
 
   const counting = progress === null ? (report === null && count.failed === null && vaultRoot !== null ? { week: 1 } : null) : { week: progress.kind === 'week' ? progress.index : 1 };
   const chip = vaultRoot === null ? null : chipOf(report, counting, fixes);
@@ -209,7 +214,7 @@ export function useWorkaroundsLens({
           agentReady: agentLabel !== null,
           // The dock names an agent by its label and its reads as going to that agent's provider.
           agent: agentLabel ? { name: agentLabel, provider: agentLabel } : null,
-          conceptName,
+          conceptName: (conceptId) => nodeByDocument.get(conceptId)?.name,
           onWeekShown: setShownWeek,
           onBack: () => setLens(false),
           onPutOnMap: (folder) => {
@@ -240,15 +245,16 @@ export function useWorkaroundsLens({
   const selectConcept = useCallback(
     (conceptId: string) => {
       if (!open) return false;
-      const place = report?.places.find((entry) => entry.conceptId === conceptId && entry.count > 0);
+      const place = report?.places.find((entry) => entry.conceptId !== null && nodeByDocument.get(entry.conceptId)?.id === conceptId && entry.count > 0);
       if (!place) return false;
       setSelectedPlaceId(place.id);
       return true;
     },
-    [open, report],
+    [nodeByDocument, open, report],
   );
 
-  const lensSelectedId = open && selectedPlaceId ? conceptOf(selectedPlaceId) : null;
+  const selectedConcept = open && selectedPlaceId ? conceptOf(selectedPlaceId) : null;
+  const lensSelectedId = selectedConcept ? (nodeByDocument.get(selectedConcept)?.id ?? null) : null;
 
   return { open, toggle, chip, offered, lensMarks, lensSelectedId, lensProps, selectConcept };
 }

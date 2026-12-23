@@ -98,7 +98,8 @@ permission card (below).
   comes back), only for the most recent write, and refuses in one sentence when
   the file changed on disk since. The toast stays ten seconds; after it is gone
   `⌘Z` on the map (outside a text field) takes the same write back, and the
-  shortcut sheet lists it. Undo writes nothing once another folder is open. It
+  shortcut sheet lists it. The last write is remembered while the app runs, so
+  this also works after looking at another screen. Undo writes nothing once another folder is open. It
   reads and writes through the folder's own handle, as the edit did.
 
 ### Changes made outside
@@ -108,7 +109,11 @@ permission card (below).
   writes raise no such notice. When the panel holds text for a document that
   changed since it was read, its warning row opens the document.
 - When the open concept's document is deleted or moved outside, a warning names
-  it, the panel stays, and the text being typed stays in its field.
+  it, the panel stays, and the text being typed stays in its field. When the file
+  is still in the folder but no longer reads as a concept (the block at its top
+  stopped closing), the warning says that instead and offers **Open document**;
+  the panel of a concept other documents still name says the same and opens the
+  file, and does not offer to make one.
 
 ### Agent writes
 

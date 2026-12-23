@@ -49,6 +49,7 @@ export function readHexBoard(nodes: MapNodes, reply: HexLayoutReply): HexBoard {
       }),
       dependencies: reply.dependencies.map(({ from, to }) => ({ from: tileIds[from]!, to: tileIds[to]! })),
       canals: reply.canals.map(({ from, to, count, twoWay }) => ({ fromDomain: tileIds[from]!, toDomain: tileIds[to]!, count, twoWay })),
+      unplacedIds: new Set(Array.from(reply.unplaced, idOf)),
       bounds: reply.bounds,
       reg: reply.record.reg,
       reflowed: reply.reflowed,

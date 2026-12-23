@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { holdEditorText } from '@/entities/docs-vault';
 import { fileAt } from '@/entities/vault-session/model/local-vault/copy-into-sources';
 import { wroteInApp } from '@/shared/lib/edit-provenance/app-write-windows';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
@@ -129,6 +130,19 @@ describe('undo of a hand write', () => {
     // Nothing was written, so the next outside change to those files is still announced.
     expect(marked).toEqual([]);
   });
+});
+
+it('undo of a hand write leaves a note it made while the editor holds unsaved words for it, and says so', async () => {
+  native.nativeOrganizationAddRelation.mockResolvedValue({ note: 'sources/notes/2026-12-05-1.md', receipt: RECEIPT });
+  const { view } = hands();
+  await act(async () => { await view.result.current.addRelation(RELATION); });
+  const release = holdEditorText('local:folder', 'sources/notes/2026-12-05-1');
+  await act(async () => { await view.result.current.undo(RECEIPT); });
+  release();
+  // The words can still be saved or let go, so the Undo stays on the panels.
+  expect(view.result.current.last?.receipt).toBe(RECEIPT);
+  expect(native.nativeOrganizationUndoHandWrite).not.toHaveBeenCalled();
+  expect(shown.at(-1)).toMatchObject({ message: 'The file was changed since, so nothing was undone.', tone: 'error' });
 });
 
 describe('a relation made by hand', () => {

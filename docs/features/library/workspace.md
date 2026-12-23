@@ -318,7 +318,7 @@ primary press); at exactly one saved answer the questions door is that question,
 reopening it is one press. Selecting a document replaces the overview or question desk. The
 index's first row gives it back — `Find evidence` on Wiki, `Overview` on Sources, selected
 while that home shows — as does Escape; focus then lands on
-that row. The row above an open document starts with the document's own facts and is one
+that row. In a filled search field, Escape clears the field first and the page stays open. The row above an open document starts with the document's own facts and is one
 height for every kind. Below `lg`, Sources keeps the overview above the index;
 Wiki gives the question desk the available height and opens its page index with
 an explicit Browse action and return focus. A folder that holds wiki
@@ -337,7 +337,7 @@ at, as does the rail after a visit to another screen, a page's link to itself is
 danger ink and says, on hover, focus and to a screen reader, that nothing in the folder has
 that name. A citation is a quiet chip after its sentence; pressing it reads that one file
 exactly as opening the source would and opens a popover beside the chip (above it when there
-is no room below, never over it) with the cited unit and one unit either side, the file and
+is no room below, never over it) with the cited unit and one unit either side, each line by its first 400 characters, the file and
 line, the changed or missing state, and Open the source; a file listed above 5 MB is not read
 and the popover says it is too large to show; Escape or a second press closes it and focus
 returns to the chip. Escape pressed while the file is still being read cancels that read and leaves
@@ -615,7 +615,10 @@ The label is the extractor's own precision and no finer: `line 14` for a line, `
 for a CSV record, `heading: Records` for a Word heading, `the part with no heading` for a Word file's text before
 its first heading, `sheet Quarterly · row 3` for a
 workbook row. A heading address names the heading **and** the paragraphs beneath it, so a
-DOCX section arrives whole. An address the file no longer holds says exactly that and
+DOCX section arrives whole, up to 800 of its paragraphs and 100,000 characters; past that its
+start is shown and one line above it says so, with the characters shown out of all of them. A unit
+beside the cited one shows its first 2,000 characters, and a heading in the structure list its
+first 400. An address the file no longer holds says exactly that and
 shows **no** text — the paragraph beside a renamed heading is not the cited one — and
 names alternatives only where the extractor itself reported that heading occurring twice.
 A PDF keeps its page number and the Finder door. The app reads the one file in
@@ -735,27 +738,40 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   dropping one vault folder on the empty stage opens the same confirm. Rust walks the vault
   without writing to it (`scan_note_vault`, **Back** stops it with `stop_note_vault_scan`)
   under note rules: Markdown and the allowed document formats at any size, no folder or
-  notice name pruned; never a dot entry, so `.obsidian/` is never opened; names that read
-  like a password or key file refused; images, canvases and other files counted as not
-  copied; notes only in iCloud counted and never opened, since opening one starts a
-  download. The confirm says the notes land in `sources/obsidian/<vault>/`, where the Wiki
-  reads them as sources; above the list, that the copies will be in the next commit when the
+  notice name pruned; never a dot entry, so `.obsidian/` is never opened; files and folders
+  whose names read like a password or key refused, and the files agents load as instructions
+  (`CLAUDE.md`); images, canvases and other files counted as not copied, and so is what the
+  walk did not look into (no access, a link, too deep), whose copies are never called gone;
+  notes only in iCloud counted and never opened, since opening one starts a download. The
+  confirm says the notes land in `sources/obsidian/<vault>/`, where the Wiki reads them as
+  sources; above the list, that the copies will be in the next commit when the
   open folder is in a Git work tree (read by looking for a `.git` entry, never by running
   Git), as a quiet inset. The list is one bordered table: a header row with Select all in the
   rows' checkbox column, the heading that takes focus (no ring at rest; the first Tab reaches
   Select all) and the count column's name, then the notes at the top of the vault and each
   first-level folder with its count as a bare number (a folder with nothing to copy is
-  hidden). It ticks nothing; the disabled press reads **Copy notes**. Under the list: what is
-  and is not copied, and what leaves the computer. A
+  hidden). It ticks nothing; the disabled press reads **Copy notes**. Under the list,
+  **Not brought from this vault** gives each reason with its count and first five names
+  (named like a secret, instructions for agents, not looked into, and copies of the ticked
+  folders edited here while the note changed too) and says how to take the
+  vault's version of a kept copy; a folder left out for its name reads as a whole folder, with the
+  hint that renaming it in the vault lets it be brought; then instruction files an earlier bring copied, what is and is not
+  copied, and what leaves the computer. A numbered folder says why. A
   vault that holds no notes, or holds the open folder, says so and offers another folder.
   **Copy N notes** hands the ticked files to the existing copy line (`import_offered_sources`,
   progress and **Stop copying**), bytes and names unchanged; the confirm is the large-copy
   question, so the 500-file ask does not repeat. Bringing the same vault again ticks the
   folders brought before and counts new, changed and unchanged notes by path and the
   copies whose note left the vault; **Bring N changes** copies new notes and replaces
-  changed copies (`replaced`, counted as added), and gone ones stay. Only offers from a
-  note-vault scan replace a file or skip the sha256 refusal; an absent file gets that one
-  name, never `(2)`, so a stopped bring finishes next time. Atlas parses no link into an
+  changed copies (`replaced`, counted as added), and gone ones stay. A folder never brought is
+  marked **Not brought yet**, and new notes in folders left unticked are counted, so a bring never
+  says nothing is new while they wait. A copy edited here is never replaced. Copies that differ with
+  no record of which side changed (brought by an earlier version of Atlas) are named under the list
+  and stay, unless the person ticks replacing them; each is then replaced only as the scan saw it.
+  Another vault of the same name gets `<vault> (2)/`: which vault a folder
+  came from and what Atlas wrote there are in `.ontology-atlas/note-vault-copies.json`. Only
+  offers from a note-vault scan replace a file or skip the sha256 refusal; an absent file
+  gets that one name, never `(2)`, so a stopped bring finishes next time. Atlas parses no link into an
   edge: the notes are raw sources, and Compile's brief gains a paragraph on how Obsidian
   links read when a waiting source sits under `sources/obsidian/`.
 - **Compile** — starts one in-app ACP turn whose brief embeds `wiki/_template.md`

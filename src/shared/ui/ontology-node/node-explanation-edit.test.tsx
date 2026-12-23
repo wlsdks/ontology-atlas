@@ -1,9 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render as renderBare, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { IntlProvider } from "use-intl";
+import enMessages from "../../../../messages/en.json";
 import { waitFor } from "@/tests/helpers/wait-for";
+import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { answerAskedClose } from "@/shared/lib/navigation/unsaved-text";
 
 import { NodeExplanationEdit, type NodeExplanationEditLabels } from "./node-explanation-edit";
+
+const render = (ui: ReactElement) =>
+  renderBare(ui, { wrapper: ({ children }) => <IntlProvider locale="en" messages={enMessages}>{children}</IntlProvider> });
 
 const labels: NodeExplanationEditLabels = {
   heading: "설명",
@@ -195,5 +202,17 @@ describe("NodeExplanationEdit", () => {
     rerender(<NodeExplanationEdit value="from outside" onSave={vi.fn()} labels={labels} />);
     expect(input).toHaveValue("from outside");
     expect(screen.queryByTestId("node-explanation-conflict")).toBeNull();
+  });
+
+  it("keeps why a save was refused beside the text until the next save", async () => {
+    const onSave = vi.fn().mockRejectedValueOnce(codedFailure("write-refused", "capabilities/pay.md")).mockResolvedValueOnce(undefined);
+    render(<NodeExplanationEdit value="auth flow" onSave={onSave} labels={labels} />);
+    fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
+    fireEvent.change(screen.getByTestId("node-explanation-input"), { target: { value: "my words" } });
+    fireEvent.click(screen.getByTestId("node-explanation-save"));
+    expect(await screen.findByTestId("node-explanation-refusal")).toHaveTextContent("Not saved. The app is not allowed to change this file.");
+    expect(screen.getByTestId("node-explanation-input")).toHaveValue("my words");
+    fireEvent.click(screen.getByTestId("node-explanation-save"));
+    await screen.findByTestId("node-explanation-read");
   });
 });

@@ -7,11 +7,12 @@ import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 import { MAP_CHECK_REASONS, type RecheckGroup, type RecheckRow } from '../../model/recheck';
-import { rowKey, staleParts, type RecheckTriage, type TierName, type TriageGroup } from '../../model/recheck-triage';
+import { canMarkStillTrue, rowKey, staleParts, type RecheckTriage, type TierName, type TriageGroup } from '../../model/recheck-triage';
 import type { PressPlace } from '../../model/recheck-desk';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
 import { CheckGroupList } from './CheckGroupList';
+import { HoldNote } from './HoldNote';
 import { MapCheckFindings } from './MapCheckFindings';
 import { RecheckDetailPane } from './RecheckDetailPane';
 import { shortDate, useGroupTitle, useKindLabel } from './recheck-copy';
@@ -96,6 +97,7 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
       {unmeasured === 'unmeasured' ? <Link to="/$locale/topology/" className={OPEN_MAP}>{t('openMap')}</Link>
         : onOpenFolder ? <Button variant="outline" size="md" className="flex-none" onClick={onOpenFolder}>{t('openOther')}</Button> : null}
     </div> : null}
+    {board.canWrite && board.hold !== null && listedRows(triage).some(({ row }) => canMarkStillTrue(row)) ? <HoldNote hold={board.hold} /> : null}
     {remaining > 0 ? <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_22.5rem]">
       <div ref={list} className="min-w-0 space-y-6">
         <TriageTierSection tier={triage.first} board={board} selectedKey={selection.key} onSelect={select} />

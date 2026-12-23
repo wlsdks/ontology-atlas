@@ -33,6 +33,7 @@
     "deleted": "Deleted"
   },
   "refused": "Not undone: {paths}. Edited after the agent's write, so Undo keeps that edit.",
+  "refusedUnsaved": "Not undone: {paths}. The editor holds text you have not saved there, and Undo would lose it. Discard that text in the editor first to undo.",
   "refusedLaterWrite": "Not undone yet: {paths}. Changed again by a later write in this list; undo that one first.",
   "refusedLetterCase": "Not undone: {paths}. Only upper and lower case changed in the name, and this disk treats both names as one file. Rename it yourself to get the old name back.",
   "failed": "Undo stopped: {reason}. The files are as they were before you pressed it.",

@@ -183,7 +183,7 @@
     "agentValue": "{count, plural, one {# graph check} other {# graph checks}}",
     "agentBody": "Claude Code, Codex and Cursor run the same graph checks before writing.",
     "agentChip": "reads before writing",
-    "agentCta": "Query",
+    "agentCta": "Open the map",
     "agentCopyGate": "Copy graph check",
     "agentCopyGateAriaLabel": "Copy the docs graph check command",
     "agentCopyGateSuccess": "Graph check command copied.",
@@ -192,7 +192,11 @@
     "closeTitle": "Close (Esc)",
     "filesTruncated": "Part of the folder was not read: it is nested more than 12 folders deep or holds more than 100,000 files. Pick a narrower document folder.",
     "filesPruned": "Skipped {count} build/dependency folder(s) ({names}).",
-    "filesSkippedNotes": "Notes in {count} build output folder(s) are not shown ({names}); move them to another folder to see them."
+    "filesSkippedNotes": "Notes in {count} build output folder(s) are not shown ({names}); move them to another folder to see them.",
+    "problemsLabel": "Problems",
+    "problemsValue": "{count, plural, one {# doc} other {# docs}} with problems",
+    "problemsBody": "These files are still in the folder, but something in the frontmatter at the top cannot be read or does not fit. Open one to see what to fix.",
+    "problemsMore": "Showing {shown} of {count}"
   },
   "agentSetup": {
     "ariaLabel": "MCP connection",

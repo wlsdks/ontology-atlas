@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { editorHoldsText } from '@/entities/docs-vault';
 import { fileAt, isStillAsLeft, lookAtFile, textLookedAt, useLocalVaultActions, useLocalVaultState, type FileLook } from '@/entities/vault-session';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { keepLastWrite, lastWriteKept, undoOnce, useLastWrite } from '@/shared/lib/organization/last-hand-write';
@@ -98,9 +99,11 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
   const spent = useCallback(async (receipt: LastHandWrite['receipt'], error: unknown): Promise<boolean> => {
     if ('removed' in receipt) return !(await isStillAsLeft(handle, `${receipt.removed}.md`, null));
     if ('slug' in receipt) return !(await isStillAsLeft(handle, `${receipt.slug}.md`, receipt.after));
+    // Words the editor holds for a file it made can still be saved or let go.
+    if ('created' in receipt && rootPath && receipt.created.some(({ path }) => editorHoldsText(rootPath, path))) return false;
     const { sentence } = readHandRefusal(error, { undo: true });
     return sentence !== 'undoGeneral' && sentence !== 'fileChanged';
-  }, [handle]);
+  }, [handle, rootPath]);
 
   const undo = useCallback((receipt: LastHandWrite['receipt']) => undoOnce(receipt, async () => {
     if (!rootPath || !lastKey) return false;
@@ -115,7 +118,10 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
         if (receipt.place) holdPositions(rootPath, [...heldPositionsOf(rootPath).filter(({ slug }) => slug !== receipt.removed), receipt.place]);
       } else if ('ruledOn' in receipt) {
         await withinAppWriteWindow(rootPath, () => withOneRetry(() => nativeOrganizationRestore(rootPath, receipt.ruledOn, receipt.ruling)), receipt.ruledOn);
-      } else if (!('slug' in receipt)) await nativeOrganizationUndoHandWrite(rootPath, receipt);
+      } else if (!('slug' in receipt)) {
+        if (receipt.created.some(({ path }) => editorHoldsText(rootPath, path))) throw new Error('organization-hand-changed-since');
+        await nativeOrganizationUndoHandWrite(rootPath, receipt);
+      }
       else if (handle) await replaceFile(await fileAt(handle, `${receipt.slug}.md`), receipt.before, { text: receipt.after });
     } catch (error) {
       // Refused, nothing was taken back: the marks go, or the ledger would swallow the next outside

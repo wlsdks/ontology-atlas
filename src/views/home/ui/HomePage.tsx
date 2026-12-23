@@ -33,6 +33,7 @@ import { TopologyInspectorSurfaces } from "./map-panels/TopologyInspectorSurface
 import { TopologyUtilityOverlays } from "./map-overlays/TopologyUtilityOverlays";
 
 import { useFirstRunRestoreKnown, useFirstRunNoFolderSettled } from "@/features/first-run-starter";
+import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { useProjects } from "@/features/project-data-source";
 import { firstMapSource } from "@/shared/lib/vault-folder/project-vault-dir";
 import { cancelMapNavigation, readMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
@@ -74,6 +75,7 @@ import { readStoredText, removeStoredText } from "@/shared/lib/preferences/prefe
 
 
 
+const NO_NODES: readonly KnowledgeGraphNode[] = [];
 const LEFT_PANEL_COLLAPSED_KEY = "demo:left-panel-collapsed:v2";
 /**
  * Boot render gate: the first client commit renders the server fallback's `MapEntryLoadingVisual`
@@ -426,10 +428,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const { setFullDetailSlug } = topologyCanvasFocus;
   const gitVaultPath = topologyVaultReadModel.gitVaultPath;
   const failureSentence = useFailureSentence();
-  const conceptNames = useMemo(
-    () => new Map((ontologyInsight?.nodes ?? []).map((node) => [node.id, node.display ?? node.title])),
-    [ontologyInsight],
-  );
   // A fix's conversation seated in the dock opens the dock, as a press on a fix asks.
   const shownFixKey = useShownFixConversation()?.conversation.key ?? null;
   useEffect(() => {
@@ -439,7 +437,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     routeLens: routeState.lens,
     setRouteState,
     vaultRoot: gitVaultPath,
-    conceptName: (conceptId) => conceptNames.get(conceptId),
+    nodes: ontologyInsight?.nodes ?? NO_NODES,
     agentLabel: acpRuntime?.label ?? null,
     sendToAgent: (text) => {
       if (!gitVaultPath) return;

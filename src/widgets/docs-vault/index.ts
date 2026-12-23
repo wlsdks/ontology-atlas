@@ -21,6 +21,7 @@ export { DocsVaultUnifiedPalette } from './ui/DocsVaultUnifiedPalette';
 export { DocsVaultViewer } from './ui/DocsVaultViewer';
 export { useWaitingDraft } from './model/use-waiting-draft';
 export { moveEditorDraft } from './lib/editor/editor-draft';
+export { keepEditorMode, wasLeftWriting } from './lib/editor/editor-place';
 export type { VaultCommand } from './model/command';
 export { bodyStartOffset } from './lib/editor/editor-text-edit';
 export { DocsVaultTree } from './ui/DocsVaultTree';

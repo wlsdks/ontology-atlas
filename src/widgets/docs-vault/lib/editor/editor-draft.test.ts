@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { draftStorageKey } from '@/entities/docs-vault';
 import {
   clearEditorDraft,
-  draftStorageKey,
   moveEditorDraft,
   parseEditorDraft,
   readEditorDraft,
@@ -92,6 +92,7 @@ describe('resolveLoadedContent', () => {
       diskChangedSinceDraft: false,
       legacyDraftConflict: false,
       draftSavedAt: null,
+      aside: [],
     });
     expect(resolveLoadedContent({ ...draft, content: 'disk v1' }, 'disk v1', 200).draftSavedAt).toBeNull();
   });
@@ -104,6 +105,7 @@ describe('resolveLoadedContent', () => {
       diskChangedSinceDraft: false,
       legacyDraftConflict: false,
       draftSavedAt: 5,
+      aside: [],
     });
   });
 

@@ -1,7 +1,9 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
+import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
+import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { Chip, RowButton } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { RecheckRow } from '../../model/recheck';
@@ -93,6 +95,9 @@ function useGroupMeta(): (group: TriageGroup) => string {
     : '';
 }
 
+/** How a person left a group, for their return to the screen. */
+interface KeptFold { open: boolean; showAll: boolean }
+
 const namesOf = (rows: readonly RecheckRow[]) => rows.map((row) => row.name).join(', ');
 
 function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, defaultOpen }: {
@@ -105,8 +110,11 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
   const listId = useId();
   // A row chosen before a visit elsewhere is in sight on the way back, wherever its group ends.
   const chosenAt = useState(() => group.rows.findIndex((row) => rowKey(row) === selectedKey))[0];
-  const [open, setOpen] = useState(defaultOpen || chosenAt >= 0);
-  const [showAll, setShowAll] = useState(chosenAt >= ROWS_SHOWN);
+  const memory = `${useVaultSessionIdentityScope()}:recheck-group:${group.key}`;
+  const [kept] = useState(() => readArrivalMemory<KeptFold>(memory));
+  const [openByDefault] = useState(defaultOpen);
+  const [open, setOpen] = useState(kept?.open ?? (defaultOpen || chosenAt >= 0));
+  const [showAll, setShowAll] = useState(kept?.showAll === true || chosenAt >= ROWS_SHOWN);
   // The selection moved on into this group, so its row is drawn, however the group stood.
   const [shownKey, setShownKey] = useState(selectedKey);
   if (shownKey !== selectedKey) {
@@ -115,9 +123,14 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
     if (at >= 0) setOpen(true);
     if (at >= ROWS_SHOWN) setShowAll(true);
   }
+  // A group left as the list opens it is not kept, so the list still says which one opens first.
+  useEffect(() => {
+    if (open === openByDefault && !showAll && readArrivalMemory(memory) === undefined) return;
+    writeArrivalMemory<KeptFold>(memory, { open, showAll });
+  }, [memory, open, openByDefault, showAll]);
   const place: PressPlace = { groupKey: group.key, tier, title, meta };
   const markable = group.rows.filter(canMarkStillTrue);
-  const bulk = tier === 'tidy' && markable.length > 0 && board.canWrite;
+  const bulk = tier === 'tidy' && markable.length > 0 && board.canWrite && board.hold === null;
   const presses = Object.entries(board.presses).filter(([, press]) => press.place.groupKey === group.key);
   if (group.rows.length === 0) return <SettledCard presses={presses} board={board} />;
   const edited = new Set(Object.values(board.notices).flatMap((notice) => (notice.kind === 'edited' ? notice.keys : [])));
@@ -166,7 +179,7 @@ function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
 }) {
   const t = useTranslations('changeBriefing.recheck');
   const scope = rowScope(row);
-  const markable = canMarkStillTrue(row) && board.canWrite;
+  const markable = canMarkStillTrue(row) && board.canWrite && board.hold === null;
   return <div data-testid="recheck-row" data-reason={row.reason} data-selected={selected || undefined}
     className={cn('group/row relative scroll-mt-32 scroll-mb-4 pr-3', selected && 'bg-[color:var(--color-indigo-a16)]')}>
     <div className={cn(ROW_GRID, 'min-h-[2.125rem]')}>

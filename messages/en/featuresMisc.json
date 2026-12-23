@@ -22,5 +22,11 @@
     "digestJoin": ", ",
     "outside": "Changed outside: {changes}",
     "open": "Open document"
+  },
+  "folderGone": {
+    "says": "The folder {folder} is not there any more. It may have been moved or deleted, so nothing can be saved in it now. Text you were typing is still here, and work goes on by itself once the folder is back.",
+    "lookAgain": "Look again",
+    "stillGone": "Looked just now: it is still not there.",
+    "openAnother": "Open another folder"
   }
 }

@@ -15,6 +15,7 @@
     "deleteMore": "and {count} more",
     "deleteConfirm": "Delete",
     "undocumented": "No document, name only. Another document names it.",
+    "unreadable": "Its file is in the folder, but it does not read as a concept. Check the frontmatter at the top of the file.",
     "writeDocument": "Describe it and make its document"
   }
 }

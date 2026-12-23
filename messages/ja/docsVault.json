@@ -183,7 +183,7 @@
     "agentValue": "グラフチェック{count}件",
     "agentBody": "Claude Code、Codex、Cursorは、書き込む前に同じグラフチェックを実行します。",
     "agentChip": "書く前に読む",
-    "agentCta": "照会",
+    "agentCta": "マップを開く",
     "agentCopyGate": "グラフチェックをコピー",
     "agentCopyGateAriaLabel": "文書グラフチェックのコマンドをコピー",
     "agentCopyGateSuccess": "グラフチェックのコマンドをコピーしました。",
@@ -192,7 +192,11 @@
     "closeTitle": "閉じる(Esc)",
     "filesTruncated": "フォルダの一部を読み取っていません。12階層より深いか、ファイルが100,000個を超えています。範囲の狭い文書フォルダを選んでください。",
     "filesPruned": "ビルド・依存関係のフォルダを{count}個スキップしました({names})。",
-    "filesSkippedNotes": "ビルド出力フォルダ{count}個({names})にある文書は表示されません。表示するには別のフォルダへ移してください。"
+    "filesSkippedNotes": "ビルド出力フォルダ{count}個({names})にある文書は表示されません。表示するには別のフォルダへ移してください。",
+    "problemsLabel": "問題",
+    "problemsValue": "問題のある文書{count}件",
+    "problemsBody": "ファイルはフォルダーに残っていますが、先頭のfrontmatterに読めない部分や合わない部分があります。文書を開くと直す場所がわかります。",
+    "problemsMore": "{count}件中{shown}件"
   },
   "agentSetup": {
     "ariaLabel": "MCP接続",

@@ -13,7 +13,7 @@ use std::ops::Range;
 pub use grid::Cell;
 pub use lattice::{Lattice, LatticeEdge, LatticeNode, LatticeNodeKind};
 
-use crate::concept_graph::{ConceptGraph, Containment};
+use crate::concept_graph::{ConceptGraph, ConceptKind, Containment};
 use crate::stop::{Stop, Stopped};
 use crate::{Bounds, Point};
 use grid::{SQRT3, rings_for};
@@ -110,6 +110,8 @@ pub struct HexBoard<'a> {
     /// Tiles, an element's end rolled up to its capability.
     pub dependencies: Vec<(usize, usize)>,
     pub canals: Vec<Canal>,
+    /// Concepts no domain holds: they have no tile, and no tile counts them.
+    pub unplaced: Vec<usize>,
     /// Cell outlines included.
     pub bounds: Bounds,
     /// The kept spacing was too small for some region, so every cell was given afresh.
@@ -226,6 +228,7 @@ pub fn lay_out_board<'a>(
     }
 
     count_inner_domains(&containment, &mut regions);
+    let unplaced = outside_every_domain(graph, &containment);
 
     let mut tile_of: Vec<Option<usize>> = vec![None; graph.concepts().len()];
     for (at, tile) in tiles.iter().enumerate() {
@@ -242,8 +245,26 @@ pub fn lay_out_board<'a>(
         regions,
         dependencies,
         canals,
+        unplaced,
         reflowed,
     })
+}
+
+/// Every concept but the project and the domains that no domain holds, itself or through its
+/// capability. O(V).
+fn outside_every_domain(graph: &ConceptGraph<'_>, containment: &Containment) -> Vec<usize> {
+    let domain_around = |concept: usize| {
+        let owner = containment.owner_of(concept)?;
+        match graph.kind(owner) {
+            Some(ConceptKind::Domain) => Some(owner),
+            _ => containment.owner_of(owner),
+        }
+    };
+    (0..graph.concepts().len())
+        .filter(|&concept| Some(concept) != containment.project)
+        .filter(|&concept| graph.kind(concept) != Some(ConceptKind::Domain))
+        .filter(|&concept| domain_around(concept).is_none())
+        .collect()
 }
 
 /// Adds to each region what the domains inside its domain hold. O(domains, and the ones around

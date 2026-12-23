@@ -15,6 +15,7 @@
     "deleteMore": "ほか{count}件",
     "deleteConfirm": "削除",
     "undocumented": "このコンセプトにはまだ文書がありません。別の文書に名前だけ書かれています。",
+    "unreadable": "ファイルはフォルダーにありますが、概念として読めません。ファイル先頭のfrontmatterを確認してください。",
     "writeDocument": "説明を書いて文書を作成"
   }
 }

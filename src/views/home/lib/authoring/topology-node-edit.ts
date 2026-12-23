@@ -29,6 +29,16 @@ export function resolveUnwrittenNodeSlug(node: KnowledgeGraphNode): string | nul
   return ref === slug || ref === tail ? slug : null;
 }
 
+/**
+ * The document standing where a concept named only by other documents would have its own: a file
+ * that does not read as a concept. Null when there is none, so one can be made.
+ */
+export function resolveUnreadableDocument(node: KnowledgeGraphNode, docs: readonly { slug: string }[]): string | null {
+  if (node.hasOwnDocument !== false) return null;
+  const named = [node.ref?.trim(), resolveUnwrittenNodeSlug(node)];
+  return docs.find(({ slug }) => named.includes(slug))?.slug ?? null;
+}
+
 export interface TopologyNodeEditTarget {
   vaultSlug: string;
   mtime: number | undefined;

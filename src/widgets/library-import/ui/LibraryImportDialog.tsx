@@ -270,7 +270,7 @@ function LibraryImportFlow({
 
   const copyNoteVault = () => {
     if (noteVault.state.phase !== 'scanned' || !onCopyNoteVault) return;
-    const files = noteVaultFilesToCopy(noteVault.state.scan, noteVault.state.ticked);
+    const files = noteVaultFilesToCopy(noteVault.state.scan, noteVault.state);
     if (files.length === 0 || busy) return;
     onCopyNoteVault(noteVault.state.scan, files);
     close();
@@ -289,7 +289,7 @@ function LibraryImportFlow({
       labelledBy={`${testIdPrefix}-title`}
       testId={`${testIdPrefix}-dialog`}
       onExited={leaveAfterExit}
-      className="max-h-[min(80vh,var(--dialog-max-h))] overflow-y-auto"
+      className="max-h-[min(80vh,var(--dialog-max-h))] scroll-pb-18 overflow-y-auto"
     >
       <div className="flex items-start justify-between gap-3">
         <h2
@@ -315,6 +315,7 @@ function LibraryImportFlow({
           focusTarget={noteVaultFocus}
           onBack={resetNoteVault}
           onChooseAnother={() => void pickNoteVault()}
+          onReplaceUnrecorded={noteVault.setReplaceUnrecorded}
           onToggleRow={(key, ticked) => {
             if (noteVault.state.phase !== 'scanned') return;
             const next = new Set(noteVault.state.ticked);

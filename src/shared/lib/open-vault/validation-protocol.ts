@@ -71,7 +71,8 @@ export type DocumentCollection = "all" | "guides" | "ontology";
 
 export type DocumentLists = {
 /**
- * The documents that state one of the kinds a person may write.
+ * The documents that state one of the kinds a person may write, and those the app cannot read as
+ * one: left out, a slip in a file would take it from the list and the search that find it.
  */
 concepts: PositionSet,
 /**

@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
   createContext,
   useCallback,
@@ -40,9 +41,14 @@ interface ToastAction {
 
 interface ToastMetadata {
   description?: string;
+  /**
+   * Names the act whose Undo this toast offers. A later toast of the same act takes its place, and
+   * `dismiss(offer)` withdraws it once the act is undone somewhere else, from any screen.
+   */
+  offer?: string;
 }
 
-interface ToastApi {
+export interface ToastApi {
   /** Returns the toast's id, which `dismiss` takes to clear that toast alone. */
   show: (
     message: string,
@@ -51,7 +57,7 @@ interface ToastApi {
     metadata?: ToastMetadata,
   ) => string;
   /**
-   * Clears the toast `show` named, or with no id every toast before a blocking surface opens,
+   * Clears the toast `show` named, by its id or its `offer`, or with no id every toast before a blocking surface opens,
    * so a dialog is never read with a toast floating above its scrim.
    */
   dismiss: (id?: string) => void;
@@ -209,9 +215,9 @@ export function ToastProvider({
             toast:
               'app-toast group inset-x-0 mx-auto flex w-fit max-w-full items-center data-[x-position=right]:mr-0 gap-2.5 rounded-[var(--radius-card)] border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] py-2.5 pl-3 pr-11 text-body leading-body text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-1)] [@media(pointer:coarse)]:pr-14',
             content: 'flex min-w-0 flex-1 flex-col items-stretch',
-            // A long sentence wraps to a second line instead of losing its end to an ellipsis.
+            // A long sentence wraps to a second line; a failure is told whole, since its end says what to do.
             title:
-              'min-w-0 font-[var(--font-weight-signature)] line-clamp-2 [overflow-wrap:anywhere] [word-break:keep-all]',
+              'min-w-0 font-[var(--font-weight-signature)] line-clamp-2 group-data-[type=error]:line-clamp-none [overflow-wrap:anywhere] [word-break:keep-all]',
             description:
               'min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]',
             icon: 'flex shrink-0 items-center justify-center self-start pt-[calc((var(--leading-body)-var(--icon-md))/2)] [&>svg]:block',
@@ -242,6 +248,16 @@ export function useOffersLeaveWith(scope: string | null): void {
   }, [scope, toasts]);
 }
 
+/**
+ * Lets the toaster give the focus back before the action runs. sonner returns it to where it was once
+ * the focus leaves the toast, so an action that moves it (a row it selects, a field it opens) would
+ * lose it again to the old place.
+ */
+function returnFocus(toast: Element) {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && toast.closest('[data-sonner-toaster]')?.contains(focused)) focused.blur();
+}
+
 /** sonner keeps its own store, so a call outside the provider still works. */
 export function useToast(): ToastApi {
   return {
@@ -253,15 +269,23 @@ export function useToast(): ToastApi {
     ) => {
       // A repeat of the same tone, message and description refreshes the visible toast; a
       // description keeps two documents' toasts (and their Undo actions) apart.
-      const id = metadata?.description
-        ? JSON.stringify([tone, message, metadata.description])
-        : `${tone}:${message}`;
+      const id =
+        metadata?.offer ??
+        (metadata?.description ? JSON.stringify([tone, message, metadata.description]) : `${tone}:${message}`);
       // Measured before the box mounts, so it arrives where it will stay.
       publishToastLane();
       forgetToastMove();
       const options = {
         id,
-        ...(action ? { action: { label: action.label, onClick: action.onClick } } : {}),
+        ...(action ? {
+          action: {
+            label: action.label,
+            onClick: (event: MouseEvent<HTMLButtonElement>) => {
+              returnFocus(event.currentTarget);
+              action.onClick();
+            },
+          },
+        } : {}),
         ...(action || tone === 'error' ? { duration: LONG_TOAST_STAY_MS } : {}),
         ...(metadata?.description ? { description: metadata.description } : {}),
       };

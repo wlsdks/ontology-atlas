@@ -6,7 +6,7 @@ import { dayTicks, timelineColumns, timelineUnit } from './digest-timeline';
 let sequence = 0;
 function at(localTime: string): DigestChange {
   sequence += 1;
-  return { commit: { hash: String(sequence).padStart(40, '0'), subject: `fix: change ${sequence}`, committedAt: new Date(localTime).toISOString(), paths: [] }, number: null, files: 0, concepts: [], type: 'fix' };
+  return { commit: { hash: String(sequence).padStart(40, '0'), subject: `fix: change ${sequence}`, committedAt: new Date(localTime).toISOString(), paths: [] }, number: null, files: 0, concepts: [], editsDocuments: false, type: 'fix' };
 }
 
 describe('timeline unit', () => {

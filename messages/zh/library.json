@@ -297,6 +297,7 @@
       "over": "松开即复制到 sources 文件夹",
       "copying": "正在复制到 sources 文件夹 · {done, number}/{total, number}",
       "failed": "{count, number} 个文件无法复制：{reason}。请重新拖入，或点按“添加文件”。",
+      "failedVault": "{count, number} 个文件无法复制：{reason}。请从仓库再次导入。",
       "failedNames": "未复制：{names}"
     },
     "found": {
@@ -326,7 +327,9 @@
       "same": "与已添加的来源相同",
       "notDocument": "不是文档（图片、程序文件等）",
       "secretName": "名称像密码或密钥文件",
-      "licence": "许可证或声明文件"
+      "licence": "许可证或声明文件",
+      "agentInstructions": "给智能体的指令文件，如 CLAUDE.md",
+      "unread": "未查看：没有权限、是链接或层级过深"
     },
     "reasonCount": "{reason}：{count, number}",
     "skippedShow": "显示未复制的文件",
@@ -335,10 +338,11 @@
     "holdsOpenFolder": "“{names}”就是已打开的文件夹或包含它，因此未复制。请用上方的复制按钮添加已打开文件夹中的文档。",
     "skippedUnlisted": "另有 {count, number} 个未在此列出",
     "failureReasons": {
-      "sourceChanged": "拖放后文件已更改",
+      "sourceChanged": "列出文件后文件已更改",
+      "copyChanged": "这里的副本已被更改，因此予以保留",
       "sourceMissing": "文件已不在原处",
       "sourceUnreadable": "无法读取文件",
-      "notOffered": "之后拖放的文件取代了此列表",
+      "notOffered": "之后选择的文件取代了此列表",
       "destination": "无法写入 sources 文件夹",
       "permission": "权限被拒绝",
       "diskFull": "磁盘空间不足",
@@ -685,6 +689,7 @@
     "passage": {
       "title": "引用段落",
       "reading": "正在读取此文件",
+      "part": "引用的段落较长，这里只显示开头部分：共 {total, number} 个字符，显示了 {shown, number} 个。其余内容请直接打开文件查看。",
       "missing": "文件中现在已没有所引用的 {anchor} · 文件可能已变更",
       "missingStopped": "Atlas 只读取了此文件的一部分。所引用的 {anchor} 可能在未读取的部分中。",
       "ambiguous": "此文件中同一标题出现了不止一次，目前它们的地址分别是 {candidates}。Atlas 无法判断引用的是哪一处，因此不显示段落。",

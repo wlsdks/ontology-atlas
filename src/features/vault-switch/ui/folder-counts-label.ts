@@ -2,7 +2,7 @@ import type { useTranslations } from 'use-intl';
 import type { RecentVaultCounts } from '../lib/recent-vault-row';
 
 /** What a folder holds, in its own things: a customer's documents and sources, or a map's documents and concepts. */
-export function folderCountsLabel(counts: RecentVaultCounts | null, t: ReturnType<typeof useTranslations>): string {
+export function folderCountsLabel(counts: Omit<RecentVaultCounts, 'countedAt'> | null, t: ReturnType<typeof useTranslations>): string {
   if (!counts) return t('contentsUncounted');
   return counts.organization
     ? t('organizationContents', { ...counts.organization })

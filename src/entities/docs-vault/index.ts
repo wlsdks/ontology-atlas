@@ -19,6 +19,7 @@ export {
   vaultIdentityScope,
   type VaultIdentityScope,
 } from './lib/vault-scope-key';
+export { documentsWithUnsavedText, draftStorageKey, editorHoldsText, hasStoredDrafts, holdEditorText } from './lib/editor-text';
 export { VAULT_SOURCES_DIR } from '@/shared/lib/vault-folder/vault-sources-dir';
 export type { LibraryOriginalLink, LibrarySourceRow, LibraryWikiPage, LibraryWriteUpLink } from './model/library-rows';
 export { countWikiPages, isListedWikiPage, isWikiPage } from './lib/library/wiki-page-facts';

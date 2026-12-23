@@ -183,7 +183,7 @@
     "agentValue": "그래프 검사 {count}개",
     "agentBody": "Claude Code, Codex, Cursor가 쓰기 전에 같은 그래프 검사를 실행해요.",
     "agentChip": "쓰기 전에 읽음",
-    "agentCta": "검증",
+    "agentCta": "지도 열기",
     "agentCopyGate": "그래프 검사 복사",
     "agentCopyGateAriaLabel": "온톨로지 문서 그래프 검사 명령 복사",
     "agentCopyGateSuccess": "그래프 검사 명령을 복사했어요.",
@@ -192,7 +192,11 @@
     "closeTitle": "닫기 (Esc)",
     "filesTruncated": "폴더 일부를 읽지 않았어요. 12단계보다 깊거나 파일이 100,000개를 넘어요. 문서 폴더를 더 좁게 골라 주세요.",
     "filesPruned": "빌드·의존성 폴더 {count}개는 건너뛰었어요({names}).",
-    "filesSkippedNotes": "빌드 출력 폴더 {count}개({names})에 있는 문서는 보이지 않아요. 보려면 다른 폴더로 옮겨 주세요."
+    "filesSkippedNotes": "빌드 출력 폴더 {count}개({names})에 있는 문서는 보이지 않아요. 보려면 다른 폴더로 옮겨 주세요.",
+    "problemsLabel": "문제",
+    "problemsValue": "문제가 있는 문서 {count}개",
+    "problemsBody": "파일은 폴더에 그대로 있지만, 맨 위 frontmatter에 읽지 못하거나 맞지 않는 곳이 있어요. 문서를 열면 고칠 곳이 보여요.",
+    "problemsMore": "{count}개 중 {shown}개"
   },
   "agentSetup": {
     "ariaLabel": "MCP 연결",

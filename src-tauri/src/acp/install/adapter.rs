@@ -13,7 +13,9 @@ use std::time::{Duration, Instant};
 
 use crate::acp::launch::AcpLaunch;
 use crate::acp::launch::npx_cache::{self, NpxCachePreflight};
-use crate::acp::session::agent_process::{read_bounded_line, terminate_tree};
+use crate::acp::session::agent_process::{
+    end_tree, read_bounded_line, terminate_tree, try_wait_tree,
+};
 use crate::child_process::process_key::ProcessKey;
 
 /// What a request found; the screen needs only whether to go on to the session start.
@@ -313,22 +315,21 @@ pub(crate) fn run_fetch(
 
     let started = Instant::now();
     let status = loop {
-        match child.try_wait() {
+        match try_wait_tree(&mut child, key) {
             Ok(Some(status)) => break status,
             Ok(None) => {}
             Err(err) => return Err(format!("adapter-fetch-failed:wait {err}")),
         }
         if started.elapsed() > FETCH_DEADLINE {
             // The whole group: a Volta or asdf shim would leave npm running after its own exit.
-            let _ = terminate_tree(key);
-            let _ = child.wait();
+            let _ = end_tree(&mut child, key);
             return Err("adapter-fetch-failed:timed out".to_string());
         }
         report(npx_cache::dir_size_bytes(&plan.entry));
         std::thread::sleep(PROGRESS_INTERVAL);
     };
     if let Some(handle) = pump {
-        let _ = handle.join();
+        crate::child_process::join_reader(&handle);
     }
     if status.success() {
         // Success is npm's word, not the entry's shape: a cache root we guessed wrong

@@ -61,6 +61,20 @@ impl Held {
         issues.into_iter().map(|issue| issue.code).collect()
     }
 
+    /// Whether the documents page's own list holds exactly `slugs`.
+    fn lists_as_concepts(&self, slugs: &[&str]) -> bool {
+        let ask = ValidationQuestion::Lists {
+            preferred: DocumentCollection::Ontology,
+            address: None,
+        };
+        let notes = self.folder.notes().iter();
+        let wanted = PositionSet::of(notes.map(|note| slugs.contains(&&*note.slug)));
+        match self.ask(ask) {
+            Ok(ValidationAnswer::Lists(lists)) => lists.concepts == wanted,
+            other => panic!("{other:?}"),
+        }
+    }
+
     fn reviews(&self) -> Vec<ReviewQueueRow> {
         match self.ask(ValidationQuestion::Reviews) {
             Ok(ValidationAnswer::Reviews { rows }) => rows,
@@ -245,6 +259,45 @@ fn a_persons_own_note_is_not_counted_and_its_unread_line_is() {
     let broken = held(&[("diary.md", "---\ntitle: Monday\nnot a key\n---\nText.\n")]);
     assert_eq!(broken.counts().errors, 1);
     assert_eq!(broken.codes("diary", None), ["malformed-frontmatter-line"]);
+}
+
+#[test]
+fn a_file_whose_frontmatter_never_closes_is_named_and_stays_in_the_list_of_concepts() {
+    let folder = held(&[
+        (
+            "capabilities/pay.md",
+            "---\nkind: capability\ntitle: Pay\n\n# Pay\n",
+        ),
+        ("notes.md", "# Notes\n"),
+        ("wiki/page.md", "---\ntitle: Page\n\n# Page\n"),
+    ]);
+    let vault = LoadedVault::load(&folder.files.root(), &DocumentCache::new()).unwrap();
+    let documents = vault.documents();
+    let agents = count_vault_issues(documents, &ReferenceIndex::new(documents));
+    let counts = folder.counts();
+    assert_eq!(
+        (counts.errors as usize, counts.warnings as usize),
+        (agents.errors, agents.warnings)
+    );
+    let named: Vec<&str> = counts.with_errors.iter().map(|note| &*note.slug).collect();
+    assert_eq!(named, ["capabilities/pay", "wiki/page"]);
+    assert_eq!(
+        folder.codes("capabilities/pay", None),
+        ["unclosed-frontmatter"]
+    );
+    assert!(folder.lists_as_concepts(&["capabilities/pay"]));
+}
+
+#[test]
+fn a_kind_no_one_can_read_keeps_its_document_in_the_list_of_concepts() {
+    let folder = held(&[
+        ("capabilities/typo.md", "---\nkind: capabilty\n---\n"),
+        ("capabilities/empty.md", "---\nkind:\n---\n"),
+        ("README.md", "---\nkind: vault-readme\n---\n"),
+        ("wiki/page.md", "---\nkind: page\n---\n"),
+        ("diary.md", "---\ntitle: Monday\n---\n"),
+    ]);
+    assert!(folder.lists_as_concepts(&["capabilities/empty", "capabilities/typo"]));
 }
 
 #[test]

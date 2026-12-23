@@ -83,7 +83,7 @@ the Markdown files + the local stdio MCP genuinely can't serve them.
 - **Adaptive polling** (visible-only) — `useLocalVault` fingerprint check while the tab is visible; bursts to ~1.5s right after a detected change and decays to ~5s when idle, so agent writes surface fast without idle churn (generation-token poller avoids orphaned timers across hide/show)
 - **Graph diff pulse** — newly appearing slugs amber-pulse for 5s on `/topology`
 - **Toasts** — `Added: <slug>` (info) / `Edited: <slug>` (success, mtime change) on every page
-- **Save-conflict guard** — if a file changed on disk between read and write, `/docs` editor save surfaces a localized conflict notice and keeps the buffer dirty instead of silently overwriting unsaved edits
+- **Save-conflict guard** — if a file changed on disk between read and write, `/docs` editor save surfaces a localized conflict notice and keeps the buffer dirty instead of silently overwriting unsaved edits. Show the file's new text puts the person's own aside, and the draft keeps every text put aside, through leaving, a save and another conflict, until they go back to it or press Discard the text set aside
 - Effect: When files are edited via IDE · AI agent, the graph updates and toasts appear within ~1.5–5s without the user needing to reload.
 
 #### Read tools (13)

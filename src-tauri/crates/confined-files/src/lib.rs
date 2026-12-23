@@ -80,7 +80,9 @@ pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
 pub use plain_file::FileIdentity;
 pub use plain_parts::{PlainParts, PlainPartsRefusal};
-pub use private_names::{is_credential_name, is_hidden_name, names_hidden_or_credential_file};
+pub use private_names::{
+    folded_name, is_credential_name, is_hidden_name, names_hidden_or_credential_file,
+};
 pub use probe_folder::{ProbeEntry, ProbeFacts, ProbeFolder};
 pub use raw_source_read::{
     RAW_SOURCE_PATH_MAX_BYTES, RawSourcePath, RawSourcePathRefusal, RawSourceReadRefusal,
@@ -92,7 +94,7 @@ pub use set_aside::{SET_ASIDE_KEPT, prune_set_aside, set_aside};
 pub use settle_rule::{SETTLE_NANOSECONDS, epoch_milliseconds, is_settled_at, now_nanoseconds};
 pub use slug_rules::{
     AGENT_INSTRUCTION_FILE_STEMS, UnwritableReason, VAULT_SOURCES_DIR, is_vault_source_path,
-    raw_source_file_for_slug, unwritable_slug_reason,
+    names_agent_instructions, raw_source_file_for_slug, unwritable_slug_reason,
 };
 pub use source_access::{
     DirectoryEntry, DirectoryListing, EntryKind, Refusal, SourceFiles, SourceReadError,

@@ -3,9 +3,11 @@ import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { holdEditorText } from '@/entities/docs-vault';
 import type { useLocalVaultActions } from '@/entities/vault-session';
 
 import { answerAskedClose, askedClose } from '@/shared/lib/navigation/unsaved-text';
+import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import en from '../../../../messages/en.json';
 import ko from '../../../../messages/ko.json';
@@ -28,6 +30,11 @@ const REFUSAL = { key: 'map.hand.refusal.general', field: 'general' as const, co
 const GOAL = { slug: 'organization/goals/settle-faster', title: 'Settle faster' };
 
 afterEach(() => vi.clearAllMocks());
+
+function Undo({ created }: { created: HandReceipt['created'] }) {
+  const { undo } = useAddValue({ rootPath: '/folder', reread: () => Promise.resolve(null), onAdded: () => {} });
+  return <button type="button" onClick={() => void undo({ created, changed: [] })}>undo</button>;
+}
 
 describe.each([['en', en], ['ko', ko]] as const)('a refused write on Measures (%s)', (locale, words) => {
   const intl = (children: ReactNode) => render(<IntlProvider locale={locale} messages={words} timeZone="UTC">{children}</IntlProvider>);
@@ -61,15 +68,21 @@ describe.each([['en', en], ['ko', ko]] as const)('a refused write on Measures (%
   it('says a failed Undo and why in plain words, and sends its text to the app log', async () => {
     const thrown = 'Permission denied (os error 13)';
     mocks.undo.mockRejectedValue(thrown);
-    function Undo() {
-      const { undo } = useAddValue({ rootPath: '/folder', reread: () => Promise.resolve(null), onAdded: () => {} });
-      return <button type="button" onClick={() => void undo({ created: [], changed: [] })}>undo</button>;
-    }
-    intl(<Undo />);
+    intl(<Undo created={[]} />);
     fireEvent.click(screen.getByText('undo'));
     await waitFor(() => expect(mocks.toast.show).toHaveBeenCalled());
     expect(mocks.toast.show.mock.calls).toEqual([[words.organization.map.hand.refusal.undoGeneral, 'error', undefined, { description: words.failures['permission-denied'] }]]);
     expect(mocks.log).toHaveBeenCalledWith('error', thrown);
+  });
+
+  it('leaves the note a value made while the editor holds unsaved words for it, and says so', async () => {
+    const release = holdEditorText('local:folder', 'sources/notes/a');
+    intl(<Undo created={[{ path: 'sources/notes/a.md', version: 'v1' }]} />);
+    fireEvent.click(screen.getByText('undo'));
+    await waitFor(() => expect(mocks.toast.show).toHaveBeenCalled());
+    release();
+    expect(mocks.toast.show.mock.calls).toEqual([[words.organization.map.hand.refusal.changedSince, 'error', undefined, undefined]]);
+    expect(mocks.undo).not.toHaveBeenCalled();
   });
 });
 

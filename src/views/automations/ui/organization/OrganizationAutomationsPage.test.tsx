@@ -7,6 +7,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import { openAppDisk } from '@/tests/helpers/app-disk';
 
+import { holdEditorText } from '@/entities/docs-vault';
 import en from '../../../../../messages/en.json';
 import type { ListedAutomation } from '@/shared/lib/automations/automation-listing';
 import { wroteInApp } from '@/shared/lib/edit-provenance/app-write-windows';
@@ -98,6 +99,21 @@ it('keeps a saved plan that was edited since when Undo of its adding is pressed'
   await pressUndo();
   expect(shown.at(-1)).toMatchObject({ tone: 'error' });
   expect(folder.held.has(HANDOVER)).toBe(true);
+});
+
+it('keeps a saved plan the editor holds unsaved words for, and takes it back once they are gone', async () => {
+  open();
+  await screen.findByTestId('ready-made-fits');
+  fireEvent.click(screen.getAllByTestId('ready-made-add')[1]);
+  await waitFor(() => expect(shown.at(-1)?.action).toBeDefined());
+  const undo = shown.at(-1)!.action!.onClick;
+  const release = holdEditorText('local:customer', HANDOVER.replace('.md', ''));
+  await act(async () => undo());
+  expect(shown.at(-1)).toMatchObject({ message: 'It could not be undone, and nothing was changed.', tone: 'error' });
+  expect(folder.held.has(HANDOVER)).toBe(true);
+  release();
+  await act(async () => undo());
+  expect(folder.held.has(HANDOVER)).toBe(false);
 });
 
 it('removes a plan after a question, offers it again, and Undo puts back the same text', async () => {

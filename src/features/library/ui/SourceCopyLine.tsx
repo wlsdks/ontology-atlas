@@ -6,7 +6,7 @@ import { controlClass } from "@/shared/ui/control-class";
 
 type LibraryT = ReturnType<typeof useTranslations<"library">>;
 
-const SKIP_REASONS: readonly SourceCopySkipReason[] = ["same", "notDocument", "secretName", "licence"];
+const SKIP_REASONS: readonly SourceCopySkipReason[] = ["same", "notDocument", "secretName", "agentInstructions", "unread", "licence"];
 /** The failed line names this many files, then the count says the rest. */
 const FAILED_NAMES_SHOWN = 5;
 
@@ -74,7 +74,7 @@ export function SourceCopyLine({
       ) : null}
       {!copying && job.failed.length > 0 ? (
         <div data-testid="library-copy-failed" className="flex flex-col gap-1 text-[color:var(--color-danger-text)]">
-          <p>{t("start.drop.failed", { count: job.failed.length, reason: t(`drop.failureReasons.${copyFailureWord(job.failureReason)}`) })}</p>
+          <p>{t(job.fromNoteVault ? "start.drop.failedVault" : "start.drop.failed", { count: job.failed.length, reason: t(`drop.failureReasons.${copyFailureWord(job.failureReason)}`) })}</p>
           {failedNames.length > 0 ? (
             <p className="text-label [overflow-wrap:anywhere]">
               {t("start.drop.failedNames", {

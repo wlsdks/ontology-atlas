@@ -10,6 +10,8 @@ import { conceptsMade } from '../model/concepts-made';
 /** The words for each reason: beside the file, on its group's disabled Undo, and after a refusal. */
 const HELD_BACK_WORDS = {
   edited: { file: 'editedSince', button: 'keptEdit', refused: 'refused' },
+  // Said only after a press: the list is made without asking the editor.
+  unsaved: { file: 'editedSince', button: 'keptEdit', refused: 'refusedUnsaved' },
   laterWrite: { file: 'laterWrite', button: 'keptLaterWrite', refused: 'refusedLaterWrite' },
   letterCase: { file: 'letterCase', button: 'keptLetterCase', refused: 'refusedLetterCase' },
 } as const satisfies Record<UndoHeldBack, { file: string; button: string; refused: string }>;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'use-intl';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useOpenDocTabs } from '../lib/doc-tabs/use-open-doc-tabs';
@@ -20,7 +20,7 @@ export function useDocTabs({
   const { recentKey, stored } = src;
   const locale = useLocale();
   const {
-    tabs: openDocTabs,
+    tabs: storedTabs,
     hydrated: tabsRead,
     restoredActiveSlug,
     rememberActiveSlug,
@@ -32,6 +32,14 @@ export function useDocTabs({
     visibleSlugs: scopedDocSlugs,
     stored,
   });
+  // The name in the language read now; the stored one was written in the language of its last visit.
+  const openDocTabs = useMemo(
+    () => storedTabs.map((tab) => {
+      const doc = docsBySlug.get(tab.slug);
+      return doc ? { ...tab, title: resolveLocaleDisplayName(doc.frontmatter, locale, doc.title) } : tab;
+    }),
+    [storedTabs, docsBySlug, locale],
+  );
   // Which tabs belong to this reader is known only once the lists are.
   const openDocTabsHydrated = tabsRead && listsSettled;
   // Restore the last active tab once per vault, only after hydration, so the default README

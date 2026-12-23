@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { editorHoldsText } from '@/entities/docs-vault';
 import { useLocalVaultActions } from '@/entities/vault-session';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
@@ -76,6 +77,7 @@ export function useAddValue({
     for (const slug of marked) markSelfWrite(slug);
     const forget = () => setLast((current) => (current?.receipt === receipt ? null : current));
     try {
+      if (receipt.created.some(({ path }) => editorHoldsText(rootPath, path))) throw new Error('organization-hand-changed-since');
       await nativeOrganizationUndoHandWrite(rootPath, receipt);
     } catch (error) {
       // Refused, nothing was taken back: the marks go, and this receipt can no longer be undone.

@@ -2,7 +2,7 @@ import { act, fireEvent, render as renderUi, screen } from "@testing-library/rea
 import { answerAskedClose } from "@/shared/lib/navigation/unsaved-text";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
-import type React from "react";
+import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { topologyMeaningEditorNodeAddress } from "@/entities/knowledge-graph";
@@ -746,6 +746,16 @@ describe("OntologyMapDetailPanel — installed-app evidence identity", () => {
     expect(panel).toHaveAttribute("data-selected-node-title", "Views");
     expect(panel).toHaveAttribute("data-surface-role", "active-node-inspector");
     expect(panel).toHaveAttribute("data-attention-role", "supporting-detail");
+  });
+});
+
+describe("OntologyMapDetailPanel: a document that does not read as a concept", () => {
+  it("says the file is there and opens it, and offers no new document", () => {
+    const address = docsVaultAddress({ slug: "domains/views" });
+    render(React.cloneElement(panelElement(undefined, { definition: null, onSaveDescription: async () => {} }), { undocumented: true, unreadableDocument: address }));
+    expect(screen.getByTestId("map-detail-panel-definition")).toHaveTextContent("Its file is in the folder, but it does not read as a concept.");
+    expect(screen.getByTestId("map-detail-panel-open-unreadable")).toHaveTextContent(labels.actionDocument);
+    expect(screen.queryByTestId("map-detail-panel-write-document")).toBeNull();
   });
 });
 

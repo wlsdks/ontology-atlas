@@ -60,6 +60,8 @@ export interface HexLayoutReply {
   regions: { domain: number; firstCapability: number; capabilityTiles: number; capabilityCount: number; elementCount: number }[];
   dependencies: { from: number; to: number }[];
   canals: { from: number; to: number; count: number; twoWay: boolean }[];
+  /** Places of the concepts no domain holds: they have no tile, and no tile counts them. */
+  unplaced: Int32Array;
   record: HexPlacementRecord;
   lattice: HexReplyLattice;
 }
@@ -114,6 +116,7 @@ export function decodeHexLayoutReply(bytes: Uint8Array, ids: readonly string[]):
   const regions = list(20, () => ({ domain: read.u32(), firstCapability: read.u32(), capabilityTiles: read.u32(), capabilityCount: read.u32(), elementCount: read.u32() }));
   const dependencies = list(8, () => ({ from: read.u32(), to: read.u32() }));
   const canals = list(13, () => ({ from: read.u32(), to: read.u32(), count: read.u32(), twoWay: read.flag() }));
+  const unplaced = read.places(read.count(4));
   const record: HexPlacementRecord = { version: 1, reg: read.u32(), seeds: placed(), cells: placed() };
 
   const nodes = read.u32();
@@ -130,5 +133,5 @@ export function decodeHexLayoutReply(bytes: Uint8Array, ids: readonly string[]):
     terminalsOf: tiles.map(() => read.places(read.count(4))),
   };
   read.end();
-  return { requestNumber, reflowed, bounds, tiles, regions, dependencies, canals, record, lattice };
+  return { requestNumber, reflowed, bounds, tiles, regions, dependencies, canals, unplaced, record, lattice };
 }

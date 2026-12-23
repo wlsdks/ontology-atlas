@@ -219,6 +219,7 @@ export function ProjectDetailPage({
   useTypingShortcuts([
     {
       combo: { key: "k", meta: true },
+      inFields: true,
       onFire: () => setSearchOpen((v) => !v),
     },
   ]);

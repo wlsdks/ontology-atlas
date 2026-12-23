@@ -9,5 +9,7 @@
   "restartBody": "有输入的文字尚未保存或发送。重启后就会消失。",
   "keepWorking": "继续工作",
   "discardAndQuit": "放弃并退出",
-  "discardAndRestart": "放弃并重启"
+  "discardAndRestart": "放弃并重启",
+  "quitBodyDrafts": "有些输入的内容尚未保存或发送，退出后会丢失。文档编辑器中写的内容会作为草稿保留。",
+  "restartBodyDrafts": "有些输入的内容尚未保存或发送，重启后会丢失。文档编辑器中写的内容会作为草稿保留。"
 }

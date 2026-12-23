@@ -9,6 +9,7 @@ import { createVaultFileRoundStore } from '@/entities/library-round';
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { BlockImportModule } from '@/features/ontology-blocks';
 import { useVaultProblemCounts } from '@/features/vault-ontology';
+import { folderCountsLabel } from '@/features/vault-switch';
 import { DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
@@ -105,6 +106,7 @@ export function WorkspacePane({
 }) {
   const t = useTranslations('settingsFolder');
   const tNav = useTranslations('nav');
+  const tSwitch = useTranslations('vaultSwitch');
   const tPicker = useTranslations('featuresMisc.localVaultPicker');
   const toast = useToast();
   const revealFailure = useRevealFailure();
@@ -145,6 +147,13 @@ export function WorkspacePane({
   };
 
   const contents = contentsOfFolder(localVault.manifest);
+  // The folder lists' own words, so one folder reads the same number here and on the start screen.
+  const counts = folderCountsLabel(
+    contents.folderKind === 'fde'
+      ? { ...contents, organization: { documents: contents.organizationDocumentCount, sources: contents.sourceCount } }
+      : contents,
+    tSwitch,
+  );
   const folderCaption =
     localVault.status === 'error'
       ? localVault.errorCode === 'grant-needed'
@@ -161,12 +170,11 @@ export function WorkspacePane({
         : isLoaded
           ? validation
             ? t('folderDocCountIssues', {
-                docs: contents.docCount,
-                concepts: contents.conceptCount,
+                counts,
                 errors: validation.errorCount,
                 warnings: validation.warningCount,
               })
-            : t('folderDocCount', { docs: contents.docCount, concepts: contents.conceptCount })
+            : counts
           : undefined;
 
   const reading = t('kept.reading');

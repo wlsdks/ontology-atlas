@@ -143,8 +143,12 @@
     "saveConflict": "此文件已先在外部被更改。你写的内容仍在这里，尚未保存。",
     "conflictTakeFile": "查看文件的新内容",
     "conflictKeepMine": "用我的内容保存",
-    "conflictFileShown": "现在显示的是文件的新内容。",
+    "conflictFileShown": "现在显示的是文件的新内容。你写的内容已另外留存。",
     "conflictBackToMine": "回到我的内容",
+    "asideMore": "{count, plural, other {另有 # 份你写的内容留存着，}}尚未保存。",
+    "asideShow": "查看留存的内容",
+    "asideDiscard": "丢弃留存的内容",
+    "asideDiscardConfirm": "要丢弃留存的内容吗？它没有保存在任何地方。",
     "saveIdentityUid": "这一行（uid）是文档的永久 ID，即使重命名也能认出它，所以不能删除或修改。恢复 uid 这一行后就能保存。",
     "saveIdentityHistory": "这一行（merged_uids）记录了被合并进来的文档，所以不能在这里编辑。恢复这一行后就能保存。",
     "discardConfirm": "放弃未保存的更改并关闭编辑器？",
@@ -171,7 +175,8 @@
     "mentionRelationAdded": "已添加关系，会在地图上显示",
     "mentionRelationExists": "关系已存在",
     "mentionRelationFailed": "无法添加关系，未做任何更改。",
-    "mentionHint": "接下来由你选择关系"
+    "mentionHint": "接下来由你选择关系",
+    "saveRefused": "“{file}”未保存。没有更改此文件的权限。请解除锁定或允许写入，然后重新保存。你写的内容仍在这里。"
   },
   "palette": {
     "dialogAriaLabel": "本体文档面板",

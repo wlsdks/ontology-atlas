@@ -1,7 +1,9 @@
 # The shape of an organization document
 
-This is the contract `docs/specs/2026-12-04-organization-folders.md` builds on, written as the
-text a writer is handed. The sealed probe used this text with examples in the sources' language.
+These are the rules an AI agent, or a person, follows when writing a document in this folder. You
+do not need to read them to use the folder: put meeting notes and files you were given in
+`sources/`, and the agent writes the documents from them. Atlas keeps this file up to date, so a
+change made here is replaced.
 
 An organization folder describes how a real organization runs: its units, the roles in them,
 its systems, its work, its decisions, its commitments and its goals. Nobody can re-read reality

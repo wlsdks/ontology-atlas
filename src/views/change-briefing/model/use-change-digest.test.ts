@@ -1,10 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import type { VaultDoc } from '@/entities/docs-vault';
-import { domainTitles } from './use-change-digest';
+import { conceptDocumentPaths, domainTitles } from './use-change-digest';
 
 function doc(slug: string, frontmatter: Record<string, unknown>, title = slug): VaultDoc {
   return { slug, title, frontmatter } as unknown as VaultDoc;
 }
+
+describe('the concept documents a repository holds', () => {
+  const docs = [
+    { ...doc('capabilities/checkout', { kind: 'capability' }), path: 'capabilities/checkout.md' },
+    { ...doc('README', {}), path: 'README.md' },
+  ];
+
+  it('names them as Git does, from the repository the folder is in, on either system', () => {
+    expect([...conceptDocumentPaths(docs, '/work/shop/docs/map/', '/work/shop')]).toEqual(['docs/map/capabilities/checkout.md']);
+    expect([...conceptDocumentPaths(docs, '/work/shop', '/work/shop')]).toEqual(['capabilities/checkout.md']);
+    expect([...conceptDocumentPaths(docs, 'C:\\work\\shop\\map', 'C:\\work\\shop')]).toEqual(['map/capabilities/checkout.md']);
+  });
+
+  it('is empty for a folder beside the repository or none', () => {
+    expect(conceptDocumentPaths(docs, '/work/shop-map', '/work/shop').size).toBe(0);
+    expect(conceptDocumentPaths(docs, null, '/work/shop').size).toBe(0);
+  });
+});
 
 describe('the domain each touched concept sits in', () => {
   const docs = [

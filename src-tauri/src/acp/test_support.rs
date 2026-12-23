@@ -50,3 +50,38 @@ pub(super) fn test_path_env() -> OsString {
 pub(super) fn scratch(tag: &str) -> crate::test_folder::TestFolder {
     crate::test_folder::TestFolder::new(&format!("acp-npx-{tag}"))
 }
+
+/// A program that leaves the process group of the shell that starts it and keeps that shell's
+/// streams open. It ends when this value goes, by the file it is told to watch, or after 30 seconds.
+#[cfg(unix)]
+pub(super) struct LeftProgram {
+    folder: tempfile::TempDir,
+}
+
+#[cfg(unix)]
+impl LeftProgram {
+    pub(super) fn new() -> Self {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        Self { folder }
+    }
+
+    /// Starts it, and goes on once it has left.
+    pub(super) fn script(&self) -> String {
+        let pid = self.pid_file();
+        let pid = pid.display();
+        format!(
+            "perl -e 'setpgrp(0, 0); open(my $pid, \">\", $ARGV[0]); print $pid $$; close $pid; \
+             select(undef, undef, undef, 0.05) while -e $ARGV[0] && time - $^T < 30' '{pid}' & \
+             until [ -s '{pid}' ]; do sleep 0.01; done"
+        )
+    }
+
+    pub(super) fn runs(&self) -> bool {
+        let pid = std::fs::read_to_string(self.pid_file()).expect("the program started");
+        crate::child_process::signal::process_is_signallable(pid.parse().expect("a pid"))
+    }
+
+    fn pid_file(&self) -> PathBuf {
+        self.folder.path().join("pid")
+    }
+}

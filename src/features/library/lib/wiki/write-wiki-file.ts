@@ -1,6 +1,8 @@
+import { editorHoldsText } from '@/entities/docs-vault';
 import { createFile, removeFile, replaceFile } from '@/shared/lib/vault-folder/checked-save';
+import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import { createTauriVaultTextFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
-import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { folderNameOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { WIKI_DIR } from '@/shared/lib/library/wiki-page-schema';
 
 async function folderOf(vault: FileSystemDirectoryHandle, relPath: string, create: boolean) {
@@ -14,9 +16,13 @@ async function folderOf(vault: FileSystemDirectoryHandle, relPath: string, creat
 
 /**
  * Removes a file the app just wrote (a toast's undo), only while it still holds `written`: words a
- * person or an agent put into it since stay. Folders created on the way stay too.
+ * person or an agent put into it since stay, and so do words the document editor has not saved into
+ * it yet, refused the same way. Folders created on the way stay too.
  */
 export async function deleteWikiFile(vault: FileSystemDirectoryHandle, relPath: string, written: string): Promise<void> {
+  if (editorHoldsText(folderNameOnDisk(vault), relPath)) {
+    throw new ChangedOnDiskError(relPath, Number.NaN, Number.NaN, `${relPath} has unsaved text in the editor`);
+  }
   const { folder, name } = await folderOf(vault, relPath, false);
   await removeFile(folder, name, { text: written });
 }

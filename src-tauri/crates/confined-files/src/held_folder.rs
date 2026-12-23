@@ -12,7 +12,7 @@
 //!
 //! Unix gets the same from `openat` and `renameat` on an `O_NOFOLLOW` folder descriptor.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::os::windows::ffi::OsStrExt;
@@ -123,24 +123,20 @@ impl HeldFolder {
         write_contents: impl FnOnce(&mut File) -> io::Result<()>,
         before_rename: impl FnOnce() -> io::Result<()>,
     ) -> io::Result<()> {
-        self.publish(name, write_contents, before_rename, Replace::Yes)
-    }
-
-    /// A new, empty file `name` in this folder, made only while nothing holds the name: a file or
-    /// a link there answers `AlreadyExists`, and a link is never followed. A write into it that
-    /// fails hands it to [`HeldFolder::discard_new`].
-    pub fn create_new(&self, name: &OsStr) -> io::Result<File> {
-        perform(Operation::Create, &self.path.join(name), || {
-            create_new_in(&self.handle, name)
-        })
-    }
-
-    /// Removes a file [`HeldFolder::create_new`] made, through its handle, so whatever has taken
-    /// its name since is left alone.
-    pub fn discard_new(file: File) -> io::Result<()> {
-        let marked = delete_on_close(&file);
-        drop(file);
-        marked
+        let target = self.path.join(name);
+        let (temporary, mut file) = self.create_temporary(&name.to_string_lossy())?;
+        let written = (|| {
+            write_contents(&mut file)?;
+            flush(&temporary, || file.sync_all())?;
+            before_rename()?;
+            perform(Operation::Rename, &target, || {
+                rename_within(&file, &self.handle, name, Replace::Yes)
+            })
+        })();
+        if written.is_err() {
+            let _ = perform(Operation::Remove, &temporary, || delete_on_close(&file));
+        }
+        written
     }
 
     /// Creates `name` in this folder, never replacing it: the contents are written whole into a
@@ -151,34 +147,62 @@ impl HeldFolder {
         name: &OsStr,
         write_contents: impl FnOnce(&mut File) -> io::Result<()>,
     ) -> io::Result<Created> {
-        match self.publish(name, write_contents, || Ok(()), Replace::Never) {
-            Ok(()) => Ok(Created::New),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(Created::Taken),
-            Err(error) => Err(error),
-        }
+        self.create_file_checked(name, write_contents, || Ok(()))
     }
 
-    fn publish(
+    /// [`HeldFolder::create_file_with`] with `before_rename` run right before the name is taken; an
+    /// error from it removes the temporary.
+    pub fn create_file_checked(
         &self,
         name: &OsStr,
         write_contents: impl FnOnce(&mut File) -> io::Result<()>,
         before_rename: impl FnOnce() -> io::Result<()>,
-        replace: Replace,
-    ) -> io::Result<()> {
-        let target = self.path.join(name);
-        let (temporary, mut file) = self.create_temporary(&name.to_string_lossy())?;
-        let written = (|| {
+    ) -> io::Result<Created> {
+        let names = std::iter::once(name.to_os_string());
+        let placed = self.place_first_free(names, write_contents, before_rename)?;
+        Ok(placed.map_or(Created::Taken, |_| Created::New))
+    }
+
+    /// Creates the first of `names` that nothing holds, as [`HeldFolder::create_file_with`] does,
+    /// writing the contents once: the name used, or `None` when every one was taken.
+    pub fn create_first_free_with(
+        &self,
+        names: impl Iterator<Item = OsString>,
+        write_contents: impl FnOnce(&mut File) -> io::Result<()>,
+    ) -> io::Result<Option<OsString>> {
+        self.place_first_free(names, write_contents, || Ok(()))
+    }
+
+    fn place_first_free(
+        &self,
+        names: impl Iterator<Item = OsString>,
+        write_contents: impl FnOnce(&mut File) -> io::Result<()>,
+        before_rename: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<Option<OsString>> {
+        let mut names = names.peekable();
+        let Some(first) = names.peek() else {
+            return Ok(None);
+        };
+        let (temporary, mut file) = self.create_temporary(&first.to_string_lossy())?;
+        let placed = (|| {
             write_contents(&mut file)?;
             flush(&temporary, || file.sync_all())?;
             before_rename()?;
-            perform(Operation::Rename, &target, || {
-                rename_within(&file, &self.handle, name, replace)
-            })
+            for name in names {
+                match perform(Operation::Rename, &self.path.join(&name), || {
+                    rename_within(&file, &self.handle, &name, Replace::Never)
+                }) {
+                    Ok(()) => return Ok(Some(name)),
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                    Err(error) => return Err(error),
+                }
+            }
+            Ok(None)
         })();
-        if written.is_err() {
+        if !matches!(placed, Ok(Some(_))) {
             let _ = perform(Operation::Remove, &temporary, || delete_on_close(&file));
         }
-        written
+        placed
     }
 
     fn create_temporary(&self, file_name: &str) -> io::Result<(PathBuf, File)> {
@@ -650,26 +674,30 @@ mod tests {
         assert_eq!(names_in(&folder), ["note.md"]);
     }
 
-    /// A new file is made by the folder's handle, never over a name already taken, and one
-    /// discarded leaves nothing behind.
+    /// The contents are written once and take the first free name; with none free, or a write that
+    /// fails, nothing is left behind and every name keeps what it held.
     #[test]
-    fn a_new_file_takes_only_a_free_name_and_a_discarded_one_is_gone() {
+    fn the_first_free_name_takes_the_contents_and_a_failed_write_leaves_nothing() {
         let temp = tempfile::tempdir().unwrap();
         let folder = crate::real_path(temp.path()).unwrap();
-        std::fs::write(folder.join("taken.md"), "kept").unwrap();
+        std::fs::write(folder.join("a.md"), "kept").unwrap();
         let held = HeldFolder::open(&folder).unwrap();
+        let names = |names: &[&str]| names.iter().map(OsString::from).collect::<Vec<_>>();
+        let new = |file: &mut File| file.write_all(b"new");
 
-        let taken = held.create_new(OsStr::new("taken.md")).unwrap_err();
-        let mut made = held.create_new(OsStr::new("made.md")).unwrap();
-        made.write_all(b"partial").unwrap();
-        HeldFolder::discard_new(made).unwrap();
+        let placed = held.create_first_free_with(names(&["a.md", "b.md"]).into_iter(), new);
+        assert_eq!(placed.unwrap(), Some(OsString::from("b.md")));
+        let none = held.create_first_free_with(names(&["a.md", "b.md"]).into_iter(), new);
+        assert_eq!(none.unwrap(), None);
+        let failed = held.create_first_free_with(names(&["c.md"]).into_iter(), |file| {
+            file.write_all(b"part")?;
+            Err(io::Error::other("the source was pulled out"))
+        });
+        assert!(failed.is_err());
 
-        assert_eq!(taken.kind(), io::ErrorKind::AlreadyExists);
-        assert_eq!(
-            std::fs::read_to_string(folder.join("taken.md")).unwrap(),
-            "kept"
-        );
-        assert_eq!(names_in(&folder), ["taken.md"]);
+        let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
+        assert_eq!((read("a.md"), read("b.md")), ("kept".into(), "new".into()));
+        assert_eq!(names_in(&folder), ["a.md", "b.md"]);
     }
 
     /// A reader holding the note open, as the app's own index does, does not fail the save: the

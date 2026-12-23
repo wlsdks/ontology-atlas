@@ -15,6 +15,7 @@
     "deleteMore": "외 {count}개",
     "deleteConfirm": "삭제",
     "undocumented": "문서 없이 이름만 있는 개념이에요. 다른 문서에 이름이 적혀 있어요.",
+    "unreadable": "파일은 폴더에 있지만 개념으로 읽을 수 없어요. 파일 맨 위 frontmatter를 확인해 주세요.",
     "writeDocument": "설명 쓰고 문서 만들기"
   }
 }

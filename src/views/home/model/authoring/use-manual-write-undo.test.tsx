@@ -1,6 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { holdEditorText } from "@/entities/docs-vault";
+import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
+
 import { useManualWriteUndo } from "./use-manual-write-undo";
 
 /** A body in EUC-KR: bytes that are not UTF-8. */
@@ -10,6 +13,7 @@ function setup() {
   const files = new Map<string, string | Uint8Array<ArrayBuffer>>([["domains/a", "old"]]);
   const handleFor = (slug: string) => ({ getFile: async () => new File([files.get(slug) ?? ""], "a.md") });
   const vault = {
+    handle: { name: "shop" },
     get fileHandles() {
       return new Map([...files.keys()].map((slug) => [slug, handleFor(slug)]));
     },
@@ -18,11 +22,12 @@ function setup() {
     deleteDoc: vi.fn(async (slug: string) => void files.delete(slug)),
   };
   const toast = { show: vi.fn(), dismiss: vi.fn() };
-  const hook = renderHook(
-    ({ folder }: { folder: string }) =>
-      useManualWriteUndo({ vault: vault as never, folder, expectRemoval: () => () => undefined, toast, t: (key) => key }),
-    { initialProps: { folder: "local:a" } },
+  const open = (folder = "local:a") => renderHook(
+    (props: { folder: string }) =>
+      useManualWriteUndo({ vault: vault as never, folder: props.folder, expectRemoval: () => () => undefined, toast, t: (key) => key }),
+    { initialProps: { folder } },
   );
+  const hook = open();
   const edit = () =>
     act(() =>
       hook.result.current.runManualWrite({
@@ -31,7 +36,7 @@ function setup() {
         message: "saved",
       }),
     );
-  return { files, vault, toast, hook, edit };
+  return { files, vault, toast, hook, open, edit };
 }
 
 describe("undo of a manual write from the keyboard", () => {
@@ -71,6 +76,33 @@ describe("undo of a manual write from the keyboard", () => {
     });
     expect(files.get("project")).toBe("before");
     expect(files.has("domains/b")).toBe(false);
+  });
+
+  it.each([
+    ["the documents editor", () => holdEditorText("local:shop", "domains/b")],
+    ["the concept's own panel", () => renderHook(() => useUnsavedText(true)).unmount],
+  ])("keeps a concept just added while words typed for it in %s are not saved, and writes neither file", async (_where, type) => {
+    const { files, vault, toast, hook } = setup();
+    files.set("project", "before");
+    await act(() =>
+      hook.result.current.runManualWrite({
+        slug: "domains/b", name: "Refund",
+        write: async () => {
+          await vault.createDoc("domains/b", "made");
+          await vault.saveDoc("project", "linked");
+        },
+        written: "made",
+        alsoSlug: "project",
+        message: "created",
+      }),
+    );
+    const release = type();
+    await act(async () => void hook.result.current.undoLastManualWrite());
+    expect([...files]).toEqual([["domains/a", "old"], ["project", "linked"], ["domains/b", "made"]]);
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoUnsaved", "warning");
+    release();
+    await act(async () => void hook.result.current.undoLastManualWrite());
+    expect([...files]).toEqual([["domains/a", "old"], ["project", "before"]]);
   });
 
   it("says a change was only partly undone, and leaves the file it could not put back for the next Undo", async () => {
@@ -137,12 +169,52 @@ describe("undo of a manual write from the keyboard", () => {
   });
 });
 
+describe("undo after another screen was looked at", () => {
+  it("puts the write back", async () => {
+    const { files, toast, hook, open, edit } = setup();
+    await edit();
+    hook.unmount();
+    const back = open();
+
+    let undid = false;
+    await act(async () => {
+      undid = back.result.current.undoLastManualWrite();
+    });
+    expect(undid).toBe(true);
+    expect(files.get("domains/a")).toBe("old");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info");
+  });
+
+  it("refuses when the file changed meanwhile", async () => {
+    const { files, toast, hook, open, edit } = setup();
+    await edit();
+    hook.unmount();
+    files.set("domains/a", "edited elsewhere");
+    const back = open();
+
+    await act(async () => void back.result.current.undoLastManualWrite());
+    expect(files.get("domains/a")).toBe("edited elsewhere");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoChanged", "error");
+  });
+
+  it("refuses in another folder", async () => {
+    const { files, toast, hook, open, edit } = setup();
+    await edit();
+    hook.unmount();
+    const back = open("local:b");
+
+    await act(async () => void back.result.current.undoLastManualWrite());
+    expect(files.get("domains/a")).toBe("new");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoOtherFolder", "info");
+  });
+});
+
 describe("the Undo a notice offers", () => {
   it("leaves the screen before the next change is written, since only the newest change can be undone", async () => {
     const { vault, toast, hook, edit } = setup();
     toast.show.mockReturnValueOnce("notice:first");
     await edit();
-    expect(toast.dismiss).not.toHaveBeenCalled();
+    expect(toast.dismiss).not.toHaveBeenCalledWith("notice:first");
 
     let dismissedWhenWritten = false;
     await act(() =>

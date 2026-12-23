@@ -22,5 +22,11 @@
     "digestJoin": ", ",
     "outside": "밖에서 바뀜: {changes}",
     "open": "문서 열기"
+  },
+  "folderGone": {
+    "says": "{folder} 폴더가 더 이상 그 자리에 없어요. 옮겨졌거나 지워졌을 수 있어서 지금은 저장할 수 없어요. 쓰던 글은 그대로 있고, 폴더가 돌아오면 저절로 이어져요.",
+    "lookAgain": "다시 찾아보기",
+    "stillGone": "방금 찾아봤지만 아직 없어요.",
+    "openAnother": "다른 폴더 열기"
   }
 }

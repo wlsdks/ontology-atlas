@@ -5,7 +5,7 @@ import { useHarnessImprove } from '@/entities/harness-improve';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { chatWaits, type ChatWait } from '@/features/agent-attention';
 import { useHarnessRepository } from '@/features/harness-report';
-import { statementKey } from '@/features/question-answer';
+import { statementKey, useDraftedQuestions } from '@/features/question-answer';
 import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -13,7 +13,7 @@ import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@
 import { useAgentSessions, type SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
-import { withAnsweredRows } from './answered-rows';
+import { withAnsweredRows, withGoneQuestions, type ConceptLabels, type DraftedQuestion, type InHand } from './answered-rows';
 import { useFolderAnswers, type FolderAnswers } from './sent-answers';
 import { useWholeCommands, withCommandReads } from './use-whole-commands';
 import type { ForYouAskRow, ForYouKeptRow, ForYouQuestionRow, ForYouSessionRow } from './for-you-row';
@@ -85,7 +85,7 @@ export function askRowsOf(waits: ReadonlyMap<string, ChatWait>, rootPath: string
           action: wait.ask.action,
           target: wait.ask.target,
           command: wait.answer?.kind === 'command' ? wait.answer.command : null,
-          cwd: wait.answer?.kind === 'command' ? wait.answer.cwd : null,
+          cwd: wait.ask.cwd ?? null,
           path: wait.answer?.kind === 'outsideAccess' ? wait.answer.path : null,
           answer: wait.answer?.kind === 'command' ? 'reading' as const : wait.answer?.kind === 'outsideAccess' ? 'here' as const : 'there' as const,
           request: wait.request ?? null,
@@ -134,27 +134,40 @@ export function vaultRowsOf(read: ForYouVaultRows): (ForYouKeptRow | ForYouQuest
   ];
 }
 
+/** What each folder's waiting concepts were called at the last read that named them, for the app's run. */
+const seenLabels = new Map<string, ConceptLabels>();
+
+function labelsAfter(rootPath: string, rows: ForYouVaultRows | null): ConceptLabels {
+  const named = [...(rows?.kept ?? []), ...(rows?.questions ?? [])].map(({ slug, name, domain }) => [slug, { name: name ?? null, domain: domain ?? null }] as const);
+  const labels = new Map([...(seenLabels.get(rootPath) ?? []), ...named]);
+  seenLabels.set(rootPath, labels);
+  return labels;
+}
+
 /**
  * The documents' rows, read from Rust after the first paint and again whenever the folder's
  * fingerprint or `refreshKey` changes, or an answer settled or was undone; the last rows stay on
- * screen while a new read is out. An answered question stays among them until its result is let go.
+ * screen while a new read is out. An answered question stays among them until its result is let go,
+ * and one the person has words typed for until those words are sent, moved or discarded. `inHand` is
+ * the question whose field they stand in: it does not leave under their hands either.
  */
-export function useVaultRows(rootPath: string | null, folderStamp: unknown, refreshKey: number, { sent, answered, stamp }: FolderAnswers): SourceRead<ForYouKeptRow | ForYouQuestionRow> {
+export function useVaultRows(rootPath: string | null, folderStamp: unknown, refreshKey: number, { sent, answered, stamp }: FolderAnswers, inHand: DraftedQuestion | null = null): SourceRead<ForYouKeptRow | ForYouQuestionRow> {
   const locale = useLocale();
-  const [read, setRead] = useState<{ rootPath: string; rows: ForYouVaultRows | null; failed: boolean } | null>(null);
+  const [read, setRead] = useState<{ rootPath: string; stamp: string; rows: ForYouVaultRows | null; labels: ConceptLabels; failed: boolean } | null>(null);
+  const drafted = useDraftedQuestions(rootPath);
   const documents = useRef(answered);
   useEffect(() => {
-    documents.current = answered;
+    documents.current = [...new Set([...answered, ...[...drafted, ...(inHand ? [inHand] : [])].map(({ slug }) => slug)])];
   });
   useEffect(() => {
     if (!rootPath) return undefined;
     let current = true;
     readForYouRows(rootPath, locale, documents.current).then(
       (rows) => {
-        if (current) setRead({ rootPath, rows, failed: false });
+        if (current) setRead({ rootPath, stamp, rows, labels: labelsAfter(rootPath, rows), failed: false });
       },
       () => {
-        if (current) setRead({ rootPath, rows: null, failed: true });
+        if (current) setRead({ rootPath, stamp, rows: null, labels: new Map(), failed: true });
       },
     );
     return () => {
@@ -165,9 +178,10 @@ export function useVaultRows(rootPath: string | null, folderStamp: unknown, refr
     if (!read || read.rootPath !== rootPath) return { status: 'pending' };
     if (read.failed) return { status: 'failed' };
     const now = read.rows;
-    const rows = now ? withAnsweredRows(vaultRowsOf(now), sent, new Map(now.documents.map((document) => [document.slug, document]))) : [];
-    return { status: 'ready', rows };
-  }, [read, rootPath, sent]);
+    if (!now) return { status: 'ready', rows: [] };
+    const said = new Map(now.documents.map((document) => [document.slug, document]));
+    return { status: 'ready', rows: withGoneQuestions(withAnsweredRows(vaultRowsOf(now), sent, said), { drafted, inHand, documents: said, labels: read.labels, reread: read.stamp === stamp }) };
+  }, [read, rootPath, sent, drafted, inHand, stamp]);
 }
 
 /** `none`: nothing here can wait, which a computer without Claude Code (`notFound`) shares with a read that is off. */
@@ -295,14 +309,14 @@ export function useHarnessRows(folderStamp: unknown): { read: SourceRead<Harness
 }
 
 /** Every source the page reads, for the open folder; a new `refreshKey` reads the documents again. */
-export function useForYouSources(refreshKey: number = 0): { reads: ForYouSourceReads; rootPath: string | null; harnessActions: ForYouHarnessActions; turns: FolderAnswers['turns'] } {
+export function useForYouSources(refreshKey: number = 0, inHand: InHand | null = null): { reads: ForYouSourceReads; rootPath: string | null; harnessActions: ForYouHarnessActions; turns: FolderAnswers['turns'] } {
   const rootPath = useForYouRootPath();
   const answers = useFolderAnswers(rootPath);
   const { manifest } = useLocalVaultState('manifest');
   const waiting = useAskRows(rootPath);
   const whole = useWholeCommands(waiting);
   const asks = useMemo(() => withCommandReads(waiting, whole), [waiting, whole]);
-  const vault = useVaultRows(rootPath, manifest, refreshKey, answers);
+  const vault = useVaultRows(rootPath, manifest, refreshKey, answers, inHand?.rootPath === rootPath ? inHand.question : null);
   const sessions = useSessionRows(rootPath);
   const harness = useHarnessRows(manifest);
   const documents = manifest?.contents?.conceptCount ?? null;

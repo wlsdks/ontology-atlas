@@ -1,6 +1,24 @@
 import { describe, expect, it } from "vitest";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { resolveNodeVaultRef, resolveTopologyNodeEditTarget } from "./topology-node-edit";
+import { derivationToInsight } from "@/features/vault-ontology/model/use-ontology-insight";
+import { heldFolderThroughRust } from "@/tests/helpers/held-folder-through-rust";
+import { resolveNodeVaultRef, resolveTopologyNodeEditTarget, resolveUnreadableDocument } from "./topology-node-edit";
+
+describe("resolveUnreadableDocument, over a folder the app's own Rust code reads", () => {
+  const head = "---\nkind: capability\nuid: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\ntitle: Refund\n";
+  const pay = "---\nkind: capability\nuid: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\ntitle: Pay\ndependencies: [capabilities/refund]\n---\n\n# Pay\n";
+
+  it("finds the file whose top block stopped closing, and none once the file is gone", async () => {
+    const folder = await heldFolderThroughRust({ "capabilities/refund.md": `${head}---\n\n# Refund\n`, "capabilities/pay.md": pay });
+    const unreadable = ({ ontology, manifest }: typeof folder.mirror) => {
+      const refund = derivationToInsight(ontology).nodes.find(({ id }) => id === "capability:refund")!;
+      return resolveUnreadableDocument(refund, manifest.docs);
+    };
+    expect(unreadable(folder.mirror)).toBeNull();
+    expect(unreadable(await folder.save({ "capabilities/refund.md": `${head}\n# Refund\n` }))).toBe("capabilities/refund");
+    expect(unreadable(await folder.save({ "capabilities/refund.md": null }))).toBeNull();
+  });
+});
 
 describe("resolveNodeVaultRef", () => {
   const graphNode = (partial: Partial<KnowledgeGraphNode>) =>

@@ -15,7 +15,9 @@ export function useWaitingDraft(vaultScope: string, slug: string, reads: boolean
     () => {
       const draft = readEditorDraft(vaultScope, slug);
       if (draft === null) return null;
-      return reads ? draft.content : '';
+      if (!reads) return '';
+      // Untouched content is the file's own: the words not saved are the ones put aside.
+      return draft.content === draft.diskContent ? draft.aside?.[0] ?? draft.content : draft.content;
     },
     none,
   );

@@ -57,7 +57,7 @@ check again* in place of its door until the next check re-judges the pages; Fix 
 wait while any turn runs. The *auto-allowed* notice in the conversation carries two doors —
 *Open* the page that landed, and *Ask next time*, which writes the same setting Settings
 owns. *New page* and *File the answer* toasts carry *Undo*, which removes the file just
-written, and keeps it and says so once somebody has changed it. The *Check results* page has the reader's outline rail from two sections up and
+written, and keeps it and says so once somebody has changed it or the editor holds unsaved words for it. The *Check results* page has the reader's outline rail from two sections up and
 the same back-to-top. Below 420px of reading column at `lg` and above the index folds on
 its own and unfolds above 460px; unfolding it while narrow is the person's choice and
 stands. The fold is one icon control in one place — the panel glyph on the column's

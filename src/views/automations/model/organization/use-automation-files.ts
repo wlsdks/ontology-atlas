@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
+import { editorHoldsText } from '@/entities/docs-vault';
 import { isStillAsLeft, lookAtFile, textLookedAt, useLocalVaultActions, useLocalVaultState, type FileLook } from '@/entities/vault-session';
 import { addReadyMadeAutomation } from '@/shared/lib/automations/tauri-automations';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
@@ -46,6 +47,8 @@ export function useAutomationFiles(rootPath: string | null, reread: () => void) 
       if (lastKey && lastWriteKept<AutomationWrite>(lastKey) === write) keepLastWrite(lastKey, null);
     };
     try {
+      // Words typed on the file and not yet saved would go with it.
+      if (write.kind === 'added' && rootPath && editorHoldsText(rootPath, write.path)) throw new Error('unsaved-words');
       if (write.kind === 'removed') await createDoc(slugOf(write.path), write.text);
       else await deleteDoc(slugOf(write.path), { expectedText: withoutByteOrderMark(write.text) });
     } catch {
@@ -59,7 +62,7 @@ export function useAutomationFiles(rootPath: string | null, reread: () => void) 
     reread();
     toast.show(t('undone'), 'success');
     return true;
-  }), [createDoc, deleteDoc, handle, lastKey, reread, t, toast]);
+  }), [createDoc, deleteDoc, handle, lastKey, reread, rootPath, t, toast]);
 
   const offerUndo = useCallback((write: AutomationWrite) => {
     if (lastKey) keepLastWrite(lastKey, write);

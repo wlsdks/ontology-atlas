@@ -2,6 +2,7 @@ import { useBlocker } from '@tanstack/react-router';
 import { useEffect, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { hasStoredDrafts } from '@/entities/docs-vault';
 import { answerQuit, followQuitAsks, tellWordsHeld } from '@/shared/lib/desktop-shell/tauri-quit';
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
@@ -31,6 +32,12 @@ const WORDS = {
   leave: { title: 'title', body: 'body', stay: 'keepEditing', leave: 'discardAndLeave' },
   quit: { title: 'quitTitle', body: 'quitBody', stay: 'keepWorking', leave: 'discardAndQuit' },
   restart: { title: 'restartTitle', body: 'restartBody', stay: 'keepWorking', leave: 'discardAndRestart' },
+} as const;
+/** The document editor's words outlive the app, so with some waiting the question does not call every word lost. */
+const WORDS_WITH_DRAFTS = {
+  leave: WORDS.leave,
+  quit: { ...WORDS.quit, body: 'quitBodyDrafts' },
+  restart: { ...WORDS.restart, body: 'restartBodyDrafts' },
 } as const;
 
 /** Rust holds a quit back only while it knows words are held, and asks here before it lets them go. */
@@ -81,7 +88,9 @@ export function LeaveQuestion() {
 
   const open = closing !== null || move.status === 'blocked';
   // Held while the dialog leaves, so its words do not change on the way out.
-  const words = WORDS[useHeldValue(open ? (ending ?? 'leave') : null) ?? 'leave'];
+  const asked = useHeldValue(open ? (ending ?? 'leave') : null) ?? 'leave';
+  const withDrafts = useHeldValue(open ? (hasStoredDrafts() ? 'some' : 'none') : null) === 'some';
+  const words = (withDrafts ? WORDS_WITH_DRAFTS : WORDS)[asked];
   useEffect(() => {
     if (ending === 'quit') answerQuit('shown');
   }, [ending]);

@@ -22,5 +22,11 @@
     "digestJoin": "、",
     "outside": "在外部更改：{changes}",
     "open": "打开文档"
+  },
+  "folderGone": {
+    "says": "文件夹“{folder}”已不在原处，可能被移动或删除了，所以现在无法保存。你正在输入的内容还在，文件夹回来后会自动继续。",
+    "lookAgain": "再找一次",
+    "stillGone": "刚刚找过，仍然不在。",
+    "openAnother": "打开其他文件夹"
   }
 }
