@@ -1,11 +1,12 @@
 import { useId, useRef } from "react";
 import { useTranslations } from "use-intl";
 
+import { cn } from "@/shared/lib/cn";
 import { scrollEdgeMask, useScrollEdges } from "@/shared/lib/overlays/use-scroll-edges";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { Button } from "@/shared/ui";
 
-import { firstAndMore, namesOf } from "../../lib/file-names";
+import { namesOf } from "../../lib/file-names";
 import type { AbortAsked } from "../../model/merge-acts";
 import { StoppedTitle } from "./StoppedTitle";
 
@@ -21,15 +22,15 @@ export function AbortQuestion({ asked, isActing, onAbort, onCancel }: {
   const isWaiting = useDelayedVisible(isActing);
   return (
     <div role="group" aria-labelledby={id} data-testid="git-abort-question" className="pb-3">
-      <StoppedTitle id={id}>{t("merge.abortTitle")}</StoppedTitle>
+      <StoppedTitle id={id}>{t(asked.state === "waits" ? "merge.abortWaitsTitle" : "merge.abortTitle")}</StoppedTitle>
       {asked.state === "waits" ? (
-        <p role="alert" title={asked.paths.join("\n")} className="mt-1 text-body break-words text-[color:var(--color-status-warning)]">
-          {t("merge.abortWaits", firstAndMore(asked.paths))}
-        </p>
+        <div role="alert" className="pt-1">
+          <Files says={t("merge.abortWaits")} kind="waits" paths={asked.paths} />
+        </div>
       ) : (
         <div className="flex flex-col gap-4 pt-1">
-          {asked.conflicted.length > 0 ? <Files says={t("merge.abortBody", { count: asked.conflicted.length })} paths={asked.conflicted} /> : null}
-          {asked.kept.length > 0 ? <Files says={t("merge.abortKept", { count: asked.kept.length })} paths={asked.kept} /> : null}
+          {asked.conflicted.length > 0 ? <Files says={t("merge.abortBody", { count: asked.conflicted.length })} kind="lost" paths={asked.conflicted} /> : null}
+          {asked.kept.length > 0 ? <Files says={t("merge.abortKept", { count: asked.kept.length })} kind="kept" paths={asked.kept} /> : null}
         </div>
       )}
       <div className="mt-4 flex h-8 items-center gap-3">
@@ -39,20 +40,25 @@ export function AbortQuestion({ asked, isActing, onAbort, onCancel }: {
           </Button>
         ) : null}
         <Button variant="outline" size="sm" data-focus="cancel" onClick={onCancel}>
-          {t("cancelButton")}
+          {t(asked.state === "waits" ? "merge.close" : "cancelButton")}
         </Button>
       </div>
     </div>
   );
 }
 
-function Files({ says, paths }: { says: string; paths: readonly string[] }) {
+/** `lost` cannot be put back, `kept` can, and `waits` has to be moved by the person first. */
+function Files({ says, kind, paths }: { says: string; kind: "lost" | "kept" | "waits"; paths: readonly string[] }) {
+  const t = useTranslations("atlasGit");
   const listRef = useRef<HTMLDivElement | null>(null);
   const edges = useScrollEdges(listRef);
   const { names } = namesOf(paths, paths.length);
   return (
     <div>
-      <p className="text-body text-[color:var(--color-text-secondary)]">{says}</p>
+      <p className={cn("text-body", kind === "waits" ? "text-[color:var(--color-status-warning)]" : "text-[color:var(--color-text-secondary)]")}>
+        {kind === "lost" ? <strong className="block font-[var(--font-weight-emphasis)] text-[color:var(--color-danger-text)]">{t("discard.unrecoverable")}</strong> : null}
+        {says}
+      </p>
       <div ref={listRef} style={scrollEdgeMask(edges)} className="mt-2 max-h-48 overflow-y-auto overscroll-contain [scrollbar-width:none]">
         <ul>
           {names.map((name, index) => (

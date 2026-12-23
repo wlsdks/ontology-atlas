@@ -12,7 +12,7 @@ export type PushStanding =
 
 /** What the last press came to, shown until the next act. */
 export type CommitSaid =
-  | { kind: "answered"; answer: GitFinishAnswer; branch: string | null; push: PushStanding }
+  | { kind: "answered"; answer: GitFinishAnswer; branch: string | null; push: PushStanding; endsMerge?: true }
   | { kind: "failed"; error: unknown };
 
 /** A commit or its push under way. It ends in Rust whatever screen the person is on by then. */

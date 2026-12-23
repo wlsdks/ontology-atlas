@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import type { GitDiscardAnswer } from "@/shared/lib/git/repository/discard";
 import type { GitPastCommit } from "@/shared/lib/git/repository/history";
@@ -7,7 +7,7 @@ import { mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { answerCommits, commitAnswer } from "./commit-answers";
 import { answerDiscards, discardAsks, discardComesTo, putBackComesTo, recordedHeld, type DiscardAnswers } from "./discard-answers";
 import { gitActs, installGitBridge } from "./git-bridge";
-import { answerRepository, changesWith, linesLike, repositoryCalls, rowLike } from "./repository-answers";
+import { answerRepository, changesWith, linesLike, recordedChanges, repositoryCalls, rowLike } from "./repository-answers";
 
 /** Discard asks first, says what came of it where the file stood, and gives the text back until the app closes. */
 
@@ -32,7 +32,7 @@ async function openTab(page: Page, answers: Partial<DiscardAnswers> = {}, change
   });
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-git").click();
-  await expect(page.getByTestId("git-commit-place")).toBeVisible();
+  await expect(page.getByTestId("git-commit-place").or(page.getByTestId("git-held-line")).first()).toBeVisible();
   await page.waitForFunction(() => !document.documentElement.classList.contains("route-crossfade"));
 }
 
@@ -210,6 +210,14 @@ const heldLine = (page: Page) => held(page).getByTestId("git-held-line");
 const boxOf = (locator: ReturnType<Page["locator"]>) => locator.evaluate((element) => {
   const { top, bottom } = element.getBoundingClientRect();
   return { top, bottom };
+});
+
+test("with nothing uncommitted the rule parts the held files from the commit history", async ({ page }) => {
+  await openTab(page, { held: recordedHeld() }, recordedChanges("nothing changed"), past);
+  const widthOver = (at: Locator) => at.evaluate((element) => getComputedStyle(element).borderTopWidth);
+  const history = page.getByRole("heading", { name: "Commit history" }).locator("xpath=ancestor::div[contains(@class, 'border-b')][1]");
+  expect([await widthOver(heldLine(page)), await widthOver(history)]).toEqual(["0px", "1px"]);
+  expect((await boxOf(history)).top - (await boxOf(heldLine(page))).bottom).toBe(20);
 });
 
 test("the way back keeps to the floor under a long list, and its press brings the held files up", async ({ page }) => {

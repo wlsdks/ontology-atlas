@@ -44,6 +44,8 @@ import { useDiscards } from "./use-discards";
 /** The past commits' heading at the foot of the files. */
 const FLOOR = 44;
 const DAY_MS = 86_400_000;
+/** What a question on the page is not about. */
+const STEPS_BACK = "opacity-(--opacity-stepped-back)";
 
 /** The commit beside the list. `changedMeanwhile` is said of one opened from *See the lines*. */
 interface OpenedCommit {
@@ -311,6 +313,8 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
     onPutBack: discards.onPutBackAborted,
   });
 
+  const isAbortAsked = merge.onCancel !== null;
+
   const onCommit = () => {
     fileActs.change(vaultPath, { asked: null, said: null });
     merge.forget();
@@ -326,11 +330,12 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
     });
   };
   const staleTicked = [...stalePaths].filter((path) => rows.some((row) => row.path === path && isTicked(ticks, row)));
-  const made = said?.kind === "answered" && said.answer.state === "committed" ? { answer: said.answer, push: said.push, branch: said.branch } : null;
+  const made = said?.kind === "answered" && said.answer.state === "committed" ? { answer: said.answer, push: said.push, branch: said.branch, endsMerge: said.endsMerge === true } : null;
   const madeWords = merge.aborted ?? (made ? (
     <CommitMade
       made={made.answer}
       push={made.push}
+      endsMerge={made.endsMerge}
       // With nothing left to push on this branch the bar, or a pull and a push, sent it too.
       isPushed={made.push.state === "done" || (status.branch === made.branch && status.upstream !== null && status.ahead === 0)}
       needsPull={isRemoteAhead(said, status.headHash)}
@@ -366,14 +371,14 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
       <div
         className={cn(
           "flex w-[calc(var(--git-edge)+var(--git-list-w))] shrink-0 flex-col pl-(--git-edge) @max-[1036px]/git:w-[calc(var(--git-edge)+var(--git-list-w-narrow))] @min-[1636px]/git:w-[calc(var(--git-edge)+var(--git-list-w-wide))]",
-          (discards.isAsking || conflicts.isAsking) && "opacity-(--opacity-stepped-back)",
+          (discards.isAsking || conflicts.isAsking) && STEPS_BACK,
         )}
       >
         {operation !== null ? (
           <div ref={placeRef} className="shrink-0 pt-4 pr-7 @max-[1036px]/git:pr-5">
             {merge.place}
             {listedFiles.length > 0 || (stopped?.clean ?? 0) > 0 ? (
-              <div className="flex h-10 shrink-0 items-center border-b border-[color:var(--color-divider)]">
+              <div className={cn("flex h-10 shrink-0 items-center border-b border-[color:var(--color-divider)]", isAbortAsked && STEPS_BACK)}>
                 <h2 className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
                   {stopped && stopped.files.length > 0 ? t("merge.conflicts", { count: stopped.files.length }) : t("files.title")}
                 </h2>
@@ -418,14 +423,14 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
               </div>
             ) : null}
             <HeldFiles {...discards.held} room={room} column={null} />
-            <div className="mt-3 flex h-10 items-center gap-2 border-b border-[color:var(--color-divider)] pb-1">{heading}</div>
+            <div className={cn("flex items-center gap-2 border-b border-[color:var(--color-divider)]", hasHeld ? "mt-5 h-11 border-t border-t-[color:var(--color-border-soft)]" : "mt-3 h-10 pb-1")}>{heading}</div>
           </div>
         ) : null}
         <div
           ref={keptScroll}
           data-testid="git-column"
           onScroll={(event) => setCommitsUp(event.currentTarget.scrollTop >= commitsTop() - 1)}
-          className="relative -ml-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-7 pl-3 [scrollbar-width:none] @max-[1036px]/git:pr-5"
+          className={cn("relative -ml-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-7 pl-3 [scrollbar-width:none] @max-[1036px]/git:pr-5", isAbortAsked && STEPS_BACK)}
         >
           {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}
           {notice?.kind === "readFailed" ? (
@@ -524,35 +529,37 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
           </div>
         </div>
       </div>
-      {commitShown !== null ? (
-        <CommitPane
-          vaultPath={vaultPath}
-          hash={commitShown}
-          changedMeanwhile={opened?.changedMeanwhile ?? NONE_MEANWHILE}
-          onEscape={() => commitListRef.current?.focus(commitShown)}
-          onGone={() => setOpened(null)}
-        />
-      ) : files.length > 0 ? (
-        <LinesPane
-          ref={linesRef}
-          label={t("files.title")}
-          files={files}
-          lines={{ ...lines, askNear: conflicts.askNear }}
-          startAt={inView}
-          tickOf={tickOf}
-          wordsOf={wordsOf}
-          onInView={readOn}
-          onEditor={openInEditor}
-          acts={conflicts.paneActs}
-          onEscape={() => {
-            if (inView === null) return;
-            filesRef.current?.focus(inView);
-            restRef.current?.focus(inView);
-          }}
-        />
-      ) : (
-        <div className="min-w-0 flex-1 border-l border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]" />
-      )}
+      <div className={cn("flex min-w-0 flex-1", isAbortAsked && STEPS_BACK)}>
+        {commitShown !== null ? (
+          <CommitPane
+            vaultPath={vaultPath}
+            hash={commitShown}
+            changedMeanwhile={opened?.changedMeanwhile ?? NONE_MEANWHILE}
+            onEscape={() => commitListRef.current?.focus(commitShown)}
+            onGone={() => setOpened(null)}
+          />
+        ) : files.length > 0 ? (
+          <LinesPane
+            ref={linesRef}
+            label={t("files.title")}
+            files={files}
+            lines={{ ...lines, askNear: conflicts.askNear }}
+            startAt={inView}
+            tickOf={tickOf}
+            wordsOf={wordsOf}
+            onInView={readOn}
+            onEditor={openInEditor}
+            acts={conflicts.paneActs}
+            onEscape={() => {
+              if (inView === null) return;
+              filesRef.current?.focus(inView);
+              restRef.current?.focus(inView);
+            }}
+          />
+        ) : (
+          <div className="min-w-0 flex-1 border-l border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]" />
+        )}
+      </div>
     </section>
   );
 }

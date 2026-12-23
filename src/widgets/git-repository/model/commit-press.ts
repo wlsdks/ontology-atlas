@@ -90,7 +90,7 @@ export function finishMerge(vaultPath: string, asked: { files: readonly GitConfl
   changeNextCommit(vaultPath, { notFinished: null });
   return runPress(vaultPath, { step: "commit", of: "merge", runsHooks: asked.runsHooks, listed: [] }, async () => {
     const answer = await gitMergeFinish(vaultPath, files);
-    return answer && { kind: "answered", answer, branch: asked.branch, push: { state: "unasked" } };
+    return answer && { kind: "answered", answer, branch: asked.branch, push: { state: "unasked" }, endsMerge: true };
   });
 }
 

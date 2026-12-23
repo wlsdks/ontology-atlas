@@ -38,7 +38,7 @@ export function CommitRefused({ said, branch }: { said: CommitSaid; branch: stri
     case "notReady":
       return (
         <FormSentence ink="warning" title={answer.paths.join("\n")}>
-          {t("merge.remaining", { count: answer.paths.length })} <span className="break-words">{namesIn(answer.paths)}</span>
+          {t("merge.notReady", { count: answer.paths.length, names: namesIn(answer.paths) })}
         </FormSentence>
       );
     case "notAllowed": {

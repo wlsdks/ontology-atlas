@@ -41,7 +41,7 @@ function underOneHeading(acts: readonly GitHeldAct[]) {
 /**
  * The files that can be put back until Atlas closes: one line, and on a press each file under the act that
  * took it. In the column of the changed files the line keeps to the floor, over `foot`, so the way back is in
- * sight wherever the list is; alone it scrolls by itself.
+ * sight wherever the list is; alone it scrolls by itself, and the rule stands under it.
  */
 export function HeldFiles({ vaultPath, acts, isOpen, onOpen, said, room, presses, onPutBack, column }: {
   vaultPath: string;
@@ -159,7 +159,7 @@ export function HeldFiles({ vaultPath, acts, isOpen, onOpen, said, room, presses
         data-testid="git-held-line"
         data-closes-up=""
         style={column ? { bottom: column.foot } : undefined}
-        className={cn("mt-5 flex h-9 shrink-0 items-end border-t border-[color:var(--color-border-soft)]", column && "sticky z-1 bg-[color:var(--color-canvas)]")}
+        className={cn("flex shrink-0 items-end", column ? "sticky z-1 mt-5 h-9 border-t border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]" : "mt-3")}
       >
         <button
           type="button"

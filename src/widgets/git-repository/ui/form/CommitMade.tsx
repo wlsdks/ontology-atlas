@@ -13,9 +13,11 @@ import { FILES_NAMED } from "../use-file-names";
 import { StillStaged } from "./StillStaged";
 
 /** A commit that was made: what it holds, what else went in, and where its push stands. */
-export function CommitMade({ made, push, isPushed, needsPull, onOpen, onPush, onPull }: {
+export function CommitMade({ made, push, endsMerge, isPushed, needsPull, onOpen, onPush, onPull }: {
   made: Extract<GitCommitAnswer, { state: "committed" }>;
   push: PushStanding;
+  /** It is the commit of *Finish merge*. */
+  endsMerge: boolean;
   /** The remote has it by now, by whichever press. */
   isPushed: boolean;
   /** The remote went on without this commit: nothing can be pushed before a pull. */
@@ -30,7 +32,9 @@ export function CommitMade({ made, push, isPushed, needsPull, onOpen, onPush, on
   const { names, more } = namesOf(others, FILES_NAMED);
   const pushPress = <SentencePress onClick={onPush}>{t("remotePush")}</SentencePress>;
   const failed = failureCopy(push.state === "failed" ? push.why : null, t("pushFailed"), lookup, "other-program");
-  const done = made.stopped ? t("commit.stoppedAfter") : t(isPushed ? "commit.donePushed" : "commit.done", { count: made.files });
+  // What else went in is counted among the files, so then they are named.
+  const isPlainMerge = endsMerge && others.length === 0;
+  const done = made.stopped ? t("commit.stoppedAfter") : isPlainMerge ? t("merge.finished") : t(isPushed ? "commit.donePushed" : "commit.done", { count: made.files });
   const waitsForPush = !isPushed && push.state === "held";
   return (
     <div data-testid="git-commit-made" className="flex flex-col gap-2">

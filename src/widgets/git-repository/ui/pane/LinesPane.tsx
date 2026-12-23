@@ -59,7 +59,7 @@ export function LinesPane({ ref, label, files, lines, top, titleOver, startAt, t
     asked: string | null;
     press: (file: PaneFile) => ReactNode;
     under: (file: PaneFile) => ReactNode;
-    /** What stands in place of the lines of a file in conflict. `columns` letters fit in a row. */
+    /** What stands under a file in conflict that has no lines of its own. `columns` letters fit in a row. */
     body?: (file: PaneFile, columns: number) => ReactNode;
     /** What stands where a file stood. */
     instead: (file: PaneFile) => ReactNode;
@@ -222,7 +222,7 @@ export function LinesPane({ ref, label, files, lines, top, titleOver, startAt, t
                   >
                     {acts?.under(file)}
                   </FileHeading>
-                  {file.conflict ? acts?.body?.(file, columns) : (
+                  {file.conflict && !file.hasLines ? acts?.body?.(file, columns) : (
                     <FileBody
                       file={file}
                       state={state}

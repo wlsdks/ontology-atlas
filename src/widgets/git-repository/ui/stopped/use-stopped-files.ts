@@ -20,7 +20,7 @@ export function useStoppedFiles(vaultPath: string, stopped: GitStopped | null, r
   const files = useMemo((): PaneFile[] => {
     if (!stopped) return [];
     const others = isRestOpen || !hasOwnGroup(stopped) ? rest.map((row) => readOnly(fileOfRow(row))) : [];
-    return [...stopped.files.map(fileOfConflict), ...others];
-  }, [stopped, rest, isRestOpen]);
+    return [...stopped.files.map((file) => fileOfConflict(file, rowsByPath.get(file.path))), ...others];
+  }, [stopped, rest, rowsByPath, isRestOpen]);
   return { rest, files, isRestOpen, setRestOpen };
 }

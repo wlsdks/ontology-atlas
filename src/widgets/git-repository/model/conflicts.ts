@@ -8,8 +8,14 @@ export const isDeletedOnce = ({ shape }: GitConflict): boolean => shape === "del
 /** A side is chosen whole: Git wrote no marks into it, or Atlas does not show them. */
 export const takesASide = (file: GitConflict): boolean => file.shape === "pickSide" || (file.shape === "marks" && isWithheld(file));
 
-/** Text a person still has to read. One settled by hand is as they left it. */
-export const showsText = (file: GitConflict): boolean => !takesASide(file) && !isWithheld(file) && file.settled !== "edited";
+/** Text a person settled by hand: it is read as what they made of it. */
+export const isEditedText = (file: GitConflict): boolean => file.settled === "edited" && !takesASide(file);
+
+/** Text a person still has to read. */
+export const showsText = (file: GitConflict): boolean => !takesASide(file) && !isWithheld(file) && !isEditedText(file);
+
+/** Only an editor settles it: its marks have to go. */
+export const waitsForAnEditor = (file: GitConflict): boolean => file.settled === null && file.shape === "marks" && !isWithheld(file);
 
 export type ConflictWord = "ready" | "usesOurs" | "usesTheirs" | "fileKept" | "fileDeleted" | "places" | "pickSide" | "deletedHere" | "deletedThere";
 

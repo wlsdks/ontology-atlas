@@ -5,7 +5,7 @@ import type { GitConflict, GitSettleChoice, GitStopped } from "@/shared/lib/git/
 import { Button } from "@/shared/ui";
 
 import { nameOf } from "../../lib/file-names";
-import { conflictWord, isDeletedOnce, isWithheld, takesASide } from "../../model/conflicts";
+import { conflictWord, isDeletedOnce, isWithheld, takesASide, waitsForAnEditor } from "../../model/conflicts";
 import { fileActs, type SettleQuestion } from "../../model/file-acts";
 import type { PaneFile } from "../../model/pane-file";
 import { sideNames } from "../../model/side-names";
@@ -13,12 +13,13 @@ import { useConflictLines } from "../../model/use-conflict-lines";
 import type { PaneHandle } from "../pane/LinesPane";
 import { PaneSentence } from "../pane/PaneSentence";
 import type { useDiscards } from "../use-discards";
+import { CHOICE } from "./choices";
 import { ConflictBody } from "./ConflictBody";
+import { HowToResolve } from "./HowToResolve";
 import { SettleAsks } from "./SettleAsks";
 import { SidePair } from "./SidePair";
 import { useSideWords } from "./use-side-words";
 
-const LABELS = { ours: "merge.keepOurs", theirs: "merge.takeTheirs", keep: "merge.keepFile", delete: "merge.deleteFile" } as const;
 const TAKEN = { ours: "ours", theirs: "theirs", keep: "kept", delete: "deleted" } as const;
 
 /** What stands with each file in conflict beside the list: its presses, its two sides, and the choices for it. */
@@ -59,12 +60,14 @@ export function useConflicts({ vaultPath, stopped, branch, askLines, discards, c
       variant="outline"
       size="xs"
       waiting={!canPress}
+      // The question has the choice now. The room stays, so nothing beside it moves.
+      className={settling?.path === file.path ? "invisible" : undefined}
       data-focus={choice}
-      aria-label={`${t(LABELS[choice])} ${nameOf(file.path)}`}
+      aria-label={`${t(CHOICE[choice].press)} ${nameOf(file.path)}`}
       aria-pressed={file.settled === TAKEN[choice]}
       onClick={() => void settle({ path: file.path, stamp: file.stamp, choice }, false)}
     >
-      {t(LABELS[choice])}
+      {t(CHOICE[choice].press)}
     </Button>
   );
   const word = (file: GitConflict) => {
@@ -84,7 +87,6 @@ export function useConflicts({ vaultPath, stopped, branch, askLines, discards, c
   const asks = (file: GitConflict) => (
     <SettleAsks
       question={settling?.path === file.path ? settling : null}
-      label={settling ? t(LABELS[settling.choice]) : ""}
       isActing={isActing}
       onSettle={() => settling && void settle(settling, true)}
       onCancel={onCancel}
@@ -102,7 +104,10 @@ export function useConflicts({ vaultPath, stopped, branch, askLines, discards, c
       );
     }
     return withheld ?? (
-      <ConflictBody file={file} held={lines.held.get(file.path)} ours={wordsOf(names.ours)} theirs={wordsOf(names.theirs)} columns={columns} onEditor={onEditor} onRenew={lines.renew} />
+      <>
+        {canSettle && waitsForAnEditor(file) ? <HowToResolve /> : null}
+        <ConflictBody file={file} held={lines.held.get(file.path)} ours={wordsOf(names.ours)} theirs={wordsOf(names.theirs)} columns={columns} onEditor={onEditor} onRenew={lines.renew} />
+      </>
     );
   };
   const { askNear: askConflicts } = lines;

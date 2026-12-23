@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
 import { gitErrorMessage } from "@/shared/lib/git/tauri-git";
@@ -60,7 +60,10 @@ export function StoppedMerge({ stopped, branch, name, run, notFinished, abortAsk
   return (
     <div ref={formRef} data-testid="git-stopped" className="pb-3">
       <StoppedTitle>{t("merge.title")}</StoppedTitle>
-      {stopped.from ? <p title={stopped.from} className="mt-1 truncate font-mono text-label leading-body text-[color:var(--color-text-tertiary)]">{stopped.from}</p> : null}
+      <WhatIsMerged from={stopped.from} branch={branch} />
+      <div className="mt-2">
+        <FormSentence ink="primary">{stopped.ready ? t("merge.finishScope") : t("merge.remaining", { count: open })}</FormSentence>
+      </div>
       <div className="mt-3 flex h-8 items-center gap-3">
         <Button size="sm" waiting={!stopped.ready || needsName || showsRun || isActing} data-testid="git-merge-finish" onClick={() => (stopped.ready && needsName ? focusIn(name.isMissing ? "git-name-name" : "git-name-set") : onFinish())} className="shrink-0">
           {t("merge.finish")}
@@ -73,13 +76,10 @@ export function StoppedMerge({ stopped, branch, name, run, notFinished, abortAsk
             </Button>
           </>
         ) : stopped.abort === "offered" ? (
-          <Button size="sm" variant="outline" waiting={isActing || run !== null} data-testid="git-merge-abort" onClick={onAskAbort} className="shrink-0">
+          <Button size="sm" variant="ghost" waiting={isActing || run !== null} data-testid="git-merge-abort" onClick={onAskAbort} className="shrink-0">
             {t("merge.abort")}
           </Button>
         ) : null}
-      </div>
-      <div className="mt-2">
-        <FormSentence ink="tertiary">{stopped.ready ? t("merge.finishScope") : t("merge.remaining", { count: open })}</FormSentence>
       </div>
       {(name.identity?.draw || name.said?.kind === "set") && !areFieldsOpen ? (
         <div className="pt-2">
@@ -117,6 +117,21 @@ export function StoppedMerge({ stopped, branch, name, run, notFinished, abortAsk
           <CopyCommands className="mt-3" commands={[{ command: ABORT_COMMAND, label: t("stopped.copyAbort") }]} />
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Which branch goes into which. A commit, several branches and a merge on no branch have only the bare name. */
+function WhatIsMerged({ from, branch }: { from: string | null; branch: string | null }) {
+  const t = useTranslations("atlasGit");
+  if (from === null) return null;
+  // Git allows no space in the name of a branch.
+  if (branch === null || from.includes(" ")) {
+    return <p title={from} className="mt-1 truncate font-mono text-label leading-body text-[color:var(--color-text-tertiary)]">{from}</p>;
+  }
+  return (
+    <div className="mt-1">
+      <FormSentence>{t.rich("merge.merging", { theirs: from, ours: branch, code: (name: ReactNode) => <span className="font-mono">{name}</span> })}</FormSentence>
     </div>
   );
 }

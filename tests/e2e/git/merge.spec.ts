@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
 import type { GitConflict, GitStopped } from "@/shared/lib/git/repository/merge";
@@ -10,7 +10,7 @@ import { installGitBridge } from "./git-bridge";
 import {
   abortAsks, abortComesTo, answerMerge, conflictLines, finishComesTo, mergeNow, settleComesTo, stoppedAt, type MergeAnswers,
 } from "./merge-answers";
-import { answerRepository, changesWith, comeToFront, recordedChanges, repositoryCalls, rowLike } from "./repository-answers";
+import { answerRepository, changesWith, comeToFront, nowAnswers, recordedChanges, repositoryCalls, rowLike } from "./repository-answers";
 
 /** A stopped merge is settled, finished or aborted here, and nothing of it goes that was not named. */
 
@@ -42,6 +42,12 @@ async function openStopped(page: Page, answers: Partial<MergeAnswers> & { stoppe
 const place = (page: Page) => page.getByTestId("git-stopped");
 const conflictRow = (page: Page, path: string) => page.locator(`[data-testid="git-conflict-row"][data-path="${path}"]`);
 const inPane = (page: Page, path: string) => page.locator(`[data-pane-file="${path}"]`);
+const howTo = (page: Page, path: string) => inPane(page, path).getByTestId("git-how-to-resolve");
+const opacityOf = (at: Locator) => at.evaluate((element) => {
+  let shown = 1;
+  for (let each: Element | null = element; each; each = each.parentElement) shown *= Number(getComputedStyle(each).opacity);
+  return shown;
+});
 const finish = (page: Page) => page.getByTestId("git-merge-finish");
 const abort = (page: Page) => page.getByTestId("git-merge-abort");
 const question = (page: Page) => page.getByTestId("git-abort-question");
@@ -64,6 +70,7 @@ test.afterEach(async ({ page }) => {
 test("a conflict stands as its two sides, without marks, and nothing is committed or sent until each is settled", async ({ page }) => {
   await openStopped(page, { stopped: stoppedAt("every shape") });
   await expect(place(page)).toContainText("Merge not finished");
+  await expect(place(page)).toContainText("Merging side into main.");
   await expect(place(page)).toContainText("Resolve 6 more files to finish.");
   await expect(page.getByTestId("git-commit-title")).toHaveCount(0);
   await expect(conflictRow(page, PAGE)).toContainText("1 conflict");
@@ -81,7 +88,11 @@ test("a conflict stands as its two sides, without marks, and nothing is committe
   await expect(sides.first().locator("[data-side-line] > span").first()).toHaveText("7");
   await expect(sides.last().locator("[data-side-line] > span").first()).toHaveText("9");
   await expect(inPane(page, PAGE)).toContainText("title: Orders");
-  await expect(inPane(page, PAGE)).not.toContainText(/<{7}|={7}|>{7}/);
+  // The marks stand in the sentence that says what to do with them, and in no line of the file.
+  await expect(howTo(page, PAGE)).toHaveText("In the editor, keep the lines you want, delete the <<<<<<<, ======= and >>>>>>> lines, and save. The file then turns to resolved.");
+  await expect(inPane(page, PAGE).getByTestId("changed-lines").or(sides).filter({ hasText: /<{7}|={7}|>{7}/ })).toHaveCount(0);
+  await openFile(page, THEIRS_GONE);
+  await expect(howTo(page, THEIRS_GONE)).toHaveCount(0);
 
   // A press that waits leads to what it waits for.
   await expect(finish(page)).toHaveAttribute("aria-disabled", "true");
@@ -149,12 +160,20 @@ test("a file fixed in an editor is read again by itself, and only Git's fresh an
   await expect(inPane(page, PAGE).getByTestId("git-side")).toHaveCount(0);
   await expect(finish(page)).toHaveAttribute("aria-disabled", "true");
 
-  await mergeNow(page, { stopped: onlyOf("all settled", PAGE), finishes: { answer: finishComesTo("all settled") } });
+  await expect(howTo(page, PAGE)).toBeVisible();
+
+  const settled = onlyOf("all settled", PAGE);
+  await mergeNow(page, { stopped: settled, finishes: { answer: finishComesTo("all settled") } });
+  await nowAnswers(page, changesWith([{ ...inConflict(PAGE), added: 2, removed: 1, stamp: settled.files[0]!.stamp }], { branch: "main", operation: "merge" }));
   await comeToFront(page);
   await expect(conflictRow(page, PAGE)).toContainText("Resolved");
+  // It is read now as any changed file: what it adds to this branch and takes from it.
+  await expect(howTo(page, PAGE)).toHaveCount(0);
+  await expect(inPane(page, PAGE).getByTestId("changed-lines")).toBeVisible();
+  await expect(inPane(page, PAGE)).toContainText("+2");
   await expect(place(page)).toContainText("Commits every staged change.");
   await finish(page).click();
-  await expect(page.getByTestId("git-commit-made")).toContainText("Committed 3 files");
+  await expect(page.getByTestId("git-commit-made")).toHaveText(/^Merge finished\.\s*View commit$/);
   expect(await repositoryCalls(page, "git_merge_finish")).toEqual([expect.objectContaining({ files: [{ path: PAGE, stamp: `stamp of ${PAGE}` }] })]);
   await expect(place(page)).toHaveCount(0);
 });
@@ -162,7 +181,7 @@ test("a file fixed in an editor is read again by itself, and only Git's fresh an
 test.describe("Finish that makes no commit says why beside the press, and the merge stands", () => {
   const cases: [string, NonNullable<MergeAnswers["finishes"]>, string[]][] = [
     ["a hook refuses", { answer: commitAnswer("refused by a hook", { output: ["the subject is too long"] }) }, ["the subject is too long"]],
-    ["a file still holds its marks", { answer: { state: "notReady", paths: [PAGE] } }, ["Resolve 1 more file to finish.", "orders.md"]],
+    ["a file still holds its marks", { answer: { state: "notReady", paths: [PAGE] } }, ["Resolve 1 more file to finish: orders.md"]],
     ["a file changed since", { answer: { state: "changed", paths: [PAGE] } }, ["orders.md"]],
     ["the repository names a filter", { error: `git-repository-filter: ${PICTURE}` }, [PICTURE, "terminal"]],
   ];
@@ -176,12 +195,34 @@ test.describe("Finish that makes no commit says why beside the press, and the me
     });
   }
 
+  test("the files are read again before a refusal speaks, so it never stands beside a file that looks settled", async ({ page }) => {
+    await openStopped(page, { stopped: stoppedAt("all settled"), finishes: { answer: { state: "notReady", paths: [PAGE, "src/both.ts"] } } });
+    await page.evaluate((path) => {
+      const held = window as unknown as { __disagreed: boolean };
+      held.__disagreed = false;
+      new MutationObserver(() => {
+        const says = document.querySelector('[data-testid="git-stopped"]')?.textContent?.includes("to finish: orders.md");
+        const isSettled = document.querySelector(`[data-testid="git-conflict-row"][data-path="${path}"]`)?.hasAttribute("data-settled");
+        if (says && isSettled) held.__disagreed = true;
+      }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+    }, PAGE);
+    await mergeNow(page, { stopped: stoppedAt("some settled") });
+    await finish(page).click();
+    await expect(place(page).getByRole("alert").first()).toContainText("Resolve 2 more files to finish: orders.md, both.ts");
+    await expect(conflictRow(page, PAGE)).not.toHaveAttribute("data-settled");
+    expect(await page.evaluate(() => (window as unknown as { __disagreed: boolean }).__disagreed)).toBe(false);
+  });
+
+  test("a file that no list here holds is named all the same", async ({ page }) => {
+    await openStopped(page, { stopped: stoppedAt("all settled"), finishes: { answer: { state: "notReady", paths: ["docs/unlisted.md"] } } });
+    await finish(page).click();
+    await expect(place(page).getByRole("alert").first()).toContainText("Resolve 1 more file to finish: unlisted.md");
+  });
+
   test("the merge ended elsewhere, and the screen shows that without a failure", async ({ page }) => {
     await openStopped(page, { stopped: stoppedAt("all settled"), finishes: { answer: { state: "changed", paths: [] } } });
     await mergeNow(page, { stopped: null });
-    await page.evaluate((changes) => {
-      (window as unknown as { __repository: { changes: unknown[] } }).__repository.changes = [changes];
-    }, recordedChanges("nothing changed"));
+    await nowAnswers(page, recordedChanges("nothing changed"));
     await finish(page).click();
     await expect(place(page)).toHaveCount(0);
     await expect(page.getByTestId("git-repository").getByRole("alert")).toHaveCount(0);
@@ -199,7 +240,11 @@ test.describe("Finish that makes no commit says why beside the press, and the me
 test("Abort names every file whose edits go, waits for a yes, and gives back what it could hold", async ({ page }) => {
   await openStopped(page, { stopped: stoppedAt("all settled"), asks: abortAsks("an edit on top of the merge"), aborts: abortComesTo("an edit on top of the merge") });
   await abort(page).click();
-  await expect(question(page)).toContainText("Your edits in 5 conflicted files go, and cannot be recovered.");
+  await expect(question(page)).toContainText("It cannot be recovered.Your edits in 5 conflicted files go.");
+  // Everything the question is not about steps back, and comes forward again with the answer.
+  const beside = [page.getByTestId("git-conflicts"), page.getByRole("heading", { name: "6 files in conflict" }), page.getByTestId("git-commit-row").first(), page.getByTestId("git-lines")];
+  for (const each of beside) expect(await opacityOf(each)).toBeCloseTo(0.4);
+  expect(await opacityOf(question(page))).toBe(1);
   for (const name of ["cover.png", "orders.md", "both.ts", "ours-gone.ts", "theirs-gone.ts"]) await expect(question(page).getByText(name, { exact: true })).toBeVisible();
   await expect(question(page)).toContainText("Your later edits in 1 file merged without conflicts go too.");
   await expect(question(page).getByText("clean.ts", { exact: true })).toBeVisible();
@@ -207,6 +252,7 @@ test("Abort names every file whose edits go, waits for a yes, and gives back wha
   await page.keyboard.press("Escape");
   await expect(question(page)).toHaveCount(0);
   await expect(abort(page)).toBeFocused();
+  for (const each of beside) expect(await opacityOf(each)).toBe(1);
   expect(await repositoryCalls(page, "git_merge_abort")).toEqual([]);
 
   await abort(page).click();
@@ -216,13 +262,18 @@ test("Abort names every file whose edits go, waits for a yes, and gives back wha
   await expect(done).toContainText("the merge's changes included");
   const back = done.getByRole("button", { name: "Put back your edits in 1 file" });
   await expect(back).toBeFocused();
-  await page.evaluate((changes) => {
-    (window as unknown as { __repository: { changes: unknown[] } }).__repository.changes = [changes];
-  }, changesWith([rowLike("src/app.ts", CLEAN)], { branch: "main" }));
+  await nowAnswers(page, changesWith([rowLike("src/app.ts", CLEAN)], { branch: "main" }));
   await back.click();
   await expect(done).toHaveCount(0);
   await expect(inPane(page, CLEAN)).toContainText("clean.ts is back as it was.");
   expect((await repositoryCalls(page, "git_put_back")).map(({ putBack }) => putBack)).toEqual([1]);
+});
+
+test("Abort where everything can be put back says nothing of a loss", async ({ page }) => {
+  await openStopped(page, { stopped: stoppedAt("all settled"), asks: { state: "asks", question: "question", conflicted: [], kept: [CLEAN] } });
+  await abort(page).click();
+  await expect(question(page).getByText("clean.ts", { exact: true })).toBeVisible();
+  await expect(question(page)).not.toContainText("cannot be recovered");
 });
 
 test("edits that came to newer text are not put back, and the press stays", async ({ page }) => {
@@ -234,12 +285,15 @@ test("edits that came to newer text are not put back, and the press stays", asyn
   await expect(page.getByTestId("git-merge-aborted").getByRole("button")).toBeVisible();
 });
 
-test("Abort that has no room for an edit names the file and offers no way through", async ({ page }) => {
+test("Abort that has to wait says so, names every file and only closes", async ({ page }) => {
   await openStopped(page, { stopped: stoppedAt("every shape"), asks: { state: "waits", paths: ["brought.txt", "notes.md"] } });
   await abort(page).click();
   await expect(question(page).getByRole("alert")).toContainText("First copy these files elsewhere");
-  await expect(question(page).getByRole("alert")).toContainText("brought.txt and 1 more");
-  await expect(question(page).getByRole("button")).toHaveText(["Cancel"]);
+  await expect(question(page).getByRole("heading")).toHaveText("This merge can't be aborted yet");
+  await expect(question(page).getByRole("listitem")).toHaveText(["brought.txt", "notes.md"]);
+  await expect(question(page).getByRole("button")).toHaveText(["Close"]);
+  await question(page).getByRole("button", { name: "Close" }).click();
+  await expect(abort(page)).toBeFocused();
 });
 
 test.describe("Abort that does not go through leaves the merge as it was read again", () => {
@@ -279,8 +333,15 @@ test("a side that would take an edit nothing can hold asks first", async ({ page
   await openStopped(page, { stopped: onlyOf("every shape", PICTURE), settles: { "*": [settleComesTo("no room to hold it"), settleComesTo("no room to hold it"), { state: "settled", putBack: null }] } });
   const asks = page.getByTestId("git-settle-asks");
   const ours = inPane(page, PICTURE).getByTestId("git-sides").getByRole("button", { name: /^Use this branch's file/ });
+  const besides = async () => (await inPane(page, PICTURE).getByTestId("git-sides").locator("figcaption").first().boundingBox())!;
+  const before = await besides();
   await ours.click();
+  await expect(asks.getByRole("heading")).toHaveText("Use this branch's file?");
   await expect(asks).toContainText("The edits in this file go, and cannot be recovered.");
+  // The question has the choice now; the room of the presses stays.
+  await expect(inPane(page, PICTURE).getByTestId("git-sides").getByRole("button")).toHaveCount(0);
+  const during = await besides();
+  expect([during.width, during.height]).toEqual([before.width, before.height]);
   await expect(asks.getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(ours).toBeFocused();
@@ -317,6 +378,8 @@ test("a merge Atlas cannot abort offers the command of a terminal in its place",
   await comeToFront(page);
   await expect(place(page)).toContainText("Atlas cannot abort a merge of several branches.");
   await expect(place(page)).toContainText("first, second");
+  // Several names or a commit are no branch that a sentence could name.
+  await expect(place(page)).not.toContainText("Merging");
 });
 
 test("a rebase is named with its two sides and commands, and nothing here settles or commits it", async ({ page }) => {
@@ -360,16 +423,13 @@ test("the files merged without a conflict open from their one row, with their li
 test("words typed before a merge, and an open question, stand after the screen was left", async ({ page }) => {
   await openStopped(page, { stopped: stoppedAt("all settled"), asks: abortAsks("an edit on top of the merge"), aborts: { state: "aborted", putBack: null, kept: [] }, then: changesWith([rowLike("src/app.ts", "src/app.ts")], { branch: "main" }) });
   const clean = changesWith([rowLike("src/app.ts", "src/app.ts")], { branch: "main" });
-  const answersNow = (changes: unknown) => page.evaluate((next) => {
-    (window as unknown as { __repository: { changes: unknown[] } }).__repository.changes = [next];
-  }, changes);
   // The words were written before a Pull stopped on a conflict.
   await mergeNow(page, { stopped: null });
-  await answersNow(clean);
+  await nowAnswers(page, clean);
   await comeToFront(page);
   await page.getByTestId("git-commit-title").fill("Say what changed");
   await mergeNow(page, { stopped: stoppedAt("all settled") });
-  await answersNow(during(stoppedAt("all settled")));
+  await nowAnswers(page, during(stoppedAt("all settled")));
   await comeToFront(page);
   await abort(page).click();
   await expect(question(page)).toBeVisible();
