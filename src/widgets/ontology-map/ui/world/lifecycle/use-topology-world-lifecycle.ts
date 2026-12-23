@@ -22,7 +22,7 @@ import { createHomeSpring, type HomeSpringState } from "../../../model/layout/re
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { sameCameraTarget, type SelectionCamera } from "../../../model/camera/flat-selection-camera";
 import { hasAnyNodeOnScreen } from "../../camera/topology-camera-math";
-import { computeOverviewCameraTarget, computeOverviewFitScale, overviewEntryArea } from "../../camera/target/fit-targets";
+import { computeOverviewCameraTarget, computeOverviewFitScale, overviewEntryArea, overviewStaysInView } from "../../camera/target/fit-targets";
 import { layoutSizeOf } from "../../camera/use-topology-viewport-lifecycle";
 import type { UseTopologyLoopArgs } from "../../loop/topology-loop-contract";
 import {
@@ -392,11 +392,30 @@ export function useTopologyWorldLifecycle({
     if (still) cameraRef.current = axesAt(target);
   }, [cameraRef, cameraTargetRef, domeRuntimeRef, heldThatShows, overviewFitOf, overviewScaleRef, userDrivenCameraRef, viewportRef]);
 
-  /** Whether the camera still rests where `world`'s overview put it: no gesture, selection or lens has framed anything else since. */
+  /** The overview kept through a rebuild that still fitted in it, in the window it was kept for; no world drawn since has it as its own. */
+  const keptOverviewRef = useRef<{ target: CameraTarget; width: number; height: number } | null>(null);
+
+  /** Whether the camera still rests where `world`'s overview, or one kept since, put it: no gesture, selection or lens has framed anything else. */
   const restsOnOverviewOf = (world: TopologyWorld, tokens: OntologyMapTokens) => {
     const { width, height } = viewportRef.current;
     if (userDrivenCameraRef.current || width <= 0 || height <= 0) return false;
+    const kept = keptOverviewRef.current;
+    if (kept?.width === width && kept.height === height && sameCameraTarget(cameraTargetRef.current, kept.target)) return true;
     return sameCameraTarget(cameraTargetRef.current, overviewFitOf(world, tokens, width, height).target);
+  };
+
+  /** Follows a rebuilt `world` from an overview at rest: the camera stays while it still shows the whole map, so one concept that comes or goes moves nothing on screen. */
+  const followOverview = (world: TopologyWorld, tokens: OntologyMapTokens) => {
+    const { width, height } = viewportRef.current;
+    const target = cameraTargetRef.current;
+    const bounds = overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current);
+    if (overviewStaysInView(bounds, target, width, height, overviewFitTokens(cameraTokens(tokens)), dialOverviewFit(world))) {
+      keptOverviewRef.current = { target: { ...target }, width, height };
+      return;
+    }
+    keptOverviewRef.current = null;
+    aimOverview(world, tokens, false);
+    cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
   };
 
   /**
@@ -588,7 +607,7 @@ export function useTopologyWorldLifecycle({
       runningLayouts.drawn();
       const previousWorld = worldRef.current;
       // The open folder's world is rebuilt as its files change, an agent's writes among them; a camera
-      // still on the old overview follows to the new one, or a grown map spills past the free map.
+      // still on the old overview follows to the new one once a grown map would spill past the free map.
       const overviewHeld = previousWorld !== null && hasInitializedRef.current && restsOnOverviewOf(previousWorld, tokens);
       worldRef.current = world;
       let armAssembly = previousNodeIdsRef.current.size === 0 && dataSourceKey === null;
@@ -658,10 +677,7 @@ export function useTopologyWorldLifecycle({
         carryTierAssembly(previousWorld, world);
       }
       if (grew && !armAssembly && previousWorld && hasInitializedRef.current) glideArrivedWorld(previousWorld, world, tokens, arrivalStill);
-      else if (overviewHeld && !armAssembly) {
-        aimOverview(world, tokens, false);
-        cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
-      }
+      else if (overviewHeld && !armAssembly) followOverview(world, tokens);
       if (leftByHand && !grew && !armAssembly && previousWorld && realmDataRef.current === null) easeFromHand(previousWorld, world, tokens, inFlight);
       trySnapInitialCamera(tokens);
       lastActiveMsRef.current = performance.now();

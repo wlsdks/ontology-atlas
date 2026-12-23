@@ -656,9 +656,11 @@ describe("session memory", () => {
       const input = { model, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "product" };
       return { areaPx: { width, height }, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: hubBlockReachPx(input) };
     };
-    const before = modelOf(nodes, edges);
+    const outside: Node[] = [...nodes, { id: "lone-a", kind: "capability" }, { id: "lone-b", kind: "capability" }];
+    const before = modelOf(outside, edges);
+    expect(before.orphanIds).toEqual(["lone-a", "lone-b"]);
     for (const { id: domainId } of before.domains) {
-      const after = modelOf([...nodes, { id: "made-outside", kind: "capability", title: "Made outside" }], [...edges, { from: domainId, to: "made-outside", type: "contains" }]);
+      const after = modelOf([...outside, { id: "made-outside", kind: "capability", title: "Made outside" }], [...edges, { from: domainId, to: "made-outside", type: "contains" }]);
       expect(after.domainOf.get("made-outside"), "the model takes it into the domain").toBe(domainId);
       claimFlatGraphFolder(`one-comes-${domainId}`);
       const folder = `one-comes-${domainId}`;

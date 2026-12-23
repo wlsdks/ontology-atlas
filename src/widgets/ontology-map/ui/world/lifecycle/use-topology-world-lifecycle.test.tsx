@@ -259,6 +259,29 @@ describe("useTopologyWorldLifecycle when the open folder's world is rebuilt larg
     expect(fixed.cameraTargetRef.current).toEqual(overviewOf(grown));
   });
 
+  it("keeps the camera while a concept that comes or goes leaves the whole map in view, and still follows once one would not", () => {
+    const spans = [{ minX: -100, maxX: 100, minY: -80, maxY: 80 }, { minX: -100, maxX: 104, minY: -80, maxY: 80 }, { minX: -100, maxX: 100, minY: -60, maxY: 80 }, { minX: -900, maxX: 100, minY: -80, maxY: 80 }];
+    const lists = spans.map(() => ownConcept());
+    const worlds = spans.map((bounds) => worldSpanning(bounds));
+    lists.forEach((list, k) => builds.worlds.set(list, worlds[k]));
+    const fixed = { ...fixedRefs(ref<TopologyWorld | null>(null)), viewportRef: ref(VIEWPORT), cameraTargetRef: ref<CameraTarget | null>(null) };
+    const hook = renderHook((live: { nodes: never[] }) => {
+      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-one-comes", flatPlacedStore: storeOf(), edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+    }, { initialProps: { nodes: lists[0]! } });
+    turn();
+    const cameraAfter = (k: number) => {
+      hook.rerender({ nodes: lists[k]! });
+      turn();
+      return fixed.cameraTargetRef.current;
+    };
+    const rest = overviewOf(worlds[0]!);
+    expect(overviewOf(worlds[1]!), "a fit would move it").not.toEqual(rest);
+    expect(cameraAfter(1)).toEqual(rest);
+    expect(cameraAfter(2)).toEqual(rest);
+    expect(cameraAfter(3), "a map that left the window is framed again").toEqual(overviewOf(worlds[3]!));
+    hook.unmount();
+  });
+
   it("leaves a camera that was framed elsewhere where it is", () => {
     const framed = { tx: 40, ty: -20, tscale: 1.2 };
     const { fixed } = growFolder((cameraTargetRef) => {

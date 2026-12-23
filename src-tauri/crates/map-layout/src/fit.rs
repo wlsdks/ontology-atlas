@@ -618,6 +618,7 @@ fn place_graph(
         placed,
         &centres,
         |id| title_at(id, world_per_px),
+        pinned,
         tokens,
     )
 }
@@ -627,13 +628,14 @@ fn place_graph(
     reason = "kept whole until the function-size follow-up splits it"
 )]
 /// The picture from each domain's centre and member offsets: the project, then per domain its
-/// disc, its items and their element fans, then the orphans in the roomiest corner, every
-/// concept in the order it is first placed. O(D + C + E + orphans · D).
+/// disc, its items and their element fans, then the orphans where a session showed them or in the
+/// roomiest corner, every concept in the order it is first placed. O(D + C + E + orphans · D).
 pub(crate) fn assemble<'d>(
     model: &DialModel,
     domains: impl Iterator<Item = (&'d str, &'d [Item], &'d LocalCluster)>,
     centres: &HashMap<String, Point>,
     title_of: impl Fn(&str) -> Bounds,
+    pinned: &HashMap<String, Point>,
     tokens: &LayoutTokens,
 ) -> FlatLayout {
     let origin = Point { x: 0.0, y: 0.0 };
@@ -654,6 +656,8 @@ pub(crate) fn assemble<'d>(
         max_y: hub_reach,
     };
     let mut clusters = Vec::new();
+    // Every disc the orphans keep off: a domain's, and each member's with its element fan.
+    let mut taken = Vec::new();
     let golden = golden_angle();
     for (domain_id, items, local) in domains {
         let centre = centres.get(domain_id).copied().unwrap_or(origin);
@@ -681,13 +685,12 @@ pub(crate) fn assemble<'d>(
                 tokens,
                 golden,
             );
-            grow(
-                &mut extent,
-                at,
-                local.reach.get(&item.id).copied().unwrap_or(0.0),
-            );
+            let reach = local.reach.get(&item.id).copied().unwrap_or(0.0);
+            grow(&mut extent, at, reach);
+            taken.push((at, reach));
         }
         grow(&mut extent, centre, tokens.domain_clearance / 2.0);
+        taken.push((centre, tokens.domain_clearance / 2.0));
         let title = title_of(domain_id);
         grow(
             &mut extent,
@@ -722,20 +725,19 @@ pub(crate) fn assemble<'d>(
     orphan_ids.sort_by(|a, b| by_id(a, b));
     if !orphan_ids.is_empty() {
         let pitch = tokens.orphan_pitch;
-        let radius = pitch * libm::sqrt(orphan_ids.len() as f64);
-        let centre = orphan_corner(&extent, &clusters, radius, tokens.cluster_gap);
-        for (k, id) in orphan_ids.iter().enumerate() {
-            let k = k as f64;
-            let r = pitch * libm::sqrt(k + 0.5);
-            positions.set(
-                id,
-                Point {
-                    x: centre.x + libm::cos(k * golden) * r,
-                    y: centre.y + libm::sin(k * golden) * r,
-                },
-            );
+        if let Some(kept) = kept_orphans(&orphan_ids, pinned, &taken, pitch) {
+            for (id, at) in orphan_ids.iter().zip(&kept.places) {
+                positions.set(id, *at);
+            }
+            grow(&mut extent, kept.centre, kept.radius);
+        } else {
+            let radius = pitch * libm::sqrt(orphan_ids.len() as f64);
+            let centre = orphan_corner(&extent, &clusters, radius, tokens.cluster_gap);
+            for (k, id) in orphan_ids.iter().enumerate() {
+                positions.set(id, orphan_slot(centre, k, pitch));
+            }
+            grow(&mut extent, centre, radius + pitch);
         }
-        grow(&mut extent, centre, radius + pitch);
     }
     FlatLayout {
         positions: positions.entries,
@@ -775,6 +777,76 @@ fn fan_elements(
             },
         );
     }
+}
+
+/// The `k`th place of a golden-angle disc of orphans about `centre`.
+fn orphan_slot(centre: Point, k: usize, pitch: f64) -> Point {
+    let k = k as f64;
+    let r = pitch * libm::sqrt(k + 0.5);
+    let angle = k * golden_angle();
+    Point {
+        x: centre.x + libm::cos(angle) * r,
+        y: centre.y + libm::sin(angle) * r,
+    }
+}
+
+struct KeptOrphans {
+    /// Each orphan's place, in the order they were asked for.
+    places: Vec<Point>,
+    centre: Point,
+    radius: f64,
+}
+
+/// The orphan group where a session already showed it: every orphan with a pin keeps its place and
+/// a new one takes the first free slot of the disc round them. `None` when fewer than half have a
+/// pin, or when a concept in `taken` now stands inside the group. O(orphans² + taken).
+fn kept_orphans(
+    orphan_ids: &[String],
+    pinned: &HashMap<String, Point>,
+    taken: &[(Point, f64)],
+    pitch: f64,
+) -> Option<KeptOrphans> {
+    let mut held: Vec<Point> = orphan_ids
+        .iter()
+        .filter_map(|id| pinned.get(id).copied())
+        .collect();
+    if held.is_empty() || held.len() * 2 < orphan_ids.len() {
+        return None;
+    }
+    let count = held.len() as f64;
+    let centre = Point {
+        x: held.iter().map(|p| p.x).sum::<f64>() / count,
+        y: held.iter().map(|p| p.y).sum::<f64>() / count,
+    };
+    let mut slot = 0;
+    let mut places = Vec::with_capacity(orphan_ids.len());
+    for id in orphan_ids {
+        if let Some(&at) = pinned.get(id) {
+            places.push(at);
+            continue;
+        }
+        let at = loop {
+            let at = orphan_slot(centre, slot, pitch);
+            slot += 1;
+            if held.iter().all(|p| hypot(p.x - at.x, p.y - at.y) >= pitch) {
+                break at;
+            }
+        };
+        held.push(at);
+        places.push(at);
+    }
+    let radius = places
+        .iter()
+        .fold(0.0_f64, |r, p| r.max(hypot(p.x - centre.x, p.y - centre.y)))
+        + pitch;
+    taken
+        .iter()
+        .all(|(p, r)| hypot(p.x - centre.x, p.y - centre.y) >= radius + r)
+        .then_some(KeptOrphans {
+            places,
+            centre,
+            radius,
+        })
 }
 
 fn corners_of(extent: &Bounds, offset: f64) -> [Point; 4] {
@@ -830,6 +902,47 @@ fn orphan_corner(extent: &Bounds, clusters: &[Cluster], radius: f64, gap: f64) -
 mod tests {
     use super::*;
     use crate::stop::tests::After;
+
+    fn ids(names: &[&str]) -> Vec<String> {
+        names.iter().map(|&n| n.to_string()).collect()
+    }
+
+    #[test]
+    fn orphans_a_session_showed_keep_their_places_and_a_new_one_stands_beside_them() {
+        let pitch = 10.0;
+        let corner = Point { x: 400.0, y: 300.0 };
+        let pinned: HashMap<String, Point> = ["a", "c"]
+            .iter()
+            .enumerate()
+            .map(|(k, &id)| (id.to_string(), orphan_slot(corner, k, pitch)))
+            .collect();
+        let far = [(Point { x: 0.0, y: 0.0 }, 100.0)];
+
+        let kept = kept_orphans(&ids(&["a", "b", "c"]), &pinned, &far, pitch).unwrap();
+        assert_eq!(kept.places.first(), pinned.get("a"));
+        assert_eq!(kept.places.get(2), pinned.get("c"));
+        let new = kept.places[1];
+        for at in pinned.values() {
+            let apart = hypot(new.x - at.x, new.y - at.y);
+            assert!(apart >= pitch, "{apart} from one already there");
+        }
+        assert!(hypot(new.x - corner.x, new.y - corner.y) < pitch * 4.0);
+
+        let left = kept_orphans(&ids(&["c"]), &pinned, &far, pitch).unwrap();
+        assert_eq!(left.places.first(), pinned.get("c"));
+    }
+
+    #[test]
+    fn orphans_leave_a_place_a_concept_took_and_a_group_that_is_mostly_new() {
+        let pitch = 10.0;
+        let at = Point { x: 400.0, y: 300.0 };
+        let pinned = HashMap::from([("a".to_string(), at)]);
+        let beside = [(Point { x: 415.0, y: 300.0 }, 20.0)];
+        assert!(kept_orphans(&ids(&["a"]), &pinned, &beside, pitch).is_none());
+        assert!(kept_orphans(&ids(&["a"]), &pinned, &[], pitch).is_some());
+        assert!(kept_orphans(&ids(&["a", "b", "c"]), &pinned, &[], pitch).is_none());
+        assert!(kept_orphans(&ids(&["b"]), &HashMap::new(), &[], pitch).is_none());
+    }
 
     #[test]
     fn clusters_stop_being_claimed_once_the_stop_says_yes() {

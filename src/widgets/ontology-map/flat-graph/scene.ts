@@ -3,7 +3,7 @@ import type { DialCluster, DialItem, DialModel, DialScene, Point } from "../dial
 import { byId } from "./id-order";
 import { directItemId, type FittedLayout, type FittedScales, type FlatGraphLayout, type FlatGraphLayoutTokens, type FlatGraphMemory, type RememberedPins } from "./flat-graph-shapes";
 
-let remembered: (FlatGraphMemory & { fittedAt: FittedScales | null; orphans: string }) | null = null;
+let remembered: (FlatGraphMemory & { fittedAt: FittedScales | null; orphans: ReadonlySet<string> }) | null = null;
 let rememberedFolder: string | null = null;
 
 /**
@@ -32,8 +32,8 @@ function* itemsOf(model: DialModel, domainId: string): Generator<string> {
 
 /**
  * Positions this session already showed: a domain and every member it still has keep their places,
- * so a concept that comes or goes moves nothing around it and only the new one looks for room. A
- * domain more than half new starts its single re-run from where it stood. Names measured in another
+ * so a concept that comes or goes moves nothing around it and only the new one looks for room; so do
+ * the concepts outside every domain. A domain more than half new starts its single re-run from where it stood. Names measured in another
  * face (the product font arriving after the folder settled) pin nothing, and neither does another folder.
  * Pins are not stored yet.
  */
@@ -55,7 +55,10 @@ export function flatGraphPins(folder: string | null, model: DialModel, face: str
     positions.set(d.id, was);
     for (const id of kept) positions.set(id, memory.positions.get(id)!);
   }
-  const unchanged = model.domains.every((d) => memory.signatureByDomain.get(d.id) === domainSignature(model, d.id)) && memory.orphans === model.orphanIds.join("\n");
+  // A picture with no domain left in place is fitted whole, its orphans with it.
+  const orphans = model.orphanIds.filter((id) => memory.orphans.has(id));
+  if (positions.size > 0) for (const id of orphans) positions.set(id, memory.positions.get(id)!);
+  const unchanged = model.domains.every((d) => memory.signatureByDomain.get(d.id) === domainSignature(model, d.id)) && orphans.length === model.orphanIds.length && orphans.length === memory.orphans.size;
   return { positions, seeds, compactTitles: memory.compactTitles, fittedAt: unchanged ? memory.fittedAt : null };
 }
 
@@ -75,7 +78,7 @@ function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: stri
     positions,
     compactTitles: layout.compactTitles,
     fittedAt: (layout as FittedLayout).fittedAt ?? null,
-    orphans: model.orphanIds.join("\n"),
+    orphans: new Set(layout.orphanIds),
     itemsByDomain: new Map(model.domains.map((d) => [d.id, new Set(itemsOf(model, d.id))])),
     signatureByDomain: new Map(model.domains.map((d) => [d.id, domainSignature(model, d.id)])),
   };

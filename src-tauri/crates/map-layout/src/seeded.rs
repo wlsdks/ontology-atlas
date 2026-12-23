@@ -76,5 +76,5 @@ pub fn seeded_flat_layout(
         .zip(&items)
         .zip(&locals)
         .map(|((&id, items), local)| (id, items.as_slice(), local));
-    assemble(model, placed, &centres, title_of, tokens)
+    assemble(model, placed, &centres, title_of, &HashMap::new(), tokens)
 }
