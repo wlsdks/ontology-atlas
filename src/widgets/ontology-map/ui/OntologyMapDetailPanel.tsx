@@ -632,7 +632,7 @@ function InPlaceEditor({
         <Button variant="ghost" size="sm" onClick={onDone} disabled={saving}>
           {t("cancel")}
         </Button>
-        <Button variant="primary" size="sm" onClick={() => void save()} disabled={saving} data-testid={`${testId}-save`}>
+        <Button variant="primary" size="sm" onClick={() => void save()} busy={saving} busyLabel={t("saving")} data-testid={`${testId}-save`}>
           {t("save")}
         </Button>
       </div>
