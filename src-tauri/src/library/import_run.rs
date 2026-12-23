@@ -41,16 +41,7 @@ impl ImportRun<'_> {
         offer: Option<&SourceOffer>,
     ) -> SourceImportResult {
         let Some(offer) = offer else {
-            let picked_name = Path::new(source_path).file_name().map_or_else(
-                || source_path.to_string(),
-                |name| name.to_string_lossy().to_string(),
-            );
-            let reason = if discovery_skip_reason(&picked_name) == Some(SkipReason::SecretName) {
-                "source-secret-name"
-            } else {
-                "source-not-offered"
-            };
-            return failed_import_result(&picked_name, reason);
+            return refused_without_offer(source_path);
         };
         let canonical = &offer.canonical;
         let picked_name = canonical.file_name().map_or_else(
@@ -151,6 +142,20 @@ impl ImportRun<'_> {
             reason: None,
         }
     }
+}
+
+/// A path the app never offered; one named like a password or key file is told apart.
+fn refused_without_offer(source_path: &str) -> SourceImportResult {
+    let picked_name = Path::new(source_path).file_name().map_or_else(
+        || source_path.to_string(),
+        |name| name.to_string_lossy().to_string(),
+    );
+    let reason = if discovery_skip_reason(&picked_name) == Some(SkipReason::SecretName) {
+        "source-secret-name"
+    } else {
+        "source-not-offered"
+    };
+    failed_import_result(&picked_name, reason)
 }
 
 impl ImportRun<'_> {
