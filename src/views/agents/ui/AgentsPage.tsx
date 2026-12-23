@@ -7,6 +7,7 @@ import { useVaultConnectors } from '@/features/mcp-connectors';
 import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
 import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
+import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { useTabKeptOnMenuPress } from '@/shared/ui/routing/use-tab-kept-on-menu-press';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
@@ -75,7 +76,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
     const nextTab = AGENTS_VIEW_TABS.find((candidate) => candidate === next);
     if (!nextTab) return;
     remember(nextTab);
-    replaceSearch((previous) => withAgentsTab(previous, nextTab, landing));
+    replaceSearch((previous) => withoutRouteFocus(withAgentsTab(previous, nextTab, landing)));
   };
   const openMcp = (client: AgentClientId | null) => {
     setMcpClient(client);
