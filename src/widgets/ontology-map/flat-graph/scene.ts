@@ -38,14 +38,16 @@ const fanOf = (model: DialModel, itemId: string, domainId: string): readonly str
 const projectOf = (model: DialModel, domainId: string): string | undefined =>
   model.projects.length > 1 ? model.projectOf.get(domainId) : model.projectId ?? undefined;
 
-/** Each project's remembered place. One that took over the domains of a project now gone, as a new id does, stands where that one stood. O(projects + domains). */
-function projectPlaces(model: DialModel, memory: FlatGraphMemory): Map<string, { was: string; at: Point }> {
-  const places = new Map<string, { was: string; at: Point }>();
-  const now = new Set(model.projects.map(({ id }) => id));
+/** Each project's remembered place. The first one that took over domains of a project now gone, as a new id does, stands where that one stood. O(projects + domains). */
+function projectPlaces(model: DialModel, memory: FlatGraphMemory): Map<string, Point> {
+  const places = new Map<string, Point>();
+  const taken = new Set(model.projects.map(({ id }) => id));
   for (const { id, domainIds } of model.projects) {
-    const before = memory.positions.has(id) ? id : domainIds.map((d) => memory.projectByDomain.get(d)).find((was) => was !== undefined && !now.has(was));
+    const before = memory.positions.has(id) ? id : domainIds.map((d) => memory.projectByDomain.get(d)).find((was) => was !== undefined && !taken.has(was));
     const at = before === undefined ? undefined : memory.positions.get(before);
-    if (at) places.set(id, { was: before!, at });
+    if (!at) continue;
+    taken.add(before!);
+    places.set(id, at);
   }
   return places;
 }
@@ -74,11 +76,10 @@ export function holdMainProject(folder: string | null, model: DialModel): DialMo
  * the folder settled) pin nothing, and neither does another folder. Pins are not stored yet.
  *
  * In a folder of several projects, and in one whose only project stands off the middle since another
- * beside it left, every project and element keeps its place too, whatever is added. In any other a
- * member that gained elements is a seed: it stays while its larger fan still has the room, and a
- * domain that grew over another moves off it, both in the layout; and a domain more than half new
- * starts its single re-run from where it stood. A domain another project took over looks for room
- * there.
+ * beside it left, every project and element keeps its place too, whatever is added and whichever
+ * project a domain now belongs to. In any other folder a member that gained elements is a seed: it
+ * stays while its larger fan still has the room, and a domain that grew over another moves off it, both
+ * in the layout; and a domain more than half new starts its single re-run from where it stood.
  */
 export function flatGraphPins(folder: string | null, model: DialModel, face: string): RememberedPins | null {
   const memory = remembered;
@@ -86,10 +87,8 @@ export function flatGraphPins(folder: string | null, model: DialModel, face: str
   const positions = new Map<string, Point>();
   const seeds = new Map<string, Point>();
   const places = projectPlaces(model, memory);
-  const allStay = model.projects.length > 1 || [...places.values()].some(({ at }) => at.x !== 0 || at.y !== 0);
+  const allStay = model.projects.length > 1 || [...places.values()].some((at) => at.x !== 0 || at.y !== 0);
   for (const d of model.domains) {
-    const project = projectOf(model, d.id);
-    if (project !== undefined && model.projects.length > 1 && memory.projectByDomain.get(d.id) !== places.get(project)?.was) continue;
     const was = memory.positions.get(d.id);
     const members = memory.itemsByDomain.get(d.id);
     if (!was || members === undefined) continue;
@@ -107,7 +106,7 @@ export function flatGraphPins(folder: string | null, model: DialModel, face: str
       if (allStay) for (const element of fan) if (had.has(element)) positions.set(element, memory.positions.get(element)!);
     }
   }
-  if (allStay) for (const [id, { at }] of places) positions.set(id, at);
+  if (allStay) for (const [id, at] of places) positions.set(id, at);
   // A picture with no domain left in place is fitted whole, its orphans with it.
   const orphans = model.orphanIds.filter((id) => memory.orphans.has(id));
   if (positions.size > 0) for (const id of orphans) positions.set(id, memory.positions.get(id)!);

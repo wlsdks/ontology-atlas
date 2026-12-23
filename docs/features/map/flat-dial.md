@@ -189,13 +189,17 @@ ground, so whose a domain is reads from where it stands:
   only while one is drawn, and names the project and the domain apart.
 - **Pointing and choosing.** A project lights its domains and their members and draws its lines;
   the rest sinks.
-- **Saving.** Nothing on the map moves when a save adds or removes something, in any project: only
-  what is new looks for room, and the camera moves to show it. A new capability takes the nearest
-  clear place on its own domain's side; a new element takes a free place in its fan; a new domain
-  goes where its forces put it, else to the nearest clear place where its own project's marks are
-  the nearest ones, and only a project shut in on every side sends it past the others; a new
-  project fades in beside them all. A project taken out fades where it stood. The room a removed
-  concept leaves stays empty until the folder is opened again, when everything is placed anew.
+- **Saving.** Nothing on the map moves when a save adds or removes something, in any project, or
+  gives a domain to another one: only what is new looks for room, and the camera moves to show it.
+  A new capability takes the nearest clear place on its own domain's side; a new element takes a free
+  place in its fan; a new domain goes where its forces put it, else to the nearest clear place where
+  its own project's marks are the nearest ones, and only a project shut in on every side sends it
+  past the others; a new project fades in beside them all. A project written over domains already on
+  the map gets its mark in the clear place nearest to their middle, and a domain that changes project
+  stays where it is: the line to its mark says whose it is until the folder is opened again, which
+  arranges it. A capability that changes domain goes to its new one. A project taken out fades where
+  it stood. The room a removed concept leaves stays empty until the folder is opened again, when
+  everything is placed anew.
 - **What may overlap then.** Names keep their size on screen, so when a save makes the open map
   show smaller, fewer of them have a clear place, and the channel between two projects looks
   narrower; the names left out come back with the zoom. A capability that gains many elements can reach into its neighbour's fan.

@@ -45,9 +45,17 @@ enum Edit {
     LessDomain,
     LessCapability,
     LessElement,
+    /// A domain goes from one project to another.
+    Moved,
+    /// A new project file takes every domain the project holds, or those no project held.
+    Claimed,
+    /// Every second domain of a project goes to a new one.
+    Split,
+    /// A new project ahead of all others takes a domain of one.
+    Ahead,
 }
 
-const EDITS: [Edit; 10] = [
+const EDITS: [Edit; 14] = [
     Edit::Domain,
     Edit::Capability,
     Edit::Capabilities,
@@ -58,11 +66,19 @@ const EDITS: [Edit; 10] = [
     Edit::LessDomain,
     Edit::LessCapability,
     Edit::LessElement,
+    Edit::Moved,
+    Edit::Claimed,
+    Edit::Split,
+    Edit::Ahead,
 ];
 
 impl Open {
-    fn new(sizes: &[(&str, Vec<usize>)], loose: usize) -> Self {
+    /// The folder of `sizes`, its last domains in no project where `in_none`.
+    fn new(sizes: &[(&str, Vec<usize>)], loose: usize, in_none: bool) -> Self {
         let mut folder = folder_of(sizes);
+        if let Some(last) = folder.model.grounds.last_mut().filter(|_| in_none) {
+            last.project_id = None;
+        }
         folder.model.orphan_ids = (0..loose).map(|k| format!("loose/{k}")).collect();
         Self { folder, made: 0 }
     }
@@ -82,6 +98,21 @@ impl Open {
             let element_ids = vec![format!("{id}/e0"), format!("{id}/e1")];
             (self.folder.model.capabilities).push(Capability { id, element_ids });
         }
+    }
+
+    /// `ids` go from the project `from` to a new one, `at` its place among the others.
+    fn give_to_new(&mut self, ids: &[String], from: usize, at: usize) {
+        let project = self.id("another");
+        self.folder.model.grounds[from]
+            .domain_ids
+            .retain(|id| !ids.contains(id));
+        let ground = Ground {
+            project_id: Some(project),
+            domain_ids: ids.to_vec(),
+        };
+        self.folder.model.grounds.insert(at, ground);
+        // Domains in no project are a ground only while there are any.
+        (self.folder.model.grounds).retain(|g| g.project_id.is_some() || !g.domain_ids.is_empty());
     }
 
     fn add_domain(&mut self, ground: usize, capabilities: usize) {
@@ -159,6 +190,25 @@ impl Open {
                     .capability_ids
                     .retain(|id| *id != gone);
             }
+            (Edit::Moved, Some(domain), _) => {
+                let id = self.folder.model.domains[domain].id.clone();
+                let to = lot.under(self.folder.model.grounds.len());
+                let grounds = &mut self.folder.model.grounds;
+                grounds[ground].domain_ids.retain(|own| *own != id);
+                grounds[to].domain_ids.push(id);
+                grounds.retain(|g| g.project_id.is_some() || !g.domain_ids.is_empty());
+            }
+            (Edit::Claimed, Some(_), _) => {
+                self.give_to_new(&domain_ids, ground, self.folder.model.grounds.len());
+            }
+            (Edit::Split, Some(_), _) => {
+                let half: Vec<String> = domain_ids.iter().step_by(2).cloned().collect();
+                self.give_to_new(&half, ground, self.folder.model.grounds.len());
+            }
+            (Edit::Ahead, Some(domain), _) => {
+                let id = self.folder.model.domains[domain].id.clone();
+                self.give_to_new(&[id], ground, 0);
+            }
             (Edit::LessElement, _, Some(capability)) => {
                 self.folder.model.capabilities[capability].element_ids.pop();
             }
@@ -167,21 +217,11 @@ impl Open {
     }
 }
 
-/// What the page sends after `layout` was drawn and the folder changed: what stays has its place, a
-/// capability with other elements comes as a seed, and the scale is found again.
-fn sent(was: &Folder, layout: &FlatLayout, now: &Folder) -> Pins {
+/// What the page sends after `layout` was drawn and the folder changed: every place, the scale to be
+/// found again.
+fn sent(layout: &FlatLayout) -> Pins {
     let mut pins = shown(layout);
     pins.fitted_at = None;
-    let before: HashMap<&str, usize> = (was.model.capabilities.iter())
-        .map(|c| (c.id.as_str(), c.element_ids.len()))
-        .collect();
-    for capability in &now.model.capabilities {
-        if (before.get(capability.id.as_str())).is_some_and(|&n| n < capability.element_ids.len())
-            && let Some(at) = pins.positions.remove(&capability.id)
-        {
-            pins.seeds.insert(capability.id.clone(), at);
-        }
-    }
     pins
 }
 
@@ -191,9 +231,10 @@ struct Drawn<'a> {
     id: &'a str,
     at: Point,
     r: f64,
+    mark: bool,
 }
 
-fn discs<'a>(folder: &Folder, layout: &'a FlatLayout) -> Vec<Drawn<'a>> {
+fn discs<'a>(folder: &'a Folder, layout: &'a FlatLayout) -> Vec<Drawn<'a>> {
     let of: HashMap<&str, usize> = (folder.model.grounds.iter().enumerate())
         .flat_map(|(k, g)| g.domain_ids.iter().map(move |id| (id.as_str(), k)))
         .collect();
@@ -209,12 +250,14 @@ fn discs<'a>(folder: &Folder, layout: &'a FlatLayout) -> Vec<Drawn<'a>> {
             id: &cluster.domain_id,
             at: cluster.centre,
             r: TOKENS.domain_clearance / 2.0,
+            mark: false,
         });
         out.extend(cluster.items.iter().map(|item| Drawn {
             ground,
             id: &item.id,
             at: item_at[item.id.as_str()],
             r: item_reach(item, &TOKENS),
+            mark: false,
         }));
     }
     out.extend(layout.orphan_ids.iter().map(|id| Drawn {
@@ -222,21 +265,37 @@ fn discs<'a>(folder: &Folder, layout: &'a FlatLayout) -> Vec<Drawn<'a>> {
         id,
         at: stands[id.as_str()],
         r: TOKENS.orphan_pitch / 2.0,
+        mark: false,
     }));
+    // The disc of a project's mark, without its name.
+    let scale = layout.fitted_at.map_or(1.0, |fitted| fitted.world_per_px);
+    out.extend(
+        (folder.model.grounds.iter().enumerate()).filter_map(|(k, g)| {
+            let id = g.project_id.as_deref()?;
+            Some(Drawn {
+                ground: Some(k),
+                id,
+                at: stands[id],
+                r: 16.0 * scale.min(1.0),
+                mark: true,
+            })
+        }),
+    );
     out
 }
 
-/// Draws `now` over `was`: every concept both hold stands where it stood, but those `takes_over`
-/// names, and no two projects are drawn over each other.
-fn saved(was: (&Folder, &FlatLayout), now: &Folder, takes_over: &str, name: &str) -> FlatLayout {
-    let mut pins = sent(was.0, was.1, now);
-    let held = |id: &str| takes_over.is_empty() || !id.starts_with(takes_over);
-    pins.positions.retain(|id, _| held(id));
-    pins.seeds.retain(|id, _| held(id));
-    let layout = drawn(now, Some(&pins));
+/// Draws `now` over `was`: every concept both hold stands where it stood, and no two projects are
+/// drawn over each other, but for what a change of project left where it was.
+fn saved(was: &FlatLayout, now: &Folder, name: &str) -> FlatLayout {
+    drawn_over(was, &sent(was), now, name)
+}
+
+fn drawn_over(was: &FlatLayout, pins: &Pins, now: &Folder, name: &str) -> FlatLayout {
+    let layout = drawn(now, Some(pins));
     let stands = places(&layout);
-    for (id, at) in places(was.1) {
-        if let Some(now) = stands.get(id).filter(|_| held(id)) {
+    let before = places(was);
+    for (id, at) in &before {
+        if let Some(now) = stands.get(id) {
             let moved = (now.x - at.x).hypot(now.y - at.y);
             assert!(moved < 1e-6, "{name}: {id} moved {moved:.1}");
         }
@@ -245,16 +304,19 @@ fn saved(was: (&Folder, &FlatLayout), now: &Folder, takes_over: &str, name: &str
         .map(|d| 1 + d.capability_ids.len())
         .sum();
     let discs = discs(now, &layout);
+    let marks = (now.model.grounds.iter()).filter(|g| g.project_id.is_some());
     assert_eq!(
         discs.len(),
-        count + now.model.orphan_ids.len(),
+        count + now.model.orphan_ids.len() + marks.count(),
         "{name}: every concept is drawn"
     );
     for (n, a) in discs.iter().enumerate() {
         for b in discs.iter().skip(n + 1) {
             let clear = (a.at.x - b.at.x).hypot(a.at.y - b.at.y) >= a.r + b.r - 1e-6;
+            let both_stood = before.contains_key(a.id) && before.contains_key(b.id);
+            let new_mark = [a, b].iter().any(|d| d.mark && !before.contains_key(d.id));
             assert!(
-                clear || a.ground == b.ground,
+                clear || both_stood || (a.ground == b.ground && !new_mark),
                 "{name}: {} lies over {}",
                 a.id,
                 b.id
@@ -293,24 +355,25 @@ fn a_save_moves_no_concept_already_shown() {
     for (n, sizes) in cases().iter().enumerate() {
         let mut lot = Lot(n as u64);
         for ground in 0..sizes.len() {
-            let mut open = Open::new(sizes, if n % 3 == 2 { n } else { 0 });
-            let was = again(&open.folder);
-            let first = drawn(&was, None);
-            open.edit(Edit::Domain, ground, &mut lot);
-            let name = format!("{sizes:?}, a domain in {}", sizes[ground].0);
-            saved((&was, &first), &open.folder, "", &name);
+            let of_project = [Edit::Moved, Edit::Claimed, Edit::Split, Edit::Ahead];
+            for edit in [Edit::Domain, of_project[(n + ground) % 4]] {
+                let mut open = Open::new(sizes, if n % 3 == 2 { n } else { 0 }, n % 4 == 1);
+                let first = drawn(&open.folder, None);
+                let name = format!("{sizes:?}, {edit:?} in {}", sizes[ground].0);
+                open.edit(edit, ground, &mut lot);
+                saved(&first, &open.folder, &name);
+            }
         }
-        let mut open = Open::new(sizes, if n % 3 == 2 { n } else { 0 });
+        let mut open = Open::new(sizes, if n % 3 == 2 { n } else { 0 }, n % 4 == 1);
         let mut layout = drawn(&open.folder, None);
         let mut name = format!("{sizes:?}");
         // Each save must also hold what the ones before it placed.
-        for _ in 0..8 {
-            let was = again(&open.folder);
+        for _ in 0..12 {
             let edit = EDITS[lot.under(EDITS.len())];
             let ground = lot.under(open.folder.model.grounds.len());
             open.edit(edit, ground, &mut lot);
             name = format!("{name}, {edit:?} in {ground}");
-            layout = saved((&was, &layout), &open.folder, "", &name);
+            layout = saved(&layout, &open.folder, &name);
         }
     }
 }
@@ -324,11 +387,10 @@ fn what_is_new_stands_nearest_to_its_own() {
         let mut lot = Lot(n as u64);
         for ground in 0..sizes.len() {
             for (kind, edit) in [Edit::Domain, Edit::Capability].into_iter().enumerate() {
-                let mut open = Open::new(sizes, 0);
-                let was = again(&open.folder);
-                let first = drawn(&was, None);
+                let mut open = Open::new(sizes, 0, false);
+                let first = drawn(&open.folder, None);
                 open.edit(edit, ground, &mut lot);
-                let layout = saved((&was, &first), &open.folder, "", "one more");
+                let layout = saved(&first, &open.folder, "one more");
                 let at = places(&layout);
                 let made = |id: &&&str| id.contains("/n1") && !id.contains("/n1/");
                 let Some(&new) = at.keys().find(made) else {
@@ -356,21 +418,34 @@ fn what_is_new_stands_nearest_to_its_own() {
     );
 }
 
+/// A folder without a project file, whose domains stand round nothing, then two are written.
 #[test]
-fn a_domain_another_project_takes_over_moves_nothing_else() {
-    for sizes in [
-        [
-            ("p0", vec![5, 3, 5, 3, 2, 3, 3]),
-            ("p1", vec![5, 1, 5, 1, 4]),
-        ],
-        [("p0", vec![4, 4, 2]), ("p1", vec![5, 5])],
-    ] {
-        let was = folder_of(&sizes);
+fn project_files_written_over_a_folder_move_none_of_its_domains() {
+    for (n, sizes) in cases().iter().filter(|sizes| sizes.len() > 1).enumerate() {
+        let now = folder_of(sizes);
+        let mut was = as_one_ground(&now);
+        was.model.project_id = None;
         let layout = drawn(&was, None);
-        let mut now = folder_of(&sizes);
-        let goes = now.model.grounds[0].domain_ids.pop().unwrap();
-        now.model.grounds[1].domain_ids.push(goes.clone());
-        saved((&was, &layout), &now, &goes, &format!("{goes} in p1"));
+        saved(&layout, &now, &format!("{n}: {sizes:?} written"));
+    }
+}
+
+/// A new mark over the domains it holds stands among them, not beside the whole folder.
+#[test]
+fn a_project_written_over_domains_stands_among_them() {
+    let now = folder_of(&[("a", vec![4, 4, 4, 4]), ("b", vec![3, 3, 3])]);
+    let mut was = as_one_ground(&now);
+    was.model.project_id = None;
+    let layout = saved(&drawn(&was, None), &now, "written");
+    let at = places(&layout);
+    for (project, count) in [("a", 4), ("b", 3)] {
+        let own: Vec<Point> = (0..count)
+            .map(|d| at[format!("{project}/d{d}").as_str()])
+            .collect();
+        let far = |p: Point| (own.iter()).map(move |d| (d.x - p.x).hypot(d.y - p.y));
+        let across = (own.iter().flat_map(|&d| far(d))).fold(0.0_f64, f64::max);
+        let nearest = far(at[project]).fold(f64::INFINITY, f64::min);
+        assert!(nearest < across, "{project}: {nearest} from {across}");
     }
 }
 

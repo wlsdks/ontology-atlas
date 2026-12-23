@@ -153,6 +153,42 @@ describe("a project that comes, goes or changes beside the others", () => {
     }
   });
 
+  /** A folder with exactly the projects of `grounds` over the same domains, each `[its capabilities]` by its own id. */
+  const written = (domains: Record<string, number>, grounds: Record<string, string[]>, listed: MapRelation[] = []): DialModel => {
+    const nodes: MapConcept[] = Object.keys(grounds).map((id) => ({ id, label: id, kind: "project" }));
+    const edges: MapRelation[] = [...listed];
+    for (const [domain, count] of Object.entries(domains)) {
+      nodes.push({ id: domain, label: domain, kind: "domain" });
+      for (let c = 0; c < count; c += 1) {
+        nodes.push({ id: `${domain}-c${c}`, label: `c${c}`, kind: "capability" });
+        edges.push({ source: domain, target: `${domain}-c${c}`, relationType: "contains" });
+      }
+    }
+    for (const [project, own] of Object.entries(grounds)) for (const domain of own) edges.push({ source: project, target: domain, relationType: "contains" });
+    return mapModelOf(nodes, edges);
+  };
+
+  it("moves no concept when a project file is written over domains already shown, or a domain changes project", () => {
+    const domains = { a: 5, b: 3, c: 4, d: 2, e: 3, f: 4 };
+    const all = Object.keys(domains);
+    for (const [what, before, after, listed] of [
+      ["two files where there was none", {}, { shop: ["a", "b", "c"], ops: ["d", "e", "f"] }],
+      ["a second file takes the domains in none", { shop: ["a", "b", "c"] }, { shop: ["a", "b", "c"], ops: ["d", "e", "f"] }],
+      ["a third file takes the domains in none", { shop: ["a", "b"], ops: ["c", "d"] }, { shop: ["a", "b"], ops: ["c", "d"], desk: ["e", "f"] }],
+      ["a file earlier in the folder lists another's domain", { shop: ["a", "b", "c"], ops: ["d", "e", "f"] }, { desk: ["a"], shop: ["b", "c"], ops: ["d", "e", "f"] }, [{ source: "shop", target: "a", relationType: "contains", listedOnly: true }]],
+      ["a project split in two", { shop: ["a", "b", "c", "d"], ops: ["e", "f"] }, { shop: ["a", "b"], desk: ["c", "d"], ops: ["e", "f"] }],
+      ["a project split into two new ones", { shop: ["a", "b", "c", "d"], ops: ["e", "f"] }, { till: ["a", "b"], desk: ["c", "d"], ops: ["e", "f"] }],
+      ["a domain goes to another project", { shop: ["a", "b", "c"], ops: ["d", "e", "f"] }, { shop: ["a", "b"], ops: ["c", "d", "e", "f"] }],
+    ] as [string, Record<string, string[]>, Record<string, string[]>, MapRelation[]?][]) {
+      const was = open(written(domains, before));
+      const now = save(written(domains, after, listed));
+      expect(movedIn(was.layout, now.layout), what).toEqual([]);
+      const marks = Object.keys(after).map((id) => now.layout.positions.get(id)!);
+      const near = marks.flatMap((at, k) => [...marks.slice(k + 1), ...all.map((id) => now.layout.positions.get(id)!)].filter((other) => Math.hypot(other.x - at.x, other.y - at.y) < TOKENS.paint.projectDiscPx + TOKENS.paint.domainDiscPx));
+      expect(near, `${what}: no mark lies on another`).toEqual([]);
+    }
+  });
+
   it("keeps the places of a project whose id changes", () => {
     const before = open(folderOf({ shop: [6, 5, 4], ops: [3, 3, 3] }));
     const nodes = [...before.model.about.graph.nodes].map((node) => (node.id === "ops" ? { ...node, id: "desk" } : node));

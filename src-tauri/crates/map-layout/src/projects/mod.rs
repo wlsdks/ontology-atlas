@@ -13,8 +13,10 @@
 
 mod arrange;
 mod held;
+mod stood;
 #[cfg(test)]
 mod tests;
+mod walls;
 
 use std::collections::{HashMap, HashSet};
 

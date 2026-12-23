@@ -9,6 +9,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::arrange::{joined, moved};
+use super::stood::stood;
 use super::{
     Ask, Grounds, Loose, ORIGIN, PASSES_MOST, Part, Pass, Piece, Scale, Unseated, in_order,
     settled, shift_cluster, shifted,
@@ -53,8 +54,7 @@ impl Shown {
 }
 
 fn shown_before(part: &Part<'_>, pins: &Pins) -> Option<Shown> {
-    // A member that gained elements comes as a seed, which one project's layout may move.
-    let stood = |id: &str| (pins.positions.get(id).or_else(|| pins.seeds.get(id))).copied();
+    let stood = |id: &str| pins.positions.get(id).copied();
     let at = if let Some(project) = &part.ground.project_id {
         stood(project)?
     } else {
@@ -84,7 +84,7 @@ fn shown_before(part: &Part<'_>, pins: &Pins) -> Option<Shown> {
     })
 }
 
-fn grown_by(b: Bounds, by: f64) -> Bounds {
+pub(super) fn grown_by(b: Bounds, by: f64) -> Bounds {
     Bounds {
         min_x: b.min_x - by,
         min_y: b.min_y - by,
@@ -661,6 +661,7 @@ pub(super) fn beside_the_loose(
 /// Every project this session showed stays with all it held, and those it did not show go beside
 /// them. `None` when it showed none of them.
 pub(super) fn as_shown(grounds: &Grounds<'_>, pins: &Pins, frame: FitFrame<'_>) -> Option<Pass> {
+    let pins = &*stood(grounds, pins, frame);
     let count = grounds.parts.len();
     let mut new: Vec<usize> = Vec::new();
     let mut kept: Vec<Kept<'_>> = Vec::with_capacity(count);
