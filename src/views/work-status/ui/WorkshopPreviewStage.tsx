@@ -15,12 +15,12 @@ const NO_NODES: NonNullable<ReturnType<typeof useOntologyInsight>['insight']>['n
  * this Mac. An open project connects its code folder here for every screen; without one, the folder
  * picked is read on this screen alone.
  */
-export function WorkshopPreviewStage({ goneProject, ungrantedRoot, newerGrants, onChoose, onChooseOther, onConnected }: {
+export function WorkshopPreviewStage({ goneProject, ungrantedRoot, newerGrants = false, onChoose, onChooseOther, onConnected }: {
   /** Whose connected folder is not on the disk any more: the one to connect again. */
   goneProject: string | null;
   ungrantedRoot?: string;
   /** A newer Atlas wrote the grants, so choosing the folder holds until Atlas quits. */
-  newerGrants: boolean;
+  newerGrants?: boolean;
   onChoose: () => void;
   onChooseOther: () => void;
   onConnected: () => void;

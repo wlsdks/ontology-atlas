@@ -297,25 +297,34 @@ export function useVaultChoice({
       const records = ([] as LocalFsHandleRecord[]).concat(target);
       const unopened = stateRef.current.status === 'error' ? stateRef.current.handle : null;
       const unopenedRoot = unopened ? getTauriVaultRootPath(unopened) : null;
+      const forgotten: LocalFsHandleRecord[] = [];
+      let refused: unknown = null;
       for (const record of records) {
         // The app's search index holds the folder's words; it goes with the folder's place in the list.
         if (record.desktopRootPath) {
-          await forgetVaultIndex(record.desktopRootPath).catch((error: unknown) => {
+          try {
+            await forgetVaultIndex(record.desktopRootPath);
+          } catch (error) {
             // The app still lists the folder and deleted nothing: the page lists it too.
-            if (parseNativeError(error).code === 'folder-list-not-saved') throw error;
+            if (parseNativeError(error).code === 'folder-list-not-saved') {
+              refused = error;
+              continue;
+            }
             // A refused delete leaves a cache the two-week sweep removes; the list still lets go,
             // and the app log says which index stayed.
             reportWebviewError('unhandledrejection', error);
-          });
+          }
           // Search by meaning lives beside the index; its stored choice goes with the folder too.
           vaultVectorSource.clear(record.desktopRootPath);
         }
         await forgetRecentLocalFsHandle(record);
+        forgotten.push(record);
       }
       // A folder that would not open and is now forgotten is no longer the one to restore: kept, every
       // launch would report it missing with nothing left in the list to say which folder that is.
-      if (unopenedRoot && records.some((record) => record.desktopRootPath === unopenedRoot)) await close();
+      if (unopenedRoot && forgotten.some((record) => record.desktopRootPath === unopenedRoot)) await close();
       else await refreshRecentVaults();
+      if (refused !== null) throw refused;
     },
     [close, refreshRecentVaults, stateRef],
   );

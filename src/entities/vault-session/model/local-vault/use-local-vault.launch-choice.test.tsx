@@ -304,6 +304,18 @@ describe('taking a folder off the list', () => {
     expect(vaultVectorSource.read('/Users/dana/vaults/old-notes')).not.toBeNull();
   });
 
+  it('takes the other folders off and reads the list again when one of several is refused', async () => {
+    forgetVaultIndex.mockRejectedValueOnce('folder-list-not-saved: a newer Atlas wrote the record');
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.status).not.toBe('restoring'));
+    store.listRecentLocalFsHandles.mockClear();
+    await act(async () => {
+      await expect(hook.result.current.forgetRecent([record('kept'), record('gone')])).rejects.toContain('folder-list-not-saved');
+    });
+    expect(store.forgetRecentLocalFsHandle.mock.calls).toEqual([[record('gone')]]);
+    expect(store.listRecentLocalFsHandles).toHaveBeenCalled();
+  });
+
   it('lets the folder go when only its search index could not be deleted', async () => {
     forgetVaultIndex.mockRejectedValueOnce('could not delete the index');
     const hook = renderHook(() => useLocalVaultInternal());
