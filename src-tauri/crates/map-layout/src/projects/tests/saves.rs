@@ -563,3 +563,32 @@ fn a_place_too_far_out_to_step_from_still_ends_the_layout() {
         }
     }
 }
+
+/// A save that gives every project a domain files what the map draws once a pass, not once for each
+/// project, and what it reads of that stays near what it read when this was written.
+#[test]
+fn a_save_that_touches_every_project_files_what_is_drawn_once_a_pass() {
+    let names: Vec<String> = (0..60).map(|k| format!("p{k:02}")).collect();
+    let of = |capabilities: Vec<usize>| -> Folder {
+        let sizes: Vec<(&str, Vec<usize>)> = (names.iter())
+            .map(|name| (name.as_str(), capabilities.clone()))
+            .collect();
+        folder_of(&sizes)
+    };
+    let was = drawn(&of(vec![3, 3, 3]), None);
+    FILED.with(|count| count.set(0));
+    READ.with(|count| count.set(0));
+    let layout = drawn(&of(vec![3, 3, 3, 2]), Some(&sent(&was)));
+    assert_eq!(layout.clusters.len(), 240);
+    let passes = PASSES_MOST + MEMBER_PASSES;
+    // A box and a mark for each project and each of its domains.
+    let filed = 2 * 60 * (1 + 4) * passes;
+    assert!(
+        FILED.with(Cell::get) <= filed,
+        "{} filed",
+        FILED.with(Cell::get)
+    );
+    // About twice the 3.1 million it read when this was written.
+    let read = READ.with(Cell::get);
+    assert!(read <= 60 * passes * 16_000, "{read} read");
+}

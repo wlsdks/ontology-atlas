@@ -10,13 +10,14 @@ use std::collections::{HashMap, HashSet};
 
 use super::arrange::{joined, moved};
 use super::stood::stood;
+use super::walls::Walls;
 use super::{
     Ask, Grounds, Loose, ORIGIN, PASSES_MOST, Part, Pass, Piece, Scale, Unseated, in_order,
     settled, shift_cluster, shifted,
 };
 use crate::cluster::item_reach;
 use crate::fit::{Cells, FitFrame, SLOTS_PER_ORPHAN, orphan_slot, title_discs};
-use crate::room::{Disc, Keep, Pair, Star, farthest, least_move, leaves_wall_at};
+use crate::room::{Disc, Pair, Star, farthest, least_move, leaves_wall_at};
 use crate::seed::{golden_angle, hypot};
 use crate::stop::Stop;
 use crate::{Bounds, Cluster, FlatLayout, LayoutTokens, Pins, Point, direct_item_id};
@@ -27,10 +28,12 @@ pub(super) const MEMBER_SLACK: f64 = 1.0;
 pub(super) const ELEMENT_APART: f64 = 0.8;
 
 /// Places tried across the ground round a project for a new domain of it, on each axis.
-const TRIED_ACROSS: u32 = 40;
+const TRIED_ACROSS: usize = 40;
 /// The channels a new domain keeps from other projects, widest first, as shares of the usual one:
 /// it stands closer to them before it stands apart from its own.
 const CHANNEL_SHARES: [f64; 3] = [1.0, 0.6, 0.3];
+/// Side of the cells what the projects draw is filed by, in channels.
+const STANDS_CELL: f64 = 3.0;
 
 /// A ground a session showed: where its mark stood, and the pins of its concepts about it.
 struct Shown {
@@ -384,17 +387,13 @@ impl Beside<'_> {
         if !self.kept.iter().zip(&*layouts).any(grew) {
             return;
         }
-        let mut stands: Vec<Stands> = (self.kept.iter().zip(&*layouts))
-            .map(|(one, layout)| {
-                let mut stands = Stands::default();
-                if let Some(mark) = self.mark(one) {
-                    stands.boxes.push(moved(mark, one.shown.at));
-                    stands.marks.push(one.shown.at);
-                }
-                self.stand(grounds, one, layout, |c| !new(one, c), &mut stands);
-                stands
-            })
-            .collect();
+        let mut stands = Stands::new(grounds.room(self.scale.names).channel, self.kept.len());
+        for (n, (one, layout)) in self.kept.iter().zip(&*layouts).enumerate() {
+            if let Some(mark) = self.mark(one) {
+                stands.put(n, moved(mark, one.shown.at), one.shown.at);
+            }
+            self.stand(grounds, (n, one), layout, |c| !new(one, c), &mut stands);
+        }
         for (n, (one, layout)) in self.kept.iter().zip(layouts).enumerate() {
             if grounds.stop.now() {
                 return;
@@ -402,10 +401,8 @@ impl Beside<'_> {
             if !grew((one, layout)) {
                 continue;
             }
-            self.settle_new(grounds, one, layout, (n, &stands));
-            if let Some(own) = stands.get_mut(n) {
-                self.stand(grounds, one, layout, |c| new(one, c), own);
-            }
+            self.settle_new(grounds, (n, one), layout, &stands);
+            self.stand(grounds, (n, one), layout, |c| new(one, c), &mut stands);
         }
     }
 
@@ -413,7 +410,7 @@ impl Beside<'_> {
     fn stand(
         &self,
         grounds: &Grounds<'_>,
-        one: &Kept<'_>,
+        (n, one): (usize, &Kept<'_>),
         layout: &FlatLayout,
         of: impl Fn(&Cluster) -> bool,
         stands: &mut Stands,
@@ -421,51 +418,35 @@ impl Beside<'_> {
         let item_at = places_of(layout);
         for cluster in layout.clusters.iter().filter(|c| of(c)) {
             let boxes = grounds.boxes_of(cluster, &item_at, self.frame, self.scale.names);
-            stands.boxes.extend(
-                boxes
-                    .into_iter()
-                    .reduce(joined)
-                    .map(|b| moved(b, one.shown.at)),
-            );
-            stands.marks.push(shifted(cluster.centre, one.shown.at));
+            if let Some(whole) = boxes.into_iter().reduce(joined) {
+                let at = shifted(cluster.centre, one.shown.at);
+                stands.put(n, moved(whole, one.shown.at), at);
+            }
         }
     }
 
-    /// `settle_domains` for the project `one`, whose place among all of `stands` is `n`.
+    /// `settle_domains` for the project `one`, the `n`th of those kept. O(new domains · what stands
+    /// near them and `Home::nearest`), and all that stands for one shut in on every side.
     fn settle_new(
         &self,
         grounds: &Grounds<'_>,
-        one: &Kept<'_>,
+        (n, one): (usize, &Kept<'_>),
         layout: &mut FlatLayout,
-        (n, stands): (usize, &[Stands]),
+        stands: &Stands,
     ) {
         let tokens = grounds.input.tokens;
         let scale = self.scale.names;
         let at = one.shown.at;
         let back = Point { x: -at.x, y: -at.y };
-        let others = || (stands.iter().enumerate()).filter(|&(other, _)| other != n);
-        let boxes: Vec<Bounds> = (others().flat_map(|(_, s)| &s.boxes))
-            .map(|&b| moved(b, back))
-            .collect();
-        let their_marks: Vec<Point> = (others().flat_map(|(_, s)| &s.marks))
-            .map(|&p| shifted(p, back))
-            .collect();
-        let mut own: Vec<Point> = (stands.get(n).into_iter().flat_map(|s| &s.marks))
+        let mut own: Vec<Point> = (stands.own.get(n).into_iter().flatten())
             .map(|&p| shifted(p, back))
             .collect();
         let loose = grounds.loose_box(self.loose).map(|b| moved(b, back));
         let channel = grounds.room(scale).channel;
-        let walls = CHANNEL_SHARES.map(|share| -> Vec<Bounds> {
-            (boxes.iter().map(|&b| grown_by(b, channel * share)))
-                .chain(loose)
-                .collect()
-        });
         let hub = Grounds::mark(one.part, self.frame).map(|mark| {
             let above = self.frame.hub_px.max(-mark.top_px) * scale;
             tokens.hub_clearance.max(above)
         });
-        let keeps = walls.each_ref().map(|walls| Keep { hub, walls });
-        let [widest, ..] = keeps;
         let mut stars: Vec<Star> = {
             let item_at = places_of(layout);
             let star = |c: &Cluster| self.star(grounds, one, c, &item_at);
@@ -481,17 +462,23 @@ impl Beside<'_> {
             let from = star.centre;
             let home = Home {
                 own: &own,
-                others: &their_marks,
+                stands,
+                n,
+                at,
+                loose,
+                hub,
             };
-            let there = home.away(from).is_some() && star.is_bare(&stars, widest, tokens);
+            let there = !home.another_is_nearer(from, least_away(&own, from))
+                && !home.on_walls(star.stands(), channel)
+                && star.is_bare(&stars, hub, tokens);
             let to = if there {
                 from
             } else {
-                (keeps.into_iter())
-                    .find_map(|keep| home.nearest(star, &stars, keep, tokens, grounds.stop))
+                home.nearest(star, &stars, channel, tokens, grounds.stop)
                     // Shut in on every side: past the others, by the least way.
                     .or_else(|| {
-                        let by = star.least_clear(&stars, widest, tokens, grounds.stop)?;
+                        let walls = |along, gone| home.leaves_walls(star, channel, along, gone);
+                        let by = star.least_clear(&stars, hub, walls, tokens, grounds.stop)?;
                         Some(shifted(from, by))
                     })
                     .unwrap_or(from)
@@ -512,94 +499,257 @@ impl Beside<'_> {
     }
 }
 
-/// What a project draws, in the folder's world: a box for its mark and one for each domain, since
-/// one box round all of it would also take the empty ground between a domain sent far out and the
-/// others; and where those marks are.
-#[derive(Default)]
-struct Stands {
-    boxes: Vec<Bounds>,
-    marks: Vec<Point>,
+/// Half the side of the box a mark is filed as.
+const MARK_HALF: f64 = 0.5;
+/// Rounding two boxes that stand exactly a channel apart may be out by.
+const TOUCHES: f64 = 1e-6;
+
+fn point_box(p: Point) -> Bounds {
+    Bounds {
+        min_x: p.x,
+        min_y: p.y,
+        max_x: p.x,
+        max_y: p.y,
+    }
 }
 
-/// Where a project's new domain may stand among its own: the marks of the project, and those of
-/// every other one, about the project's mark.
+fn least_away(marks: &[Point], at: Point) -> f64 {
+    let far = marks.iter().map(|p| hypot(p.x - at.x, p.y - at.y));
+    far.fold(f64::INFINITY, f64::min)
+}
+
+/// What the projects draw, in the folder's world, each under its place among them: a box for a mark
+/// and one for each domain, since one box round all of a project would also take the empty ground
+/// between a domain sent far out and the others; and where those marks are.
+struct Stands {
+    boxes: Walls,
+    marks: Walls,
+    /// Each project's own marks.
+    own: Vec<Vec<Point>>,
+}
+
+impl Stands {
+    fn new(channel: f64, projects: usize) -> Self {
+        let cell = (channel * STANDS_CELL).max(1.0);
+        Self {
+            boxes: Walls::new(cell),
+            marks: Walls::new(cell),
+            own: vec![Vec::new(); projects],
+        }
+    }
+
+    fn put(&mut self, n: usize, draws: Bounds, mark: Point) {
+        self.boxes.file(n, draws);
+        self.marks.file(n, grown_by(point_box(mark), MARK_HALF));
+        if let Some(own) = self.own.get_mut(n) {
+            own.push(mark);
+        }
+    }
+}
+
+/// Where a project's new domain may stand among its own, about the project's mark.
 struct Home<'a> {
+    /// The marks of the project.
     own: &'a [Point],
-    others: &'a [Point],
+    stands: &'a Stands,
+    /// The project's place in `stands`, and its mark's in the folder's world.
+    n: usize,
+    at: Point,
+    loose: Option<Bounds>,
+    hub: Option<f64>,
 }
 
 impl Home<'_> {
-    /// How far `at` is from the nearest of its own marks, `None` when another project's is nearer.
-    fn away(&self, at: Point) -> Option<f64> {
-        let least = |marks: &[Point]| {
-            let far = marks.iter().map(|p| hypot(p.x - at.x, p.y - at.y));
-            far.fold(f64::INFINITY, f64::min)
-        };
-        let away = least(self.own);
-        (away <= least(self.others)).then_some(away)
+    /// Whether a mark of another project stands nearer to `at` than `away`. O(marks within it).
+    fn another_is_nearer(&self, at: Point, away: f64) -> bool {
+        let at = shifted(at, self.at);
+        let within = grown_by(point_box(at), away + MARK_HALF);
+        self.stands.marks.over(within).any(|(other, mark)| {
+            let (x, y) = (
+                f64::midpoint(mark.min_x, mark.max_x),
+                f64::midpoint(mark.min_y, mark.max_y),
+            );
+            other != self.n && hypot(x - at.x, y - at.y) < away
+        })
     }
 
-    /// The clear place nearest to one of its own marks, of a grid over the ground round them.
-    /// O(walls + `TRIED_ACROSS`² · (marks near it + `is_clear_at`)), asking `stop` once a column.
+    /// Whether `stands` reaches within `channel` of what another project draws, or into the concepts
+    /// in no domain. O(boxes near it).
+    fn on_walls(&self, stands: Bounds, channel: f64) -> bool {
+        let of = grown_by(moved(stands, self.at), channel - TOUCHES);
+        let over = |b: Bounds| {
+            b.min_x < stands.max_x
+                && b.max_x > stands.min_x
+                && b.min_y < stands.max_y
+                && b.max_y > stands.min_y
+        };
+        self.stands.boxes.over(of).any(|(other, _)| other != self.n) || self.loose.is_some_and(over)
+    }
+
+    /// How far a move of `star` along `along` that has gone `gone` must go to leave the walls it
+    /// stands on, a `channel` round those of other projects. O(boxes near it).
+    fn leaves_walls(&self, star: &Star, channel: f64, along: Point, gone: f64) -> Option<f64> {
+        let stands = moved(star.stands(), self.at);
+        let by = Point {
+            x: along.x * gone,
+            y: along.y * gone,
+        };
+        let others = self.stands.boxes.over(grown_by(moved(stands, by), channel));
+        (others.filter(|&(other, _)| other != self.n))
+            .map(|(_, b)| grown_by(b, channel))
+            .chain(self.loose.map(|b| moved(b, self.at)))
+            .filter_map(|wall| leaves_wall_at(stands, wall, along, gone))
+            .reduce(f64::max)
+    }
+
+    /// Which places of `grid` a star that stands as `of` about its centre could not take for the
+    /// walls within `reach`: each keeps it from a rectangle of them. O(walls near + places).
+    fn walled(&self, grid: &Grid, of: Bounds, near: &[Bounds], reach: f64) -> Vec<bool> {
+        let mut blocked = Blocked::new();
+        for wall in near.iter().map(|&b| grown_by(b, reach)).chain(self.loose) {
+            blocked.add(
+                grid.x.between(wall.min_x - of.max_x, wall.max_x - of.min_x),
+                grid.y.between(wall.min_y - of.max_y, wall.max_y - of.min_y),
+            );
+        }
+        blocked.places()
+    }
+
+    /// The clear place nearest to one of its own marks, of a grid over the ground round them, as wide
+    /// a share of `channel` from what other projects draw as there is a place for. The places are
+    /// tried from the nearest, so it ends at the first clear one. O(walls near + places tried · (marks
+    /// near each + `is_clear_at`)) after sorting `TRIED_ACROSS`² of them, asking `stop` once in
+    /// `TRIED_ACROSS`.
     fn nearest(
         &self,
         star: &Star,
         stars: &[Star],
-        keep: Keep<'_>,
+        channel: f64,
         tokens: &LayoutTokens,
         stop: &Stop<'_>,
     ) -> Option<Point> {
-        let round = |p: &Point| Bounds {
-            min_x: p.x,
-            min_y: p.y,
-            max_x: p.x,
-            max_y: p.y,
+        let back = Point {
+            x: -star.centre.x,
+            y: -star.centre.y,
         };
-        let of = star.stands();
+        let of = moved(star.stands(), back);
         let size = (of.max_x - of.min_x).max(of.max_y - of.min_y);
-        let over = grown_by(self.own.iter().map(round).reduce(joined)?, 2.0 * size);
-        // Only what is near can be in the way or be the nearest.
-        let near = grown_by(over, 2.0 * size);
-        let reaches = |b: &Bounds| {
-            b.min_x < near.max_x
-                && b.max_x > near.min_x
-                && b.min_y < near.max_y
-                && b.max_y > near.min_y
+        let round = self.own.iter().copied().map(point_box).reduce(joined)?;
+        let over = grown_by(round, 2.0 * size);
+        let grid = Grid {
+            x: Axis::new(over.min_x, over.max_x),
+            y: Axis::new(over.min_y, over.max_y),
         };
-        let walls: Vec<Bounds> = keep.walls.iter().copied().filter(reaches).collect();
-        let keep = Keep {
-            walls: &walls,
-            ..keep
+        let to_mark = Point {
+            x: -self.at.x,
+            y: -self.at.y,
         };
-        let others: Vec<Point> = (self.others.iter().copied())
-            .filter(|p| reaches(&round(p)))
+        let near: Vec<Bounds> = (self.stands.boxes)
+            .over(moved(grown_by(over, 2.0 * size + channel), self.at))
+            .filter(|&(other, _)| other != self.n)
+            .map(|(_, b)| moved(b, to_mark))
             .collect();
-        let home = Home {
-            own: self.own,
-            others: &others,
-        };
-        let part_way = |from: f64, to: f64, k: u32| {
-            from + (to - from) * f64::from(k) / f64::from(TRIED_ACROSS - 1)
-        };
-        let mut best: Option<(f64, Point)> = None;
-        for column in 0..TRIED_ACROSS {
-            if stop.now() {
-                return None;
-            }
-            for row in 0..TRIED_ACROSS {
-                let at = Point {
-                    x: part_way(over.min_x, over.max_x, column),
-                    y: part_way(over.min_y, over.max_y, row),
+        let mut tried: Vec<(f64, usize, Point)> = (grid.places().enumerate())
+            .map(|(k, at)| (least_away(self.own, at), k, at))
+            .collect();
+        tried.sort_by(|one, other| one.0.total_cmp(&other.0));
+        // Whatever the channel, a place nearer to another project or over its own is none.
+        let mut open: Vec<Option<bool>> = vec![None; tried.len()];
+        for share in CHANNEL_SHARES {
+            let walled = self.walled(&grid, of, &near, channel * share);
+            for (n, &(away, k, at)) in tried.iter().enumerate() {
+                if n % TRIED_ACROSS == 0 && stop.now() {
+                    return None;
+                }
+                let Some(open) = open.get_mut(k).filter(|_| walled.get(k) == Some(&false)) else {
+                    continue;
                 };
-                let Some(away) = home.away(at) else { continue };
-                if best.is_none_or(|(least, _)| away < least)
-                    && star.is_clear_at(at, stars, keep, tokens)
-                {
-                    best = Some((away, at));
+                let is_open = *open.get_or_insert_with(|| {
+                    !self.another_is_nearer(at, away)
+                        && star.is_clear_at(at, stars, self.hub, tokens)
+                });
+                if is_open {
+                    return Some(at);
                 }
             }
         }
-        best.map(|(_, at)| at)
+        None
+    }
+}
+
+/// `TRIED_ACROSS` places from one end of a line to the other.
+struct Axis {
+    at: Vec<f64>,
+}
+
+impl Axis {
+    fn new(from: f64, to: f64) -> Self {
+        let last = (TRIED_ACROSS - 1) as f64;
+        Self {
+            at: (0..TRIED_ACROSS)
+                .map(|k| from + (to - from) * k as f64 / last)
+                .collect(),
+        }
+    }
+
+    /// The places past `from` and before `to`, as `(first, one past the last)`.
+    fn between(&self, from: f64, to: f64) -> (usize, usize) {
+        let first = self.at.partition_point(|&at| at <= from + TOUCHES);
+        let end = self.at.partition_point(|&at| at < to - TOUCHES);
+        (first, end.max(first))
+    }
+}
+
+/// The places tried for a new domain, a column at a time.
+struct Grid {
+    x: Axis,
+    y: Axis,
+}
+
+impl Grid {
+    fn places(&self) -> impl Iterator<Item = Point> {
+        let column = |&x: &f64| self.y.at.iter().map(move |&y| Point { x, y });
+        self.x.at.iter().flat_map(column)
+    }
+}
+
+/// How many rectangles of a grid begin and end at each place, which summed up says how many cover it.
+struct Blocked {
+    steps: Vec<i64>,
+}
+
+impl Blocked {
+    const SIDE: usize = TRIED_ACROSS + 1;
+
+    fn new() -> Self {
+        Self {
+            steps: vec![0; Self::SIDE * Self::SIDE],
+        }
+    }
+
+    fn add(&mut self, columns: (usize, usize), rows: (usize, usize)) {
+        for (column, by) in [(columns.0, 1), (columns.1, -1)] {
+            for (row, sign) in [(rows.0, by), (rows.1, -by)] {
+                if let Some(step) = self.steps.get_mut(column * Self::SIDE + row) {
+                    *step += sign;
+                }
+            }
+        }
+    }
+
+    /// Whether any covers each place, a column at a time.
+    fn places(self) -> Vec<bool> {
+        let mut out = Vec::with_capacity(TRIED_ACROSS * TRIED_ACROSS);
+        let mut before = vec![0; Self::SIDE];
+        for column in self.steps.chunks(Self::SIDE).take(TRIED_ACROSS) {
+            let mut down = 0;
+            for (step, over) in column.iter().zip(&mut before).take(TRIED_ACROSS) {
+                down += step;
+                *over += down;
+                out.push(*over > 0);
+            }
+        }
+        out
     }
 }
 

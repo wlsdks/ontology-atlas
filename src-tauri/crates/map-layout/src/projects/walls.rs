@@ -47,6 +47,8 @@ impl Walls {
 
     /// O(cells `b` covers).
     pub(super) fn file(&mut self, under: usize, b: Bounds) {
+        #[cfg(test)]
+        super::tests::FILED.with(|count| count.set(count.get() + 1));
         let k = self.boxes.len();
         self.boxes.push((under, b));
         let Some((x0, x1, y0, y1)) = self.cells(b) else {
@@ -60,27 +62,29 @@ impl Walls {
         }
     }
 
-    pub(super) fn all(&self) -> impl Iterator<Item = (usize, Bounds)> {
-        self.boxes.iter().copied()
+    /// The boxes that overlap `b`, one in several of its cells more than once. O(boxes in the cells
+    /// of `b`).
+    pub(super) fn over(&self, b: Bounds) -> impl Iterator<Item = (usize, Bounds)> {
+        self.places(b)
+            .filter_map(|k| {
+                #[cfg(test)]
+                super::tests::READ.with(|count| count.set(count.get() + 1));
+                self.boxes.get(k).copied()
+            })
+            .filter(move |&(_, one)| meet(one, b))
     }
 
-    /// The boxes that overlap `b`, in the order they were filed. O(boxes in the cells of `b`).
-    pub(super) fn near(&self, b: Bounds) -> Vec<(usize, Bounds)> {
-        let Some((x0, x1, y0, y1)) = self.cells(b) else {
-            return self.all().filter(|&(_, one)| meet(one, b)).collect();
-        };
-        let cells = (x0..=x1).flat_map(|x| (y0..=y1).map(move |y| (x, y)));
-        let filed = cells.filter_map(|at| self.at.get(&at)).flatten();
-        let mut found: Vec<usize> = filed
-            .chain(&self.broad)
-            .copied()
-            .filter(|&k| self.boxes.get(k).is_some_and(|&(_, one)| meet(one, b)))
-            .collect();
-        found.sort_unstable();
-        found.dedup();
-        (found.into_iter())
-            .filter_map(|k| self.boxes.get(k).copied())
-            .collect()
+    /// Where the boxes in the cells of `b` are filed.
+    fn places(&self, b: Bounds) -> impl Iterator<Item = usize> {
+        let cells = self.cells(b);
+        let every = (cells.is_none()).then_some(0..self.boxes.len());
+        let filed = cells.into_iter().flat_map(|(x0, x1, y0, y1)| {
+            (x0..=x1).flat_map(move |x| (y0..=y1).map(move |y| (x, y)))
+        });
+        let broad = self.broad.iter().filter(move |_| cells.is_some());
+        (every.into_iter().flatten())
+            .chain(broad.copied())
+            .chain(filed.filter_map(|at| self.at.get(&at)).flatten().copied())
     }
 }
 
@@ -111,8 +115,13 @@ mod tests {
         }
         for k in 0..200 {
             let asked = one(if k % 10 == 0 { 4000.0 } else { 300.0 });
-            let every: Vec<_> = walls.all().filter(|&(_, b)| meet(b, asked)).collect();
-            assert_eq!(walls.near(asked), every);
+            let every: Vec<_> = (walls.boxes.iter().copied())
+                .filter(|&(_, b)| meet(b, asked))
+                .collect();
+            let mut found: Vec<_> = walls.over(asked).collect();
+            found.sort_by_key(|&(k, _)| k);
+            found.dedup_by_key(|&mut (k, _)| k);
+            assert_eq!(found, every);
         }
     }
 }

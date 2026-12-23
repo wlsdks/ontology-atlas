@@ -77,8 +77,8 @@ impl<'a> Standing<'a> {
     /// Whether nothing that stands is drawn under any of `discs`. O(what is near them).
     fn clear(&self, discs: &[(Point, f64)]) -> bool {
         discs.iter().all(|&(at, r)| {
-            let near = self.walls.near(round((at, r)));
-            let mut near = near.iter().filter_map(|&(k, _)| self.discs.get(k));
+            let near = self.walls.over(round((at, r)));
+            let mut near = near.filter_map(|(k, _)| self.discs.get(k));
             at.x.is_finite()
                 && at.y.is_finite()
                 && near.all(|&(other, of)| {
@@ -202,7 +202,7 @@ impl<'a> Standing<'a> {
                 x: along.x * gone,
                 y: along.y * gone,
             };
-            (self.walls.near(moved(stands, by)).into_iter())
+            (self.walls.over(moved(stands, by)))
                 .filter_map(|(_, wall)| leaves_wall_at(stands, wall, along, gone))
                 .reduce(f64::max)
         };

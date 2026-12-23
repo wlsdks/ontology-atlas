@@ -12,7 +12,7 @@ use crate::cluster::{
 };
 use crate::domains::{Spread, place_domains, spread_domains};
 use crate::projects::{lay_out_projects, stands_beside};
-use crate::room::{Disc, Keep, Star, clear_grown};
+use crate::room::{Disc, Star, clear_grown};
 use crate::seed::{by_id, golden_angle, hypot, seed_angle};
 use crate::seeded::seeded_flat_layout;
 use crate::stop::{Stop, Stopped};
@@ -735,7 +735,7 @@ fn clear_domains(
             )
         })
         .collect();
-    clear_grown(&mut stars, Keep { hub, walls: &[] }, tokens, basis.stop);
+    clear_grown(&mut stars, hub, tokens, basis.stop);
     for (d, star) in basis.domains.iter().zip(&stars) {
         centres.insert(d.id.to_string(), star.centre);
     }

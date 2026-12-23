@@ -1,6 +1,8 @@
 //! Where the grounds of several projects stand beside one another. Every ground is a box here, so
 //! an arrangement is arithmetic on boxes and lays nothing out: trying many costs less than one pass.
 
+use std::collections::HashMap;
+
 use crate::stop::Stop;
 use crate::{AreaPx, Bounds, Point};
 
@@ -88,7 +90,8 @@ struct Seat {
 }
 
 /// The places along one axis that stand a box `lo..hi` (about its mark) a channel past or before
-/// one already there, in line with a mark, or centred on what is there; and whether each is in line.
+/// one already there, in line with a mark, or centred on what is there, each once; and whether it is
+/// in line. Projects in rows share most of theirs. O(taken + marks).
 fn places(
     taken: &[(f64, f64)],
     marks: impl Iterator<Item = f64>,
@@ -101,7 +104,17 @@ fn places(
         .flat_map(|&(from, to)| [(to + channel - lo, false), (from - channel - hi, false)]);
     let centred = f64::midpoint(whole.0, whole.1) - f64::midpoint(lo, hi);
     let in_line = marks.map(|mark| (mark, true));
-    beside.chain(in_line).chain([(centred, true)]).collect()
+    let mut at: HashMap<u64, usize> = HashMap::new();
+    let mut out: Vec<(f64, bool)> = Vec::new();
+    for (place, in_line) in beside.chain(in_line).chain([(centred, true)]) {
+        let k = *at.entry(place.to_bits()).or_insert(out.len());
+        if let Some(one) = out.get_mut(k) {
+            one.1 |= in_line;
+        } else {
+            out.push((place, in_line));
+        }
+    }
+    out
 }
 
 /// Which of `ys` a box about its mark may stand at, its left and right edges at `across`, to keep

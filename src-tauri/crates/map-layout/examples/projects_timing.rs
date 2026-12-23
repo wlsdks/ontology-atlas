@@ -107,4 +107,23 @@ fn main() {
             best(&another, Some(&pins)),
         );
     }
+    println!("ms, the best of {runs}: a save that touches many projects");
+    for count in [100, 200] {
+        let mut projects = alike(count, 3, 3);
+        let pins = kept(&drawn(&built(&projects), None));
+        for (_, domains) in &mut projects {
+            domains.push(2);
+        }
+        let ms = best(&built(&projects), Some(&pins));
+        println!("{count:>5} of 3x3, a domain in each: {ms:7.1}");
+    }
+    let mut projects = alike(1000, 1, 1);
+    let pins = kept(&drawn(&built(&projects), None));
+    projects.extend(
+        alike(20, 6, 6)
+            .into_iter()
+            .map(|(id, d)| (format!("q{id}"), d)),
+    );
+    let ms = best(&built(&projects), Some(&pins));
+    println!(" 1000 of 1x1, 20 of 6x6 added: {ms:7.1}");
 }

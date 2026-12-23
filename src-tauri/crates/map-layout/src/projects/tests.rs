@@ -27,6 +27,9 @@ fn folder(projects: &[(&str, usize, usize)]) -> Folder {
 thread_local! {
     /// How many grounds this thread has laid out.
     pub(super) static LAID_OUT: Cell<usize> = const { Cell::new(0) };
+    /// How many boxes this thread has filed, and how many it has read to place something new.
+    pub(super) static FILED: Cell<usize> = const { Cell::new(0) };
+    pub(super) static READ: Cell<usize> = const { Cell::new(0) };
 }
 
 fn drawn(folder: &Folder, pins: Option<&Pins>) -> FlatLayout {
