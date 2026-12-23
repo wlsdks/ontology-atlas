@@ -12,6 +12,7 @@ import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
 import { Button, controlClass, useToast } from '@/shared/ui';
 
 import { factName, relationLabel, type RelationWords } from '@/shared/lib/organization/relation-label';
+import { ruledOutOn } from '@/shared/lib/organization/ruled-out';
 import { useGoalMeasures } from '../model/use-goal-measures';
 import { todayStamp } from '../model/use-organization-overview';
 import { ClaimLine, StepMark } from '@/widgets/organization-claim';
@@ -31,13 +32,6 @@ const DETAIL_BLOCK = 'border border-transparent px-3';
  * once the detail itself is wide enough for two readable ones, so a wide window is used and no block is split.
  */
 const DETAIL_FLOW = 'flex min-w-0 flex-col gap-5 @[60rem]/detail:block @[60rem]/detail:columns-2 @[60rem]/detail:gap-x-8 @[60rem]/detail:[&>*]:mb-5 @[60rem]/detail:[&>*]:break-inside-avoid';
-
-/** The newest ruling among an answer's claims. */
-function ruledOutOn(answer: OverviewAnswer): string {
-  let newest = '';
-  for (const claim of answer.claims) if (claim.ruledOut && claim.ruledOut > newest) newest = claim.ruledOut;
-  return newest;
-}
 
 export interface DetailMarks {
   /** The relation the selected row is about, scrolled to and marked. */

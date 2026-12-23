@@ -1,3 +1,4 @@
+import { isHandNote } from '@/shared/lib/agent-request/organization-request';
 import type { MeasureCaution, MeasureVerdictKind, OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 /** The `organization.measures` translator, as far as these sentences use it. */
@@ -106,11 +107,16 @@ export function verdictSentence(t: MeasuresTranslate, format: MeasureFormat, mea
   return t(`verdict.${key}`);
 }
 
-/** The cautions under the verdict, in the order given; "cannot say" has already said its first. */
+/**
+ * The cautions under the verdict, in the order given; "cannot say" has already said its first. A
+ * measure whose every value was recorded by hand is not told that what it counts is missing: the
+ * form that wrote it asks only for its name. A verdict that rests on it still says so.
+ */
 export function cautionLines(t: MeasuresTranslate, format: MeasureFormat, measure: OrganizationMeasure): string[] {
   const key = verdictKey(measure.verdict.kind);
   const shown = key === 'cannotSay' ? measure.cautions.slice(1) : measure.cautions;
-  const lines = shown.map((caution) => cautionLine(t, format, caution));
+  const handMade = measure.readings.length > 0 && measure.readings.every((reading) => isHandNote(reading.source));
+  const lines = shown.filter((caution) => !(handMade && caution.kind === 'not-defined')).map((caution) => cautionLine(t, format, caution));
   // A target with no day to judge it on is never judged: say so before the cautions.
   return key === 'notYet' && measure.target && !measure.target.judged ? [t('verdict.noJudgedDay'), ...lines] : lines;
 }

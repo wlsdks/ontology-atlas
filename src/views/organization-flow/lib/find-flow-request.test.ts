@@ -23,8 +23,8 @@ const dataBlocks = (text: string) => [...text.matchAll(/^(`{3,})data\n([\s\S]*?)
 /** A work document citing `sources` through one claim each, `part_of` the work `process` when it is given. */
 function work(slug: string, sources: string[], process?: string): OverviewDocument {
   const claims = sources.map((source) => ({ basis: 'written' as const, by: null, when: '2026-11-01', since: null, until: null, ruledOut: null, source, quote: 'words', quoteChecked: true }));
-  const relations: OverviewDocument['relations'] = [{ says: 'uses', one: false, answers: [{ answer: '', to: null, standing: true, retired: null, claims }] }];
-  if (process) relations.push({ says: 'part_of', one: true, answers: [{ answer: process, to: process, standing: true, retired: null, claims: [] }] });
+  const relations: OverviewDocument['relations'] = [{ says: 'uses', one: false, answers: [{ answer: '', to: null, standing: true, retired: null, claims, claimIds: [] }] }];
+  if (process) relations.push({ says: 'part_of', one: true, answers: [{ answer: process, to: process, standing: true, retired: null, claims: [], claimIds: [] }] });
   return { slug, type: 'work', title: `Title of ${slug}`, summary: '', relations, openQuestions: [], hasReading: false };
 }
 

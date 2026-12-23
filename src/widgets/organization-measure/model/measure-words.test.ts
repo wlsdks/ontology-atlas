@@ -80,6 +80,14 @@ describe('the sentences a measure reads as', () => {
     expect(cautionLines(english, format, measure('met', [{ kind: 'small-sample', sample: 8 }]))).toHaveLength(1);
   });
 
+  it('does not tell a measure recorded only by hand that what it counts is missing, unless the verdict rests on it', () => {
+    const cautions: MeasureCaution[] = [{ kind: 'not-defined' }, { kind: 'one-reading' }];
+    const byHand = (kind: string) => ({ ...measure(kind, cautions), readings: [{ ...reading(9, '2026-12-05'), source: 'sources/notes/2026-12-05-1.md' }], verdict: { kind: kind as MeasureVerdictKind, reading: 0 } });
+    expect(cautionLines(english, format, byHand('no-target'))).toEqual([english('caution.oneReading')]);
+    expect(cautionLines(english, format, measure('no-target', cautions))).toHaveLength(2);
+    expect(verdictSentence(english, format, byHand('cannot-say'))).toContain(english('caution.notDefined'));
+  });
+
   it('gives each caution kind its own line, and an unknown verdict or caution kind a general one instead of failing', () => {
     const lines = CAUTIONS.map((caution) => cautionLine(english, format, caution));
     expect(new Set(lines).size).toBe(CAUTIONS.length);

@@ -238,7 +238,7 @@ every schedule above.
 A due check waits while the computer is busy. One due for a day no longer waits for the load, but still
 for the first two minutes after the app opens and while memory is short.
 
-### `/automations` in an organization folder — block automations, read only
+### `/automations` in an organization folder — block automations, not run yet
 
 An organization folder has no code and no ontology for the schedules above to check, so its
 Automations tab is a screen of its own (`src/views/automations/ui/organization/`); every other
@@ -253,13 +253,20 @@ between columns and rows, so a line never crosses a block or a word. A chain wid
 column narrows its blocks until every column is in sight, and scrolls inside its frame, the cut
 side fading, only below the narrowest block; a block grows with the app's text size. Under it one sentence, composed from the
 sentence parts Rust gives, names the start, what is read, each AI step, each way of each branch
-and each thing made or sent, in the person's language. A refused file shows each refusal with
+and each thing made or sent, in the person's language. Beside the file's path, **Open the
+file to edit it** opens it in the document editor, and **Remove** deletes it after a question,
+with Undo while nothing has taken its place; confirming removes only the file as it stood when
+the question opened. The last file added or removed stays undoable on the page after the toast,
+also after leaving, until it is undone, replaced, closed, or its file is no longer what was left. There is no editing of the blocks themselves here
+yet. The chosen automation and the page's place wait for the person's return. A refused file shows each refusal with
 the block and field it names, and its neighbours still draw. A folder with no automation yet
 shows the ready-made one that fits an organization folder (*After a meeting*) drawn large and the
 other five as small chains in cards of one height, each with its sentence and **Add to this
 folder**, which writes that file to `automations/<name>.md`: the page sends only the name and
 the app's language, Rust holds the text, and a file already there is kept and the add refused
-with that said beside the button. With the app in Korean the six are the Korean files (titles,
+with that said beside the button. The toast after an add offers Undo, which removes the file
+only while it still is what was added, and the new one is chosen. A folder with automations
+keeps the ready-made ones it does not hold under its own list, as small chains. With the app in Korean the six are the Korean files (titles,
 questions, AI step names and instructions in Korean); every other language reads the English
 ones. One line says that Atlas does not run automations yet; there is no Run, switch or
 schedule on this screen.

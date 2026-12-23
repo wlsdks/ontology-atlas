@@ -3,11 +3,12 @@ import { PanelLeftOpen, PenLine, Plus } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope, type FileLook } from '@/entities/vault-session';
 import { useActiveTurn } from '@/features/work-run';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
+import { holderUnread, unreadFiles } from '@/shared/lib/organization/unread-files';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import type { Basis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
@@ -17,10 +18,11 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { OrganizationMap, TypeGlyphSvg, wayCardSide, type CaptionWords, type MapPicking, type MapPosition, type MapWays, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType, type WayCardSide } from '@/widgets/organization-map';
 
 import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
-import { StartStage, takeHandRequest } from '@/widgets/organization-claim';
+import { StartStage, takeHandRequest, UnreadFilesNote } from '@/widgets/organization-claim';
 
 import { clearPlace } from '../model/clear-place';
-import { connectionsOf } from '../model/document-panel';
+import { withoutUnreadHolders } from '../model/unread-holders';
+import { connectionsOf, documentsNaming } from '../model/document-panel';
 import type { HandRefusal } from '../model/hand-refusal';
 import { ofOpenFolder } from '../model/of-open-folder';
 import { joinableSlugs, readRelationTable, relationOptions, rememberTypeMade, typeToMake, type RelationOption, type RelationTable } from '../model/relation-options';
@@ -39,6 +41,7 @@ import { MapKey, KEY_INSET_PX } from './MapKey';
 import { LIST_PANEL_INSET_PX, LIST_PANEL_WIDTH_PX, MapListPanel } from './MapListPanel';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useFolderCrumb } from '@/shared/ui/layout/folder-crumb';
+import { LastHandWriteLine } from '@/shared/ui/status/last-hand-write-line';
 import { TitleBarDragStrip } from '@/shared/ui/layout/title-bar-drag-strip';
 
 type MapState = 'loading' | 'failed' | 'empty' | 'ready';
@@ -90,7 +93,8 @@ export function OrganizationMapPage() {
   const [chosen, setChosen] = useArrivalMemory<string | null>(rootPath && `${rootPath}:organization-map-document`, null);
   // Chosen by keyboard, so the panel's title takes the focus; never on a return.
   const [focusPanelOf, setFocusPanelOf] = useState<string | null>(null);
-  const documents = read.value?.map.documents;
+  const unreadHolders = useMemo(() => holderUnread(read.value?.problems ?? []), [read.value]);
+  const documents = useMemo(() => read.value && withoutUnreadHolders(read.value.map.documents, unreadHolders), [read.value, unreadHolders]);
   const state: MapState = read.failed ? 'failed' : !read.value ? 'loading' : read.value.map.documents.length === 0 ? 'empty' : 'ready';
   const select = useCallback(
     (slug: string | null, via?: 'keyboard') => {
@@ -127,8 +131,14 @@ export function OrganizationMapPage() {
   }, [select, selectedSlug]);
 
   const turnRunning = useActiveTurn(useVaultSessionIdentityScope()) !== null;
-  const { addDocument, addRelation, describe, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
+  const { addDocument, addRelation, askRuleOut, describe, lookAt, letGoOfLast, remove, ruleOut, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
   const canWrite = rootPath !== null;
+  const namedBy = useMemo(() => (selectedSlug && read.value ? documentsNaming(selectedSlug, read.value.details, vault.manifest) : []), [read.value, selectedSlug, vault.manifest]);
+  const removeDocument = async (document: OrganizationMapDocument, seen: Promise<FileLook>) => {
+    await remove(document.slug, document.title, seen);
+    controls.current?.focusDocument(null);
+    select(null);
+  };
   const [table, setTable] = useState<RelationTable | null>(null);
   useEffect(() => {
     if (!canWrite) return;
@@ -286,10 +296,6 @@ export function OrganizationMapPage() {
     // Without a pointer, the other end is typed in Find.
     if (via === 'keyboard') intent.focus(findRef, { preventScroll: true });
   };
-  const chooseFound = (slug: string) => {
-    if (way.pickingFrom) askWay(way.pickingFrom, slug);
-    else select(slug, 'keyboard');
-  };
   const findOpen = state === 'ready' && joining === null && adding === null;
   useTypingShortcuts([
     {
@@ -343,6 +349,12 @@ export function OrganizationMapPage() {
     leavePicking();
     setJoining({ rootPath, from: pickingDocument, to, options });
   };
+  /** A document chosen in Find is the other end while a way or a relation is being picked, else the selection. */
+  const chooseFound = (slug: string) => {
+    if (mapPicking) {
+      if (slug !== mapPicking.from) pick(slug);
+    } else select(slug, 'keyboard');
+  };
   const submitRelation = async (submission: RelationSubmission): Promise<HandRefusal | null> => {
     const refused = await addRelation({ ...submission.option, basis: submission.basis, by: submission.by, when: submission.when, sentence: submission.sentence });
     if (!refused) setJoining(null);
@@ -392,6 +404,7 @@ export function OrganizationMapPage() {
     </Button>
   );
   // The last hand write stays undoable from the panel of a document it touched.
+  const removed = lastHandWrite && 'removed' in lastHandWrite.receipt ? lastHandWrite.receipt : null;
   const undoHere = lastHandWrite && selectedSlug && lastHandWrite.touched.has(selectedSlug) ? lastHandWrite.receipt : null;
 
   return (
@@ -406,10 +419,10 @@ export function OrganizationMapPage() {
     >
       <h1 className="sr-only">{t('map.label', { count: documents?.length ?? 0 })}</h1>
       <div ref={stageRef} data-testid="organization-map-stage" className="relative flex min-h-0 flex-1 overflow-hidden">
-      {state === 'ready' && read.value ? (
+      {state === 'ready' && read.value && documents ? (
         <>
           <OrganizationMap
-            documents={read.value.map.documents}
+            documents={documents}
             links={read.value.map.links}
             selectedSlug={selectedSlug}
             onSelect={select}
@@ -433,14 +446,14 @@ export function OrganizationMapPage() {
           {/* The band over the ground moves the window, as every page's title bar does; the map pans from below it. */}
           <TitleBarDragStrip place="map" />
           {listShown ? <MapListPanel
-            documents={read.value.map.documents}
+            documents={documents}
             onShowUnit={(slug) => controls.current?.showUnit(slug)}
             find={(
               <MapFind
-                documents={read.value.map.documents}
+                documents={documents}
                 documentOf={documentOf}
                 typeLabel={typeLabel}
-                pickingFrom={wayPickingDocument?.title ?? null}
+                picking={wayPickingDocument ? { title: wayPickingDocument.title, purpose: 'way' } : pickingDocument ? { title: pickingDocument.title, purpose: 'relation' } : null}
                 onChoose={chooseFound}
                 onEscape={() => controls.current?.focusDocument(null)}
                 inputRef={findRef}
@@ -456,6 +469,11 @@ export function OrganizationMapPage() {
           <div className="pointer-events-none absolute top-4 z-20 flex" style={{ right: rightCover + CARD_EDGE_PX }}>
             <div className="pointer-events-auto">{addButton('organization-map-add')}</div>
           </div>
+          {unreadFiles(read.value.problems).length > 0 && !wayCard ? (
+            <div className={`pointer-events-none absolute z-10 flex ${removed ? 'top-24' : 'top-14'}`} style={{ left: topLineLeft, right: rightCover + EDGE_INSET_PX }}>
+              <UnreadFilesNote problems={read.value.problems} className="pointer-events-auto max-w-[26rem] rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] px-3 py-2" />
+            </div>
+          ) : null}
           {wayAnswer && wayCard ? (
             <div
               data-testid="organization-map-way-dock"
@@ -527,6 +545,7 @@ export function OrganizationMapPage() {
               mapDocument={selectedDocument}
               document={detail}
               connections={connections}
+              holderUnread={unreadHolders.has(selectedDocument.slug)}
               relationLabel={relationLabel}
               panelRef={panelRef}
               takeFocus={focusPanelOf === selectedDocument.slug}
@@ -537,7 +556,9 @@ export function OrganizationMapPage() {
               onFindWay={canWrite ? (via) => (way.pickingFrom ? way.leavePicking() : startWayPicking(selectedDocument.slug, via)) : undefined}
               findingWay={way.pickingFrom === selectedDocument.slug}
               onDescribe={canWrite ? (text) => describe(selectedDocument.slug, selectedDocument.title, text) : undefined}
-              describeBlocked={turnRunning ? t('turnRunning') : null}
+              writeBlocked={turnRunning ? t('turnRunning') : null}
+              removal={canWrite ? { namedBy, look: () => lookAt(selectedDocument.slug), onRemove: (seen) => removeDocument(selectedDocument, seen) } : undefined}
+              ruling={canWrite ? { detailOf: (slug) => read.value?.details.get(slug) ?? null, ask: askRuleOut, onRuleOut: ruleOut } : undefined}
               handUndo={undoHere ? () => void undoHandWrite(undoHere) : null}
             />
           ) : null}
@@ -565,6 +586,20 @@ export function OrganizationMapPage() {
       {folderChip ? (
         <div data-testid="organization-map-folder-chip" className="pointer-events-auto absolute top-4 z-20" style={{ left: state === 'ready' ? topLineLeft : LIST_PANEL_INSET_PX }}>
           {folderChip}
+        </div>
+      ) : null}
+      {/* A removed document has no panel to offer its Undo, so the stage does. */}
+      {removed && !wayCard && state !== 'loading' ? (
+        <div className="pointer-events-none absolute top-14 z-10 flex" style={{ left: state === 'ready' ? topLineLeft : LIST_PANEL_INSET_PX, right: rightCover + EDGE_INSET_PX }}>
+          <LastHandWriteLine
+            label={t('map.hand.handLine')}
+            what={t('map.hand.remove.done', { title: removed.title })}
+            undoLabel={t('undo')}
+            closeLabel={t('close')}
+            onUndo={() => void undoHandWrite(removed)}
+            onLetGo={letGoOfLast}
+            className="pointer-events-auto rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] py-1 pl-3 pr-1"
+          />
         </div>
       ) : null}
       {adding ? (

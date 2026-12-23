@@ -17,7 +17,7 @@ interface ReadState {
 export interface OrganizationAutomationsRead {
   /** The folder's own automations, as last read; `null` before the first read ends. */
   listing: AutomationListing | null;
-  /** The ready-made automations an organization folder starts from, the one that fits first; read only while the folder holds none. */
+  /** The ready-made automations an organization folder starts from, the one that fits first. */
   readyMade: ListedAutomation[];
   reading: boolean;
   /** The read failed with nothing read before it. */
@@ -43,9 +43,7 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
   const readNow = useCallback((path: string) => {
     const serial = ++serialRef.current;
     const readFolder = async () => {
-      const listing = await listAutomations(path, 'organization');
-      // Only a folder that holds no automation draws the ready-made ones.
-      const readyMade = listing?.automations.length === 0 ? await readyMadeAutomations('organization', locale) : null;
+      const [listing, readyMade] = await Promise.all([listAutomations(path, 'organization'), readyMadeAutomations('organization', locale)]);
       return { listing, readyMade: readyMade ?? [] };
     };
     void readFolder().then(
@@ -93,7 +91,8 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
   }, []);
 
   const reread = useCallback(() => {
-    if (rootPath) readNow(rootPath);
+    // A write that ends after another folder opened must not replace that folder's read.
+    if (rootPath && readRootRef.current === rootPath) readNow(rootPath);
   }, [readNow, rootPath]);
   const shown = read && read.rootPath === rootPath ? read : null;
   return {

@@ -1,17 +1,22 @@
-import { Route, Spline } from 'lucide-react';
-import { useEffect, useId, useRef, type Ref } from 'react';
+import { Route, Spline, Trash2 } from 'lucide-react';
+import { Fragment, useEffect, useId, useRef, useState, type Ref } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
+import type { FileLook } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
-import type { Basis, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { Button, CloseButton, controlClass } from '@/shared/ui';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import type { Basis, OverviewDocument, RuleOutAsk } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { Button, CloseButton, controlClass, IconButton } from '@/shared/ui';
 import { InlineEditable } from '@/shared/ui/fields/inline-editable';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Link } from '@/shared/ui/routing/link';
 import { BasisStrokeSample, DiffersMark, TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organization-map';
 
+import type { AnswerRef } from '../model/use-hand-writes';
+import { isAsked, NotSoButton, NotSoQuestion, type NotSo } from './NotSoQuestion';
+import { RemoveConfirm } from './RemoveConfirm';
 import { DOCUMENT_PANEL_INSET_REM, DOCUMENT_PANEL_WIDTH_REM } from '../model/use-map-room';
-import { documentPanelModel, readableQuote, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
+import { claimIdsOf, documentPanelModel, readableQuote, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
 
 /** A row that selects the document at a line's other end; its inset sits in the margin, so its text lines up with the text around it. */
 const NEIGHBOUR_ROW = cn(controlClass({ shape: 'row', size: 'sm', hoverSurface: 'lift' }), 'min-w-0 gap-3 text-[color:var(--color-text-primary)]');
@@ -32,6 +37,7 @@ export function DocumentPanel({
   mapDocument,
   document,
   connections,
+  holderUnread = false,
   relationLabel,
   panelRef,
   takeFocus,
@@ -42,12 +48,16 @@ export function DocumentPanel({
   onFindWay,
   findingWay,
   onDescribe,
-  describeBlocked = null,
+  writeBlocked = null,
+  removal,
+  ruling,
   handUndo,
 }: {
   mapDocument: OrganizationMapDocument;
   document: OverviewDocument | null;
   connections: readonly Connection[];
+  /** The file of who holds it could not be read, so no holder in the table is not an answer. */
+  holderUnread?: boolean;
   relationLabel: (says: string) => string;
   panelRef?: Ref<HTMLElement>;
   /** Chosen by keyboard (the map's button list or a line in the panel): the title takes the focus, so Tab walks the panel next. */
@@ -64,14 +74,57 @@ export function DocumentPanel({
   findingWay?: boolean;
   /** Writes the document's description; absent outside the app. A failed write rejects, so the words stay. */
   onDescribe?: (text: string) => Promise<void>;
-  /** Why the description cannot be written now, or `null`. */
-  describeBlocked?: string | null;
+  /** Why the description cannot be written, nor the document removed, now, or `null`. */
+  writeBlocked?: string | null;
+  /**
+   * Takes the document away once confirmed, and the documents that name it; absent outside the app.
+   * `look` reads the file when the question opens; `onRemove` removes only what that read held.
+   */
+  removal?: { namedBy: readonly { slug: string; title: string }[]; look: () => Promise<FileLook>; onRemove: (seen: Promise<FileLook>) => Promise<void> };
+  /**
+   * Says one answer is not so; absent outside the app. `ask` answers what that would do to the claims
+   * shown, `null` after saying why not; `onRuleOut` does what was asked, `true` once it is written.
+   * `detailOf` finds the documents whose lines arrive here.
+   */
+  ruling?: {
+    detailOf: (slug: string) => OverviewDocument | null;
+    ask: (answer: AnswerRef, shown: readonly string[]) => Promise<RuleOutAsk | null>;
+    onRuleOut: (answer: AnswerRef, asked: RuleOutAsk) => Promise<boolean>;
+  };
   /** The last hand write of this session touched this document: its Undo. */
   handUndo?: (() => void) | null;
 }) {
   const t = useTranslations('organization');
   const format = useFormatter();
+  const intent = useFocusIntent();
   const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const removeRef = useRef<HTMLButtonElement | null>(null);
+  const [removing, setRemoving] = useState<Promise<FileLook> | null>(null);
+  const [asked, setAsked] = useState<NotSo['asked']>(null);
+  const askedFrom = useRef<HTMLButtonElement | null>(null);
+  // The latest press: an answer to an earlier one opens nothing.
+  const askTurn = useRef(0);
+  const notSo: NotSo | null = ruling ? {
+    asked: writeBlocked === null ? asked : null,
+    blocked: writeBlocked,
+    onAsk: async (answer, shown, from) => {
+      askedFrom.current = from;
+      const turn = ++askTurn.current;
+      const ask = await ruling.ask(answer, shown);
+      if (turn === askTurn.current) setAsked(ask && { answer, ask });
+    },
+    onCancel: () => {
+      askTurn.current += 1;
+      setAsked(null);
+      intent.focus(askedFrom, { preventScroll: true });
+    },
+    onRuleOut: async (answer, ask) => {
+      // Refused, the question is spent too: it was about what stood before, and the panel read again.
+      const written = await ruling.onRuleOut(answer, ask);
+      setAsked(null);
+      intent.focus(!written && askedFrom.current?.isConnected ? askedFrom : titleRef, { preventScroll: true });
+    },
+  } : null;
   const arrivingId = useId();
   const sourcesId = useId();
   useEffect(() => {
@@ -101,10 +154,47 @@ export function DocumentPanel({
             {mapDocument.title}
           </h2>
         </div>
-        <CloseButton label={t('map.close')} onClick={onClose} data-testid="organization-map-panel-close" />
+        <div className="flex flex-none items-center gap-1">
+          {removal ? (
+            <IconButton
+              ref={removeRef}
+              label={t('map.hand.remove.action')}
+              title={writeBlocked ?? t('map.hand.remove.action')}
+              size="sm"
+              hoverInk="strong"
+              hoverSurface="lift"
+              disabled={writeBlocked !== null || removing !== null}
+              onClick={() => setRemoving(removal.look())}
+              data-testid="organization-map-remove"
+            >
+              <Trash2 size={ICON_SIZE.sm} aria-hidden />
+            </IconButton>
+          ) : null}
+          <CloseButton label={t('map.close')} onClick={onClose} data-testid="organization-map-panel-close" />
+        </div>
       </header>
+      {removal && removing && !writeBlocked ? (
+        <RemoveConfirm
+          title={mapDocument.title}
+          path={`${mapDocument.slug}.md`}
+          namedBy={removal.namedBy}
+          onRemove={async () => {
+            try {
+              await removal.onRemove(removing);
+            } catch (error) {
+              // Confirming again is about what stands now.
+              setRemoving(removal.look());
+              throw error;
+            }
+          }}
+          onCancel={() => {
+            setRemoving(null);
+            intent.focus(removeRef, { preventScroll: true });
+          }}
+        />
+      ) : null}
       <div className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
-        {onDescribe && document && !describeBlocked ? (
+        {onDescribe && document && !writeBlocked ? (
           <InlineEditable
             as="div"
             multiline
@@ -119,16 +209,17 @@ export function DocumentPanel({
             className="text-body leading-body text-[color:var(--color-text-secondary)]"
           />
         ) : summary ? (
-          <p title={describeBlocked ?? summary} className="line-clamp-3 text-body leading-body text-[color:var(--color-text-secondary)]">
+          <p title={writeBlocked ?? summary} className="line-clamp-3 text-body leading-body text-[color:var(--color-text-secondary)]">
             {summary}
           </p>
         ) : null}
+        {holderUnread ? <p data-testid="organization-map-holder-unread" className={HEADING}>{t('unread.holder')}</p> : null}
         {model.rows.length > 0 || model.openQuestions > 0 ? (
           <div className="flex flex-col">
             {model.rows.length > 0 ? (
               <dl data-testid="organization-map-panel-table" className="flex flex-col gap-1">
                 {model.rows.map((row) => (
-                  <RelationRow key={row.says} row={row} label={relationLabel(row.says)} basisWord={basisWord} onSelect={onSelect} />
+                  <RelationRow key={row.says} slug={mapDocument.slug} title={mapDocument.title} notSo={notSo} row={row} label={relationLabel(row.says)} basisWord={basisWord} onSelect={onSelect} />
                 ))}
               </dl>
             ) : null}
@@ -147,30 +238,18 @@ export function DocumentPanel({
           <section aria-labelledby={arrivingId} data-testid="organization-map-arriving" className="flex flex-col gap-1">
             <h3 id={arrivingId} className={HEADING}>{t('map.arrivesHere')}</h3>
             <ul className="flex flex-col">
-              {model.arriving.map(({ link, neighbour }, index) => {
-                const relation = relationLabel(link.says);
-                // A run of one relation says its name on its first row only.
-                const repeated = index > 0 && model.arriving[index - 1].link.says === link.says;
-                return (
-                  <li key={`${link.from}-${link.says}-${index}`}>
-                    <button
-                      type="button"
-                      className={cn(NEIGHBOUR_ROW, '-mx-2 w-[calc(100%+1rem)]')}
-                      data-testid="organization-map-connection"
-                      data-direction="in"
-                      data-neighbour={neighbour.slug}
-                      aria-label={t('map.linkIn', { relation, title: neighbour.title })}
-                      onClick={() => onSelect(neighbour.slug)}
-                    >
-                      <span aria-hidden={repeated || undefined} className={cn('w-28 flex-none truncate text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>
-                        {repeated ? null : relation}
-                      </span>
-                      <Neighbour document={neighbour} />
-                      <BasisStrokeSample basis={link.bases[0] ?? 'seen'} />
-                    </button>
-                  </li>
-                );
-              })}
+              {model.arriving.map((connection, index) => (
+                <ArrivingRow
+                  key={`${connection.link.from}-${connection.link.says}-${index}`}
+                  connection={connection}
+                  relation={relationLabel(connection.link.says)}
+                  // A run of one relation says its name on its first row only.
+                  repeated={index > 0 && model.arriving[index - 1].link.says === connection.link.says}
+                  onSelect={onSelect}
+                  notSo={notSo}
+                  shown={claimIdsOf(ruling?.detailOf(connection.link.from), connection.link.says, connection.link.to)}
+                />
+              ))}
             </ul>
           </section>
         ) : null}
@@ -245,17 +324,49 @@ export function DocumentPanel({
   );
 }
 
+/** A line arriving here: the relation, the document that says it, and its mark to say it is not so. */
+function ArrivingRow({ connection: { link, neighbour }, relation, repeated, onSelect, notSo, shown }: { connection: Connection; relation: string; repeated: boolean; onSelect: (slug: string) => void; notSo: NotSo | null; shown: readonly string[] | null }) {
+  const t = useTranslations('organization');
+  const answer = { slug: link.from, says: link.says, answer: link.to };
+  const askLabel = t('map.hand.notSo.label', { relation, answer: neighbour.title });
+  return (
+    <li>
+      <div className="flex min-w-0 items-center gap-3">
+        <button
+          type="button"
+          className={cn(NEIGHBOUR_ROW, '-mx-2 flex-1')}
+          data-testid="organization-map-connection"
+          data-direction="in"
+          data-neighbour={neighbour.slug}
+          aria-label={t('map.linkIn', { relation, title: neighbour.title })}
+          onClick={() => onSelect(neighbour.slug)}
+        >
+          <span aria-hidden={repeated || undefined} className={cn('w-28 flex-none truncate text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>
+            {repeated ? null : relation}
+          </span>
+          <Neighbour document={neighbour} />
+          <BasisStrokeSample basis={link.bases[0] ?? 'seen'} />
+        </button>
+        {notSo && shown ? <NotSoButton notSo={notSo} answer={answer} shown={shown} label={askLabel} /> : null}
+      </div>
+      {notSo && isAsked(notSo, answer) ? <NotSoQuestion notSo={notSo} answer={answer} title={neighbour.title} label={askLabel} /> : null}
+    </li>
+  );
+}
+
 /**
  * One relation: its name in a fixed quiet column, under it whether the accounts differ and how many
  * earlier answers Organization keeps, and its standing answers beside it, one line each.
  */
-function RelationRow({ row, label, basisWord, onSelect }: { row: PanelRow; label: string; basisWord: (basis: Basis) => string; onSelect: (slug: string) => void }) {
+function RelationRow({ slug, title, row, label, basisWord, onSelect, notSo }: { slug: string; title: string; notSo: NotSo | null; row: PanelRow; label: string; basisWord: (basis: Basis) => string; onSelect: (slug: string) => void }) {
   const t = useTranslations('organization');
-  const earlier = row.earlier > 0 ? t('map.earlier', { count: row.earlier }) : null;
+  const earlier = row.ruledOut ? t('ruledOut', { date: row.ruledOut }) : row.earlier > 0 ? t('map.earlier', { count: row.earlier }) : null;
   const several = row.answers.length > 1;
+  const refs = row.answers.map((answer) => ({ slug, says: row.says, answer: answer.answer }));
+  const askedAt = refs.findIndex((ref) => isAsked(notSo, ref));
   return (
     <div data-testid="organization-map-panel-row" data-says={row.says} data-differs={row.differs || undefined} className="grid grid-cols-[7rem_minmax(0,1fr)] content-start gap-x-3">
-      <dt title={label} style={{ gridRow: `1 / span ${Math.max(1, row.answers.length)}` }} className="col-start-1 flex min-w-0 flex-col py-1.5">
+      <dt title={label} style={{ gridRow: `1 / span ${Math.max(1, row.answers.length + (askedAt < 0 ? 0 : 1))}` }} className="col-start-1 flex min-w-0 flex-col py-1.5">
         <span className={cn('truncate text-label leading-label', row.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>{label}</span>
         {row.differs ? (
           <span className="flex items-center gap-1 text-caption leading-caption text-[color:var(--organization-map-differs)]">
@@ -268,8 +379,11 @@ function RelationRow({ row, label, basisWord, onSelect }: { row: PanelRow; label
       {row.answers.length === 0 ? (
         <dd className={cn('col-start-2', ANSWER_LINE, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{earlier}</dd>
       ) : (
-        row.answers.map((answer, index) => (
-          <dd key={`${answer.neighbour?.slug ?? answer.text}\u0000${index}`} data-testid="organization-map-panel-answer" className={cn('col-start-2', ANSWER_LINE)}>
+        row.answers.map((answer, index) => {
+          const askLabel = t('map.hand.notSo.label', { relation: label, answer: answer.text });
+          return (
+          <Fragment key={`${answer.neighbour?.slug ?? answer.text}\u0000${index}`}>
+          <dd data-testid="organization-map-panel-answer" className={cn('col-start-2', ANSWER_LINE)}>
             {answer.neighbour ? (
               <button
                 type="button"
@@ -290,8 +404,12 @@ function RelationRow({ row, label, basisWord, onSelect }: { row: PanelRow; label
                 <span className="sr-only">{basisWord(answer.basis)}</span>
               </>
             )}
+            {notSo && answer.claimIds ? <NotSoButton notSo={notSo} answer={refs[index]} shown={answer.claimIds} label={askLabel} /> : null}
           </dd>
-        ))
+          {notSo && index === askedAt ? <dd className="col-start-2 min-w-0"><NotSoQuestion notSo={notSo} answer={refs[index]} title={title} label={askLabel} /></dd> : null}
+          </Fragment>
+          );
+        })
       )}
     </div>
   );

@@ -17,8 +17,14 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/views/automations/ui/AutomationScheduleActions.tsx": {
     row: "Remove a schedule — shown only after the trash icon was pressed, beside Cancel.",
   },
+  "src/views/automations/ui/organization/RemoveAutomationDialog.tsx": {
+    row: "Remove an automation's file — the alert dialog its Remove opens, naming the file, beside Cancel.",
+  },
   "src/views/docs-vault/ui/doc-actions/DeleteDocDialog.tsx": {
     row: "Delete a document — the alert dialog opened by the page's delete door or the palette, beside Cancel.",
+  },
+  "src/views/organization-map/ui/RemoveConfirm.tsx": {
+    row: "Remove an organization document — the question the panel's bin opens, naming what points here, beside Cancel.",
   },
   "src/views/work-status/ui/resources/StopQuestion.tsx": {
     row: "Stop a dev server — the question a port's row asks after Stop server was pressed, beside Cancel.",

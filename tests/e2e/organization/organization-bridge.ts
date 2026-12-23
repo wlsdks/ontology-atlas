@@ -13,7 +13,7 @@ import type { MeetingTable } from "./meeting-brief-fixture";
 export const FIXTURE_OVERVIEW = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "fixture-overview.json"), "utf8")) as OrganizationOverviewJson;
 
 export type OrganizationOverviewJson = {
-  documents: Array<{ slug: string; type: string; title: string; summary: string; relations: Array<{ says: string; one: boolean; answers: Array<{ answer: string; to: string | null; standing: boolean; retired: string | null; claims: Array<Record<string, unknown>> }> }>; openQuestions: Array<{ text: string; ask: string | null }>; hasReading: boolean }>;
+  documents: Array<{ slug: string; type: string; title: string; summary: string; relations: Array<{ says: string; one: boolean; answers: Array<{ answer: string; to: string | null; standing: boolean; retired: string | null; claims: Array<Record<string, unknown>>; claimIds?: string[] }> }>; openQuestions: Array<{ text: string; ask: string | null }>; hasReading: boolean }>;
   accountsDiffer: Array<{ slug: string; says: string; between: string[] }>;
   sourcesUnread: string[];
   [key: string]: unknown;
@@ -176,8 +176,8 @@ export type OrganizationChartJson = {
 
 export type JudgedProblem = { where: string; code: string; detail: string };
 
-/** One ruling as `organization_rule` answers it: the claims it ruled out, by index in the document, and the date. */
-export type Ruling = { claims: number[]; on: string };
+/** One ruling as `organization_rule` answers it: what identifies each claim it ruled out, and the date. */
+export type Ruling = { claims: string[]; on: string };
 
 export type OrganizationBridgeWindow = {
   __organization: {
@@ -259,8 +259,8 @@ export interface OrganizationBridgeOptions {
 /**
  * Answers the organization commands from `window.__organization.overview`, which a spec may
  * replace while a turn runs, as the agent's writes would change the folder. Claims are numbered
- * in document order, as the crate numbers them. A ruling marks the other standing answers' claims
- * ruled out, drops the place from `accountsDiffer`, and answers those claims' numbers; a restore
+ * in document order, which is what identifies them here. A ruling marks the other standing answers'
+ * claims ruled out, drops the place from `accountsDiffer`, and answers those claims; a restore
  * clears exactly the claims it names that carry its date, and puts the place back when two
  * answers stand again. A meeting brief is assembled for the room asked from `meeting`: its seats in
  * the order given, the places between them once the room holds every seat a place names, and those
@@ -297,13 +297,15 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
     type Answer = OrganizationOverviewJson["documents"][number]["relations"][number]["answers"][number];
     /** Each claim of a document with its number, its answer and its relation. */
     const numbered = (document: OrganizationOverviewJson["documents"][number]) => {
-      const rows: Array<{ index: number; claim: Claim; answer: Answer; says: string }> = [];
+      const rows: Array<{ id: string; claim: Claim; answer: Answer; says: string }> = [];
       for (const relation of document.relations) {
-        for (const answer of relation.answers) for (const claim of answer.claims) rows.push({ index: rows.length, claim: claim as Claim, answer, says: relation.says });
+        for (const answer of relation.answers) for (const claim of answer.claims) rows.push({ id: `claim-${rows.length}`, claim: claim as Claim, answer, says: relation.says });
       }
       return rows;
     };
     const differed = new Map<string, OrganizationOverviewJson["accountsDiffer"][number]>();
+    /** Per document, the lines its last ruled-out answer drew. */
+    const undrawn = new Map<string, MapLinkJson[]>();
     const internals = target.__TAURI_INTERNALS__;
     const inner = internals.invoke.bind(internals);
     const later = <T,>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), 40));
@@ -592,6 +594,10 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         if (unreadFromFolder) {
           answer.sourcesUnread = (target.__desktopFake?.list(String(args.rootPath)) ?? []).filter((file) => file.startsWith("sources/")).sort();
         }
+        for (const document of answer.documents) {
+          const rows = numbered(document);
+          for (const relation of document.relations) for (const given of relation.answers) given.claimIds = rows.filter((row) => row.answer === given && !row.claim.ruledOut).map((row) => row.id);
+        }
         return later(answer);
       }
       if (command === "organization_judge_write") {
@@ -602,15 +608,43 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         state.logged.push({ sources: args.sources as string[], writer: String(args.writer) });
         return later(null);
       }
-      if (command === "organization_rule") {
+      if (command === "organization_ask_rule_out") {
+        const { slug, says, answer, shown } = args as { slug: string; says: string; answer: string; shown: string[] };
+        const document = state.overview.documents.find((candidate) => candidate.slug === slug);
+        const given = (document ? numbered(document) : []).filter((row) => row.says === says && row.answer.standing && (row.answer.to ?? row.answer.answer) === answer);
+        if (given.length === 0) return refuse(`organization-ruling-refused: ${answer} is not a standing answer to ${says}`);
+        const claims = given.map((row) => row.id);
+        return JSON.stringify(shown) === JSON.stringify(claims) ? later({ claims, standsAgain: [] }) : refuse(`organization-file-changed: ${slug}.md`);
+      }
+      if (command === "organization_rule_out") {
+        // The claims that give the answer are marked, and the map draws no line for them until they are restored.
         const { slug, says, answer, today } = args as Record<string, string>;
         const next = structuredClone(state.overview);
-        const claims: number[] = [];
         const document = next.documents.find((candidate) => candidate.slug === slug);
+        const given = (document ? numbered(document) : []).filter((row) => row.says === says && row.answer.standing && (row.answer.to ?? row.answer.answer) === answer);
+        if (given.length === 0) return refuse(`organization-ruling-refused: ${answer} is not a standing answer to ${says}`);
+        for (const row of given) {
+          row.claim.ruledOut = today;
+          row.answer.standing = false;
+          row.answer.retired = "ruledOut";
+        }
+        const drawn = (link: MapLinkJson) => link.from === slug && link.says === says && link.to === answer;
+        undrawn.set(slug, state.mapGraph.links.filter(drawn));
+        state.mapGraph = { ...state.mapGraph, links: state.mapGraph.links.filter((link) => !drawn(link)) };
+        state.overview = next;
+        return later({ claims: given.map((row) => row.id), on: today });
+      }
+      if (command === "organization_rule") {
+        const { slug, says, answer, shown, today } = args as { slug: string; says: string; answer: string; shown: string[]; today: string };
+        const next = structuredClone(state.overview);
+        const claims: string[] = [];
+        const document = next.documents.find((candidate) => candidate.slug === slug);
+        const held = (document ? numbered(document) : []).filter((row) => row.says === says && !row.claim.ruledOut).map((row) => row.id);
+        if (JSON.stringify([...shown].sort()) !== JSON.stringify(held.sort())) return refuse(`organization-file-changed: ${slug}.md`);
         for (const row of document ? numbered(document) : []) {
           if (row.says !== says || !row.answer.standing || (row.answer.to ?? row.answer.answer) === answer) continue;
           row.claim.ruledOut = today;
-          claims.push(row.index);
+          claims.push(row.id);
         }
         for (const relation of document?.relations ?? []) {
           if (relation.says !== says) continue;
@@ -627,16 +661,16 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         return later({ claims, on: today });
       }
       if (command === "organization_restore") {
-        const { slug, claims, on } = args as { slug: string; claims: number[]; on: string };
+        const { slug, claims, on } = args as { slug: string; claims: string[]; on: string };
         state.restored.push({ slug, claims, on });
+        state.mapGraph = { ...state.mapGraph, links: [...state.mapGraph.links, ...(undrawn.get(slug) ?? [])] };
+        undrawn.delete(slug);
         const next = structuredClone(state.overview);
         const document = next.documents.find((candidate) => candidate.slug === slug);
-        let restored = 0;
         const touched = new Set<string>();
         for (const row of document ? numbered(document) : []) {
-          if (!claims.includes(row.index) || row.claim.ruledOut !== on) continue;
+          if (!claims.includes(row.id) || row.claim.ruledOut !== on) continue;
           row.claim.ruledOut = null;
-          restored += 1;
           touched.add(row.says);
           if ((row.answer.claims as Claim[]).every((claim) => !claim.ruledOut)) {
             row.answer.standing = true;
@@ -649,7 +683,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
           if (place && relation.answers.filter((candidate) => candidate.standing).length > 1) next.accountsDiffer.push(place);
         }
         state.overview = next;
-        return later(restored);
+        return later(null);
       }
       return inner(command, args);
     };

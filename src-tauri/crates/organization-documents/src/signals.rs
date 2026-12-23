@@ -509,6 +509,7 @@ mod tests {
             kind,
             claim: Claim {
                 index: 0,
+                id: String::new(),
                 relation: index,
                 says: row.says.to_string(),
                 answer: answer.to_string(),

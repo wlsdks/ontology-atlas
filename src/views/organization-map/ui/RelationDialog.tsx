@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { closeKeepingUnsavedText, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
@@ -9,10 +9,10 @@ import { basisChoices, SENTENCE_COUNTER_FROM, SENTENCE_MAX_CHARS, sentenceLength
 import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, Dialog, DialogFooter, Textarea } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
-import { HAND_LEGEND, HAND_LIST_ROW, HAND_LIST_ROW_CHECKED, HowYouKnowFields, type OrganizationMapDocument } from '@/widgets/organization-map';
+import { HAND_LEGEND, HAND_LIST_ROW, HAND_LIST_ROW_CHECKED, HowYouKnowFields, type OrganizationMapDocument, MissingAnswerLine } from '@/widgets/organization-map';
 
 import type { HandRefusal, RefusalField } from '../model/hand-refusal';
-import { relationDraftReady, type RelationDraft } from '../model/relation-form';
+import { relationDraftMissing, type RelationDraft } from '../model/relation-form';
 import type { RelationOption } from '../model/relation-options';
 import { HandRefusalText } from './HandRefusalText';
 
@@ -82,7 +82,10 @@ export function RelationDialog({
     onChange: (option) => change({ option }, 'relation'),
   });
   useUnsavedText(draft.sentence.trim() !== '');
-  const ready = relationDraftReady(draft, today) && !saving;
+  // Escape, a press outside and Cancel ask first while something typed would go.
+  const close = () => closeKeepingUnsavedText(onClose);
+  const missing = relationDraftMissing(draft, today);
+  const ready = missing === null && !saving;
   const length = sentenceLength(draft.sentence);
 
   const save = async () => {
@@ -113,7 +116,7 @@ export function RelationDialog({
   const legend = HAND_LEGEND;
 
   return (
-    <Dialog open={open} onClose={onClose} size="md" labelledBy={titleId} testId="organization-map-relation-dialog" initialFocus="first">
+    <Dialog open={open} onClose={close} size="md" labelledBy={titleId} testId="organization-map-relation-dialog" initialFocus="first">
       <div className="flex flex-col gap-5">
         <h2 id={titleId} className="flex flex-wrap items-center gap-x-1.5 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {t('map.hand.relationTitle', { from: from.title, to: to.title })}
@@ -169,7 +172,7 @@ export function RelationDialog({
 
         <Textarea
           label={t('map.hand.sentence')}
-          placeholder={t('map.hand.sentencePlaceholder')}
+          placeholder={t(draft.basis === 'seen' ? 'map.hand.sentencePlaceholderSeen' : 'map.hand.sentencePlaceholder')}
           rows={2}
           autoGrow
           maxRows={4}
@@ -203,7 +206,8 @@ export function RelationDialog({
         {fieldAlert('general')}
 
         <DialogFooter>
-          <Button variant="ghost" size="sm" onClick={onClose} data-testid="organization-map-relation-cancel">
+          <MissingAnswerLine missing={missing} />
+          <Button variant="ghost" size="sm" onClick={close} data-testid="organization-map-relation-cancel">
             {t('map.hand.cancel')}
           </Button>
           <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="organization-map-relation-save">

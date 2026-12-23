@@ -20,7 +20,10 @@ import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
+import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import {
   nativeOrganizationLogRead,
@@ -55,7 +58,7 @@ import {
   type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
-import { AddByHandLink, holderOf, StartActions, useAddSources, useStartBody, WaitingSourceRows } from '@/widgets/organization-claim';
+import { AddByHandLink, holderOf, StartActions, useAddSources, useStartBody, UnreadFilesNote, WaitingSourceRows } from '@/widgets/organization-claim';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
@@ -76,7 +79,10 @@ import { addressOfRoom, roomOfAddress, toggleSeat } from '../model/meeting-room'
 import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } from '../model/organization-view';
 import { useOrganizationChart } from '../model/use-organization-chart';
 import { afterTurnParts, readDifference, type ReadDifference } from '../model/read-difference';
+import { rulingFailure } from '@/shared/lib/organization/ruling-failure';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
+import { holderUnread } from '@/shared/lib/organization/unread-files';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { readingStep, readsFewerThanWait } from '../model/reading-progress';
 import { sourcesReadInTurn } from '../model/sources-read';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
@@ -91,7 +97,7 @@ import { OrganizationList } from './OrganizationList';
 import { OrganizationMeeting } from './OrganizationMeeting';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
-import { problemReasonKey } from './problem-reason';
+import { problemReasonCounts, problemReasonKey } from './problem-reason';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
@@ -157,6 +163,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const tLibrary = useTranslations('library');
   const locale = useLocale();
   const toast = useToast();
+  const knownFailure = useKnownFailure();
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const { markSelfWrite } = useLocalVaultActions();
@@ -210,22 +217,31 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
 
   // The selection follows the arrival rule until the person picks one, per folder.
-  const [picked, setPicked] = useState<{ rootPath: string | null; selection: Selection } | null>(null);
-  const selection: Selection = picked && picked.rootPath === rootPath ? picked.selection : counts ? arrivalSelection(counts) : 'everything';
+  // What the person picked, the view and the page's place wait for their return, by Back or by the menu.
+  const [picked, setPicked] = useArrivalMemory<Selection | null>(rootPath && `${rootPath}:organization-selection`, null);
+  // Another screen (the map's Open in Organization, a Deliverables citation) opens one document in
+  // the list, with one relation marked when it names one: read once, then dropped from the address,
+  // so a reload does not hold the list still.
+  const arrivingDocument = search.document && overview && documents.has(search.document) ? search.document : null;
+  const arrivingRelation = search.says ?? '';
+  const selection: Selection = arrivingDocument ? 'everything' : picked ?? (counts ? arrivalSelection(counts) : 'everything');
   const groups = useMemo(() => (overview ? selectionGroups(overview, selection) : []), [overview, selection]);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useArrivalMemory<string | null>(rootPath && `${rootPath}:organization-row`, null);
   const rowsByKey = useMemo(() => {
     const byKey = new Map<string, ListRow>();
     for (const group of groups) for (const row of group.rows) byKey.set(row.key, row);
     return byKey;
   }, [groups]);
   // After a ruling its document stays in the detail, even once the place it was listed for is gone.
-  const [heldDetail, setHeldDetail] = useState<{ rootPath: string | null; slug: string; relation: string } | null>(null);
-  const held = heldDetail && heldDetail.rootPath === rootPath ? heldDetail : null;
+  const [heldDetail, setHeldDetail] = useArrivalMemory<{ slug: string; relation: string } | null>(rootPath && `${rootPath}:organization-held`, null);
+  const held = useMemo(
+    () => (arrivingDocument ? { slug: arrivingDocument, relation: arrivingRelation } : heldDetail && documents.has(heldDetail.slug) ? heldDetail : null),
+    [arrivingDocument, arrivingRelation, documents, heldDetail],
+  );
   const firstRow = groups[0]?.rows[0] ?? null;
   const selectedRow = held ? null : (selectedKey !== null ? rowsByKey.get(selectedKey) : undefined) ?? firstRow;
   const selectedDocument = held ? documents.get(held.slug) ?? null : selectedRow?.slug ? documents.get(selectedRow.slug) ?? null : null;
-  const [openedFromView, setOpenedFromView] = useState<OpenedFromView | null>(null);
+  const [openedFromView, setOpenedFromView] = useArrivalMemory<OpenedFromView | null>(rootPath && `${rootPath}:organization-from-brief`, null);
   const fromView = openedFromView && openedFromView.rootPath === rootPath && !held && selectedDocument?.slug === openedFromView.slug ? openedFromView : null;
   const detailMarks = held
     ? { relation: held.relation, questions: false }
@@ -240,7 +256,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   const select = (next: Selection) => {
     setHeldDetail(null);
-    setPicked({ rootPath, selection: next });
+    setPicked(next);
   };
   const selectRow = (key: string) => {
     setHeldDetail(null);
@@ -254,11 +270,22 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   // The address keeps the view the person switched to and, with Before a meeting, its room;
   // leaving that view keeps the room here to reopen with.
   const replaceSearch = useReplaceSearch<OrganizationSearch>();
-  const view: OrganizationView = viewOfAddress(search, overview ? hasPlacesToDraw(overview.documents) : false);
+  // The menu opens Organization by its plain address: it lands on the view this folder was left on.
+  const [leftOn, setLeftOn] = useArrivalMemory<OrganizationView | null>(rootPath && `${rootPath}:organization-view`, null);
+  const view: OrganizationView = viewOfAddress(search, overview ? hasPlacesToDraw(overview.documents) : false, leftOn);
+  useEffect(() => {
+    if (search.view !== undefined) setLeftOn(search.view);
+  }, [search.view, setLeftOn]);
   const { chart, failed: chartFailed, readNow: readChartNow } = useOrganizationChart(rootPath, overview, view === 'chart' && !failed);
-  const room = useMemo(() => roomOfAddress(search.room), [search.room]);
-  const [closedRoom, setClosedRoom] = useState<{ rootPath: string | null; room: string[] } | null>(null);
-  const keptRoom = closedRoom && closedRoom.rootPath === rootPath ? closedRoom.room : [];
+  const [keptRoomText, setKeptRoomText] = useArrivalMemory<string>(rootPath && `${rootPath}:organization-room`, '');
+  const keptRoom = useMemo(() => roomOfAddress(keptRoomText), [keptRoomText]);
+  const room = useMemo(() => roomOfAddress(search.room ?? (view === 'meeting' ? keptRoomText : '')), [keptRoomText, search.room, view]);
+  const roomUnwritten = view === 'meeting' && search.room === undefined && keptRoomText !== '';
+  useEffect(() => {
+    if (search.room !== undefined) setKeptRoomText(search.room);
+    // Ticks are read from the address, so a kept room goes back into it.
+    else if (roomUnwritten) replaceSearch((previous) => addressOfView(previous, 'meeting', keptRoomText));
+  }, [keptRoomText, replaceSearch, roomUnwritten, search.room, setKeptRoomText]);
   const writeRoom = useCallback((next: readonly string[]) => {
     replaceSearch((previous) => ({ ...previous, view: 'meeting', room: addressOfRoom(next) }));
   }, [replaceSearch]);
@@ -268,7 +295,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   };
   const switchView = (next: OrganizationView) => {
     if (next === view) return;
-    if (view === 'meeting') setClosedRoom({ rootPath, room });
     replaceSearch((previous) => addressOfView(previous, next, addressOfRoom(view === 'meeting' ? room : keptRoom)));
   };
   const addToMeeting = (slug: string) => {
@@ -277,7 +303,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   };
   const openBriefLine = (target: BriefLineTarget) => {
     if (!rootPath) return;
-    setClosedRoom({ rootPath, room });
     replaceSearch((previous) => addressOfView(previous, 'list', ''));
     showDocument(target.slug);
     setOpenedFromView({ ...target, rootPath, back: { view: 'meeting', room } });
@@ -288,21 +313,16 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     writeRoom(fromView.back.room);
   };
 
-  // Another screen (the map's Open in Organization, a Deliverables citation) opens one document in
-  // the list, with one relation marked when it names one: read once, then dropped from the address,
-  // so a reload does not hold the list still.
-  const arrivingDocument = search.document && overview && documents.has(search.document) ? search.document : null;
-  const arrival = arrivingDocument ? `${rootPath ?? ''}\u0000${arrivingDocument}#${search.says ?? ''}` : null;
-  const [arrived, setArrived] = useState<string | null>(null);
-  if (arrival && arrivingDocument && arrived !== arrival) {
-    setArrived(arrival);
-    setPicked({ rootPath, selection: 'everything' });
-    setHeldDetail({ rootPath, slug: arrivingDocument, relation: search.says ?? '' });
-  }
   useEffect(() => {
-    if (!arrival) return;
+    if (!arrivingDocument) return;
+    setPicked('everything');
+    setHeldDetail({ slug: arrivingDocument, relation: arrivingRelation });
     replaceSearch((previous) => ({ ...previous, view: 'list', room: undefined, document: undefined, says: undefined }));
-  }, [arrival, replaceSearch]);
+  }, [arrivingDocument, arrivingRelation, replaceSearch, setHeldDetail, setPicked]);
+  // An address that names a document lands on it, not where the page was left.
+  const [namedOnArrival] = useState(search.document !== undefined);
+  const pageScroll = useKeptScroll(rootPath && `${rootPath}:organization:${view}`, undefined, useCallback(() => namedOnArrival, [namedOnArrival]));
+  const detailScroll = useKeptScroll(rootPath && selectedDocument && `${rootPath}:organization:detail:${selectedDocument.slug}`);
 
   const agent = useOrganizationAgent(rootPath);
   useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.organization, () => agent.setOpen(true));
@@ -494,6 +514,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     return organizationTurnScope(request, rootPath);
   }, [quietWrite, rootPath]);
 
+  const unreadHolders = useMemo(() => holderUnread(overview?.problems ?? []), [overview]);
   const titleOf = useCallback((slug: string) => documents.get(slug)?.title || slug, [documents]);
   const relationLabel = useCallback((says: string) => labelOfRelation(says, t.raw('relations') as RelationWords), [t]);
   const answerLabel = useCallback(
@@ -503,20 +524,17 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   const copyAsk = async () => {
     if (!overview) return;
-    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: t('nobodySaid'), nobodyNamed: t('nobodyNamed') });
+    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: t('nobodySaid'), nobodyNamed: t('nobodyNamed'), holderUnread: t('unread.holder'), ruledOut: (date) => t('ruledOut', { date }) });
     if (await copyText(text)) toast.show(t('copied'), 'info');
   };
 
   // After a changed file or a refusal the folder is read again before anything is shown.
   const commandFailed = async (error: unknown) => {
     const code = organizationErrorCode(error);
-    if (code === 'organization-file-changed' || code === 'organization-ruling-refused' || code === 'organization-not-a-document') await readNow();
-    const words = code === 'organization-file-changed'
-      ? t('errors.fileChanged')
-      : code === 'organization-not-utf8'
-        ? t('errors.notUtf8')
-        : code === null ? t('errors.failed') : t('errors.refused');
-    toast.show(words, 'error');
+    if (code === 'organization-file-changed' || code === 'organization-hand-changed-since' || code === 'organization-ruling-refused' || code === 'organization-not-a-document') await readNow();
+    const words = t(`errors.${rulingFailure(error)}`);
+    const reason = code === null ? knownFailure(error) : undefined;
+    toast.show(words, 'error', undefined, reason ? { description: reason } : undefined);
   };
   const rulingBlockedReason = running || ruling ? t('turnRunning') : null;
   /** Rules on `slug`'s relation; from the list, the list then holds still with the document in its detail. */
@@ -525,21 +543,21 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     const says = relation.says;
     if (fromList) {
       // The list holds still under the person's hand: the arrival rule no longer moves it.
-      setPicked({ rootPath, selection });
-      setHeldDetail({ rootPath, slug, relation: says });
+      setPicked(selection);
+      setHeldDetail({ slug, relation: says });
     }
-    const otherAnswers = relation.answers.filter((other) => other.standing && other !== answer).length;
     setRuling(true);
     try {
-      const ruled = await nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, today: todayStamp() });
+      const ruled = await withinAppWriteWindow(rootPath, () => nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, shown: relation.answers.flatMap((given) => given.claimIds), today: todayStamp() }), slug);
       await readNow();
       if (!ruled) return;
       // Undo puts back this ruling's claims only, never an earlier ruling of the same relation.
-      // The words name answers; a ruled-out answer may carry several claims.
+      // The words name answers, each of which may carry several of the claims that were marked.
+      const otherAnswers = relation.answers.filter((other) => other.claimIds.some((id) => ruled.claims.includes(id))).length;
       toast.show(t('ruledOutToast', { count: otherAnswers }), 'success', {
         label: t('undo'),
         onClick: () => {
-          void nativeOrganizationRestore(rootPath, slug, ruled).then(() => readNow(), commandFailed);
+          void withinAppWriteWindow(rootPath, () => nativeOrganizationRestore(rootPath, slug, ruled), slug).then(() => readNow(), commandFailed);
         },
       }, { description: `${titleOf(slug)} · ${relationLabel(says)}` });
     } catch (error) {
@@ -630,11 +648,16 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       {t('addSources')}
     </Button>
   );
+  const unreadNote = overview ? <UnreadFilesNote problems={overview.problems} className="pb-4" /> : null;
   const listCount = counts && overview ? selectionCount(counts, selection, overview.documents.length, overview.problems.length) : 0;
-  const firstProblem = overview?.problems[0];
+  const setAsideReasons = problemReasonCounts(overview?.problems ?? []);
+  const setAsideWords = setAsideReasons.map(({ code, count }) => {
+    const reason = t(problemReasonKey(code), { key: code.split(':')[1] ?? '' });
+    return setAsideReasons.length === 1 ? reason : t('setAsideReasonCount', { reason, count });
+  }).join(' · ');
 
   return (
-    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+    <div ref={pageScroll} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
         id="main"
         tabIndex={-1}
@@ -760,6 +783,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               />
             </>
           ) : meetingShown && rootPath ? (
+            <>
+            {unreadNote}
             <OrganizationMeeting
               rootPath={rootPath}
               room={room}
@@ -773,12 +798,16 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               onOpenLine={openBriefLine}
               noSeatsAction={toSend.length > 0 ? readButton('organization-meeting-read-sources', 'lg') : addButton('organization-meeting-add-sources', 'lg')}
             />
+            </>
           ) : chartShown && rootPath ? (
             chart ? (
+              <>
+              {unreadNote}
               <OrganizationChartView
                 key={rootPath}
                 chart={chart}
                 rootPath={rootPath}
+                holderUnread={unreadHolders}
                 turnRunning={running}
                 documents={documents}
                 titleOf={titleOf}
@@ -803,6 +832,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                   ) : null;
                 }}
               />
+              </>
             ) : chartFailed ? (
               <FeatureStage
                 data-testid="organization-chart-failed"
@@ -843,7 +873,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                   {afterTurnParts(shownDifference).map((part) => t(`afterTurnPart.${part}`, { count: shownDifference[part] })).join(' · ')}
                 </p>
               ) : null}
-              {firstProblem ? (
+              {overview.problems.length > 0 ? (
                 <div data-testid="organization-problems-line" className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <button
                     type="button"
@@ -855,7 +885,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       selection === 'problems' ? 'text-[color:var(--color-text-primary)] underline' : 'text-[color:var(--color-text-tertiary)]',
                     )}
                   >
-                    {t('setAsideReason', { count: overview.problems.length, reason: t(problemReasonKey(firstProblem.code), { key: firstProblem.code.split(':')[1] ?? '' }) })}
+                    {t('setAsideReason', { count: overview.problems.length, reason: setAsideWords })}
                   </button>
                   {repairable.length > 0 ? (
                     <Button
@@ -863,11 +893,14 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       size="sm"
                       data-testid="organization-repair"
                       disabled={blockedReason !== null}
-                      aria-describedby={blockedReason ? 'organization-read-blocked' : undefined}
+                      aria-describedby={blockedReason ? 'organization-repair-blocked' : undefined}
                       onClick={startRepair}
                     >
                       {t('repair')}
                     </Button>
+                  ) : null}
+                  {repairable.length > 0 && blockedReason ? (
+                    <p id="organization-repair-blocked" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{blockedReason}</p>
                   ) : null}
                 </div>
               ) : null}
@@ -881,10 +914,10 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                     onSelect={selectRow}
                     renderHeading={renderHeading}
                     headingLabel={headingLabel}
-                    renderRow={(row) => <OrganizationRow row={row} documents={documents} titleOf={titleOf} relationLabel={relationLabel} />}
+                    renderRow={(row) => <OrganizationRow row={row} holderUnread={unreadHolders} documents={documents} titleOf={titleOf} relationLabel={relationLabel} />}
                   />
                 </div>
-                <div className="min-w-0 @[44rem]/organization:sticky @[44rem]/organization:top-19 @[44rem]/organization:max-h-[calc(100dvh-6rem)] @[44rem]/organization:self-start @[44rem]/organization:overflow-y-auto">
+                <div ref={detailScroll} className="min-w-0 @[44rem]/organization:sticky @[44rem]/organization:top-19 @[44rem]/organization:max-h-[calc(100dvh-6rem)] @[44rem]/organization:self-start @[44rem]/organization:overflow-y-auto">
                   {selectedDocument ? (
                     <OrganizationDetail
                       document={selectedDocument}

@@ -372,6 +372,16 @@
     "added": "已添加为 {path}",
     "addFailed": "无法添加，请重试。",
     "alreadyThere": "这个文件夹里已经有 {path}，因此保持原样。",
+    "undo": "撤销",
+    "undone": "已撤销",
+    "undoFailed": "文件之后发生了变化，因此没有撤销任何内容。",
+    "openFile": "打开文件进行编辑",
+    "remove": "删除",
+    "removeTitle": "删除“{title}”？",
+    "removeBody": "将从此文件夹中删除文件 {path}。",
+    "removeFailed": "未能删除。文件可能在读取之后发生了变化。",
+    "removed": "已删除 {path}",
+    "cancel": "取消",
     "block": {
       "start": "开始",
       "read": "读取",
@@ -548,6 +558,9 @@
       "sectionNoBlockOwns": "段落“## {heading}”不属于任何 AI 步骤。",
       "repeatedSection": "有两个标题为“## {heading}”的段落。",
       "unclosedFence": "段落“## {heading}”中的代码块没有闭合。"
-    }
+    },
+    "handLine": "你最近一次手动更改",
+    "letGo": "关闭",
+    "undoRefused": "无法撤销，没有更改任何内容。"
   }
 }

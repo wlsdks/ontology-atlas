@@ -4,24 +4,24 @@ import en from '../../../../messages/en/organization.json';
 import ja from '../../../../messages/ja/organization.json';
 import ko from '../../../../messages/ko/organization.json';
 import zh from '../../../../messages/zh/organization.json';
-import { readValueRefusal, valueDraftReady, type ValueDraft } from './value-form';
+import { readValueRefusal, valueDraftMissing, type ValueDraft } from './value-form';
 
 const TODAY = '2026-12-05';
 const seen: ValueDraft = { name: 'days to decide a claim', value: '9', when: TODAY, sample: '', basis: 'seen', by: null, sentence: 'The export said nine days.' };
 
 describe('the value form', () => {
   it('offers Add once a number is typed, with a day up to today, how it is known and one sentence', () => {
-    expect(valueDraftReady(seen, TODAY)).toBe(true);
-    expect(valueDraftReady({ ...seen, value: '  ' }, TODAY)).toBe(false);
-    expect(valueDraftReady({ ...seen, when: '2026-12-06' }, TODAY)).toBe(false);
-    expect(valueDraftReady({ ...seen, basis: 'said' }, TODAY)).toBe(false);
-    expect(valueDraftReady({ ...seen, basis: 'said', by: 'organization/roles/lead' }, TODAY)).toBe(true);
-    expect(valueDraftReady({ ...seen, sentence: 'ab' }, TODAY)).toBe(false);
-    expect(valueDraftReady({ ...seen, name: '' }, TODAY)).toBe(false);
+    expect(valueDraftMissing(seen, TODAY)).toBeNull();
+    expect(valueDraftMissing({ ...seen, value: '  ' }, TODAY)).toBe('value');
+    expect(valueDraftMissing({ ...seen, when: '2026-12-06' }, TODAY)).toBe('when');
+    expect(valueDraftMissing({ ...seen, basis: 'said' }, TODAY)).toBe('by');
+    expect(valueDraftMissing({ ...seen, basis: 'said', by: 'organization/roles/lead' }, TODAY)).toBeNull();
+    expect(valueDraftMissing({ ...seen, sentence: 'ab' }, TODAY)).toBe('sentence');
+    expect(valueDraftMissing({ ...seen, name: '' }, TODAY)).toBe('name');
   });
 
   it('leaves whether the number is a plain number to the write, which says so beside the number', () => {
-    expect(valueDraftReady({ ...seen, value: 'about 9' }, TODAY)).toBe(true);
+    expect(valueDraftMissing({ ...seen, value: 'about 9' }, TODAY)).toBeNull();
   });
 });
 

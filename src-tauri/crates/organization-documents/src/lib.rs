@@ -89,7 +89,8 @@ pub use risks::{
     RiskReason, organization_risks,
 };
 pub use ruling::{
-    Ruled, RulingRefusal, refuse_outside_organization, restore_ruled_out, rule_claims_out, rule_out,
+    RuleOutAsk, Ruled, RulingRefusal, ask_rule_out, refuse_outside_organization, restore_ruled_out,
+    rule_answer_out, rule_claims_out, rule_out,
 };
 pub use shape::{
     AnswerKind, Basis, Day, DocumentType, MeasureWord, ORGANIZATION_DIR, PART_OF, RELATIONS,

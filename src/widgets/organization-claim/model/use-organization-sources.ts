@@ -58,7 +58,7 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
           const [only, ...others] = outcome.results.filter((row) => row.status === 'added' || row.status === 'renamed');
           const path = others.length === 0 ? only?.relativePath : null;
           const open = path && openSource ? { label: t('start.openSource'), onClick: () => openSource(path) } : undefined;
-          reportAddedSources(outcome, { t: tLibrary, toast: { ...toast, show: (message, tone, action) => toast.show(message, tone, action ?? (tone === 'success' ? open : undefined)) } });
+          reportAddedSources(outcome, { t: tLibrary, toast: { ...toast, show: (message, tone, action, options) => toast.show(message, tone, action ?? (tone === 'success' ? open : undefined), options) } });
           onAdded?.();
           await readNow();
         }

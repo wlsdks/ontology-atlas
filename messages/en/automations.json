@@ -372,6 +372,16 @@
     "added": "Added as {path}",
     "addFailed": "It could not be added. Try again.",
     "alreadyThere": "This folder already has {path}, so it was kept as it is.",
+    "undo": "Undo",
+    "undone": "Undone",
+    "undoFailed": "The file changed since, so nothing was undone.",
+    "openFile": "Open the file to edit it",
+    "remove": "Remove",
+    "removeTitle": "Remove “{title}”?",
+    "removeBody": "The file {path} is deleted from this folder.",
+    "removeFailed": "It was not removed. The file may have changed since it was read.",
+    "removed": "Removed {path}",
+    "cancel": "Cancel",
     "block": {
       "start": "Start",
       "read": "Read",
@@ -548,6 +558,9 @@
       "sectionNoBlockOwns": "The section “## {heading}” belongs to no AI step.",
       "repeatedSection": "Two sections are headed “## {heading}”.",
       "unclosedFence": "The section “## {heading}” leaves a code block open."
-    }
+    },
+    "handLine": "Your last change by hand",
+    "letGo": "Close",
+    "undoRefused": "It could not be undone, and nothing was changed."
   }
 }

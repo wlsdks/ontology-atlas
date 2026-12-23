@@ -53,6 +53,12 @@
   "quoteUnchecked": "引用は未確認：このファイルはここでは読めません",
   "setAside": "記録{count}件を別にしました",
   "setAsideReason": "記録{count}件を別にしました：{reason}",
+  "setAsideReasonCount": "{reason}（{count}）",
+  "unread": {
+    "line": "{count}件のファイルを読み込めず、その内容がここに含まれていません：",
+    "more": "ほか{count}件",
+    "holder": "担当側のファイルを読み込めませんでした"
+  },
   "repair": "直してもらう",
   "stance": "{says, select, opposed_by {反対するところ} other {望むところ}}：{subject} · 話した人：{speaker}",
   "openQuestions": "未解決の質問",
@@ -74,6 +80,7 @@
     "endedUnknown": "なくなった・日付不明",
     "notPlaced": "所属の記録なし",
     "heldByNoOne": "持ち主なし",
+    "holderUnread": "担当側のファイルを読み込めませんでした",
     "holds": {
       "decides": "決めること",
       "owns": "持つシステム",
@@ -198,6 +205,7 @@
   },
   "errors": {
     "fileChanged": "決めている間にファイルが変わりました。読み直したので、もう一度決めてください。",
+    "changedSince": "その後ファイルが変わったため、何も元に戻していません。",
     "notUtf8": "UTF-8のテキストではないため、Atlasはこのファイルを書き換えません。",
     "refused": "その答えはもう有効ではありません。フォルダを読み直しました。",
     "failed": "Atlasはファイルを書けませんでした。"
@@ -384,6 +392,7 @@
       "sample": "数えた件数（任意）",
       "samplePlaceholder": "例：120",
       "sentencePlaceholder": "例：週次会議で先月の平均は12日だと聞いた",
+      "sentencePlaceholderSeen": "例：週次レポートで先月の平均が12日なのを見た",
       "sentenceHelp": "この一文は日付つきのメモとして保存され、この数値の根拠としてつながります。",
       "add": "記録",
       "added": "数値を記録しました",
@@ -410,6 +419,7 @@
       "judged": "判定日",
       "judgedHelp": "任意：目標を判定する日",
       "sentencePlaceholder": "この目標をどこで聞いたか見たかを一文で",
+      "sentencePlaceholderSeen": "この目標をどこで見たかを一文で",
       "sentenceHelp": "日付つきのメモとして保存され、目標がこの一文を引用します。",
       "save": "目標を決める",
       "set": "目標を決めました",
@@ -565,7 +575,7 @@
       "nameLabel": "名前",
       "added": "{title}を追加しました",
       "drawRelation": "関係を描く",
-      "pickLine": "{title}からつなぐノードを押してください",
+      "pickLine": "{title}からつなぐノードを押すか、名前で探してください",
       "pickNone": "{to}は{from}とつなげません。別のノードを押してください",
       "pickCancel": "キャンセル",
       "relationTitle": "{from}と{to}をつなぐ",
@@ -580,15 +590,37 @@
       "when": "いつ",
       "sentence": "一文",
       "sentencePlaceholder": "聞いたことや見たことを一文で",
+      "sentencePlaceholderSeen": "見たことを一文で",
       "sentenceHelp": "組織がどう動いているかを書いてください：誰が決め、持ち、行い、約束したか。",
       "sentenceCount": "{max}文字中{count}文字",
       "addRelation": "関係を追加",
       "relationAdded": "関係を追加しました",
       "cancel": "キャンセル",
-      "handLine": "いま手で追加しました",
+      "handLine": "最後に手で変更した内容",
       "undone": "元に戻しました",
       "showIt": "その文書を見る",
+      "missing": {
+        "relation": "先に関係を選んでください。",
+        "name": "先に指標の名前を入力してください。",
+        "value": "先に数値を入力してください。",
+        "when": "先に今日までの日付を選んでください。",
+        "basis": "先にどう知ったかを選んでください。",
+        "by": "先に誰から聞いたかを選んでください。",
+        "sentence": "先に4文字以上の一文を書いてください。",
+        "sentenceLong": "先に文を短くしてください。"
+      },
       "codeLabel": "コード：{code}",
+      "mayHaveChanged": "読み込んだ後にファイルが変更された可能性があります。",
+      "remove": {
+        "action": "削除",
+        "title": "「{title}」を削除しますか？",
+        "file": "ファイル{path}を削除します。",
+        "named": "{count}件の文書がこの文書を参照しています。削除すると、その内容は存在しない文書を指すことになります。",
+        "notNamed": "この文書を参照する文書はほかにありません。",
+        "more": "ほか{count}件",
+        "done": "{title}を削除しました",
+        "failed": "削除できませんでした。"
+      },
       "refusal": {
         "type": "七つの種類から一つ選んでください。",
         "title": "名前が必要です。120文字まで書けます。",
@@ -646,7 +678,14 @@
         "label": "説明",
         "placeholder": "これが何かを一、二文で書いてください",
         "saved": "説明を保存しました",
-        "failed": "説明を保存できませんでした。その間にファイルが変わった可能性があります。"
+        "failed": "説明を保存できませんでした。"
+      },
+      "notSo": {
+        "action": "事実ではありません",
+        "label": "事実ではありません：{relation}、{answer}",
+        "hint": "「{title}」の記述{count}件に除外の印を付けます。文書には残ります。",
+        "standsAgain": "すると以前の答えが再び有効になります：{answers}",
+        "done": "除外しました"
       }
     },
     "find": {
@@ -654,6 +693,8 @@
       "placeholder": "文書を探す",
       "pickingPlaceholder": "{title}からの道の行き先…",
       "pickingLabel": "{title}からの道の行き先の文書を探す",
+      "joiningPlaceholder": "{title}とつなぐ文書…",
+      "joiningLabel": "{title}とつなぐ文書を探す",
       "none": "この名前の文書はありません",
       "listLabel": "文書"
     },
@@ -702,7 +743,8 @@
       "undo": "元に戻す",
       "undone": "メモを取り消しました",
       "undoRefused": "その後メモが変わったため、そのまま残しました",
-      "failed": "メモを残せませんでした：{reason}",
+      "failed": "メモを残せませんでした。入力した内容はそのまま残っています。",
+      "undoFailed": "メモを元に戻せませんでした。",
       "what": "Enterでメモとして残り、組織の画面で「{read}」を押すと記録に入ります。"
     },
     "risks": {
@@ -780,6 +822,7 @@
       "lateHere": "期限を{days}日過ぎても終わっていません。",
       "soonHere": "{days, plural, =0 {今日が期限ですが} =1 {明日が期限ですが} other {期限まであと#日ですが}}、まだ終わっていません。",
       "unknown": "{works}{more, plural, =0 {} other {ほか#件}}が頼る{subject}：{says, select, access_granted_by {誰がアクセス権を与えるのか} decided_by {誰が決めるのか} other {答えが何か}}、まだ誰も言っていません。",
+      "unknownUnread": "{works}{more, plural, =0 {} other {ほか#件}}が頼る{subject}：{says, select, access_granted_by {アクセス権を与える側} decided_by {決める側} other {担当側}}のファイルを読み込めませんでした。",
       "differ": "{works}{more, plural, =0 {} other {ほか#件}}が頼る{subject}：「{relation}」について話が食い違っています（{answers}）。",
       "opposedBy": "{subject}には{opposers}が反対しているため、この目標に向けた仕事が止まるかもしれません。",
       "pulls": "{subject}と{other}は互いにぶつかり、片方を進めるともう片方が後退するかもしれません。",

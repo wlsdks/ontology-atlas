@@ -61,6 +61,8 @@ pub const MEASURE_REFUSALS: [&str; 10] = [
 pub struct Claim {
     /// Its place in the document's `claims` list, from 0.
     pub index: usize,
+    /// What identifies it wherever it stands in that list ([`RawClaim::identity`]).
+    pub id: String,
     /// Its place among the document's relations: its row in [`RELATIONS`], or for a fact
     /// `RELATIONS.len()` plus the order its name was first written among the document's facts.
     pub relation: usize,
@@ -592,6 +594,7 @@ fn judge_claim(
     let owned = |key: &str| raw.text(key).map(str::to_string);
     let claim = Claim {
         index,
+        id: raw.identity(),
         relation: relation_index,
         says,
         answer: if is_fact || measure_word.is_some() {

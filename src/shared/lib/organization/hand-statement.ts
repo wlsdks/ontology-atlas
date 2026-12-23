@@ -49,6 +49,21 @@ export function basisReady(basis: HandBasis | null, by: string | null): boolean 
   return basis === 'seen' || (basis === 'said' && Boolean(by));
 }
 
+/** An answer a form still waits for: its line under `organization.map.hand.missing`. */
+export type MissingAnswer = 'relation' | 'name' | 'value' | 'when' | 'basis' | 'by' | 'sentence' | 'sentenceLong';
+
+/** What "how you know" still lacks, or `null`. */
+export function missingBasis(basis: HandBasis | null, by: string | null): MissingAnswer | null {
+  if (basisReady(basis, by)) return null;
+  return basis === 'said' ? 'by' : 'basis';
+}
+
+/** What the sentence still lacks, or `null`. */
+export function missingSentence(sentence: string): MissingAnswer | null {
+  if (sentenceReady(sentence)) return null;
+  return sentenceLength(sentence) > SENTENCE_MAX_CHARS ? 'sentenceLong' : 'sentence';
+}
+
 /** Whether `when` is a day the write takes: a date, not after `today`. */
 export function dayReady(when: string, today: string): boolean {
   return DATE.test(when) && when <= today;

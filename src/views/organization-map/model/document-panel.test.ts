@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { OverviewAnswer, OverviewClaim, OverviewDocument, OverviewRelation } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { VaultManifest } from '@/entities/docs-vault';
 import type { OrganizationMapDocument, OrganizationMapLink } from '@/widgets/organization-map';
 
-import { connectionsOf, documentPanelModel, readableQuote } from './document-panel';
+import { connectionsOf, documentPanelModel, documentsNaming, readableQuote } from './document-panel';
 
 const COMMITMENT = 'organization/commitments/ledger-access';
 const ENGINEER = 'organization/roles/engineer';
@@ -23,7 +24,7 @@ const PROMISE = 'Finance lead: I will send ledger access by November 15.';
 const claim = (quote: string, when = '2026-11-12', basis: OverviewClaim['basis'] = 'said'): OverviewClaim =>
   ({ basis, by: null, when, since: null, until: null, ruledOut: null, source: `sources/${when}.md`, quote, quoteChecked: true });
 const answer = (text: string, claims: OverviewClaim[], extra: Partial<OverviewAnswer> = {}): OverviewAnswer =>
-  ({ answer: text, to: null, standing: true, retired: null, claims, ...extra });
+  ({ answer: text, to: null, standing: true, retired: null, claims, claimIds: claims.map((held) => held.quote), ...extra });
 const relation = (says: string, answers: OverviewAnswer[], one = true): OverviewRelation => ({ says, one, answers });
 const overview = (relations: OverviewRelation[], openQuestions = 0): OverviewDocument => ({
   slug: COMMITMENT,
@@ -90,7 +91,7 @@ describe('the map panel of one document', () => {
 
   it('shows a leaving line the overview does not name yet as a row of its own', () => {
     const model = documentPanelModel(null, connectionsOf(ENGINEER, [link(ENGINEER, 'reports_to', FINANCE_LEAD)], drawn));
-    expect(model.rows).toEqual([{ says: 'reports_to', answers: [{ text: 'Finance lead', neighbour: drawn.get(FINANCE_LEAD), basis: 'said' }], differs: false, earlier: 0 }]);
+    expect(model.rows).toEqual([{ says: 'reports_to', answers: [{ text: 'Finance lead', answer: FINANCE_LEAD, neighbour: drawn.get(FINANCE_LEAD), basis: 'said', claimIds: null }], differs: false, earlier: 0, ruledOut: null }]);
   });
 
   it('keeps the three newest of four sentences and counts the one more', () => {
@@ -120,4 +121,20 @@ describe('lines arriving at a document', () => {
       ['about', COMMITMENT],
     ]);
   });
+});
+
+it('names the documents a removal would leave pointing at nothing: those that answer with it, and those it is the speaker of', () => {
+  const said = { ...claim('The ledger is shared.'), by: FINANCE_LEAD };
+  const details = new Map([
+    [COMMITMENT, LEDGER_ACCESS],
+    [LEDGER, { ...overview([relation('state', [answer('shared', [said])])]), slug: LEDGER }],
+    [FINANCE_LEAD, { ...overview([]), slug: FINANCE_LEAD }],
+  ]);
+  expect(documentsNaming(FINANCE_LEAD, details, null).map((document) => document.slug)).toEqual([COMMITMENT, LEDGER]);
+  expect(documentsNaming(COMMITMENT, details, null)).toEqual([]);
+  // A deliverable that cites it is named too, and a document that does both is counted once.
+  const weekly = { slug: 'deliverables/2026-11-25-weekly', title: 'Weekly' } as VaultManifest['docs'][number];
+  const folder = { docs: [weekly], backlinkSources: { [COMMITMENT]: [weekly.slug], [FINANCE_LEAD]: [weekly.slug, LEDGER] } };
+  expect(documentsNaming(COMMITMENT, details, folder)).toEqual([{ slug: weekly.slug, title: 'Weekly' }]);
+  expect(documentsNaming(FINANCE_LEAD, details, folder).map((document) => document.slug)).toEqual([COMMITMENT, LEDGER, weekly.slug]);
 });

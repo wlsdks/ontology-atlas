@@ -4,23 +4,23 @@ import en from '../../../../messages/en/organization.json';
 import ja from '../../../../messages/ja/organization.json';
 import ko from '../../../../messages/ko/organization.json';
 import zh from '../../../../messages/zh/organization.json';
-import { readTargetRefusal, targetDraftReady, type TargetDraft } from './target-form';
+import { readTargetRefusal, targetDraftMissing, type TargetDraft } from './target-form';
 
 const seen: TargetDraft = { bound: 'at_most', value: '10', judged: '', basis: 'seen', by: null, sentence: 'The kickoff deck says ten days.' };
 
 describe('the target form', () => {
   it('offers Set target once a number is typed, with how it is known and one sentence; the judged day may stay empty', () => {
-    expect(targetDraftReady(seen)).toBe(true);
-    expect(targetDraftReady({ ...seen, judged: '2027-01-31' })).toBe(true);
-    expect(targetDraftReady({ ...seen, value: ' ' })).toBe(false);
-    expect(targetDraftReady({ ...seen, basis: null })).toBe(false);
-    expect(targetDraftReady({ ...seen, basis: 'said' })).toBe(false);
-    expect(targetDraftReady({ ...seen, basis: 'said', by: 'organization/roles/lead' })).toBe(true);
-    expect(targetDraftReady({ ...seen, sentence: 'ab' })).toBe(false);
+    expect(targetDraftMissing(seen)).toBeNull();
+    expect(targetDraftMissing({ ...seen, judged: '2027-01-31' })).toBeNull();
+    expect(targetDraftMissing({ ...seen, value: ' ' })).toBe('value');
+    expect(targetDraftMissing({ ...seen, basis: null })).toBe('basis');
+    expect(targetDraftMissing({ ...seen, basis: 'said' })).toBe('by');
+    expect(targetDraftMissing({ ...seen, basis: 'said', by: 'organization/roles/lead' })).toBeNull();
+    expect(targetDraftMissing({ ...seen, sentence: 'ab' })).toBe('sentence');
   });
 
   it('leaves whether the number is a plain number to the write, which says so beside the number', () => {
-    expect(targetDraftReady({ ...seen, value: 'about 10' })).toBe(true);
+    expect(targetDraftMissing({ ...seen, value: 'about 10' })).toBeNull();
   });
 });
 
