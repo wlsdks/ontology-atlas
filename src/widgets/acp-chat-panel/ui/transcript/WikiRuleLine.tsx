@@ -14,7 +14,7 @@ export function WikiRuleLine() {
     <p
       data-testid="acp-chat-wiki-rule"
       data-wiki-write-mode={asks ? 'ask' : 'auto'}
-      className="mb-0.5 flex flex-wrap items-center gap-x-2 text-label leading-label text-[color:var(--color-text-tertiary)]"
+      className="flex flex-wrap items-center gap-x-2 text-label leading-label text-[color:var(--color-text-tertiary)]"
     >
       <span role="status">{t(asks ? 'asks' : 'writes')}</span>
       <button

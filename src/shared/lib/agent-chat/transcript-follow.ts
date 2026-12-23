@@ -19,7 +19,7 @@ export interface FollowState {
 
 export const FOLLOWING: FollowState = { following: true, lastTop: 0 };
 
-export const END_SLACK_PX = 2;
+const END_SLACK_PX = 2;
 const RETURN_SLACK_PX = 24;
 const MOVE_EPSILON_PX = 0.5;
 const GLIDE_TIME_CONSTANT_MS = (MOTION.base.duration * 1000) / 3;

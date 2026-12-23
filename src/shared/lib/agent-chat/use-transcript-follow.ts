@@ -5,8 +5,6 @@ import {
   afterScroll,
   afterUpwardIntent,
   afterWrite,
-  distanceFromEnd,
-  END_SLACK_PX,
   followStep,
   resumeFollowing,
   showsJump,
@@ -83,8 +81,8 @@ export function useTranscriptFollow({
       }
       const box = read();
       if (box.clientHeight === 0) return false;
-      if (box.scrollTop < state.lastTop - 0.5 && distanceFromEnd(box) > END_SLACK_PX) {
-        // It went up before its scroll event arrived, and not because the end came to it: the person did.
+      if (box.scrollTop < state.lastTop - 0.5) {
+        // It went up before its scroll event arrived: only the person does that.
         stateRef.current = { following: false, lastTop: box.scrollTop };
         lastStepAt = 0;
         syncJump(box);
