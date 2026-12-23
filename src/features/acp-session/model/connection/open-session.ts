@@ -29,7 +29,6 @@ export interface SessionOpening {
   resumeFirstRef: RefObject<string | null>;
   freshRequestedRef: RefObject<boolean>;
   disposedRef: RefObject<boolean>;
-  idleStoppedSessionIdRef: RefObject<string | null>;
   systemPromptAppendixRef: RefObject<string | null>;
   sessionIdRef: RefObject<string | null>;
   /** The conversation the rows on the screen belong to; it outlives a stop, as they do. */
@@ -85,7 +84,6 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     resumeFirstRef,
     freshRequestedRef,
     disposedRef,
-    idleStoppedSessionIdRef,
     systemPromptAppendixRef,
     sessionIdRef,
     shownSessionIdRef,
@@ -134,17 +132,24 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     replay.rows.push({ kind: 'notice', id: nextEventId(), text: 'replay-cut-short' });
     updateEvents((previous) => [...replay.rows, ...previous.filter(isGateOff)]);
   }
-  session ??= await client.newSession({
-    cwd: vaultRoot,
-    mcpServers,
-    appendSystemPrompt: sessionSystemPrompt(hasVaultMcp, locale, systemPromptAppendixRef.current),
-    meta: fixStart?.sessionMeta ?? null,
-  });
-  if (idleStoppedSessionIdRef.current !== null && idleStoppedSessionIdRef.current !== session.sessionId) {
-    updateEvents(() => []);
-    latestUserRequestRef.current = null;
+  try {
+    session ??= await client.newSession({
+      cwd: vaultRoot,
+      mcpServers,
+      appendSystemPrompt: sessionSystemPrompt(hasVaultMcp, locale, systemPromptAppendixRef.current),
+      meta: fixStart?.sessionMeta ?? null,
+    });
+  } catch (error) {
+    // Nothing opened, so the refusal says nothing of that conversation: the next start asks for it again.
+    if (!isStale()) resumeIdRef.current = resumeId;
+    throw error;
   }
-  idleStoppedSessionIdRef.current = null;
+  if (replay && session.sessionId !== replay.sessionId) {
+    latestUserRequestRef.current = null;
+    if (replay.rows.length === 0) {
+      updateEvents((previous) => [...previous, { kind: 'notice', id: nextEventId(), text: 'not-reopened' }]);
+    }
+  }
   if (session.sessionId !== replay?.sessionId) replayRef.current = null;
   else if (shownSessionIdRef.current !== session.sessionId) {
     updateEvents((previous) => [...replay.rows, ...previous.filter(isGateOff)]);

@@ -33,8 +33,8 @@ export function useTurnHandover({
   });
   const stopTurn = useCallback(() => stopRef.current(), []);
   useEffect(() => {
-    onBusyChange?.(held, held && readOnly, held && outlives, held ? stopTurn : null, held && waiting);
-  }, [held, readOnly, outlives, waiting, onBusyChange, stopTurn]);
+    onBusyChange?.(held, held && readOnly, held && outlives, held ? stopTurn : null, held && waiting, held && stopping);
+  }, [held, readOnly, outlives, waiting, stopping, onBusyChange, stopTurn]);
 
   const now = onTurnWorkChange && busy ? activity() : null;
   const kind = now?.kind ?? null;

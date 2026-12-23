@@ -60,7 +60,7 @@ fn line_too_long(max_bytes: usize) -> std::io::Error {
 /// Generous because adapters may send a whole file in one line.
 pub(crate) const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 const GRACEFUL_EXIT_WAIT: std::time::Duration = std::time::Duration::from_millis(1_000);
 
 /// How long [`end_tree`] leaves a tree to end by itself. Twice the wait of [`terminate_tree`], so
@@ -215,26 +215,29 @@ mod held_jobs {
         jobs.push((key, Held::Running(job)));
     }
 
-    /// Ends the job of `key`.
+    /// Ends the job of `key`. Other jobs start and end while this one's processes go.
     pub(super) fn end(key: ProcessKey) -> Result<(), String> {
-        let mut jobs = jobs();
-        let Some((_, held)) = jobs.iter_mut().find(|(kept, _)| *kept == key) else {
-            return Err(format!(
-                "process {} was not started in a job, so its tree cannot be ended",
-                key.pid()
-            ));
-        };
-        match std::mem::replace(held, Held::Ended) {
+        let held = jobs()
+            .iter_mut()
+            .find(|(kept, _)| *kept == key)
+            .map(|(_, held)| std::mem::replace(held, Held::Ended))
+            .ok_or_else(|| {
+                format!(
+                    "process {} was not started in a job, so its tree cannot be ended",
+                    key.pid()
+                )
+            })?;
+        match held {
             Held::Running(job) => job
-                .end()
+                .end_within(super::GRACEFUL_EXIT_WAIT)
                 .map_err(|err| format!("failed to end the job of {}: {err}", key.pid())),
             Held::Ended => Ok(()),
         }
     }
 }
 
-/// SIGTERM unless it had one, up to one second, then SIGKILL. On Windows the agent's job ends at
-/// once with every process in it.
+/// SIGTERM unless it had one, up to one second, then SIGKILL. On Windows the agent's job ends with
+/// every process in it, and up to one second passes until they are gone.
 pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     #[cfg(unix)]
     {

@@ -8,7 +8,7 @@ use crate::child_process::process_key::ProcessKey;
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use tokio::sync::mpsc;
 
 /// The running sessions, and how often each window's page has gone, under one lock so a start
@@ -17,6 +17,16 @@ use tokio::sync::mpsc;
 pub(super) struct Registry {
     pub(super) sessions: HashMap<String, Arc<AcpSessionHandle>>,
     loads: HashMap<String, Generation>,
+    /// Starts asked for whose session is not registered yet.
+    pub(super) starting: HashMap<u64, StartingChat>,
+    pub(super) next_start: u64,
+    /// Runtimes being removed; a start of one waits.
+    pub(super) on_hold: HashSet<String>,
+}
+
+pub(super) struct StartingChat {
+    pub(super) runtime_id: String,
+    pub(super) folder: PathBuf,
 }
 
 impl Registry {
@@ -50,9 +60,25 @@ pub(super) enum Registered {
 
 /// Every remaining session ends at app shutdown.
 #[derive(Default)]
-pub(crate) struct AcpSessions(Mutex<Registry>);
+pub(crate) struct AcpSessions {
+    registry: Mutex<Registry>,
+    /// Told when a runtime is no longer being removed.
+    pub(super) hold_over: Condvar,
+}
+
+/// What a session is registered with.
+pub(super) struct NewSession {
+    pub(super) runtime_id: String,
+    pub(super) key: ProcessKey,
+    pub(super) page: WindowPage,
+    /// Normalized by `acp_start`.
+    pub(super) vault_root: PathBuf,
+    /// Set only for a session begun for one fix.
+    pub(super) fix: Option<fix_scope::FixSession>,
+}
 
 pub(super) struct AcpSessionHandle {
+    pub(super) runtime_id: String,
     pub(super) key: ProcessKey,
     /// The label of the window whose page started the session; only that page holds its stream.
     pub(super) window: String,
@@ -73,7 +99,20 @@ pub(super) struct Exchange {
     /// The page's `session/prompt` requests, recorded before they are written, that the agent
     /// has not answered yet. Their ids are the page's own, apart from the agent's.
     pub(super) prompts: HashSet<RequestId>,
+    pub(super) opening: Opening,
     pub(super) holder: Holder,
+}
+
+/// Whether the agent has opened the conversation the session was started for.
+#[derive(Default, PartialEq, Eq)]
+pub(super) enum Opening {
+    /// The page and the agent still introduce themselves.
+    #[default]
+    NotAsked,
+    /// The page asked for a conversation, new or past, under this id.
+    Asked(RequestId),
+    /// The agent answered; whatever it said, no start is under way.
+    Answered,
 }
 
 /// Where a conversation stands, as far as its two waiting sets tell.
@@ -97,6 +136,12 @@ impl Exchange {
             Turn::Working
         }
     }
+
+    /// Whether ending the agent now would cut the person off: it works, waits for an answer, or
+    /// the conversation is still opening.
+    pub(super) fn is_busy(&self) -> bool {
+        self.turn() != Turn::Idle || self.opening != Opening::Answered
+    }
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -110,9 +155,14 @@ pub(super) enum Holder {
 impl AcpSessions {
     /// The registry, or `session-registry-poisoned` once a panic broke it.
     pub(super) fn map(&self) -> Result<MutexGuard<'_, Registry>, String> {
-        self.0
+        self.registry
             .lock()
             .map_err(|_| "session-registry-poisoned".to_string())
+    }
+
+    /// The registry even after a panic: its maps are whole, and a guard must still let go.
+    pub(super) fn registry_or_broken(&self) -> MutexGuard<'_, Registry> {
+        self.registry.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The page of `window` that asks now; read before a start's slow work, so a reload during it
@@ -121,7 +171,7 @@ impl AcpSessions {
         WindowPage {
             label: window.to_string(),
             generation: self
-                .0
+                .registry
                 .lock()
                 .map_or_default(|registry| registry.generation(window)),
         }
@@ -135,12 +185,15 @@ impl AcpSessions {
         vault_root: PathBuf,
         stdin: W,
     ) -> Result<(), String> {
-        self.insert_with_fix(
+        self.insert_session(
             session_id,
-            ProcessKey::fixture(pid),
-            self.page_of("main"),
-            vault_root,
-            None,
+            NewSession {
+                runtime_id: "claude-acp".to_string(),
+                key: ProcessKey::fixture(pid),
+                page: self.page_of("main"),
+                vault_root,
+                fix: None,
+            },
             stdin,
         )
         .map(drop)
@@ -148,15 +201,19 @@ impl AcpSessions {
 
     /// Registers a started session; one whose page went since `page` was read is registered
     /// orphaned.
-    pub(super) fn insert_with_fix<W: Write + Send + 'static>(
+    pub(super) fn insert_session<W: Write + Send + 'static>(
         &self,
         session_id: String,
-        key: ProcessKey,
-        page: WindowPage,
-        vault_root: PathBuf,
-        fix: Option<fix_scope::FixSession>,
+        session: NewSession,
         stdin: W,
     ) -> Result<Registered, String> {
+        let NewSession {
+            runtime_id,
+            key,
+            page,
+            vault_root,
+            fix,
+        } = session;
         let (lines, queued) = mpsc::channel(QUEUED_LINES);
         spawn_stdin_writer(key.pid(), stdin, queued)?;
         let mut registry = self.map()?;
@@ -168,6 +225,7 @@ impl AcpSessions {
         registry.sessions.insert(
             session_id,
             Arc::new(AcpSessionHandle {
+                runtime_id,
                 key,
                 window: page.label,
                 exchange: Mutex::new(Exchange {
@@ -215,7 +273,7 @@ impl AcpSessions {
     }
 
     pub(super) fn contains(&self, session_id: &str) -> bool {
-        self.0
+        self.registry
             .lock()
             .is_ok_and(|registry| registry.sessions.contains_key(session_id))
     }
@@ -227,7 +285,7 @@ impl AcpSessions {
 
     /// Each running session's process and the folder it works in, for Work status.
     pub(crate) fn session_roots(&self) -> Vec<(ProcessKey, PathBuf)> {
-        self.0.lock().map_or_default(|registry| {
+        self.registry.lock().map_or_default(|registry| {
             registry
                 .sessions
                 .values()

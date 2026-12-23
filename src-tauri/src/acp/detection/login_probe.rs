@@ -24,7 +24,7 @@ fn classify_login_exit(code: Option<i32>) -> Option<bool> {
     }
 }
 
-pub(super) fn login_probe_args(runtime_id: &str) -> Option<&'static [&'static str]> {
+pub(in crate::acp) fn login_probe_args(runtime_id: &str) -> Option<&'static [&'static str]> {
     LOGIN_PROBE
         .iter()
         .find(|(id, _)| *id == runtime_id)

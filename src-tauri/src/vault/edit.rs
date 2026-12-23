@@ -20,11 +20,11 @@ mod tests;
 use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
-    EditorAlongside, EditorNewNodeRefusal, FieldPatch, KeyChange, NodeFields, PreviewRefusal,
-    Setting, check_node_identity, editor_alongside, editor_check_identity, editor_check_patch,
-    editor_describe, editor_edit_frontmatter, editor_identity_error, editor_kind_change,
-    editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect, editor_replace_body,
-    editor_slug, mark_evidence_checked, preview_patch,
+    EditorAlongside, EditorIdentityError, EditorNewNodeRefusal, FieldPatch, KeyChange, NodeFields,
+    NodeUids, PreviewRefusal, Setting, check_node_identity, editor_alongside, editor_check_patch,
+    editor_describe, editor_edit_frontmatter, editor_given_uid, editor_identify,
+    editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug,
+    editor_plan_redirect, editor_replace_body, editor_slug, mark_evidence_checked, preview_patch,
 };
 
 use self::protocol::{
@@ -98,21 +98,27 @@ fn fields_of(text: &str) -> NodeFields {
     NodeFields::from_frontmatter(Document::from_text(text).frontmatter())
 }
 
-/// Refuses a change of `uid:` or `merged_uids:`, a malformed identity, and one another note
-/// claims. The vault is read for the last only when the note claims an identity it did not.
-fn check_identity(
+struct FreshUids;
+
+impl NodeUids for FreshUids {
+    fn mint(&self) -> String {
+        uuid::Uuid::new_v4().to_string()
+    }
+}
+
+/// `after` as it is saved over `before`, by the rule of [`editor_identify`].
+fn identified(
     vault: &VaultRoot,
     slug: &str,
-    before: Option<&NodeFields>,
-    after: &NodeFields,
-) -> Result<(), String> {
-    let claims_more = editor_check_identity(slug, before, after)
-        .map_err(|refusal| editor_identity_error(&refusal))?;
-    if !claims_more {
-        return Ok(());
-    }
-    let documents = load_documents(vault)?;
-    check_node_identity(&documents, slug, after).map_err(|refusal| editor_identity_error(&refusal))
+    before: Option<&str>,
+    after: String,
+) -> Result<String, String> {
+    editor_identify(slug, before, after, &FreshUids, || load_documents(vault)).map_err(|error| {
+        match error {
+            EditorIdentityError::Refused(refusal) => editor_identity_error(&refusal),
+            EditorIdentityError::OthersUnread(words) => words,
+        }
+    })
 }
 
 /// Every note that can be read; one that cannot (not UTF-8, say) holds no identity a reader sees.
@@ -170,12 +176,11 @@ fn plan_frontmatter(
     let vault = open_vault(root_path)?;
     let note = read_note(&vault, slug)?.ok_or_else(|| missing(slug))?;
     check_version(slug, of, &note)?;
-    let before = fields_of(&note.text);
-    check_patch(&before, changes)?;
-    let after = editor_alongside(editor_edit_frontmatter(&note.text, changes), alongside)
+    check_patch(&fields_of(&note.text), changes)?;
+    let mut after = editor_alongside(editor_edit_frontmatter(&note.text, changes), alongside)
         .map_err(|refusal| EditErrorCode::EditRefused.with(refusal))?;
     if after != note.text {
-        check_identity(&vault, slug, Some(&before), &fields_of(&after))?;
+        after = identified(&vault, slug, Some(&note.text), after)?;
     }
     Ok((
         vault,
@@ -411,8 +416,14 @@ async fn save_body(
             if expected_text != note.text {
                 return Err(conflict(&slug, None, Some(note.modified_ms)));
             }
+            let mut after = editor_replace_body(&note.text, &body);
+            if after != note.text {
+                after = editor_given_uid(&slug, Some(&note.text), after, &FreshUids, || {
+                    load_documents(&vault)
+                })?;
+            }
             Ok(PlannedSave {
-                after: editor_replace_body(&note.text, &body),
+                after,
                 before: note.text,
                 slug,
             })
@@ -523,10 +534,9 @@ fn plan_rename(
     }
     let note = read_note(&vault, old_slug)?.ok_or_else(|| missing(old_slug))?;
     check_version(old_slug, of, &note)?;
-    let before = fields_of(&note.text);
-    check_patch(&before, changes)?;
+    check_patch(&fields_of(&note.text), changes)?;
     let after = editor_moved_self(&note.text, old_slug, new_slug, changes);
-    check_identity(&vault, new_slug, Some(&before), &fields_of(&after))?;
+    let after = identified(&vault, new_slug, Some(&note.text), after)?;
     let kind = editor_kind_change(&note.text, changes);
     let documents = if move_referrers {
         Some(load_referrers(&vault, old_slug)?)
@@ -677,19 +687,19 @@ async fn tell_held(folders: &HeldFolders, root_path: &str, slugs: &[String]) {
     folders.note_written(&root, &paths).await;
 }
 
-/// Whether `text` may be saved whole at `slug` over `before`, the text it was made from (null for a
-/// new note): refuses a changed, malformed or claimed identity, as a key edit would. Writes nothing.
+/// `text` as it is saved whole at `slug` over `before`, the text it was made from (null for a new
+/// note): with the note's `uid:` where it has none, and refused for a changed, malformed or claimed
+/// identity, as a key edit would be. Writes nothing.
 #[tauri::command]
 pub(crate) async fn vault_edit_check_text(
     root_path: String,
     slug: String,
     text: String,
     before: Option<String>,
-) -> Result<(), String> {
+) -> Result<String, String> {
     run_blocking(move || {
-        let before = before.as_deref().map(fields_of);
         let vault = open_vault(&root_path)?;
-        check_identity(&vault, &slug, before.as_ref(), &fields_of(&text))
+        identified(&vault, &slug, before.as_deref(), text)
     })
     .await
 }
