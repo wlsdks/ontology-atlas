@@ -15,8 +15,8 @@ pub(crate) struct NewFetchInput {
 #[wire(output)]
 pub(crate) struct NewFetchOutput {
     text: String,
-    /// `None` when its part of the time ran out.
-    detail: Option<String>,
+    /// `false` when a part was late: the next ask reads it again.
+    is_whole: bool,
 }
 
 impl Operation for NewFetch {
@@ -39,10 +39,9 @@ impl Fetches<NewFetch> for TheDomain {
     ) -> Result<NewFetchOutput, Halt<Infallible>> {
         // A part that is late is unknown, and the rest is answered.
         let part = budget.share(NewFetch::DEADLINE / 2);
-        let has_detail = !input.is_brief && part.left().is_ok();
         Ok(NewFetchOutput {
             text: String::new(),
-            detail: has_detail.then(String::new),
+            is_whole: input.is_brief || part.left().is_ok(),
         })
     }
 }
