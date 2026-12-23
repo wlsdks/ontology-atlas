@@ -510,6 +510,10 @@
         "what": "The citation {text} at {where} cannot be read, because its place is in capitals.",
         "do": "Write it in small letters: {right}."
       },
+      "bad-citation-broken": {
+        "what": "The citation {text} at {where} is broken over two lines, so it cannot be read.",
+        "do": "Write the whole citation on one line."
+      },
       "bad-truncation-record-shape": {
         "what": "The line that records how far a source was read (sources_truncated) is not a list of paths.",
         "do": "Write the path of each source that was read only in part, as a list."
@@ -1176,6 +1180,7 @@
       "uncited": "Line {line}: this fact does not say which source it came from",
       "unreadMark": "Line {line}: the citation is written wrongly and cannot be read",
       "capitals": "Line {line}: write the citation in small letters, {right} instead of {wrong}",
+      "broken": "Line {line}: the citation is broken over two lines and cannot be read",
       "more": "{count, number} more in Check results",
       "note": "{sentence}. {action}"
     }

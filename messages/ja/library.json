@@ -510,6 +510,10 @@
         "what": "{where}の引用{text}は、位置が大文字のため読み取れません。",
         "do": "{right}のように小文字で書いてください。"
       },
+      "bad-citation-broken": {
+        "what": "{where}の引用{text}は2行に分かれているため、読み取れません。",
+        "do": "引用全体を1行に書いてください。"
+      },
       "bad-truncation-record-shape": {
         "what": "どこまで読んだかを記録する行（sources_truncated）が、資料のパスの一覧になっていません。",
         "do": "一部だけ読んだ資料のパスを、一覧として書いてください。"
@@ -1176,6 +1180,7 @@
       "uncited": "{line}行目：この事実をどの資料から知ったのか書かれていません",
       "unreadMark": "{line}行目：引用の書き方が違うため、読み取れません",
       "capitals": "{line}行目：引用は{wrong}ではなく、{right}のように小文字で書きます",
+      "broken": "{line}行目：引用が2行に分かれているため、読み取れません",
       "more": "チェック結果にあと{count, number}件あります",
       "note": "{sentence}。{action}"
     }

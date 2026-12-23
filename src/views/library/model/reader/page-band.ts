@@ -29,6 +29,7 @@ function problemSentence(problem: WikiTemplateProblem, t: Translate): string {
     if (detail?.key === "uncited-fact") return t("wikiReader.band.uncited", { line });
     if (detail?.key === "dangling-wikilink") return t("wikiReader.band.missingPage", { line, name: (values.target ?? "").split("/").pop() ?? "" });
     if (detail?.key === "bad-citation") return t("wikiReader.band.unreadMark", { line });
+    if (detail?.key === "bad-citation-broken") return t("wikiReader.band.broken", { line });
     if (detail?.key === "bad-citation-capitals") {
       const wrong = placeOf(values.text ?? "");
       return t("wikiReader.band.capitals", { line, wrong, right: placeOf(values.right ?? ""), wrongJosa: josa(wrong, "subject") });

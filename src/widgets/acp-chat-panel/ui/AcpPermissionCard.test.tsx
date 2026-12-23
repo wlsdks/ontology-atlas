@@ -767,7 +767,7 @@ describe('permission card: shows the document verdict before writing', () => {
     expect(block.getAttribute('data-ok')).toBe('false');
     expect(block.textContent).toContain('2건');
     expect(block.textContent).toContain('uncited-fact:12');
-    expect(block.textContent).toContain('Facts의 12번째 줄에 근거가 없어요.');
+    expect(block.textContent).toContain('Facts의 12행에 근거가 없어요.');
     expect(block.textContent).not.toContain('machine');
     expect(block.textContent).toContain('citation-target-missing');
 

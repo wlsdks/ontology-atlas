@@ -510,6 +510,10 @@
         "what": "{where} 处的引用 {text} 无法读取，因为其中的位置用了大写。",
         "do": "请用小写写作 {right}。"
       },
+      "bad-citation-broken": {
+        "what": "{where} 的引用 {text} 被拆成了两行，无法读取。",
+        "do": "请把整个引用写在同一行。"
+      },
       "bad-truncation-record-shape": {
         "what": "记录读到哪里的那一行（sources_truncated）不是来源路径列表。",
         "do": "以列表形式写出每份只读了一部分的来源的路径。"
@@ -1176,6 +1180,7 @@
       "uncited": "第 {line} 行：没有写明这条事实来自哪个来源",
       "unreadMark": "第 {line} 行：引用写法有误，无法读取",
       "capitals": "第 {line} 行：引用要用小写，写作 {right}，而不是 {wrong}",
+      "broken": "第 {line} 行：引用被拆成了两行，无法读取",
       "more": "检查结果中还有 {count, number} 项",
       "note": "{sentence}。{action}"
     }

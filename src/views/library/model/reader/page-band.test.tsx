@@ -37,6 +37,12 @@ describe("the band over an open page", () => {
     expect(problemNote(CAPITALS, t())).toContain("[[src:sources/a.md#l3]]처럼 소문자로 적으세요.");
   });
 
+  it("says a mark is broken over two lines, and to write it on one", () => {
+    const broken = problem("bad-citation", 21, { text: "[[src:sources/a.md #l3]]" }, "bad-citation-broken");
+    expect(said([], [broken])?.rows).toEqual(["21행: 근거 표시가 두 줄로 나뉘어 있어 읽을 수 없어요"]);
+    expect(problemNote(broken, t())).toContain("근거 표시 전체를 한 줄에 적으세요.");
+  });
+
   it("counts what stands beyond three rows", () => {
     expect(said([], [UNCITED, LINK, CAPITALS, problem("missing-field", undefined, { field: "summary" })])).toMatchObject({ more: 1 });
   });

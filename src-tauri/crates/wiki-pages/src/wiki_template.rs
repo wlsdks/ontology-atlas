@@ -85,8 +85,11 @@ fn compiled(source: &str) -> Regex {
 static CITATION: LazyLock<Regex> = LazyLock::new(|| compiled(&citation_pattern()));
 static WHOLE_CITATION: LazyLock<Regex> =
     LazyLock::new(|| compiled(&format!("^{}$", citation_pattern())));
-/// Anything shaped like a citation, so a malformed one is reported instead of ignored.
-static CITATION_SHAPED: LazyLock<Regex> = LazyLock::new(|| compiled(r"\[\[src:([^\]\[]*)\]\]"));
+/// Anything shaped like a citation, so a malformed one is reported instead of ignored. An editor that
+/// wraps long lines may break the mark anywhere, its own brackets included.
+static CITATION_SHAPED: LazyLock<Regex> = LazyLock::new(|| {
+    compiled(r"\[(?:\r?\n[ \t]*)?\[(?:\r?\n[ \t]*)?src:[^\]\[]*\](?:\r?\n[ \t]*)?\]")
+});
 
 /// The paths of the well-formed citations in `text`, in order, repeats included.
 pub fn cited_sources(text: &str) -> Vec<String> {
@@ -111,10 +114,12 @@ pub(crate) fn is_whole_citation(text: &str) -> bool {
     WHOLE_CITATION.is_match(text)
 }
 
-/// Every `[[src:...]]`-shaped text on one line.
-pub(crate) fn citation_shaped(line: &str) -> Vec<String> {
+/// Every `[[src:...]]`-shaped text and the byte it starts at. A mark may go on over the next line and
+/// never over a blank one, which ends the paragraph.
+pub(crate) fn citation_shaped(text: &str) -> Vec<(usize, &str)> {
     CITATION_SHAPED
-        .find_iter(line)
-        .map(|found| found.as_str().to_string())
+        .find_iter(text)
+        .map(|found| (found.start(), found.as_str()))
+        .filter(|(_, whole)| whole.split('\n').all(|line| !line.trim().is_empty()))
         .collect()
 }

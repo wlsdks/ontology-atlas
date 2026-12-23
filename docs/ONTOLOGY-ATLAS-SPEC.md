@@ -917,7 +917,7 @@ NOT**.
 | `missing-field:<key>` | a required key is absent |
 | `section-order` | the five sections are not all present in order |
 | `uncited-fact` | a bullet under `## Facts` carries no citation |
-| `bad-citation` | text shaped like a citation the syntax cannot resolve |
+| `bad-citation` | text shaped like a citation the syntax cannot resolve, one broken over two lines included |
 | `bad-truncation-record` | `sources_truncated:` is not a list of paths, or names a path not in `sources:` |
 | `citation-target-missing` | a cited path is not in `sources:`, or not in the folder |
 | `bad-describes` | `describes:` is present but not a list |
