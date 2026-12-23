@@ -85,7 +85,7 @@ where
     R: Runtime,
     Running: Fetches<F>,
 {
-    let Ok(answer) = crate::blocking::in_place(|| Running::of(app).fetch(input));
+    let Ok(answer) = Running::of(app).fetch(input);
     answer
 }
 
@@ -94,7 +94,9 @@ pub fn work_status_read<R: Runtime>(
     app: AppHandle<R>,
     repository_path: String,
 ) -> WorkStatusSnapshot {
-    fetched::<WorkStatusRead, R>(&app, WorkStatusReadInput { repository_path })
+    crate::blocking::in_place(|| {
+        fetched::<WorkStatusRead, R>(&app, WorkStatusReadInput { repository_path })
+    })
 }
 
 #[tauri::command(async)]
@@ -102,7 +104,9 @@ pub fn work_status_fingerprint<R: Runtime>(
     app: AppHandle<R>,
     repository_path: String,
 ) -> Option<String> {
-    fetched::<WorkStatusFingerprint, R>(&app, WorkStatusFingerprintInput { repository_path })
+    crate::blocking::in_place(|| {
+        fetched::<WorkStatusFingerprint, R>(&app, WorkStatusFingerprintInput { repository_path })
+    })
 }
 
 #[tauri::command(async)]
@@ -112,14 +116,16 @@ pub fn work_status_agent_sessions<R: Runtime>(
     read_serial: Option<u64>,
     steps: bool,
 ) -> Option<agent_sessions::SessionsRead> {
-    fetched::<WorkStatusAgentSessions, R>(
-        &app,
-        WorkStatusAgentSessionsInput {
-            repository_path,
-            read_serial,
-            steps,
-        },
-    )
+    crate::blocking::in_place(|| {
+        fetched::<WorkStatusAgentSessions, R>(
+            &app,
+            WorkStatusAgentSessionsInput {
+                repository_path,
+                read_serial,
+                steps,
+            },
+        )
+    })
 }
 
 /// The person switched the session-list read on or off. Off holds in Rust, so no ask starts the
@@ -136,7 +142,12 @@ pub fn work_status_activity_stamps<R: Runtime>(
     app: AppHandle<R>,
     repository_path: String,
 ) -> Option<BTreeMap<String, String>> {
-    fetched::<WorkStatusActivityStamps, R>(&app, WorkStatusActivityStampsInput { repository_path })
+    crate::blocking::in_place(|| {
+        fetched::<WorkStatusActivityStamps, R>(
+            &app,
+            WorkStatusActivityStampsInput { repository_path },
+        )
+    })
 }
 
 #[tauri::command(async)]
@@ -146,14 +157,16 @@ pub fn work_status_activity<R: Runtime>(
     worktree_id: String,
     base_branch: Option<String>,
 ) -> Option<activity::WorktreeActivity> {
-    fetched::<WorkStatusActivity, R>(
-        &app,
-        WorkStatusActivityInput {
-            repository_path,
-            worktree_id,
-            base_branch,
-        },
-    )
+    crate::blocking::in_place(|| {
+        fetched::<WorkStatusActivity, R>(
+            &app,
+            WorkStatusActivityInput {
+                repository_path,
+                worktree_id,
+                base_branch,
+            },
+        )
+    })
 }
 
 #[tauri::command(async)]
@@ -162,13 +175,15 @@ pub fn work_status_step_trail<R: Runtime>(
     repository_path: String,
     since: Option<u64>,
 ) -> Option<step_trail::StepTrailRead> {
-    fetched::<WorkStatusStepTrail, R>(
-        &app,
-        WorkStatusStepTrailInput {
-            repository_path,
-            since,
-        },
-    )
+    crate::blocking::in_place(|| {
+        fetched::<WorkStatusStepTrail, R>(
+            &app,
+            WorkStatusStepTrailInput {
+                repository_path,
+                since,
+            },
+        )
+    })
 }
 
 #[tauri::command(async)]
@@ -179,15 +194,17 @@ pub fn work_status_field<R: Runtime>(
     width: u32,
     height: u32,
 ) -> Option<field::FieldRead> {
-    fetched::<WorkStatusField, R>(
-        &app,
-        WorkStatusFieldInput {
-            repository_path,
-            worktree_ids,
-            width,
-            height,
-        },
-    )
+    crate::blocking::in_place(|| {
+        fetched::<WorkStatusField, R>(
+            &app,
+            WorkStatusFieldInput {
+                repository_path,
+                worktree_ids,
+                width,
+                height,
+            },
+        )
+    })
 }
 
 #[tauri::command(async)]
@@ -197,14 +214,16 @@ pub fn work_status_field_names<R: Runtime>(
     generation: u64,
     dot: u32,
 ) -> Option<Vec<String>> {
-    fetched::<WorkStatusFieldNames, R>(
-        &app,
-        WorkStatusFieldNamesInput {
-            repository_path,
-            generation,
-            dot,
-        },
-    )
+    crate::blocking::in_place(|| {
+        fetched::<WorkStatusFieldNames, R>(
+            &app,
+            WorkStatusFieldNamesInput {
+                repository_path,
+                generation,
+                dot,
+            },
+        )
+    })
 }
 
 #[tauri::command(async)]
@@ -214,14 +233,16 @@ pub fn work_status_field_lights<R: Runtime>(
     generation: u64,
     since: Option<u64>,
 ) -> Option<field::FieldLightsRead> {
-    fetched::<WorkStatusFieldLights, R>(
-        &app,
-        WorkStatusFieldLightsInput {
-            repository_path,
-            generation,
-            since,
-        },
-    )
+    crate::blocking::in_place(|| {
+        fetched::<WorkStatusFieldLights, R>(
+            &app,
+            WorkStatusFieldLightsInput {
+                repository_path,
+                generation,
+                since,
+            },
+        )
+    })
 }
 
 /// Sends one `SIGTERM` to the dev server that offer `offer_id` names, after reading its identity
@@ -255,7 +276,9 @@ pub fn work_status_command_line<R: Runtime>(
     app: AppHandle<R>,
     command: String,
 ) -> command_line::CommandLineRead {
-    fetched::<WorkStatusCommandLine, R>(&app, WorkStatusCommandLineInput { command })
+    crate::blocking::in_place(|| {
+        fetched::<WorkStatusCommandLine, R>(&app, WorkStatusCommandLineInput { command })
+    })
 }
 
 /// The person switched session names on or off. Off holds in Rust: the list is read without
@@ -273,13 +296,15 @@ pub fn work_status_file_pulse<R: Runtime>(
     repository_path: String,
     worktree_ids: Vec<String>,
 ) -> Option<file_pulse::PulseRead> {
-    fetched::<WorkStatusFilePulse, R>(
-        &app,
-        WorkStatusFilePulseInput {
-            repository_path,
-            worktree_ids,
-        },
-    )
+    crate::blocking::in_place(|| {
+        fetched::<WorkStatusFilePulse, R>(
+            &app,
+            WorkStatusFilePulseInput {
+                repository_path,
+                worktree_ids,
+            },
+        )
+    })
 }
 
 /// Work status was hidden: the watcher stops, and the counts wait for it to be shown again. Rust
@@ -307,14 +332,16 @@ pub fn work_status_load<R: Runtime>(
     session_pids: Option<Vec<u32>>,
     step_starts_ms: Option<HashMap<u32, i64>>,
 ) -> Option<load::LoadAnswer> {
-    fetched::<WorkStatusLoad, R>(
-        &app,
-        WorkStatusLoadInput {
-            repository_path,
-            session_pids,
-            step_starts_ms,
-        },
-    )
+    crate::blocking::in_place(|| {
+        fetched::<WorkStatusLoad, R>(
+            &app,
+            WorkStatusLoadInput {
+                repository_path,
+                session_pids,
+                step_starts_ms,
+            },
+        )
+    })
 }
 
 /// Load is read now (switched on and the screen visible) or not. Off holds in Rust and drops every

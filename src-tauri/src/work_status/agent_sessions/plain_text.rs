@@ -19,7 +19,6 @@ pub(crate) const MODEL_MAX_CHARS: usize = 40;
 /// Plain text from the person's own tool: shown, never parsed, linked or sent on.
 #[derive(Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(transparent)]
 pub(crate) struct PlainText(String);
 
 /// A session's name: one line of plain text of at most `NAME_MAX_CHARS`.
