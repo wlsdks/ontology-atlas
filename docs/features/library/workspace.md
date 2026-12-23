@@ -19,6 +19,12 @@ folder with sources and no page opens on Sources and every other folder on its p
 (`firstLibraryIndexSegment`). The paragraphs below keep the older Library name where they describe
 the same screen.
 
+**The address names what is open** (2026-12-23). `?source=<path>` (with the cited place in `at`),
+`?page=<slug>` and `?view=checks` say what the reader shows beside `?tab=`, so each thing opened is one
+step Back returns from, and a reload opens it again. An address with a tab alone is that place's home;
+one with neither, as the rail's, gives back what this folder had open last. A step whose file has left
+the folder reads as the home. Entering Sources from Check results opens the overview.
+
 A vault holds three kinds of file and **only one is the graph**. The Wiki draws sources and
 pages; the concept documents (the explicitly typed graph nodes) and the saved concept sets
 moved to the map's Documents view at `/docs` on 2026-12-03

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { useLocalVault, useVaultIdentityScope, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { isWikiPage } from "@/entities/docs-vault";
@@ -19,11 +19,10 @@ import { SourcesOverview } from "@/widgets/library-sources-overview";
 import { LibraryWorkActivityStrip } from "@/widgets/library-work-activity";
 import { LibraryImportDialog } from "@/widgets/library-import";
 import {
-  writeLibraryIndexSegment,
   writeWikiWriteMode,
   type LibraryIndexSegment,
 } from "@/shared/lib/preferences/library-preferences";
-import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
+import type { LibrarySearch } from "@/shared/lib/navigation/screen-searches";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
@@ -75,6 +74,7 @@ import { useReaderTrail } from "../model/reader/reader-trail";
 import { useReaderLanding } from "../model/reader/reading-place";
 import { useLibraryImportFlow } from "../model/sources/use-library-import-flow";
 import { useCompileSender } from "../model/sources/use-compile-sender";
+import { useOpenedInAddress, type GoTo } from "../model/opened-address";
 import type { LibrarySelection } from "../model/library-selection";
 import { useSourcePick } from "../model/sources/use-source-pick";
 import { useConversationWorkReports } from "../model/turns/use-conversation-work-reports";
@@ -83,13 +83,15 @@ import { answerFilingKind } from "../model/turns/library-answer";
 import { agentWriterId } from "../model/turns/writer-id";
 import { wikiRevisionStamp } from "../model/turns/wiki-revision-stamp";
 
-export function LibraryPage({ segment, onSegmentChange, toolsHost = null, placesHost = null }: {
-  segment?: LibraryIndexSegment;
-  onSegmentChange?: (segment: LibraryIndexSegment) => void;
+export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHost = null }: {
+  segment: LibraryIndexSegment;
+  /** The address: what is open in the Wiki, one step of Back for each thing opened. */
+  search: LibrarySearch;
+  goTo: GoTo;
   toolsHost?: HTMLElement | null;
   /** Beside the header's title: where the Wiki and Sources places stand while the index is folded. */
   placesHost?: HTMLElement | null;
-} = {}) {
+}) {
   const reducedMotion = usePrefersReducedMotion();
   const t = useTranslations("library");
   const tChat = useTranslations("acpChat");
@@ -107,18 +109,20 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const hasFolder = handle !== null && manifest !== null;
   const nativeVaultRootPath = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
 
-  // What is open waits for the person's return from another screen, per folder.
-  const [selected, keepSelected] = useArrivalMemory<LibrarySelection>(nativeVaultRootPath && `${nativeVaultRootPath}:library-open`, null);
+  const holds = useCallback((opened: NonNullable<LibrarySelection>) =>
+    opened.kind === "report"
+    || (opened.kind === "wiki"
+      ? (manifest?.docs ?? []).some((doc) => doc.slug === opened.slug)
+      : (manifest?.sources ?? []).some((source) => source.path === opened.path)), [manifest]);
+  const [selected, setSelected] = useOpenedInAddress({
+    rootPath: nativeVaultRootPath, search, place: segment, isRead: hasFolder && localVault.partialTotal === 0, holds, goTo,
+  });
   const latestSelectedRef = useRef<LibrarySelection>(null);
   useEffect(() => {
     latestSelectedRef.current = selected;
   }, [selected]);
-  const setSelected = useCallback((next: SetStateAction<LibrarySelection>) => {
-    keepSelected(typeof next === "function" ? next(latestSelectedRef.current) : next);
-  }, [keepSelected]);
   const [homeSurface, setHomeSurface] = useState<"guide" | "questions" | "compile" | "overflow" | null>(null);
   const [searchHost, setSearchHost] = useState<HTMLDivElement | null>(null);
-  const [sourceCitation, setSourceCitation] = useState<{ path: string; anchor?: string } | null>(null);
   const [answerComparisonOpen, setAnswerComparisonOpen] = useState(false);
   const guideDoorRef = useRef<HTMLButtonElement | null>(null);
   const questionsDoorRef = useRef<HTMLButtonElement | null>(null);
@@ -141,20 +145,14 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const compileRunning = pageCompileRunning || (writingTurn?.door === "compile" && writingTurn.line.kind !== "connecting");
   const reportUnseen = checkRun?.unseen ?? false;
   const choose = useCallback((next: typeof selected) => {
-    setSourceCitation(null);
-    keepSelected(next);
+    setSelected(next);
     if (next?.kind === "report") workRuns.markSeen(workVaultScope);
-    if (next && next.kind !== "report") {
-      const nextSegment = next.kind === "wiki" ? "wiki" : "sources";
-      writeLibraryIndexSegment(nextSegment);
-      onSegmentChange?.(nextSegment);
-    }
-  }, [keepSelected, onSegmentChange, workVaultScope]);
+  }, [setSelected, workVaultScope]);
   const changeSegment = useCallback((next: LibraryIndexSegment) => {
     placeSwitchFocusRef.current = document.activeElement;
-    writeLibraryIndexSegment(next);
-    onSegmentChange?.(next);
-  }, [onSegmentChange]);
+    // The check results are the Wiki's own view: Sources opens on its overview, not over them.
+    setSelected((opened) => (next === "sources" && opened?.kind === "report" ? null : opened), next);
+  }, [setSelected]);
   const [workBusy, setBusy] = useState(false);
   const sourceCopyScope = useVaultIdentityScope();
   // A copy outlives this page, so its store answers; while it runs no other import may start.
@@ -186,7 +184,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   );
 
   const reader = useLibraryReader({
-    reducedMotion, localVault, nativeVaultRootPath, manifest, hasFolder, selected, sourceCitation, docs, model, locale,
+    reducedMotion, localVault, nativeVaultRootPath, manifest, hasFolder, selected, docs, model, locale,
   });
   // Where the next page body lands once painted: a desk row's claim, or the place a return goes back to.
   const landingRef = useReaderLanding(nativeVaultRootPath, selected);
@@ -457,11 +455,9 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const openWorkTarget = (target: { kind: "source" | "wiki"; ref: string }) =>
     choose(target.kind === "wiki" ? { kind: "wiki", slug: target.ref } : { kind: "source", path: target.ref });
 
-  const indexTitle = segment
-    ? t(`index.${segment}`, {
-        count: segment === "sources" ? model.sources.length : model.wikiPages.length,
-      })
-    : t("title");
+  const indexTitle = t(`index.${segment}`, {
+    count: segment === "sources" ? model.sources.length : model.wikiPages.length,
+  });
   const questionDeskVisible = homeVisible && indexSegment === 'wiki';
 
   return (
@@ -479,8 +475,8 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
       <LibraryIndexColumn
         segment={segment} onSegmentChange={changeSegment} toolsHost={toolsHost} t={t} localVault={localVault} workVaultScope={workVaultScope}
         handle={handle} nativeVaultRootPath={nativeVaultRootPath}
-        searchHost={searchHost} setSearchHost={setSearchHost} setSourceCitation={setSourceCitation}
-        sourceCitation={sourceCitation} runningSources={continueBatch.running}
+        searchHost={searchHost} setSearchHost={setSearchHost} 
+        runningSources={continueBatch.running}
         lintRunning={lintRunning}
         reportUnseen={reportUnseen} choose={choose} busy={busy} docs={docs} model={model}
         openImport={openImport}
@@ -591,8 +587,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
                 choose({ kind: 'wiki', slug });
               }}
               onOpenSource={(path, anchor) => {
-                choose({ kind: 'source', path });
-                setSourceCitation(anchor ? { path, anchor } : null);
+                choose({ kind: 'source', path, anchor });
               }}
             />
           </div>
@@ -660,7 +655,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
           {!localReviewVisible ? (
             <LibraryDocumentColumn
               t={t} locale={locale} nativeVaultRootPath={nativeVaultRootPath} selected={selected}
-              setHomeSurface={setHomeSurface} setSourceCitation={setSourceCitation}
+              setHomeSurface={setHomeSurface}
               skipReaderFocusRef={skipReaderFocusRef} turnRunning={turnRunning} lintRunning={lintRunning}
               choose={choose} busy={busy} model={model} retainedAnswers={retainedAnswers}
               knownOriginalPaths={knownOriginalPaths} agent={agent} answerRefresh={answerRefresh}
@@ -679,7 +674,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
         knownOriginalPaths={knownOriginalPaths}
         problems={answerRefresh.proposal.problems} error={answerRefresh.error}
         saving={answerRefresh.phase === 'saving'} onClose={() => setAnswerComparisonOpen(false)}
-        onOpenSource={(path, anchor) => { setAnswerComparisonOpen(false); skipReaderFocusRef.current = true; choose({ kind: 'source', path }); setSourceCitation({ path, anchor }); }}
+        onOpenSource={(path, anchor) => { setAnswerComparisonOpen(false); skipReaderFocusRef.current = true; choose({ kind: 'source', path, anchor }); }}
         onSave={() => { void answerRefresh.save().then((result) => {
           if (!result) return;
           pendingAnswerFocus.current = result.slug;

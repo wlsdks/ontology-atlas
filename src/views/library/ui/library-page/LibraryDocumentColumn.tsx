@@ -33,7 +33,7 @@ import type { useLibraryIndexColumn } from "../../model/index-column/use-library
 import type { useWikiTemplateProblems } from "../../model/reader/use-wiki-template-problems";
 
 export function LibraryDocumentColumn({
-  t, locale, nativeVaultRootPath, selected, setHomeSurface, setSourceCitation, skipReaderFocusRef,
+  t, locale, nativeVaultRootPath, selected, setHomeSurface, skipReaderFocusRef,
   turnRunning, lintRunning, choose, busy, model, retainedAnswers, knownOriginalPaths, agent,
   answerRefresh, compileSources, reader, sources, turns, agentDoor, indexColumn, templateProblems,
   reducedMotion, landingRef, onOpenLinkedPage, onOpenConcept,
@@ -43,7 +43,6 @@ export function LibraryDocumentColumn({
   nativeVaultRootPath: string | null;
   selected: LibrarySelection;
   setHomeSurface: Dispatch<SetStateAction<LibraryHomeSurface>>;
-  setSourceCitation: Dispatch<SetStateAction<{ path: string; anchor?: string } | null>>;
   skipReaderFocusRef: RefObject<boolean>;
   turnRunning: boolean;
   lintRunning: boolean;
@@ -132,9 +131,8 @@ export function LibraryDocumentColumn({
   });
   const openSourceAt = useCallback((path: string, anchor?: string) => {
     skipReaderFocusRef.current = true;
-    choose({ kind: "source", path });
-    setSourceCitation({ path, anchor });
-  }, [choose, setSourceCitation, skipReaderFocusRef]);
+    choose({ kind: "source", path, anchor });
+  }, [choose, skipReaderFocusRef]);
   return (
     <div
       data-testid="library-document-column"
@@ -326,7 +324,7 @@ export function LibraryDocumentColumn({
           canReveal={nativeVaultRootPath !== null}
           writeUps={selectedSource.writeUps ?? EMPTY_WRITE_UPS}
           onOpen={() => handleOpenSource(selectedSource)}
-          onOpenPassage={(anchor) => setSourceCitation({ path: selectedSource.path, anchor })}
+          onOpenPassage={(anchor) => choose({ kind: "source", path: selectedSource.path, anchor })}
           onOpenWiki={(slug) => choose({ kind: "wiki", slug })}
           onCompile={() => compileSources([selectedSource])}
           compileNote={compileBlocked ?? compileTransfer}

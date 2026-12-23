@@ -16,7 +16,7 @@ import { useSavedAnswerFocus } from "./use-saved-answer-focus";
 import type { LibrarySelection } from "../library-selection";
 
 export function useLibraryReader({
-  reducedMotion, localVault, nativeVaultRootPath, manifest, hasFolder, selected, sourceCitation, docs, model, locale,
+  reducedMotion, localVault, nativeVaultRootPath, manifest, hasFolder, selected, docs, model, locale,
 }: {
   reducedMotion: boolean;
   locale: string;
@@ -25,7 +25,6 @@ export function useLibraryReader({
   manifest: VaultManifest | null;
   hasFolder: boolean;
   selected: LibrarySelection;
-  sourceCitation: { path: string; anchor?: string } | null;
   docs: VaultDoc[];
   model: LibraryUiModel;
 }) {
@@ -45,7 +44,7 @@ export function useLibraryReader({
     return model.sources.find((row) => row.path === opened.path) ?? null;
   }, [model.sources, opened]);
   const citedPassage = useCitedPassage({
-    citation: sourceCitation?.path === selectedSource?.path ? sourceCitation : null,
+    citation: opened?.kind === "source" ? opened : null,
     rootPath: nativeVaultRootPath,
     mtime: selectedSource?.mtime,
     enabled: hasFolder && selectedSource !== null,

@@ -6,7 +6,6 @@ import { cn } from "@/shared/lib/cn";
 import { useTimeout } from "@/shared/lib/scheduling/use-timeout";
 import type { SourceProgress } from "@/shared/lib/open-vault/library-protocol";
 import {
-  drawnSourceShare,
   formatSourceShare,
   segmentClip,
   SOURCE_STATE_ORDER,
@@ -17,7 +16,6 @@ import {
 import { nextBatchEnd, showsProgressChart, stateBoundaries } from "../../model/progress/source-progress-shapes";
 import type { ContinueBatch, ContinueBlocked } from "../../model/sources/continue-batch";
 import type { SourceStateFilter } from "../../model/sources/use-source-filter";
-import { FirstText } from "./FirstText";
 import { ProgressAction } from "./ProgressAction";
 import { SourceProgressChart } from "./SourceProgressChart";
 import { SourceStateLegend } from "./SourceStateLegend";
@@ -25,9 +23,9 @@ import { useBandMotion } from "./use-band-motion";
 import { useTextCut } from "./use-text-cut";
 import { progressSentence } from "./progress-sentence";
 
-/** Folders whose band already counted up this session; a later visit draws the values at once. */
+/** Folders whose band already grew their bar this session; a later visit draws the values at once. */
 const counted = new Set<string>();
-/** The longest a first open waits for hashing before it counts up anyway. */
+/** The longest a first open waits for hashing before it draws anyway. */
 const INTRO_WAIT_MS = 1200;
 /** Folders whose bar already carried the light at 100% this session. */
 const lit = new Set<string>();
@@ -35,7 +33,8 @@ const lit = new Set<string>();
 /**
  * How far the folder's sources are into wiki pages, and the press that writes the next ones: one row,
  * one height from `md`, so the pane under it never moves. On a folder's first visit in a session the
- * number, sentence count, bar and chart count up together, so no frame shows one number beside another.
+ * bar and the chart grow; the figures stand at their value from the first frame, so none disagrees
+ * with another.
  */
 export function SourceProgressBand({
   progress,
@@ -70,42 +69,28 @@ export function SourceProgressBand({
   useEffect(() => {
     counted.add(vaultScope);
   }, [vaultScope]);
-  // A first open counts up to settled numbers: it waits while cited files are still being checked,
-  // for at most `INTRO_WAIT_MS`, so the count does not start on one number and swerve to another.
+  // A first open draws settled numbers: it waits while cited files are still being checked,
+  // for at most `INTRO_WAIT_MS`, so the bar does not start for one number and swerve to another.
   const [waited, setWaited] = useState(!intro);
   useTimeout(() => setWaited(true), waited ? null : { after: INTRO_WAIT_MS });
 
   const { total, compiled, blank, byState, percent, today } = progress;
   const complete = total > 0 && compiled === total;
-  const settledShare = sourceShare(compiled, total);
   const boundaries = stateBoundaries(byState, total);
 
-  const percentRef = useRef<HTMLSpanElement | null>(null);
-  const todayRef = useRef<HTMLSpanElement | null>(null);
   const segmentRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const [lightOn, setLightOn] = useState(false);
-  const sentenceRef = useRef<HTMLParagraphElement | null>(null);
-  const drawnText = useRef({ percent: "", today: "", sentence: "" });
-  const [counting, setCounting] = useState(intro);
+  // On the one share rule every Sources bar uses.
+  const shareText = formatSourceShare(sourceShare(compiled, total), t);
 
-  // The number for a drawn share of the bar's first segment, on the one share rule every Sources bar uses.
-  const percentText = useCallback(
-    (share: number) => formatSourceShare(drawnSourceShare(share, settledShare), t),
-    [settledShare, t],
-  );
-  const finalNumber = formatSourceShare(settledShare, t);
-
-  // The sentence for a count of `shown` sources with a current page. Every other state is a press under the bar.
+  // The sources with a current page. Every other state is a press under the bar.
   const sentenceKind = progressSentence({ compiled, checking: byState.checking, stale: byState.stale, partial: byState.partial });
-  const sentenceFor = useCallback(
-    (shown: number) => (sentenceKind === "covered" ? t("stage.read.coveredLine", { compiled: shown, total }) : t(`progress.${sentenceKind}`)),
-    [sentenceKind, t, total],
-  );
+  const sentence = sentenceKind === "covered" ? t("stage.read.coveredLine", { compiled, total }) : t(`progress.${sentenceKind}`);
 
   const hold = !waited && byState.checking > 0;
   const [started, setStarted] = useState(!intro);
   const start = useCallback(() => setStarted(true), []);
-  useBandMotion([...boundaries, today], { intro, reduced, hold, onStart: start }, (drawn, settled) => {
+  useBandMotion(boundaries, { intro, reduced, hold, onStart: start }, (drawn, settled) => {
     // Each segment is a full-width layer clipped to its share, so read in part keeps its hatching.
     let start = 0;
     SOURCE_STATE_ORDER.forEach((_, i) => {
@@ -114,33 +99,14 @@ export function SourceProgressBand({
       if (segment) segment.style.clipPath = segmentClip(start, end);
       start = end;
     });
-    const nextPercent = settled ? finalNumber : percentText(drawn[0] ?? 0);
-    if (percentRef.current && drawnText.current.percent !== nextPercent) {
-      percentRef.current.textContent = nextPercent;
-      drawnText.current.percent = nextPercent;
-    }
-    if (counting) {
-      const nextSentence = settled ? sentenceFor(compiled) : sentenceFor(Math.min(compiled, Math.floor((drawn[0] ?? 0) * total + 1e-6)));
-      if (sentenceRef.current && drawnText.current.sentence !== nextSentence) {
-        sentenceRef.current.textContent = nextSentence;
-        drawnText.current.sentence = nextSentence;
-      }
-      if (settled) setCounting(false);
-    }
-    const nextToday = t("progress.today", { count: Math.round(drawn[SOURCE_STATE_ORDER.length] ?? 0) });
-    if (todayRef.current && drawnText.current.today !== nextToday) {
-      todayRef.current.textContent = nextToday;
-      drawnText.current.today = nextToday;
-    }
     if (settled && complete && !reduced && !lit.has(vaultScope)) {
       lit.add(vaultScope);
       setLightOn(true);
     }
   });
 
-  const sentence = sentenceFor(compiled);
-  const [settledSentence, settledSentenceRef] = useState<HTMLParagraphElement | null>(null);
-  const sentenceCut = useTextCut(settledSentence, sentence);
+  const [sentenceEl, sentenceElRef] = useState<HTMLParagraphElement | null>(null);
+  const sentenceCut = useTextCut(sentenceEl, sentence);
   const showChart = showsProgressChart(progress.series);
   const running = batch.running.size > 0;
   // Pointing at Continue, or focusing it, shows on the bar how far its sources would take the first segment.
@@ -188,35 +154,27 @@ export function SourceProgressBand({
             >
             <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-0.5 @min-[60rem]:flex @min-[60rem]:gap-x-3">
               <span
-                ref={percentRef}
-                aria-hidden
                 data-testid="library-progress-percent"
                 className="text-display leading-display-tight font-[var(--font-weight-strong)] tabular-nums whitespace-nowrap text-[color:var(--color-text-primary)]"
               >
-                <FirstText text={intro ? percentText(0) : finalNumber} />
+                {shareText}
               </span>
-              <span className="sr-only">{finalNumber}</span>
               {today > 0 ? (
                 <span
-                  ref={todayRef}
                   data-testid="library-progress-today"
                   className="motion-swap-in whitespace-nowrap text-label leading-body tabular-nums text-[color:var(--color-indigo-accent)] @min-[60rem]:order-last @min-[60rem]:flex-none"
                 >
-                  <FirstText text={t("progress.today", { count: intro ? 0 : today })} />
+                  {t("progress.today", { count: today })}
                 </span>
               ) : null}
-              {/* While counting, the sentence is drawn with the number; a new element takes over once it settles. */}
               <p
-                key={counting ? "counting" : "settled"}
-                ref={counting ? sentenceRef : settledSentenceRef}
-                aria-hidden={counting || undefined}
-                title={!counting && sentenceCut ? sentence : undefined}
+                ref={sentenceElRef}
+                title={sentenceCut ? sentence : undefined}
                 data-testid="library-progress-sentence"
                 className="col-span-2 min-w-0 truncate text-body-lg leading-body-lg text-[color:var(--color-text-primary)]"
               >
-                {counting ? <FirstText text={sentenceFor(0)} /> : sentence}
+                {sentence}
               </p>
-              {counting ? <span className="sr-only">{sentence}</span> : null}
             </div>
             </div>
 

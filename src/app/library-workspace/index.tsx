@@ -1,7 +1,7 @@
 import { useFormatter, useTranslations } from 'use-intl';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { LibraryPage } from '@/views/library';
+import { LibraryPage, searchOfOpened, type LibraryGoTo } from '@/views/library';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { countWikiPages } from '@/entities/docs-vault';
 import { useNavigate } from '@tanstack/react-router';
@@ -49,11 +49,14 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
     if (panel) fadeIn(panel, '--motion-base');
   }, [handle, resourceCount]);
 
-  const selectTab = useCallback((next: LibraryTab) => {
-    if (next === tab) return;
-    writeLibraryIndexSegment(next);
-    void navigate({ to: '/$locale/library/', search: { ...search, tab: next }, hash: true, resetScroll: false });
-  }, [navigate, search, tab]);
+  const goTo = useCallback<LibraryGoTo>(({ place, opened }, { replace }) => {
+    writeLibraryIndexSegment(place);
+    return navigate({
+      to: '/$locale/library/',
+      search: (previous) => ({ ...previous, tab: place, ...searchOfOpened(opened) }),
+      hash: true, resetScroll: false, replace,
+    });
+  }, [navigate]);
 
   return (
     <div data-testid="library-workspace" className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
@@ -78,7 +81,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
         data-testid="library-workspace-panel"
         className={`flex min-h-0 flex-1 ${styles.panel}`}
       >
-        <LibraryPage segment={tab} onSegmentChange={selectTab} toolsHost={toolsHost} placesHost={placesHost} />
+        <LibraryPage segment={tab} search={search} goTo={goTo} toolsHost={toolsHost} placesHost={placesHost} />
       </div>
     </div>
   );

@@ -62,7 +62,7 @@ function usePageGone({ openWikiSlug, docs, reading, onGone, t }: {
 export function LibraryIndexColumn({
   segment, onSegmentChange, toolsHost, t, localVault, workVaultScope, handle, nativeVaultRootPath,
   searchHost,
-  setSearchHost, setSourceCitation, sourceCitation, runningSources, lintRunning, reportUnseen,
+  setSearchHost, runningSources, lintRunning, reportUnseen,
   choose, busy, docs, model, openImport, indexTitle,
   reader, sources, home, turns, indexColumn, stateFilter, groupFilter, headerDoors,
 }: {
@@ -76,8 +76,6 @@ export function LibraryIndexColumn({
   nativeVaultRootPath: string | null;
   searchHost: HTMLDivElement | null;
   setSearchHost: Dispatch<SetStateAction<HTMLDivElement | null>>;
-  setSourceCitation: Dispatch<SetStateAction<{ path: string; anchor?: string } | null>>;
-  sourceCitation: { path: string; anchor?: string } | null;
   /** Sources the Continue request in flight named. */
   runningSources: ReadonlySet<string>;
   lintRunning: boolean;
@@ -164,17 +162,12 @@ export function LibraryIndexColumn({
             selectedSlug={opened?.kind === "wiki" ? opened.slug : null}
             selectedSourcePath={opened?.kind === "source" ? opened.path : null}
             selectedSourceAnchor={
-              opened?.kind === "source" && sourceCitation?.path === opened.path
-                ? sourceCitation.anchor ?? null
-                : null
+              opened?.kind === "source" ? opened.anchor ?? null : null
             }
             vaultScope={workVaultScope}
             vaultRootPath={nativeVaultRootPath}
             onSelect={(slug) => choose({ kind: "wiki", slug })}
-            onOpenSource={(row, anchor) => {
-              choose({ kind: "source", path: row.path });
-              if (anchor) setSourceCitation({ path: row.path, anchor });
-            }}
+            onOpenSource={(row, anchor) => choose({ kind: "source", path: row.path, anchor })}
             onAddFiles={handleAddFiles}
             addFilesFeedback={sourceImportFeedback}
             onFindDocuments={handleFindDocuments}
