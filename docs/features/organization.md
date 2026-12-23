@@ -1044,8 +1044,8 @@ refuses and what it sets aside.
   and a measure claim that breaks its shape and was not already on disk
   the same way (see [Measures](#measures)).
   The agent receives only the refusal; the adapter tells the model the
-  person declined. The reasons, one sentence each, are in the conversation
-  for the person to read.
+  person declined. The conversation names the file and gives each reason once,
+  in the language of the app, for the person to read.
 - Everything else the crate finds (a broken shape, a link to a document not
   written yet, a quote not in its source) is set aside and does not stop the
   write, so the first document into an empty folder may link the next.

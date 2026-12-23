@@ -398,6 +398,9 @@
     "modeMovedServerGate": "The agent moved this conversation into {mode}, a mode that accepts file edits without asking you first. Changes made through Atlas tools still follow Atlas’s write rules.",
     "autoAllowed": "{detail} was written without asking: it matches the wiki page format.",
     "autoRefused": "Denied without asking · {detail}. It is outside what this conversation may do.",
+    "autoRefusedFor": "Denied without asking · {detail}. {reason}.",
+    "onlyOrganization": "In this request the agent may write only in the organization folder",
+    "onlyDeliverables": "In this request the agent may write only in the deliverables folder, in a file named by date and kind",
     "appliedWithoutReview": "Applied without review: {target}",
     "appliedWithoutReviewCount": "{count, plural, one {# file applied without review} other {# files applied without review}}",
     "undoNotReady": "Undo is not ready for this conversation, so each write asks first."

@@ -99,7 +99,7 @@ import { OrganizationList } from './OrganizationList';
 import { OrganizationMeeting } from './OrganizationMeeting';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
-import { problemReasonCounts, problemReasonKey } from './problem-reason';
+import { problemReasonCounts, problemReasonKey } from '@/shared/lib/organization/problem-reason';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
