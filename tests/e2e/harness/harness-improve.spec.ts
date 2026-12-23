@@ -318,6 +318,7 @@ test.describe("harness improve", () => {
     ["nothing", NOTHING],
     ["applied", APPLIED],
   ];
+  const BEFORE_THE_FIRST_RESULT = new Set(["before", "checking"]);
 
   test("a kept change shows its range, verdict and before and after on its row and in the detail", async ({ page }, testInfo) => {
     await installHarnessRuntime(page);
@@ -343,7 +344,7 @@ test.describe("harness improve", () => {
       await openImprove(page, { state: STATES[0]![1] });
       for (const [name, state] of STATES) {
         await changed(page, state);
-        await expect(page.getByTestId(name === "before" ? "harness-improve-first" : "harness-improve-board")).toBeVisible();
+        await expect(page.getByTestId(BEFORE_THE_FIRST_RESULT.has(name) ? "harness-improve-first" : "harness-improve-board")).toBeVisible();
         if (name === "applied") await expect(page.locator('[data-group="kept"]')).toBeVisible();
         await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`) });
         const scroll = page.getByTestId("harness-scroll");
@@ -369,7 +370,7 @@ test.describe("harness improve", () => {
         const board = page.getByTestId("harness-improve-board");
         for (const [name, state] of STATES) {
           await changed(page, state);
-          if (name === "before") continue;
+          if (BEFORE_THE_FIRST_RESULT.has(name)) continue;
           await expect(board).toBeVisible();
           if (name === "applied") await expect(page.locator('[data-group="kept"]')).toBeVisible();
           expect(await wordsBrokenInside(board), `${name} breaks words`).toEqual([]);
