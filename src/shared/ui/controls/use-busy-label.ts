@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import { holdFor } from '@/shared/lib/scheduling/delays';
 
@@ -9,9 +9,10 @@ export const BUSY_LABEL_HOLD_MS = 400;
 
 /**
  * Whether the busy label stands: late to appear, and never gone before it could be read. Work already
- * under way when the button appears is said at once, since no press is being answered.
+ * under way when the button appears is said at once, since no press is being answered. A surface
+ * fading out keeps its last render, busy or not, so inside one (`inert`) no word appears any more.
  */
-export function useBusyLabel(busy: boolean): boolean {
+export function useBusyLabel(busy: boolean, label: RefObject<HTMLElement | null>): boolean {
   const [shown, setShown] = useState(busy);
   const shownAt = useRef<number | null>(null);
   useEffect(() => {
@@ -21,7 +22,10 @@ export function useBusyLabel(busy: boolean): boolean {
     const wait = busy
       ? BUSY_LABEL_DELAY_MS
       : Math.max(0, BUSY_LABEL_HOLD_MS - (performance.now() - (shownAt.current ?? 0)));
-    return holdFor(() => setShown(busy), wait);
-  }, [busy, shown]);
+    return holdFor(() => {
+      if (busy && label.current?.closest('[inert]')) return;
+      setShown(busy);
+    }, wait);
+  }, [busy, shown, label]);
   return shown;
 }

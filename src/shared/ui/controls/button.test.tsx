@@ -78,6 +78,14 @@ describe('Button busy', () => {
     expect(button).not.toHaveAttribute('aria-busy');
   });
 
+  it('changes no word in a dialog that is already fading out', () => {
+    const inDialog = (busy: boolean, leaving: boolean) => <div inert={leaving || undefined}>{save(busy)}</div>;
+    const { rerender } = render(inDialog(false, false));
+    rerender(inDialog(true, true));
+    wait(BUSY_LABEL_DELAY_MS);
+    expect(screen.queryByText('Saving…')).toBeNull();
+  });
+
   it('says at once what was already under way when it appeared', () => {
     render(save(true));
     expect(screen.getByRole('button')).toHaveAccessibleName('Saving…');

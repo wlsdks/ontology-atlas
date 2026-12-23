@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes, type MouseEvent } from 'react';
+import { forwardRef, useRef, type ButtonHTMLAttributes, type MouseEvent } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/shared/lib/cn';
 import {
@@ -82,9 +82,10 @@ export interface ButtonProps
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, busy = false, busyLabel, disabled, onClick, children, ...props }, ref) => {
+    const label = useRef<HTMLSpanElement>(null);
     const labelled = busyLabel !== undefined;
     // A button that loses its busy word mid-hold is another act by then, and is pressable at once.
-    const saysBusy = useBusyLabel(busy && labelled) && labelled;
+    const saysBusy = useBusyLabel(busy && labelled, label) && labelled;
     const working = busy || saysBusy;
     const ignorePress = (event: MouseEvent<HTMLButtonElement>) => {
       event.preventDefault();
@@ -110,7 +111,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         onClick={working ? ignorePress : onClick}
       >
         {labelled ? (
-          <span className="grid min-w-0 gap-[inherit]">
+          <span ref={label} className="grid min-w-0 gap-[inherit]">
             <span aria-hidden={saysBusy || undefined} className={cn(LABEL_CLASS, saysBusy && 'invisible')}>{children}</span>
             {saysBusy
               ? <span className={LABEL_CLASS}>{busyLabel}</span>
