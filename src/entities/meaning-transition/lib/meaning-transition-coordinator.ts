@@ -1,6 +1,7 @@
 import { previewPatch, type FrontmatterUpdateValue } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import type { MeaningTransitionV2, MeaningTransitionV2Input } from '@/shared/lib/meaning-transition/meaning-transition-protocol';
+import { OPERATION_OF_WRITE_TOOL } from '@/shared/lib/meaning-transition/ontology-change-operation';
 import {
   meaningTransitionTextDigest,
   prepareMeaningTransition,
@@ -135,7 +136,8 @@ function exactOrigin(receipt: AcpWorkReceipt, sealed: SealedDecision): boolean {
 function exactReceipt(receipt: AcpWorkReceipt, sealed: SealedDecision): void {
   if (!exactOrigin(receipt, sealed)) throw new Error('ACP receipt origin does not match the sealed meaning decision.');
   if (receipt.tool !== 'patch_concept' || receipt.items.length !== 1
-    || receipt.items[0]?.operation !== 'patch' || receipt.items[0].target !== sealed.input.proposal.target) {
+    || receipt.items[0]?.operation !== OPERATION_OF_WRITE_TOOL.patch_concept
+    || receipt.items[0].target !== sealed.input.proposal.target) {
     throw new Error('ACP receipt does not describe the sealed single patch_concept row.');
   }
   if (receipt.result === 'pending') throw new Error('A pending ACP receipt cannot produce a terminal meaning snapshot.');

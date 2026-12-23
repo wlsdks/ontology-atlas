@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { meaningTransitionTextDigest } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 import { buildProposalBinding } from '@/entities/knowledge-graph';
+import { sessionWorkReceipt } from '@/tests/helpers/session-work-receipt';
 import { askTextCommand } from '@/tests/helpers/text-commands';
 
 import {
@@ -60,16 +61,7 @@ async function fixture(action: MeaningTransitionDecisionInput['action'] = 'accep
   } satisfies MeaningTransitionDecisionInput;
 }
 
-function receipt(overrides: Partial<AcpWorkReceipt> = {}): AcpWorkReceipt {
-  return {
-    v: 1, id: 'receipt-1', at: '2026-09-14T08:00:00.000Z', updatedAt: '2026-09-14T08:01:00.000Z',
-    agent: 'Codex', request: 'Change refund policy', tool: 'patch_concept', decision: 'allowed', result: 'completed',
-    items: [{ target: 'capabilities/refund', operation: 'patch', relation: null, fields: ['description'] }],
-    origin: { vaultId: '/vault', sessionGeneration: 3, sessionId: 'session-1', userEventId: 'user-1', requestId: 7, toolCallId: 'tool-1' },
-    writerCorrelation: { status: 'verified', server: 'ontology-atlas', tool: 'patch_concept', toolCall: 'structured-mcp', approval: 'structured-mcp', terminal: 'completed' },
-    ...overrides,
-  };
-}
+const receipt = (overrides: Partial<AcpWorkReceipt> = {}): AcpWorkReceipt => ({ ...sessionWorkReceipt(), ...overrides });
 
 function harness(readback?: MeaningTransitionReadback) {
   let index = 0;
