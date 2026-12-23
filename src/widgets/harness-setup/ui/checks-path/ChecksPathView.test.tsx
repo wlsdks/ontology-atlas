@@ -37,15 +37,17 @@ function Section({
   report,
   onAskAgent = null,
   scopes = null,
+  scrollScope = null,
 }: {
   tab: HarnessSectionTab;
   report: HarnessReport;
   onAskAgent?: ((prompt: string) => void) | null;
   scopes?: HarnessScopes | null;
+  scrollScope?: string | null;
 }) {
   const model = useHarnessSetupModel(report, null, null);
   return (
-    <HarnessSectionView tab={tab} model={model} report={report} filter={null} scopes={scopes} onResetFilter={() => undefined} onAskAgent={onAskAgent} />
+    <HarnessSectionView tab={tab} model={model} report={report} filter={null} scopes={scopes} onResetFilter={() => undefined} onAskAgent={onAskAgent} scrollScope={scrollScope} />
   );
 }
 
@@ -84,6 +86,24 @@ describe('ChecksPathView', () => {
     rerender(view('checks'));
     expect(build).toHaveBeenCalledTimes(1);
     build.mockRestore();
+  });
+
+  it('stands where the person left the list when they come back to Harness', () => {
+    // jsdom lays nothing out, so the pane is given a height its rows overflow.
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+    const page = (
+      <IntlProvider locale="ko" messages={koMessages} now={NOW}>
+        <Section tab="checks" report={report} scrollScope="/work/shop" />
+      </IntlProvider>
+    );
+    const pane = () => document.querySelector<HTMLElement>('[data-harness-pane="list"]')!;
+    const { unmount } = render(page);
+    pane().scrollTop = 134;
+    fireEvent.scroll(pane());
+    unmount();
+    render(page);
+    expect(pane().scrollTop).toBe(134);
   });
 });
 

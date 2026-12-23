@@ -606,6 +606,7 @@ export function HarnessSectionView({
         onAskAgent={onAskAgent}
         pushTimesRead={scopes?.pushTimes}
         missedPlace={missedPlace}
+        scrollKey={scrollScope && `${scrollScope}:${tab}`}
         say={say}
       />
     );
