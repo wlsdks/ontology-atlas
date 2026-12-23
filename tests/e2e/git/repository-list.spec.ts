@@ -419,3 +419,17 @@ test("an opened commit that a terminal took off the branch closes", async ({ pag
   await expect(heading).not.toContainText("change 3");
   await expect(row("other").getByRole("button")).toHaveAttribute("aria-current", "true");
 });
+
+test("an opened commit stays open while a bisect stands on an older one", async ({ page }) => {
+  const past = commits(3);
+  const at = (head: string, branch: string | null) => ({ ...recordedChanges("nothing changed"), head, branch });
+  await openRepository(page, { changes: [at(past[0]!.hash, "main")], commits: past });
+  const heading = page.getByTestId("git-commit-heading");
+  await page.getByTestId("git-commit-row").filter({ hasText: "change 3" }).getByRole("button").click();
+  await expect(heading).toContainText("change 3");
+
+  await nowStandsOn(page, at(past[1]!.hash, null), past.slice(1));
+  await comeToFront(page);
+  await expect(page.getByTestId("git-commit-row")).toHaveCount(2);
+  await expect(heading).toContainText("change 3");
+});

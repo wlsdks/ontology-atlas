@@ -94,7 +94,6 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
     now.current = rows;
   });
   useEffect(() => {
-    // A failed read and one under a lock leave the rows as they were, so no choice is lost to them.
     if (!shown) return;
     // A file that is away while another Git writes may be back in a moment, so the choice about it stays.
     const { ticks: chosen } = nextCommitOf(vaultPath);
@@ -130,13 +129,14 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
   const [acts, setActs] = useState(0);
   const [opened, setOpened] = useArrivalMemory<OpenedCommit | null>(`${vaultPath}:git-opened-commit`, null);
   const past = usePastCommits(vaultPath, shown === null ? undefined : shown.head, search, acts, (before, now) => {
-    if (opened && hasLeft(opened.hash, before, now)) setOpened(null);
+    // On no branch, as in a bisect, a commit missing here may well stand on the one left behind.
+    if (opened && shown?.branch && hasLeft(opened.hash, before, now)) setOpened(null);
   });
   const name = useCommitName(vaultPath, shown?.head);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const { read: readName } = name;
-  /** After any act, wherever it was pressed: the files, the name and the commits, under what the person reads. */
+  /** After an act, wherever it was pressed, the name and the commits are read too. */
   const readWith = useCallback(
     async (bar: Promise<ReadBeside>, isAfterAct: boolean) => {
       await Promise.all([refresh(bar, isAfterAct), isAfterAct ? readName() : null]);
