@@ -256,6 +256,15 @@ describe('a vault brought again', () => {
     expect(screen.getByTestId('library-import-note-vault-unreadable')).toHaveTextContent('Atlas could not read obsidian-vault');
   });
 
+  it('asks for folders, and counts nothing, while none is ticked', async () => {
+    native.scan.mockResolvedValue(scanOf([row('Projects', [file('Projects/Alpha.md', 'unrecorded')])], { broughtBefore: true }));
+    draw({ droppedNoteVault: VAULT });
+    await confirm();
+    expect(screen.getByTestId('library-import-note-vault-again')).toHaveTextContent('Brought before. Choose the folders to bring.');
+    fireEvent.click(rowOf('Projects'));
+    expect(screen.getByTestId('library-import-note-vault-again')).toHaveTextContent('0 unchanged · 1 keeps the copy here');
+  });
+
   it('starts with the rows brought before and brings only new and changed notes', async () => {
     const again = scanOf([
       row(null, [file('Ideas.md', 'changed'), file('Inbox.md', 'same')], true),

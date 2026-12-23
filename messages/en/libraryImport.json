@@ -93,6 +93,7 @@
     "git": "This folder is in a Git repository. The copied notes will be in its next commit unless you leave {landing} out.",
     "copy": "{count, plural, =0 {Copy notes} one {Copy # {only, select, notes {note} other {document}}} other {Copy # {only, select, notes {notes} other {notes and documents}}}}",
     "againSummary": "Brought before: {new, number} new · {changed, number} changed · {same, number} unchanged{kept, plural, =0 {} one { · # keeps the copy here} other { · # keep the copy here}}",
+    "againChoose": "Brought before. Choose the folders to bring.",
     "againReplace": "Changed notes replace their earlier copies here; the earlier copies are not kept.",
     "gone": "{count, plural, one {# note here is no longer in the vault. It stays until you delete it.} other {# notes here are no longer in the vault. They stay until you delete them.}}",
     "bringChanges": "{count, plural, =0 {Nothing new to bring} one {Bring # change} other {Bring # changes}}",

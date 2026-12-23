@@ -107,7 +107,7 @@ export function ImportNoteVaultStep({
       {counts ? (
         <div className="mt-3 flex flex-col gap-1">
           <p data-testid={`${id}-again`} className="break-keep text-body leading-prose text-[color:var(--color-text-primary)] tabular-nums">
-            {t('againSummary', counts)}
+            {ticked.size > 0 ? t('againSummary', counts) : t('againChoose')}
           </p>
           {waiting.new > 0 ? <p data-testid={`${id}-news-unticked`} className="break-keep text-label leading-prose text-[color:var(--color-text-secondary)] tabular-nums">{t('newsUnticked', { count: waiting.new })}</p> : null}
           {counts.changed > 0 ? <p className={NOTE}>{t('againReplace')}</p> : null}

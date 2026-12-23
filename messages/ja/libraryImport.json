@@ -93,6 +93,7 @@
     "git": "このフォルダはGitリポジトリの中にあります。{landing}を除外しない限り、コピーしたノートは次のコミットに含まれます。",
     "copy": "{count, plural, =0 {ノートをコピー} other {#件の{only, select, notes {ノート} other {ノートと文書}}をコピー}}",
     "againSummary": "以前に取り込んだ保管庫です：新規{new, number} · 変更{changed, number} · 変更なし{same, number}{kept, plural, =0 {} other { · ここのコピーを維持#}}",
+    "againChoose": "以前に取り込んだ保管庫です。取り込むフォルダを選んでください。",
     "againReplace": "変更されたノートは、ここにある以前のコピーを置き換えます。以前のコピーは残りません。",
     "gone": "{count, plural, other {保管庫からなくなったノート#件がここに残っています。削除するまでそのままです。}}",
     "bringChanges": "{count, plural, =0 {新しく取り込むものはありません} other {#件の変更を取り込む}}",
