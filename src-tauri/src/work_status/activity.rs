@@ -43,9 +43,10 @@ const COMMITTED_LISTED: usize = 60;
 const REMOTES_STATTED: usize = 16;
 /// Worktrees whose commit facts are kept; past this the memory starts again.
 const COMMIT_FACTS_KEPT: usize = 256;
-/// The shares of one read's deadline: `git status`, then every question about the commits.
+/// The most one read gives `git status`, then all its questions about the commits together, which have
+/// less when the files took long.
 const FILES_SHARE: Duration = Duration::from_secs(10);
-const COMMITS_SHARE: Duration = Duration::from_secs(4);
+const COMMITS_SHARE: Duration = Duration::from_secs(10);
 pub(super) const MAIN_ID: &str = "main";
 /// The files that move when a worktree commits, switches branch or stages a change.
 const STAMP_FILES: &[&str] = &["HEAD", "index", "logs/HEAD"];

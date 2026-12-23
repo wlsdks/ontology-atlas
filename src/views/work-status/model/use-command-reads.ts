@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { CancelDelay } from '@/shared/lib/scheduling/delays';
-import { COMMAND_AGAIN_MS, LATE, readUntilInTime } from '@/shared/lib/work-status/late-read';
+import { COMMAND_AGAIN_MS, LATE, readUntilInTime, type Late } from '@/shared/lib/work-status/late-read';
 import { readCommandLine, type CommandLineRead } from '@/shared/lib/work-status/tauri-work-status';
 
 /**
@@ -26,7 +26,7 @@ export function useCommandReads(commands: readonly string[], visible: boolean): 
       if (asked.current.has(command)) continue;
       asked.current.set(command, readUntilInTime({
         // Without its reading a card has neither Allow nor Deny, so no refusal is final.
-        read: () => readCommandLine(command).catch(() => LATE),
+        read: () => readCommandLine(command).catch((): Late => LATE),
         answered: read => {
           asked.current.set(command, null);
           if (read) setReads(current => new Map(current).set(command, read));

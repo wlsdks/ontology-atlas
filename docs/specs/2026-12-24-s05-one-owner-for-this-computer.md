@@ -138,7 +138,7 @@ The page did not handle a late read. `DotName` (`FieldPane.tsx:279`) had no catc
   - A late part is unknown and the rest leaves in time (`Budget::share`); before, the whole read was
     late and nothing was kept. With one commit replaced by a pipe the board took 30.0 s and answered
     nothing; now it takes 5.2 s and answers every other row. One worktree's activity took 15.0 s and
-    answered nothing; now it takes 4.0 s and names its uncommitted files.
+    answered nothing; now it takes 10.0 s and names its uncommitted files.
   - Slots are by subject: two for a repository, eight for an operation. The first build let one dead
     repository hold both slots, so every other repository waited. A reader with a lock of its own still
     stops the others while it hangs (`concurrency.md` 2.3); S05c and S05d take those locks away.
