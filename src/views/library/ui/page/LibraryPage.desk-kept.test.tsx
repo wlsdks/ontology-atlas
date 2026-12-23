@@ -1,5 +1,5 @@
 import { askForSummary, openLibrary, pathsUnder, press, prompted } from '@/tests/helpers/library-page-harness';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { digest, wiki } from '@/tests/e2e/library/answers/library-question-desk-harness';
