@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
@@ -43,33 +43,48 @@ export function GitPage({ search }: { search: GitSearch }) {
   const { vaultPath, reading, pickAnother } = useOpenFolder();
   const { tab: addressed, selectTab } = useGitTab(search, vaultPath);
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
-  const { state, unreadable, readState, refresh } = useRepositoryState(vaultPath, failureLookup);
+  const { state, unreadable, readState, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
   const changedFiles = useKnownChangedFileCount(vaultPath);
 
   const status = state?.status ?? null;
   const remoteState = describeRemoteState(status);
-  const refreshAll = useCallback(async () => {
-    if (vaultPath) void refreshChangedFileCount(vaultPath);
-    return refresh();
-  }, [vaultPath, refresh]);
-  /** Read for the bar beside the files of the first tab, which shows both at once. */
+  const repositoryTab = useRef<RepositoryTabHandle | null>(null);
+  /** With the count of the changed files, which the rail reads by itself on focus. */
   const readBar = useCallback(() => {
     if (vaultPath) void refreshChangedFileCount(vaultPath);
     return readState();
   }, [vaultPath, readState]);
-  const repositoryTab = useRef<RepositoryTabHandle | null>(null);
-  const refreshAfterAct = useCallback(async () => {
-    const reading = readBar();
-    if (repositoryTab.current) await repositoryTab.current.readWith(reading);
-    const read = await reading;
-    read.land();
-    return read.now;
-  }, [readBar]);
+  /**
+   * Every read of this page: the bar and, where they are on the screen, the files, shown together. By
+   * the end of an act another folder may be open, which it did not touch.
+   */
+  const readAll = useCallback(
+    async (read: typeof readState, isAfterAct = false) => {
+      if (!isOnScreen()) return null;
+      const reading = read();
+      if (repositoryTab.current) await repositoryTab.current.readWith(reading, isAfterAct);
+      else (await reading).land();
+      return (await reading).now;
+    },
+    [isOnScreen],
+  );
+  const refreshAll = useCallback(() => readAll(readBar), [readAll, readBar]);
+  const refreshAfterAct = useCallback(() => readAll(readBar, true), [readAll, readBar]);
+  const readOnArrival = useEffectEvent(() => void readAll(readState));
+  // Before the tab's own effects, so the files are not read once for the tab and once for the page.
+  useLayoutEffect(() => {
+    readOnArrival();
+    // A commit in a terminal changes no file.
+    const again = () => readOnArrival();
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, [vaultPath]);
   const { running, wordsFor, message, run, tell, forget } = useSyncActs({
     vaultPath,
     state,
     firstSend: remoteState === "never-sent",
     refresh: refreshAfterAct,
+    isOnScreen,
     failureLookup,
   });
   const onActedInTab = useCallback(() => {
@@ -246,7 +261,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               }}
             />
           ) : stage === "error" ? (
-            unreadableStage(unreadable, () => void refreshAll())
+            <Unreadable reason={unreadable} onRetry={() => void refreshAll()} />
           ) : stage === "git-data" ? (
             <GitDataFolder onPick={pickAnother} />
           ) : stage === "not-initialized" ? (

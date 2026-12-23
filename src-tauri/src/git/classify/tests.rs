@@ -144,9 +144,33 @@ fn no_word_of_git_names_the_address_of_the_remote() {
             "fetch",
             "no-upstream: fatal: couldn't find remote ref 'refs/heads/main'",
         ),
+        // A `/` that was not escaped ends the name of the host too early, and Git then names the rest.
+        (
+            "fatal: unable to access 'https://tok/k3n@host.example/shop.git/': Could not resolve host: tok",
+            "push",
+            "git-command-failed: git push: fatal: unable to access …",
+        ),
+        (
+            "ssh: Could not resolve hostname ann:tok: nodename nor servname provided\nerror: failed to push some refs to 'ssh://ann:tok/k3n@host.example/shop.git'",
+            "push",
+            "git-command-failed: git push",
+        ),
     ];
     for (raw, operation, told) in cases {
         let info = classify_git_error(raw, operation);
         assert_eq!(classified_error_string(&info), told, "{raw}");
+    }
+}
+
+/// The path is all a person has to go by: the lock to delete, the file to give back to themselves.
+#[test]
+fn a_file_of_this_computer_keeps_its_name() {
+    for raw in [
+        "fatal: Unable to create '/work/shop/.git/index.lock': File exists.",
+        "error: unable to unlink old 'docs/orders.md': Permission denied",
+        "warning: unable to access '/work/.config/git/attributes': Permission denied",
+    ] {
+        let told = classified_error_string(&classify_git_error(raw, "pull"));
+        assert!(told.ends_with(raw), "{told}");
     }
 }

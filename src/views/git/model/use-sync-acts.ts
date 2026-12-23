@@ -7,7 +7,7 @@ import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
 import type { RemoteAction } from "@/widgets/atlas-git-panel";
-import { asOwnAct, pushBranch } from "@/widgets/git-repository";
+import { asOwnAct, forgetRefusedPush, pushBranch } from "@/widgets/git-repository";
 
 import type { RepositoryState } from "./use-repository-state";
 
@@ -47,6 +47,7 @@ export function useSyncActs({
   state,
   firstSend,
   refresh,
+  isOnScreen,
   failureLookup,
 }: {
   vaultPath: string | null;
@@ -54,6 +55,7 @@ export function useSyncActs({
   /** `origin` has never seen this branch: Push creates its remote branch and follows it. */
   firstSend: boolean;
   refresh: () => Promise<RepositoryState | null>;
+  isOnScreen: () => boolean;
   failureLookup: FailureLookup;
 }) {
   const t = useTranslations("atlasGit");
@@ -62,10 +64,17 @@ export function useSyncActs({
   const [told, setTold] = useArrivalMemory<{ message: SyncMessage; standing: string } | null>(vaultPath && `${vaultPath}:git-told`, null);
   const standing = standingOf(state);
   const message = told?.standing === standing ? told.message : null;
+  /** What an act came to is no word about the folder that is open by then. */
+  const say = useCallback(
+    (next: { message: SyncMessage; standing: string } | null) => {
+      if (isOnScreen()) setTold(next);
+    },
+    [isOnScreen, setTold],
+  );
   /** `now` is the state read after the act this tells of; without it the words belong to what is on show. */
   const tell = useCallback(
-    (next: SyncMessage, now: RepositoryState | null = null) => setTold({ message: next, standing: now ? standingOf(now) : standing }),
-    [setTold, standing],
+    (next: SyncMessage, now: RepositoryState | null = null) => say({ message: next, standing: now ? standingOf(now) : standing }),
+    [say, standing],
   );
 
   const act = useCallback(
@@ -73,11 +82,13 @@ export function useSyncActs({
       if (!vaultPath || !state) return null;
       if (kind === "fetch") {
         const answer = await gitFetch(vaultPath);
+        forgetRefusedPush(vaultPath);
         return answer && said(t("remoteDoneFetch"));
       }
       if (kind === "pull") {
         const answer = await gitPull(vaultPath);
         if (!answer) return null;
+        forgetRefusedPush(vaultPath);
         if (answer.ok) return said(answer.changedFiles === null ? t("remoteDonePullUncounted") : t("remoteDonePull", { count: answer.changedFiles }));
         const files = answer.changed ?? answer.inWay;
         const named = files.slice(0, FILES_NAMED);
@@ -115,11 +126,11 @@ export function useSyncActs({
         const left = wordsSince + WORDS_STAY_MS - Date.now();
         if (left > 0) await new Promise<void>((resolve) => holdFor(resolve, left));
       }
-      setTold(answer && { message: answer, standing: now ? standingOf(now) : standing });
+      say(answer && { message: answer, standing: now ? standingOf(now) : standing });
       setWordsFor(null);
       setRunning(null);
     },
-    [vaultPath, act, refresh, failureLookup, setTold, standing],
+    [vaultPath, act, refresh, failureLookup, setTold, say, standing],
   );
 
   /** Another act of this screen was done, and the answer is about the one before it. */

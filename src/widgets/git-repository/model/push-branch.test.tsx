@@ -10,7 +10,7 @@ vi.mock("@/shared/lib/git/tauri-git", () => ({ gitPushOnly: push }));
 
 const sent = { branch: "main", head: "abc", upstream: "origin/main", isFirst: false };
 const refusedFor = (message: string) => ({ pushed: false, upstreamSet: false, message, guidance: null });
-const isAhead = (branch: string, headHash: string, folder = "/repo") => renderHook(() => useIsRemoteAhead(folder, { branch, headHash })).result.current;
+const isAhead = (branch: string, headHash: string, folder = "/repo") => renderHook(() => useIsRemoteAhead(folder, { branch, headHash, ahead: 1 })).result.current;
 
 afterEach(() => {
   push.mockReset();

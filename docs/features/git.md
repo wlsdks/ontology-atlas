@@ -64,8 +64,8 @@ Uncommitted files stay and hold nothing back. The first Push of a branch makes
   command, remote helper or credential helper.
 
 When the remote holds commits this computer does not, the push is refused and
-Pull can be pressed until the branch or its commits move. No refusal shows the
-remote's address, which can hold a password.
+Pull can be pressed until something is fetched or pushed, or the branch or its
+commits move. No refusal shows the remote's address, which can hold a password.
 
 Atlas does not run a `pre-push` hook. Where the repository has one, the bar says
 so before the press.
@@ -193,7 +193,8 @@ macOS; elsewhere the page shows the file in its folder.
 The current branch, newest first, 200 commits at a time. Search looks in the
 message, the author and the hash, not in file names. An opened commit shows its
 message, its author and co-authors, and its files against its first parent. It
-closes once the branch no longer has it, as after an amend in a terminal.
+closes once the branch no longer has it, as after an amend in a terminal, but
+not while no branch is checked out, as during a bisect.
 The newest one, once a person opens it, also says how to take it back and keep its
 changes, unless it is a merge, the first commit, or not known to be unpushed.
 

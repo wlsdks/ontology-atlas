@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import koMessages from "../../../../messages/ko.json";
 import recordedChanges from "../../../../tests/fixtures/git-screen/git_repository_changes.json";
+import stoppedFixture from "../../../../tests/fixtures/git-screen/git_stopped.json";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { addressOf, renderScreenInRouter } from "@/tests/helpers/app-router";
 
@@ -306,6 +307,38 @@ describe("a branch and its remote", () => {
     await shows({ headHash: "the merge on top" }, true);
   });
 
+  it.each(["fetch", "pull"] as const)("lets the branch be pushed again after a %s that brought nothing", async (kind) => {
+    answerWith({
+      git_status: { ...TRACKING, ahead: 1 },
+      git_push_only: { pushed: false, upstreamSet: false, message: "push-non-fast-forward", guidance: "git pull" },
+      git_fetch: { ok: true, upstream: "origin/main", ahead: 1, behind: 0, summary: null },
+      git_pull: { ok: true, upstream: "origin/main", changedFiles: 0 },
+    });
+    await openPage();
+    await press("push");
+    await waitFor(() => expect(screen.getByTestId("git-push")).toHaveAttribute("aria-disabled", "true"));
+    await waitFor(() => expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled"));
+    await press(kind);
+    await waitFor(() => expect(screen.getByTestId("git-push")).not.toHaveAttribute("aria-disabled"));
+    expect(screen.getByTestId("git-pull")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("asks for no pull once a terminal sent the refused commit", async () => {
+    let ahead = 1;
+    answerWith({
+      git_status: () => ({ ...TRACKING, ahead }),
+      git_push_only: { pushed: false, upstreamSet: false, message: "push-non-fast-forward", guidance: "git pull" },
+    });
+    await openPage();
+    await press("push");
+    await waitFor(() => expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled"));
+    ahead = 0;
+    await act(async () => void window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(screen.getByTestId("git-pull")).toHaveAttribute("aria-disabled", "true"));
+    await press("push");
+    expect(told()).toHaveTextContent(koMessages.atlasGit.bar.wait.nothingToPush);
+  });
+
   it("keeps the outcome of a push in sight when the read after it fails", async () => {
     let sent = false;
     answerWith({
@@ -384,6 +417,128 @@ describe("a branch and its remote", () => {
     fireEvent.keyDown(screen.getByTestId("git-connect-address"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("git-connect-address")).toBeNull());
     expect(screen.getByTestId("git-connect")).toHaveFocus();
+  });
+});
+
+describe("the bar and the files", () => {
+  const MERGING = recordedChanges.find((each) => each.state === "merge")!.answer!;
+  const EVERY = recordedChanges.find((each) => each.state === "every kind")!.answer! as unknown as { rows: Array<{ path: string; noTick: string | null; leftOut: string | null }> };
+  const comeBack = () => act(async () => void window.dispatchEvent(new Event("focus")));
+  /** Stands for the rows: jsdom has no height, so none of them is drawn. */
+  const listHeight = () => screen.getByTestId("git-files").style.height;
+  const barSays = () => screen.getByTestId("git-bar-facts").textContent!.includes(koMessages.atlasGit.merge.title);
+
+  const says = () => `bar ${barSays() ? "merges" : "done"}, list ${screen.queryByTestId("git-stopped") ? "merges" : "done"}`;
+
+  /** Git in the middle of a merge, until `ends` as in a terminal. From then on an answer waits for its `release`. */
+  function mergeOutside() {
+    let isOver = false;
+    const waiting: Record<string, Array<() => void>> = { git_status: [], git_repository_changes: [] };
+    const answers = (command: string, during: unknown, after: unknown) => () =>
+      isOver ? new Promise((resolve) => waiting[command]!.push(() => resolve(after))) : during;
+    answerWith({
+      git_status: answers("git_status", { ...TRACKING, operation: "merge" }, { ...TRACKING, headHash: "b" }),
+      git_repository_changes: answers("git_repository_changes", MERGING, { ...CHANGES, head: "b" }),
+      git_stopped: stoppedFixture.find((each) => (each.answer as { operation?: string } | null)?.operation === "merge")!.answer,
+    });
+    return {
+      ends: () => void (isOver = true),
+      release: (command: string) => act(async () => waiting[command]!.splice(0).forEach((answer) => answer())),
+    };
+  }
+
+  it.each([
+    ["git_status", "git_repository_changes"],
+    ["git_repository_changes", "git_status"],
+  ])("leave a merge that ended in a terminal at once, when the window comes back and %s is read first", async (first, second) => {
+    const { ends, release } = mergeOutside();
+    await openPage();
+    await screen.findByTestId("git-stopped");
+    ends();
+    await comeBack();
+    await release(first);
+    expect(says()).toBe("bar merges, list merges");
+    await release(second);
+    expect(says()).toBe("bar done, list done");
+  });
+
+  it("leave it at once when the page is opened again", async () => {
+    const { ends, release } = mergeOutside();
+    const first = await openPage();
+    await screen.findByTestId("git-stopped");
+    first.unmount();
+    ends();
+    await openPage();
+    await screen.findByTestId("git-stopped");
+    await release("git_status");
+    expect(says()).toBe("bar merges, list merges");
+    await release("git_repository_changes");
+    expect(says()).toBe("bar done, list done");
+  });
+
+  it("stay as they are under a pointer on the list, and move together when it leaves", async () => {
+    let head = "a";
+    const rows = EVERY.rows;
+    answerWith({
+      git_status: () => ({ ...TRACKING, headHash: head, ahead: head === "a" ? 1 : 2 }),
+      git_repository_changes: () => ({ ...EVERY, lock: null, head, rows: head === "a" ? rows : rows.slice(3) }),
+    });
+    await openPage();
+    const list = (await screen.findByTestId("git-files")).parentElement!;
+    list.dispatchEvent(new Event("pointerenter"));
+    const shown = [await facts(), listHeight()];
+    head = "b";
+    const reads = called("git_repository_changes").length;
+    await comeBack();
+    expect(called("git_repository_changes").length).toBeGreaterThan(reads);
+    expect([await facts(), listHeight()]).toEqual(shown);
+    await act(async () => void list.dispatchEvent(new Event("pointerleave")));
+    await waitFor(() => expect(listHeight()).not.toBe(shown[1]));
+    expect(await facts()).not.toBe(shown[0]);
+  });
+
+  it.each(["a press", "a return to the page"])("keep a chosen file that is away while another Git writes, after %s", async (way) => {
+    const rows = EVERY.rows.filter((row) => row.noTick === null && row.leftOut === null).slice(0, 3);
+    let answer: object = { ...EVERY, lock: null, rows, total: 3 };
+    answerWith({ git_repository_changes: () => answer, git_fetch: { ok: true, upstream: "origin/main", ahead: 0, behind: 0, summary: null } });
+    const first = await openPage();
+    const all = async () => (await screen.findByTestId("git-tick-all")) as HTMLInputElement;
+    // Pressed twice if all are ticked already: every choice is by hand from here on.
+    if ((await all()).checked) fireEvent.click(await all());
+    fireEvent.click(await all());
+    expect((await all()).checked).toBe(true);
+    const height = listHeight();
+
+    answer = { ...answer, rows: rows.slice(2), total: 1, lock: { file: ".git/index.lock", forSeconds: 0 } };
+    if (way === "a press") await press("fetch");
+    else {
+      first.unmount();
+      await openPage();
+    }
+    await waitFor(() => expect(listHeight()).not.toBe(height));
+    answer = { ...answer, rows, total: 3, lock: null };
+    await comeBack();
+    await waitFor(() => expect(listHeight()).toBe(height));
+    expect((await all()).checked).toBe(true);
+  });
+
+  it("show nothing of the folder a push ran in once another one is open", async () => {
+    let answerPush: (answer: unknown) => void = () => {};
+    answerWith({
+      git_status: (args: { vaultPath: string }) => (args.vaultPath === "/repo/vault" ? { ...TRACKING, ahead: 2 } : { ...TRACKING, repoRoot: "/two", branch: "second", headHash: "f" }),
+      git_push_only: () => new Promise((resolve) => (answerPush = resolve)),
+    });
+    const page = await openPage();
+    await press("push");
+    folder.vaultPath = "/two/vault";
+    await page.rerender();
+    await waitFor(() => expect(screen.getByTestId("git-branch")).toHaveTextContent("second"));
+    const before = called("git_status").length;
+    await act(async () => answerPush({ pushed: true, upstreamSet: true, message: null, guidance: null }));
+    // The bar is free for the next press once the act is over.
+    await waitFor(() => expect(screen.getByTestId("git-fetch")).not.toHaveAttribute("aria-disabled"));
+    expect(screen.getByTestId("git-branch")).toHaveTextContent("second");
+    expect(called("git_status")).toHaveLength(before);
   });
 });
 
