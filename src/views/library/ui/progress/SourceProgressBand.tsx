@@ -31,7 +31,8 @@ const lit = new Set<string>();
 
 /**
  * How far the folder's sources are into wiki pages, and the press that writes the next ones: one row,
- * one height from `md`, so the pane under it never moves. On a folder's first visit in a session the
+ * one height from `md` while its press runs, so the pane under it never moves; a press refused at length
+ * makes it as tall as the reason. On a folder's first visit in a session the
  * bar and the chart grow; the figures stand at their value from the first frame, so none disagrees
  * with another.
  */
@@ -111,6 +112,8 @@ export function SourceProgressBand({
 
   const showChart = showsProgressChart(progress.series);
   const running = batch.running.size > 0;
+  const allWritten = total > 0 && compiled + blank === total;
+  const saysWhyNot = blocked !== null && !allWritten && (batch.next.length > 0 || running);
   // Pointing at Continue, or focusing it, shows on the bar how far its sources would take the first segment.
   const [aimed, setAimed] = useState(false);
   const nextShown = aimed && blocked === null && !running && batch.next.length > 0;
@@ -139,7 +142,12 @@ export function SourceProgressBand({
        * 60rem the cells share two rows: the number, the chart and the press on the first, the
        * legend, the chart's line and the work line on the second.
        */}
-      <div className="flex items-start gap-x-7 gap-y-3 border-b border-[color:var(--color-border-soft)] px-10 py-5 @max-[40rem]:px-5 @max-[60rem]:h-[136px] @min-[60rem]:py-5.5 @min-[60rem]:h-[124px]">
+      <div
+        className={cn(
+          "flex items-start gap-x-7 gap-y-3 border-b border-[color:var(--color-border-soft)] px-10 py-5 @max-[40rem]:px-5 @min-[60rem]:py-5.5",
+          saysWhyNot ? "@max-[60rem]:min-h-[136px] @min-[60rem]:min-h-[124px]" : "@max-[60rem]:h-[136px] @min-[60rem]:h-[124px]",
+        )}
+      >
         <div className="flex min-w-0 flex-1 items-start gap-x-8">
           <div
             data-testid="library-progress-statement"
@@ -242,7 +250,7 @@ export function SourceProgressBand({
         </div>
 
         <ProgressAction
-          complete={total > 0 && compiled + blank === total}
+          complete={allWritten}
           blocked={blocked}
           batch={batch}
           running={running}

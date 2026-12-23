@@ -55,7 +55,7 @@ export function ProgressAction({ complete, blocked, batch, running, agentName, w
             <span className="min-w-0 truncate">{t("progress.continue", { count: batch.next.length })}</span>
           </Button>}
           {blocked ? (
-            <p id={BLOCKED_ID} title={blocked.reason} data-testid="library-progress-blocked" className="basis-full text-label leading-label text-[color:var(--color-text-tertiary)] @max-[60rem]:line-clamp-1 @min-[60rem]:line-clamp-2">
+            <p id={BLOCKED_ID} data-testid="library-progress-blocked" className="basis-full text-label leading-label text-[color:var(--color-text-tertiary)] text-pretty break-keep">
               {blocked.reason}
             </p>
           ) : batch.returned > 0 && !running ? (
@@ -83,7 +83,7 @@ export function ProgressAction({ complete, blocked, batch, running, agentName, w
           )}
         </div>
       ) : null}
-      {/* A refused press needs its two lines of reason, so the work line waits for the press to run. */}
+      {/* A refused press needs the room for its whole reason, so the work line waits for the press to run. */}
       {blocked ? null : workLine}
     </div>
   );

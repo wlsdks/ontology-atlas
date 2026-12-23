@@ -383,6 +383,11 @@ describe('question desk home and lead order', () => {
     expect(without!.summary).toBeNull();
   });
 
+  it('shows no summary where it only repeats the title', () => {
+    const [repeated] = recentDeskPages([page('wiki/a', '2026-11-02T00:00:00Z', { summary: ' wiki/a. ' })], 1);
+    expect(repeated).toMatchObject({ title: 'wiki/a', summary: null });
+  });
+
   it('orders pages written on the same day by slug, so the list does not shuffle', () => {
     const day = '2026-11-01T00:00:00Z';
     expect(recentDeskPages([page('wiki/b', day), page('wiki/c', day), page('wiki/a', day)], 2).map((row) => row.slug)).toEqual(['wiki/a', 'wiki/b']);

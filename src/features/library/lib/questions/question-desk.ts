@@ -184,9 +184,11 @@ export interface DeskRecentPage {
   sourcePaths: readonly string[];
 }
 
-function pageSummary(frontmatter: Record<string, unknown>): string | null {
-  const value = frontmatter.summary;
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
+/** A summary that only says the title again tells nothing of the page. */
+function pageSummary({ frontmatter, title }: VaultDoc): string | null {
+  const value = typeof frontmatter.summary === 'string' ? frontmatter.summary.trim() : '';
+  const words = (text: string) => text.normalize('NFC').replace(/[\s.。]+$/u, '').trim();
+  return value && words(value) !== words(title) ? value : null;
 }
 
 /**
@@ -208,7 +210,7 @@ export function recentDeskPages(docs: readonly VaultDoc[], limit: number): DeskR
   }
   return newest.map(({ doc, ms }) => ({
     slug: doc.slug, title: doc.title, writtenAtMs: ms,
-    summary: pageSummary(doc.frontmatter),
+    summary: pageSummary(doc),
     sourcePaths: sourceList(doc.frontmatter),
   }));
 }

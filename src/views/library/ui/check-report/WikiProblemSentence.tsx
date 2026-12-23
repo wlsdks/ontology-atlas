@@ -27,7 +27,7 @@ const INLINE_WORD = {
   tone: "accent",
   hoverInk: "strong",
   className:
-    "inline align-baseline whitespace-normal break-keep -mx-0.5 px-0.5 underline decoration-[color:var(--color-indigo-line-a40)] underline-offset-2 hover:decoration-[color:var(--color-indigo-accent)]",
+    "inline text-left align-baseline whitespace-normal break-keep -mx-0.5 px-0.5 underline decoration-[color:var(--color-indigo-line-a40)] underline-offset-2 hover:decoration-[color:var(--color-indigo-accent)]",
 } as const;
 
 /**
