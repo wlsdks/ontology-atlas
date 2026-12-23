@@ -41,7 +41,7 @@ export interface WorkaroundsLensProps extends FixAreaActions {
   agentReady: boolean;
   /** The ready agent, for the lines that name it and its provider; the fix press needs it. */
   agent: LensAgent;
-  /** A concept's title on the map; the folder stands in without one. */
+  /** A concept's title on the map; its own name in the folder stands in without one, since two concepts can share their code's folder. */
   conceptName?: (conceptId: string) => string | undefined;
   /** The week the strip shows instead of now (null: now), so the map can show that week's counts. */
   onWeekShown?: (week: WorkaroundWeek | null) => void;
@@ -69,7 +69,7 @@ export function WorkaroundsLens(props: WorkaroundsLensProps) {
   const ready = report?.status === 'ready';
   const rows: LensRow[] = !report || !ready ? [] : shownWeek ? rowsOfWeek(report, shownWeek) : rowsNow(report);
   const calm = !report || isCalm(report);
-  const nameOf = (row: Pick<LensRow, 'conceptId' | 'folder'>) => (row.conceptId ? (props.conceptName?.(row.conceptId) ?? row.folder) : row.folder);
+  const nameOf = (row: Pick<LensRow, 'conceptId' | 'folder'>) => (row.conceptId ? (props.conceptName?.(row.conceptId) ?? row.conceptId) : row.folder);
   const baseWeek = weeks.length > EIGHT_WEEKS && !counting ? weeks[weeks.length - 1 - EIGHT_WEEKS]! : null;
   const eightWeeksAgo = baseWeek?.total ?? null;
   /* The chip's words: a change dates from the day its baseline was counted. */
