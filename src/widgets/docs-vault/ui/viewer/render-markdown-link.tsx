@@ -4,6 +4,7 @@ import type { useTranslations } from 'use-intl';
 import { ExternalLink } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { OntologyMapKindGlyph } from '@/shared/ui';
+import { PAGE_LINK_CLASS } from '@/shared/ui/citation/page-link-class';
 import { SourceCitation } from '@/shared/ui/citation/source-citation';
 import {
   decodeWikilinkSlug,
@@ -42,10 +43,6 @@ export interface MarkdownLinkContext {
   onConceptNavigate: ((slug: string) => void) | undefined;
   linkTargets: ReadonlyMap<string, { title: string; kind: string | null }> | undefined;
 }
-
-/** A link to a page of the wiki reads as part of its sentence. */
-const PAGE_LINK_CLASS =
-  'text-inherit underline decoration-[color:var(--color-border-strong)] underline-offset-4 transition-colors hover:text-[color:var(--color-text-primary)]';
 
 /** Renders one markdown link: a wikilink, a source citation, a page link, or an ordinary URL. */
 export function renderMarkdownLink(
@@ -112,7 +109,7 @@ export function renderMarkdownLink(
         ? (button: HTMLButtonElement) => onCitationPress({ path, rawPath: citation.rawPath, anchor: citation.anchor }, button)
         : path !== null && onSourceNavigate ? () => onSourceNavigate(path, citation.anchor) : undefined;
       return (
-        <SourceCitation citation={citation} isNext={'data-citation-next' in rest} onPress={onPress} opensBeside={onCitationPress !== undefined}>
+        <SourceCitation citation={citation} isNext={'data-citation-next' in rest} isLabelled={labelled} onPress={onPress} opensBeside={onCitationPress !== undefined}>
           {children}
         </SourceCitation>
       );

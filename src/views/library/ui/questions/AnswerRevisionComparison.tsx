@@ -91,7 +91,7 @@ function RevisionText({
       const path = citation.path;
       return (
         <>
-          <SourceCitation citation={citation} isNext={'data-citation-next' in rest} opensBeside={false}
+          <SourceCitation citation={citation} isNext={'data-citation-next' in rest} isLabelled={wikilink.labelled} opensBeside={false}
             onPress={path === null ? undefined : () => onOpenSource(path, citation.anchor)}>
             {children}
           </SourceCitation>

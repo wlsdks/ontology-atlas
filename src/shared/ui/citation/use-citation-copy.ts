@@ -10,7 +10,10 @@ function copyAddresses(event: ClipboardEvent) {
   for (let index = 0; index < selection.rangeCount; index += 1) copied.append(selection.getRangeAt(index).cloneContents());
   const citations = copied.querySelectorAll(`[${ADDRESS}]`);
   if (citations.length === 0) return;
-  for (const citation of citations) citation.replaceWith(` [${citation.getAttribute(ADDRESS)}]`);
+  for (const citation of citations) {
+    const words = citation.hasAttribute('data-citation-labelled') ? ` ${citation.textContent}` : '';
+    citation.replaceWith(`${words} [${citation.getAttribute(ADDRESS)}]`);
+  }
   // Only an element in the page has its lines laid out, which is what separates paragraphs in plain text.
   copied.style.cssText = 'position:fixed;left:-200vw;width:100vw';
   document.body.append(copied);

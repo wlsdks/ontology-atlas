@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { Search } from 'lucide-react';
 
 import { MeaningDeskLine, MeaningOffer, useVectorSearch } from '@/features/vault-vectors';
-import type { VaultDoc, LibrarySourceRow } from '@/entities/docs-vault';
+import { isWikiPage, type VaultDoc, type LibrarySourceRow } from '@/entities/docs-vault';
 import {
   buildQuestionDeskReportBrief,
   countDeskReadablePages,
@@ -143,6 +143,7 @@ export function LibraryQuestionDesk({
   useEffect(() => () => { searchId.current += 1; }, []);
 
   // Both read every page and source: worked out when the listing changes, not on each render.
+  const pageTitles = useMemo(() => new Map(docs.filter(isWikiPage).map((doc) => [doc.slug.normalize('NFC'), doc.title])), [docs]);
   const listingVersion = useMemo(() => questionDeskListingVersion(docs, sources), [docs, sources]);
   const readablePages = useMemo(() => countDeskReadablePages(docs, pageFacts), [docs, pageFacts]);
   const listedSources = useMemo(() => new Set(sources.map((source) => source.path)), [sources]);
@@ -352,7 +353,7 @@ export function LibraryQuestionDesk({
     {activeReport ? <div className="mb-10">
       <DeskReport report={activeReport} coverageCompact={coverageCompact}
         coverageInfo={<DeskCoverageInfo lines={[coverage, partialMeaning ?? '', limitFacts(true), limitsMethod].filter(Boolean)} testId="question-desk-report-coverage-info" />}
-        sources={sources} dockOpen={dockOpen} reducedMotion={reducedMotion} onOpenSource={onOpenSource}
+        vaultRoot={vaultRoot} sources={sources} pageTitles={pageTitles} onOpenPage={onOpenWiki} dockOpen={dockOpen} reducedMotion={reducedMotion} onOpenSource={onOpenSource}
         onFileReport={onFileReport} filingReport={filingReport} fileReportNote={fileReportNote} />
     </div> : null}
     <div data-testid="question-desk-results">

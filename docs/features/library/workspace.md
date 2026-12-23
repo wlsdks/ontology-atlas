@@ -170,12 +170,11 @@ changed claims, and unknowns. The report stands under the field and above the
 leads, which keep their place under the head "Passages the search found", with an
 unreviewed draft label.
 Zero local word matches do not assert that a differently worded original lacks
-the answer; ACP can re-read the folder on request. Only citations to inventoried originals open
-inside Library; on screen each shows the file name and its line (the shortest
-trailing path that no other listed original shares when names repeat), with the
-full address as its description and tooltip. Any anchor other than a plain line
-number of at most seven digits shows the address as written, and a citation with
-a second `#` stays inert, as the export treats it. The draft follows the current query and file listing:
+the answer; ACP can re-read the folder on request. A citation in the report is the one the Wiki
+reader draws, after its sentence and with the same popover; a report has no original of its own, so
+each names its file. A file that is not listed is marked as the reader marks it, and a citation with
+an address that names no place, or with a second `#`, stays inert, as the export treats it. A link to
+a wiki page shows the page's title and opens it. The draft follows the current query and file listing:
 editing the question keeps it, and it leaves when a new search's rows arrive or the
 folder changes. Filing remains an explicit Wiki
 review/write action. One editorial document template preserves the question,

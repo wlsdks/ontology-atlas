@@ -8,10 +8,10 @@ import { SourceCitation } from './source-citation';
 
 const known: SourceCitationResolution = { status: 'known', path: 'sources/refund-policy.md', rawPath: 'sources/refund-policy.md', anchor: 'l7' };
 
-function show(citation: SourceCitationResolution, onPress?: (button: HTMLButtonElement) => void) {
+function show(citation: SourceCitationResolution, onPress?: (button: HTMLButtonElement) => void, isLabelled = false) {
   return render(
     <IntlProvider locale="en" messages={en}>
-      <p>Refunds take three days.<SourceCitation citation={citation} isNext={false} onPress={onPress}>line 7</SourceCitation> Nobody waits.</p>
+      <p>Refunds take three days.<SourceCitation citation={citation} isNext={false} isLabelled={isLabelled} onPress={onPress}>line 7</SourceCitation> Nobody waits.</p>
     </IntlProvider>,
   );
 }
@@ -49,6 +49,12 @@ describe('a citation on the screen', () => {
     show({ status: 'missing', path: null, rawPath: 'sources/gone.md', anchor: 'l7' }, vi.fn());
     expect(screen.getByRole('button')).toHaveAttribute('data-citation-state', 'missing');
     expect(screen.getByRole('button')).toHaveAttribute('title', 'Original source not in this folder: sources/gone.md');
+  });
+
+  it("keeps the author's own words in a copy and on paper", () => {
+    const { container } = show(known, vi.fn(), true);
+    expect(screen.getByText('line 7')).not.toHaveClass('print:hidden');
+    expect(copyAll(container).get('text/plain')).toBe('Refunds take three days. line 7 [sources/refund-policy.md#l7] Nobody waits.');
   });
 
   it('is copied as its full address, and leaves other copying alone once it is gone', () => {
