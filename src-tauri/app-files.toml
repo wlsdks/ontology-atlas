@@ -672,5 +672,5 @@ kind = "scratch"
 place = "scratch"
 path = "atlas-source-namespace-<name>/<document>.md"
 owner = "ontology_atlas::gray_area::left_out"
-written_by = ["put"]
+written_by = ["ReadableCopy::put"]
 kind = "scratch"
