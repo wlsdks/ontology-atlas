@@ -118,6 +118,10 @@ export function finishMerge(
       return null;
     }
     const answer = await gitMergeFinish(vaultPath, files);
+    if (answer?.state === "committed") {
+      const committed = new Set([...files.map((file) => file.path), ...(asked.named ?? [])]);
+      forgetRead(vaultPath, (path) => committed.has(path));
+    }
     return answer && { kind: "answered", answer, branch: asked.branch, push: { state: "unasked" }, endsMerge: true };
   });
 }

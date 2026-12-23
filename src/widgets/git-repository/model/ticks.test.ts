@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { begin, canSelectMore, isLate, isTicked, keepListed, NO_TICKS, setTick, toggleAll, type Ticks } from "./ticks";
+import { afterCommit, begin, canSelectMore, isLate, isTicked, keepListed, leftOutOf, NO_TICKS, setTick, toggleAll, type Ticks } from "./ticks";
 
 type Row = Parameters<typeof isTicked>[1];
 const row = (path: string, more: Partial<Row> = {}): Row => ({ path, startsTicked: true, leftOut: null, noTick: null, ...more });
@@ -62,7 +62,22 @@ describe("ticks", () => {
     expect(ticked(toggleAll(ticks, rows), rows)).toEqual([]);
   });
 
-  it("forgets a file that left the list, so its next change is chosen anew", () => {
+  it("keeps a file out that the person left out, though the list was without it, also after the next commit", () => {
+    const rows = [row("a"), row("b"), secret];
+    const away = keepListed(setTick(NO_TICKS, rows, "b", false), [row("a")]);
+    expect(ticked(away, rows)).toEqual(["a"]);
+    expect(isLate(away, row("b"))).toBe(false);
+    const next = afterCommit(leftOutOf(away, [row("a")]));
+    expect(ticked(next, rows)).toEqual(["a"]);
+  });
+
+  it("leaves out of the next commit what stood unticked before it went", () => {
+    const began = begin(NO_TICKS, [row("a"), row("b", { startsTicked: false })]);
+    expect(leftOutOf(began, [row("a")])).toEqual(["b"]);
+    expect(leftOutOf(setTick(began, [row("a")], "b", true), [row("a")])).toEqual([]);
+  });
+
+  it("forgets that a file was chosen once it left the list, so its next change is chosen anew", () => {
     const ticks = setTick(NO_TICKS, [secret, row("a")], ".env", true);
     const after = keepListed(ticks, [row("a")]);
     expect(isTicked(after, secret)).toBe(false);
