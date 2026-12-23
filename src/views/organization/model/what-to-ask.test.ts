@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { missingAnswer, whatToAsk } from './what-to-ask';
+import { missingLine, whatToAsk } from './what-to-ask';
 import { document, overview } from './organization-overview.fixture';
 
 describe('whatToAsk', () => {
@@ -17,23 +17,23 @@ describe('whatToAsk', () => {
     expect(whatToAsk(folder, {
       titleOf: (slug) => titles.get(slug) ?? slug,
       relationLabel: (says) => (says === 'owned_by' ? 'Who owns it' : says),
-      nobodySaid: 'Nobody has said',
+      nobodySaid: (says: string) => `Nobody has said ${says}`,
       nobodyNamed: 'Nobody named',
       holderUnread: 'File not read',
       ruledOut: (date) => `Ruled out ${date}`,
-    })).toBe('## Claims lead\n\n- [ ] Refunds: Who signs above 900?\n\n## Nobody named\n\n- [ ] Ledger: Who owns it: Nobody has said');
+    })).toBe('## Claims lead\n\n- [ ] Refunds: Who signs above 900?\n\n## Nobody named\n\n- [ ] Ledger: Nobody has said owned_by');
     // The owner's own file could not be read: nobody having said is not what the folder shows.
     const unread = { ...folder, problems: [{ where: 'organization/roles/lead', code: 'unreadable', detail: '' }, { where: 'organization/systems/ledger claim 1', code: 'target-missing', detail: 'organization/roles/lead' }] };
-    expect(whatToAsk(unread, { titleOf: String, relationLabel: String, nobodySaid: 'Nobody has said', nobodyNamed: 'Nobody named', holderUnread: 'File not read', ruledOut: String })).toContain('organization/systems/ledger: owned_by: File not read');
+    expect(whatToAsk(unread, { titleOf: String, relationLabel: String, nobodySaid: (says: string) => `Nobody has said ${says}`, nobodyNamed: 'Nobody named', holderUnread: 'File not read', ruledOut: String })).toContain('organization/systems/ledger: owned_by: File not read');
   });
 
   it('says when the last answer was ruled out, never that nobody has said', () => {
-    const words = { nobodySaid: 'Nobody has said', holderUnread: 'File not read', ruledOut: (date: string) => `Ruled out ${date}` };
+    const words = { relationLabel: (says: string) => (says === 'owned_by' ? 'Who owns it' : says), nobodySaid: (says: string) => `Nobody has said ${says}`, holderUnread: 'File not read', ruledOut: (date: string) => `Ruled out ${date}` };
     const claim = (ruledOut: string | null) => ({ basis: 'said' as const, by: null, when: '2026-11-01', since: null, until: null, ruledOut, source: 's', quote: 'q', quoteChecked: true });
     const answer = (to: string, ruledOut: string | null) => ({ answer: to, to, standing: ruledOut === null, retired: ruledOut ? 'ruledOut' as const : null, claims: [claim(ruledOut)], claimIds: [] });
     const ledger = (answers: ReturnType<typeof answer>[]) => document('organization/systems/ledger', 'system', { relations: [{ says: 'owned_by', one: true, answers }] });
-    expect(missingAnswer(ledger([answer('a', '2026-11-20'), answer('b', '2026-11-25')]), 'owned_by', false, words)).toBe('Ruled out 2026-11-25');
-    expect(missingAnswer(ledger([]), 'owned_by', false, words)).toBe('Nobody has said');
-    expect(missingAnswer(undefined, 'owned_by', true, words)).toBe('File not read');
+    expect(missingLine(ledger([answer('a', '2026-11-20'), answer('b', '2026-11-25')]), 'owned_by', false, words)).toBe('Who owns it: Ruled out 2026-11-25');
+    expect(missingLine(ledger([]), 'owned_by', false, words)).toBe('Nobody has said owned_by');
+    expect(missingLine(undefined, 'owned_by', true, words)).toBe('Who owns it: File not read');
   });
 });

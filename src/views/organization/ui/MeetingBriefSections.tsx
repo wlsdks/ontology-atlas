@@ -111,7 +111,7 @@ function PromiseLine({ promise, says, context }: { promise: MeetingPromise; says
       <span className={cn('flex min-w-0 flex-wrap items-center gap-x-2', DIM)}>
         {promise.due ? <span className="tabular-nums">{t('due', { date: promise.due })}</span> : null}
         {promise.state ? <span>{context.answerLabel('state', promise.state)}</span> : null}
-        {promise.pastDue ? <span data-testid="organization-brief-past-due" className="text-[color:var(--color-status-warning)]">{t('meeting.pastDue')}</span> : null}
+        {promise.pastDue ? <span data-testid="organization-brief-past-due" className="text-[color:var(--color-organization-past-due)]">{t('meeting.pastDue')}</span> : null}
         <ThroughUnit unit={promise.throughUnit} />
       </span>
     </LineButton>

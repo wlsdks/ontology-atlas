@@ -37,6 +37,10 @@ describe("a measure's line in the report", () => {
     expect(say({ latest: null }).values).toBe('14 days on 2026-11-10');
   });
 
+  it('says two equal values as no change', () => {
+    expect(say({ latest: { value: 14, when: '2026-12-19', basis: 'written' } }).values).toBe('14 days on both 2026-11-10 and 2026-12-19');
+  });
+
   it('says a said baseline and a written latest value each with its basis, never as a change between them', () => {
     const accounts = { baseline: { value: 42, when: '2026-11-24', basis: 'said' as const }, latest: { value: 38, when: '2026-12-02', basis: 'written' as const }, unit: null };
     expect(say(accounts).values).toBe('Said: 42 (2026-11-24). On paper: 38 (2026-12-02).');
