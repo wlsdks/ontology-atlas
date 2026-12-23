@@ -572,7 +572,8 @@ impl Store {
     pub(crate) fn delete_history(&self) -> io::Result<()> {
         let mut deleted = Ok(());
         for key in self.keys()? {
-            deleted = deleted.and(self.delete_history_of(&key));
+            let this_one = self.delete_history_of(&key);
+            deleted = deleted.and(this_one);
         }
         deleted
     }
