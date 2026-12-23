@@ -32,8 +32,9 @@ window beside a citation and the list of headings froze the same way and have th
 The real window in a headless WebKit 2359 on a Mac with 64 GB, one line of 60 million characters.
 Before: no answer after 45 seconds, 7.6 GB, one run, and 3.2 seconds for 5 million characters, three
 runs. After: 74 to 84 ms and 296 MB, three runs. The Library's cited passage, one line of 5 million
-characters: 5.2 seconds before, one run, and 54 to 65 ms after, three runs. Carrying the file into the page is not in these
-figures.
+characters: 5.2 seconds before, one run, and 54 to 65 ms after, three runs. Carrying the file into
+the page is not in these times. WebKit gives the memory of a closed window back to the system in
+neither version, so the gain is that far less is taken.
 
 ## What we compared it with
 
@@ -43,8 +44,7 @@ text in Rust would also save carrying it into the page, and is not done.
 ## What it can miss, and when to go back
 
 The whole file still travels to the page. A note opened as a document is drawn whole, up to 32 MB.
-The guard counts the characters drawn, so it does not see
-a search that grows heavy again.
+The guard counts the characters drawn, so it does not see a search that grows heavy again.
 
 ## Where the idea came from
 
