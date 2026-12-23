@@ -203,11 +203,9 @@ test.describe("source progress on the Sources home", () => {
             .filter((node) => !node.closest('.sr-only, [data-testid="library-progress-bar"], [data-sheet]'))
             .filter((node) => node.scrollWidth > node.clientWidth + 0.5)
             .map((node) => node.getAttribute("data-testid") ?? node.tagName);
-          const action = box("library-progress-action")!;
-          const panel = box("sources-panel")!;
           return {
             band: box("library-progress")!.height,
-            actionOffPanel: Math.max(Math.abs(action.left - panel.left), Math.abs(action.right - panel.right)),
+            hasPanel: box("sources-panel") !== null,
             overview: box("sources-overview")!.height,
             pane: box("library-reader-landing")!.height,
             canvases: document.querySelectorAll('[data-testid="library-reader-landing"] canvas').length,
@@ -215,7 +213,8 @@ test.describe("source progress on the Sources home", () => {
           };
         });
         expect(geometry.band, `band at ${width}`).toBe(width >= 1512 ? 124 : 136);
-        if (width >= 1512) expect(geometry.actionOffPanel, `the action cell on the panel's edges at ${width}`).toBeLessThanOrEqual(0.5);
+        // Nothing is left to write, so the band says it and no empty panel stands beside the table.
+        expect(geometry.hasPanel, `panel at ${width}`).toBe(false);
         expect(geometry.overview / geometry.pane, `overview share at ${width}`).toBeGreaterThanOrEqual(0.75);
         expect(geometry.canvases, `canvases at ${width}`).toBe(0);
         expect(geometry.overflow, `overflow at ${width}`).toEqual([]);
