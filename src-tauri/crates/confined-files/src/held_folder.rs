@@ -151,7 +151,18 @@ impl HeldFolder {
         name: &OsStr,
         write_contents: impl FnOnce(&mut File) -> io::Result<()>,
     ) -> io::Result<Created> {
-        match self.publish(name, write_contents, || Ok(()), Replace::Never) {
+        self.create_file_checked(name, write_contents, || Ok(()))
+    }
+
+    /// [`HeldFolder::create_file_with`] with `before_rename` run right before the name is taken; an
+    /// error from it removes the temporary.
+    pub fn create_file_checked(
+        &self,
+        name: &OsStr,
+        write_contents: impl FnOnce(&mut File) -> io::Result<()>,
+        before_rename: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<Created> {
+        match self.publish(name, write_contents, before_rename, Replace::Never) {
             Ok(()) => Ok(Created::New),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(Created::Taken),
             Err(error) => Err(error),

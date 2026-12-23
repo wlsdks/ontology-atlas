@@ -165,7 +165,8 @@ pub(crate) fn read_entry_text(
     Ok(Some(text))
 }
 
-/// Unlike renameat, linkat cannot replace an entry another writer created first.
+/// Creates `file_name` and never replaces an entry another writer created first; `false` when there
+/// was one.
 #[cfg(unix)]
 pub(crate) fn create_entry_atomically(
     parent: &fs::File,
@@ -182,9 +183,9 @@ pub(crate) fn create_entry_atomically(
     Ok(published.is_some())
 }
 
-/// Fills one private temporary, then links it under the first of `names` still free. `linkat`
-/// never replaces an entry, so a name another writer took first is passed over. `None` when
-/// every name was taken; the temporary is removed either way.
+/// Fills one private temporary, then moves it to the first of `names` still free. The move never
+/// replaces an entry, so a name another writer took first is passed over. `None` when every name was
+/// taken, and the temporary is then removed.
 #[cfg(unix)]
 pub(crate) fn create_first_free_entry_with<T>(
     parent: &fs::File,
@@ -257,13 +258,33 @@ fn flush_folder_after_publish(parent: &fs::File, what: &str) {
 
 /// Not `fs::write`: the open parent FD, `O_NOFOLLOW` and atomic rename are the protections.
 /// `before_publish` runs right before the rename and refuses a name that no longer holds what the
-/// write was made from. Windows uses `resolve_write_target_inside` in `library/source_copy.rs`.
+/// write was made from. For a name that must be free use [`publish_entry_with_guard`], since another
+/// writer can still take it between that check and a replacing rename. Windows uses `resolve_write_target_inside` in `library/source_copy.rs`.
 pub(crate) fn write_entry_atomically_with_guard<T>(
     parent: &fs::File,
     file_name: &std::ffi::CStr,
     create_mode: libc::mode_t,
     fill: impl FnOnce(&mut fs::File) -> std::io::Result<T>,
     before_publish: impl FnOnce() -> std::io::Result<()>,
+) -> Result<T, String> {
+    publish_entry_with_guard(
+        parent,
+        file_name,
+        create_mode,
+        fill,
+        before_publish,
+        |temporary| Ok(rustix::fs::renameat(parent, temporary, parent, file_name)?),
+    )
+}
+
+/// [`write_entry_atomically_with_guard`] where `publish` gives the filled temporary its name.
+pub(crate) fn publish_entry_with_guard<T>(
+    parent: &fs::File,
+    file_name: &std::ffi::CStr,
+    create_mode: libc::mode_t,
+    fill: impl FnOnce(&mut fs::File) -> std::io::Result<T>,
+    before_publish: impl FnOnce() -> std::io::Result<()>,
+    publish: impl FnOnce(&std::ffi::CStr) -> std::io::Result<()>,
 ) -> Result<T, String> {
     use crate::directory_handles::{create_new_file_at, remove_file_at};
 
@@ -313,7 +334,7 @@ pub(crate) fn write_entry_atomically_with_guard<T>(
         temporary.sync_all()?;
         ensure_private_temporary(&temporary, "before commit")?;
         before_publish()?;
-        rustix::fs::renameat(parent, temporary_name.as_c_str(), parent, file_name)?;
+        publish(temporary_name.as_c_str())?;
         flush_folder_after_publish(parent, &printable_name);
         Ok(filled)
     })();
