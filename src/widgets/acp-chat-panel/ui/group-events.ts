@@ -18,6 +18,8 @@ export interface TranscriptToolRow {
   repeat: number;
   /** The call as a step on one file, for its words and the page it opens; null for any other call. */
   step: FileStep | null;
+  /** The first page of a request whose pages the wiki's rule let through; the rule is said above it. */
+  showsRule: boolean;
 }
 
 export type TranscriptItem =
@@ -107,8 +109,8 @@ function pageWritten(event: AcpToolEvent, step: FileStep | null): string | null 
  * One page is one row: adjacent writes of the same page share the first one's words and place, and
  * the row stands as its latest write does. A write that failed keeps its own row.
  */
-function foldRepeats(events: readonly AcpToolEvent[], stepOf: (event: AcpToolEvent) => FileStep | null): TranscriptToolRow[] {
-  const rows: TranscriptToolRow[] = [];
+function foldRepeats(events: readonly AcpToolEvent[], stepOf: (event: AcpToolEvent) => FileStep | null): Omit<TranscriptToolRow, 'showsRule'>[] {
+  const rows: Omit<TranscriptToolRow, 'showsRule'>[] = [];
   let index = 0;
   while (index < events.length) {
     const event = events[index]!;
@@ -146,17 +148,21 @@ interface PageNotices {
   said: ReadonlySet<AcpEvent>;
   /** The page of an edit that names no file (Codex's "Editing files"), read from the notice that let it through. */
   named: ReadonlyMap<AcpToolEvent, string>;
+  /** The first page write of each request in which the Wiki's rule answered for the person. */
+  ruled: ReadonlySet<string>;
 }
 
 function readPageNotices(events: readonly AcpEvent[], folder: string | null): PageNotices {
   const said = new Set<AcpEvent>();
   const named = new Map<AcpToolEvent, string>();
+  const ruled = new Set<string>();
   const readRequest = (request: readonly AcpEvent[]) => {
     const writes = request.flatMap((event, at) => {
       const step = event.kind === 'tool' ? fileStepOf(event, folder) : null;
       return event.kind === 'tool' && step && step.act !== 'read' ? [{ call: event, path: step.path, at }] : [];
     });
     if (writes.length === 0) return;
+    let ruleAnswered = false;
     request.forEach((event, at) => {
       const file = fileOfNotice(event);
       if (file === null) return;
@@ -171,7 +177,10 @@ function readPageNotices(events: readonly AcpEvent[], folder: string | null): Pa
         named.set(unnamed.call, file);
       }
       said.add(event);
+      ruleAnswered ||= event.kind === 'notice' && event.text === 'auto-allowed';
     });
+    const first = writes.find((write) => isWikiPagePath(write.path ?? named.get(write.call) ?? ''));
+    if (ruleAnswered && first) ruled.add(first.call.id);
   };
   let start = 0;
   events.forEach((event, at) => {
@@ -180,7 +189,7 @@ function readPageNotices(events: readonly AcpEvent[], folder: string | null): Pa
     start = at;
   });
   readRequest(events.slice(start));
-  return { said, named };
+  return { said, named, ruled };
 }
 
 /**
@@ -193,7 +202,7 @@ function readPageNotices(events: readonly AcpEvent[], folder: string | null): Pa
  */
 export function groupEvents(events: readonly AcpEvent[], folder: string | null = null): TranscriptItem[] {
   const out: TranscriptItem[] = [];
-  const { said, named } = readPageNotices(events, folder);
+  const { said, named, ruled } = readPageNotices(events, folder);
   const stepOf = (event: AcpToolEvent): FileStep | null => {
     const step = fileStepOf(event, folder);
     const page = named.get(event);
@@ -206,7 +215,7 @@ export function groupEvents(events: readonly AcpEvent[], folder: string | null =
     null;
   const closeRun = () => {
     if (!toolRun) return;
-    toolRun.item.rows = foldRepeats(toolRun.events, stepOf);
+    toolRun.item.rows = foldRepeats(toolRun.events, stepOf).map((row) => ({ ...row, showsRule: ruled.has(row.id) }));
     toolRun.item.count = toolRun.events.length;
     toolRun = null;
   };

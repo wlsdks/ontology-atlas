@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { Components } from 'react-markdown';
 
 import { cn } from '@/shared/lib/cn';
@@ -10,6 +11,7 @@ import { AppliedRunNotice } from '../../transcript/AppliedRunNotice';
 import { ReadsFold } from '../../transcript/ReadsFold';
 import { TranscriptEntry } from '../../transcript/TranscriptEntry';
 import { TurnThoughts } from '../../transcript/TurnThoughts';
+import { WikiRuleLine } from '../../transcript/WikiRuleLine';
 import type { AnswerFold, NoticeActions } from '../chat-panel-props';
 import type { TranscriptThoughts } from './transcript-thoughts';
 
@@ -65,7 +67,7 @@ export function TranscriptRows({
   });
 
   function toolRow(row: TranscriptToolRow) {
-    return (
+    const entry = (
       <TranscriptEntry
         key={row.id}
         event={row.event}
@@ -82,6 +84,7 @@ export function TranscriptRows({
         stopped={stoppedToolIds.has(row.event.id)}
       />
     );
+    return row.showsRule ? <Fragment key={row.id}><WikiRuleLine />{entry}</Fragment> : entry;
   }
 
   function itemRow(item: TranscriptRowsProps['items'][number], index: number) {

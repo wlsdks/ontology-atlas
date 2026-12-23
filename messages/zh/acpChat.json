@@ -263,6 +263,12 @@
     "files": "读取文件 {count} 个",
     "andMore": "{path} 等，另有 {count} 个"
   },
+  "wikiRule": {
+    "writes": "只有 Wiki 页面会不经询问直接保存",
+    "askFirst": "先问我",
+    "asks": "从下一个页面起，保存前会先问你",
+    "writeAgain": "无需询问直接保存"
+  },
   "fullRequest": "完整请求",
   "sentRequest": "查看发送的内容",
   "firstMapRequest": "读代码并绘制第一张地图",

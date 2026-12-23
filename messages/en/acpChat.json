@@ -263,6 +263,12 @@
     "files": "Read {count, plural, one {# file} other {# files}}",
     "andMore": "{path} and {count} more"
   },
+  "wikiRule": {
+    "writes": "Only wiki pages are saved without asking",
+    "askFirst": "Ask me first",
+    "asks": "From the next page on, you are asked before saving",
+    "writeAgain": "Save without asking"
+  },
   "fullRequest": "Full request",
   "sentRequest": "See what was sent",
   "firstMapRequest": "Read the code and build the first map",

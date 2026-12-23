@@ -263,6 +263,12 @@
     "files": "ファイルを読む {count}件",
     "andMore": "{path}、ほか{count}件"
   },
+  "wikiRule": {
+    "writes": "Wikiページだけは確認なしで保存します",
+    "askFirst": "先に確認する",
+    "asks": "次のページからは保存前に確認します",
+    "writeAgain": "確認なしで保存する"
+  },
   "fullRequest": "依頼の全文",
   "sentRequest": "送った内容を見る",
   "firstMapRequest": "コードを読んで最初の地図を作って",

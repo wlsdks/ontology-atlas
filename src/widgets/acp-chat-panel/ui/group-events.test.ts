@@ -343,4 +343,17 @@ describe('groupEvents — one wiki page is one row', () => {
     const rows = rowsOf([user('u'), tool('c', { title: 'Editing files', toolKind: 'edit' }), unasked('n', 'wiki/a.md')]);
     expect(rows[0]?.step).toEqual({ act: 'change', object: 'page', path: 'wiki/a.md' });
   });
+
+  it("says the wiki's rule once per request, over the first page it let through", () => {
+    const rows = rowsOf([
+      user('u1'), onPage('a', 'Write', 'a'), unasked('n1', 'wiki/a.md'), onPage('b', 'Write', 'b'), unasked('n2', 'wiki/b.md'),
+      user('u2'), onPage('c', 'Edit', 'c'), unasked('n3', 'wiki/c.md'),
+    ]);
+    expect(rows.map((row) => row.showsRule)).toEqual([true, false, true]);
+  });
+
+  it('does not say the rule where the person allowed the page, or another rule let it through', () => {
+    expect(rowsOf([user('u'), onPage('a', 'Write', 'a')])[0]?.showsRule).toBe(false);
+    expect(rowsOf([user('u'), onPage('a', 'Write', 'a'), unasked('n', 'a.md', 'applied-without-review')])[0]?.showsRule).toBe(false);
+  });
 });

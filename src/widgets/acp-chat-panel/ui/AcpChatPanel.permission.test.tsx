@@ -258,6 +258,14 @@ describe('chat panel: the permission card really blocks', () => {
     fireEvent.click(await screen.findByTestId('acp-chat-open-page'));
     expect(openPage).toHaveBeenCalledWith('wiki/handover.md');
     expect(document.querySelector('[data-notice="auto-allowed"]')).toBeNull();
+
+    // The rule that let it through stands over the row, and its press changes the setting both ways.
+    const rule = screen.getByTestId('acp-chat-wiki-rule');
+    fireEvent.click(screen.getByTestId('acp-chat-wiki-rule-change'));
+    expect(localStorage.getItem('library.wikiWriteMode')).toBe('ask');
+    expect(rule).toHaveAttribute('data-wiki-write-mode', 'ask');
+    fireEvent.click(screen.getByTestId('acp-chat-wiki-rule-change'));
+    expect(localStorage.getItem('library.wikiWriteMode')).toBe('auto');
   });
 
   it('an unasked write whose call never arrived still says so in a sentence', async () => {
