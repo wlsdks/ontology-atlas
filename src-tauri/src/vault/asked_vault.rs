@@ -26,7 +26,7 @@ impl AskedVault {
     pub(super) fn granted(&self) -> Result<GrantedVault, VaultRefused> {
         granted_vault_folder(&self.0)
             .map(GrantedVault)
-            .map_err(VaultRefused::from)
+            .map_err(VaultRefused::of)
     }
 }
 
@@ -56,8 +56,8 @@ pub(crate) enum VaultRefused {
     Unreadable,
 }
 
-impl From<FolderRefused> for VaultRefused {
-    fn from(refused: FolderRefused) -> Self {
+impl VaultRefused {
+    fn of(refused: FolderRefused) -> Self {
         match refused {
             FolderRefused::Unread => Self::Starting,
             FolderRefused::NotGranted => Self::NotGranted,

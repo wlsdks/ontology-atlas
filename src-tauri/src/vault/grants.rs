@@ -4,9 +4,9 @@
 //! Rust-owned record of a prior choice; a verification launch adds its fixture folders for that launch only
 //! and never persisted (`grant_launch_vault_root`). A code folder the person picks for project-source
 //! inspection keeps its own record beside the vaults', restored through the same refusals.
-//! The app's gate is closed from its first instruction: nothing is granted before `initialize`, nor when
-//! the app's data folder cannot be named and it never runs. Only a test build opens it, for a test that
-//! sets no grants of its own through `EnforcedScope`.
+//! The app's gate is closed from its first instruction: nothing is granted before `initialize`, which
+//! every launch calls, nor after it when the app's data folder cannot be named. Only a test build opens
+//! it, for a test that sets no grants of its own through `EnforcedScope`.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
