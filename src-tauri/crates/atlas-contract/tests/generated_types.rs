@@ -32,7 +32,7 @@ fn the_committed_typescript_matches_the_rust_types() {
         .replace("\r\n", "\n");
     assert!(
         committed == generated,
-        "{GENERATED} differs from the Rust types; run `{COMMAND}`"
+        "[T5] {GENERATED} differs from the Rust types; run `{COMMAND}`"
     );
 }
 

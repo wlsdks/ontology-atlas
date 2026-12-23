@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
@@ -20,23 +21,6 @@ use crate::acp::session::AcpSessions;
 /// The process has one page mint, so every transport here shares it.
 pub(crate) static MINT: LazyLock<Arc<PageMint>> =
     LazyLock::new(|| Arc::new(PageMint::take().expect("no test installs the app's own handler")));
-
-/// Every operation the app answers. Nothing stands behind a name lost from the catalogue: the page
-/// would read `Command … not found`.
-const OPERATIONS: [&str; 12] = [
-    "work_status_activity",
-    "work_status_activity_stamps",
-    "work_status_agent_sessions",
-    "work_status_command_line",
-    "work_status_field",
-    "work_status_field_lights",
-    "work_status_field_names",
-    "work_status_file_pulse",
-    "work_status_fingerprint",
-    "work_status_load",
-    "work_status_read",
-    "work_status_step_trail",
-];
 
 fn register_shelf(_: &AppHandle<MockRuntime>, catalogue: &mut CatalogueBuilder) {
     catalogue.query::<ShelfBook>(Shelf);
@@ -400,6 +384,26 @@ fn names_of(catalogue: &Catalogue) -> Vec<&'static str> {
     names
 }
 
+/// The names of the generated maps, by which the page may call. Nothing stands behind one the
+/// catalogue lost: the page would read `Command … not found`.
+fn names_the_page_may_call() -> Vec<String> {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/shared/contract");
+    let mut names: Vec<_> = std::fs::read_dir(&folder)
+        .expect("the generated contract")
+        .map(|entry| entry.expect("a generated file").path())
+        .filter(|file| file.extension().is_some_and(|ending| ending == "ts"))
+        .flat_map(|file| {
+            let text = std::fs::read_to_string(&file).expect("a generated file is text");
+            text.lines()
+                .filter_map(|line| line.strip_prefix("  ")?.split_once(": { kind: '"))
+                .map(|(name, _)| name.to_string())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    names.sort_unstable();
+    names
+}
+
 #[test]
 fn the_apps_catalogue_builds_and_shares_no_name_with_the_command_list() {
     let commands = listed_commands();
@@ -408,10 +412,16 @@ fn the_apps_catalogue_builds_and_shares_no_name_with_the_command_list() {
     let page = composed();
     let catalogue = catalogue_of(page.app.handle(), crate::register_operations)
         .expect("every operation has a name of its own");
-    assert_eq!(names_of(&catalogue), OPERATIONS);
+    let operations = names_of(&catalogue);
+    let callable = names_the_page_may_call();
+    assert!(!callable.is_empty(), "no name read from the contract");
+    assert_eq!(
+        operations, callable,
+        "the app's catalogue and src/shared/contract/ differ: call the domain's `register` in lib.rs"
+    );
     let in_both: Vec<_> = commands
         .iter()
-        .filter(|name| OPERATIONS.contains(name))
+        .filter(|name| operations.contains(name))
         .collect();
     assert!(in_both.is_empty(), "take {in_both:?} off the command list");
     let shelf = catalogue_of(page.app.handle(), register_shelf).expect("no name twice");
