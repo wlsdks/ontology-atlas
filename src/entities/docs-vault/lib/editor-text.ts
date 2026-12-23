@@ -40,3 +40,8 @@ export function documentsWithUnsavedText(folder: string): string[] {
 export function editorHoldsText(folder: string, path: string): boolean {
   return documentsWithUnsavedText(folder).includes(path.replace(/\.md$/u, '').normalize('NFC'));
 }
+
+/** Whether any document's words wait as a stored draft, which outlives the app. */
+export function hasStoredDrafts(): boolean {
+  return storedTextKeys().some((key) => key.startsWith(DRAFT_STORAGE_PREFIX));
+}
