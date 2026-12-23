@@ -4,7 +4,7 @@ use act_door::{
     AnswerJson, Catalogue, CatalogueBuilder, Dispatched, DuplicateOperation, Failure, PageMint,
 };
 use serde_json::Value;
-use tauri::ipc::{Invoke, InvokeBody, InvokeResolver, Response};
+use tauri::ipc::{Invoke, InvokeBody, Response};
 use tauri::{AppHandle, Manager, Runtime};
 
 #[cfg(test)]
@@ -56,15 +56,15 @@ impl<R: Runtime> PageTransport<R> {
         move |invoke| match self.dispatch(&invoke) {
             Err(Failure::UnknownOperation) => command_list(invoke),
             Ok(Dispatched::Pending(fetch)) => {
-                tauri::async_runtime::spawn_blocking(move || reply(invoke.resolver, fetch.run()));
+                tauri::async_runtime::spawn_blocking(move || reply(invoke, fetch.run()));
                 true
             }
             Ok(Dispatched::Answered(answer)) => {
-                reply(invoke.resolver, Ok(answer));
+                reply(invoke, Ok(answer));
                 true
             }
             Err(failure) => {
-                reply(invoke.resolver, Err(failure));
+                reply(invoke, Err(failure));
                 true
             }
         }
@@ -92,10 +92,15 @@ impl<R: Runtime> PageTransport<R> {
 }
 
 /// The page receives what a `#[tauri::command]` would send it: the value alone, or the code of the
-/// failure as the rejection.
-fn reply<R: Runtime>(resolver: InvokeResolver<R>, answer: Result<AnswerJson, Failure>) {
+/// failure as the rejection. The app log names the operation and the code; an error under the
+/// failure is not written, since it can quote what the page sent.
+fn reply<R: Runtime>(invoke: Invoke<R>, answer: Result<AnswerJson, Failure>) {
     match answer {
-        Ok(answer) => resolver.resolve(Response::new(answer.into_string())),
-        Err(failure) => resolver.reject(failure.code()),
+        Ok(answer) => invoke.resolver.resolve(Response::new(answer.into_string())),
+        Err(failure) => {
+            let code = failure.code();
+            log::warn!("operation {} failed: {code}", invoke.message.command());
+            invoke.resolver.reject(code);
+        }
     }
 }

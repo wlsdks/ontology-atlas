@@ -37,6 +37,7 @@ fn register_shelf(_: &AppHandle<MockRuntime>, catalogue: &mut CatalogueBuilder) 
     catalogue.query::<ShelfBook>(Shelf);
     catalogue.query::<NamedTwice>(Shelf);
     catalogue.fetch::<ReaderThread>(Shelf);
+    catalogue.fetch::<BrokenThread>(Shelf);
 }
 
 struct Shelf;
@@ -112,6 +113,24 @@ impl Fetch for ReaderThread {
 impl Fetches<ReaderThread> for Shelf {
     fn fetch(&self, _: NoInput) -> Result<String, NoBookThere> {
         Ok(this_thread())
+    }
+}
+
+struct BrokenThread;
+
+impl Operation for BrokenThread {
+    const NAME: &'static str = "broken_thread";
+}
+
+impl Fetch for BrokenThread {
+    type Input = NoInput;
+    type Output = String;
+    type Failure = NoBookThere;
+}
+
+impl Fetches<BrokenThread> for Shelf {
+    fn fetch(&self, _: NoInput) -> Result<String, NoBookThere> {
+        panic!("the reader stopped")
     }
 }
 
@@ -338,7 +357,12 @@ fn the_apps_catalogue_builds_and_shares_no_name_with_the_command_list() {
     let shelf = catalogue_of(page.app.handle(), register_shelf).expect("three names, none twice");
     assert_eq!(
         names_of(&shelf),
-        ["named_twice", "reader_thread", "shelf_book"]
+        [
+            "broken_thread",
+            "named_twice",
+            "reader_thread",
+            "shelf_book"
+        ]
     );
 }
 
@@ -386,4 +410,55 @@ fn a_fetch_reads_off_the_thread_that_took_the_call() {
         panic!("the fetch answers: {reply:?}");
     };
     assert_ne!(reader, serde_json::to_string(&this_thread()).unwrap());
+}
+
+/// The app's log lines of this test program.
+struct AppLog(Mutex<Vec<String>>);
+
+static APP_LOG: AppLog = AppLog(Mutex::new(Vec::new()));
+
+impl log::Log for AppLog {
+    fn enabled(&self, _: &log::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        let line = format!("{} {}", record.level(), record.args());
+        self.0.lock().unwrap().push(line);
+    }
+
+    fn flush(&self) {}
+}
+
+#[test]
+fn a_failure_is_logged_once_by_operation_and_code_and_never_by_what_was_sent() {
+    log::set_logger(&APP_LOG).expect("no other test keeps a log");
+    log::set_max_level(log::LevelFilter::Info);
+    let page = composed();
+    for (name, input) in [
+        ("shelf_book", json!({ "shelfPosition": 9 })),
+        ("shelf_book", json!({ "shelfPosition": "a secret" })),
+        ("broken_thread", json!({})),
+        ("shelf_book", json!({ "shelfPosition": 1 })),
+        ("no_such_command", json!({})),
+    ] {
+        let _ = page.invoke(name, input);
+    }
+    let lines = std::mem::take(&mut *APP_LOG.0.lock().unwrap());
+    let of_operations: Vec<_> = lines
+        .iter()
+        .filter(|line| line.contains("operation "))
+        .collect();
+    assert_eq!(
+        of_operations,
+        [
+            "WARN operation shelf_book failed: no-book-there",
+            "WARN operation shelf_book failed: invalid-input",
+            "WARN operation broken_thread failed: atlas-defect",
+        ]
+    );
+    assert!(
+        !lines.iter().any(|line| line.contains("a secret")),
+        "{lines:?}"
+    );
 }
