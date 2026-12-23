@@ -304,6 +304,7 @@
       "sourceMissing": "파일이 그 자리에 없어요",
       "sourceUnreadable": "파일을 읽을 수 없어요",
       "notOffered": "그 뒤에 고른 파일이 이 목록을 대신했어요",
+      "secretName": "비밀번호나 키 파일로 보이는 이름이에요. 문서라면 이름을 바꿔 다시 넣으세요",
       "destination": "sources 폴더에 쓸 수 없어요",
       "permission": "권한이 없어요",
       "diskFull": "디스크 공간이 모자라요",
@@ -629,7 +630,7 @@
   },
   "find": {
     "searchLabel": "파일명·경로로 찾기",
-    "searchHint": "검색을 바꿔도 선택은 유지돼요. 검색으로 가려진 문서는 거절로 기록하지 않아요.",
+    "searchHint": "검색을 바꿔도 고른 파일은 그대로예요. 검색에 안 보이는 파일은 다음에 다시 제안해요.",
     "searchCount": "전체 {total, number}개 중 {visible, number}개 · 선택 {selected, number}개",
     "noMatches": "검색어와 맞는 파일명이나 경로가 없어요.",
     "clearSearch": "검색 지우기",
@@ -856,10 +857,6 @@
     "reading": "자료를 읽고 있어요<count> · {read, number}/{total, number}</count>",
     "capped": "너무 많거나 커서 일부 자료는 빠졌어요",
     "inside": "이 말로 문서 안에서 찾기"
-  },
-  "conversation": {
-    "open": "대화",
-    "runningLabel": "대화 열기. {agent} 작업 중: {phase}."
   },
   "answers": {
     "title": "저장한 질문",

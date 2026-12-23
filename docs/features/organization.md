@@ -1044,8 +1044,8 @@ refuses and what it sets aside.
   and a measure claim that breaks its shape and was not already on disk
   the same way (see [Measures](#measures)).
   The agent receives only the refusal; the adapter tells the model the
-  person declined. The reasons, one sentence each, are in the conversation
-  for the person to read.
+  person declined. The conversation names the file and gives each reason once,
+  in the language of the app, for the person to read.
 - Everything else the crate finds (a broken shape, a link to a document not
   written yet, a quote not in its source) is set aside and does not stop the
   write, so the first document into an empty folder may link the next.
@@ -1104,7 +1104,19 @@ or another screen is open, the card says that the answer is ready, or that the
 agent ended early, and opens the conversation on the screen it was asked on, at
 its newest answer, or at the line the person had scrolled up to; Stop on it
 stops the agent. A turn whose end the person sees in the dock leaves
-none. The empty screens say the sources are being read only while they are.
+none.
+
+**Conversation**, at the title bar's end on each of the four screens while an
+agent can talk, opens that conversation again and sends the agent nothing. It
+is the Wiki's own button (`ConversationDoor`): pressed in while the dock is
+open, when a second press closes the dock, and a dot in its icon's place while a
+turn of the conversation runs behind a shut dock, whichever of the screens
+started it. Pressed on another screen during that turn, it opens the screen
+that started it, as the turn's card does: the screen that docks the
+conversation decides what the turn may write. The screen's own action stands
+inside it, at its 28px height.
+
+The empty screens say the sources are being read only while they are.
 
 The read-the-sources turn rings the Organization row and its card opens this
 screen. A document this page's read or repair turn writes raises no change

@@ -74,9 +74,29 @@ fn import_refuses_a_source_the_app_never_offered() {
     assert_eq!(replay[0].reason.as_deref(), Some("source-not-offered"));
 }
 
+/// Picked like any other file, a password file is refused with its own reason.
+#[test]
+fn a_picked_password_file_is_refused_and_says_why() {
+    let (fixture, vault) = fixture_with_vault("picked-secret");
+    let names = ["비밀번호 목록.txt", "credentials.csv", "휴가규정.txt"];
+    let picked: Vec<String> = names
+        .iter()
+        .map(|name| {
+            fs::write(fixture.join(name), name).unwrap();
+            offer_as_picked(&fixture.join(name))
+        })
+        .collect();
+    let results = import_sources(&vault, &picked, &ImportControl::default()).unwrap();
+    for refused in &results[..2] {
+        assert_eq!(refused.status, "failed", "{}", refused.picked_name);
+        assert_eq!(refused.reason.as_deref(), Some("source-secret-name"));
+    }
+    assert_eq!(results[2].status, "added");
+}
+
 /// The page can send any string; one Rust never offered is refused and never opened.
 #[test]
-fn a_home_ssh_key_the_page_sends_fails_source_not_offered() {
+fn a_home_ssh_key_the_page_sends_is_refused_unopened() {
     let (fixture, vault) = fixture_with_vault("ssh-key");
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
@@ -88,7 +108,7 @@ fn a_home_ssh_key_the_page_sends_fails_source_not_offered() {
         .into_owned();
     let results = import_sources(&vault, &[key], &ImportControl::default()).unwrap();
     assert_eq!(results[0].status, "failed");
-    assert_eq!(results[0].reason.as_deref(), Some("source-not-offered"));
+    assert_eq!(results[0].reason.as_deref(), Some("source-secret-name"));
     assert_eq!(results[0].sha256, None);
     assert!(
         fs::read_dir(PathBuf::from(&vault).join("sources"))

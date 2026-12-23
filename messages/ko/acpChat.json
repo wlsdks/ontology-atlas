@@ -389,6 +389,10 @@
     "again": "계속 실패하면 아래 「새 대화」를 누르세요.",
     "notReopened": "이전 대화를 다시 열지 못했어요. 에이전트는 여기서 새로 시작하고 이전 대화를 기억하지 못해요."
   },
+  "conversationDoor": {
+    "open": "대화",
+    "runningLabel": "대화 열기. {agent} 작업 중: {phase}."
+  },
   "notice": {
     "gateOff": "이 대화에서는 폴더 밖 파일에 접근할 때 Atlas가 대신 물어볼 수 없어요. 에이전트에 직접 해 둔 설정대로 동작해요.",
     "replayCutShort": "이 대화의 일부만 돌아왔어요. 에이전트는 여기서 새로 시작하고 위 내용을 기억하지 못해요.",
@@ -398,6 +402,9 @@
     "modeMovedServerGate": "에이전트가 이 대화를 {mode} 방식으로 옮겼어요. 이 방식은 파일 수정을 먼저 묻지 않고 받아들여요. Atlas 도구를 거치는 변경은 그대로 Atlas의 쓰기 규칙을 따라요.",
     "autoAllowed": "묻지 않고 {detail}에 썼어요. 위키 서식에 맞아서요.",
     "autoRefused": "묻지 않고 거절했어요 · {detail}. 이 대화에 허용된 범위 밖이라서요.",
+    "autoRefusedFor": "묻지 않고 거절했어요 · {detail}. {reason}.",
+    "onlyOrganization": "이 요청에서 에이전트는 organization 폴더에만 쓸 수 있어요",
+    "onlyDeliverables": "이 요청에서 에이전트는 deliverables 폴더에, 날짜와 종류로 된 이름의 파일만 쓸 수 있어요",
     "appliedWithoutReview": "리뷰 없이 반영했어요: {target}",
     "appliedWithoutReviewCount": "리뷰 없이 반영한 파일 {count}개",
     "undoNotReady": "이 대화는 아직 되돌리기 준비가 안 돼서, 쓸 때마다 먼저 물어요."

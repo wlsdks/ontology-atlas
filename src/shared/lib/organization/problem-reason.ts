@@ -49,6 +49,12 @@ const REASON_KEY: Record<string, string> = {
   'if-not-on-then': 'ifNotOnThen',
   'bad-if': 'badIf',
   unreadable: 'unreadable',
+  'ruling-changed': 'rulingChanged',
+  'reading-changed': 'readingChanged',
+  'mine-changed': 'mineChanged',
+  'current-unreadable': 'currentUnreadable',
+  'outside-organization': 'outsideOrganization',
+  'deliverable-kind-key': 'deliverableKindKey',
 };
 
 export function problemReasonKey(code: string): `problems.${string}` {

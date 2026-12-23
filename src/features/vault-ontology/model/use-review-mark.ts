@@ -22,6 +22,7 @@ const RELEASED: ReviewPatch = { review_state: null, review_note: null, reviewed_
 export interface ReviewMark {
   /** The whole file before the press, a byte order mark included, which its Undo writes back over `after` alone. */
   before: string;
+  /** The text the save left, without its byte order mark. */
   after: string;
   /** The review keys the press wrote. */
   keys: ReviewPatch;
@@ -39,9 +40,10 @@ function reviewKeysOf(doc: ReviewedDocument): ReviewPatch {
   return { review_state: read('review_state'), review_note: read('review_note'), reviewed_by: read('reviewed_by'), reviewed_at: read('reviewed_at'), reviewed_digest: read('reviewed_digest') };
 }
 
+/** The save binds the digest again when it gives the note its first `uid`, so the moment tells the mark. */
 const standsAsWritten = (doc: ReviewedDocument, mark: ReviewMark) => {
   const now = reviewKeysOf(doc);
-  return REVIEW_KEYS.every((key) => now[key] === mark.keys[key]);
+  return REVIEW_KEYS.every((key) => key === 'reviewed_digest' || now[key] === mark.keys[key]);
 };
 
 /**
@@ -88,7 +90,7 @@ export function useReviewMark() {
     const mark = written.current[slug];
     if (!mark) return;
     const isBack = await saving(slug, async () => {
-      await saveDoc(slug, mark.before, { expectedText: withoutByteOrderMark(mark.after) });
+      await saveDoc(slug, mark.before, { expectedText: mark.after });
       return true;
     });
     if (!isBack) return;
@@ -106,8 +108,8 @@ export function useReviewMark() {
       if (!('text' in seen)) throw new CodedFailure('not-utf8', `${doc.slug}.md`);
       const before = seen.text;
       const text = withoutByteOrderMark(before);
-      const after = before.slice(0, before.length - text.length) + (await editText(text, keys));
-      await saveDoc(doc.slug, after, { expectedText: text, expectedMtime: doc.mtime });
+      const edited = before.slice(0, before.length - text.length) + (await editText(text, keys));
+      const after = await saveDoc(doc.slug, edited, { expectedText: text, expectedMtime: doc.mtime });
       return { before, after, keys, settled };
     });
     if (!mark) return;

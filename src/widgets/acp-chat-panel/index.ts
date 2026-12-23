@@ -22,6 +22,7 @@ export { unverifiedKeepKey, useUnverifiedConversation, useUnverifiedDockProps } 
 export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';
 export { AcpDockHeader } from './ui/AcpDockHeader';
 export { AgentDockFrame } from './ui/AgentDockFrame';
+export { ConversationDoor } from './ui/ConversationDoor';
 export { DOCK_SETTLE_FALLBACK_MS, dockReflowRunning } from './model/dock-settle';
 export { useChatWidth } from './model/use-chat-width';
 export { useRememberedTool } from './model/use-remembered-tool';
@@ -30,6 +31,7 @@ export {
   type VaultAgentRuntime,
 } from './model/use-vault-agent-runtime';
 export { OrganizationAgentDock } from './ui/OrganizationAgentDock';
+export { OrganizationConversationDoor } from './ui/OrganizationConversationDoor';
 export { organizationKeepKey } from './model/organization-turn/organization-conversation';
 export { organizationDocumentSlug, organizationDocumentWritten } from './model/organization-turn/documents-written';
 export { organizationTurnScope, type OrganizationTurnWrite } from './model/organization-turn/organization-turn-scope';

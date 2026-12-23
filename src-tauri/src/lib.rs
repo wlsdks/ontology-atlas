@@ -607,6 +607,7 @@ pub fn run() {
             library::reveal::reveal_sources_folder,
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
+            vault::history_stamp::vault_history_stamp,
             open_vault::listed_folder::read_listed_folder,
             open_vault::picked_folder::read_picked_folder,
             open_vault::picked_folder::read_project_outline,

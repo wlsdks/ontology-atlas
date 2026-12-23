@@ -211,7 +211,22 @@ test.describe("organization read-the-sources turn", () => {
     await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
     await harness.read(page);
     await harness.wait(page);
-    await expectRefusedUnwritten(page, harness, ROLE_PATH, "do not add or remove ruled_out; only a person does.");
+    await expectRefusedUnwritten(page, harness, ROLE_PATH, `${ROLE_PATH}. Only a person rules an answer out or takes that back.`);
+    expect((await bridgeState(page)).judged).toEqual([ROLE_PATH]);
+  });
+
+  test("the Conversation button on another screen opens the screen whose turn runs, so the turn keeps its own write rule", async ({ page }) => {
+    const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] }, { refused: [RULING_CHANGED] }, { permissionFile: ROLE_PATH, permissionText: ROLE_TEXT });
+    await page.getByTestId("organization-read-sources").click();
+    await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
+    await page.getByTestId("app-nav-rail-item-deliverables").click();
+    await expect(page).toHaveURL(/\/en\/deliverables\//);
+    await page.getByTestId("organization-open-conversation").click();
+    await expect(page).toHaveURL(/\/en\/organization\//);
+    await expect(page.getByTestId("organization-open-conversation")).toHaveAttribute("aria-expanded", "true");
+    await harness.read(page);
+    await harness.wait(page);
+    await expectRefusedUnwritten(page, harness, ROLE_PATH, `${ROLE_PATH}. Only a person rules an answer out or takes that back.`);
     expect((await bridgeState(page)).judged).toEqual([ROLE_PATH]);
   });
 
@@ -221,7 +236,7 @@ test.describe("organization read-the-sources turn", () => {
     await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
     await harness.read(page);
     await harness.wait(page);
-    await expectRefusedUnwritten(page, harness, STANDUP, "This turn writes only under organization/.");
+    await expectRefusedUnwritten(page, harness, STANDUP, `${STANDUP}. In this request the agent may write only in the organization folder.`);
     expect((await bridgeState(page)).judged).toEqual([]);
   });
 
@@ -252,7 +267,7 @@ test.describe("organization read-the-sources turn", () => {
     await page.getByTestId("acp-chat-send").click();
     await harness.read(page);
     await harness.wait(page);
-    await expectRefusedUnwritten(page, harness, ROLE_PATH, "do not add or remove ruled_out; only a person does.");
+    await expectRefusedUnwritten(page, harness, ROLE_PATH, `${ROLE_PATH}. Only a person rules an answer out or takes that back.`);
     expect((await bridgeState(page)).judged).toEqual([ROLE_PATH]);
   });
 });

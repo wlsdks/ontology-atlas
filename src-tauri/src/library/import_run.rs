@@ -6,6 +6,7 @@ use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
+use super::discovery_rules::{SkipReason, discovery_skip_reason};
 use super::file_hashing::copy_hashing;
 use super::import_destination::{
     existing_file_hashes, name_taken, split_destination, split_stem_and_extension,
@@ -44,7 +45,12 @@ impl ImportRun<'_> {
                 || source_path.to_string(),
                 |name| name.to_string_lossy().to_string(),
             );
-            return failed_import_result(&picked_name, "source-not-offered");
+            let reason = if discovery_skip_reason(&picked_name) == Some(SkipReason::SecretName) {
+                "source-secret-name"
+            } else {
+                "source-not-offered"
+            };
+            return failed_import_result(&picked_name, reason);
         };
         let canonical = &offer.canonical;
         let picked_name = canonical.file_name().map_or_else(

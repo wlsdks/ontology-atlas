@@ -38,7 +38,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { ArrowLeft } from "lucide-react";
 import { PAGE_COLUMN_STAGE } from "@/shared/ui/tokens/page-frame";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
-import { useToast, useToastAnchor } from "@/shared/ui";
+import { HeaderDoor, useToast, useToastAnchor } from "@/shared/ui";
 import { useLeaveLibraryRequest } from "../lib/agent/use-leave-library-request";
 import { answerRefreshLine } from "../lib/agent/request-lines";
 import { useLibraryAgent, type LibraryRequest } from "../lib/agent/use-library-agent";
@@ -47,8 +47,7 @@ import { answerThreadOf } from "../model/questions/use-open-answer";
 import { useAnswerChoice } from "../model/questions/use-answer-choice";
 import { LocalCompileCard } from "./compile/LocalCompileCard";
 import { LibraryAgentDock } from "./agent/LibraryAgentDock";
-import { LibraryConversationDoor } from "./agent/LibraryConversationDoor";
-import { useChatWidth } from "@/widgets/acp-chat-panel";
+import { ConversationDoor, useChatWidth } from "@/widgets/acp-chat-panel";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 import { LibraryQuestionDesk } from "./questions/LibraryQuestionDesk";
 import { LibraryHomeStrip } from "./home/LibraryHomeStrip";
@@ -261,8 +260,9 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   } = workActivity;
   const conversationDoor =
     agent.route === "agent" && agent.runtime !== null && nativeVaultRootPath !== null ? (
-      <LibraryConversationDoor
-        activity={agentActivity}
+      <ConversationDoor
+        testId="library-open-conversation"
+        doing={agentActivity?.state ?? null}
         agentLabel={agent.runtime.label}
         open={agent.open}
         onToggle={() => agent.setOpen(!agent.open)}

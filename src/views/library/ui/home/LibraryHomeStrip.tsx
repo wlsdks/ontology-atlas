@@ -1,9 +1,9 @@
 import { type ReactNode, type RefObject } from "react";
 import { BookOpen, HelpCircle } from "lucide-react";
 
+import { HeaderDoor } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { LibraryHomeStripDoor } from "../../model/home/library-home-doors";
-import { HeaderDoor } from "./HeaderDoor";
 
 const DOOR_ICON = {
   guide: HelpCircle,

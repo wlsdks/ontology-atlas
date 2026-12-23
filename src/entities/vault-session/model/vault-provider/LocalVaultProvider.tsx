@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useLocalVaultInternal } from "../local-vault/use-local-vault";
 import { VaultDiffToaster } from "./VaultDiffToaster";
+import { TauriVaultHistoryBridge } from "./TauriVaultHistoryBridge";
 import { TauriVaultWatchBridge } from "./TauriVaultWatchBridge";
 import { TauriVaultIndexBridge } from "./TauriVaultIndexBridge";
 import {
@@ -49,6 +50,7 @@ export function LocalVaultProvider({ children }: { children: ReactNode }) {
       <LocalVaultStateContext.Provider value={store}>
         <VaultDiffToaster />
         <TauriVaultWatchBridge />
+        <TauriVaultHistoryBridge />
         <TauriVaultIndexBridge />
         {children}
       </LocalVaultStateContext.Provider>

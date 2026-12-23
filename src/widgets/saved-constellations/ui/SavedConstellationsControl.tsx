@@ -351,12 +351,12 @@ export function SavedConstellationsControl({
                 <div className="flex shrink-0 flex-col gap-1">
                   {onPrepare ? (
                     <Tooltip content={t('prepare')}>
-                      <IconButton label={t('prepare')} size="sm" tone="accent" onClick={() => { onPrepare(saved); setListOpen(false); }}>
+                      <IconButton label={t('prepareNamed', { name: saved.folder.name })} size="sm" tone="accent" onClick={() => { onPrepare(saved); setListOpen(false); }}>
                         <MessageCircle size={ICON_SIZE.sm} aria-hidden="true" />
                       </IconButton>
                     </Tooltip>
                   ) : null}
-                  <Tooltip content={t('edit')}><IconButton label={t('edit')} size="sm" onClick={() => openEditor(saved)}><Pencil size={ICON_SIZE.sm} aria-hidden="true" /></IconButton></Tooltip>
+                  <Tooltip content={t('edit')}><IconButton label={t('editNamed', { name: saved.folder.name })} size="sm" onClick={() => openEditor(saved)}><Pencil size={ICON_SIZE.sm} aria-hidden="true" /></IconButton></Tooltip>
                 </div>
               </div>
             );
