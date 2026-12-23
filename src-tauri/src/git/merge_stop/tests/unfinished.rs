@@ -24,7 +24,9 @@ fn ends_in_the_middle() {
         "half way" => "cd \"$ATLAS_TEST_WORK\" || exit; git show HEAD:a.txt > a.txt;",
         _ => "",
     };
-    let ends = format!("case \" $* \" in *' {step} '*) {first} kill -9 $PPID; exit 1;; esac");
+    // A kill takes a moment. Answered before it is over, Atlas would begin to undo the press.
+    let gone = "kill -9 $PPID; while kill -0 $PPID; do sleep 0.01; done 2> /dev/null";
+    let ends = format!("case \" $* \" in *' {step} '*) {first} {gone}; exit 1;; esac");
     let work = std::path::PathBuf::from(vault);
     let _ending = git_first_in_the_path(&work, "2.54.0", &ends);
     if act == "abort" {

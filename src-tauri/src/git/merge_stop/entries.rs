@@ -217,3 +217,25 @@ pub(super) fn when_free<T>(step: impl Fn() -> Result<T, String>) -> Result<T, St
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::git::repository_files::test_support::Planted;
+
+    /// Only an id names the same entries for ever.
+    #[test]
+    fn a_name_is_listed_anew_once_it_means_another_commit() {
+        let planted = Planted::new("tree-by-name", &[("a.txt", "one\n")]);
+        let names = |of: &str| -> Vec<String> {
+            let entries = tree(&planted.work, of).unwrap();
+            entries.into_keys().collect()
+        };
+        assert_eq!(names("main"), ["a.txt"]);
+        planted.write("b.txt", "two\n");
+        let second = planted.commit_all("second");
+        assert_eq!(names("main"), ["a.txt", "b.txt"]);
+        assert_eq!(names(&second), names("main"));
+        assert_eq!(names(second.get(..12).unwrap()), names("main"));
+    }
+}
