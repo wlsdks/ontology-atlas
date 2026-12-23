@@ -567,37 +567,41 @@ impl Store {
     /// Settings' Delete: every repository's rows, checks, Keeps, findings and saved versions, and
     /// what was set aside of any. The notice flag, dismissals and the settings stay; the next check
     /// starts as a first check. A repository whose files a newer Atlas wrote, or no build can read,
-    /// goes whole: this build cannot tell its history from the rest.
+    /// goes whole: this build cannot tell its history from the rest. One that fails keeps no other
+    /// from being deleted; the first failure is the answer.
     pub(crate) fn delete_history(&self) -> io::Result<()> {
+        let mut deleted = Ok(());
         for key in self.keys()? {
-            let dir = self.repo_dir(&key);
-            let Some(mut state) = self.state(&key)? else {
-                self.remove(&key)?;
-                continue;
-            };
-            for entry in fs::read_dir(&dir)? {
-                let entry = entry?;
-                let name = entry.file_name();
-                if name == STATE || name == DISMISSED {
-                    continue;
-                }
-                if entry.file_type()?.is_dir() {
-                    fs::remove_dir_all(entry.path())?;
-                } else {
-                    fs::remove_file(entry.path())?;
-                }
-            }
-            state.check_started_at_ms = None;
-            state.due_at_ms = None;
-            state.checked_at_ms = None;
-            state.memory_changed_at_ms = None;
-            state.edited.clear();
-            state.partial.clear();
-            // A Keep its caller could not settle has no saved versions left to settle against.
-            state.pending_keep = None;
-            self.save_state(&key, &mut state)?;
+            deleted = deleted.and(self.delete_history_of(&key));
         }
-        Ok(())
+        deleted
+    }
+
+    fn delete_history_of(&self, key: &str) -> io::Result<()> {
+        let Some(mut state) = self.state(key)? else {
+            return self.remove(key);
+        };
+        for entry in fs::read_dir(self.repo_dir(key))? {
+            let entry = entry?;
+            let name = entry.file_name();
+            if name == STATE || name == DISMISSED {
+                continue;
+            }
+            if entry.file_type()?.is_dir() {
+                fs::remove_dir_all(entry.path())?;
+            } else {
+                fs::remove_file(entry.path())?;
+            }
+        }
+        state.check_started_at_ms = None;
+        state.due_at_ms = None;
+        state.checked_at_ms = None;
+        state.memory_changed_at_ms = None;
+        state.edited.clear();
+        state.partial.clear();
+        // A Keep its caller could not settle has no saved versions left to settle against.
+        state.pending_keep = None;
+        self.save_state(key, &mut state)
     }
 
     /// Every repository at `folder`, inside it, or holding it. Paths compare as given and as real
@@ -637,7 +641,14 @@ fn named_root(state: &Path) -> io::Result<Option<PathBuf>> {
     }
     let bytes = match perform_read(state, || fs::read(state)) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        bytes => bytes?,
+        // Named, as one such file refuses the removal of every folder.
+        Err(error) => {
+            return Err(io::Error::new(
+                error.kind(),
+                format!("{}: {error}", state.display()),
+            ));
+        }
+        Ok(bytes) => bytes,
     };
     Ok(serde_json::from_slice(&bytes)
         .ok()

@@ -119,6 +119,32 @@ fn settings_delete_takes_what_was_set_aside_and_says_when_it_could_not_tell() {
     assert_eq!(set_aside(), 0);
 }
 
+#[test]
+fn settings_delete_takes_every_other_history_and_shows_it_when_one_cannot_be_read() {
+    let (world, runtime) = checked_world("delete-past-unread");
+    let store = world.store();
+    let checked = store.repo_dir(&world.key());
+    let others = ["0".repeat(64), "f".repeat(64)];
+    for key in &others {
+        std::fs::create_dir_all(store.repo_dir(key)).expect("another repository");
+        for name in ["state.json", "ledger.json"] {
+            std::fs::copy(checked.join(name), store.repo_dir(key).join(name)).expect("its files");
+        }
+    }
+    let shown = world.changed.lock().unwrap().len();
+    let ledger = |key: &str| store.repo_dir(key).join("ledger.json");
+
+    let held = FaultRun::unreadable(&store.repo_dir(&others[0]).join("state.json"));
+    actions::delete_history(&runtime).expect_err("one was not read");
+    drop(held);
+
+    assert!(ledger(&others[0]).exists(), "kept until it can be read");
+    assert!(!checked.join("ledger.json").exists());
+    assert!(!ledger(&others[1]).exists());
+    let told = world.changed.lock().unwrap().len() - shown;
+    assert_eq!(told, 3, "the page reads each again");
+}
+
 /// Whether the folder holds the repository is in the file that cannot be read.
 #[test]
 fn a_folder_off_the_list_over_a_history_that_cannot_be_read_is_refused_and_keeps_it() {

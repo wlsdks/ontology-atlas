@@ -500,9 +500,9 @@ pub(crate) fn delete_history(runtime: &Runtime) -> io::Result<()> {
     for key in &keys {
         runtime.bump(key);
     }
-    runtime.store.delete_history()?;
+    let deleted = runtime.store.delete_history();
     for key in &keys {
         (runtime.env.changed)(key);
     }
-    Ok(())
+    deleted
 }

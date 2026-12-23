@@ -768,10 +768,7 @@ fn forget_folder(root_path: &str) -> Result<(), String> {
     if !(is_granted || is_missing || was_recorded) {
         return Ok(());
     }
-    let deleted = crate::agent_undo::forget(&root).and_then(|()| {
-        crate::harness_improve::runtime::forget(&root).map_err(|error| error.to_string())
-    });
-    if let Err(why) = deleted {
+    if let Err(why) = delete_traces(&root, crate::harness_improve::runtime::forget) {
         if was_recorded {
             super::grants::put_back_recorded_root(&real);
         }
@@ -780,6 +777,16 @@ fn forget_folder(root_path: &str) -> Result<(), String> {
     }
     super::last_place::forget(&root);
     delete_indexes(Some(&root))
+}
+
+/// The Improve history first: it is refused, with nothing deleted, while the file that says whose a
+/// history is cannot be read, and the folder then keeps its undo copies too.
+fn delete_traces(
+    root: &Path,
+    forget_history: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> Result<(), String> {
+    forget_history(root).map_err(|error| error.to_string())?;
+    crate::agent_undo::forget(root)
 }
 
 fn is_spelled_plainly(root: &Path) -> bool {
@@ -1139,6 +1146,21 @@ mod tests {
         assert_eq!(forget_folder(&folder.to_string_lossy()), Ok(()));
         assert!(!undo.exists());
         assert_eq!(std::fs::read(&store).unwrap(), b"[]");
+    }
+
+    #[test]
+    fn a_folder_whose_history_cannot_be_told_keeps_its_undo_copies() {
+        let folder = temp_vault("forget-untold");
+        let stores = crate::test_folder::TestFolder::plain("forget-untold-stores");
+        let real = crate::verbatim::canonicalize(&*folder).unwrap();
+        let undo = crate::agent_undo::test_store_folder(&stores, &real);
+        std::fs::create_dir_all(&undo).unwrap();
+
+        delete_traces(&real, |_| Err(std::io::ErrorKind::PermissionDenied.into())).unwrap_err();
+        assert!(undo.exists());
+
+        delete_traces(&real, |_| Ok(())).unwrap();
+        assert!(!undo.exists());
     }
 
     #[test]

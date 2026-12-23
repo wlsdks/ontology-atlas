@@ -39,7 +39,7 @@ pub(super) fn read_persisted(store: &Path) -> Vec<String> {
         Ok(StoredRecord::Own(roots)) => return roots.to_vec(),
         Ok(StoredRecord::Absent) => return Vec::new(),
         Ok(StoredRecord::Newer) => StoredError::WrittenByNewerAtlas.to_string(),
-        Ok(StoredRecord::Damaged(damage)) => format!("it is damaged: {damage}"),
+        Ok(StoredRecord::Damaged(damage)) => format!("it is damaged: {}", damage.why),
         Err(error) => error.to_string(),
     };
     log::error!(
