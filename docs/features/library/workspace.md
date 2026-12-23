@@ -318,7 +318,7 @@ primary press); at exactly one saved answer the questions door is that question,
 reopening it is one press. Selecting a document replaces the overview or question desk. The
 index's first row gives it back — `Find evidence` on Wiki, `Overview` on Sources, selected
 while that home shows — as does Escape; focus then lands on
-that row. The row above an open document starts with the document's own facts and is one
+that row. In a filled search field, Escape clears the field first and the page stays open. The row above an open document starts with the document's own facts and is one
 height for every kind. Below `lg`, Sources keeps the overview above the index;
 Wiki gives the question desk the available height and opens its page index with
 an explicit Browse action and return focus. A folder that holds wiki

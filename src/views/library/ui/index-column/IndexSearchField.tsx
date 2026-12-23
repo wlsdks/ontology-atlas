@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { useTranslations } from "use-intl";
 import { ListFilter } from "lucide-react";
 
+import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Input } from "@/shared/ui/fields/input";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
@@ -60,6 +61,13 @@ export function IndexSearchField({
             placeholder={t("search.placeholder")}
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
+            // A filled field takes the first Escape; the next one closes the open page.
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || !query || isImeComposing(event)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              onQueryChange("");
+            }}
           />
         </div>
         {trailing}
