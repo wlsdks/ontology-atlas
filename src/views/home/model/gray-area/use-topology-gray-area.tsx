@@ -108,15 +108,13 @@ export function useTopologyGrayArea({
   const inspectionEpoch = useRef(0);
   const currentVault = useLatestRef(vaultPath);
   const expectedFocus = useRef<string | null>(null);
-  const activeNow = useLatestRef(active);
   const close = useCallback(() => {
     inspectionEpoch.current += 1;
-    const closing = activeNow.current;
-    if (closing) forgetGrayArea(closing);
+    if (active) forgetGrayArea(active);
     setKept(null);
     setOpen(false);
     onClosed?.();
-  }, [activeNow, onClosed, setKept]);
+  }, [active, onClosed, setKept]);
   const prior = useRef<{ vault: string | null; scope: string; route: string } | null>(null);
   useLayoutEffect(() => {
     // Until the folder is read, what the map shows is still arriving: no choice of the person's.
