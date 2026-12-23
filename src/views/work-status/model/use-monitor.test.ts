@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { sessionOf } from './monitor.fixture';
-import { mapOfRepository, platformOf, waitingSessions } from './use-monitor';
+import { isInMainCheckout, mapOfRepository, platformOf, waitingSessions } from './use-monitor';
 
 const waiting = (number: number, sinceMs: number | null, endedAtMs: number | null = null) =>
   sessionOf(number, {
@@ -40,5 +40,16 @@ describe('mapOfRepository', () => {
     expect(mapOfRepository('/sample/repo/docs/map', null, ['/sample/repo/'])).toBe('same');
     expect(mapOfRepository('/sample/repo-two', null, ['/sample/repo'])).toBe('other');
     expect(mapOfRepository('/sample/maps', '/sample/repo/app', ['/sample/repo'])).toBe('same');
+  });
+});
+
+describe('isInMainCheckout', () => {
+  it('is the open folder in the main checkout, not in a worktree that stands inside it', () => {
+    const worktrees = [{ path: '/sample/repo/', mainCheckout: true }, { path: '/sample/repo/.claude/worktrees/a', mainCheckout: false }];
+    expect(isInMainCheckout('/sample/repo', worktrees)).toBe(true);
+    expect(isInMainCheckout('/sample/repo/docs/map', worktrees)).toBe(true);
+    expect(isInMainCheckout('/sample/repo/.claude/worktrees/a/docs', worktrees)).toBe(false);
+    expect(isInMainCheckout('/sample/repo-two', worktrees)).toBe(false);
+    expect(isInMainCheckout(null, worktrees)).toBe(false);
   });
 });

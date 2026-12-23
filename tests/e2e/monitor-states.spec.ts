@@ -252,11 +252,15 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("timeline-band")).toHaveCount(0);
   });
 
-  test("no session: how to start one, the field's squares, and this computer on its own", async ({ page }) => {
-    await openWorkStatus(page, [main], {}, { width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
-    await expect(page.getByTestId("monitor-list-empty")).toContainText("No agent is running");
-    await expect(page.getByTestId("monitor-list-empty")).toContainText("Start Claude Code or Codex");
-    await expect(page.getByTestId("field-area")).toBeVisible();
+  test("no session: how to start one and what is left behind, without the field, and this computer on its own", async ({ page }) => {
+    const changed = { path: "src/export/rows.ts", changedAt: 1 };
+    const left = { main: { commits: [], uncommitted: 1, latestFile: changed.path, onBase: true, files: [changed] } };
+    await openWorkStatus(page, [main], left, { width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
+    await expect(page.getByTestId("monitor-nobody-lead")).toContainText("No agent is working in this folder now");
+    await expect(page.getByTestId("monitor-start-command")).toContainText("cd ~/repo && claude");
+    await expect(page.getByTestId("monitor-file-left")).toContainText(changed.path);
+    await expect(page.getByTestId("field-area")).toHaveCount(0);
+    expect((await bridgeCalls(page)).invoked.filter(({ command }) => command === "work_status_field")).toHaveLength(0);
     await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(A_FIGURE);
     await tab(page, "timeline").click();
     await expect(page.getByTestId("timeline-watch")).toHaveCount(1);

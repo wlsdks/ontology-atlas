@@ -90,9 +90,6 @@
     "title": "이 컴퓨터에 아직 코딩 에이전트가 없어요",
     "action": "에이전트 준비하기"
   },
-  "empty": {
-    "body": "{repo}의 폴더에서 Claude Code나 Codex를 시작하세요. 하는 일이 여기 보여요."
-  },
   "notRepository": "{folder} 폴더는 Git 저장소가 아니에요",
   "notRepositoryBody": "프로젝트의 .git이 있는 폴더를 고르세요.",
   "gitRefused": "Git이 {repo} 저장소를 읽지 못했어요",
@@ -158,11 +155,6 @@
     "finished": "{age} 전 끝남",
     "ran": "{age} 전 실행",
     "failed": "{age} 전 실패"
-  },
-  "start": {
-    "none": {
-      "title": "실행 중인 에이전트가 없어요"
-    }
   },
   "act": {
     "leftover": {
@@ -410,5 +402,32 @@
   "say": {
     "waits": "{session}, 내 차례: {question}",
     "loadBack": "이 컴퓨터의 부하를 다시 읽고 있어요."
+  },
+  "idle": {
+    "title": "지금 이 폴더에서 일하는 에이전트가 없어요",
+    "titleOfRead": "지금 이 폴더에서 일하는 Claude Code나 Codex가 없어요",
+    "body": "에이전트를 시작하면 하는 일이 여기에 보여요.",
+    "bodyOfRead": "둘 중 하나를 시작하면 하는 일이 여기에 보여요. 터미널에서 실행한 다른 에이전트는 읽지 않아요.",
+    "noAgentBody": "Claude Code나 Codex를 준비하면 하는 일이 여기에 보여요.",
+    "offTitle": "어느 에이전트가 일하는지 읽지 않고 있어요",
+    "offBody": "켜면 Atlas가 이 컴퓨터의 Claude Code 세션 목록을 읽어요. 쓰거나 보내는 것은 없어요.",
+    "offAction": "세션 상태 켜기",
+    "unreadTitle": "어느 에이전트가 일하는지 읽지 못했어요",
+    "copy": "명령 복사",
+    "copied": "복사했어요",
+    "copyFailed": "복사하지 못했어요",
+    "lastCommit": "마지막 커밋 {age}",
+    "days": "{days}일",
+    "files": "커밋 안 한 파일",
+    "inGit": "Git에서 보기",
+    "changed": "고침",
+    "removed": "지움",
+    "added": "새 파일",
+    "more": "외 {count}개",
+    "elsewhere": "{branch} {count}개",
+    "servers": "켜져 있는 개발 서버",
+    "inResources": "리소스에서 보기",
+    "nothing": "커밋 안 한 파일도, 켜져 있는 개발 서버도 없어요.",
+    "noFiles": "커밋 안 한 파일이 없어요."
   }
 }

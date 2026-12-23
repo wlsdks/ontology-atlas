@@ -90,9 +90,6 @@
     "title": "このコンピュータにはまだコーディングエージェントがありません",
     "action": "エージェントを準備"
   },
-  "empty": {
-    "body": "{repo}のフォルダでClaude CodeかCodexを起動してください。していることがここに表示されます。"
-  },
   "notRepository": "{folder}フォルダはGitリポジトリではありません",
   "notRepositoryBody": "リポジトリの最上位フォルダを選んでください。",
   "gitRefused": "Gitが{repo}を読めませんでした",
@@ -158,11 +155,6 @@
     "finished": "{age}前に終了",
     "ran": "{age}前に実行",
     "failed": "{age}前に失敗"
-  },
-  "start": {
-    "none": {
-      "title": "実行中のエージェントはいません"
-    }
   },
   "act": {
     "leftover": {
@@ -410,5 +402,32 @@
   "say": {
     "waits": "{session}、確認待ち：{question}",
     "loadBack": "このコンピュータの負荷を再び読み取っています。"
+  },
+  "idle": {
+    "title": "今このフォルダで作業中のエージェントはいません",
+    "titleOfRead": "今このフォルダで作業中のClaude CodeやCodexはありません",
+    "body": "エージェントを始めると、その作業がここに表示されます。",
+    "bodyOfRead": "どちらかを始めると、その作業がここに表示されます。ターミナルで動かしたほかのエージェントは読み取りません。",
+    "noAgentBody": "Claude CodeかCodexを準備すると、その作業がここに表示されます。",
+    "offTitle": "どのエージェントが作業中かを読み取っていません",
+    "offBody": "オンにすると、AtlasがこのコンピュータのClaude Codeのセッション一覧を読み取ります。書き込みも送信もしません。",
+    "offAction": "セッション状態をオンにする",
+    "unreadTitle": "どのエージェントが作業中かを読み取れませんでした",
+    "copy": "コマンドをコピー",
+    "copied": "コピーしました",
+    "copyFailed": "コピーできませんでした",
+    "lastCommit": "最後のコミット {age}",
+    "days": "{days}日",
+    "files": "未コミットのファイル",
+    "inGit": "Gitで見る",
+    "changed": "変更",
+    "removed": "削除",
+    "added": "新規",
+    "more": "ほか{count}件",
+    "elsewhere": "{branch} {count}件",
+    "servers": "起動したままの開発サーバー",
+    "inResources": "リソースで見る",
+    "nothing": "未コミットのファイルも、起動したままの開発サーバーもありません。",
+    "noFiles": "未コミットのファイルはありません。"
   }
 }

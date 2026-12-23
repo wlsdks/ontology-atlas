@@ -216,6 +216,21 @@ holds the newest steps, the files read and not committed, each list opening to
 the last 15 minutes, its commits, its subagents and background jobs, and the map
 concepts that cite its files.
 
+**With no session on the page** the list and the field give way to what the last
+agents left behind; a finished session still listed counts as one. **No agent is
+working in this folder now** stands over the command that starts one there
+(`cd ~/dev/shop && claude`, else `codex`), with **Copy command**, and the last commit
+of the main checkout. Then two lists: the main checkout's uncommitted files, each
+changed, deleted or new, with the other worktrees' counts in a line under them; and
+the servers a program with a script or a folder of its own still holds open, never
+macOS or an app. Eight rows each, and the rest is a count. **See in Git** stands only
+while the open folder lies in the main checkout, since that is what Git opens.
+Files, commit and servers come from the reads every tab shares; the one look of its
+own is which coding agents are installed. The headline claims only what is read: with
+an agent here that Atlas does not read in a terminal it names Claude Code and Codex,
+and with the session list off or unreadable it says that instead, with the press that
+turns it on or reads it again.
+
 **The field**, at the right, is one dot for each file of the repository, grouped
 by folder; in a large repository a dot is 2, 4 or 8 files, and the heading says
 so. The dot of a file a session certainly opened is lit in that session's colour:
@@ -491,8 +506,9 @@ took 1.6 s on this Mac. Spec:
 | Git missing | `atlasGit.install.*` |
 | Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose another folder; no native error text |
 | Reading | the tabs and labels without a figure, rows without words, and **Listing file names** on the field |
-| No coding agent on this computer (Claude Code's record is absent and no chat agent is found) | `workStatus.noAgentHere.title` in the list's place and Set up an agent, which opens Agents; never a failed read |
-| No agent at work | `workStatus.start.none.title` and `workStatus.empty.body`; the field in grey; this computer alone on Timeline and Resources |
+| No coding agent on this computer (no chat agent is found and Claude Code answered no list) | `workStatus.noAgentHere.title` across the tab and Set up an agent, which opens Agents; never a failed read |
+| No agent at work | `workStatus.idle.title`, how to start one and what is left behind, across the whole tab; this computer alone on Timeline and Resources |
+| No agent at work, session list off or unreadable | `workStatus.idle.offTitle` or `workStatus.idle.unreadTitle` with its press; the same lists |
 | One session | its row stands open |
 | A load sample failed | **CPU not read** in the toolbar; Resources keeps the last figures dim; Timeline breaks its line; the return is spoken |
 | Git listed no file names | `workStatus.field.failed`; the list stays |
