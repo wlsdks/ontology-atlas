@@ -4,17 +4,13 @@
 //! Rust-owned record of a prior choice; a verification launch adds its fixture folders for that launch only
 //! and never persisted (`grant_launch_vault_root`). A code folder the person picks for project-source
 //! inspection keeps its own record beside the vaults', restored through the same refusals.
-//! Enforcement starts at `initialize`; before it (unit tests) the gate is permissive, and a test enforces
-//! on its own thread through `EnforcedScope`.
+//! The app's gate is closed from its first instruction: nothing is granted before `initialize`, nor when
+//! the app's data folder cannot be named and it never runs. Only a test build opens it, for a test that
+//! sets no grants of its own through `EnforcedScope`.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
-
-/// True once production startup has seeded the registry; keeps test-built commands
-/// that never call `initialize` working while production enforces.
-static ENFORCING: AtomicBool = AtomicBool::new(false);
 
 #[derive(Default)]
 pub(crate) struct Registry {
@@ -267,8 +263,8 @@ fn read_restorable(
     }
 }
 
-/// Production startup: turn enforcement on, remember where to persist, re-grant the
-/// app's own vault container, every vault and every code folder a prior launch recorded.
+/// Production startup: remember where to persist, re-grant the app's own vault container, every
+/// vault and every code folder a prior launch recorded.
 pub(crate) fn initialize(
     store: PathBuf,
     source_store: PathBuf,
@@ -276,7 +272,6 @@ pub(crate) fn initialize(
 ) {
     let restored = read_restorable(&store, &source_store, app_vault_container);
     lock().restore(store, source_store, restored);
-    ENFORCING.store(true, Ordering::SeqCst);
 }
 
 /// The recorded roots a launch may grant again. The record is a file any process of
@@ -373,15 +368,9 @@ pub(crate) fn grant_launch_vault_root(root: &Path) -> Result<PathBuf, String> {
     Ok(canonical)
 }
 
-/// Gate for vault content, git and archive commands. Permissive until `initialize`.
+/// Gate for vault content, git and archive commands.
 pub(crate) fn is_vault_granted(path: &Path) -> bool {
-    if let Some(answer) = thread_override(|reg| reg.is_vault_granted(path)) {
-        return answer;
-    }
-    if !ENFORCING.load(Ordering::SeqCst) {
-        return true;
-    }
-    lock().is_vault_granted(path)
+    is_granted(|registry| registry.is_vault_granted(path))
 }
 
 /// Whether `path` (canonical) is a granted vault root or a folder above one. A drop of such a
@@ -399,19 +388,23 @@ pub(crate) fn holds_a_vault_root(path: &Path) -> bool {
 }
 
 /// Gate for project-source inspection, which may target the repo a granted vault
-/// lives in. Permissive until `initialize`.
+/// lives in.
 pub(crate) fn is_source_granted(path: &Path) -> bool {
-    if let Some(answer) = thread_override(|reg| reg.is_source_granted(path)) {
-        return answer;
-    }
-    if !ENFORCING.load(Ordering::SeqCst) {
-        return true;
-    }
-    lock().is_source_granted(path)
+    is_granted(|registry| registry.is_source_granted(path))
+}
+
+#[cfg(not(test))]
+fn is_granted(check: impl Fn(&Registry) -> bool) -> bool {
+    check(&lock())
+}
+
+#[cfg(test)]
+fn is_granted(check: impl Fn(&Registry) -> bool) -> bool {
+    thread_override(check).unwrap_or(true)
 }
 
 /// The most specific granted root holding `path` (canonical); none before `initialize`
-/// grants anything, when every path passes.
+/// grants anything.
 pub(crate) fn nearest_granted_root(path: &Path) -> Option<PathBuf> {
     #[cfg(test)]
     if let Some(found) =

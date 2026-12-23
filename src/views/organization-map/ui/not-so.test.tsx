@@ -69,12 +69,14 @@ it('names the other document a line arrives from, and the older answer that woul
   expect(says.ask).toHaveBeenCalledWith(answer, ['c']);
 });
 
-it('answers no to Escape, giving the focus back, and lets a refused question go', async () => {
-  render(panel({ ruling: ruling(false) }));
+it('rules nothing out on Escape, giving the focus back, and lets a refused question go', async () => {
+  const says = ruling(false);
+  render(panel({ ruling: says }));
   const mark = button('This is not so: owned_by, Claims lead');
   fireEvent.click(mark);
   fireEvent.keyDown(await screen.findByTestId('organization-map-not-so-cancel'), { key: 'Escape' });
   expect(screen.queryByTestId('organization-map-not-so-question')).toBeNull();
+  expect(says.onRuleOut).not.toHaveBeenCalled();
   expect(mark).toHaveFocus();
   fireEvent.click(mark);
   fireEvent.click(await screen.findByTestId('organization-map-not-so-confirm'));

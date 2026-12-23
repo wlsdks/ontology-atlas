@@ -35,7 +35,7 @@ const RUST_LINT_INPUTS = [
  * on a pull request. `Plan Rust checks` runs them on every run of that workflow; `cargo metadata`
  * reads the workspace, so the CI planner keeps this command out of its lanes too.
  */
-export const RUST_PLAN_RULES_COMMAND = 'node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs';
+export const RUST_PLAN_RULES_COMMAND = 'node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs scripts/ci/rust-macos-files.test.mjs';
 
 /** cargo-nextest on `src-tauri/Cargo.toml` (`scripts/ci/rust-test.mjs`), as CI runs the tests. */
 const RUST_TEST = 'pnpm rust:test';
