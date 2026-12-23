@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import type { useAcpSession } from '@/features/acp-session';
+import { titleWithoutRequest, type useAcpSession } from '@/features/acp-session';
 
 /** One past conversation as the agent's `session/list` names it. */
 type AcpSessionSummary = ReturnType<typeof useAcpSession>['sessions'][number];
@@ -45,6 +45,10 @@ export function requestOpening(prompt: string): RequestOpening {
   opening.push(end === -1 ? rest : rest.slice(0, end + 1));
   return opening;
 }
+
+/** A title begins with the request's short line; one from before that line was sent, with the request's words. */
+export const runRequestOpenings = ({ line, prompt }: { line: string; prompt: string }): RequestOpening[] =>
+  [line, prompt].map(requestOpening);
 
 /** The request after its opening sentence, the one that states the count, for a run that read no figures. */
 export function requestWithoutCount(request: string): string {
@@ -141,7 +145,7 @@ function loadOpenings() {
     import('@/messages/ja/acpChat.json'),
     import('@/messages/zh/acpChat.json'),
   ]).then((catalogues) => {
-    openings = catalogues.map((catalogue) => requestOpening(catalogue.default.suggest.mapArea.prompt));
+    openings = catalogues.flatMap((catalogue) => runRequestOpenings(catalogue.default.suggest.mapArea));
     listeners.forEach((listener) => listener());
   });
 }
@@ -151,7 +155,7 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** The openings of the map-rest request in every locale the app speaks; read once `needed`, empty until then. */
+/** The openings of the map-rest request, new and old, in every locale the app speaks; read once `needed`, empty until then. */
 export function useRequestOpenings(needed: boolean): readonly RequestOpening[] {
   useEffect(() => {
     if (needed) loadOpenings();
@@ -161,5 +165,6 @@ export function useRequestOpenings(needed: boolean): readonly RequestOpening[] {
 
 /** The text opens as the app's map-rest request does, in any locale. */
 export function isRunRequestText(text: string, known: readonly RequestOpening[]): boolean {
-  return known.some((opening) => beginsWithOpening(text, opening));
+  const words = titleWithoutRequest(text);
+  return known.some((opening) => beginsWithOpening(words, opening));
 }

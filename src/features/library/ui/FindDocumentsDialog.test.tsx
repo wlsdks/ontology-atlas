@@ -14,11 +14,11 @@ const first = candidate('plans/Requirements.pdf');
 const second = candidate('reports/Launch.pdf');
 const third = candidate('reports/Costs.pdf');
 
-function mount() {
+function mount(candidates = [first, second, third]) {
   const props: FindDocumentsDialogProps = {
     open: true, onClose: vi.fn(), declinedCount: 0, onForgetDeclined: vi.fn(),
     busy: false, onAdd: vi.fn(),
-    outcome: { candidates: [first, second, third], truncated: false, unreadableRoots: [], walkedRoots: [] },
+    outcome: { candidates, truncated: false, unreadableRoots: [], walkedRoots: [] },
     folders: "vault",
   };
   const view = (value: FindDocumentsDialogProps) => <IntlProvider locale="en" messages={{ library: messages.library }}><FindDocumentsDialog {...value} /></IntlProvider>;
@@ -36,6 +36,13 @@ describe('document candidate filtering', () => {
     fireEvent.click(screen.getByTestId('find-documents-candidate-reports/Launch.pdf'));
     fireEvent.click(screen.getByTestId('find-documents-add'));
     expect(props.onAdd).toHaveBeenCalledWith([first, second], [third]);
+  });
+
+  it('finds a Hangul name macOS stored decomposed', () => {
+    const korean = candidate('회의/휴가규정.pdf'.normalize('NFD'));
+    mount([first, korean]);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '휴가' } });
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
   });
 
   it('does not remember candidates hidden by the filter as declined', () => {

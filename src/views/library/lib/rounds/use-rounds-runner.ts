@@ -72,6 +72,7 @@ import {
   listTauriVaultLinks,
   readTauriVaultText,
 } from "@/shared/lib/vault-folder/native-vault/tauri-vault-files";
+import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
 import { nativeVaultFileHashes } from "@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
@@ -569,7 +570,11 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       passId: claim.passId,
       trigger,
       startedAt,
-      check: (runId) => runMapCheck(rootPath, runId),
+      check: (runId) => {
+        // Review and the map open from this run's answer, so they read Git as it does.
+        lookAtGitAgain();
+        return runMapCheck(rootPath, runId);
+      },
       stop: stopMapCheck,
       finished: finishedCheck,
       aborted: claim.aborted,

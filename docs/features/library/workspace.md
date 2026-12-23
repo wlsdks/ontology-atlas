@@ -408,7 +408,7 @@ changed after it was dropped". A copy never replaces a file in the sources folde
 taken in any letter case, even one taken a moment ago, moves to the next `(2)`. The one
 exception is an Obsidian vault brought again into `sources/obsidian/<vault>/` (below). A folder that
 is, or holds, the open folder is refused whole. A single dropped file is copied whatever its
-format unless its name reads like a password or key file. The walk stops at 20,000 files or
+format unless its name reads like a password or key file, in English, Korean, Japanese or Chinese. The walk stops at 20,000 files or
 200,000 entries and names the first 1,000 files it skipped. One copy runs per open folder: a
 drop during a copy says so, and **Add files** and the find dialog's **Add** wait. At 500 files
 or 500 MB the count and size are asked about first. Progress streams to one line with **Stop
@@ -666,7 +666,8 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
 
 - **Add files** — app: a native panel, and Rust copies the bytes into `<vault>/sources/`
   so the WebView never holds a document. A second copy of the same bytes is refused by sha256 and the refusal names
-  the file that already holds them; only an Obsidian vault's copy matches by path instead. A file that
+  the file that already holds them; only an Obsidian vault's copy matches by path instead. A file whose name reads
+  like a password or key file is refused, as when it is dropped. A file that
   could not be copied is named in the toast with its reason, up to five and a count of the rest. Under the button: the folder is the interface — drop
   files into `<vault>/sources/` in Finder and the list updates by itself.
 - **Find documents** — proposes candidates from the open folder and from each bound
