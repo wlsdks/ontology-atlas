@@ -743,11 +743,11 @@ fn delete_indexes(root: Option<&Path>) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// A folder taken off the app's folder list: every build's index of it, its agent undo store, its
-/// last place on the map and the Harness Improve history of the repositories at it are deleted at
-/// once, whichever build wrote them, as the person asked. Only for a folder on the list
-/// (`on_the_list`), and nothing is deleted when the list itself could not be written
-/// (`folder-list-not-saved`).
+/// A folder taken off the app's folder list: its index, its agent undo store and the Harness
+/// Improve history of the repositories at it are deleted at once, whichever build of Atlas wrote
+/// them, as the person asked for it; its last place on the map, in this build's file. Only for a
+/// folder on the list (`on_the_list`), and nothing is deleted when the list itself could not be
+/// written (`folder-list-not-saved`).
 #[tauri::command]
 pub(crate) async fn vault_index_forget(root_path: String) -> Result<(), String> {
     run_blocking(move || forget_folder(&root_path)).await

@@ -265,8 +265,10 @@ pub(crate) fn is_recorded_missing(path: &Path) -> bool {
 /// A folder taken off the app's list: a recorded root missing at launch leaves the record. Fails
 /// with `folder-list-not-saved`, the root still recorded, when the record could not be written.
 pub(crate) fn forget_missing_root(root: &Path) -> Result<(), String> {
-    with_registry(|registry| registry.forget_missing(root))
-        .map_err(|why| crate::coded_error::coded("folder-list-not-saved", why))
+    with_registry(|registry| registry.forget_missing(root)).map_err(|why| {
+        log::error!("a missing folder could not be taken off the folder list: {why}");
+        crate::coded_error::coded("folder-list-not-saved", why)
+    })
 }
 
 /// A grant the record does not hold lasts until Atlas quits.

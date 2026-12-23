@@ -3,8 +3,10 @@
 //! real path, mode 0700, holding `ledger.json`, `findings.json`, `dismissed.json`, `state.json`
 //! and the `versions/` a Keep saves an index into. Every file carries `schema: 1`. One of a larger
 //! `schema` was written by a newer Atlas and keeps its bytes; a repository with one keeps its whole
-//! folder, since its files name each other ([`Store::keeps_for_newer_atlas`]). Any other value, or a file that does not parse, reads as absent and the next check rebuilds it; settings
-//! that do not parse are set aside first (`docs/architecture/detail/persistence.md` 2.1).
+//! folder, since its files name each other ([`Store::keeps_for_newer_atlas`]), until the person
+//! asks for its deletion. Any other value, or a file that does not parse, reads as absent and the
+//! next check rebuilds it; settings that do not parse are set aside first
+//! (`docs/architecture/detail/persistence.md` 2.1).
 
 use super::super::contract::{
     CheckInterval, Dismissed, Findings, Kind, Ledger, LedgerKeep, MemoryFolder, OffReason, Reason,
@@ -16,7 +18,8 @@ use crate::lower_hex::lower_hex;
 use confined_files::FormatStanding;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
+use std::collections::HashSet;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -452,8 +455,9 @@ impl Store {
         Ok(dir)
     }
 
-    /// Whether a newer Atlas wrote any of the repository's files. This build then reads, checks,
-    /// writes and deletes nothing of it.
+    /// Whether a newer Atlas wrote any of the repository's files. This build then reads, checks and
+    /// writes nothing of it, and deletes it only when the person asks ([`Self::delete_history`],
+    /// [`Self::forget`]).
     pub(crate) fn keeps_for_newer_atlas(&self, key: &str) -> bool {
         let dir = self.repo_dir(key);
         [STATE, LEDGER, FINDINGS, DISMISSED]
@@ -523,51 +527,52 @@ impl Store {
         Ok(dir)
     }
 
-    /// Every repository folder with a readable state, by key.
-    pub(crate) fn repos(&self) -> Vec<(String, RepoState)> {
+    /// The key of every repository folder, sorted, whichever build wrote it.
+    pub(crate) fn keys(&self) -> Vec<String> {
         let Ok(entries) = fs::read_dir(&self.root) else {
             return Vec::new();
         };
-        let mut repos: Vec<(String, RepoState)> = entries
+        let mut keys: Vec<String> = entries
             .filter_map(Result::ok)
             .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-            .filter_map(|entry| {
-                let key = entry.file_name().to_string_lossy().into_owned();
-                self.state(&key).map(|state| (key, state))
-            })
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| name.len() == 64 && name.bytes().all(|byte| byte.is_ascii_hexdigit()))
             .collect();
-        repos.sort_by(|left, right| left.0.cmp(&right.0));
-        repos
+        keys.sort_unstable();
+        keys
+    }
+
+    /// Every repository with a state this build reads, by key.
+    pub(crate) fn repos(&self) -> Vec<(String, RepoState)> {
+        self.keys()
+            .into_iter()
+            .filter_map(|key| self.state(&key).map(|state| (key, state)))
+            .collect()
     }
 
     /// Bytes the store holds, and how many repositories it holds them for.
     pub(crate) fn size(&self) -> (u64, u32) {
-        let count = fs::read_dir(&self.root).map_or(0, |entries| {
-            entries
-                .filter_map(Result::ok)
-                .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-                .count()
-        });
         (
             folder_bytes(&self.root),
-            u32::try_from(count).unwrap_or(u32::MAX),
+            u32::try_from(self.keys().len()).unwrap_or(u32::MAX),
         )
     }
 
     /// Settings' Delete: every repository's rows, checks, Keeps, findings and saved versions. The
-    /// notice flag, dismissals and the settings stay; the next check starts as a first check.
+    /// notice flag, dismissals and the settings stay; the next check starts as a first check. A
+    /// repository whose files a newer Atlas wrote, or no build can read, goes whole: this build
+    /// cannot tell its history from the rest.
     pub(crate) fn delete_history(&self) -> Result<(), Reason> {
-        for (key, mut state) in self.repos() {
+        for key in self.keys() {
             let dir = self.repo_dir(&key);
+            let Some(mut state) = self.state(&key) else {
+                remove_dir_if_present(&dir)?;
+                continue;
+            };
             for name in [LEDGER, FINDINGS] {
                 remove_file_if_present(&dir.join(name))?;
             }
-            match fs::remove_dir_all(dir.join(VERSIONS)) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => {
-                    return Err(Reason::from_io(&error));
-                }
-                _ => {}
-            }
+            remove_dir_if_present(&dir.join(VERSIONS))?;
             state.check_started_at_ms = None;
             state.due_at_ms = None;
             state.checked_at_ms = None;
@@ -583,20 +588,40 @@ impl Store {
     }
 
     /// Deletes the history of every repository at `folder`, inside it, or holding it: the folder
-    /// left the app's list. Paths compare as given and as real paths.
+    /// left the app's list. Paths compare as given and as real paths. A state that names no root
+    /// this build reads is matched by its key, which holds for a repository at `folder` or holding
+    /// it and not for one inside.
     pub(crate) fn forget(&self, folder: &Path) -> Vec<String> {
         let real = crate::verbatim::canonicalize(folder).ok();
-        let mut forgotten = Vec::new();
-        for (key, state) in self.repos() {
-            let root = Path::new(&state.root);
-            let related = |other: &Path| root.starts_with(other) || other.starts_with(root);
-            if (related(folder) || real.as_deref().is_some_and(related))
-                && fs::remove_dir_all(self.repo_dir(&key)).is_ok()
-            {
-                forgotten.push(key);
-            }
-        }
+        let folders = || std::iter::once(folder).chain(real.as_deref());
+        let holding: HashSet<String> = folders().flat_map(Path::ancestors).map(repo_key).collect();
+        let mut forgotten = self.keys();
+        forgotten.retain(|key| {
+            let dir = self.repo_dir(key);
+            let related = holding.contains(key)
+                || named_root(&dir.join(STATE)).is_some_and(|root| {
+                    folders().any(|folder| root.starts_with(folder) || folder.starts_with(&root))
+                });
+            related && fs::remove_dir_all(dir).is_ok()
+        });
         forgotten
+    }
+}
+
+/// The `root` a `state.json` names, whatever its `schema`.
+fn named_root(state: &Path) -> Option<PathBuf> {
+    #[derive(Deserialize)]
+    struct Named {
+        root: PathBuf,
+    }
+    let named: Named = serde_json::from_slice(&fs::read(state).ok()?).ok()?;
+    Some(named.root)
+}
+
+fn remove_dir_if_present(path: &Path) -> Result<(), Reason> {
+    match fs::remove_dir_all(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(Reason::from_io(&error)),
+        _ => Ok(()),
     }
 }
 
@@ -631,17 +656,9 @@ pub(crate) fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
 
 /// Reads only the file's `schema`: a ledger may be megabytes.
 fn is_newer(path: &Path) -> bool {
-    #[derive(Deserialize)]
-    struct Named {
-        schema: Value,
-    }
-    fs::read(path)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Named>(&bytes).ok())
-        .is_some_and(|Named { schema }| {
-            confined_files::format_standing(&json!({ "schema": schema }), "schema", SCHEMA)
-                == FormatStanding::Newer
-        })
+    fs::File::open(path)
+        .and_then(|file| confined_files::reads_as_newer(io::BufReader::new(file), "schema", SCHEMA))
+        .unwrap_or(false)
 }
 
 fn read_stored<T: DeserializeOwned>(path: &Path) -> Stored<T> {

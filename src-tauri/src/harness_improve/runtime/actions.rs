@@ -485,14 +485,17 @@ pub(crate) fn set_retention(runtime: &Runtime, retention: Retention) -> io::Resu
     Ok(())
 }
 
-/// Settings' Delete.
+/// Settings' Delete: every repository's, one of a newer Atlas included.
 pub(crate) fn delete_history(runtime: &Runtime) -> Result<(), Reason> {
     let _guard = runtime.lock();
     settle_every_pending_locked(runtime);
-    for (key, _) in runtime.store.repos() {
-        runtime.bump(&key);
+    let keys = runtime.store.keys();
+    for key in &keys {
+        runtime.bump(key);
     }
     runtime.store.delete_history()?;
-    changed_every_repo(runtime);
+    for key in &keys {
+        (runtime.env.changed)(key);
+    }
     Ok(())
 }

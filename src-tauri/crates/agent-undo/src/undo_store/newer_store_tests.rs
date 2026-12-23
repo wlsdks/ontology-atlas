@@ -134,6 +134,17 @@ fn a_newer_undo_vault_root_is_kept_as_it_is() {
 }
 
 #[test]
+fn a_folder_off_the_list_takes_the_store_a_newer_atlas_wrote() {
+    let place = Place::new();
+    place.put("content/index.txt", NEWER_INDEX);
+    place.put("content/00000007.pack", NEWER_PACK);
+    place.put("open-turn.json", NEWER_MARK);
+    place.put("vault-root", NEWER_ROOT);
+    UndoStore::forget(place.store.dir.parent().unwrap(), &place.vault).unwrap();
+    assert!(!place.store.dir.exists());
+}
+
+#[test]
 fn a_newer_undo_scan_is_kept_as_it_is() {
     let place = Place::new();
     let newer = place.put("vault-scan/2/vault-scan.json", NEWER_SCAN);
