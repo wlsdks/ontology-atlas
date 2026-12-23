@@ -113,6 +113,16 @@ test("with nothing left the form goes, and what was committed stands over the pa
   await expect(page.getByTestId("git-commit-made")).toContainText("Committed 3 files.");
   await expect(page.getByTestId("git-commit-row").first()).toContainText("fix(shop): count refunds");
   await expect(page.getByRole("button", { name: "View commit" })).toBeFocused();
+
+  // It stands beside the list by itself; how to take it back is said once somebody asks to see it.
+  const heading = page.getByTestId("git-commit-heading");
+  await expect(heading).toContainText("fix(shop): count refunds");
+  await expect(heading).not.toContainText("git reset");
+  await page.getByRole("button", { name: "View commit" }).click();
+  await expect(heading).toContainText("To take this commit back and keep its changes, ask your agent or run git reset --soft HEAD~1 in a terminal. Only before it is pushed.");
+  await page.getByTestId("git-commit-row").nth(1).getByRole("button").click();
+  await expect(heading).not.toContainText("fix(shop): count refunds");
+  await expect(heading).not.toContainText("git reset");
 });
 
 const fileRows = (page: Page) => page.getByTestId("git-file-row");

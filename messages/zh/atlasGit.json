@@ -357,7 +357,8 @@
     "foundMore": "{count, number} 个以上",
     "noCommits": "此仓库还没有提交。{count, plural, =0 {} other {有 # 个文件待提交。}}",
     "backToFiles": "返回未提交的更改",
-    "parentNotFetched": "此仓库副本没有该提交之前的内容，因此无法显示更改。"
+    "parentNotFetched": "此仓库副本没有该提交之前的内容，因此无法显示更改。",
+    "takeBack": "要撤销此提交并保留其中的更改，请让智能体来做，或在终端中运行 git reset --soft HEAD~1。仅限推送之前。"
   },
   "stale": {
     "commits": "无法重新读取提交",

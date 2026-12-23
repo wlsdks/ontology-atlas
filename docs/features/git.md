@@ -180,6 +180,8 @@ message, its author and co-authors, and its files against its first parent.
 
 ### An unfinished merge
 
+The newest one, once a person opens it, also says how to take it back and keep its
+changes, unless it is a merge, the first commit, or not known to be unpushed.
 A merge can stop halfway, after a Pull or in a terminal. The title bar names it,
 and in the form's place the tab says what goes into which branch and how many
 files are left to resolve.

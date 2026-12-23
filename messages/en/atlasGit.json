@@ -357,7 +357,8 @@
     "foundMore": "{count, number} commits or more",
     "noCommits": "No commits in this repository yet.{count, plural, =0 {} one { # file to commit.} other { # files to commit.}}",
     "backToFiles": "Back to uncommitted changes",
-    "parentNotFetched": "This copy of the repository does not have what came before this commit, so its changes cannot be shown."
+    "parentNotFetched": "This copy of the repository does not have what came before this commit, so its changes cannot be shown.",
+    "takeBack": "To take this commit back and keep its changes, ask your agent or run git reset --soft HEAD~1 in a terminal. Only before it is pushed."
   },
   "stale": {
     "commits": "Could not read the commits again",

@@ -12,12 +12,14 @@ import { CommitHeading } from "./CommitHeading";
 import { LinesPane, type PaneHandle } from "./LinesPane";
 
 /** One past commit: its words, its files and their lines. The one before stays until this one is read. */
-export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, onEscape, onGone }: {
+export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, takesBack, onEscape, onGone }: {
   ref?: Ref<PaneHandle>;
   vaultPath: string;
   hash: string;
   /** Files that went in otherwise than they were shown: they are read first. */
   changedMeanwhile: readonly string[];
+  /** One command takes this commit back, and nothing else: its heading says which. */
+  takesBack: boolean;
   onEscape: () => void;
   /** This repository no longer holds the commit. */
   onGone: () => void;
@@ -57,14 +59,16 @@ export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, onEscape, o
     );
   }
   if (!commit) return <div className="min-w-0 flex-1 border-l border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]" />;
-  return <CommitRead key={commit.hash} ref={ref} vaultPath={vaultPath} commit={commit} changedMeanwhile={changedMeanwhile} onEscape={onEscape} />;
+  // While the next commit is read the one before stands here, and what is known of `hash` is not true of it.
+  return <CommitRead key={commit.hash} ref={ref} vaultPath={vaultPath} commit={commit} changedMeanwhile={changedMeanwhile} takesBack={takesBack && commit.hash === hash} onEscape={onEscape} />;
 }
 
-function CommitRead({ ref, vaultPath, commit, changedMeanwhile, onEscape }: {
+function CommitRead({ ref, vaultPath, commit, changedMeanwhile, takesBack, onEscape }: {
   ref?: Ref<PaneHandle>;
   vaultPath: string;
   commit: GitRepositoryCommit;
   changedMeanwhile: readonly string[];
+  takesBack: boolean;
   onEscape: () => void;
 }) {
   const t = useTranslations("atlasGit");
@@ -96,7 +100,7 @@ function CommitRead({ ref, vaultPath, commit, changedMeanwhile, onEscape }: {
       label={commit.subject}
       files={files}
       lines={lines}
-      top={<CommitHeading commit={commit} listsFiles={titles.size === 0} onFile={(path) => paneRef.current?.focusHeading(path)} />}
+      top={<CommitHeading commit={commit} listsFiles={titles.size === 0} takesBack={takesBack} onFile={(path) => paneRef.current?.focusHeading(path)} />}
       titleOver={(path) => titles.get(path) ?? null}
       startAt={null}
       tickOf={() => null}
