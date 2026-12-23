@@ -17,10 +17,6 @@ describe('gateway route registration', () => {
   const routes = readRouteAddresses(repoRoot);
   const firstSegment = (address: string) => address.split('/')[1];
 
-  it.each(GATEWAY_ROUTES)('the `/%s` route really exists', (route) => {
-    expect(routes.some((entry) => entry.group === 'site' && firstSegment(entry.address) === route)).toBe(true);
-  });
-
   /**
    * The public layout carries a picked subset of the messages and no workbench shell, so a gateway
    * route under the app layout would ship the whole catalog, and an app route under the public

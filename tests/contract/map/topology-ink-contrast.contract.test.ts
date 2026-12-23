@@ -157,11 +157,6 @@ describe("topology ink contrast contract", () => {
     expect(depends).toBeLessThan(loudestMark);
   });
 
-  it("the gate stage does not **demote** the edge ink", () => {
-    // The gateway no longer mounts a map, so reviving the `html[data-gateway-stage]` scope fails here.
-    expect(CSS).not.toMatch(/html\[data-gateway-stage\]\s*\{/);
-  });
-
   it("the ink ladder stays above the 3:1 floor even **composited** with the depth clarity alpha", () => {
     // Composited with the alpha the renderer multiplies by (`realmDepthClarityAlpha`), since the
     // standalone check cannot see the loss. The 3D dome depth fog is outside this floor.

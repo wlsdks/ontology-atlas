@@ -613,8 +613,8 @@ export const rampCoveredGlobs = ['src/**/*.{ts,tsx}'];
 
 /**
  * Files exempted from the ramp. The key is a file, never a directory glob, or new files beside it
- * would be exempt. tests/contract/typography/type-ramp-coverage.contract.test.ts checks the paths exist, debt
- * stays within the ledger, and the cover glob is not narrowed.
+ * would be exempt. tests/contract/typography/type-ramp-coverage.contract.test.ts checks that the list
+ * stays empty and that ESLint gives a path that does not exist yet every ramp selector.
  */
 export const rampDebtExemptions = [
   // Empty. A file put back here turns the ramp off for it; add a ramp step instead.

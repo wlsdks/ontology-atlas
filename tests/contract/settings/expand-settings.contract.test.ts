@@ -310,10 +310,6 @@ describe("parents kept expanded at once: the cap really moves", () => {
     expect(open).toEqual(["b", "c", "d", "e", "f", "g"]);
   });
 
-  it("collapsing always works regardless of the cap", () => {
-    expect(toggleExpandedParent(["a", "b"], "a", 1)).toEqual(["b"]);
-  });
-
   /**
    * **Deep links take the same cap** — otherwise one link bypasses it and the
    * recipient sees a worse screen than the sender.

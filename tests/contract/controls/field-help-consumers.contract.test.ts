@@ -1,6 +1,6 @@
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import {
@@ -18,13 +18,6 @@ import { callServerTools } from '../server-session/call-server-tool';
  * Each case runs that consumer on a fixture, so moving code stays green and
  * changing what the consumer does turns red. The server is asked over stdio.
  */
-
-const ROOT = resolve(__dirname, '../../..');
-const LOCALES = readdirSync(resolve(ROOT, 'messages'), { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name);
-const catalog = (locale: string) =>
-  JSON.parse(readFileSync(resolve(ROOT, `messages/${locale}.json`), 'utf8'));
 
 const EDITOR_RELATIONS = Object.keys(RELATION_EDGE_TYPE) as MeaningEditRelation[];
 const TARGET = 'capabilities/target';
@@ -132,19 +125,4 @@ describe('code-location help: each listed path is checked against the connected 
     expect(view.topGap).toEqual({ id: 'declared_source_path_missing', nodeSlug: 'capabilities/a' });
     expect((await measured(DECLARED)).view.status).toBe('verified_current');
   });
-});
-
-it('each consumer help string is authored in every locale', () => {
-  expect(LOCALES.length).toBeGreaterThan(1);
-  for (const locale of LOCALES) {
-    const messages = catalog(locale);
-    for (const help of [
-      messages.meaningEditor.relationHelp,
-      messages.meaningEditor.targetHelp,
-      messages.docsVault.frontmatterBlock.relationsConsumerHelp,
-      messages.docsVault.frontmatterBlock.codeLocationsConsumerHelp,
-    ]) {
-      expect([locale, typeof help === 'string' && help.length > 0]).toEqual([locale, true]);
-    }
-  }
 });

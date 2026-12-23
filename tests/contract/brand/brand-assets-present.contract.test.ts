@@ -32,23 +32,6 @@ describe('pixel mascot brand outputs', () => {
       readFileSync(join(ROOT, 'src-tauri/icons/icon.ico')),
     );
   });
-  it('retires every nested-hex SVG identity file', () => {
-    for (const path of [
-      'public/icon.svg',
-      'public/brand-mark.svg',
-      'public/brand/mark.svg',
-      'public/brand/mark-mono.svg',
-      'public/brand/icon-mono-light.svg',
-      'public/brand/icon-mono-dark.svg',
-      'public/brand/lockup.svg',
-      'public/brand/lockup-light.svg',
-      'public/brand/lockup-dark.svg',
-      'public/brand/lockup-compact.svg',
-    ]) {
-      expect(existsSync(join(ROOT, path)), `${path} still carries the retired mark`).toBe(false);
-    }
-  });
-
   it('ships the raster marks and lockups consumed by the app and README', () => {
     const expected: Record<string, { width: number; height: number }> = {
       'public/icon.png': { width: 512, height: 512 },

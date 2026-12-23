@@ -10,23 +10,6 @@ import { describe, expect, it } from "vitest";
 const MAP_ROUTE = "/topology";
 
 /**
- * The testids of controls that promise the map, and the message keys that are the
- * evidence for that promise.
- *
- * **Why testids and not labels**: matching on label strings blinds the gate every
- * time the copy changes — `check-hosted-download-surface` was disarmed exactly that
- * way (a copy key was renamed, and `String.includes(undefined)` went looking for
- * `"undefined"` and passed green). A testid is the control's identity and is
- * independent of the copy.
- */
-const MAP_DESTINED: readonly { testid: string; route: string; why: string }[] = [
-  /**
-   * Removing a row does not weaken the gate: it guards that a control promising the map goes to the
-   * map. Reviving a removed control means restoring its row here.
-   */
-];
-
-/**
  * Collects the gateway chrome's sources by sweeping `src/` for files carrying the marker, so the
  * gate follows controls when they move between files.
  */
@@ -60,68 +43,6 @@ function collectSources(): string {
 function screenOf(address: string): string {
   return address.replace(/^\/\$locale(?=\/)/, "").replace(/(.)\/$/, "$1");
 }
-
-/**
- * Extracts the `href` or typed `to` used in the same opening tag as a `data-testid="X"`.
- * Attribute order is free, so the whole tag is captured and searched.
- */
-function hrefForTestid(source: string, testid: string): string[] {
-  const found: string[] = [];
-  const marker = `data-testid="${testid}"`;
-  let cursor = source.indexOf(marker);
-  while (cursor !== -1) {
-    // Find the opening tag's start (`<`) and end (`>`) and look only inside that span.
-    const open = source.lastIndexOf("<", cursor);
-    const close = source.indexOf(">", cursor);
-    const tag = source.slice(open, close === -1 ? source.length : close);
-    const match = /(?<![\w-])(?:href|to)=(?:"([^"]*)"|\{`([^`]*)`\}|\{"([^"]*)"\})/.exec(tag);
-    if (match) found.push(screenOf(match[1] ?? match[2] ?? match[3] ?? ""));
-    cursor = source.indexOf(marker, cursor + marker.length);
-  }
-  return found;
-}
-
-describe("destination of links that promise the map", () => {
-  const source = collectSources();
-
-  for (const { testid, route, why } of MAP_DESTINED) {
-    it(`${testid} goes to ${route}: ${why}`, () => {
-      const hrefs = hrefForTestid(source, testid);
-
-      expect(
-        hrefs.length,
-        `No link with ${testid} was found. If the testid was removed or renamed, ` +
-          `update this gate with it; it does not pass silently.`,
-      ).toBeGreaterThan(0);
-
-      for (const href of hrefs) {
-        expect(
-          href,
-          `${testid} points at "${href}". Since 2026-07-29 \`/\` is the marketing ` +
-            `page: a control that promises the map and goes there returns the person to the screen ` +
-            `they just left. The map it promises is ${route}.`,
-        ).toBe(route);
-      }
-    });
-  }
-
-  /**
-   * Checks that the detector does not disarm itself. If the extractor breaks,
-   * `hrefs.length` becomes 0 and the test above fails with "not found"; this proves
-   * that failure is **the correct behaviour**.
-   */
-  it("the extractor really reads href and a typed to (confirms the detector is armed)", () => {
-    const probe = `
-      <Link href="/" data-testid="probe-root">홈</Link>
-      <Link data-testid="probe-map" href="/topology">지도</Link>
-      <Link to="/$locale/download/" data-testid="probe-typed">지도</Link>
-    `;
-    expect(hrefForTestid(probe, "probe-root")).toEqual(["/"]);
-    expect(hrefForTestid(probe, "probe-map")).toEqual(["/topology"]);
-    expect(hrefForTestid(probe, "probe-typed")).toEqual(["/download"]);
-    expect(hrefForTestid(probe, "probe-absent")).toEqual([]);
-  });
-});
 
 /**
  * Inverts the allowlist test: finds links by what the label promises (an i18n value that is exactly

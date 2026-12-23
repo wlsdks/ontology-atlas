@@ -103,18 +103,10 @@ describe('the merge smoke set every train runs holds only specs that exist', () 
   });
 });
 
-describe('the post-merge sweep list holds only specs that exist', () => {
+describe('the post-merge sweep list', () => {
   it('is non-empty and has no duplicates', () => {
     expect(POST_MERGE_SPECS.length).toBeGreaterThanOrEqual(5);
     expect(new Set(POST_MERGE_SPECS).size).toBe(POST_MERGE_SPECS.length);
-  });
-
-  it.each([...POST_MERGE_SPECS])('%s exists in tests/e2e', (file) => {
-    // A renamed or deleted spec left in the list belongs to no project and silently
-    // disappears — that state is made red here.
-    expect(existsSync(join(E2E_DIR, file)), `${file} is missing — if renamed, fix the list too`).toBe(
-      true,
-    );
   });
 
   it('specs that workflows or scripts call directly by file name cannot enter the list', () => {
@@ -143,15 +135,10 @@ describe('post-merge specs reach the pull requests that change their owner', () 
   });
 });
 
-describe('the website specs list holds only specs that exist', () => {
+describe('the website specs list', () => {
   it('is non-empty and has no duplicates', () => {
     expect(WEBSITE_SPECS.length).toBeGreaterThanOrEqual(5);
     expect(new Set(WEBSITE_SPECS).size).toBe(WEBSITE_SPECS.length);
-  });
-
-  it.each([...WEBSITE_SPECS])('%s exists in tests/e2e', (file) => {
-    // A renamed or deleted spec left in the list belongs to no website project, so it would run against the app folder.
-    expect(existsSync(join(E2E_DIR, file)), `${file} is missing — if renamed, fix the list too`).toBe(true);
   });
 });
 

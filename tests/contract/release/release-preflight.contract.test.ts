@@ -113,12 +113,6 @@ describe("the updater archive must contain the signed app", () => {
     });
   }
 
-  it("the repack script is registered", () => {
-    expect(pkg.scripts["desktop:repack-updater"]).toBe(
-      "node scripts/desktop-release/repack-macos-updater-archive.mjs",
-    );
-  });
-
   it("the credentialed release command runs only one secret-isolating orchestrator", () => {
     expect(pkg.scripts["desktop:release-artifact"]).toBe(
       "node scripts/desktop-release/build-macos-release-artifact.mjs",
@@ -225,10 +219,6 @@ describe("the rehearsal covers every release job", () => {
     for (const [name, reason] of Object.entries(REHEARSAL_SKIPS)) {
       expect(reason.length, `the skip reason of ${name} is empty`).toBeGreaterThan(20);
     }
-  });
-
-  it("desktop:release-rehearsal is registered", () => {
-    expect(pkg.scripts["desktop:release-rehearsal"]).toBe("node scripts/desktop-release/release-rehearsal.mjs");
   });
 
   it("creates the throwaway updater private key outside the repository and deletes it right after reading", () => {

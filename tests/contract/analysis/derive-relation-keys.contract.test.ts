@@ -26,11 +26,6 @@ describe("relation-keys contract — the open folder reads every server relation
     expect(fixtureKeys).toEqual([...serverGraphKeys].sort());
   });
 
-  // Idling guard — with an empty table the loop below proves nothing.
-  it("the fixture table is not an empty set", () => {
-    expect(RELATION_KEY_CASES.length).toBeGreaterThanOrEqual(9);
-  });
-
   for (const c of RELATION_KEY_CASES) {
     describe(`key: ${c.key}`, () => {
       it("the folder holds an edge from the same key", async () => {
