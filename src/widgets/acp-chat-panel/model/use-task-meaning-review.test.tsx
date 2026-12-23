@@ -169,11 +169,16 @@ describe('useTaskMeaningReview', () => {
       historical.counts = { requested: 2, captured: 2, bytes: raw.length * 2 };
     }
     request.origin!.taskBaseline = historical;
-    const wrongVault = async () => ({ ...baseline(), vaultId: '/wrong' }) as TaskBaselineCaptureResult;
+    // Both documents again, so only the folder it was taken in differs.
+    const wrongVault = async () => ({ ...historical, vaultId: '/wrong' }) as TaskBaselineCaptureResult;
     const { result, rerender } = renderHook(({ capture }) => useTaskMeaningReview({ pending: request, runtimeId: 'codex', vaultRoot: '/vault', captureTaskBaseline: capture, events }), { initialProps: { capture: stableCapture } });
     await waitFor(() => expect(result.current.status).toBe('unavailable'));
+    expect(result.current.reasons).toEqual(['current_basis_unavailable']);
+    rerender({ capture: async () => historical });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
     rerender({ capture: wrongVault });
     await waitFor(() => expect(result.current.status).toBe('unavailable'));
+    expect(result.current.reasons).toEqual(['current_basis_unavailable']);
     expect(await result.current.markMeaningAccepted({ acknowledgeFullScope: true })).toBe(false);
   });
 
