@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import '../lib/test-git/own-git-config.mjs';
 import { runSuggestFocusedChecks } from '../ci/suggest-focused-checks.mjs';
 import { makeGit } from './bundle-branches.mjs';
-import { add, components, installAfterMerge, integrationBranch, prBody, prunePlanFor, runIntegration, start, WORKTREE_SETUP } from './integration.mjs';
+import { add, components, installAfterMerge, integrationBranch, MAX_SLICES, prBody, prunePlanFor, runIntegration, start, WORKTREE_SETUP } from './integration.mjs';
 
 const NOW = new Date(2026, 10, 21);
 
@@ -243,3 +243,35 @@ test('a merge that changes the lockfile or a manifest installs before its checks
   assert.equal(installAfterMerge(['pnpm-workspace.yaml']), 'pnpm install --frozen-lockfile --offline');
   assert.equal(installAfterMerge(['src/a.ts', 'mcp/package.json.md', 'docs/package.json']), null);
 });
+
+test('add refuses a slice past the limit, says what to do, and joins one whose reason the pull request then shows', () => fixture(({ root, at, slice }) => {
+  const { path } = start(makeGit(root), 'topic', { now: NOW, exec: idle });
+  const names = Array.from({ length: MAX_SLICES + 1 }, (_, index) => `feat/s${index}`);
+  for (const [index, name] of names.entries()) slice(name, `${index}.txt`, 'x\n');
+  for (const name of names.slice(0, MAX_SLICES)) assert.equal(add(makeGit(path), name).state, 'merged');
+  assert.equal(add(makeGit(path), names[0]).state, 'merged', 'a slice already in a full branch is still checked again');
+  const before = at(path)('rev-parse', 'HEAD');
+  const said = [];
+  const io = { log: (line) => said.push(line) };
+  const last = names.at(-1);
+  assert.equal(runIntegration(['add', last], { cwd: path, io, exec: idle }), 1);
+  assert.match(said.join('\n'), new RegExp(`holds ${MAX_SLICES} slices.*land ${last} by itself`));
+  assert.equal(at(path)('rev-parse', 'HEAD'), before, 'nothing was merged');
+  assert.equal(runIntegration(['add', last, '--over=  '], { cwd: path, io, exec: idle }), 1, 'an empty reason is none');
+  assert.equal(runIntegration(['add', last, '--over=both sides of one file format'], { cwd: path, io, exec: idle }), 0);
+  const body = prBody({ items: components(makeGit(path), 'HEAD', 'origin/main'), lanes: [] });
+  assert.equal(body.match(/past the slice limit: both sides of one file format/g)?.length, 1);
+}));
+
+test('the merge of origin/main takes no slice place', () => fixture(({ root, sh, commitIn, slice }) => {
+  const { path } = start(makeGit(root), 'topic', { now: NOW, exec: idle });
+  for (let index = 0; index < MAX_SLICES; index += 1) {
+    slice(`feat/s${index}`, `${index}.txt`, 'x\n');
+    if (index === 1) {
+      commitIn(root, 'main.txt', 'm\n', 'main moves');
+      sh('push', '-q', 'origin', 'main');
+      makeGit(path).out('merge', '-q', '--no-ff', '--no-edit', 'origin/main');
+    }
+    assert.equal(add(makeGit(path), `feat/s${index}`).state, 'merged');
+  }
+}));
