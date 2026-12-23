@@ -112,10 +112,6 @@ pub(crate) enum RuntimeFact {
 /// What the card says is on this computer, each found or not yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is one thing the card says"
-)]
 pub(crate) struct Facts {
     pub program: bool,
     pub runtime: RuntimeFact,
