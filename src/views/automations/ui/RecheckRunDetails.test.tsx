@@ -109,13 +109,25 @@ describe('a recheck Git holds back, on a Korean screen', () => {
     return <p data-testid="lead">{useRecheckLead()(RUN, recheck).text}</p>;
   }
 
-  it.each(['no commit yet', 'detached HEAD', 'rebase in progress', 'merge in progress', 'cherry-pick in progress', 'revert in progress', 'bisect in progress', 'not a Git repository'])(
-    'says in words that it waits because of %s', (detail) => {
+  it.each([
+    ['no commit yet', 'git-no-commit'],
+    ['detached HEAD', 'git-detached-head'],
+    ['rebase in progress', 'git-rebase-open'],
+    ['merge in progress', 'git-merge-open'],
+    ['cherry-pick in progress', 'git-cherry-pick-open'],
+    ['revert in progress', 'git-revert-open'],
+    ['bisect in progress', 'git-bisect-open'],
+    ['not a Git repository', 'git-not-a-repository'],
+    ["a filter only this repository's own config names", 'git-repository-filter'],
+    ['words no list here knows', 'git-not-ready'],
+  ] as const)(
+    'says in words that it waits because of %s', (detail, sentence) => {
       for (const recheck of [
         { ...RECHECK, hold: { reason: 'git', detail } },
         { ...RECHECK, error: 'commit-held', hold: { reason: 'git', detail } },
       ] as RecheckRecord[]) {
         const { unmount } = render(<IntlProvider locale="ko" messages={koMessages}><Lead recheck={recheck} /></IntlProvider>);
+        expect(screen.getByTestId('lead')).toHaveTextContent(koMessages.failures[sentence]);
         expect(screen.getByTestId('lead')).not.toHaveTextContent(detail);
         unmount();
       }

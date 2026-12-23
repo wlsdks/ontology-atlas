@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { component, fakeWorld, runConductor, called } from './fake-github.mjs';
-import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, startWholeRunIfDue, unrunJobs, wholeRunDue } from './main-health.mjs';
+import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, startMacosRunIfDue, startWholeRunIfDue, unrunJobs, wholeRunDue } from './main-health.mjs';
 import { createGithub } from './github-cli.mjs';
 import { runPrLand } from '../../../landing/pr-land.mjs';
 import { JOB_OF_OUTPUT, PLAN_JOB, idleJobsNotice } from '../../../ci/rust-impact.mjs';
@@ -133,7 +133,7 @@ describe('checks on main', () => {
         : { conclusion: 'success', createdAt: new Date(world.deps.now()).toISOString(), url: 'u' };
     };
     runPrLand(['73'], world.io, () => world.deps);
-    assert.deepEqual(asked.sort(), ['acp-registry.yml:push:false', 'checks.yml:push:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:push:false']);
+    assert.deepEqual(asked.sort(), ['acp-registry.yml:push:false', 'checks.yml:push:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:push:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
     assert.ok(world.out.some((line) => line.startsWith('ERROR warning:') && line.includes('https://x/browser-push')));
   });
 
@@ -244,11 +244,10 @@ describe('checks on main', () => {
     assert.equal(fullBrowserRunKind('failure', []), 'full', 'red before any spec ran is still red');
   });
 
-  it('names only workflows that run on the events it reads, past the retired schedule', () => {
+  it('names only workflows that run on the events it reads', () => {
     for (const { workflow, events } of MAIN_RUN_CHECKS) {
-      const live = events.filter((event) => event !== 'schedule');
-      assert.ok(live.length > 0, workflow);
-      for (const event of live) {
+      assert.ok(events.length > 0, workflow);
+      for (const event of events) {
         assert.match(readFileSync(join('.github/workflows', workflow), 'utf8'), new RegExp(`^ {2}${event}:`, 'm'), `${workflow} ${event}`);
       }
     }
@@ -339,4 +338,64 @@ test('an unreadable run list starts nothing, and a due run is dispatched once', 
   assert.equal(startWholeRunIfDue(deps(true)), false);
   assert.equal(startWholeRunIfDue(deps(false)), true);
   assert.deepEqual(started, ['e2e']);
+});
+
+describe("main's macOS verdict", () => {
+  const now = Date.parse('2026-12-24T12:00:00Z');
+  const macos = MAIN_RUN_CHECKS.find((check) => check.macosRun);
+
+  it('is read past the pushes between two hourly runs, and a red one is named', () => {
+    const calls = [];
+    const pushes = Array.from({ length: 30 }, (_, index) => ({ conclusion: 'success', createdAt: '2026-12-24T11:50:00Z', url: 'push', databaseId: 100 + index, event: 'push' }));
+    const github = createGithub('owner/repo', (args) => {
+      calls.push(args);
+      if (args[0] === 'run') return JSON.stringify([...pushes, { conclusion: 'failure', createdAt: '2026-12-24T11:23:00Z', url: 'https://x/hourly', databaseId: 9, event: 'schedule' }]);
+      return undefined;
+    });
+    const run = github.readMainRun(macos.workflow, macos.events, { planJob: macos.planJob });
+    assert.match(describeMainRun(macos, run, now), /^the hourly macOS Rust run on main failed on 2026-12-24 \(https:\/\/x\/hourly\); main is red on macOS/);
+    assert.equal(calls[0][calls[0].indexOf('--limit') + 1], '100');
+  });
+
+  it('is called unknown after six hours without a run, not after five', () => {
+    const at = (createdAt) => describeMainRun(macos, { conclusion: 'success', createdAt, url: 'u' }, now);
+    assert.equal(at('2026-12-24T07:00:00Z'), null);
+    assert.match(at('2026-12-24T05:00:00Z'), /a macOS defect merged since then is unknown/);
+  });
+
+  it('names a run whose job hit its time limit as red, and passes over one that only gave way', () => {
+    const cutOff = { conclusion: 'cancelled', createdAt: '2026-12-24T11:23:00Z', url: 'https://x/cut', databaseId: 9, event: 'schedule' };
+    const older = { conclusion: 'success', createdAt: '2026-12-24T10:23:00Z', url: 'https://x/green', databaseId: 8, event: 'schedule' };
+    const read = (jobs) => createGithub('owner/repo', (args) => (args[0] === 'run' ? JSON.stringify([cutOff, older]) : JSON.stringify(jobs)))
+      .readMainRun(macos.workflow, macos.events, { macosRun: true });
+    assert.match(describeMainRun(macos, read([job(1, 'Test Rust on macOS', 'cancelled', 14)]), now), /failed on 2026-12-24 \(https:\/\/x\/cut\)/);
+    assert.equal(read([job(1, 'Test Rust on macOS', 'cancelled', 0)]).url, 'https://x/green');
+    assert.equal(read([]).url, 'https://x/green');
+  });
+
+  it('is said to be missing when no such run is listed, and nothing is said when the list is unreadable', () => {
+    const read = (out) => createGithub('owner/repo', () => out).readMainRun(macos.workflow, macos.events, { macosRun: true });
+    assert.match(describeMainRun(macos, read('[]'), now), /^no hourly macOS Rust run is among main's latest runs, so what macOS makes of main is unknown/);
+    assert.equal(describeMainRun(macos, read(undefined), now), null);
+  });
+
+  it('is asked for by a landing when no run started for six hours, however the last one ended', () => {
+    const started = (startedAt) => {
+      let count = 0;
+      startMacosRunIfDue({ now: () => now, log: () => {}, gh: { newestMacosRunStart: () => startedAt, startMacosRun: () => { count += 1; return true; } } });
+      return count;
+    };
+    assert.equal(started(Date.parse('2026-12-24T05:59:00Z')), 1);
+    assert.equal(started(0), 1, 'none is listed');
+    assert.equal(started(Date.parse('2026-12-24T07:00:00Z')), 0);
+    assert.equal(started(null), 0, 'an unreadable list starts nothing');
+  });
+
+  it('reads the newest start of either event, whatever it concluded', () => {
+    const start = (rows) => createGithub('owner/repo', (args) => rows[args[args.indexOf('--event') + 1]]).newestMacosRunStart();
+    const row = (createdAt) => JSON.stringify([{ createdAt }]);
+    assert.equal(start({ schedule: row('2026-12-24T03:00:00Z'), workflow_dispatch: row('2026-12-24T09:00:00Z') }), Date.parse('2026-12-24T09:00:00Z'));
+    assert.equal(start({ schedule: '[]', workflow_dispatch: '[]' }), 0);
+    assert.equal(start({ schedule: '[]', workflow_dispatch: undefined }), null);
+  });
 });

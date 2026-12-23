@@ -49,6 +49,9 @@ export interface DocFrontmatterBlockProps {
   choosingKind?: boolean;
 }
 
+/** One array for every render: a new one would ask Rust for the example again without end. */
+const NO_DOMAINS: Array<{ slug: string; title: string }> = [];
+
 /** How many properties the sheet lists for `doc`. */
 export function propertyCountOf(doc: VaultDoc): number {
   return graphFieldKeys(doc.frontmatter).filter((key) => formatValue(doc.frontmatter?.[key], key) !== null).length;
@@ -60,7 +63,7 @@ export function DocFrontmatterBlock({
   open,
   onClose,
   canEdit = false,
-  domainOptions = [],
+  domainOptions = NO_DOMAINS,
   onPatch,
   kindChangeReferrers,
   onNavigate,
