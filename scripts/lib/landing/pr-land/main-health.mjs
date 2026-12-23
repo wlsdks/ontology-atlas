@@ -3,6 +3,9 @@
 import { PLAN_JOB } from '../../../ci/rust-impact.mjs';
 import { neverAcquiredRunner } from './workflow-runs.mjs';
 
+/** How old main's newest macOS verdict may grow: GitHub started no schedule from 2026-10-30 to 2026-12-08. */
+const MACOS_RUN_STALE_HOURS = 6;
+
 export const MAIN_RUN_CHECKS = [
   {
     workflow: 'e2e.yml',
@@ -41,11 +44,26 @@ export const MAIN_RUN_CHECKS = [
     red: 'the Rust tests or lint on Windows or macOS are red on main, and a release of that commit is refused until they pass',
     idle: null,
   },
+  {
+    // Pull requests and pushes leave the macOS Rust jobs to this run (`rust-impact.mjs`). A manual
+    // run tests every crate on every system, so it speaks for macOS too.
+    workflow: 'windows-beta-check.yml',
+    events: ['schedule', 'workflow_dispatch'],
+    name: 'hourly macOS Rust run',
+    planJob: PLAN_JOB,
+    red: 'main is red on macOS or in its dependency audit, and pull requests do not check macOS, so fix it before other work',
+    idle: 'a macOS defect merged since then is unknown',
+    unread: 'what macOS makes of main is unknown',
+    staleHours: MACOS_RUN_STALE_HOURS,
+    macosRun: true,
+  },
 ];
 const MAIN_RUN_STALE_HOURS = 48;
 
 /** A reader verdict: main's latest browser runs finished, but none of them ran the whole suite. */
 export const NO_FULL_RUN = 'no-full-run';
+/** A reader verdict: main's latest runs were read and none of the events asked for is among them. */
+export const NO_RUN = 'no-run';
 
 /**
  * The jobs of a red run that never ran because no runner took them, when those are all of its red:
@@ -63,6 +81,7 @@ export function unrunJobs({ jobs, idleJobs = [] }) {
 
 export function describeMainRun(check, run, nowMs = Date.now()) {
   if (!run) return null;
+  if (run.conclusion === NO_RUN) return check.unread ? `no ${check.name} is among main's latest runs, so ${check.unread}` : null;
   const day = String(run.createdAt ?? '').slice(0, 10);
   if (run.conclusion === NO_FULL_RUN) {
     return `main's latest ${run.examined} browser suite runs did not run the whole suite (newest: ${run.url}), so a red spec would not show here`;
@@ -79,7 +98,7 @@ export function describeMainRun(check, run, nowMs = Date.now()) {
     return `the ${check.name} on main failed on ${day} (${run.url})${specs}; ${check.red}`;
   }
   const ageHours = (nowMs - Date.parse(run.createdAt)) / 3_600_000;
-  if (check.idle && ageHours > MAIN_RUN_STALE_HOURS) return `the last ${check.name} on main is from ${day}; ${check.idle}`;
+  if (check.idle && ageHours > (check.staleHours ?? MAIN_RUN_STALE_HOURS)) return `the last ${check.name} on main is from ${day}; ${check.idle}`;
   return null;
 }
 
@@ -109,7 +128,7 @@ export function mainHealthWarnings(deps) {
 
 /** One reader for every check on main, limited to the events whose runs speak for it. */
 function readCheckRun(deps, check) {
-  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), planJob: check.planJob }) ?? null;
+  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), planJob: check.planJob, macosRun: Boolean(check.macosRun) }) ?? null;
 }
 
 /** The red whole browser run on main, for the body of the train being cut. */
@@ -126,6 +145,21 @@ const WHOLE_RUN_EVERY_MS = 24 * 60 * 60_000;
 export function wholeRunDue({ newest, inFlight, nowMs }) {
   if (inFlight) return false;
   return !newest || nowMs - Date.parse(newest.createdAt) >= WHOLE_RUN_EVERY_MS;
+}
+
+/**
+ * Starts a run of every Rust crate on main when no hourly or manual run started there for hours. It
+ * reads when runs started, not how they ended: a run that hangs or is cut off must not make every
+ * landing start another.
+ */
+export function startMacosRunIfDue(deps) {
+  const { staleHours } = MAIN_RUN_CHECKS.find((row) => row.macosRun);
+  const startedAt = deps.gh.newestMacosRunStart?.();
+  if (startedAt === null || startedAt === undefined) return false;
+  if (deps.now() - startedAt < staleHours * 3_600_000) return false;
+  if (!deps.gh.startMacosRun?.()) return false;
+  deps.log(`started a run of every Rust crate on main: no hourly run started there for ${staleHours} hours`);
+  return true;
 }
 
 /** Starts a whole browser run on main when one is due; a failure to read or start leaves it to the schedule. */
