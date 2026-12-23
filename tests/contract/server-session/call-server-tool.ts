@@ -19,6 +19,13 @@ export interface ServerToolCall {
   arguments: Record<string, unknown>;
 }
 
+export interface ServerSessionOptions {
+  /** The code folder, when the vault sits inside a repository; the vault itself by default. */
+  repoRoot?: string;
+  /** The name the client greets the server with. */
+  clientName?: string;
+}
+
 const runServer = runJsonRpcProcess as unknown as (options: Record<string, unknown>) => Promise<{
   responses: RpcResponse[];
 }>;
@@ -41,13 +48,12 @@ function answerOf(response: RpcResponse | undefined): ServerToolAnswer {
 /**
  * Calls tools of the MCP server over stdio, the way an agent does, in one session over `vault`.
  * It starts `mcp/src/index.js`, the command every client config names, so the answers are the
- * installed server's whichever program that command starts. `repoRoot` names the code folder when
- * the vault sits inside a repository; it defaults to the vault itself.
+ * installed server's whichever program that command starts.
  */
 export async function callServerTools(
   vault: string,
   calls: readonly ServerToolCall[],
-  options: { repoRoot?: string } = {},
+  options: ServerSessionOptions = {},
 ): Promise<ServerToolAnswer[]> {
   const { responses } = await runServer({
     command: process.execPath,
@@ -55,7 +61,7 @@ export async function callServerTools(
     timeoutMs: 60_000,
     env: { ...process.env, OATLAS_VAULT: vault, OATLAS_REPO_ROOT: options.repoRoot ?? vault },
     requests: [
-      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'contract-test', version: '1' } } },
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: options.clientName ?? 'contract-test', version: '1' } } },
       { jsonrpc: '2.0', method: 'notifications/initialized' },
       ...calls.map((call, index) => ({
         jsonrpc: '2.0',
@@ -72,7 +78,7 @@ export async function callServerTool(
   vault: string,
   name: string,
   args: Record<string, unknown>,
-  options: { repoRoot?: string } = {},
+  options: ServerSessionOptions = {},
 ): Promise<ServerToolAnswer> {
   const [answer] = await callServerTools(vault, [{ name, arguments: args }], options);
   return answer;

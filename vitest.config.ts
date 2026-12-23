@@ -7,7 +7,6 @@ import viteConfig from './vite.config.ts';
 
 // Only these contract files render components; source/parser guards need no DOM.
 const domContracts = [
-  'tests/contract/brand/brand-asset-parity.contract.test.ts',
   'tests/contract/map/node-kind-shape-parity.contract.test.ts',
 ];
 /*

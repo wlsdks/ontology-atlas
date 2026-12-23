@@ -420,7 +420,13 @@ function ratchet(findings: Finding[], known: Readonly<Record<string, { count: nu
   return { grown };
 }
 
-const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+/* Five rules read the same files, so each is read once. */
+const texts = new Map<string, string>();
+function read(path: string): string {
+  const text = texts.get(path) ?? readFileSync(join(process.cwd(), path), "utf8");
+  texts.set(path, text);
+  return text;
+}
 const listed = (findings: Finding[]) => findings.map((f) => `${f.path}:${f.line}  ${f.text}`);
 
 describe("unit tests whose verdict does not depend on how busy the machine is", () => {
