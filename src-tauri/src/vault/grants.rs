@@ -12,6 +12,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
+use record::{GrantRecord, read_persisted, write_record};
+
+mod record;
+
 /// True once production startup has seeded the registry; keeps test-built commands
 /// that never call `initialize` working while production enforces.
 static ENFORCING: AtomicBool = AtomicBool::new(false);
@@ -140,30 +144,6 @@ impl Registry {
     }
 }
 
-/// Writes `roots` as a sorted JSON list of paths; `kind` names the folders in the log.
-fn write_record<'a>(store: &Path, roots: impl Iterator<Item = &'a PathBuf>, kind: &str) {
-    let mut roots: Vec<String> = roots.map(|p| p.to_string_lossy().to_string()).collect();
-    roots.sort();
-    // A plain `fs::write` truncates the record first: a crash in between leaves an empty or
-    // half-written list, and the next launch forgets every folder the person chose.
-    let written = store
-        .parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| serde_json::to_vec_pretty(&roots).map_err(std::io::Error::from))
-        .and_then(|json| ::confined_files::write_file_durably(store, &json));
-    match written {
-        Ok(::confined_files::FolderFlush::Failed(error)) => log::warn!(
-            "saved the granted {kind} folders to {} but could not flush its folder: {error}",
-            store.display()
-        ),
-        Ok(_) => {}
-        Err(error) => log::error!(
-            "could not save the granted {kind} folders to {}: {error}",
-            store.display()
-        ),
-    }
-}
-
 fn registry() -> &'static Mutex<Registry> {
     static REGISTRY: OnceLock<Mutex<Registry>> = OnceLock::new();
     REGISTRY.get_or_init(|| Mutex::new(Registry::default()))
@@ -179,60 +159,6 @@ fn lock() -> std::sync::MutexGuard<'static, Registry> {
 /// git command, so it stays off the registry lock.
 fn repo_root_of(path: &Path) -> Option<PathBuf> {
     crate::git::find_repo_root(path).ok().flatten()
-}
-
-/// A record of granted folders is a few kilobytes; one past this is not Atlas's own.
-const GRANT_RECORD_MAX_BYTES: u64 = 1024 * 1024;
-
-/// Reads the roots a prior launch persisted. A record written only by a genuine grant
-/// is the Rust-owned proof of the user's earlier choice that restore re-grants from.
-///
-/// A record that is not a list of paths (cut short by a crash, or edited by hand) is set aside
-/// (`confined_files::set_aside`) and kept, as it is evidence of the person's consent, and logged, and the launch goes on with no restored roots: the person
-/// picks the folder again, and the next save cannot overwrite what was there.
-fn read_persisted(store: &Path) -> Vec<String> {
-    match std::fs::symlink_metadata(store) {
-        Ok(meta) if !meta.is_file() || meta.len() > GRANT_RECORD_MAX_BYTES => {
-            log::error!(
-                "the granted folders record at {} is not a plain file within {GRANT_RECORD_MAX_BYTES} bytes; restoring none",
-                store.display()
-            );
-            return Vec::new();
-        }
-        _ => {}
-    }
-    let bytes = match std::fs::read(store) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
-        Err(error) => {
-            log::error!(
-                "could not read the granted folders from {}: {error}",
-                store.display()
-            );
-            return Vec::new();
-        }
-    };
-    match serde_json::from_slice::<Vec<String>>(&bytes) {
-        Ok(roots) => roots,
-        Err(error) => {
-            set_aside_damaged(store, &error);
-            Vec::new()
-        }
-    }
-}
-
-fn set_aside_damaged(store: &Path, error: &serde_json::Error) {
-    match ::confined_files::set_aside(store) {
-        Ok(aside) => log::error!(
-            "the granted folders in {} could not be read ({error}); kept as {}",
-            store.display(),
-            aside.display()
-        ),
-        Err(rename_error) => log::error!(
-            "the granted folders in {} could not be read ({error}) nor set aside: {rename_error}",
-            store.display()
-        ),
-    }
 }
 
 /// What a launch grants again: each vault with the repository it lives in, and each
@@ -330,6 +256,25 @@ pub(crate) fn forget_missing_root(root: &Path) {
             registry.persist();
         }
     });
+}
+
+/// What follows a refusal's code when the grants were written by a newer Atlas: the person chose the
+/// folder before, and this build cannot read that. `NEWER_GRANTS` in
+/// `src/shared/lib/vault-folder/newer-grants.ts` reads it.
+const NEWER_GRANTS: &str = "granted-by-newer-atlas";
+
+/// `refusal`, with [`NEWER_GRANTS`] as its detail when the record that would have granted the
+/// folder is a newer Atlas's.
+pub(crate) fn explain_refusal(refusal: String) -> String {
+    let store = with_registry(|registry| match refusal.as_str() {
+        "vault-root-not-granted" => registry.store.clone(),
+        "source-root-not-granted" => registry.source_store.clone(),
+        _ => None,
+    });
+    match store.as_deref().map(GrantRecord::read) {
+        Some(GrantRecord::Newer) => format!("{refusal}: {NEWER_GRANTS}"),
+        _ => refusal,
+    }
 }
 
 /// Grants a root the user chose through a Rust-validated path (the native picker or
@@ -485,6 +430,9 @@ impl Drop for EnforcedScope {
         THREAD_REGISTRY.with(|slot| *slot.borrow_mut() = None);
     }
 }
+
+#[cfg(test)]
+mod newer_record_tests;
 
 #[cfg(test)]
 mod tests {

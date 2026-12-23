@@ -715,7 +715,11 @@ pub(crate) async fn vault_path_exists(
     relative_path: String,
     kind: String,
 ) -> Result<bool, String> {
-    run_blocking(move || vault_path_exists_blocking(&root_path, &relative_path, &kind)).await
+    run_blocking(move || {
+        vault_path_exists_blocking(&root_path, &relative_path, &kind)
+            .map_err(super::grants::explain_refusal)
+    })
+    .await
 }
 
 pub(crate) fn vault_path_exists_blocking(

@@ -39,6 +39,7 @@
   "connectFoundBody": "이 온톨로지 폴더는 {name} 저장소 안에 있어요. 연결하면 그 저장소에서 에이전트가 읽는 파일, 훅, 검사가 여기에 채워져요.",
   "failed": "읽지 못했어요",
   "grantBody": "이 컴퓨터에서 {name} 폴더를 한 번 고르면 지침, 규칙, 훅, 검사를 찾아 세 단계로 나눠 보여 줘요.",
+  "grantBodyNewer": "더 새 Atlas가 고른 코드 폴더 목록을 써서 이 Atlas는 그대로 두었어요. {name} 폴더를 고르면 앱을 끌 때까지 읽어요.",
   "grantAction": "{name} 고르기",
   "grantOtherFolder": "고른 폴더는 {picked}예요. 이 온톨로지 폴더는 {path}를 읽어요.",
   "grantConnectOther": "{name} 폴더로 바꿔 연결",

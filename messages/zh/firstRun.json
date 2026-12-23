@@ -11,6 +11,7 @@
   "trustLine": "Markdown 文件即事实来源 · 无 Atlas 服务器",
   "errorPathMissing": "找不到这个文件夹，可能已被移动或删除。请另选一个。",
   "errorGrantNeeded": "更新后，需要再选一次本体文件夹来确认访问权限。你的文档都还在。",
+  "errorNewerGrants": "您选择的文件夹列表由较新的 Atlas 写入，因此此 Atlas 保留原样。重新选择文件夹即可在退出前打开它，也可以在较新的 Atlas 中打开。您的文档仍在原处。",
   "errorPermissionDenied": "macOS 正在保护文件夹“{folder}”。请在系统设置的“隐私与安全性”下的“文件和文件夹”中允许 Ontology Atlas，然后重新打开。",
   "errorPermissionDeniedThisFolder": "这个",
   "trustSentence": "文件留在这台电脑上，Atlas 不上传任何内容。你连接的编程代理可能会把问题发送给它自己的服务商。",

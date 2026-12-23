@@ -229,7 +229,7 @@ export function useVaultChoice({
             ...s,
             status: 'error',
             errorMessage: null,
-            errorCode: resolution === 'grant-needed' ? 'grant-needed' : 'path-missing',
+            errorCode: resolution === 'missing' ? 'path-missing' : resolution,
           }));
           return NOT_OPENED;
         }
@@ -382,7 +382,7 @@ export function useVaultChoice({
               imageHandles: new Map(),
     sourceHandles: new Map(),
               errorMessage: null,
-              errorCode: resolution === 'grant-needed' ? 'grant-needed' : 'path-missing',
+              errorCode: resolution === 'missing' ? 'path-missing' : resolution,
               lastLoadedAt: null,
               manifestHandle: null,
               partialTotal: 0,

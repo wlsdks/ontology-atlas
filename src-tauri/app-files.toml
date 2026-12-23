@@ -35,6 +35,7 @@ written_by = ["Registry::persist", "read_restorable"]
 kind = "record"
 consent = true
 cap = "1 MiB"
+newer_case = "a_newer_vault_grants_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -44,6 +45,7 @@ written_by = ["Registry::persist_sources", "read_restorable"]
 kind = "record"
 consent = true
 cap = "1 MiB"
+newer_case = "a_newer_source_grants_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"

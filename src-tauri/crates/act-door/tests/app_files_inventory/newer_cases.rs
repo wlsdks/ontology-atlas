@@ -49,8 +49,6 @@ pub const NO_CASE_YET: [(&str, &[&str]); 3] = [
             "agent-undo/<vault key>/vault-scan.json",
             "bin/<program>",
             "bin/<program>.version",
-            "granted-source-roots.json",
-            "granted-vault-roots.json",
             "harness-improve/<repository key>/dismissed.json",
             "harness-improve/<repository key>/findings.json",
             "harness-improve/<repository key>/ledger.json",

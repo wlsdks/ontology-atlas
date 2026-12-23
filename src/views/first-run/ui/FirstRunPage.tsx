@@ -168,6 +168,8 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
           : vault.errorCode === "grant-needed"
             ? /* A folder not yet re-granted since the access-scope update: confirm once, not "gone". */
               { sentence: t("errorGrantNeeded"), detail: null }
+            : vault.errorCode === "newer-grants"
+            ? { sentence: t("errorNewerGrants"), detail: null }
             : vault.errorCode === "path-missing"
             ? { sentence: t("errorPathMissing"), detail: null }
             : /* The errno never names the System Settings checkbox, so the sentence does. */

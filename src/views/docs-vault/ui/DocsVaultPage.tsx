@@ -370,6 +370,8 @@ function DocsVaultContent({
                 : // Each code owns a finished sentence; append the cause only when there is one.
                   localVault.errorCode === 'grant-needed'
                   ? t('vaultStatus.grantNeededBanner')
+                  : localVault.errorCode === 'newer-grants'
+                  ? t('vaultStatus.newerGrantsBanner')
                   : localVault.errorCode === 'path-missing'
                   ? t('vaultStatus.pathMissingBanner')
                   : localVault.errorCode === 'permission-denied'

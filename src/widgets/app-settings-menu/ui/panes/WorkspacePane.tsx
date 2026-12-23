@@ -169,6 +169,8 @@ export function WorkspacePane({
     localVault.status === 'error'
       ? localVault.errorCode === 'grant-needed'
         ? t('folderErrorGrantNeeded')
+        : localVault.errorCode === 'newer-grants'
+        ? t('folderErrorNewerGrants')
         : localVault.errorCode === 'path-missing'
           ? t('folderErrorPathMissing')
           : localVault.errorCode === 'permission-denied'

@@ -262,6 +262,7 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
       ['path-missing', 'settingsFolder.folderErrorPathMissing'],
       ['permission-denied', 'settingsFolder.folderErrorPermissionDenied'],
       ['root-rejected', 'settingsFolder.folderErrorRootRejected'],
+      ['newer-grants', 'settingsFolder.folderErrorNewerGrants'],
       ['access-failed', 'settingsFolder.folderErrorFallback'],
     ] as const) {
       mocks.vaultStatus = 'error';

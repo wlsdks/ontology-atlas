@@ -26,6 +26,7 @@
   "errorRootRejected": "このフォルダはマップにできません。システムフォルダやホームフォルダ全体ではなく、文書が入っているフォルダを選んでください。",
   "errorPathMissing": "そのフォルダは見つかりません。移動または削除された可能性があります。別のフォルダを選んでください。",
   "errorGrantNeeded": "このアップデート後は、アクセスを確認するためオントロジーのフォルダをもう一度選んでください。文書はそのまま残っています。",
+  "errorNewerGrants": "新しいAtlasが選択済みフォルダーの一覧を書いたため、このAtlasはそのまま残しています。フォルダーをもう一度選ぶとアプリを終了するまで開けます。新しいAtlasではそのまま開けます。文書はそのままあります。",
   "buildFromCodeWillCreate": "{project}の中にatlasフォルダを作りますか？",
   "buildFromCodeReuse": "{project}にはすでに地図があります",
   "buildFromCodeCreateGo": "作成",
