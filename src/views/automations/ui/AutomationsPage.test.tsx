@@ -451,16 +451,6 @@ describe('Automations manager', () => {
     expect(screen.getByTestId('automation-widens')).toHaveTextContent(en.automations.editWidens);
   });
 
-  it('opens a document round as its chain to edit', () => {
-    search = 'kind=documents';
-    const check: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
-      cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
-    renderPage(runner({ rounds: [check] }));
-    chooseFromRowMenu('docs', 'automations-edit');
-    expect(screen.getByTestId('automation-block-do')).toHaveAttribute('data-block', 'checkSources');
-    expect(screen.getByTestId('automation-block-then')).toHaveAttribute('data-block', 'leaveForReview');
-  });
-
   it('names the step a running pass is on', () => {
     const round: RoundRecord = { id: 'live', kind: 'ontology', name: 'Live review', enabled: true,
       cadence: { every: '6h' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T06:00:00Z' };

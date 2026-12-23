@@ -120,7 +120,7 @@ The main `.git` is mounted read-only, because a worktree's `.git` file points in
 
 ```sh
 docker run --rm --cpus=4 --memory=12g -v "$PWD":/work \
-  -v /Users/stark/dev/ontology-atlas/.git:/Users/stark/dev/ontology-atlas/.git:ro \
+  -v /path/to/ontology-atlas/.git:/path/to/ontology-atlas/.git:ro \
   -v atlas-linux-lint-target:/target -v atlas-linux-lint-cargo:/root/.cargo \
   -v atlas-linux-lint-rustup:/root/.rustup -v /path/to/linux-lint.sh:/run.sh:ro \
   ubuntu:22.04 bash /run.sh

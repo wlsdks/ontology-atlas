@@ -67,11 +67,11 @@ vi.mock("@/shared/ui", async (importOriginal) => ({
   useToast: () => ({ show: vi.fn() }),
 }));
 
-async function mountEditableProject() {
+async function mountEditableProject(returnTo = '/project/fallback/?slug=project') {
   vi.clearAllMocks();
   mocks.loaded = true;
   mocks.projects = [{ slug: 'project', name: 'Project', tags: [], stack: [], links: [], dependencies: [] }] as never[];
-  render(<ProjectEditorPage mode="edit" slug="project" returnTo="/project/fallback/?slug=project" />);
+  render(<ProjectEditorPage mode="edit" slug="project" returnTo={returnTo} />);
   await screen.findByTestId('project-form');
 }
 
@@ -82,12 +82,11 @@ it('says that edits are unsaved, for the question above every screen to ask abou
   expect(moveDropsUnsavedText({ pathname: '/en/project/fallback/', search: { slug: 'project' } }, { pathname: '/en/project/fallback/', search: { slug: 'other' } })).toBe(true);
 });
 
-it('refuses a return address outside the app', async () => {
-  vi.clearAllMocks();
-  mocks.loaded = true;
-  mocks.projects = [{ slug: 'project', name: 'Project', tags: [], stack: [], links: [], dependencies: [] }] as never[];
-  render(<ProjectEditorPage mode="edit" slug="project" returnTo="//example.com/topology" />);
-  await screen.findByTestId('project-form');
+it.each([
+  ['goes back to the project that opened it', '/project/fallback/?slug=project', '/project/fallback/?slug=project'],
+  ['goes to the project list when the return address leaves the app', '//example.com/topology', '/projects/'],
+])('Cancel %s', async (_, returnTo, address) => {
+  await mountEditableProject(returnTo);
   fireEvent.click(screen.getByText('Cancel form'));
-  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/projects/');
+  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith(address);
 });

@@ -41,7 +41,7 @@ export function collapseStructuralRows(
   return out;
 }
 
-/** The sentence with every name and place taken out: what makes two rows one finding said twice. */
+/** The sentence with each place taken out and each name kept: what makes two rows one finding said twice. */
 export function sentenceShape(words: WikiProblemWords): string {
   return words.segments
     .map((segment) =>

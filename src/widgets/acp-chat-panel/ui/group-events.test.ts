@@ -19,10 +19,7 @@ const agent = (id: string): AcpEvent => ({ kind: 'agent', id, text: `answer-${id
 const user = (id: string): AcpEvent => ({ kind: 'user', id, text: `question-${id}` });
 
 const kinds = (events: readonly AcpEvent[]) => groupEvents(events).map((item) => item.kind);
-/**
- * Every event id in drawn order, including those inside a thinking disclosure. `ids` below reports a
- * work group as its first thought's id alone, so it cannot see a later thought swallowed by a group.
- */
+/** Every event id in drawn order, including those inside a thinking disclosure. */
 const drawnIds = (events: readonly AcpEvent[]) =>
   groupEvents(events).flatMap((item) =>
     item.kind === 'event'
@@ -30,14 +27,6 @@ const drawnIds = (events: readonly AcpEvent[]) =>
       : item.kind === 'toolRun'
         ? item.rows.map((row) => row.event.id)
         : item.events.map((event) => event.id),
-  );
-const ids = (events: readonly AcpEvent[]) =>
-  groupEvents(events).flatMap((item) =>
-    item.kind === 'event'
-      ? [item.event.id]
-      : item.kind === 'toolRun'
-        ? item.rows.map((row) => row.event.id)
-        : [item.id],
   );
 
 describe('groupEvents — consecutive tool calls read as one run', () => {
@@ -60,7 +49,9 @@ describe('groupEvents — consecutive tool calls read as one run', () => {
   });
 
   it('closes the run at the answer and opens a new one after it', () => {
-    const out = groupEvents([user('u'), tool('a'), agent('m1'), tool('b'), agent('m2')]);
+    const turn = [user('u'), tool('a'), agent('m1'), tool('b'), agent('m2')];
+    const out = groupEvents(turn);
+    expect(drawnIds(turn)).toEqual(['u', 'a', 'm1', 'b', 'm2']);
     expect(out.map((item) => item.kind)).toEqual([
       'event',
       'toolRun',
@@ -72,6 +63,8 @@ describe('groupEvents — consecutive tool calls read as one run', () => {
 
   it('gives a lone tool call a run of its own — one rule, not a special case', () => {
     const out = groupEvents([user('u'), tool('a'), agent('m')]);
+    // No thinking disclosure is made for a turn that only called tools.
+    expect(out.map((item) => item.kind)).toEqual(['event', 'toolRun', 'event']);
     const run = out.find((item) => item.kind === 'toolRun');
     expect(run?.kind === 'toolRun' && run.rows).toHaveLength(1);
   });
@@ -151,27 +144,6 @@ describe('groupEvents — only repetition collapses', () => {
 });
 
 describe('groupEvents — a tool call stands where it happened', () => {
-  it('never folds a tool call into the thinking disclosure', () => {
-    /*
-     * The whole point of the trace: one dim standing line per call, so a wrong answer is
-     * diagnosable without a click. A tool row hidden behind a disclosure cannot do that.
-     */
-    const out = groupEvents([user("u"), thought("a"), tool("b"), agent("m")]);
-    const group = out.find((item) => item.kind === 'workGroup');
-    expect(group?.kind === 'workGroup' && group.events.map((event) => event.id)).toEqual(['a']);
-    expect(ids([user('u'), thought('a'), tool('b'), agent('m')])).toEqual(['u', 'a', 'b', 'm']);
-  });
-
-  it('keeps tool calls in the order they arrived, between the answers they preceded', () => {
-    expect(ids([user('u'), tool('a'), agent('m1'), tool('b'), agent('m2')])).toEqual([
-      'u',
-      'a',
-      'm1',
-      'b',
-      'm2',
-    ]);
-  });
-
   it('does not draw a thought above the call it actually followed', () => {
     /*
      * Order is this column's claim about cause: a disclosure must not reach back past a call
@@ -198,14 +170,6 @@ describe('groupEvents — a tool call stands where it happened', () => {
     ]).filter((item) => item.kind === 'workGroup');
     expect(groups.map((group) => (group.kind === 'workGroup' ? group.events.length : -1))).toEqual([
       2, 1,
-    ]);
-  });
-
-  it('makes no thinking disclosure at all for a turn that only called tools', () => {
-    expect(kinds([user('u'), tool('a'), agent('m')])).toEqual([
-      'event',
-      'toolRun',
-      'event',
     ]);
   });
 });

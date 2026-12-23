@@ -415,7 +415,7 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
       onProjectSourceConfirmProposal,
       projectSourceProposal: {
         question: "Is this the right folder?",
-        rootPath: "/Users/stark/dev/oh-my-ontology",
+        rootPath: "/Users/me/dev/project",
         reason: "It is the git repository around this vault · 55 of 55 declared paths were found here",
         confirmLabel: "Connect this folder",
         pickOtherLabel: "Choose another folder",
@@ -431,7 +431,7 @@ describe("OntologyMapDetailPanel — project source receipt", () => {
     expect(proposal).toHaveAttribute("data-proposal-confidence", "high");
     expect(screen.getByTestId("map-project-source-proposal-path")).toHaveAttribute(
       "title",
-      "/Users/stark/dev/oh-my-ontology",
+      "/Users/me/dev/project",
     );
     expect(
       screen.getByTestId("map-project-source-proposal-reason"),
