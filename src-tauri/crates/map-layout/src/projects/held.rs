@@ -10,8 +10,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::arrange::{joined, moved};
 use super::{
-    Ask, Grounds, Loose, ORIGIN, PASSES_MOST, Part, Pass, Piece, Unseated, in_order, settled,
-    shift_cluster, shifted,
+    Ask, Grounds, Loose, ORIGIN, PASSES_MOST, Part, Pass, Piece, Scale, Unseated, in_order,
+    settled, shift_cluster, shifted,
 };
 use crate::cluster::item_reach;
 use crate::fit::{Cells, FitFrame, SLOTS_PER_ORPHAN, orphan_slot, title_discs};
@@ -240,7 +240,7 @@ struct Beside<'a> {
     kept: &'a [Kept<'a>],
     loose: &'a Loose,
     frame: FitFrame<'a>,
-    world_per_px: f64,
+    scale: Scale,
 }
 
 impl Beside<'_> {
@@ -261,10 +261,10 @@ impl Beside<'_> {
     fn mark(&self, one: &Kept<'_>) -> Option<Bounds> {
         let mark = Grounds::mark(one.part, self.frame)?;
         Some(Bounds {
-            min_x: -mark.half_width_px * self.world_per_px,
-            max_x: mark.half_width_px * self.world_per_px,
-            min_y: mark.top_px * self.world_per_px,
-            max_y: mark.bottom_px * self.world_per_px,
+            min_x: -mark.half_width_px * self.scale.names,
+            max_x: mark.half_width_px * self.scale.names,
+            min_y: mark.top_px * self.scale.names,
+            max_y: mark.bottom_px * self.scale.names,
         })
     }
 
@@ -285,7 +285,7 @@ impl Beside<'_> {
                 .iter()
                 .filter(|c| one.shown.holds(&c.domain_id));
             for cluster in held.clone() {
-                let title = grounds.title_box(self.frame, &cluster.domain_id, self.world_per_px);
+                let title = grounds.title_box(self.frame, &cluster.domain_id, self.scale.members);
                 let stands = shifted(cluster.centre, at);
                 let r = tokens.domain_clearance.max(title.min_y);
                 drawn.domains.push((stands, r));
@@ -331,7 +331,7 @@ impl Beside<'_> {
                 let own = shifted(centre, one.shown.at);
                 let from = shifted(stands, one.shown.at);
                 let reach = item_reach(&item, tokens);
-                let clear = self.frame.cap_disc_px * self.world_per_px;
+                let clear = self.frame.cap_disc_px * self.scale.members;
                 let r = (reach + tokens.cap_spacing / 2.0).max(clear);
                 let by = drawn
                     .nearest_clear(own, from, r, grounds.stop)
@@ -370,7 +370,7 @@ impl Beside<'_> {
                 })
             })
             .collect();
-        let title = grounds.title_box(self.frame, &cluster.domain_id, self.world_per_px);
+        let title = grounds.title_box(self.frame, &cluster.domain_id, self.scale.names);
         let settled = one.shown.holds(&cluster.domain_id);
         Star::new(centre, settled, members, title_discs(&title), tokens)
     }
@@ -420,7 +420,7 @@ impl Beside<'_> {
     ) {
         let item_at = places_of(layout);
         for cluster in layout.clusters.iter().filter(|c| of(c)) {
-            let boxes = grounds.boxes_of(cluster, &item_at, self.frame, self.world_per_px);
+            let boxes = grounds.boxes_of(cluster, &item_at, self.frame, self.scale.names);
             stands.boxes.extend(
                 boxes
                     .into_iter()
@@ -440,7 +440,7 @@ impl Beside<'_> {
         (n, stands): (usize, &[Stands]),
     ) {
         let tokens = grounds.input.tokens;
-        let scale = self.world_per_px;
+        let scale = self.scale.names;
         let at = one.shown.at;
         let back = Point { x: -at.x, y: -at.y };
         let others = || (stands.iter().enumerate()).filter(|&(other, _)| other != n);
@@ -710,12 +710,12 @@ pub(super) fn as_shown(grounds: &Grounds<'_>, pins: &Pins, frame: FitFrame<'_>) 
             kept: &kept,
             loose: &loose,
             frame,
-            world_per_px: s,
+            scale: s,
         };
         beside.make_room(grounds, &mut layouts);
         let mut pieces: Vec<(usize, Piece, Point)> = (kept.iter().zip(layouts))
             .map(|(one, layout)| {
-                let piece = grounds.piece(one.part, layout, frame, s);
+                let piece = grounds.piece(one.part, layout, frame, s.names);
                 (one.k, piece, one.shown.at)
             })
             .collect();
@@ -725,7 +725,7 @@ pub(super) fn as_shown(grounds: &Grounds<'_>, pins: &Pins, frame: FitFrame<'_>) 
             .collect();
         let marks: Vec<Point> = kept.iter().map(|one| one.shown.at).collect();
         let made = others.pieces(s)?;
-        let arranged = others.arranged(&made, &standing, &marks, grounds.room(s))?;
+        let arranged = others.arranged(&made, &standing, &marks, grounds.room(s.names))?;
         pieces.extend(others.taken(made, arranged)?);
         Some(grounds.joined_up(in_order(count, pieces)?, &loose, frame, s))
     })

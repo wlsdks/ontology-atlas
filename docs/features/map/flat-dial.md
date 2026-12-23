@@ -167,8 +167,12 @@ ground, so whose a domain is reads from where it stands:
 - **Grounds.** A main project with at least two thirds of the concepts is laid out as it is alone.
   The others stand beside it across an empty channel of at most `--map-graph-project-channel-px`:
   each project of three or more domains on a ground of its own, to the right or below, and the
-  small ones together in one block with their marks in line. Domains no project holds stand last,
-  their captions opening with "In no project".
+  small ones, with every large one after the twelfth, together in one block of as many columns as
+  show the map largest, their marks in line. Two projects of a row keep the whole channel where
+  domains stand at the sides of their marks; other neighbours keep
+  `--map-graph-project-block-air-px`. Where no zoom gives every name its room, a smaller fit is
+  taken when it shows the map clearly larger, and names that would meet are left out as anywhere
+  on this map. Domains no project holds stand last, their captions opening with "In no project".
 - **Names.** Every project's name carries a "Project" caption, and an empty one adds "No domains
   yet". A name keeps `--map-graph-project-name-air-px` from a domain's name above it; where it
   cannot, name and caption stand under the disc.
@@ -178,9 +182,19 @@ ground, so whose a domain is reads from where it stands:
   only while one is drawn, and names the project and the domain apart.
 - **Pointing and choosing.** A project lights its domains and their members and draws its lines;
   the rest sinks.
-- **Coming and going.** A new project fades in on free ground and only the camera moves to show it.
-  A project taken out of the folder fades where it stood, and the others keep their places until
-  the folder is opened again.
+- **Saving.** Nothing on the map moves when a save adds or removes something, in any project: only
+  what is new looks for room, and the camera moves to show it. A new capability takes the nearest
+  clear place on its own domain's side; a new element takes a free place in its fan; a new domain
+  goes where its forces put it, else to the nearest clear place where its own project's marks are
+  the nearest ones, and only a project shut in on every side sends it past the others; a new
+  project fades in beside them all. A project taken out fades where it stood. The room a removed
+  concept leaves stays empty until the folder is opened again, when everything is placed anew.
+- **What may overlap then.** Names keep their size on screen, so when a save makes the open map
+  show smaller, names and captions already on it, of one project or of two, can come to lie over
+  each other and the channel between two projects looks narrower; colliding names are left out
+  until the zoom opens. A capability that gains many elements can reach into its neighbour's fan.
+  No disc of one project covers another's, and what is new never lands on a mark. Opening the
+  folder again clears the overlaps.
 
 Dependency lines pass beside every project's name and disc. Where two stand too close for a line to
 have its air, it runs midway between them. Neural and the hex board draw every project's concepts

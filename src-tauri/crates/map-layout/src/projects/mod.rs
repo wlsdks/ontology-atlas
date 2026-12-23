@@ -8,8 +8,8 @@
 //!
 //! The scale is found as one project's is (`fit.rs`): the grounds are laid out at a scale, arranged
 //! as boxes, and laid out again at the scale that arrangement shows. Cost: at most
-//! `SHAPES + PASSES_MOST` layouts of each ground for each set of titles beside the arranging
-//! (`arrange.rs`).
+//! `SHAPES + PASSES_MOST + MEMBER_PASSES` layouts of each ground for each set of titles beside the
+//! arranging (`arrange.rs`).
 
 mod arrange;
 mod held;
@@ -44,6 +44,11 @@ const CHANNEL_OF_AREA: f64 = 0.1;
 const SHAPES: [f64; 3] = [1.0, 0.5, 2.0];
 /// Scales tried once every ground has its shape.
 const PASSES_MOST: usize = 5;
+/// Members are taken off names only where the map shows at most this many times smaller than those
+/// were kept clear at.
+const MEMBERS_WITHIN: f64 = 2.0;
+/// Passes that take members off names a picture had no room for.
+const MEMBER_PASSES: usize = 2;
 /// The scale found may show the map this much smaller than the names were kept clear at.
 const SCALE_MARGIN: f64 = 1.02;
 const HOLDS_WITHIN: f64 = 1.1;
@@ -51,6 +56,8 @@ const HOLDS_WITHIN: f64 = 1.1;
 const SCALES_ALIKE: f64 = 1.25;
 /// How much more a scale tried between two others may cost and still be taken: it shows larger.
 const COSTS_ALIKE: f64 = 1.03;
+/// The names nearly have their room where the map shows at most this many times smaller.
+const NEARLY_HOLDS: f64 = 1.5;
 /// A steeper answer to a larger scale means the names alone outgrow the area.
 const OUTGROWN_SLOPE: f64 = 0.9;
 /// The full captions are kept until the name rows alone show the map this much larger.
@@ -141,6 +148,15 @@ struct Ask<'a> {
     pins: Option<&'a Pins>,
 }
 
+/// World units per px one pass is laid out at.
+#[derive(Clone, Copy)]
+struct Scale {
+    /// What names keep clear of one another at.
+    names: f64,
+    /// What members keep clear of names at: larger where the map shows smaller than its names need.
+    members: f64,
+}
+
 /// What every pass over the grounds reads.
 struct Grounds<'a> {
     input: &'a LayoutInput<'a>,
@@ -217,7 +233,7 @@ impl<'a> Grounds<'a> {
         &self,
         asks: &[Ask<'_>],
         frame: FitFrame<'_>,
-        world_per_px: f64,
+        scale: Scale,
     ) -> Option<Vec<FlatLayout>> {
         #[cfg(test)]
         tests::LAID_OUT.with(|count| count.set(count.get() + asks.len()));
@@ -230,8 +246,8 @@ impl<'a> Grounds<'a> {
                 basis: ask.basis,
                 pins: ask.pins,
                 frame: framed(ask.part),
-                world_per_px,
-                member_world_per_px: world_per_px,
+                world_per_px: scale.names,
+                member_world_per_px: scale.members,
             })
             .collect();
         let (tokens, threads) = (self.input.tokens, self.input.threads);
@@ -239,7 +255,7 @@ impl<'a> Grounds<'a> {
         for (ask, layout) in asks.iter().zip(&mut layouts) {
             if ask.pins.is_none() && ask.part.is_small() {
                 match Self::mark(ask.part, frame) {
-                    Some(mark) => self.hold_close(layout, mark, frame, world_per_px),
+                    Some(mark) => self.hold_close(layout, mark, frame, scale.names),
                     None => centre(layout),
                 }
             }
@@ -259,15 +275,10 @@ impl<'a> Grounds<'a> {
     }
 
     /// `lay_out`, each ground with its box.
-    fn pieces(
-        &self,
-        asks: &[Ask<'_>],
-        frame: FitFrame<'_>,
-        world_per_px: f64,
-    ) -> Option<Vec<Piece>> {
-        let layouts = self.lay_out(asks, frame, world_per_px)?;
+    fn pieces(&self, asks: &[Ask<'_>], frame: FitFrame<'_>, scale: Scale) -> Option<Vec<Piece>> {
+        let layouts = self.lay_out(asks, frame, scale)?;
         let pieces = (asks.iter().zip(layouts))
-            .map(|(ask, layout)| self.piece(ask.part, layout, frame, world_per_px));
+            .map(|(ask, layout)| self.piece(ask.part, layout, frame, scale.names));
         Some(pieces.collect())
     }
 
@@ -481,7 +492,7 @@ type Loose = HashMap<String, Point>;
 
 /// A picture of every ground at one scale.
 struct Pass {
-    world_per_px: f64,
+    scale: Scale,
     shown: f64,
     /// Each ground's picture and its mark's place.
     pieces: Vec<(Piece, Point)>,
@@ -493,12 +504,12 @@ impl Pass {
     /// What the pass costs a reader: how small it shows the map, more where its names need more room
     /// than it gives them.
     fn cost(&self) -> f64 {
-        let short = self.shown / (self.world_per_px * HOLDS_WITHIN);
-        self.shown.max(self.world_per_px) * short.max(1.0)
+        let short = self.shown / (self.scale.names * HOLDS_WITHIN);
+        self.shown.max(self.scale.names) * short.max(1.0)
     }
 
     fn holds(&self) -> bool {
-        self.shown <= self.world_per_px * HOLDS_WITHIN
+        self.shown <= self.scale.names * HOLDS_WITHIN
     }
 
     /// The whole folder as one layout, each ground's concepts together.
@@ -511,8 +522,8 @@ impl Pass {
             extent: self.extent,
             compact_titles,
             fitted_at: Some(FittedScales {
-                world_per_px: self.world_per_px,
-                member_world_per_px: self.world_per_px,
+                world_per_px: self.scale.names,
+                member_world_per_px: self.scale.members,
                 area_width_px: area.map(|a| a.width),
                 area_height_px: area.map(|a| a.height),
             }),
@@ -543,14 +554,15 @@ impl Pass {
 
 /// The scale the next pass is laid out at, or `None` once the last one holds or no scale would.
 fn next_scale(last: &Pass, before: Option<(f64, f64)>) -> Option<f64> {
-    if last.shown <= last.world_per_px * SCALE_MARGIN {
+    let last_at = last.scale.names;
+    if last.shown <= last_at * SCALE_MARGIN {
         return None;
     }
     let Some((at, shown)) = before else {
         return Some(last.shown * SCALE_MARGIN);
     };
-    let slope = ((last.shown - shown) / (last.world_per_px - at).max(1e-6)).max(0.0);
-    let fixed = (last.shown - slope * last.world_per_px) / (1.0 - slope);
+    let slope = ((last.shown - shown) / (last_at - at).max(1e-6)).max(0.0);
+    let fixed = (last.shown - slope * last_at) / (1.0 - slope);
     (slope < OUTGROWN_SLOPE).then(|| last.shown.max(fixed) * SCALE_MARGIN)
 }
 
@@ -572,11 +584,12 @@ fn between(tried: &[f64], best: f64) -> Option<f64> {
     (gap(to) > SCALES_ALIKE).then(|| libm::sqrt(to * best))
 }
 
-/// The pass that costs a reader least of those `lay_out_at` makes from `scale` on.
+/// The pass that costs a reader least of those `lay_out_at` makes from `scale` on, its members then
+/// taken off the names where those got less room than they need.
 fn settled(
     scale: f64,
     most: usize,
-    mut lay_out_at: impl FnMut(f64) -> Option<Pass>,
+    mut lay_out_at: impl FnMut(Scale) -> Option<Pass>,
 ) -> Option<Pass> {
     let mut best: Option<Pass> = None;
     let mut before = None;
@@ -584,24 +597,46 @@ fn settled(
     let mut tried: Vec<f64> = Vec::with_capacity(most);
     for k in 0..most {
         let looking = next.is_some();
-        let scale = next.or_else(|| {
+        let names = next.or_else(|| {
             let best = best.as_ref().filter(|best| !best.holds())?;
-            between(&tried, best.world_per_px)
+            between(&tried, best.scale.names)
         });
-        let Some(pass) = scale.and_then(&mut lay_out_at) else {
-            break;
-        };
-        tried.push(pass.world_per_px);
+        let Some(names) = names else { break };
+        let members = names;
+        let pass = lay_out_at(Scale { names, members })?;
+        tried.push(names);
         next = next_scale(&pass, before).filter(|_| looking);
         // The first scale is a guess, so no slope is read from it.
-        before = (k > 0).then_some((pass.world_per_px, pass.shown));
-        // Of two that cost about the same, the one that shows the map larger.
-        let alike = if looking { 1.0 } else { COSTS_ALIKE };
-        if (best.as_ref()).is_none_or(|b| pass.cost() < b.cost() * alike) {
+        before = (k > 0).then_some((names, pass.shown));
+        let costs_less = best.as_ref().is_none_or(|b| {
+            // Of two that cost about the same and nearly hold, the one that shows the map larger.
+            let nearly = !looking && pass.shown < names * NEARLY_HOLDS;
+            pass.cost() < b.cost() * if nearly { COSTS_ALIKE } else { 1.0 }
+        });
+        if costs_less {
             best = Some(pass);
         }
     }
-    best
+    let best = best?;
+    // Far short of the room for its names, a picture would only grow with its members off them.
+    if best.holds() || most == 1 || best.shown > best.scale.names * MEMBERS_WITHIN {
+        return Some(best);
+    }
+    // Members off the names take more room, so a second pass gives the names less.
+    let (mut names, members) = (best.scale.names, best.shown);
+    let mut clear: Option<Pass> = None;
+    for _ in 0..MEMBER_PASSES {
+        let pass = lay_out_at(Scale { names, members })?;
+        let grew = pass.shown / best.shown;
+        if clear.as_ref().is_none_or(|b| pass.shown < b.shown) {
+            clear = Some(pass);
+        }
+        if grew <= SCALE_MARGIN {
+            break;
+        }
+        names /= grew * grew;
+    }
+    clear
 }
 
 impl Grounds<'_> {
@@ -612,7 +647,7 @@ impl Grounds<'_> {
         pieces: Vec<(Piece, Point)>,
         loose: &Loose,
         frame: FitFrame<'_>,
-        world_per_px: f64,
+        scale: Scale,
     ) -> Pass {
         let tokens = self.input.tokens;
         let mut extent = (pieces.iter())
@@ -653,7 +688,7 @@ impl Grounds<'_> {
                 let radius = pitch * libm::sqrt(ids.len() as f64);
                 let marks = (pieces.iter().zip(self.parts))
                     .filter(|(_, part)| part.ground.project_id.is_some())
-                    .map(|((_, at), _)| (*at, frame.hub_px * world_per_px));
+                    .map(|((_, at), _)| (*at, frame.hub_px * scale.names));
                 let stars: Vec<(Point, f64)> = (pieces.iter())
                     .flat_map(|(piece, by)| {
                         (piece.layout.clusters.iter())
@@ -673,7 +708,7 @@ impl Grounds<'_> {
         // Without an area nothing is fitted: a world unit is a px.
         let area = self.input.frame.and_then(|f| f.area_px);
         Pass {
-            world_per_px,
+            scale,
             shown: area.map_or(1.0, |area| shown_in(area, extent).max(1.0)),
             pieces,
             loose: placed,
@@ -745,7 +780,7 @@ impl<'a> Unseated<'a> {
     }
 
     /// Every open shape of the large grounds and the small grounds, at one scale.
-    fn pieces(&mut self, world_per_px: f64) -> Option<(Vec<Vec<Piece>>, Vec<Piece>)> {
+    fn pieces(&mut self, scale: Scale) -> Option<(Vec<Vec<Piece>>, Vec<Piece>)> {
         let large = (self.large.iter().zip(&self.shapes))
             .flat_map(|(&k, shapes)| shapes.iter().map(move |&shape| (k, shape)));
         let keys: Vec<(usize, usize)> = large.chain(self.small.iter().map(|&k| (k, 0))).collect();
@@ -767,7 +802,7 @@ impl<'a> Unseated<'a> {
                 })
             })
             .collect::<Option<Vec<_>>>()?;
-        let made = self.grounds.pieces(&asks, self.frame, world_per_px)?;
+        let made = self.grounds.pieces(&asks, self.frame, scale)?;
         let mut made = made.into_iter();
         let large = (self.shapes.iter())
             .map(|shapes| made.by_ref().take(shapes.len()).collect())
@@ -873,12 +908,12 @@ fn beside_the_first(grounds: &Grounds<'_>, alone: &Alone, frame: FitFrame<'_>) -
     let scale = alone.layout.fitted_at.map_or(1.0, |f| f.world_per_px);
     settled(scale, PASSES_MOST, |s| {
         let main = Piece {
-            ground: grounds.ground_of(part, &alone.layout, frame, s),
+            ground: grounds.ground_of(part, &alone.layout, frame, s.names),
             layout: alone.layout.clone(),
         };
         let standing: Vec<Bounds> = [main.ground].into_iter().chain(loose).collect();
         let made = others.pieces(s)?;
-        let arranged = others.arranged(&made, &standing, &[ORIGIN], grounds.room(s))?;
+        let arranged = others.arranged(&made, &standing, &[ORIGIN], grounds.room(s.names))?;
         let mut pieces = others.taken(made, arranged)?;
         pieces.push((0, main, ORIGIN));
         Some(grounds.joined_up(in_order(count, pieces)?, &alone.loose, frame, s))
@@ -894,7 +929,7 @@ fn side_by_side(grounds: &Grounds<'_>, frame: FitFrame<'_>) -> Option<Pass> {
         let mut all = Unseated::new(grounds, &(0..count).collect::<Vec<_>>(), frame);
         return settled(1.0, PASSES_MOST, |s| {
             let made = all.pieces(s)?;
-            let arranged = all.arranged(&made, &[], &[], grounds.room(s))?;
+            let arranged = all.arranged(&made, &[], &[], grounds.room(s.names))?;
             let pieces = in_order(count, all.taken(made, arranged)?)?;
             Some(grounds.joined_up(pieces, &nowhere, frame, s))
         });
@@ -923,7 +958,8 @@ fn side_by_side(grounds: &Grounds<'_>, frame: FitFrame<'_>) -> Option<Pass> {
         let mains = grounds.pieces(&asks, frame, s)?;
         let mut best: Option<(usize, Piece, Arranged)> = None;
         for (&shape, main) in open.iter().zip(mains) {
-            let arranged = others.arranged(&made, &[main.ground], &[ORIGIN], grounds.room(s))?;
+            let arranged =
+                others.arranged(&made, &[main.ground], &[ORIGIN], grounds.room(s.names))?;
             let shown = |a: &Arranged| shown_in(grounds.area, a.extent);
             if (best.as_ref()).is_none_or(|(.., b)| shown(&arranged) < shown(b) - 1e-6) {
                 best = Some((shape, main, arranged));

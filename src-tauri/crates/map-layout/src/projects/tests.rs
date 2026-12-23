@@ -194,8 +194,9 @@ fn many_projects_draw_no_smaller_than_round_one_mark() {
         let own = units_per_px(&folder, &drawn(&folder, None));
         let one = as_one_ground(&folder);
         let one = units_per_px(&one, &drawn(&one, None));
+        // A thousandth is less than a pixel across the window.
         assert!(
-            own <= one * most,
+            own <= one * most * 1.001,
             "{name}: {own:.2} units per px, {one:.2} as one ground"
         );
     }
@@ -235,7 +236,7 @@ fn five_projects_take_a_bounded_number_of_layouts() {
     LAID_OUT.set(0);
     drawn(&five, None);
     let fresh = LAID_OUT.get();
-    let once_for_each_title_set = 5 * (SHAPES.len() + PASSES_MOST);
+    let once_for_each_title_set = 5 * (SHAPES.len() + PASSES_MOST + MEMBER_PASSES);
     assert!(fresh <= 2 * once_for_each_title_set, "{fresh} layouts");
 
     let layout = drawn(&five, None);

@@ -126,11 +126,11 @@ describe("a project that comes, goes or changes beside the others", () => {
   it("moves no concept, elements with them, whatever a save adds to whichever project", () => {
     type Added = { nodes: MapConcept[]; edges: MapRelation[] };
     const sizes = { shop: [4, 4], ops: [5, 5, 2, 1, 5, 3, 2], desk: [1, 4] };
-    const within = (parent: string, id: string, kind: string): Added => ({ nodes: [{ id, label: id, kind }], edges: [{ source: parent, target: id, relationType: "contains" }] });
+    const within = (parent: string, id: string, kind: MapConcept["kind"]): Added => ({ nodes: [{ id, label: id, kind }], edges: [{ source: parent, target: id, relationType: "contains" }] });
     const joinAll = (parts: Added[]): Added => ({ nodes: parts.flatMap((part) => part.nodes), edges: parts.flatMap((part) => part.edges) });
     const fans = joinAll(Object.entries(sizes).flatMap(([project, domains]) => domains.flatMap((count, d) =>
       [...Array(count).keys()].flatMap((c) => [0, 1, 2].map((e) => within(`${project}-d${d}-c${c}`, `${project}-d${d}-c${c}-e${e}`, "element"))))));
-    const many = (count: number, parent: string, kind: string) => joinAll([...Array(count).keys()].map((k) => within(parent, `${parent}-new${k}`, kind)));
+    const many = (count: number, parent: string, kind: MapConcept["kind"]) => joinAll([...Array(count).keys()].map((k) => within(parent, `${parent}-new${k}`, kind)));
     for (const project of Object.keys(sizes)) {
       let at = open(folderOf(sizes, fans));
       let all = fans;
