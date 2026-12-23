@@ -915,6 +915,20 @@ const PLANTED_IN_A_SERVICE: [(&str, &str, &str); 20] = [
     ),
 ];
 
+/// What a service crate could do if its lint file let `refused` through.
+fn passed_as(refused: &str) -> &'static str {
+    match refused {
+        "std::panic::catch_unwind" => "[R-ERR-8] a service crate may catch a panic",
+        clock if clock.ends_with("::now") || clock.ends_with("::elapsed") => {
+            "[R-TEST-6] a service crate may read the clock"
+        }
+        lock if lock.contains("Mutex") || lock.contains("RwLock") => {
+            "[R-PERS-6] a service crate may hold a lock, or hold one while it waits"
+        }
+        _ => "[R-LINT-5] a service crate may wait or queue without a bound",
+    }
+}
+
 /// What a service crate does instead.
 const CLEAN_SERVICE: &str = "use std::sync::Arc;\n\
 pub async fn f(told: &mut tokio::sync::watch::Receiver<Arc<u8>>) -> Option<Arc<u8>> {\n\
@@ -969,7 +983,8 @@ fn clippy_with_the_service_lines_refuses_each_way_around_the_kit() {
             report
                 .lines()
                 .any(|line| line.contains(&format!("src/{name}.rs")) && line.contains(refused)),
-            "[R-LINT-5] {name} was not refused:\n{report}"
+            "{}: `{refused}` was not refused:\n{report}",
+            passed_as(refused)
         );
     }
     assert!(

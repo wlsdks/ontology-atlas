@@ -131,9 +131,13 @@ stalls or panics holds no place against the worktree reads that follow:
   locked worktrees joins that lock's session. Windows reads no processes: the
   snapshot's `agentProcessesRead` is `{ "kind": "unknown", "why": "no-source" }`
   there, never an empty list taken for "no agent". Where macOS or Linux has a list
-  but does not give it, `why` is `refused`: a board read before stays with its
+  but does not give it, `why` is `refused`, `late` when it takes over two seconds and
+  `failed` when Atlas's own read breaks off: a board read before stays with its
   age, and with none the page says "Atlas could not read which agents work" and
-  asks again within ten seconds.
+  that it tries again within about a minute, as each miss in a row doubles the
+  wait from two seconds up to sixty. `stopped` says that nothing reads them until
+  Atlas is opened again, and so does the page. The board, the session list and the
+  watch for changes share one listing a second.
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
 - A worktree that an Atlas agent session (ACP) works in sits under
@@ -339,7 +343,8 @@ row each for session status, session names, what each agent is doing, file
 changes, and memory, CPU, GPU and ports, each with a switch, all on by default,
 and one for the file names, which has none since it is a Git read like the
 worktree list. **How each one is read**, folded beneath, holds the full account.
-The choices are kept in the app's storage, the app holds each one too, and
+The choices are kept in the app's storage, the app holds each one too and reads
+nothing a switch covers until the page has sent it, and
 Settings › Monitor has the same switches.
 
 | Switched off | What stays |

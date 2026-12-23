@@ -20,10 +20,10 @@ disallowed-types = [
   { path = "std::process::Command", reason = "run programs through hardened-git" },
   { path = "std::process::Child", reason = "run programs through hardened-git" },
   # One owner holds a fact, so a service crate has no lock.
-  { path = "std::sync::Mutex", reason = "one owner holds the value: read it through a Lane of actor-kit" },
-  { path = "std::sync::RwLock", reason = "one owner holds the value: read it through a Lane of actor-kit" },
-  { path = "tokio::sync::Mutex", reason = "one owner holds the value: read it through a Lane of actor-kit" },
-  { path = "tokio::sync::RwLock", reason = "one owner holds the value: read it through a Lane of actor-kit" },
+  { path = "std::sync::Mutex", reason = "[R-PERS-6] one owner holds the value: read it through a Lane of actor-kit" },
+  { path = "std::sync::RwLock", reason = "[R-PERS-6] one owner holds the value: read it through a Lane of actor-kit" },
+  { path = "tokio::sync::Mutex", reason = "[R-PERS-6] one owner holds the value: read it through a Lane of actor-kit" },
+  { path = "tokio::sync::RwLock", reason = "[R-PERS-6] one owner holds the value: read it through a Lane of actor-kit" },
 ]
 
 disallowed-methods = [
@@ -84,11 +84,11 @@ disallowed-methods = [
   { path = "tokio::task::spawn_blocking", reason = "read through a Lane of actor-kit, which ends on time" },
   { path = "tokio::task::block_in_place", allow-invalid = true, reason = "read through a Lane of actor-kit, which ends on time" },
   { path = "tokio::runtime::Handle::block_on", reason = "answer with a future: its caller knows whether its thread may wait" },
-  { path = "std::time::Instant::now", reason = "actor-kit reads the clock, so a test can hold it still" },
-  { path = "std::time::Instant::elapsed", reason = "actor-kit reads the clock, so a test can hold it still" },
-  { path = "std::time::SystemTime::now", reason = "actor-kit reads the clock, so a test can hold it still" },
-  { path = "std::time::SystemTime::elapsed", reason = "actor-kit reads the clock, so a test can hold it still" },
-  { path = "tokio::time::Instant::now", reason = "actor-kit reads the clock, so a test can hold it still" },
-  { path = "tokio::time::Instant::elapsed", reason = "actor-kit reads the clock, so a test can hold it still" },
-  { path = "std::panic::catch_unwind", reason = "a Lane of actor-kit tells a panic as a failed read" },
+  { path = "std::time::Instant::now", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },
+  { path = "std::time::Instant::elapsed", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },
+  { path = "std::time::SystemTime::now", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },
+  { path = "std::time::SystemTime::elapsed", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },
+  { path = "tokio::time::Instant::now", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },
+  { path = "tokio::time::Instant::elapsed", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },
+  { path = "std::panic::catch_unwind", reason = "[R-ERR-8] a Lane of actor-kit tells a panic as a failed read" },
 ]

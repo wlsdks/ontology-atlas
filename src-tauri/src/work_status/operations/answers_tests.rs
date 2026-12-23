@@ -198,7 +198,9 @@ fn computer_with_codex_in(folder: &Path) -> ScriptedProcesses {
     ScriptedProcesses::running(PERSON, vec![atlas, process(40, "codex", folder)])
 }
 
-/// The three operations of one beat of the board, as the page sends them: together.
+/// The three operations of one beat, one after another: asks that overlap would share one listing
+/// with nothing kept between them. The two before the last read a few small files, far under the
+/// second a table is shared for.
 #[test]
 fn a_beat_of_the_board_lists_the_processes_once_and_a_refusal_is_told_as_one() {
     let folder = repository();
@@ -206,27 +208,10 @@ fn a_beat_of_the_board_lists_the_processes_once_and_a_refusal_is_told_as_one() {
     let computer = computer_with_codex_in(&root);
     let reads = Reads::open_on(computer.clone());
     start_no_program();
-    let beat = || {
-        let asks = [
-            ("work_status_read", json!({})),
-            ("work_status_agent_sessions", json!({ "steps": false })),
-            ("work_status_fingerprint", json!({})),
-        ]
-        .map(|(name, more)| {
-            let input = about(folder.path(), &more);
-            let asked = reads.catalogue.dispatch(&MINT.caller(), name, &input);
-            let Ok(Dispatched::Pending(fetch)) = asked else {
-                panic!("{name} is a fetch");
-            };
-            reads.pool.spawn(fetch.run())
-        });
-        asks.map(|ask| {
-            let answer = reads.pool.block_on(ask).expect("the ask ran");
-            let answer = answer.expect("it is answered").into_string();
-            serde_json::from_str::<Value>(&answer).expect("JSON")
-        })
-    };
-    let [board, sessions, fingerprint] = beat();
+    let ask = |name: &str, more: Value| reads.about(folder.path(), name, &more);
+    let fingerprint = ask("work_status_fingerprint", json!({}));
+    let sessions = ask("work_status_agent_sessions", json!({ "steps": false }));
+    let board = ask("work_status_read", json!({}));
     assert_eq!(
         computer.listings(),
         1,

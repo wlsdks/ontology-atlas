@@ -18,36 +18,36 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-273 rows: 48 enforced, 17 ratcheted, 198 planned, 10 withdrawn
+273 rows: 66 enforced, 17 ratcheted, 180 planned, 10 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
-| NAME | 5 | 0 | 14 | 0 | 19 |
+| NAME | 8 | 0 | 11 | 0 | 19 |
 | SIZE | 1 | 0 | 2 | 1 | 4 |
 | DOC | 2 | 0 | 1 | 2 | 5 |
-| LINT | 2 | 0 | 3 | 1 | 6 |
+| LINT | 4 | 0 | 1 | 1 | 6 |
 | FLAG | 1 | 0 | 3 | 0 | 4 |
 | CHECK | 3 | 0 | 0 | 1 | 4 |
 | VAL | 1 | 0 | 5 | 0 | 6 |
 | SER | 0 | 0 | 10 | 1 | 11 |
 | CFG | 1 | 0 | 8 | 0 | 9 |
-| TEST | 4 | 1 | 8 | 2 | 15 |
-| ERR | 4 | 2 | 7 | 0 | 13 |
+| TEST | 6 | 1 | 6 | 2 | 15 |
+| ERR | 5 | 2 | 6 | 0 | 13 |
 | LIFE | 2 | 1 | 5 | 0 | 8 |
 | OBS | 1 | 1 | 3 | 1 | 6 |
-| PERS | 3 | 2 | 5 | 0 | 10 |
+| PERS | 4 | 2 | 4 | 0 | 10 |
 | STATE | 1 | 0 | 5 | 0 | 6 |
 | PAGE | 0 | 6 | 16 | 0 | 22 |
 | JOINT | 1 | 0 | 2 | 0 | 3 |
-| FACT | 0 | 0 | 11 | 0 | 11 |
+| FACT | 4 | 0 | 7 | 0 | 11 |
 | EVT | 0 | 0 | 10 | 0 | 10 |
 | PROC | 0 | 0 | 12 | 0 | 12 |
 | TURN | 0 | 0 | 15 | 0 | 15 |
 | BOT | 0 | 0 | 13 | 0 | 13 |
-| invariant | 3 | 0 | 14 | 0 | 17 |
-| concurrency | 2 | 0 | 4 | 0 | 6 |
-| test | 11 | 0 | 11 | 0 | 22 |
-| ratchet | 0 | 4 | 11 | 1 | 16 |
+| invariant | 5 | 0 | 12 | 0 | 17 |
+| concurrency | 3 | 0 | 3 | 0 | 6 |
+| test | 12 | 0 | 10 | 0 | 22 |
+| ratchet | 1 | 4 | 10 | 1 | 16 |
 
 ---
 
@@ -105,12 +105,13 @@ column; a row that names two slices is listed under both.
 | Slice | Rows whose check lands with it |
 |---|---|
 | S03 | R-LIFE-6, I5 |
-| S05c | R-NAME-10, R-NAME-18, R-NAME-19, R-LINT-5, R-LINT-6, R-TEST-1, R-TEST-4, R-TEST-6, R-ERR-8, R-ERR-10, R-OBS-2, R-OBS-6, R-PERS-6, R-FACT-1, R-FACT-2, R-FACT-3, R-EVT-3, R-PROC-1, I1, I10, I17, C1, C4, C5, T19, R8 |
+| S05d | I1 |
+| S04 | R-TEST-1 |
 | S05e | R-NAME-2, R-NAME-3, R-NAME-8, R-NAME-11, R-NAME-14, R-NAME-17, R-LINT-2, R-FLAG-1, R-FLAG-2, R-TEST-10, R-TEST-11 |
 | S06 | R-FACT-7, R-FACT-8, I9, I7 |
 | S07 | R-FACT-4, R-FACT-11 |
-| S08 | R-PAGE-9, R-PAGE-12, R-PAGE-15, R-PAGE-21, R-FACT-9, R-FACT-10, R-EVT-7, R-EVT-8, R3, R-OBS-5, T8 |
-| S09 | R-EVT-2, R-EVT-4, I4, R7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2 |
+| S08 | R-PAGE-9, R-PAGE-12, R-PAGE-15, R-PAGE-21, R-FACT-9, R-FACT-10, R-EVT-7, R-EVT-8, R3, R-OBS-5, T8, R-FACT-2, R-PROC-1 |
+| S09 | R-EVT-2, R-EVT-4, I4, R7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2, R-TEST-1, R-ERR-10, R-OBS-2, R-OBS-6, R-FACT-1, R-EVT-3, I17 |
 | S10 | R-NAME-5, R-CFG-2, R-ERR-1, R-ERR-4, R-ERR-8, R-ERR-11, R-ERR-12, R-LIFE-3, R-OBS-4, R-PERS-4, R-PERS-5, R-PERS-8, R-PERS-10, R-STATE-2, R-PAGE-4, R-PAGE-6, R-PAGE-7, R-PAGE-8, R-PAGE-10, R-PAGE-16, R-PAGE-17, R-PAGE-18, R-PAGE-19, R-PAGE-20, R-JOINT-3, R-FACT-5, R-EVT-6, R-EVT-10, R-PROC-3, I2, I5, I6, I14, C6, T7, T9, T10, T21, R5, R10, R-LIFE-1, R-LIFE-2, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2 |
 | S11 | R5 |
 | S13 | R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8, R-TURN-14 |
@@ -191,7 +192,7 @@ commit.
 | R-NAME-7 | [conventions.md 1.2](conventions.md); kebab-case and uniqueness: [errors.md 3.1](errors.md) (R-ERR-2) | suite | "[R-NAME-7] `ListeningPortsFailure::Failed` has the code `failed`: say what is wrong, as `<thing>-<state>`" | enforced for a failure enum of any crate (`failure-enums.contract.test.ts`) and for every `coded(…)` under `src-tauri/src` (`coded-failure-sentences.contract.test.ts`) | new |
 | R-NAME-8 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-8] `emit(\"x-changed\")` outside the signal hub: declare a topic in `topics!`" | planned, S05e; ratchet from 7 | new |
 | R-NAME-9 | [conventions.md 1.2](conventions.md) | generator test | "[R-NAME-9] field `agentId: String` in a wire type: use `AgentId`" | planned, S28 | new |
-| R-NAME-10 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-10] trait `ClockPort`: name the need, `Clock`" | planned, S05c | new |
+| R-NAME-10 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-10] trait `ClockPort`: name the need, `Clock`" | enforced for the endings `Port`, `Trait` and `Impl` (`act-door/tests/structure_rules/service_crates.rs`); the noun is held by review | new |
 | R-NAME-11 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-11] `struct SessionManager`: name what it holds or decides (an owner, an actor, a table)" | planned, S05e; ratchet from 1 | new |
 | R-NAME-12 | [conventions.md 1.2](conventions.md) | generator test (wire types); review elsewhere | "[R-NAME-12] `timeout: Millis` in a wire type: name it `timeoutMs`" | planned, S28 | new |
 | R-NAME-13 | [conventions.md 1.2](conventions.md) | review: a lint on a first word gives too many false alarms (`read_` also names plain accessors); the five trait words are fixed by the traits themselves | none: held by review (section 4) | planned, no check can hold it | new |
@@ -199,8 +200,8 @@ commit.
 | R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13: "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero | planned, S17; ratchet until zero | touched |
 | R-NAME-16 | [conventions.md 2](conventions.md) | T1, T3 | that of T1: "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
 | R-NAME-17 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-17] `operations.rs` holds a function body: it lists operations, put the logic in `operations/<name>.rs`" | planned, S05e | new |
-| R-NAME-18 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-18] limit `OFFER_LIFE_MS` cites no budget: add `// Q<n>`, or say `// not a budget: <reason>`" | planned, S05c | new |
-| R-NAME-19 | [conventions.md 2](conventions.md) | T19 | that of T19: "make it private, or export it from lib.rs" | planned, S05c | new |
+| R-NAME-18 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-18] limit `OFFER_LIFE_MS` cites no budget: add `// Q<n>`, or say `// not a budget: <reason>`" | enforced for every service crate (`act-door/tests/structure_rules/service_crates.rs`) | new |
+| R-NAME-19 | [conventions.md 2](conventions.md) | T19 | that of T19: "make it private, or export it from lib.rs" | enforced by T19 (`act-door/tests/structure_rules/service_crates.rs`) | new |
 | R-SIZE-1 | [conventions.md 3](conventions.md) | ratchet R9 | "[R-SIZE-1] `x.rs` crossed 800 lines: split it by job (`architecture.md`, 'When to split a file'), or add it to the list with its one-sentence job" | planned, S15; ratchet R9 from 16 | all |
 | R-SIZE-2 | [conventions.md 3](conventions.md) | withdrawn | withdrawn | withdrawn: stated by R-NAME-16 | none |
 | R-SIZE-3 | [conventions.md 3](conventions.md) | clippy | the existing check's own message | enforced | all |
@@ -214,8 +215,8 @@ commit.
 | R-LINT-2 | [conventions.md 5.2](conventions.md) | clippy | "[R-LINT-2] use `#[expect(…, reason = \"…\")]`" | planned, S05e; ratchet from 93 | new, then touched |
 | R-LINT-3 | [conventions.md 5.2](conventions.md) | withdrawn | withdrawn | withdrawn: held by R-LINT-1 and R-ERR-7 | withdrawn |
 | R-LINT-4 | [conventions.md 5.2](conventions.md) | CI | the existing check's own message | enforced | all |
-| R-LINT-5 | [conventions.md 5.2](conventions.md); the rules it switches on: [README.md 2](../README.md) (I10, I17), [concurrency.md 2.1](../concurrency.md) (C1 to C5); its test-side line: R-TEST-6 | `family_boundary.rs` | "[R-LINT-5] service crate `machine-facts` does not include the service lint file: add the shared `clippy.toml` line for service crates, which refuses thread spawn, unbounded channels, blocking calls and clock reads" | planned, S05c | new |
-| R-LINT-6 | [conventions.md 5.2](conventions.md) | `family_boundary.rs` | "[R-LINT-6] crate `x` is a service crate and does not forbid `unsafe_code`: add `#![forbid(unsafe_code)]`" | planned, S05c | new |
+| R-LINT-5 | [conventions.md 5.2](conventions.md); the rules it switches on: [README.md 2](../README.md) (I10, I17), [concurrency.md 2.1](../concurrency.md) (C1 to C5); its test-side line: R-TEST-6 | `family_boundary.rs` | "[R-LINT-5] service crate `machine-facts` does not include the service lint file: add the shared `clippy.toml` line for service crates, which refuses thread spawn, unbounded channels, blocking calls and clock reads" | enforced (`confined-files/tests/family_boundary.rs`, with a planted crate for each line) | new |
+| R-LINT-6 | [conventions.md 5.2](conventions.md) | `family_boundary.rs` | "[R-LINT-6] crate `x` is a service crate and does not forbid `unsafe_code`: add `#![forbid(unsafe_code)]`" | enforced (`act-door/tests/structure_rules/service_crates.rs`) | new |
 | R-FLAG-1 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-1] feature `fast-path` in crate `x` is not on the list: wire the code at the root, or remove it" | planned, S05e; 0 offenders today | all |
 | R-FLAG-2 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-2] `std::env::var(\"X\")` in `y.rs` is not on the list: add it with its purpose, or pass the value in" | planned, S05e | all |
 | R-FLAG-3 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-3] switch `RustProtocolRunner` names no slice: say which slice removes it" | planned, S14 | new |
@@ -260,12 +261,12 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-TEST-1 | [testing.md 2.1](testing.md) | lint files per kind; ratchet R15 | "[R-TEST-1] rule crate `x` names `Clock` in a test: a rule crate is tested by inputs and outputs only, so pass the instant in"; for the page half, that of R15 | planned, S05c | new |
+| R-TEST-1 | [testing.md 2.1](testing.md) | lint files per kind; ratchet R15 | "[R-TEST-1] rule crate `x` names `Clock` in a test: a rule crate is tested by inputs and outputs only, so pass the instant in"; for the page half, that of R15 | planned, S04 for the page half, S09 for the rule crates, whose offence is a `Clock` that exists only then; the service half is held by R-LINT-5 | new |
 | R-TEST-2 | [testing.md 2.2](testing.md) | the joint map's test | "[R-TEST-2] joint `turn socket to tool server` names no suite" | planned, S19; package contracts do it today (24 case tables run by both sides), and no check fails when one side stops running its table | new |
 | R-TEST-3 | [testing.md 3](testing.md) | generator test; ratchet R15 | "[R-TEST-3] `ListeningPortsFailure::ProcessGone` has no example: add `.failure(\"process-gone\", …)` to `examples()`" | planned, S28 | new, then each moved family |
-| R-TEST-4 | [testing.md 4](testing.md) | architecture test | "[R-TEST-4] `struct FakeProcesses` in `x_tests.rs` implements the port `Processes`: use `ScriptedProcesses`, or extend it" | planned, S05c | new |
+| R-TEST-4 | [testing.md 4](testing.md) | architecture test | "[R-TEST-4] `struct FakeProcesses` in `x_tests.rs` implements the port `Processes`: use `ScriptedProcesses`, or extend it" | enforced for `Processes`, the one port with a scripted source (`act-door/tests/structure_rules/service_crates.rs`) | new |
 | R-TEST-5 | [testing.md 4](testing.md) | suite | "[R-TEST-5] `ScriptedProcesses` answered case `gone-between-list-and-read` differently from `KernelProcesses`" | enforced for the one port with a scripted source (`machine-calls/tests/one_table_for_both_sources.rs`) | new |
-| R-TEST-6 | [testing.md 5](testing.md); the product-code rule: [README.md 2](../README.md) (I17); the lint file that holds both: R-LINT-5 | service lint file; count ts-1 | "[R-TEST-6] `Instant::now()` in a service crate: ask the `Clock` port" | planned, S05c; ratcheted from 68 | new, then touched |
+| R-TEST-6 | [testing.md 5](testing.md); the product-code rule: [README.md 2](../README.md) (I17); the lint file that holds both: R-LINT-5 | service lint file; count ts-1 | "[R-TEST-6] `Instant::now()` in a service crate: ask the `Clock` port" | enforced for service crates by R-LINT-5, their tests included; ratcheted from 68 elsewhere | new, then touched |
 | R-TEST-7 | [testing.md 5](testing.md) | family lint file (enforced outside tests); count ts-2 | "[R-TEST-7] test in `x_tests.rs` starts a real agent program: script the port with `ScriptedAgentLink`; a child process under test is the one stand-in, `test_program`" | ratcheted from 167 | new, then touched |
 | R-TEST-8 | [testing.md 5](testing.md) | `unsafe_confined.rs` | the existing check's own message | enforced | all |
 | R-TEST-9 | [testing.md 6](testing.md) | withdrawn | withdrawn | withdrawn: stated by R-NAME-14 | withdrawn |
@@ -287,9 +288,9 @@ commit.
 | R-ERR-5 | [errors.md 4](errors.md) | lint (`disallowed-types`), ratchet | "[R-ERR-5] use a typed error enum: see errors.md R-ERR-5" | ratcheted, er-1; none allowed in a service crate | new, then touched |
 | R-ERR-6 | [errors.md 4](errors.md) | architecture test (no `From` for a failure enum but that of `Defect`) | "[R-ERR-6] map this error to a code by hand, or declare it a defect" | enforced (`failure-enums.contract.test.ts`) | new |
 | R-ERR-7 | [errors.md 5](errors.md) | lint (Clippy with `-D warnings`) | Clippy's own message, then "[R-ERR-7] return defect!(\"what\") for an impossible state" | enforced for `unwrap_used`, `indexing_slicing`, `panic` (`Cargo.toml:99-101`); ratcheted for `expect_used`: er-2 | all |
-| R-ERR-8 | [errors.md 5](errors.md) | suite (one planted panic per edge), architecture test (no other `catch_unwind` in a service crate) | "[R-ERR-8] catch_unwind belongs to the four edges of errors.md R-ERR-8" | planned, S05c, S10 | new |
+| R-ERR-8 | [errors.md 5](errors.md) | suite (one planted panic per edge), architecture test (no other `catch_unwind` in a service crate) | "[R-ERR-8] catch_unwind belongs to the four edges of errors.md R-ERR-8" | enforced for service crates by R-LINT-5, and for the lane (`actor-kit/src/lane/tests.rs`); the other edges planned, S10 | new |
 | R-ERR-9 | [errors.md 6](errors.md) | lint (`let_underscore_must_use`), ratchet | "[R-ERR-9] a dropped Result needs a reason: use ignore(result, Dropped::…)" | ratcheted, er-3 | new, then touched |
-| R-ERR-10 | [errors.md 6](errors.md) | review: "logged on the way" is not a shape a lint can name; the `log_line!` macro makes the edge the short path | none: held by review (section 4) | planned, S05c | new |
+| R-ERR-10 | [errors.md 6](errors.md) | review: "logged on the way" is not a shape a lint can name; the `log_line!` macro makes the edge the short path | none: held by review (section 4) | planned, S09, with the first log line of a lane | new |
 | R-ERR-11 | [errors.md 7](errors.md) | suite (scripted run, door suite) | "[R-ERR-11] retry belongs to the caller: return the failure" | planned, S10, S22 | new |
 | R-ERR-12 | [errors.md 8](errors.md) | generated-and-compared (a sentence and an agent line per code, four locales) | "[R-ERR-12] code X has no sentence in ko: add failures.X" | planned, S10 | new |
 | R-ERR-13 | [errors.md 10](errors.md) | suite (engine suite, the tool server's contract tests) | "[R-ERR-13] answer isError with the failure object: a protocol error is for a malformed message" | enforced for the public tools (`answer.rs`); planned for turn tools: S16 | all |
@@ -312,11 +313,11 @@ commit.
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
 | R-OBS-1 | [observability.md 2](observability.md) | type (`LogValue`), lint (`disallowed-macros` for the `log` macros and `println!`) | "[R-OBS-1] use log_line!: free text may carry the person's data" | ratcheted, ob-4 | new, then touched |
-| R-OBS-2 | [observability.md 3](observability.md) | suite (an idle fixture writes 0 lines in 60 s; a program failing each second writes 2 lines in 10 s) | "[R-OBS-2] log line `lane-read-timed-out` is written per beat: lower it to debug or count it" | planned, S05c | new |
+| R-OBS-2 | [observability.md 3](observability.md) | suite (an idle fixture writes 0 lines in 60 s; a program failing each second writes 2 lines in 10 s) | "[R-OBS-2] log line `lane-read-timed-out` is written per beat: lower it to debug or count it" | planned, S09, with the first log line of a lane | new |
 | R-OBS-3 | [observability.md 4](observability.md) | withdrawn | withdrawn | withdrawn: stated by R-PERS-10; a log is a file that grows | none |
 | R-OBS-4 | [observability.md 5](observability.md) | suite (the dispatcher's suite, per operation), type (`log_line!` inside an ask takes the id from `Ask`) | "[R-OBS-4] this log line has no request id: write it through `ask.log_line!`" | planned, S10 | new |
 | R-OBS-5 | [observability.md 6](observability.md) | architecture test (no outbound host for counters: the outbound inventory test that exists), suite | "[R-OBS-5] counters stay on this computer: read them through diagnostics.counters" | enforced for "no export" (`outbound-inventory.contract.test.ts`); planned for the query: S08 | all |
-| R-OBS-6 | [observability.md 2](observability.md) | type (no `LogValue` for text); a contract test greps the generated log-line list for a field named like text | "[R-OBS-6] this field is text: log an id Atlas made" | planned, S05c | new |
+| R-OBS-6 | [observability.md 2](observability.md) | type (no `LogValue` for text); a contract test greps the generated log-line list for a field named like text | "[R-OBS-6] this field is text: log an id Atlas made" | planned, S09, with the `log_line!` macro | new |
 
 ### Persistence ([persistence.md](persistence.md))
 
@@ -327,7 +328,7 @@ commit.
 | R-PERS-3 | [persistence.md 3.1](persistence.md) | type (`write_atomically` takes an `Expectation`) | "[R-PERS-3] say what you read: Expectation::ModifiedAt(..) or ::Text(..)" | enforced in `confined-files` (`atomic_write.rs:21,384`) | all |
 | R-PERS-4 | [persistence.md 3.2](persistence.md) | type (the log port takes a finished line and a `Durable`), suite (crash suite) | "[R-PERS-4] build the whole line, then append once" | planned, S10 | new |
 | R-PERS-5 | [persistence.md 4](persistence.md) | suite (one crash suite over every file kind on the list) | "[R-PERS-5] add app-files.toml's new kind to the crash suite" | planned, S10; the sweep is enforced (`temporary_name.rs`) | new |
-| R-PERS-6 | [persistence.md 5](persistence.md) | lint (no lock guard alive across `.await`, in the service lint file); review for "never the only guard", because it is a property of a design, not of a line | "[R-PERS-6] release the lock before waiting; correctness comes from the expectation check" | planned, S05c | new |
+| R-PERS-6 | [persistence.md 5](persistence.md) | lint (no lock guard alive across `.await`, in the service lint file); review for "never the only guard", because it is a property of a design, not of a line | "[R-PERS-6] release the lock before waiting; correctness comes from the expectation check" | enforced for service crates, which may hold no lock at all (`confined-files/tests/family_boundary.rs`) | new |
 | R-PERS-7 | [persistence.md 6](persistence.md) | suite (round-trip case), lint (`from_utf8_lossy` outside the process port) | "[R-PERS-7] this text may be written back: read it as UTF-8 and fail with not-utf8" | enforced for the vault's Markdown (`document.rs` tests); ratcheted: ps-2 | all |
 | R-PERS-8 | [persistence.md 7](persistence.md) | suite (the inventory test checks the mode of every file it finds) | "[R-PERS-8] create this file through the port: it sets 0600" | planned, S10 | new |
 | R-PERS-9 | [persistence.md 7](persistence.md) | lint (`disallowed-methods`: `std::env::temp_dir` outside `scratch-files`) | "[R-PERS-9] ask scratch-files for a folder: it is removed at the next start" | ratcheted, ps-7 | new, then touched |
@@ -383,13 +384,13 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-FACT-1 | [facts.md 2.1](../facts.md) | suite: a counting process source; one board ask causes exactly one listing (Q3) | "[R-FACT-1] one board ask caused 3 process listings: read through the process lane, which hands one full read to every owner" | planned, S05c | new |
-| R-FACT-2 | [facts.md 2.2](../facts.md) | type (the lane holds one read in flight); suite with a slow scripted source (Q26) | "[R-FACT-2] lane `git` queued a second read behind a slow one: skip the due read and count it" | planned, S05c | new |
-| R-FACT-3 | [facts.md 2.2](../facts.md) | suite: a scripted source that hangs, then one that fails | "[R-FACT-3] lane `session-list` handed a value after its deadline: count a miss, rest longer, and let its age decide" | planned, S05c | new |
+| R-FACT-1 | [facts.md 2.1](../facts.md) | suite: a counting process source; one board ask causes exactly one listing (Q3) | "[R-FACT-1] one board ask caused 3 process listings: read through the process lane, which hands one full read to every owner" | enforced for the board (`machine-facts/src/process_table/tests.rs`, `work_status/operations/answers_tests.rs`); the second owner planned, S09 | new |
+| R-FACT-2 | [facts.md 2.2](../facts.md) | type (the lane holds one read in flight); suite with a slow scripted source (Q26) | "[R-FACT-2] lane `git` queued a second read behind a slow one: skip the due read and count it" | enforced (`actor-kit/src/lane/tests.rs`); the count of skipped reads planned, S08, with the first timer | new |
+| R-FACT-3 | [facts.md 2.2](../facts.md) | suite: a scripted source that hangs, then one that fails | "[R-FACT-3] lane `session-list` handed a value after its deadline: count a miss, rest longer, and let its age decide" | enforced (`actor-kit/src/lane/tests.rs`) | new |
 | R-FACT-4 | [facts.md 2.2](../facts.md) | suite on the 50-worktree fixture (Q4) | "[R-FACT-4] one file notice caused 5 Git processes: mark the worktree dirty and let its repository's lane read the batch" | planned, S07 | new |
 | R-FACT-5 | [facts.md 2.3](../facts.md) | suite: the door suite with counting sources sees no read after the act and a receipt that names the owner's revision | "[R-FACT-5] the receipt names no revision of the owner: verify and settle ask the owner, and the receipt carries the revision it returns" | planned, S10 | new |
 | R-FACT-6 | [facts.md 2.3](../facts.md) | suite with counting sources: no read after the run ends | "[R-FACT-6] source `session-files` was read after run `r1` was paused: drop the run's lease with its end" | planned, S22 | new |
-| R-FACT-7 | [facts.md 2.3](../facts.md) | suite: with the switch off, no holder's lease reads the source, and its facts are `Unknown(SwitchedOff)` | "[R-FACT-7] source `session-list` was read with its switch off: a switch wins over every lease" | planned, S06 | new |
+| R-FACT-7 | [facts.md 2.3](../facts.md) | suite: with the switch off, no holder's lease reads the source, and its facts are `Unknown(SwitchedOff)` | "[R-FACT-7] source `session-list` was read with its switch off: a switch wins over every lease" | enforced for the five switches (`work_status/operations/answers_tests.rs`, `work_status/load/tests.rs`); the leases planned, S06 | new |
 | R-FACT-8 | [facts.md 2.3](../facts.md) | suite: after the last lease ends, zero watchers (Q6) | "[R-FACT-8] an exit notice is still registered after the last lease ended: drop it with the lease" | planned, S06 | new |
 | R-FACT-9 | [facts.md 2.4](../facts.md) | suite of the client: a reply built from an older revision does not replace the newer one | "[R-FACT-9] a reply of revision 4 replaced one of revision 6: drop a reply older than what was seen" | planned, S08 | new |
 | R-FACT-10 | [facts.md 2.4](../facts.md) | count on the fleet fixture (Q9) | "[R-FACT-10] fact sheet `tower_agents` is 300 KiB on the fixture, over Q9: cap it, or make the growing part a stream or a fetch" | planned, S08 | new |
@@ -401,7 +402,7 @@ commit.
 |---|---|---|---|---|---|
 | R-EVT-1 | [events.md 3](../events.md) | suite: a full inbox during an exit, then the next full read | "[R-EVT-1] the exit of `pk_500` was dropped on overflow with no gap: send a gap, and settle each tracked key at the next full read" | planned, S09 or S10, the first slice with an inbox | new |
 | R-EVT-2 | [events.md 3](../events.md) | type (the lane's result has no empty-list form for a failure); suite | "[R-EVT-2] a failed session-list read was folded as an empty list: say no list, with its reason" | planned, S09 | new |
-| R-EVT-3 | [events.md 4](../events.md) | property test over the fleet fixture's scripts | "[R-EVT-3] observation 12 of script `two-agents` folded twice gave another present: make the fold a set or a replace" | planned, S05c | new |
+| R-EVT-3 | [events.md 4](../events.md) | property test over the fleet fixture's scripts | "[R-EVT-3] observation 12 of script `two-agents` folded twice gave another present: make the fold a set or a replace" | planned, S09, with the first owner that folds; the process table is replaced whole | new |
 | R-EVT-4 | [events.md 4](../events.md) | property test that swaps each near pair; the committed list of pairs | "[R-EVT-4] observations 3 and 4 of script `hook-words` give two presents when swapped: make the fold order-free, or add the pair to the list with its reason" | planned, S09 | new |
 | R-EVT-5 | [events.md 4](../events.md) | type: the lane's gap has three variants | "[R-EVT-5] a lane raised `Woke` as a gap: a wake makes facts known as of, it is not a gap" | planned, S09 or S10, the first slice with an inbox | new |
 | R-EVT-6 | [events.md 5](../events.md) | suite: the door suite sees no new revision before the owner's observation | "[R-EVT-6] topic `Worktrees` rose when `worktree_remove` returned: raise it when the owner observes the change" | planned, S10 | new |
@@ -414,7 +415,7 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-PROC-1 | [processes.md 3](../processes.md) | suite: an owner held in a stuck read answers a query within Q44 | "[R-PROC-1] query `tower_machine` waited on its owner: read the last present the owner published" | planned, S05c | new |
+| R-PROC-1 | [processes.md 3](../processes.md) | suite: an owner held in a stuck read answers a query within Q44 | "[R-PROC-1] query `tower_machine` waited on its owner: read the last present the owner published" | planned, S08, with the first query of an owner | new |
 | R-PROC-2 | [processes.md 3.1](../processes.md) | unit test with a failing actor (concurrency.md 4) | "[R-PROC-2] actor `machine-facts` was restarted a fourth time in 60 s: mark it failed for good" | planned, S09 or S10, the first slice with an inbox | new |
 | R-PROC-3 | [processes.md 3.1](../processes.md) | that of I11's inventory test | that of I11 | planned, S10 | new |
 | R-PROC-4 | [processes.md 4](../processes.md) | engine suite: a real child that never reads and a writer stuck on a full pipe, gone within Q22 (joints.md, J6) | "[R-PROC-4] `turn_cancel` went through the conversation's inbox: set the handle, write the line, signal by process key" | planned, S16 | new |
@@ -476,7 +477,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| I1 | [README.md 2](../README.md) | lint: the source's read functions are refused outside the owner's module; ratchet R4 | that of R4 | planned, S05c | new, then touched |
+| I1 | [README.md 2](../README.md) | lint: the source's read functions are refused outside the owner's module; ratchet R4 | that of R4 | enforced for the process list: only `machine-facts` and the listed verifiers name its source (R4); load planned, S05d | new, then touched |
 | I2 | [README.md 2](../README.md) | type: an act's code is handed the effect ports of its authority class and a query none; effect functions take proofs only the door makes (I5, I6) and are refused by lint elsewhere; ratchet R5 | that of R5; an effect without the door's proofs does not compile (that of I5, I6) | planned, S10 | new, then touched |
 | I3 | [README.md 2](../README.md) | type: `Caller` has no public constructor and no `Deserialize`, and only three mints, one per transport, make one; a compile-fail case; a test of the source refuses an input with a caller field | "[I3] input `NoteAddInput` has a field `caller`: the transport says who is calling" | enforced (`atlas-contract/src/wrong_additions.rs`; `act-door/tests/structure_rules.rs`) | all |
 | I4 | [README.md 2](../README.md) | type: `Life::Ended` only from an exit proof, a receipt has `Unsettled`; a property test removes each source in turn | "[I4] with source `session-list` removed, agent `a1` became ended: say unknown with a reason" | planned, S09 | new |
@@ -485,24 +486,24 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | I7 | [README.md 2](../README.md) | type: `topics!` accepts only id types; a compile-fail case holds a text field | "[I7] topic `Worktrees` has a text field: a signal carries ids only" | planned, S06 | all |
 | I8 | [README.md 2](../README.md) | one judge function; ratchet R6 to zero; the engine's suite refuses a request outside the mandate with no page running | that of R6 | planned, S16, S18 | new, then touched |
 | I9 | [README.md 2](../README.md) | architecture test: only a lane, or the owner's one fresh-read function within an act's deadline, calls a source; a test with counting sources sees no read after the lease is gone (Q2) | "[I9] source `git` was read after its last lease ended: a lane reads only what the lease table wants" | planned, S06 | new |
-| I10 | [README.md 2](../README.md) | suites: a reader that never returns holds two threads for its subject, and a Git that hangs in every read of one fetch costs one deadline; the service lint file refuses unbounded channels, thread spawns, blocking in place and waiting on a program with no deadline; ratchet R8 | "[I10] one deadline covers the whole read, not <time>"; that of R-LINT-5, and of R8 | enforced for every fetch and its Git reads (`act-door/src/catalogue/tests.rs`, `work_status/activity/tests.rs`); the lint file and R8 planned, S05c | new, then touched |
+| I10 | [README.md 2](../README.md) | suites: a reader that never returns holds two threads for its subject, and a Git that hangs in every read of one fetch costs one deadline; the service lint file refuses unbounded channels, thread spawns, blocking in place and waiting on a program with no deadline; ratchet R8 | "[I10] one deadline covers the whole read, not <time>"; that of R-LINT-5, and of R8 | enforced for every fetch and its Git reads (`act-door/src/catalogue/tests.rs`, `work_status/activity/tests.rs`); the lint file (`confined-files/tests/family_boundary.rs`) and R8 for the rest | new, then touched |
 | I11 | [README.md 2](../README.md) | inventory test over every file the app process can write under app data; a test that starts with empty app data gets the same facts, with nothing alive and with a live keeper | that of R-PERS-1; the empty-app-data test: "[I11] fact `tower_agents` differs after a start with empty app data: keep only what can be rebuilt, records and consent" | planned, S29, for the empty-app-data test; the inventory is enforced (`act-door/tests/app_files_inventory.rs`) | all |
 | I12 | [README.md 2](../README.md) | dependency check on the keeper's closure; its message list is a committed file with no domain word | "[I12] the keeper's closure includes `turn-engine`: a keeper holds handles, never rules" | planned, S20 | new |
 | I13 | [README.md 2](../README.md) | architecture test: `family_boundary.rs` | the existing check's own message (`family_boundary.rs` names the edge) | enforced (`family_boundary.rs`) | all |
 | I14 | [README.md 2](../README.md) | generated-and-compared: the authority table by caller kind, and the table of every act generated from it (T7) | that of T7 | planned, S10 | new |
 | I15 | [README.md 2](../README.md) | suite: a scripted planner asking for one attempt too many is refused, with no model; a ledger with its failed-attempt lines removed still refuses the fourth attempt | "[I15] the scripted planner's attempt past Q20 was admitted: the supervisor checks the limit from the counters" | planned, S19 | new |
 | I16 | [README.md 2](../README.md) | type: the only inbox constructor takes an overflow rule; a property test drops each single observation from each script | "[I16] with observation 7 of script `two-agents` dropped, agent `a1` became idle: say unknown with a gap" | planned, S09 or S10, the first slice with an inbox | new |
-| I17 | [README.md 2](../README.md); for tests: [testing.md 5](testing.md) (R-TEST-6); the lint file: [conventions.md 5.2](conventions.md) (R-LINT-5) | lint: reading the time outside one module is refused; resolver tests own both clocks | that of R-LINT-5 (its clock-read line) | planned, S05c | new, then touched |
+| I17 | [README.md 2](../README.md); for tests: [testing.md 5](testing.md) (R-TEST-6); the lint file: [conventions.md 5.2](conventions.md) (R-LINT-5) | lint: reading the time outside one module is refused; resolver tests own both clocks | that of R-LINT-5 (its clock-read line) | enforced for service crates by the clock lines of R-LINT-5; the one clock port planned, S09 | new, then touched |
 
 ### Concurrency rules ([concurrency.md](../concurrency.md), section 2.1)
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| C1 | [concurrency.md 2.1](../concurrency.md) | the service lint file refuses a static lock; ratchet R8 | that of R-LINT-5 (its static-lock line), and of R8 | planned, S05c | new |
+| C1 | [concurrency.md 2.1](../concurrency.md) | the service lint file refuses a static lock; ratchet R8 | that of R-LINT-5 (its static-lock line), and of R8 | enforced: service crates by the lock lines of R-LINT-5, the app crate by R8 | new |
 | C2 | [concurrency.md 2.1](../concurrency.md) | type: the inbox constructor takes the rule | "[C2] an inbox was made without an overflow rule: pass `Coalesce`, `Gap` or `Refuse`" (the compile-fail case's name) | planned, S09 or S10, the first slice with an inbox | new |
 | C3 | [concurrency.md 2.1](../concurrency.md) | review: an await on another actor's answer has the shape of any other await | none: held by review (section 4) | planned: no check can hold it | new |
-| C4 | [concurrency.md 2.1](../concurrency.md) | the door's suite: a fetch reads off the thread that asked; the service lint file refuses `std::thread::spawn` and blocking in place; ratchet R8 | "[C4] the asker read the disk itself"; that of R-LINT-5, and of R8 | enforced for every fetch (`act-door/src/catalogue/tests.rs`); the lint file planned, S05c | new, then touched |
-| C5 | [concurrency.md 2.1](../concurrency.md) | type (`Fetch` has no default `DEADLINE`); the door's suite with a reader that never returns; the service lint file refuses waiting on a program with no deadline (I10) | "[C5] an asker was left waiting"; that of R-LINT-5 | enforced for every fetch (`act-door/src/catalogue/tests.rs`); the lint file planned, S05c | new, then touched |
+| C4 | [concurrency.md 2.1](../concurrency.md) | the door's suite: a fetch reads off the thread that asked; the service lint file refuses `std::thread::spawn` and blocking in place; ratchet R8 | "[C4] the asker read the disk itself"; that of R-LINT-5, and of R8 | enforced for every fetch (`act-door/src/catalogue/tests.rs`); the lint file for service crates (`confined-files/tests/family_boundary.rs`) | new, then touched |
+| C5 | [concurrency.md 2.1](../concurrency.md) | type (`Fetch` has no default `DEADLINE`); the door's suite with a reader that never returns; the service lint file refuses waiting on a program with no deadline (I10) | "[C5] an asker was left waiting"; that of R-LINT-5 | enforced for every fetch (`act-door/src/catalogue/tests.rs`); the lint file for service crates (`confined-files/tests/family_boundary.rs`) | new, then touched |
 | C6 | [concurrency.md 2.1](../concurrency.md) | suite: the door suite drops the caller's task after the log line and the act still reaches its record step | "[C6] act `worktree_remove` stopped when its caller's task was dropped: run it on the door's task, a child of the root token" | planned, S10 | new |
 
 ### Architecture tests ([ai-extension.md](../ai-extension.md), section 6; [quality-and-budgets.md](../quality-and-budgets.md), section 6)
@@ -527,7 +528,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T16 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T16] declare it as an operation: `pnpm operation:new`"; for one in `app_shell/`, "[T16] … is a new shell command" | enforced (`act-door/tests/structure_rules.rs`) | all |
 | T17 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T17] a transport calls `dispatch`: put the logic in an operation" | enforced (`act-door/tests/structure_rules.rs`) | all |
 | T18 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T18] pass what you need in as a port" | enforced (`act-door/tests/structure_rules.rs`); no composition exists yet | all |
-| T19 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T19] make it private, or export it from lib.rs" | planned, S05c | new |
+| T19 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T19] make it private, or export it from lib.rs" | enforced (`act-door/tests/structure_rules/service_crates.rs`) | new |
 | T20 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T20] a new domain starts as a crate: `pnpm operation:new --domain=<new>`" | enforced (`act-door/tests/structure_rules.rs`) | all |
 | T21 | [ai-extension.md 6](../ai-extension.md) | suite (the door suite, three scripted worlds per act) | "[T21] fill in `after()` in `dev_server_end_tests.rs`: the world once the act has happened" | planned, S10 | all |
 | T22 | [quality-and-budgets.md 6](../quality-and-budgets.md) | suite (the older-build suite) | "[T22] `<path>` is a <kind>: a newer file is kept as it is; see persistence.md 2.1" | planned, S25 | all |
@@ -543,7 +544,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | R5 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R5] sites that signal a process or remove a worktree outside the act door rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S11; from counted by S10 from N11 | all |
 | R6 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R6] page files that decide a permission rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S16; from 13 | all |
 | R7 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R7] places that decide an agent's status rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S09; from 3 | all |
-| R8 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R8] `in_place` calls; thread spawns; static locks; unbounded channels rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S05c; from 132; 49; 78; 31 | all |
+| R8 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R8] `in_place` calls; thread spawns; static locks; unbounded channels rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | enforced (`act-door/tests/structure_rules/waits.rs`), as a list of names; `in_place` is held by R1 | all |
 | R9 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R9] app-crate files over 800 lines that are not on the committed list rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S15; from 16 | all |
 | R10 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R10] logs of acts rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S10; from 3 | all |
 | R11 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | a new module: that of T20. "[R11] `acp -> vault` is a new edge between two modules of the app crate: pass the value in where the root calls, or put what both need in a crate" | ratcheted from 45; 218: `modules` and `edges` of `src-tauri/shrinking-lists.toml` (`act-door/tests/structure_rules.rs`) | all |

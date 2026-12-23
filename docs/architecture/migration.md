@@ -558,7 +558,7 @@ pass the door (S10).
 | I5 for processes | S03 |
 | I3 | S04 |
 | I10 | S05a for every fetch, S05c for the service crates |
-| I1, I17 | S05c |
+| I1, I17 | S05c for the process list and the service crates; I1 for load S05d, the clock port of I17 S09 |
 | I16 | the first slice with an inbox, S09 or S10 |
 | I7, I9 | S06 |
 | I4 | S09 |
@@ -651,3 +651,15 @@ pass the door (S10).
     `weakened-checks.mjs` about `#[expect(`: part 3b did. After its review: R2 counts 400 types, not
     348, found by what crosses to Rust and not by a file's name; the shell commands are named on a
     list; R11 counts no mutual pairs, because a new edge fails already.
+- 2026-12-24: S05c, as built.
+  - A lane is also its owner: `Lane` keeps the last reading and says how it is known. The sketch's
+    separate `Owner`, `Facts` and `Moment` had nothing to do for a table that each reading replaces
+    whole. S05d adds what load needs, a reading that follows another.
+  - `Why` gained `late`, `failed` and `stopped`. The page treats each like a refusal, and says of
+    `stopped` that Atlas has to be opened again, because nothing restarts a lane whose own task died.
+  - The port gained `login_parent`, so the owner reads the terminal's `login` with the listing and the
+    cache `HOPS` had no reason left.
+  - R-PROC-1 moved to S08 with the first query of an owner; R-EVT-3 to S09 with the first fold;
+    R-ERR-10, R-OBS-2 and R-OBS-6 to S09, as this slice writes no log line; the rule-crate half of
+    R-TEST-1 to S09, because no `Clock` exists to name.
+  - R8 is a list of names, not four numbers: a number hides one new lock behind one that went.

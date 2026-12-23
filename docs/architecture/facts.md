@@ -69,6 +69,13 @@ The owners never call each other (invariant I13). The process lane hands the sam
 `machine-facts` and `agent-facts`, so both speak of the same instant. Where one answer needs two
 owners, as the Running board does, a composition in the app crate joins two queries' answers.
 
+**As built in S05c.** `machine-facts` owns the process table: the person's processes, the folders of an
+agent's command tree and the `login` above each agent, all from one listing. The board, the session list
+and the fingerprint ask it (`src-tauri/crates/machine-facts/src/process_table.rs`). Stop, Cleanup and the
+Windows job keep a listing of their own: that is verification just before an act (R-FACT-5), not a
+second owner. Load joins in S05d, `agent-facts` in S09. Nothing in the crate can be printed or
+serialized, because a table names folders.
+
 **R-FACT-1. The process lane makes one full read per round and hands it to both owners that use
 it.** *Held by.* A suite with a counting process source (Q3).
 
@@ -88,6 +95,8 @@ slept" (invariant I17; [state-and-recovery.md](state-and-recovery.md) owns what 
 **Until S06 a lane reads when it is asked** and shares a reading younger than its source's shared age
 (1 s for the process table, 4 s for load), because nothing yet says who is looking. S06 gives it the
 leases and S08 the pace described above.
+
+**As built in S05c** (`src-tauri/crates/actor-kit/src/lane.rs`), a lane also keeps what it read and says how it is known, `Yes`, `AsOf` with the reason, or `Unknown`; a table that is replaced whole needs no owner beside its lane.
 
 **A lane** is one worker for one source. It runs one read at a time, on the blocking pool, with its
 own deadline. A due time that finds the lane busy is skipped and counted (Q26): reads never queue

@@ -67,7 +67,7 @@ fn a_board_ask_lists_once_and_a_process_started_since_is_in_the_next_table() {
         assert_eq!(pids(&facts).await, Known::Yes(vec![40]));
         source.start(process(41, 40, "zsh"));
         for _ in 0..2 {
-            tokio::time::advance(SHARED_FOR / 4).await;
+            tokio::time::advance(Duration::from_millis(300)).await;
             assert_eq!(pids(&facts).await, Known::Yes(vec![40]));
         }
         assert_eq!(
@@ -76,7 +76,7 @@ fn a_board_ask_lists_once_and_a_process_started_since_is_in_the_next_table() {
             "[R-FACT-1] one board ask listed the processes more than once: ask `MachineFacts`, \
              which hands one table to every reader"
         );
-        tokio::time::advance(SHARED_FOR).await;
+        tokio::time::advance(Duration::from_millis(400)).await;
         assert_eq!(pids(&facts).await, Known::Yes(vec![40, 41]));
         assert_eq!(source.listings(), 2);
     });
