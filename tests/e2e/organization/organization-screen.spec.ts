@@ -188,7 +188,7 @@ test.describe("organization read-the-sources turn", () => {
   test("a turn from the Wiki's dock in an organization folder meets the same judge, with no concept tools", async ({ page }) => {
     const harness = await openWithAgent(page, FIXTURE_OVERVIEW, { refused: [RULING_CHANGED] }, { permissionFile: ROLE_PATH, permissionText: ROLE_TEXT });
     // A quote's source opens in place, and Escape gives focus back to it. This one is not in the
-    // folder, so only its name and the reveal show.
+    // folder, so its name, the reveal and a line saying it could not be read show.
     const source = page.getByTestId("organization-claim-source").first();
     await source.click();
     const dialog = page.getByTestId("organization-source-quote");
