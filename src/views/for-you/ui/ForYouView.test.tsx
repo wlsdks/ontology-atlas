@@ -295,7 +295,10 @@ describe('For you', () => {
     expect(rowTitles()).toEqual(['The law decides how long.']);
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('The law decides how long.');
     expect(within(stage()).getByTestId('for-you-others')).toHaveTextContent('Who owns refunds?');
+    expect(stage(), 'its question stays under Questions to answer').toHaveTextContent('Questions still written in it stay in this list.');
+    expect(stage()).not.toHaveTextContent('It leaves this list.');
     update(kept({}));
+    expect(stage()).toHaveTextContent('It leaves this list.');
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(enMessages.forYou.kept.nothing);
     update(kept({ document: null }));
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(enMessages.forYou.kept.unread);
