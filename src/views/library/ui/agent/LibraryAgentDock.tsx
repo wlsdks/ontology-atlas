@@ -13,6 +13,7 @@ import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Chip, Surface, Tooltip } from "@/shared/ui";
 import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, CHAT_OPENED_WIKI, DOCK_SETTLE_FALLBACK_MS, useLeaving, useReplacedRequest } from "@/widgets/acp-chat-panel";
 
+import { isDockColumn } from "../../lib/agent/dock-column";
 import { LIBRARY_HANDOFF_APPENDIX } from "../../lib/agent/library-handoff";
 import type { LibraryRequestHost } from "../../lib/agent/use-leave-library-request";
 import { libraryConversationKey } from "../../lib/turns/conversation-key";
@@ -25,9 +26,6 @@ type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
 
 /** Where focus goes back to when the opener itself is gone: the Library's own conversation door. */
 const LIBRARY_CONVERSATION_DOOR = '[data-testid="library-open-conversation"]';
-
-/** From `xl` the dock is a column beside the reader; narrower, it covers it. */
-const isDockColumn = () => typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 1280px)").matches;
 
 export interface LibraryAgentRuntime {
   id: string;
@@ -171,13 +169,9 @@ export function LibraryAgentDock({
   if (!open && settled) setSettled(false);
   useEffect(() => {
     if (!open) return;
-    const wide =
-      typeof window === "undefined" || typeof window.matchMedia !== "function"
-        ? true
-        : window.matchMedia("(min-width: 1280px)").matches;
     // Wide and not born open: the width transition's end is the handoff (below); the deadline stands
     // in when no transition runs (reduced motion, the launch cover holding the app still).
-    if (wide && !bornOpenRef.current) return deadline(() => setSettled(true), DOCK_SETTLE_FALLBACK_MS);
+    if (isDockColumn() && !bornOpenRef.current) return deadline(() => setSettled(true), DOCK_SETTLE_FALLBACK_MS);
     // No width moves: the session starts once the browser has drawn the opened dock.
     let live = true;
     void yieldToFrame().then(() => {

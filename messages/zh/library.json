@@ -1080,25 +1080,72 @@
   },
   "progress": {
     "aria": "来源 Wiki 页面进度",
-    "percent": "{percent, number}%",
-    "underOne": "不到 1%",
     "first": "还没有来源有 Wiki 页面",
     "noneCurrent": "还没有来源有最新的 Wiki 页面",
     "today": "今天 +{count, number}",
     "chartAria": "有 Wiki 页面的来源数量，按各页面记录的日期",
     "chartTitle": "自 {date} 起有 Wiki 页面的来源数",
-    "point": "{date}：当前 {total, number} 份来源中的 {count, number} 份（{percent, number}%）",
+    "point": "{date}：当前 {total, number} 份来源中的 {count, number} 份",
     "dateBasis": "每个点使用其 Wiki 页面记录的日期。",
     "undated": "{count, number} 份没有日期",
     "continue": "{count, plural, =1 {用 1 份来源写 Wiki 页面} other {为接下来的 # 份生成 Wiki 页面}}",
-    "writing": "{count, number} 份来源中已写好 {written, number} 份的 Wiki 页面",
     "batchRest": "此外还有 {count, number} 份。",
     "writer": "由 <name>{agent}</name> 撰写",
     "writerAnyAgent": "由你连接的编码代理撰写",
     "batchReturned": "上次请求中有 {count, number} 份来源仍没有 Wiki 页面，已移到列表末尾。",
     "allDone": "没有待写的 Wiki 页面了",
-    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份的 Wiki 页面与当前内容一致，{behind, number} 份在写成页面后有改动",
-    "reading": "正在阅读 {count, number} 份来源并撰写 Wiki 页面"
+    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份的 Wiki 页面与当前内容一致，{behind, number} 份在写成页面后有改动"
+  },
+  "writing": {
+    "aria": "正在写 Wiki 页面",
+    "starting": {
+      "title": "用 {count, number} 份资料写 Wiki 页面",
+      "line": "正在启动智能体。已用 {time}"
+    },
+    "reading": {
+      "title": "正在阅读 {count, number} 份资料",
+      "line": "已用 {time}。全部读完后开始写页面。"
+    },
+    "pages": {
+      "title": "{total, number} 个页面中已写好 {written, number} 个",
+      "line": "已用 {time}。即使停止，写好的页面也会保留。",
+      "lineBeside": "已用 {time}。",
+      "stray": "已用 {time}。正在写的页面：{path}"
+    },
+    "done": {
+      "title": "{count, number} 个 Wiki 页面已全部写好",
+      "line": "这些是智能体写的草稿，请边读边核对。"
+    },
+    "some": {
+      "title": "{count, plural, =0 {没有写出 Wiki 页面} other {已写好 # 个 Wiki 页面}}",
+      "line": "还有 {count, number} 份资料没有页面。写好的页面是草稿，请边读边核对。",
+      "none": "智能体没有写页面就结束了。原因在对话里。"
+    },
+    "covered": {
+      "title": "没有需要新写的页面",
+      "line": "Wiki 中已有这些内容，因此现有页面现在也引用了这些资料。"
+    },
+    "stopped": "{count, plural, =0 {在写第一个页面之前停止} other {写好 # 个页面后停止}}",
+    "failed": "{count, plural, =0 {在写第一个页面之前中断} other {写好 # 个页面后中断}}",
+    "kept": "写好的页面保持不变。",
+    "keptNone": "文件夹中没有写入页面。",
+    "cut": "未写完的页面没有保存。",
+    "unfinished": "{agent} 没能完成工作。",
+    "join": "",
+    "stop": "停止",
+    "ask": "提问",
+    "resume": "{written, plural, =0 {用 {count, number} 份资料重新写} other {继续写剩下的 {count, number} 个}}",
+    "more": "还有 {count, number} 份资料在等待",
+    "asks": "对话正在等待你的许可。回答后继续写。",
+    "row": {
+      "waiting": "等待中",
+      "reading": "正在读",
+      "read": "已读",
+      "writing": "正在写",
+      "asking": "等待你的许可",
+      "unwritten": "还没写",
+      "covered": "没有新内容，所以没写页面"
+    }
   },
   "sourcesHome": {
     "aria": "按文件夹或文件类型分组的来源，以及有 Wiki 页面的来源数",
@@ -1123,11 +1170,9 @@
       "undated": "无日期"
     },
     "rowAria": "{name}：{total, number} 份来源，{withPage, number} 份有 Wiki 页面，{waiting, number} 份待写页面。按下后在表格旁列出。",
-    "writing": "正在为这里的一份来源写 Wiki 页面",
     "panel": {
       "nextTitle": "撰写 Wiki 页面的顺序",
       "lead": "按下“{action}”后，代理会从上往下读取下面的来源并写 Wiki 页面。",
-      "leadRunning": "还有 {count, number} 份来源未写。智能体从上往下撰写，写完的来源会从列表中移除。",
       "privacy": "Atlas 不会把你的来源发送到任何地方，只有交给智能体的工作会经过该智能体的服务。",
       "waitingTitle": "此处待写页面的来源",
       "nextEmpty": "这里没有待写的 Wiki 页面了。",
@@ -1141,7 +1186,6 @@
       "order": "按每个 Wiki 页面记录的日期",
       "from": "{more, plural, =0 {来自 {source}} other {来自 {source} 及另外 # 份}}",
       "empty": "还没有记录日期的 Wiki 页面。",
-      "none": "写好 Wiki 页面后，它会和来源一起显示在这里。Wiki 页面是总结来源的 Markdown 文件，每条事实都注明了它在来源中的位置。",
       "steps": {
         "press": "按下“{action}”。",
         "connectThenPress": "先连接编码代理，再按下“{action}”。",

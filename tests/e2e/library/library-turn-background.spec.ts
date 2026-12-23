@@ -145,7 +145,7 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await goToMap(page);
     await rail(page).getByTestId("app-nav-rail-item-library").click();
     await expect(page.getByTestId("library-agent-dock")).toBeVisible();
-    await expect(page.getByTestId("library-progress-writing")).toBeVisible();
+    await expect(page.getByTestId("library-writing")).toHaveAttribute("data-phase", /^(reading|writing)$/);
     await expect(page.getByTestId("library-progress-continue")).toHaveCount(0);
     await expect(card(page)).toHaveCount(0);
 
@@ -153,7 +153,7 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await expect.poll(() => writesTo(page, "wiki/architecture.md")).toBe(1);
     await harnessAnswer(page, "Wrote the architecture page.");
     await expect.poll(() => logEntries(page), { message: "the turn's log entry" }).toBe(1);
-    await expect(page.getByTestId("library-progress-continue")).toBeEnabled();
+    await expect(page.getByTestId("library-writing")).toHaveAttribute("data-phase", "done");
     expect((await harnessCalls(page)).filter((method) => method === "session/prompt"), "the return restarted the turn").toHaveLength(1);
   });
 
@@ -251,6 +251,8 @@ for (const locale of ["en", "ko"]) {
       await page.setViewportSize(SMALLEST_WINDOW);
       await setTextSize(page, size);
       await startWritingTurn(page, { locale });
+      // At this width the conversation would cover the list of pages, so it opens on the person's press.
+      await page.getByTestId("library-open-conversation").click();
       await expect(page.getByTestId("acp-turn-tail")).toBeVisible();
       await waitForAnimationsDone(page.getByTestId("library-agent-dock"));
       const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;

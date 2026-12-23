@@ -64,7 +64,7 @@ export function useOpenAnswer({ answer, replacedBy, rewrites, reviews, sources, 
     const band = bandRef.current;
     const isPastBand = scroller && band && band.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().top;
     if (!isPastBand) landingRef.current = { slug: waiting, top: scroller?.scrollTop ?? 0 };
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- only the drawn page says whether the person has read past the band.
+    // Only the drawn page says whether the person has read past the band.
     setPlace((current) => ({ ...current, isRead: !isPastBand }));
   }, [articleScrollRef, isUnplaced, landingRef, waiting]);
 

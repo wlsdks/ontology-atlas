@@ -34,8 +34,8 @@ pub struct LibraryPage {
     pub source_paths: Vec<Arc<str>>,
     pub created_by: Option<Box<str>>,
     pub compiled_at: Option<Box<str>>,
-    /// Its description, or its first paragraph.
-    /// Its description; a saved answer's is the line it opens with, once the page is read.
+    /// The summary it records, else its description or its first paragraph; a saved answer's is the
+    /// line it opens with, once the page is read.
     pub summary: Arc<str>,
     pub tags: Vec<Arc<str>>,
     /// `_template.md`, `_log.md`: part of the folder, listed and judged nowhere.
@@ -213,12 +213,21 @@ pub(super) fn concept_index(notes: &[Arc<DocumentRow>]) -> ConceptIndex<'_> {
 }
 
 fn page_of(note: &DocumentRow) -> LibraryPage {
-    let described = [&note.description, &note.definition_preview];
-    let summary = described
-        .into_iter()
-        .flatten()
-        .find(|text| !text.is_empty())
-        .map_or_else(|| "".into(), Arc::clone);
+    // Older saved answers record a fixed English line as their summary.
+    let recorded = if is_answer(&note.slug) {
+        None
+    } else {
+        text_under(&note.frontmatter, "summary").map(Arc::from)
+    };
+    let summary = [
+        recorded,
+        note.description.clone(),
+        note.definition_preview.clone(),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|text| !text.is_empty())
+    .unwrap_or_default();
     LibraryPage {
         slug: Arc::clone(&note.slug),
         title: Arc::clone(&note.title),

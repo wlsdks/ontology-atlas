@@ -28,7 +28,7 @@ const INDEX_ROWS_FADE = { ...INDEX_FOLD_TRANSITION, transitionProperty: "opacity
 export function LibraryIndexColumn({
   onSegmentChange, onAskInside, t, localVault, workVaultScope, handle, nativeVaultRootPath,
   searchHost,
-  setSearchHost, runningSources, newAnswers, justAdded, lintRunning, reportUnseen,
+  setSearchHost, runningSources, homeTellsSources, newAnswers, justAdded, lintRunning, reportUnseen,
   choose, busy, model, openImport,
   reader, sources, home, turns, indexColumn, stateFilter, groupFilter,
 }: {
@@ -41,8 +41,10 @@ export function LibraryIndexColumn({
   nativeVaultRootPath: string | null;
   searchHost: HTMLDivElement | null;
   setSearchHost: Dispatch<SetStateAction<HTMLDivElement | null>>;
-  /** Sources the Continue request in flight named. */
+  /** Sources an agent is at. */
   runningSources: ReadonlySet<string>;
+  /** The Sources home says how far each source is, so the rows do not. */
+  homeTellsSources: boolean;
   newAnswers: ReadonlySet<string>;
   /** Sources that came in with the last Add. */
   justAdded: ReadonlySet<string>;
@@ -148,6 +150,7 @@ export function LibraryIndexColumn({
             onAskInside={onAskInside}
             busy={busy}
             runningSources={runningSources}
+            homeTellsSources={homeTellsSources}
             newAnswers={newAnswers}
             justAdded={justAdded}
             stateFilter={stateFilter}

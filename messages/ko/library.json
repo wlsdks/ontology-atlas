@@ -1080,25 +1080,72 @@
   },
   "progress": {
     "aria": "자료 위키 문서 진행률",
-    "percent": "{percent, number}%",
-    "underOne": "1% 미만",
     "first": "아직 위키 문서가 있는 자료가 없어요",
     "noneCurrent": "최신 위키 문서가 있는 자료가 아직 없어요",
     "today": "오늘 +{count, number}",
     "chartAria": "위키 문서가 있는 자료 수, 각 문서에 적힌 날짜 기준",
     "chartTitle": "{date}부터 위키 문서가 있는 자료 수",
-    "point": "{date}: 지금 자료 {total, number}개 중 {count, number}개 ({percent, number}%)",
+    "point": "{date}: 지금 자료 {total, number}개 중 {count, number}개",
     "dateBasis": "각 점은 위키 문서에 적힌 날짜예요.",
     "undated": "{count, number}개는 날짜 없음",
     "continue": "{count, plural, =1 {자료 1개로 위키 문서 만들기} other {다음 #개 위키 문서 만들기}}",
-    "writing": "자료 {count, number}개 중 {written, number}개의 위키 문서를 썼어요",
     "batchRest": "그 밖에 {count, number}개가 더 있어요.",
     "writer": "<name>{agent}</name>가 써요",
     "writerAnyAgent": "연결한 코딩 에이전트가 써요",
     "batchReturned": "지난 요청의 자료 {count, number}개는 아직 위키 문서가 없어 목록 맨 뒤로 옮겼어요.",
     "allDone": "더 쓸 위키 문서가 없어요",
-    "coveredBehind": "자료 {total, number}개 중 {compiled, number}개는 지금 내용 그대로 위키 문서가 있고, {behind, number}개는 문서를 쓴 뒤 바뀌었어요",
-    "reading": "자료 {count, number}개를 읽고 위키 문서를 쓰는 중이에요"
+    "coveredBehind": "자료 {total, number}개 중 {compiled, number}개는 지금 내용 그대로 위키 문서가 있고, {behind, number}개는 문서를 쓴 뒤 바뀌었어요"
+  },
+  "writing": {
+    "aria": "위키 문서 쓰는 중",
+    "starting": {
+      "title": "자료 {count, number}개로 위키 문서를 써요",
+      "line": "에이전트를 시작하는 중이에요. {time}째"
+    },
+    "reading": {
+      "title": "자료 {count, number}개를 읽고 있어요",
+      "line": "{time}째 읽고 있어요. 다 읽으면 문서를 쓰기 시작해요."
+    },
+    "pages": {
+      "title": "문서 {total, number}개 중 {written, number}개를 썼어요",
+      "line": "{time}째 쓰고 있어요. 중지해도 쓴 문서는 남아요.",
+      "lineBeside": "{time}째 쓰고 있어요.",
+      "stray": "{time}째 쓰고 있어요. 지금 쓰는 문서: {path}"
+    },
+    "done": {
+      "title": "위키 문서 {count, number}개를 다 썼어요",
+      "line": "에이전트가 쓴 초안이에요. 읽으면서 확인하세요."
+    },
+    "some": {
+      "title": "{count, plural, =0 {쓴 위키 문서가 없어요} other {위키 문서 #개를 썼어요}}",
+      "line": "자료 {count, number}개는 아직 문서가 없어요. 쓴 문서는 초안이니 읽으면서 확인하세요.",
+      "none": "에이전트가 문서를 쓰지 않고 끝냈어요. 이유는 대화에 있어요."
+    },
+    "covered": {
+      "title": "새로 쓸 문서가 없었어요",
+      "line": "위키에 이미 있는 내용이라, 있던 문서가 이 자료를 함께 인용해요."
+    },
+    "stopped": "{count, plural, =0 {문서를 쓰기 전에 멈췄어요} other {문서 #개를 쓰고 멈췄어요}}",
+    "failed": "{count, plural, =0 {문서를 쓰기 전에 끊겼어요} other {문서 #개를 쓰고 끊겼어요}}",
+    "kept": "쓴 문서는 그대로 있어요.",
+    "keptNone": "폴더에 쓴 문서는 없어요.",
+    "cut": "쓰던 문서는 저장하지 않았어요.",
+    "unfinished": "{agent}가 일을 끝내지 못했어요.",
+    "join": " ",
+    "stop": "중지",
+    "ask": "질문하기",
+    "resume": "{written, plural, =0 {자료 {count, number}개로 다시 쓰기} other {남은 {count, number}개 이어서 쓰기}}",
+    "more": "자료 {count, number}개가 더 기다려요",
+    "asks": "대화에서 허락을 기다리고 있어요. 답하면 이어서 써요.",
+    "row": {
+      "waiting": "차례를 기다려요",
+      "reading": "읽는 중",
+      "read": "읽었어요",
+      "writing": "쓰는 중",
+      "asking": "허락을 기다려요",
+      "unwritten": "아직 안 썼어요",
+      "covered": "새로운 내용이 없어 쓰지 않았어요"
+    }
   },
   "sourcesHome": {
     "aria": "폴더나 파일 형식으로 묶은 자료와 위키 문서가 있는 자료 수",
@@ -1123,11 +1170,9 @@
       "undated": "날짜 없음"
     },
     "rowAria": "{name}: 자료 {total, number}개 중 위키 문서 있음 {withPage, number}개, 위키 문서를 쓸 자료 {waiting, number}개. 누르면 표 옆에 목록이 나와요.",
-    "writing": "여기 있는 자료로 위키 문서를 쓰는 중이에요",
     "panel": {
       "nextTitle": "위키 문서를 쓸 순서",
       "lead": "「{action}」⁠를 누르면 에이전트가 아래 자료를 위에서부터 읽고 위키 문서를 써요.",
-      "leadRunning": "아직 쓰지 않은 자료 {count, number}개예요. 에이전트가 위에서부터 쓰고, 다 쓴 자료는 목록에서 빠져요.",
       "privacy": "Atlas는 자료를 어디에도 보내지 않고, 에이전트에게 맡긴 일만 그 에이전트의 서비스를 거쳐요.",
       "waitingTitle": "여기서 위키 문서를 쓸 자료",
       "nextEmpty": "여기에는 더 쓸 위키 문서가 없어요.",
@@ -1141,7 +1186,6 @@
       "order": "위키 문서에 적힌 날짜순",
       "from": "{more, plural, =0 {{source}에서} other {{source} 외 #개에서}}",
       "empty": "아직 날짜가 적힌 위키 문서가 없어요.",
-      "none": "위키 문서가 써지면 여기에 자료와 함께 나타나요. 위키 문서는 자료를 요약하고 사실마다 자료의 위치를 달아 둔 Markdown 파일이에요.",
       "steps": {
         "press": "「{action}」⁠를 누르세요.",
         "connectThenPress": "코딩 에이전트를 연결한 뒤 「{action}」⁠를 누르세요.",

@@ -98,6 +98,10 @@ pub struct LibrarySource {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "typescript", ts(optional, as = "Option<Vec<Arc<str>>>"))]
     pub cited_by: Vec<Arc<str>>,
+    /// The page about it, the newest of several; a page that only cites it is not one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub page: Option<Arc<str>>,
     /// The pages to write again because the file is not the one they recorded; saved answers are
     /// reviewed elsewhere.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -276,6 +280,11 @@ fn source_row(
             _ => false,
         },
         cited_by: slugs(cited.iter()),
+        page: pages
+            .iter()
+            .filter(|citation| citation.is_subject)
+            .max_by_key(|citation| citation.compiled_day)
+            .map(|citation| Arc::clone(&citation.slug)),
         review_pages: slugs(to_review.copied()),
         compiled_day: (state == SourceCompileState::Compiled)
             .then(|| covering.filter_map(|citation| citation.compiled_day).min())

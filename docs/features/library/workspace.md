@@ -261,43 +261,54 @@ the right pane is the progress band over the Sources overview** (2026-11-21,
 `docs/specs/2026-11-21-library-sources-redesign.md`; decision `docs/records/decisions/2026-11-21-library-sources-home-replaces-graph-ae902a78-d4ff-4e23-b6f9-9e34382bff9a.md`);
 in Wiki it is the question desk. A folder with wiki pages and no source shows the empty
 folder's start stage there. When the folder has a source, the **progress band**
-(`docs/specs/2026-11-19-source-progress.md`) stands on top of the overview, at most 112px tall from `md` up, in four cells whose tops share one line (the number, the bar's middle, the chart's title and the button). The number: the percent of sources that
-have a wiki page, rounded down (a share above 0 and under 1% reads `under 1%`), with today's additions on
-its baseline, and under it the sentence in primary ink, which also
-counts the sources that changed after their page was written, since those wait too. The bar: a 6px state bar, each state in its own `SOURCE_STATE_INK` (has a
-page in the page ink, read in part hatched, changed after its wiki page in amber, checking and can't read in
-their own inks, no page grey), 280–560px wide, and under it one row of state presses in bar order, each a
-swatch, its word and a count, ending in a clear press (an × named `Show all N`) whose slot is held
-from the first paint, so a press resizes nothing in the band. With one state the row stays empty.
+(`docs/specs/2026-11-19-source-progress.md`) stands on top of the overview. It says in one sentence how many
+sources have a wiki page, with today's additions beside it, and also counts the sources that changed
+after their page was written, since those wait too. It draws no percent and no bar. Under it is one row of
+state presses, each a swatch, its word and a count, ending in a clear press (an × named `Show all N`)
+whose slot is held from the first paint, so a press resizes nothing in the band. With one state there is
+no press and the row stays empty.
 A press shows only that state's rows in the index, combined with
 the search; pressing it again, the clear press, or Escape clears it, and a press while the
 column is folded unfolds it. The chart: a cumulative step chart by the `compiled_at` each page
 records, at most 26rem wide, titled with what it counts and captioned with its first date and today's count, whose Left and Right keys
-read each point, drawn only from three recorded days; without it the bar takes the room. The
+read each point, drawn only from three recorded days. The
 action: the press that writes the next 10 waiting sources (3 on the local model), with how many
 came back without a page or, otherwise, one line naming the connected agent that writes them (how
 many wait after the press is the overview panel's foot), and in the app one work line under it
 whose slot is held from the first paint: a running mark only while work happens, the kind of
 work, the file's name (its path is the title) as a press that opens it, and `Recent N`, which opens the last three in an
-anchored list. The person's own save is not work and never shows there. Below a 60rem pane the number and bar stack, so
-the band stays inside 112px at 1040. The percent and the sentence's count rise together on a
-folder's first visit in a session, drawn only once the count starts, and later move on from what
-is drawn; at 100% the bar turns green and one light passes along it. Below `md` the chart steps
+anchored list. The person's own save is not work and never shows there. Below a 60rem pane the chart steps
 aside. A door that names its own sources (a source's Write wiki page, a stale page's refresh)
-sends exactly those. While a request runs, no press stands in the band: it says how many pages the request named and how many
-are written, the overview's steps go, and its panel counts what is still to be written. Once nothing is
-left the band alone says so. **Under the band is the Sources overview**
+sends exactly those. Once nothing is
+left the band alone says so.
+
+**While pages are being written, one list is the whole home** (2026-12-24,
+`src/views/library/ui/progress/WritingRunList.tsx`): every source the request named, in the order sent,
+one 64px row each. A row says it waits, is being read, was read, or is being written, and turns into its
+finished page where it stands: the page's title and one-line summary, and the whole row opens it. No row
+changes place or height. The headline counts what is on disk (`3 of 6 pages written`), and one ring marks
+the source being worked on; when the agent is at none of them, the ring stands after the line. A page the
+agent writes under another name is told by the source it cites; one that matches no row is named in the
+line. Past ten sources the rest are one line. **Stop** stands in the headline unless the conversation is
+beside it, which has its own. A stopped or failed run keeps its written rows, says what was not saved,
+and offers `Write the other N`, which goes on in the same list. The finished list stays, also after
+another tab, until the person opens anything; then the band and overview come back. Below 1280px a
+request sent from the home keeps the conversation shut, since it would cover the list, and opens it only
+when the agent asks for permission. While the list stands the index marks no source; with a source or
+page open instead, only the source being written has the ring.
+
+**Under the band is the Sources overview**
 (`src/widgets/library-sources-overview/`), drawn from the facts the folder already holds and
-no canvas: on the left a table with one row per first-level folder under `sources/` (per file
+no canvas: on the left, for more than ten sources or more than one folder, a table with one row per first-level folder under `sources/` (per file
 type when there are fewer than two folders; a switch picks either), each row its name, its
-source count, a state bar in the band's inks with its share, how many wait, and the day of its
+source count, a state bar in the legend's inks, how many have a page and how many wait, and the day of its
 latest wiki page; under the table the five pages written last, each a light written sheet with the source it came
 from and its date on one line; on the right the files the band's write button sends next, in its
 order, each marked only when its state is not the panel's usual no-page (one with a page says its source changed), under the press's
 explanation and, in the app, what leaves the computer: Atlas sends sources nowhere, and an agent
 given a page to write or a question reads the sources it needs, which may reach that agent's
 service. A short window scrolls the list, never that text or the foot. Rows arrive as
-the folder is read, sort by a header press and hold their order while a batch runs. Pressing a
+the folder is read and sort by a header press. Pressing a
 row tints it, gives the panel that folder's waiting files, and narrows the index list with a
 `Folder: name` chip; the chip's ×, the row again or Escape clears it. The index list marks each
 file no page was written from with the words *no page*, and a file that has one with nothing. Without a

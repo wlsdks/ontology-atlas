@@ -458,7 +458,7 @@ export function useLibraryTurns({
           workRuns.finishTurn(turnRunId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: start.vaultRoot }, Date.now());
         }
         endLibraryTurn(workVaultScope, generation);
-        if (kind === "compile") compileTurnEnded(workVaultScope);
+        if (kind === "compile") compileTurnEnded(workVaultScope, { how: completion.outcome, stopReason: completion.stopReason });
         const page = libraryPageOf(workVaultScope, pageRef.current!);
         if (generation !== page.generation.current) return;
         page.readOnly.current = false;

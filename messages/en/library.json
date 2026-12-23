@@ -1080,25 +1080,72 @@
   },
   "progress": {
     "aria": "Wiki page progress for sources",
-    "percent": "{percent, number}%",
-    "underOne": "under 1%",
     "first": "No source has a wiki page yet",
     "noneCurrent": "No source has a current wiki page yet",
     "today": "+{count, number} today",
     "chartAria": "Sources with a wiki page, by the date each page records",
     "chartTitle": "Sources with a wiki page since {date}",
-    "point": "{date}: {count, number} of today's {total, number} ({percent, number}%)",
+    "point": "{date}: {count, number} of today's {total, number}",
     "dateBasis": "Each point uses the date its wiki page records.",
     "undated": "{count, plural, one {# has no date} other {# have no date}}",
     "continue": "{count, plural, =1 {Write a wiki page from 1 source} other {Write wiki pages for the next #}}",
-    "writing": "{written, number} of {count, number} wiki pages written",
     "batchRest": "{count, number} more besides these.",
     "writer": "<name>{agent}</name> writes the pages",
     "writerAnyAgent": "The coding agent you connected writes the pages",
     "batchReturned": "{count, plural, one {# source from the last request still has no wiki page and moved to the end of the list.} other {# sources from the last request still have no wiki page and moved to the end of the list.}}",
     "allDone": "No wiki page left to write",
-    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a current wiki page. {behind, number} changed after the page was written",
-    "reading": "Reading {count, plural, one {# source} other {# sources}} to write wiki pages"
+    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a current wiki page. {behind, number} changed after the page was written"
+  },
+  "writing": {
+    "aria": "Writing wiki pages",
+    "starting": {
+      "title": "Writing wiki pages from {count, plural, one {# source} other {# sources}}",
+      "line": "Starting the agent. {time} so far."
+    },
+    "reading": {
+      "title": "Reading {count, plural, one {# source} other {# sources}}",
+      "line": "{time} so far. Writing starts once all are read."
+    },
+    "pages": {
+      "title": "{written, number} of {total, plural, one {# page} other {# pages}} written",
+      "line": "Writing for {time}. If you stop, the written pages stay.",
+      "lineBeside": "Writing for {time}.",
+      "stray": "Writing for {time}. The page now: {path}"
+    },
+    "done": {
+      "title": "{count, plural, one {The wiki page is written} other {All # wiki pages are written}}",
+      "line": "The agent wrote {count, plural, one {this draft. Check it} other {these drafts. Check them}} as you read."
+    },
+    "some": {
+      "title": "{count, plural, =0 {No wiki page was written} one {# wiki page is written} other {# wiki pages are written}}",
+      "line": "{count, plural, one {# source still has} other {# sources still have}} no page. The written pages are drafts; check them as you read.",
+      "none": "The agent finished without writing a page. The conversation says why."
+    },
+    "covered": {
+      "title": "There was no new page to write",
+      "line": "The wiki already says this, so a page that was there now cites these sources too."
+    },
+    "stopped": "{count, plural, =0 {Stopped before the first page} one {Stopped after # page} other {Stopped after # pages}}",
+    "failed": "{count, plural, =0 {Cut off before the first page} one {Cut off after # page} other {Cut off after # pages}}",
+    "kept": "The written pages are kept.",
+    "keptNone": "No page was written to the folder.",
+    "cut": "The unfinished one was not saved.",
+    "unfinished": "{agent} could not finish.",
+    "join": " ",
+    "stop": "Stop",
+    "ask": "Ask a question",
+    "resume": "{written, plural, =0 {Write from {count, plural, one {# source} other {# sources}} again} other {Write the other {count, number}}}",
+    "more": "{count, plural, one {# more source is waiting} other {# more sources are waiting}}",
+    "asks": "The conversation is waiting for your OK. Writing goes on once you answer.",
+    "row": {
+      "waiting": "Waiting its turn",
+      "reading": "Reading",
+      "read": "Read",
+      "writing": "Writing",
+      "asking": "Waiting for your OK",
+      "unwritten": "Not written yet",
+      "covered": "Nothing new in it, so no page"
+    }
   },
   "sourcesHome": {
     "aria": "Sources grouped by folder or file type, with how many have a wiki page",
@@ -1123,11 +1170,9 @@
       "undated": "No date"
     },
     "rowAria": "{name}: {total, plural, one {# source} other {# sources}}, {withPage, number} with a wiki page, {waiting, number} with a page to write. Press to list them beside the table.",
-    "writing": "A wiki page is being written for a source here",
     "panel": {
       "nextTitle": "Order for writing wiki pages",
       "lead": "Press “{action}” and the agent reads the sources below, top first, and writes their wiki pages.",
-      "leadRunning": "{count, plural, one {# source is} other {# sources are}} still to be written. The agent works from the top, and a source leaves this list once its page is written.",
       "privacy": "Atlas sends your sources nowhere; work you give an agent goes through that agent's service.",
       "waitingTitle": "Pages to write here",
       "nextEmpty": "No wiki page left to write here.",
@@ -1141,7 +1186,6 @@
       "order": "By the date each wiki page records",
       "from": "{more, plural, =0 {from {source}} other {from {source} and # more}}",
       "empty": "No wiki page records a date yet.",
-      "none": "When a wiki page is written, it appears here with the sources it came from. A wiki page sums up sources in Markdown and notes, for each fact, where in a source it came from.",
       "steps": {
         "press": "Press “{action}”.",
         "connectThenPress": "Connect a coding agent, then press “{action}”.",

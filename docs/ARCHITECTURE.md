@@ -1086,7 +1086,9 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   draws the question desk. Opening a document replaces either and
   gives it back on close. The band derives from the library model alone
   (`deriveSourceProgress`), sends nothing, and its press starts the bounded
-  Compile request `useCompileBatch` names.
+  Compile request `useCompileBatch` names. While that request runs, and until the
+  person opens anything after it, `WritingRunList` stands in place of both; the run
+  is held for the session per folder in `views/library/lib/compile/writing-run.ts`.
 - Filed answers retain citations with `unmeasured` source receipts. Passive
   hashing describes current files, not the bytes used by an older answer. App
   writes register with the vault session's existing one-shot self-write ledger,

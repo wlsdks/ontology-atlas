@@ -172,7 +172,7 @@ export function useLibraryAgent(
     return nonce;
   }, [hand]);
   /** Hands the request to the agent with the conversation left as it is, for one the page itself follows. */
-  const startAside = useCallback((request: LibraryRequest) => void hand(request), [hand]);
+  const startAside = useCallback((request: LibraryRequest): number | null => hand(request), [hand]);
   const withdraw = useCallback(() => setOpeningRequest(null), []);
 
   return {

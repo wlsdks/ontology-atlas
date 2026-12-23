@@ -209,6 +209,18 @@ export function completedAcpReadEvent(
   };
 }
 
+/** What a read or a write the agent ended came to, or null for any other tool or one the person's Stop cut off. */
+export function acpStepResult(
+  event: { kind: string; toolKind?: string; status?: string; rawInput?: unknown },
+  vaultRoot: string | null,
+): { kind: "read" | "write"; ref: string; isDone: boolean } | null {
+  const toolKind = event.toolKind?.trim().toLowerCase();
+  const kind = toolKind === "read" ? "read" : toolKind === "write" || toolKind === "edit" ? "write" : null;
+  if (event.kind !== "tool" || kind === null || (event.status !== "completed" && event.status !== "failed")) return null;
+  const target = libraryWorkTargetFromToolInput(event.rawInput, vaultRoot);
+  return target && { kind, ref: target.ref, isDone: event.status === "completed" };
+}
+
 /** A changed page revision is the ACP route's observed write receipt, without attributing its author. */
 export function observedWikiWriteEvents(
   before: ReadonlyMap<string, number>,

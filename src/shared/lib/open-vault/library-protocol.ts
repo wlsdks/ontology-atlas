@@ -85,11 +85,7 @@ grouping: TableGrouping | null,
  * The folder's first read has ended. A walk names one folder first, so its shape is judged only
  * then.
  */
-hasReadAll: boolean,
-/**
- * Paths an agent is writing pages from; a folder of one keeps a row of its own.
- */
-writing: Array<string>, sort: TableSort, pick: TablePick | null,
+hasReadAll: boolean, sort: TableSort, pick: TablePick | null,
 /**
  * The most of the pick's waiting sources to name.
  */
@@ -181,6 +177,10 @@ needsCompile?: boolean,
  */
 citedBy?: Array<string>,
 /**
+ * The page about it, the newest of several; a page that only cites it is not one.
+ */
+page?: string,
+/**
  * The pages to write again because the file is not the one they recorded; saved answers are
  * reviewed elsewhere.
  */
@@ -223,8 +223,8 @@ export type LibraryPage = { slug: string, title: string,
  */
 sourcePaths: Array<string>, createdBy: string | null, compiledAt: string | null,
 /**
- * Its description, or its first paragraph.
- * Its description; a saved answer's is the line it opens with, once the page is read.
+ * The summary it records, else its description or its first paragraph; a saved answer's is the
+ * line it opens with, once the page is read.
  */
 summary: string, tags: Array<string>,
 /**
@@ -319,14 +319,6 @@ export type SourceProgress = { total: number, compiled: number,
  * Sources with nothing to write a page from; `byState` counts them as `not-compiled`.
  */
 blank: number, byState: SourcesByState,
-/**
- * `compiled / total` in percent, rounded down; 100 only when every source is compiled.
- */
-percent: number,
-/**
- * Between 0 and 1 %, where `percent` alone would read 0.
- */
-underOnePercent: boolean,
 /**
  * Pages written today.
  */
@@ -431,11 +423,7 @@ folders: number, types: number,
 /**
  * In the order asked for.
  */
-rows: Array<TableRow>,
-/**
- * The keys of the groups being written.
- */
-writing: Array<string>, picked: PickedGroups | null, };
+rows: Array<TableRow>, picked: PickedGroups | null, };
 
 export type TableRow = {
 /**

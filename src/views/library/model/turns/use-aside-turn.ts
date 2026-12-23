@@ -9,29 +9,32 @@ type WorkReport = NonNullable<AcpChatPanelProps["onTurnWorkChange"]>;
 type StopReport = NonNullable<AcpChatPanelProps["onTurnStopChange"]>;
 
 /**
- * A saved answer is written again with the conversation shut: its page says how far it is and holds its
- * Stop. The conversation opens only for what the person has to answer there, a permission or a sign-in.
+ * A turn the page itself follows needs no conversation on screen: a saved answer written again, which its
+ * own page tells, and pages written on the Sources home. The page holds the turn's Stop; the conversation
+ * opens only for what the person has to answer there, a permission or a sign-in.
  */
-export function useRewriteTurn({ agent, answerRefresh, observeWork, reportStop }: {
+export function useAsideTurn({ agent, answerRefresh, isWritingPages, observeWork, reportStop }: {
   agent: Pick<ReturnType<typeof useLibraryAgent>, "openingRequest" | "setOpen">;
   answerRefresh: Pick<ReturnType<typeof useAnswerRefresh>, "running" | "lose" | "onStopChange">;
+  isWritingPages: boolean;
   observeWork: WorkReport;
   reportStop: StopReport;
 }): { onWorkChange: WorkReport; onStopChange: StopReport } {
   const { openingRequest, setOpen } = agent;
   const { running, lose, onStopChange } = answerRefresh;
-  const isWriting = running !== null;
+  const isRewriting = running !== null;
+  const isFollowed = isRewriting || isWritingPages;
   const isUnsent = useIsUnsent(openingRequest?.kind === "refresh" ? openingRequest.nonce : null);
   useEffect(() => {
-    if (!isWriting || !isUnsent) return;
+    if (!isRewriting || !isUnsent) return;
     lose();
     setOpen(true);
-  }, [isUnsent, isWriting, lose, setOpen]);
+  }, [isRewriting, isUnsent, lose, setOpen]);
   return {
     onWorkChange: useCallback((work) => {
       observeWork(work);
-      if (isWriting && work?.asking) setOpen(true);
-    }, [isWriting, observeWork, setOpen]),
+      if (isFollowed && work?.asking) setOpen(true);
+    }, [isFollowed, observeWork, setOpen]),
     onStopChange: useCallback((stop) => {
       reportStop(stop);
       onStopChange(stop);

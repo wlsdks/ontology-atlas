@@ -318,15 +318,7 @@ impl Library {
             }
             LibraryQuestion::FoldersAlike { key, table } => {
                 let groups = self.counted(reader);
-                let (files, rows) = self.source_rows();
-                let keys = sources_table::folders_alike(
-                    &groups,
-                    files,
-                    rows,
-                    &key,
-                    &table,
-                    reader.today(),
-                );
+                let keys = sources_table::folders_alike(&groups, &key, &table, reader.today());
                 self.groups = Some(groups);
                 LibraryReply::FoldersAlike { keys }
             }

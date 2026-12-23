@@ -58,6 +58,7 @@ export {
   beginLibraryWork,
   clearLibraryWork,
   completeLibraryWork,
+  acpStepResult,
   completedAcpReadEvent,
   libraryWorkErrorEvent,
   libraryWorkEventFromAcpSnapshot,

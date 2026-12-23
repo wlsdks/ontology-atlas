@@ -26,6 +26,7 @@ export function SourceRow({
   hitOpen,
   running,
   justAdded,
+  isMarked,
   needle,
   tabIndex,
   onFocusRow,
@@ -45,6 +46,8 @@ export function SourceRow({
   running: boolean;
   /** It came in with the last Add. */
   justAdded: boolean;
+  /** Its state is drawn at its end; false where the screen beside it says the same. */
+  isMarked: boolean;
   needle: string;
   tabIndex: number;
   onFocusRow: () => void;
@@ -89,14 +92,14 @@ export function SourceRow({
             {row.format ? row.format.toUpperCase() : t("sources.noFormat")}
           </span>
         )}
-        {running ? (
+        {running && isMarked ? (
           <span data-testid={`library-source-running-${row.state === "compiled" ? "done" : "running"}`} className="flex flex-none items-center">
             <WorkGlyph phase={row.state === "compiled" ? "done" : "running"} size={ICON_SIZE.sm} />
             <span className="sr-only">{stateLabel}</span>
           </span>
         ) : (
           <>
-            {justAdded || mark ? (
+            {isMarked && (justAdded || mark) ? (
               <span
                 aria-hidden
                 data-testid={justAdded ? "library-source-just-added" : `library-source-${row.state === "stale" ? "changed" : "no-page"}`}

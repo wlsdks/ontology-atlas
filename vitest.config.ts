@@ -135,6 +135,7 @@ const domUnitFiles = [
   'src/views/home/model/trail/use-footprint-trail.test.ts',
   'src/views/home/model/use-map-waits-for-folder.test.ts',
   'src/views/library/lib/compile/use-compile-batch.test.ts',
+  'src/views/library/lib/compile/writing-run.test.ts',
   'src/views/library/lib/wiki/use-observed-wiki-work.test.ts',
   'src/views/library/model/home/library-toast-offsets.test.ts',
   'src/views/library/model/library-selection.test.ts',

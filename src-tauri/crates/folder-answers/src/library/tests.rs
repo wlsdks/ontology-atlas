@@ -225,6 +225,8 @@ fn a_source_names_each_page_written_from_it_and_those_to_write_again() {
         ["wiki/answers/kept", "wiki/older", "wiki/plan"]
     );
     assert_eq!(names(&plan.review_pages), ["wiki/older"]);
+    // Both pages are about it; the dated one is the newer.
+    assert_eq!(plan.page.as_deref(), Some("wiki/plan"));
     assert!(plan.needs_compile);
     let freshness = plan.write_ups.iter().map(|page| page.freshness);
     assert_eq!(
@@ -295,6 +297,7 @@ fn a_source_cited_beside_another_is_done_only_once_a_finished_run_named_it() {
         let rows = Opened::new(files).settled();
         let terms = source(&rows, "sources/terms.md");
         assert_eq!(names(&terms.cited_by), ["wiki/plan"]);
+        assert_eq!(terms.page, None);
         (terms.state, terms.needs_compile)
     };
     assert_eq!(state(&files), (SourceCompileState::NotCompiled, true));
@@ -398,7 +401,7 @@ fn progress_counts_compiled_sources_on_the_day_their_page_records() {
         ..EMPTY
     };
     assert_eq!(progress.by_state, counted);
-    assert_eq!((progress.total, progress.percent), (7, 85));
+    assert_eq!((progress.total, progress.compiled), (7, 6));
     assert_eq!((progress.today, progress.undated), (2, 2));
     let points = progress
         .series
@@ -420,6 +423,7 @@ fn progress_since(first: &str) -> SourceProgress {
         is_blank: false,
         needs_compile: false,
         cited_by: Vec::new(),
+        page: None,
         review_pages: Vec::new(),
         compiled_day: reader.recorded_day(day),
         write_ups: Vec::new(),
@@ -453,7 +457,7 @@ fn the_line_is_drawn_by_days_then_weeks_then_months_and_never_past_its_points() 
 
 #[test]
 fn pages_are_read_after_the_first_answer_and_judged_against_the_folder() {
-    let page = "---\ntitle: Plan\ndescribes: [domains/pay, domains/gone]\n---\n\nText.\n";
+    let page = "---\ntitle: Plan\nsummary: What the plan is for.\ndescribes: [domains/pay, domains/gone]\n---\n\nText.\n";
     let folder = Opened::new(&[
         ("domains/pay.md", "---\nkind: domain\n---\n"),
         ("wiki/plan.md", page),
@@ -466,6 +470,8 @@ fn pages_are_read_after_the_first_answer_and_judged_against_the_folder() {
     let first = folder.rows(None, Vec::new());
     assert!(first.is_reading_pages);
     assert!(all(&first.pages).iter().all(|page| page.verdict.is_none()));
+    let fixed_line = |page: &&LibraryPage| page.summary.contains("retained answer");
+    assert!(!all(&first.pages).iter().any(fixed_line));
 
     let second = folder.rows(Some(first.answer), Vec::new());
     assert!(!second.is_reading_pages);
@@ -474,6 +480,7 @@ fn pages_are_read_after_the_first_answer_and_judged_against_the_folder() {
         panic!("the two pages, not {pages:?}");
     };
     assert_eq!(names(&plan.describes), ["domains/pay"]);
+    assert_eq!(&*plan.summary, "What the plan is for.");
     let verdict = plan.verdict.as_ref().unwrap();
     let codes: Vec<&str> = verdict
         .problems
@@ -552,14 +559,10 @@ fn the_column_lists_each_page_once_the_ones_to_look_at_first() {
     assert_eq!(plan.reasons, [WikiRowReason::Stale]);
 }
 
-fn table(writing: &[&str], pick: Option<TablePick>) -> TableAsked {
+fn table(pick: Option<TablePick>) -> TableAsked {
     TableAsked {
         grouping: None,
         has_read_all: true,
-        writing: writing
-            .iter()
-            .map(std::string::ToString::to_string)
-            .collect(),
         sort: TableSort {
             column: TableColumn::Waiting,
             descending: true,
@@ -580,10 +583,9 @@ fn the_table_folds_alike_folders_and_says_what_a_pick_of_them_stands_for() {
         LibraryReply::SourcesTable(table) => table,
         other => panic!("the table, not {other:?}"),
     };
-    let asked = table(&["sources/batch-2/a.md"], None);
+    let asked = table(None);
     let reply = drawn(asked.clone());
-    assert_eq!((reply.folders, reply.rows.len()), (6, 2));
-    assert_eq!(reply.writing, ["folder:batch-2"]);
+    assert_eq!((reply.folders, reply.rows.len()), (6, 1));
     let alike = reply.rows.iter().find(|row| row.alike.is_some()).unwrap();
     let LibraryReply::FoldersAlike { keys } = folder.ask(LibraryQuestion::FoldersAlike {
         key: alike.key.clone(),
@@ -591,23 +593,23 @@ fn the_table_folds_alike_folders_and_says_what_a_pick_of_them_stands_for() {
     }) else {
         panic!("the folders");
     };
-    assert_eq!(keys.len(), 5);
+    assert_eq!(keys.len(), 6);
 
     let pick = TablePick {
         grouping: TableGrouping::Folder,
         keys,
     };
-    let picked = drawn(table(&[], Some(pick))).picked.unwrap();
+    let picked = drawn(table(Some(pick))).picked.unwrap();
     assert!(picked.row.is_some() && !picked.is_gone);
     assert_eq!(
         names(&picked.waiting),
-        ["sources/batch-1/a.md", "sources/batch-3/a.md"]
+        ["sources/batch-1/a.md", "sources/batch-2/a.md"]
     );
     let gone = TablePick {
         grouping: TableGrouping::Folder,
         keys: vec!["folder:gone".to_string()],
     };
-    assert!(drawn(table(&[], Some(gone))).picked.unwrap().is_gone);
+    assert!(drawn(table(Some(gone))).picked.unwrap().is_gone);
 }
 
 #[test]

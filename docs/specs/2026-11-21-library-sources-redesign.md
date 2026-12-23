@@ -417,3 +417,4 @@ with the pull request, so the owner can reverse this by choosing the treemap.
 - 2026-11-22: source line cites follow the code into the files and lines that hold it after the structure cleanup; a cite whose code changed keeps its file and drops the line; no plan changed.
 - 2026-12-18: the Sources home's row, reader and renamed-folder walks move to `src/views/library/ui/page/LibraryPage.sources-home.test.tsx`; criterion 7's overflow cite names the responsive overflow audit, which measures `/en/library/` at the 1040 px app floor. No plan changed.
 - 2026-12-19: status set to historical. S-1 to S-4 merged (#3742, #3753, #3770) per the rebuild-order table.
+- 2026-12-24: the one share rule is gone with the percent; a row says how many sources have a page. The running batch left the table and the panel for its own list, and ten sources or fewer in one folder draw no table.

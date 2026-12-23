@@ -1080,25 +1080,72 @@
   },
   "progress": {
     "aria": "資料のWikiページ進捗",
-    "percent": "{percent, number}%",
-    "underOne": "1%未満",
     "first": "Wikiページがある資料はまだありません",
     "noneCurrent": "最新のWikiページがある資料はまだありません",
     "today": "今日 +{count, number}",
     "chartAria": "Wikiページがある資料の数（各ページに記された日付順）",
     "chartTitle": "{date}からの、Wikiページがある資料数",
-    "point": "{date}：現在の資料{total, number}件中{count, number}件（{percent, number}%）",
+    "point": "{date}：現在の資料{total, number}件中{count, number}件",
     "dateBasis": "各点はWikiページに記された日付です。",
     "undated": "日付なし{count, number}件",
     "continue": "{count, plural, =1 {資料1件からWikiページを作成} other {次の#件のWikiページを作成}}",
-    "writing": "資料{count, number}件のうち{written, number}件のWikiページを書きました",
     "batchRest": "ほかに{count, number}件あります。",
     "writer": "<name>{agent}</name>が書きます",
     "writerAnyAgent": "接続したコーディングエージェントが書きます",
     "batchReturned": "前回のリクエストの資料{count, number}件はまだWikiページがないため、一覧の最後に移しました。",
     "allDone": "書くWikiページはもうありません",
-    "coveredBehind": "資料{total, number}件中{compiled, number}件には今の内容のWikiページがあり、{behind, number}件はページを書いた後に変わりました",
-    "reading": "資料{count, number}件を読んでWikiページを書いています"
+    "coveredBehind": "資料{total, number}件中{compiled, number}件には今の内容のWikiページがあり、{behind, number}件はページを書いた後に変わりました"
+  },
+  "writing": {
+    "aria": "Wikiページを書いています",
+    "starting": {
+      "title": "資料{count, number}件からWikiページを書きます",
+      "line": "エージェントを起動しています。{time}経過"
+    },
+    "reading": {
+      "title": "資料{count, number}件を読んでいます",
+      "line": "{time}経過。すべて読み終えるとページを書き始めます。"
+    },
+    "pages": {
+      "title": "ページ{total, number}件のうち{written, number}件を書きました",
+      "line": "{time}経過。停止しても、書いたページは残ります。",
+      "lineBeside": "{time}経過。",
+      "stray": "{time}経過。今書いているページ：{path}"
+    },
+    "done": {
+      "title": "Wikiページ{count, number}件をすべて書きました",
+      "line": "エージェントが書いた下書きです。読みながら確認してください。"
+    },
+    "some": {
+      "title": "{count, plural, =0 {書いたWikiページはありません} other {Wikiページ#件を書きました}}",
+      "line": "資料{count, number}件にはまだページがありません。書いたページは下書きなので、読みながら確認してください。",
+      "none": "エージェントはページを書かずに終えました。理由は会話にあります。"
+    },
+    "covered": {
+      "title": "新しく書くページはありませんでした",
+      "line": "すでにWikiにある内容なので、既存のページがこの資料も引用しています。"
+    },
+    "stopped": "{count, plural, =0 {ページを書く前に停止しました} other {ページ#件を書いて停止しました}}",
+    "failed": "{count, plural, =0 {ページを書く前に途切れました} other {ページ#件を書いて途切れました}}",
+    "kept": "書いたページはそのままです。",
+    "keptNone": "フォルダに書いたページはありません。",
+    "cut": "書きかけのページは保存していません。",
+    "unfinished": "{agent}が作業を終えられませんでした。",
+    "join": "",
+    "stop": "停止",
+    "ask": "質問する",
+    "resume": "{written, plural, =0 {資料{count, number}件でもう一度書く} other {残り{count, number}件を続けて書く}}",
+    "more": "ほかに資料{count, number}件が待っています",
+    "asks": "会話で許可を待っています。答えると続きを書きます。",
+    "row": {
+      "waiting": "順番を待っています",
+      "reading": "読んでいます",
+      "read": "読みました",
+      "writing": "書いています",
+      "asking": "許可を待っています",
+      "unwritten": "まだ書いていません",
+      "covered": "新しい内容がないため書きませんでした"
+    }
   },
   "sourcesHome": {
     "aria": "フォルダまたはファイル形式でまとめた資料と、Wikiページがある資料の数",
@@ -1123,11 +1170,9 @@
       "undated": "日付なし"
     },
     "rowAria": "{name}：資料{total, number}件のうちWikiページあり{withPage, number}件、Wikiページを書く資料{waiting, number}件。押すと表の横に一覧が出ます。",
-    "writing": "ここにある資料からWikiページを作成中です",
     "panel": {
       "nextTitle": "Wikiページを書く順番",
       "lead": "「{action}」を押すと、エージェントが下の資料を上から読み、Wikiページを書きます。",
-      "leadRunning": "まだ書いていない資料は{count, number}件です。エージェントが上から順に書き、書き終えた資料は一覧から外れます。",
       "privacy": "Atlasは資料をどこにも送らず、エージェントに任せた作業だけがそのエージェントのサービスを通ります。",
       "waitingTitle": "ここでWikiページを書く資料",
       "nextEmpty": "ここには、書くWikiページはもうありません。",
@@ -1141,7 +1186,6 @@
       "order": "各Wikiページに記録された日付順",
       "from": "{more, plural, =0 {{source}から} other {{source}ほか#件から}}",
       "empty": "日付が記録されたWikiページはまだありません。",
-      "none": "Wikiページが書かれると、元の資料と一緒にここに表示されます。Wikiページは資料をまとめたMarkdownファイルで、事実ごとに資料内の位置を記しています。",
       "steps": {
         "press": "「{action}」を押します。",
         "connectThenPress": "コーディングエージェントを接続してから、「{action}」を押します。",

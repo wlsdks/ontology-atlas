@@ -91,7 +91,7 @@ function unansweredRow(file: VaultSourceFile): LibrarySourceRow {
 
 function unansweredProgress(total: number): SourceProgress {
   return {
-    total, compiled: 0, blank: 0, percent: 0, underOnePercent: false, today: 0, undated: 0, unit: "day", step: 1, series: [],
+    total, compiled: 0, blank: 0, today: 0, undated: 0, unit: "day", step: 1, series: [],
     byState: { "not-compiled": 0, compiled: 0, partial: 0, stale: 0, checking: total, unreadable: 0 },
   };
 }

@@ -102,8 +102,10 @@ export interface LibrarySectionProps {
   /** Moves the index between the Wiki's pages and its separate Sources place. */
   onSegmentChange: (segment: LibraryIndexSegment) => void;
   busy: boolean;
-  /** Sources the Continue request in flight named; their rows show it running, then their check draws. */
+  /** Sources an agent is at; their rows show it running, then their check draws. */
   runningSources?: ReadonlySet<string>;
+  /** The home beside the list says how far each source is, so a row shows no mark of its own. */
+  homeTellsSources?: boolean;
   /** The saved answers a new one waits for, by slug. */
   newAnswers?: ReadonlySet<string>;
   /** Sources that came in with the last Add, until the person leaves Sources. */
@@ -140,6 +142,7 @@ export function LibrarySection({
   onSegmentChange,
   busy,
   runningSources = NONE,
+  homeTellsSources = false,
   newAnswers = NONE,
   justAdded = NONE,
   stateFilter = null,
@@ -310,6 +313,7 @@ export function LibrarySection({
                     hitOpen={Boolean(hit && active && selectedSourceAnchor === hit.anchor)}
                     running={runningSources.has(row.path)}
                     justAdded={justAdded.has(row.path)}
+                    isMarked={!homeTellsSources}
                     needle={needle}
                     tabIndex={sourceRoving.tabIndexOf(rowIndex)}
                     onFocusRow={() => sourceRoving.onRowFocus(rowIndex)}

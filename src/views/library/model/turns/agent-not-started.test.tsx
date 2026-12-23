@@ -34,7 +34,7 @@ describe.each([['en', en], ['ko', ko]] as const)('an agent that did not start (%
 
   it('Compile says one sentence, keeps the batch unmarked and logs the text', () => {
     const { result } = renderHook(() => useCompileSender(shared(useTranslations('library')) as unknown as Parameters<typeof useCompileSender>[0]), { wrapper });
-    expect(result.current([])).toBe(false);
+    expect(result.current([], false)).toBe(false);
     saidOnce();
   });
 
