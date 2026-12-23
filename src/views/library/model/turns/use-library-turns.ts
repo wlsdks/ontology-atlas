@@ -71,7 +71,7 @@ import {
 import { useKeptDeskState } from "./kept-desk-state";
 import { checkReportCitations } from "./report-citations";
 import { turnToolEvents } from "./turn-tool-events";
-import { usePageWriteVerdict } from "./use-page-write-verdict";
+import { usePageWriteCheck } from "./use-page-write-check";
 import type { useLibraryWorkActivity } from "./use-library-work-activity";
 import { checkOwner, wikiCheckOutcome } from "./wiki-check-outcome";
 import {
@@ -179,7 +179,7 @@ export function useLibraryTurns({
   const consumedOpeningNonceRef = useRef<number | null>(null);
   // A new document or source list judges the shown write again.
   const judgedFolder = useMemo(() => ({ docs, sources: model.sources }), [docs, model.sources]);
-  const judgeWrite = usePageWriteVerdict(nativeVaultRootPath, judgedFolder);
+  const judgeWrite = usePageWriteCheck(nativeVaultRootPath, judgedFolder);
   const pendingFixRef = useRef<readonly LintFinding[]>([]);
   const handleFix = useCallback(
     (findings: readonly LintFinding[]) => {

@@ -777,7 +777,10 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   and for a page under `wiki/` the card shows the verdict first: the page as the write
   would leave it (a whole file, or an edit applied to the page on disk), judged against
   the contract, one quiet line when it fits and the codes with the first message when it
-  does not. Allow and Don't stay where they are; the gate is the person.
+  does not. While that check runs, one line says so and every Allow waits; Deny works at
+  once and keeps the focus. A check that fails, cannot know the text, or is not back within
+  five seconds ends as "The page could not be checked", and Allow turns on (2026-12-24).
+  Allow and Don't stay where they are; the gate is the person.
   The dock opens on this screen, above `AcpDockHeader` a lucide `Library` glyph and the
   destination's name: Compile is a job, not a place, and the job runs beside the shelf it
   is compiling. The brief lists the pages that already exist and asks the

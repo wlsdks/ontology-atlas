@@ -187,6 +187,8 @@
       "body": "以防智能体被要求清空文件夹，一轮中超过五次的删除会等待你的回答。",
       "allowRest": "允许本轮其余的删除"
     },
+    "pageChecking": "正在检查页面…",
+    "pageUnchecked": "无法检查此页面，但仍可以允许。",
     "pageFits": "页面结构完好：每条事实都有引用，五个部分按顺序排列。",
     "pageFails": "此页面的结构有 {count} 个问题。允许后将按原样保存，Wiki 列表会显示这些问题。",
     "pageFailsRest": "另有 {count} 个。Wiki 列表会全部显示。",

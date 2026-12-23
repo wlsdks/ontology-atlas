@@ -20,6 +20,7 @@ import type {
   TaskBaselineCaptureResult,
   useAcpSession,
 } from '@/features/acp-session';
+import type { WikiTemplateProblem } from '@/features/library';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
 import type { ToolLabel } from '@/features/acp-session';
@@ -129,10 +130,14 @@ export interface NoticeActions {
   openPage: (path: string) => void;
 }
 
-interface WriteJudgement {
-  ok: boolean;
-  problems: ReadonlyArray<{ code: string; message: string; line?: number }>;
-}
+/**
+ * What a permission card knows of the page an agent wants to write: its check is still running, it
+ * was checked, or no check could be had. The card holds its Allow only while one is running.
+ */
+export type WriteCheck =
+  | { state: 'checking' }
+  | { state: 'checked'; ok: boolean; problems: ReadonlyArray<WikiTemplateProblem> }
+  | { state: 'unchecked' };
 
 export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId'>;
 
@@ -181,12 +186,12 @@ export interface AcpChatPanelProps {
   onOpeningRequestUnsent?: (nonce: number, panelGone?: true) => void;
   /** Keeps the unsent sentence for a host that unmounts the panel; read once on mount. */
   draftStore?: DraftStore;
-  /** Judges a file write before the person decides; null for a request it has no opinion on. */
+  /** Checks a file write before the person decides; null for a request no check will ever come for. */
   judgeWrite?: (request: {
     filePath: string | null;
     rawInput: Record<string, unknown>;
     toolKind: string | null;
-  }) => WriteJudgement | null;
+  }) => WriteCheck | null;
   /** Answers a file permission itself, reading what it needs at the request; a rejection is an answer too. */
   autoDecide?: (request: {
     filePath: string | null;

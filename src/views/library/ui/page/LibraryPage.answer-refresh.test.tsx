@@ -180,12 +180,41 @@ describe('Library retained answer refresh', () => {
     page.bridge.agent.read();
     page.bridge.agent.wait();
     if (manual) {
-      expect(await screen.findByTestId('acp-permission-card')).toHaveTextContent('The page keeps its shape');
+      expect(await screen.findByText(enMessages.acpChat.permission.pageFits)).toBeInTheDocument();
       press(screen.getByTestId('acp-permission-reject'));
     } else {
       await waitFor(() => expect(page.bridge.sent.some(({ method, message }) => method === 'response' && message.id === 902
         && (message.result as { outcome?: { optionId?: string } } | undefined)?.outcome?.optionId === 'allow')).toBe(true));
     }
     expect(page.bridge.text(ANSWER)).toBe(OLD_PAGE);
+  });
+
+  it('holds Allow on a page write until the app has checked the page, then sends the press', async () => {
+    const page = await openLibrary({
+      files: FILES, permissionFile: ANSWER, permissionText: OLD_PAGE, filePermission: true, address: '/en/library/?tab=sources',
+    });
+    let letGo!: () => void;
+    const held = new Promise<void>((resolve) => { letGo = resolve; });
+    const { invoke } = page.bridge;
+    page.bridge.invoke = async (command, args) => {
+      if (command === 'wiki_judge_page_write') await held;
+      return invoke(command, args);
+    };
+    press(await screen.findByTestId('library-questions-open'));
+    press(await screen.findByTestId('answer-refresh-start'));
+    await prompted(page.bridge);
+    page.bridge.agent.read();
+    page.bridge.agent.wait();
+    const card = await screen.findByTestId('acp-permission-card');
+    expect(card).toHaveTextContent(enMessages.acpChat.permission.pageChecking);
+    expect(within(card).getByTestId('acp-permission-allow')).toBeDisabled();
+    expect(within(card).getByTestId('acp-permission-reject')).toHaveFocus();
+
+    letGo();
+    expect(await screen.findByText(enMessages.acpChat.permission.pageFits)).toBeInTheDocument();
+    expect(within(card).getByTestId('acp-permission-reject')).toHaveFocus();
+    press(within(card).getByTestId('acp-permission-allow'));
+    await waitFor(() => expect(page.bridge.sent.find(({ method, message }) => method === 'response' && message.id === 902)?.message.result)
+      .toEqual({ outcome: { outcome: 'selected', optionId: 'allow' } }));
   });
 });

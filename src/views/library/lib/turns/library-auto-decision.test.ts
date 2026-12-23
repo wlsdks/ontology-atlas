@@ -59,4 +59,8 @@ describe("a Library page write answered without a card", () => {
     expect(await libraryAutoDecision(write(page("A fact.")), ROOT, folder({ vaultRoot: "/Users/probe/other" }), asked)).toBeNull();
     expect(asked).not.toHaveBeenCalled();
   });
+
+  it("asks when the check fails, as it does when the check is not back in time", async () => {
+    expect(await libraryAutoDecision(write(page("A fact.")), ROOT, folder(), () => Promise.reject(new Error("folder-unreadable")))).toBeNull();
+  });
 });

@@ -1,6 +1,7 @@
 import type { AcpAutoDecision } from "@/features/acp-session";
-import { automaticWikiWriteAllowed, judgePageWrite, wikiPagePathOf, type PageWriteVerdict } from "@/features/library";
+import { automaticWikiWriteAllowed, judgePageWrite, wikiPagePathOf } from "@/features/library";
 
+import { checkInTime, type JudgePageWrite } from "./check-in-time";
 import type { LiveLibraryFolder } from "./library-folder-mirror";
 
 export interface LibraryWriteRequest {
@@ -8,9 +9,6 @@ export interface LibraryWriteRequest {
   rawInput: Record<string, unknown>;
   toolKind: string | null;
 }
-
-/** The app's verdict on a page write, read from the folder at the request; null means Atlas asks. */
-export type JudgePageWrite = (vaultRoot: string, request: LibraryWriteRequest) => Promise<PageWriteVerdict | null>;
 
 /**
  * Allows a wiki page write without a card, noting that it fits, only when, at this request, the
@@ -29,6 +27,6 @@ export async function libraryAutoDecision(
   const page = wikiPagePathOf(request.filePath, turnRoot);
   if (page && request.toolKind === "edit" && live.writeMode !== "auto") return { ask: true };
   if (live.writeMode !== "auto" || !page || !automaticWikiWriteAllowed(page)) return null;
-  const verdict = await judge(turnRoot, request);
+  const verdict = await checkInTime(judge, turnRoot, request);
   return verdict?.ok ? page : null;
 }
