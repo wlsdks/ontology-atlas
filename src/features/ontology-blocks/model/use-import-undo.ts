@@ -34,10 +34,11 @@ export function useImportUndo() {
   const { deleteDoc, refresh } = useLocalVaultActions();
   const [last, setLast] = useState<{ handle: FileSystemDirectoryHandle | null; files: readonly ImportedFile[] } | null>(null);
 
+  /** A function of its own name, since the notice of a half-done undo calls it again. */
   const undo = useCallback(
-    async (files: readonly ImportedFile[]) => {
+    async function takeBack(files: readonly ImportedFile[]): Promise<void> {
       if (undoing.has(files)) return;
-      const again = { label: t("undo"), onClick: () => void undo(files) };
+      const again = { label: t("undo"), onClick: () => void takeBack(files) };
       if (hasUnsavedText() || (handle && files.some(({ slug }) => editorHoldsText(folderNameOnDisk(handle), slug)))) {
         toast.show(t("undoUnsaved"), "warning", again, { offer: IMPORTED_OFFER });
         return;
@@ -63,7 +64,7 @@ export function useImportUndo() {
       undoing.delete(files);
       if (left.length > 0) {
         setLast({ handle, files: left });
-        toast.show(t("undoFailed", { count: left.length }), "error", { label: t("undo"), onClick: () => void undo(left) }, { offer: IMPORTED_OFFER });
+        toast.show(t("undoFailed", { count: left.length }), "error", { label: t("undo"), onClick: () => void takeBack(left) }, { offer: IMPORTED_OFFER });
         return;
       }
       setLast(null);
