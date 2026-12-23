@@ -768,7 +768,10 @@ fn forget_folder(root_path: &str) -> Result<(), String> {
     if !(is_granted || is_missing || was_recorded) {
         return Ok(());
     }
-    if let Err(why) = crate::agent_undo::forget(&root) {
+    let deleted = crate::agent_undo::forget(&root).and_then(|()| {
+        crate::harness_improve::runtime::forget(&root).map_err(|error| error.to_string())
+    });
+    if let Err(why) = deleted {
         if was_recorded {
             super::grants::put_back_recorded_root(&real);
         }
@@ -776,7 +779,6 @@ fn forget_folder(root_path: &str) -> Result<(), String> {
         return Err(crate::coded_error::coded("folder-traces-not-deleted", why));
     }
     super::last_place::forget(&root);
-    crate::harness_improve::runtime::forget(&root);
     delete_indexes(Some(&root))
 }
 

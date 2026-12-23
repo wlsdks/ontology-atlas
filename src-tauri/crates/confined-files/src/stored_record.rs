@@ -55,6 +55,12 @@ impl From<StoredError> for io::Error {
     }
 }
 
+impl<T> Kept<T> {
+    pub fn into_inner(self) -> T {
+        self.value
+    }
+}
+
 impl<T> Deref for Kept<T> {
     type Target = T;
 
@@ -99,8 +105,8 @@ impl<T> StoredRecord<T> {
 }
 
 /// Reads the record at `path`, whose format number is in `field` and `own` for this build. `parse`
-/// sees only what no larger format names. A link, or anything else that is no file, reads as
-/// damaged and is never followed.
+/// sees only what no larger format names. A link reads as damaged and is never followed; a folder is
+/// an error, as it is not Atlas's to move.
 pub fn read_stored<T>(
     path: &Path,
     field: &str,
@@ -119,6 +125,9 @@ pub fn read_stored<T>(
     };
     // Before the bytes: a change made while they are read then shows at the save.
     let facts = plain_file::facts_of(&file)?;
+    if file.metadata()?.is_dir() {
+        return Err(io::ErrorKind::IsADirectory.into());
+    }
     if !facts.regular {
         return Ok(StoredRecord::Damaged(serde_json::Error::custom("no file")));
     }

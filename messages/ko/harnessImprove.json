@@ -41,6 +41,7 @@
     "offNewerHistory": "이 저장소에서는 백그라운드 확인이 꺼져 있어요. 더 새 Atlas가 찾은 것과 바꾼 것을 써서 이 Atlas는 그대로 두었어요. 보려면 더 새 Atlas를 열어 주세요.",
     "offConsentNotSaved": "백그라운드 확인이 꺼져 있어요. Atlas가 켜짐 설정을 저장하지 못했어요. 다음에 개선을 열 때 다시 시도해요.",
     "offDamagedSettings": "백그라운드 확인이 꺼져 있어요. 설정을 읽지 못해 Atlas가 따로 보관했어요. 다시 시작하려면 확인을 켜 주세요.",
+    "offUnreadSettings": "백그라운드 확인이 꺼져 있어요. Atlas가 지금 설정을 읽지 못해 그대로 두었어요. 개선을 닫았다가 다시 열어 주세요.",
     "checkedJustNow": "방금 점검",
     "read": "세션 {count}개 읽음",
     "waitingSessions": "아직 진행 중인 세션 {count}개는 끝나고 30분 뒤에 읽어요",

@@ -54,7 +54,7 @@ pub const PASSES_ON: [&str; 73] = [
     "ontology_atlas::directory_handles::move_new_at",
     "ontology_atlas::git::recheck::Vault::keep_undone",
     "ontology_atlas::git::recheck::Vault::write_over",
-    "ontology_atlas::harness_improve::runtime::store::write_json",
+    "ontology_atlas::harness_improve::runtime::store::save",
     "ontology_atlas::llm::embed::builtin::convert::convert",
     "ontology_atlas::llm::embed::builtin::disk::open_for_sync",
     "ontology_atlas::llm::embed::builtin::disk::write_synced",

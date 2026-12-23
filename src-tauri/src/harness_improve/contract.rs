@@ -244,6 +244,9 @@ pub enum OffReason {
     /// `settings.json` did not parse and was set aside; checks stay off until the person turns
     /// them on, as what they had chosen is not known.
     DamagedSettings,
+    /// The system did not hand `settings.json` over: checks stay off and the file stays as it is
+    /// until it does.
+    UnreadSettings,
 }
 
 /// A kind's cost over the last 7 days: tokens or minutes, never both; both `None` reads

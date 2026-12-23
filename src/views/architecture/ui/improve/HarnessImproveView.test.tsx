@@ -303,6 +303,11 @@ describe('states', () => {
     expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(en.harnessImprove.status.offDamagedSettings);
   });
 
+  it('says checks are off while the settings are not handed over', () => {
+    mount(improveStateFixture({ status: { kind: 'off', done: 0, total: 0, checkedAtMs: null, offReason: 'unreadSettings' } }));
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(en.harnessImprove.status.offUnreadSettings);
+  });
+
   it('says Windows is not checked and offers nothing to press', () => {
     mount(improveStateFixture({ status: { kind: 'unsupported', done: 0, total: 0, checkedAtMs: null } }));
     expect(screen.getByTestId('harness-improve-status')).toHaveAttribute('data-status', 'unsupported');

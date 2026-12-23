@@ -14,9 +14,10 @@ use super::check::{CheckEnd, FolderIndex, chosen_folder, prune, run_check};
 use super::env::random_bytes;
 use super::schedule::Trigger;
 use super::store::{PendingKeep, RepoState, repo_key};
-use super::view::{row_for, shown_proposals};
+use super::view::{kept_row, shown_proposals};
 use super::{Runtime, clear_progress, progress};
 use crate::lower_hex::lower_hex;
+use confined_files::Kept;
 use std::io;
 use std::path::Path;
 
@@ -29,40 +30,37 @@ const MIN_STARTING_SESSIONS: usize = 3;
 pub(crate) fn notice_shown(runtime: &Runtime, root: &Path) -> io::Result<()> {
     let _guard = runtime.lock();
     let key = repo_key(root);
-    if runtime.store.keeps_for_newer_atlas(&key) {
+    if runtime.store.keeps_for_newer_atlas(&key)? {
         return Ok(());
     }
+    let mut state = runtime.store.state_or_new(&key, root)?;
     if let Err(error) = runtime.store.consent_from_notice() {
         (runtime.env.log)(&format!("harness improve: checks stay off: {error}"));
         (runtime.env.changed)(&key);
         return Err(error);
     }
-    let mut state = runtime
-        .store
-        .state(&key)
-        .unwrap_or_else(|| RepoState::new(root));
     if state.notice_shown_at_ms.is_some() {
         return Ok(());
     }
     state.notice_shown_at_ms = Some(runtime.env.clock.now_ms());
-    runtime.store.save_state(&key, &state)?;
+    runtime.store.save_state(&key, &mut state)?;
     (runtime.env.changed)(&key);
     Ok(())
 }
 
 /// Check now: queues a check for the thread. A repository whose notice never rendered, or with
 /// checks off, is not checked.
-pub(crate) fn check_now(runtime: &Runtime, root: &Path) -> bool {
+pub(crate) fn check_now(runtime: &Runtime, root: &Path) -> io::Result<bool> {
     let key = repo_key(root);
     let noticed = runtime
         .store
-        .state(&key)
+        .state(&key)?
         .is_some_and(|state| state.notice_shown_at_ms.is_some());
     if !runtime.env.supported || !noticed || !runtime.store.settings().checks_run() {
-        return false;
+        return Ok(false);
     }
     runtime.request(&key);
-    true
+    Ok(true)
 }
 
 /// Runs a Check now the thread took.
@@ -74,6 +72,11 @@ pub(crate) fn run_requested(runtime: &Runtime, key: &str) -> CheckEnd {
         clear_progress(key);
     }
     run_check(runtime, key, Trigger::Now)
+}
+
+/// What Keep and Undo answer when a store file could not be read or saved.
+fn failed(_: io::Error) -> WriteError {
+    WriteError::WriteFailed
 }
 
 /// The languages the note catalogue holds; Keep writes in no other.
@@ -98,12 +101,15 @@ pub(crate) fn keep(
     let store = &runtime.store;
     let key = repo_key(root);
     settle_pending_locked(runtime, &key);
-    let mut state = store.state(&key).ok_or(WriteError::WriteFailed)?;
+    let mut state = store
+        .state(&key)
+        .map_err(failed)?
+        .ok_or(WriteError::WriteFailed)?;
     // Managed settings can arrive after the last check: Keep asks again, and the page follows.
     let managed = runtime.env.parts.managed(&*runtime.env.fs);
     if managed != state.managed {
         state.managed = managed;
-        if store.save_state(&key, &state).is_ok() {
+        if store.save_state(&key, &mut state).is_ok() {
             (runtime.env.changed)(&key);
         }
     }
@@ -113,12 +119,13 @@ pub(crate) fn keep(
     if state.held.contains(&kind) {
         return Err(WriteError::Held);
     }
-    let mut ledger = store.ledger(&key);
-    let findings = store.findings(&key).unwrap_or_default();
+    let mut ledger = store.ledger(&key).map_err(failed)?;
+    let findings = store.findings(&key).map_err(failed)?;
+    let dismissed = store.dismissed(&key).map_err(failed)?;
     let (shown, _) = shown_proposals(
-        &findings.proposals,
+        findings.as_ref().map_or(&[], |found| &found.proposals),
         &ledger,
-        &store.dismissed(&key),
+        &dismissed.dismissed,
         &state.held,
     );
     let proposal = shown
@@ -138,7 +145,7 @@ pub(crate) fn keep(
         .iter()
         .find(|index| index.id == folder.id)
         .and_then(|index| index.sha256.clone());
-    let versions = store.versions(&key).map_err(|_| WriteError::WriteFailed)?;
+    let versions = store.versions(&key).map_err(failed)?;
 
     let now = runtime.env.clock.now_ms();
     let point = starting_point_for_keep(&ledger.sessions, proposal, now);
@@ -168,9 +175,7 @@ pub(crate) fn keep(
         keep: planned.clone(),
         locale: locale.to_owned(),
     });
-    store
-        .save_state(&key, &state)
-        .map_err(|_| WriteError::WriteFailed)?;
+    store.save_state(&key, &mut state).map_err(failed)?;
     let written = runtime.env.parts.keep(
         &folder_path(folder),
         &versions,
@@ -183,16 +188,16 @@ pub(crate) fn keep(
     let write = match written {
         Ok(write) => write,
         Err(error) => {
-            save_or_log(runtime, &key, &state);
+            save_or_log(runtime, &key, &mut state);
             return Err(error);
         }
     };
     let kept = LedgerKeep { write, ..planned };
     ledger.keeps.push(kept.clone());
-    if store.save_ledger(&key, &ledger).is_err() {
+    if store.save_ledger(&key, &mut ledger).is_err() {
         // A Keep the ledger cannot hold could never be undone from the page: reverse it now.
         let _ = runtime.env.parts.undo(&kept.write, &versions);
-        save_or_log(runtime, &key, &state);
+        save_or_log(runtime, &key, &mut state);
         return Err(WriteError::WriteFailed);
     }
     if !kept.write.index_sha256.is_empty() {
@@ -202,9 +207,9 @@ pub(crate) fn keep(
             Some(kept.write.index_sha256.clone()),
         );
     }
-    save_or_log(runtime, &key, &state);
+    save_or_log(runtime, &key, &mut state);
     (runtime.env.changed)(&key);
-    Ok(row_for(store, &key, &kept))
+    Ok(kept_row(&kept, &ledger, &state.edited))
 }
 
 /// Completes or reverses a Keep the app ended inside, as the next look, check or command finds
@@ -228,13 +233,16 @@ pub(crate) fn settle_every_pending_locked(runtime: &Runtime) {
 /// `settle_pending` for a caller that holds the store's lock.
 pub(crate) fn settle_pending_locked(runtime: &Runtime, key: &str) {
     let store = &runtime.store;
-    let Some(mut state) = store.state(key) else {
+    let Ok(Some(mut state)) = store.state(key) else {
         return;
     };
     let Some(pending) = state.pending_keep.clone() else {
         return;
     };
-    let mut ledger = store.ledger(key);
+    // A store that cannot be read now leaves the row for the next look, as a folder does below.
+    let Ok(mut ledger) = store.ledger(key) else {
+        return;
+    };
     if !ledger
         .keeps
         .iter()
@@ -255,7 +263,7 @@ pub(crate) fn settle_pending_locked(runtime: &Runtime, key: &str) {
                     write,
                     ..pending.keep
                 });
-                if store.save_ledger(key, &ledger).is_err() {
+                if store.save_ledger(key, &mut ledger).is_err() {
                     return;
                 }
             }
@@ -265,12 +273,12 @@ pub(crate) fn settle_pending_locked(runtime: &Runtime, key: &str) {
         }
     }
     state.pending_keep = None;
-    if store.save_state(key, &state).is_ok() {
+    if store.save_state(key, &mut state).is_ok() {
         (runtime.env.changed)(key);
     }
 }
 
-fn save_or_log(runtime: &Runtime, key: &str, state: &RepoState) {
+fn save_or_log(runtime: &Runtime, key: &str, state: &mut Kept<RepoState>) {
     if let Err(error) = runtime.store.save_state(key, state) {
         (runtime.env.log)(&format!(
             "harness improve: state not saved ({:?})",
@@ -284,17 +292,17 @@ pub(crate) fn undo(runtime: &Runtime, root: &Path, keep_id: &str) -> Result<(), 
     let _guard = runtime.lock();
     let store = &runtime.store;
     let key = repo_key(root);
-    if store.keeps_for_newer_atlas(&key) {
+    if store.keeps_for_newer_atlas(&key).map_err(failed)? {
         return Err(WriteError::WriteFailed);
     }
     settle_pending_locked(runtime, &key);
-    let mut ledger = store.ledger(&key);
+    let mut ledger = store.ledger(&key).map_err(failed)?;
     let index = ledger
         .keeps
         .iter()
         .position(|keep| keep.keep_id == keep_id && keep.undone_at_ms.is_none())
         .ok_or(WriteError::UndoChanged)?;
-    let versions = store.versions(&key).map_err(|_| WriteError::WriteFailed)?;
+    let versions = store.versions(&key).map_err(failed)?;
     let write = ledger
         .keeps
         .get(index)
@@ -304,7 +312,7 @@ pub(crate) fn undo(runtime: &Runtime, root: &Path, keep_id: &str) -> Result<(), 
         result: undone,
         index_left,
     } = runtime.env.parts.undo(&write, &versions);
-    if let (Some(left), Some(mut state)) = (index_left, store.state(&key)) {
+    if let (Some(left), Ok(Some(mut state))) = (index_left, store.state(&key)) {
         let folder_id = state
             .memory_folders
             .iter()
@@ -312,16 +320,14 @@ pub(crate) fn undo(runtime: &Runtime, root: &Path, keep_id: &str) -> Result<(), 
             .map(|folder| folder.id.clone());
         if let Some(folder_id) = folder_id {
             own_index(&mut state, &folder_id, left);
-            save_or_log(runtime, &key, &state);
+            save_or_log(runtime, &key, &mut state);
         }
     }
     if matches!(undone, Ok(()) | Err(WriteError::NoteEdited)) {
         if let Some(keep) = ledger.keeps.get_mut(index) {
             keep.undone_at_ms = Some(runtime.env.clock.now_ms());
         }
-        store
-            .save_ledger(&key, &ledger)
-            .map_err(|_| WriteError::WriteFailed)?;
+        store.save_ledger(&key, &mut ledger).map_err(failed)?;
         (runtime.env.changed)(&key);
     }
     undone
@@ -358,7 +364,7 @@ pub(crate) fn dismiss(
     let store = &runtime.store;
     let key = repo_key(root);
     let share = store
-        .findings(&key)
+        .findings(&key)?
         .and_then(|findings| {
             findings
                 .proposals
@@ -367,11 +373,12 @@ pub(crate) fn dismiss(
                 .map(|proposal| proposal.net_share)
         })
         .unwrap_or(0.0);
-    let mut dismissed = store.dismissed(&key);
-    let dismissal = raise::dismiss(kind, mode, runtime.env.clock.now_ms(), share, &dismissed);
-    dismissed.retain(|entry| entry.kind != kind);
-    dismissed.push(dismissal);
-    store.save_dismissed(&key, dismissed)?;
+    let mut file = store.dismissed(&key)?;
+    let now = runtime.env.clock.now_ms();
+    let dismissal = raise::dismiss(kind, mode, now, share, &file.dismissed);
+    file.dismissed.retain(|entry| entry.kind != kind);
+    file.dismissed.push(dismissal);
+    store.save_dismissed(&key, &mut file)?;
     (runtime.env.changed)(&key);
     Ok(())
 }
@@ -380,9 +387,9 @@ pub(crate) fn dismiss(
 pub(crate) fn restore(runtime: &Runtime, root: &Path, kind: Kind) -> io::Result<()> {
     let _guard = runtime.lock();
     let key = repo_key(root);
-    let mut dismissed = runtime.store.dismissed(&key);
-    dismissed.retain(|entry| entry.kind != kind);
-    runtime.store.save_dismissed(&key, dismissed)?;
+    let mut file = runtime.store.dismissed(&key)?;
+    file.dismissed.retain(|entry| entry.kind != kind);
+    runtime.store.save_dismissed(&key, &mut file)?;
     (runtime.env.changed)(&key);
     Ok(())
 }
@@ -391,7 +398,7 @@ pub(crate) fn restore(runtime: &Runtime, root: &Path, kind: Kind) -> io::Result<
 pub(crate) fn choose_memory_folder(runtime: &Runtime, root: &Path, folder_id: &str) -> bool {
     let _guard = runtime.lock();
     let key = repo_key(root);
-    let Some(mut state) = runtime.store.state(&key) else {
+    let Ok(Some(mut state)) = runtime.store.state(&key) else {
         return false;
     };
     if !state
@@ -403,7 +410,7 @@ pub(crate) fn choose_memory_folder(runtime: &Runtime, root: &Path, folder_id: &s
     }
     state.chosen_folder = Some(folder_id.to_string());
     chosen_folder(&mut state.memory_folders, Some(folder_id));
-    if runtime.store.save_state(&key, &state).is_err() {
+    if runtime.store.save_state(&key, &mut state).is_err() {
         return false;
     }
     (runtime.env.changed)(&key);
@@ -446,7 +453,7 @@ pub(crate) fn set_enabled(runtime: &Runtime, enabled: bool) -> io::Result<()> {
                 clear_progress(&key);
             }
             if state.due_at_ms.take().is_some() {
-                runtime.store.save_state(&key, &state)?;
+                runtime.store.save_state(&key, &mut state)?;
             }
         }
     }
@@ -459,7 +466,7 @@ pub(crate) fn set_interval(runtime: &Runtime, interval: CheckInterval) -> io::Re
     let _guard = runtime.lock();
     let mut settings = runtime.store.settings_or_create()?;
     settings.interval = interval;
-    runtime.store.save_settings(&settings)?;
+    runtime.store.save_settings(&mut settings)?;
     changed_every_repo(runtime);
     Ok(())
 }
@@ -470,15 +477,15 @@ pub(crate) fn set_retention(runtime: &Runtime, retention: Retention) -> io::Resu
     let _guard = runtime.lock();
     let mut settings = runtime.store.settings_or_create()?;
     settings.retention = retention;
-    runtime.store.save_settings(&settings)?;
+    runtime.store.save_settings(&mut settings)?;
     let now = runtime.env.clock.now_ms();
     for (key, _) in runtime.store.repos() {
         runtime.bump(&key);
-        let mut ledger = runtime.store.ledger(&key);
+        let mut ledger = runtime.store.ledger(&key)?;
         let before = ledger.sessions.len();
         prune(&mut ledger, retention, now);
         if ledger.sessions.len() != before {
-            runtime.store.save_ledger(&key, &ledger)?;
+            runtime.store.save_ledger(&key, &mut ledger)?;
         }
         (runtime.env.changed)(&key);
     }
@@ -486,10 +493,10 @@ pub(crate) fn set_retention(runtime: &Runtime, retention: Retention) -> io::Resu
 }
 
 /// Settings' Delete: every repository's, one of a newer Atlas included.
-pub(crate) fn delete_history(runtime: &Runtime) -> Result<(), Reason> {
+pub(crate) fn delete_history(runtime: &Runtime) -> io::Result<()> {
     let _guard = runtime.lock();
     settle_every_pending_locked(runtime);
-    let keys = runtime.store.keys();
+    let keys = runtime.store.keys()?;
     for key in &keys {
         runtime.bump(key);
     }

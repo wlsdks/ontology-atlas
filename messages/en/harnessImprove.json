@@ -41,6 +41,7 @@
     "offNewerHistory": "Background checks are off here: a newer Atlas wrote what it found and changed for this repository, so this Atlas keeps it as it is. Open the newer Atlas to see it.",
     "offConsentNotSaved": "Background checks are off: Atlas could not save that they are on. It tries again the next time you open Improve.",
     "offDamagedSettings": "Background checks are off: the settings could not be read, so Atlas kept them aside. Turn checks on to start them again.",
+    "offUnreadSettings": "Background checks are off: Atlas could not read the settings just now, so it left them as they are. Close Improve and open it again.",
     "checkedJustNow": "Checked just now",
     "read": "read {count, plural, one {# session} other {# sessions}}",
     "waitingSessions": "{count, plural, one {# session still running is read 30 minutes after it ends} other {# sessions still running are read 30 minutes after they end}}",

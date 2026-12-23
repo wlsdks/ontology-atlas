@@ -9,6 +9,7 @@ mod newer_history;
 mod numbers_only;
 mod session_boundary;
 mod store;
+mod unread_files;
 mod when_it_runs;
 
 use crate::harness_improve::contract::*;
@@ -20,7 +21,7 @@ use crate::harness_improve::runtime::env::{
     Clock, ContractParts, Env, Gauge, Parts, Pressure, sha256_hex,
 };
 use crate::harness_improve::runtime::schedule::{HOUR_MS, MINUTE_MS, SESSION_IDLE_MS};
-use crate::harness_improve::runtime::store::{FOLDER, RepoState, Store, repo_key};
+use crate::harness_improve::runtime::store::{FOLDER, Store, repo_key};
 use crate::harness_improve::runtime::{Runtime, actions, progress, view};
 use crate::harness_improve::test_support::scratch;
 use std::collections::{BTreeMap, HashSet};
@@ -639,11 +640,15 @@ impl World {
     }
 
     fn state(&self) -> ImproveState {
-        view::build(&self.store(), &self.repo, true)
+        view::build(&self.store(), &self.repo, true).expect("state read")
     }
 
     fn rows(&self) -> usize {
-        self.store().ledger(&self.key()).sessions.len()
+        self.store()
+            .ledger(&self.key())
+            .expect("read")
+            .sessions
+            .len()
     }
 }
 
@@ -684,7 +689,7 @@ fn paused_at(world: &World) -> Option<u64> {
 }
 
 fn check(world: &World, runtime: &Runtime) {
-    assert!(actions::check_now(runtime, &world.repo));
+    assert!(actions::check_now(runtime, &world.repo).expect("asked"));
     assert!(started(&runtime.run_pending()));
 }
 
@@ -712,6 +717,6 @@ fn checked_world(name: &str) -> (World, Arc<Runtime>) {
 }
 
 fn check_now_ends(world: &World, runtime: &Runtime) -> Vec<(String, CheckEnd)> {
-    assert!(actions::check_now(runtime, &world.repo));
+    assert!(actions::check_now(runtime, &world.repo).expect("asked"));
     runtime.run_pending()
 }

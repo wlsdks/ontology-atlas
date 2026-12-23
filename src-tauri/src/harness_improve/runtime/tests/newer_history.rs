@@ -25,7 +25,7 @@ const NEWER_STATE: (&str, &[u8]) = (
 const NEWER_FILES: [(&str, &[u8]); 4] =
     [NEWER_LEDGER, NEWER_DISMISSED, NEWER_FINDINGS, NEWER_STATE];
 
-fn files_of(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+pub(super) fn files_of(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     let mut files = BTreeMap::new();
     let mut folders = vec![folder.to_path_buf()];
     while let Some(folder) = folders.pop() {
@@ -128,7 +128,8 @@ fn a_folder_off_the_list_takes_the_history_a_newer_atlas_wrote() {
         let (world, runtime) = checked_world(&format!("forget-newer-{name}"));
         let history = world.store().repo_dir(&world.key());
         std::fs::write(history.join(name), newer).expect("a newer build's file");
-        crate::harness_improve::runtime::forget_with(&runtime, &world.repo.join("inside"));
+        crate::harness_improve::runtime::forget_with(&runtime, &world.repo.join("inside"))
+            .expect("forget");
         assert!(!history.exists(), "{name}");
     }
 }
@@ -145,7 +146,7 @@ fn a_folder_off_the_list_takes_only_the_repositories_it_holds() {
     };
     let inside = newer_at(&world.repo.join("inside"));
     let beside = newer_at(&world.base.join("beside"));
-    crate::harness_improve::runtime::forget_with(&runtime, &world.repo);
+    crate::harness_improve::runtime::forget_with(&runtime, &world.repo).expect("forget");
     assert!(!inside.exists());
     assert!(beside.exists());
 }
