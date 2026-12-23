@@ -25,8 +25,14 @@ const ref = <T,>(current: T) => ({ current });
 
 /** The map after a resize in Neural, with this concept selected. */
 function resizedNeural(selected: string | null) {
-  const dome = createDomeRuntime({ coords: new Map() } as unknown as DomeModel);
+  const { deps, dome } = navigation(selected);
   dome.active = true;
+  renderHook(() => useTopologyCameraNavigation(deps));
+  return { deps, dome, reframe: deps.reframeViewportRef.current! };
+}
+
+function navigation(selected: string | null) {
+  const dome = createDomeRuntime({ coords: new Map() } as unknown as DomeModel);
   const bounds = { minX: -100, minY: -100, maxX: 100, maxY: 100 };
   const deps = {
     runOverviewFit: vi.fn(),
@@ -54,6 +60,8 @@ function resizedNeural(selected: string | null) {
     relayoutToken: 0,
     fitViewToken: 0,
     mapLensKindRef: ref("recent"),
+    mapLensKind: "recent",
+    focusLeashPxRef: ref(null),
     constellationFocusId: null,
     constellationCameraRef: ref(null),
     dataSourceKey: null,
@@ -70,9 +78,7 @@ function resizedNeural(selected: string | null) {
     selectionCameraRef: ref(null),
     cameraGestureRevisionRef: ref(0),
   } as unknown as Parameters<typeof useTopologyCameraNavigation>[0];
-  renderHook(() => useTopologyCameraNavigation(deps));
-  const reframe = deps.reframeViewportRef.current!;
-  return { deps, dome, reframe };
+  return { deps, dome };
 }
 
 describe("useTopologyCameraNavigation: a resize in Neural", () => {
@@ -101,5 +107,49 @@ describe("useTopologyCameraNavigation: a resize in Neural", () => {
     dome.flight = { slug: "a", returnYaw: 0, returnPitch: 0, returnCamera: { tx: 0, ty: 0, tscale: 1 } };
     expect(reframe("settled")).toBe(true);
     expect(dome.flyRequest).toEqual({ slug: "a" });
+  });
+});
+
+describe("useTopologyCameraNavigation: leaving a path", () => {
+  const before = { tx: 40, ty: -20, tscale: 0.8 };
+  const framed = { tx: 300, ty: 90, tscale: 1.6 };
+
+  /** The map in `kind`, and a way to change it as the page does. */
+  function mapIn(kind: "recent" | "path") {
+    const { deps } = navigation(null);
+    deps.cameraTargetRef.current = { ...before };
+    const view = renderHook(({ mapLensKind }) => useTopologyCameraNavigation({ ...deps, mapLensKind }), { initialProps: { mapLensKind: kind as "recent" | "path" | "all" } });
+    return { deps, turn: (mapLensKind: "recent" | "path" | "all") => view.rerender({ mapLensKind }) };
+  }
+
+  it("gives back the camera the person had, theirs if they had moved it", () => {
+    const { deps, turn } = mapIn("recent");
+    deps.userDrivenCameraRef.current = true;
+    turn("path");
+    deps.cameraTargetRef.current = { ...framed };
+    deps.userDrivenCameraRef.current = false;
+    turn("recent");
+    expect(deps.cameraTargetRef.current).toEqual(before);
+    expect(deps.userDrivenCameraRef.current).toBe(true);
+    expect(deps.beginCameraTween).toHaveBeenCalledExactlyOnceWith(before);
+  });
+
+  it("keeps the map where the person moved it while the path was open", () => {
+    const { deps, turn } = mapIn("recent");
+    turn("path");
+    deps.cameraTargetRef.current = { ...framed };
+    deps.cameraGestureRevisionRef.current += 1;
+    turn("recent");
+    expect(deps.cameraTargetRef.current).toEqual(framed);
+  });
+
+  it("shows the whole map after a path the map opened on, and leaves a lens of its own to frame itself", () => {
+    const opened = mapIn("path");
+    opened.turn("recent");
+    expect(opened.deps.runOverviewFit).toHaveBeenCalledOnce();
+    const toAll = mapIn("path");
+    toAll.turn("all");
+    expect(toAll.deps.runOverviewFit).not.toHaveBeenCalled();
+    expect(toAll.deps.beginCameraTween).not.toHaveBeenCalled();
   });
 });

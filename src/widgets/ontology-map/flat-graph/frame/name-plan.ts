@@ -71,7 +71,7 @@ function drawnNameOf(n: PlacedName, wasFocus: boolean): DrawnName {
     const row = rows[i]!;
     if (row.name.role === n.role && row.wasFocus === wasFocus && sideOf(row.name) === sideOf(n)) return row;
   }
-  const row: DrawnName = { name: n, wasFocus, alpha: 0, dx: n.dx, dy: n.dy, at: F.now, frame: -1, admitted: -1, offScreen: -1, stepped: -1, glided: -1, glidedAt: F.now, leaving: -1, plated: -1 };
+  const row: DrawnName = { name: n, wasFocus, alpha: 0, dx: n.dx, dy: n.dy, at: F.now, frame: -1, admitted: -1, offScreen: -1, stepped: -1, glided: -1, glidedAt: F.now, leaving: -1, plated: -1, handed: -1, shown: 0, shownOf: 0, shownAt: 0 };
   rows.push(row);
   return row;
 }
@@ -244,6 +244,64 @@ export function placeName(row: DrawnName, alphas: ReadonlyMap<string, number>, s
   L.names.add(mark);
 }
 
+/** Two rows of one name this many px apart, or more, read as two names; nearer, as one that changes weight. */
+const APART_PX = 3;
+
+/** The share of its ink `own` may show beside the other rows of its name drawn this frame: how far it outweighs the one it stands apart from. O(rows). */
+function handoverShare(own: DrawnName, rows: readonly DrawnName[]): number {
+  const n = own.name;
+  let share = 1;
+  for (let k = 0; k < rows.length; k += 1) {
+    const other = rows[k]!;
+    if (other === own || other.frame !== F.frame || other.name.role !== n.role || other.name.text !== n.text || other.alpha <= DRAWN_INK) continue;
+    const apartX = own.dx - n.dx + n.box.minX - (other.dx - other.name.dx + other.name.box.minX);
+    const distance = Math.hypot(apartX, own.dy - other.dy);
+    // A frame whose scale is no number leaves no distance to judge by: the rows cross-fade as they stand.
+    const apart = Number.isFinite(distance) ? Math.min(1, distance / APART_PX) : 0;
+    const lead = Math.max(0, (own.alpha - other.alpha) / (own.alpha + other.alpha));
+    share *= 1 - (1 - lead) * apart;
+  }
+  return share;
+}
+
+/**
+ * Lets a name that changes side, or gives up its selected size, be read in one place at a time: the row
+ * it leaves is all but gone before the row it takes begins. Only the ink painted changes, at the pace a
+ * name fades, never the rows' own clocks: no name waits for another in the plan, so the map draws where
+ * it did. A row whose own ink falls takes the painted ink down with it, by the same share.
+ * O(names drawn × rows of a concept).
+ */
+export function handOverNames(): void {
+  let kept = 0;
+  for (let i = 0; i < L.names.size; i += 1) {
+    const mark = L.names.items[i]!;
+    const rows = F.names.names.get(mark.name.id);
+    for (let k = 0; rows && k < rows.length; k += 1) {
+      const row = rows[k]!;
+      if (row.name !== mark.name || row.alpha !== mark.ink) continue;
+      const before = row.handed === F.frame - 1;
+      const follows = !before || row.shown === row.shownOf;
+      const target = row.alpha * (rows.length > 1 ? handoverShare(row, rows) : 1);
+      let shown = target;
+      if (!F.reducedMotion && !(follows && target === row.alpha)) {
+        const from = before ? row.shown : 0;
+        shown = inkToward(from, target, before ? Math.min(Math.max(0, F.now - row.shownAt), MARK_STEP_MAX_MS) : ARRIVAL_STEP_MS);
+        if (before && row.alpha < row.shownOf) shown = Math.min(shown, (from * row.alpha) / row.shownOf);
+        shown = Math.min(shown, row.alpha);
+      }
+      if (shown !== row.alpha && row.alpha > DRAWN_INK) F.lagging = true;
+      row.handed = F.frame;
+      row.shown = shown;
+      row.shownOf = row.alpha;
+      row.shownAt = F.now;
+      if (mark.ink !== shown) mark.ink = shown;
+      break;
+    }
+    if (mark.ink > DRAWN_INK) L.names.items[kept++] = mark;
+  }
+  L.names.size = kept;
+}
+
 const TITLE_ROLES: ReadonlySet<PlacedName["role"]> = new Set(["project", "domain", "orphans"]);
 
 /**
@@ -325,12 +383,17 @@ export function noteLitNames(list: readonly PlacedName[], chrome: readonly Box[]
         const row = drawnNameOf(n, false);
         // A name the frame before kept out, for want of room, takes none from a tag.
         if (id !== focusId && row.admitted === F.frame - 1 && row.frame !== F.frame - 1) continue;
-        row.name = n;
-        glideName(row);
-        const x = at.x + row.dx - n.dx;
-        const y = at.y + row.dy - n.dy;
-        if (id === focusId) addOwnName(x + n.box.minX, x + n.box.maxX, y + n.box.minY, y + n.box.maxY, false);
-        else addLitBox(x + n.box.minX, x + n.box.maxX, y + n.box.minY, y + n.box.maxY);
+        // Where the frame before drew it on a fallback place of the same side, that is the one it keeps:
+        // gliding it here toward admission's place, and to the fallback again when it plans, never ends.
+        if (row.frame !== F.frame - 1 || (row.name.dx === n.dx && row.name.dy === n.dy)) {
+          row.name = n;
+          glideName(row);
+        }
+        const { box, dx, dy } = row.name;
+        const x = at.x + row.dx - dx;
+        const y = at.y + row.dy - dy;
+        if (id === focusId) addOwnName(x + box.minX, x + box.maxX, y + box.minY, y + box.maxY, false);
+        else addLitBox(x + box.minX, x + box.maxX, y + box.minY, y + box.maxY);
       }
     }
     from = end;

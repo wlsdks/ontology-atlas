@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { recheckLineState } from "./recheck-line-counts";
 
-const counts = { total: 2, changed: 1, raised: 1 };
-const none = { total: 0, changed: 0, raised: 0 };
+const counts = { total: 2, changed: 1, raised: 1, due: new Set(["capability:refund", "capability:closure"]) };
+const none = { total: 0, changed: 0, raised: 0, due: new Set<string>() };
 
 describe("the map's recheck line", () => {
   it("shows due items, else asks for the code folder while code was never compared, else hides", () => {

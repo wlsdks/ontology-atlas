@@ -16,6 +16,8 @@
   "readout": {
     "scopeDependencies": "Whole map · {dependencies, plural, one {# dependency} other {# dependencies}}, {between, number} between domains, drawn as the {shown, number} widest of {pairs, plural, one {# domain pair} other {# domain pairs}}",
     "scopeDependenciesTotals": "Whole map · {dependencies, plural, one {# dependency} other {# dependencies}}, {between, number} between domains",
+    "scopeWidest": "Only the {shown, number} widest dependency lines are drawn",
+    "scopeCount": "{dependencies, plural, one {# dependency} other {# dependencies}}",
     "scopeNoDependencies": "Whole map · no dependency recorded yet",
     "scopePartial": "Current scope · {shown, number} / {total, plural, one {# concept} other {# concepts}}"
   },

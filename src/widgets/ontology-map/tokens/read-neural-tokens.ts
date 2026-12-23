@@ -17,7 +17,7 @@ export interface NeuralTokens {
   /** `--motion-choreography`: the longest a selection's whole spread may take. */
   spreadMs: number;
   inks: {
-    strong: string; name: string; arc: string; reach: string; project: string; warning: string; ground: string; halo: string; plate: string;
+    strong: string; name: string; arc: string; reach: string; warning: string; ground: string; halo: string; plate: string;
   };
 }
 
@@ -41,7 +41,6 @@ const INK_VARS: readonly { key: keyof NeuralTokens["inks"]; cssVar: string }[] =
   { key: "name", cssVar: "--map-graph-name" },
   { key: "arc", cssVar: "--map-graph-arc" },
   { key: "reach", cssVar: "--map-graph-reach" },
-  { key: "project", cssVar: "--map-graph-project" },
   { key: "warning", cssVar: "--color-status-warning" },
   { key: "ground", cssVar: "--map-canvas-bg-near" },
   { key: "halo", cssVar: "--map-graph-halo" },

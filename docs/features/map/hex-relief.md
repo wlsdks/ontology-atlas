@@ -9,7 +9,7 @@ routes: [/topology]
 # Hex board relief
 
 The Hex board can tilt into a relief, a pose of the same board rather than a
-separate view. The **▲ Relief** chip in the board's footer, or `Shift` and a
+separate view. The **Relief** chip in the board's footer, or `Shift` and a
 vertical drag (0.003 rad per pixel), tilts it. On release the pitch rests at the
 nearer pose: flat (0) or 0.75 rad. Yaw never changes, so every tile keeps its
 column and the back-to-front order is the board's row order.
@@ -20,7 +20,7 @@ column and the back-to-front order is the board's row order.
   `R × min(1.1, 0.12 + 0.98·log2(1+d)/log2(1+dMax))`, so every tile keeps a
   floor and the most depended-on one stands 1.1 cells tall. Below a cell size of
   14 px in the regions band, each region rises as one slab by the count for its
-  domain, which its nameplate prints after ▲.
+  domain, which its nameplate prints after a small triangle.
 - **The number travels with the height.** It is printed on the face (it fades in
   with the tilt), added to the hover tooltip, and read out by each tile's row in
   the accessible list. The legend says what the height means, or that no concept

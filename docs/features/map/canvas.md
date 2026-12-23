@@ -267,25 +267,28 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   three things: its code matches its description (neutral grey), the code changed
   after the description (amber), or it was not compared (hatched, dashed rim), by
   the same rule and Git walk as the MCP server's `validate_vault`; a capability
-  whose agent recheck still stands reads as matching. The legend counts the three
-  states, which sum to the capability tiles, and says how many of the folder's concepts to
-  review those capabilities are. The five changed tiles with the most
+  whose agent recheck still stands reads as matching. The key is one row: it counts
+  each state a tile is in, which sum to the capability tiles, and says how many of the folder's
+  concepts to review those capabilities are. The five changed tiles with the most
   direct dependents (ties by name) carry the numbers 1 to 5, "check first", and a
   full amber rim; the legend names number 1, or, with none changed, says every code
   feature matches its code. Hex alone rests coloured, in amber for that one fact
   (decision 0b5c2103). Where the evidence was not read (a folder without Git
-  history) every tile is not compared, none is numbered, and one line under the
-  legend says why. Placement is append-only per folder: a new capability takes a free
+  history) every tile is not compared, none is numbered, and the
+  key says why. The project and the domains share one neutral ink in Flat, Hex and Neural, so
+  amber only ever asks for a review and indigo only marks what is chosen or lit. Placement is append-only per folder: a new capability takes a free
   cell of its region and a new domain the next free slot, so nothing already placed
   moves; only a region that outgrows its room re-seeds the board, and the board says
   so. Nothing is drawn between regions at rest. Hovering a tile shows a one-line summary; hovering or selecting a capability
   routes what it needs and what uses it, and selecting a region routes what it
   needs. Selecting opens the flat map's inspector with those routes kept. Routes run only in the
-  gaps between tiles, never across one. "◐ Only capabilities to review" keeps the changed tiles, naming the
+  gaps between tiles, never across one. "Only capabilities to review" keeps the changed tiles, naming the
   moved file, and recedes the rest; arrow keys move the selection to the
   neighbouring tile, crossing to the next region when there is none. The wheel scales
   the tiles (8–96 px): names appear once every name fits its face, before that a choice names every tile it lights whose name fits, title
-  names from 28 px, and below that each region is one nameplate; "⬡ Region names
+  names from 28 px, and below that each region is one nameplate, with its count of capabilities
+  or, when some are to review, that many of them ("3/7"), since the board has no tile for an element
+  or a document Flat's captions also count; "Domain names
   only" holds that band. The address carries `?view=hex`.
   A pick that leaves or enters the Hex board carries each concept
   from where the old view drew it to where the new one draws it on the canvas
@@ -316,6 +319,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   would without them. Their stored values are never read and go on the next
   pick.
 
+  An opened constellation dims the rest of the map to the ink a chosen concept leaves it, so the set reads as one.
   In Map, **My constellations** saves a named set of current ontology concepts
   with its purpose. Opening a saved constellation focuses that whole set through
   `?constellation=<folder UUID>`; `?constellation=new` opens the creation editor.
@@ -342,7 +346,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   inferred layout, not a new domain or an accepted relation. A concept is a filled
   cell in the strong ink, a capability larger and with a dark nucleus, both growing
   with the square root of their dependency count; the domain is the ringed heart of
-  its cluster and the project its own ink, named beside it at rest. In the app the cell of a concept to review is
+  its cluster and the project the same neutral ink, named at rest on a side of it no cell covers. In the app the cell of a concept to review is
   amber, by the rule the MCP server uses (one Git walk); a folder without Git history
   has nothing amber and the legend's quiet line says why. Kind is not drawn
   by colour, and containment is not drawn as a line: only declared `depends_on`

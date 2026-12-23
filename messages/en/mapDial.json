@@ -1,8 +1,10 @@
 {
   "keyProjectDomain": "Project · Domain",
-  "keyCapability": "Capability",
+  "keyCapability": "Capability · larger means more components",
   "keyElement": "Component",
   "keyStale": "To review",
+  "keyUnmarked": "{count, number} of them without a mark here",
+  "keyUncompared": "Not compared",
   "keySelection": "Bright · selected and directly related",
   "units": "{capabilities, plural, one {# capability} other {# capabilities}} · {elements, plural, one {# component} other {# components}}",
   "stale": "{count, number} to review",
@@ -28,5 +30,5 @@
   "reachNeeds": "Depends on {count, number}",
   "reachNeededBy": "Used by {count, number}",
   "reachNone": "No dependency with another domain",
-  "keyDomainLines": "Depends on · wider means more dependencies"
+  "keyDomainLines": "Depends on · wider means more"
 }

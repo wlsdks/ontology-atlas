@@ -102,8 +102,7 @@ export function hexRestCamera(layout: HexBoardLayout, room: Rect): HexCamera {
 }
 
 function hexFace(tile: HexTile, T: HexBoardTokens): { fill: string; stroke: string } {
-  if (tile.kind === "project") return { fill: T.faceProject[0], stroke: T.hub };
-  if (tile.kind === "domain") return { fill: T.faceDomain[0], stroke: T.rimDomain };
+  if (tile.kind !== "capability") return { fill: T.faceDomain[0], stroke: T.rimDomain };
   return { fill: T.face, stroke: T.rim };
 }
 

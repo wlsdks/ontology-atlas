@@ -19,11 +19,11 @@ import { openedElements } from "../open";
 import { openRadiusPx } from "../open-star";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
 import { planFanPushes } from "./fan-push";
-import { planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks } from "./name-plan";
+import { handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks } from "./name-plan";
 import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames } from "./name-room";
 import { arrangeExitTags, endGone, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
-import { disc, light, addGlow, discAt, planCluster, markExpandedItems, focusLinks, restLine } from "./plan-marks";
+import { disc, light, addGlow, discAt, planCluster, markExpandedItems, focusLinks, restLine, titleState } from "./plan-marks";
 import { DRAWN_INK, ELEMENT_PICK_PX, type Disc, type Name, type Ring, type LabelBox, FrameList, names, hubNames, dotRows, nameRows, labelBoxPool, pickPool, POOLS, setBox, type StampedPoint, alphaCache, frameChords, shownElements, cacheFor, L, framePlan, PLAN_LISTS, type DrawnMarks, F as frameState, scratch } from "./state";
 
 // A module-local name: see `F` in ./state.
@@ -304,7 +304,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     alphas.set(project, 1);
     loadMarkInk(project);
     // The project rests in the neutral ink like every mark, so the selection's ink is never read at rest.
-    L.project.add(disc(project, projectAt, radiusAt(project, growth), hueOf(project), scratch[0]!, project === attention.focusId, "current"));
+    L.project.add(disc(project, projectAt, radiusAt(project, growth), hueOf(project), scratch[0]!, project === attention.focusId, titleState(project)));
   }
 
   if (project) loadMarkInk(project);
@@ -316,7 +316,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const hidden = lensHidden(id);
     alphas.set(id, hidden ? 0 : 1);
     if (hidden || !onScreen(at)) continue;
-    const d = discAt(id, at, inks.name, id === attention.focusId, "current");
+    const d = discAt(id, at, inks.name, id === attention.focusId, model.capabilityById.has(id) && F.evidence !== null ? F.evidence.stateOf(id) : titleState(id));
     const r = discRadius(id);
     loadMarkInk(id);
     const ink = scratch[0]!;
@@ -489,6 +489,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const row = drewBefore[i]!;
     if (row.frame !== F.frame && row.admitted !== F.frame) placeName(row, alphas, 1, true);
   }
+  handOverNames();
   const hub = plan.project[0];
   const placement = hub ? dialPlacementOf(input.dial) : null;
   const hubText = placement ? dialPlacementLine(placement.state, placement.progress, input.labels) : null;

@@ -11,6 +11,8 @@ export interface ToReviewCounts {
   total: number;
   changed: number;
   raised: number;
+  /** Each of them by concept id, or `doc:<slug>` for a document without a concept: what the map marks. */
+  due: ReadonlySet<string>;
 }
 
 /** The counts Changes groups by, from the same review queue and Git walk, O(nodes + rows). */
@@ -32,7 +34,7 @@ export function toReviewCounts(
     if (row.reason === "changed-since-review") changed += 1;
     due.add(nodeIdBySlug.get(row.slug) ?? `doc:${row.slug}`);
   }
-  return { total: due.size, changed, raised };
+  return { total: due.size, changed, raised, due };
 }
 
 /** What the map, its legends and Documents count as to review, one figure for the whole folder; null while the review queue reads. */

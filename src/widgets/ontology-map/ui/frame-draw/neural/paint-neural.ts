@@ -146,7 +146,7 @@ function strokeCells(ctx: CanvasRenderingContext2D, nf: NeuralFrame): void {
     const r = sr[i];
     const kind = cellKind[i];
     const stale = cellStale[i] === 1;
-    const body = kind === NEURAL_CELL.project ? ink.project : stale ? ink.warning : ink.strong;
+    const body = stale ? ink.warning : ink.strong;
     stamp(ctx, stale ? warningGlow : strongGlow, sx[i], sy[i], r * t.glowReach, alpha * t.glowAlpha);
     ctx.globalAlpha = alpha;
     ctx.fillStyle = body;

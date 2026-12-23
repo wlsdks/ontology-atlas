@@ -651,6 +651,38 @@ describe("session memory", () => {
     expect(flatGraphPins("worktree-b", model, "product"), "worktree-a's late answer").toBeNull();
   });
 
+  it("moves nothing already on the map when one capability comes and goes in a window made smaller since", () => {
+    const frameOf = (model: DialModel, width: number, height: number): FlatGraphFrame => {
+      const input = { model, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "product" };
+      return { areaPx: { width, height }, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: hubBlockReachPx(input) };
+    };
+    const outside: Node[] = [...nodes, { id: "lone-a", kind: "capability" }, { id: "lone-b", kind: "capability" }];
+    const before = modelOf(outside, edges);
+    expect(before.orphanIds).toEqual(["lone-a", "lone-b"]);
+    for (const { id: domainId } of before.domains) {
+      const after = modelOf([...outside, { id: "made-outside", kind: "capability", title: "Made outside" }], [...edges, { from: domainId, to: "made-outside", type: "contains" }]);
+      expect(after.domainOf.get("made-outside"), "the model takes it into the domain").toBe(domainId);
+      claimFlatGraphFolder(`one-comes-${domainId}`);
+      const folder = `one-comes-${domainId}`;
+      const first = placedLayout(before, TOKENS.layout, null, frameOf(before, 1300, 940));
+      settleFlatGraph(folder, before, first, "settled", "product");
+      const grown = placedLayout(after, TOKENS.layout, flatGraphPins(folder, after, "product"), frameOf(after, 620, 560));
+      settleFlatGraph(folder, after, grown, "settled", "product");
+      const back = placedLayout(before, TOKENS.layout, flatGraphPins(folder, before, "product"), frameOf(before, 620, 560));
+      const at = grown.positions.get("made-outside")!;
+      const centre = grown.positions.get(domainId)!;
+      const nearest = [...grown.positions].filter(([id]) => after.domainById.has(id)).sort(([, a], [, b]) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0]![0];
+      expect(nearest, `the new one stands by ${domainId}, at ${Math.round(Math.hypot(at.x - centre.x, at.y - centre.y))}`).toBe(domainId);
+      const moved = (layout: FlatGraphLayout) => [...first.positions].filter(([id, p]) => {
+        const now = layout.positions.get(id)!;
+        return Math.hypot(now.x - p.x, now.y - p.y) > 0.01;
+      }).map(([id]) => id);
+      expect(moved(grown), `added to ${domainId}`).toEqual([]);
+      expect(moved(back), `removed from ${domainId}`).toEqual([]);
+    }
+    claimFlatGraphFolder("one-comes-done");
+  });
+
 
 });
 
