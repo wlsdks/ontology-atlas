@@ -4,10 +4,11 @@ import { useTranslations } from 'use-intl';
 import { docsVaultAddress } from '@/entities/docs-vault';
 import { cn } from '@/shared/lib/cn';
 import { unreadFiles } from '@/shared/lib/organization/unread-files';
-import { useFolderRead } from '@/shared/lib/organization/use-folder-read';
-import { nativeOrganizationOverview, type OrganizationOverview, type OrganizationProblem } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { OrganizationProblem } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { controlClass } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
+
+import { useFolderProblems } from '../model/use-folder-problems';
 
 /** Files named before the rest are counted. */
 const NAMED = 3;
@@ -34,12 +35,7 @@ export function UnreadFilesNote({ problems, className }: { problems: readonly Or
   );
 }
 
-const NOTHING: OrganizationOverview = {
-  documents: [], accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [], sourcesUnread: [], problems: [], documentsRead: 0, documentsUnreadable: 0,
-};
-
 /** The same note for a screen whose own answer names no problem: it asks the folder's overview for them. */
 export function FolderUnreadFilesNote({ rootPath, folderStamp, className }: { rootPath: string | null; folderStamp: unknown; className?: string }) {
-  const { value } = useFolderRead(rootPath, folderStamp, nativeOrganizationOverview, NOTHING);
-  return value ? <UnreadFilesNote problems={value.problems} className={className} /> : null;
+  return <UnreadFilesNote problems={useFolderProblems(rootPath, folderStamp)} className={className} />;
 }

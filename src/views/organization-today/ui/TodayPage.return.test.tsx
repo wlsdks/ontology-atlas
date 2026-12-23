@@ -25,6 +25,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (ori
   getTauriVaultRootPath: () => '/work/customer',
 }));
 vi.mock('../model/use-today-read', () => ({ useTodayRead: () => ({ value: today, failed: false, retry: vi.fn(), reread: vi.fn() }) }));
+const problems = vi.hoisted(() => ({ current: [] as object[] }));
+vi.mock('@/widgets/organization-claim', async (original) => ({ ...(await original<typeof import('@/widgets/organization-claim')>()), UnreadFilesNote: () => null, useFolderProblems: () => problems.current }));
 vi.mock('../model/use-claims-read', () => ({ useClaimsRead: () => null }));
 vi.mock('../model/use-keep-note', () => ({ useKeepNote: () => vi.fn() }));
 vi.mock('./TodaySections', () => ({ AskSection: () => null, CalmDay: () => null, DraftsSection: () => null, NewSection: () => null, UnreadHeadline: () => null }));
@@ -43,4 +45,19 @@ it('comes back to the risk that was open', () => {
   first.unmount();
   visit();
   expect(screen.getByTestId('today').dataset.todayOpen).toBe(open);
+});
+
+it('does not say nobody decides what a file it could not read may say', () => {
+  const said = () => screen.getByTestId('today').textContent;
+  const read = visit();
+  expect(said()).toContain('nobody has said who decides it');
+  read.unmount();
+  const lead = 'organization/roles/claims-lead';
+  problems.current = [
+    { where: lead, code: 'unreadable', detail: '' },
+    { where: 'organization/decisions/escalation claim 1', code: 'target-missing', detail: lead },
+  ];
+  visit();
+  expect(said()).not.toContain('nobody has said who decides it');
+  expect(said()).toContain('the file of who decides it could not be read');
 });

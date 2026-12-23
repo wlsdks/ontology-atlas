@@ -121,7 +121,7 @@ export function RiskDetail({ risk, today, index, documents, words, onClose, onCo
                   <span className="self-center">{reason.step ? <StepMark step={reason.step} /> : <NotKnownMark />}</span>
                   <span className="break-words text-[color:var(--color-text-tertiary)]">{words.says(reason.says)}</span>
                   <span className={cn('break-words', reason.answer === null ? 'text-[color:var(--color-text-tertiary)]' : 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]')}>
-                    {reason.answer === null ? words.t('today.risks.nobodySaid') : words.answer(reason.says, reason.answer)}
+                    {words.reasonAnswer(reason)}
                   </span>
                 </p>
                 {answer && answer.claims.length > 0 && documents ? (

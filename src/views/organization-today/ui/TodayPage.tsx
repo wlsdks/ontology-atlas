@@ -9,6 +9,7 @@ import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { folderRoles } from '@/shared/lib/organization/folder-roles';
+import { holderUnread } from '@/shared/lib/organization/unread-files';
 import { useOrganizationSeat, writeOrganizationSeat } from '@/shared/lib/preferences/organization-seat-preference';
 import type { OrganizationRisk, OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -18,7 +19,7 @@ import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shar
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
 import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
-import { FolderUnreadFilesNote, StartStage } from '@/widgets/organization-claim';
+import { StartStage, UnreadFilesNote, useFolderProblems } from '@/widgets/organization-claim';
 
 import { useClaimsRead } from '../model/use-claims-read';
 import { useKeepNote } from '../model/use-keep-note';
@@ -52,8 +53,6 @@ const DAY_AREAS = "[grid-template-areas:'risks'_'side'_'rest'] @[60rem]/today:[g
  * detail at the right; Escape closes it and gives the focus back to its row.
  */
 export function TodayPage() {
-  const words = useTodayWords();
-  const { t } = words;
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
@@ -64,6 +63,9 @@ export function TodayPage() {
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const readRoot = organizationFolder && !nothingRead && !vaultLoading ? rootPath : null;
   const seatSlug = useOrganizationSeat(readRoot);
+  const problems = useFolderProblems(readRoot, vault.manifest);
+  const words = useTodayWords(useMemo(() => holderUnread(problems), [problems]));
+  const { t } = words;
   const read = useTodayRead(readRoot, vault.manifest, seatSlug);
   const locale = useLocale();
   const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? [], locale), [locale, vault.manifest]);
@@ -146,7 +148,7 @@ export function TodayPage() {
           {/* A sentence of its own, so it still reads whole if the page's title is one day left to the rail. */}
           {shown ? <p data-testid="today-purpose" className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{t('today.purpose')}</p> : null}
           {shown ? <TodayField folder={rootPath} label={t('today.field.label')} what={t('today.field.what', { read: t('readSources') })} disabled={!rootPath} onKeep={keepNote} /> : null}
-          {shown ? <FolderUnreadFilesNote rootPath={readRoot} folderStamp={vault.manifest} /> : null}
+          {shown ? <UnreadFilesNote problems={problems} /> : null}
           {state === 'loading' || state === 'reading' ? (
             <WaitStage mark="reading" delayed data-testid="today-reading" className={PAGE_WAIT_LIFT} title={t('today.reading')} />
           ) : state === 'failed' ? (

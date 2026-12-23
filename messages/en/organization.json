@@ -807,6 +807,7 @@
       "lateHere": "{days, plural, one {# day} other {# days}} past due and not done.",
       "soonHere": "Due {days, plural, =0 {today} one {tomorrow} other {in # days}} and not done yet.",
       "unknown": "{works}{more, plural, =0 {} other { and # more}} {more, plural, =0 {rests} other {rest}} on {subject}, and nobody has said {says, select, access_granted_by {who grants access to it} decided_by {who decides it} other {the answer}}.",
+      "unknownUnread": "{works}{more, plural, =0 {} other { and # more}} {more, plural, =0 {rests} other {rest}} on {subject}, and the file of {says, select, access_granted_by {who grants access to it} decided_by {who decides it} other {its holder}} could not be read.",
       "differ": "{works}{more, plural, =0 {} other { and # more}} {more, plural, =0 {rests} other {rest}} on {subject}, and accounts of “{relation}” differ: {answers}.",
       "opposedBy": "{opposers} {count, plural, one {opposes} other {oppose}} {subject}, so work toward it may stall.",
       "pulls": "{subject} and {other} pull against each other, so progress on one can undo the other.",
