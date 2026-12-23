@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
-import type { RemoveError } from './agent-setup';
+import { isRefusal, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
+
+/** `signInWent`: Atlas kept a sign-in when Remove was pressed, so what is left behind is left without it. */
+export type RemoveError = ClearingError & { signInWent: boolean };
 
 /**
  * Why the last Remove of each agent did not finish. Kept outside the card, because the list of
@@ -15,9 +18,10 @@ export function setRemoveError(runtimeId: string, error: RemoveError | null): vo
   for (const listener of [...listeners]) listener();
 }
 
-/** A refusal is about a chat at that moment, so it goes with the screen; something left stays said. */
+/** A refusal is about a chat or an install at that moment, so it goes with the screen; something left stays said. */
 export function forgetRefusal(runtimeId: string): void {
-  if (errors.get(runtimeId)?.code === 'busy') setRemoveError(runtimeId, null);
+  const error = errors.get(runtimeId);
+  if (error && isRefusal(error)) setRemoveError(runtimeId, null);
 }
 
 function subscribe(listener: () => void): () => void {

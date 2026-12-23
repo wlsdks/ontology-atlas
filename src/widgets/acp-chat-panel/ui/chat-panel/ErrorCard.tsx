@@ -77,6 +77,11 @@ export function ErrorCard({
 
         {showDoctor ? doctor.scanButton : null}
       </div>
+      {showDoctor && doctor.resetNote ? (
+        <p data-testid="agent-doctor-reset-note" className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
+          {doctor.resetNote}
+        </p>
+      ) : null}
       {showDoctor ? <div className="min-w-0">{doctor.result}</div> : null}
       <ChatErrorDetails summary={t('trouble.details')} summaryTestId="acp-chat-error-details">
         {trouble?.kind === 'auth' && authRepairCommand ? (

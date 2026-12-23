@@ -71,6 +71,7 @@ export function ChatAgentsTab({
               onOpenChat={onOpenChat}
               onOpenMcp={() => onOpenMcp(selected.client?.id ?? null)}
               onRuntimesChanged={runtimes.findAgain}
+              onKeepSelected={() => setSelectedId(selected.id)}
             />
           ) : nothingFound ? (
             <ChatAgentsEmpty checking={runtimes.checking} onFindAgain={runtimes.findAgain} />

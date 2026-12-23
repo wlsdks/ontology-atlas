@@ -6,6 +6,9 @@ import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react'
 import { Chip, IconButton } from '@/shared/ui/controls/controls';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { clearingErrorOf, installedProgramName, isRefusal, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
+import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { formatDownloadProgress } from '@/shared/lib/locale-text/progress-format';
 import {
   type AcpCheck,
@@ -35,9 +38,10 @@ export function useAgentDoctor(
   { iconOnly = false }: { iconOnly?: boolean } = {},
 ) {
   const t = useTranslations('acpChat.doctor');
+  const tRemove = useTranslations('agentSetup.remove');
   const [checks, setChecks] = useState<AcpCheck[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'check' | ClearingError | null>(null);
   /* `null` draws nothing: no 0% bar for work that has not started. */
   const [progress, setProgress] = useState<AcpInstallProgress | null>(null);
 
@@ -66,13 +70,13 @@ export function useAgentDoctor(
 
   const run = useCallback(async () => {
     setBusy('scan');
-    setFailed(false);
+    setFailed(null);
     // A new check clears the previous install result so it does not look just finished.
     setProgress(null);
     try {
       setChecks(await diagnoseAgent(runtimeId));
     } catch {
-      setFailed(true);
+      setFailed('check');
     } finally {
       setBusy(null);
     }
@@ -81,12 +85,14 @@ export function useAgentDoctor(
   const applyChange = useCallback(
     async (busyKey: string, change: () => Promise<AcpCheck[]>) => {
       setBusy(busyKey);
-      setFailed(false);
+      setFailed(null);
       try {
         setChecks(await change());
         onChanged?.();
       } catch {
-        setFailed(true);
+        setFailed('check');
+        // It may have changed something before it stopped.
+        onChanged?.();
       } finally {
         setBusy(null);
       }
@@ -98,10 +104,19 @@ export function useAgentDoctor(
     (checkId: string) => applyChange(checkId, () => repairAgentCheck(runtimeId, checkId)),
     [applyChange, runtimeId],
   );
-  const reset = useCallback(
-    () => applyChange('reset', () => resetAgentConnection(runtimeId)),
-    [applyChange, runtimeId],
-  );
+  const reset = useCallback(async () => {
+    setBusy('reset');
+    setFailed(null);
+    try {
+      setChecks(await resetAgentConnection(runtimeId));
+    } catch (raw) {
+      setFailed(clearingErrorOf(raw));
+    } finally {
+      setBusy(null);
+      onChanged?.();
+    }
+  }, [runtimeId, onChanged]);
+  const waitsForKeychain = useKeychainWait(busy === 'reset' && runtimeId === 'claude-acp');
 
   /** Asked only when the tool is missing, so a healthy tool gets no install offer. */
   const [installPlan, setInstallPlan] = useState<string | null>(null);
@@ -294,21 +309,28 @@ export function useAgentDoctor(
   ) : null;
 
   const result =
-    failed || checks || progress ? (
+    failed || checks || progress || waitsForKeychain ? (
       <div
         data-testid="agent-doctor"
         data-blocked={blocked.length}
         className="mt-1.5 min-w-0 border-t border-[color:var(--color-divider)] pt-2"
       >
         {progressRow}
+        {waitsForKeychain ? (
+          <p role="status" data-testid="agent-doctor-reset-waiting" className="mb-2 break-keep text-label leading-prose text-[color:var(--color-text-secondary)]">
+            {tRemove('waitingKeychain')}
+          </p>
+        ) : null}
         {/* No `checks` means not measured, not fine: progress alone would render "no problems". */}
-        {failed ? (
+        {failed === 'check' ? (
           <p
             data-testid="agent-doctor-failure"
             className="break-keep text-label leading-prose text-[color:var(--color-status-danger)]"
           >
             {t('failed')}
           </p>
+        ) : failed ? (
+          <ResetFailure error={failed} agent={installedProgramName(runtimeId)} />
         ) : !checks ? null : blocked.length === 0 ? (
           /* All-clear is one plain sentence with no count (the check count differs per tool). */
           <details data-testid="agent-doctor-all-clear" className="group">
@@ -484,6 +506,11 @@ export function useAgentDoctor(
 
   return {
     scanButton,
+    /** What Reconnect ends, to stand beside it; null while it is not on screen. */
+    resetNote:
+      checks === null || prerequisiteBlocked
+        ? null
+        : t(checks.some((check) => check.id === 'login' && check.detail === 'app') ? 'resetNote' : 'resetNoteChats'),
     result,
     scan: run,
     scanning: busy === 'scan',
@@ -491,4 +518,38 @@ export function useAgentDoctor(
     signIn: () => fix('login'),
     signingIn: busy === 'login',
   };
+}
+
+function ResetFailure({ error, agent }: { error: ClearingError; agent: string }) {
+  const t = useTranslations('acpChat.doctor');
+  const tFailure = useTranslations('acpChat.trouble');
+  const sentence = () => {
+    switch (error.code) {
+      case 'busy':
+        return t('resetBusy', { agent, folder: error.folder });
+      case 'installing':
+        return t('resetInstalling', { agent: installedProgramName(error.runtimeId) });
+      case 'chatStillRunning':
+        return t('resetFailedChat');
+      case 'signInKept':
+        return t(error.by === 'keychain' ? 'resetFailedKeychain' : 'resetFailed');
+      case 'leftBehind':
+      case 'failed':
+      case 'unsupported':
+        return t('resetFailed');
+    }
+  };
+  return (
+    <div className="grid min-w-0 gap-1">
+      <p
+        role="alert"
+        data-testid="agent-doctor-failure"
+        data-reset-error={error.code}
+        className={`break-keep [overflow-wrap:anywhere] text-label leading-prose ${isRefusal(error) ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-status-danger)]'}`}
+      >
+        {sentence()}
+      </p>
+      <FailureDetails label={tFailure('details')} raw={'detail' in error ? error.detail : null} />
+    </div>
+  );
 }

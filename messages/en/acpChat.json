@@ -463,7 +463,7 @@
     "install": "Install for this app",
     "installing": "Installing",
     "installPlanTitle": "This is the command we run",
-    "installPlanNote": "It goes only into this app’s own folder. Your system is untouched, and it goes away with the app.",
+    "installPlanNote": "It goes only into this app’s own folder, and your terminal is not changed. Deleting the app leaves it on this computer.",
     "installNode": "Get Node",
     "installingNode": "Getting Node",
     "nodePlanTitle": "We download from here and check the hash afterwards",
@@ -515,7 +515,14 @@
         "done": "Agent downloaded",
         "failed": "Could not download the agent"
       }
-    }
+    },
+    "resetNote": "Reconnect signs you out of Claude here and ends open chats. Past chats stay.",
+    "resetFailed": "Could not reconnect. Open chats may have ended, and you may need to sign in again. Past chats stay. Try again.",
+    "resetNoteChats": "Reconnect ends open chats. Past chats stay.",
+    "resetBusy": "Not reconnected. {agent} is still working in {folder}, or waiting there for your answer. Finish or stop that chat, then try again.",
+    "resetInstalling": "Not reconnected. Atlas is still installing {agent}. Try again when it ends.",
+    "resetFailedKeychain": "The keychain did not let Atlas replace the Claude sign-in. Open chats have ended; past chats stay. Try again, and enter your password if macOS asks.",
+    "resetFailedChat": "One open chat did not stop, so Reconnect could not finish. Your other open chats may have ended. Try again."
   },
   "openingScopeChanged": "This request has not been sent because its folder or analysis scope changed. Check the current context before starting another analysis.",
   "dockTitle": "Conversation",

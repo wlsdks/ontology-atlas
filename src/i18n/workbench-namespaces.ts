@@ -13,6 +13,7 @@ export const LAYOUT_NAMESPACES = [
   'agentUndo',
   'appOnly',
   'appUpdate',
+  'agentSetup',
   'edgeTypes',
   'edgeTypesPlain',
   'failures',
@@ -47,7 +48,6 @@ export const LAYOUT_NAMESPACES = [
 ] as const;
 
 const MAP_NAMESPACES = [
-  'agentSetup',
   'analysisWorkbench',
   'atlasGit',
   'codeFolder',
@@ -78,7 +78,7 @@ const MAP_NAMESPACES = [
 
 /** Keyed by the screen's route id. */
 export const SCREEN_NAMESPACES = {
-  '/$locale/_app/agents': ['agentConnect', 'agentSetup', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'openVaultCta', 'termHints'],
+  '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'openVaultCta', 'termHints'],
   '/$locale/_app/architecture': ['codeFolder', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'previewStage'],
   '/$locale/_app/automations': ['automations', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/changes': ['agentConnect', 'branchReview', 'changeBriefing', 'changeDigest', 'codeFolder', 'docsVault', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'prBriefing', 'previewStage', 'releases'],

@@ -1,7 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { KEYCHAIN_WAIT_MS } from '@/shared/lib/agent-chat/use-keychain-wait';
 
 import ko from '../../../../messages/ko.json';
 import type { AcpCheck } from '../model/acp-doctor';
@@ -43,12 +45,15 @@ vi.mock('../model/acp-doctor', async () => {
   };
 });
 
+const onChanged = vi.fn();
+
 function Harness({ runtimeId = 'claude-acp' }: { runtimeId?: string }) {
-  const doctor = useAgentDoctor(runtimeId);
+  const doctor = useAgentDoctor(runtimeId, onChanged);
   return (
     <IntlProvider locale="ko" messages={ko}>
       <div>
         {doctor.scanButton}
+        <p data-testid="reset-note">{doctor.resetNote}</p>
         {doctor.result}
       </div>
     </IntlProvider>
@@ -70,6 +75,7 @@ beforeEach(() => {
   diagnoseAgent.mockReset();
   repairAgentCheck.mockReset();
   resetAgentConnection.mockReset();
+  onChanged.mockReset();
   agentInstallPlan.mockReset();
   agentInstallPlan.mockResolvedValue(null);
   installAgentCli.mockReset();
@@ -142,5 +148,48 @@ describe('completion that survives unmount', () => {
         'installing',
       ),
     );
+  });
+
+  const words = ko.acpChat.doctor;
+  const scanned = async (checks: AcpCheck[]) => {
+    diagnoseAgent.mockResolvedValue(checks);
+    renderHarness();
+    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+    return screen.findByTestId('agent-doctor-reset');
+  };
+
+  it('says before the press what Reconnect ends, the sign-in only where it was made in Atlas', async () => {
+    await scanned([{ ...ok('login'), detail: 'app' }]);
+    expect(screen.getByTestId('reset-note')).toHaveTextContent(words.resetNote);
+    cleanup();
+    await scanned([ok('login')]);
+    expect(screen.getByTestId('reset-note')).toHaveTextContent(words.resetNoteChats);
+  });
+
+  it.each<[unknown, string]>([
+    [{ code: 'busy', folder: 'work/shop', chatsEnded: false }, words.resetBusy.replace('{agent}', 'Claude Code').replace('{folder}', 'work/shop')],
+    [{ code: 'installing', runtimeId: 'codex-acp', chatsEnded: false }, words.resetInstalling.replace('{agent}', 'Codex')],
+    [{ code: 'chatStillRunning', detail: 'x', chatsEnded: true }, words.resetFailedChat],
+    [{ code: 'signInKept', by: 'keychain', detail: 'x', chatsEnded: true }, words.resetFailedKeychain],
+    [{ code: 'leftBehind', detail: 'x', chatsEnded: true }, words.resetFailed],
+  ])('words a Reconnect that stopped at %j and has the lists ask again', async (raw, sentence) => {
+    const press = await scanned([ok('login')]);
+    resetAgentConnection.mockRejectedValue(raw);
+    fireEvent.click(press);
+    expect(await screen.findByTestId('agent-doctor-failure')).toHaveTextContent(sentence);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a long Reconnect may wait for the keychain, on a Mac', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const press = await scanned([ok('login')]);
+    resetAgentConnection.mockReturnValue(new Promise(() => undefined));
+    vi.useFakeTimers();
+    fireEvent.click(press);
+    expect(screen.queryByTestId('agent-doctor-reset-waiting')).toBeNull();
+    act(() => void vi.advanceTimersByTime(KEYCHAIN_WAIT_MS + 1));
+    expect(screen.getByTestId('agent-doctor-reset-waiting')).toHaveTextContent(ko.agentSetup.remove.waitingKeychain);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 });

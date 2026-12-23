@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Check, SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { authRepairOf, isGuardedRuntime } from '@/features/acp-session';
-import { AgentSetupCard, SETS_UP_IN_APP } from '@/features/agent-setup';
+import { AgentSetupCard, SETS_UP_IN_APP, type RemovedSetup, type SetupPlan } from '@/features/agent-setup';
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
@@ -18,6 +18,8 @@ import { ChatPress, ExternalLink, markOf, McpLaneLabel, PathMark } from '../agen
 
 const LARGE_MARK = '[&_[data-vendor-mark]]:size-14 [&_[data-vendor-mark]]:rounded-card [&_[data-vendor-mark-ink]]:size-8';
 const CARD = 'min-w-0 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)]';
+/** The sign-in this agent's chats use, once its plan says; null for an agent Atlas does not set up. */
+type SignInUsed = SetupPlan['facts']['signIn'] | null;
 const EYEBROW = 'text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]';
 
 /**
@@ -31,6 +33,7 @@ export function ChatAgentDetail({
   onOpenChat,
   onOpenMcp,
   onRuntimesChanged,
+  onKeepSelected,
 }: {
   entry: ChatAgentEntry;
   /** The agent's MCP path when it is one of the config targets; null for any other agent. */
@@ -38,15 +41,28 @@ export function ChatAgentDetail({
   onOpenChat: (runtimeId: string) => void;
   onOpenMcp: () => void;
   onRuntimesChanged: () => void;
+  /** Holds this agent open while the list reorders around it, as it does when Remove ends. */
+  onKeepSelected: () => void;
 }) {
   const t = useTranslations('agents');
   const { runtime, lane } = entry;
-  const doctor = useAgentDoctor(runtime.id, onRuntimesChanged);
+  const doctor = useAgentDoctor(runtime.id, announceAcpRuntimesChanged);
   /* The check and reconnect belong to a runtime the app launches itself: the chat error card sends people here for them. */
   const guarded = isGuardedRuntime(runtime.id, runtime.isolated);
   const mark = markOf(runtime, entry.client);
   const repair = authRepairOf(runtime.id);
   const terminalCommand = lane.reason === 'signIn' && repair.tool === 'codex' ? repair.command : null;
+  const [facts, setFacts] = useState<SetupPlan['facts'] | null>(null);
+  /* Held here, not in the card: Remove changes which card stands, and leaving the agent ends it. */
+  const [removed, setRemoved] = useState<RemovedSetup | null>(null);
+  const onRemoved = useCallback(
+    (next: RemovedSetup | null) => {
+      setRemoved(next);
+      if (next) onKeepSelected();
+    },
+    [onKeepSelected],
+  );
+  const setupProps = { runtimeId: runtime.id, removed, onRemoved, onFacts: setFacts };
   /* A setup or sign-in finished here: every screen asks detection again, and the chat opens. */
   const setUpReady = () => {
     onRuntimesChanged();
@@ -79,20 +95,28 @@ export function ChatAgentDetail({
             </p>
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {runtime.website && lane.action !== 'installGuide' && lane.action !== 'signInGuide' ? (
-            <ExternalLink href={runtime.website}>{t('chat.website')}</ExternalLink>
+        <div className="grid shrink-0 gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {runtime.website && lane.action !== 'installGuide' && lane.action !== 'signInGuide' ? (
+              <ExternalLink href={runtime.website}>{t('chat.website')}</ExternalLink>
+            ) : null}
+            {/* The check's own press stands in for this one, so the pane never offers two checks. */}
+            {guarded && lane.action !== 'check' ? doctor.scanButton : null}
+          </div>
+          {doctor.resetNote ? (
+            <p data-testid="agent-doctor-reset-note" className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
+              {doctor.resetNote}
+            </p>
           ) : null}
-          {/* The check's own press stands in for this one, so the pane never offers two checks. */}
-          {guarded && lane.action !== 'check' ? doctor.scanButton : null}
         </div>
       </header>
 
       {lane.action === 'setUp' ? (
-        <AgentSetupCard runtimeId={runtime.id} onReady={setUpReady} removable className="p-6" />
+        <AgentSetupCard {...setupProps} onReady={setUpReady} removable className="p-6" />
       ) : (
         <NextStepCard
           entry={entry}
+          signIn={facts?.signIn ?? null}
           terminalCommand={terminalCommand}
           press={
             lane.action ? (
@@ -112,14 +136,13 @@ export function ChatAgentDetail({
           }
         />
       )}
-      {/* What Atlas installed stays removable wherever the setup card is not the one to offer it. */}
-      {lane.action !== 'setUp' && SETS_UP_IN_APP.has(runtime.id) ? <AgentSetupCard runtimeId={runtime.id} removeOnly /> : null}
-
       {doctor.result ? (
         <Surface open className="min-w-0">
           {doctor.result}
         </Surface>
       ) : null}
+      {/* What Atlas installed stays removable wherever the setup card is not the one to offer it. */}
+      {lane.action !== 'setUp' && SETS_UP_IN_APP.has(runtime.id) ? <AgentSetupCard {...setupProps} removeOnly /> : null}
 
       {mcpLane ? (
         <div className="grid min-w-0 gap-4 grid-cols-2">
@@ -161,7 +184,7 @@ export function ChatAgentDetail({
  * The step the agent stands at, written out: a vertical track of install, sign in, chat beside the
  * one thing to do now and its press. An agent the app opens no chat for gets the sentence alone.
  */
-function NextStepCard({ entry, terminalCommand, press }: { entry: ChatAgentEntry; terminalCommand: string | null; press: ReactNode }) {
+function NextStepCard({ entry, signIn, terminalCommand, press }: { entry: ChatAgentEntry; signIn: SignInUsed; terminalCommand: string | null; press: ReactNode }) {
   const t = useTranslations('agents.chat');
   const steps = entry.chats ? chatStepsOf(entry.lane) : null;
   const next = nextStepOf(entry.lane, terminalCommand !== null);
@@ -175,7 +198,7 @@ function NextStepCard({ entry, terminalCommand, press }: { entry: ChatAgentEntry
       {steps ? (
         <div className="border-[color:var(--color-border-soft)] px-5 py-5 border-r border-b-0">
           <h3 className={cn(EYEBROW, 'pb-4')}>{t('stepsTitle')}</h3>
-          <StepTrack steps={steps} />
+          <StepTrack steps={steps} signIn={signIn} />
         </div>
       ) : null}
       <div className="grid min-w-0 content-start gap-3 px-6 py-6">
@@ -282,13 +305,13 @@ function AgentFacts({ entry, guarded, footer }: { entry: ChatAgentEntry; guarded
 }
 
 /** Install, sign in, chat, top to bottom; the stop the agent stands at drawn as a ring, a rule joining each to the next. */
-function StepTrack({ steps }: { steps: readonly ChatStep[] }) {
+function StepTrack({ steps, signIn }: { steps: readonly ChatStep[]; signIn: SignInUsed }) {
   const t = useTranslations('agents.chat');
   const tBoard = useTranslations('agents.board');
   const noteOf = (step: ChatStep) => {
     if (step.note === null) return null;
     if (step.note === 'found') return tBoard('line.found');
-    if (step.note === 'signedIn') return t('signedIn');
+    if (step.note === 'signedIn') return t(signIn === 'terminal' ? 'signedInCopied' : signIn === 'computer' ? 'signedInComputer' : 'signedIn');
     return tBoard(`chat.${step.note}`);
   };
   return (

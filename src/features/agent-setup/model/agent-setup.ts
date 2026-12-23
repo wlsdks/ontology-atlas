@@ -23,11 +23,22 @@ export type SetupSignIn = 'signed-out' | 'app' | 'terminal' | 'computer';
 /** 1:1 with Rust's `PlanView`. */
 export interface SetupPlan {
   runtimeId: string;
-  facts: { program: boolean; runtime: boolean; signIn: SetupSignIn; atlasInstalled: boolean };
+  facts: {
+    program: boolean;
+    runtime: boolean;
+    signIn: SetupSignIn;
+    atlasInstalled: boolean;
+    /** What Remove would take now. `unknown`: the keychain does not say whether it holds a sign-in. */
+    removes: { program: boolean; node: boolean; signIn: 'app' | 'copied' | 'none' | 'unknown' };
+    /** A past chat's file is on this computer. */
+    pastChats: boolean;
+  };
   steps: SetupStep[];
   downloadBytes: number | null;
   diskBytes: number | null;
   running: boolean;
+  /** A browser sign-in waits for the person, whichever press started it. */
+  signingIn: boolean;
 }
 
 /** `null` outside the app or for a runtime Atlas does not set up. */
@@ -83,32 +94,29 @@ export async function signInForTheApp(runtimeId: string): Promise<void> {
   await invoke('acp_repair', { runtimeId, checkId: 'login' });
 }
 
-/** Whether Atlas's own folder is signed in; the terminal's sign-in never answers for it. */
-export async function appFolderSignedIn(runtimeId: string): Promise<boolean> {
-  return (await nativeInvoke()?.<boolean>('acp_setup_signed_in', { runtimeId })) ?? false;
+/** Rust's `SignInState`: `ended` when no attempt runs and Atlas's folder is not signed in. */
+export type SignInState = 'signedIn' | 'waiting' | 'ended';
+
+/** Where a sign-in for Atlas's own folder stands; the terminal's sign-in never answers for it. */
+export async function signInState(runtimeId: string): Promise<SignInState> {
+  return (await nativeInvoke()?.<SignInState>('acp_setup_signed_in', { runtimeId })) ?? 'ended';
 }
 
 export async function stopSignIn(): Promise<void> {
   await nativeInvoke()?.('acp_setup_stop_sign_in');
 }
 
-export async function removeSetup(runtimeId: string): Promise<void> {
-  const invoke = nativeInvoke();
-  if (!invoke) throw new Error('unsupported');
-  await invoke<null>('acp_setup_remove', { runtimeId });
+/** Rust's `Removed`. */
+export interface RemovedSetup {
+  /** The agent Atlas's Node.js stayed for. */
+  nodeKeptFor: string | null;
+  chatsEnded: boolean;
 }
 
-/** Why Remove did not finish: a chat it will not cut off, with nothing deleted, or something left. */
-export type RemoveError = { code: 'busy'; folder: string } | { code: 'failed'; raw: string };
-
-/** Reads Rust's `RemoveError`; whatever else arrives is a removal that did not finish. */
-export function removeErrorOf(error: unknown): RemoveError {
-  if (typeof error !== 'object' || error === null || error instanceof Error) {
-    return { code: 'failed', raw: error instanceof Error ? error.message : String(error) };
-  }
-  const { code, folder, detail } = error as Record<string, unknown>;
-  if (code === 'busy' && typeof folder === 'string') return { code: 'busy', folder };
-  return { code: 'failed', raw: typeof detail === 'string' ? detail : String(code) };
+export async function removeSetup(runtimeId: string): Promise<RemovedSetup> {
+  const invoke = nativeInvoke();
+  if (!invoke) throw new Error('unsupported');
+  return invoke<RemovedSetup>('acp_setup_remove', { runtimeId });
 }
 
 /** A failed run, in the screen's terms. */

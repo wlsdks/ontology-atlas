@@ -1,31 +1,44 @@
 {
   "card": {
-    "title": "Claude 可以在这里回答",
+    "title": "准备好 Claude 后，它会在这里回答",
     "factFound": "{thing}：已在这台电脑上",
     "factMissing": "{thing}：尚未就绪",
     "things": {
       "program": "Claude Code",
       "runtime": "Node.js（Claude Code 运行所需）",
-      "signIn": "登录"
+      "signIn": "登录",
+      "pastChats": "历史对话"
     },
-    "account": "需要 Claude Pro、Max、Ultra、Team 或 Enterprise 账户。免费方案不包含 Claude Code。",
+    "account": "需要 Claude 付费方案：Pro、Max、Ultra、Team 或 Enterprise。",
     "setUp": "准备 Claude",
-    "other": "其他回答方式"
+    "other": "其他回答方式",
+    "titleInstalling": "正在准备 Claude",
+    "titleWaiting": "请在浏览器中登录 Claude"
   },
   "sheet": {
     "title": "在 Atlas 中准备 Claude",
-    "lede": "Node.js 和 Claude Code 会装入 Atlas 自己的文件夹，连接工具会放入 npm 缓存。你的终端不会改变。删除应用后，这些内容、登录和对话仍会留在这台电脑上。要一并删除程序和登录，请先在智能体设置中点击“删除 Atlas 安装的内容”。",
-    "stepNode": "从 nodejs.org 下载 Node.js {version}（{size}），并核对是否与发布的文件一致",
-    "stepCli": "从你使用的 npm 仓库安装 Claude Code {version}",
-    "stepConnector": "下载让 Claude Code 在 Atlas 中回答的连接工具（{size}）",
-    "stepSignIn": "然后在浏览器中登录 Claude",
-    "leaves": "下载来自 nodejs.org 和你使用的 npm 仓库，登录会连接到 Anthropic。不发送文件夹中的任何内容。",
+    "stepNode": "Node.js {version}",
+    "stepCli": "Claude Code {version}",
+    "stepConnector": "让 Claude Code 在 Atlas 中回答的连接工具",
+    "stepSignIn": "登录 Claude",
+    "leaves": "准备过程中不会发送文件夹中的任何内容。",
     "commands": "显示实际命令",
     "install": "安装",
-    "cancel": "取消"
+    "cancel": "取消",
+    "fromNode": "来自 nodejs.org。",
+    "deleteApp": "删除应用后，这些都会留在这台电脑上",
+    "deleteAppHow": "要一并删除程序和登录，请在删除应用前，在智能体设置的 Claude Code 中点击“删除…”。对话和连接工具仍会保留。",
+    "total": "共下载约 {size}。",
+    "thenSignIn": "完成后会打开浏览器，供你登录 Claude。",
+    "terminal": "你的终端保持不变。",
+    "fromBoth": "Node.js 来自 nodejs.org，其余来自你使用的 npm 仓库。",
+    "fromNpm": "来自你使用的 npm 仓库。",
+    "placePrograms": "程序放在 Atlas 自己的文件夹中。",
+    "placeConnector": "连接工具放在 npm 缓存中。",
+    "signInGoes": "登录会连接到 Anthropic。",
+    "deleteAppHowWindows": "如果卸载时勾选“Delete the application data”，程序、登录和对话也会被删除。连接工具仍会保留。"
   },
   "progress": {
-    "step": "第 {n}/{total} 步：{step} · {done}/{all} MB",
     "stepOnly": "第 {n}/{total} 步：{step}",
     "steps": {
       "node": "Node.js",
@@ -33,15 +46,17 @@
       "connector": "连接工具"
     },
     "stop": "停止",
-    "starting": "正在开始…"
+    "starting": "正在开始…",
+    "stepSize": "第 {n}/{total} 步：{step} · {size}",
+    "browserNext": "完成后，浏览器会打开登录页面。"
   },
   "checking": "正在这台电脑上查找 Claude…",
   "signIn": {
     "action": "登录 Claude",
     "again": "重新打开登录页面",
-    "waiting": "请在浏览器中完成登录。完成后这里会自动继续。",
+    "waiting": "登录完成后，这里会自动继续。",
     "notFinished": "登录没有完成。Claude 已安装，准备好后再登录。",
-    "copied": "这里的对话使用终端中 Claude 登录的副本。"
+    "stop": "取消登录"
   },
   "error": {
     "hashMismatch": "下载的 Node.js 与发布的文件不一致，Atlas 已将其删除。没有安装任何内容。请重试。",
@@ -56,10 +71,36 @@
     "terminal": "Codex 目前只能在终端中登录。在那里登录一次后，Atlas 就会使用该登录。"
   },
   "remove": {
-    "action": "删除 Atlas 安装的内容",
-    "body": "删除 Atlas 安装的 Claude Code 和 Node.js，以及 Atlas 保存的 Claude 登录。历史对话和 npm 缓存中的连接工具会保留。如果其他智能体需要，Node.js 也会保留。你自己安装的 Claude Code 及其登录不会被改动。",
+    "action": "删除…",
+    "body": "删除 Atlas 安装的 Claude Code 和 Node.js，以及 Atlas 保存的 Claude 登录。打开的对话会结束。",
     "removing": "正在删除…",
-    "busy": "Claude 仍在 {folder} 中工作，或在等待你的回答。请先完成或停止，再重新删除。",
-    "failed": "未能全部删除。剩下的仍在这台电脑上。请重试。"
+    "busy": "没有删除任何内容。Claude 仍在 {folder} 中工作，或在等待你的回答。请先完成或停止该对话，然后重试。",
+    "failed": "有一部分未能删除，仍在这台电脑上。请重试。",
+    "stays": "历史对话会保留。你自己安装的 Claude Code 及其登录也保持不变。",
+    "more": "其他会删除和保留的内容",
+    "moreSettings": "Atlas 文件夹中 Claude 的其他文件（例如设置）也会删除。",
+    "moreNode": "如果其他智能体需要，Node.js 会保留。",
+    "moreConnector": "连接工具会留在 npm 缓存中。",
+    "installing": "没有删除任何内容。Atlas 仍在安装 {agent}。安装结束后请重试。",
+    "failedSignIn": "未能删除 Claude 登录，因此其余内容也还在。打开的对话已结束。请重试。",
+    "done": "已删除。历史对话已保留。",
+    "heldBoth": "Atlas 准备的 Claude Code 和登录",
+    "heldPrograms": "Atlas 为 Claude 安装的程序",
+    "heldSignIn": "Atlas 保存的 Claude 登录",
+    "title": "要删除 Atlas 准备的内容吗？",
+    "titleSignIn": "要删除 Atlas 保存的登录吗？",
+    "bodySignIn": "打开的对话会结束。如果终端已登录，下次对话会再次使用该登录。",
+    "cancel": "保留",
+    "confirm": "删除",
+    "failedFiles": "登录已删除，打开的对话也已结束，但部分文件仍在这台电脑上。请重试。",
+    "failedChat": "有一个打开的对话没有停止，删除未能完成。其他打开的对话可能已结束。请重试。",
+    "doneNode": "Node.js 仍被其他智能体使用，因此保留。",
+    "doneOwn": "你仍可以用自己安装的 Claude Code 在这里对话。",
+    "bodyPrograms": "删除 Atlas 安装的 Claude Code 和 Node.js。打开的对话会结束。",
+    "staysPrograms": "历史对话会保留。你自己安装的 Claude Code 也保持不变。",
+    "waitingKeychain": "正在等待钥匙串响应。如果 macOS 要求输入密码，请输入。",
+    "failedKeychain": "钥匙串未允许 Atlas 删除 Claude 登录，因此其余内容也还在。打开的对话已结束。请重试，并在 macOS 要求时输入密码。",
+    "heldFiles": "Atlas 文件夹中的 Claude 文件",
+    "bodyFiles": "删除 Atlas 文件夹中的 Claude 文件，例如设置。打开的对话会结束。"
   }
 }
