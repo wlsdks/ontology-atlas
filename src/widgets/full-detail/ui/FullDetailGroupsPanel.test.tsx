@@ -14,7 +14,6 @@ const labels = {
   directLinks: (count: number) => `Direct ${count}`,
   domainCount: (count: number) => `${count} domains`,
   domainLinks: (count: number) => `${count} links`,
-  caption: "Not all are dependencies.",
   empty: "None yet",
   showAll: (count: number) => `Show all (${count})`,
   showFewer: "Show fewer",

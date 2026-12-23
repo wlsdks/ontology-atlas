@@ -5,7 +5,6 @@
     "renameLabel": "名称",
     "describe": "编辑说明",
     "describeLabel": "一段话说明",
-    "keysHint": "按 Enter 保存，按 Esc 保持原样。",
     "save": "保存",
     "cancel": "取消",
     "delete": "删除",
@@ -16,6 +15,13 @@
     "deleteConfirm": "删除",
     "undocumented": "这个概念还没有自己的文档，只在其他文档里出现过名字。",
     "unreadable": "文件在文件夹中，但无法读作概念。请检查文件开头的 frontmatter。",
-    "writeDocument": "写说明并创建文档"
+    "writeDocument": "写说明并创建文档",
+    "deleteLeft": "其中的 {count} 个概念会留在地图上，但不再有上级。"
+  },
+  "waiting": {
+    "questions": "有 {count} 个问题等待回答",
+    "answer": "回答",
+    "kept": "需要决定的文档",
+    "decide": "打开"
   }
 }

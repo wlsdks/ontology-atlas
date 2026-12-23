@@ -317,12 +317,10 @@
      * `selected-node-inspector-owns-right-rail`. Verified empirically —
      * with panel open, only **canvas** remained in the upper 84px of the panel's x band (0 chrome elements). Thus 84px was avoiding nothing.
      *
-     * So unify three sides with one existing value. Do not create new value — use
-     * `clamp(24px, 2.1vw, 44px)` already used by right inset for top/bottom as well.
-     * Result (1512×862): top/right/bottom all 31.8px, panel height increases from 770 → 798px
-     * **actually growing** (gaining 52px from top, giving 24px to bottom).
+     * So the three sides share one existing value, `--chrome-inset`, the toolbar's own inset, so the
+     * panel and the bar start on one line.
      */
-    --topology-node-popover-inset: clamp(24px, 2.1vw, 44px);
+    --topology-node-popover-inset: var(--chrome-inset);
     --topology-node-popover-top: var(--topology-node-popover-inset);
     --topology-node-popover-right-inset: var(--topology-node-popover-inset);
     /* Map DOM surface (focus ring/panel) uses the app-wide ramp's "move" step directly —

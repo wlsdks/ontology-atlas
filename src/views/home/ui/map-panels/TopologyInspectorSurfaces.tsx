@@ -36,6 +36,7 @@ import { closeKeepingUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { CodeReader } from "@/widgets/code-reader";
+import { useWaitingQuestions } from "../../model/inspector/use-waiting-questions";
 import { useConceptCodeReader } from "../../model/inspector/use-concept-code-reader";
 import { READER_GAP_PX, useCodeReaderPlacement } from "../../model/inspector/use-code-reader-placement";
 import type { CodeReaderRoom } from "../../model/inspector/use-code-reader-room";
@@ -75,6 +76,7 @@ interface TopologyInspectorSurfacesProps {
     | "setNeedsVaultReason"
     | "selectedOntologyNode"
     | "gitVaultPath"
+    | "vault"
     | "ontologyInsight"
     | "placeRoot"
   >;
@@ -134,6 +136,7 @@ interface TopologyInspectorSurfacesProps {
     | "conceptUnwritten"
     | "unreadableDocument"
     | "deleteReferrers"
+    | "deleteLeft"
     | "deleteConcept"
   >;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "tKinds" | "audiencePlain" | "activeLocale">;
@@ -160,7 +163,7 @@ export function TopologyInspectorSurfaces({
     heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview, applyMeaningEditor,
     closeMeaningEditor, meaningEditorRelations, hoverEdgeCardModel, selectedEdge, clusterHoverCardModel, heldEdgePanelModel,
     edgePanelOpen, setSelectedEdge, createNode, closeCreateNode, createNodePlaces,
-    renameConcept, saveConceptDescription, conceptUnwritten, unreadableDocument, deleteReferrers, deleteConcept
+    renameConcept, saveConceptDescription, conceptUnwritten, unreadableDocument, deleteReferrers, deleteLeft, deleteConcept
   } = topologyAuthoring;
   const conceptWritable = canCreateNode && nodeEditTarget !== null;
   // A description being written there asks before the sheet closes over it.
@@ -188,7 +191,7 @@ export function TopologyInspectorSurfaces({
     handleDatasheetHoverEvidence, setFullDetailSlug, contextMenuNode, closeContextMenu, FullDetailCard,
     fullDetailOpen
   } = topologyCanvasFocus;
-  const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, ontologyInsight, placeRoot } = topologyVaultReadModel;
+  const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, vault, ontologyInsight, placeRoot } = topologyVaultReadModel;
   const { projectSource } = topologySourceReadiness;
   const {
     projectSourceLabels, copyNodeHandoff, projectSourceErrorLabel,
@@ -208,6 +211,7 @@ export function TopologyInspectorSurfaces({
     [panelShown, nodeEditTarget],
   );
   const conceptReview = useConceptReview(reviewTarget);
+  const waiting = useWaitingQuestions(gitVaultPath, reviewTarget?.slug ?? null, vault.manifest);
   const chosenCodeConcept = useMemo(
     () => panelShown && nodeEditTarget
       ? { slug: nodeEditTarget.vaultSlug, mtime: nodeEditTarget.mtime }
@@ -412,13 +416,13 @@ export function TopologyInspectorSurfaces({
                 if (!meaningEditorOpen) setNodePanelMounted(false);
               }}
               nodeId={panelDatasheetModel.nodeId}
-              slug={panelDatasheetModel.slug}
               title={panelDatasheetModel.title}
               kind={panelDatasheetModel.kind}
               owner={panelDatasheetModel.owner}
               definition={panelDatasheetModel.definition}
               definitionUnread={panelDatasheetModel.definitionUnread}
               review={conceptReview}
+              waiting={waiting}
               powered={panelDatasheetModel.powered}
               summaryStaleness={
                 summaryFreshness.has(panelDatasheetModel.slug)
@@ -503,7 +507,7 @@ export function TopologyInspectorSurfaces({
               onSaveDescription={(conceptWritable && !panelDatasheetModel.definitionUnread) || (canCreateNode && conceptUnwritten) ? saveConceptDescription : undefined}
               undocumented={panelDatasheetModel.undocumented}
               unreadableDocument={unreadableDocument ? docsVaultAddress({ slug: unreadableDocument, via: buildTopologyReturnMarker(panelDatasheetModel.nodeId) }) : null}
-              deleteConcept={conceptWritable ? { referrers: deleteReferrers, onDelete: deleteConcept } : undefined}
+              deleteConcept={conceptWritable ? { referrers: deleteReferrers, left: deleteLeft, onDelete: deleteConcept } : undefined}
               onAskAgent={() => askAgentAboutSelectedNode(changedEvidence)}
               suppressPrimaryAction={acpPresentationVisible}
               onClose={handleDatasheetClose}

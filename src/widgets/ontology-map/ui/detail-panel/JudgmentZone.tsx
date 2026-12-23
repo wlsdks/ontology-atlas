@@ -9,18 +9,18 @@ import { panelActionClass } from "./PanelFooter";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 /** The one emphasised thing in the panel, named on its root as `data-panel-emphasis`. */
-export type PanelEmphasis = "none" | "judgment" | "open-document" | "project-source";
+export type PanelEmphasis = "none" | "judgment" | "open-document" | "needs-you" | "project-source";
 
 export interface JudgmentAction {
   label: string;
-  emphasis: "open-document";
+  emphasis: "open-document" | "needs-you";
   address?: AppAddress;
   onSelect?: () => void;
 }
 
 /** One fact a person has to settle before relying on the concept, in the spec's order. */
 export interface JudgmentItem {
-  id: "raised" | "changed-since-review" | "unverifiable" | "reasons-missing" | "edit-conflict" | "summary";
+  id: "raised" | "waiting" | "changed-since-review" | "unverifiable" | "reasons-missing" | "edit-conflict" | "summary";
   line: ReactNode;
   /** The writer's note, as written; shown only on the first item. */
   note?: string | null;

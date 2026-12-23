@@ -4,7 +4,7 @@
   "newTitle": "새로 만들기",
   "openShortTitle": "열기",
   "openTitle": "폴더 열기",
-  "mergedBody": "Git 커밋과 PR. 폴더 없이 볼 수 있어요.",
+  "mergedBody": "다시 볼 개념과 머지된 변경",
   "busy": "폴더 여는 중…",
   "errorFallback": "폴더를 열지 못했어요. 다시 시도해 주세요.",
   "errorRootRejected": "이 폴더는 지도로 만들 수 없어요. 시스템 폴더나 홈 폴더 전체 말고, 문서가 들어 있는 폴더를 골라 주세요.",

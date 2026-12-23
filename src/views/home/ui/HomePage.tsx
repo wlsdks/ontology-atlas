@@ -736,6 +736,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           setShortcutsOpen={setShortcutsOpen}
           docsDrawerOpen={docsDrawerOpen}
           setDocsDrawerOpen={setDocsDrawerOpen}
+          topologyPreferences={topologyPreferences}
           topologyAuthoring={topologyAuthoring}
           topologyNavigationActions={topologyNavigationActions}
           topologyRouteControls={topologyRouteControls}

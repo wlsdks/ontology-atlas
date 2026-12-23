@@ -1,3 +1,4 @@
+import { leftWithoutAParent } from "../../lib/authoring/left-without-a-parent";
 import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
@@ -668,6 +669,15 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
       return { slug: fromSlug, title: typeof localized === "string" && localized ? localized : doc?.title ?? fromSlug };
     });
   }, [activeLocale, nodeEditTarget, vault.manifest]);
+  /** The concepts only this document lists: they stay on the map, in nothing, once it is gone. */
+  const deleteLeft = useMemo(() => {
+    if (!selectedOntologyNode || !ontologyInsight) return [];
+    const inside = leftWithoutAParent(selectedOntologyNode.id, ontologyInsight.edges);
+    const naming = new Set(deleteReferrers.map((referrer) => referrer.slug));
+    return ontologyInsight.nodes
+      .filter((node) => inside.has(node.id) && node.hasOwnDocument !== false && !naming.has(resolveNodeVaultRef(node)))
+      .map((node) => ({ slug: resolveNodeVaultRef(node), title: nameOf(node) }));
+  }, [deleteReferrers, ontologyInsight, selectedOntologyNode]);
   const deleteConcept = useCallback(async () => {
     if (!nodeEditTarget || !selectedOntologyNode) return;
     const slug = nodeEditTarget.vaultSlug;
@@ -704,7 +714,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
     meaningEditorState, meaningEditorSource, edgePanelOpen, setHoverEdge,
     setMeaningEditorState, setSelectedEdge, closeCreateNode, selectedEdge,
     createNodePlaces, createSelection, firstKindToMake: toMakeFirst,
-    runManualWrite, undoLastManualWrite, conceptUnwritten: unwrittenSlug !== null, unreadableDocument, deleteReferrers,
+    runManualWrite, undoLastManualWrite, conceptUnwritten: unwrittenSlug !== null, unreadableDocument, deleteReferrers, deleteLeft,
     agentAttributedRecentNodeId, agentConnect, handleHoverEdge, mapRelationPreview,
     handleHoverCluster, openMeaningEditor, heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview,
     closeMeaningEditor, meaningEditorRelations, hoverEdgeCardModel, clusterHoverCardModel, heldEdgePanelModel,

@@ -197,7 +197,7 @@ test('full detail shows a long concept\'s code and relations without a scroll, a
   await waitForAnimationsDone(detail);
   await expect(detail.locator('[data-fulldetail-code-location]')).toBeInViewport({ ratio: 1 });
   await expect(detail.locator('[data-fulldetail-group="depends-on"]')).toBeInViewport({ ratio: 1 });
-  await expect(detail.locator('[data-fulldetail-reach-direct]')).toHaveText('Outgoing relations 1 · Incoming relations 0');
+  await expect(detail.locator('[data-fulldetail-reach-direct]')).toHaveText('Depends on 1 · Used by 0');
 
   await detail.getByTestId('node-explanation-edit-button').click();
   const save = detail.getByTestId('node-explanation-save');

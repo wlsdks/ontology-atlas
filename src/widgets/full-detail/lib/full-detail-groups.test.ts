@@ -44,6 +44,16 @@ describe("buildFullDetailGroups", () => {
     expect(groups.usedBy.total + groups.dependsOn.total).toBe(0);
   });
 
+  it('puts a broader concept among the related, and keeps one that is also depended on', () => {
+    const groups = buildFullDetailGroups("domain:a", nodes, [
+      { from: "domain:a", to: "capability:dep", type: "is_a" },
+      { from: "domain:a", to: "capability:user", type: "is_a" },
+      { from: "domain:a", to: "capability:user", type: "depends_on" },
+    ]);
+    expect(groups.related.rows.map((row) => row.id)).toEqual(["capability:dep"]);
+    expect(groups.dependsOn.rows.map((row) => row.id)).toEqual(["capability:user"]);
+  });
+
   it('puts outgoing containment in contains with the grandchild count as childCount', () => {
     const groups = buildFullDetailGroups("domain:a", nodes, edges);
     expect(groups.contains.total).toBe(2);

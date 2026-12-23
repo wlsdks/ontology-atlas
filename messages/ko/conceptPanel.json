@@ -5,7 +5,6 @@
     "renameLabel": "이름",
     "describe": "설명 고치기",
     "describeLabel": "한 문단 설명",
-    "keysHint": "Enter로 저장해요. Esc를 누르면 그대로 둬요.",
     "save": "저장",
     "cancel": "취소",
     "delete": "삭제",
@@ -16,6 +15,13 @@
     "deleteConfirm": "삭제",
     "undocumented": "문서 없이 이름만 있는 개념이에요. 다른 문서에 이름이 적혀 있어요.",
     "unreadable": "파일은 폴더에 있지만 개념으로 읽을 수 없어요. 파일 맨 위 frontmatter를 확인해 주세요.",
-    "writeDocument": "설명 쓰고 문서 만들기"
+    "writeDocument": "설명 쓰고 문서 만들기",
+    "deleteLeft": "이 개념 안에 있던 {count}개는 지도에 남지만, 담고 있는 상위 개념이 없어져요."
+  },
+  "waiting": {
+    "questions": "답을 기다리는 질문 {count}개",
+    "answer": "답하기",
+    "kept": "정할 문서예요",
+    "decide": "열기"
   }
 }
