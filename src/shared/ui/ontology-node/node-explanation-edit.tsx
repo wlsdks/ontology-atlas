@@ -49,6 +49,8 @@ export interface NodeExplanationDrafts {
   /** Answers whether the words are really kept. */
   keep: (words: KeptWords) => boolean;
   forget: () => void;
+  /** `saved` is in the file now: words kept since the save began stay. */
+  settle: (saved: string) => void;
   /** Says an open editor holds words; the returned call ends that. */
   hold: () => () => void;
 }
@@ -170,7 +172,7 @@ export function NodeExplanationEdit({
     try {
       await onSave(draft);
       // Words put aside are in no file yet, so they outlive this save.
-      if (heldMine === null || heldMine === draft || !drafts?.keep({ text: heldMine, startedFrom: draft, aside: null })) drafts?.forget();
+      if (heldMine === null || heldMine === draft || !drafts?.keep({ text: heldMine, startedFrom: draft, aside: null })) drafts?.settle(draft);
       leave();
     } catch (error) {
       const read = failureSentence(error, '');

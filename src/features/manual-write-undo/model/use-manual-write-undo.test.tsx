@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { holdEditorText } from "@/entities/docs-vault";
+import { documentDraftScope, holdEditorText } from "@/entities/docs-vault";
 import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 
 import { waitFor } from "@/tests/helpers/wait-for";
@@ -86,7 +86,7 @@ describe("undo of a manual write from the keyboard", () => {
   });
 
   it.each([
-    ["the documents editor", () => holdEditorText("local:shop", "domains/b")],
+    ["the documents editor", () => holdEditorText(documentDraftScope("shop"), "domains/b")],
     ["the concept's own panel", () => renderHook(() => useUnsavedText(true)).unmount],
   ])("keeps a concept just added while words typed for it in %s are not saved, and writes neither file", async (_where, type) => {
     const { files, vault, toast, hook } = setup();

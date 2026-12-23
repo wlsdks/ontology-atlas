@@ -17,6 +17,8 @@ interface Options {
   selectedSlug: string | null;
   found: KnowledgeGraphNode | null;
   folder: string | null;
+  /** Whose unsaved words the concept's editor keeps: `useDocumentDraftScope()`. */
+  draftScope: string;
   /** The folder is read, so a concept missing from it is gone rather than still to come. */
   ready: boolean;
   /**
@@ -36,13 +38,13 @@ const documentOf = (node: KnowledgeGraphNode | null) => (node ? resolveNodeDocum
  * open. A person who did not remove it is told which of the two, and what they were typing in its panel stays: the concept is kept on screen until that
  * text is let go of.
  */
-export function useSelectedDocumentLoss({ selectedSlug, found, folder, ready, fileThere, openDocument, toast, t }: Options) {
+export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScope, ready, fileThere, openDocument, toast, t }: Options) {
   const [shown, setShown] = useState<Shown | null>(null);
   // Words a draft keeps are not asked about, yet with the file gone nothing would lead back to them.
   const shownDocument = documentOf(shown?.node ?? null);
   const heldInEditor = useSyncExternalStore(
     subscribeEditorHolds,
-    () => folder !== null && shownDocument !== null && isEditorHolding(folder, shownDocument),
+    () => shownDocument !== null && isEditorHolding(draftScope, shownDocument),
     () => false,
   );
   const typing = useSyncExternalStore(subscribeUnsavedText, hasUnsavedText, () => false) || heldInEditor;

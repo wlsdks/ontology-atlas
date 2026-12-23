@@ -1,3 +1,5 @@
+import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
+
 /**
  * Thrown when the vault's `.md` changed outside the app and the user then saves from the GUI:
  * the guard against a silent overwrite. Same meaning as the MCP-side `VaultConflictError`.
@@ -42,7 +44,8 @@ export function assertExpectedText(
   expectedText: string,
   current: { text: string; mtime: number },
 ): void {
-  if (current.text !== expectedText) {
+  // One reader keeps a byte order mark that another drops; it is no edit.
+  if (withoutByteOrderMark(current.text) !== withoutByteOrderMark(expectedText)) {
     throw new VaultConflictError(slug, Number.NaN, current.mtime);
   }
 }

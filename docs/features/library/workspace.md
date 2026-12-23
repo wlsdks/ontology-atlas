@@ -273,7 +273,7 @@ came back without a page or, otherwise, one line naming the connected agent that
 many wait after the press is the overview panel's foot), and in the app one work line under it
 whose slot is held from the first paint: a running mark only while work happens, the kind of
 work, the file's name (its path is the title) as a press that opens it, and `Recent N`, which opens the last three in an
-anchored list. Below a 60rem pane the number and bar stack, so
+anchored list. The person's own save is not work and never shows there. Below a 60rem pane the number and bar stack, so
 the band stays inside 112px at 1040. The percent and the sentence's count rise together on a
 folder's first visit in a session, drawn only once the count starts, and later move on from what
 is drawn; at 100% the bar turns green and one light passes along it. Below `md` the chart steps
@@ -319,8 +319,8 @@ folder with even one node still opens on the map.
 (with Back while links have been followed, and Finder), the title, and the facts: its state,
 who wrote it, when, and each source as a link, one that is gone struck through. The head, the band and the
 editor are the ones Documents draws (`src/widgets/docs-vault/`). **Edit** opens the page's Markdown in place
-of its text, with Saved or Not saved, Close and Save; words not saved are kept as in Documents, and a page
-just made with New page opens there. A saved answer has no Edit: its refresh makes it anew and compares.
+of its text, with Saved or Not saved, Close and Save; words not saved are kept as in Documents
+([Documents view](../map/documents-view.md)), and a page just made with New page opens there. A saved answer has no Edit: its refresh makes it anew and compares.
 The folder's counts stay in Check results. A link reads as its target's title from
 the listing already in memory (no other page is read): a concept carries its kind glyph and
 opens in the map's Documents view, a page opens in place and Back returns to the scroll it was left
@@ -593,7 +593,8 @@ characters at a time around the place asked for, and says how much of it is show
 the same way, under a line that says it was added.
 
 A PDF is not read: it opens with that said and with Finder. A PDF cut short in a download has no end
-mark and is named damaged (`source-damaged-pdf`), as is a DOCX or XLSX that is not one, and neither offers a page to be
+mark after its last object and is named damaged (`source-damaged-pdf`), from its first 8 KB and last 1 MB alone,
+whatever its size; padding after the end is not damage. So is a DOCX or XLSX that is not one, and neither offers a page to be
 written; an empty file says it is empty. The app reads the one file in Rust, inside the folder already granted
 (`read_source_units`, `src-tauri/src/source_text.rs`), the text is stored nowhere and dropped when the
 reader closes, and nothing leaves the computer. The splitter is the `raw-source-text` crate, the one the MCP

@@ -33,7 +33,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
   },
 }));
 
-import { holdEditorText } from '@/entities/docs-vault';
+import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 
 import { useKeepNote } from './use-keep-note';
@@ -82,7 +82,7 @@ describe('keeping a typed sentence as a note', () => {
 
   it('leaves a note with words still unsaved in the editor, and says so', async () => {
     const undo = await keep('Refunds go through finance');
-    const release = holdEditorText('local:acme', 'sources/notes/2026-12-05-1');
+    const release = holdEditorText(documentDraftScope('/acme'), 'sources/notes/2026-12-05-1');
     await act(async () => undo());
     release();
     expect(world.shown.at(-1)).toMatchObject({ message: 'undoRefused', tone: 'warning' });

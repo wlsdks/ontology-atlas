@@ -43,7 +43,7 @@ export function LibraryDocumentColumn({
   t, locale, nativeVaultRootPath, selected, setHomeSurface, skipReaderFocusRef,
   turnRunning, lintRunning, choose, busy, model, retainedAnswers, knownOriginalPaths, agent,
   answerRefresh, compileSources, reader, sources, turns, agentDoor, templateProblems,
-  reducedMotion, landingRef, writing, draftScope, onOpenLinkedPage, onOpenConcept, trailBack, addedBand,
+  reducedMotion, landingRef, writing, onOpenLinkedPage, onOpenConcept, trailBack, addedBand,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   locale: string;
@@ -71,8 +71,6 @@ export function LibraryDocumentColumn({
   reducedMotion: boolean;
   /** Whether the open page is read or written. */
   writing: ReturnType<typeof useDocumentEditing>;
-  /** The folder a page's unsaved words are kept for. */
-  draftScope: string;
   /** Where the next painted page should stand; consumed by the paint it names. */
   landingRef: RefObject<ReaderLanding | null>;
   /** A page link pressed in the body: the trail remembers where the reader was. */
@@ -84,7 +82,7 @@ export function LibraryDocumentColumn({
   addedBand: readonly AddedSource[] | null;
 }) {
   const {
-    opened, selectedWikiDoc, selectedOriginals, selectedSource,
+    opened, draftScope, selectedWikiDoc, pageIsGone, selectedOriginals, selectedSource,
     selectedAnswer, answerHistory, answerRefreshButtonRef, articleScrollRef, activeHeadingSlug,
     backToTop, reportSpy, reportBackToTop, reportAdvisoryOpen, setReportAdvisoryOpen,
     handleReportHeadingNavigate, outlineHeadings, handleHeadingNavigate, vaultSlugs, getDocContent,
@@ -101,7 +99,7 @@ export function LibraryDocumentColumn({
   const { canEdit, editing, setEditing, openAtLine } = writing;
   useKeptReadingPlace(nativeVaultRootPath, editing ? null : pageSlug, articleScrollRef);
   const { fileHandles } = useLocalVaultState("fileHandles");
-  const { saveDoc } = useLocalVaultActions();
+  const { createDoc, saveDoc } = useLocalVaultActions();
   const readWhole = useMemo(() => readWholeNotes(fileHandles), [fileHandles]);
   const waitingText = useWaitingDraft(draftScope, pageSlug ?? "", !editing);
   const unsavedText = canEdit ? waitingText : null;
@@ -214,7 +212,7 @@ export function LibraryDocumentColumn({
     ) : null}
     {selectedWikiDoc && editing && canEdit ? (
       <DocsVaultEditor
-        key={`edit:${selectedWikiDoc.slug}`}
+        key={`edit:${draftScope}:${selectedWikiDoc.slug}`}
         vaultScope={draftScope}
         doc={selectedWikiDoc}
         title={selectedWikiDoc.title}
@@ -222,6 +220,7 @@ export function LibraryDocumentColumn({
         openAtLine={openAtLine}
         getDocContent={readWhole}
         onSave={(slug, content, expectedText) => saveDoc(slug, content, { expectedText })}
+        onSaveAsNew={pageIsGone ? createDoc : null}
         onClose={() => {
           setMending(null);
           setEditing(false);

@@ -46,6 +46,7 @@ mod reservation;
 mod serialized_frontmatter;
 mod setting;
 mod source_document;
+mod text_shape;
 mod unread_text;
 mod value_edit;
 mod work;
@@ -58,7 +59,7 @@ pub use comments::TakenText;
 pub use document_edit::{EditRefusal, KeyChange, edit_frontmatter, new_file, replace_body};
 pub use editor::{
     EditorAlongside, EditorIdentityError, EditorNewFile, EditorNewNode, EditorNewNodeRefusal,
-    EditorRedirectPlan, EditorReferrer, editor_alongside, editor_check_patch,
+    EditorRedirectPlan, EditorReferrer, editor_alongside, editor_as_own_note, editor_check_patch,
     editor_edit_frontmatter, editor_given_uid, editor_identify, editor_identity_error,
     editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect,
     editor_rename_heading, editor_replace_body,
@@ -86,5 +87,6 @@ pub use reservation::reservation_in;
 pub use serialized_frontmatter::entry_text;
 pub use setting::Setting;
 pub use source_document::{SourceDocument, SourceRefusal};
+pub use text_shape::in_shape_of;
 pub use unread_text::unread_text;
 pub use value_edit::{Emptied, Kept, edit_list, edit_notes, edit_text};

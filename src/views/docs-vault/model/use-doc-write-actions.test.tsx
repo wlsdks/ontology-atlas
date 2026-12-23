@@ -58,6 +58,7 @@ vi.mock('@/entities/vault-session', async (importOriginal) => ({
   useLocalVaultState: () => localVault,
   useLocalVaultActions: () => localVault,
   useVaultSessionIdentityScope: () => 'local:shop',
+  useDocumentDraftScope: () => 'folder:shop',
   useArrivingVaultIdentityScope: () => null,
 }));
 vi.mock('use-intl', () => ({

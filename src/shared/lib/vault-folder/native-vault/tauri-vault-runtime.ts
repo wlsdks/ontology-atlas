@@ -37,3 +37,8 @@ export function getTauriVaultRootPath(handle: FileSystemDirectoryHandle): string
 export function folderNameOnDisk(handle: FileSystemDirectoryHandle): string {
   return getTauriVaultRootPath(handle)?.split(/[\\/]+/).filter(Boolean).at(-1) ?? handle.name;
 }
+
+/** The one folder a handle opens, by its full path; two folders may share a name. A handle outside the app knows only its name. */
+export function folderPathOnDisk(handle: FileSystemDirectoryHandle): string {
+  return getTauriVaultRootPath(handle) ?? handle.name;
+}

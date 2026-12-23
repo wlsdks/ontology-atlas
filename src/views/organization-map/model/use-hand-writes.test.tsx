@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { holdEditorText } from '@/entities/docs-vault';
+import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
 import { fileAt } from '@/entities/vault-session/model/local-vault/copy-into-sources';
 import { wroteInApp } from '@/shared/lib/edit-provenance/app-write-windows';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
@@ -136,7 +136,7 @@ it('undo of a hand write leaves a note it made while the editor holds unsaved wo
   native.nativeOrganizationAddRelation.mockResolvedValue({ note: 'sources/notes/2026-12-05-1.md', receipt: RECEIPT });
   const { view } = hands();
   await act(async () => { await view.result.current.addRelation(RELATION); });
-  const release = holdEditorText('local:folder', 'sources/notes/2026-12-05-1');
+  const release = holdEditorText(documentDraftScope('/folder'), 'sources/notes/2026-12-05-1');
   await act(async () => { await view.result.current.undo(RECEIPT); });
   release();
   // The words can still be saved or let go, so the Undo stays on the panels.

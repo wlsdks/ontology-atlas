@@ -21,11 +21,13 @@ import { useObservedWikiWork } from "../../lib/wiki/use-observed-wiki-work";
 import { useLibraryAgent } from "../../lib/agent/use-library-agent";
 
 export function useLibraryWorkActivity({
-  workVaultScope, nativeVaultRootPath, wikiRevisionStamp, agent,
+  workVaultScope, nativeVaultRootPath, wikiRevisionStamp, ownSaves, agent,
 }: {
   workVaultScope: ReturnType<typeof useVaultSessionIdentityScope>;
   nativeVaultRootPath: string | null;
   wikiRevisionStamp: Map<string, number>;
+  /** `selfEditTimestamps` of the open folder. */
+  ownSaves: ReadonlyMap<string, number>;
   agent: ReturnType<typeof useLibraryAgent>;
 }) {
   const [agentActivity, setAgentActivity] = useState<AcpTurnActivity | null>(null);
@@ -82,7 +84,7 @@ export function useLibraryWorkActivity({
   const receiveObservedWork = useCallback((receipts: readonly LibraryWorkEvent[]) => {
     scheduleLibraryWork((current) => receipts.reduce(appendLibraryWorkReceipt, current));
   }, [scheduleLibraryWork]);
-  const changedWikiPages = useObservedWikiWork(workVaultScope, wikiRevisionStamp, resetObservedWork, receiveObservedWork);
+  const changedWikiPages = useObservedWikiWork(workVaultScope, wikiRevisionStamp, ownSaves, resetObservedWork, receiveObservedWork);
 
   return {
     agentActivity, setAgentActivity, libraryWorkActivity, setLibraryWorkActivity,

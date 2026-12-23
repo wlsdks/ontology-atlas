@@ -9,9 +9,13 @@ import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import {
   clearEditorDraft,
+  draftAfterSave,
   holdEditorText,
+  inLineFeeds,
+  oldDraftsCarried,
   readEditorDraft,
   resolveLoadedContent,
+  settleSavedDraft,
   writeEditorDraft,
   type EditorDraft,
   type VaultDoc,
@@ -45,6 +49,7 @@ import { DocumentBand, type DocumentBandMark } from './DocumentBand';
 import { DOCUMENT_COLUMN } from './DocumentHead';
 import { EditorBar } from './editor/EditorBar';
 import { EditorConflictBar } from './editor/EditorConflictBar';
+import { EditorGoneBar } from './editor/EditorGoneBar';
 import { EditorPreview } from './editor/EditorPreview';
 import { MENTION_MENU_MAX_HEIGHT, MENTION_MENU_WIDTH } from './editor/mention-menu-box';
 import { MentionRelationMenu } from './editor/MentionRelationMenu';
@@ -57,8 +62,8 @@ interface Props {
   getDocContent: (slug: string) => Promise<string>;
   /**
    * Called on save. `expectedText` is the text the edit was made from: the source as this editor
-   * read it, or as its last save wrote it. Resolves to the text now in the file, which may hold a
-   * line `content` lacks (a concept's `uid:`). Throws on failure.
+   * read it, or as its last save wrote it. Resolves to the text now in the file, in the file's own
+   * line endings, which may hold a line `content` lacks (a concept's `uid:`). Throws on failure.
    */
   onSave: (
     slug: string,
@@ -66,11 +71,13 @@ interface Props {
     expectedText: string,
   ) => Promise<string>;
   onClose: () => void;
-  allDocs?: VaultDoc[];
   /**
-   * The vault this draft belongs to; with the slug alone, different folders share a key and
-   * overwrite each other's drafts.
+   * Given while the document's file is gone from the folder: the words held stay, and Save makes a new
+   * document of them at the address the old one had. Answers the text now in it, as `onSave` does.
    */
+  onSaveAsNew?: ((slug: string, content: string) => Promise<string>) | null;
+  allDocs?: VaultDoc[];
+  /** The folder this draft belongs to: `useDocumentDraftScope()`. */
   vaultScope: string;
   /** The document's name, over the text, on a screen that names it nowhere else while it is written. */
   title?: string;
@@ -85,6 +92,7 @@ export function DocsVaultEditor({
   getDocContent,
   onSave,
   onClose,
+  onSaveAsNew = null,
   allDocs,
   vaultScope,
   title,
@@ -92,6 +100,7 @@ export function DocsVaultEditor({
   openAtLine = null,
 }: Props) {
   const t = useTranslations('vaultWidgets.editor');
+  const isGone = onSaveAsNew !== null;
   const failureSentence = useFailureSentence();
   const locale = useLocale();
   const [content, setContent] = useState<string | null>(null);
@@ -130,6 +139,7 @@ export function DocsVaultEditor({
   // compares two current values and silently overwrites an external change. The save is checked
   // by its text, since a time cannot see an edit inside the clock's grain; a draft records its time.
   const loadedMtimeRef = useRef<number | undefined>(doc.mtime);
+  // The file's exact text, line endings and all; what is on screen is its words in line feeds.
   const baseTextRef = useRef<string | undefined>(undefined);
   const pendingDraftRef = useRef<{ vaultScope: string; draft: EditorDraft } | null>(null);
 
@@ -335,7 +345,7 @@ export function DocsVaultEditor({
 
   const doSave = useCallback(async (overwrite = false) => {
     if (saving || content === null || baseTextRef.current === undefined || !dirty) return;
-    if (legacyDraftConflict && !overwrite) {
+    if (legacyDraftConflict && !overwrite && !isGone) {
       setConflict(true);
       return;
     }
@@ -344,16 +354,22 @@ export function DocsVaultEditor({
     setError(null);
     try {
       // Saving over the file's change is asked for by name, and still refused if it changes once more.
-      const madeFrom = overwrite ? await getDocContent(doc.slug) : baseTextRef.current;
-      const written = await onSave(doc.slug, content, madeFrom);
+      const written = onSaveAsNew
+        ? await onSaveAsNew(doc.slug, content)
+        : await onSave(doc.slug, content, overwrite ? await getDocContent(doc.slug) : baseTextRef.current);
+      const shown = inLineFeeds(written);
       setConflict(false);
       // A text put aside is in no file yet: it outlives this save, unless it is the text just saved.
       const left = aside.filter((text) => text !== content);
       setAside(left);
       baseTextRef.current = written;
-      setSavedContent(written);
-      showWritten(content, written);
-      if (left.length === 0) clearEditorDraft(vaultScope, doc.slug);
+      setSavedContent(shown);
+      showWritten(content, shown);
+      // The person may have typed on, or left, while the file was written: only the text now in it is let go of.
+      const pending = pendingDraftRef.current;
+      const kept = pending && draftAfterSave(pending.draft, content, written);
+      pendingDraftRef.current = kept && pending ? { ...pending, draft: kept } : null;
+      if (!kept) settleSavedDraft(vaultScope, doc.slug, content, written);
       setLegacyDraftConflict(false);
     } catch (caughtError) {
       // A rejected save (e.g. VaultConflictError) must not mark the buffer clean, so the poll guard
@@ -371,15 +387,16 @@ export function DocsVaultEditor({
     } finally {
       setSaving(false);
     }
-  }, [aside, content, dirty, doc.slug, failureSentence, getDocContent, legacyDraftConflict, onSave, saving, showWritten, t, vaultScope]);
+  }, [aside, content, dirty, doc.slug, failureSentence, getDocContent, isGone, legacyDraftConflict, onSave, onSaveAsNew, saving, showWritten, t, vaultScope]);
 
   const showFileText = useCallback(async () => {
     const mine = content;
     try {
       const text = await getDocContent(doc.slug);
       if (mine !== null && dirty) setAside((texts) => [mine, ...texts.filter((other) => other !== mine)]);
-      setContent(text);
-      setSavedContent(text);
+      const shown = inLineFeeds(text);
+      setContent(shown);
+      setSavedContent(shown);
       baseTextRef.current = text;
       setLegacyDraftConflict(false);
       setConflict(false);
@@ -425,14 +442,15 @@ export function DocsVaultEditor({
     // A save under way answers for the file itself.
     if (savingRef.current || baseTextRef.current === undefined) return;
     const isChanged = text !== baseTextRef.current;
-    if (dirtyRef.current && text !== contentNowRef.current) {
+    const shown = inLineFeeds(text);
+    if (dirtyRef.current && shown !== contentNowRef.current) {
       setConflict(isChanged || legacyDraftConflict);
       return;
     }
     if (!isChanged) return;
     // The screen shows the file, or the file now holds the very words on it.
-    setContent(text);
-    setSavedContent(text);
+    setContent(shown);
+    setSavedContent(shown);
     baseTextRef.current = text;
     setConflict(false);
     setLegacyDraftConflict(false);
@@ -440,8 +458,8 @@ export function DocsVaultEditor({
 
   useEffect(() => {
     let cancelled = false;
-    getDocContent(doc.slug)
-      .then((text) => {
+    Promise.all([getDocContent(doc.slug), oldDraftsCarried(vaultScope)])
+      .then(([text]) => {
         if (cancelled) return;
         // Data-loss guard: a poll gives `getDocContent` a new identity, and words typed since must stay.
         if (holdsWordsRef.current) {
@@ -451,7 +469,7 @@ export function DocsVaultEditor({
         const opened = resolveLoadedContent(readEditorDraft(vaultScope, doc.slug), text, doc.mtime);
         setContent(opened.content);
         setAside(opened.aside);
-        setSavedContent(text);
+        setSavedContent(inLineFeeds(text));
         setLoadedSlug(doc.slug);
         loadedMtimeRef.current = opened.loadedMtime;
         baseTextRef.current = opened.loadedText;
@@ -584,6 +602,8 @@ export function DocsVaultEditor({
   }, [doc.slug, vaultScope]);
 
   const loading = loadedSlug !== doc.slug;
+  // The app moving the document itself takes it away for a moment too.
+  const showGone = useDelayedVisible(isGone);
   /* Deferred like the viewer's skeleton so switching documents does not flash it for a frame. */
   const showSkeleton = useDelayedVisible(loading || content === null);
   if (!loading && error && content === null) {
@@ -650,8 +670,9 @@ export function DocsVaultEditor({
           {error.sentence}
         </div>
       ) : null}
+      {showGone ? <EditorGoneBar text={content} canSave={dirty && !saving} onSaveAsNew={() => void doSave()} /> : null}
       <EditorConflictBar
-        conflict={conflict}
+        conflict={conflict && !isGone}
         dirty={dirty}
         saving={saving}
         aside={aside.length}

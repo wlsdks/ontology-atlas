@@ -23,6 +23,7 @@ export { DocsVaultUnifiedPalette } from './ui/DocsVaultUnifiedPalette';
 export { DocsVaultViewer } from './ui/DocsVaultViewer';
 export { readWholeNotes } from './lib/editor/read-whole-note';
 export { useDocumentEditing } from './model/use-document-editing';
+export { useHeldDocument } from './model/use-held-document';
 export { useWaitingDraft } from './model/use-waiting-draft';
 export type { VaultCommand } from './model/command';
 export { bodyStartOffset } from './lib/editor/editor-text-edit';

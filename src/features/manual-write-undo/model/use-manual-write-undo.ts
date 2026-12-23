@@ -1,6 +1,6 @@
 import { editorHoldsText } from "@/entities/docs-vault";
 import type { LocalVaultActions, LocalVaultState } from "@/entities/vault-session";
-import { folderNameOnDisk } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
+import { folderPathOnDisk } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { readStrictUtf8Text, withoutByteOrderMark } from "@/shared/lib/vault-folder/strict-utf8-text";
 import { useToast } from "@/shared/ui";
@@ -155,7 +155,7 @@ export function useManualWriteUndo({
         }
         // Words typed since, in the documents editor or in the concept's own panel, would go with the document.
         const { handle } = vaultRef.current;
-        if (step.action === "delete" && (hasUnsavedText() || (handle && editorHoldsText(folderNameOnDisk(handle), file.slug)))) {
+        if (step.action === "delete" && (hasUnsavedText() || (handle && editorHoldsText(folderPathOnDisk(handle), file.slug)))) {
           toast.show(t("manualWrite.undoUnsaved"), "warning");
           return;
         }

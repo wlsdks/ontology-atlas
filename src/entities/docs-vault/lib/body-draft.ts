@@ -1,4 +1,5 @@
 import type { EditorDraft } from './editor-draft';
+import { inLineFeeds } from './editor-text';
 
 /**
  * Words written into a document's body alone. They are stored as the whole file they would make, the
@@ -12,6 +13,7 @@ export interface BodyDraft {
   aside: string | null;
 }
 
+/** A note's text in line feeds, as the field its body is written in holds it. */
 export interface DocumentText {
   raw: string;
   /** The body as Rust reads it out of `raw`, trimmed. */
@@ -39,12 +41,14 @@ export function storedDraftOf(document: DocumentText, words: BodyDraft): Pick<Ed
   };
 }
 
-/** The texts of a stored draft, the file it was made from first, to be read as notes. */
+/** The texts of a stored draft in line feeds, the file it was made from first, to be read as notes. */
 function textsOf(draft: EditorDraft): string[] {
-  const [first, ...rest] = draft.aside ?? [];
+  const [content, diskContent] = [draft.content, draft.diskContent].map(inLineFeeds) as [string, string];
+  const aside = (draft.aside ?? []).map(inLineFeeds);
+  const [first, ...rest] = aside;
   // Untouched content is the file's own: the words are the ones put aside.
-  const words = first !== undefined && draft.content === draft.diskContent ? [first, ...rest] : [draft.content, ...(draft.aside ?? [])];
-  return [draft.diskContent, ...words];
+  const words = first !== undefined && content === diskContent ? [first, ...rest] : [content, ...aside];
+  return [diskContent, ...words];
 }
 
 /**

@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clearEditorDraft, documentsWithUnsavedText, readEditorDraft, writeEditorDraft } from "@/entities/docs-vault";
+import { clearEditorDraft, documentDraftScope, documentsWithUnsavedText, readEditorDraft, writeEditorDraft } from "@/entities/docs-vault";
 import { hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import en from "../../../../messages/en.json";
 import { FullDetailBodyEdit } from "./FullDetailBodyEdit";
@@ -14,11 +14,11 @@ vi.mock("@/shared/lib/vault-folder/native-vault/tauri-note-texts", () => ({
 }));
 
 const HEAD = "---\nkind: capability\n---\n\n";
-const at = { vaultScope: "local:shop", slug: "capabilities/refund" };
-const open = () =>
+const at = { vaultScope: documentDraftScope("/Users/me/shop"), slug: "capabilities/refund" };
+const open = (onSave: () => void | Promise<void> = () => {}, raw = `${HEAD}Old.\n`) =>
   render(
     <IntlProvider locale="en" messages={en}>
-      <FullDetailBodyEdit document={{ ...at, raw: `${HEAD}Old.\n`, body: "Old.", mtime: 1, isGone: false }} onSave={() => {}} />
+      <FullDetailBodyEdit document={{ ...at, raw, body: "Old.", mtime: 1, isGone: false }} onSave={onSave} />
     </IntlProvider>,
   );
 const type = (text: string) => fireEvent.change(screen.getByTestId("node-explanation-input"), { target: { value: text } });
@@ -37,13 +37,33 @@ describe("the full detail's body", () => {
     first.unmount();
     expect(show).toHaveBeenCalledWith(en.fullDetail.body.leftWithDraft, "info");
     expect(readEditorDraft(at.vaultScope, at.slug)?.content).toBe(`${HEAD}Half a th\n`);
-    expect(documentsWithUnsavedText("shop")).toEqual([at.slug]);
+    expect(documentsWithUnsavedText("/Users/me/shop")).toEqual([at.slug]);
 
     open();
-    expect(await screen.findByTestId("node-explanation-waiting")).toHaveTextContent(en.docsVault.fileActions.unsaved);
+    expect(await screen.findByTestId("node-explanation-waiting")).toHaveTextContent(en.vaultWidgets.documentHead.unsaved);
     fireEvent.click(screen.getByTestId("node-explanation-discard"));
     expect(readEditorDraft(at.vaultScope, at.slug)).toBeNull();
     expect(screen.getByTestId("node-explanation-rendered")).toHaveTextContent("Old.");
+  });
+
+  it("keeps words written since a save began, though that save finishes after them", async () => {
+    let finish!: () => void;
+    const first = open(() => new Promise<void>((resolve) => { finish = resolve; }));
+    fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
+    type("Saved.");
+    fireEvent.click(screen.getByTestId("node-explanation-save"));
+    first.unmount();
+    writeEditorDraft(at.vaultScope, { slug: at.slug, content: `${HEAD}Saved. And more.\n`, diskContent: `${HEAD}Old.\n`, updatedAt: 2 });
+    await act(async () => finish());
+    expect(readEditorDraft(at.vaultScope, at.slug)).toMatchObject({ content: `${HEAD}Saved. And more.\n`, diskContent: `${HEAD}Saved.\n` });
+  });
+
+  it("keeps the words of a Windows file as an edit of the same file", () => {
+    const view = open(() => {}, `${HEAD}Old.\n`.replaceAll("\n", "\r\n"));
+    fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
+    type("Half");
+    view.unmount();
+    expect(readEditorDraft(at.vaultScope, at.slug)).toMatchObject({ content: `${HEAD}Half\n`, diskContent: `${HEAD}Old.\n` });
   });
 
   it("never writes over a draft that changed the head, and says where to go on with it", async () => {

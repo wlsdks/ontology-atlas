@@ -3,7 +3,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'use-intl';
 import koMessages from '../../../../messages/ko.json';
-import { documentsWithUnsavedText, editorHoldsText, holdEditorText, type VaultDoc } from '@/entities/docs-vault';
+import { documentDraftScope, documentsWithUnsavedText, editorHoldsText, holdEditorText, type VaultDoc } from '@/entities/docs-vault';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { VaultSwitchChip } from '@/features/vault-switch';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
@@ -82,14 +82,14 @@ describe('DocsVaultEditor', () => {
   });
 
   it('knows a Korean document by its name whether a disk spells it whole or in parts', () => {
-    const release = holdEditorText('local:상점', '결정');
+    const release = holdEditorText(documentDraftScope('/Users/me/상점'), '결정');
     expect(editorHoldsText(`/Users/me/${'상점'.normalize('NFD')}`, `${'결정'.normalize('NFD')}.md`)).toBe(true);
     release();
     expect(editorHoldsText('/Users/me/상점', '결정.md')).toBe(false);
   });
 
   it('is known to hold unsaved words from the first keystroke until they are saved, closed or not', async () => {
-    const editor = (onSave = vi.fn()) => <DocsVaultEditor vaultScope="local:shop" doc={doc} getDocContent={async () => 'original'} onSave={onSave} onClose={vi.fn()} />;
+    const editor = (onSave = vi.fn()) => <DocsVaultEditor vaultScope={documentDraftScope('/Users/me/shop')} doc={doc} getDocContent={async () => 'original'} onSave={onSave} onClose={vi.fn()} />;
     const holds = () => editorHoldsText('/Users/me/shop', `${doc.slug}.md`);
     const view = render(editor());
     const field = await screen.findByDisplayValue('original');
@@ -128,6 +128,53 @@ describe('DocsVaultEditor', () => {
     expect(screen.queryByTestId('editor-conflict')).toBeNull();
   });
 
+  it('keeps words typed while a save finishes when the editor is left before it does', async () => {
+    let finish!: () => void;
+    const onSave = (_slug: string, content: string) => new Promise<string>((resolve) => { finish = () => resolve(content); });
+    const view = render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'initial'} onSave={onSave} onClose={vi.fn()} />);
+    const field = await screen.findByDisplayValue('initial');
+    fireEvent.change(field, { target: { value: 'saved' } });
+    fireEvent.keyDown(field, { key: 's', metaKey: true });
+    fireEvent.change(field, { target: { value: 'saved, and more' } });
+    view.unmount();
+    await act(async () => finish());
+    expect(JSON.parse(window.localStorage.getItem(draftKey)!)).toMatchObject({ content: 'saved, and more', diskContent: 'saved' });
+  });
+
+  it('keeps the words over a file that is gone, to copy or to save as a new document', async () => {
+    const copied = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copied } });
+    const onSaveAsNew = vi.fn(async (_slug: string, content: string) => content);
+    const editor = (gone: boolean) => (
+      <IntlProvider locale="ko" messages={koMessages}>
+        <DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'original'} onSave={vi.fn()} onSaveAsNew={gone ? onSaveAsNew : null} onClose={vi.fn()} />
+      </IntlProvider>
+    );
+    const view = rtlRender(editor(false));
+    fireEvent.change(await screen.findByDisplayValue('original'), { target: { value: 'mine' } });
+    expect(screen.queryByTestId('editor-gone')).toBeNull();
+    view.rerender(editor(true));
+    expect(await screen.findByTestId('editor-gone')).toHaveTextContent('문서가 폴더에 없어요.');
+    expect(screen.getByRole('textbox')).toHaveValue('mine');
+    fireEvent.click(screen.getByRole('button', { name: '복사' }));
+    await waitFor(() => expect(copied).toHaveBeenCalledWith('mine'));
+    fireEvent.click(screen.getByRole('button', { name: '새 문서로 저장' }));
+    await waitFor(() => expect(onSaveAsNew).toHaveBeenCalledWith(doc.slug, 'mine'));
+    await waitFor(() => expect(window.localStorage.getItem(draftKey)).toBeNull());
+  });
+
+  it('shows a Windows file in plain lines, and is not edited until a word is', async () => {
+    const onSave = saves();
+    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'one\r\ntwo\r\n'} onSave={onSave} onClose={vi.fn()} />);
+    const field = await screen.findByRole<HTMLTextAreaElement>('textbox');
+    await waitFor(() => expect(field.value).toBe('one\ntwo\n'));
+    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    fireEvent.change(field, { target: { value: 'one\ntwos\n' } });
+    fireEvent.keyDown(field, { key: 's', metaKey: true });
+    // Judged against the file's exact text; the write puts its line endings back.
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(doc.slug, 'one\ntwos\n', 'one\r\ntwo\r\n'));
+  });
+
   it('leaves what was typed while the save ran', async () => {
     let finish!: (written: string) => void;
     const onSave = () => new Promise<string>((resolve) => { finish = resolve; });
@@ -154,7 +201,7 @@ describe('DocsVaultEditor', () => {
   });
 
   it('says the save failed until the words are in the file', async () => {
-    const onSave = vi.fn().mockRejectedValueOnce(new Error('EIO')).mockResolvedValue(undefined);
+    const onSave = vi.fn().mockRejectedValueOnce(new Error('EIO')).mockImplementation(async (_slug: string, content: string) => content);
     render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'initial'} onSave={onSave} onClose={vi.fn()} />);
     fireEvent.change(await screen.findByDisplayValue('initial'), { target: { value: 'updated' } });
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
@@ -479,7 +526,7 @@ describe('DocsVaultEditor', () => {
       if (seen !== disk) throw Object.assign(new Error('changed'), { name: 'VaultConflictError' });
       return content;
     };
-    const open = () => render(<DocsVaultEditor vaultScope="local:shop" doc={doc} getDocContent={async () => disk} onSave={onSave} onClose={vi.fn()} />);
+    const open = () => render(<DocsVaultEditor vaultScope={documentDraftScope('/Users/me/shop')} doc={doc} getDocContent={async () => disk} onSave={onSave} onClose={vi.fn()} />);
     const first = open();
     fireEvent.change(await screen.findByDisplayValue('initial'), { target: { value: 'mine' } });
     disk = 'theirs';

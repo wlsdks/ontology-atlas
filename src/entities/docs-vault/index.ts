@@ -19,12 +19,15 @@ export {
   vaultIdentityScope,
   type VaultIdentityScope,
 } from './lib/vault-scope-key';
-export { documentsWithUnsavedText, draftStorageKey, editorHoldsText, hasStoredDrafts, holdEditorText, isEditorHolding, subscribeEditorHolds } from './lib/editor-text';
+export { documentDraftScope, documentsWithUnsavedText, draftStorageKey, editorHoldsText, hasStoredDrafts, holdEditorText, inLineFeeds, isEditorHolding, subscribeEditorHolds } from './lib/editor-text';
+export { carryOldDrafts, oldDraftsCarried } from './lib/old-drafts';
 export {
   clearEditorDraft,
+  draftAfterSave,
   moveEditorDraft,
   readEditorDraft,
   resolveLoadedContent,
+  settleSavedDraft,
   subscribeEditorDrafts,
   writeEditorDraft,
   type EditorDraft,

@@ -1,4 +1,4 @@
-import { vaultScopeKey } from "@/entities/docs-vault";
+import { useDocumentDraftScope } from "@/entities/vault-session";
 import type { useHomeWorkbenchController } from "../use-home-workbench-controller";
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
@@ -156,7 +156,7 @@ export function useTopologyInspectorState({
     changedSlugs,
     nodeBody,
     nodeEditTarget,
-    vaultScope: vaultScopeKey({ isLocalLoaded: vault.manifest !== null, handleName: vault.handle?.name }),
+    vaultScope: useDocumentDraftScope(),
     documentLost,
     bodyWritable: vault.manifest !== null && !vault.example,
     onSaveExplanation: saveNodeExplanation,

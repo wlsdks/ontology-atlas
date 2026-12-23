@@ -133,6 +133,13 @@
     "asideShow": "Show the text set aside",
     "asideDiscard": "Discard the text set aside",
     "asideDiscardConfirm": "Discard the text set aside? It is not saved anywhere.",
+    "gone": {
+      "says": "The document is no longer in the folder. What you wrote is still here: copy it, or save it as a new document.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Could not copy",
+      "saveAsNew": "Save as a new document"
+    },
     "saveIdentityUid": "This line (uid) is the permanent id that keeps the document recognizable even after a rename, so it cannot be changed. Restore the uid line, or delete only that line and save: Atlas then writes the right one.",
     "saveIdentityHistory": "This line (merged_uids) records the documents merged into this one, so it cannot be edited here. Restore that line and the save will go through.",
     "saveIdentityKind": "This document is a concept on the map, and the block between two lines of hyphens at its top says so. Put back the kind line and both lines of hyphens, and the save will go through.",

@@ -100,7 +100,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const locale = useLocale();
   const toast = useToast();
   const failureSentence = useFailureSentence();
-  const localVault = useLocalVault("example", "fileHandles", "handle", "imageHandles", "manifest", "partialTotal", "sourceHandles", "status");
+  const localVault = useLocalVault("example", "fileHandles", "handle", "imageHandles", "manifest", "partialTotal", "selfEditTimestamps", "sourceHandles", "status");
   const { markSelfWrite, unmarkSelfWrite } = localVault;
   const workVaultScope = useVaultSessionIdentityScope();
   const latestWorkVaultScopeRef = useRef(workVaultScope);
@@ -193,7 +193,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   });
   const { opened, pendingAnswerFocus } = reader;
   const writing = useDocumentEditing({
-    vaultScope: sourceCopyScope,
+    vaultScope: reader.draftScope,
     slug: reader.selectedWikiDoc?.slug ?? null,
     // A saved answer is made anew by its own refresh, which compares it with the one before.
     canEdit: nativeVaultRootPath !== null && !localVault.example && reader.selectedAnswer === null,
@@ -231,7 +231,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   // `useChatWidth` keeps the in-flight drag locally, so a second copy publishes a stale width.
   const chatWidth = useChatWidth();
   const dockOpen = agent.route === "agent" && agent.runtime !== null && nativeVaultRootPath !== null && agent.open;
-  const workActivity = useLibraryWorkActivity({ workVaultScope, nativeVaultRootPath, wikiRevisionStamp: revisionStamps, agent });
+  const workActivity = useLibraryWorkActivity({ workVaultScope, nativeVaultRootPath, wikiRevisionStamp: revisionStamps, ownSaves: localVault.selfEditTimestamps, agent });
   const {
     agentActivity, setAgentActivity, libraryWorkActivity, handleAcpToolActivityChange,
     localReviewVisible, localReviewBusy, handleTerminalToolObservation, changedWikiPages,
@@ -638,7 +638,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
               skipReaderFocusRef={skipReaderFocusRef} turnRunning={turnRunning} lintRunning={lintRunning}
               choose={choose} busy={busy} model={model} retainedAnswers={retainedAnswers}
               knownOriginalPaths={knownOriginalPaths} agent={agent} answerRefresh={answerRefresh}
-              compileSources={compileSources} reader={reader} writing={writing} draftScope={sourceCopyScope} sources={sources} turns={turns}
+              compileSources={compileSources} reader={reader} writing={writing} sources={sources} turns={turns}
               agentDoor={agentDoor} templateProblems={templateProblems}
               reducedMotion={reducedMotion} landingRef={landingRef} onOpenLinkedPage={openLinkedPage}
               addedBand={justAdded.band}

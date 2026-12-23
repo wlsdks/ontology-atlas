@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { holdEditorText } from '@/entities/docs-vault';
+import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 
 import { openAppDisk } from '../../../../../tests/helpers/app-disk';
@@ -38,7 +38,7 @@ describe('a wiki page the app writes', () => {
   it('stays while the editor holds words for it that are not saved', async () => {
     const disk = openAppDisk({ 'wiki/a.md': 'as made' });
     const take = () => deleteWikiFile(disk.folder, 'wiki/a.md', 'as made');
-    const release = holdEditorText('local:vault', 'wiki/a');
+    const release = holdEditorText(documentDraftScope('/vault'), 'wiki/a');
     await expect(take()).rejects.toBeInstanceOf(ChangedOnDiskError);
     expect(disk.text('wiki/a.md')).toBe('as made');
     release();

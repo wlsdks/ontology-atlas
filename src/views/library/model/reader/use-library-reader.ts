@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
-import { type LocalVaultState } from "@/entities/vault-session";
+import { useDocumentDraftScope, type LocalVaultState } from "@/entities/vault-session";
 import { useDocumentDetail } from "@/features/document-detail";
 import type { LibraryOriginalLink, VaultDoc, VaultManifest } from "@/entities/docs-vault";
 import { isRetainedAnswerPath, type LibraryUiModel } from "@/features/library";
+import { useHeldDocument } from "@/widgets/docs-vault";
 import { useBackToTop, useDocReadingScrollSpy } from "@/widgets/doc-reading-pane";
 import { vaultImageUrl } from "@/shared/lib/library/vault-image-url";
 import { WIKI_SECTION_MESSAGE_KEYS } from "@/shared/lib/library/wiki-page-schema";
@@ -18,17 +19,22 @@ export function useLibraryReader({
 }: {
   reducedMotion: boolean;
   locale: string;
-  localVault: Pick<LocalVaultState, 'fileHandles' | 'imageHandles'>;
+  localVault: Pick<LocalVaultState, 'fileHandles' | 'imageHandles' | 'status'>;
   manifest: VaultManifest | null;
   selected: LibrarySelection;
   docs: VaultDoc[];
   model: LibraryUiModel;
 }) {
   const opened = selected;
-  const selectedWikiDoc = useMemo(() => {
-    if (opened?.kind !== "wiki") return null;
-    return manifest?.docs.find((doc) => doc.slug === opened.slug) ?? null;
-  }, [manifest, opened]);
+  const pageAddress = opened?.kind === "wiki" ? opened.slug : null;
+  const foundWikiDoc = useMemo(
+    () => (pageAddress === null ? null : manifest?.docs.find((doc) => doc.slug === pageAddress) ?? null),
+    [manifest, pageAddress],
+  );
+  const draftScope = useDocumentDraftScope();
+  const { doc: selectedWikiDoc, isGone: pageIsGone } = useHeldDocument({
+    vaultScope: draftScope, address: pageAddress, found: foundWikiDoc, isRead: localVault.status === "loaded",
+  });
   const selectedPage = selectedWikiDoc ? model.pagesBySlug.get(selectedWikiDoc.slug) : undefined;
   const selectedOriginals = useMemo<readonly LibraryOriginalLink[]>(() => {
     if (!selectedPage || selectedPage.sourcePaths.length === 0) return EMPTY_ORIGINALS;
@@ -138,7 +144,7 @@ export function useLibraryReader({
   }, [localVault.imageHandles]);
 
   return {
-    opened, selectedWikiDoc, selectedOriginals, selectedSource,
+    opened, draftScope, selectedWikiDoc, pageIsGone, selectedOriginals, selectedSource,
     selectedAnswer, answerHistory, answerRefreshButtonRef, pendingAnswerFocus, articleScrollRef,
     activeHeadingSlug, setActiveHeadingSlug, backToTop, reportSpy, reportBackToTop,
     reportAdvisoryOpen, setReportAdvisoryOpen, pendingReportJumpRef, jumpToReportSection,

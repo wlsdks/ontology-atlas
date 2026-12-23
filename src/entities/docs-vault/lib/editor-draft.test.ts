@@ -6,6 +6,7 @@ import {
   parseEditorDraft,
   readEditorDraft,
   resolveLoadedContent,
+  settleSavedDraft,
   writeEditorDraft,
   type EditorDraft,
 } from './editor-draft';
@@ -36,6 +37,26 @@ describe('draft storage', () => {
   it('never reads a slug-only key written before drafts carried the vault', () => {
     window.localStorage.setItem('ontology-atlas:docs-vault-editor-draft:wiki/page', JSON.stringify(draft));
     expect(readEditorDraft('vault-a', draft.slug)).toBeNull();
+  });
+});
+
+describe('settleSavedDraft', () => {
+  it('drops the draft that is the text just saved, and keeps words typed since as an edit of it', () => {
+    writeEditorDraft('vault-a', draft);
+    settleSavedDraft('vault-a', draft.slug, 'my edit', 'my edit\n');
+    expect(readEditorDraft('vault-a', draft.slug)).toBeNull();
+
+    writeEditorDraft('vault-a', { ...draft, content: 'my edit and more' });
+    settleSavedDraft('vault-a', draft.slug, 'my edit', 'my edit\n');
+    const kept = readEditorDraft('vault-a', draft.slug);
+    expect(kept).toMatchObject({ content: 'my edit and more', diskContent: 'my edit\n' });
+    expect(resolveLoadedContent(kept, 'my edit\n', 200)).toMatchObject({ content: 'my edit and more', diskChangedSinceDraft: false });
+  });
+
+  it('keeps words put aside, whichever text was saved over them', () => {
+    writeEditorDraft('vault-a', { ...draft, aside: ['earlier'] });
+    settleSavedDraft('vault-a', draft.slug, 'my edit', 'my edit');
+    expect(readEditorDraft('vault-a', draft.slug)).toMatchObject({ content: 'my edit', diskContent: 'my edit', aside: ['earlier'] });
   });
 });
 
@@ -124,5 +145,12 @@ describe('resolveLoadedContent', () => {
       diskChangedSinceDraft: true,
       legacyDraftConflict: true,
     });
+  });
+});
+
+describe('a file in Windows line endings', () => {
+  it('is no edit and no change of the file to a draft kept in line feeds', () => {
+    const loaded = resolveLoadedContent({ ...draft, content: 'a\nb', diskContent: 'a\r\nb' }, 'a\r\nb', 200);
+    expect(loaded).toMatchObject({ content: 'a\nb', loadedText: 'a\r\nb', diskChangedSinceDraft: false });
   });
 });

@@ -133,6 +133,13 @@
     "asideShow": "查看留存的内容",
     "asideDiscard": "丢弃留存的内容",
     "asideDiscardConfirm": "要丢弃留存的内容吗？它没有保存在任何地方。",
+    "gone": {
+      "says": "文档已不在文件夹中。你写的内容还在这里：可以复制，或另存为新文档。",
+      "copy": "复制",
+      "copied": "已复制",
+      "copyFailed": "无法复制",
+      "saveAsNew": "另存为新文档"
+    },
     "saveIdentityUid": "这一行（uid）是文档的永久 ID，即使重命名也能认出它，所以不能修改。请恢复 uid 这一行，或只删除这一行再保存，Atlas 会写入正确的 ID。",
     "saveIdentityHistory": "这一行（merged_uids）记录了被合并进来的文档，所以不能在这里编辑。恢复这一行后就能保存。",
     "saveIdentityKind": "这个文档是地图上的概念，顶部两行连字符之间的内容说明了这一点。恢复 kind 这一行和两行连字符后就能保存。",

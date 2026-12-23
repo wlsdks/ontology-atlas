@@ -44,6 +44,8 @@ export function DocsVaultDocumentPane({
   backToTop,
   editResolver,
   vaultScope,
+  draftScope,
+  isGone,
   manifest,
   domainOptions,
   handlePatchDocFrontmatter,
@@ -82,6 +84,10 @@ export function DocsVaultDocumentPane({
   backToTop: ReturnType<typeof useBackToTop>;
   editResolver: ReturnType<typeof useDocAccess>['editResolver'];
   vaultScope: string;
+  /** The folder this document's unsaved words are kept for. */
+  draftScope: string;
+  /** Its file left the folder while the editor held words. */
+  isGone: boolean;
   manifest: VaultManifest;
   domainOptions: ReturnType<typeof useDocWriteActions>['domainOptions'];
   handlePatchDocFrontmatter: ReturnType<typeof useDocWriteActions>['handlePatchDocFrontmatter'];
@@ -103,7 +109,9 @@ export function DocsVaultDocumentPane({
   const t = useTranslations('docsVault');
   const tExample = useTranslations('firstRun.example');
   const localVault = useLocalVaultState('agentActivityStatus', 'example', 'selfEditTimestamps');
-  const { open: openFolder, saveDoc } = useLocalVaultActions();
+  const { createDoc, open: openFolder, saveDoc } = useLocalVaultActions();
+  // A document renamed outside keeps its identity; these words are then a document of their own.
+  const saveAsNew = useCallback((slug: string, content: string) => createDoc(slug, content, { asOwnNote: true }), [createDoc]);
   const projects = projectsOfManifest(manifest);
   const intent = useFocusIntent();
   // A link to a section and a search match each bring the reader to their own line.
@@ -123,7 +131,7 @@ export function DocsVaultDocumentPane({
   const domainName = domainDoc ? resolveLocaleDisplayName(domainDoc.frontmatter, locale, domainDoc.title) : domain || null;
   const band = useDocumentBand({ doc: selectedDoc, problems, reviewRow: selectedReviewRow, getDocContent });
   const editorNote = useEditorNote(problems, band);
-  const draftText = useWaitingDraft(vaultScope, selectedDoc.slug, !editing);
+  const draftText = useWaitingDraft(draftScope, selectedDoc.slug, !editing);
   // The example takes no write, so no draft of it can wait.
   const unsavedText = canEditCurrent ? draftText : null;
   const offMap = offMapReason(selectedDoc, projects);
@@ -135,8 +143,8 @@ export function DocsVaultDocumentPane({
   if (editing && canEditCurrent && editResolver) {
     return (
       <DocsVaultEditor
-        key={`edit:${vaultScope}:${selectedDoc.slug}`}
-        vaultScope={vaultScope}
+        key={`edit:${draftScope}:${selectedDoc.slug}`}
+        vaultScope={draftScope}
         doc={selectedDoc}
         getDocContent={editResolver}
         onSave={(slug, content, expectedText) =>
@@ -144,6 +152,7 @@ export function DocsVaultDocumentPane({
           saveDoc(slug, content, { expectedText })
         }
         onClose={() => setEditing(false)}
+        onSaveAsNew={isGone ? saveAsNew : null}
         allDocs={manifest.docs}
         note={editorNote}
         openAtLine={openAtLine}

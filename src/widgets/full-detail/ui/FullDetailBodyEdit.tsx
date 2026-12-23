@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import { inLineFeeds } from "@/entities/docs-vault";
 import { cn } from "@/shared/lib/cn";
 import { commandKey } from "@/shared/lib/keyboard/command-key";
 import { useToast } from "@/shared/ui";
@@ -14,11 +15,12 @@ import { useBodyDraft, type BodyDocument } from "../model/use-body-draft";
  * The concept's body, written in place. Words that are not saved wait in the draft Documents keeps for
  * the same document; a draft that changes more than the body is gone on with there. Keyed by document.
  */
-export function FullDetailBodyEdit({ document, onSave }: { document: BodyDocument; onSave: (next: string) => void | Promise<void> }) {
+export function FullDetailBodyEdit({ document: read, onSave }: { document: BodyDocument; onSave: (next: string) => void | Promise<void> }) {
   const t = useTranslations("fullDetail.body");
   const tEditor = useTranslations("vaultWidgets.editor");
-  const tFile = useTranslations("docsVault.fileActions");
+  const tFile = useTranslations("vaultWidgets.documentHead");
   const { show } = useToast();
+  const document = useMemo(() => ({ ...read, raw: inLineFeeds(read.raw), body: inLineFeeds(read.body) }), [read]);
   const { reading, isElsewhere, drafts } = useBodyDraft(document);
   const labels: NodeExplanationEditLabels = useMemo(
     () => ({

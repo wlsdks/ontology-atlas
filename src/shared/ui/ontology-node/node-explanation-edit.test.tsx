@@ -220,7 +220,7 @@ describe("NodeExplanationEdit", () => {
   /** Keeps words as a host with a draft store does, and shows the editor beside a way out. */
   function Kept({ value = "old", onSave = vi.fn(), isGone = false, onLeft }: { value?: string; onSave?: (next: string) => Promise<void> | void; isGone?: boolean; onLeft?: () => void }) {
     const [waiting, setWaiting] = useState<NodeExplanationDrafts["waiting"]>(null);
-    const drafts: NodeExplanationDrafts = { waiting, isGone, keep: (words) => { setWaiting(words); return true; }, forget: () => setWaiting(null), hold: () => () => {} };
+    const drafts: NodeExplanationDrafts = { waiting, isGone, keep: (words) => { setWaiting(words); return true; }, forget: () => setWaiting(null), settle: (saved) => setWaiting((kept) => (kept?.text === saved ? null : kept)), hold: () => () => {} };
     return <NodeExplanationEdit value={value} onSave={onSave} labels={labels} drafts={drafts} onLeftWithDraft={onLeft} />;
   }
   const write = (text: string) => {

@@ -3,7 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
 import { showDocument } from '@/entities/docs-vault';
-import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
+import { useDocumentDraftScope, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useDocumentDetail } from '@/features/document-detail';
 import { recentVaultRowKey } from '@/features/vault-switch';
 import { plainHeadingText } from '@/shared/lib/vault-document/heading-anchor';
@@ -139,12 +139,14 @@ function DocsVaultContent({
     legacyDocumentMode,
     scopedDocs,
     selectedDoc,
+    selectedIsGone,
     mapCensus,
     docsBySlug,
     vaultSlugs,
     refSlugResolver,
   } = vault;
-  const access = useDocAccess({ isLocalSourceLoaded, selectedSlug, vaultScope: src.recentKey });
+  const draftScope = useDocumentDraftScope();
+  const access = useDocAccess({ isLocalSourceLoaded, selectedSlug, vaultScope: draftScope });
   const { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing, openAtLine } = access;
   const shownSlug = selectedDoc?.slug ?? null;
   useEffect(() => (shownSlug === null ? undefined : showDocument(shownSlug)), [shownSlug]);
@@ -391,7 +393,7 @@ function DocsVaultContent({
         </div>
       ) : null}
 
-      {missingQuerySlug ? (
+      {missingQuerySlug && !selectedIsGone ? (
         <div
           className="flex flex-none items-center gap-2 border-b border-[color:var(--color-amber-source-a34)] bg-[color:var(--color-amber-source-a08)] px-4 py-2 text-body text-[color:var(--color-status-warning)]"
           role="status"
@@ -503,6 +505,8 @@ function DocsVaultContent({
               backToTop={backToTop}
               editResolver={editResolver}
               vaultScope={vaultScope}
+              draftScope={draftScope}
+              isGone={selectedIsGone}
               manifest={manifest}
               domainOptions={domainOptions}
               handlePatchDocFrontmatter={handlePatchDocFrontmatter}

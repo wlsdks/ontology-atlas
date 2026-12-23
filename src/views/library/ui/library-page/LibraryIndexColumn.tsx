@@ -28,9 +28,11 @@ const INDEX_ROWS_FADE = { ...INDEX_FOLD_TRANSITION, transitionProperty: "opacity
  * When the open page's file leaves the folder, the selection clears and the person is told once.
  * Only a page that was there and then went counts, so a page still being read never trips it.
  */
-function usePageGone({ openWikiSlug, docs, reading, onGone, t }: {
+function usePageGone({ openWikiSlug, docs, isHeld, reading, onGone, t }: {
   openWikiSlug: string | null;
   docs: readonly VaultDoc[];
+  /** The page stays on screen for the words its editor holds; it goes once they are let go of. */
+  isHeld: boolean;
   reading: boolean;
   onGone: () => void;
   t: ReturnType<typeof useTranslations<"library">>;
@@ -48,13 +50,13 @@ function usePageGone({ openWikiSlug, docs, reading, onGone, t }: {
       return;
     }
     const seen = seenRef.current;
-    if (reading || seen?.slug !== openWikiSlug) return;
+    if (reading || isHeld || seen?.slug !== openWikiSlug) return;
     seenRef.current = null;
     toast.show(t("wikiIndex.pageGone", { title: seen.title }), "info");
     onGone();
     // `toast`, `onGone` and `t` are new each render; only the folder's documents and the open page decide.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docs, openWikiSlug, reading]);
+  }, [docs, isHeld, openWikiSlug, reading]);
 }
 
 export function LibraryIndexColumn({
@@ -97,7 +99,7 @@ export function LibraryIndexColumn({
   const { homeVisible } = home;
   const { handleNewPage, reportDoorCount, findings } = turns;
   const openWikiSlug = opened?.kind === "wiki" ? opened.slug : null;
-  usePageGone({ openWikiSlug, docs, reading: localVault.partialTotal > 0, onGone: () => choose(null), t });
+  usePageGone({ openWikiSlug, docs, isHeld: reader.pageIsGone, reading: localVault.partialTotal > 0, onGone: () => choose(null), t });
   const { indexSegment, indexFolded, foldMoves, indexScrollRef, indexEdge, handleIndexScroll } = indexColumn;
   const homeRow: IndexHomeRow = {
     label: indexSegment === "wiki" ? t("wikiIndex.views.findEvidence") : t("sources.overview"),

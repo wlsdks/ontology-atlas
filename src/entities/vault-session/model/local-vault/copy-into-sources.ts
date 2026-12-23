@@ -1,7 +1,7 @@
 import { editorHoldsText } from '@/entities/docs-vault';
 import { createFile, removeFile, versionOf, type SeenVersion } from '@/shared/lib/vault-folder/checked-save';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
-import { folderNameOnDisk } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { folderPathOnDisk } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isNotFoundError } from '@/shared/lib/vault-folder/not-found';
 
 const SOURCES_DIR = 'sources';
@@ -106,7 +106,7 @@ async function copyOne(root: FileSystemDirectoryHandle, target: string, text: st
 export async function takeBack(root: FileSystemDirectoryHandle, written: readonly WrittenFile[]): Promise<string[]> {
   const kept: string[] = [];
   for (const { path, text } of written) {
-    if (editorHoldsText(folderNameOnDisk(root), path)) {
+    if (editorHoldsText(folderPathOnDisk(root), path)) {
       kept.push(path);
       continue;
     }

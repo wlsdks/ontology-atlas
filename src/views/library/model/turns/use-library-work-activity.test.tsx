@@ -19,7 +19,7 @@ function agentAt(status: string): Agent {
 /** Records what each commit showed, so a frame drawn before the report is folded in is caught. */
 function Probe({ agent, seen }: { agent: Agent; seen: Array<string | null> }) {
   const { libraryWorkActivity } = useLibraryWorkActivity({
-    workVaultScope: SCOPE as never, nativeVaultRootPath: '/vault', wikiRevisionStamp: new Map(), agent,
+    workVaultScope: SCOPE as never, nativeVaultRootPath: '/vault', wikiRevisionStamp: new Map(), ownSaves: new Map(), agent,
   });
   useLayoutEffect(() => {
     seen.push(libraryWorkActivity.current?.workId ?? null);
