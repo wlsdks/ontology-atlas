@@ -144,11 +144,15 @@ describe('DocsVaultEditor', () => {
   it('says one word while the save is pending and offers no second save', async () => {
     let finish!: () => void;
     const pendingSave = new Promise<string>((resolve) => { finish = () => resolve('updated'); });
-    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'initial'} onSave={() => pendingSave} onClose={vi.fn()} />);
+    const onSave = vi.fn(() => pendingSave);
+    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'initial'} onSave={onSave} onClose={vi.fn()} />);
     fireEvent.change(await screen.findByDisplayValue('initial'), { target: { value: 'updated' } });
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     expect(saveState()).toHaveTextContent('저장 중');
-    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    const save = screen.getByRole('button', { name: '저장' });
+    expect(save).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(save);
+    expect(onSave).toHaveBeenCalledTimes(1);
     await act(async () => finish());
     expect(saveState()).toHaveTextContent('저장됨');
   });
