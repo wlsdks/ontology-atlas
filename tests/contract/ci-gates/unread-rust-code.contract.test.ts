@@ -44,7 +44,7 @@ interface RustFile {
   file: string;
   /** The code without comments, items built for tests alone and plain re-exports. */
   code: string;
-  /** The plain re-exports, which use a dependency without reading an item. */
+  /** The plain re-exports, which use a dependency when another crate reads through them. */
   reexports: string;
 }
 
@@ -104,8 +104,30 @@ function dependencies(manifest: string): string[] {
   return [...sections].flatMap(([, body]) => [...body.matchAll(/^([\w-]+)(?:\.\w+)*\s*=/gm)].map(([, name]) => name));
 }
 
-const names = (files: readonly RustFile[], dependency: string) =>
-  files.some(({ code, reexports }) => new RegExp(`\\b${dependency.replaceAll('-', '_')}\\b`).test(`${code}\n${reexports}`));
+const rustName = (crate: string) => crate.replaceAll('-', '_');
+
+/** The names the re-exports of `file` give to what they take from `dependency`; `*` gives none that can be followed. */
+function reexported(file: RustFile, dependency: string): string[] {
+  const from = [...file.reexports.matchAll(/pub use ([^;]*);/g)].filter(([, path]) => new RegExp(`^${rustName(dependency)}\\b`).test(path));
+  return from.flatMap(([, path]) => {
+    const group = /^(.*?)(?:::)?\{([^}]*)\}$/s.exec(path);
+    const parts = group ? group[2].split(',').map((part) => part.trim().replace(/^self\b/, group[1])) : [path];
+    return parts.flatMap((part) => part.match(/\w+$/) ?? []);
+  });
+}
+
+/** Whether `crate` names `dependency` in its code, or another crate names something it re-exports from it. */
+function uses(all: readonly RustFile[], crate: string, dependency: string): boolean {
+  const own = all.filter((file) => file.crate === crate);
+  if (own.some(({ code }) => new RegExp(`\\b${rustName(dependency)}\\b`).test(code))) return true;
+  const others = all.filter((file) => file.crate !== crate);
+  return own
+    .flatMap((file) => reexported(file, dependency))
+    .some((name) => {
+      const taken = new RegExp(`\\b${rustName(crate)}(?:::\\w+)*::(?:${name}\\b|\\{[^;]*\\b${name}\\b)`);
+      return others.some(({ code }) => taken.test(code));
+    });
+}
 
 const crates = workspaceMembers(manifestOf(WORKSPACE)).map((member: string) => path.join(WORKSPACE, member));
 const files = [WORKSPACE, ...crates].flatMap((directory) => rustFiles(directory, path.basename(directory)));
@@ -122,8 +144,7 @@ describe('unread Rust code', () => {
 
   it('every dependency a manifest lists is named in that crate', () => {
     const listed = [WORKSPACE, ...crates].flatMap((directory) => {
-      const own = files.filter(({ crate }) => crate === path.basename(directory));
-      return dependencies(manifestOf(directory)).map((name) => ({ crate: path.basename(directory), name, isNamed: names(own, name) }));
+      return dependencies(manifestOf(directory)).map((name) => ({ crate: path.basename(directory), name, isNamed: uses(files, path.basename(directory), name) }));
     });
     expect(listed.length, 'no dependency found').toBeGreaterThan(150);
     expect(
@@ -145,9 +166,15 @@ describe('unread Rust code', () => {
     expect(unread([{ crate: 'a', file: 'src/lib.rs', ...shipped(source) }])).toEqual(found);
   });
 
-  it('takes a re-export for a use of its dependency, and a comment for none', () => {
-    const file = (source: string) => [{ crate: 'a', file: 'src/lib.rs', ...shipped(source) }];
-    expect(names(file('pub use wire_shape::wire;'), 'wire-shape')).toBe(true);
-    expect(names(file('// wire_shape\npub fn other() {}'), 'wire-shape')).toBe(false);
+  it.each([
+    ['an item another crate takes from it', 'pub use wire_shape::wire;', 'use holder::{Reading, wire};', true],
+    ['an item another crate names in full', 'pub use wire_shape::{NoPageType as PageType};', '#[derive(holder::PageType)] struct Row;', true],
+    ['a crate another crate reaches through it', 'pub use wire_shape;', 'fn main() { holder::wire_shape::read(); }', true],
+    ['a crate nobody reads', 'pub use wire_shape;', 'use holder::Reading;', false],
+    ['an item nobody takes, whose name another crate has too', 'pub use wire_shape::wire;', 'use holder::Reading; fn wire() {}', false],
+    ['a name in a comment', '// wire_shape\npub fn other() {}', 'use holder::other;', false],
+  ])('counts a dependency used by a re-export only when code names something through it: %s', (_, source, reader, isUsed) => {
+    const file = (crate: string, code: string) => ({ crate, file: 'src/lib.rs', ...shipped(code) });
+    expect(uses([file('holder', source), file('reader', reader)], 'holder', 'wire-shape')).toBe(isUsed);
   });
 });
