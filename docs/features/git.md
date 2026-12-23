@@ -102,6 +102,12 @@ often. If a read fails, the last list stays with its time. While another Git
 holds the repository's lock the page waits, and after ten minutes it names the
 lock file. It never deletes one.
 
+A file is one row, also when Git and the disk spell its name differently: a
+Korean name with its letters composed or apart, or `Note.txt` and `note.txt`.
+Git can call such a file new, changed or not. Atlas asks the disk whether the two
+names find one file, so on a disk that keeps two files there, both have a row.
+The rules are in `src-tauri/src/git/held_files.rs`.
+
 Limits a person can meet:
 
 - The list shows 5,000 files. Commit those to see the rest.
@@ -124,8 +130,9 @@ the exceptions out.
 
 Some files have no tick, and the row says why: a file in conflict, one removed
 from Git but kept on disk, a repository inside this one, a file with a filter
-only this repository names (below), a rename that changes only letter case, and
-an edit Git was told not to look at. A terminal can commit most of these.
+only this repository names (below), a rename that changes only letter case, a
+second name Git holds for one file, and an edit Git was told not to look at. A
+terminal can commit most of these.
 
 ### Commit
 
@@ -172,8 +179,10 @@ A file that does not fit goes to the Trash instead, or the question says that it
 cannot be recovered. *Put back* writes only where nothing newer stands;
 otherwise the kept text can be copied, except a secret file's. Discard waits
 while a merge or rebase is unfinished and when the staged text differs from the
-file. A file in conflict, a repository inside this one and a file with a filter
-only this repository names have no Discard. The Trash works on macOS; elsewhere the page shows the file in its folder.
+file. A file in conflict, a repository inside this one, a file with a filter
+only this repository names and a second name Git holds for one file have no
+Discard: the last would put the file itself in the Trash. The Trash works on
+macOS; elsewhere the page shows the file in its folder.
 
 ### Commit history
 

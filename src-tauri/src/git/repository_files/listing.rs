@@ -1,12 +1,12 @@
 //! The changed files as `git status` lists them, one row for each.
 
-use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::path::Path;
 
 use super::super::classify::first_nonempty_line;
-use super::super::held_files::readable;
+use super::super::held_files::{HeldFiles, alike, readable};
 use super::super::runner::run_git_with_input;
-use super::super::unseen_edits::unseen_edits;
+use super::super::unseen_edits::{marked_names, unseen_among};
 use super::joined;
 use crate::coded_error::coded;
 
@@ -93,6 +93,9 @@ pub(in super::super) struct ChangedFile {
     /// For a commit of another repository.
     pub(in super::super) inside: Option<Inside>,
     pub(super) known: Known,
+    /// The file that stands here is one that Git holds under another name as well, which this disk
+    /// takes for the same: in other letter case, or with its letters composed otherwise.
+    pub(super) has_another_name: bool,
     /// The object of our side and whether the other side has one, for a conflict.
     pub(super) sides: Option<(String, bool)>,
 }
@@ -150,10 +153,14 @@ const STATUS: [&str; 8] = [
 impl Listing {
     /// Every changed file, an edit Git was told not to look for among them.
     pub(in super::super) fn read(repo_root: &Path) -> Result<Self, String> {
-        let (status, unseen) = std::thread::scope(|scope| {
-            let unseen = scope.spawn(|| unseen_edits(repo_root, "."));
+        let (status, index) = std::thread::scope(|scope| {
+            let index = scope.spawn(|| {
+                let names = marked_names(repo_root, ".")?;
+                let unseen = unseen_among(repo_root, ".", &names)?;
+                Ok::<_, String>((names, unseen))
+            });
             let status = run_git_with_input(repo_root, &STATUS, b"");
-            (status, joined(unseen))
+            (status, joined(index))
         });
         let status = status?;
         if !status.success() {
@@ -162,24 +169,47 @@ impl Listing {
         }
         let mut listing = parsed(&status.stdout)
             .ok_or_else(|| coded("git-status-failed", "an answer nobody can read"))?;
-        listing.one_row_for_a_kept_file();
-        for name in unseen?? {
+        let (names, unseen) = index??;
+        listing.one_row_for_a_file(repo_root, &names);
+        for name in unseen {
             listing.add_unseen(repo_root, readable(&name));
         }
         Ok(listing)
     }
 
-    /// A file taken out of Git and kept on disk is two lines to Git, the removal and a new file.
-    fn one_row_for_a_kept_file(&mut self) {
-        let removed: BTreeSet<String> = self
-            .files
-            .iter()
-            .filter(|file| file.known == Known::Tracked && file.how == How::Deleted)
-            .map(|file| file.path.clone())
+    /// Drops the line of a new file that is none: one taken out of Git and kept on disk, whose
+    /// removal has a line, and one that Git holds under a name which only this disk takes for the
+    /// same. `index` has the [`marked_names`].
+    ///
+    /// The disk is asked of no file but one whose name is like another of Git's.
+    fn one_row_for_a_file(&mut self, repo_root: &Path, index: &[Vec<u8>]) {
+        let is_new = |file: &ChangedFile| matches!(file.known, Known::New | Known::NewRepository);
+        let is_asked = |file: &ChangedFile| {
+            is_new(file) || matches!(file.how, How::Added | How::Renamed | How::Deleted)
+        };
+        let asked = self.files.iter().filter(|file| is_asked(file));
+        let mut like: HashMap<Vec<u8>, Vec<&[u8]>> = asked
+            .map(|file| (alike(file.path.as_bytes()), Vec::new()))
             .collect();
-        self.files.retain(|file| {
-            !matches!(file.known, Known::New | Known::NewRepository)
-                || !removed.contains(&file.path)
+        if like.is_empty() {
+            return;
+        }
+        let deleted = self.files.iter().filter(|file| file.how == How::Deleted);
+        let deleted: Vec<String> = deleted.map(|file| file.path.clone()).collect();
+        let index = index.iter().filter_map(|name| name.get(2..));
+        for name in index.chain(deleted.iter().map(String::as_bytes)) {
+            if let Some(names) = like.get_mut(&alike(name)) {
+                names.push(name);
+            }
+        }
+        let disk = HeldFiles::of(repo_root);
+        self.files.retain_mut(|file| {
+            let path = file.path.as_bytes();
+            let Some(names) = like.get(&alike(path)).filter(|_| is_asked(file)) else {
+                return true;
+            };
+            file.has_another_name = disk.has_another_name(path, names.iter().copied());
+            !is_new(file) || !(file.has_another_name || names.contains(&path))
         });
     }
 
@@ -202,6 +232,7 @@ impl Listing {
             disk_mode: if stands { Mode::File } else { Mode::Nothing },
             inside: None,
             known: Known::Unseen,
+            has_another_name: false,
             sides: None,
         });
     }
@@ -261,6 +292,7 @@ fn new(path: &str) -> ChangedFile {
         } else {
             Known::New
         },
+        has_another_name: false,
         sides: None,
     }
 }
@@ -318,6 +350,7 @@ fn tracked(rest: &str, paired_with: Option<String>) -> Option<ChangedFile> {
         disk_mode,
         inside,
         known: Known::Tracked,
+        has_another_name: false,
         sides: None,
     })
 }
@@ -349,6 +382,7 @@ fn in_conflict(rest: &str) -> Option<ChangedFile> {
         disk_mode: Mode::read(disk)?,
         inside: None,
         known: Known::Tracked,
+        has_another_name: false,
         sides: Some((our_id.to_string(), theirs != Mode::Nothing)),
     })
 }

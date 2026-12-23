@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use super::*;
+use crate::git::repository_files::test_support::{APART, WHOLE};
 
 impl Planted {
     pub(super) fn put_time(&self, path: &str, time: std::time::SystemTime) {
@@ -350,4 +351,22 @@ fn a_commit_waits_while_a_list_of_commits_is_left() {
     let shown = planted.shown(&["other.txt"]);
     let left = json!({ "state": "operation", "operation": "cherry-pick" });
     planted.refuses(left, || planted.press(shown));
+}
+
+/// The page still shows the row of a new file, and a commit of it would hold one file twice.
+#[test]
+fn the_row_of_a_new_file_that_git_holds_under_another_name_is_not_committed() {
+    for (known, on_disk) in [(APART, WHOLE), ("Note.txt", "note.txt")] {
+        let planted = Planted::respelled("commit-spelled", known, on_disk, "one\n");
+        planted.set_a_name();
+        if !planted.finds_by(known) {
+            continue; // This disk tells the two names apart.
+        }
+        planted.write("beside.txt", "one\n");
+        let mut shown = planted.shown(&["beside.txt"]);
+        planted.remove("beside.txt");
+        shown[0].path = on_disk.to_string();
+        let changed = json!({"state": "changed", "paths": [on_disk]});
+        planted.refuses(changed, || planted.press(shown));
+    }
 }
