@@ -3,7 +3,7 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 68] = [
+pub const PASSES_ON: [&str; 69] = [
     "agent_undo::durable_write::write_durably",
     "agent_undo::undo_store::write_json",
     "confined_files::atomic_write::StagedFile::beside",
@@ -46,6 +46,7 @@ pub const PASSES_ON: [&str; 68] = [
     "ontology_atlas::confined_files::write_entry_atomically_with_guard",
     "ontology_atlas::directory_handles::create_new_file_at",
     "ontology_atlas::directory_handles::link_at",
+    "ontology_atlas::directory_handles::link_then_remove_at",
     "ontology_atlas::directory_handles::move_new_at",
     "ontology_atlas::git::recheck::Vault::keep_undone",
     "ontology_atlas::git::recheck::Vault::write_over",
