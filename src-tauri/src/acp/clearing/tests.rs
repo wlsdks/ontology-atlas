@@ -38,10 +38,11 @@ impl App {
 #[test]
 fn a_working_chat_refuses_before_the_first_deletion() {
     let app = App::default();
+    let two_names = Path::new("shop").join("web");
     for (folder, shown) in [
-        ("/work/shop/web", "shop/web"),
-        ("/shop", "shop"),
-        ("/", "/"),
+        ("/work/shop/web", two_names.as_path()),
+        ("/shop", Path::new("shop")),
+        ("/", Path::new("/")),
     ] {
         let start = app
             .sessions

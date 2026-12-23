@@ -150,9 +150,13 @@ impl Computer {
     }
 
     fn put_package(&self, name: &str) {
-        let modules = cli::managed_cli_prefix(&self.app_data).join("lib/node_modules");
+        let modules = npm_modules(&self.app_data);
         std::fs::create_dir_all(modules.join(name)).unwrap();
     }
+}
+
+fn npm_modules(app_data: &Path) -> PathBuf {
+    cli::System::HERE.modules_dir(&cli::managed_cli_prefix(app_data))
 }
 
 fn exe_name(name: &str) -> String {
@@ -620,8 +624,7 @@ fn remove_takes_what_an_unfinished_install_left() {
         "npm had not placed the program yet"
     );
     std::fs::write(&program, b"").unwrap();
-    let retired = cli::managed_cli_prefix(&computer.app_data)
-        .join("lib/node_modules/@anthropic-ai/.claude-code-a1B2c3");
+    let retired = npm_modules(&computer.app_data).join("@anthropic-ai/.claude-code-a1B2c3");
     std::fs::create_dir_all(&retired).unwrap();
     assert!(computer.atlas_installed() && cli::is_unfinished(&program));
     computer.remove().unwrap();
@@ -643,7 +646,7 @@ fn remove_deletes_the_app_folders_and_leaves_a_terminal_claude() {
     }
     let app = &computer.app_data;
     let node_bin = node::managed_node_root(app).join("v1/x/bin");
-    let package = cli::managed_cli_prefix(app).join("lib/node_modules/@anthropic-ai/claude-code");
+    let package = npm_modules(app).join("@anthropic-ai/claude-code");
     let sign_in = app.join("agent-config/claude-acp");
     for dir in [&node_bin, &package, &sign_in] {
         std::fs::create_dir_all(dir).unwrap();
@@ -665,7 +668,7 @@ fn remove_deletes_the_app_folders_and_leaves_a_terminal_claude() {
 #[test]
 fn remove_keeps_another_agent_installed_in_the_same_prefix() {
     let computer = Computer::new();
-    let modules = cli::managed_cli_prefix(&computer.app_data).join("lib/node_modules");
+    let modules = npm_modules(&computer.app_data);
     std::fs::create_dir_all(modules.join("@anthropic-ai/claude-code")).unwrap();
     std::fs::create_dir_all(modules.join("@openai/codex")).unwrap();
     computer.remove().unwrap();
