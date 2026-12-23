@@ -28,6 +28,7 @@ use crate::code_reader::refusal::path_refusal;
 use crate::vault::save_over::Over;
 use crate::vault::scope::{normalize_relative_path, resolve_existing_inside};
 use crate::vault::write::{ensure_vault_directory_blocking, write_vault_text_file_blocking};
+use confined_files::StoredRecord;
 
 pub mod causes;
 pub(crate) mod listed;
@@ -564,25 +565,6 @@ pub struct RecheckDocument {
     after: String,
 }
 
-/// The folder's run journal as this build finds it.
-enum Journal {
-    Absent,
-    Run(PendingRun),
-    /// Of a larger `format`: read, replaced and deleted by no build but a newer one.
-    Newer,
-    /// Not a journal this build can read and of no larger format: set aside, never deleted.
-    Damaged,
-}
-
-impl Journal {
-    fn parse(text: &str) -> Self {
-        if ::confined_files::written_by_newer_atlas(text, "format", JOURNAL_FORMAT) {
-            return Self::Newer;
-        }
-        serde_json::from_str(text).map_or(Self::Damaged, Self::Run)
-    }
-}
-
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct PendingRun {
@@ -668,6 +650,13 @@ fn journal_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
         .app_data_dir()
         .map(|dir| dir.join(JOURNAL_FOLDER))
         .map_err(|error| error.to_string())
+}
+
+fn read_journal(journal: &Path) -> Result<StoredRecord<PendingRun>, String> {
+    ::confined_files::read_stored(journal, "format", JOURNAL_FORMAT, |bytes| {
+        serde_json::from_slice(bytes)
+    })
+    .map_err(|error| format!("the journal of an earlier run could not be read: {error}"))
 }
 
 /// The blob at `revision:repo_path` as Git stores it, at most `DOCUMENT_MAX_BYTES`.
@@ -862,38 +851,18 @@ impl Vault {
         others
     }
 
-    fn write_pending(&self, pending: &PendingRun) -> Result<(), String> {
+    fn write_pending(&self, pending: PendingRun) -> Result<(), String> {
         let journal = self.journal.as_ref().ok_or("recheck-journal-missing")?;
-        match self.read_journal() {
-            Journal::Absent => {}
-            Journal::Newer => return Err(NEWER_JOURNAL.into()),
-            Journal::Run(_) => return Err(UNRECOVERED_JOURNAL.into()),
-            Journal::Damaged => self.set_aside_pending(),
-        }
-        if let Some(parent) = journal.parent() {
-            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-        }
-        let text = serde_json::to_string(pending).map_err(|error| error.to_string())?;
-        ::confined_files::write_file_durably(journal, text.as_bytes())
+        let stored = match read_journal(journal)? {
+            StoredRecord::Newer => return Err(NEWER_JOURNAL.into()),
+            StoredRecord::Own(_) => return Err(UNRECOVERED_JOURNAL.into()),
+            stored => stored,
+        };
+        let mut pending = stored.with(pending).map_err(|error| error.to_string())?;
+        let text = serde_json::to_vec(&*pending).map_err(|error| error.to_string())?;
+        ::confined_files::replace_stored(journal, &mut pending, &text)
             .map(|_flushed| ())
             .map_err(|error| error.to_string())
-    }
-
-    fn read_journal(&self) -> Journal {
-        self.journal
-            .as_ref()
-            .and_then(|journal| std::fs::read_to_string(journal).ok())
-            .map_or(Journal::Absent, |text| Journal::parse(&text))
-    }
-
-    /// Moves a journal this build cannot read beside itself, so nothing it held is lost.
-    fn set_aside_pending(&self) {
-        let Some(journal) = &self.journal else {
-            return;
-        };
-        if let Err(error) = ::confined_files::set_aside(journal) {
-            log::warn!("a recheck journal this build cannot read was left in place: {error}");
-        }
     }
 
     fn remove_pending(&self) {
@@ -1086,7 +1055,7 @@ fn commit_in_turn(
         result.hold = Some(hold);
         return Ok(result);
     }
-    vault.write_pending(&PendingRun {
+    vault.write_pending(PendingRun {
         round_id: round_id.to_string(),
         pass_id: pass_id.to_string(),
         documents: taken.iter().map(|(document, _)| document.clone()).collect(),
@@ -1175,7 +1144,8 @@ pub struct RecheckRecovered {
 /// After Atlas quit between writing a run's documents and committing them: puts back each that
 /// still holds what Atlas wrote and was never committed. `None` when no run was left open.
 /// Only the journal this app wrote is read; a file in the opened folder is never trusted. A newer
-/// Atlas's journal is left for it, and one this build cannot read is set aside. While a run of this
+/// Atlas's journal is left for it, a damaged one is set aside, and one the system does not hand over
+/// now is an error. While a run of this
 /// Atlas is going, its journal is not a left one and nothing is put back. While Git does not say
 /// whether a document was committed, nothing is put back either and the journal stays.
 #[tauri::command(async)]
@@ -1199,11 +1169,16 @@ fn recover_run(vault: &Vault) -> Result<Option<RecheckRecovered>, String> {
     let Some(_turn) = vault.try_turn() else {
         return Ok(None);
     };
-    let pending = match vault.read_journal() {
-        Journal::Run(pending) => pending,
-        Journal::Absent | Journal::Newer => return Ok(None),
-        Journal::Damaged => {
-            vault.set_aside_pending();
+    let Some(journal) = &vault.journal else {
+        return Ok(None);
+    };
+    let pending = match read_journal(journal)? {
+        StoredRecord::Own(pending) => pending.into_inner(),
+        StoredRecord::Absent | StoredRecord::Newer => return Ok(None),
+        StoredRecord::Damaged(_) => {
+            if let Err(error) = ::confined_files::set_aside(journal) {
+                log::warn!("a recheck journal this build cannot read was left in place: {error}");
+            }
             return Ok(None);
         }
     };

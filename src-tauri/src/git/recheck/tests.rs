@@ -318,7 +318,7 @@ fn a_run_atlas_quit_before_committing_is_put_back_when_the_folder_opens() {
     let opened = journaled(&scratch, &vault);
     let status_before = scratch.git(&["status", "--porcelain"]);
     opened
-        .write_pending(&PendingRun {
+        .write_pending(PendingRun {
             round_id: "round-1".into(),
             pass_id: "pass-4".into(),
             documents: vec![document("capabilities/pay.md", "pay")],
@@ -351,7 +351,7 @@ fn a_committed_run_is_left_alone_while_git_does_not_answer() {
     let (scratch, vault) = vault_in_repository("recheck-recover-unanswered");
     let opened = journaled(&scratch, &vault);
     opened
-        .write_pending(&PendingRun {
+        .write_pending(PendingRun {
             round_id: "round-1".into(),
             pass_id: "pass-4".into(),
             documents: vec![document("capabilities/pay.md", "pay")],
@@ -1223,6 +1223,40 @@ fn a_newer_recheck_journal_is_kept_as_it_is() {
     );
 }
 
+/// Another program holds the journal of a run Atlas quit: the reader itself fails, on every system.
+#[test]
+fn a_left_run_whose_journal_cannot_be_read_is_neither_written_over_nor_taken_for_none() {
+    let (scratch, vault) = vault_in_repository("recheck-unread-journal");
+    let opened = journaled(&scratch, &vault);
+    let journal = opened.journal.clone().unwrap();
+    let left = br#"{"roundId":"round-1","passId":"pass-4","documents":[]}"#;
+    fs::create_dir_all(journal.parent().unwrap()).unwrap();
+    fs::write(&journal, left).unwrap();
+    let head = scratch.git(&["rev-parse", "HEAD"]).trim().to_string();
+
+    let held = ::confined_files::fault_points::FaultRun::unreadable(&journal);
+    let refused = commit_documents(
+        &opened,
+        "round-2",
+        "pass-2",
+        &head,
+        "docs: recheck concepts against the code",
+        vec![document("capabilities/pay.md", "pay")],
+        || {},
+    );
+    assert!(refused.is_err());
+    assert!(recover_run(&opened).is_err());
+    drop(held);
+
+    assert_eq!(fs::read(&journal).unwrap(), left);
+    assert_eq!(
+        read(&scratch, "docs/capabilities/pay.md"),
+        STALE.replace("Pay", "pay")
+    );
+    let recovered = recover_run(&opened).unwrap().unwrap();
+    assert_eq!(recovered.round_id, "round-1");
+}
+
 #[test]
 fn a_damaged_recheck_journal_is_set_aside_and_never_deleted() {
     let (scratch, vault) = vault_in_repository("recheck-damaged-journal");
@@ -1418,7 +1452,7 @@ fn an_unfinished_run_is_put_back_in_a_document_git_assumes_unchanged() {
     assume_unchanged(&scratch, "docs/capabilities/pay.md");
     fs::write(scratch.work.join("docs/capabilities/pay.md"), &pay.after).unwrap();
     opened
-        .write_pending(&PendingRun {
+        .write_pending(PendingRun {
             round_id: "round-1".into(),
             pass_id: "pass-4".into(),
             documents: vec![pay.clone()],
