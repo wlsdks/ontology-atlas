@@ -21,7 +21,7 @@ pub struct AtOnce {
 /// its work returns, not when its deadline passes: a file read cannot be ended, so the thread it
 /// holds stays counted, against its subject and against all of them.
 #[derive(Debug, Clone)]
-pub struct Slots<Subject = String>(Arc<Shared<Subject>>);
+pub struct Slots<Subject>(Arc<Shared<Subject>>);
 
 #[derive(Debug)]
 struct Shared<Subject> {
