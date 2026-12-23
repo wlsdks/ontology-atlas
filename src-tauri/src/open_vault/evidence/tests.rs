@@ -415,19 +415,20 @@ fn a_file_in_a_worktree_made_later_has_its_concept_and_keeps_it_once_the_worktre
         &*inside.join("src/pay.ts"),
         &*beside.join("src/pay.ts"),
         &*root.join("other/src/pay.ts"),
+        &*beside.join("map/capabilities/pay.md"),
     ];
     let pay = "capability:pay Exact";
-    assert_eq!(holders(&held, &asked), [pay, "", "", ""]);
+    assert_eq!(holders(&held, &asked), [pay, "", "", "", ""]);
 
     for (branch, folder) in [("one", &inside), ("two", &beside)] {
         let folder = folder.to_str().unwrap();
         git(&repo, 2, &["worktree", "add", "-q", "-b", branch, folder]);
     }
-    assert_eq!(holders(&held, &asked), [pay, pay, pay, ""]);
+    assert_eq!(holders(&held, &asked), [pay, pay, pay, "", pay]);
 
     let folder = beside.to_str().unwrap();
     git(&repo, 3, &["worktree", "remove", "--force", folder]);
-    assert_eq!(holders(&held, &asked), [pay, pay, pay, ""]);
+    assert_eq!(holders(&held, &asked), [pay, pay, pay, "", pay]);
 }
 
 #[test]

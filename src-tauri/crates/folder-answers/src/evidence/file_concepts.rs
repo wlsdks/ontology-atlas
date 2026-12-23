@@ -1,18 +1,26 @@
 //! Which concept holds each file an agent's tool call names. The answer is about names alone: no
 //! file is opened, and a path outside every known code folder is not looked at.
 //!
-//! The first of these with one concept decides; the first with two or more leaves the file without
-//! an answer, for nothing says which of them is meant:
+//! A fact first, then a likeness, and nothing where two concepts are equally good:
 //!
-//! 1. The concept whose own `path:` is the file, or the deepest folder over it: a fact.
-//! 2. The concept whose file lies in the same folder as this one, then in the folder above it: a
-//!    likeness. The repository's top and its first folders are no module, so a map with one concept
-//!    never takes every file, and a folder above must be one folder deeper still to count.
+//! 1. The concept whose own note the file is, or whose own `path:` is the file or the deepest folder
+//!    over it.
+//! 2. The concept whose file lies in the deepest folder over this one that holds a concept's file.
+//! 3. The only concept with code anywhere in the deepest folder over the file that has any. Never an
+//!    element: it is one piece of a module, and says nothing of the module's other folders.
+//! 4. The domain, when the concepts of step 2 tie and all lie in it. A tie further up, as in a folder
+//!    of screens, names a layer of the code and no domain.
+//!
+//! How far up a likeness reaches is measured from the folder all the concepts' paths have in common,
+//! so neither a map of one concept nor a deep source tree gives every file to one concept. What each
+//! step was measured to say, and how often it was right, is in the commit that added it.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use answer_format::whitespace::trim;
+use open_folder::DocumentRow;
 use serde::Serialize;
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
@@ -26,10 +34,10 @@ use super::{EvidenceReply, EvidenceRows, SourceChoice};
 pub const FILES_PER_QUESTION_MAX: usize = 200;
 /// A path longer than any system opens names nothing.
 const PATH_BYTES_MAX: usize = 4096;
-/// How many folders deep a folder is, at the least, for files beside a concept's to be like it.
-const MODULE_DEPTH: usize = 2;
-/// How far above a file a concept's file may lie: its own folder, and the one over that.
-const FOLDERS_UP: usize = 2;
+/// Folders below the one all paths share that a folder must lie to speak for the files beside a
+/// concept's, and for those in the folders under it.
+const BESIDE_DEPTH: usize = 1;
+const BELOW_DEPTH: usize = 2;
 
 /// The concept that holds a file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -45,9 +53,9 @@ pub struct FileConcept {
 #[cfg_attr(feature = "typescript", derive(TS))]
 #[serde(rename_all = "kebab-case")]
 pub enum FileFit {
-    /// The concept's own `path:` is the file or a folder that holds it.
+    /// The file is the concept's own note, or its `path:` is the file or a folder that holds it.
     Exact,
-    /// The file lies beside the concept's file: a likeness, never a fact.
+    /// The file lies in the concept's module by its folders: a likeness, never a fact.
     Near,
 }
 
@@ -95,6 +103,8 @@ impl<T: Clone + PartialEq> ByPath<T> {
 #[derive(Debug, Clone, Default)]
 pub struct CodeFolders {
     sources: ByPath<usize>,
+    /// The source the ontology folder lies in, and its path from there: empty for the source itself.
+    ontology: Option<(usize, String)>,
 }
 
 impl CodeFolders {
@@ -103,6 +113,35 @@ impl CodeFolders {
         if let Some(Named::Absolute(folder)) = Named::of(folder) {
             self.sources.add(&folder, &source);
         }
+    }
+
+    /// The ontology folder, once the code folder it lies in is held: its notes are found there and in
+    /// the same place of every worktree.
+    pub fn set_ontology(&mut self, folder: &str) {
+        let Some(Named::Absolute(folder)) = Named::of(folder) else {
+            return;
+        };
+        let whole = self.sources.at(&folder).and_then(<[usize]>::first);
+        self.ontology = match whole {
+            Some(source) => Some((*source, String::new())),
+            None => self
+                .place(&folder)
+                .map(|(source, path)| (source, path.to_string())),
+        };
+    }
+
+    /// The path under the ontology folder of a file at `path` in `source`.
+    fn note_path<'a>(&self, source: usize, path: &'a str) -> Option<&'a str> {
+        let (held, folder) = self.ontology.as_ref()?;
+        if *held != source {
+            return None;
+        }
+        if folder.is_empty() {
+            return Some(path);
+        }
+        let (named, rest) = path.split_at_checked(folder.len())?;
+        rest.strip_prefix('/')
+            .filter(|_| named.to_lowercase() == folder.to_lowercase())
     }
 
     /// The source `path` lies in, by the deepest folder that holds it, and its path from there.
@@ -117,45 +156,76 @@ impl CodeFolders {
 /// The concepts of one source by the paths they name.
 #[derive(Debug, Clone, Default)]
 struct SourceConcepts {
-    named: ByPath<String>,
+    named: ByPath<Held>,
     /// By the folder a concept's file lies in.
-    beside: ByPath<String>,
+    beside: ByPath<Held>,
+    /// By every folder over a concept's path.
+    under: ByPath<Held>,
+    /// The folder every path lies in; `None` while none is held.
+    shared: Option<Vec<String>>,
 }
 
-/// Every concept with a `path:` of its own, ready to be asked about files.
+/// A concept as the paths hold it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Held {
+    id: Arc<str>,
+    is_element: bool,
+    /// The id of the domain its note names; a domain's own.
+    domain: Option<Arc<str>>,
+}
+
+/// Every concept with a note, ready to be asked about files.
 #[derive(Debug, Clone, Default)]
 pub struct FileConcepts {
     by_source: HashMap<usize, SourceConcepts>,
+    /// By the note's path under the ontology folder.
+    notes: ByPath<Held>,
 }
 
 impl FileConcepts {
     /// O(notes + concepts).
     pub fn of(rows: &EvidenceRows, choice: &SourceChoice) -> Self {
         let sources = rows.note_sources(choice);
-        let paths: HashMap<&str, &str> = rows
+        let notes: HashMap<&str, &DocumentRow> = rows
             .notes
             .iter()
-            .filter_map(|note| Some((&*note.slug, note.frontmatter.text("path")?)))
+            .map(|note| (&*note.slug, &**note))
             .collect();
-        let mut by_source: HashMap<usize, SourceConcepts> = HashMap::new();
+        let domains: HashMap<&str, &Arc<str>> = rows
+            .concepts
+            .iter()
+            .filter(|concept| concept.has_own_document && &*concept.kind == "domain")
+            .map(|concept| (&*concept.source, &concept.id))
+            .collect();
+        let mut made = Self::default();
         for concept in &rows.concepts {
+            let Some(note) = notes.get(&*concept.source) else {
+                continue;
+            };
             if !concept.has_own_document || !MAP_KINDS.contains(&&*concept.kind) {
                 continue;
             }
-            let stated = paths.get(&*concept.source).map(|path| trim(path));
-            let Some(Named::Relative(path)) = stated.and_then(Named::of) else {
-                continue;
+            let domain = match &*concept.kind {
+                "domain" => Some(&concept.id),
+                _ => note
+                    .frontmatter
+                    .text("domain")
+                    .and_then(|domain| domains.get(trim(domain)).copied()),
             };
-            let held = by_source.entry(sources.of(&concept.source)).or_default();
-            let id = concept.id.to_string();
-            held.named.add(&path, &id);
-            let is_file =
-                stated.is_some_and(|stated| !stated.ends_with(['/', '\\'])) && names_a_file(&path);
-            if let Some(folder) = folders_over(&path).next().filter(|_| is_file) {
-                held.beside.add(folder, &id);
+            let held = Held {
+                id: concept.id.clone(),
+                is_element: &*concept.kind == "element",
+                domain: domain.cloned(),
+            };
+            made.notes.add(&nfc(&note.path), &held);
+            if let Some(path) = note.frontmatter.text("path").map(trim) {
+                made.by_source
+                    .entry(sources.of(&concept.source))
+                    .or_default()
+                    .add(path, &held);
             }
         }
-        Self { by_source }
+        made
     }
 
     /// For each of `paths` in order, the concept that holds it. A relative path is read from `from`,
@@ -190,13 +260,15 @@ impl FileConcepts {
         match path {
             Named::Absolute(path) => {
                 let (source, path) = folders.place(&path)?;
-                self.by_source.get(&source)?.concept_of(path)
+                self.concept_in(folders, source, path)
             }
             Named::Relative(path) => {
-                let mut found = self
-                    .by_source
-                    .values()
-                    .filter_map(|source| source.concept_of(&path));
+                let ontology = folders.ontology.as_ref().map(|(source, _)| *source);
+                let sources: BTreeSet<usize> =
+                    self.by_source.keys().copied().chain(ontology).collect();
+                let mut found = sources
+                    .into_iter()
+                    .filter_map(|source| self.concept_in(folders, source, &path));
                 // Two code folders that both have such a file: nothing says which is meant.
                 found.next().filter(|_| found.next().is_none())
             }
@@ -204,28 +276,93 @@ impl FileConcepts {
     }
 }
 
-impl SourceConcepts {
-    fn concept_of(&self, path: &str) -> Option<FileConcept> {
-        let mut holding = std::iter::once(path).chain(folders_over(path));
-        if let Some(named) = holding.find_map(|named| self.named.at(named)) {
-            return only(named, FileFit::Exact);
+impl FileConcepts {
+    fn concept_in(&self, folders: &CodeFolders, source: usize, path: &str) -> Option<FileConcept> {
+        let note = folders
+            .note_path(source, path)
+            .and_then(|note| self.notes.at(note));
+        match note {
+            Some(own) => only(own).map(|held| answer(&held.id, FileFit::Exact)),
+            None => self.by_source.get(&source)?.concept_of(path),
         }
-        let beside = folders_over(path)
-            .take(FOLDERS_UP)
-            .enumerate()
-            .filter(|(up, folder)| folder.split('/').count() >= MODULE_DEPTH + up)
-            .find_map(|(_, folder)| self.beside.at(folder))?;
-        only(beside, FileFit::Near)
     }
 }
 
-fn only(concepts: &[String], fit: FileFit) -> Option<FileConcept> {
-    match concepts {
-        [concept] => Some(FileConcept {
-            concept: concept.clone(),
-            fit,
-        }),
+impl SourceConcepts {
+    fn add(&mut self, stated: &str, held: &Held) {
+        let Some(Named::Relative(path)) = Named::of(stated) else {
+            return;
+        };
+        self.named.add(&path, held);
+        let is_file = !stated.ends_with(['/', '\\']) && names_a_file(&path);
+        let mut over = folders_over(&path);
+        let folder = if is_file {
+            let folder = over.next().unwrap_or("");
+            self.beside.add(folder, held);
+            folder
+        } else {
+            &path
+        };
+        for over in std::iter::once(folder).chain(folders_over(folder)) {
+            self.under.add(over, held);
+        }
+        let folders = folder.split('/').filter(|part| !part.is_empty());
+        match &mut self.shared {
+            Some(shared) => {
+                let same = shared
+                    .iter()
+                    .zip(folders)
+                    .take_while(|(one, two)| one == two);
+                let same = same.count();
+                shared.truncate(same);
+            }
+            None => self.shared = Some(folders.map(str::to_string).collect()),
+        }
+    }
+
+    fn concept_of(&self, path: &str) -> Option<FileConcept> {
+        let mut holding = std::iter::once(path).chain(folders_over(path));
+        if let Some(named) = holding.find_map(|named| self.named.at(named)) {
+            return only(named).map(|held| answer(&held.id, FileFit::Exact));
+        }
+        let shared = self.shared.as_ref()?.len();
+        let is_deep = |folder: &str, below: usize| folder.split('/').count() >= shared + below;
+        let beside = folders_over(path)
+            .enumerate()
+            .filter(|(up, folder)| {
+                is_deep(folder, if *up == 0 { BESIDE_DEPTH } else { BELOW_DEPTH })
+            })
+            .find_map(|(_, folder)| self.beside.at(folder));
+        let alone = || {
+            let (folder, held) =
+                folders_over(path).find_map(|folder| Some((folder, self.under.at(folder)?)))?;
+            only(held).filter(|held| !held.is_element && is_deep(folder, BELOW_DEPTH))
+        };
+        let near = beside.and_then(only).or_else(alone).map(|held| &held.id);
+        near.or_else(|| one_domain(beside?))
+            .map(|id| answer(id, FileFit::Near))
+    }
+}
+
+fn only(held: &[Held]) -> Option<&Held> {
+    match held {
+        [held] => Some(held),
         _ => None,
+    }
+}
+
+/// The domain all of `held` lie in.
+fn one_domain(held: &[Held]) -> Option<&Arc<str>> {
+    let domain = held.first()?.domain.as_ref()?;
+    held.iter()
+        .all(|held| held.domain.as_ref() == Some(domain))
+        .then_some(domain)
+}
+
+fn answer(concept: &str, fit: FileFit) -> FileConcept {
+    FileConcept {
+        concept: concept.to_string(),
+        fit,
     }
 }
 

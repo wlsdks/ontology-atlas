@@ -44,8 +44,9 @@ export async function capabilitiesCitingInOpenVault(
 }
 
 /**
- * For each file a tool call named, the concept that holds it: `exact` is a fact, `near` a likeness,
- * and `null` says none does or several do equally. Names decide; no file is opened. `paths` are as
+ * For each file a tool call named, the concept that holds it: `exact` is a fact (its own note, or its
+ * `path:`), `near` a likeness, which may be a domain, and `null` says none does or several do equally.
+ * Names decide; no file is opened. `paths` are as
  * the agent wrote them, at most `FILES_PER_QUESTION_MAX`; relative ones are read from
  * `workingFolder`, the folder the agent runs in, and for `null` from the code folder.
  */

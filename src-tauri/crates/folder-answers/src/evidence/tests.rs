@@ -571,6 +571,7 @@ fn holders(files: &[(&str, &str)], paths: &[&str], from: Option<&str>) -> Vec<St
     let mut folders = CodeFolders::default();
     folders.add("/work/shop", AROUND);
     folders.add("/trees/a", AROUND);
+    folders.set_ontology("/work/shop/docs/map");
     answered(
         &FileConcepts::of(&rows(files), &around()),
         &folders,
@@ -619,28 +620,104 @@ fn a_file_is_held_by_the_concept_whose_path_is_it_or_the_deepest_folder_over_it(
 }
 
 #[test]
-fn a_file_beside_a_concept_s_file_is_a_likeness_and_two_of_them_are_no_answer() {
+fn a_file_in_a_concept_s_module_is_a_likeness() {
     let paths = [
         "src/features/refund/refund.test.ts",
-        "src/features/refund/ui/Form.tsx",
         "src/features/refund/ui/form/Row.tsx",
         "src/features/other/a.ts",
-        "src/features/a.ts",
         "src/entities/order.ts",
+        "src/entities/order/a.ts",
         "README.md",
     ];
+    let refund = "capability:refund Near";
     assert_eq!(
         holders(&SHOP, &paths, None),
-        [
-            "capability:refund Near",
-            "capability:refund Near",
-            "",
-            "",
-            "",
-            "",
-            "",
-        ]
+        [refund, refund, "", "", "", ""]
     );
+}
+
+/// Two screens of one domain, one with its parts named, beside a feature of another.
+const SCREENS: [(&str, &str); 7] = [
+    ("domains/desk.md", "---\nkind: domain\ntitle: Desk\n---\n"),
+    ("domains/till.md", "---\nkind: domain\ntitle: Till\n---\n"),
+    (
+        "capabilities/library.md",
+        "---\nkind: capability\ntitle: L\ndomain: domains/desk\npath: src/views/library/ui/Page.tsx\n---\n",
+    ),
+    (
+        "elements/gate.md",
+        "---\nkind: element\ntitle: G\ndomain: domains/desk\npath: src/views/map/model/layout/gate.ts\n---\n",
+    ),
+    (
+        "elements/scope.md",
+        "---\nkind: element\ntitle: S\ndomain: domains/till\npath: src/features/chat/permissions/scope.ts\n---\n",
+    ),
+    (
+        "elements/policy.md",
+        "---\nkind: element\ntitle: P\ndomain: domains/till\npath: src/features/chat/permissions/policy.ts\n---\n",
+    ),
+    (
+        "elements/clock.md",
+        "---\nkind: element\ntitle: C\ndomain: domains/desk\npath: src/features/clock/kit/clock.ts\n---\n",
+    ),
+];
+
+#[test]
+fn the_only_concept_with_code_in_a_module_stands_for_its_other_folders_and_an_element_does_not() {
+    let paths = [
+        "src/views/library/model/rows.ts",
+        "src/views/map/model/layout/plan.ts",
+        "src/views/map/model/board.ts",
+        "src/views/other/a.ts",
+    ];
+    assert_eq!(
+        holders(&SCREENS, &paths, None),
+        ["capability:library Near", "element:gate Near", "", ""]
+    );
+}
+
+#[test]
+fn concepts_whose_files_tie_in_one_folder_answer_with_their_one_domain() {
+    let paths = [
+        "src/features/chat/permissions/shell.ts",
+        "src/features/chat/permissions/rules/a.ts",
+        // A folder of screens or features: all of one domain here is chance, not meaning.
+        "src/features/chat/a.ts",
+        "src/views/settings/a.ts",
+    ];
+    let till = "domain:till Near";
+    assert_eq!(holders(&SCREENS, &paths, None), [till, till, "", ""]);
+}
+
+#[test]
+fn a_concept_s_own_note_is_a_fact_wherever_the_ontology_folder_lies() {
+    let refund = "capability:refund Exact";
+    for (path, from) in [
+        ("/work/shop/docs/map/capabilities/refund.md", None),
+        ("/trees/a/docs/map/capabilities/refund.md", None),
+        ("/work/shop/Docs/Map/Capabilities/Refund.md", None),
+        ("docs/map/capabilities/refund.md", None),
+        ("capabilities/refund.md", Some("/work/shop/docs/map")),
+    ] {
+        assert_eq!(holders(&SHOP, &[path], from), [refund], "{path}");
+    }
+    let others = [
+        "docs/map/capabilities/new.md",
+        "docs/maps/capabilities/refund.md",
+        "docs/map",
+        "capabilities/refund.md",
+    ];
+    assert_eq!(holders(&SHOP, &others, None), [""; 4]);
+
+    // The ontology folder is the code folder, and a map that names no code at all.
+    let mut folders = CodeFolders::default();
+    folders.add("/map", AROUND);
+    folders.set_ontology("/map");
+    let bare = [("domains/pay.md", "---\nkind: domain\ntitle: Pay\n---\n")];
+    let concepts = FileConcepts::of(&rows(&bare), &around());
+    let paths = ["/map/domains/pay.md", "domains/pay.md", "/map/src/a.ts"];
+    let pay = "domain:pay Exact";
+    assert_eq!(answered(&concepts, &folders, &paths, None), [pay, pay, ""]);
 }
 
 #[test]
@@ -658,20 +735,47 @@ fn two_concepts_with_one_path_leave_it_without_an_answer() {
 }
 
 #[test]
-fn a_map_of_one_concept_does_not_take_every_file() {
-    for (path, near) in [
-        ("main.ts", ""),
-        ("src/main.ts", ""),
-        ("src/app/main.ts", "capability:only Near"),
+fn a_small_map_or_a_deep_source_tree_does_not_give_every_file_to_one_concept() {
+    for path in [
+        "main.ts",
+        "src/main.ts",
+        "src/main/java/com/shop/app/Main.java",
     ] {
         let note = format!("---\nkind: capability\ntitle: Only\npath: {path}\n---\n");
-        let folder = path.strip_suffix("main.ts").unwrap();
-        let beside = format!("{folder}other.ts");
-        let below = format!("{folder}cart/other.ts");
-        let asked = [&*beside, &*below, "tests/a.ts", "package.json"];
+        let folder = path
+            .rsplit_once('/')
+            .map_or(String::new(), |(over, _)| format!("{over}/"));
+        let asked = [
+            &*format!("{folder}other.ts"),
+            &*format!("{folder}cart/other.ts"),
+            "tests/a.ts",
+            "package.json",
+        ];
         let found = holders(&[("capabilities/only.md", &*note)], &asked, None);
-        assert_eq!(found, [near, "", "", ""], "{path}");
+        assert_eq!(found, [""; 4], "{path}");
     }
+    let java = |name: &str, path: &str| {
+        let note =
+            format!("---\nkind: capability\ntitle: T\npath: src/main/java/com/shop/{path}\n---\n");
+        (format!("capabilities/{name}.md"), note)
+    };
+    let (pay, cart) = (
+        java("pay", "pay/Pay.java"),
+        java("cart", "cart/core/Cart.java"),
+    );
+    let files = [(&*pay.0, &*pay.1), (&*cart.0, &*cart.1)];
+    let asked = [
+        "pay/Card.java",
+        "pay/web/Form.java",
+        "cart/core/web/Row.java",
+        "user/User.java",
+    ]
+    .map(|path| format!("src/main/java/com/shop/{path}"));
+    let asked = asked.each_ref().map(String::as_str);
+    assert_eq!(
+        holders(&files, &asked, None),
+        ["capability:pay Near", "", "capability:cart Near", ""]
+    );
     // A folder a concept names says nothing of the folders beside it.
     let folder = "---\nkind: capability\ntitle: Only\npath: src/features/refund\n---\n";
     let files = [("capabilities/only.md", folder)];

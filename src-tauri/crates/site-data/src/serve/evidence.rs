@@ -145,6 +145,7 @@ pub(super) fn evidence_states(
         EvidenceQuestion::ConceptsOf { paths, from } => {
             let mut folders = CodeFolders::default();
             folders.add(REPOSITORY, AROUND);
+            folders.set_ontology(REPOSITORY);
             return FileConcepts::of(rows, &SourceChoice::default()).answer(
                 &folders,
                 paths,

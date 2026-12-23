@@ -52,6 +52,7 @@ impl HeldCodeFolders {
                 read_at,
             });
         }
+        folders.set_ontology(&root.to_string_lossy());
         Self {
             choice: code.choice,
             known: Mutex::new(Known {
