@@ -9,12 +9,22 @@ import { useOrganizationFolderOpen } from '@/views/organization';
 import { NotFoundScreen } from '@/views/terminal-state';
 import { MapWithReason } from './MenuScreen';
 
-/** The screens only an organization folder has, by the rail label that names each. */
+/** The screens only an organization folder has, by destination id. */
 const ORGANIZATION_SCREENS = ['today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables'] as const satisfies readonly DestinationId[];
 
 type OrganizationScreen = (typeof ORGANIZATION_SCREENS)[number];
 
-/** The rail key naming the screen at `pathname` (`/ko/measures/` → `measures`), or `null`. */
+/** The rail's own word for each screen: an organization folder's map is its Map there, with no label of its own. */
+const RAIL_LABEL = {
+  today: 'today',
+  organizationMap: 'map',
+  flow: 'flow',
+  organization: 'organization',
+  measures: 'measures',
+  deliverables: 'deliverables',
+} as const satisfies Record<OrganizationScreen, string>;
+
+/** The organization screen at `pathname` (`/ko/measures/` → `measures`), or `null`. */
 export function organizationScreenAt(pathname: string): OrganizationScreen | null {
   const segment = pathname.split('/').filter(Boolean)[1] ?? '';
   return ORGANIZATION_SCREENS.find((id) => DESTINATION_ADDRESS[id].to === `/$locale/${segment}/`) ?? null;
@@ -26,7 +36,7 @@ function OrganizationScreenReason({ locale }: { locale: AppLocale }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const folder = useLocalVaultState('handle').handle?.name ?? '';
   const screen = organizationScreenAt(pathname);
-  return <MapWithReason locale={locale} reason={screen && folder ? t('organizationOnlyRedirect', { screen: tRail(screen), folder }) : null} />;
+  return <MapWithReason locale={locale} reason={screen && folder ? t('organizationOnlyRedirect', { screen: tRail(RAIL_LABEL[screen]), folder }) : null} />;
 }
 
 /**
