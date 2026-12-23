@@ -20,16 +20,17 @@ counts as that choice; pressing a tab drops the parameter. Without a folder it i
 history alone, with no tabs. The Git destination remains scoped to vault documents and
 checkpoints; files not committed yet stay there.
 
-An Atlas-made folder, `<project>/atlas`, whose project records no binding needs no choice:
-once the bound read answers that no source is recorded, the page asks whether `<project>` is the
-top of the Git work tree the folder lives in and, if so, reads that repository as a chosen one
-is, through the grant the app already holds beside the folder (decision 84fd7995). The native
-side decides which work tree that is (`git_enclosing_repository`, `src-tauri/src/git/enclosing.rs`);
-`historySource` in `src/shared/lib/project-source/history-source.ts` orders it after a pick and
-the binding. A recorded or unreadable binding, an ungranted project and any other folder shape
-keep the answers below.
+A folder inside a Git repository needs no choice, whether it is the repository's top or any folder
+below it: once the bound read answers that no source is recorded, the page asks for the Git work tree
+the folder lies in and reads it as a chosen one is, through the grant opening the folder gave
+(decision 304ae050 already reads that repository on Git). The native side decides which work tree that
+is (`git_enclosing_repository`, `src-tauri/src/git/enclosing.rs`); `historySource` in
+`src/shared/lib/project-source/history-source.ts` orders it after a pick and the binding. A recorded
+or unreadable binding, an ungranted repository, a home folder kept in Git and the `~/Ontology Atlas`
+container keep the answers below. The title bar names the repository after the page, and when it has
+the open folder's own name it offers only **Change repository**, so one name is never said twice.
 
-When Git tracks none of `<project>`, the stage says so instead of offering a picker: it names the
+When the folder is Atlas-made, `<project>/atlas`, and Git tracks none of `<project>`, the stage says so instead of offering a picker: it names the
 folder and offers Start Git in it. The press runs `git init` there and nothing else
 (`git_init_project`, whose folder Rust derives from the same `enclosing` answer and refuses
 otherwise; decision ecf008f2), then asks again and reads the new history. No file is added or
@@ -38,16 +39,13 @@ a terminal.
 
 Merged reads the code folder connected to the project, the record the map, Harness and Running
 read, looked up by the project's own slug. Without one, or with a recorded one this Mac has not granted
-(`sourceUngranted`), the page is the shared preview stage (`PreviewStage`,
-`specimen="merge"`): a plate labelled Sample draws one made-up day of merges
-dropping onto a time axis and then joining the concepts they touched, then the
-words and one action. With a recorded repository the stage names it and its
+(`sourceUngranted`), the page is the shared connect stage (`ConnectStage`): the words and one action,
+with no example before it. With a recorded repository the stage names it and its
 action chooses that folder, whose picker grants the read and reads again at
 once; "Choose another folder" sits beside it. Without a record the action is the shared **Connect code
 folder** offer (`useCodeFolderOffer`): the open folder's own repository first, then another folder;
 either is recorded for every screen. A record whose folder is not on the disk any more is no record
-here: the same offer names the old path, and its press replaces it. The plate contains no
-repository results. Cancelling the picker restores focus to the action.
+here: the same offer names the old path, and its press replaces it. Cancelling the picker restores focus to the action.
 
 ## To review
 
@@ -362,7 +360,7 @@ reads require a recently issued snapshot and its literal touched path. It runs
 no external diff/textconv, hooks, network fetch or write operation. Missing or
 moved source access offers folder permission recovery and Projects; it never
 silently substitutes the vault repository or rebinds the project. Only a project
-that records no binding reads the enclosing work tree above `<project>/atlas`,
+that records no binding reads the granted work tree the folder lies in,
 and it writes no binding.
 Project-bound reads use the Unix confined metadata reader and remain unavailable on Windows.
 Direct picker-granted source reading follows the separate standalone path below.

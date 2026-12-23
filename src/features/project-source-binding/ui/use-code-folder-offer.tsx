@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
-import { Button, PREVIEW_STAGE_LINK_CLASS } from '@/shared/ui';
+import { Button, CONNECT_STAGE_LINK_CLASS } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { cn } from '@/shared/lib/cn';
 
@@ -121,7 +121,7 @@ export function useCodeFolderOffer({ vaultHandle, projectSlug, docs, nodes, onCo
             {t('connect')}
           </Button>,
       link: found
-        ? <button type="button" className={PREVIEW_STAGE_LINK_CLASS} disabled={source.busy} data-testid="code-folder-pick" onClick={pick}>{t('chooseOther')}</button>
+        ? <button type="button" className={CONNECT_STAGE_LINK_CLASS} disabled={source.busy} data-testid="code-folder-pick" onClick={pick}>{t('chooseOther')}</button>
         : undefined,
       note: source.error
         ? <span role="alert" data-testid="code-folder-error" data-failure-code={source.error} className="text-[color:var(--color-danger-text)]">{t('failed')}</span>

@@ -1,22 +1,11 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { FolderGit2 } from 'lucide-react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
-import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
-import { controlClass } from '@/shared/ui/control-class';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { ConnectWords, type ConnectWordsProps } from '../connect-stage';
 import { PREVIEW_SPRING, ms, runEnd, type PreviewRun } from './preview-clock';
 import { PreviewCopyContext, type PreviewCopy } from './preview-copy';
 import { SPECIMENS, type SpecimenName } from './specimens/registry';
 import { holdFor } from '@/shared/lib/scheduling/delays';
-
-/** The quiet second way in beside the stage's primary action. */
-export const PREVIEW_STAGE_LINK_CLASS = controlClass({
-  shape: 'link',
-  tone: 'secondary',
-  hoverInk: 'strong',
-  className: 'text-body underline decoration-[color:var(--color-border-strong)] underline-offset-4',
-});
 
 /** The house springs, written once on the plate for every part that rides one. */
 const SPRING_STYLE = {
@@ -32,19 +21,10 @@ const SPRING_STYLE = {
  * move, once per mount (arrive, assemble, rest), so nothing moves at the moment of deciding.
  * The parent wears `PAGE_STAGE_FILL`.
  */
-export function PreviewStage({ specimen, copy, folder, reserveFolderLine = false, title, body, action, link, note, ...rest }: {
+export function PreviewStage({ specimen, copy, folder, reserveFolderLine, title, body, action, link, note, ...rest }: ConnectWordsProps & {
   specimen: SpecimenName;
   /** The host's `useTranslations('previewStage')`: the badge, the plate's label and every word drawn on it. */
   copy: PreviewCopy;
-  /** The code folder the screen will read, when one is named but cannot be read yet. */
-  folder?: { name: string; path: string; testId?: string };
-  /** Keep the folder line's height while no folder is named, for a screen whose folder can arrive after the first frame; it then fades in place. */
-  reserveFolderLine?: boolean;
-  title: ReactNode;
-  body?: ReactNode;
-  action: ReactNode;
-  link?: ReactNode;
-  note?: ReactNode;
   [data: `data-${string}`]: string | boolean | undefined;
 }) {
   const t = copy;
@@ -76,20 +56,6 @@ export function PreviewStage({ specimen, copy, folder, reserveFolderLine = false
         </div>
       </PreviewCopyContext>
     </figure>
-    {folder ? <p data-preview-folder className={cn('mt-7 flex h-6 max-w-full min-w-0 items-center justify-center gap-2', reserveFolderLine && !reduced && 'preview-stage-rest-in')}>
-      <FolderGit2 size={ICON_SIZE.lg} aria-hidden className="shrink-0 text-[color:var(--color-text-secondary)]" />
-      <span className="shrink-0 text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{folder.name}</span>
-      <span data-testid={folder.testId} title={folder.path} className="min-w-0 truncate font-mono text-label leading-label text-[color:var(--color-text-secondary)]">{folder.path}</span>
-    </p> : reserveFolderLine && <p aria-hidden data-preview-folder="reserved" className="invisible mt-7 flex h-6 items-center justify-center gap-2">
-      <FolderGit2 size={ICON_SIZE.lg} className="shrink-0" />
-      <span className="text-body leading-body">&nbsp;</span>
-    </p>}
-    <h2 className={cn('text-hero leading-hero font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]', folder || reserveFolderLine ? 'mt-3' : 'mt-[var(--stage-title-gap)]')}>{title}</h2>
-    {body ? <p className="mt-3 max-w-[32.5rem] text-balance text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{body}</p> : null}
-    <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-      <div data-feature-stage-action>{action}</div>
-      {link}
-    </div>
-    {note ? <div className="mt-3 flex max-w-md items-center justify-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">{note}</div> : null}
+    <ConnectWords folder={folder} reserveFolderLine={reserveFolderLine} title={title} body={body} action={action} link={link} note={note} />
   </section>;
 }
