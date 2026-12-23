@@ -377,7 +377,7 @@ mod tests {
         let (told, events) = std::sync::mpsc::channel();
         let mut watcher =
             notify_debouncer_full::notify::recommended_watcher(move |event: Result<Event>| {
-                told.send(event).unwrap_or_default()
+                told.send(event).unwrap_or_default();
             })
             .unwrap();
         watcher.watch(&folder, RecursiveMode::Recursive).unwrap();
