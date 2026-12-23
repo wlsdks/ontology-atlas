@@ -247,10 +247,7 @@ fn machine_calls_writes_unsafe_code_only_in_its_two_system_modules() {
     assert!(root.contains("#[allow(unsafe_code)]modwindows;"));
     let file_of = |site: &String| site.split(':').next().unwrap().to_string();
     let levels: Vec<String> = sites(&sources, "unsafe_code").iter().map(file_of).collect();
-    assert_eq!(
-        levels, ["lib.rs"; 3],
-        "[R-DOC-4] a module reopens the lint"
-    );
+    assert_eq!(levels, ["lib.rs"; 3], "[R-DOC-4] a module reopens the lint");
     let written: Vec<String> = sites(&sources, "unsafe").iter().map(file_of).collect();
     assert!(
         written.iter().any(|file| is_confined(file)),
