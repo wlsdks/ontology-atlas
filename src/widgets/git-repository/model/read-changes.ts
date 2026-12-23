@@ -63,9 +63,9 @@ export function landRead(before: ChangesRead, answer: RepositoryRead, nowMs: num
 }
 
 /**
- * What a read comes to for the list and for the bar, which tell of one moment: either both show it or
- * both stay. `held`: rows would move under the pointer, so it waits until that leaves; a press of the
- * person's own moved them itself. A short lock keeps the older rows, and the next read is near.
+ * What a read comes to for the list. `held`: rows would move under the pointer, so it waits until that
+ * leaves; a press of the person's own moved them itself. A short lock keeps the older rows, and the next
+ * read is near.
  */
 export function layOver(before: ChangesRead, answer: RepositoryRead, nowMs: number, { isOver, hasActed, isOwnLock }: { isOver: boolean; hasActed: boolean; isOwnLock: boolean }): { next: ChangesRead; stands: "shown" | "kept" | "held" } {
   const next = landRead(before, answer, nowMs, { isOwnLock, hasActed });

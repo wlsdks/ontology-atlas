@@ -20,8 +20,9 @@ export interface ReadBeside {
 /**
  * The repository's changed files: read on arrival, on `refresh`, and again on the clock of `landRead`
  * while the window is in front. One read runs at a time, with the bar's own by `readBar` beside it, and
- * `layOver` says whether both are shown. An answer held for the pointer is shown when that leaves the
- * list of `listRef`, but for the first one of a visit. The clock leaves the bar out until something moved.
+ * `layOver` says whether the files are shown; the bar never tells of another commit than they do. An
+ * answer held for the pointer is shown when that leaves the list of `listRef`, but for the first one of
+ * a visit. The clock leaves the bar out until something moved.
  */
 export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<ReadBeside>) {
   const [read, setRead] = useArrivalMemory<ChangesRead>(`${vaultPath}:git-changes`, NOTHING_READ);
@@ -75,8 +76,10 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
       }
       const isOwnLock = wasOwnAct || isOwnActRunning(vaultPath);
       const { next, stands } = layOver(latest.current, files, Date.now(), { isOver: isOver.current, hasActed: isAfterAct, isOwnLock });
-      held.current = stands === "held" ? { files, bar } : null;
-      if (stands === "shown") bar?.land();
+      // Beside older rows the bar may still show what a fetch brought, but no other commit or branch.
+      const isBarFree = stands === "shown" || !hasMoved(latest.current.shown, files);
+      if (isBarFree) bar?.land();
+      held.current = stands === "held" ? { files, bar: isBarFree ? null : bar } : null;
       land(next);
       return false;
     },
