@@ -340,7 +340,6 @@
     "heading": "방문 기록",
     "hint": "지도에서 연 개념을 연 순서대로 보여 줘요. 누르면 다시 갈 수 있어요.",
     "currentLabel": "지금 여기",
-    "justNowLabel": "방금 전",
     "stepsAgoLabel": "{count}개 전",
     "rowAriaLabel": "{title}{josa} 이동",
     "stepUnrelated": "직접 연결 없음",

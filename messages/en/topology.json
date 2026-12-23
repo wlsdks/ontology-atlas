@@ -340,7 +340,6 @@
     "heading": "History",
     "hint": "The concepts you opened on the map, in order. Press to go back to one.",
     "currentLabel": "You are here",
-    "justNowLabel": "Just now",
     "stepsAgoLabel": "{count} back",
     "rowAriaLabel": "Go to {title}",
     "stepUnrelated": "Not directly related",
