@@ -72,6 +72,14 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
   const [scope, setScope] = useState<GrayAreaScopePreview | null>(kept?.scope ?? null);
   const [error, setError] = useState<unknown>(null);
   const [checking, setChecking] = useState(false);
+  /** How long the check under way has taken, in milliseconds. */
+  const [checkingFor, setCheckingFor] = useState(0);
+  useEffect(() => {
+    if (!checking) return;
+    const began = performance.now();
+    const timer = setInterval(() => setCheckingFor(performance.now() - began), 1_000);
+    return () => { clearInterval(timer); setCheckingFor(0); };
+  }, [checking]);
   const [stale, setStale] = useState(false);
   const [sourceSelection, setSourceSelection] = useState<{ busy: boolean; error: SourceSelectionError | null }>({ busy: false, error: null });
   /** The result as last written, for work that outlives the render it began in. */
@@ -243,7 +251,7 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
   }, [access, projectSlug, vaultPath]);
 
   return {
-    scope, error, access, checking, stale, sourceSelection,
+    scope, error, access, checking, checkingFor, stale, sourceSelection,
     snapshot: kept?.snapshot ?? null,
     check, checkAgain, current, readChange, selectSource,
   };

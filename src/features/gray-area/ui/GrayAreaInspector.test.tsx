@@ -12,6 +12,7 @@ import { checkMemoryKey, forgetGrayArea } from '../model/check/forget';
 import { buildGrayAreaInvestigation } from '../model/investigation';
 import { parseInvestigationPacket } from '../model/investigation-record';
 import { GrayAreaInspector, type GrayAreaInspectorProps } from './GrayAreaInspector';
+import { checkingLabel } from './panel-parts';
 
 const runtime = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: runtime.invoke }));
@@ -32,7 +33,7 @@ const snapshot: GrayAreaSnapshot = {
   basis: { projectSlug: 'project', selectedUids: [uid], sourceId: 'source', sourceFingerprint: digest, graphDigest: digest, bodyDigest: digest, bindingDigest: digest },
   nodes: [{ uid, slug: 'elements/a', title: 'Coupon', names: { display_ko: '쿠폰' }, kind: 'element', path: 'src/a.ts', definition: 'Cuts the spaces. Nothing else.', body: 'Cuts the spaces.', bodyDigest: digest }],
   edges: [], imports: [], drift: [drift], recordedReads: [], witnesses: [],
-  coverage: { filesScanned: 1, maxFiles: 2000, importsAvailable: true, importsLimited: false, unresolvedImports: 0, unsupported: [], readsLimited: false, recordedReadsTotal: 0, limits: [] },
+  coverage: { filesScanned: 1, maxFiles: 2000, importsAvailable: true, importsLimited: false, unresolvedImports: 0, unsupported: [], readsLimited: false, recordedReadsTotal: 0, dates: 'compared', undated: 0, limits: [] },
 };
 const change = { cut: false, parts: [{ within: 'export function redeem() {', lines: [{ added: false, text: '  trim();' }, { added: true, text: '  lower();' }] }] };
 
@@ -66,9 +67,15 @@ function panel(props: Partial<GrayAreaInspectorProps> = {}, locale = 'en') {
   );
 }
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+/** The check waits for the folder it would read; a press before that is one on a disabled button. */
+async function pressCheck(name = en.check) {
+  const button = await screen.findByRole('button', { name });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+}
 async function checked(props: Partial<GrayAreaInspectorProps> = {}) {
   const view = render(panel(props));
-  fireEvent.click(await screen.findByRole('button', { name: en.check }));
+  await pressCheck();
   return view;
 }
 async function openedPage(props: Partial<GrayAreaInspectorProps> = {}) {
@@ -360,11 +367,58 @@ it.each(['scope_limit', 'scope_invalid'])('offers a narrower choice after %s', a
 it.each(Object.entries({ en, ko }))('says that no document names a code location, and checks again once one does, in %s', async (locale, copy) => {
   native({ read_gray_area_evidence: refuse('scope_no_code') });
   render(panel({}, locale));
-  fireEvent.click(await screen.findByRole('button', { name: copy.check }));
+  await pressCheck(copy.check);
   expect(await screen.findByText(copy.failure.noCode)).toBeVisible();
   native();
   fireEvent.click(screen.getByRole('button', { name: copy.retry }));
   expect(await screen.findByTestId('gray-area-changed-source')).toBeVisible();
+});
+/** The check as it ends when `coverage` is not what a sound one says; nothing changed, so only this tells the two apart. */
+const quiet = (coverage: Partial<GrayAreaSnapshot['coverage']>) => ({ read_gray_area_evidence: () => ({ ...snapshot, drift: [], coverage: { ...snapshot.coverage, ...coverage } }) });
+it.each([
+  ['codeWithoutHistory', 'not a Git repository'],
+  ['documentsWithoutHistory', 'not in a Git repository'],
+  ['unread', 'could not be read'],
+] as const)('never calls it nothing found when the dates were not compared: %s', async (dates, reason) => {
+  const written = vi.fn(async (_text: string) => {});
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText: written } }));
+  native(quiet({ dates }));
+  await checked();
+  const answer = await screen.findByTestId('gray-area-nothing-found');
+  expect(answer).toHaveTextContent(en.dates[dates]);
+  expect(answer).toHaveTextContent('Only looked for relations the documents leave out');
+  expect(screen.getByRole('heading')).toHaveTextContent('Changed code could not be compared in Coupon');
+  expect(screen.queryByText(/Nothing to look at again/)).toBeNull();
+  press(en.evidence);
+  press(en.evCopy);
+  await waitFor(() => expect(written).toHaveBeenCalled());
+  expect(written.mock.calls[0]![0]).toMatch(new RegExp(`compared: no, .*${reason}`));
+  vi.unstubAllGlobals();
+});
+it('says how many concepts had no date, and nothing of dates or limits when all was compared', async () => {
+  native(quiet({ undated: 2 }));
+  await checked();
+  expect(await screen.findByTestId('gray-area-nothing-found')).toHaveTextContent('2 concepts could not be compared');
+  cleanup(); forgetGrayArea(selection);
+  native(quiet({}));
+  await checked();
+  const answer = await screen.findByTestId('gray-area-nothing-found');
+  expect(answer).toHaveTextContent('Found no code that changed after its document');
+  expect(screen.queryByTestId('gray-area-dates')).toBeNull();
+  expect(answer).not.toHaveTextContent(en.limited);
+});
+it('says beside its findings that the dates were not compared', async () => {
+  native({ read_gray_area_evidence: () => ({ ...snapshot, drift: [], coverage: { ...snapshot.coverage, dates: 'unread' },
+    recordedReads: [{ slug: 'elements/a', kind: 'uncertainty', statement: 'Cuts the spaces.', paths: [], ranges: [] }] }) });
+  await checked();
+  expect(await screen.findByTestId('gray-area-recorded-gap')).toBeVisible();
+  expect(screen.getByTestId('gray-area-dates')).toHaveTextContent(en.dates.unread);
+});
+it('says how long a check has taken once it is not a short one', () => {
+  const words = ((key: string, values?: Record<string, unknown>) => `${key}${values ? JSON.stringify(values) : ''}`) as unknown as Parameters<typeof checkingLabel>[0];
+  expect(checkingLabel(words, 2_999)).toBe('checking');
+  expect(checkingLabel(words, 6_400)).toContain('checkingFor');
+  expect(checkingLabel(words, 6_400)).toContain('6');
 });
 const broken = [{ slug: 'capabilities/broken', reason: 'missing-uid' as const }];
 it('names a document the check left out under its findings, with the way to open it', async () => {

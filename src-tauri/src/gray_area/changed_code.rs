@@ -9,9 +9,9 @@ use std::path::Path;
 use super::documents::ReadDocument;
 use super::scope::excerpt_source_path;
 use super::string;
-use crate::git::evidence::git_paths_last_change;
+use crate::git::evidence::{PathLastChange, code_paths_last_change, git_paths_last_change};
 use crate::git::recheck::{RecheckDiffRequest, causes::git_recheck_causes, git_recheck_diffs};
-use crate::git::{find_repo_root, local_git_read};
+use crate::git::{find_repo_root, local_git_read, says_no_repository};
 use crate::rfc3339::Timestamp;
 
 #[cfg(test)]
@@ -39,23 +39,60 @@ struct Dated {
     commit: Option<String>,
 }
 
+/// Whether the dates of the documents and of the code could be compared. Without this an empty list
+/// of changes would read as "nothing changed".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum DatesRead {
+    Compared,
+    /// The code folder is no Git repository, so nothing says when its code changed.
+    CodeWithoutHistory,
+    /// The documents are in no Git repository.
+    DocumentsWithoutHistory,
+    /// Git, or Atlas for it, could not read one of the two histories.
+    Unread,
+}
+
+pub(super) struct Drift {
+    pub rows: Vec<Value>,
+    pub dates: DatesRead,
+    /// Concepts that name code where Git has no date for the document or for the code.
+    pub undated: usize,
+}
+
 /// One row for each concept whose code moved after its document and that no person has said still
 /// holds since. O(documents) after one walk of each history.
-pub(super) fn read_drift(vault: &str, source: &Path, documents: &[ReadDocument]) -> Vec<Value> {
-    let root = source.to_string_lossy();
-    let written = dates(
-        vault,
-        &[],
-        &paths_of(documents, |row| Some(document_file(row))),
-    );
-    let moved = dates(
-        &root,
-        &paths_of(documents, |row| {
-            let path = string(row, "path");
-            (!path.is_empty()).then(|| path.to_string())
-        }),
-        &[],
-    );
+pub(super) fn read_drift(vault: &str, source: &Path, documents: &[ReadDocument]) -> Drift {
+    let without = |dates| Drift {
+        rows: Vec::new(),
+        dates,
+        undated: 0,
+    };
+    let files = paths_of(documents, |row| Some(document_file(row)));
+    let written = match git_paths_last_change(vault, &[], &files) {
+        Ok(read) => dates(read),
+        Err(error) if says_no_repository(&error) => {
+            return without(DatesRead::DocumentsWithoutHistory);
+        }
+        Err(_) => return without(DatesRead::Unread),
+    };
+    let code = paths_of(documents, |row| {
+        let path = string(row, "path");
+        (!path.is_empty()).then(|| path.to_string())
+    });
+    let moved = match code_paths_last_change(&source.to_string_lossy(), &code) {
+        Ok(read) => dates(read),
+        Err(error) if says_no_repository(&error) => return without(DatesRead::CodeWithoutHistory),
+        Err(_) => return without(DatesRead::Unread),
+    };
+    let undated = documents
+        .iter()
+        .map(|document| (&document.row, string(&document.row, "path")))
+        .filter(|(row, path)| {
+            !path.is_empty()
+                && (!written.contains_key(&document_file(row)) || !moved.contains_key(*path))
+        })
+        .count();
     let mut rows: Vec<Value> = documents
         .iter()
         .filter_map(|document| {
@@ -75,7 +112,11 @@ pub(super) fn read_drift(vault: &str, source: &Path, documents: &[ReadDocument])
         })
         .collect();
     name_commits(vault, &mut rows);
-    rows
+    Drift {
+        rows,
+        dates: DatesRead::Compared,
+        undated,
+    }
 }
 
 fn document_file(row: &Value) -> String {
@@ -89,24 +130,12 @@ fn paths_of(documents: &[ReadDocument], path: impl Fn(&Value) -> Option<String>)
         .collect()
 }
 
-fn dates(root: &str, repo_paths: &[String], vault_paths: &[String]) -> HashMap<String, Dated> {
-    let read = git_paths_last_change(root, repo_paths, vault_paths)
-        .ok()
-        .and_then(|rows| serde_json::to_value(rows).ok());
-    let text = |row: &Value, key| row.get(key).and_then(Value::as_str).map(str::to_string);
-    read.as_ref()
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
+fn dates(read: Vec<PathLastChange>) -> HashMap<String, Dated> {
+    read.into_iter()
         .filter_map(|row| {
-            let commit = text(row, "lastCommit");
-            Some((
-                text(row, "path")?,
-                Dated {
-                    at: text(row, "lastChangedAt")?,
-                    commit,
-                },
-            ))
+            let commit = row.last_commit;
+            row.last_changed_at
+                .map(|at| (row.path, Dated { at, commit }))
         })
         .collect()
 }

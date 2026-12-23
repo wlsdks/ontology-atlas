@@ -97,9 +97,18 @@
   "firstNote": "Reads on this computer only. Nothing is changed or sent.",
   "check": "Check",
   "checking": "Checking…",
+  "checkingFor": "Checking… {elapsed}",
   "noneTitle": "{set, select, none {Nothing to look at again} other {Nothing to look at again in {name}}}",
+  "datesTitle": "{set, select, none {Changed code could not be compared} other {Changed code could not be compared in {name}}}",
   "noneWhat": "Compared {count, plural, one {# code file with its documents} other {# code files with their documents}}. Found no code that changed after its document, and no relation the documents leave out.",
   "noneNot": "Calls decided at run time and code outside this folder were not checked.",
+  "onlyRelations": "Only looked for relations the documents leave out, in {count, plural, one {# code file} other {# code files}}. Found none.",
+  "dates": {
+    "codeWithoutHistory": "The code folder is not a Git repository, so there is no way to tell whether the code changed after its document.",
+    "documentsWithoutHistory": "The ontology folder is not in a Git repository, so there is no way to tell whether the code changed after its document.",
+    "unread": "The Git history could not be read, so there is no way to tell whether the code changed after its document. Check again."
+  },
+  "undated": "{count, plural, one {# concept} other {# concepts}} could not be compared: Git has no date for the document or its code.",
   "again": "Check again",
   "allSettled": "You have been through everything this check found.",
   "linkAt": "Relation in the code",

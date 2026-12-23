@@ -10,7 +10,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { GrayAreaCandidate } from '../model/candidates';
 import { evidenceText } from '../model/evidence-text';
-import { CODE, DIVIDER, NOTE, PANEL_ROW, PathText, useDays } from './panel-parts';
+import { CODE, DatesNote, DIVIDER, NOTE, PANEL_ROW, PathText, useDays } from './panel-parts';
 
 const VALUE = 'min-w-0 break-words text-label leading-label text-[color:var(--map-panel-text-secondary)]';
 
@@ -51,7 +51,7 @@ export function CheckEvidence({ snapshot, sourcePath, rows }: { snapshot: GrayAr
               ))}
             </Row>
           ) : null}
-          <Row label={t('evNot')}>{t('evNotV')}{coverage.importsLimited || coverage.readsLimited ? <span className="mt-1 block">{t('limited')}</span> : null}</Row>
+          <Row label={t('evNot')}>{t('evNotV')}<DatesNote coverage={coverage} className="mt-1 block" />{coverage.importsLimited || coverage.readsLimited ? <span className="mt-1 block">{t('limited')}</span> : null}</Row>
         </dl>
         <div className="mt-3 flex items-center gap-3">
           <Button variant="outline" size="sm" onClick={() => void copyText(evidenceText(snapshot, sourcePath, files)).then((copied) => setTold(copied ? 'evCopied' : 'copyFailed'))}>{t('evCopy')}</Button>

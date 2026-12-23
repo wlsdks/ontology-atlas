@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
+import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 import { cn } from '@/shared/lib/cn';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
@@ -21,6 +22,29 @@ export const TEXT_ACT = controlClass({
   shape: 'link', size: 'md', scope: 'panel', tone: 'secondary', hoverInk: 'strong',
   className: 'whitespace-nowrap underline decoration-[color:var(--color-border-strong)] underline-offset-[3px]',
 });
+
+type Words = ReturnType<typeof useTranslations<'grayArea'>>;
+
+/** A stretch of time, in the two units that matter. */
+export function elapsedText(t: Words, milliseconds: number): string {
+  const { hours, minutes, seconds } = elapsedParts(milliseconds);
+  if (hours > 0) return t('elapsedHours', { hours, minutes });
+  return minutes > 0 ? t('elapsedMinutes', { minutes, seconds }) : t('elapsedSeconds', { seconds });
+}
+
+/** A check that ends sooner says only that it runs. */
+const SAYS_HOW_LONG_AFTER_MS = 3_000;
+export function checkingLabel(t: Words, checkingFor: number): string {
+  return checkingFor < SAYS_HOW_LONG_AFTER_MS ? t('checking') : t('checkingFor', { elapsed: elapsedText(t, checkingFor) });
+}
+
+/** What the check could not tell for want of a date; nothing where every concept had its two. */
+export function DatesNote({ coverage, className }: { coverage: GrayAreaSnapshot['coverage']; className?: string }) {
+  const t = useTranslations('grayArea');
+  const { dates, undated } = coverage;
+  if (dates === 'compared' && undated === 0) return null;
+  return <span data-testid="gray-area-dates" className={cn('break-keep', className)}>{dates === 'compared' ? t('undated', { count: undated }) : t(`dates.${dates}`)}</span>;
+}
 
 /** A sentence of a document, its marks read as words. */
 export function DocumentText({ text, className }: { text: string; className?: string }) {

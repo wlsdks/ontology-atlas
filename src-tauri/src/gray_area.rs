@@ -38,12 +38,28 @@ pub struct EvidenceBasis {
 fn string<'a>(row: &'a Value, key: &str) -> &'a str {
     row.get(key).and_then(Value::as_str).unwrap_or("")
 }
-fn rows(value: &Value, key: &str) -> Vec<Value> {
-    value
-        .get(key)
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default()
+/// A list the reader program always sends. One that is not there is another program's answer, not
+/// an empty list.
+fn rows(value: &Value, key: &str) -> Result<Vec<Value>, String> {
+    let list = value.get(key).and_then(Value::as_array).cloned();
+    list.ok_or_else(|| "reader_unavailable".into())
+}
+
+/// What the documents themselves call unknown: the rows about `scope`, how many the folder has, and
+/// whether the program sent fewer.
+fn recorded_reads(growth: &Value, scope: &[String]) -> Result<(Vec<Value>, u64, bool), String> {
+    let sent = rows(growth, "nextReads")?;
+    let total = growth
+        .pointer("/summary/nextReads")
+        .and_then(Value::as_u64)
+        .ok_or("reader_unavailable")?;
+    let is_cut = total > sent.len() as u64;
+    let about_scope = |row: &Value| scope.iter().any(|slug| slug == string(row, "slug"));
+    Ok((
+        sent.into_iter().filter(about_scope).collect(),
+        total,
+        is_cut,
+    ))
 }
 /// The most concepts one check chooses, and the most documents and code folders it reads for them.
 const MOST_CHOSEN: usize = 12;
@@ -232,8 +248,8 @@ fn read_evidence(
     {
         return Err("graph_limit".into());
     }
-    let nodes = rows(&graph, "nodes");
-    let edges = rows(&graph, "edges");
+    let nodes = rows(&graph, "nodes")?;
+    let edges = rows(&graph, "edges")?;
     let (mut scope, contained) = selected_scope(&nodes, &edges, &project_slug, &selected_uids)?;
     let source_folders = source_folders(&nodes, &scope)?;
     drop(reader);
@@ -246,7 +262,7 @@ fn read_evidence(
             // This one reads code, so its refusal is about the code folder, not the ontology.
             .map_err(|code| if code == "reader_refused" { "source_unavailable".into() } else { code })?
     } else {
-        json!({})
+        json!({"edges":[],"unresolved":[],"filesScanned":0})
     };
     if imports_available
         && import_result
@@ -256,7 +272,8 @@ fn read_evidence(
     {
         return Err("reader_boundary_unavailable".into());
     }
-    let imports = rows(&import_result, "edges");
+    let imports = rows(&import_result, "edges")?;
+    let unresolved = rows(&import_result, "unresolved")?.len();
     let scope_paths: HashSet<_> = nodes
         .iter()
         .filter(|n| scope.iter().any(|s| s == string(n, "slug")))
@@ -288,7 +305,7 @@ fn read_evidence(
     let mut documents = Vec::new();
     for chunk in read.chunks(20) {
         let result = reader.call("get_concepts", json!({"slugs":chunk,"body":"full"}))?;
-        for row in rows(&result, "concepts") {
+        for row in rows(&result, "concepts")? {
             if row.get("ok").and_then(Value::as_bool) == Some(false)
                 || row.pointer("/bodyInfo/truncated").and_then(Value::as_bool) == Some(true)
                 || row.get("body").is_none()
@@ -306,14 +323,7 @@ fn read_evidence(
         "query_ontology",
         json!({"operation":"growth_plan","limit":100}),
     )?;
-    let next_reads = growth
-        .get("nextReads")
-        .cloned()
-        .unwrap_or_else(|| json!({}));
-    let recorded_reads: Vec<_> = rows(&next_reads, "rows")
-        .into_iter()
-        .filter(|r| scope.iter().any(|s| s == string(r, "slug")))
-        .collect();
+    let (recorded_reads, reads_total, reads_limited) = recorded_reads(&growth, &scope)?;
     let mut source_paths: Vec<String> = documents
         .iter()
         .map(|read| string(&read.row, "path").to_string())
@@ -362,13 +372,13 @@ fn read_evidence(
     let files_scanned = import_result
         .get("filesScanned")
         .and_then(Value::as_u64)
-        .unwrap_or(0);
+        .ok_or("reader_unavailable")?;
     let mut identity = serde_json::to_vec(&basis).map_err(|_| "scope_invalid")?;
     identity.extend(serde_json::to_vec(&witnesses).map_err(|_| "scope_invalid")?);
     Ok(json!({
         "contract":"grayAreaEvidence:v1","leftOut":checked.left_out(),"snapshotId":digest(&identity),"measuredAt":crate::rfc3339::now_text(),"basis":basis,
-        "nodes":documents,"edges":edges,"imports":imports,"drift":drift,"recordedReads":recorded_reads,"witnesses":witnesses,
-        "coverage":{"filesScanned":files_scanned,"inventoryFiles":source.files.len(),"sourceFolders":source_folders,"maxFiles":MAX_FILES,"importsAvailable":imports_available,"importsLimited":imports_limited(files_scanned, source.files.len()),"unresolvedImports":rows(&import_result,"unresolved").len(),"unsupported":["runtime dispatch","unsupported languages"],"readsLimited":next_reads.get("limited").and_then(Value::as_bool).unwrap_or(true),"recordedReadsTotal":next_reads.get("total").and_then(Value::as_u64).unwrap_or(0),"limits":limits}
+        "nodes":documents,"edges":edges,"imports":imports,"drift":drift.rows,"recordedReads":recorded_reads,"witnesses":witnesses,
+        "coverage":{"filesScanned":files_scanned,"inventoryFiles":source.files.len(),"sourceFolders":source_folders,"maxFiles":MAX_FILES,"importsAvailable":imports_available,"importsLimited":imports_limited(files_scanned, source.files.len()),"unresolvedImports":unresolved,"unsupported":["runtime dispatch","unsupported languages"],"readsLimited":reads_limited,"recordedReadsTotal":reads_total,"dates":drift.dates,"undated":drift.undated,"limits":limits}
     }))
 }
 

@@ -1,5 +1,6 @@
 use super::*;
 use crate::test_folder::TestFolder;
+use crate::vault::grants::EnforcedScope;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -38,7 +39,7 @@ fn repo(root: &TestFolder, name: &str) -> PathBuf {
         "2026-11-01T00:00:00+09:00",
         &["init", "-q", "-b", "main"],
     );
-    crate::canonical_root(at.to_str().unwrap()).unwrap()
+    crate::verbatim::canonicalize(&at).unwrap()
 }
 
 const COUPON: &str = "export function redeem(input: string) {\n  return input.trim();\n}\n";
@@ -64,6 +65,50 @@ fn document(vault: &Path) -> ReadDocument {
     .unwrap()
 }
 
+/// A folder open in the app with its code folder connected, under the grants the app holds: content
+/// for the vault, source alone for the code. Every history test goes through it, so a read by the
+/// wrong grant fails here as it does in the app.
+struct Opened<'a> {
+    vault: &'a Path,
+    code: &'a Path,
+    _grants: EnforcedScope,
+}
+
+impl<'a> Opened<'a> {
+    fn new(vault: &'a Path, code: &'a Path) -> Self {
+        crate::git::test_support::connect(vault, &[("shop", code)]);
+        // The repository around the vault needs no pick: opening the vault grants its source.
+        let picked: &[&Path] = if vault.starts_with(code) {
+            &[]
+        } else {
+            &[code]
+        };
+        Self {
+            vault,
+            code,
+            _grants: EnforcedScope::as_the_app(vault, picked),
+        }
+    }
+
+    fn drift(&self) -> Drift {
+        read_drift(
+            self.vault.to_str().unwrap(),
+            self.code,
+            &[document(self.vault)],
+        )
+    }
+
+    fn rows(&self) -> Vec<Value> {
+        let drift = self.drift();
+        assert_eq!((drift.dates, drift.undated), (DatesRead::Compared, 0));
+        drift.rows
+    }
+
+    fn change(&self, row: &Value) -> Option<Value> {
+        read_change(self.vault.to_str().unwrap(), self.code, row)
+    }
+}
+
 /// The code is often its own repository, where the document's commit is no commit at all.
 #[test]
 fn a_change_after_the_document_is_told_with_its_commit_and_its_lines() {
@@ -83,13 +128,9 @@ fn a_change_after_the_document_is_told_with_its_commit_and_its_lines() {
         DOCUMENT,
         "docs: coupon",
     );
-    crate::git::test_support::connect(&vault, &[("shop", &code)]);
-    let read = document(&vault);
-    assert_eq!(read.row["definition"], "Cuts the spaces.");
-    let of = |read: &ReadDocument| {
-        read_drift(vault.to_str().unwrap(), &code, std::slice::from_ref(read))
-    };
-    assert_eq!(of(&read), Vec::<Value>::new());
+    let app = Opened::new(&vault, &code);
+    assert_eq!(document(&vault).row["definition"], "Cuts the spaces.");
+    assert_eq!(app.rows(), Vec::<Value>::new());
 
     commit(
         &code,
@@ -98,12 +139,12 @@ fn a_change_after_the_document_is_told_with_its_commit_and_its_lines() {
         LOWER,
         "feat: lower case",
     );
-    let rows = of(&read);
+    let rows = app.rows();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["subject"], "feat: lower case");
     assert_eq!(rows[0]["documentChangedAt"], "2026-11-13T00:00:00+09:00");
     assert_eq!(
-        read_change(vault.to_str().unwrap(), &code, &rows[0]).unwrap(),
+        app.change(&rows[0]).unwrap(),
         json!({"cut":false,"parts":[{"within":"export function redeem(input: string) {","lines":[
             {"added":false,"text":"  return input.trim();"},
             {"added":true,"text":"  return input.trim().toLowerCase();"},
@@ -147,10 +188,8 @@ fn a_branch_merged_after_the_document_is_no_place_to_compare_from() {
     let lower = rounded.replace("normalize()", "normalize().toLowerCase()");
     on("2026-12-22T00:00:00+09:00", &lower, "feat: lower case");
 
-    crate::git::test_support::connect(&vault, &[("shop", &code)]);
-    let at = vault.to_str().unwrap();
-    let rows = read_drift(at, &code, &[document(&vault)]);
-    let change = read_change(at, &code, &rows[0]).unwrap();
+    let app = Opened::new(&vault, &code);
+    let change = app.change(&app.rows()[0]).unwrap();
     assert_eq!(
         change["parts"][0]["lines"],
         json!([
@@ -180,12 +219,8 @@ fn a_change_with_a_secret_in_it_is_withheld_and_one_without_lines_is_none() {
         DOCUMENT,
         "docs: coupon",
     );
-    crate::git::test_support::connect(&vault, &[("shop", &code)]);
-    let at = vault.to_str().unwrap();
-    let change = || {
-        let rows = read_drift(at, &code, &[document(&vault)]);
-        read_change(at, &code, &rows[0])
-    };
+    let app = Opened::new(&vault, &code);
+    let change = || app.change(&app.rows()[0]);
     let spaced = COUPON.replace("  return", "      return");
     on("2026-12-21T00:00:00+09:00", "src/coupon.ts", &spaced);
     assert_eq!(change(), None);
@@ -221,11 +256,60 @@ fn a_document_beside_its_code_is_compared_from_its_own_commit() {
         "feat: lower case",
     );
     let vault = code.join("ontology");
-    let at = vault.to_str().unwrap();
-    let rows = read_drift(at, &code, &[document(&vault)]);
+    let app = Opened::new(&vault, &code);
+    let rows = app.rows();
     assert_eq!(rows.len(), 1);
-    let change = read_change(at, &code, &rows[0]).unwrap();
+    assert_eq!(rows[0]["subject"], "feat: lower case");
+    let change = app.change(&rows[0]).unwrap();
     assert_eq!(change["parts"][0]["lines"].as_array().unwrap().len(), 2);
+}
+
+/// Dates that could not be compared are told apart from nothing having changed, each by its reason.
+#[test]
+fn dates_that_could_not_be_read_are_never_nothing_found() {
+    let root = TestFolder::new("undated");
+    let (vault, code) = (repo(&root, "vault"), repo(&root, "code"));
+    let day = "2026-11-10T00:00:00+09:00";
+    commit(&code, day, "src/coupon.ts", COUPON, "feat: redeem");
+    fs::write(vault.join("coupon.md"), DOCUMENT).unwrap();
+    let app = Opened::new(&vault, &code);
+    let drift = app.drift();
+    assert_eq!((drift.dates, drift.undated), (DatesRead::Compared, 1));
+    commit(&vault, day, "coupon.md", DOCUMENT, "docs: coupon");
+    assert_eq!(app.rows(), Vec::<Value>::new());
+
+    let objects = code.join(".git/objects");
+    fs::remove_dir_all(&objects).unwrap();
+    fs::create_dir(&objects).unwrap();
+    assert_eq!(app.drift().dates, DatesRead::Unread);
+    fs::remove_dir_all(code.join(".git")).unwrap();
+    assert_eq!(app.drift().dates, DatesRead::CodeWithoutHistory);
+    fs::remove_dir_all(vault.join(".git")).unwrap();
+    assert_eq!(app.drift().dates, DatesRead::DocumentsWithoutHistory);
+}
+
+/// The code folder is read under its own grant and no other: without one nothing is compared, and
+/// that is said.
+#[test]
+fn a_code_folder_without_a_source_grant_is_not_read_and_not_called_quiet() {
+    let root = TestFolder::new("ungranted");
+    let (vault, code) = (repo(&root, "vault"), repo(&root, "code"));
+    let on = |repo: &Path, day: &str, file: &str, text: &str| {
+        commit(
+            repo,
+            &format!("2026-11-{day}T00:00:00+09:00"),
+            file,
+            text,
+            "feat: change",
+        );
+    };
+    on(&vault, "10", "coupon.md", DOCUMENT);
+    on(&code, "11", "src/coupon.ts", COUPON);
+    let app = Opened::new(&vault, &code);
+    assert_eq!(app.rows().len(), 1);
+    let _vault_alone = EnforcedScope::as_the_app(&vault, &[]);
+    let drift = app.drift();
+    assert_eq!((drift.dates, drift.rows.len()), (DatesRead::Unread, 0));
 }
 
 #[test]

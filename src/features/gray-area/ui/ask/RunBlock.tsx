@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
 import type { GrayAreaAgent, GrayAreaRun } from '../../model/investigation/run';
-import { NOTE, PathText, PRIMARY, SECONDARY, TEXT_ACT } from '../panel-parts';
+import { elapsedText, NOTE, PathText, PRIMARY, SECONDARY, TEXT_ACT } from '../panel-parts';
 
 function useElapsed(startedAt: number): string {
   const t = useTranslations('grayArea');
@@ -15,9 +14,7 @@ function useElapsed(startedAt: number): string {
     const timer = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(timer);
   }, []);
-  const { hours, minutes, seconds } = elapsedParts(now - startedAt);
-  if (hours > 0) return t('elapsedHours', { hours, minutes });
-  return minutes > 0 ? t('elapsedMinutes', { minutes, seconds }) : t('elapsedSeconds', { seconds });
+  return elapsedText(t, now - startedAt);
 }
 
 function Working({ run, label }: { run: GrayAreaRun; label: string }) {

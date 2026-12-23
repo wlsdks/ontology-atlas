@@ -97,9 +97,18 @@
   "firstNote": "只在这台电脑上读取，不会修改或发送。",
   "check": "检查",
   "checking": "正在检查…",
+  "checkingFor": "正在检查… {elapsed}",
   "noneTitle": "{set, select, none {没有需要再看的地方} other {{name} 中没有需要再看的地方}}",
+  "datesTitle": "{set, select, none {未能比较变化的代码} other {未能比较 {name} 中变化的代码}}",
   "noneWhat": "已将 {count, number} 个代码文件与文档比较。没有发现在文档之后变化的代码，也没有发现文档遗漏的关系。",
   "noneNot": "运行时才确定的调用和此文件夹之外的代码没有检查。",
+  "onlyRelations": "只在 {count, number} 个代码文件中查找了文档遗漏的关系，没有发现。",
+  "dates": {
+    "codeWithoutHistory": "代码文件夹不是 Git 仓库，因此无法判断代码是否在文档之后变化。",
+    "documentsWithoutHistory": "本体文件夹不在 Git 仓库中，因此无法判断代码是否在文档之后变化。",
+    "unread": "无法读取 Git 历史，因此无法判断代码是否在文档之后变化。请重新检查。"
+  },
+  "undated": "有 {count, number} 个概念无法比较：Git 中没有其文档或代码的日期。",
   "again": "重新检查",
   "allSettled": "这次发现的地方都已看完。",
   "linkAt": "代码中的关系",

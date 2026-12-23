@@ -9,7 +9,7 @@ import { Button } from '@/shared/ui';
 import type { GrayAreaCheck, GrayAreaSelection } from '../model/check/use-gray-area-check';
 import { checkFailure } from '../model/check-failure';
 import { LeftOutDocuments } from './LeftOutDocuments';
-import { NOTE, PathText, PRIMARY, SECONDARY } from './panel-parts';
+import { checkingLabel, DatesNote, NOTE, PathText, PRIMARY, SECONDARY } from './panel-parts';
 
 /** More names than this read as a list, not as what was chosen. */
 const NAMES_SHOWN = 2;
@@ -51,7 +51,7 @@ export function FirstStep({ check, selection }: { check: GrayAreaCheck; selectio
         </div>
       ) : null}
       <div className="space-y-2">
-        <Button size="sm" disabled={!check.scope} busy={check.checking} busyLabel={t('checking')} onClick={() => void check.check()}>{t('check')}</Button>
+        <Button size="sm" disabled={!check.scope} busy={check.checking} busyLabel={checkingLabel(t, check.checkingFor)} onClick={() => void check.check()}>{t('check')}</Button>
         <p className={cn(NOTE, 'break-keep')}>{t('firstNote')}</p>
       </div>
     </State>
@@ -63,10 +63,15 @@ export function NothingFound({ check, snapshot, settled, onAgain }: { check: Gra
   const t = useTranslations('grayArea');
   const { coverage } = snapshot;
   const limited = coverage.importsLimited || coverage.readsLimited;
-  const lead = settled ? t('allSettled') : coverage.importsAvailable ? t('noneWhat', { count: coverage.filesScanned }) : t('scanUnavailable');
+  const compared = coverage.dates === 'compared';
+  const searched = coverage.importsAvailable ? t(compared ? 'noneWhat' : 'onlyRelations', { count: coverage.filesScanned }) : t('scanUnavailable');
+  const lead = settled ? t('allSettled') : compared ? searched : <DatesNote coverage={coverage} />;
   return (
-    <State testId="gray-area-nothing-found" lead={lead} note={<>{t('noneNot')}{limited ? <span className="mt-2 block">{t('limited')}</span> : null}</>}>
-      <Button variant="outline" size="sm" busy={check.checking} busyLabel={t('checking')} onClick={onAgain}>{t('again')}</Button>
+    <State testId="gray-area-nothing-found" lead={lead} note={<>
+      {!settled && !compared ? <span className="mb-2 block">{searched}</span> : null}
+      {settled || compared ? <DatesNote coverage={coverage} className="mb-2 block" /> : null}
+      {t('noneNot')}{limited ? <span className="mt-2 block">{t('limited')}</span> : null}</>}>
+      <Button variant="outline" size="sm" busy={check.checking} busyLabel={checkingLabel(t, check.checkingFor)} onClick={onAgain}>{t('again')}</Button>
     </State>
   );
 }
@@ -103,7 +108,7 @@ export function CheckFailed({ check, onNarrowScope }: { check: GrayAreaCheck; on
       {sentence && leftOut.length > 0 ? <LeftOutDocuments documents={leftOut} /> : null}
       {failure === 'scope' || failure === 'scopeTooLarge' ? <Button variant="outline" size="sm" onClick={onNarrowScope}>{t('continuation.chooseScopeAction')}</Button>
         : failure === 'platform' ? null
-          : <Button variant="outline" size="sm" busy={check.checking} busyLabel={t('checking')} onClick={() => void check.checkAgain()}>{t('retry')}</Button>}
+          : <Button variant="outline" size="sm" busy={check.checking} busyLabel={checkingLabel(t, check.checkingFor)} onClick={() => void check.checkAgain()}>{t('retry')}</Button>}
     </State>
   );
 }

@@ -30,6 +30,8 @@
     "maxFiles": 2000,
     "readsLimited": false,
     "recordedReadsTotal": 7,
+    "dates": "compared",
+    "undated": 0,
     "sourceFolders": [
       "src/research",
       "src/retry"

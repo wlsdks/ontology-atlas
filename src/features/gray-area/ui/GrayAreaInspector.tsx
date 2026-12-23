@@ -25,7 +25,7 @@ import { CheckEvidence } from './CheckEvidence';
 import { FindingList } from './FindingList';
 import { FindingPage } from './finding/FindingPage';
 import { LeftOutDocuments } from './LeftOutDocuments';
-import { DIVIDER, NOTE, SECONDARY, useConceptNames } from './panel-parts';
+import { checkingLabel, DatesNote, DIVIDER, NOTE, SECONDARY, useConceptNames } from './panel-parts';
 import { CheckFailed, FirstStep, NoFolder, NothingFound } from './PanelStates';
 import { useInspectorClearance } from './use-inspector-clearance';
 
@@ -258,13 +258,14 @@ function Panel({
     const set = selection.label;
     const named = { set: set ? 'yes' : 'none', name: set ?? '' };
     const nothing = rows.length === 0;
-    title = nothing ? t('noneTitle', named) : t('title', { ...named, count: rows.length });
+    title = nothing ? t(snapshot.coverage.dates === 'compared' ? 'noneTitle' : 'datesTitle', named) : t('title', { ...named, count: rows.length });
     if (!nothing) subtitle = t(rows.every((row) => row.kind === 'changed-source') ? 'lead' : 'leadMixed');
     body = <>
       {nothing ? <NothingFound check={check} snapshot={snapshot} settled={all.length > 0} onAgain={checkAgain} /> : null}
       {!nothing || hidden > 0 ? (
         <FindingList snapshot={snapshot} rows={rows} nameOf={names} onOpen={openPage} returnTo={returnTo} hidden={hidden} onRestore={() => setView({ ...view, dismissed: [] })} />
       ) : null}
+      {nothing ? null : <DatesNote coverage={snapshot.coverage} className={cn(NOTE, 'block border-t px-4 py-3', DIVIDER)} />}
       {snapshot.leftOut?.length ? <div className={cn('border-t px-4 py-3.5', DIVIDER)}><LeftOutDocuments documents={snapshot.leftOut} /></div> : null}
       {history?.limited || history?.unavailable ? <p className={cn(NOTE, 'break-keep border-t px-4 py-3', DIVIDER)}>{t('continuation.historyLimited')}</p> : null}
     </>;
@@ -290,7 +291,7 @@ function Panel({
       {stale && snapshot ? (
         <div data-testid="gray-area-stale" className={cn('shrink-0 space-y-2 border-t px-4 py-3', DIVIDER)}>
           <p role="status" className={cn(SECONDARY, 'break-keep')}>{t('stale')}</p>
-          <Button variant="outline" size="sm" busy={check.checking} busyLabel={t('checking')} onClick={checkAgain}>{t('refresh')}</Button>
+          <Button variant="outline" size="sm" busy={check.checking} busyLabel={checkingLabel(t, check.checkingFor)} onClick={checkAgain}>{t('refresh')}</Button>
         </div>
       ) : null}
     </Surface>

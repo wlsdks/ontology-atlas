@@ -58,8 +58,10 @@
       "historical_gaps_unverified"
     ],
     "maxFiles": 2000,
-    "readsLimited": true,
+    "readsLimited": false,
     "recordedReadsTotal": 0,
+    "dates": "compared",
+    "undated": 0,
     "sourceFolders": [
       "src"
     ],

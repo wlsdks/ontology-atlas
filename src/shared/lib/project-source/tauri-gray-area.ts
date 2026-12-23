@@ -79,6 +79,10 @@ export interface GrayAreaSnapshot {
     unsupported: string[];
     readsLimited: boolean;
     recordedReadsTotal: number;
+    /** Whether the dates of the documents and the code could be compared; only then is no change an answer. */
+    dates: 'compared' | 'codeWithoutHistory' | 'documentsWithoutHistory' | 'unread';
+    /** Concepts naming code for which Git has no date, of the document or of the code. */
+    undated: number;
     limits: string[];
   };
 }

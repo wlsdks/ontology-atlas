@@ -103,6 +103,8 @@ struct Fixture {
     vault: PathBuf,
     code: PathBuf,
     basis: EvidenceBasis,
+    /// The vault granted as a vault and the code only as a source, as the app holds them.
+    _grants: crate::vault::grants::EnforcedScope,
 }
 impl Fixture {
     fn new() -> Self {
@@ -117,8 +119,8 @@ impl Fixture {
         )
         .unwrap();
         fs::write(code.join("src/a.ts"), "export const value = true;\n").unwrap();
-        let code = crate::canonical_root(code.to_str().unwrap()).unwrap();
-        let vault = crate::canonical_root(vault.to_str().unwrap()).unwrap();
+        let code = crate::verbatim::canonicalize(&code).unwrap();
+        let vault = crate::verbatim::canonicalize(&vault).unwrap();
         let source_id = crate::source_digest(&[b"folder", code.to_string_lossy().as_bytes()]);
         let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":code,"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
         fs::write(
@@ -126,6 +128,7 @@ impl Fixture {
             json!({"contractVersion":1,"bindings":[binding]}).to_string(),
         )
         .unwrap();
+        let grants = crate::vault::grants::EnforcedScope::as_the_app(&vault, &[&code]);
         let bound = resolve_binding(&vault, "project").unwrap();
         let basis = EvidenceBasis {
             project_slug: "project".into(),
@@ -142,6 +145,7 @@ impl Fixture {
             vault,
             code,
             basis,
+            _grants: grants,
         }
     }
     fn current(&self) -> bool {
@@ -609,5 +613,23 @@ fn a_refusal_beside_a_left_out_document_names_it() {
     assert_eq!(
         refusal["leftOut"],
         json!([{"slug":"capabilities/broken","reason":"missing-uid"}])
+    );
+}
+
+/// The answer's own shape: a list beside a count of all of them. Read as another shape it was empty
+/// for every folder, and called cut for every folder too.
+#[test]
+fn what_the_documents_call_unknown_is_read_as_the_program_sends_it() {
+    let read = |slug: &str| json!({"slug":slug,"kind":"uncertainty","statement":"not read","paths":[],"ranges":[]});
+    let growth =
+        |total: usize| json!({"summary":{"nextReads":total},"nextReads":[read("a"), read("b")]});
+    let scope = ["a".to_string()];
+    let (rows, total, is_cut) = recorded_reads(&growth(2), &scope).unwrap();
+    assert_eq!((rows, total, is_cut), (vec![read("a")], 2, false));
+    assert!(recorded_reads(&growth(3), &scope).unwrap().2);
+    let other = json!({"summary":{"nextReads":2},"nextReads":{"rows":[read("a")]}});
+    assert_eq!(
+        recorded_reads(&other, &scope).unwrap_err(),
+        "reader_unavailable"
     );
 }

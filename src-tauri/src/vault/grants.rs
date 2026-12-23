@@ -461,6 +461,20 @@ impl EnforcedScope {
 
 #[cfg(test)]
 impl EnforcedScope {
+    /// As the app holds them once `vault` is open and the person picked `code`: content grants for
+    /// the vault alone, source grants for the repository around it and for the picked folders.
+    pub(crate) fn as_the_app(vault: &Path, code: &[&Path]) -> Self {
+        let real = |folder: &Path| confined_files::real_path(folder).unwrap();
+        let mut reg = Registry::default();
+        let vault = real(vault);
+        reg.grant(&vault, repo_root_of(&vault));
+        for folder in code {
+            reg.grant_source(&real(folder));
+        }
+        THREAD_REGISTRY.with(|slot| *slot.borrow_mut() = Some(reg));
+        Self
+    }
+
     /// As a launch restores from `store`: the recorded roots still there granted, the missing
     /// ones remembered.
     pub(crate) fn restoring(store: &Path, source_store: &Path) -> Self {

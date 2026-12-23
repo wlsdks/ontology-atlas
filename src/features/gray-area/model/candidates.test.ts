@@ -16,7 +16,7 @@ function snapshot(): GrayAreaSnapshot {
     imports: [{ from: 'src/a.ts', to: 'src/c.ts', kind: 'static', sourceRole: 'production', importUsage: 'value' }],
     drift: [{ slug: 'elements/b', path: 'src/b.ts', documentChangedAt: '2026-09-01', sourceChangedAt: '2026-09-20' }],
     recordedReads: [{ slug: 'elements/b', kind: 'unread-file', statement: 'src/b.ts was not read.', paths: ['src/b.ts'], ranges: [] }], witnesses: [],
-    coverage: { filesScanned: 3, maxFiles: 2000, importsAvailable: true, importsLimited: false, unresolvedImports: 0, unsupported: [], readsLimited: false, recordedReadsTotal: 1, limits: [] },
+    coverage: { filesScanned: 3, maxFiles: 2000, importsAvailable: true, importsLimited: false, unresolvedImports: 0, unsupported: [], readsLimited: false, recordedReadsTotal: 1, dates: 'compared', undated: 0, limits: [] },
   };
 }
 describe('bounded gray-area candidates', () => {

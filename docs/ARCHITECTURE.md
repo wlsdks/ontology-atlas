@@ -817,6 +817,12 @@ to are read beside it for their sentence, not for their code. A choice whose doc
 no code is refused as `scope_no_code`, one with too many documents or folders as
 `scope_limit`.
 
+The history of the connected code folder is read under its own source grant
+(`code_paths_last_change` in `git/evidence.rs`); the vault grant covers the documents
+alone. `coverage.dates` says whether the two could be compared, and if not why: no Git
+repository on one side, or a history that could not be read. `coverage.undated` counts
+concepts without a date. A list the reader program did not send is an error, not empty.
+
 Native excerpt selectors preserve literal path components (no normalization of
 repeated or dot separators) and retain the source-evidence reader's sensitive-name,
 source-type and binary refusal policy. Resolver-only inputs may be bound for

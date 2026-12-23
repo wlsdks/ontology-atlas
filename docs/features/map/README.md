@@ -101,6 +101,12 @@ Choosing a project, a domain or a capability also checks what it contains, so a
 capability that names no code is checked through its elements. Where no document
 of the choice names a code location, the panel says so and what to write.
 
+Finding changed code takes the dates of both sides from Git. Where they cannot be
+compared (the code folder or the ontology is in no Git repository, or a history
+cannot be read) the panel says that and why, and never "nothing to look at
+again"; relations are still compared. A check that takes over three seconds
+shows how long it has run.
+
 The first step names the concepts and the connected code folder, and **Check**
 reads both on this computer. Choosing the code folder again grants local read
 access and no write. The panel then lists what is worth another look:
