@@ -523,6 +523,16 @@ describe('Automations manager', () => {
     expect(screen.queryByTestId('automations-history-more')).toBeNull();
   });
 
+  it('keeps the runs of the last schedule on screen after it is removed', () => {
+    const entry: RoundPassEntry = { v: 1, id: 'run-0', roundId: 'gone', roundName: 'Removed since',
+      kind: 'ontology', startedAt: '2026-09-20T08:00:00Z', endedAt: '2026-09-20T08:01:00Z',
+      outcome: 'reviewed', checked: 0, stale: [], written: [], refused: [], called: [], agentTurns: 1,
+      summary: 'Finding 0', trigger: 'clock' };
+    renderPage(runner({ rounds: [], ledger: ran(entry) }));
+    expect(document.querySelector('[data-placement]')).toHaveAttribute('data-placement', 'stage');
+    expect(within(screen.getByTestId('automations-history')).getByRole('listitem')).toHaveTextContent('Removed since');
+  });
+
   it('says why a document pass redrafted nothing, in the sentence the Library ledger uses', () => {
     search = 'kind=documents';
     const round: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'redraft',

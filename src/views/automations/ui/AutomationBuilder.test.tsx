@@ -201,8 +201,8 @@ describe('AutomationBuilder', () => {
       places: [{ kind: 'vault', paths: ['wiki'] }, expect.objectContaining({ kind: 'service', connectorId: 'c1' })] })));
   });
 
-  it('offers no folder of saved answers, and keeps one a stored automation names readable', () => {
-    const { unmount } = render(<IntlProvider locale="en" messages={en}><AutomationBuilder {...renderProps({ folders: ['sources', 'wiki', 'wiki/answers', 'wiki/legal'] })} /></IntlProvider>);
+  it('offers only folders a run reads, none of saved answers, and keeps one a stored automation names readable', () => {
+    const { unmount } = render(<IntlProvider locale="en" messages={en}><AutomationBuilder {...renderProps({ folders: ['capabilities', 'sources', 'wiki', 'wiki/answers', 'wiki/legal'] })} /></IntlProvider>);
     const offered = () => within(screen.getByTestId('automation-folders')).getAllByRole('button').map((row) => row.getAttribute('data-folder'));
     expect(offered()).toEqual([null, 'wiki', 'sources', 'wiki/legal']);
     unmount();
