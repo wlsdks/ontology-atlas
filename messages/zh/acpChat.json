@@ -257,6 +257,12 @@
     "changePage": "修改页面",
     "readPage": "阅读页面"
   },
+  "reads": {
+    "sources": "读取来源 {count} 个",
+    "pages": "阅读页面 {count} 个",
+    "files": "读取文件 {count} 个",
+    "andMore": "{path} 等，另有 {count} 个"
+  },
   "fullRequest": "完整请求",
   "sentRequest": "查看发送的内容",
   "firstMapRequest": "读代码并绘制第一张地图",

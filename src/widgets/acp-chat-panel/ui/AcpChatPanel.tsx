@@ -844,6 +844,7 @@ export function AcpChatPanelBody({
           thoughts={thoughts}
           answerFold={answerFold}
           foldedAnswerIds={foldedAnswerIds}
+          keepPlace={transcriptFollow.keepPlace}
         />
         {tailMounted ? (
           <TurnTail state={tail.kind} live={tail.kind === 'live' ? tail.heading ?? t('work.thinking') : null}>

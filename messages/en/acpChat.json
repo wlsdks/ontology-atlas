@@ -257,6 +257,12 @@
     "changePage": "Change page",
     "readPage": "Read page"
   },
+  "reads": {
+    "sources": "Read {count, plural, one {# source} other {# sources}}",
+    "pages": "Read {count, plural, one {# page} other {# pages}}",
+    "files": "Read {count, plural, one {# file} other {# files}}",
+    "andMore": "{path} and {count} more"
+  },
   "fullRequest": "Full request",
   "sentRequest": "See what was sent",
   "firstMapRequest": "Read the code and build the first map",

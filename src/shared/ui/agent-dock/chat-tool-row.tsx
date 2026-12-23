@@ -1,9 +1,11 @@
-import type { HTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 
 import { cn } from '@/shared/lib/cn';
 import { workingShimmer } from '@/shared/lib/agent-chat/working-ink';
 
 import { controlClass } from '../control-class';
+import { ICON_SIZE } from '../tokens/icon-size';
 
 /** One turn's tool rows, set behind one hairline so they read as a single quiet group. */
 export function ChatToolRun({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -77,6 +79,36 @@ export function ChatToolRow({
         {outcome}
       </span>
     </p>
+  );
+}
+
+/** Several finished rows as one line. The whole line is the press: it opens the rows under it. */
+export function ChatToolFold({ open, onOpenChange, label, target, outcome, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'onClick' | 'type'> & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  label: ReactNode;
+  target: ReactNode;
+  outcome: ReactNode;
+}) {
+  return (
+    <button
+      {...props}
+      type="button"
+      aria-expanded={open}
+      onClick={() => onOpenChange(!open)}
+      className={controlClass({
+        shape: 'link',
+        size: 'md',
+        tone: 'default',
+        hoverInk: 'strong',
+        className: 'flex min-h-0 w-full items-center gap-1.5 text-left text-label leading-label',
+      })}
+    >
+      <ChevronRight aria-hidden size={ICON_SIZE.sm} className={cn('shrink-0 transition-transform duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none', open && 'rotate-90')} />
+      <span data-tool-label-text className="min-w-0 max-w-[45%] shrink truncate">{label}</span>
+      {target}
+      <span className="ml-auto shrink-0">{outcome}</span>
+    </button>
   );
 }
 

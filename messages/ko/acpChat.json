@@ -257,6 +257,12 @@
     "changePage": "문서 고치기",
     "readPage": "문서 읽기"
   },
+  "reads": {
+    "sources": "자료 읽기 {count}개",
+    "pages": "문서 읽기 {count}개",
+    "files": "파일 읽기 {count}개",
+    "andMore": "{path} 외 {count}개"
+  },
   "fullRequest": "요청 전문",
   "sentRequest": "보낸 내용 보기",
   "firstMapRequest": "코드를 읽고 첫 지도를 만들어 줘",

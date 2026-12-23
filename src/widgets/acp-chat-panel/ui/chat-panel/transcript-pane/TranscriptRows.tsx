@@ -4,8 +4,10 @@ import { cn } from '@/shared/lib/cn';
 import { CHAT_TURN_START_CLASS } from '@/shared/ui/agent-dock/chat-message';
 import { ChatToolRun } from '@/shared/ui/agent-dock/chat-tool-row';
 
-import type { groupEvents } from '../../group-events';
+import type { groupEvents, TranscriptToolRow } from '../../group-events';
+import { readStretches } from '../../read-stretches';
 import { AppliedRunNotice } from '../../transcript/AppliedRunNotice';
+import { ReadsFold } from '../../transcript/ReadsFold';
 import { TranscriptEntry } from '../../transcript/TranscriptEntry';
 import { TurnThoughts } from '../../transcript/TurnThoughts';
 import type { AnswerFold, NoticeActions } from '../chat-panel-props';
@@ -27,6 +29,8 @@ interface TranscriptRowsProps {
   thoughts: TranscriptThoughts;
   answerFold: AnswerFold | null;
   foldedAnswerIds: ReadonlySet<string>;
+  /** Moves the conversation by what changed above the reader. */
+  keepPlace: (changedPx: number) => void;
 }
 
 export function TranscriptRows({
@@ -44,6 +48,7 @@ export function TranscriptRows({
   thoughts,
   answerFold,
   foldedAnswerIds,
+  keepPlace,
 }: TranscriptRowsProps) {
   return items.map((item, index) => {
     const turnThoughts = thoughts.byTurnEnd.get(index);
@@ -59,8 +64,30 @@ export function TranscriptRows({
     );
   });
 
+  function toolRow(row: TranscriptToolRow) {
+    return (
+      <TranscriptEntry
+        key={row.id}
+        event={row.event}
+        step={row.step}
+        repeat={row.repeat}
+        knownSlugs={knownSlugs}
+        onHoverSlug={onHoverSlug}
+        markdownComponents={markdownComponents}
+        noticeActions={noticeActions}
+        live={liveToolIds.has(row.event.id)}
+        still={silent && liveToolIds.has(row.event.id)}
+        awaiting={row.event.id === awaitingToolId}
+        declined={declinedToolIds.has(row.event.id)}
+        stopped={stoppedToolIds.has(row.event.id)}
+      />
+    );
+  }
+
   function itemRow(item: TranscriptRowsProps['items'][number], index: number) {
-    if (item.kind === 'toolRun')
+    if (item.kind === 'toolRun') {
+      // Thoughts are drawn elsewhere, so one after the calls is not yet the next step.
+      const movedOn = !busy || items.slice(index + 1).some((later) => later.kind !== 'workGroup');
       return (
         <ChatToolRun
           key={item.id}
@@ -68,25 +95,13 @@ export function TranscriptRows({
           data-tool-run-count={item.count}
           data-tool-run-rows={item.rows.length}
         >
-          {item.rows.map((row) => (
-            <TranscriptEntry
-              key={row.id}
-              event={row.event}
-              step={row.step}
-              repeat={row.repeat}
-              knownSlugs={knownSlugs}
-              onHoverSlug={onHoverSlug}
-              markdownComponents={markdownComponents}
-              noticeActions={noticeActions}
-              live={liveToolIds.has(row.event.id)}
-              still={silent && liveToolIds.has(row.event.id)}
-              awaiting={row.event.id === awaitingToolId}
-              declined={declinedToolIds.has(row.event.id)}
-              stopped={stoppedToolIds.has(row.event.id)}
-            />
-          ))}
+          {readStretches(item.rows, movedOn, declinedToolIds).map((part) =>
+            part.kind === 'reads'
+              ? <ReadsFold key={part.id} stretch={part} renderRow={toolRow} keepPlace={keepPlace} />
+              : toolRow(part.row))}
         </ChatToolRun>
       );
+    }
     if (item.kind === 'workGroup') return null;
     if (item.kind === 'appliedRun') return <AppliedRunNotice key={item.id} count={item.events.length} />;
 
