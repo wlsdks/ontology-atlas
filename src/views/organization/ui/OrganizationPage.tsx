@@ -108,6 +108,8 @@ const NO_DOCUMENTS: ReadonlyMap<string, OverviewDocument> = new Map();
 const NOTHING_DIFFERS: ReadonlySet<string> = new Set();
 /** Below this width of the page the header's second acts keep their marks only, so the view switch keeps its line. */
 const HEADER_LABEL = '@max-[72rem]/organization-page:sr-only';
+/** Below this one, as beside the open conversation, the first act keeps its mark only too. */
+const HEADER_FIRST_LABEL = '@max-[52rem]/organization-page:sr-only';
 const NOTHING_WAITING: readonly string[] = [];
 
 /** The destination's mark on the open-a-folder and empty stages. */
@@ -651,10 +653,11 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       disabled={!rootPath}
       aria-haspopup="dialog"
       onClick={openAdding}
+      title={size === 'sm' ? t('addSources') : undefined}
       className="gap-2"
     >
       <FilePlus2 size={ICON_SIZE.sm} aria-hidden />
-      {t('addSources')}
+      <span className={size === 'sm' ? HEADER_FIRST_LABEL : undefined}>{t('addSources')}</span>
     </Button>
   );
   const unreadNote = overview ? <UnreadFilesNote problems={overview.problems} className="pb-4" /> : null;

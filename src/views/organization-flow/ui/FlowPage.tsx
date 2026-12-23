@@ -172,7 +172,7 @@ export function FlowPage() {
                 reduced={reduced}
                 staleAfterFailure={read.staleAfterFailure}
                 header={(
-                  <div className="flex flex-col items-end gap-1 text-right">
+                  <div className="flex flex-col items-end gap-1 text-right @max-[36rem]/flow-process:items-start @max-[36rem]/flow-process:text-left">
                     {findAction({ slug: process.slug, title: process.title }, 'drawing', 'flow-find')}
                     {transfer}
                   </div>
@@ -378,9 +378,9 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
       data-flow-held={held ?? undefined}
       data-flow-arrival={lightWay ? 'travelling' : 'rested'}
       onKeyDown={letGoOnEscape}
-      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+      className="@container/flow-process relative flex min-h-0 min-w-0 flex-1 flex-col"
     >
-      <header className="flex min-w-0 items-start justify-between gap-6 px-6 pb-2 pt-5">
+      <header className="flex min-w-0 items-start justify-between gap-6 pb-2 pl-6 pr-10 pt-5 @max-[36rem]/flow-process:flex-col @max-[36rem]/flow-process:gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 id="flow-process-title" data-testid="flow-process-title" className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{flow.title}</h2>
