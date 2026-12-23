@@ -360,6 +360,10 @@ pub fn run() {
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);
+            } else {
+                log::error!(
+                    "the app data folder could not be named; no folder choice is restored or kept"
+                );
             }
 
             update_install::grant_in_place_install(
