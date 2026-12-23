@@ -63,7 +63,7 @@ export function TopologyHexBoardSurface({
 
   const labels: HexBoardLabels = useMemo(
     () => ({
-      staleOnly: (count) => t("staleOnly", { count }),
+      staleOnly: t("staleOnly"),
       regionsOnly: t("regionsOnly"),
       widened: t("widened"),
       tooltip: ({ name, stale, needs, users, elements, dependents }) =>
@@ -71,7 +71,6 @@ export function TopologyHexBoardSurface({
       domainMeta: ({ capabilities, elements }) => t("domainMeta", { capabilities, elements }),
       domainStale: (count) => (count == null ? null : count > 0 ? t("domainStale", { count }) : t("domainStaleNone")),
       projectMeta: conceptCount != null ? t("projectMeta", { count: conceptCount }) : null,
-      plateSub: ({ capabilities, stale }) => (stale ? t("plateSubStale", { capabilities, stale }) : t("plateSub", { capabilities })),
       relief: tr("toggle"),
       tileTrust: (trust, checkFirst) =>
         trust === "matches" ? t("trustMatches") : trust === "unchecked" ? t("trustUnchecked") : checkFirst ? t("trustCheckFirst", { rank: checkFirst }) : t("trustChanged"),
@@ -91,87 +90,81 @@ export function TopologyHexBoardSurface({
     [capabilityIds, evidence.states, measured],
   );
   const rechecked = useRecheckedConcepts({ nodes: insightNodes, current: isCurrentCapability }).size;
-  const note: Record<MapEvidenceAvailability, string> = {
-    measured: t("evidenceCompared"),
+  const note: Record<Exclude<MapEvidenceAvailability, "measured">, string> = {
     reading: t("evidenceReading"),
     "app-only": t("evidenceNeedsFolder"),
     unreadable: t("evidenceUnreadable"),
     "no-paths": t("evidenceNoPaths"),
   };
 
-  const legend: ComponentProps<typeof OntologyHexBoardMap>["legend"] = ({ focused, relief: tilted, dependentsMax, tally, checkFirst, unplaced, selectedUnplaced }) => (
-    <div
-      data-testid="hex-board-legend"
-      data-evidence-availability={evidence.availability}
-      className="pointer-events-none flex max-w-full flex-col items-center gap-1 rounded-chip bg-[color:var(--chrome-surface)] px-3 py-1.5 text-label text-[color:var(--map-panel-text-secondary)]"
-    >
-      <div data-testid="hex-board-legend-marks" className="flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1">
-        {tilted ? <span data-testid="hex-board-relief-legend">{dependentsMax > 0 ? tr("legend") : tr("legendNone")}</span> : null}
-        <span data-testid="hex-board-legend-matches" className="flex items-center gap-1.5">
-          <TrustSwatch fill="var(--map-hex-face)" stroke="var(--map-hex-rim)" />
-          {t("legendMatches", { count: tally.matches })}
-        </span>
-        <span data-testid="hex-board-legend-changed" className="flex items-center gap-1.5">
-          <TrustSwatch fill="var(--map-hex-face-changed)" stroke="var(--color-status-warning)" strokeWidth={1.6} />
-          {toReview > tally.changed ? t("legendChangedPart", { count: tally.changed, total: toReview }) : t("legendChanged", { count: tally.changed })}
-        </span>
-        <span data-testid="hex-board-legend-unchecked" className="flex items-center gap-1.5">
-          <TrustSwatch fill="var(--map-hex-face)" stroke="var(--map-hex-rim-unknown)" dashed />
-          {t("legendUnchecked", { count: tally.unchecked })}
-        </span>
+  const legend: ComponentProps<typeof OntologyHexBoardMap>["legend"] = ({ focused, relief: tilted, dependentsMax, tally, checkFirst, unplaced, selectedUnplaced }) => {
+    const allMatch = measured && tally.matches > 0 && tally.changed === 0 && tally.unchecked === 0;
+    const key = "flex items-center gap-1.5";
+    return (
+      <div
+        data-testid="hex-board-legend"
+        data-evidence-availability={evidence.availability}
+        className="pointer-events-none flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-chip bg-[color:var(--chrome-surface)] px-3 py-1.5 text-label text-[color:var(--map-panel-text-secondary)]"
+      >
+        {tally.matches > 0 ? (
+          <span data-testid="hex-board-legend-matches" className={key}>
+            <TrustSwatch fill="var(--map-hex-face)" stroke="var(--map-hex-rim)" />
+            {allMatch ? t("allMatch") : t("legendMatches", { count: tally.matches })}
+            {rechecked > 0 ? ` · ${t("legendRechecked", { count: rechecked })}` : null}
+          </span>
+        ) : null}
+        {tally.changed > 0 || toReview > 0 ? (
+          <span data-testid="hex-board-legend-changed" className={key}>
+            <TrustSwatch fill="var(--map-hex-face-changed)" stroke="var(--color-status-warning)" strokeWidth={1.6} />
+            {toReview > tally.changed ? t("legendChangedPart", { count: tally.changed, total: toReview }) : t("legendChanged", { count: tally.changed })}
+          </span>
+        ) : null}
+        {checkFirst ? (
+          <span data-testid="hex-board-check-first" className={key}>
+            <span
+              aria-hidden
+              className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full bg-[color:var(--color-status-warning)] text-caption font-[var(--font-weight-strong)] text-[color:var(--color-canvas)]"
+            >
+              1
+            </span>
+            {t("checkFirst", { name: checkFirst })}
+          </span>
+        ) : null}
+        {tally.unchecked > 0 ? (
+          <span data-testid="hex-board-legend-unchecked" className={key}>
+            <TrustSwatch fill="var(--map-hex-face)" stroke="var(--map-hex-rim-unknown)" dashed />
+            {t("legendUnchecked", { count: tally.unchecked })}
+          </span>
+        ) : null}
+        {evidence.availability === "measured" ? null : (
+          <span data-testid="hex-board-evidence-note" className="text-[color:var(--map-panel-text-tertiary)]">{note[evidence.availability]}</span>
+        )}
+        {tilted ? (
+          <span data-testid="hex-board-relief-legend" className={key}>
+            {dependentsMax > 0 ? <HeightSwatch /> : null}
+            {dependentsMax > 0 ? tr("legend") : tr("legendNone")}
+          </span>
+        ) : null}
         {focused ? (
           <>
-            <span className="flex items-center gap-1.5">
-              <svg aria-hidden width="24" height="14" viewBox="0 0 24 14">
-                <line x1="2" y1="7" x2="15" y2="7" strokeWidth="2" strokeLinecap="round" style={{ stroke: "var(--map-hex-accent)" }} />
-                <polygon points="14,3 22,7 14,11" style={{ fill: "var(--map-hex-accent)" }} />
-              </svg>
+            <span className={key}>
+              <RouteSwatch ink="var(--map-hex-accent)" />
               {t("legendNeeds")}
             </span>
-            <span className="flex items-center gap-1.5">
-              <svg aria-hidden width="24" height="14" viewBox="0 0 24 14">
-                <line x1="2" y1="7" x2="15" y2="7" strokeWidth="2" strokeLinecap="round" style={{ stroke: "var(--map-edge-selected)" }} />
-                <polygon points="14,3 22,7 14,11" style={{ fill: "var(--map-edge-selected)" }} />
-              </svg>
+            <span className={key}>
+              <RouteSwatch ink="var(--map-edge-selected)" />
               {t("legendUsers")}
             </span>
           </>
         ) : null}
+        {unplaced > 0 ? (
+          <span data-testid="hex-board-unplaced" className={selectedUnplaced ? "text-[color:var(--map-panel-text-primary)]" : undefined}>
+            {selectedUnplaced ? t("unplacedSelected", { name: selectedUnplaced }) : t("unplaced", { count: unplaced })}
+          </span>
+        ) : null}
       </div>
-      {measured ? (
-        <span data-testid="hex-board-check-first" className="flex items-center gap-1.5 text-center text-[color:var(--map-panel-text-primary)]">
-          {checkFirst ? (
-            <>
-              <span
-                aria-hidden
-                className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full bg-[color:var(--color-status-warning)] text-caption font-[var(--font-weight-strong)] text-[color:var(--color-canvas)]"
-              >
-                1
-              </span>
-              {t("checkFirst", { name: checkFirst })}
-            </>
-          ) : tally.unchecked > 0 ? (
-            t("allComparedMatch")
-          ) : (
-            t("allMatch")
-          )}
-        </span>
-      ) : null}
-      {unplaced > 0 ? (
-        <span data-testid="hex-board-unplaced" className="text-center text-[color:var(--map-panel-text-primary)]">
-          {selectedUnplaced ? t("unplacedSelected", { name: selectedUnplaced }) : t("unplaced", { count: unplaced })}
-        </span>
-      ) : null}
-      <span data-testid="hex-board-evidence-note" className="text-center text-[color:var(--map-panel-text-tertiary)]">
-        {note[evidence.availability]}
-      </span>
-      {measured && rechecked > 0 ? (
-        <span data-testid="hex-board-evidence-checked" className="text-center text-[color:var(--map-panel-text-tertiary)]">
-          {t("evidenceChecked", { count: rechecked })}
-        </span>
-      ) : null}
-    </div>
-  );
+    );
+  };
 
   return (
     <OntologyHexBoardMap
@@ -202,6 +195,25 @@ export function TopologyHexBoardSurface({
       heldCamera={heldCamera}
       onFreeCameraMove={onHexCameraMove}
     />
+  );
+}
+
+/** The arrow of a route in the direction it runs, in its ink. */
+function RouteSwatch({ ink }: { ink: string }) {
+  return (
+    <svg aria-hidden width="24" height="14" viewBox="0 0 24 14">
+      <line x1="2" y1="7" x2="15" y2="7" strokeWidth="2" strokeLinecap="round" style={{ stroke: ink }} />
+      <polygon points="14,3 22,7 14,11" style={{ fill: ink }} />
+    </svg>
+  );
+}
+
+/** The triangle a nameplate draws before the number that is its tiles' height. */
+function HeightSwatch() {
+  return (
+    <svg aria-hidden width="12" height="14" viewBox="0 0 12 14">
+      <polygon points="6,3 10.5,11 1.5,11" fill="currentColor" />
+    </svg>
   );
 }
 

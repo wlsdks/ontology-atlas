@@ -16,6 +16,8 @@
   "readout": {
     "scopeDependencies": "地図全体 · 依存{dependencies, number}件、うちドメイン間{between, number}件 · ドメインの組{pairs, number}件のうち太い{shown, number}件を表示",
     "scopeDependenciesTotals": "地図全体 · 依存{dependencies, number}件、うちドメイン間{between, number}件",
+    "scopeWidest": "太い依存{shown, number}本のみ表示",
+    "scopeCount": "依存{dependencies, number}件",
     "scopeNoDependencies": "地図全体 · 記録された依存はまだありません",
     "scopePartial": "現在の範囲 · 概念{shown, number} / 全体{total, number}件"
   },

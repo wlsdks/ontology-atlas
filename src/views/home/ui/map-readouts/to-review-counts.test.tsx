@@ -32,8 +32,8 @@ const inKorean = (children: ReactNode) => <IntlProvider locale="ko" messages={me
 const draw = () => render(inKorean(
   <>
     <MapRecheckLine nodes={nodes} vaultHandle={null} readiness={{ state: "unavailable", unbound: null }} onSelectNode={() => {}} />
-    <TopologyNeuralLegend evidence={evidence} nodeIds={nodes.map((n) => n.id)} concepts={nodes} focused={false} />
-    <TopologyFlatKey evidence={evidence} selected={false} lineKinds={null} links={null} />
+    <TopologyNeuralLegend evidence={evidence} nodes={nodes} concepts={nodes} focused={false} />
+    <TopologyFlatKey evidence={evidence} nodes={nodes} concepts={nodes} selected={false} lineKinds={null} links={null} />
   </>,
 ));
 
@@ -49,13 +49,30 @@ describe("what the map calls to review", () => {
   it("names every kind of concept Flat draws, the largest rings included", () => {
     draw();
     const keys = [...screen.getByTestId("topology-flat-key").querySelectorAll("[data-legend-key]")].map((key) => key.textContent);
-    expect(keys.slice(0, 3)).toEqual([`${messages.kinds.project} · ${messages.kinds.domain}`, messages.kinds.capability, messages.kinds.element]);
+    expect(keys.slice(0, 3)).toEqual([`${messages.kinds.project} · ${messages.kinds.domain}`, messages.mapDial.keyCapability, messages.kinds.element]);
   });
 
-  it("says the whole where the map marks only a part of it", () => {
+  it("counts a concept the review queue holds among the marked ones, and says the whole where one of them has no mark", () => {
     rows.rows = [{ slug: "capabilities/list", reason: "raised" }];
-    draw();
+    const first = draw();
     expect(screen.getByTestId("topology-recheck-line")).toHaveTextContent("리뷰할 것 3");
-    expect(screen.getByTestId("topology-neural-legend-stale")).toHaveTextContent(/^리뷰할 것 3개 중 2개$/);
+    expect(screen.getByTestId("topology-neural-legend-stale")).toHaveTextContent(/^리뷰할 것 3$/);
+    first.unmount();
+    rows.rows.push({ slug: "notes/open", reason: "raised" });
+    draw();
+    expect(screen.getByTestId("topology-recheck-line")).toHaveTextContent("리뷰할 것 4");
+    expect(screen.getByTestId("topology-neural-legend-stale")).toHaveTextContent(/^리뷰할 것 4개 중 3개$/);
+    expect(screen.getByTestId("topology-flat-key")).toHaveTextContent("리뷰할 것그중 1개는 여기 표시 없음");
+  });
+
+  it("names the dashed circle only while the map draws one", () => {
+    rows.rows = [];
+    const uncompared = messages.mapDial.keyUncompared;
+    const first = draw();
+    expect(screen.getByTestId("topology-flat-key")).not.toHaveTextContent(uncompared);
+    first.unmount();
+    nodes.push({ id: "gift", kind: "capability", evidenceIds: ["capabilities/gift"] } as unknown as KnowledgeGraphNode);
+    draw();
+    expect(screen.getByTestId("topology-flat-key")).toHaveTextContent(uncompared);
   });
 });

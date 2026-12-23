@@ -15,7 +15,7 @@ const reviewRows: ReviewQueueRow[] = [
 describe("the map's recheck line", () => {
   it("counts distinct concepts: one both raised and stale counts once in the total", () => {
     const stale = new Map([["capability:closure", {}], ["capability:checkout", {}]]);
-    expect(recheckLineCounts(nodes, reviewRows, stale)).toEqual({ total: 3, changed: 1, raised: 1 });
+    expect(recheckLineCounts(nodes, reviewRows, stale)).toEqual({ total: 3, changed: 1, raised: 1, due: new Set(["capability:closure", "capability:checkout", "capability:refund"]) });
   });
 
   it("shows due items, else asks for the code folder while code was never compared, else hides", () => {

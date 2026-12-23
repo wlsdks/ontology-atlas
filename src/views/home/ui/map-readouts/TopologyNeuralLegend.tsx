@@ -4,7 +4,10 @@ import type { NeuralLabels } from "@/widgets/ontology-map";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { MapEvidence, MapEvidenceAvailability } from "@/features/vault-ontology";
 import { ArcSwatch, KindDot } from "./map-legend-swatches";
+import { markedCounts } from "./marked-evidence";
 import { useToReviewCounts } from "./use-to-review-counts";
+
+const NONE_DUE: ReadonlySet<string> = new Set();
 
 /**
  * Neural's key: capability, element and to-review cells, and with a focus the two arc inks. What is
@@ -14,13 +17,13 @@ import { useToReviewCounts } from "./use-to-review-counts";
  */
 export function TopologyNeuralLegend({
   evidence,
-  nodeIds,
+  nodes,
   concepts,
   focused,
   indirect = false,
 }: {
   evidence: MapEvidence;
-  nodeIds: readonly string[];
+  nodes: readonly { id: string; kind: string }[];
   /** Every concept of the folder, which the toolbar counts what to review from. */
   concepts: readonly KnowledgeGraphNode[] | null | undefined;
   focused: boolean;
@@ -31,9 +34,9 @@ export function TopologyNeuralLegend({
   const tDial = useTranslations("mapDial");
   const tKinds = useTranslations("kinds");
   const measured = evidence.availability === "measured";
-  const whole = useToReviewCounts(concepts, evidence)?.total ?? 0;
-  let stale = 0;
-  for (const id of nodeIds) if (evidence.states.get(id) === "stale") stale += 1;
+  const counts = useToReviewCounts(concepts, evidence);
+  const whole = counts?.total ?? 0;
+  const { marked: stale } = markedCounts(evidence, counts?.due ?? NONE_DUE, nodes, true);
   const note: Record<Exclude<MapEvidenceAvailability, "measured">, string> = {
     reading: tHex("evidenceReading"),
     "app-only": t("evidenceNeedsFolder"),
@@ -48,7 +51,7 @@ export function TopologyNeuralLegend({
       data-testid="topology-neural-legend"
       data-map-fit-obstacle="bottom"
       data-evidence-availability={evidence.availability}
-      data-evidence-stale={measured ? stale : 0}
+      data-evidence-stale={stale}
       role="group"
       aria-label={t("legendLabel")}
       className="flex min-w-0"
@@ -62,7 +65,7 @@ export function TopologyNeuralLegend({
           <KindDot radius={2.2} ink="var(--map-graph-name-strong)" />
           {tKinds("element")}
         </span>
-        {measured ? (
+        {measured || whole > 0 ? (
           <span data-legend-key data-testid="topology-neural-legend-stale" className={key}>
             <KindDot radius={3} ink="var(--color-status-warning)" />
             {whole > stale ? tDial("stalePart", { count: stale, total: whole }) : tDial("stale", { count: stale })}
@@ -96,7 +99,7 @@ export function TopologyNeuralLegend({
   );
 }
 
-export function useNeuralLabels(measured: boolean): NeuralLabels {
+export function useNeuralLabels(): NeuralLabels {
   const t = useTranslations("topology.light3d");
   const tHex = useTranslations("topology.hexBoard");
   const tDial = useTranslations("mapDial");
@@ -104,8 +107,7 @@ export function useNeuralLabels(measured: boolean): NeuralLabels {
     () => ({
       domainMeta: ({ capabilities, elements, stale }) => {
         const meta = tHex("domainMeta", { capabilities, elements });
-        if (!measured) return meta;
-        return stale > 0 ? `${meta} · ◐ ${tDial("stale", { count: stale })}` : meta;
+        return stale > 0 ? `${meta} · ${tDial("stale", { count: stale })}` : meta;
       },
       focusFacts: ({ stale, needs, usedBy, impact }) => {
         const direct = t("focusFacts", { needs, users: usedBy });
@@ -113,6 +115,6 @@ export function useNeuralLabels(measured: boolean): NeuralLabels {
         return stale ? `${tHex("tooltipStale")} · ${facts}` : facts;
       },
     }),
-    [measured, t, tHex, tDial],
+    [t, tHex, tDial],
   );
 }

@@ -25,14 +25,13 @@ const CHROME = (chromeRecord as unknown as Record<string, Record<"topDown" | "re
 const t = createTranslator({ locale: "en", messages, namespace: "topology.hexBoard" });
 const tRelief = createTranslator({ locale: "en", messages, namespace: "mapRelief" });
 const LABELS: HexBoardLabels = {
-  staleOnly: (count) => t("staleOnly", { count }),
+  staleOnly: t("staleOnly"),
   regionsOnly: t("regionsOnly"),
   widened: t("widened"),
   tooltip: ({ name, needs, users, elements }) => `${name} · ${t("tooltipFacts", { needs, users, elements })}`,
   domainMeta: ({ capabilities, elements }) => t("domainMeta", { capabilities, elements }),
   domainStale: () => null,
   projectMeta: null,
-  plateSub: ({ capabilities }) => t("plateSub", { capabilities }),
   relief: tRelief("toggle"),
   tileTrust: () => t("trustUnchecked"),
   dependents: (count) => tRelief("dependents", { count }),

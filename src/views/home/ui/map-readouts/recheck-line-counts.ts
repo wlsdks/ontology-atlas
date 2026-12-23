@@ -8,6 +8,8 @@ export interface RecheckLineCounts {
   total: number;
   changed: number;
   raised: number;
+  /** Each of them by concept id, or `doc:<slug>` for a document without a concept. */
+  due: ReadonlySet<string>;
 }
 
 export type RecheckLineState =
@@ -37,7 +39,7 @@ export function recheckLineCounts(
     if (row.reason === "changed-since-review") changed += 1;
     due.add(nodeIdBySlug.get(row.slug) ?? `doc:${row.slug}`);
   }
-  return { total: due.size, changed, raised };
+  return { total: due.size, changed, raised, due };
 }
 
 /**

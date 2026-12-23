@@ -25,12 +25,12 @@ const TOKENS = vi.hoisted((): NeuralTokens => ({
   signalPx: 2, signalGlowPx: 8, focusRingGapPx: 3, focusRingPx: 1.5, domainNamePx: 14, domainMetaPx: 11,
   domainNameGapPx: 4, domainMetaGapPx: 6, namePx: 12, nameGapPx: 4, nameHaloPx: 3, nameBudget: 20, platePadPx: 8,
   plateRadiusPx: 6, impactNear: 0.9, impactMid: 0.6, impactFar: 0.35, signalMs: 400, spreadMs: 1200,
-  inks: { strong: "#fff", name: "#ccc", arc: "#88f", reach: "#f8a", project: "#99f", warning: "#fa0", ground: "#000", halo: "#000", plate: "#111" },
+  inks: { strong: "#fff", name: "#ccc", arc: "#88f", reach: "#f8a", warning: "#fa0", ground: "#000", halo: "#000", plate: "#111" },
 }));
 vi.mock("../tokens/read-neural-tokens", () => ({ readNeuralTokens: () => TOKENS }));
 
 const INKS: NeuralGlInks = {
-  strong: [1, 1, 1, 1], arc: [0.5, 0.5, 1, 1], reach: [1, 0.5, 0.6, 1], project: [0.6, 0.6, 1, 1], warning: [1, 0.6, 0, 1], ground: [0, 0, 0, 1],
+  strong: [1, 1, 1, 1], arc: [0.5, 0.5, 1, 1], reach: [1, 0.5, 0.6, 1], warning: [1, 0.6, 0, 1], ground: [0, 0, 0, 1],
   shellAlpha: 0.1, litGlowAlpha: 0.2,
 };
 const CAMERA = { camX: 0, camY: 0, camScale: 1, halfW: 400, halfH: 300 };

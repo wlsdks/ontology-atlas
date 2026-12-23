@@ -16,7 +16,7 @@ const TOKENS = vi.hoisted((): NeuralTokens => ({
   signalPx: 2, signalGlowPx: 8, focusRingGapPx: 3, focusRingPx: 1.5, domainNamePx: 14, domainMetaPx: 11,
   domainNameGapPx: 4, domainMetaGapPx: 6, namePx: 12, nameGapPx: 8, nameHaloPx: 3, nameBudget: 20, platePadPx: 8,
   plateRadiusPx: 6, impactNear: 0.9, impactMid: 0.6, impactFar: 0.35, signalMs: 400, spreadMs: 1200,
-  inks: { strong: "#fff", name: "#ccc", arc: "#88f", reach: "#f8a", project: "#99f", warning: "#fa0", ground: "#000", halo: "#000", plate: "#111" },
+  inks: { strong: "#fff", name: "#ccc", arc: "#88f", reach: "#f8a", warning: "#fa0", ground: "#000", halo: "#000", plate: "#111" },
 }));
 vi.mock("../../../tokens/read-neural-tokens", () => ({ readNeuralTokens: () => TOKENS }));
 

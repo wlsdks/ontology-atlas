@@ -97,15 +97,13 @@
     --map-hex-face-hover: #25252e;
     --map-hex-face-changed: #3a2e16;
     --map-hex-face-changed-hover: #47391c;
-    --map-hex-face-domain-top: #20213a;
-    --map-hex-face-domain-bottom: #16172a;
+    --map-hex-face-domain-top: #2e303a;
+    --map-hex-face-domain-bottom: #1f2028;
     --map-hex-face-selected-top: #2a2c55;
     --map-hex-face-selected-bottom: #1b1c36;
-    --map-hex-face-project-top: #262219;
-    --map-hex-face-project-bottom: #15130f;
     --map-hex-riser: #060608;
     --map-hex-rim: #74768a;
-    --map-hex-rim-domain: #7c80d8;
+    --map-hex-rim-domain: var(--map-graph-name);
     --map-hex-rim-selected: #a5abff;
     --map-hex-rim-unknown: #7a7b88;
     --map-hex-hatch: #2a2a33;
@@ -113,7 +111,7 @@
     --map-hex-bevel-shade: rgba(0, 0, 0, 0.25);
     --map-hex-plate: rgba(94, 106, 210, 0.06);
     --map-hex-plate-focus: rgba(94, 106, 210, 0.12);
-    --map-hex-plate-stroke: rgba(136, 144, 224, 0.22);
+    --map-hex-plate-stroke: rgba(201, 205, 216, 0.18);
     --map-hex-moat: rgba(255, 255, 255, 0.022);
     --map-hex-glow: rgba(94, 106, 210, 0.08);
     --map-hex-accent: #9aa0f0;

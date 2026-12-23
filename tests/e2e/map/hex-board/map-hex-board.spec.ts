@@ -64,16 +64,20 @@ async function readBoard(page: Page) {
 
 const count = (message: string, n: number) => message.replace("{count}", String(n));
 
-/** The legend's three counts, as the board drew them. */
+/** The legend's counts, as the board drew them; a state no tile is in has no entry. */
 async function expectTally(page: Page, matches: number, changed: number, unchecked: number) {
-  await expect(page.getByTestId("hex-board-legend-matches")).toHaveText(count(topology.hexBoard.legendMatches, matches));
+  const said = async (state: string, n: number, words: string) => {
+    if (n === 0) await expect(page.getByTestId(`hex-board-legend-${state}`)).toHaveCount(0);
+    else await expect(page.getByTestId(`hex-board-legend-${state}`)).toHaveText(words);
+  };
+  await said("matches", matches, count(topology.hexBoard.legendMatches, matches));
   // The capabilities to review are a part of what the toolbar counts, and the legend says of how many.
   const line = page.getByTestId("topology-recheck-line");
   const total = (await line.getAttribute("data-recheck-state")) === "due" ? Number(await line.getAttribute("data-recheck-total")) : 0;
-  await expect(page.getByTestId("hex-board-legend-changed")).toHaveText(
+  await said("changed", Math.max(changed, total),
     total > changed ? count(topology.hexBoard.legendChangedPart.replace("{total}", String(total)), changed) : count(topology.hexBoard.legendChanged, changed),
   );
-  await expect(page.getByTestId("hex-board-legend-unchecked")).toHaveText(count(topology.hexBoard.legendUnchecked, unchecked));
+  await said("unchecked", unchecked, count(topology.hexBoard.legendUnchecked, unchecked));
 }
 
 const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -235,7 +239,7 @@ for (const viewport of [{ width: 1512, height: 982 }]) {
       for (let j = i + 1; j < board.tiles.length; j++) if (overlap(board.tiles[i]!.label!, board.tiles[j]!.label!)) hits.push(`${board.tiles[i]!.id} × ${board.tiles[j]!.id}`);
     expect(hits).toEqual([]);
 
-    // The changed count shown is the count the rule gives, per tile, in the legend and on the filter;
+    // The changed count shown is the count the rule gives, per tile and in the legend, which says it once;
     // the three counts sum to the capability tiles.
     expect(Number(board.stale)).toBe(vault.expectedStale);
     expect(caps.filter((c) => c.evidence === "stale")).toHaveLength(vault.expectedStale);
@@ -244,8 +248,8 @@ for (const viewport of [{ width: 1512, height: 982 }]) {
     expect(matching + vault.expectedStale + caps.filter((c) => c.trust === "unchecked").length).toBe(vault.capabilities);
     expect(board.trust).toEqual([matching, vault.expectedStale, vault.capabilities - matching - vault.expectedStale]);
     await expectTally(page, ...board.trust);
-    await expect(page.getByTestId("hex-board-evidence-note")).toHaveText(topology.hexBoard.evidenceCompared);
-    await expect(page.getByTestId("hex-board-stale-only")).toContainText(String(vault.expectedStale));
+    await expect(page.getByTestId("hex-board-evidence-note")).toHaveCount(0);
+    await expect(page.getByTestId("hex-board-stale-only")).toHaveText(topology.hexBoard.staleOnly);
 
     // Check first: the changed tiles with the most direct dependents, ties by name, at most five.
     const numbered = caps.filter((c) => c.checkFirst != null).sort((a, b) => a.checkFirst! - b.checkFirst!);

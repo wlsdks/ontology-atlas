@@ -39,6 +39,8 @@ import { TopologyNeuralLegend, useNeuralLabels } from "../map-readouts/TopologyN
 import { useSelectionImpact } from "../../model/map-canvas/use-selection-impact";
 import { useLastPlaceCameras } from "../../model/route-state/use-last-place";
 import { TopologyFlatKey } from "../map-readouts/TopologyScopeReadout";
+import { markedEvidence } from "../map-readouts/marked-evidence";
+import { useToReviewCounts } from "../map-readouts/use-to-review-counts";
 import type { WorkaroundLensMark } from "../../lib/workarounds/lens-marks";
 
 const TopologyHexBoardSurface = lazy(() => import("./TopologyHexBoardSurface").then((module) => ({ default: module.TopologyHexBoardSurface })));
@@ -158,9 +160,11 @@ export function TopologyMapRenderer({
   const { expandedParentSet, handleToggleCluster, handleEnterRealm } = topologyRouteControls;
   const { nodePanelMounted } = topologyInspectorState;
   const mapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: !hexBoard });
-  const evidenceStates = mapEvidence.availability === "measured" ? mapEvidence.states : null;
-  const dialEvidence = mapEvidence.availability === "reading" ? null : mapEvidence.states;
-  const neuralLabels = useNeuralLabels(mapEvidence.availability === "measured");
+  const toReview = useToReviewCounts(ontologyInsight?.nodes, mapEvidence)?.due;
+  const markedStates = useMemo(() => markedEvidence(mapEvidence, toReview, ontologyMapGraph.nodes.map((node) => node.id)), [mapEvidence, toReview, ontologyMapGraph.nodes]);
+  const dialEvidence = mapEvidence.availability === "reading" ? null : markedStates;
+  const evidenceStates = mapEvidence.availability === "measured" || markedStates !== mapEvidence.states ? dialEvidence : null;
+  const neuralLabels = useNeuralLabels();
   const labelText = useMemo(() => mapLabelText(ontologyMapGraph.nodes, dialLabels), [ontologyMapGraph.nodes, dialLabels]);
   const labelFont = useBodyLabelFont(labelText);
   const dialLabelsInFont = useMemo(() => (labelFont.adopted && dialLabels ? { ...dialLabels } : dialLabels), [dialLabels, labelFont.adopted]);
@@ -349,7 +353,7 @@ export function TopologyMapRenderer({
             domeLightLegend={flatKeySlot ? createPortal(
               <TopologyNeuralLegend
                 evidence={mapEvidence}
-                nodeIds={nodes.map((node) => node.id)}
+                nodes={nodes}
                 concepts={ontologyInsight?.nodes}
                 focused={canvasSelectedSlug !== null}
                 indirect={neuralIndirect}
@@ -375,7 +379,7 @@ export function TopologyMapRenderer({
         />
       ) : null}
       {flatKeySlot && morph.surface === "map" && !morph.overlay && !neural
-        ? createPortal(<TopologyFlatKey evidence={mapEvidence} selected={canvasSelectedSlug !== null} lineKinds={flatLineKinds} links={flatLinks} />, flatKeySlot)
+        ? createPortal(<TopologyFlatKey evidence={mapEvidence} nodes={nodes} concepts={ontologyInsight?.nodes} selected={canvasSelectedSlug !== null} lineKinds={flatLineKinds} links={flatLinks} />, flatKeySlot)
         : null}
       {hexBoard && hexFailed ? (
         <p

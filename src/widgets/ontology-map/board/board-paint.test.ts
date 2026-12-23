@@ -10,6 +10,7 @@ import type { TileTrust } from "../model/board/trust-board";
 import type { HexDrawRoute, HexDrawState } from "../render/hex-board";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 import { drawBoard } from "./board-paint";
+import { drawPlate, TileRects } from "./board-plates";
 import { buildBoardScene } from "./board-scene";
 import type { PaintedFace } from "./board-geometry";
 import { declaredDependents } from "./relief-metric";
@@ -75,7 +76,6 @@ const T: HexBoardTokens = {
   faceChangedHover: "#47391c",
   faceDomain: ["#20213a", "#16172a"],
   faceSelected: ["#2a2c55", "#1b1c36"],
-  faceProject: ["#262219", "#15130f"],
   riser: "#060608",
   rim: "#74768a",
   rimDomain: "#7c80d8",
@@ -97,8 +97,6 @@ const T: HexBoardTokens = {
   usedBy: "rgba(200,210,255,0.66)",
   indigo: "#5e6ad2",
   indigoBright: "#8890e0",
-  hub: "#d4b478",
-  hubHairline: "rgba(212,180,120,0.35)",
   ink: "#d0d6e0",
   inkHi: "#f7f8f8",
   inkDim: "#82828a",
@@ -148,7 +146,7 @@ function stateFor(over: Partial<HexDrawState> = {}): HexDrawState {
     staleByDomain: null,
     domainMeta: new Map(),
     projectMeta: null,
-    plateSub: new Map(),
+    plateFacts: new Map(),
     routes: [],
     arrivalMs: null,
     reducedMotion: false,
@@ -265,6 +263,25 @@ describe("drawBoard at pitch 0", () => {
         expect(clear, `${p.id} over ${t.id}`).toBe(true);
       }
     }
+  });
+
+  it("writes only a plate's review part in amber, and the project in the ink a domain has", () => {
+    const facts = new Map(layout.regions.map((r) => [r.domainId, { capabilities: "4", toReview: "2" }]));
+    const { calls } = paint({ band: "regions", R: 20, plateFacts: facts });
+    const inkOf = (text: string) => new Set(calls.filter((c) => c.op === "fillText" && c.args[0] === text).map((c) => c.fillStyle));
+    expect(inkOf("4")).toEqual(new Set([T.ink]));
+    expect(inkOf("2")).toEqual(new Set([T.staleInk]));
+    expect(inkOf("Atlas"), "the project's name").toEqual(inkOf("Domain a"));
+    const names = paint().calls.filter((c) => c.op === "fillText" && (c.args[0] === "Atlas" || c.args[0] === "Domain a"));
+    expect(new Set(names.map((c) => c.fillStyle)), "on their tiles too").toEqual(new Set([T.inkHi]));
+  });
+
+  it("stands a region's plate above it while any place above is free, however near one below is", () => {
+    const tiles = new TileRects();
+    tiles.add({ x0: 0, y0: 70, x1: 400, y1: 100 });
+    const plates: { y: number; h: number }[] = [];
+    drawPlate(recorder().ctx, T, { id: "a", name: "Domain a", parts: [], cx: 200, top: 100, bottom: 180, alpha: 1 }, tiles, plates as never, "#fff");
+    expect(plates[0]!.y + plates[0]!.h).toBeLessThanOrEqual(70);
   });
 
   it("rings a used-by tile at 0.8 of the dim", () => {

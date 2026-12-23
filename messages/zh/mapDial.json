@@ -1,8 +1,10 @@
 {
   "keyProjectDomain": "项目 · 领域",
-  "keyCapability": "能力",
+  "keyCapability": "能力 · 越大组件越多",
   "keyElement": "组件",
   "keyStale": "待审阅",
+  "keyUnmarked": "其中 {count, number} 项在此没有标记",
+  "keyUncompared": "未比较",
   "keySelection": "明亮的概念 · 选中及直接相关",
   "units": "{capabilities, plural, other {# 项能力}} · {elements, plural, other {# 个组件}}",
   "stale": "待审阅 {count, number}",
@@ -28,5 +30,5 @@
   "reachNeeds": "依赖 {count, number} 个",
   "reachNeededBy": "被 {count, number} 个依赖",
   "reachNone": "与其他领域无依赖",
-  "keyDomainLines": "依赖对象 · 越粗依赖越多"
+  "keyDomainLines": "依赖对象 · 越粗越多"
 }

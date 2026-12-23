@@ -29,7 +29,8 @@ export function MapRecheckLine({ nodes, vaultHandle, readiness, onSelectNode }: 
   const state = recheckLineState(counts, evidence.availability, readiness.state);
   if (state.kind === "hidden") return null;
   if (state.kind === "unmeasured") return vaultHandle === null ? null : <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} readiness={readiness} onSelectNode={onSelectNode} />;
-  const full = t("due", { ...state.counts });
+  const { total, changed, raised } = state.counts;
+  const full = t("due", { total, changed, raised });
   return (
     <ChromeSegment
       onClick={() => void navigate({ to: "/$locale/changes/" })}
