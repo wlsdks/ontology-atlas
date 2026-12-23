@@ -10,7 +10,7 @@
   "runsTitle": "실행 목록",
   "runsDescription": "다른 화면으로 옮겨 가도 모두 계속 실행돼요.",
   "scheduled": {
-    "title": "{name} · 예약 점검",
+    "title": "{name} · 자동화",
     "figures": "{checked, plural, =0 {아직 점검한 문서 없음} other {문서 <count>#</count>개 점검함}} · {elapsed}",
     "checking": "폴더 읽는 중",
     "agent": "에이전트 작업 중",

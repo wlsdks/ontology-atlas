@@ -285,8 +285,7 @@ The product designer's section. Pictures: files named `<tab>-<state>-<width>.png
 | `--work-session-5` | #dfe3ff | session 5 | 14.8 / 13.6 / 11.5 |
 | `--work-session-more` | #cfcdc6 | sessions 6 and up | 11.8 / 10.8 / 9.2 |
 | `--work-unheld-body` | #65635d | programs outside sessions inside a bar, with primary text on it (5.4) | 3.1 / 2.9 / 2.4 |
-| `--work-field-dot` | secondary at 20 % | a file nobody touched | 1.6, ground texture; its folder's name carries the fact |
-| `--work-field-dot-quiet` | secondary at 10 % | the same, in a folder quiet for 15 minutes | 1.3 |
+| `--work-field-dot` | secondary at 45 % | a file nobody touched | 3.3 / 3.3 / 3.1 on the inner plate |
 
 `--work-unheld` (exists, #8d8b84) is the tile, meter and area of programs outside sessions. These hues are marks, tiles, areas and bars, never text. `docs/DESIGN-SYSTEM.md` says bars are neutral plus one indigo: this page needs a written exception there, reason "a hue here is a session's identity and every hue also carries its number".
 **Who gets which colour.** A session takes the lowest free number when Atlas first sees it (at start: by start time) and keeps it. 1 to 5 have a hue, 6 and up are neutral; nobody is recoloured or promoted when others start or end. A number is free again when its session has ended and its last mark is older than 15 minutes. Kept in memory. Amber means "needs you" and is never a session's colour.
@@ -468,3 +467,7 @@ place of the picture's "can be removed", and one number from which colour stops 
   without its name (`05d8f261`). This replaces "never vite" and "not shown, counted or hinted at" under Resources for ports.
 - 2026-12-22: after a day on real work: the processor time of a program that ended between two samples counts for the program
   that ran it; the five programs named outside sessions are the largest by cores or memory.
+- 2026-12-23: after a designer's pass over the built page. A dot of the field was 1.3 to 1.6:1 and had three sizes: it is now
+  3.1:1 or more and one radius, by the field's closest neighbours. The dimmer dot of a quiet folder is gone, since no legend
+  said what it meant. With no session, what is left behind stands in place of the list and the field. Timeline begins at the
+  first reading in place of a hatched area before it, and Resources names what no program covers first when that is most.

@@ -1,6 +1,5 @@
 {
   "blockedActions": "{count, plural, one {Blocked # action.} other {Blocked # actions.}}",
-  "ghostExample": "e.g. {name}",
   "toolActivity": "Tool activity",
   "showAll": "Show all",
   "showMoreRuns": "{count, plural, one {Show # more run} other {Show # more runs}}",
@@ -32,16 +31,13 @@
     "button": "Allow on this computer"
   },
   "title": "Automations",
-  "lede": "Schedule recurring checks, then see what each run found. They run on this computer while Atlas is open.",
-  "stageTitle": "Scheduled checks",
-  "stageBody": "Your coding agent rereads, on a schedule, each concept whose code changed after its document, and leaves only what to review.",
-  "stageNote": "A check changes nothing; a recheck's edits are listed under Run history, where one press undoes them.",
+  "lede": "Choose what runs on a schedule, then see what each run found. It runs on this computer while Atlas is open.",
   "tabsAria": "Automation types",
   "tabs": {
     "ontology": "Ontology",
     "documents": "Documents"
   },
-  "loadingTitle": "Loading scheduled checks",
+  "loadingTitle": "Loading automations",
   "malformedTitle": "The schedules file needs attention",
   "malformedDescription": "Atlas could not read the local schedule file and left it unchanged. Fix it, then refresh.",
   "unavailableTitle": "Atlas could not read this folder's schedules",
@@ -162,9 +158,6 @@
       "cadence": "Cadence",
       "last": "Last result"
     }
-  },
-  "scene": {
-    "reviewTray": "Awaiting review"
   },
   "runStopped": "This run was stopped before it finished.",
   "stage": {
@@ -562,5 +555,21 @@
     "handLine": "Your last change by hand",
     "letGo": "Close",
     "undoRefused": "It could not be undone, and nothing was changed."
-  }
+  },
+  "start": {
+    "title": "Choose what to run on a schedule",
+    "body": "It runs on this computer while Atlas is open. You choose the time next.",
+    "agent": {
+      "used": "Uses an agent",
+      "missing": "Needs an agent",
+      "none": "No agent"
+    },
+    "change": {
+      "commitsMarks": "Commits its check marks",
+      "changesNothing": "Changes nothing",
+      "addsSourcesAndDrafts": "Adds sources and drafts"
+    },
+    "onlyInGit": "Only in a Git repository"
+  },
+  "noAgentShort": "No agent ready"
 }

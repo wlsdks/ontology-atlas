@@ -81,7 +81,7 @@ test.describe("a scheduled check keeps running and in view away from Automations
     await goToMap(page);
     const card = page.getByTestId("work-run-card");
     await expect(card).toHaveAttribute("data-run-kind", "scheduled");
-    await expect(page.getByTestId("work-run-title")).toHaveText("Source gaps · scheduled check");
+    await expect(page.getByTestId("work-run-title")).toHaveText("Source gaps · automation");
     // A codebase folder's rail draws the Automations tile only while a run needs it.
     await expect(rail(page).getByTestId("app-nav-rail-item-automations")).toHaveCount(1);
     await reviewReads(page, "wiki/alpha.md");

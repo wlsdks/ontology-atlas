@@ -1,6 +1,5 @@
 {
   "blockedActions": "{count}件の操作をブロックしました。",
-  "ghostExample": "例：{name}",
   "toolActivity": "ツールの動き",
   "showAll": "すべて表示",
   "showMoreRuns": "実行をさらに{count}件表示",
@@ -32,16 +31,13 @@
     "button": "このコンピュータで許可"
   },
   "title": "自動化",
-  "lede": "定期的なチェックを予約し、各実行の結果を確認できます。Atlasを開いている間、このコンピュータで実行されます。",
-  "stageTitle": "定期チェック",
-  "stageBody": "コーディングエージェントが決まった時刻に、文書を書いたあとでコードが変わった概念を読み直し、レビューするものだけを残します。",
-  "stageNote": "チェックは何も変更しません。再確認による編集は実行履歴に並び、そこから1回の操作で元に戻せます。",
+  "lede": "決まった時刻に実行することを予約し、各実行の結果を確認できます。Atlasを開いている間、このコンピュータで実行されます。",
   "tabsAria": "自動化の種類",
   "tabs": {
     "ontology": "オントロジー",
     "documents": "文書"
   },
-  "loadingTitle": "定期チェックを読み込み中",
+  "loadingTitle": "自動化を読み込み中",
   "malformedTitle": "スケジュールファイルの確認が必要です",
   "malformedDescription": "Atlasはローカルのスケジュールファイルを読み込めず、そのままにしました。修正してから再読み込みしてください。",
   "unavailableTitle": "このフォルダのスケジュールを読み込めませんでした",
@@ -162,9 +158,6 @@
       "cadence": "頻度",
       "last": "前回の結果"
     }
-  },
-  "scene": {
-    "reviewTray": "レビュー待ち"
   },
   "runStopped": "この実行は終わる前に停止しました。",
   "stage": {
@@ -562,5 +555,21 @@
     "handLine": "最後に手で変更した内容",
     "letGo": "閉じる",
     "undoRefused": "元に戻せませんでした。何も変えていません。"
-  }
+  },
+  "start": {
+    "title": "決まった時刻に何をしますか？",
+    "body": "Atlasを開いている間、このコンピュータで実行されます。時刻は次の画面で選びます。",
+    "agent": {
+      "used": "エージェントを使用",
+      "missing": "エージェントが必要",
+      "none": "エージェントなし"
+    },
+    "change": {
+      "commitsMarks": "確認の記録をコミット",
+      "changesNothing": "何も変更しません",
+      "addsSourcesAndDrafts": "資料と下書きを追加します"
+    },
+    "onlyInGit": "Gitリポジトリでのみ使えます"
+  },
+  "noAgentShort": "エージェントなし"
 }

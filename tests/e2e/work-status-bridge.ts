@@ -85,7 +85,8 @@ export interface ActivityRead {
   uncommitted: number;
   latestFile: string | null;
   onBase: boolean;
-  files: { path: string; changedAt: number | null }[];
+  files: { path: string; changedAt: number | null; isNew?: boolean }[];
+  removedFiles?: string[];
   behind?: number | null;
   unpushed?: number | null;
   committedFiles?: string[];
@@ -451,6 +452,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           if (command === "plugin:event|listen") return answer(1);
           if (command === "plugin:event|unlisten") return answer(null);
           if (command === "take_install_link") return answer(null);
+          // What Monitor asks when no session is on the page: this computer has Claude Code.
+          if (command === "acp_detect_runtimes") return answer(["claude-acp", "codex-acp"].map(id => ({ id, cliPath: id === "claude-acp" ? "/usr/local/bin/claude" : null })));
           // This page draws no map; a layout is refused as outside the app, with the client's code.
           if (command === "open_vault_layout") return Promise.reject("no-runtime");
           return Promise.reject(new Error(`unstubbed native command: ${command}`));

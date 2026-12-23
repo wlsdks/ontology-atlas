@@ -196,6 +196,7 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
     std::thread::sleep(std::time::Duration::from_millis(20));
     fs::write(folder.join("src").join("newest.ts"), "x").unwrap();
     git(&folder, &["add", "src/newest.ts"]);
+    fs::remove_file(folder.join("two.md")).unwrap();
 
     let read = read_activity(&main, "feat-lines", Some("main")).expect("the worktree reads");
     let subjects: Vec<_> = read
@@ -205,11 +206,16 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
         .map(|line| line.subject)
         .collect();
     assert_eq!(subjects, vec!["fix: 두 번째 줄", "feat: first"]);
-    assert_eq!(read.uncommitted, Some(2));
+    assert_eq!(read.uncommitted, Some(3));
+    assert_eq!(read.removed_files, vec!["two.md"]);
     assert_eq!(read.latest_file.as_deref(), Some("src/newest.ts"));
     let listed: Vec<_> = read.files.iter().map(|file| file.path.as_str()).collect();
     assert_eq!(listed, vec!["src/newest.ts", "older.md"]);
-    assert!(read.files.iter().all(|file| file.changed_at.is_some()));
+    assert!(
+        read.files
+            .iter()
+            .all(|file| file.changed_at.is_some() && file.is_new)
+    );
     assert!(!read.on_base);
     assert_ne!(
         read.stamp, fresh.stamp,
