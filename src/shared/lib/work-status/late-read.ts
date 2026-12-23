@@ -1,58 +1,110 @@
-import { DEADLINE_PASSED } from '../atlas-client/call';
+import type { OperationFailure } from '@/shared/contract/failure';
+import type { Reply } from '../atlas-client/call';
 import { pollAgain, type CancelDelay } from '../scheduling/delays';
 
+/** The pause after an answer that came with a part missing, which is no failure and names no pause of its own. */
+export const PARTIAL_AGAIN_MS = 60_000;
+
+/** A pause under a second is for what passes by itself at once, so it is waited for only so long. */
+const SHORT_PAUSE_MS = 1000;
+const SHORT_PAUSES_AT_MOST_MS = 10_000;
+
 /**
- * What a read says when its deadline passed: nothing. What was shown stays, and the read is asked for
- * again after a pause counted from its end. It is never an empty answer nor a folder not allowed.
+ * What a reply means to whoever asked. `late`: nothing at all, so what was shown stays and the read
+ * may be asked for again after `afterMs`; it is never an empty answer nor a folder not allowed.
  */
-export const LATE = Symbol('late read');
-export type Late = typeof LATE;
+export type InTime<T> =
+  | { kind: 'ok'; value: T }
+  | { kind: 'late'; afterMs: number }
+  | { kind: 'failed'; failure: OperationFailure };
 
-/** The pause after a read of Git that was late, or came with a part missing. */
-export const LATE_AGAIN_MS = 60_000;
+export type Judge = <T>(reply: Reply<T>) => InTime<T>;
 
-/** The pause after the reading of one command was refused, which Rust takes from memory. */
-export const COMMAND_AGAIN_MS = 1000;
+/**
+ * Names what a reply means by the `retry` of its failure, never by its code: one judge for each
+ * read, which adds up the short pauses waited in a row. `paceMs`: how long a loop with a pace of its
+ * own waits at least. The loop keeps that pace; the judge only says whether to go on calling it late.
+ */
+export function createJudge(paceMs = 0): Judge {
+  let waitedMs = 0;
+  return reply => {
+    if (reply.kind === 'failed' && reply.failure.retry.kind === 'after') {
+      const { afterMs } = reply.failure.retry;
+      if (afterMs >= SHORT_PAUSE_MS) waitedMs = 0;
+      else if (waitedMs >= SHORT_PAUSES_AT_MOST_MS) return reply;
+      else waitedMs += Math.max(afterMs, paceMs);
+      return { kind: 'late', afterMs };
+    }
+    waitedMs = 0;
+    return reply;
+  };
+}
 
-/** The answer or `LATE`, which its type makes every caller handle. Any other failure rejects. */
-export async function inTime<T>(read: Promise<T>): Promise<T | Late> {
-  try {
-    return await read;
-  } catch (code) {
-    if (code === DEADLINE_PASSED) return LATE;
-    throw code;
-  }
+/** `unsent`: the switch did not reach Rust, so nothing was asked. `unwanted`: the screen went meanwhile. */
+export type Switched<T> = InTime<T> | { kind: 'unsent' } | { kind: 'unwanted' };
+
+/** A read Rust answers only once it has heard its switch, which is sent before the first ask and again until it arrives. */
+export function createSwitchedRead(turnOn: () => Promise<void>, paceMs: number) {
+  const judge = createJudge(paceMs);
+  let isToldOn = false;
+  return {
+    async ask<T>(read: () => Promise<Reply<T> | 'unsent' | 'unwanted'>): Promise<Switched<T>> {
+      if (!isToldOn) {
+        // Before the wait: a screen that hides during it tells Rust "off", which must stand.
+        isToldOn = true;
+        try {
+          await turnOn();
+        } catch {
+          isToldOn = false;
+          return { kind: 'unsent' };
+        }
+      }
+      const reply = await read();
+      return typeof reply === 'string' ? { kind: reply } : judge(reply);
+    },
+    /** Rust holds "off" now, or may: the next ask sends the switch first. */
+    tellAgain() {
+      isToldOn = false;
+    },
+  };
 }
 
 interface UntilInTime<T> {
-  read: () => Promise<T | Late>;
+  read: () => Promise<Reply<T>>;
   answered: (answer: T) => void;
   /** Before each pause; what is shown stays. */
   late?: () => void;
-  failed: (error: unknown) => void;
+  failed: (failure: OperationFailure) => void;
   /** Whether an answer still misses a part. It is handed on, and asked for again. */
   isPartial?: (answer: T) => boolean;
-  pauseMs?: number;
+  /** The pause after any other failure, for a read its screen cannot do without; left out, that failure is the end. */
+  failedAgainMs?: number;
 }
 
-/** One read for a screen that asks once: asked again until it answers in time, never while hidden. Returns its withdrawal. */
-export function readUntilInTime<T>({ read, answered, late, failed, isPartial, pauseMs = LATE_AGAIN_MS }: UntilInTime<T>): CancelDelay {
+/** One read for a screen that asks once, and the one place that asks again as a failure says: until it answers, never while hidden. Returns its withdrawal. */
+export function readUntilInTime<T>({ read, answered, late, failed, isPartial, failedAgainMs }: UntilInTime<T>): CancelDelay {
+  const judge = createJudge();
   let isOver = false;
   let next: CancelDelay | undefined;
-  const ask = async () => {
-    try {
-      const answer = await inTime(read());
-      if (isOver) return;
-      if (answer === LATE) late?.();
-      else answered(answer);
-      if (answer === LATE || isPartial?.(answer)) next = pollAgain(again, pauseMs);
-    } catch (error) {
-      if (!isOver) failed(error);
-    }
+  const askIn = (pauseMs: number) => {
+    next = pollAgain(() => {
+      if (document.visibilityState === 'visible') void ask();
+      else askIn(pauseMs);
+    }, pauseMs);
   };
-  const again = () => {
-    if (document.visibilityState === 'visible') void ask();
-    else next = pollAgain(again, pauseMs);
+  const ask = async () => {
+    const reply = judge(await read());
+    if (isOver) return;
+    if (reply.kind === 'ok') {
+      answered(reply.value);
+      if (isPartial?.(reply.value)) askIn(PARTIAL_AGAIN_MS);
+    } else if (reply.kind === 'late') {
+      late?.();
+      askIn(reply.afterMs);
+    } else {
+      failed(reply.failure);
+      if (failedAgainMs !== undefined) askIn(failedAgainMs);
+    }
   };
   void ask();
   return () => {

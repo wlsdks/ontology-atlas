@@ -6,7 +6,7 @@ import { lateAfter } from '@/tests/helpers/late-read';
 import { LOAD_SAMPLE_MS, useWorktreeLoad } from './use-worktree-load';
 
 const native = vi.hoisted(() => ({ readLoad: vi.fn(), setLoadRead: vi.fn() }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const mac = { memoryUsedBytes: 1, memoryTotalBytes: 2, pressure: 'normal', cpuCores: 10, coreCount: 10, gpuPercent: null };

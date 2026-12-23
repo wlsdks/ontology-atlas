@@ -192,7 +192,7 @@ Today "quiet" is counted with the page's wall clock; this Mac's two clocks diffe
 | **Held by** | I5, I4 |
 | **Proved by** | *reused id*: the fixture ends process 500 and starts another with id 500 and a new start time between the offer and the perform; the signal port is never called |
 
-Today a signal takes the number alone (VERIFIED `child_process/signal.rs:19-21`).
+A signal takes a process key since S05b (`src-tauri/crates/machine-calls/src/process_key.rs`).
 
 ### 4.3 The disk is full
 

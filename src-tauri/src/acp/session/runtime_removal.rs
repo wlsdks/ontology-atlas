@@ -6,7 +6,7 @@ use super::AcpSessions;
 use super::agent_process::terminate_tree;
 use super::ending::Ending;
 use super::registry::{Registry, StartingChat};
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ProcessKey;
 use std::path::PathBuf;
 use std::sync::{MutexGuard, PoisonError};
 

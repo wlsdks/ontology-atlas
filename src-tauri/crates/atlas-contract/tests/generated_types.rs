@@ -1,5 +1,5 @@
-//! `src/shared/contract/reading.ts` is written from this crate's types and committed; this test
-//! fails while the two differ.
+//! `reading.ts` and `failure.ts` in `src/shared/contract/` are written from this crate's types and
+//! committed; this test fails while a file and its types differ.
 
 #![expect(
     clippy::disallowed_methods,
@@ -10,29 +10,34 @@ use std::convert::Infallible;
 use std::path::Path;
 
 use atlas_contract::page_types::PageTypes;
-use atlas_contract::{Operation, Query, Reading};
+use atlas_contract::{Operation, OperationFailure, Query, Reading};
 use ts_rs::TS;
 
-const GENERATED: &str = "src/shared/contract/reading.ts";
 const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p atlas-contract --test generated_types";
 
 #[test]
 fn the_committed_typescript_matches_the_rust_types() {
-    let generated = PageTypes::new("NoOperations")
-        .shared::<Reading>()
-        .text(COMMAND);
+    let types = || PageTypes::new("NoOperations");
+    matches_the_committed("reading.ts", &types().shared::<Reading>().text(COMMAND));
+    matches_the_committed(
+        "failure.ts",
+        &types().shared::<OperationFailure>().text(COMMAND),
+    );
+}
+
+fn matches_the_committed(file: &str, generated: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
-        .join(GENERATED);
+        .join("../../../src/shared/contract")
+        .join(file);
     if std::env::var_os("ATLAS_WRITE_CONTRACT").is_some() {
-        std::fs::write(&path, &generated).expect("the TypeScript file is written");
+        std::fs::write(&path, generated).expect("the TypeScript file is written");
     }
     let committed = std::fs::read_to_string(&path)
         .unwrap_or_default()
         .replace("\r\n", "\n");
     assert!(
         committed == generated,
-        "[T5] {GENERATED} differs from the Rust types; run `{COMMAND}`"
+        "[T5] src/shared/contract/{file} differs from the Rust types; run `{COMMAND}`"
     );
 }
 
@@ -59,7 +64,7 @@ fn a_summary_is_one_sentence() {
     }
 
     impl Query for ShelfBook {
-        type Input = String;
+        type Input = Option<bool>;
         type Output = String;
         type Failure = Infallible;
     }

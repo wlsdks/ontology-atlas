@@ -4,8 +4,10 @@ use std::collections::BTreeSet;
 
 use crate::app_crate::{self, Lists};
 use crate::inputs;
+use crate::machine_reads;
 use crate::operations::{self, OperationFile};
 use crate::shipped_source::{Module, planted};
+use crate::{service_crates, waits, wire_types};
 
 const LIST: &str = "ontology_atlas::shelf::operations";
 const BOOK: &str = "ontology_atlas::shelf::operations::shelf_book";
@@ -336,6 +338,8 @@ fn an_input_refuses_what_it_does_not_know_at_every_depth() {
     for nothing_to_refuse in [
         "#[derive(Deserialize)] struct A(u32);",
         "#[derive(Deserialize)] enum A { All, One }",
+        "#[wire(input)] struct A { row: u32 }",
+        "#[atlas_contract::wire(input)] enum A { All {}, One { row: u32 } }",
     ] {
         assert_eq!(with(nothing_to_refuse), Vec::<String>::new());
     }
@@ -356,8 +360,13 @@ fn an_input_refuses_what_it_does_not_know_at_every_depth() {
         ("use crate::desk::Row;", "ontology_atlas::desk"),
         ("use another_crate::desk::Row;", "another_crate::desk"),
     ] {
-        let offences = found(LISTED, &format!("{line}{nested}"), &[(place, row)]);
-        only(&offences, "[T6] `Row`");
+        for nested in [
+            &nested,
+            &asking("#[wire(input)] struct A { rows: Option<Row> }"),
+        ] {
+            let offences = found(LISTED, &format!("{line}{nested}"), &[(place, row)]);
+            only(&offences, "[T6] `Row`");
+        }
     }
 }
 
@@ -390,6 +399,7 @@ fn an_input_this_test_cannot_read_is_refused() {
         "use outside::A;",
         "struct A; impl<'de> Deserialize<'de> for A {}",
         "#[derive(Serialize)] struct A { row: u32 }",
+        "#[wire(output)] struct A { row: u32 }",
         "#[cfg_attr(test, derive(Deserialize))] struct A { row: u32 }",
     ] {
         only(&found(LISTED, &asking(types), &[]), unread);
@@ -436,4 +446,358 @@ fn an_input_has_no_field_that_says_who_calls() {
         let input = asking(&format!("{CLOSED} struct A {{ {field} }}"));
         only(&found(LISTED, &input, &[]), "[I3] `A`");
     }
+    let of_the_wire = asking("#[wire(input)] struct A { caller: u32 }");
+    only(&found(LISTED, &of_the_wire, &[]), "[I3] `A`");
+}
+
+#[test]
+fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
+    let list =
+        "atlas_contract::spelled_before_the_rules!(input: a::Asked, B; output: super::Row,);";
+    let (names, unread) = wire_types::before_the_rules(&planted(BOOK, list));
+    assert_eq!(unread, Vec::<String>::new());
+    assert_eq!(
+        names,
+        BTreeSet::from(
+            [
+                "shelf::operations::Row",
+                "shelf::operations::shelf_book::B",
+                "shelf::operations::shelf_book::a::Asked",
+            ]
+            .map(String::from)
+        ),
+        "a second type of the same name is another one"
+    );
+    let (_, unread) =
+        wire_types::before_the_rules(&planted(BOOK, &list.replace("input:", "input")));
+    only(&unread, "[R-SER-1] `spelled_before_the_rules!`");
+
+    let of = |names: &[&str]| Lists {
+        spelled_before_the_rules: names.iter().map(ToString::to_string).collect(),
+        ..Lists::default()
+    };
+    let (two, one) = (of(&["Asked", "Row"]), of(&["Asked"]));
+    only(
+        &app_crate::list_offences(&one, &two),
+        "[R-SER-1] `Row` is new",
+    );
+    only(&app_crate::list_offences(&two, &one), "[R-SER-1] no longer");
+    assert_eq!(two.shared_with(&one), one);
+    assert_eq!(Lists::read(&two.text("# head\n")), two);
+
+    for by_hand in [
+        "impl WireOutput for Row {}",
+        "impl atlas_contract::WireInput for super::Row {}",
+        "fn hidden() { impl Definite for Row {} }",
+    ] {
+        only(
+            &wire_types::offences(&planted(BOOK, by_hand)),
+            "[R-SER-1] `Row` implements",
+        );
+    }
+    for (hidden, wanted) in [
+        (
+            "use atlas_contract::{Reading, WireOutput as W}; impl W for Row {}",
+            "[R-SER-1] `WireOutput` goes by the name `W`",
+        ),
+        (
+            "macro_rules! cross { ($row:ty) => { impl $crate::WireOutput for $row {} } }",
+            "[R-SER-1] a macro implements `WireOutput`",
+        ),
+        (
+            "cross! { impl Definite for Row {} }",
+            "[R-SER-1] a macro implements `Definite`",
+        ),
+    ] {
+        only(&wire_types::offences(&planted(BOOK, hidden)), wanted);
+    }
+    let bound =
+        "fn told<T: WireOutput>(row: T) {} const _: () = { told::<Row>(row!(WireOutput)) };";
+    assert!(wire_types::offences(&planted(BOOK, bound)).is_empty());
+    for by_hand in ["impl WireOutput for Row {}", "use a::Definite as D;"] {
+        for place in [
+            "atlas_contract::wire",
+            "ontology_atlas::work_status::asked_repository",
+        ] {
+            assert!(wire_types::offences(&planted(place, by_hand)).is_empty());
+        }
+    }
+}
+
+#[test]
+fn a_process_listed_or_signalled_outside_its_crate_is_named_on_every_system() {
+    let of = |path: &str, text: &str| machine_reads::offences(&planted(path, text));
+    for (text, rule) in [
+        ("fn f(p: i32) { unsafe { libc::kill(p, 9) } }", "[R-LIFE-6]"),
+        ("use libc::kill; fn f(p: i32) { kill(p, 9) }", "[R-LIFE-6]"),
+        (
+            "fn f(p: Pid) { rustix::process::kill_process(p, T) }",
+            "[R-LIFE-6]",
+        ),
+        (
+            "use rustix::process::pidfd_send_signal as send;",
+            "[R-LIFE-6]",
+        ),
+        (
+            "#[cfg(windows)] fn f(h: H) { unsafe { TerminateProcess(h, 1) } }",
+            "[R-LIFE-6]",
+        ),
+        ("fn f() { Command::new(\"/bin/kill\"); }", "[R-LIFE-6]"),
+        (
+            "const END: &str = \"/bin/kill\"; fn f() { Command::new(END); }",
+            "[R-LIFE-6]",
+        ),
+        ("const END: &str = \"taskkill\";", "[R-LIFE-6]"),
+        ("fn f() { unsafe { libc::proc_listallpids(b, n) } }", "[R4]"),
+        ("#[cfg(windows)] use W::CreateToolhelp32Snapshot;", "[R4]"),
+        (
+            "#[cfg(target_os = \"linux\")] fn f() { std::fs::read_dir(\"/proc\") }",
+            "[R4]",
+        ),
+        ("fn f() { Path::new(\"/proc\").read_dir() }", "[R4]"),
+        ("fn f(p: u32) { read(format!(\"/proc/{p}/stat\")) }", "[R4]"),
+        ("fn f() { Command::new(\"ps\"); }", "[R4]"),
+    ] {
+        only(&of("ontology_atlas::shelf", text), rule);
+        assert_eq!(of("machine_calls::linux", text), Vec::<String>::new());
+    }
+    let allowed = "fn f(k: ProcessKey, c: &mut Child) {
+        k.signal(Signal::KILL);
+        c.kill();
+        std::fs::read_link(\"/proc/self/exe\");
+        let refused = [\"/proc\", \"/sys\"];
+        say(\"kill\");
+    }";
+    assert_eq!(of("ontology_atlas::shelf", allowed), Vec::<String>::new());
+}
+
+#[test]
+fn a_new_read_of_a_fact_another_module_reads_is_named_and_a_gone_one_lowers_the_list() {
+    let reads = |text: &str| {
+        let modules = planted("ontology_atlas::shelf", text);
+        Lists {
+            unowned_reads: machine_reads::unowned_reads(&modules),
+            ..Lists::default()
+        }
+    };
+    let none = Lists::default();
+    for (text, kind) in [
+        ("fn f() { KernelProcesses.own() }", "process listing"),
+        (
+            "fn f(s: S) { machine_facts::with_folders(&s) }",
+            "process listing",
+        ),
+        ("fn f(s: S) { listed_processes(&s) }", "process listing"),
+        (
+            "fn f() { git(&[\"status\", \"--porcelain=v2\"]) }",
+            "git status",
+        ),
+        ("fn f() { git(PORCELAIN_STATUS) }", "git status"),
+        (
+            "fn f(home: &Path) { home.join(\"projects\") }",
+            "session files",
+        ),
+        (
+            "fn f(home: &Path) { home.join(\"sessions\") }",
+            "session files",
+        ),
+        (
+            "fn f(user: &Path) { user.join(\".claude/projects\") }",
+            "session files",
+        ),
+        (
+            "fn f(user: &Path) { user.join(\".codex\").join(\"sessions\") }",
+            "session files",
+        ),
+    ] {
+        let now = reads(text);
+        let rose = format!(
+            "[R4] files that run a process listing, `git status` or a session-file read outside \
+             their fact owner: 0 listed, 1 now: `{kind}: ontology_atlas::shelf` is new"
+        );
+        only(&app_crate::list_offences(&none, &now), &rose);
+        assert_eq!(app_crate::list_offences(&now, &now), Vec::<String>::new());
+        only(
+            &app_crate::list_offences(&now, &none),
+            "[R4] no longer read:",
+        );
+    }
+    for elsewhere in [
+        "fn f() { say(\"status\"); open(\"projects\") }",
+        "fn f(data: &Path) { data.join(\"undo\").join(\"sessions\") }",
+        "fn f(data: &Path) { data.join(\"undo/sessions\") }",
+        "use crate::board::agent_processes::{self, AgentTool};",
+    ] {
+        assert!(reads(elsewhere).unowned_reads.is_empty(), "{elsewhere}");
+    }
+}
+
+#[test]
+fn a_fact_owner_reads_its_own_fact_and_no_other() {
+    let reads =
+        |path: &str, text: &str| machine_reads::unowned_reads(&planted(path, text)).into_iter();
+    let lists = "fn f() { KernelProcesses.own() }";
+    assert_eq!(reads("machine_facts::processes", lists).count(), 0);
+    assert_eq!(
+        reads(
+            "machine_facts::processes",
+            "fn f() { git(PORCELAIN_STATUS) }"
+        )
+        .count(),
+        1
+    );
+}
+
+#[test]
+fn a_new_lock_thread_or_endless_queue_of_the_app_is_named_and_a_gone_one_lowers_the_list() {
+    let of = |text: &str| Lists {
+        waits: waits::left(&planted("ontology_atlas::shelf", text)),
+        ..Lists::default()
+    };
+    let none = Lists::default();
+    for (text, line) in [
+        (
+            "static HELD: Mutex<Option<u8>> = Mutex::new(None);",
+            "static lock: ontology_atlas::shelf::HELD",
+        ),
+        (
+            "fn f() { static ONE: OnceLock<RwLock<u8>> = OnceLock::new(); }",
+            "static lock: ontology_atlas::shelf::ONE",
+        ),
+        (
+            "static BOOK: Book = Book::new(); struct Book { rows: std::sync::Mutex<u8> }",
+            "static lock: ontology_atlas::shelf::BOOK",
+        ),
+        (
+            "use std::thread::spawn; fn f() { spawn(|| ()); }",
+            "thread start: ontology_atlas::shelf #1",
+        ),
+        (
+            "use std::{thread::{self as threads}, fs}; fn f() { threads::spawn(|| ()); }",
+            "thread start: ontology_atlas::shelf #1",
+        ),
+        (
+            "fn f() { std::thread::spawn(|| ()); }",
+            "thread start: ontology_atlas::shelf #1",
+        ),
+        (
+            "fn f() { thread::Builder::new().spawn(|| ()) }",
+            "thread start: ontology_atlas::shelf #1",
+        ),
+        (
+            "fn f() { let (a, b) = mpsc::channel(); }",
+            "queue without a bound: ontology_atlas::shelf #1",
+        ),
+        (
+            "fn f() { let (a, b) = tokio::sync::mpsc::unbounded_channel(); }",
+            "queue without a bound: ontology_atlas::shelf #1",
+        ),
+    ] {
+        let now = of(text);
+        let rose = format!(
+            "[R8] static locks, thread starts and queues without a bound rose from 0 to 1: \
+             `{line}` is new"
+        );
+        only(&app_crate::list_offences(&none, &now), &rose);
+        assert_eq!(app_crate::list_offences(&now, &now), Vec::<String>::new());
+        only(&app_crate::list_offences(&now, &none), "[R8] gone from");
+    }
+    let two = of("fn f() { std::thread::spawn(a); std::thread::spawn(b); }");
+    let one = of("fn f() { std::thread::spawn(a); }");
+    only(&app_crate::list_offences(&one, &two), "[R8] static locks");
+    assert_eq!(two.shared_with(&one), one, "one gone leaves the other");
+    let allowed = "static PAGE: OnceLock<u64> = OnceLock::new();
+        fn f(app: App) {
+            let (a, b) = oneshot::channel();
+            let (c, d) = mpsc::channel(4);
+            WebviewWindow::Builder::new(app);
+            spawn(a);
+        }
+        use tokio::spawn;
+        static BOOK: Book = Book::new();
+        struct Book { rows: Vec<u8> }";
+    assert_eq!(of(allowed), none);
+}
+
+#[test]
+fn a_service_crate_that_is_open_or_may_be_unsafe_is_named() {
+    const CLOSED: &str = "#![forbid(unsafe_code)]\n#![deny(unreachable_pub)]\n";
+    let of = |lib: &str| service_crates::surface_offences("desk-facts", lib);
+    let closed = format!("{CLOSED}mod desk;\npub use desk::{{Desk, Chair}};");
+    assert_eq!(of(&closed), Vec::<String>::new());
+    for (lib, wanted) in [
+        ("#![deny(unreachable_pub)]".to_string(), "[R-LINT-6] crate"),
+        ("#![forbid(unsafe_code)]".to_string(), "[T19] `desk-facts`"),
+        (format!("{CLOSED}pub mod desk;"), "[T19] `desk-facts`"),
+        (format!("{CLOSED}pub use desk::*;"), "[T19] `desk-facts`"),
+        (
+            format!("{CLOSED}pub use desk::{{chair::*, Desk}};"),
+            "[T19] `desk-facts`",
+        ),
+    ] {
+        only(&of(&lib), wanted);
+    }
+}
+
+#[test]
+fn a_limit_without_its_budget_is_named() {
+    let of = service_crates::limit_offences;
+    for cited in [
+        "const SHARED: Duration = secs(1); // Q3",
+        "pub(crate) const LINKS: usize = 64; // not a budget: it ends a loop",
+        "const LONG: Duration =\n    Duration::from_secs(1); // Q40",
+    ] {
+        assert_eq!(of(cited), Vec::<String>::new(), "{cited}");
+    }
+    for bare in [
+        "const SHARED: Duration = secs(1);",
+        "const SHARED: Duration = secs(1); // Quick",
+        "const SHARED: Duration = secs(1); // not a budget: ",
+        "const SHARED: Duration = secs(1);\n\nconst REST: u8 = 1; // Q3",
+        "const SHARED: Duration = secs(1);\nconst REST: u8 = 1; // Q3",
+    ] {
+        only(&of(bare), "[R-NAME-18] limit `SHARED` cites no budget");
+    }
+}
+
+#[test]
+fn a_port_named_for_the_pattern_or_faked_twice_is_named() {
+    let of = |text: &str| service_crates::port_name_offences(&planted("desk::ports", text));
+    only(
+        &of("pub trait ClockPort {}"),
+        "[R-NAME-10] trait `ClockPort`: name the need, `Clock`",
+    );
+    only(&of("trait ClockImpl {}"), "[R-NAME-10]");
+    assert_eq!(
+        of("pub trait Clock {} trait Export {}"),
+        Vec::<String>::new()
+    );
+
+    // Spelled in two parts, or this file would be one that fakes the port.
+    let fake = &format!("impl {} for FakeProcesses {{}}", "Processes");
+    only(
+        &service_crates::fake_offences("src/work_status/x_tests.rs", fake),
+        "[R-TEST-4] `FakeProcesses` in `src/work_status/x_tests.rs`",
+    );
+    let home = "crates/machine-calls/src/scripted.rs";
+    assert_eq!(
+        service_crates::fake_offences(home, fake),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_second_owner_of_this_computer_is_named() {
+    let of = |path: &str| {
+        let text = "fn f(on: &Handle) { MachineFacts::of_this_computer(on); }";
+        machine_reads::offences(&planted(path, text))
+    };
+    only(
+        &of("ontology_atlas::shelf"),
+        "[I1] `ontology_atlas::shelf` starts",
+    );
+    assert_eq!(
+        of("ontology_atlas::work_status::running"),
+        Vec::<String>::new()
+    );
 }

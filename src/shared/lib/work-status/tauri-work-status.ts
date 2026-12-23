@@ -4,7 +4,7 @@ import type {
   AgentSessionsRead, CommandLineRead, FilePulseRead, LoadAnswer, ServerStopOffer, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
 } from '@/shared/contract/work-status';
 
-import { call } from '../atlas-client/call';
+import { call, type Reply } from '../atlas-client/call';
 
 export type * from '@/shared/contract/work-status';
 
@@ -26,27 +26,30 @@ function sendSwitch(command: string, args?: Record<string, unknown>): Promise<vo
   return sent.then(() => undefined);
 }
 
+/** The answer of every read outside the app: there is nothing to read, which is no failure. */
+export const NO_APP = { kind: 'ok', value: null } as const;
+
 export function isWorkStatusAvailable(): boolean {
   return typeof window !== 'undefined' && isTauri();
 }
 
-export async function readWorkStatus(repositoryPath: string): Promise<WorkStatusSnapshot | null> {
-  return isWorkStatusAvailable() ? call('work_status_read', { repositoryPath }) : null;
+export async function readWorkStatus(repositoryPath: string): Promise<Reply<WorkStatusSnapshot | null>> {
+  return isWorkStatusAvailable() ? call('work_status_read', { repositoryPath }) : NO_APP;
 }
 
 /** Changes when a worktree is added, removed, locked, unlocked or committed to; costs no process. */
-export async function readWorkStatusFingerprint(repositoryPath: string): Promise<string | null> {
-  return isWorkStatusAvailable() ? call('work_status_fingerprint', { repositoryPath }) : null;
+export async function readWorkStatusFingerprint(repositoryPath: string): Promise<Reply<string | null>> {
+  return isWorkStatusAvailable() ? call('work_status_fingerprint', { repositoryPath }) : NO_APP;
 }
 
 /** One stamp per worktree id from stats of its `HEAD`, `index` and reflog; costs no process. */
-export async function readActivityStamps(repositoryPath: string): Promise<Record<string, string> | null> {
-  return isWorkStatusAvailable() ? call('work_status_activity_stamps', { repositoryPath }) : null;
+export async function readActivityStamps(repositoryPath: string): Promise<Reply<Record<string, string> | null>> {
+  return isWorkStatusAvailable() ? call('work_status_activity_stamps', { repositoryPath }) : NO_APP;
 }
 
 /** One worktree's newest commit subjects and uncommitted files: two `git` processes, one read at a time. */
-export async function readWorktreeActivity(repositoryPath: string, worktreeId: string, baseBranch: string | null): Promise<WorktreeActivity | null> {
-  return isWorkStatusAvailable() ? call('work_status_activity', { repositoryPath, worktreeId, baseBranch }) : null;
+export async function readWorktreeActivity(repositoryPath: string, worktreeId: string, baseBranch: string | null): Promise<Reply<WorktreeActivity | null>> {
+  return isWorkStatusAvailable() ? call('work_status_activity', { repositoryPath, worktreeId, baseBranch }) : NO_APP;
 }
 
 /**
@@ -56,8 +59,8 @@ export async function readWorktreeActivity(repositoryPath: string, worktreeId: s
  * `heldSerial` is the `readSerial` of the answer the caller holds, sent only as a plain integer: an
  * answer unchanged since comes without rows.
  */
-export async function readAgentSessions(repositoryPath: string, heldSerial: number | null, steps = false): Promise<AgentSessionsRead | null> {
-  if (!isWorkStatusAvailable()) return null;
+export async function readAgentSessions(repositoryPath: string, heldSerial: number | null, steps = false): Promise<Reply<AgentSessionsRead | null>> {
+  if (!isWorkStatusAvailable()) return NO_APP;
   const readSerial = heldSerial !== null && Number.isSafeInteger(heldSerial) && heldSerial >= 0 ? heldSerial : null;
   return call('work_status_agent_sessions', { repositoryPath, readSerial, steps });
 }
@@ -82,8 +85,8 @@ export async function setSessionNamesRead(on: boolean): Promise<void> {
  * Every session's and subagent's steps of the last 15 minutes that started or changed after the
  * answer of serial `since`; `null`: not now, so the caller keeps what it had.
  */
-export async function readStepTrail(repositoryPath: string, since: number | null): Promise<StepTrailRead | null> {
-  return isWorkStatusAvailable() ? call('work_status_step_trail', { repositoryPath, since }) : null;
+export async function readStepTrail(repositoryPath: string, since: number | null): Promise<Reply<StepTrailRead | null>> {
+  return isWorkStatusAvailable() ? call('work_status_step_trail', { repositoryPath, since }) : NO_APP;
 }
 
 /**
@@ -91,8 +94,8 @@ export async function readStepTrail(repositoryPath: string, since: number | null
  * watcher to those worktrees; Rust answers from memory, so every notice since the last ask arrives
  * in one answer. `null` where this system has no pulse.
  */
-export async function readFilePulse(repositoryPath: string, worktreeIds: readonly string[]): Promise<FilePulseRead | null> {
-  return isWorkStatusAvailable() ? call('work_status_file_pulse', { repositoryPath, worktreeIds }) : null;
+export async function readFilePulse(repositoryPath: string, worktreeIds: readonly string[]): Promise<Reply<FilePulseRead | null>> {
+  return isWorkStatusAvailable() ? call('work_status_file_pulse', { repositoryPath, worktreeIds }) : NO_APP;
 }
 
 /** The screen is hidden or closed: the watcher ends, and the counts it had stay for the hour. */
@@ -112,8 +115,8 @@ export async function setStepsRead(on: boolean): Promise<void> {
  * One command reduced to the line Running shows, masked and cut by the same Rust rule as a
  * session-file step. `null` where this system has no work status.
  */
-export async function readCommandLine(command: string): Promise<CommandLineRead | null> {
-  return isWorkStatusAvailable() ? call('work_status_command_line', { command }) : null;
+export async function readCommandLine(command: string): Promise<Reply<CommandLineRead | null>> {
+  return isWorkStatusAvailable() ? call('work_status_command_line', { command }) : NO_APP;
 }
 
 /** Tells Rust whether the person leaves the pulse on. Off ends the watcher and drops every count. */
@@ -136,8 +139,8 @@ export async function readLoad(
   repositoryPath: string,
   sessionPids: readonly number[] = [],
   stepStartsMs?: Record<number, number>,
-): Promise<LoadAnswer | null> {
-  if (!isWorkStatusAvailable()) return null;
+): Promise<Reply<LoadAnswer | null>> {
+  if (!isWorkStatusAvailable()) return NO_APP;
   const pids = sessionPids.slice(0, MAX_SESSION_PIDS);
   if (stepStartsMs === undefined) return call('work_status_load', { repositoryPath, sessionPids: pids });
   const starts: Record<number, number> = {};
@@ -162,6 +165,8 @@ export type ServerStop =
   | { status: 'stillRunning' }
   /** Another process under the same session listens on a port the server held. */
   | { status: 'again' }
+  /** The server ended, and the system refused to tell whether something it left behind holds a port. */
+  | { status: 'endedUnchecked' }
   /** The offer is gone or its process is not the same any more, so nothing was sent. */
   | { status: 'changed' };
 

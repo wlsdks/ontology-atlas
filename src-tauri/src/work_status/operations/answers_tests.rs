@@ -6,6 +6,10 @@ use std::process::Command;
 use std::{process::Stdio, time::Duration};
 
 use act_door::{Catalogue, CatalogueBuilder, Dispatched, Failure};
+use machine_calls::process_key::ProcessKey;
+use machine_calls::processes::{ProcessRecord, Unlisted};
+use machine_calls::scripted::{Scripted, ScriptedProcesses};
+use machine_facts::MachineFacts;
 use serde_json::{Value, json};
 use tauri::Manager;
 use tauri::test::MockRuntime;
@@ -17,8 +21,26 @@ use crate::transports::page::tests::MINT;
 use crate::vault::grants::EnforcedScope;
 use crate::work_status::running::Running;
 use crate::work_status::start_no_program;
-#[cfg(target_os = "macos")]
-use crate::work_status::work_status_set_load;
+use crate::work_status::{
+    work_status_set_agent_sessions_read, work_status_set_file_pulse, work_status_set_load,
+    work_status_set_session_names, work_status_set_steps_read,
+};
+
+/// The person's five privacy switches, as the page sends them.
+const SWITCHES: [fn(bool); 5] = [
+    work_status_set_agent_sessions_read,
+    work_status_set_session_names,
+    work_status_set_steps_read,
+    work_status_set_file_pulse,
+    work_status_set_load,
+];
+
+fn app_on(computer: ScriptedProcesses) -> tauri::App<MockRuntime> {
+    let app = tauri::test::mock_app();
+    let runtime = tauri::async_runtime::handle();
+    app.manage(MachineFacts::of(runtime.inner(), computer));
+    app
+}
 
 struct Reads {
     app: tauri::App<MockRuntime>,
@@ -28,18 +50,29 @@ struct Reads {
 
 impl Reads {
     fn open() -> Self {
-        Self::reading_on(Builder::new_multi_thread())
+        Self::reading_on(Builder::new_multi_thread(), tauri::test::mock_app())
+    }
+
+    /// The processes are those `computer` tells of, not those of the computer the test runs on.
+    fn open_on(computer: ScriptedProcesses) -> Self {
+        Self::reading_on(Builder::new_multi_thread(), app_on(computer))
     }
 
     /// No folder is granted on any thread a fetch reads on.
     fn open_with_nothing_granted() -> Self {
         let mut pool = Builder::new_multi_thread();
         pool.on_thread_start(|| std::mem::forget(EnforcedScope::granting(&[])));
-        Self::reading_on(pool)
+        Self::reading_on(pool, tauri::test::mock_app())
     }
 
-    fn reading_on(mut pool: Builder) -> Self {
-        let app = tauri::test::mock_app();
+    fn reading_on(pool: Builder, app: tauri::App<MockRuntime>) -> Self {
+        for send in SWITCHES {
+            send(true);
+        }
+        Self::with_no_switch_sent(pool, app)
+    }
+
+    fn with_no_switch_sent(mut pool: Builder, app: tauri::App<MockRuntime>) -> Self {
         app.manage(AcpSessions::default());
         let mut catalogue = CatalogueBuilder::default();
         register(&mut catalogue, &Running::of(app.handle()));
@@ -146,6 +179,143 @@ fn a_snapshot_names_the_worktree_and_an_agent_started_after_the_catalogue() {
     assert_eq!(ask(&folder.path().join("gone")), unread("unreadable"));
     let plain = tempfile::tempdir().expect("a folder");
     assert_eq!(ask(plain.path()), unread("not-repository"));
+}
+
+/// Atlas and one Codex that works in `folder`.
+fn computer_with_codex_in(folder: &Path) -> ScriptedProcesses {
+    ScriptedProcesses::running(PERSON, vec![process(40, 20, "codex", folder)])
+}
+
+const PERSON: u32 = 501;
+
+fn process(pid: u32, parent: u32, name: &str, folder: &Path) -> Scripted {
+    Scripted {
+        record: ProcessRecord {
+            key: ProcessKey::fixture(pid),
+            parent,
+            uid: PERSON,
+            name: name.into(),
+        },
+        executable: Some(format!("/opt/{name}").into()),
+        working_folder: Some(folder.to_path_buf()),
+    }
+}
+
+/// Its table is still shared when the next ask comes, with the agent and what it ran in it.
+#[test]
+fn an_atlas_conversation_that_just_ended_is_no_agent_outside_atlas() {
+    let folder = repository();
+    let root = crate::verbatim::canonicalize(folder.path()).expect("the folder's real path");
+    let tree = vec![
+        process(77, 30, "node", &root),
+        process(78, 77, "claude", &root),
+    ];
+    let computer = ScriptedProcesses::running(PERSON, tree);
+    let reads = Reads::open_on(computer.clone());
+    let sessions = reads.app.state::<AcpSessions>();
+    sessions
+        .insert("acp-1".into(), 77, root, std::io::sink())
+        .expect("registers");
+    let row = || {
+        let board = reads.about(folder.path(), "work_status_read", &json!({}));
+        let row = &board["worktrees"][0];
+        (row["acpPids"].clone(), row["agentProcesses"].clone())
+    };
+    assert_eq!(row(), (json!([77]), json!([])));
+    sessions.end_stand_in("acp-1").expect("ends");
+    assert_eq!(row(), (json!([]), json!([])));
+    assert_eq!(computer.listings(), 1, "the second ask shared the table");
+}
+
+/// The three operations of one beat, one after another: asks that overlap would share one listing
+/// with nothing kept between them. The two before the last read a few small files, far under the
+/// second a table is shared for.
+#[test]
+fn a_beat_of_the_board_lists_the_processes_once_and_a_refusal_is_told_as_one() {
+    let folder = repository();
+    let root = crate::verbatim::canonicalize(folder.path()).expect("the folder's real path");
+    let computer = computer_with_codex_in(&root);
+    let reads = Reads::open_on(computer.clone());
+    start_no_program();
+    let ask = |name: &str, more: Value| reads.about(folder.path(), name, &more);
+    let fingerprint = ask("work_status_fingerprint", json!({}));
+    let sessions = ask("work_status_agent_sessions", json!({ "steps": false }));
+    let board = ask("work_status_read", json!({}));
+    assert_eq!(
+        computer.listings(),
+        1,
+        "[R-FACT-1] one board ask listed the processes more than once: ask `MachineFacts`, which \
+         hands one table to every reader"
+    );
+    let codex = &board["worktrees"][0]["agentProcesses"][0];
+    assert_eq!(
+        (&codex["pid"], &codex["tool"]),
+        (&json!(40), &json!("codex"))
+    );
+    assert!(sessions.is_object() && fingerprint.is_string());
+
+    let refusing = Reads::open_on(ScriptedProcesses::unlisted(Unlisted::Refused));
+    let ask = |name: &str, more: Value| refusing.about(folder.path(), name, &more);
+    let board = ask("work_status_read", json!({}));
+    assert_eq!(
+        board["agentProcessesRead"],
+        json!({ "kind": "unknown", "why": "refused" })
+    );
+    // Where the list is never run, a refusal changes nothing about that.
+    let said = if cfg!(target_os = "macos") {
+        "refused"
+    } else {
+        "unsupported"
+    };
+    assert_eq!(
+        ask("work_status_agent_sessions", json!({ "steps": false }))["status"],
+        said
+    );
+    assert_eq!(ask("work_status_fingerprint", json!({})), Value::Null);
+}
+
+/// An answer of `null` alone would not show it: the list looks for its sessions before it reads.
+#[test]
+fn until_a_switch_is_sent_and_while_it_is_off_nothing_it_covers_is_read() {
+    let folder = repository();
+    let computer = computer_with_codex_in(folder.path());
+    let app = app_on(computer.clone());
+    let reads = Reads::with_no_switch_sent(Builder::new_multi_thread(), app);
+    let ask = |name: &str, more: Value| reads.about(folder.path(), name, &more);
+    let nothing_is_read = |choice: &str| {
+        for (name, more) in [
+            ("work_status_agent_sessions", json!({ "steps": true })),
+            ("work_status_step_trail", json!({})),
+            ("work_status_file_pulse", json!({ "worktreeIds": ["main"] })),
+        ] {
+            assert_eq!(ask(name, more), Value::Null, "{name}, switch {choice}");
+        }
+        if cfg!(target_os = "macos") {
+            let load = ask("work_status_load", json!({}));
+            assert!(load.is_null(), "load, switch {choice}");
+        }
+        assert_eq!(
+            computer.listings(),
+            0,
+            "[R-FACT-7] processes were listed for a read whose switch is {choice}"
+        );
+    };
+    nothing_is_read("unread");
+    for send in SWITCHES {
+        send(false);
+    }
+    nothing_is_read("off");
+
+    start_no_program();
+    work_status_set_agent_sessions_read(true);
+    let read = ask("work_status_agent_sessions", json!({ "steps": true }));
+    assert!(read.is_object());
+    assert_eq!(computer.listings(), 1);
+    assert_eq!(
+        ask("work_status_step_trail", json!({})),
+        Value::Null,
+        "[R-FACT-7] steps were read with their switch off"
+    );
 }
 
 #[test]

@@ -25,9 +25,15 @@ pub struct Lists {
     /// The names of commands that R-NAME-4 refuses to a new operation: one keeps its name when it
     /// moves into the catalogue.
     pub kept_names: BTreeSet<String>,
+    /// The types that crossed to the page before `#[wire(…)]`.
+    pub spelled_before_the_rules: BTreeSet<String>,
     pub modules: BTreeSet<String>,
     /// `from -> to`.
     pub edges: BTreeSet<String>,
+    /// R4: `<kind of read>: <module>`, of every shipped crate.
+    pub unowned_reads: BTreeSet<String>,
+    /// R8: each static lock, thread start and queue without a bound of the app crate.
+    pub waits: BTreeSet<String>,
 }
 
 impl Lists {
@@ -45,8 +51,11 @@ impl Lists {
             commands: list("commands"),
             shell_commands: list("shell_commands"),
             kept_names: list("kept_names"),
+            spelled_before_the_rules: list("spelled_before_the_rules"),
             modules: list("modules"),
             edges: list("edges"),
+            unowned_reads: list("unowned_reads"),
+            waits: list("waits"),
         }
     }
 
@@ -56,8 +65,11 @@ impl Lists {
             ("commands", &self.commands),
             ("shell_commands", &self.shell_commands),
             ("kept_names", &self.kept_names),
+            ("spelled_before_the_rules", &self.spelled_before_the_rules),
             ("modules", &self.modules),
             ("edges", &self.edges),
+            ("unowned_reads", &self.unowned_reads),
+            ("waits", &self.waits),
         ] {
             let _ = writeln!(text, "\n{name} = [");
             for line in lines {
@@ -75,15 +87,23 @@ impl Lists {
             commands: both(&self.commands, &other.commands),
             shell_commands: both(&self.shell_commands, &other.shell_commands),
             kept_names: both(&self.kept_names, &other.kept_names),
+            spelled_before_the_rules: both(
+                &self.spelled_before_the_rules,
+                &other.spelled_before_the_rules,
+            ),
             modules: both(&self.modules, &other.modules),
             edges: both(&self.edges, &other.edges),
+            unowned_reads: both(&self.unowned_reads, &other.unowned_reads),
+            waits: both(&self.waits, &other.waits),
         }
     }
 
     pub fn counts(&self) -> String {
         format!(
-            "R1: {} commands; R11: {} modules, {} edges",
+            "R1: {} commands; R4: {} reads; R8: {} locks, threads and queues; R11: {} modules, {} edges",
             self.commands.len(),
+            self.unowned_reads.len(),
+            self.waits.len(),
             self.modules.len(),
             self.edges.len()
         )
@@ -249,6 +269,47 @@ fn handler_list(root: &Words) -> (BTreeSet<String>, BTreeSet<String>) {
     (names(shell).collect(), names(others).collect())
 }
 
+fn wait_offences(committed: &BTreeSet<String>, now: &BTreeSet<String>) -> Vec<String> {
+    let new = now.difference(committed).map(|wait| {
+        format!(
+            "[R8] static locks, thread starts and queues without a bound rose from {} to {}: \
+             `{wait}` is new: let one owner hold the value, and read a source through a `Lane` of \
+             `actor-kit`",
+            committed.len(),
+            now.len()
+        )
+    });
+    let mut offences: Vec<String> = new.collect();
+    let gone: Vec<&str> = committed.difference(now).map(String::as_str).collect();
+    if !gone.is_empty() {
+        offences.push(format!(
+            "[R8] gone from the app crate: {}: run {LOWER}",
+            gone.join(", ")
+        ));
+    }
+    offences
+}
+
+fn spelling_offences(was: &BTreeSet<String>, is: &BTreeSet<String>) -> Vec<String> {
+    let mut offences: Vec<String> = is
+        .difference(was)
+        .map(|name| {
+            format!(
+                "[R-SER-1] `{name}` is new in `spelled_before_the_rules!`: write `#[wire(input)]` or \
+                 `#[wire(output)]` on it instead"
+            )
+        })
+        .collect();
+    let gone: Vec<&str> = was.difference(is).map(String::as_str).collect();
+    if !gone.is_empty() {
+        offences.push(format!(
+            "[R-SER-1] no longer spelled before the rules: {}: run {LOWER}",
+            gone.join(", ")
+        ));
+    }
+    offences
+}
+
 /// Each line of `now` the committed lists lack, and each committed line that is gone.
 pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
     let mut offences: Vec<String> = now
@@ -293,6 +354,10 @@ pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
             unused.join(", ")
         ));
     }
+    offences.extend(spelling_offences(
+        &committed.spelled_before_the_rules,
+        &now.spelled_before_the_rules,
+    ));
     offences.extend(now.modules.difference(&committed.modules).map(|name| {
         format!(
             "[T20] `{name}` is a new module of the app crate: a new domain starts as a crate: \
@@ -306,6 +371,31 @@ pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
              value in where the root calls, or put what both need in a crate"
         )
     }));
+    let new_reads: Vec<&String> = now
+        .unowned_reads
+        .difference(&committed.unowned_reads)
+        .collect();
+    offences.extend(new_reads.iter().map(|read| {
+        format!(
+            "[R4] files that run a process listing, `git status` or a session-file read outside \
+             their fact owner: {} listed, {} now: `{read}` is new: ask the module that reads it \
+             already",
+            committed.unowned_reads.len(),
+            now.unowned_reads.len()
+        )
+    }));
+    let read_no_more: Vec<&str> = committed
+        .unowned_reads
+        .difference(&now.unowned_reads)
+        .map(String::as_str)
+        .collect();
+    if !read_no_more.is_empty() {
+        offences.push(format!(
+            "[R4] no longer read: {}: run {LOWER}",
+            read_no_more.join(", ")
+        ));
+    }
+    offences.extend(wait_offences(&committed.waits, &now.waits));
     let gone: Vec<&str> = committed
         .modules
         .difference(&now.modules)

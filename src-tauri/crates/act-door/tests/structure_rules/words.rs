@@ -38,6 +38,12 @@ pub fn listed_paths(tokens: TokenStream) -> Vec<Vec<String>> {
         .collect()
 }
 
+/// The names of `path`, in order.
+pub fn parts_of(path: &syn::Path) -> Vec<String> {
+    let parts = path.segments.iter();
+    parts.map(|part| part.ident.to_string()).collect()
+}
+
 impl Words {
     fn read(&mut self, tokens: TokenStream) {
         let trees: Vec<TokenTree> = tokens.into_iter().collect();

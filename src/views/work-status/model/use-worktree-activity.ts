@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { readActivityStamps, readWorktreeActivity, type WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { LATE, LATE_AGAIN_MS, inTime, type Late } from '@/shared/lib/work-status/late-read';
+import { PARTIAL_AGAIN_MS, createJudge, type Judge } from '@/shared/lib/work-status/late-read';
 
 /** How often the visible screen stats each worktree's `HEAD`, `index` and reflog right after a read. */
 export const STAMP_INTERVAL_MS = 1000;
@@ -33,9 +33,9 @@ interface Visit {
   stamp: string | null;
   /**
    * When to read again though nothing changed and no agent runs there: on the beat after no answer
-   * (it failed, or Rust was busy with another), in a minute after Git ran out of time or left a part out.
+   * (it failed, or Rust was busy with another), after this many ms when Git ran out of time or left a part out.
    */
-  again: 'onBeat' | 'inAMinute' | null;
+  again: 'onBeat' | number | null;
 }
 
 /**
@@ -48,8 +48,8 @@ export const ACTIVITY_NOT_READ: WorktreeActivity = Object.freeze({ stamp: '', co
  * What to show after a read. Files Git did not list are the ones held, with the time they were read,
  * beside the new commits; a late read leaves all but the count a push would send, which may have grown.
  */
-function shownAfter(read: WorktreeActivity | Late, held: WorktreeActivity | undefined): WorktreeActivity {
-  if (read === LATE) return held ? { ...held, unpushed: null } : ACTIVITY_NOT_READ;
+function shownAfter(read: WorktreeActivity | 'late', held: WorktreeActivity | undefined): WorktreeActivity {
+  if (read === 'late') return held ? { ...held, unpushed: null } : ACTIVITY_NOT_READ;
   if (read.uncommitted !== null || read.whole || !held?.uncommitted) return read;
   const { uncommitted, latestFile, files, removedFiles, readAtMs } = held;
   return { ...read, uncommitted, latestFile, files, removedFiles, readAtMs };
@@ -128,6 +128,12 @@ export function useWorktreeActivity(
     let timer: CancelDelay | undefined;
     let watching = false;
     let wait = STAMP_INTERVAL_MS;
+    const judges = new Map<string, Judge>();
+    const judgeOf = (key: string) => {
+      const judge = judges.get(key) ?? createJudge(ACTIVITY_MIN_GAP_MS);
+      judges.set(key, judge);
+      return judge;
+    };
     const visits = new Map<string, Visit>();
     let readsAtMs: number[] = [];
     let listsHeldAtMs: number | null = null;
@@ -145,8 +151,9 @@ export function useWorktreeActivity(
         const askedAtMs = Date.now();
         if (listsHeldAtMs !== null && askedAtMs - listsHeldAtMs >= LISTS_SURELY_HELD_MS) visits.clear();
         listsHeldAtMs = askedAtMs;
+        const stampsRead = await readActivityStamps(root);
         // eslint-disable-next-line no-restricted-syntax -- unread, every worktree is read on its beat instead of when its stamp moves
-        const stamps = await readActivityStamps(root).catch(() => null);
+        const stamps = stampsRead.kind === 'ok' ? stampsRead.value : null;
         if (cancelled) return;
         setState(current => (current.root === root ? { root, activity: withoutOldCounts(current.activity, stamps) } : current));
         for (;;) {
@@ -156,7 +163,7 @@ export function useWorktreeActivity(
           const beatMs = beatFor(live.size);
           const dueOf = (candidate: string, visit: Visit) => {
             const onBeat = live.has(candidate) || visit.again === 'onBeat';
-            const dueEveryMs = visit.again === 'inAMinute' ? Math.max(beatMs, LATE_AGAIN_MS) : onBeat ? beatMs : null;
+            const dueEveryMs = typeof visit.again === 'number' ? Math.max(beatMs, visit.again) : onBeat ? beatMs : null;
             return activityDue(visit, stamps?.[candidate], dueEveryMs, nowMs, changed.get(candidate) ?? null);
           };
           const key = nextToRead(order, visits, readsAtMs, dueOf, nowMs);
@@ -164,13 +171,15 @@ export function useWorktreeActivity(
           didRead = true;
           visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, again: 'onBeat' });
           readsAtMs = [...readsAtMs.filter(atMs => nowMs - atMs < MINUTE_MS), nowMs];
-          const read = await inTime(readWorktreeActivity(root, key, base)).catch(() => ACTIVITY_NOT_READ);
+          const reply = judgeOf(key)(await readWorktreeActivity(root, key, base));
           if (cancelled) return;
+          const read = reply.kind === 'ok' ? reply.value : reply.kind === 'late' ? 'late' : ACTIVITY_NOT_READ;
           if (read === null) continue;
           if (read !== ACTIVITY_NOT_READ) {
             const endedAtMs = Date.now();
-            const isMissingPart = read === LATE || !read.whole || read.uncommitted === null;
-            visits.set(key, { atMs: isMissingPart ? endedAtMs : nowMs, stamp: read === LATE ? stamps?.[key] ?? null : read.stamp, again: isMissingPart ? 'inAMinute' : null });
+            const againMs = reply.kind === 'late' ? reply.afterMs : PARTIAL_AGAIN_MS;
+            const isMissingPart = read === 'late' || !read.whole || read.uncommitted === null;
+            visits.set(key, { atMs: isMissingPart ? endedAtMs : nowMs, stamp: read === 'late' ? stamps?.[key] ?? null : read.stamp, again: isMissingPart ? againMs : null });
             // A late read was an ask too: Rust renews its lists as it ends.
             listsHeldAtMs = endedAtMs;
           }

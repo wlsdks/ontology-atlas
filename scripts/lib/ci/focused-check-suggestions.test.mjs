@@ -612,8 +612,8 @@ describe('focused check suggestions', () => {
     assert.deepEqual(crateTests(['src-tauri/crates/ontology-graph/src/graph_recompiler.rs']), [
       'pnpm rust:test -p ontology-graph',
     ]);
-    assert.deepEqual(crateTests(['src-tauri/crates/vault-index/tests/index.rs', 'src-tauri/crates/answer-format/Cargo.toml']), [
-      'pnpm rust:test -p answer-format -p vault-index',
+    assert.deepEqual(crateTests(['src-tauri/crates/vault-index/tests/index.rs', 'src-tauri/crates/confined-files/Cargo.toml']), [
+      'pnpm rust:test -p confined-files -p vault-index',
     ]);
     assert.deepEqual(crateTests(['src-tauri/src/git/briefing/tests.rs']), [
       'pnpm rust:test -p ontology-atlas',
@@ -637,7 +637,7 @@ describe('focused check suggestions', () => {
   it('runs the doc-tests of a crate that has them when it or what they are written against changes', () => {
     const docTests = (path) => commandNames(suggestFocusedChecks([path])).filter((command) => command.includes('cargo test --doc'));
     const command = 'RUSTC_BOOTSTRAP=1 cargo test --doc --manifest-path src-tauri/Cargo.toml --locked -p atlas-contract --target-dir src-tauri/target/doc-tests';
-    for (const path of ['src-tauri/crates/atlas-contract/src/wrong_additions.rs', 'src-tauri/crates/atlas-contract/Cargo.toml', 'src-tauri/crates/act-door/src/caller.rs']) {
+    for (const path of ['src-tauri/crates/atlas-contract/src/wrong_additions.rs', 'src-tauri/crates/atlas-contract/Cargo.toml', 'src-tauri/crates/act-door/src/caller.rs', 'src-tauri/crates/wire-shape/src/lib.rs', 'src-tauri/crates/iso-time/src/lib.rs']) {
       assert.deepEqual(docTests(path), [command], path);
     }
     assert.ok(isRustCrateTestCommand(command), 'the planner keeps it out of the lanes without a Rust toolchain');

@@ -19,6 +19,8 @@ mod plan;
 #[cfg(not(windows))]
 mod tests;
 
+#[cfg(not(windows))]
+use machine_calls::processes::KernelProcesses;
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -133,7 +135,8 @@ fn held() -> std::sync::MutexGuard<'static, Held> {
 
 #[cfg(not(windows))]
 fn holders(acp_pids: &[u32]) -> Option<Vec<Holder>> {
-    crate::work_status::agent_processes::processes_with_folders()
+    machine_facts::with_folders(&KernelProcesses)
+        .ok()
         .map(|facts| plan::holders_of(&facts, acp_pids))
 }
 

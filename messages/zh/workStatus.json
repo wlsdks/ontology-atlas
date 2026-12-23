@@ -27,7 +27,9 @@
       "timedOut": "{tool} 在 5 秒内没有应答。",
       "late": "这个文件夹没有及时应答。",
       "failed": "{tool} 出错结束。",
-      "unknownForm": "列表的格式 Atlas 不认识，可能是新版 {tool} 改了它。"
+      "unknownForm": "列表的格式 Atlas 不认识，可能是新版 {tool} 改了它。",
+      "refused": "无法读取有哪些程序在运行。",
+      "atlasFailed": "Atlas 内部出了问题。"
     }
   },
   "reads": {
@@ -172,6 +174,7 @@
       "stopped": ":{port} 已停止",
       "notStopped": "没能停止 :{port} 上的服务器。请再试一次。",
       "stillRunning": ":{port} 仍被占用。如果服务器还在运行，请在会话 {number} 的终端里停止它。",
+      "endedUnchecked": ":{port} 上的服务器已结束。Atlas 未能确认它启动的程序是否仍占用该端口。",
       "memory": "约可收回 {memory}。",
       "step": "会话 {number} 正在运行：{command}",
       "stopping": "正在停止…",
@@ -421,6 +424,8 @@
     "offBody": "打开后，Atlas 会读取这台电脑上 Claude Code 的会话列表。不写入，也不发送任何内容。",
     "offAction": "打开会话状态",
     "unreadTitle": "无法读取哪些智能体在工作",
+    "unreadBody": "在能读取之前，无法知道哪个会话在等你回复。Atlas 会在大约 1 分钟内重试。",
+    "stoppedBody": "读取已停止，无法知道哪个会话在等你回复。请退出 Atlas 再重新打开。",
     "copy": "复制命令",
     "copied": "已复制",
     "copyFailed": "未能复制",

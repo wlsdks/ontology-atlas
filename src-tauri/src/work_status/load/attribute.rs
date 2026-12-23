@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::work_status::agent_processes::AgentTool;
+use machine_facts::AgentTool;
 
 /// How a process is shown, by its kernel program name from a closed list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]

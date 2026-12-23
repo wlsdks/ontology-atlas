@@ -365,7 +365,7 @@ operating system answers `Unknown(NoSource)` (R-STATE-6, in
 
 | Port | macOS | Linux | Windows |
 |---|---|---|---|
-| process key: id and start time | `pbi_start_tvsec` (`work_status/worktrees/lock.rs:118-119`) | `/proc/<pid>/stat` field 22 and `btime`, with the tick rate read from `sysconf(_SC_CLK_TCK)` rather than assumed to be 100 (`lock.rs:152-181`) | `GetProcessTimes` (`lock.rs:134-149`) |
+| process key: id and start time | `pbi_start_tvsec` (`machine-calls/src/process_key.rs`) | `/proc/<pid>/stat` field 22 and `btime`, with the tick rate read from `sysconf(_SC_CLK_TCK)` rather than assumed to be 100 (the same file) | `GetProcessTimes` (the same file) |
 | signal by key | read the start time, then signal; a window of one system call remains, closed by the exit notice's registration on the same key | `pidfd_open`, compare, `pidfd_send_signal` on the same descriptor: no window | `OpenProcess`, compare, end through the same handle: an open handle stops the id being reused |
 | exit notice | `kqueue` `EVFILT_PROC` `NOTE_EXIT`; the lease owns the registration | a `pidfd` becomes readable at exit | the process handle, waited on by the runtime; dropping the lease unregisters and closes it |
 | ending what a program started | its process group | its process group | **one job object per started program**, closed to end every process in it; the Git runner and the agent start both use it |

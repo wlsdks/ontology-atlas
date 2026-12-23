@@ -1,10 +1,9 @@
 use std::convert::Infallible;
 use std::time::Duration;
 
-use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
-use serde::Deserialize;
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, wire};
 
-use crate::work_status::agent_processes;
+use crate::work_status::agent_processes::to_compare;
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::fingerprint::admin_fingerprint;
 use crate::work_status::running::Running;
@@ -12,9 +11,7 @@ use crate::work_status::running::Running;
 /// Spawns no process; the page rereads the snapshot only when it differs.
 pub(crate) struct WorkStatusFingerprint;
 
-#[derive(Deserialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 pub(crate) struct WorkStatusFingerprintInput {
     pub(crate) repository_path: AskedRepository,
 }
@@ -30,8 +27,8 @@ impl Fetch for WorkStatusFingerprint {
     type Output = Option<String>;
     type Failure = Infallible;
 
-    fn subject(input: &WorkStatusFingerprintInput) -> Option<&str> {
-        Some(input.repository_path.as_asked())
+    fn subject(input: &WorkStatusFingerprintInput) -> Option<Subject> {
+        Some(input.repository_path.subject())
     }
 }
 
@@ -39,13 +36,12 @@ impl Fetches<WorkStatusFingerprint> for Running {
     fn fetch(
         &self,
         input: WorkStatusFingerprintInput,
-        _: &Budget,
+        budget: &Budget,
     ) -> Result<Option<String>, Halt<Infallible>> {
-        let processes = || agent_processes::agent_processes(&self.agent_pids());
-        Ok(input
-            .repository_path
-            .granted()
-            .ok()
-            .and_then(|root| admin_fingerprint(&root, processes().rows())))
+        let Ok(root) = input.repository_path.granted() else {
+            return Ok(None);
+        };
+        let agents = to_compare(self.agents_outside(&self.agent_pids(), budget)?);
+        Ok(agents.and_then(|agents| admin_fingerprint(&root, &agents)))
     }
 }

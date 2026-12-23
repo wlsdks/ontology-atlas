@@ -31,6 +31,8 @@ use serde::Serialize;
 
 use counts::{Pulse, Verdict, VerdictBatch, WorktreePulse};
 
+use super::switch::Switch;
+
 /// The page asks every 2 s while visible. Past this long without an ask, Rust takes the screen
 /// as hidden: the watcher counts nothing and is ended, even if the page never said so.
 static ASK_LAPSE_MS: AtomicU64 = AtomicU64::new(10_000);
@@ -53,8 +55,8 @@ pub(crate) struct PulseRead {
 
 #[derive(Default)]
 struct State {
-    /// The person switched the pulse off: nothing is watched or held, whoever asks.
-    off: bool,
+    /// Only while this is on is anything watched or held, whoever asks.
+    switch: Switch,
     pulse: Pulse,
     last_ask: Option<Instant>,
 }
@@ -92,8 +94,8 @@ fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
 /// The counts of each drawn worktree. `listed` is every worktree Git lists for the repository;
 /// `drawn` the ids the page draws as rooms, of which only listed ones are watched, within
 /// `soft_open_file_limit` (see `affordable_roots`). Asks Git about waiting paths through `check`
-/// with no lock held, starts or moves the watcher, and answers from memory. `None` while switched
-/// off, also when switched off during the ask.
+/// with no lock held, starts or moves the watcher, and answers from memory. `None` unless
+/// switched on, also when switched off during the ask.
 pub(crate) fn pulse_read(
     listed: Vec<(PathBuf, String)>,
     drawn: &[String],
@@ -103,7 +105,7 @@ pub(crate) fn pulse_read(
     let _asking = held(&ASKING);
     let (roots, batches) = {
         let mut state = held(state());
-        if state.off {
+        if !state.switch.is_on() {
             return None;
         }
         state.last_ask = Some(Instant::now());
@@ -120,7 +122,7 @@ pub(crate) fn pulse_read(
         .collect();
     let accepted = watch(&roots, soft_open_file_limit);
     let mut state = held(state());
-    if state.off {
+    if !state.switch.is_on() {
         return None;
     }
     state
@@ -199,7 +201,7 @@ fn affordable_roots(
 /// among the affordable ones.
 fn watch(roots: &[PathBuf], soft_open_file_limit: u64) -> Vec<PathBuf> {
     let mut live = held(&WATCHER);
-    if held(state()).off {
+    if !held(state()).switch.is_on() {
         *live = None;
         return vec![];
     }
@@ -268,7 +270,7 @@ fn take_notice(shared: &Mutex<State>, event: &Event) {
     let asked_lately = state
         .last_ask
         .is_some_and(|ask| ask.elapsed() < ask_lapse());
-    if state.off || !asked_lately {
+    if !state.switch.is_on() || !asked_lately {
         return;
     }
     let at_ms = now_ms();
@@ -312,7 +314,7 @@ pub(crate) fn stop_watching() {
 pub(crate) fn set_watching(on: bool) {
     let _asking = held(&ASKING);
     let mut state = held(state());
-    state.off = !on;
+    state.switch = Switch::of(on);
     state.last_ask = None;
     if !on {
         state.pulse.forget_counts();

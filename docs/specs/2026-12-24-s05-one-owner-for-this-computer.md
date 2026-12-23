@@ -161,3 +161,12 @@ The page did not handle a late read. `DotName` (`FieldPane.tsx:279`) had no catc
     late for may take all that is left at the next ask. The lights have 15 s, as they can be the first
     to list a worktree's files.
   - What the page holds and is old says so, and a folder that is back is read at once.
+- 2026-12-24: S05c, as built, where it differs from the types above.
+  - `Lane` and `Owner` are one type, and `Facts`, `Word` and `Moment` are left out: a process table
+    is replaced whole, so nothing folds it and nothing asks when the last one was.
+  - `Pace` names the first rest too. A read that ends after its deadline still gives its table, told
+    as of then, and an asker behind a hung read is answered at once and not at its own limit.
+  - `Known` is `Yes`, `AsOf` or `Unknown`; the board shows no row that is not from now, and the session
+    list and the fingerprint compare with the last table for ten seconds.
+  - The listing switch is looked at before the processes are asked for. Before, a session list that was
+    switched off still listed them.

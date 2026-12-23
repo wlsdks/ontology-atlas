@@ -132,8 +132,8 @@ fn split_zone(rest: &str) -> Option<(&str, i64)> {
             let (clock, zone) = rest.split_at(position);
             let sign = if zone.starts_with('-') { -1 } else { 1 };
             let (hours, minutes) = zone.get(1..)?.split_once(':')?;
-            let offset = digits(hours, 2)? * 60 + digits(minutes, 2)?;
-            Some((clock, sign * offset))
+            let (hours, minutes) = (digits(hours, 2)?, digits(minutes, 2)?);
+            (hours < 24 && minutes < 60).then_some((clock, sign * (hours * 60 + minutes)))
         }
         _ => Some((rest, 0)),
     }
@@ -196,6 +196,9 @@ mod tests {
             "2026-11-20T09:10:60Z",
             "2026-11-20T09:10:00.Z",
             "+275760-09-13T00:00:00.000Z",
+            "2026-12-24T07:13:54+99:99",
+            "2026-12-24T07:13:54+24:00",
+            "2026-12-24T07:13:54-09:60",
         ] {
             assert_eq!(parse_iso(bad), None, "{bad}");
         }

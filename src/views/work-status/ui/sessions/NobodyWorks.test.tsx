@@ -52,6 +52,18 @@ it('says no agent works, gives the command that starts one, and what the last co
   expect(screen.queryByTestId('monitor-session-list')).toBeNull();
 });
 
+it.each([
+  ['refused', words.idle.unreadBody],
+  ['late', words.idle.unreadBody],
+  ['failed', words.idle.unreadBody],
+  ['stopped', words.idle.stoppedBody],
+] as const)('says the agents were not read, never that none works, while the processes are unknown: %s', async (processesUnread, body) => {
+  open({ processesUnread, sessionList: 'pending' });
+  expect(await lead()).toHaveTextContent(words.idle.unreadTitle + body);
+  expect(screen.queryByText(words.idle.title)).toBeNull();
+  expect(screen.queryByTestId('monitor-start-command')).toBeNull();
+});
+
 it('claims only the agents it reads when another one is on this computer', async () => {
   detect.mockResolvedValue(found('codex-acp', 'gemini'));
   open({ sessionList: 'noSession' });

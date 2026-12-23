@@ -4,7 +4,7 @@ import { lateAfter } from '@/tests/helpers/late-read';
 import { PULSE_ASK_MS, useFilePulse } from './use-file-pulse';
 
 const native = vi.hoisted(() => ({ readFilePulse: vi.fn(), pauseFilePulse: vi.fn(), setFilePulseRead: vi.fn() }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const IDS = ['feat-a', 'feat-b'];
@@ -124,6 +124,18 @@ describe('useFilePulse', () => {
     native.readFilePulse.mockResolvedValue(quiet);
     await settle(PULSE_ASK_MS);
     expect(result.current.status).toBe('read');
+  });
+
+  it('says the changes were not read while the switch cannot be sent, and sends it again with each ask', async () => {
+    native.setFilePulseRead.mockRejectedValueOnce(new Error('ipc closed'));
+    native.readFilePulse.mockImplementation(async () => (native.setFilePulseRead.mock.calls.length > 1 ? quiet : null));
+    const { result } = renderHook(() => useFilePulse('/repo', IDS, true));
+    await settle(0);
+    expect(result.current.status).toBe('failed');
+    await settle(PULSE_ASK_MS);
+    expect(result.current.status).toBe('read');
+    await settle(PULSE_ASK_MS);
+    expect(native.setFilePulseRead).toHaveBeenCalledTimes(2);
   });
 
   it('sends Rust only the repository and worktree ids, never a file name', async () => {

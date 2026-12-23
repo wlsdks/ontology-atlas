@@ -2,8 +2,7 @@ use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::time::Duration;
 
-use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
-use serde::Deserialize;
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, wire};
 
 use crate::work_status::activity::activity_stamps;
 use crate::work_status::asked_repository::AskedRepository;
@@ -13,9 +12,7 @@ use crate::work_status::running::Running;
 /// beat.
 pub(crate) struct WorkStatusActivityStamps;
 
-#[derive(Deserialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 pub(crate) struct WorkStatusActivityStampsInput {
     pub(crate) repository_path: AskedRepository,
 }
@@ -32,8 +29,8 @@ impl Fetch for WorkStatusActivityStamps {
     type Output = Option<BTreeMap<String, String>>;
     type Failure = Infallible;
 
-    fn subject(input: &WorkStatusActivityStampsInput) -> Option<&str> {
-        Some(input.repository_path.as_asked())
+    fn subject(input: &WorkStatusActivityStampsInput) -> Option<Subject> {
+        Some(input.repository_path.subject())
     }
 }
 

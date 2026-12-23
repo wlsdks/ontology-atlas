@@ -13,13 +13,10 @@ export function DotName({ root, geometry, dot, width }: { root: string; geometry
   const { generation } = geometry;
   useEffect(() => {
     let isHere = true;
-    readFieldNames(root, generation, dot).then(
-      answer => {
-        if (isHere && answer) setNames(answer);
-      },
-      // It stays unnamed; the app log holds why.
-      () => undefined,
-    );
+    void readFieldNames(root, generation, dot).then(reply => {
+      // A dot whose names did not come stays unnamed; the app log holds why.
+      if (isHere && reply.kind === 'ok' && reply.value) setNames(reply.value);
+    });
     return () => {
       isHere = false;
     };

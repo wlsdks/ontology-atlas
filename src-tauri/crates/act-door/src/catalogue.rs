@@ -132,14 +132,14 @@ impl CatalogueBuilder {
             F::NAME,
             Box::new(move |input| {
                 let input = decode::<F::Input>(input)?;
-                let subject = caught(|| Ok(F::subject(&input).map(str::to_owned)))?;
+                let subject = caught(|| Ok(F::subject(&input)))?;
                 let (reader, slots) = (Arc::clone(&reader), slots.clone());
                 Ok(Dispatched::Pending(PendingFetch(Box::pin(async move {
                     let budget = Budget::of(F::DEADLINE);
                     let read = move || fetched::<F>(&*reader, input, &budget);
                     match slots.run(subject, F::DEADLINE, read).await {
                         Ok(answer) => answer,
-                        Err(Stopped::DeadlinePassed) => Err(Failure::DeadlinePassed),
+                        Err(Stopped::DeadlinePassed) => Err(late::<F>()),
                         Err(Stopped::Panicked) => Err(Defect::Panicked.into()),
                     }
                 }))))
@@ -163,8 +163,16 @@ impl CatalogueBuilder {
     }
 }
 
+/// serde also reads a record from an array of its fields in order, which no page sends. Should a
+/// second kind of caller arrive, a top-level array is refused here, for every door.
 fn decode<Input: DeserializeOwned>(input: &Value) -> Result<Input, Failure> {
     caught(|| Input::deserialize(input).map_err(Failure::InvalidInput))
+}
+
+fn late<F: Fetch>() -> Failure {
+    Failure::DeadlinePassed {
+        ask_again: F::ASK_AGAIN,
+    }
 }
 
 fn fetched<F: Fetch>(
@@ -174,11 +182,11 @@ fn fetched<F: Fetch>(
 ) -> Result<AnswerJson, Failure> {
     // The pool may start it only after its caller was told.
     if budget.left().is_err() {
-        return Err(Failure::DeadlinePassed);
+        return Err(late::<F>());
     }
     match reader.fetch(input, budget) {
         Ok(output) => AnswerJson::of(&output),
-        Err(Halt::Late) => Err(Failure::DeadlinePassed),
+        Err(Halt::Late) => Err(late::<F>()),
         Err(Halt::Refused(failure)) => Err(Failure::refused(&failure)),
     }
 }

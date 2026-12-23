@@ -1,6 +1,16 @@
 //! A process named by its number together with the time the kernel says it started. The number
 //! alone names nothing for long: the system hands it to the next process once this one is gone,
 //! so every act reads the start time again and refuses a number that now belongs to another.
+//!
+//! A key comes from a child this program started or from a listing, never from a bare number:
+//!
+//! ```
+//! let started = machine_calls::process_key::StartTime::of(std::process::id());
+//! ```
+//! ```compile_fail,E0451
+//! let started = machine_calls::process_key::StartTime::of(std::process::id()).unwrap();
+//! let key = machine_calls::process_key::ProcessKey { pid: std::process::id(), started };
+//! ```
 
 use std::fmt;
 #[cfg(unix)]
@@ -8,29 +18,29 @@ use std::io;
 use std::process::Child;
 
 #[cfg(unix)]
-use crate::child_process::signal::{self, Signal};
+use crate::signal::{self, Signal};
 
 /// When a process started, in the kernel's own unit: microseconds since the Unix epoch on
 /// macOS, clock ticks since boot on Linux, 100 ns intervals since 1601 on Windows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct StartTime(u64);
+pub struct StartTime(u64);
 
 impl StartTime {
     /// Whole seconds since the Unix epoch, to compare with a start a lock reason wrote down.
-    pub(crate) fn unix_seconds(self) -> Option<i64> {
+    pub fn unix_seconds(self) -> Option<i64> {
         kernel::unix_seconds(self.0)
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct ProcessKey {
+pub struct ProcessKey {
     pid: u32,
     started: StartTime,
 }
 
 /// Why no key could be read for a number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum KeyError {
+pub enum KeyError {
     /// No process has the number.
     Gone,
     /// A process has it, but Atlas may not read when it started.
@@ -47,10 +57,10 @@ impl fmt::Display for KeyError {
 }
 
 /// Why an act on a key reached no process. Only Unix acts on a number; Windows ends a child's
-/// tree through the job that holds it (`child_process::job`).
+/// tree through the job that holds it (`job`).
 #[cfg(unix)]
 #[derive(Debug)]
-pub(crate) enum ActError {
+pub enum ActError {
     /// The process ended and no process holds its number.
     Gone,
     /// Another process holds the number now: nothing was signalled.
@@ -106,50 +116,53 @@ impl From<rustix::io::Errno> for ActError {
 
 impl StartTime {
     /// When the process with this number now started. Only for observing, such as a lock's
-    /// holder: an act takes a [`ProcessKey`], which is read from a child at its spawn or, in the
-    /// dev server's stop alone, built from the start its offer was made with.
-    pub(crate) fn of(pid: u32) -> Result<Self, KeyError> {
+    /// holder: an act takes a [`ProcessKey`], and none is made of this.
+    pub fn of(pid: u32) -> Result<Self, KeyError> {
         kernel::start_of(pid)
     }
 
     #[cfg(target_os = "macos")]
-    pub(crate) const fn of_record(record: &libc::proc_bsdinfo) -> Self {
+    pub(crate) const fn of_bsd_info(record: &libc::proc_bsdinfo) -> Self {
         Self(record.pbi_start_tvsec * kernel::MICROS_PER_SEC + record.pbi_start_tvusec)
     }
 
-    #[cfg(test)]
-    pub(crate) const fn fixture(raw: u64) -> Self {
-        Self(raw)
+    #[cfg(target_os = "linux")]
+    pub(crate) const fn of_ticks(ticks: u64) -> Self {
+        Self(ticks)
     }
 }
 
 impl ProcessKey {
     /// The key of a child this process spawned and has not waited for. Until that wait the
     /// system keeps the child's number, even once the child has exited, so the start read here
-    /// is the child's own.
-    pub(crate) fn of_child(child: &Child) -> Result<Self, KeyError> {
+    /// is the child's own. A child that was waited for has no key: its number may be another
+    /// program's.
+    pub fn of_child(child: &Child) -> Result<Self, KeyError> {
         let pid = child.id();
+        #[cfg(unix)]
+        signal::exit_of_own_child(pid).map_err(|_| KeyError::Gone)?;
         Ok(Self {
             pid,
             started: kernel::start_of(pid)?,
         })
     }
 
-    /// The key of the dev server a stop was offered for, from the pid and start read when the
-    /// offer was made. Only `work_status::process_signal` builds one, after a fresh listing showed
-    /// the same process.
-    #[cfg(target_os = "macos")]
-    pub(crate) const fn of_offered(pid: u32, started: StartTime) -> Self {
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    pub(crate) const fn of_record(pid: u32, started: StartTime) -> Self {
         Self { pid, started }
     }
 
-    pub(crate) const fn pid(self) -> u32 {
+    pub const fn started(self) -> StartTime {
+        self.started
+    }
+
+    pub const fn pid(self) -> u32 {
         self.pid
     }
 
     /// Whether the number still names this process.
     #[cfg(unix)]
-    pub(crate) fn verify(self) -> Result<(), ActError> {
+    pub fn verify(self) -> Result<(), ActError> {
         if kernel::start_of(self.pid)? == self.started {
             Ok(())
         } else {
@@ -158,7 +171,7 @@ impl ProcessKey {
     }
 
     #[cfg(unix)]
-    pub(crate) fn is_running(self) -> bool {
+    pub fn is_running(self) -> bool {
         self.verify().is_ok()
     }
 
@@ -167,7 +180,7 @@ impl ProcessKey {
     /// Linux whose kernel or sandbox refuses `pidfd_open`, compare and signal in two calls: a
     /// reuse of the number in the instructions between them is not preventable there.
     #[cfg(unix)]
-    pub(crate) fn signal(self, signal: Signal) -> Result<(), ActError> {
+    pub fn signal(self, signal: Signal) -> Result<(), ActError> {
         kernel::signal_verified(self, signal)
     }
 
@@ -181,18 +194,31 @@ impl ProcessKey {
     /// ends, and a new process takes the number and makes itself a group leader, the signal
     /// reaches that new group.
     #[cfg(unix)]
-    pub(crate) fn signal_group(self, signal: Signal) -> Result<(), ActError> {
+    pub fn signal_group(self, signal: Signal) -> Result<(), ActError> {
         match self.verify() {
             Ok(()) | Err(ActError::Gone) => Ok(signal::signal_group(self.pid, signal)?),
             Err(other) => Err(other),
         }
     }
 
-    #[cfg(test)]
-    pub(crate) const fn fixture(pid: u32) -> Self {
+    /// Signal 0 to the group this process leads: whether a member is left that this one may signal.
+    /// It sends nothing, so it asks about the number as it is now.
+    #[cfg(unix)]
+    pub fn probe_group(self) -> io::Result<()> {
+        signal::probe_group(self.pid)
+    }
+
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub const fn fixture(pid: u32) -> Self {
+        Self::fixture_started(pid, 0)
+    }
+
+    /// `started` in the kernel's own unit.
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub const fn fixture_started(pid: u32, started: u64) -> Self {
         Self {
             pid,
-            started: StartTime(0),
+            started: StartTime(started),
         }
     }
 }
@@ -204,12 +230,13 @@ mod kernel {
     pub(super) const MICROS_PER_SEC: u64 = 1_000_000;
 
     pub(super) fn start_of(pid: u32) -> Result<StartTime, KeyError> {
-        let raw = libc::pid_t::try_from(pid)
-            .ok()
-            .filter(|raw| *raw > 0)
-            .ok_or(KeyError::Gone)?;
-        if let Some(info) = crate::system_calls::macos::processes::bsd_info_including_exited(raw) {
-            return Ok(StartTime::of_record(&info));
+        record_of(pid).map(|record| StartTime::of_bsd_info(&record))
+    }
+
+    fn record_of(pid: u32) -> Result<libc::proc_bsdinfo, KeyError> {
+        signal::pid(pid).map_err(|_| KeyError::Gone)?;
+        if let Some(record) = crate::macos::processes::bsd_info_including_exited(pid) {
+            return Ok(record);
         }
         match signal::probe_process(pid) {
             Ok(()) => Err(KeyError::Unreadable),
@@ -234,18 +261,13 @@ mod kernel {
 #[cfg(target_os = "linux")]
 mod kernel {
     use super::{ActError, KeyError, ProcessKey, Signal, StartTime, signal};
+    use crate::proc_stat;
     use rustix::io::Errno;
     use rustix::process::{PidfdFlags, pidfd_open, pidfd_send_signal};
 
-    /// `starttime` is field 22 of `/proc/<pid>/stat`; the fields after `comm`'s closing
-    /// parenthesis begin at field 3.
-    const START_FIELD_AFTER_COMM: usize = 22 - 3;
-
     pub(super) fn start_of(pid: u32) -> Result<StartTime, KeyError> {
-        if signal::pid(pid).is_err() {
-            return Err(KeyError::Gone);
-        }
-        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).map_err(|error| {
+        signal::pid(pid).map_err(|_| KeyError::Gone)?;
+        let line = crate::linux::stat_line(pid).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound
                 || error.raw_os_error() == Some(libc::ESRCH)
             {
@@ -254,10 +276,8 @@ mod kernel {
                 KeyError::Unreadable
             }
         })?;
-        stat.rsplit_once(')')
-            .and_then(|(_, fields)| fields.split_whitespace().nth(START_FIELD_AFTER_COMM))
-            .and_then(|ticks| ticks.parse().ok())
-            .map(StartTime)
+        proc_stat::parse(&line)
+            .map(|stat| StartTime::of_ticks(stat.start_ticks))
             .ok_or(KeyError::Unreadable)
     }
 
@@ -296,7 +316,7 @@ mod kernel {
 #[cfg(windows)]
 mod kernel {
     use super::{KeyError, StartTime};
-    use crate::system_calls::windows::{OpenRefusal, ProcessHandle};
+    use crate::windows::{OpenRefusal, ProcessHandle};
 
     /// Seconds from 1601-01-01, where FILETIME counts from, to 1970-01-01.
     const FILETIME_TO_UNIX_SECS: i64 = 11_644_473_600;
@@ -343,8 +363,8 @@ mod kernel {
 #[cfg(unix)]
 #[cfg(test)]
 mod tests {
-    use super::{ActError, ProcessKey, StartTime};
-    use crate::child_process::signal::Signal;
+    use super::{ActError, KeyError, ProcessKey, StartTime};
+    use crate::signal::{self, Signal};
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
     use std::time::Duration;
@@ -385,5 +405,30 @@ mod tests {
             key.verify(),
             Err(ActError::Gone | ActError::Reused)
         ));
+    }
+
+    #[test]
+    fn a_child_has_a_key_until_it_is_collected() {
+        let mut child = Command::new("sleep")
+            .arg("30")
+            .process_group(0)
+            .spawn()
+            .expect("the stand-in starts");
+        let running = ProcessKey::of_child(&child).expect("a child's own start is readable");
+        signal::kill_group(&child);
+        signal::wait_uncollected(&child).expect("it ends");
+        assert_eq!(
+            ProcessKey::of_child(&child).ok(),
+            Some(running),
+            "an exited child still holds its number"
+        );
+        child.wait().expect("it is collected");
+        assert!(matches!(ProcessKey::of_child(&child), Err(KeyError::Gone)));
+        for stranger in [std::process::id(), std::os::unix::process::parent_id()] {
+            assert!(
+                signal::exit_of_own_child(stranger).is_err(),
+                "[R-LIFE-6] {stranger} is no child of this program"
+            );
+        }
     }
 }

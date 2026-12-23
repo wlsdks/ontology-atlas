@@ -36,7 +36,7 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | Each conversation costs four threads | N9; VERIFIED `acp/session.rs:74,494,602` (writer, exit watcher, line pump) |
 | One panic while the registry's lock is held makes every later call answer `session-registry-poisoned` | VERIFIED `acp/session.rs:105,122,136` |
 | State is spread over static locks, with no owner that can be restarted | N10 |
-| A process is signalled by its number alone | VERIFIED `child_process/signal.rs:19-21` |
+| A process is signalled by its number alone | until S05b; since then only a process key or an uncollected child is signalled (`src-tauri/crates/machine-calls/src/process_key.rs`) |
 | Nothing survives the app: every hosted agent ends at quit, crash and update | VERIFIED `lib.rs:691-708` (the exit path ends every conversation at `:697`) |
 
 What is right today and is kept: one place refuses new blocking work at exit and gives running work

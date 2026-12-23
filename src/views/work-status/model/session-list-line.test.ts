@@ -11,10 +11,16 @@ describe('sessionListLine', () => {
   });
 
   it('keeps each reason a list could not be read apart', () => {
-    for (const reason of ['timedOut', 'late', 'failed', 'unknownForm'] as const) {
-      expect(sessionListLine(reason)).toEqual({ kind: 'unreadable', reason });
+    for (const reason of ['timedOut', 'late', 'failed', 'unknownForm', 'atlasFailed', 'refused'] as const) {
+      expect(sessionListLine(reason)).toMatchObject({ kind: 'unreadable', reason });
       expect(en.workStatus.sessions.reason).toHaveProperty(reason);
     }
+  });
+
+  it('promises another read of the programs only while Atlas still reads them', () => {
+    expect(sessionListLine('refused')).toMatchObject({ next: 'withPrograms' });
+    expect(sessionListLine('refused', true)).toMatchObject({ next: 'never' });
+    expect(sessionListLine('late', true)).toMatchObject({ next: 'soon' });
   });
 
   it('takes a computer without Claude Code as a fact, not a failed read', () => {

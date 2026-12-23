@@ -108,7 +108,7 @@ slice measures it first and may lower the number, never raise it without a line 
 |---|---|---|---|
 | **Q1** | page calls in an idle minute, Running visible, nothing changing | at most 6, all lease renewals (today N17) | S08 |
 | **Q2** | reads with Running hidden, no run active and no standing job allowed | 0 lane timers, 0 source reads, 0 watchers, 0 exit notices for outside agents, from the lease's expiry (Q6). With a standing job allowed and nothing else, the one timer is the sleep to its next due time; still 0 source reads | S06 |
-| **Q3** | process listings in one beat | exactly 1, shared by every owner (today up to 3 an ask) | S05c |
+| **Q3** | process listings in one beat | exactly 1, shared by every owner (up to 3 an ask until S05c; load takes its own until S05d) | S05c |
 | **Q4** | Git processes | a full board at 50 worktrees: at most 51. One batch of file notices touching one worktree: at most 2. At most 4 at once | S07 |
 | **Q5** | deadline of one local Git read | 10 s, then its process group is ended and the fact is unknown | S01 |
 | **Q6** | the lease | renewed every 10 s while its screen is visible; gone 20 s after the last renewal; dropped at once when the page hides | S06 |
@@ -161,6 +161,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q54** | the keychain write that raises a counters file's generation, once per reserved step | under 50 ms at the median. *Proposed*, not measured: a run's step takes seconds to minutes, so this is under 5 % of the shortest; S19's suite measures it on each system and the number is replaced by the reading | S19 |
 | **Q55** | an automatic Allow | one `request_answer` act, so one fully flushed line, about 4 ms (M14), for each request that is allowed today with no card (`src/features/acp-session/model/permissions/permission-answer.ts:51-73`: Atlas's reads, and read or search tools inside the vault or a fix worktree). Paid on the conversation's task, never the page's; a turn of 100 such reads adds about 0.4 s. *Proposed*: the price of answering "what did Atlas allow without me?" from one log | S16 |
 | **Q56** | a revocation reaching a holder that cannot be narrowed | 1 s: a process holding a removed secret, or a keeper not answering by then whose agent holds one, is ended; any other unreachable keeper is narrowed at reattach. A turn or a run is narrowed by writing the cell beside its inbox, which does not wait, so it is never ended by this limit. *Proposed*: the cell write and the stored mandate's line (R-TURN-12) take milliseconds | S16 |
+| **Q57** | the table of processes | a listing that takes 2 s counts as a miss; a table is told for 10 s and dropped 10 s after the last ask. *Proposed*: a listing takes 2.4 ms (M1), so one that takes 2 s hangs; ten seconds is how long a hidden page keeps names | S05c |
 | **Q25** | turn tools offered under one mandate | at most 24, chosen by the mandate, never the whole catalogue (today's largest set is 24; the API runner is given 16) | S17 |
 
 ## 4. Counts that may only fall
@@ -172,18 +173,18 @@ Each ratchet starts in the slice that first lowers it. A count nobody has moved 
 | **R1** | command names answered by the old handler list instead of the catalogue | 291: 298 names on the list on 2026-12-24, less seven shell commands, named on a list of their own (`shell_commands`) and kept in `app_shell/` | 0, the shell commands being outside the count | S04 |
 | **R2** | types declared by hand for what crosses between the app and the page | 400 (N4) | 0 | S04 |
 | **R3** | page timers that ask for facts | 18 (N5) | 1, the lease renewal | S08 |
-| **R4** | files that run a process listing, `git status` or a session-file read outside their fact owner | counted by S05b | 0 | S05b |
+| **R4** | files that run a process listing, `git status` or a session-file read outside their fact owner | 21 modules on 2026-12-24: 7 list processes, 10 run `git status`, 4 open an agent program's session folder | 0 | S05b |
 | **R5** | sites that signal a process or remove a worktree outside the act door | counted by S10 from N11 | 0 | S11 |
 | **R6** | page files that decide a permission | 11 under `permissions/`, plus `round-scope.ts`, `judge-page-write.ts` (core spec 9.3) | 0 | S16 |
 | **R7** | places that decide an agent's status | 3 in the page (audit finding 4) | 1, in Rust | S09 |
-| **R8** | `in_place` calls; thread spawns; static locks; unbounded channels | 132; 49; 78; 31 (N10) | each falls; new code adds none | S05c |
+| **R8** | static locks, thread starts and queues without a bound in the app crate, by name in `src-tauri/shrinking-lists.toml` | 72; 36; 11 on 2026-12-24, in shipped code (N10 counted tests too). The first count said 52 and missed 19 statics whose own struct holds the lock; the twentieth came with `main`. `in_place` left this count: only a command calls it, and R1 refuses a new one | each falls; new code adds none | S05c |
 | **R9** | app-crate files over 800 lines | 16 (N13) | falls as a family moves. A file may stay on a committed list for good, with one line saying why it is one job (`architecture.md` forbids splitting for length alone); what fails is a file that crosses the line without being added by name | S15 |
 | **R10** | logs of acts | 3 (N12) | 1 for the app process, 1 for the tool server, one line shape | S10 |
-| **R11** | the app crate's module graph, in one committed file: its top-level modules outside the shell, the transports and the compositions; the edges between its modules | 45; 221 (N18) | each falls, the first to 0; a new module outside the four places or a new edge fails at once; a listed module or edge that is gone fails until its line is removed | S04 |
+| **R11** | the app crate's module graph, in one committed file: its top-level modules outside the shell, the transports and the compositions; the edges between its modules | 45; 218 (N18; 221 before S05b) | each falls, the first to 0; a new module outside the four places or a new edge fails at once; a listed module or edge that is gone fails until its line is removed | S04 |
 | **R12** | lists of agent programs outside `agent-programs` | about 29 (N23) | 0 | S17 |
 | **R13** | lists of model providers outside `model-providers` | 12 (N24) | 0 | S23 |
 | **R14** | places that state a tool's kind | 5 (N25) | 1, its line in `tools.json` | S23 |
-| **R15** | test files that answer a catalogue operation by name outside the typed helper | counted when the first family moves | 0 | S04 |
+| **R15** | withdrawn: a count alone holds nothing, and the generated types refuse a wrong typed fake | | | |
 | **R16** | withdrawn: merged into R11, which counts the same modules in the same file | | | |
 
 **Why one ratchet for the app crate, and no rebuild budget.** *Problem:* the review asked whether
@@ -334,12 +335,12 @@ Their home is [quality-and-budgets.md](quality-and-budgets.md), section 8.
 | [acts.md](acts.md), section 4 | a done act's receipt carries the `(topic, revision)` pairs at which its owner showed the effect | R-PAGE-18 |
 | [facts.md](facts.md) | a query `pending_for_window`: the receipts not yet read and the cards open for this window | R-PAGE-20 |
 | [events.md](events.md), section 6 | the signal stream's first frame carries a stream id | R-PAGE-13 |
-| [ai-extension.md](ai-extension.md), section 3 | the generated file list gains `<domain>.examples.ts` and `reply.ts` | R-PAGE-2, R-PAGE-3 |
+| [ai-extension.md](ai-extension.md), section 3 | the generated file list gains `reply.ts` | R-PAGE-2 |
 
 **Not proven.** That a selector lint can catch every read of a `Known` (R-PAGE-9): ASSUMED until
 the first fact sheet moves; plan B is an opaque branded type whose only reader is `whenKnown`.
-That `ts-rs` writes rule-conforming unions for every wire type without an override: ASSUMED; the
-examples (R-PAGE-3) are what catches a miss. That a header reaches a command that falls through
+That `ts-rs` writes rule-conforming unions for every wire type without an override: held by the tests
+of `#[wire(…)]` in `atlas-contract`. That a header reaches a command that falls through
 to the old handler list: part of the probe of assumption A2.
 
 ### 8.3 [detail/persistence.md](detail/persistence.md)
@@ -419,7 +420,7 @@ Provisional ids; the integrator assigns final ones.
 | ts-3 | fakes of a port not named `Scripted…` | counted when the first port lands; no new one | not yet counted: today's traits are not yet ports |
 | ts-4 | switches that rewrite a golden | 21 today; to 1 | MEASURED |
 | ts-5 | compile-fail cases | 0 today; 4 with the act door | MEASURED; the sketch |
-| ts-6 | page test files that fake Rust by hand | 71 unit files and 30 browser files today; only falls (R15, N27 hold the same) | MEASURED |
+| ts-6 | page test files that fake Rust by hand | 71 unit files and 30 browser files today; N27 holds the same | MEASURED |
 | ts-7 | joints with no suite | 3 named by the review; to 0 | the review of this package |
 
 **Not settled here.** Which library runs compile-fail cases was not chosen: none is in the lock

@@ -93,7 +93,7 @@ impl PageTypes {
         let (name, summary) = (Asked::NAME, Asked::SUMMARY);
         assert!(
             is_one_sentence(summary),
-            "the summary of {name} is one sentence on one line that ends in a full stop: {summary:?}"
+            "the summary of {name} is one sentence on one line that ends in a full stop, without `*/`: {summary:?}"
         );
         self.reach::<Input>();
         self.reach::<Output>();
@@ -130,7 +130,11 @@ impl PageTypes {
 }
 
 fn is_one_sentence(text: &str) -> bool {
-    text.len() > 1 && text.ends_with('.') && !text.contains(['\n', '\r']) && !text.contains(". ")
+    text.len() > 1
+        && text.ends_with('.')
+        && !text.contains(['\n', '\r'])
+        && !text.contains(". ")
+        && !text.contains("*/")
 }
 
 struct Declares<'a>(&'a mut PageTypes);

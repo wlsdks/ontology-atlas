@@ -19,6 +19,7 @@ use std::sync::Mutex;
 #[cfg(target_os = "macos")]
 use std::time::Duration;
 
+use machine_calls::processes::Unlisted;
 use serde::Serialize;
 
 use super::load::holder::{Holder, holder_of};
@@ -51,6 +52,8 @@ pub(crate) enum ServerStop {
     StillRunning,
     /// Another process under the same session listens on a port it held.
     Again,
+    /// The server ended, and the system refused the listing that tells who holds its ports now.
+    EndedUnchecked,
     /// The offer is gone or its process is not the same any more, so nothing was sent.
     Changed,
 }
@@ -125,7 +128,7 @@ fn after_the_signal(
         wait();
         source
             .processes()
-            .is_some_and(|listing| !listing.has(offered.pid, offered.birth.started))
+            .is_ok_and(|listing| !listing.has(offered.birth.key))
     });
     if !ended {
         return ServerStop::StillRunning;
@@ -135,20 +138,21 @@ fn after_the_signal(
         session_listens(source, offered, acp_pids)
     });
     if started_again {
-        ServerStop::Again
-    } else if any_process_listens(source, &offered.ports) {
-        ServerStop::StillRunning
-    } else {
-        ServerStop::Stopped { memory_bytes }
+        return ServerStop::Again;
+    }
+    match any_process_listens(source, &offered.ports) {
+        Ok(true) => ServerStop::StillRunning,
+        Ok(false) => ServerStop::Stopped { memory_bytes },
+        Err(_) => ServerStop::EndedUnchecked,
     }
 }
 
 /// Whether a process of the offer's session listens on a port the server held. O(processes × ancestor chain).
 fn session_listens(source: &mut impl LoadSource, offered: &StopTarget, acp_pids: &[u32]) -> bool {
-    let Some(listing) = source.processes() else {
+    let Ok(listing) = source.processes() else {
         return false;
     };
-    if !listing.has(offered.session_pid, offered.session_birth.started) {
+    if !listing.has(offered.session_birth.key) {
         return false;
     }
     let by_pid = listing.by_pid();
@@ -161,12 +165,11 @@ fn session_listens(source: &mut impl LoadSource, offered: &StopTarget, acp_pids:
     })
 }
 
-fn any_process_listens(source: &mut impl LoadSource, held: &[u16]) -> bool {
-    source.processes().is_some_and(|listing| {
-        listing.processes.iter().any(|process| {
-            source
-                .listening_ports(process.pid)
-                .is_some_and(|ports| ports.iter().any(|port| held.contains(port)))
-        })
-    })
+fn any_process_listens(source: &mut impl LoadSource, held: &[u16]) -> Result<bool, Unlisted> {
+    let listing = source.processes()?;
+    Ok(listing.processes.iter().any(|process| {
+        source
+            .listening_ports(process.pid)
+            .is_some_and(|ports| ports.iter().any(|port| held.contains(port)))
+    }))
 }

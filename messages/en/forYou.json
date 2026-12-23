@@ -240,6 +240,7 @@
   "answeredThere": "Already answered in its conversation. Nothing was sent.",
   "notRead": {
     "sessions": "Claude Code sessions could not be read just now. <link>{place} shows why</link>.",
+    "sessionsRefused": "Claude Code sessions could not be read just now, because Atlas could not read which programs run. <link>Open {place}</link>.",
     "harness": "Harness proposals could not be read just now. <link>{place} shows why</link>.",
     "vault": "The documents' questions could not be read just now. <link>{place} shows why</link>."
   },

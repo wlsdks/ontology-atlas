@@ -66,18 +66,19 @@ export type AgentSessionState = "waitingApproval" | "waitingAnswer" | "working" 
 export type AgentSessionsRead = { status: AgentSessionsReadStatus,
 /**
  * Rises whenever what an answer says changes: the status, a row, its state or name, or what
- * its files say.
+ * its files say. Of a `refused` answer it says nothing, since that one gives no rows.
  */
 readSerial: number,
 /**
- * Absent when the ask already held `readSerial`: nothing changed since.
+ * Absent when the ask already held `readSerial`: nothing changed since. Absent from every
+ * `refused` answer.
  */
 rows?: Array<AgentSessionRow>, };
 
 /**
  * How the last read of the list went: what the status line says beside its switch.
  */
-export type AgentSessionsReadStatus = "pending" | "noSession" | "read" | "notFound" | "timedOut" | "failed" | "unknownForm" | "unsupported";
+export type AgentSessionsReadStatus = "pending" | "noSession" | "read" | "notFound" | "timedOut" | "failed" | "unknownForm" | "refused" | "unsupported";
 
 export type AgentStep = {
 /**
@@ -121,6 +122,9 @@ running: Array<SubagentRun>,
  */
 unknown: number, };
 
+/**
+ * The agent program a process is.
+ */
 export type AgentTool = "claudeCode" | "codex";
 
 /**

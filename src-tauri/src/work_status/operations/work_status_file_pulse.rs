@@ -1,7 +1,7 @@
 use std::convert::Infallible;
 use std::time::Duration;
 
-use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject};
 use serde::Deserialize;
 
 use crate::work_status::asked_repository::AskedRepository;
@@ -9,7 +9,7 @@ use crate::work_status::file_pulse::PulseRead;
 use crate::work_status::running::Running;
 
 /// Watches the folders asked for that Git lists for the repository, one watcher for all, and answers
-/// from memory; at most one `git check-ignore` per worktree in 10 s. `None` while switched off, and on
+/// from memory; at most one `git check-ignore` per worktree in 10 s. `None` until switched on, and on
 /// every platform but macOS.
 pub(crate) struct WorkStatusFilePulse;
 
@@ -32,8 +32,8 @@ impl Fetch for WorkStatusFilePulse {
     type Output = Option<PulseRead>;
     type Failure = Infallible;
 
-    fn subject(input: &WorkStatusFilePulseInput) -> Option<&str> {
-        Some(input.repository_path.as_asked())
+    fn subject(input: &WorkStatusFilePulseInput) -> Option<Subject> {
+        Some(input.repository_path.subject())
     }
 }
 

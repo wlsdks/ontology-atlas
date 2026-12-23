@@ -17,10 +17,10 @@ use std::time::{Duration, Instant};
 use atlas_contract::{Budget, Halt};
 use serde::Serialize;
 
-use crate::child_process::process_key::ProcessKey;
 use crate::git::{LocalReadFailure, Refusal};
+use machine_calls::process_key::ProcessKey;
 
-use super::agent_processes::{AgentProcess, AgentTool, TerminalProgram};
+use super::agent_processes::{AgentProcess, TerminalProgram};
 use super::fingerprint::{modified, repository_stamp};
 use super::git_read::{git_read, read_admin_file, read_first_line, unless_late};
 use super::unread::Unread;
@@ -89,6 +89,24 @@ pub(crate) struct WorktreeRow {
     acp_pids: Vec<u32>,
     /// Agent programs whose own working folder lies in this worktree and in no deeper one.
     agent_processes: Vec<WorktreeProcess>,
+}
+
+/// The agent program a process is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum AgentTool {
+    ClaudeCode,
+    Codex,
+}
+
+impl From<machine_facts::AgentTool> for AgentTool {
+    fn from(tool: machine_facts::AgentTool) -> Self {
+        match tool {
+            machine_facts::AgentTool::ClaudeCode => Self::ClaudeCode,
+            machine_facts::AgentTool::Codex => Self::Codex,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -601,7 +619,7 @@ pub(crate) fn attach_agent_processes(rows: &mut [WorktreeRow], processes: &[Agen
         }
         row.agent_processes.push(WorktreeProcess {
             pid: process.pid,
-            tool: process.tool,
+            tool: process.tool.into(),
             started_at: process.started_at,
             terminal: process.terminal,
         });

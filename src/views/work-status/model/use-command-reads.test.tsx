@@ -5,7 +5,7 @@ import { lateAfter } from '@/tests/helpers/late-read';
 import { useCommandReads } from './use-command-reads';
 
 const native = vi.hoisted(() => ({ readCommandLine: vi.fn() }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const COMMANDS = ['git push'];
 const READ = { words: ['git', 'push'], whole: true };
@@ -18,7 +18,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 it.each([
-  ['late', lateAfter(5000)],
+  ['late', lateAfter(5000, 1000)],
   ['refused', () => Promise.reject(new Error('ipc closed'))],
 ])('asks again for a waiting command whose read was %s, so its card gets Allow and Deny', async (_why, answer) => {
   native.readCommandLine.mockImplementationOnce(answer);
@@ -29,7 +29,7 @@ it.each([
 });
 
 it('asks no more for a command that waits no longer', async () => {
-  native.readCommandLine.mockImplementation(lateAfter(5000));
+  native.readCommandLine.mockImplementation(lateAfter(5000, 1000));
   const { rerender } = renderHook(({ commands }: { commands: string[] }) => useCommandReads(commands, true), { initialProps: { commands: COMMANDS } });
   await settle(1000);
   rerender({ commands: [] });

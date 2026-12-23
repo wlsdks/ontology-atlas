@@ -1,8 +1,8 @@
 use std::convert::Infallible;
 use std::time::Duration;
 
-use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Reading};
-use serde::{Deserialize, Serialize};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Reading, Subject, wire};
+use serde::Serialize;
 
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
@@ -12,9 +12,7 @@ use crate::work_status::{agent_processes, load, pids_of};
 
 pub(crate) struct WorkStatusRead;
 
-#[derive(Deserialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 pub(crate) struct WorkStatusReadInput {
     pub(crate) repository_path: AskedRepository,
 }
@@ -79,8 +77,8 @@ impl Fetch for WorkStatusRead {
     type Output = WorkStatusSnapshot;
     type Failure = Infallible;
 
-    fn subject(input: &WorkStatusReadInput) -> Option<&str> {
-        Some(input.repository_path.as_asked())
+    fn subject(input: &WorkStatusReadInput) -> Option<Subject> {
+        Some(input.repository_path.subject())
     }
 }
 
@@ -93,15 +91,16 @@ impl Fetches<WorkStatusRead> for Running {
         let read = || {
             let root = input.repository_path.granted().map_err(Halt::Refused)?;
             let agents = self.agent_roots();
-            let processes = agent_processes::agent_processes(&pids_of(&agents));
-            let read = worktrees::read_repository(&root, &agents, processes.rows(), budget)?;
+            let outside = self.agents_outside(&pids_of(&agents), budget)?;
+            let (processes, processes_read) = agent_processes::on_the_board(outside);
+            let read = worktrees::read_repository(&root, &agents, &processes, budget)?;
             Ok(WorkStatusSnapshot {
                 status: SnapshotStatus::Ready,
                 root: read.root.to_string_lossy().into_owned(),
                 repository: read.repository,
                 host: read.host,
                 base_branch: read.base_branch,
-                agent_processes_read: processes.reading(),
+                agent_processes_read: processes_read,
                 load_read: load::source_reading(),
                 worktrees: read.rows,
                 whole: read.is_whole,

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 #[cfg(unix)]
 use crate::acp::session::agent_process;
 #[cfg(unix)]
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ProcessKey;
 
 /// A browser sign-in a person completes by hand; past this the attempt is abandoned.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_mins(10);

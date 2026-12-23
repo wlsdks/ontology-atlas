@@ -1,14 +1,14 @@
 use std::convert::Infallible;
 use std::time::Duration;
 
-use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject};
 use serde::Deserialize;
 
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
 use crate::work_status::step_trail::{self, StepTrailRead};
 
-/// From memory alone. `None` while the steps read is off.
+/// From memory alone. `None` until the steps read is on.
 pub(crate) struct WorkStatusStepTrail;
 
 #[derive(Deserialize)]
@@ -31,8 +31,8 @@ impl Fetch for WorkStatusStepTrail {
     type Output = Option<StepTrailRead>;
     type Failure = Infallible;
 
-    fn subject(input: &WorkStatusStepTrailInput) -> Option<&str> {
-        Some(input.repository_path.as_asked())
+    fn subject(input: &WorkStatusStepTrailInput) -> Option<Subject> {
+        Some(input.repository_path.subject())
     }
 }
 

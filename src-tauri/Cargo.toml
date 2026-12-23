@@ -54,6 +54,10 @@ members = [
   "crates/atlas-contract",
   "crates/act-door",
   "crates/actor-kit",
+  "crates/wire-shape",
+  "crates/iso-time",
+  "crates/machine-calls",
+  "crates/machine-facts",
   "crates/test-git-settings",
 ]
 
@@ -135,6 +139,8 @@ open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
 # Whether a fact could be read, with its TypeScript declaration (`work_status/operations/`).
 atlas-contract = { path = "crates/atlas-contract", features = ["typescript"] }
+# A scripted process list, keys made by hand and a look at a bare process id.
+machine-calls = { path = "crates/machine-calls", features = ["test-hooks"] }
 # `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
 # TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
@@ -217,6 +223,10 @@ vault-index = { path = "crates/vault-index" }
 act-door = { path = "crates/act-door" }
 # What an operation is declared with (`src/work_status/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
+# Every listing, signal and measure of this computer's processes.
+machine-calls = { path = "crates/machine-calls" }
+# The one owner of which processes run, for everything that shows them (`src/work_status/`).
+machine-facts = { path = "crates/machine-facts" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
 rayon = "1"
@@ -369,11 +379,7 @@ windows-native-keyring-store = { version = "1.1", default-features = false }
 # workspace crates that name it share it. The audit log needs `LockFileEx`,
 # `GetFinalPathNameByHandleW` and `GetFileInformationByHandle`, which std does not expose, to hold
 # the same before-send guarantee on Windows as `openat` does on Unix.
-# Work status reads one locked pid's creation time with `OpenProcess` and `GetProcessTimes`.
-# A Git run and an agent start suspended in a job that ends every program they start
-# (`JobObjects`, whose `CreateJobObjectW` takes `Security`'s attributes; the job's access rights
-# are `SystemServices`).
-windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_SystemServices", "Win32_System_Threading"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO"] }
 
 # The Secret Service: no per-app access (the key box says so); an item another program wrote with
 # the same service and username, in any collection, makes the read ambiguous. zbus on async-io, as

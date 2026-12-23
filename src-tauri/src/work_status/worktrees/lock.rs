@@ -4,7 +4,7 @@
 
 use serde::Serialize;
 
-use crate::child_process::process_key::{KeyError, StartTime};
+use machine_calls::process_key::{KeyError, StartTime};
 
 /// The reason's time has whole seconds and the kernel's start time may round the other way;
 /// Linux derives the start from boot time plus clock ticks, so it may round twice.
