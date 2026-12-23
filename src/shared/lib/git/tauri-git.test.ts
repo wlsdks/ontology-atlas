@@ -129,6 +129,16 @@ describe('tauri git bridge', () => {
     expect(tauriApiMock.invoke).toHaveBeenCalledWith('git_pull', { vaultPath: '/v' });
   });
 
+  it('answers a folder in no repository with null, and still rejects any other failure of git_diff', async () => {
+    tauriApiMock.runtimeAvailable = true;
+    tauriApiMock.invoke.mockRejectedValue('git-repo-missing');
+    await expect(gitDiff('/v')).resolves.toBeNull();
+    for (const failure of ['git-not-runnable: No such file or directory', 'git-repo-missing: fatal: bad config line 1 in file .git/config']) {
+      tauriApiMock.invoke.mockRejectedValue(failure);
+      await expect(gitDiff('/v')).rejects.toBe(failure);
+    }
+  });
+
   it('propagates the Rust Err(String) rejection to the caller', async () => {
     tauriApiMock.runtimeAvailable = true;
     tauriApiMock.invoke.mockRejectedValue('이 vault 는 git 저장소 안에 있지 않아요.');

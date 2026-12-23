@@ -196,6 +196,148 @@ fn terminating_an_already_dead_process_is_not_an_error() {
     assert!(terminate_tree(key).is_ok());
 }
 
+/// A stand-in agent running `script`, started as the app starts one, with the pids it printed.
+#[cfg(unix)]
+fn stand_in_agent(script: &str, pids: usize) -> (std::process::Child, ProcessKey, Vec<u32>) {
+    use std::io::{BufRead, BufReader};
+    let mut command = std::process::Command::new("/bin/sh");
+    command
+        .args(["-c", script])
+        .stdout(std::process::Stdio::piped());
+    let (mut agent, key) = start(&mut command).expect("the stand-in agent starts");
+    let lines = BufReader::new(agent.stdout.take().expect("piped")).lines();
+    let printed = lines
+        .take(pids)
+        .map(|line| printed(&line.expect("a printed pid")))
+        .collect();
+    (agent, key, printed)
+}
+
+/// Two programs the agent starts, each printing its pid: one that ends when told to, and one that
+/// does not listen.
+#[cfg(unix)]
+const TWO_PROGRAMS: &str = "sleep 60 & echo $!; \
+     /bin/sh -c 'trap \"\" TERM; echo $$; while :; do sleep 0.1; done' &";
+
+/// Ends the stand-in's group before a failure is reported, so a red run leaves no process. Called
+/// while a member lives, so the group's number is still its own.
+#[cfg(unix)]
+fn all_gone(key: ProcessKey, pids: &[u32]) -> bool {
+    let gone = pids
+        .iter()
+        .all(|pid| wait_until_gone(*pid, std::time::Duration::from_secs(5)));
+    if !gone {
+        let _ = key.signal_group(crate::child_process::signal::Signal::KILL);
+    }
+    gone
+}
+
+/// The agent program crashes in the middle of a turn: nothing it started works on in the folder
+/// with no screen showing it.
+#[cfg(unix)]
+#[test]
+fn an_agent_that_is_killed_leaves_nothing_it_started_running() {
+    let (agent, key, started) = stand_in_agent(&format!("{TWO_PROGRAMS} wait"), 2);
+    let watcher = std::thread::spawn(move || wait_tree(agent, key));
+    assert!(started.iter().all(|pid| alive(*pid)), "{started:?}");
+
+    key.signal(crate::child_process::signal::Signal::KILL)
+        .expect("the agent is killed");
+
+    let exit = watcher.join().expect("the watcher ends").expect("waited");
+    assert!(all_gone(key, &started), "a program outlived its agent");
+    assert_eq!(exit.code(), None, "a killed agent has no exit code");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_agent_that_leaves_by_itself_takes_what_it_started_and_keeps_its_exit_code() {
+    let (agent, key, started) = stand_in_agent(&format!("{TWO_PROGRAMS} sleep 0.2; exit 3"), 2);
+
+    let exit = wait_tree(agent, key).expect("waited");
+
+    assert!(all_gone(key, &started), "a program outlived its agent");
+    assert_eq!(exit.code(), Some(3));
+}
+
+/// Stop and the thread that waits for the exit end the same tree at once: Stop's answer stays
+/// true, also with a program that has to be killed.
+#[cfg(unix)]
+#[test]
+fn a_stop_of_a_watched_agent_succeeds_and_leaves_nothing_running() {
+    let (agent, key, started) = stand_in_agent(&format!("{TWO_PROGRAMS} wait"), 2);
+    let watcher = std::thread::spawn(move || wait_tree(agent, key));
+
+    let stopped = terminate_tree(key);
+
+    let _ = watcher.join();
+    assert!(all_gone(key, &started), "a program outlived its agent");
+    assert_eq!(stopped, Ok(()));
+}
+
+/// A program that listens for one `TERM`, as `process.once('SIGTERM')` does: it saves for 200 ms into
+/// the file it is given and ends. A second one before that ends it unsaved.
+#[cfg(unix)]
+const SAVES_ONCE: &str = r#"
+    my $asked;
+    $SIG{TERM} = sub { $asked = 1; $SIG{TERM} = "DEFAULT" };
+    $| = 1;
+    print "$$\n";
+    select(undef, undef, undef, 0.05) until $asked;
+    select(undef, undef, undef, 0.2);
+    open(my $saved, ">", $ARGV[0]);
+"#;
+
+/// Whether that program got to save when `end` ended the tree of the agent that started it. The
+/// agent takes 50 ms to exit.
+#[cfg(unix)]
+fn saved_when(end: impl FnOnce(Child, ProcessKey)) -> bool {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let saved = folder.path().join("saved");
+    let agent = format!(
+        "trap 'sleep 0.05; exit' TERM; perl -e '{SAVES_ONCE}' '{}' & wait",
+        saved.display()
+    );
+    let (agent, key, started) = stand_in_agent(&agent, 1);
+    end(agent, key);
+    assert!(all_gone(key, &started), "a program outlived its agent");
+    saved.exists()
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stop_asks_what_the_agent_started_to_end_only_once() {
+    assert!(saved_when(|agent, key| {
+        let watcher = std::thread::spawn(move || wait_tree(agent, key));
+        assert_eq!(terminate_tree(key), Ok(()));
+        let _ = watcher.join();
+    }));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_crash_asks_what_the_agent_left_to_end() {
+    assert!(saved_when(|agent, key| {
+        key.signal(crate::child_process::signal::Signal::KILL)
+            .expect("the agent is killed");
+        let _ = wait_tree(agent, key);
+    }));
+}
+
+/// The person presses Stop while what a crashed agent left still ends.
+#[cfg(unix)]
+#[test]
+fn a_stop_after_a_crash_does_not_ask_again() {
+    assert!(saved_when(|agent, key| {
+        key.signal(crate::child_process::signal::Signal::KILL)
+            .expect("the agent is killed");
+        let watcher = std::thread::spawn(move || wait_tree(agent, key));
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let _ = terminate_tree(key);
+        let _ = watcher.join();
+    }));
+}
+
 /// Waits until `path` exists, so a stand-in is known to have started before it is ended.
 #[cfg(windows)]
 fn wait_for(path: &std::path::Path, within: std::time::Duration) -> bool {
@@ -209,12 +351,10 @@ fn wait_for(path: &std::path::Path, within: std::time::Duration) -> bool {
     path.exists()
 }
 
-/// The agent starts a program and exits; its End must still end that program, which `taskkill /T`
-/// no longer finds once its parent is gone. The grandchild marks that it runs, then marks again
-/// four seconds later unless it was ended.
+/// Starts an agent that starts a program and exits, hands it to `end` once that program runs, and
+/// answers whether the program still ran four seconds later. It marks that it runs, then marks again.
 #[cfg(windows)]
-#[test]
-fn on_windows_end_takes_the_grandchild_of_an_exited_agent() {
+fn outlives_its_agent(end: impl FnOnce(std::process::Child, ProcessKey)) -> bool {
     use std::process::{Command, Stdio};
 
     let folder = tempfile::tempdir().expect("a temporary folder");
@@ -237,18 +377,38 @@ fn on_windows_end_takes_the_grandchild_of_an_exited_agent() {
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 
-    let (mut child, key) = start(&mut command).expect("the agent starts");
-    let exited = child.wait().expect("the agent exits");
-    assert!(exited.success(), "the stand-in agent failed: {exited}");
+    let (child, key) = start(&mut command).expect("the agent starts");
     assert!(
         wait_for(&running, std::time::Duration::from_secs(20)),
         "the grandchild never ran, so the test proves nothing"
     );
     let ended_at = std::time::Instant::now();
-    terminate_tree(key).expect("the agent's End succeeds");
+    end(child, key);
     std::thread::sleep(std::time::Duration::from_secs(6).saturating_sub(ended_at.elapsed()));
+    late.exists()
+}
+
+/// `taskkill /T` no longer finds the program once its parent is gone; the agent's End does.
+#[cfg(windows)]
+#[test]
+fn on_windows_end_takes_the_grandchild_of_an_exited_agent() {
+    let outlived = outlives_its_agent(|mut child, key| {
+        let exited = child.wait().expect("the agent exits");
+        assert!(exited.success(), "the stand-in agent failed: {exited}");
+        terminate_tree(key).expect("the agent's End succeeds");
+    });
     assert!(
-        !late.exists(),
+        !outlived,
         "the grandchild of an exited agent outlived its End"
     );
+}
+
+#[cfg(windows)]
+#[test]
+fn on_windows_an_agent_that_leaves_by_itself_takes_what_it_started() {
+    let outlived = outlives_its_agent(|child, key| {
+        let exit = wait_tree(child, key).expect("the agent exits");
+        assert_eq!(exit.code(), Some(0));
+    });
+    assert!(!outlived, "a program outlived its agent");
 }
