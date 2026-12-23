@@ -40,6 +40,7 @@ export function AddSourcesDialog({
   onOpenSources: (() => void) | null;
 }) {
   const t = useTranslations('organization');
+  const tForm = useTranslations('settings.projectForm.actions');
   const tLibrary = useTranslations('library');
   const titleId = useId();
   const [text, setText] = useState('');
@@ -94,7 +95,7 @@ export function AddSourcesDialog({
               onChange={(event) => setDate(event.target.value)}
               data-testid="organization-note-date"
             />
-            <Button size="sm" data-testid="organization-note-save" disabled={!savable} aria-busy={saving || undefined} onClick={() => void save()}>
+            <Button size="sm" data-testid="organization-note-save" busy={saving} busyLabel={tForm('saving')} disabled={!savable} onClick={() => void save()}>
               {t('addNote')}
             </Button>
           </div>

@@ -178,16 +178,17 @@ function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onShowSe
   return (
     // Two lines are held before the agent is known, so nothing moves whether one is found or not.
     <Column title={title} body={body} note={<>{note ?? <span aria-hidden>&nbsp;</span>}{organization}</>}>
-      {stage.kind === 'checking' || stage.kind === 'connecting' || stage.kind === 'queued' ? (
-        <Button size="lg" data-testid="map-start-build" disabled aria-busy="true">
-          {stage.kind === 'connecting' ? t('connecting', { agent: stage.agent }) : stage.kind === 'queued' ? t('build') : checkingShown ? t('checking') : t('build')}
-        </Button>
+      {stage.kind === 'checking' ? (
+        // Nobody pressed it yet: it lights once Atlas knows who can draw.
+        <Button size="lg" data-testid="map-start-build" disabled aria-busy="true">{checkingShown ? t('checking') : t('build')}</Button>
+      ) : stage.kind === 'connecting' || stage.kind === 'queued' ? (
+        <Button size="lg" data-testid="map-start-build" busy busyLabel={stage.kind === 'connecting' ? t('connecting', { agent: stage.agent }) : undefined}>{t('build')}</Button>
       ) : stage.kind === 'no-agent' ? (
         <Button size="lg" data-testid="map-start-set-up" onClick={onSetUpAgent}>{t('noAgent.action')}</Button>
       ) : stage.kind === 'under-way' ? (
         <Button size="lg" data-testid="map-start-show-setup" onClick={onShowSetup}>{t('underWay.action')}</Button>
       ) : stage.kind === 'ready' ? (
-        <Button size="lg" data-testid="map-start-build" onClick={onBuild}>{t('build')}</Button>
+        <Button size="lg" data-testid="map-start-build" busyLabel={t('connecting', { agent: stage.agent })} onClick={onBuild}>{t('build')}</Button>
       ) : null}
       {stage.kind === 'no-agent' ? (
         <Quiet testId="map-start-copy" onClick={() => void copy(prompt)}>{copyState === 'failed' ? t('noAgent.copyFailed') : t('noAgent.copy')}</Quiet>

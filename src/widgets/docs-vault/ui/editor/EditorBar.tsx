@@ -47,7 +47,7 @@ export function EditorBar({ state, preview, onTogglePreview, onSave, onClose, ..
         <Button size="sm" variant="ghost" onClick={onClose} disabled={saving} title={t('closeTooltip')} className="px-2.5">
           {t('close')}
         </Button>
-        <Button size="sm" onClick={onSave} disabled={state === 'saved' || saving} className="gap-2.5 pr-2.5">
+        <Button size="sm" onClick={onSave} busy={saving} disabled={state === 'saved'} className="gap-2.5 pr-2.5">
           {t('save')}
           <kbd aria-hidden className="rounded-micro px-1 font-mono text-caption leading-label opacity-55 ring-1 ring-current ring-inset">⌘S</kbd>
         </Button>

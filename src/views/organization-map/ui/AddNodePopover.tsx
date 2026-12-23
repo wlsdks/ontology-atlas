@@ -52,6 +52,7 @@ export function AddNodePopover({
   documentOf: (slug: string) => OrganizationMapDocument | null;
 }) {
   const t = useTranslations('organization');
+  const tForm = useTranslations('settings.projectForm.actions');
   const [kept, keep] = useArrivalMemory<NodeDraft>(folder === null ? null : `${folder}:organization-add-node`, { type: defaultType, title: '' }, holdsWords);
   const { title } = kept;
   // A kind tried with no name typed decides nothing about the next opening, which names its own.
@@ -193,8 +194,9 @@ export function AddNodePopover({
         <Button
           type="button"
           size="sm"
-          disabled={title.trim() === '' || saving}
-          aria-busy={saving || undefined}
+          busy={saving}
+          busyLabel={tForm('saving')}
+          disabled={title.trim() === ''}
           onClick={() => void save()}
           data-testid="organization-map-add-node-save"
           className="shrink-0"

@@ -26,6 +26,7 @@ export function NewDocKindDialog({
 }) {
   const t = useTranslations("docsVault.newDocDialog");
   const dialog = useTranslations("docsVault.dialog");
+  const tBusy = useTranslations("docsVault.emptyFolder");
   const kindLabel = useOntologyKindLabel();
   const [kind, setKind] = useState<NewDocKind | null>(null);
   const [title, setTitle] = useState("");
@@ -121,7 +122,7 @@ export function NewDocKindDialog({
           ) : null}
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" onClick={close} disabled={saving}>{t("cancel")}</Button>
-            <Button type="submit" variant="primary" disabled={saving || !title.trim()}>{t("create")}</Button>
+            <Button type="submit" variant="primary" busy={saving} busyLabel={tBusy("starterBusy")} disabled={!title.trim()}>{t("create")}</Button>
           </div>
         </form>
       )}

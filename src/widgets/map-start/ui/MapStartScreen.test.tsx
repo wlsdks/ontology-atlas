@@ -21,7 +21,12 @@ function show(change: Partial<MapStartScreenProps> = {}) {
   );
   return act;
 }
-const presses = () => screen.getAllByRole('button').map((button) => button.textContent);
+/** What each press says; a busy one also holds its resting word, hidden, for the width. */
+const presses = () => screen.getAllByRole('button').map((button) => {
+  const said = button.cloneNode(true) as HTMLElement;
+  said.querySelectorAll('[aria-hidden]').forEach((hidden) => hidden.remove());
+  return said.textContent;
+});
 
 describe('the Map before its first concept', () => {
   it('names the agent, what leaves the computer and where the map goes, and builds with one press', () => {
@@ -58,8 +63,10 @@ describe('the Map before its first concept', () => {
   });
 
   it('a second press cannot be made while the agent connects or a stop is on its way', () => {
-    show({ stage: { kind: 'connecting', agent: 'Codex', provider: 'OpenAI' } });
-    expect(screen.getByTestId('map-start-build')).toBeDisabled();
+    const act = show({ stage: { kind: 'connecting', agent: 'Codex', provider: 'OpenAI' } });
+    expect(screen.getByTestId('map-start-build')).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(screen.getByTestId('map-start-build'));
+    expect(act.onBuild).not.toHaveBeenCalled();
     show({ stage: { kind: 'drawing', startedAt: 0, reading: null, stopping: true } });
     expect(screen.getByTestId('map-start-stop')).toBeDisabled();
   });

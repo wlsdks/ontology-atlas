@@ -51,6 +51,7 @@ export function FindDocumentsDialog({
   addFilesFeedback = 'idle',
 }: FindDocumentsDialogProps) {
   const t = useTranslations("library.find");
+  const tForm = useTranslations("settings.projectForm.actions");
   const [ticked, setTicked] = useState<Set<string>>(() => new Set());
   const [query, setQuery] = useState('');
   const queryRef = useRef<HTMLInputElement>(null);
@@ -249,7 +250,9 @@ export function FindDocumentsDialog({
           <Button
             data-testid="find-documents-add"
             variant="primary"
-            disabled={busy || selected.length === 0}
+            busy={busy}
+            busyLabel={tForm("saving")}
+            disabled={selected.length === 0}
             onClick={() => onAdd(selected, declined)}
           >
             {t("add", { count: selected.length })}

@@ -30,6 +30,7 @@ interface ProposalStageProps {
 /** A Claude Code memory note to keep or put off: the note itself, what was found and where, what it costs. */
 export function ProposalStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState, memoryPath }: ProposalStageProps) {
   const t = useTranslations('forYou');
+  const tForm = useTranslations('settings.projectForm.actions');
   const tImprove = useTranslations('harnessImprove');
   const locale = useLocale();
   const format = useFormatter();
@@ -89,7 +90,8 @@ export function ProposalStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState,
                   data-testid="for-you-action"
                   data-action="keep"
                   data-kind={kind}
-                  disabled={keepState.keeping !== null}
+                  busy={keepState.keeping !== null}
+                  busyLabel={tForm('saving')}
                   // The press keeps the proposal this button was drawn for; a double click's second press keeps nothing.
                   onClick={(event) => {
                     if (event.detail <= 1) onKeep(proposal);

@@ -112,11 +112,11 @@ export function useCodeFolderOffer({ vaultHandle, projectSlug, docs, nodes, onCo
       pick,
       folder: found ? { name: folderName(found), path: found, testId: 'code-folder-found' } : undefined,
       action: found
-        ? <Button variant="primary" size="lg" disabled={source.busy} data-testid="code-folder-use" onClick={() => { void source.runNextAction({ rootPath: found }); }}>
+        ? <Button variant="primary" size="lg" busy={source.busy} data-testid="code-folder-use" onClick={() => { void source.runNextAction({ rootPath: found }); }}>
             <FolderCode size={ICON_SIZE.lg} aria-hidden />
             {t('useThis')}
           </Button>
-        : <Button variant="primary" size="lg" className={cn(!source.proposalSettled && 'invisible')} disabled={source.busy || !source.proposalSettled} data-testid="code-folder-pick" onClick={pick}>
+        : <Button variant="primary" size="lg" className={cn(!source.proposalSettled && 'invisible')} busy={source.busy} disabled={!source.proposalSettled} data-testid="code-folder-pick" onClick={pick}>
             <FolderCode size={ICON_SIZE.lg} aria-hidden />
             {t('connect')}
           </Button>,

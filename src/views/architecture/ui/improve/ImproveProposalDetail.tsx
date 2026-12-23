@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { useFormatter, useLocale } from 'use-intl';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import type {
   HarnessImproveDismissMode,
@@ -158,6 +158,7 @@ function ProposalActions({
   onDismiss: (mode: HarnessImproveDismissMode) => void;
   t: ImproveT;
 }) {
+  const tForm = useTranslations('settings.projectForm.actions');
   const [asking, setAsking] = useState(false);
   const copy = useCopyFeedback();
   const notNowHint = useId();
@@ -175,7 +176,7 @@ function ProposalActions({
             onClick={() => void copy.copy(keepPreviewText(proposal.file, ruleText(t, proposal)))}
           />
         ) : (
-          <Button variant="primary" size="md" disabled={busy} data-testid="harness-improve-keep" onClick={onKeep}>
+          <Button variant="primary" size="md" busy={busy} busyLabel={tForm('saving')} data-testid="harness-improve-keep" onClick={onKeep}>
             {t('action.keep')}
           </Button>
         )}

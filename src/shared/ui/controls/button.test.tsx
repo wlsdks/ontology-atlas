@@ -69,7 +69,8 @@ describe('Button busy', () => {
   });
 
   it('never changes its word for work that ends within the delay', () => {
-    const { rerender } = render(save(true));
+    const { rerender } = render(save(false));
+    rerender(save(true));
     wait(BUSY_LABEL_DELAY_MS - 1);
     rerender(save(false));
     wait(BUSY_LABEL_HOLD_MS);
@@ -77,9 +78,15 @@ describe('Button busy', () => {
     expect(button).not.toHaveAttribute('aria-busy');
   });
 
+  it('says at once what was already under way when it appeared', () => {
+    render(save(true));
+    expect(screen.getByRole('button')).toHaveAccessibleName('Saving…');
+  });
+
   it('keeps the word long enough to read, and stays busy and lit until it goes', () => {
     const held = (busy: boolean) => <Button busy={busy} disabled busyLabel="Saving…">Save</Button>;
-    const { rerender } = render(held(true));
+    const { rerender } = render(held(false));
+    rerender(held(true));
     wait(BUSY_LABEL_DELAY_MS);
     rerender(held(false));
     wait(BUSY_LABEL_HOLD_MS - 1);
@@ -91,13 +98,18 @@ describe('Button busy', () => {
     expect(button.disabled).toBe(true);
   });
 
-  it('holds the width of the wider label: both stand in one cell, whichever is shown', () => {
-    render(save(false));
-    const [rest, busy] = [screen.getByText('Save'), screen.getByText('Saving…')];
-    expect(rest.parentElement).toBe(busy.parentElement);
+  it('holds the width of the wider word from the start, and reads as the one it shows', () => {
+    const { rerender } = render(save(false));
+    const button = screen.getByRole('button');
+    const rest = screen.getByText('Save');
+    const held = rest.nextElementSibling;
+    expect(button).toHaveTextContent(/^Save$/);
     expect(rest.parentElement).toHaveClass('grid');
-    for (const label of [rest, busy]) expect(label).toHaveClass('col-start-1', 'row-start-1');
-    expect(busy).toHaveClass('invisible');
-    expect(rest).not.toHaveClass('invisible');
+    expect(held).toHaveAttribute('data-holds', 'Saving…');
+    for (const label of [rest, held]) expect(label).toHaveClass('col-start-1', 'row-start-1');
+    rerender(save(true));
+    wait(BUSY_LABEL_DELAY_MS);
+    expect(rest).toHaveClass('invisible');
+    expect(screen.getByText('Saving…')).toHaveClass('col-start-1', 'row-start-1');
   });
 });

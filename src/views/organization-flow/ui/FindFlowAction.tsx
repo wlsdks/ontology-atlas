@@ -73,7 +73,8 @@ export function FindFlowAction({ place, dockReady, connecting, finding, running,
       variant={stage ? 'primary' : 'outline'}
       data-testid={testId}
       data-finding={finding || undefined}
-      aria-busy={finding || undefined}
+      busy={finding}
+      busyLabel={t('flow.finding')}
       aria-describedby={describedBy}
       disabled={running}
       title={running && !finding ? t('turnRunning') : undefined}
@@ -81,7 +82,7 @@ export function FindFlowAction({ place, dockReady, connecting, finding, running,
       className="gap-2"
     >
       <Route size={ICON_SIZE.sm} aria-hidden />
-      {finding ? t('flow.finding') : t('flow.find')}
+      {t('flow.find')}
     </Button>
   );
 }

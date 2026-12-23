@@ -91,7 +91,7 @@ export function NewFolderPlaceStep({
     if (event.key === 'Enter' && isImeComposing(event)) event.preventDefault();
   };
 
-  const createLabel = flow.homeBusy ? t('homeBusy') : flow.scaffolding ? t('scaffolding') : place === 'choose' ? t('createChooseAction') : t('createAction');
+  const createLabel = place === 'choose' ? t('createChooseAction') : t('createAction');
   const rootName = place === 'home' ? `${name.trim() || DEFAULT_FOLDER_NAME[kind]}/` : t('previewPickedRoot');
 
   return (
@@ -200,9 +200,9 @@ export function NewFolderPlaceStep({
         </div>
       </div>
 
-      <Button type="submit" disabled={busy || problem !== null} data-testid="new-folder-create" className="w-full justify-center gap-2">
+      <Button type="submit" busy={busy} busyLabel={t(flow.scaffolding && !flow.homeBusy ? 'scaffolding' : 'homeBusy')} disabled={problem !== null} data-testid="new-folder-create" className="w-full justify-center gap-2">
         {createLabel}
-        <kbd className="inline-grid h-5 min-w-5 place-items-center rounded-micro border border-[color:var(--color-text-on-accent)] px-1 font-mono text-caption leading-caption opacity-70">
+        <kbd className="inline-grid h-5 min-w-5 place-items-center rounded-micro border border-current px-1 font-mono text-caption leading-caption opacity-70">
           {applePlatform() ? '⌘↩' : 'Ctrl ↩'}
         </kbd>
       </Button>

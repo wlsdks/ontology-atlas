@@ -52,9 +52,9 @@ export function BriefingRepositoryStage({ vaultHandle, projectSlug, docs, onConn
         folder={untracked}
         title={t('untrackedTitle')}
         body={t('untrackedBody', { name: untracked.name })}
-        action={<Button size="lg" data-testid="briefing-git-init" disabled={startGit.running} onClick={() => void startGit.start()}>
+        action={<Button size="lg" data-testid="briefing-git-init" busy={startGit.running} busyLabel={t('startingGit')} onClick={() => void startGit.start()}>
           <FolderGit2 size={ICON_SIZE.lg} aria-hidden />
-          {startGit.running ? t('startingGit') : t('startGitIn', { name: untracked.name })}
+          {t('startGitIn', { name: untracked.name })}
         </Button>}
         note={startGit.error
           ? <span role="alert" className="text-[color:var(--color-danger-text)]">{startGit.error}</span>

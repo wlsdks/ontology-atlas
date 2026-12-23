@@ -59,7 +59,7 @@ export function HarnessGrantSource({ sourceRoot, connection, lastPick, onPicked 
     folder={{ name, path: sourceRoot, testId: 'harness-grant-path' }}
     body={t('grantBody', { name })}
     note={note}
-    action={<Button variant="primary" size="lg" disabled={choosing}
+    action={<Button variant="primary" size="lg" busy={choosing}
       data-testid="harness-grant-pick" onClick={() => void choose()}>
       <FolderCode size={ICON_SIZE.lg} aria-hidden />
       {t('grantAction', { name })}

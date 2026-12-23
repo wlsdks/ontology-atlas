@@ -159,8 +159,8 @@ function RenameForm({
         <Button variant="ghost" disabled={saving} onClick={onCancel} data-testid="docs-rename-cancel">
           {t("cancel")}
         </Button>
-        <Button type="submit" variant="primary" disabled={!canConfirm} data-testid="docs-rename-confirm">
-          {saving ? t("confirming") : t("confirm")}
+        <Button type="submit" variant="primary" busy={saving} busyLabel={t("confirming")} disabled={!canConfirm} data-testid="docs-rename-confirm">
+          {t("confirm")}
         </Button>
       </div>
     </form>

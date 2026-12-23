@@ -271,8 +271,8 @@ export function NodeExplanationEdit({
         <Button variant="ghost" size="sm" onClick={cancel} disabled={saving} data-testid="node-explanation-cancel">
           {dirty ? labels.unsaved.discard : labels.cancel}
         </Button>
-        <Button variant="primary" size="sm" onClick={() => void commit()} disabled={saving || draft === value} data-testid="node-explanation-save">
-          {saving ? labels.saving : conflict ? labels.conflict.keepMine : labels.save}
+        <Button variant="primary" size="sm" onClick={() => void commit()} busy={saving} busyLabel={labels.saving} disabled={draft === value} data-testid="node-explanation-save">
+          {conflict ? labels.conflict.keepMine : labels.save}
         </Button>
       </div>
     </div>

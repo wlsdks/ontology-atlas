@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
+import { forwardRef, type ButtonHTMLAttributes, type MouseEvent } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/shared/lib/cn';
 import {
@@ -65,6 +65,8 @@ const BUSY_PRIMARY_CLASS =
 
 /** Both labels share one cell, so the button is as wide as the wider one from the start. */
 const LABEL_CLASS = 'col-start-1 row-start-1 inline-flex min-w-0 items-center justify-center gap-[inherit]';
+/** The busy word at rest is drawn by CSS, so what the button reads as is only the word it shows. */
+const HOLDS_WIDTH_CLASS = 'invisible col-start-1 row-start-1 h-0 overflow-hidden before:content-[attr(data-holds)]';
 
 export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>,
@@ -75,13 +77,14 @@ export interface ButtonProps
    */
   busy?: boolean;
   /** What it says while `busy`, such as "Saving…"; pass it at rest too, since it holds the width. */
-  busyLabel?: ReactNode;
+  busyLabel?: string;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, busy = false, busyLabel, disabled, onClick, children, ...props }, ref) => {
     const labelled = busyLabel !== undefined;
-    const saysBusy = useBusyLabel(busy && labelled);
+    // A button that loses its busy word mid-hold is another act by then, and is pressable at once.
+    const saysBusy = useBusyLabel(busy && labelled) && labelled;
     const working = busy || saysBusy;
     const ignorePress = (event: MouseEvent<HTMLButtonElement>) => {
       event.preventDefault();
@@ -109,7 +112,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         {labelled ? (
           <span className="grid min-w-0 gap-[inherit]">
             <span aria-hidden={saysBusy || undefined} className={cn(LABEL_CLASS, saysBusy && 'invisible')}>{children}</span>
-            <span aria-hidden={!saysBusy || undefined} className={cn(LABEL_CLASS, !saysBusy && 'invisible')}>{busyLabel}</span>
+            {saysBusy
+              ? <span className={LABEL_CLASS}>{busyLabel}</span>
+              : <span aria-hidden data-holds={busyLabel} className={HOLDS_WIDTH_CLASS} />}
           </span>
         ) : children}
       </button>

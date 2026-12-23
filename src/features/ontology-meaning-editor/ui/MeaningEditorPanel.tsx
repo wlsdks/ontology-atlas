@@ -587,8 +587,8 @@ export function MeaningEditorPanel({
               <Button variant="ghost" onClick={() => leaveDraft('dropped')} disabled={saving} data-testid="meaning-editor-cancel">
                 {t('cancel')}
               </Button>
-              <Button variant="primary" data-testid="meaning-editor-apply" onClick={apply} disabled={!canApply || saving}>
-                {saving ? t('saving') : t('apply')}
+              <Button variant="primary" data-testid="meaning-editor-apply" onClick={apply} busy={saving} busyLabel={t('saving')} disabled={!canApply}>
+                {t('apply')}
               </Button>
             </>
           ) : (

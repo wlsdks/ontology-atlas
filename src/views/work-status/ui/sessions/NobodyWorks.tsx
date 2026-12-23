@@ -106,10 +106,11 @@ function Unreadable({ reason }: { reason: UnreadableReason }) {
 /** Rust drops the list it holds and runs it anew for the next ask, which this screen makes within `SESSIONS_ASK_MS`. */
 function ReadListAgain() {
   const t = useTranslations('workStatus');
+  const tServer = useTranslations('agents.board.server');
   const [asked, setAsked] = useState(false);
   useTimeout(() => setAsked(false), asked ? { after: 2 * SESSIONS_ASK_MS } : null);
   return (
-    <Button variant="primary" size="sm" data-testid="monitor-read-list-again" aria-busy={asked} disabled={asked}
+    <Button variant="primary" size="sm" data-testid="monitor-read-list-again" busy={asked} busyLabel={tServer('checking')}
       onClick={() => {
         setAsked(true);
         void setAgentSessionsRead(false).then(() => setAgentSessionsRead(true));
