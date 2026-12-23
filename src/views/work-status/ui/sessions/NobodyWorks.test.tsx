@@ -106,3 +106,9 @@ it('offers no door to Git when the Git screen reads another repository, and says
   expect(screen.getByTestId('monitor-file-name')).toHaveTextContent('gone.ts');
   expect(screen.queryByTestId('monitor-files-in-git')).toBeNull();
 });
+
+it('writes an untracked folder once, its own name after the folders that lead to it', async () => {
+  open({ activity: new Map([['main', read({ uncommitted: 2, files: ['src/features/new-idea/', 'drafts/'].map(path => ({ path, changedAt: 1, isNew: true })) })]]) });
+  const rows = await screen.findAllByTestId('monitor-file-left');
+  expect(rows.map(row => [within(row).queryByTestId('monitor-file-folder')?.textContent, within(row).getByTestId('monitor-file-name').textContent])).toEqual([['src/features/', 'new-idea/'], [undefined, 'drafts/']]);
+});

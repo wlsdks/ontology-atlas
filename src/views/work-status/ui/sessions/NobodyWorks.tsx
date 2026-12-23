@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
+import { pathName } from '@/shared/lib/path-name';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { writeSessionListRead } from '@/shared/lib/preferences/work-status-preferences';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
@@ -224,7 +225,7 @@ const KEPT_NAME_END = 12;
 /** The folder gives way first, at its end, so every path starts at one line and the file's own name stays whole. */
 function FileRow({ file: { path, change } }: { file: LeftFile }) {
   const t = useTranslations('workStatus.idle');
-  const folder = path.slice(0, path.lastIndexOf('/') + 1);
+  const { folder } = pathName(path);
   return (
     <li data-testid="monitor-file-left" data-change={change} className={cn(ROW, 'justify-between')}>
       <span className="flex min-w-0 flex-1 font-mono text-[color:var(--color-text-secondary)]">

@@ -1,17 +1,18 @@
-import { Bookmark, BookmarkPlus, ChevronDown, ChevronRight, FileText, Orbit, Paperclip, Plus, TriangleAlert } from 'lucide-react';
+import { Bookmark, BookmarkPlus, ChevronDown, ChevronRight, FileText, Orbit, Paperclip, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { docsVaultAddress, type VaultDoc } from '@/entities/docs-vault';
-import { useSavedConstellations } from '@/features/saved-constellations';
+import { constellationCandidates, useConceptSetRemoval, useSavedConstellations, type SavedConstellation } from '@/features/saved-constellations';
+import { useOntologyInsight } from '@/features/vault-ontology';
 import { useNavigate } from '@tanstack/react-router';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_COLUMN_FORM, PAGE_FRAME_FORM, PAGE_LEDE, PAGE_TITLE } from '@/shared/ui/tokens/page-frame';
-import { Button, EmptyState, RowButton, Surface } from '@/shared/ui';
-import { libraryEyebrowClass } from '../lib/page-eyebrow';
-import { documentKind, firstScopeDoor, memberRows, PICKABLE_KINDS } from '../model/constellations/saved-scope';
+import { Button, EmptyState, IconButton, RowButton, Surface, Tooltip, useToast } from '@/shared/ui';
+import { ConceptSetEditor, type ConceptSetEditorRequest } from '@/widgets/saved-constellations';
+import { documentKind, memberRows, startingConcepts } from '../model/constellations/saved-scope';
 import { ConstellationsStartingPoint } from './first-run/ConstellationsStartingPoint';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
@@ -35,10 +36,16 @@ export function LibraryConstellations({
   documents: readonly VaultDoc[];
 }) {
   const t = useTranslations('library.collections');
+  const tSet = useTranslations('constellations');
   const tCreateNode = useTranslations('topology.createNode');
   const locale = useLocale();
   const navigate = useNavigate({ from: '/$locale' });
+  const toast = useToast();
   const saved = useSavedConstellations(handle);
+  const { insight } = useOntologyInsight();
+  const candidates = useMemo(() => insight ? constellationCandidates(insight, documents) : [], [documents, insight]);
+  const [editing, setEditing] = useState<ConceptSetEditorRequest | null>(null);
+  const removeSet = useConceptSetRemoval(handle, saved.deleteConstellation);
   // `null` means "use the calm first-row-open default". Once the person toggles a row,
   // their explicit expansion set wins even if it is empty.
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string> | null>(null);
@@ -48,16 +55,10 @@ export function LibraryConstellations({
     () => new Map(saved.constellations.map(({ folder, items }) => [folder.id, memberRows(items, documents)])),
     [documents, saved.constellations],
   );
-  const availableConcepts = useMemo(() => documents.filter(doc => PICKABLE_KINDS.includes(documentKind(doc))), [documents]);
-  const startingConcepts = useMemo(() => availableConcepts.toSorted((a, b) => PICKABLE_KINDS.indexOf(documentKind(a)) - PICKABLE_KINDS.indexOf(documentKind(b)))
-    .slice(0, STARTING_ROWS)
-    .map(doc => ({ id: doc.slug, name: resolveLocaleDisplayName(doc.frontmatter, locale, doc.title),
-      kind: documentKind(doc),
-      kindLabel: documentKind(doc) === 'domain' ? tCreateNode('kindDomain') : documentKind(doc) === 'capability' ? tCreateNode('kindCapability') : tCreateNode('kindElement') })),
-  [availableConcepts, locale, tCreateNode]);
-  const hiddenStarting = availableConcepts.length - startingConcepts.length;
+  const starting = useMemo(() => startingConcepts(candidates, STARTING_ROWS), [candidates]);
 
-  const createInMap = () => void navigate({ to: '/$locale/topology/', search: { constellation: 'new' } });
+  const create = () => setEditing({ saved: null });
+  const remove = (set: SavedConstellation) => void removeSet(set).catch(() => toast.show(tSet('deleteError'), 'error'));
   const openInMap = (id: string) => void navigate({ to: '/$locale/topology/', search: { constellation: id } });
   const openDocument = (slug: string) => {
     void navigate(docsVaultAddress({ slug }));
@@ -82,10 +83,7 @@ export function LibraryConstellations({
   const pageHeader = (
     <header className="flex gap-4 flex-row items-end justify-between">
       <div className="min-w-0">
-        <p className={libraryEyebrowClass(locale)}>
-          {t('eyebrow')}
-        </p>
-        <h1 className={`mt-2 ${PAGE_TITLE}`}>
+        <h1 className={PAGE_TITLE}>
           {t('title')}
         </h1>
         <p className={`mt-2 max-w-[var(--measure-prose)] ${PAGE_LEDE}`}>
@@ -93,7 +91,7 @@ export function LibraryConstellations({
         </p>
       </div>
       {saved.status === 'ready' && saved.constellations.length > 0 ? (
-        <Button data-testid="library-collections-create" onClick={createInMap} className="shrink-0">
+        <Button data-testid="library-collections-create" onClick={create} className="shrink-0">
           <BookmarkPlus size={ICON_SIZE.sm} aria-hidden />
           {t('create')}
         </Button>
@@ -117,7 +115,7 @@ export function LibraryConstellations({
         title={t('unavailableTitle')}
         description={t('unavailableDescription')}
         icon={<Bookmark />}
-        action={<Button onClick={createInMap}>{t('openMap')}</Button>}
+        action={<Button onClick={() => void navigate(DESTINATION_ADDRESS.map)}>{t('openMap')}</Button>}
         tone="solid"
       />
     );
@@ -134,12 +132,16 @@ export function LibraryConstellations({
     );
   } else if (saved.constellations.length === 0) {
     content = <ConstellationsStartingPoint title={t('emptyTitle')} description={t('emptyDescription')}
-      sourceLabel={t('startingSource')} sourceCount={availableConcepts.length} concepts={startingConcepts} noConcepts={t('startingNoConcepts')}
-      more={hiddenStarting > 0 ? { label: t('startingMore', { count: hiddenStarting }), onOpen: () => void navigate(DESTINATION_ADDRESS.map) } : null}
+      sourceLabel={t('startingSource')} noConcepts={t('startingNoConcepts')}
+      concepts={starting.map((concept) => ({
+        id: concept.uid, name: concept.label, kind: concept.kind, kindLabel: kindLabel(concept.kind),
+        onChoose: () => setEditing({ saved: null, start: concept }),
+      }))}
+      more={starting.length > 0 && candidates.length > starting.length ? { label: t('startingMore'), onOpen: create } : null}
       stepsLabel={t('stepsLabel')}
       steps={(['pick', 'name', 'return'] as const).map((id) => ({ id, name: t(`step.${id}`), body: t(`step.${id}Body`) }))}
-      action={firstScopeDoor(documents) === 'map'
-        ? <Button onClick={createInMap}><BookmarkPlus size={ICON_SIZE.sm} aria-hidden />{t('create')}</Button>
+      action={starting.length > 0
+        ? <Button data-testid="library-collections-create" onClick={create}><BookmarkPlus size={ICON_SIZE.sm} aria-hidden />{t('create')}</Button>
         : <Button data-testid="library-collections-add-concepts" onClick={() => void navigate({ to: '/$locale/docs/', search: { ontologyView: 'documents' } })}><Plus size={ICON_SIZE.sm} aria-hidden />{t('addConcepts')}</Button>} />;
   } else {
     content = (
@@ -147,7 +149,8 @@ export function LibraryConstellations({
         data-testid="library-constellations-list"
         className="overflow-hidden rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)]"
       >
-        {saved.constellations.map(({ folder, items }) => {
+        {saved.constellations.map((set) => {
+          const { folder, items } = set;
           const expanded = expandedIds ? expandedIds.has(folder.id) : folder.id === defaultExpandedId;
           const rows = rowsByFolder.get(folder.id) ?? [];
           const ontologyCount = items.filter((item) => item.target.kind === 'ontology').length;
@@ -202,6 +205,16 @@ export function LibraryConstellations({
                     <Orbit size={ICON_SIZE.sm} aria-hidden />
                     <span className="inline">{t('viewInMap')}</span>
                   </Button>
+                  <Tooltip content={tSet('edit')}>
+                    <IconButton label={t('editNamed', { name: folder.name })} className="self-center" onClick={() => setEditing({ saved: set })} data-testid={`library-constellation-edit-${folder.id}`}>
+                      <Pencil size={ICON_SIZE.sm} aria-hidden />
+                    </IconButton>
+                  </Tooltip>
+                  <Tooltip content={tSet('delete')}>
+                    <IconButton label={t('deleteNamed', { name: folder.name })} className="self-center" onClick={() => remove(set)} data-testid={`library-constellation-delete-${folder.id}`}>
+                      <Trash2 size={ICON_SIZE.sm} aria-hidden />
+                    </IconButton>
+                  </Tooltip>
                 </div>
                 <Surface
                   open={expanded}
@@ -314,6 +327,7 @@ export function LibraryConstellations({
         {pageHeader}
         <div data-error-detail={saved.error ?? undefined}>{content}</div>
       </div>
+      <ConceptSetEditor handle={handle} store={saved} candidates={candidates} request={editing} onClose={() => setEditing(null)} />
     </main>
   );
 }

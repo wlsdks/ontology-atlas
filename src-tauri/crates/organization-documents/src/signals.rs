@@ -481,6 +481,12 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &Day) -> Signals {
             });
         }
     }
+    // The longest late first, as Today and the report list them; a day in common keeps the slugs' order.
+    result.past_due.sort_by(|one, other| {
+        one.due
+            .cmp(&other.due)
+            .then_with(|| one.slug.cmp(&other.slug))
+    });
     result
 }
 
@@ -964,6 +970,28 @@ mod tests {
             "2026-11-18"
         );
         assert!(commitment("promised", &["2026-11-15", "2026-11-30"]).is_empty());
+    }
+
+    #[test]
+    fn promises_past_due_are_listed_the_longest_late_first() {
+        let promise = |slug: &'static str, due: &str| {
+            let due = claim(Commitment, "due", due, Said, Some(LEAD), "2026-11-01");
+            (slug, Commitment, vec![due])
+        };
+        let listed: Vec<String> = run(vec![
+            promise("organization/commitments/a", "2026-11-15"),
+            promise("organization/commitments/b", "2026-11-02"),
+            promise("organization/commitments/c", "2026-11-20"),
+            promise("organization/commitments/d", "2026-11-02"),
+        ])
+        .past_due
+        .into_iter()
+        .map(|late| late.slug)
+        .collect();
+        assert_eq!(
+            listed,
+            ["b", "d", "a", "c"].map(|name| format!("organization/commitments/{name}"))
+        );
     }
 
     #[test]

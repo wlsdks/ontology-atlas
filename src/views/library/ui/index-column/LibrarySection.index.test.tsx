@@ -30,6 +30,7 @@ function Harness({ onNewPage = null, onSelect = () => {}, report = null, model =
   const t = useTranslations("library");
   return (
     <LibrarySection
+      log={{ open: false, onOpen: () => {} }}
       model={model}
       selectedSlug={null}
       selectedSourcePath={null}
@@ -44,6 +45,7 @@ function Harness({ onNewPage = null, onSelect = () => {}, report = null, model =
       /* The views and the index are the wiki half of the column; the switch above it decides. */
       segment="wiki"
       onSegmentChange={() => {}}
+      onAskInside={() => {}}
       busy={false}
       t={t}
     />

@@ -35,6 +35,7 @@
       "dependencies": "의존 프로젝트",
       "startedAt": "시작일",
       "launchedAt": "출시일",
+      "pickDay": "날짜 고르기",
       "owner": "담당자",
       "icon": "아이콘 (이모지)",
       "progress": "진행도 %",

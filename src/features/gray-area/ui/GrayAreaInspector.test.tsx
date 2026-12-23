@@ -145,3 +145,62 @@ it('with no agent here offers the way to connect one, not an analysis nobody can
  expect(screen.getByText(messages.continuation.agentUnavailable)).toBeVisible();
  expect(screen.queryByRole('button',{name:messages.continuation.analyze})).toBeNull();
 });
+
+const reads=()=>runtime.invoke.mock.calls.filter(([command])=>command==='read_gray_area_evidence').length;
+const broken=[{slug:'capabilities/broken',reason:'missing-uid'}];
+
+it('checks again at one press, and asks first only for a folder the person has not agreed to',async()=>{
+ let source=access.sourcePath;let answer:()=>Promise<unknown>=()=>Promise.reject('source_unavailable');
+ runtime.invoke.mockImplementation((command:string)=>command==='preview_gray_area_scope'?Promise.resolve({...preview,sourcePath:source}):answer());
+ render(inspector());
+ fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
+ fireEvent.click(await screen.findByRole('button',{name:messages.retry}));
+ await waitFor(()=>expect(reads()).toBe(2));
+ answer=()=>Promise.resolve(snapshot);
+ fireEvent.click(await screen.findByRole('button',{name:messages.retry}));
+ expect(await screen.findByText(messages.boundary)).toBeVisible();
+ expect(reads()).toBe(3);
+ source='/fixture/moved';answer=()=>Promise.resolve(false);
+ fireEvent.click(screen.getByRole('button',{name:messages.copy}));
+ fireEvent.click(await screen.findByRole('button',{name:messages.refresh}));
+ expect(await screen.findByRole('button',{name:messages.inspectFolder})).toBeVisible();
+ expect(screen.getByText('/fixture/moved')).toBeVisible();
+ expect(reads()).toBe(3);
+});
+
+it('names a document the check left out beside its answer, with the way to open it',async()=>{
+ runtime.invoke.mockImplementation((command:string)=>Promise.resolve(command==='preview_gray_area_scope'?preview:{...snapshot,leftOut:broken}));
+ render(inspector());
+ fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
+ const notice=await screen.findByTestId('gray-area-left-out');
+ expect(notice).toHaveTextContent(messages.leftOut.title);
+ expect(notice).toHaveTextContent(`capabilities/broken.md${messages.leftOut.missing}`);
+ expect(screen.getByRole('link',{name:'Open capabilities/broken.md'}).getAttribute('href')).toContain('capabilities');
+ expect(screen.getByTestId('gray-area-recorded-gap')).toBeVisible();
+});
+
+it.each([
+ [{code:'scope_invalid',leftOut:broken},messages.leftOut.blocked],
+ ['reader_refused',messages.failure.ontology],
+ ['vault_limit',messages.failure.tooLarge],
+ ['changed_during_read',messages.failure.changed],
+])('says what stopped the check, not that the code is unreadable: %o',async(error,sentence)=>{
+ runtime.invoke.mockImplementation((command:string)=>command==='preview_gray_area_scope'?Promise.resolve(preview):Promise.reject(error));
+ render(inspector());
+ fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
+ const said=await screen.findByTestId('gray-area-unavailable');
+ expect(said).toHaveTextContent(sentence);
+ expect(said).not.toHaveTextContent(messages.failure.code);
+});
+
+it('offers a draft for the chat only while somebody there could answer',async()=>{
+ runtime.invoke.mockImplementation((command:string)=>Promise.resolve(command==='preview_gray_area_scope'?preview:snapshot));
+ const panel=(onPrepare?:()=>void)=><IntlProvider locale="en" messages={{grayArea:messages,agentConnect:enMessages.agentConnect}}><GrayAreaInspector open vaultPath="/fixture/vault" selection={selection} onClose={()=>{}} onFocus={()=>{}} onPrepare={onPrepare}/></IntlProvider>;
+ const view=render(panel());
+ fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
+ expect(await screen.findByRole('button',{name:messages.copy})).toBeVisible();
+ expect(screen.queryByRole('button',{name:messages.prepare})).toBeNull();
+ expect(screen.queryByText(messages.draftOnly)).toBeNull();
+ view.rerender(panel(()=>{}));
+ expect(screen.getByRole('button',{name:messages.prepare})).toBeVisible();
+});

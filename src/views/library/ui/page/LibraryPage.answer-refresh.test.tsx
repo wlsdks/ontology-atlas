@@ -105,7 +105,7 @@ describe('Library retained answer refresh', () => {
     press(screen.getByTestId('answer-review-open'));
     press(await screen.findByTestId('answer-revision-save'));
     await waitFor(() => expect(screen.queryByTestId('answer-comparison')).toBeNull());
-    await waitFor(() => expect(screen.getByTestId('answer-history-state')).toHaveTextContent('matches'));
+    fireEvent.click(await screen.findByText('1 earlier answer'));
     const nextPath = pathsUnder(page.bridge, 'wiki/answers').find((path) => path !== ANSWER)!;
     expect(page.bridge.text(ANSWER)).toBe(OLD_PAGE);
     expect(page.bridge.text(SOURCE)).toBe(REVISED);
@@ -114,8 +114,14 @@ describe('Library retained answer refresh', () => {
     expect(next.frontmatter.source_hash).toEqual({ [SOURCE]: 'unmeasured', [AUDIT]: 'unmeasured' });
     expect(next.body).toContain('## Open questions\n- The audit worksheet is not yet reviewed.');
     expect(next.body).toContain('Human note: do not announce externally');
-    press(screen.getByRole('button', { name: 'Read previous version' }));
-    await waitFor(() => expect(screen.getByTestId('retained-answer-context')).toHaveTextContent('earlier saved answer'));
+    // The earlier answer opens from the one that replaced it, and leads back.
+    press(screen.getByTestId('answer-earlier-open'));
+    const replaced = await screen.findByTestId('replaced-answer-context');
+    expect(replaced).toHaveTextContent('This is an earlier answer. A newer one has replaced it.');
+    expect(replaced).toHaveTextContent('The storage guidance changed to 18 days');
+    expect(screen.queryByTestId('answer-refresh-start')).toBeNull();
+    press(screen.getByTestId('answer-open-current'));
+    expect(await screen.findByTestId('answer-refresh-start')).toBeEnabled();
     press(screen.getByRole('button', { name: 'Back to questions' }));
     const door = await screen.findByTestId('library-questions-open');
     door.focus();

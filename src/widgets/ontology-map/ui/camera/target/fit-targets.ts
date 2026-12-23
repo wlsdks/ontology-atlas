@@ -1,4 +1,5 @@
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { SELECTION_NUDGE_MARGIN_PX } from "../../../model/camera/flat-selection-camera";
 import { turnFitCentre, turnFitScale, type TurnFitRoom, type ViewBox } from "../../../model/dome-view/camera/turn-fit";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { centerForInsets, readSafeInsets, type OverviewFitOptions, type SafeInsetTokens } from "./safe-insets";
@@ -152,6 +153,30 @@ export function computeLensFitTarget(
     tokens.cameraScaleMin,
   );
   return { ...centerForInsets(fit.tx, fit.ty, insets, fit.tscale), tscale: fit.tscale };
+}
+
+/** Room round a path's concepts for their discs and the names beside them, the room a selection keeps too. */
+const PATH_PAD_PX = SELECTION_NUDGE_MARGIN_PX;
+
+/**
+ * The Flat graph's path fit: the path alone, whole, in the free map the overview fits, as large as the
+ * room allows but no nearer than a selection zooms (`zoomMax` times the overview), since two
+ * neighbours would otherwise fill the screen, and never farther than the overview.
+ */
+export function pathCameraTarget(
+  bounds: { minX: number; minY: number; maxX: number; maxY: number },
+  viewportWidth: number,
+  viewportHeight: number,
+  tokens: Pick<OntologyMapTokens, "cameraScaleMax" | "cameraScaleMin" | "cameraSmallGraphScaleMax"> & SafeInsetTokens,
+  overviewScale: number,
+  zoomMax: number,
+): CameraTarget {
+  return computeOverviewCameraTarget(bounds, viewportWidth, viewportHeight, {
+    ...tokens,
+    overviewEntryRatio: 1,
+    cameraScaleMin: Math.min(tokens.cameraScaleMin, overviewScale),
+    cameraScaleMax: Math.min(tokens.cameraScaleMax, overviewScale * zoomMax),
+  }, undefined, { padPx: { left: PATH_PAD_PX, right: PATH_PAD_PX, top: PATH_PAD_PX, bottom: PATH_PAD_PX } });
 }
 
 /** Half the area a dome fit fills round its centre, in screen px: the free canvas times the fill, less a disc. */

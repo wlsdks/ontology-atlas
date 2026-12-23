@@ -6,16 +6,16 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use confined_files::{VaultRoot, sha256_hex};
+use confined_files::VaultRoot;
 use open_folder::{DocumentRow, SourceFileRow};
 use serde::Serialize;
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
+use vault_document::Document;
 use wiki_pages::{FolderPage, PageFacts, Problem, is_advisory_code, judge_folder, recorded_path};
 
-use super::pages::{LibraryPage, concept_index};
+use super::pages::{LibraryPage, concept_index, is_answer};
 
-const ANSWERS: &str = "wiki/answers/";
 /// How long one answer reads pages before it tells the page what it has.
 const READ_FOR: Duration = Duration::from_millis(150);
 /// Judging the folder costs every page read so far, so each answer adds at least a quarter to them:
@@ -59,7 +59,8 @@ pub struct CitingPage {
 struct ReadPage {
     mtime: i64,
     facts: PageFacts,
-    answer_hash: Option<Box<str>>,
+    /// What a saved answer opens with; `None` for any other page.
+    opening: Option<Arc<str>>,
 }
 
 #[derive(Debug, Default)]
@@ -124,14 +125,10 @@ impl PageChecks {
             }
             match read_text(&root, &page.slug) {
                 Some(text) => {
-                    let answer_hash = page
-                        .slug
-                        .starts_with(ANSWERS)
-                        .then(|| sha256_hex(text.as_bytes()).into());
                     let page_read = ReadPage {
                         mtime: page.mtime,
                         facts: PageFacts::read(&text),
-                        answer_hash,
+                        opening: is_answer(&page.slug).then(|| opening_of(&text)),
                     };
                     self.read.insert(Arc::clone(&page.slug), page_read);
                     self.verdicts = None;
@@ -185,7 +182,7 @@ impl PageChecks {
         places
     }
 
-    /// Gives each page that was read its verdict, and an answer its hash. O(links + sources) of
+    /// Gives each page that was read its verdict. O(links + sources) of
     /// the pages read, and O(notes) when one names a concept, unless nothing moved since.
     pub fn judge(
         &mut self,
@@ -199,11 +196,25 @@ impl PageChecks {
             .get_or_insert_with(|| verdicts_of(read, pages, notes, files));
         for page in pages {
             page.verdict = verdicts.get(&page.slug).cloned();
-            page.answer_hash = read
-                .get(&page.slug)
-                .and_then(|read| read.answer_hash.clone());
+            // The answer's own words: older files record a fixed English line as their summary.
+            if let Some(opening) = read.get(&page.slug).and_then(|read| read.opening.as_ref()) {
+                page.summary = Arc::clone(opening);
+            }
         }
     }
+}
+
+/// The first line of prose an answer's Summary holds, as written; empty when it holds none.
+fn opening_of(text: &str) -> Arc<str> {
+    let document = Document::from_text(text);
+    let body = document.body();
+    let mut lines = body.lines().map(str::trim);
+    lines
+        .find(|line| *line == "## Summary")
+        .and_then(|_| lines.find(|line| !line.is_empty()))
+        .filter(|line| !line.starts_with("## "))
+        .unwrap_or_default()
+        .into()
 }
 
 /// The pages the contract is for.
@@ -225,9 +236,9 @@ fn verdicts_of(
         .collect();
     let folder: Vec<FolderPage<'_>> = known
         .iter()
-        .map(|(_, facts, path)| FolderPage {
+        .map(|(page, facts, path)| FolderPage {
             path,
-            sources: &facts.sources,
+            sources: subject_of(page, facts),
             links: &facts.links,
         })
         .collect();
@@ -241,13 +252,27 @@ fn verdicts_of(
         .zip(judge_folder(&folder))
         .map(|((page, facts, _), of_folder)| {
             let mut problems = facts.problems(Some(&sources), concepts.as_ref());
-            problems.extend(of_folder);
+            // Nothing is meant to link to an answer.
+            problems.extend(
+                of_folder
+                    .into_iter()
+                    .filter(|problem| !(is_answer(&page.slug) && problem.code == "orphan-page")),
+            );
             let ok = problems
                 .iter()
                 .all(|problem| is_advisory_code(&problem.code));
             (Arc::clone(&page.slug), PageVerdict { ok, problems })
         })
         .collect()
+}
+
+/// The source two pages must share to be asked for a link: the one each is about, not one both
+/// merely cite. An answer is about none.
+fn subject_of<'a>(page: &LibraryPage, facts: &'a PageFacts) -> &'a [String] {
+    if is_answer(&page.slug) {
+        return &[];
+    }
+    facts.sources.get(..1).unwrap_or_default()
 }
 
 /// A page's text as the app reads a file: without a byte order mark, and with what is no UTF-8

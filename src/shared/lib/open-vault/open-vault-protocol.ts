@@ -508,7 +508,8 @@ export type FolderContents = {
  */
 docCount: number,
 /**
- * The notes the map draws: a project, domain, capability or element outside `wiki/`.
+ * The concepts the map draws, as its own count says: every project, domain, capability and
+ * element, a name no note defines among them.
  */
 conceptCount: number,
 /**
@@ -551,7 +552,11 @@ organization: boolean,
 /**
  * An organization document with one of the seven types: there is something to draw.
  */
-organizationDocuments: boolean, };
+organizationDocuments: boolean,
+/**
+ * Any file under `sources/`: a wiki is made from it, before its first page is written.
+ */
+sources: boolean, };
 
 export type NoteText = { frontmatter: Record<string, FrontmatterValue>,
 /**

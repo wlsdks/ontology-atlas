@@ -9,7 +9,8 @@ import { basisChoices, SENTENCE_COUNTER_FROM, SENTENCE_MAX_CHARS, sentenceLength
 import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, Dialog, DialogFooter, Textarea } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
-import { HAND_LEGEND, HAND_LIST_ROW, HAND_LIST_ROW_CHECKED, HowYouKnowFields, type OrganizationMapDocument, MissingAnswerLine } from '@/widgets/organization-map';
+import { RadioDot, radioRowClass } from '@/shared/ui/fields/radio-row';
+import { HAND_LEGEND, HowYouKnowFields, type OrganizationMapDocument, MissingAnswerLine } from '@/widgets/organization-map';
 
 import type { HandRefusal, RefusalField } from '../model/hand-refusal';
 import { relationDraftMissing, type RelationDraft } from '../model/relation-form';
@@ -128,7 +129,7 @@ export function RelationDialog({
           {options.length === 1 ? (
             <p data-testid="organization-map-relation-only" className="text-body leading-body text-[color:var(--color-text-primary)]">{sentenceOf(options[0])}</p>
           ) : (
-            <div {...optionGroup.groupProps} aria-label={t('map.hand.relationLabel')} className="-mx-2 flex flex-col">
+            <div {...optionGroup.groupProps} aria-label={t('map.hand.relationLabel')} className="grid gap-1.5">
               {options.map((option, index) => (
                 <button
                   key={`${option.from}-${option.says}-${option.to}`}
@@ -137,9 +138,10 @@ export function RelationDialog({
                   data-testid="organization-map-relation-option"
                   data-says={option.says}
                   data-from={option.from}
-                  className={cn(HAND_LIST_ROW, draft.option === index && HAND_LIST_ROW_CHECKED)}
+                  className={radioRowClass(draft.option === index, 'px-3 py-2')}
                 >
                   <span className="min-w-0 flex-1 text-body leading-body">{sentenceOf(option)}</span>
+                  <RadioDot checked={draft.option === index} />
                 </button>
               ))}
             </div>

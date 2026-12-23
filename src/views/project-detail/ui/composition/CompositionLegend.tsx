@@ -61,17 +61,20 @@ export function UnheldConcepts({ concepts }: { concepts: ProjectHoldings["unheld
 
 /**
  * The census in glyph and number, then the key to the one mark the map below draws: the fold on a
- * concept to review.
+ * concept to review, and when the project last changed.
  * What changed lately is the side column's list. An empty project shows the counts only.
  */
 export function CompositionLegend({
   counts,
+  updated,
   overlapNote,
   toReview,
   reviewCount,
   showMarks,
 }: {
   counts: LegendCounts | null;
+  /** When the project last changed; `null` while Git is asked for the date. */
+  updated: string | null;
   /** Concepts in several domains are counted once per domain; said in the counts' tooltip. */
   overlapNote: string | null;
   /** Known, still reading Git, or never available (no fold key). */
@@ -107,6 +110,9 @@ export function CompositionLegend({
           </span>
         </>
       ) : null}
+      <span data-testid="project-detail-updated" className="shrink-0 tabular-nums text-[color:var(--color-text-quaternary)]">
+        {updated}
+      </span>
     </div>
   );
 }

@@ -32,8 +32,8 @@ import { ScheduledRunStage } from "./ScheduledRunStage";
 import listStyles from "./automation-list-frame.module.css";
 
 import { AutomationBuilder } from "./AutomationBuilder";
-import { docsVaultAddress } from "@/entities/docs-vault";
 import { chainNeedsAgent, chainStartingWith, LANE_DO_BLOCKS, MAP_CHECK_CHAIN, startingChange, type AutomationChain, type AutomationLane, type DoBlock } from "../model/automation-chain";
+import { useAutomationLane } from "../model/use-automation-lane";
 import { linesOf, runsNewestFirst } from "../model/run-order";
 import { useVaultFolders } from "../model/use-vault-folders";
 import { holdFor } from "@/shared/lib/scheduling/delays";
@@ -57,7 +57,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const toast = useToast();
   const reduced = usePrefersReducedMotion();
   const newButtonRef = useRef<HTMLButtonElement>(null);
-  const lane: AutomationLane = search.kind ?? "ontology";
+  const [lane, rememberLane] = useAutomationLane(search.kind);
   const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
   /** The builder replaces the list while it is open; `key` starts each opening fresh. */
   const [builder, setBuilder] = useState<{ round: ScheduleRecord | null; key: number; startsOn?: AutomationChain } | null>(
@@ -84,6 +84,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const landedRunId = search.run;
 
   const selectLane = (nextLane: AutomationLane) => {
+    rememberLane(nextLane);
     const { round: _round, start: _start, ...rest } = search;
     startLaneTransition(() => void navigate({ to: "/$locale/automations/", search: { ...rest, kind: nextLane }, resetScroll: false }));
     setSelectedId(undefined);
@@ -256,7 +257,6 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                       <>
                         <AutomationUnrecorded unrecorded={history.unrecorded} />
                         <RoundsLedger entries={history.passes} locale={locale} titleFor={history.titleFor}
-                          onOpenPage={(slug) => void navigate(docsVaultAddress({ slug: slug.replace(/\.md$/, "") }))}
                           running={runner.running && (selected ? runner.running.roundId === selected.id : rounds.some((round) => round.id === runner.running?.roundId)) ? runner.running : null}
                           landedRunId={landedRunId}
                           heading={<AutomationHistoryHeading name={selected?.name ?? null} onShowAll={() => setSelectedId(null)} />} />

@@ -26,3 +26,4 @@ export { selectMapCheckOutcome, selectMapCheckRow } from './model/map-check-row'
 export type { MapCheckFigures, MapCheckNotes, MapCheckOutcomeFacts, MapCheckRow } from './model/map-check-row';
 export type { AreaBehindRow, MapCheckRecheck, NamesGoneRow } from './model/map-check-recheck';
 export { useMapCheckRecheck } from './model/use-map-check-recheck';
+export { WRITE_AGAIN_ADDRESS, runFileAddress } from './model/run-file-address';

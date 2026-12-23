@@ -1,4 +1,5 @@
 import type {
+  ChangeEvent,
   InputHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
@@ -6,6 +7,7 @@ import { ChevronDown } from "lucide-react";
 
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { fieldClass } from "@/shared/ui/control-class";
+import { DateInput } from "@/shared/ui/fields/date-input";
 import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui";
 
@@ -247,19 +249,21 @@ export function Input({
   disabled?: boolean;
 } & Omit<
   InputHTMLAttributes<HTMLInputElement>,
-  "value" | "onChange" | "type" | "disabled"
+  "value" | "onChange" | "type" | "disabled" | "size"
 >) {
+  const field = {
+    value,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value),
+    placeholder,
+    disabled,
+  };
+  const hoverBorder = "hover:border-[color:var(--color-border-strong)]";
+  if (type === "date") return <DateInput size="lg" className={hoverBorder} {...field} {...props} />;
   return (
     <input
       type={type}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      disabled={disabled}
-      className={fieldClass({
-        size: "lg",
-        className: cn("hover:border-[color:var(--color-border-strong)]", mono && "font-mono"),
-      })}
+      {...field}
+      className={fieldClass({ size: "lg", className: cn(hoverBorder, mono && "font-mono") })}
       {...props}
     />
   );

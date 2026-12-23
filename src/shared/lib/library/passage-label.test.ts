@@ -1,11 +1,11 @@
 import { createTranslator } from 'use-intl';
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../messages/en.json';
-import { passageLabelFor, sourceCitationWords } from './passage-label';
+import en from '../../../../messages/en.json';
+import { passageLabelFor, passageLabelText, type LibraryTranslate } from './passage-label';
 
-const t = createTranslator({ locale: 'en', messages: en, namespace: 'library' }) as unknown as Parameters<typeof sourceCitationWords>[2];
-const place = (path: string, anchor: string) => sourceCitationWords({ path, anchor }, { nameFile: false }, t).place;
+const t = createTranslator({ locale: 'en', messages: en, namespace: 'library' }) as unknown as LibraryTranslate;
+const place = (path: string, anchor: string) => passageLabelText(passageLabelFor(anchor, [], path), anchor, t);
 
 describe('the place a citation names', () => {
   it('counts pages in a PDF only: a Word file has none, and its p1 is what stands under no heading', () => {

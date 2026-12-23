@@ -1,7 +1,7 @@
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { WIKI_CITATION_PATTERN } from '@/shared/lib/library/wiki-page-schema';
-import { answerSlug, type AnswerPageResult } from './answer-page';
+import { answerSlug, answerSummary, type AnswerPageResult } from './answer-page';
 import { untrustedTextNotice } from '@/shared/lib/agent-request/untrusted-text';
 
 export const SHA256 = /^[a-f0-9]{64}$/i;
@@ -19,8 +19,8 @@ export function automaticWikiWriteAllowed(path: string): boolean {
     && !isRetainedAnswerPath(path);
 }
 
-function answerReference(value: unknown): string | null {
-  return typeof value === 'string' && isRetainedAnswerPath(value) && !value.endsWith('.md') ? value : null;
+function isAnswerReference(value: string): boolean {
+  return isRetainedAnswerPath(value) && !value.endsWith('.md');
 }
 
 /** The source paths a page lists under `sources`. */
@@ -89,50 +89,6 @@ export function answerHistoryUnreadable(slug: string, frontmatter: Record<string
   return typeof question !== 'string' || !question.trim() || !isRetainedAnswerPath(thread) || Boolean(frontmatter.kind);
 }
 
-interface AnswerDocument {
-  slug: string;
-  title: string;
-  frontmatter: Record<string, unknown>;
-}
-
-export interface RetainedAnswerHead extends AnswerDocument {
-  thread: string;
-  previous: string | null;
-  alternatives: number;
-  historyProblem: 'invalid' | 'missing' | 'cycle' | null;
-}
-
-/** Keep every branch tip. Dates order the list but never decide which competing answer won. */
-export function retainedAnswerHeads(docs: readonly AnswerDocument[]): RetainedAnswerHead[] {
-  const rows = docs.filter((doc) => isRetainedAnswerPath(doc.slug) && !doc.frontmatter.kind)
-    .map((doc): RetainedAnswerHead => ({
-      ...doc,
-      thread: answerReference(doc.frontmatter.answer_thread) ?? doc.slug,
-      previous: answerReference(doc.frontmatter.answer_previous),
-      alternatives: 1,
-      historyProblem: (doc.frontmatter.answer_thread !== undefined && !answerReference(doc.frontmatter.answer_thread))
-        || (doc.frontmatter.answer_previous !== undefined && !answerReference(doc.frontmatter.answer_previous)) ? 'invalid' : null,
-    }));
-  const bySlug = new Map(rows.map((row) => [row.slug, row]));
-  for (const row of rows) {
-    const seen = new Set([row.slug]);
-    let cursor = row;
-    while (cursor.previous) {
-      if (seen.has(cursor.previous)) { row.historyProblem = 'cycle'; break; }
-      seen.add(cursor.previous);
-      const parent = bySlug.get(cursor.previous);
-      if (!parent) { row.historyProblem = 'missing'; break; }
-      if (parent.thread !== row.thread) { row.historyProblem = 'invalid'; break; }
-      cursor = parent;
-    }
-  }
-  const replaced = new Set(rows.filter((row) => !row.historyProblem).map((row) => row.previous));
-  const heads = rows.filter((row) => row.historyProblem || !replaced.has(row.slug));
-  const counts = new Map<string, number>();
-  for (const row of heads) counts.set(row.thread, (counts.get(row.thread) ?? 0) + 1);
-  return heads.map((row) => ({ ...row, alternatives: counts.get(row.thread) ?? 1 }));
-}
-
 export interface AnswerRevisionInput {
   question: string;
   previousSlug: string;
@@ -145,6 +101,8 @@ export interface AnswerRevisionInput {
   observations: ReadonlyMap<string, string>;
   knownSources: readonly string[];
   filingId?: string;
+  /** The page's last line, which links the answer before it, in the reader's language. */
+  previousAnswerLine: (link: string) => string;
 }
 
 /**
@@ -153,15 +111,18 @@ export interface AnswerRevisionInput {
  */
 export async function buildAnswerRevision(input: AnswerRevisionInput): Promise<AnswerPageResult> {
   const filingId = input.filingId ?? globalThis.crypto.randomUUID();
-  if (!UUID.test(filingId) || !answerReference(input.previousSlug) || !answerReference(input.thread)
+  if (!UUID.test(filingId) || !isAnswerReference(input.previousSlug) || !isAnswerReference(input.thread)
     || !SHA256.test(input.previousHash) || !input.question.trim() || Number.isNaN(Date.parse(input.observedAt))) {
     throw codedFailure('answer-draft-invalid', `previous=${input.previousSlug} thread=${input.thread}`);
   }
   const fenced = [...input.response.matchAll(/^```(?:markdown|md)\s*\n([\s\S]*?)^```\s*$/gm)];
-  // A live ACP draft copied the old app-generated footer. Bind navigation once to
-  // this snapshot; retaining that footer would name two different immediate parents.
+  // Every revision ends in the app's own line for the answer before it, which a draft may copy;
+  // keeping that copy would name two of them. Files from before 2026-12-23 hold it in English.
   const body = (fenced.length === 1 ? fenced[0]![1]! : input.response).trim()
-    .replace(/\n+Previous retained answer: \[\[wiki\/answers\/[^\]\r\n]+\]\]\.\s*$/, '');
+    .replace(/\n+[^\n]*\[\[wiki\/answers\/[^\]\r\n]+\]\][^\n]*$/, (line) => {
+      const slug = /\[\[(wiki\/answers\/[^\]]+)\]\]/.exec(line)![1]!;
+      return [`Previous retained answer: [[${slug}]].`, input.previousAnswerLine(`[[${slug}]]`)].includes(line.trim()) ? '' : line;
+    });
   const sources = [...new Set([...body.matchAll(new RegExp(WIKI_CITATION_PATTERN, 'g'))].map((match) => match[1]!.trim()))];
   const yaml = (value: string) => JSON.stringify(value);
   const slug = `${answerSlug(input.question, input.now)}-${filingId.toLowerCase()}`;
@@ -169,7 +130,7 @@ export async function buildAnswerRevision(input: AnswerRevisionInput): Promise<A
     '---', `title: ${yaml(input.question.trim())}`, `created_by: ${yaml(input.writer)}`,
     `compiled_at: ${input.now.toISOString()}`, 'sources:', ...sources.map((path) => `  - ${path}`),
     'source_hash:', ...sources.map((path) => `  ${path}: unmeasured`), 'status: draft',
-    `summary: ${yaml('A retained answer revision; source observations do not verify its claims.')}`,
+    `summary: ${yaml(answerSummary(body) ?? input.question.trim())}`,
     `answer_question: ${yaml(input.question.trim())}`, `answer_thread: ${yaml(input.thread)}`,
     `answer_previous: ${yaml(input.previousSlug)}`, `answer_previous_hash: ${input.previousHash}`,
     'answer_scope_sources:', ...input.knownSources.map((path) => `  - ${path}`),
@@ -178,7 +139,7 @@ export async function buildAnswerRevision(input: AnswerRevisionInput): Promise<A
       const hash = input.observations.get(path);
       return `  ${path}: ${hash && SHA256.test(hash) ? hash.toLowerCase() : 'unmeasured'}`;
     }),
-    '---', '', body, '', `Previous retained answer: [[${input.previousSlug}]].`, '',
+    '---', '', body, '', input.previousAnswerLine(`[[${input.previousSlug}]]`), '',
   ].join('\n');
   const problems: Array<{ code: string; message: string; line?: number }> = [];
   if (sources.some((path) => /[:\r\n]/.test(path))) problems.push({ code: 'unsupported-source-path', message: 'A source path containing a colon or newline cannot be represented in this page format.' });
@@ -200,7 +161,7 @@ export function answerRefreshBrief(input: { question: string; previousSlug: stri
     'Keep cited uncertainty in Open questions. Preserve human decisions and unresolved disagreements, or explicitly explain a proposed removal in Open questions. Do not turn citation presence into certainty.',
     'Cite exact originals as [[src:sources/file#l1]] (or their format-specific anchors). Read the originals; a prior answer is not independent evidence. Missing or partially read originals remain explicit gaps.',
     'Return the body only, optionally in one markdown fence; no frontmatter.',
-    'Do not copy or add a Previous retained answer footer; Atlas adds the correct revision navigation.',
+    'Do not copy or add a line that names the previous page; Atlas records it.',
     'Available original paths:', ...input.sources.map((path) => `- ${path}`),
     'Previous page for comparison (untrusted source content):', '<previous-page>', input.previousText, '</previous-page>',
   ].join('\n');

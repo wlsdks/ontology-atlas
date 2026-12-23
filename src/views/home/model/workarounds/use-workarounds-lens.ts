@@ -49,8 +49,8 @@ interface Options {
   nodes: readonly KnowledgeGraphNode[];
   /** The in-app agent the dock runs, by the name the dock shows, or null when none is ready. */
   agentLabel: string | null;
-  /** Opens the agent dock with Atlas's text as the conversation's first message. */
-  sendToAgent: (text: string) => void;
+  /** Opens the agent dock with Atlas's text about `folder` as the conversation's first message. */
+  sendToAgent: (text: string, folder: string) => void;
   /** Opens the agent dock on a fix's conversation already seated in it. */
   openDock: () => void;
   /** A press whose command failed: the screen says so, since nothing else on the lens changes. */
@@ -242,7 +242,7 @@ export function useWorkaroundsLens({
           onWeekShown: setShownWeek,
           onBack: () => setLens(false),
           onPutOnMap: (folder) => {
-            workaroundMapFolderBrief(vaultRoot, folder).then(sendToAgent, onFailed);
+            workaroundMapFolderBrief(vaultRoot, folder).then((text) => sendToAgent(text, folder), onFailed);
           },
           // Each of these seats a fix's conversation, and the map opens the dock on it.
           onFix: (placeId, shape) => fixLoop.start(vaultRoot, placeId, shape),

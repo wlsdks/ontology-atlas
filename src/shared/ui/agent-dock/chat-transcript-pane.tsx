@@ -47,6 +47,7 @@ export function ChatTranscriptPane({
       <div
         ref={listRef}
         data-testid={listTestId}
+        data-chat-scroller=""
         data-jump-band={jumpShown ? 'true' : undefined}
         inert={inert ? true : undefined}
         onScroll={(event) => onScrolledChange(event.currentTarget.scrollTop > 1)}

@@ -166,7 +166,6 @@
       "outdated": "この下書きは、以前の検索またはフォルダのバージョンを参照しています。書き出しやWikiへの保存の前に、もう一度検索して報告を作り直してください。",
       "citationUnavailable": "この引用は、一覧にある資料の正確な位置につながっていません。",
       "externalUnavailable": "エージェントの下書きにある外部リンクは、ここでは開きません。",
-      "unavailableShort": "（利用不可）",
       "imageUnavailable": "[エージェントの下書きの画像は省略]"
     },
     "jev": {
@@ -275,7 +274,8 @@
     "where": "sourcesフォルダの外にあるので、コピーすると資料になります。元のファイルはそのままです · {folderCounts}",
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, =1 {資料としてコピー} other {#件すべて資料としてコピー}}",
-    "choose": "選んでコピー"
+    "choose": "選んでコピー",
+    "copying": "コピー中…"
   },
   "drop": {
     "confirmLarge": "{count, plural, other {#件のファイル（{size}）をsourcesフォルダにコピーしますか？}}元のファイルはそのまま残ります。",
@@ -334,7 +334,7 @@
       "nobody": "なし",
       "not-compiled": {
         "label": "Wikiページなし",
-        "hint": "このファイルを引用しているWikiページはまだありません。"
+        "hint": "この資料から書いたWikiページはまだありません。"
       },
       "compiled": {
         "label": "Wikiページあり",
@@ -377,7 +377,9 @@
     "renamed": "{name}は、同じ名前の資料がすでにあるため{new}として追加しました。前からある資料はそのままです。",
     "renamedMore": "ほかに{count, number}件も同じ理由で名前を変えて追加しました。",
     "seeEarlier": "前からある資料を見る",
-    "seeNamed": "{name}を見る"
+    "seeNamed": "{name}を見る",
+    "rowChanged": "変更あり",
+    "gone": "{name}はsources/にもうありません。資料の最初の画面に戻りました。"
   },
   "wiki": {
     "listAria": "このフォルダのWikiページ",
@@ -395,18 +397,11 @@
     "propose": "概念として提案",
     "proposeTooltip": "エージェントがこれらのページを読み、オントロジーの概念を1つ提案します。書き込む前に許可を求めます。",
     "logLint": "前回の検査{when}：{summary}",
-    "unknownAuthor": "不明",
     "transfer": "コーディングエージェントはプロバイダに直接リクエストを送り、Atlasはその通信を記録しません。テンプレートに合うWikiページは自動で保存できますが、保存した回答には必ず別途レビューが必要です。",
     "compileFailed": "エージェントを起動できませんでした。もう一度お試しください。",
     "agentMissing": "コーディングエージェントを接続すると、Wikiの検査とWikiページの作成を任せられます。",
     "writer": {
-      "human": "人",
-      "agent": "{name}（エージェント）",
-      "model": "{name}（モデル）"
-    },
-    "status": {
-      "draft": "下書き",
-      "reviewed": "レビュー済み"
+      "human": "人"
     },
     "originalMissing": "{name}を引用していますが、このフォルダにはありません。",
     "compileCreateFile": "{path}を作成",
@@ -426,7 +421,7 @@
     "candidatesTooltip": "前回の検査で3ページ以上に出てきたのに、専用のページがない名前です。マップの概念として提案できるのは、コードが作るもの（ドメイン、ケイパビリティ、コンポーネント）だけで、人物と組織はWikiに残ります。",
     "fileAnswer": "Wikiに保存",
     "fileAnswerTooltip": "直前の回答を「wiki/answers/」の下にWikiページとして書き込みます。引用した資料がそのページの出典になり、ほかのページと同じ形式の検査を受けます。",
-    "fileAnswerDone": "{page}として保存しました。",
+    "fileAnswerDone": "「{page}」の回答をWikiに保存しました。",
     "fileAnswerRejected": "保存しませんでした。{reason}",
     "fileAnswerFailed": "保存できませんでした。このフォルダに書き込めるか確かめてから、もう一度保存してください。",
     "findingKind": {
@@ -461,9 +456,8 @@
     "newPageSameTitle": "同じタイトルのページがあります：<open>{path}</open>",
     "newPageOpen": "ページを開く",
     "newPageFailed": "ページを作成できませんでした。フォルダに書き込めるか確認してください。",
-    "askNextDone": "次のページから、書き込む前に許可を求めます。設定 › オントロジーフォルダで元に戻せます。",
     "undo": "元に戻す",
-    "undone": "{page}を削除しました。",
+    "undone": "「{page}」を削除しました。",
     "undoChanged": "元に戻していません。作成後に内容が変わったため、ページを残しました。",
     "undoFailed": "元に戻せませんでした。ファイルがすでにないか、フォルダに書き込めません。",
     "fixWithAgent": "エージェントで直す",
@@ -603,7 +597,16 @@
         "do": "もう一度保存してください。"
       }
     },
-    "newPagePathWaits": "タイトルがファイル名になります。"
+    "newPagePathWaits": "タイトルがファイル名になります。",
+    "newPageCreating": "作成中…",
+    "compileAgain": "このページを書き直す",
+    "compileSourceAgain": "Wikiページを書き直す",
+    "linkAll": "リンク{count, number}件をまとめて追加",
+    "answerPage": {
+      "seeAlso": "関連文書: {links}",
+      "askedWhileReading": "{link} を読みながらの質問です。",
+      "previous": "以前の回答: {link}"
+    }
   },
   "home": {
     "guide": "使い方",
@@ -648,7 +651,7 @@
       "unreadableUnknown": "このファイルを読み取れませんでした。フォルダからなくなった可能性があります。",
       "label": {
         "line": "{number}行目",
-        "record": "レコード{number}",
+        "record": "{number}行目",
         "heading": "見出し：{title}",
         "sheetRow": "シート{sheet} · {row}行目",
         "page": "{number}ページ",
@@ -675,7 +678,9 @@
     "more": "さらに表示",
     "fromStart": "最初から表示",
     "citedBy": "この行を引用しているページ：{pages}",
-    "citedByMore": "{page}ほか{count, number}件"
+    "citedByMore": "{page}ほか{count, number}件",
+    "pagesCiting": "この資料を引用したページ",
+    "opening": "開いています"
   },
   "kindSourcesTitle": "資料",
   "kindWikiTitle": "Wiki",
@@ -835,7 +840,8 @@
     "showPages": "Wikiページ{count, number}件を表示",
     "showSources": "資料{count, number}件を表示",
     "reading": "資料を読み込み中<count> · {read, number}/{total, number}</count>",
-    "capped": "件数・サイズの上限を超えた資料は検索していません"
+    "capped": "件数・サイズの上限を超えた資料は検索していません",
+    "inside": "文書の中を検索"
   },
   "conversation": {
     "open": "会話",
@@ -857,21 +863,10 @@
     },
     "alternatives": "別の改訂{count, number}件",
     "historyProblem": "改訂履歴の確認が必要です",
-    "evidence": "回答の根拠と改訂",
-    "older": "以前の回答を表示しています。後の版は質問一覧で確認できます。",
+    "evidence": "回答の根拠と以前の回答",
     "refresh": "エージェントに答えを書き直してもらう",
-    "previous": "前のバージョンを読む",
     "back": "質問に戻る",
     "refreshUnavailable": "更新には、デスクトップアプリで接続されたコーディングエージェントが必要です。回答、資料、以前のバージョンは、ここでも読めます。",
-    "history": {
-      "none": "",
-      "invalid": "前のバージョンのアドレスが無効です。",
-      "missing": "前のバージョンが見つかりません。",
-      "unmeasured": "前のテキストは、比較用に記録されていません。",
-      "checking": "前のバージョンを確認中…",
-      "matches": "前のバージョンは、この改訂に使われたテキストと一致しています。",
-      "changed": "前のバージョンは、この改訂の準備後に編集されました。"
-    },
     "phase": {
       "preparing": "根拠を確認中…",
       "running": "新しい回答を準備中…",
@@ -891,15 +886,20 @@
     "saved": "新しい回答の下書きを保存しました。前のバージョンは残っています。",
     "savedNeedsReview": "下書きを保存しましたが、比較に使った入力の再確認が必要です。どちらのバージョンも残っています。",
     "refreshHint": "接続したコーディングエージェントとそのプロバイダに下書きを依頼します。エージェントは既存のフォルダ権限で動作します。Atlasでは、比較して「新しい下書きとして保存」を押すと新しい回答を保存します。",
+    "refreshBlockedHistory": "改訂履歴の確認が必要です。以前のバージョンへのリンクが無効なため、更新を依頼できません。ファイル先頭のfrontmatterにあるanswer_threadを直してから、この回答を開き直してください。",
+    "refreshFailed": "更新の下書きを依頼できませんでした。しばらくしてからもう一度試してください。",
+    "replaced": "以前の回答です。新しい回答に置き換えられました。",
+    "currentSays": "今の回答: {answer}",
+    "openCurrent": "今の回答を見る",
+    "earlier": "以前の回答 {count, number}件",
+    "historyMissing": "この回答が置き換えた以前の回答がフォルダにありません。この回答はそのまま使えます。",
+    "historyBroken": "以前の回答へのリンクが正しくありません。ファイル先頭の frontmatter の answer_previous を確認してください。",
     "paths": {
       "changed": "変更された資料",
       "missing": "見つからない資料",
       "added": "確認する新しい資料",
       "rewritten": "書き直しの元"
-    },
-    "evidenceMore": "観察された内容を表示",
-    "refreshBlockedHistory": "改訂履歴の確認が必要です。以前のバージョンへのリンクが無効なため、更新を依頼できません。ファイル先頭のfrontmatterにあるanswer_threadを直してから、この回答を開き直してください。",
-    "refreshFailed": "更新の下書きを依頼できませんでした。しばらくしてからもう一度試してください。"
+    }
   },
   "workspace": {
     "aria": "Wikiの表示",
@@ -909,7 +909,6 @@
     "wikiCount": "Wikiページ"
   },
   "collections": {
-    "eyebrow": "オントロジー / 概念セット",
     "title": "概念セット",
     "description": "関連するオントロジーの概念をまとめて保存し、あとで文書を開き直したり、マップで絞り込んだりできます。",
     "create": "概念を選んでまとめる",
@@ -935,7 +934,7 @@
       "return": "もう一度開く",
       "returnBody": "ここで開くと概念の一覧が、マップで開くとその範囲だけが表示されます。"
     },
-    "startingMore": "ほか{count, number}件 · すべてマップで見る",
+    "startingMore": "すべての概念を見る",
     "memberCount": "概念{count, number}件",
     "referenceCount": "参照{count, number}件",
     "viewInMap": "マップで見る",
@@ -949,13 +948,11 @@
     "kind": {
       "sourceReference": "資料の参照",
       "wikiReference": "Wikiの参照"
-    }
+    },
+    "editNamed": "{name}を編集",
+    "deleteNamed": "{name}を削除"
   },
   "rounds": {
-    "kind": {
-      "consistency": "資料一致チェック",
-      "service": "サービスの文書"
-    },
     "cadence": {
       "dailyChip": "毎日",
       "weekdaysChip": "平日",
@@ -982,7 +979,7 @@
       "noAgentTurn": "エージェント実行なし",
       "manual": "手動で実行",
       "catchUp": "実行できなかった分を補完",
-      "wrote": "書き込み",
+      "wrote": "取り込んだ資料",
       "refused": "ブロック",
       "called": "呼び出し",
       "asleep": "オフ",
@@ -1014,15 +1011,28 @@
       "columnTime": "時刻",
       "columnRound": "チェック",
       "columnOutcome": "結果",
-      "includeSleep": "オフの期間も表示（{count}件）"
+      "includeSleep": "オフの期間も表示（{count}件）",
+      "saved": "保存後の初回実行",
+      "openSource": "資料「{source}」を開く",
+      "changedOne": "資料<source>{name}</source>が変わったため、{count, number}件のページを見直す必要があります",
+      "changedMany": "資料{sources, number}件が変わったため、{count, number}件のページを見直す必要があります",
+      "changedUnnamed": "資料が変わったため、{count, number}件のページを見直す必要があります",
+      "changedOneWritten": "資料<source>{name}</source>が変わりました",
+      "changedManyWritten": "資料{sources, number}件が変わりました",
+      "moreSources": "変わった資料をさらに{count, number}件表示",
+      "rewritten": "書き直したページ",
+      "writeAgain": "Wikiで書き直す",
+      "nothingToCheck": "確認するWikiページがありませんでした",
+      "changedOneShort": "{count, number}ページ · {name}が変更",
+      "changedManyShort": "{count, number}ページ · 資料{sources, number}件が変更"
     },
     "sheet": {
       "query": "探す内容",
       "costNone": "エージェント実行なし。",
       "costPerPass": "実行ごとにエージェント1回 · この頻度で1日約{count, number}回。",
       "costOnStale": "修正の下書きが必要なときだけ、エージェントが1回実行します。",
-      "placeOwn": "自分で書いた文書",
-      "placeOwnDetail": "「sources/」配下のうち、サービスから送られていないファイル",
+      "placeOwn": "自分で入れた資料",
+      "placeOwnDetail": "サービスから取り込んだ資料は除きます",
       "chooseFolders": "フォルダを選ぶ",
       "noFolders": "このフォルダにはまだサブフォルダがないため、フォルダ全体をチェックします。",
       "addNoConnector": "このフォルダに接続したサービスはまだありません。エージェント設定で接続できます。",
@@ -1038,10 +1048,11 @@
       "queryPlaceholderNotion": "このデータベースで最近変更されたページ",
       "queryPlaceholderConfluence": "ENGスペースで直近1日に変更されたページ",
       "queryPlaceholderJira": "このボードで今週クローズされた課題",
-      "queryPlaceholderGeneric": "最近変更された文書"
-    },
-    "name": {
-      "consistency": "資料一致チェック"
+      "queryPlaceholderGeneric": "最近変更された文書",
+      "placeWiki": "Wikiページ",
+      "placeAnswers": "保存した回答",
+      "placeSources": "資料",
+      "placeAnswersNote": "保存した回答はWikiで個別にレビューします。ここでは確認しません"
     },
     "picker": {
       "unitMinutes": "分",
@@ -1066,12 +1077,15 @@
     "dateBasis": "各点はWikiページに記された日付です。",
     "undated": "日付なし{count, number}件",
     "continue": "{count, plural, =1 {資料1件からWikiページを作成} other {次の#件のWikiページを作成}}",
+    "writing": "Wikiページを書き込み中…",
     "batchRest": "ほかに{count, number}件あります。",
     "writer": "<name>{agent}</name>が書きます",
     "writerAnyAgent": "接続したコーディングエージェントが書きます",
     "batchReturned": "前回のリクエストの資料{count, number}件はまだWikiページがないため、一覧の最後に移しました。",
     "allDone": "書くWikiページはもうありません",
-    "coveredBehind": "資料{total, number}件中{compiled, number}件にWikiページがあります。そのうち{behind, number}件は、ページを書いた後に変わりました"
+    "coveredBehind": "資料{total, number}件中{compiled, number}件には今の内容のWikiページがあり、{behind, number}件はページを書いた後に変わりました",
+    "reading": "資料{count, number}件を読んでWikiページを書いています",
+    "writing": "資料{count, number}件のうち{written, number}件のWikiページを書きました"
   },
   "sourcesHome": {
     "aria": "フォルダまたはファイル形式でまとめた資料と、Wikiページがある資料の数",
@@ -1100,7 +1114,7 @@
     "panel": {
       "nextTitle": "Wikiページを書く順番",
       "lead": "「{action}」を押すと、エージェントが下の資料を上から読み、Wikiページを書きます。",
-      "leadRunning": "エージェントが上からWikiページを書いています。書き終えた資料はこのリストから消えます。",
+      "leadRunning": "まだ書いていない資料は{count, number}件です。エージェントが上から順に書き、書き終えた資料は一覧から外れます。",
       "privacy": "Atlasは資料をどこにも送らず、エージェントに任せた作業だけがそのエージェントのサービスを通ります。",
       "waitingTitle": "ここでWikiページを書く資料",
       "nextEmpty": "ここには、書くWikiページはもうありません。",
@@ -1120,7 +1134,8 @@
         "connectThenPress": "コーディングエージェントを接続してから、「{action}」を押します。",
         "read": "エージェントが資料を最初から最後まで読みます。",
         "write": "資料をまとめたWikiページをMarkdownファイルとして書きます。事実ごとに資料のどこから来たかを記し、書き終えるとここに表示されます。"
-      }
+      },
+      "shown": "{total, number}件中{count, number}件"
     },
     "sortBy": "{column}で並べ替え",
     "more": "下にフォルダがあと{count, number}件 · スクロールすると表示されます",
@@ -1161,7 +1176,21 @@
     "failedBody": "{agent}は報告する前に終了しました。変更されたファイルはありません。「Wikiを検査」を押すと、もう一度実行します。",
     "stopped": "この検査を中止しました。報告されたものも、変更されたファイルもありません。"
   },
+  "citation": {
+    "own": "元の資料",
+    "ownAt": "元の資料{place}",
+    "at": "{name}、{place}",
+    "open": "元の資料{path}を開く",
+    "openAt": "元の資料{path}を開く · {place}",
+    "missing": "元の資料がこのフォルダにありません：{path}",
+    "unavailable": "資料へ移動できません：{path}"
+  },
   "wikiReader": {
+    "written": "{status, select, draft {{writer}が書いた下書き} reviewed {{writer}が書いた、レビュー済みのページ} other {{writer}が書いたページ}}",
+    "writtenByUnknown": "{status, select, draft {書いた人の記録がない下書き} reviewed {書いた人の記録がない、レビュー済みのページ} other {書いた人の記録がないページ}}",
+    "original": "元の資料",
+    "otherSources": "ほかに読んだ資料{count, number}件",
+    "sources": "資料{count, number}件",
     "citedSources": "引用した資料",
     "linkedFrom": "このページを指すページ",
     "concepts": "このページが扱う概念",
@@ -1171,6 +1200,7 @@
     "sourceChanged": "ページを書いた後にこのファイルが変わりました。今の内容です。",
     "sourceMissing": "このフォルダにこのファイルはありません。",
     "sourceTooLarge": "このファイルは大きすぎてここには表示できません。",
+    "earlierAnswer": "{title}（以前の回答）",
     "linkMissing": "このフォルダにはこの名前のものがありません。",
     "back": "戻る",
     "band": {
@@ -1181,7 +1211,7 @@
       "unreadMark": "{line}行目：引用の書き方が違うため、読み取れません",
       "capitals": "{line}行目：引用は{wrong}ではなく、{right}のように小文字で書きます",
       "broken": "{line}行目：引用が2行に分かれているため、読み取れません",
-      "more": "チェック結果にあと{count, number}件あります",
+      "more": "検査結果にあと{count, number}件あります",
       "note": "{sentence}。{action}"
     }
   },
@@ -1203,8 +1233,7 @@
       "disagreement": "ほかのページと食い違っています",
       "superseded": "新しい資料の内容と違います",
       "stale": "書いた後に資料が変わりました",
-      "unhashed": "資料が変わったか確認できません",
-      "missingLink": "関連ページへのリンクがありません"
+      "unhashed": "資料が変わったか確認できません"
     },
     "day": {
       "now": "たった今",
@@ -1222,5 +1251,16 @@
     },
     "reading": "wikiページを読み込み中 · これまでに{count, number}件",
     "pageGone": "{title}はもうwiki/にありません。一覧に戻りました。"
+  },
+  "log": {
+    "compile": "Wikiページを作成",
+    "lint": "Wikiを検査",
+    "fix": "検査結果を修正",
+    "new": "新しいページ",
+    "revised": "直したページ",
+    "unchanged": "変わったページなし",
+    "gone": "{name}(今はありません)",
+    "older": "以前の記録をさらに{count, number}件表示",
+    "empty": "まだ記録がありません。エージェントがWikiページを書いたり検査したりすると、ここに残ります。"
   }
 }

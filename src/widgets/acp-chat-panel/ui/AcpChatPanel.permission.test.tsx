@@ -27,6 +27,10 @@ import { AcpChatPanel } from './AcpChatPanel';
 
 afterEach(resetPanelHarness);
 
+const toolUpdate = (sessionUpdate: 'tool_call' | 'tool_call_update', fields: Record<string, unknown>) => ({
+  jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's-1', update: { sessionUpdate, toolCallId: 'w-1', ...fields } },
+});
+
 describe('chat panel: draws only what happened', () => {
   const inFolderEdit = (id: number) => ({
     jsonrpc: '2.0', id, method: 'session/request_permission',
@@ -236,35 +240,40 @@ describe('chat panel: the permission card really blocks', () => {
     });
   });
 
-  it('the auto-allowed receipt carries its two doors: open the page, and ask next time', async () => {
-    /* Both doors on the receipt are the page's, not the panel's: the panel only relays the path. */
+  it('a page written unasked is its own row, whose path opens the page, and draws no notice', async () => {
     const openPage = vi.fn();
-    const askNext = vi.fn();
-    await bootSession({
-      autoDecide: () => 'wiki/handover.md',
-      noticeActions: { openPage, askNext },
-    });
+    await bootSession({ autoDecide: () => 'wiki/handover.md', noticeActions: { openPage } });
     await sendTurn();
+    emit(toolUpdate('tool_call', { title: 'Write wiki/handover.md', kind: 'edit', status: 'in_progress', rawInput: { file_path: '/vault/wiki/handover.md' } }));
     emit(permissionRequest('/vault/wiki/handover.md', 91, 'edit'));
-
     await waitFor(() => expect(answerFor(91)).toEqual({ outcome: 'selected', optionId: 'allow' }));
     expect(screen.queryByTestId('acp-permission-card')).toBeNull();
-    const notice = document.querySelector('[data-acp-entry="notice"][data-notice="auto-allowed"]');
-    expect(notice, 'the receipt did not appear where the card would have stood').not.toBeNull();
+    const row = () => document.querySelector('[data-file-step="write-page"]');
+    await waitFor(() => expect(row()).not.toBeNull());
+    // Still being written: the path is named and is no press yet.
+    expect(row()!.textContent).toContain('wiki/handover.md');
+    expect(screen.queryByTestId('acp-chat-open-page')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('acp-notice-open-page'));
+    emit(toolUpdate('tool_call_update', { status: 'completed' }));
+    fireEvent.click(await screen.findByTestId('acp-chat-open-page'));
     expect(openPage).toHaveBeenCalledWith('wiki/handover.md');
-    fireEvent.click(screen.getByTestId('acp-notice-ask-next'));
-    expect(askNext).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-notice="auto-allowed"]')).toBeNull();
+
+    // The rule that let it through stands over the row, and its press changes the setting both ways.
+    const rule = screen.getByTestId('acp-chat-wiki-rule');
+    fireEvent.click(screen.getByTestId('acp-chat-wiki-rule-change'));
+    expect(localStorage.getItem('library.wikiWriteMode')).toBe('ask');
+    expect(rule).toHaveAttribute('data-wiki-write-mode', 'ask');
+    fireEvent.click(screen.getByTestId('acp-chat-wiki-rule-change'));
+    expect(localStorage.getItem('library.wikiWriteMode')).toBe('auto');
   });
 
-  it('without the doors the receipt is a sentence alone — a surface that cannot open a page does not promise to', async () => {
+  it('an unasked write whose call never arrived still says so in a sentence', async () => {
     await bootSession({ autoDecide: () => 'wiki/handover.md' });
     await sendTurn();
     emit(permissionRequest('/vault/wiki/handover.md', 92, 'edit'));
     await waitFor(() => expect(answerFor(92)).toEqual({ outcome: 'selected', optionId: 'allow' }));
-    expect(screen.queryByTestId('acp-notice-open-page')).toBeNull();
-    expect(screen.queryByTestId('acp-notice-ask-next')).toBeNull();
+    expect(document.querySelector('[data-acp-entry="notice"][data-notice="auto-allowed"]')).not.toBeNull();
   });
 
   /*

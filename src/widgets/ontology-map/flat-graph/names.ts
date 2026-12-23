@@ -77,6 +77,7 @@ function nearest(map: ReadonlyMap<number, NameAdmission>, step: number, below: b
 }
 
 const NO_NAMES: ReadonlySet<string> = new Set();
+const NOTHING_ASKED: readonly string[] = [];
 
 /** The disc a selected capability, element or orphan draws at, never smaller than its own. */
 export function selectedDiscRadius(base: number, tokens: Pick<FlatGraphPaintTokens, "selectedDiscPx">, growth: number): number {
@@ -115,8 +116,9 @@ export function admittedNames(input: NameInput): NameAdmission {
     caches.set(input.layout, cache);
   }
   const held = elementNames ? cache.withElements : cache.withoutElements;
-  if (input.lit !== null || (input.openStarId ?? null) !== null) {
-    const attention = `${input.attentionKey}|${input.openStarId ?? ""}`;
+  const asked = input.asked ?? NOTHING_ASKED;
+  if (input.lit !== null || (input.openStarId ?? null) !== null || asked.length > 0) {
+    const attention = `${input.attentionKey}|${input.openStarId ?? ""}|${asked.join("\n")}`;
     let steps = held.focus.get(attention);
     const hit = steps?.get(step);
     if (hit) return hit;

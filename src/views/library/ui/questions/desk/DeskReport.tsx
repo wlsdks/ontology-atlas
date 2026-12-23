@@ -1,23 +1,25 @@
-import { Children, isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { motion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import type { LibrarySourceRow } from '@/entities/docs-vault';
-import { passageLabelFor, passageLabelText, questionDeskReportFilename, serializeQuestionDeskReport, splitQuestionDeskReportSections } from '@/features/library';
-import { controlClass } from '@/shared/ui/control-class';
-import { normalizeOriginalPaths, parseWikilinkHref, resolveSourceCitation, rewriteWikilinks } from '@/shared/lib/library/source-citation';
+import { questionDeskReportFilename, serializeQuestionDeskReport, splitQuestionDeskReportSections } from '@/features/library';
+import { sourceCitations } from '@/shared/lib/library/citation-tree';
+import { citedSourcePaths } from '@/shared/lib/library/citation-words';
+import { decodeWikilinkSlug, normalizeOriginalPaths, parseWikilinkHref, resolveSourceCitation, rewriteWikilinks } from '@/shared/lib/library/source-citation';
 import { WIKI_CITATION_ANCHOR_PATTERN } from '@/shared/lib/library/wiki-page-schema';
 import { useSaveTextFile } from '@/features/save-text-file';
 import { Chip } from '@/shared/ui';
+import { CitationPopover, type CitationPopoverHandle, type ReaderCitation } from '@/shared/ui/citation/citation-popover';
+import { PAGE_LINK_CLASS } from '@/shared/ui/citation/page-link-class';
+import { SourceCitation } from '@/shared/ui/citation/source-citation';
 import { MOTION, OVERLAY_RISE, OVERLAY_RISE_REDUCED, OVERLAY_SETTLED, STAGGER } from '@/shared/motion';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { latinEyebrowClass } from '@/shared/lib/locale-text/latin-eyebrow';
 
 const VALID_SOURCE_ANCHOR = new RegExp(`^(?:${WIKI_CITATION_ANCHOR_PATTERN})$`);
-/** A line as the rows print it: a positive number of at most seven digits with no leading zero. */
-const SHORT_LINE_ANCHOR = /^l[1-9]\d{0,6}$/u;
 
 /**
  * The shared rewriter keeps only what lies between the first and second `#`, so `#l5#l9` would
@@ -30,30 +32,6 @@ function keepWholeAnchor(markdown: string): string {
     if (first < 0 || target.indexOf('#', first + 1) < 0) return whole;
     return `[[${target.slice(0, first + 1)}${target.slice(first + 1).replaceAll('#', '%23')}${label}]]`;
   });
-}
-
-/** Listed originals grouped by file name, so a citation can tell same-named files apart. */
-function pathsByName(paths: readonly string[]): ReadonlyMap<string, readonly string[]> {
-  const byName = new Map<string, string[]>();
-  for (const path of paths) {
-    const normal = path.normalize('NFC');
-    const name = normal.slice(normal.lastIndexOf('/') + 1);
-    byName.set(name, [...(byName.get(name) ?? []), normal]);
-  }
-  return byName;
-}
-
-/** The file name, or the shortest trailing path no other listed original ends with. */
-function distinguishingPath(path: string, byName: ReadonlyMap<string, readonly string[]>): string {
-  const segments = path.split('/');
-  const normal = path.normalize('NFC');
-  const peers = (byName.get(normal.slice(normal.lastIndexOf('/') + 1)) ?? []).filter((peer) => peer !== normal);
-  for (let count = 1; count < segments.length; count += 1) {
-    const tail = segments.slice(-count).join('/');
-    const tailNormal = tail.normalize('NFC');
-    if (!peers.some((peer) => peer === tailNormal || peer.endsWith(`/${tailNormal}`))) return tail;
-  }
-  return path;
 }
 
 export interface QuestionDeskReportDraft {
@@ -72,112 +50,84 @@ function formatReportTimestamp(value: string, locale: string): string {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
-/**
- * A report's citation of an inventoried original. The screen shows the file and its line; the full
- * address is the press's description and the only text print shows, so a printed report still
- * names exactly what it cites.
- */
-function CitationPress({ address, place, labelled, path, anchor, answer, onOpenSource }: {
-  address: string;
-  place: string;
-  labelled: ReactNode;
-  path: string;
-  anchor: string;
-  answer: boolean;
-  onOpenSource: (path: string, anchor: string) => void;
-}) {
-  const addressId = useId();
-  return <button type="button" data-source-path={path} data-source-anchor={anchor} title={address}
-    aria-describedby={addressId} onClick={() => onOpenSource(path, anchor)}
-    className={controlClass({ shape: 'link', size: 'lg', tone: 'accent', hoverInk: 'strong', className: answer ? 'inline break-all underline text-body-lg leading-body' : 'inline break-all underline' })}>
-    {labelled ? <>{labelled} · </> : null}
-    <span data-citation-place="true" className="print:hidden">{place}</span>
-    <span id={addressId} data-citation-address="true" className="hidden print:inline">{address}</span>
-  </button>;
-}
+type CitationPress = (citation: ReaderCitation, button: HTMLButtonElement) => void;
 
-function SafeReportMarkdown({ text, sources, onOpenSource, answer = false }: {
+function SafeReportMarkdown({ text, cited, sources, pageTitles, onOpenPage, onCitationPress, answer = false }: {
   text: string;
+  /** Every file the whole report cites, so a section names each as the others do. */
+  cited: readonly string[];
   sources: readonly LibrarySourceRow[];
-  onOpenSource: (path: string, anchor: string) => void;
+  pageTitles: ReadonlyMap<string, string>;
+  onOpenPage: (slug: string) => void;
+  onCitationPress: CitationPress;
   answer?: boolean;
 }) {
   const t = useTranslations('library.questionDesk');
   const tLibrary = useTranslations('library');
   const known = useMemo(() => normalizeOriginalPaths(new Set(sources.map((source) => source.path))), [sources]);
-  const byName = useMemo(() => pathsByName(sources.map((source) => source.path)), [sources]);
-  const isCitationLink = (child: ReactNode) => isValidElement<{ href?: string }>(child)
-    && Boolean(child.props.href && parseWikilinkHref(child.props.href));
+  const remarkPlugins = useMemo(
+    () => [remarkGfm, () => sourceCitations({ ownSource: null, citedElsewhere: cited, t: tLibrary })],
+    [cited, tLibrary],
+  );
   return <div data-report-markdown="true" className={answer
     ? 'min-w-0 text-reading leading-prose text-[color:var(--color-text-primary)]'
     : 'min-w-0 text-reading leading-prose text-[color:var(--color-text-secondary)]'} data-testid="question-desk-report-markdown">
-    <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} components={{
+    <ReactMarkdown skipHtml remarkPlugins={remarkPlugins} components={{
       h1: ({ children }) => <h3 className="mb-2 mt-5 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] first:mt-0">{children}</h3>,
       h2: ({ children }) => <h3 className="mb-2 mt-5 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] first:mt-0">{children}</h3>,
       h3: ({ children }) => <h4 className="mb-2 mt-4 text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{children}</h4>,
       p: ({ children, node }) => {
         if (!answer) return <p className="my-3 break-words">{children}</p>;
-        const parts = Children.toArray(children);
-        const citations = parts.filter(isCitationLink);
-        const prose = citations.length ? parts.filter((child) => !isCitationLink(child)).reduce<ReactNode[]>((merged, child) => {
-          if (typeof child === 'string' && typeof merged.at(-1) === 'string') {
-            merged[merged.length - 1] = String(merged.at(-1)) + child;
-          } else merged.push(child);
-          return merged;
-        }, []).map((child) => typeof child === 'string'
-          ? child.replace(/[ \t]{2,}/gu, ' ').replace(/\s+([.,!?;:)\]])/gu, '$1')
-          : child) : parts;
-        const isAnswerLead = node?.position?.start.offset === 0;
-        return <div data-report-paragraph="answer" className="my-4 first:mt-0">
-          <p className={isAnswerLead
-            ? 'break-words text-display font-[var(--font-weight-strong)] leading-display text-[color:var(--color-text-primary)]'
-            : 'my-3 break-words'}>{prose}</p>
-          {citations.length ? <div data-report-citations="true" className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-body-lg leading-body">{citations}</div> : null}
-        </div>;
+        return <p data-report-paragraph="answer" className={node?.position?.start.offset === 0
+          ? 'mb-4 break-words text-display font-[var(--font-weight-strong)] leading-display text-[color:var(--color-text-primary)]'
+          : 'my-3 break-words'}>{children}</p>;
       },
       ul: ({ children }) => <ul className="my-3 list-disc pl-5">{children}</ul>,
       ol: ({ children }) => <ol className="my-3 list-decimal pl-5">{children}</ol>,
       li: ({ children }) => <li className="my-1 break-words">{children}</li>,
       pre: ({ children }) => <pre className="my-3 overflow-x-auto whitespace-pre-wrap break-words">{children}</pre>,
       img: () => <span className="text-label text-[color:var(--color-text-tertiary)]">{t('report.imageUnavailable')}</span>,
-      a: ({ href, children }) => {
+      a: ({ href, children, ...rest }) => {
         const wikilink = href ? parseWikilinkHref(href) : null;
         const citation = wikilink ? resolveSourceCitation(wikilink.rawSlug, wikilink.rawAnchor, known, true) : null;
-        // A second `#` survives `keepWholeAnchor` inside the anchor and leaves the citation inert.
-        if (citation?.status === 'known' && citation.path && citation.anchor && !citation.anchor.includes('#')
-          && VALID_SOURCE_ANCHOR.test(citation.anchor)) {
-          const address = `${citation.path}#${citation.anchor}`;
-          /* On screen the file and its line, as the rows write them; any other anchor shows the
-             address as written. Print keeps the address. */
-          const place = SHORT_LINE_ANCHOR.test(citation.anchor)
-            ? `${distinguishingPath(citation.path, byName)} · ${passageLabelText(passageLabelFor(citation.anchor, [], citation.path), citation.anchor, tLibrary)}`
-            : address;
-          return <CitationPress address={address} place={place} labelled={wikilink?.labelled ? children : null}
-            path={citation.path} anchor={citation.anchor} answer={answer} onOpenSource={onOpenSource} />;
+        const slug = wikilink && !citation ? decodeWikilinkSlug(wikilink.rawSlug) : null;
+        const title = slug ? pageTitles.get(slug) : undefined;
+        if (slug && title !== undefined) {
+          return <button type="button" title={slug} onClick={() => onOpenPage(slug)} className={`inline whitespace-normal text-left ${PAGE_LINK_CLASS}`}>
+            {wikilink?.labelled ? children : title}
+          </button>;
         }
-        return <span title={citation ? t('report.citationUnavailable') : t('report.externalUnavailable')}
-          className="break-all border-b border-dashed border-[color:var(--color-border-soft)] text-[color:var(--color-text-tertiary)]"
-          data-testid={citation ? 'question-desk-report-citation-unavailable' : undefined}>
-          {wikilink?.labelled === false && citation ? null : <>{children} </>}
-          {citation ? `${citation.rawPath}${citation.anchor ? `#${citation.anchor}` : ''} ${t('report.unavailableShort')}` : null}
-        </span>;
+        if (!citation) {
+          return <span title={t('report.externalUnavailable')}
+            className="break-all border-b border-dashed border-[color:var(--color-border-soft)] text-[color:var(--color-text-tertiary)]">{children}</span>;
+        }
+        // A second `#` survives `keepWholeAnchor` inside the anchor and leaves the citation inert.
+        const isPlace = Boolean(citation.anchor && !citation.anchor.includes('#') && VALID_SOURCE_ANCHOR.test(citation.anchor));
+        return <SourceCitation citation={isPlace ? citation : { ...citation, status: 'missing' }} isNext={'data-citation-next' in rest} isLabelled={wikilink?.labelled === true}
+          reason={isPlace ? undefined : t('report.citationUnavailable')}
+          onPress={isPlace ? (button) => onCitationPress({ path: citation.path, rawPath: citation.rawPath, anchor: citation.anchor }, button) : undefined}>
+          {children}
+        </SourceCitation>;
       },
     }}>{rewriteWikilinks(keepWholeAnchor(text))}</ReactMarkdown>
   </div>;
 }
 
-function DraftReport({ text, sources, onOpenSource }: {
+function DraftReport({ text, sources, pageTitles, onOpenPage, onCitationPress }: {
   text: string;
   sources: readonly LibrarySourceRow[];
-  onOpenSource: (path: string, anchor: string) => void;
+  pageTitles: ReadonlyMap<string, string>;
+  onOpenPage: (slug: string) => void;
+  onCitationPress: CitationPress;
 }) {
   const locale = useLocale();
   const t = useTranslations('library.questionDesk');
   const reduced = usePrefersReducedMotion();
+  const cited = useMemo(() => citedSourcePaths(text), [text]);
   const sections = useMemo(() => splitQuestionDeskReportSections(text, locale), [locale, text]);
   if (!sections) return <div data-testid="question-desk-report-raw">
     <p className="mb-3 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('report.rawFallback')}</p>
-    <SafeReportMarkdown text={text} sources={sources} onOpenSource={onOpenSource} />
+    <SafeReportMarkdown text={text} cited={cited} sources={sources} pageTitles={pageTitles} onOpenPage={onOpenPage} onCitationPress={onCitationPress} />
   </div>;
   const renderSection = (index: number) => {
     const section = sections[index]!;
@@ -192,7 +142,7 @@ function DraftReport({ text, sources, onOpenSource }: {
           ? 'text-title font-[var(--font-weight-strong)] leading-title text-[color:var(--color-indigo-text-soft)]'
           : 'text-title font-[var(--font-weight-strong)] leading-title text-[color:var(--color-text-primary)]'}>{section.title}</h5>
       </div>
-      {section.markdown ? <SafeReportMarkdown text={section.markdown} sources={sources} onOpenSource={onOpenSource} answer={index === 0} />
+      {section.markdown ? <SafeReportMarkdown text={section.markdown} cited={cited} sources={sources} pageTitles={pageTitles} onOpenPage={onOpenPage} onCitationPress={onCitationPress} answer={index === 0} />
         : <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('report.emptySection')}</p>}
     </motion.section>;
   };
@@ -209,21 +159,30 @@ function DraftReport({ text, sources, onOpenSource }: {
 }
 
 /** The agent's unreviewed report, with its exports; print and Markdown read exactly what it shows. */
-export function DeskReport({ report, coverageCompact, coverageInfo, sources, dockOpen, reducedMotion, onOpenSource, onFileReport, filingReport, fileReportNote }: {
+export function DeskReport({ report, coverageCompact, coverageInfo, vaultRoot, sources, pageTitles, dockOpen, reducedMotion, onOpenSource, onOpenPage, onFileReport, filingReport, fileReportNote }: {
   report: QuestionDeskReportDraft;
   coverageCompact: string;
   /** The scope glyph; print drops it with the actions. */
   coverageInfo: ReactNode;
+  /** The opened folder, which a pressed citation's passage is read from. */
+  vaultRoot: string | null;
   sources: readonly LibrarySourceRow[];
+  /** Each wiki page's title by its slug, which a link to it shows. */
+  pageTitles: ReadonlyMap<string, string>;
   dockOpen: boolean;
   reducedMotion: boolean;
   onOpenSource: (path: string, anchor?: string) => void;
+  onOpenPage: (slug: string) => void;
   onFileReport: (() => void) | null;
   filingReport: boolean;
   fileReportNote: string | null;
 }) {
   const t = useTranslations('library.questionDesk');
+  const tLibrary = useTranslations('library');
   const locale = useLocale();
+  const citationPopoverRef = useRef<CitationPopoverHandle>(null);
+  const listedBytes = useMemo(() => new Map(sources.map((source) => [source.path, source.bytes])), [sources]);
+  const onCitationPress = useCallback<CitationPress>((citation, button) => citationPopoverRef.current?.open(citation, button), []);
   const [printError, setPrintError] = useState<string | null>(null);
   const printCleanupRef = useRef<(() => void) | null>(null);
   const printContentRef = useRef<HTMLDivElement | null>(null);
@@ -302,7 +261,7 @@ export function DeskReport({ report, coverageCompact, coverageInfo, sources, doc
           <span data-report-scope-disclosure="true" className="inline-flex">{coverageInfo}</span>
         </div>
       </header>
-      <DraftReport text={report.text} sources={sources} onOpenSource={onOpenSource} />
+      <DraftReport text={report.text} sources={sources} pageTitles={pageTitles} onOpenPage={onOpenPage} onCitationPress={onCitationPress} />
       <footer className="mt-6 border-t border-[color:var(--color-border-soft)] pt-3 text-label leading-label text-[color:var(--color-text-tertiary)]">
         <h5 className="font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('report.searchScope')}</h5>
         <p className="mt-1">{report.coverage}</p>
@@ -311,5 +270,6 @@ export function DeskReport({ report, coverageCompact, coverageInfo, sources, doc
         <p className="mt-2">{t('report.citationNote')}</p>
       </footer>
     </div>
+    <CitationPopover ref={citationPopoverRef} rootPath={vaultRoot} listedBytes={listedBytes} onOpenSource={onOpenSource} t={tLibrary} />
   </motion.section>;
 }

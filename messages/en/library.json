@@ -166,7 +166,6 @@
       "outdated": "This draft refers to an older search or folder version. Search and write the report again before exporting or saving to the wiki.",
       "citationUnavailable": "This citation does not lead to an exact place in a listed source.",
       "externalUnavailable": "External links in an agent draft are not opened here.",
-      "unavailableShort": "(unavailable)",
       "imageUnavailable": "[image omitted from agent draft]"
     },
     "jev": {
@@ -275,7 +274,8 @@
     "where": "They sit outside the sources folder; copy them in to use them. The originals stay put · {folderCounts}",
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, one {Copy it in as a source} other {Copy all # in as sources}}",
-    "choose": "Choose which to copy"
+    "choose": "Choose which to copy",
+    "copying": "Copying…"
   },
   "drop": {
     "confirmLarge": "{count, plural, one {Copy # file ({size}) into the sources folder?} other {Copy # files ({size}) into the sources folder?}} The original files stay where they are.",
@@ -334,7 +334,7 @@
       "nobody": "nobody",
       "not-compiled": {
         "label": "no wiki page",
-        "hint": "No wiki page cites this file yet."
+        "hint": "No wiki page was written from this file yet."
       },
       "compiled": {
         "label": "has wiki page",
@@ -377,7 +377,9 @@
     "renamed": "{name} was added as {new}, because a source with that name was already here. The earlier one is unchanged.",
     "renamedMore": "{count, plural, one {# more was renamed the same way.} other {# more were renamed the same way.}}",
     "seeEarlier": "See the earlier one",
-    "seeNamed": "See {name}"
+    "seeNamed": "See {name}",
+    "rowChanged": "Changed",
+    "gone": "{name} is no longer in sources/. You are back at the Sources home."
   },
   "wiki": {
     "listAria": "Wiki pages in this folder",
@@ -395,18 +397,11 @@
     "propose": "Propose as concept",
     "proposeTooltip": "The agent reads these pages and proposes one ontology concept. The write waits for your permission.",
     "logLint": "Last check {when}: {summary}",
-    "unknownAuthor": "unknown",
     "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic. Wiki pages that fit the template can be saved automatically. Saved answers always need separate review.",
     "compileFailed": "Could not start the agent. Try again.",
     "agentMissing": "Connect a coding agent to check the wiki and write wiki pages from sources.",
     "writer": {
-      "human": "a person",
-      "agent": "{name} (agent)",
-      "model": "{name} (model)"
-    },
-    "status": {
-      "draft": "draft",
-      "reviewed": "reviewed"
+      "human": "a person"
     },
     "originalMissing": "Cites {name}, which is not in this folder.",
     "compileCreateFile": "Create {path}",
@@ -426,7 +421,7 @@
     "candidatesTooltip": "Names the last check saw on three or more pages with no page of their own. Only what the code builds, a domain, a capability or a component, can be proposed as a concept on the map; people and organisations stay names in the wiki.",
     "fileAnswer": "Save to wiki",
     "fileAnswerTooltip": "Write the last answer as a wiki page under wiki/answers/, with the files it cited as its sources. It is checked against the same page format as every page.",
-    "fileAnswerDone": "Saved as {page}.",
+    "fileAnswerDone": "Saved the answer to “{page}” in the wiki.",
     "fileAnswerRejected": "Not saved. {reason}",
     "fileAnswerFailed": "Not saved. Check that Atlas may write to this folder, then save again.",
     "findingKind": {
@@ -461,9 +456,8 @@
     "newPageSameTitle": "Another page has this title: <open>{path}</open>",
     "newPageOpen": "Open page",
     "newPageFailed": "Could not make the page. Check the folder can be written.",
-    "askNextDone": "From the next page on, each write asks for permission. Change it back in Settings › Ontology folder.",
     "undo": "Undo",
-    "undone": "Removed {page}.",
+    "undone": "Removed “{page}”.",
     "undoChanged": "Not undone: the page was changed after it was made, so it stays.",
     "undoFailed": "Could not undo: the file is already gone or the folder is not writable.",
     "fixWithAgent": "Fix with agent",
@@ -603,7 +597,16 @@
         "do": "Save it again."
       }
     },
-    "newPagePathWaits": "The file is named after the title."
+    "newPagePathWaits": "The file is named after the title.",
+    "newPageCreating": "Creating…",
+    "compileAgain": "Rewrite this page",
+    "compileSourceAgain": "Rewrite its wiki pages",
+    "linkAll": "Add all {count, number} links",
+    "answerPage": {
+      "seeAlso": "See also: {links}",
+      "askedWhileReading": "Asked while reading {link}.",
+      "previous": "Previous answer: {link}"
+    }
   },
   "home": {
     "guide": "How to use",
@@ -648,7 +651,7 @@
       "unreadableUnknown": "This file could not be read. It may have left the folder.",
       "label": {
         "line": "line {number}",
-        "record": "record {number}",
+        "record": "row {number}",
         "heading": "heading: {title}",
         "sheetRow": "sheet {sheet} · row {row}",
         "page": "page {number}",
@@ -675,7 +678,9 @@
     "more": "Show more",
     "fromStart": "From the start",
     "citedBy": "Cited by {pages}",
-    "citedByMore": "{page} and {count, number} more"
+    "citedByMore": "{page} and {count, number} more",
+    "pagesCiting": "Pages that cite this source",
+    "opening": "Opening"
   },
   "kindSourcesTitle": "Sources",
   "kindWikiTitle": "Wiki",
@@ -835,7 +840,8 @@
     "showPages": "Show {count, plural, one {# wiki page} other {# wiki pages}}",
     "showSources": "Show {count, plural, one {# source} other {# sources}}",
     "reading": "Reading the sources<count> · {read, number}/{total, number}</count>",
-    "capped": "some sources were left out: too many or too large"
+    "capped": "some sources were left out: too many or too large",
+    "inside": "Search inside the documents"
   },
   "conversation": {
     "open": "Conversation",
@@ -857,21 +863,10 @@
     },
     "alternatives": "{count, plural, one {# alternative revision} other {# alternative revisions}}",
     "historyProblem": "Revision history needs review",
-    "evidence": "Answer evidence and revisions",
-    "older": "This is an earlier saved answer. Return to questions to see later revisions.",
+    "evidence": "Answer evidence and earlier answers",
     "refresh": "Ask the agent to rewrite this answer",
-    "previous": "Read previous version",
     "back": "Back to questions",
     "refreshUnavailable": "Refresh needs a connected coding agent in the desktop app. You can still read the answer, sources and previous versions here.",
-    "history": {
-      "none": "",
-      "invalid": "The previous-version address is invalid.",
-      "missing": "The previous version is missing.",
-      "unmeasured": "The previous text was not recorded for comparison.",
-      "checking": "Checking the previous version…",
-      "matches": "Previous version matches the text used for this revision.",
-      "changed": "The previous version was edited after this revision was prepared."
-    },
     "phase": {
       "preparing": "Checking evidence…",
       "running": "Preparing a new answer…",
@@ -891,15 +886,20 @@
     "saved": "New answer draft saved. The previous version is preserved.",
     "savedNeedsReview": "Draft saved, but its comparison inputs need another check. Both versions are preserved.",
     "refreshHint": "Sends a draft request to your connected coding agent and its provider. The agent keeps its existing folder permissions. Atlas saves the new draft when you compare and choose Save as new draft.",
+    "refreshBlockedHistory": "Revision history needs review. The link to earlier versions is not valid, so a refresh cannot be asked for. Fix answer_thread in the frontmatter at the top of the file, then reopen this answer.",
+    "refreshFailed": "The refresh draft could not be requested. Try again in a moment.",
+    "replaced": "This is an earlier answer. A newer one has replaced it.",
+    "currentSays": "The answer now: {answer}",
+    "openCurrent": "Open the current answer",
+    "earlier": "{count, plural, one {# earlier answer} other {# earlier answers}}",
+    "historyMissing": "The earlier answer this one replaced is not in the folder. This answer still stands.",
+    "historyBroken": "The link to the earlier answer is wrong. Check answer_previous in the frontmatter at the top of the file.",
     "paths": {
       "changed": "Changed sources",
       "missing": "Missing sources",
       "added": "New sources to review",
       "rewritten": "Rewritten from"
-    },
-    "evidenceMore": "Show what was observed",
-    "refreshBlockedHistory": "Revision history needs review. The link to earlier versions is not valid, so a refresh cannot be asked for. Fix answer_thread in the frontmatter at the top of the file, then reopen this answer.",
-    "refreshFailed": "The refresh draft could not be requested. Try again in a moment."
+    }
   },
   "workspace": {
     "aria": "Wiki view",
@@ -909,7 +909,6 @@
     "wikiCount": "Wiki pages"
   },
   "collections": {
-    "eyebrow": "ONTOLOGY / CONCEPT SETS",
     "title": "Concept sets",
     "description": "Save related ontology concepts together, then reopen their documents or focus them on the map.",
     "create": "Choose concepts to group",
@@ -935,7 +934,7 @@
       "return": "Reopen",
       "returnBody": "Open it here for its concepts, or open it on the map to see only that scope."
     },
-    "startingMore": "{count, number} more · see them all on the map",
+    "startingMore": "See every concept",
     "memberCount": "{count, plural, one {# concept} other {# concepts}}",
     "referenceCount": "{count, plural, one {# reference} other {# references}}",
     "viewInMap": "View on the map",
@@ -949,13 +948,11 @@
     "kind": {
       "sourceReference": "Source reference",
       "wikiReference": "Wiki reference"
-    }
+    },
+    "editNamed": "Edit {name}",
+    "deleteNamed": "Delete {name}"
   },
   "rounds": {
-    "kind": {
-      "consistency": "Source consistency",
-      "service": "Documents from a service"
-    },
     "cadence": {
       "dailyChip": "Daily",
       "weekdaysChip": "Weekdays",
@@ -982,7 +979,7 @@
       "noAgentTurn": "no agent run",
       "manual": "run manually",
       "catchUp": "missed run made up",
-      "wrote": "wrote",
+      "wrote": "Sources brought in",
       "refused": "blocked",
       "called": "called",
       "asleep": "Off",
@@ -1014,15 +1011,28 @@
       "columnTime": "Time",
       "columnRound": "Check",
       "columnOutcome": "Outcome",
-      "includeSleep": "Include off periods ({count})"
+      "includeSleep": "Include off periods ({count})",
+      "saved": "first run after saving",
+      "openSource": "Open {source} in Sources",
+      "changedOne": "<source>{name}</source> changed, so {count, plural, one {# page needs} other {# pages need}} another look",
+      "changedMany": "{sources, number} sources changed, so {count, plural, one {# page needs} other {# pages need}} another look",
+      "changedUnnamed": "A source changed, so {count, plural, one {# page needs} other {# pages need}} another look",
+      "changedOneWritten": "<source>{name}</source> changed",
+      "changedManyWritten": "{sources, number} sources changed",
+      "moreSources": "{count, plural, one {Show # more changed source} other {Show # more changed sources}}",
+      "rewritten": "Pages written again",
+      "writeAgain": "Write again in Wiki",
+      "nothingToCheck": "There was no wiki page to check",
+      "changedOneShort": "{count, plural, one {# page} other {# pages}} · {name} changed",
+      "changedManyShort": "{count, plural, one {# page} other {# pages}} · {sources, number} sources changed"
     },
     "sheet": {
       "query": "What to look for",
       "costNone": "No agent run.",
       "costPerPass": "One agent run each time · about {count, number} a day at this cadence.",
       "costOnStale": "The agent runs only when a run finds something stale.",
-      "placeOwn": "the documents I wrote",
-      "placeOwnDetail": "files under sources/ that no service sent",
+      "placeOwn": "Sources I added",
+      "placeOwnDetail": "leaves out what a service sent",
       "chooseFolders": "Choose folders",
       "noFolders": "This folder has no subfolders yet, so the check covers all of it.",
       "addNoConnector": "No service is connected to this folder yet. Connect one in Agent setup.",
@@ -1038,10 +1048,11 @@
       "queryPlaceholderNotion": "pages in this database changed recently",
       "queryPlaceholderConfluence": "pages changed in the last day in space ENG",
       "queryPlaceholderJira": "issues closed on this board this week",
-      "queryPlaceholderGeneric": "documents changed recently"
-    },
-    "name": {
-      "consistency": "Source consistency"
+      "queryPlaceholderGeneric": "documents changed recently",
+      "placeWiki": "Wiki pages",
+      "placeAnswers": "Saved answers",
+      "placeSources": "Sources",
+      "placeAnswersNote": "Saved answers are reviewed in the Wiki; a run checks nothing here"
     },
     "picker": {
       "unitMinutes": "Minutes",
@@ -1066,12 +1077,15 @@
     "dateBasis": "Each point uses the date its wiki page records.",
     "undated": "{count, plural, one {# has no date} other {# have no date}}",
     "continue": "{count, plural, =1 {Write a wiki page from 1 source} other {Write wiki pages for the next #}}",
+    "writing": "Writing wiki pages…",
     "batchRest": "{count, number} more besides these.",
     "writer": "<name>{agent}</name> writes the pages",
     "writerAnyAgent": "The coding agent you connected writes the pages",
     "batchReturned": "{count, plural, one {# source from the last request still has no wiki page and moved to the end of the list.} other {# sources from the last request still have no wiki page and moved to the end of the list.}}",
     "allDone": "No wiki page left to write",
-    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a wiki page. {behind, number} of them changed after the page was written"
+    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a current wiki page. {behind, number} changed after the page was written",
+    "reading": "Reading {count, plural, one {# source} other {# sources}} to write wiki pages",
+    "writing": "{written, number} of {count, number} wiki pages written"
   },
   "sourcesHome": {
     "aria": "Sources grouped by folder or file type, with how many have a wiki page",
@@ -1100,7 +1114,7 @@
     "panel": {
       "nextTitle": "Order for writing wiki pages",
       "lead": "Press “{action}” and the agent reads the sources below, top first, and writes their wiki pages.",
-      "leadRunning": "The agent is writing wiki pages from the top. A source leaves this list once its page is written.",
+      "leadRunning": "{count, plural, one {# source is} other {# sources are}} still to be written. The agent works from the top, and a source leaves this list once its page is written.",
       "privacy": "Atlas sends your sources nowhere; work you give an agent goes through that agent's service.",
       "waitingTitle": "Pages to write here",
       "nextEmpty": "No wiki page left to write here.",
@@ -1120,7 +1134,8 @@
         "connectThenPress": "Connect a coding agent, then press “{action}”.",
         "read": "The agent reads the source from start to end.",
         "write": "It writes a wiki page: a Markdown file that sums up the source and notes, for each fact, where in the source it came from. The page then appears here."
-      }
+      },
+      "shown": "{count, number} of {total, number}"
     },
     "sortBy": "Sort by {column}",
     "more": "{count, plural, one {# more folder below} other {# more folders below}} · scroll to see them",
@@ -1161,7 +1176,21 @@
     "failedBody": "{agent} ended before it reported. No file was changed. Press Check wiki to run it again.",
     "stopped": "You stopped this check. Nothing was reported, and no file was changed."
   },
+  "citation": {
+    "own": "original",
+    "ownAt": "original, {place}",
+    "at": "{name}, {place}",
+    "open": "Open original source {path}",
+    "openAt": "Open original source {path} · {place}",
+    "missing": "Original source not in this folder: {path}",
+    "unavailable": "Source navigation is unavailable: {path}"
+  },
   "wikiReader": {
+    "written": "{status, select, draft {Draft by {writer}} reviewed {Written by {writer}, reviewed} other {Written by {writer}}}",
+    "writtenByUnknown": "{status, select, draft {Draft, writer not recorded} reviewed {Reviewed, writer not recorded} other {Writer not recorded}}",
+    "original": "Original",
+    "otherSources": "{count, plural, one {# other source} other {# other sources}}",
+    "sources": "{count, plural, one {# source} other {# sources}}",
     "citedSources": "Sources cited",
     "linkedFrom": "Pages that link here",
     "concepts": "Concepts this page touches",
@@ -1171,6 +1200,7 @@
     "sourceChanged": "This file changed after the page was written. This is its text now.",
     "sourceMissing": "This file is not in the folder.",
     "sourceTooLarge": "This file is too large to show here.",
+    "earlierAnswer": "{title} (earlier answer)",
     "linkMissing": "Nothing in this folder has this name.",
     "back": "Back",
     "band": {
@@ -1203,8 +1233,7 @@
       "disagreement": "Disagrees with another page",
       "superseded": "A newer source says otherwise",
       "stale": "The source changed after this was written",
-      "unhashed": "Can't tell whether the source changed",
-      "missingLink": "Should link to a related page"
+      "unhashed": "Can't tell whether the source changed"
     },
     "day": {
       "now": "Just now",
@@ -1222,5 +1251,16 @@
     },
     "reading": "Reading wiki pages · {count, number} so far",
     "pageGone": "{title} is no longer in wiki/. Showing the index."
+  },
+  "log": {
+    "compile": "Wrote pages",
+    "lint": "Checked the wiki",
+    "fix": "Fixed check results",
+    "new": "New",
+    "revised": "Revised",
+    "unchanged": "No page changed",
+    "gone": "{name} (no longer here)",
+    "older": "Show {count, number} earlier runs",
+    "empty": "Nothing yet. When an agent writes, checks or fixes the wiki, the run is listed here."
   }
 }

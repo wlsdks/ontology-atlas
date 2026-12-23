@@ -23,7 +23,7 @@ impl EvidenceReader {
     ) -> Result<Self, String> {
         let binary = crate::agent_setup::resolve_bundled_binary()?;
         let input_namespace = InputNamespace::new()?;
-        let snapshot_file = snapshot_descriptor(&input_namespace.0, snapshot)?;
+        let snapshot_file = snapshot_descriptor(&input_namespace.path, snapshot)?;
         #[cfg(not(unix))]
         let _ = &snapshot_file;
         let mut command = Command::new(&binary);
@@ -36,7 +36,7 @@ impl EvidenceReader {
             .env("OATLAS_CONFINED_SOURCE_READS", "1")
             .env("OATLAS_SOURCE_SNAPSHOT_FD", "198")
             .env("OATLAS_VAULT", vault)
-            .env("OATLAS_REPO_ROOT", &input_namespace.0)
+            .env("OATLAS_REPO_ROOT", &input_namespace.path)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
@@ -186,9 +186,12 @@ fn snapshot_descriptor(
     }
 }
 
-struct InputNamespace(std::path::PathBuf);
+/// An empty folder only this process's user can open, removed with the value.
+pub(super) struct InputNamespace {
+    pub(super) path: std::path::PathBuf,
+}
 impl InputNamespace {
-    fn new() -> Result<Self, String> {
+    pub(super) fn new() -> Result<Self, String> {
         #[cfg(unix)]
         {
             static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -207,9 +210,9 @@ impl InputNamespace {
                 .mode(0o700)
                 .create(&path)
                 .map_err(|_| "reader_unavailable")?;
-            Ok(Self(
-                confined_files::real_path(&path).map_err(|_| "reader_unavailable")?,
-            ))
+            Ok(Self {
+                path: confined_files::real_path(&path).map_err(|_| "reader_unavailable")?,
+            })
         }
         #[cfg(not(unix))]
         {
@@ -219,6 +222,6 @@ impl InputNamespace {
 }
 impl Drop for InputNamespace {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir(&self.0);
+        let _ = std::fs::remove_dir(&self.path);
     }
 }

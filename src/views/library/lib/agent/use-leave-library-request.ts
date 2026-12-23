@@ -25,7 +25,7 @@ export function useLeaveLibraryRequest({ vaultRoot, folder, folderName, pendingF
   vaultRoot: string | null;
   folder: string;
   folderName: string;
-  pendingFixRef: RefObject<LintFinding | null>;
+  pendingFixRef: RefObject<readonly LintFinding[]>;
   /** The question a request that ends with the Library asked. */
   questionOf: (kind: LibraryAgentOpeningRequest["kind"]) => string | undefined;
   giveRefreshBack: () => void;
@@ -33,7 +33,7 @@ export function useLeaveLibraryRequest({ vaultRoot, folder, folderName, pendingF
   const t = useTranslations("library");
   const sayNotSent = useSayNotSent();
   useLayoutEffect(() => {
-    pendingFixRef.current ??= leftLibraryRequest(vaultRoot)?.finding ?? null;
+    if (pendingFixRef.current.length === 0) pendingFixRef.current = leftLibraryRequest(vaultRoot)?.findings ?? [];
   }, [pendingFixRef, vaultRoot]);
   const nameOf = ({ kind }: LibraryAgentOpeningRequest): string | undefined => {
     switch (kind) {
@@ -62,7 +62,7 @@ export function useLeaveLibraryRequest({ vaultRoot, folder, folderName, pendingF
         const run = {
           vaultRoot: props.vaultRoot, folder, folderName, owner: keepKey, runtimeId: props.runtimeId, agent: props.runtimeLabel, door,
           request: opening ? "" : text,
-          opening: opening && { request: opening, finding: opening.kind === "fix" ? pendingFixRef.current : null },
+          opening: opening && { request: opening, findings: opening.kind === "fix" ? pendingFixRef.current : [] },
         };
         return {
           props,

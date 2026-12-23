@@ -34,7 +34,8 @@ export function reportMeasureWords(line: ReportMeasureLine, t: ReportTranslate, 
       baseline: amount(baseline.value), from: format.date(baseline.when),
       latest: amount(latest.value), to: format.date(latest.when),
     };
-    if (baseline.basis === latest.basis) return t('report.measure.values', both);
+    // Two equal amounts, as written, are not a change.
+    if (baseline.basis === latest.basis) return t(both.baseline === both.latest ? 'report.measure.valuesSame' : 'report.measure.values', both);
     return t('report.measure.byBasis', {
       ...both,
       baselineBasis: t(`report.measure.basis.${baseline.basis}`),

@@ -35,6 +35,6 @@ export function reportAddSourcesFailure(error: unknown, { t, toast }: SourceToas
 }
 
 /** What a finished drop or Copy all says once its last file lands; skips and failures stay on its line. */
-export function reportCopiedSources(job: SourceCopyJob, { t, toast }: SourceToasts): void {
-  if (job.added > 0) toast.show(t('sources.added', { count: job.added }), 'success');
+export function reportCopiedSources(job: SourceCopyJob, { t, toast }: SourceToasts, next?: { label: string; onClick: () => void }): void {
+  if (job.added > 0) toast.show(t('sources.added', { count: job.added }), 'success', next);
 }

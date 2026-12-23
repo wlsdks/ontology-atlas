@@ -1130,3 +1130,84 @@ fn a_file_past_the_size_cap_is_left_uncopied_and_untracked() {
     assert_eq!(begun.cost.files, 1);
     assert!(begun.cost.read_bytes < 1024, "{}", begun.cost.read_bytes);
 }
+
+/// "Undo 6" in the app is one undo per group of the latest request, the newest first, that stops at
+/// the first refusal. A page the person edited in the middle keeps their words, nothing older than it
+/// is touched, the request before it stays, and the list says exactly what still stands.
+#[test]
+fn a_request_undone_write_by_write_stops_at_the_person_s_edit_and_counts_what_stands() {
+    let fixture = Fixture::new(&[("wiki/a.md", "a before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("wiki", false).unwrap().turn_id;
+    write(&fixture.vault, "wiki/earlier.md", "an earlier request's\n");
+    store.end_turn("wiki", &turn, false).unwrap();
+
+    let turn = store.begin_turn("wiki", false).unwrap().turn_id;
+    for page in ["wiki/a.md", "wiki/b.md", "wiki/c.md", "wiki/d.md"] {
+        write(&fixture.vault, page, "the agent's\n");
+        store.close_group("wiki", &turn, false).unwrap();
+    }
+    store.end_turn("wiki", &turn, false).unwrap();
+    write(&fixture.vault, "wiki/b.md", "the person's\n");
+
+    let changes = store.changes("wiki").unwrap();
+    let latest = changes.groups.iter().map(|group| group.turn).max().unwrap();
+    let request: Vec<String> = changes
+        .groups
+        .iter()
+        .filter(|group| group.turn == latest)
+        .map(|group| group.id.clone())
+        .collect();
+    assert_eq!(request.len(), 4);
+
+    let mut listed = changes;
+    let mut refused = Vec::new();
+    for id in request.iter().rev() {
+        let outcome = store.undo("wiki", Some(id), &fixture.writer()).unwrap();
+        refused = refused_files(&outcome);
+        listed = outcome.changes;
+        if !refused.is_empty() {
+            break;
+        }
+    }
+
+    assert_eq!(refused, [("wiki/b.md".to_string(), HeldBack::Edited)]);
+    assert_eq!(fixture.read("wiki/b.md").unwrap(), "the person's\n");
+    assert_eq!(fixture.read("wiki/a.md").unwrap(), "the agent's\n");
+    assert!(fixture.read("wiki/earlier.md").is_some());
+    assert_eq!(fixture.read("wiki/c.md"), None);
+    assert_eq!(fixture.read("wiki/d.md"), None);
+    let standing: Vec<&str> = listed
+        .groups
+        .iter()
+        .filter(|group| group.turn == latest && !group.undone)
+        .flat_map(|group| &group.files)
+        .map(|file| file.path.as_str())
+        .collect();
+    assert_eq!(standing, ["wiki/a.md", "wiki/b.md"]);
+    assert_eq!(store.changes("wiki").unwrap(), listed);
+}
+
+/// A request that added a page, linked it from another and then changed it again goes back to the
+/// folder it began with: the new page is gone and the changed one has its old bytes.
+#[test]
+fn a_request_that_added_one_page_and_changed_another_leaves_the_folder_as_it_was() {
+    let fixture = Fixture::new(&[("wiki/index.md", "no link\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("pages", false).unwrap().turn_id;
+    write(&fixture.vault, "wiki/new.md", "first\n");
+    store.close_group("pages", &turn, false).unwrap();
+    write(&fixture.vault, "wiki/index.md", "see [[wiki/new]]\n");
+    store.close_group("pages", &turn, false).unwrap();
+    write(&fixture.vault, "wiki/new.md", "second\n");
+    store.end_turn("pages", &turn, false).unwrap();
+
+    for group in store.changes("pages").unwrap().groups.iter().rev() {
+        let outcome = store
+            .undo("pages", Some(&group.id), &fixture.writer())
+            .unwrap();
+        assert!(outcome.refused.is_empty());
+    }
+    assert_eq!(fixture.read("wiki/new.md"), None);
+    assert_eq!(fixture.read("wiki/index.md").unwrap(), "no link\n");
+}

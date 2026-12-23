@@ -30,11 +30,12 @@ pub struct MapCounts {
     pub relations: u32,
 }
 
-/// The capabilities and elements under one concept, through any number of steps.
+/// What one concept holds, through any number of steps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "typescript", derive(TS))]
 pub struct ConceptHolding {
     pub concept: u32,
+    pub domains: u32,
     pub capabilities: u32,
     pub elements: u32,
 }
@@ -87,6 +88,7 @@ pub(super) fn concept_index(folder: &FolderRows, language: ReaderLanguage) -> Co
             .into_iter()
             .map(|row| ConceptHolding {
                 concept: row.concept,
+                domains: row.domains,
                 capabilities: row.capabilities,
                 elements: row.elements,
             })

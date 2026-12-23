@@ -9,7 +9,7 @@ const NOTES: FolderContents = {
   organizationDocumentCount: 0,
   sourceCount: 0,
   folderKind: null,
-  shape: { map: false, wiki: false, organization: false, organizationDocuments: false },
+  shape: { map: false, wiki: false, organization: false, organizationDocuments: false, sources: false },
 };
 const count = (over: Partial<FolderContents>) => plainDocumentCount({ contents: { ...NOTES, ...over } });
 

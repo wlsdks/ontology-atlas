@@ -14,6 +14,8 @@ const env = vi.hoisted(() => ({
   push: vi.fn(),
   gitStatus: vi.fn(),
   roundsRead: vi.fn(),
+  mapCheckRead: vi.fn(),
+  listAutomations: vi.fn(),
   sourcesRead: vi.fn(),
   connectors: {
     status: 'ready' as string,
@@ -42,7 +44,9 @@ vi.mock('@/features/mcp-connectors', () => ({ useVaultConnectors: () => env.conn
 vi.mock('@/features/ontology-blocks', () => ({ BlockImportModule: () => null }));
 vi.mock('@/entities/library-round', () => ({
   createVaultFileRoundStore: () => ({ read: env.roundsRead }),
+  createVaultFileMapCheckStore: () => ({ read: env.mapCheckRead }),
 }));
+vi.mock('@/shared/lib/automations/tauri-automations', () => ({ listAutomations: env.listAutomations }));
 vi.mock('@/shared/lib/project-source/project-source-store', () => ({
   createVaultFileProjectSourceStore: () => ({ read: env.sourcesRead }),
 }));
@@ -92,6 +96,8 @@ beforeEach(() => {
     status: 'ok',
     state: { rounds: [{ enabled: true }, { enabled: false }, { enabled: true }] },
   });
+  env.mapCheckRead.mockReset().mockResolvedValue({ status: 'missing', state: { rounds: [] } });
+  env.listAutomations.mockReset().mockResolvedValue({ automations: [{}, {}], notListed: 1 });
   env.sourcesRead.mockReset().mockResolvedValue({ status: 'ok', bindings: [{}] });
   env.gitStatus.mockReset().mockResolvedValue({ initialized: true, branch: 'main', hasOrigin: true });
   vault.status = 'loaded';
@@ -132,6 +138,25 @@ describe('the Ontology folder pane', () => {
     );
   });
 
+  it('counts the scheduled map check among the automations, alone or beside the others', async () => {
+    env.mapCheckRead.mockResolvedValue({ status: 'ok', state: { rounds: [{ enabled: true }] } });
+    env.roundsRead.mockResolvedValue({ status: 'missing', state: { rounds: [] } });
+    mount();
+    expect(await screen.findByText('1 automation')).toBeInTheDocument();
+  });
+
+  it('counts the automations an organization folder keeps, not the schedules of a code folder', async () => {
+    vault.manifest = { docs: [], contents: { folderKind: 'fde', shape: { map: false, wiki: false, organization: true, organizationDocuments: true }, docCount: 1, conceptCount: 0, organizationDocumentCount: 1, sourceCount: 0 } as FolderContents };
+    mount();
+    expect(await screen.findByText('3 automations')).toBeInTheDocument();
+  });
+
+  it('says it could not read the automations when the map check is the unreadable one', async () => {
+    env.mapCheckRead.mockResolvedValue({ status: 'malformed', state: { rounds: [] } });
+    mount();
+    expect(await screen.findByTestId('app-settings-folder-door-schedules')).toHaveTextContent(enMessages.settingsFolder.kept.readFailed);
+  });
+
   it('counts an organization folder in its documents and sources, as the start screen does', async () => {
     vault.manifest = {
       docs: [],
@@ -141,7 +166,7 @@ describe('the Ontology folder pane', () => {
         organizationDocumentCount: 58,
         sourceCount: 5,
         folderKind: 'fde',
-        shape: { map: false, wiki: false, organization: true, organizationDocuments: true },
+        shape: { map: false, wiki: false, organization: true, organizationDocuments: true, sources: false },
       },
     };
     env.connectors.connectors = [];

@@ -340,8 +340,6 @@ export function TopologyIndexPanel({
   const [brokenOpen, setBrokenOpen] = useState(false);
   const tabsId = useId();
   const activeTab = lensActive ? "recent" : "all";
-  const projectRoots = roots.filter((root) => root.node.kind === "project").length;
-  const projectCount = projectRoots === 1 ? totalConcepts : null;
   return (
     <aside
       aria-label={labels.label}
@@ -586,7 +584,6 @@ export function TopologyIndexPanel({
                   agentNotes={agentNotes}
                   agentAttributedNodeId={recentChanges?.agentAttributedNodeId ?? null}
                   domainCensus={domainCensus}
-                  projectCount={projectCount}
                   query={matches?.query}
                   labels={labels}
                   onAddInGroup={isSearchApplied || lensActive ? undefined : onAddInGroup}

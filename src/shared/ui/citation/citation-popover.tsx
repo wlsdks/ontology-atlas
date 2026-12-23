@@ -3,19 +3,17 @@ import { createPortal } from "react-dom";
 import type { useTranslations } from "use-intl";
 import { FileText, FolderOpen } from "lucide-react";
 
-import { passageLabelFor, passageLabelText } from "@/features/library";
+import { passageLabelFor, passageLabelText } from "@/shared/lib/library/passage-label";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { textStart } from "@/shared/lib/library/drawn-part";
 import type { SourceUnit } from "@/shared/lib/library/source-text-client";
 import { useSourceFailureReason } from "@/shared/lib/library/use-source-failure-reason";
 import { cn } from "@/shared/lib/cn";
-import { Surface } from "@/shared/ui";
+import { Surface } from "@/shared/ui/surfaces/surface";
 import { controlClass } from "@/shared/ui/control-class";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { useCitedPassage } from "../../lib/sources/use-cited-passage";
-import { hostFileManager } from "../../model/sources/file-manager";
-import { changedSinceWritten } from "../../model/reader/wiki-reader-facts";
+import { useCitedPassage } from "@/shared/lib/library/use-cited-passage";
 
 /** Lines of the cited unit shown at most, each by its start; the rest is one press away, in the source. */
 export const POPOVER_CITED_LINES = 12;
@@ -24,7 +22,9 @@ export const POPOVER_READ_LIMIT_BYTES = 5_000_000;
 const GAP = 8;
 const INSET = 16;
 const WIDTH = 440;
-const BOUNDARY_SELECTOR = '[data-testid="library-reader"]';
+/** The popover keeps inside the pane its citation stands in; a chat's pane has padding of its own. */
+const READER_SELECTOR = '[data-testid="library-reader"]';
+const CHAT_SELECTOR = '[data-testid="acp-chat-panel"]';
 
 /** A pressed citation as the viewer resolved it; `path` is null when the folder lacks the file. */
 export interface ReaderCitation {
@@ -33,7 +33,7 @@ export interface ReaderCitation {
   anchor?: string;
 }
 
-export interface WikiCitationPopoverHandle {
+export interface CitationPopoverHandle {
   open: (citation: ReaderCitation, button: HTMLButtonElement) => void;
 }
 
@@ -47,13 +47,13 @@ interface Entry {
 interface Props {
   /** The opened folder, which every citation's path is inside. */
   rootPath: string | null;
-  /** The sha256 this page recorded for the file when it was written, or null when it recorded none. */
-  recordedHash: (path: string) => string | null;
+  /** Whether the file is no longer the one the citing page was written from; absent where no page recorded one. */
+  isChanged?: (path: string, hash: string | null) => boolean;
   /** Each listed source's byte length, from the directory entry. */
   listedBytes: ReadonlyMap<string, number>;
-  canReveal: boolean;
   onOpenSource: (path: string, anchor?: string) => void;
-  onReveal: (path: string) => void;
+  /** Shows a file Atlas takes no text from in the file manager, by that name; absent where it cannot. */
+  reveal?: { label: string; onPress: (path: string) => void } | null;
   t: ReturnType<typeof useTranslations<"library">>;
 }
 
@@ -61,7 +61,7 @@ interface Props {
  * The passage a citation names, beside the citation. It owns its state, so opening one renders this
  * and never the page body. Each press is its own entry, so two citations after one sentence never merge.
  */
-export const WikiCitationPopover = forwardRef<WikiCitationPopoverHandle, Props>(function WikiCitationPopover(props, ref) {
+export const CitationPopover = forwardRef<CitationPopoverHandle, Props>(function CitationPopover(props, ref) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const entriesRef = useRef(entries);
   useEffect(() => { entriesRef.current = entries; }, [entries]);
@@ -117,7 +117,7 @@ export const WikiCitationPopover = forwardRef<WikiCitationPopoverHandle, Props>(
   ))}</>;
 });
 
-function CitationPanel({ entry, onClose, onShown, onExited, rootPath, recordedHash, listedBytes, canReveal, onOpenSource, onReveal, t }: Props & {
+function CitationPanel({ entry, onClose, onShown, onExited, rootPath, isChanged, listedBytes, onOpenSource, reveal, t }: Props & {
   entry: Entry;
   onClose: (id: number, returnFocus: boolean) => void;
   onShown: (id: number) => void;
@@ -139,15 +139,22 @@ function CitationPanel({ entry, onClose, onShown, onExited, rootPath, recordedHa
   useLayoutEffect(() => {
     if (ready) onShown(id);
   }, [id, onShown, ready]);
+  /* Whether the line is still in the file is known only once a press has read it; the citation then says so. */
+  const found = passage?.phase === "ready" ? passage.passage?.state : undefined;
+  useLayoutEffect(() => {
+    if (found) button.setAttribute("data-citation-state", found === "unresolved" ? "missing" : "known");
+  }, [button, found]);
 
   const place = useCallback(() => {
     const panel = panelRef.current;
     if (!panel) return;
     const rect = button.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) return;
-    const pane = button.closest<HTMLElement>(BOUNDARY_SELECTOR)?.getBoundingClientRect();
-    const floor = Math.max(INSET, (pane?.left ?? 0) + INSET);
-    const ceiling = Math.min(window.innerWidth, pane?.right ?? window.innerWidth) - INSET;
+    const bounds = button.closest<HTMLElement>(`${READER_SELECTOR}, ${CHAT_SELECTOR}`);
+    const pane = bounds?.getBoundingClientRect();
+    const side = bounds?.matches(CHAT_SELECTOR) ? 0 : INSET;
+    const floor = Math.max(INSET, (pane?.left ?? 0) + side);
+    const ceiling = Math.min(window.innerWidth - INSET, (pane?.right ?? window.innerWidth) - side);
     const bottomEdge = Math.min(window.innerHeight, pane?.bottom ?? window.innerHeight) - INSET;
     const topEdge = Math.max(0, pane?.top ?? 0) + INSET;
     const width = Math.max(0, Math.min(WIDTH, ceiling - floor));
@@ -210,7 +217,7 @@ function CitationPanel({ entry, onClose, onShown, onExited, rootPath, recordedHa
     : label.kind === "line" ? t("wikiReader.citationAt", { file, line: label.number })
       : `${file} · ${passageLabelText(label, citation.anchor, t)}`;
   const resolved = passage?.phase === "ready" && passage.passage?.state === "resolved" ? passage.passage : null;
-  const changed = resolved !== null && readPath !== null && changedSinceWritten(recordedHash(readPath), passage?.hash);
+  const changed = resolved !== null && readPath !== null && (isChanged?.(readPath, passage?.hash ?? null) ?? false);
   const citedLines = resolved ? clipLines(resolved.cited, POPOVER_CITED_LINES) : null;
 
   return createPortal(
@@ -284,11 +291,11 @@ function CitationPanel({ entry, onClose, onShown, onExited, rootPath, recordedHa
         </div>
         {citation.path !== null ? (
           <div className="flex flex-none flex-wrap items-center gap-2 border-t border-[color:var(--color-border-soft)] px-4 py-2.5">
-            {passage?.phase === "ready" && passage.passage?.state === "no-text" && canReveal ? (
-              <button type="button" data-testid="wiki-citation-reveal" onClick={() => onReveal(citation.path!)}
+            {passage?.phase === "ready" && passage.passage?.state === "no-text" && reveal ? (
+              <button type="button" data-testid="wiki-citation-reveal" onClick={() => reveal.onPress(citation.path!)}
                 className={controlClass({ shape: "chip", tone: "default", className: "gap-2" })}>
                 <FolderOpen size={ICON_SIZE.sm} aria-hidden />
-                {t("start.reveal", { fileManager: hostFileManager() })}
+                {reveal.label}
               </button>
             ) : null}
             <button type="button" data-testid="wiki-citation-open-source"

@@ -217,9 +217,33 @@ describe('SavedConstellationsControl — opened by another control', () => {
       </IntlProvider>,
     );
     expect(screen.getByRole('region', { name: koMessages.constellations.listTitle })).toBeInTheDocument();
+    // The View button opens its own menu there: a pointer press and a keyboard one both close the list.
+    fireEvent.pointerDown(anchor);
+    expect(onListOpenChange).toHaveBeenLastCalledWith(false);
+    onListOpenChange.mockClear();
+    fireEvent.click(anchor);
+    expect(onListOpenChange).toHaveBeenLastCalledWith(false);
+    onListOpenChange.mockClear();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onListOpenChange).toHaveBeenCalledWith(false);
     anchor.remove();
+  });
+});
+
+describe('SavedConstellationsControl — who can answer', () => {
+  it('offers to ask an agent about a set only while one could answer', async () => {
+    mocks.constellations = [saved('이전 이름', '이전 목적', [item(UID_A, '첫 번째', 0)])];
+    const control = (onPrepare?: () => void) => (
+      <IntlProvider locale="ko" messages={koMessages}>
+        <SavedConstellationsControl handle={null} candidates={candidates} selectedSlug={null} onFocus={vi.fn()} onClear={vi.fn()} onPrepare={onPrepare} />
+      </IntlProvider>
+    );
+    const { rerender } = render(control());
+    fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));
+    expect(screen.getByRole('button', { name: '편집' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: koMessages.constellations.prepare })).toBeNull();
+    rerender(control(vi.fn()));
+    expect(screen.getByRole('button', { name: koMessages.constellations.prepare })).toBeInTheDocument();
   });
 });
 

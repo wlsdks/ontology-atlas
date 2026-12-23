@@ -7,26 +7,26 @@ use vault_document::schema::{MAP_KINDS, ORGANIZATION_DIR, kind_absent_by_contrac
 
 use crate::graph::kind_of;
 use crate::note::tail;
-use crate::rows::{DocumentRow, FolderContents, FolderKind, FolderShape, SourceFileRow};
+use crate::rows::{
+    ConceptRow, DocumentRow, FolderContents, FolderKind, FolderShape, SourceFileRow,
+};
 use crate::splices::position;
 
 const WIKI_DIR: &str = "wiki";
 /// The vault's own README names a kind and is no concept.
 const README_KIND: &str = "vault-readme";
 
+/// `concepts` are the folder's graph, so the count is the one the map and its list state.
 pub(crate) fn contents_of(
     notes: &[Arc<DocumentRow>],
+    concepts: &[Arc<ConceptRow>],
     sources: &[Arc<SourceFileRow>],
 ) -> FolderContents {
     let mut shape = FolderShape::default();
-    let mut concepts = 0;
     let mut organization_documents = 0;
     for note in notes {
         let kind = kind_of(&note.frontmatter);
         let is_wiki = is_under(&note.slug, WIKI_DIR);
-        if !is_wiki && kind.is_some_and(|kind| MAP_KINDS.contains(&kind)) {
-            concepts += 1;
-        }
         shape.wiki |= is_wiki;
         if is_under(&note.slug, ORGANIZATION_DIR) {
             shape.organization |= is_organization_note(note);
@@ -36,6 +36,7 @@ pub(crate) fn contents_of(
             !kind_absent_by_contract(&note.slug) && kind.is_some_and(|kind| kind != README_KIND);
     }
     shape.organization_documents = organization_documents > 0;
+    shape.sources = !sources.is_empty();
     // Plain notes are neither: nothing in them says code.
     let folder_kind = if shape.map {
         Some(FolderKind::Code)
@@ -44,7 +45,10 @@ pub(crate) fn contents_of(
     };
     FolderContents {
         doc_count: position(notes.len()),
-        concept_count: concepts,
+        concept_count: concepts
+            .iter()
+            .map(|concept| u32::from(MAP_KINDS.contains(&&*concept.kind)))
+            .sum(),
         organization_document_count: organization_documents,
         source_count: position(sources.len()),
         folder_kind,
@@ -81,6 +85,7 @@ fn is_drawn_organization_document(note: &DocumentRow) -> bool {
 mod tests {
     use super::contents_of;
     use crate::files::source;
+    use crate::graph::{Graph, Scope};
     use crate::note::document_row;
     use crate::rows::{FolderContents, FolderKind, FolderShape};
 
@@ -92,7 +97,7 @@ mod tests {
                 document_row(path, text.into_bytes(), 1).into()
             })
             .collect();
-        contents_of(&rows, &[])
+        contents_of(&rows, &Graph::of(&rows, Scope::Whole).concepts, &[])
     }
 
     #[test]
@@ -134,12 +139,16 @@ mod tests {
     fn the_counts_are_the_maps_and_a_map_makes_a_code_folder() {
         let held = contents(&[
             ("organization/roles/lead.md", "type: role"),
-            ("wiki/pay.md", "kind: domain"),
-            ("domains/pay.md", "kind: domain"),
+            ("wiki/pay.md", "title: Pay"),
+            ("domains/pay.md", "kind: domain\nelements: [gone]"),
             ("notes.md", "title: Notes"),
             ("narrative.md", "kind: document"),
         ]);
-        assert_eq!((held.doc_count, held.concept_count), (5, 1));
+        assert_eq!(
+            (held.doc_count, held.concept_count),
+            (5, 2),
+            "a name no note defines is drawn too"
+        );
         assert_eq!(held.folder_kind, Some(FolderKind::Code));
         let organization = contents(&[("organization/_template.md", "title: T")]);
         assert_eq!(organization.folder_kind, Some(FolderKind::Fde));
@@ -160,10 +169,12 @@ mod tests {
             document_row(path, text.into_bytes(), 1).into()
         });
         let sources = ["sources/a.md", "sources/b.pdf"].map(|path| source(path, 1, 1).into());
-        let held = contents_of(&notes, &sources);
+        let held = contents_of(&notes, &[], &sources);
         assert_eq!(
             (held.organization_document_count, held.source_count),
             (2, 2)
         );
+        assert!(held.shape.sources && !held.shape.wiki);
+        assert!(!contents_of(&notes, &[]).shape.sources);
     }
 }

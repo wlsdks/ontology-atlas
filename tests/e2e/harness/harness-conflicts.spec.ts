@@ -326,6 +326,7 @@ test.describe("harness conflicts", () => {
     {
       name: "waiting",
       answer: read({
+        branches: 40,
         untried: Array.from({ length: 620 }, (_, index) => ({ id: `w${index}`, a: `feat/${index}`, b: "main", files: [], reason: "limit" as const, branch: null })),
       }),
       words: (copy) => [copy.none.soFar, copy === COPY.en ? "620 pairs wait for a later comparison." : "620쌍은 아직 비교할 차례가 오지 않았어요."],

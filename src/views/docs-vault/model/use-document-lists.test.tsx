@@ -82,6 +82,13 @@ describe('the documents the reader lists', () => {
     expect(result.current.scopedDocs.map((doc) => doc.slug)).toEqual(['guide']);
   });
 
+  it('lists every document of an organization folder, which has no concept', async () => {
+    const { result } = reading(await open({ 'organization/roles/lead.md': '---\ntype: role\ntitle: Lead\n---\n', 'guide.md': '# Guide\n' }), 'organization/roles/lead');
+    await waitFor(() => expect(result.current.listsSettled).toBe(true));
+    expect(result.current.legacyDocumentMode).toBe(false);
+    expect(result.current.scopedDocs.map((doc) => doc.slug)).toEqual(['guide', 'organization/roles/lead']);
+  });
+
   it('finds the document an address from the packaged copy names, and settles on one that names none', async () => {
     const folder = await open();
     const packaged = reading(folder, 'ontology/domains/shop');

@@ -54,7 +54,7 @@ describe('a request pressed after coming back to a turn', () => {
     await page.away();
     await page.goTo(SOURCES);
     page.bridge.agent.answer('No page changes were needed.');
-    await waitFor(() => expect(screen.getByTestId('library-progress-continue')).toBeEnabled());
+    await waitFor(() => expect(screen.getByTestId('library-progress-continue')).not.toHaveAttribute('aria-busy'));
     await pressCompile();
     await waitFor(() => expect(prompts(page)).toHaveLength(2));
   });
@@ -106,7 +106,10 @@ const notSent = async (words: string) => (await screen.findByText(words, { selec
 async function pressReport() {
   fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: QUESTION } });
   press(screen.getByTestId('question-desk-search'));
-  press(await screen.findByTestId('question-desk-summarize'));
+  // It takes a press once the answer it stands under is of the folder as it is now.
+  const write = await screen.findByTestId('question-desk-summarize');
+  await waitFor(() => expect(write).toBeEnabled());
+  press(write);
 }
 
 const running = () => [...workRuns.read().runs.values()].filter(({ run }) => run.phase === 'running');
@@ -530,10 +533,10 @@ describe('typed words that were not sent', () => {
 });
 
 describe('the sources a press named', () => {
-  const beingWritten = () => screen.queryByText(en.library.sourcesHome.panel.leadRunning);
+  const beingWritten = () => screen.queryByTestId('library-progress-writing');
   const waitAgain = async () => {
     await waitFor(() => expect(beingWritten()).toBeNull());
-    expect(screen.getByTestId('library-progress-continue')).toBeEnabled();
+    await waitFor(() => expect(screen.getByTestId('library-progress-continue')).not.toHaveAttribute('aria-busy'));
   };
   const closeDock = async () => press(await screen.findByTestId('acp-dock-close'));
 

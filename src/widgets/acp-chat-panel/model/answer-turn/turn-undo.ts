@@ -1,11 +1,10 @@
 import type { AcpEvent } from '@/features/acp-session';
-import { documentsWithUnsavedText } from '@/entities/docs-vault';
+import { allUndone, undoGroups } from '@/features/agent-undo';
 import {
   announceUndoChanges,
   isAgentUndoAvailable,
   readUndoChanges,
   subscribeToUndoChanges,
-  undoAgentChanges,
   type UndoChangedGroup,
   type UndoConversationChanges,
   type UndoHeldBack,
@@ -67,35 +66,13 @@ export function groupsOfTurn(
 /** Why an undo stopped short; `some`: earlier groups of the turn were already put back. */
 export type TurnUndoStop = { refused: UndoHeldBack; file: string | null; some: boolean } | { failed: string; some: boolean };
 
-/** Whether every one of these groups is already back. */
-export function allUndone(changes: UndoConversationChanges | null, groups: readonly string[]): boolean {
-  if (!changes || groups.length === 0) return false;
-  const back = new Set(changes.groups.filter((group) => group.undone && !group.undoUnfinished).map((group) => group.id));
-  return groups.every((id) => back.has(id));
-}
-
-/**
- * Puts back the turn's own groups, newest first, each by its id: undoing with no id would take
- * back every turn of the conversation. It stops at the first group held back, and passes over the
- * groups an earlier press put back. Null once all of them are back.
- */
+/** Puts back the turn's own groups; null once all of them are back. `someBefore`: an earlier press put some back. */
 export async function undoTurnGroups(rootPath: string, conversationId: string, groups: readonly string[], someBefore: boolean): Promise<TurnUndoStop | null> {
-  let changes: UndoConversationChanges | null = null;
-  const some = () => (changes === null ? someBefore : groups.some((id) => allUndone(changes, [id])));
-  try {
-    changes = await readUndoChanges(rootPath, conversationId);
-    for (const id of groups.toReversed()) {
-      if (allUndone(changes, [id])) continue;
-      const outcome = await undoAgentChanges(rootPath, conversationId, id, documentsWithUnsavedText(rootPath));
-      changes = outcome.changes;
-      const held = outcome.refused[0];
-      if (held) return { refused: held.files[0]?.reason ?? 'edited', file: held.files[0]?.path ?? null, some: some() };
-    }
-    return null;
-  } catch (error) {
-    return { failed: failureCodeOf(error) ?? 'store-unavailable', some: some() };
-  } finally {
-    // The conversation's own list of changes reads again, whichever screen pressed.
-    announceUndoChanges(conversationId);
-  }
+  const { changes, refused, error } = await undoGroups(rootPath, conversationId, groups);
+  // The conversation's own list of changes reads again, whichever screen pressed.
+  announceUndoChanges(conversationId);
+  const some = changes === null ? someBefore : groups.some((id) => allUndone(changes, [id]));
+  const held = refused[0];
+  if (held) return { refused: held.files[0]?.reason ?? 'edited', file: held.files[0]?.path ?? null, some };
+  return error ? { failed: failureCodeOf(error.thrown) ?? 'store-unavailable', some } : null;
 }

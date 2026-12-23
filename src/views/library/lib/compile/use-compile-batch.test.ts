@@ -61,6 +61,16 @@ describe("useCompileBatch", () => {
     expect(paths(everything.result.current.targets).slice(-2)).toEqual(paths(WAITING.slice(8, 10)));
   });
 
+  it("counts no source that has a page and only changed among those without one", () => {
+    const key = "/folder/changed";
+    const { result, rerender } = setup(key);
+    act(() => { result.current.begin(); });
+    rerender({ sources: WAITING, folderKey: key, running: true });
+    const after = WAITING.map((source, index) => (index < 9 ? sourceRow(source.path, "stale") : source));
+    rerender({ sources: after, folderKey: key, running: false });
+    expect(result.current.returned).toBe(1);
+  });
+
   it("forgets a returned source once its page lands", () => {
     const key = "/folder/late";
     const { result, rerender } = setup(key);

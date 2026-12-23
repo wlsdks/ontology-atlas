@@ -529,7 +529,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   const copyAsk = async () => {
     if (!overview) return;
-    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: t('nobodySaid'), nobodyNamed: t('nobodyNamed'), holderUnread: t('unread.holder'), ruledOut: (date) => t('ruledOut', { date }) });
+    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: (says) => t('nobodySaidOf', { says, relation: relationLabel(says) }), nobodyNamed: t('nobodyNamed'), holderUnread: t('unread.holder'), ruledOut: (date) => t('ruledOut', { date }) });
     if (await copyText(text)) toast.show(t('copied'), 'info');
   };
 
@@ -772,7 +772,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                 )}
                 note={rootPath ? (
                   <div className={cn('flex w-full min-w-0 flex-col items-center gap-3', waiting.length > 0 && 'pt-4')}>
-                    {waiting.length > 0 ? <WaitingSourceRows sources={waiting} label={t('start.waitingList')} onOpen={openSource} className="w-80 max-w-full" /> : null}
+                    {waiting.length > 0 ? <WaitingSourceRows rootPath={rootPath} sources={waiting} label={t('start.waitingList')} onOpen={openSource} className="w-80 max-w-full" /> : null}
                     {openSourcesFolder ? (
                       <button
                         type="button"
@@ -865,7 +865,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                     <span className="font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{waiting.length}</span>
                   </h2>
                   {agentMissing ? <p className="text-label text-[color:var(--color-text-tertiary)]">{startBody(waiting.length, agentMissing)}</p> : null}
-                  <WaitingSourceRows sources={waiting} label={t('start.waitingList')} onOpen={openSource} className="-mx-2.5 max-w-[40rem]" />
+                  <WaitingSourceRows rootPath={rootPath} sources={waiting} label={t('start.waitingList')} onOpen={openSource} className="-mx-2.5 max-w-[40rem]" />
                 </section>
               ) : null}
               <OrganizationDrawing counts={counts} selected={selection} onSelect={select} running={running} />

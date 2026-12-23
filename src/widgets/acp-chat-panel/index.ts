@@ -3,6 +3,7 @@ export {
   type AcpMapIntent,
   type AcpOntologyRelationPreview,
 } from './ui/AcpChatPanel';
+export { CHAT_OPENED_WIKI } from './ui/chat-markdown/ChatLink';
 export type { AcpChatPanelProps, AcpSessionTold } from './ui/chat-panel/chat-panel-props';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
 export { keptAwayRuntimeId, keptWaitingRuntimeId } from './model/kept-panels';

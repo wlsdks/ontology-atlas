@@ -108,6 +108,8 @@ export interface SourceCopyJob {
   failureReason: string | null;
   truncatedAt: number | null;
   fromNoteVault: boolean;
+  /** What became of each file, once the copy ended; empty until then. */
+  results: readonly TauriSourceImportResult[];
 }
 
 /**
@@ -175,6 +177,7 @@ export async function startSourceCopy(scope: string, plan: SourceCopyPlan): Prom
     id, phase: "copying", done: 0, total, added: 0, skipped: plan.skipped, skippedUnlisted: plan.skippedUnlisted ?? {},
     failed: [], failureReason: null, truncatedAt: plan.truncatedAt ?? null,
     fromNoteVault: plan.fromNoteVault ?? false,
+    results: [],
   };
   publish(scope, job);
   const onProgress = (done: number) => {
@@ -197,6 +200,7 @@ export async function startSourceCopy(scope: string, plan: SourceCopyPlan): Prom
     skipped,
     failed,
     failureReason: failed[0]?.reason ?? null,
+    results,
   };
   publish(scope, job);
   return job;

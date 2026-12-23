@@ -1,7 +1,7 @@
 import { ANALYSIS_FINDINGS_INSTRUCTION } from '@/features/acp-session';
 
 /**
- * A turn the app composed opens on the readable sentence; the full text stays one disclosure away.
+ * A turn the app composed opens on the readable sentence; the full text stays one press away.
  * The split is by marker, not length: only text this repository generates is folded.
  */
 export interface RequestParts {

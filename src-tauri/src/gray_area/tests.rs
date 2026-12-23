@@ -441,3 +441,100 @@ fn a_repository_of_exactly_the_cap_scanned_whole_is_not_limited() {
     assert!(imports_limited(MAX_FILES as u64, MAX_FILES + 1));
     assert!(!imports_limited(10, 10));
 }
+
+const UID_PROJECT: &str = "11111111-1111-4111-8111-111111111111";
+const UID_COUPON: &str = "22222222-2222-4222-8222-222222222222";
+
+fn shop() -> Fixture {
+    let f = Fixture::new();
+    for (file, text) in [
+        (
+            "project.md",
+            format!("---\nkind: project\nuid: {UID_PROJECT}\n---\n# Shop\n"),
+        ),
+        (
+            "capabilities/coupon.md",
+            format!("---\nkind: capability\nuid: {UID_COUPON}\n---\n# Coupon\n"),
+        ),
+    ] {
+        let at = f.vault.join(file);
+        fs::create_dir_all(at.parent().unwrap()).unwrap();
+        fs::write(at, text).unwrap();
+    }
+    f
+}
+
+/// What the MCP program does first with the folder it is started on.
+fn compiles(folder: &Path) -> bool {
+    let root = confined_files::VaultRoot::open(folder).unwrap();
+    let loaded =
+        vault_document::LoadedVault::load(&root, &vault_document::DocumentCache::new()).unwrap();
+    ontology_graph::compile(loaded.documents()).is_ok()
+}
+
+#[test]
+fn a_sound_folder_is_read_where_it_is() {
+    let f = shop();
+    let checked = CheckedVault::of(&f.vault).unwrap();
+    assert_eq!(checked.folder(), f.vault);
+    assert!(checked.left_out().is_empty());
+}
+
+#[test]
+fn a_document_without_its_uid_is_left_out_and_named_while_the_folder_keeps_it() {
+    let f = shop();
+    let broken = "---\nkind: capability\ntitle: [unclosed\n---\n# Broken\n";
+    fs::write(f.vault.join("capabilities/broken.md"), broken).unwrap();
+    fs::write(
+        f.vault.join("capabilities/twin.md"),
+        format!("---\nkind: capability\nuid: {UID_COUPON}\n---\n# Twin\n"),
+    )
+    .unwrap();
+    assert!(!compiles(&f.vault));
+
+    let checked = CheckedVault::of(&f.vault).unwrap();
+    assert_eq!(
+        serde_json::to_value(checked.left_out()).unwrap(),
+        json!([
+            {"slug":"capabilities/broken","reason":"missing-uid"},
+            {"slug":"capabilities/coupon","reason":"duplicate-uid"},
+            {"slug":"capabilities/twin","reason":"duplicate-uid"},
+        ])
+    );
+    let copy = checked.folder().to_path_buf();
+    assert_ne!(copy, f.vault);
+    assert!(compiles(&copy));
+    assert_eq!(
+        fs::read(copy.join("project.md")).unwrap(),
+        fs::read(f.vault.join("project.md")).unwrap()
+    );
+    drop(checked);
+    assert!(!copy.exists());
+    assert_eq!(
+        fs::read_to_string(f.vault.join("capabilities/broken.md")).unwrap(),
+        broken
+    );
+}
+
+#[test]
+fn a_refusal_beside_a_left_out_document_names_it() {
+    let f = shop();
+    fs::write(
+        f.vault.join("capabilities/broken.md"),
+        "---\nkind: capability\n---\n# Broken\n",
+    )
+    .unwrap();
+    // The bundled program is not beside a test's executable, so the reader itself is refused.
+    let refusal = read_gray_area_evidence(
+        f.vault.to_string_lossy().into_owned(),
+        "project".into(),
+        vec![UID_COUPON.into()],
+        f.basis.binding_digest.clone(),
+    )
+    .unwrap_err();
+    assert_eq!(refusal["code"], "reader_unavailable");
+    assert_eq!(
+        refusal["leftOut"],
+        json!([{"slug":"capabilities/broken","reason":"missing-uid"}])
+    );
+}

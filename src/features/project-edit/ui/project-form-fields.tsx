@@ -372,6 +372,7 @@ export function OperationsFields({ form }: { form: ProjectFormBinding }) {
             name="startedAt"
             data-testid="project-input-started-at"
             type="date"
+            placeholder={t("fields.pickDay")}
             value={values.startedAt ?? ""}
             onChange={(v) => setValue("startedAt", v)}
           />
@@ -389,6 +390,7 @@ export function OperationsFields({ form }: { form: ProjectFormBinding }) {
             name="launchedAt"
             data-testid="project-input-launched-at"
             type="date"
+            placeholder={t("fields.pickDay")}
             value={values.launchedAt ?? ""}
             onChange={(v) => setValue("launchedAt", v)}
           />

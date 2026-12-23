@@ -5,7 +5,7 @@ import en from '../../../../messages/en.json';
 import ko from '../../../../messages/ko.json';
 import type { MeasureCaution, MeasureVerdictKind, OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { amountText, cautionLine, cautionLines, MEASURE_SIGNIFICANT_DIGITS, verdictSentence, type MeasuresTranslate } from './measure-words';
+import { amountText, cautionLine, cautionLines, MEASURE_SIGNIFICANT_DIGITS, verdictSentence, verdictWordKey, type MeasuresTranslate } from './measure-words';
 
 const english = createTranslator({ locale: 'en', messages: en, namespace: 'organization.measures' }) as unknown as MeasuresTranslate;
 const korean = createTranslator({ locale: 'ko', messages: ko, namespace: 'organization.measures' }) as unknown as MeasuresTranslate;
@@ -24,6 +24,18 @@ const measure = (kind: string, cautions: MeasureCaution[] = []): OrganizationMea
   definitionChanges: [],
   verdict: { kind: kind as MeasureVerdictKind, reading: 1 },
   cautions,
+});
+
+describe("a measure's word on its row", () => {
+  const target = (judged: string | null) => ({ bound: 'at_most' as const, value: 10, judged }) as OrganizationMeasure['target'];
+  const open = (judged: string | null, gap?: number) => verdictWordKey({ target: target(judged), verdict: { kind: 'not-yet', reading: 1, ...(gap === undefined ? {} : { gap }) } });
+
+  it('speaks of a day to wait for only where the target names one', () => {
+    expect(open('2027-01-31', 1.2)).toBe('notYet');
+    expect(open(null, 1.2)).toBe('notYetOutside');
+    expect(open(null)).toBe('notYetInside');
+    expect(verdictWordKey(measure('met'))).toBe('met');
+  });
 });
 
 const CAUTIONS: MeasureCaution[] = [

@@ -7,7 +7,7 @@ import { basisChoices } from '@/shared/lib/organization/hand-statement';
 import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { controlClass } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
-import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
+import { RadioDot, radioRowClass } from '@/shared/ui/fields/radio-row';
 
 import { TypeGlyphSvg } from './TypeGlyphSvg';
 
@@ -17,8 +17,8 @@ export interface HandRole {
   title: string;
 }
 
-export const HAND_LIST_ROW = cn(controlClass({ shape: 'row', size: 'sm', hoverSurface: 'lift' }), 'min-w-0 gap-2 rounded-chip px-2 text-left');
-export const HAND_LIST_ROW_CHECKED = 'bg-[color:var(--color-indigo-a16)] text-[color:var(--color-text-primary)]';
+const HAND_LIST_ROW = cn(controlClass({ shape: 'row', size: 'sm', hoverSurface: 'lift' }), 'min-w-0 gap-2 rounded-chip px-2 text-left');
+const HAND_LIST_ROW_CHECKED = 'bg-[color:var(--color-indigo-a16)] text-[color:var(--color-text-primary)]';
 export const HAND_LEGEND = 'text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]';
 
 /**
@@ -57,6 +57,7 @@ export function HowYouKnowFields({
     const needle = query.trim().toLowerCase();
     return needle ? roles.filter((role) => role.title.toLowerCase().includes(needle)) : roles;
   }, [query, roles]);
+  const basisGroup = useRovingRadioGroup<HandBasis | null>({ value: basis, values: choices, onChange: (next) => next && onBasis(next) });
   const roleGroup = useRovingRadioGroup({
     value: by ?? '',
     values: shownRoles.map((role) => role.slug),
@@ -68,14 +69,14 @@ export function HowYouKnowFields({
       <section className="flex flex-col gap-2" aria-label={t('map.hand.howYouKnow')}>
         <h3 className={HAND_LEGEND}>{t('map.hand.howYouKnow')}</h3>
         {choices.length > 1 ? (
-          <SegmentedControl<HandBasis>
-            ariaLabel={t('map.hand.howYouKnow')}
-            testId={`${testId}-basis`}
-            size="md"
-            value={basis ?? ('' as HandBasis)}
-            onChange={onBasis}
-            options={choices.map((choice) => ({ value: choice, label: choice === 'said' ? t('map.hand.told') : t('map.hand.saw'), testId: `${testId}-basis-${choice}` }))}
-          />
+          <div {...basisGroup.groupProps} aria-label={t('map.hand.howYouKnow')} data-testid={`${testId}-basis`} className="grid auto-cols-fr grid-flow-col gap-1.5">
+            {choices.map((choice, index) => (
+              <button key={choice} type="button" {...basisGroup.itemProps(index)} data-testid={`${testId}-basis-${choice}`} className={radioRowClass(basis === choice, 'px-3 py-2')}>
+                <span className="min-w-0 flex-1 text-body leading-body">{choice === 'said' ? t('map.hand.told') : t('map.hand.saw')}</span>
+                <RadioDot checked={basis === choice} />
+              </button>
+            ))}
+          </div>
         ) : (
           <div className="flex flex-col gap-1">
             <p data-testid={`${testId}-basis-only`} className="text-body leading-body text-[color:var(--color-text-primary)]">{t('map.hand.saw')}</p>
@@ -111,6 +112,7 @@ export function HowYouKnowFields({
                   >
                     <TypeGlyphSvg type="role" size={12} className="flex-none text-[color:var(--color-text-tertiary)]" />
                     <span className="min-w-0 flex-1 truncate text-body leading-body">{role.title}</span>
+                    <RadioDot checked={by === role.slug} />
                   </button>
                 ))}
               </div>

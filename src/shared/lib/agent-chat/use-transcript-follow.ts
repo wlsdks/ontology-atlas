@@ -37,7 +37,7 @@ export function useTranscriptFollow({
   scrollerRef: RefObject<HTMLElement | null>;
   contentRef: RefObject<HTMLElement | null>;
   reducedMotion: boolean;
-}): { jumpVisible: boolean; follow: () => void; restore: () => void } {
+}): { jumpVisible: boolean; follow: () => void; restore: () => void; keepPlace: (changedPx: number) => void } {
   const stateRef = useRef<FollowState>(FOLLOWING);
   const restoreRef = useRef(true);
   const reducedMotionRef = useRef(reducedMotion);
@@ -200,5 +200,12 @@ export function useTranscriptFollow({
     stateRef.current = resumeFollowing(stateRef.current);
     resumeRef.current?.();
   }, []);
-  return { jumpVisible, follow, restore };
+  /** Content above the reader changed height by `changedPx`; what they look at stays where it was. */
+  const keepPlace = useCallback((changedPx: number) => {
+    const scroller = scrollerRef.current;
+    if (!scroller || changedPx === 0) return;
+    scroller.scrollTop += changedPx;
+    stateRef.current = afterWrite(stateRef.current, scroller.scrollTop);
+  }, [scrollerRef]);
+  return { jumpVisible, follow, restore, keepPlace };
 }

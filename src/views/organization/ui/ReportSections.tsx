@@ -306,7 +306,7 @@ function MeasureLine({ measure, line, rowIndex, words, onOpen, rootPath }: { mea
           {said.target ? <span className="min-w-0 break-words text-[color:var(--color-text-tertiary)]">{said.target}</span> : null}
         </p>
         <p data-testid="organization-report-measure-verdict" className="flex min-w-0 items-start gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
-          <span className="flex h-[var(--leading-body)] flex-none items-center"><VerdictMark kind={measure.verdict} size={14} word={false} /></span>
+          <span className="flex h-[var(--leading-body)] flex-none items-center"><VerdictMark kind={measure.verdict} size={14} /></span>
           <span className="min-w-0 break-words">{said.verdict}</span>
         </p>
         <Evidence evidence={measure} words={words} rootPath={rootPath} />

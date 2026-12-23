@@ -13,7 +13,7 @@ for (const [width, height] of [[1040, 720], [2560, 1440]]) {
     const panel = page.getByTestId('gray-area-inspector');
     await waitForAnimationsDone(panel);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
-    await expect(panel.getByRole('group', { name: 'Needs a closer look' })).toBeFocused();
+    await expect(panel.getByRole('group', { name: 'Find what the ontology misses' })).toBeFocused();
     await expect.poll(() => page.getByTestId('gray-area-body').evaluate(el => el.scrollTop)).toBe(0);
     const arrangement = await panel.evaluate(el => {
       const r = el.getBoundingClientRect();

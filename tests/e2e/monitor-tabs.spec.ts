@@ -24,7 +24,7 @@ const sessionButton = (page: Page, id: string) => line(page, id).getByRole("butt
 test.describe("Monitor's tabs", () => {
   failOnConsoleNoise();
 
-  test("pushes a tab, walks back through them, and opens Sessions from the rail", async ({ page }) => {
+  test("pushes a tab, walks back through them, and keeps the one on show when the rail is pressed", async ({ page }) => {
     await openMonitorFour(page);
     await expect(tab(page, "sessions")).toHaveAttribute("aria-selected", "true");
     await expect(tab(page, "sessions")).toContainText("4");
@@ -41,9 +41,11 @@ test.describe("Monitor's tabs", () => {
     await page.goForward();
     await expect(tab(page, "worktrees")).toHaveAttribute("aria-selected", "true");
     await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click();
+    await expect.poll(() => new URLSearchParams(query(page)).get("view")).toBe("worktrees");
+    await expect(tab(page, "worktrees")).toHaveAttribute("aria-selected", "true");
+    // Sessions needs no name in the address, and the rail's marker must not hold the tab before it.
+    await tab(page, "sessions").click();
     await expect(tab(page, "sessions")).toHaveAttribute("aria-selected", "true");
-    // The rail adds only where the keyboard goes.
-    expect(query(page)).toBe("?focus=main");
   });
 
   test("marks one session, carries it to the next tab and lets it go", async ({ page }) => {

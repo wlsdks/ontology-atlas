@@ -3,7 +3,8 @@ import type { useTranslations } from 'use-intl';
 import { textStart } from '@/shared/lib/library/drawn-part';
 import type { SourceUnit } from '@/shared/lib/library/source-text-client';
 
-type Translate = ReturnType<typeof useTranslations<'library'>>;
+/** The Library's translator, which every place name and citation is worded by. */
+export type LibraryTranslate = ReturnType<typeof useTranslations<'library'>>;
 
 /** Never more precise than the reader: a DOCX heading anchor names a heading, not a line. */
 export type PassageLabel =
@@ -48,7 +49,7 @@ export function passageLabelFor(anchor: string, cited: readonly SourceUnit[], pa
  * not a line, and a workbook row names its sheet. Shared by the pane, search captions and
  * page citations so they say one thing one way.
  */
-export function passageLabelText(label: PassageLabel, anchor: string, t: Translate): string {
+export function passageLabelText(label: PassageLabel, anchor: string, t: LibraryTranslate): string {
   switch (label.kind) {
     case 'line':
       return t('source.passage.label.line', { number: label.number });
@@ -65,23 +66,4 @@ export function passageLabelText(label: PassageLabel, anchor: string, t: Transla
     default:
       return t('source.passage.label.anchor', { anchor });
   }
-}
-
-interface SourceCitationWords {
-  /** What the citation shows: the place, preceded by the file's name when it is needed. */
-  text: string;
-  /** The place alone, or `null` for a citation of a whole file. Accessible names carry it. */
-  place: string | null;
-}
-
-/** Words for a label-less `[[src:…]]` citation, from the anchor alone; `nameFile` drops a name the header already shows. */
-export function sourceCitationWords(
-  citation: { path: string; anchor?: string },
-  { nameFile }: { nameFile: boolean },
-  t: Translate,
-): SourceCitationWords {
-  const file = citation.path.split('/').pop() || citation.path;
-  if (!citation.anchor) return { text: file, place: null };
-  const place = passageLabelText(passageLabelFor(citation.anchor, [], citation.path), citation.anchor, t);
-  return { text: nameFile ? `${file} · ${place}` : place, place };
 }

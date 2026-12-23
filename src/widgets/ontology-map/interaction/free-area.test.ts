@@ -339,3 +339,25 @@ describe("measureNameObstacles", () => {
     expect(measureCanvasInsets(canvas, { x: 64, y: 0, width: 1664, height: 1084 })).toEqual({ left: 0, right: 388 });
   });
 });
+
+describe("a panel folding inside a narrowing frame", () => {
+  const place = (el: HTMLElement, r: Rect) => {
+    el.getBoundingClientRect = () => ({ ...r, left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height, toJSON: () => ({}) }) as DOMRect;
+    return el;
+  };
+
+  it("covers only what the frame still shows of it, and nothing once the frame is shut", () => {
+    document.body.innerHTML = "";
+    const canvas = place(document.createElement("canvas"), { x: 0, y: 0, width: 1448, height: 900 });
+    const frame = document.createElement("div");
+    frame.style.overflow = "hidden";
+    const dock = place(document.createElement("aside"), { x: 1048, y: 0, width: 400, height: 900 });
+    dock.dataset.topologyCameraObstacle = "side-panel";
+    frame.append(dock);
+    document.body.append(canvas, frame);
+    place(frame, { x: 1248, y: 0, width: 200, height: 900 });
+    expect(collectCanvasObstacles(canvas, { x: 0, y: 0, width: 1448, height: 900 }).map(({ x, width }) => [x, width])).toEqual([[1248, 200], [1248, 200]]);
+    place(frame, { x: 1448, y: 0, width: 0, height: 900 });
+    expect(collectCanvasObstacles(canvas, { x: 0, y: 0, width: 1448, height: 900 })).toEqual([]);
+  });
+});

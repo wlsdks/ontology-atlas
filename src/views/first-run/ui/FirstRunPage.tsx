@@ -112,13 +112,13 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
     returnTo.current = null;
   }, [placing]);
   const focusIntent = useFocusIntent();
-  const [folderName, setFolderName] = useState("");
+  const [rootName, setRootName] = useState("");
   const [folderHolds, setFolderHolds] = useState<NewFolderHolds>("map");
   const start = useCallback((starter: DoorStarter) => {
     setPreviewing((current) => (current?.starter === starter ? current : { starter, run: (current?.run ?? 0) + 1 }));
     if (starter === "code") flow.chooseCode();
     else {
-      setFolderName(DEFAULT_FOLDER_NAME[starter]);
+      setRootName(`${DEFAULT_FOLDER_NAME[starter]}/`);
       setFolderHolds("map");
       setPlacing(starter);
     }
@@ -136,7 +136,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
   }, [codeActive, focusIntent]);
   /* The stage plays the starter being created or asked about. */
   const staged: DoorStarter | null = placing ?? (codeActive ? "code" : null);
-  const stagePreview: DoorPreview | null = staged ? { starter: staged, run: previewing?.starter === staged ? previewing.run : 0, folderName, holds: folderHolds } : null;
+  const stagePreview: DoorPreview | null = staged ? { starter: staged, run: previewing?.starter === staged ? previewing.run : 0, rootName, holds: folderHolds } : null;
 
   /* 1, 2 and 3 press the starters and ⌘O browses, on the door only, never under a dialog. */
   const keysLive = placing === null && !busy && !codeActive;
@@ -327,7 +327,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
               headingLevel={1}
               showPreview={false}
               onExit={leavePlacing}
-              onNameChange={setFolderName}
+              onRootNameChange={setRootName}
               onHoldsChange={setFolderHolds}
             />
           ) : firstRun ? (

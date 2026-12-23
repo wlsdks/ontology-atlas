@@ -51,6 +51,8 @@ const EDGE_INSET_PX = 16;
 /** The way card's offset from the stage's edge it docks to (1rem), which the camera keeps clear with the card. */
 const CARD_EDGE_PX = 16;
 /** What the floating list covers at the stage's left: its width and its inset. */
+/** A note on the stage: the folder's unread files, the last removal, and the question of which document. */
+const NOTE_CARD = 'pointer-events-auto rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] pl-3';
 const LIST_COVER_PX = LIST_PANEL_INSET_PX + LIST_PANEL_WIDTH_PX;
 /** The tile that opens the folded list again. */
 const LIST_TILE_PX = 36;
@@ -73,6 +75,24 @@ interface Joining {
   from: OrganizationMapDocument;
   to: OrganizationMapDocument;
   options: RelationOption[];
+}
+
+const heightOf = (element: HTMLElement) => element.getBoundingClientRect().height;
+/** Where `element` ends, from the top of the stage it is placed in. */
+const bottomOf = (element: HTMLElement) => element.offsetTop + element.offsetHeight;
+
+/** `read` of the element while it stands, and again whenever its size changes; 0 without one. */
+function useMeasured(element: HTMLElement | null, read: (element: HTMLElement) => number): number {
+  const [value, setValue] = useState(0);
+  useLayoutEffect(() => {
+    if (!element) return;
+    const measure = () => setValue(read(element));
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(element);
+    return () => observer?.disconnect();
+  }, [element, read]);
+  return element ? value : 0;
 }
 
 /**
@@ -234,25 +254,31 @@ export function OrganizationMapPage() {
   );
   const wayHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const [cardElement, setCardElement] = useState<HTMLElement | null>(null);
-  const [cardHeight, setCardHeight] = useState(0);
-  useEffect(() => {
-    if (!cardElement) return;
-    const measure = () => setCardHeight(cardElement.getBoundingClientRect().height);
-    measure();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    observer?.observe(cardElement);
-    return () => observer?.disconnect();
-  }, [cardElement]);
+  const cardHeight = useMeasured(cardElement, heightOf);
+  const [notesElement, setNotesElement] = useState<HTMLElement | null>(null);
+  const notesBottom = useMeasured(notesElement, bottomOf);
   // The card docks along the top or the bottom of the free stage, whichever leaves the way more
   // room, decided once per answer before the card is painted; the camera then keeps the way clear.
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [docked, setDocked] = useState<{ answer: unknown; side: WayCardSide } | null>(null);
   const cardSide: WayCardSide = docked && docked.answer === wayAnswer ? docked.side : 'top';
-  // Picking a way's other end is typed in Find, so the list stands while one is picked.
-  const { rightCover, tight, listShown, reopenList } = useMapRoom(selectedSlug, way.pickingFrom !== null);
+  // The other end of a way or a relation is typed in Find, so the list stands while one is picked.
+  const { rightCover, tight, listShown, reopenList } = useMapRoom(selectedSlug, mapPicking !== null);
   const listCover = listShown ? LIST_COVER_PX : 0;
   /** Where the free map's top line starts: past the list, or past the tile that opens it. */
   const topLineLeft = (listShown ? LIST_COVER_PX : LIST_PANEL_INSET_PX + LIST_TILE_PX) + CARD_EDGE_PX;
+  const cannotJoinDocument = cannotJoin ? mapDocuments.get(cannotJoin) ?? null : null;
+  const pickLine = wayPickingDocument
+    ? { testId: 'organization-map-way-pick-line', words: t('map.way.pickLine', { title: wayPickingDocument.title }), onCancel: way.leavePicking }
+    : pickingDocument
+      ? {
+        testId: 'organization-map-pick-line',
+        words: cannotJoinDocument
+          ? t('map.hand.pickNone', { from: pickingDocument.title, to: cannotJoinDocument.title })
+          : t('map.hand.pickLine', { title: pickingDocument.title }),
+        onCancel: leavePicking,
+      }
+      : null;
   const openFind = () => {
     reopenList();
     intent.focus(findRef, { preventScroll: true });
@@ -290,11 +316,11 @@ export function OrganizationMapPage() {
     if (cardElement?.contains(window.document.activeElement)) controls.current?.focusDocument(null);
     way.end();
   }, [cardElement, way]);
-  const startWayPicking = (from: string, via: 'keyboard' | 'pointer') => {
+  const startWayPicking = (from: string) => {
     leavePicking();
     way.startPicking(from);
-    // Without a pointer, the other end is typed in Find.
-    if (via === 'keyboard') intent.focus(findRef, { preventScroll: true });
+    // Find asks for the other end, so what is typed next goes there; the map takes a press as well.
+    intent.focus(findRef, { preventScroll: true });
   };
   const findOpen = state === 'ready' && joining === null && adding === null;
   useTypingShortcuts([
@@ -311,22 +337,17 @@ export function OrganizationMapPage() {
     },
   ]);
 
-  const startPicking = useCallback((from: string, via?: 'keyboard' | 'pointer') => {
+  const startPicking = useCallback((from: string) => {
     way.leavePicking();
     way.end();
     setPickingFrom(from);
     setCannotJoin(null);
-    if (via !== 'keyboard') return;
-    // Without a pointer, the documents' buttons choose the target: the focus goes to the first that
-    // can be joined to `from`, worked out here since the render's set is for the pick before this one.
-    const fromDocument = mapDocuments.get(from);
-    const joinableNow = fromDocument && table ? joinableSlugs(fromDocument, documents ?? [], table) : null;
-    const firstJoinable = (documents ?? []).find((document) => document.slug !== from && (!joinableNow || joinableNow.has(document.slug)));
-    intent.step(() => {
-      controls.current?.focusDocument(firstJoinable?.slug ?? null);
-      return true;
-    });
-  }, [documents, intent, mapDocuments, table, way]);
+  }, [way]);
+  /** Draw relation from the panel: Find asks for the other end, as for a way. A drag from the ring keeps the hand on the map. */
+  const drawFrom = (from: string) => {
+    startPicking(from);
+    intent.focus(findRef, { preventScroll: true });
+  };
 
   const pick = (target: string | null) => {
     if (way.pickingFrom) {
@@ -405,6 +426,7 @@ export function OrganizationMapPage() {
   );
   // The last hand write stays undoable from the panel of a document it touched.
   const removed = lastHandWrite && 'removed' in lastHandWrite.receipt ? lastHandWrite.receipt : null;
+  const unreadProblems = state === 'ready' && read.value && unreadFiles(read.value.problems).length > 0 ? read.value.problems : null;
   const undoHere = lastHandWrite && selectedSlug && lastHandWrite.touched.has(selectedSlug) ? lastHandWrite.receipt : null;
 
   return (
@@ -441,7 +463,7 @@ export function OrganizationMapPage() {
             onPickStart={canWrite ? startPicking : undefined}
             onPick={pick}
             ways={mapWays}
-            topInsetPx={wayCard && cardElement && cardSide === 'top' ? cardHeight + CARD_EDGE_PX : 0}
+            topInsetPx={wayCard && cardElement && cardSide === 'top' ? cardHeight + CARD_EDGE_PX : notesBottom}
           />
           {/* The band over the ground moves the window, as every page's title bar does; the map pans from below it. */}
           <TitleBarDragStrip place="map" />
@@ -469,11 +491,6 @@ export function OrganizationMapPage() {
           <div className="pointer-events-none absolute top-4 z-20 flex" style={{ right: rightCover + CARD_EDGE_PX }}>
             <div className="pointer-events-auto">{addButton('organization-map-add')}</div>
           </div>
-          {unreadFiles(read.value.problems).length > 0 && !wayCard ? (
-            <div className={`pointer-events-none absolute z-10 flex ${removed ? 'top-24' : 'top-14'}`} style={{ left: topLineLeft, right: rightCover + EDGE_INSET_PX }}>
-              <UnreadFilesNote problems={read.value.problems} className="pointer-events-auto max-w-[26rem] rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] px-3 py-2" />
-            </div>
-          ) : null}
           {wayAnswer && wayCard ? (
             <div
               data-testid="organization-map-way-dock"
@@ -504,33 +521,15 @@ export function OrganizationMapPage() {
               </div>
             </div>
           ) : null}
-          {wayPickingDocument ? (
-            <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4">
+          {pickLine ? (
+            <div className="pointer-events-none absolute top-14 z-20 flex" style={{ left: topLineLeft, right: rightCover + EDGE_INSET_PX }}>
               <p
                 role="status"
-                data-testid="organization-map-way-pick-line"
-                className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] py-1 pl-4 pr-1.5 text-body leading-body shadow-[var(--shadow-elevation-1)]"
+                data-testid={pickLine.testId}
+                className={`flex min-w-0 max-w-full items-center gap-2 pr-1.5 text-body leading-body ${NOTE_CARD} py-1`}
               >
-                <span className="min-w-0 truncate">{t('map.way.pickLine', { title: wayPickingDocument.title })}</span>
-                <button type="button" data-testid="organization-map-way-pick-cancel" onClick={way.leavePicking} className={controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', className: 'border-transparent' })}>
-                  {t('map.hand.pickCancel')}
-                </button>
-              </p>
-            </div>
-          ) : null}
-          {pickingDocument ? (
-            <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4">
-              <p
-                role="status"
-                data-testid="organization-map-pick-line"
-                className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] py-1 pl-4 pr-1.5 text-body leading-body shadow-[var(--shadow-elevation-1)]"
-              >
-                <span className="min-w-0 truncate">
-                  {cannotJoin && mapDocuments.get(cannotJoin)
-                    ? t('map.hand.pickNone', { from: pickingDocument.title, to: mapDocuments.get(cannotJoin)!.title })
-                    : t('map.hand.pickLine', { title: pickingDocument.title })}
-                </span>
-                <button type="button" data-testid="organization-map-pick-cancel" onClick={leavePicking} className={controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', className: 'border-transparent' })}>
+                <span className="min-w-0 break-words [word-break:keep-all]">{pickLine.words}</span>
+                <button type="button" data-testid={`${pickLine.testId.replace(/-line$/u, '')}-cancel`} onClick={pickLine.onCancel} className={controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', className: 'flex-none border-transparent' })}>
                   {t('map.hand.pickCancel')}
                 </button>
               </p>
@@ -551,9 +550,9 @@ export function OrganizationMapPage() {
               takeFocus={focusPanelOf === selectedDocument.slug}
               onSelect={walkTo}
               onClose={closePanel}
-              onDrawRelation={canWrite ? (via) => (picking ? leavePicking() : startPicking(selectedDocument.slug, via)) : undefined}
+              onDrawRelation={canWrite ? () => (picking ? leavePicking() : drawFrom(selectedDocument.slug)) : undefined}
               drawing={picking === selectedDocument.slug}
-              onFindWay={canWrite ? (via) => (way.pickingFrom ? way.leavePicking() : startWayPicking(selectedDocument.slug, via)) : undefined}
+              onFindWay={canWrite ? () => (way.pickingFrom ? way.leavePicking() : startWayPicking(selectedDocument.slug)) : undefined}
               findingWay={way.pickingFrom === selectedDocument.slug}
               onDescribe={canWrite ? (text) => describe(selectedDocument.slug, selectedDocument.title, text) : undefined}
               writeBlocked={turnRunning ? t('turnRunning') : null}
@@ -588,18 +587,29 @@ export function OrganizationMapPage() {
           {folderChip}
         </div>
       ) : null}
-      {/* A removed document has no panel to offer its Undo, so the stage does. */}
-      {removed && !wayCard && state !== 'loading' ? (
-        <div className="pointer-events-none absolute top-14 z-10 flex" style={{ left: state === 'ready' ? topLineLeft : LIST_PANEL_INSET_PX, right: rightCover + EDGE_INSET_PX }}>
-          <LastHandWriteLine
-            label={t('map.hand.handLine')}
-            what={t('map.hand.remove.done', { title: removed.title })}
-            undoLabel={t('undo')}
-            closeLabel={t('close')}
-            onUndo={() => void undoHandWrite(removed)}
-            onLetGo={letGoOfLast}
-            className="pointer-events-auto rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] py-1 pl-3 pr-1"
-          />
+      {/* The stage's notes, one under another; the fitted map keeps clear of them. The line that asks which document stands in their place, and they keep their room, so the map holds still under the hand. */}
+      {(removed || unreadProblems) && !wayCard && state !== 'loading' ? (
+        <div
+          ref={setNotesElement}
+          data-testid="organization-map-notes"
+          className={`pointer-events-none absolute top-14 z-10 flex flex-col items-start gap-1.5 ${pickLine ? 'invisible' : ''}`}
+          style={{ left: state === 'ready' ? topLineLeft : LIST_PANEL_INSET_PX, right: rightCover + EDGE_INSET_PX }}
+        >
+          {/* A removed document has no panel to offer its Undo, so the stage does. */}
+          {removed ? (
+            <LastHandWriteLine
+              label={t('map.hand.handLine')}
+              what={t('map.hand.remove.done', { title: removed.title })}
+              undoLabel={t('undo')}
+              closeLabel={t('close')}
+              onUndo={() => void undoHandWrite(removed)}
+              onLetGo={letGoOfLast}
+              className={`py-1 pr-1 ${NOTE_CARD}`}
+            />
+          ) : null}
+          {unreadProblems ? (
+            <UnreadFilesNote problems={unreadProblems} className={`max-w-[26rem] py-2 pr-3 ${NOTE_CARD}`} />
+          ) : null}
         </div>
       ) : null}
       {adding ? (

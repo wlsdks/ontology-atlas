@@ -56,12 +56,12 @@ const ROWS: readonly Row[] = [
   {
     name: 'Lint',
     build: (locale) => buildLintBrief({ pages: [{ slug: 'wiki/plan', title: PLANTED, sourcePaths: [], createdBy: 'human', compiledAt: null }], locale, vaultRoot: ROOT }),
-    first: BOTH('Read every page under', '아래 문서를 전부 읽어'),
+    first: BOTH('Read every page listed below', '아래 목록의 문서를 전부 읽어'),
   },
   {
     name: 'wiki page fix',
-    build: (locale) => buildWikiShapeFixBrief({ page: 'wiki/plan', findings: [{ code: 'uncited-fact', message: PLANTED, line: 3 }], locale, vaultRoot: ROOT }),
-    first: BOTH('What the check found', '점검이 찾은 것'),
+    build: (locale) => buildWikiShapeFixBrief({ page: 'wiki/plan', findings: [{ code: 'uncited-fact', message: PLANTED, line: 3 }], locale, vaultRoot: ROOT, hasTemplate: true }),
+    first: BOTH('What the check found', '검사에서 찾은 것'),
   },
   {
     name: 'Compile through ACP',
@@ -151,7 +151,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'fix a check finding',
-    build: (locale) => buildFixBrief({ finding: { code: 'disagreement', pages: ['wiki/plan'], summary: PLANTED }, locale, vaultRoot: ROOT }),
+    build: (locale) => buildFixBrief({ findings: [{ code: 'disagreement', pages: ['wiki/plan'], summary: PLANTED }], locale, vaultRoot: ROOT, hasTemplate: true }),
     first: BOTH('Do:', '할 일:'),
   },
   {

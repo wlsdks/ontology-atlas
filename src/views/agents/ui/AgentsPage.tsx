@@ -1,5 +1,5 @@
 import { useTranslations } from 'use-intl';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 
 import { ModelConnections } from '@/widgets/app-settings-menu';
@@ -7,6 +7,8 @@ import { useVaultConnectors } from '@/features/mcp-connectors';
 import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
 import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
+import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
+import { useTabKeptOnMenuPress } from '@/shared/ui/routing/use-tab-kept-on-menu-press';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { controlClass } from '@/shared/ui/control-class';
@@ -17,7 +19,7 @@ import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
 
-import { AGENTS_VIEW_TABS, agentsTabOf, landsOnConnectors, withAgentsTab, type AgentsSearch, type AgentsTab } from '../lib/agents-tab-state';
+import { AGENTS_VIEW_TABS, landsOnConnectors, namedTabOf, withAgentsTab, type AgentsSearch, type AgentsTab } from '../lib/agents-tab-state';
 import { buildAgentRows } from '../model/agent-paths';
 import { useAgentRuntimes } from '../model/use-agent-runtimes';
 import { useAgentsLanding } from '../model/use-agents-landing';
@@ -49,8 +51,16 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
   // Read as of the router's latest navigation: a tab chosen by keyboard is focused and selected in one render.
   const current = useScreenSearch(search, agentsSearch);
   const { landing, remember } = useAgentsLanding();
-  const tab = agentsTabOf(current, landing);
+  const named = namedTabOf(current);
+  const { tab, pressed } = useTabKeptOnMenuPress(current, named, landing);
   const replaceSearch = useReplaceSearch<AgentsSearch>();
+  useEffect(() => {
+    if (pressed && tab !== landing) replaceSearch((previous) => withAgentsTab(previous, tab, landing));
+  }, [landing, pressed, replaceSearch, tab]);
+  // A tab a link opened is the one the person left as much as one they chose.
+  useEffect(() => {
+    if (named !== undefined) remember(named);
+  }, [named, remember]);
   /* Panels differ in height; swapping them in one frame would drop the scroll position. */
   const { hostRef: panelHostRef, capture: capturePanelHeight } = useSwapHeight(tab);
   const [shownTab, setShownTab] = useState(tab);
@@ -66,7 +76,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
     const nextTab = AGENTS_VIEW_TABS.find((candidate) => candidate === next);
     if (!nextTab) return;
     remember(nextTab);
-    replaceSearch((previous) => withAgentsTab(previous, nextTab, landing));
+    replaceSearch((previous) => withoutRouteFocus(withAgentsTab(previous, nextTab, landing)));
   };
   const openMcp = (client: AgentClientId | null) => {
     setMcpClient(client);

@@ -54,7 +54,7 @@ export function useNewWikiPage({
               void deleteWikiFile(handle, page.path, page.text).then(
                 () => {
                   setSelected((current) => (current?.kind === "wiki" && current.slug === page.slug ? null : current));
-                  toast.show(t("wiki.undone", { page: page.slug }), "success");
+                  toast.show(t("wiki.undone", { page: title }), "success");
                 },
                 (error: unknown) =>
               toast.show(t(error instanceof ChangedOnDiskError ? "wiki.undoChanged" : "wiki.undoFailed"), "error"),

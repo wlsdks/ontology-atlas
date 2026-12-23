@@ -3,10 +3,10 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import type { OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { holderOf, standingAnswers } from '@/widgets/organization-claim';
+import { holderOf, ownSummary, standingAnswers } from '@/widgets/organization-claim';
 
 import type { ListRow } from '../model/organization-lists';
-import { missingAnswer } from '../model/what-to-ask';
+import { missingLine } from '../model/what-to-ask';
 import { todayStamp } from '../model/use-organization-overview';
 import { problemReasonKey } from './problem-reason';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
@@ -97,7 +97,12 @@ export function OrganizationRow({
           <span className="line-clamp-2 break-words">
             {row.lastAnswerEnded.length > 0
               ? t('paperNamesGone', { title: row.lastAnswerEnded.map(answerText).join(', ') })
-              : `${relationLabel(row.says)}: ${missingAnswer(documents.get(row.slug), row.says, holderUnread.has(row.slug), { nobodySaid: t('nobodySaid'), holderUnread: t('unread.holder'), ruledOut: (date) => t('ruledOut', { date }) })}`}
+              : missingLine(documents.get(row.slug), row.says, holderUnread.has(row.slug), {
+                relationLabel,
+                nobodySaid: (says) => t('nobodySaidOf', { says, relation: relationLabel(says) }),
+                holderUnread: t('unread.holder'),
+                ruledOut: (date) => t('ruledOut', { date }),
+              })}
           </span>
           <DocumentLine document={documents.get(row.slug)} fallback={row.slug} />
         </span>
@@ -109,7 +114,7 @@ export function OrganizationRow({
           <span className="min-w-0 truncate">{titleOf(row.slug)}</span>
           <span className={`flex min-w-0 flex-wrap gap-x-2 ${DIM}`}>
             <span className="tabular-nums">{t('due', { date: row.due })}</span>
-            <span className="tabular-nums text-[color:var(--color-status-warning)]">{t('daysLate', { count: daysSince(row.due) })}</span>
+            <span className="tabular-nums text-[color:var(--color-organization-past-due)]">{t('daysLate', { count: daysSince(row.due) })}</span>
             {promisedBy ? <span className="min-w-0 truncate">{promisedBy}</span> : null}
           </span>
         </span>
@@ -117,11 +122,12 @@ export function OrganizationRow({
     }
     case 'document': {
       const document = documents.get(row.slug);
+      const summary = document ? ownSummary(document) : null;
       const holder = document?.type === 'role' ? holderOf(documents, row.slug) : '';
       return (
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="min-w-0 truncate">{document?.title || row.slug}{holder ? <span className="text-[color:var(--color-text-tertiary)]"> · {holder}</span> : null}</span>
-          {document?.summary ? <span className={`line-clamp-1 break-words ${DIM}`}>{document.summary}</span> : null}
+          {summary ? <span className={`line-clamp-1 break-words ${DIM}`}>{summary}</span> : null}
         </span>
       );
     }

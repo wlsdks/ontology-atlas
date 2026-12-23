@@ -44,13 +44,14 @@
   "olderWord": "먼저 한 말",
   "copyAsk": "물어볼 것 복사",
   "copied": "복사했어요",
-  "nobodySaid": "아무도 말하지 않았어요",
+  "nobodySaidOf": "{says, select, in {어디 소속인지 아직 아무도 말하지 않았어요} owned_by {누가 주인인지 아직 아무도 말하지 않았어요} done_by {누가 하는지 아직 아무도 말하지 않았어요} decided_by {누가 정하는지 아직 아무도 말하지 않았어요} promised_by {누가 약속했는지 아직 아무도 말하지 않았어요} promised_to {누구에게 약속했는지 아직 아무도 말하지 않았어요} due {기한이 언제인지 아직 아무도 말하지 않았어요} state {약속이 어떻게 됐는지 아직 아무도 말하지 않았어요} wanted_by {누가 원하는지 아직 아무도 말하지 않았어요} other {{relation}: 아직 아무도 말하지 않았어요}}",
   "paperNamesGone": "문서가 가리키는 곳이 지금은 없어요: {title}",
   "nobodyNamed": "물어볼 사람 미정",
   "daysLate": "{count}일 지남",
   "due": "기한 {date}",
   "hasReading": "이 문서에 직접 쓴 메모가 있어요.",
   "quoteUnchecked": "인용 확인 못 함: 이 파일은 여기서 읽을 수 없어요",
+  "noteOf": "{date} 메모 {n}",
   "setAside": "기록 {count}줄을 따로 뒀어요",
   "setAsideReason": "기록 {count}줄을 따로 뒀어요: {reason}",
   "setAsideReasonCount": "{reason} ({count})",
@@ -181,7 +182,8 @@
     "nothingBody": "어긋나는 곳, 문서와 실제가 다른 곳, 기한 지난 약속이 생기면 채워져요.",
     "back": "보고서로 돌아가기",
     "measure": {
-      "values": "{baseline}({from})에서 {latest}({to})로",
+      "values": "{baseline}({from})에서 {latest}({to})로 바뀌었어요",
+      "valuesSame": "{baseline} 그대로예요({from}, {to})",
       "byBasis": "{baselineBasis} {baseline}({from}), {latestBasis} {latest}({to})",
       "basis": {
         "written": "문서로는",
@@ -343,6 +345,8 @@
       "met": "달성",
       "notMet": "미달",
       "notYet": "기한 전",
+      "notYetOutside": "아직 목표 밖",
+      "notYetInside": "지금은 목표 안",
       "notReadSince": "기한 지남",
       "cannotSay": "판단 어려움",
       "noTarget": "목표값 없음",
@@ -417,6 +421,7 @@
       "value": "목표",
       "valuePlaceholder": "숫자만, 예: 10",
       "judged": "기한",
+      "judgedPlaceholder": "날짜 고르기",
       "judgedHelp": "없어도 돼요: 목표를 달성했는지 따지는 날",
       "sentencePlaceholder": "이 목표를 어디서 듣거나 봤는지 한 문장으로",
       "sentencePlaceholderSeen": "이 목표를 어디서 봤는지 한 문장으로",
@@ -739,13 +744,13 @@
     "reading": "폴더를 읽는 중",
     "field": {
       "label": "방금 들은 것을 적으세요",
-      "kept": "메모로 남겼어요. 다음 「{read}」 때 기록에 들어가요({file}).",
+      "kept": "메모로 남겼어요. 코딩 에이전트가 읽으면 기록에 들어가요.",
       "undo": "되돌리기",
       "undone": "메모를 되돌렸어요",
       "undoRefused": "그 사이 메모가 바뀌어 그대로 두었어요",
       "failed": "메모를 남기지 못했어요. 쓴 내용은 그대로 있어요.",
       "undoFailed": "메모를 되돌리지 못했어요.",
-      "what": "Enter를 누르면 메모로 남고, 조직 화면에서 「{read}」 버튼을 누르면 기록에 들어가요."
+      "what": "Enter를 누르면 메모로 남고, 코딩 에이전트가 읽으면 기록에 들어가요."
     },
     "risks": {
       "title": "먼저 챙길 것",

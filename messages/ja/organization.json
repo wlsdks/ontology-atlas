@@ -44,13 +44,14 @@
   "olderWord": "先の発言",
   "copyAsk": "聞くことをコピー",
   "copied": "コピーしました",
-  "nobodySaid": "誰も言っていません",
+  "nobodySaidOf": "{says, select, in {どこの所属かは、まだ誰も言っていません} owned_by {誰が持ち主かは、まだ誰も言っていません} done_by {誰が担うかは、まだ誰も言っていません} decided_by {誰が決めるかは、まだ誰も言っていません} promised_by {誰が約束したかは、まだ誰も言っていません} promised_to {誰に約束したかは、まだ誰も言っていません} due {期限がいつかは、まだ誰も言っていません} state {約束がどうなったかは、まだ誰も言っていません} wanted_by {誰が望んでいるかは、まだ誰も言っていません} other {{relation}：まだ誰も言っていません}}",
   "paperNamesGone": "文書は{title}を指していますが、今はありません",
   "nobodyNamed": "聞く相手は未定",
   "daysLate": "{count}日超過",
   "due": "期限：{date}",
   "hasReading": "この文書には自分で書いたメモがあります。",
   "quoteUnchecked": "引用は未確認：このファイルはここでは読めません",
+  "noteOf": "{date}のメモ{n}",
   "setAside": "記録{count}件を別にしました",
   "setAsideReason": "記録{count}件を別にしました：{reason}",
   "setAsideReasonCount": "{reason}（{count}）",
@@ -181,7 +182,8 @@
     "nothingBody": "説明の食い違い、実際と違ってきた文書、期限切れの約束が出てくると埋まっていきます。",
     "back": "報告書に戻る",
     "measure": {
-      "values": "{from}の{baseline}から{to}の{latest}へ",
+      "values": "{from}の{baseline}から{to}の{latest}に変わりました",
+      "valuesSame": "{from}も{to}も{baseline}です",
       "byBasis": "{baselineBasis}{baseline}（{from}）、{latestBasis}{latest}（{to}）",
       "basis": {
         "written": "文書では",
@@ -343,6 +345,8 @@
       "met": "達成",
       "notMet": "未達",
       "notYet": "判定前",
+      "notYetOutside": "まだ目標外",
+      "notYetInside": "いまは目標内",
       "notReadSince": "判定日経過",
       "cannotSay": "判断不可",
       "noTarget": "目標値なし",
@@ -417,6 +421,7 @@
       "value": "目標",
       "valuePlaceholder": "数字だけ、例：10",
       "judged": "判定日",
+      "judgedPlaceholder": "日付を選ぶ",
       "judgedHelp": "任意：目標を判定する日",
       "sentencePlaceholder": "この目標をどこで聞いたか見たかを一文で",
       "sentencePlaceholderSeen": "この目標をどこで見たかを一文で",
@@ -739,13 +744,13 @@
     "reading": "フォルダーを読み込み中",
     "field": {
       "label": "今聞いたことを書き留める",
-      "kept": "メモとして残しました。次の「{read}」で記録に入ります（{file}）。",
+      "kept": "メモとして残しました。コーディングエージェントが読むと記録に入ります。",
       "undo": "元に戻す",
       "undone": "メモを取り消しました",
       "undoRefused": "その後メモが変わったため、そのまま残しました",
       "failed": "メモを残せませんでした。入力した内容はそのまま残っています。",
       "undoFailed": "メモを元に戻せませんでした。",
-      "what": "Enterでメモとして残り、組織の画面で「{read}」を押すと記録に入ります。"
+      "what": "Enterでメモとして残り、コーディングエージェントが読むと記録に入ります。"
     },
     "risks": {
       "title": "先に確認すること",

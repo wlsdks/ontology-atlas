@@ -59,6 +59,7 @@ import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
 import { ColdStartCover } from "./ColdStartCover";
 import { VaultOpeningStage, vaultOpeningWords, type VaultOpeningWords } from "./VaultOpeningStage";
+import { useSteadyFolderShape } from "./use-steady-folder-shape";
 import { beginMapNavigation, cancelMapNavigation, landMapNavigationFocus, useMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
 import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
 import { topologyReturnAddress } from "@/entities/knowledge-graph";
@@ -289,14 +290,14 @@ function AppNavRailSlot() {
 
   // The `G` keys reach every destination the folder earns; the rail draws fewer tiles
   // (`railDestinationsForVaultShape`), so a codebase folder's Automations has a key and no tile.
-  const vaultShape = vault.manifest ? contentsOfFolder(vault.manifest).shape : null;
+  const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
+  const vaultShape = useSteadyFolderShape(rootPath, vault.manifest ? contentsOfFolder(vault.manifest).shape : null, Boolean(vault.manifest) && !vault.partialTotal);
   const visibleDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
   const automationsBusy = workRuns.some((run) => run.destination === "automations");
   const railDestinations = useMemo(
     () => (vault.example ? EXAMPLE_DESTINATIONS : railDestinationsForVaultShape(vaultShape, automationsBusy ? AUTOMATIONS_BUSY : undefined)),
     [vault.example, vaultShape, automationsBusy],
   );
-  const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   // Only the codebase rail draws Needs you, so only there is its count read.
   const forYouShown = Boolean(vault.manifest) && railDestinations.has("forYou");
   const forYouCount = useForYouCount(forYouShown ? rootPath : null, vault.manifest);

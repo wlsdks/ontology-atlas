@@ -1,6 +1,9 @@
 import { useCallback, useMemo } from "react";
+import { useTranslations } from "use-intl";
 
 import type { LibraryOriginalLink, VaultDoc } from "@/entities/docs-vault";
+import { isReplacedAnswer } from "@/features/library";
+import type { LibraryPage } from "@/shared/lib/open-vault/library-protocol";
 import { changedSinceWritten, pageNeighbours, readerLinkTargets, recordedSourceHashes } from "./wiki-reader-facts";
 
 /**
@@ -8,7 +11,7 @@ import { changedSinceWritten, pageNeighbours, readerLinkTargets, recordedSourceH
  * and concepts around it, and which of its sources changed after it was written. Opening a page
  * reads no other page.
  */
-export function useWikiReaderFacts({ docs, locale, page, describes, originals, hashes }: {
+export function useWikiReaderFacts({ docs, locale, page, describes, originals, hashes, pagesBySlug }: {
   docs: readonly VaultDoc[];
   locale: string;
   page: VaultDoc | null;
@@ -17,8 +20,12 @@ export function useWikiReaderFacts({ docs, locale, page, describes, originals, h
   originals: readonly LibraryOriginalLink[];
   /** The sha256 of each source's bytes as last measured, by path. */
   hashes: ReadonlyMap<string, string>;
+  pagesBySlug: ReadonlyMap<string, LibraryPage>;
 }) {
-  const linkTargets = useMemo(() => readerLinkTargets(docs, locale), [docs, locale]);
+  const t = useTranslations("library");
+  const linkTargets = useMemo(() => readerLinkTargets(
+    docs, locale, (slug) => isReplacedAnswer(pagesBySlug.get(slug)), (title) => t("wikiReader.earlierAnswer", { title }),
+  ), [docs, locale, pagesBySlug, t]);
   const neighbours = useMemo(
     () => (page ? pageNeighbours(page.slug, docs, linkTargets, describes, locale) : null),
     [describes, docs, linkTargets, locale, page],

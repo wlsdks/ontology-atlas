@@ -10,6 +10,7 @@ import { composeNeuralSnapshot } from "../neural-gl/neural-gl-stage";
 import { readOntologyMapTokensOrNull } from "../tokens/topology-read-tokens";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useTopologyLoop } from "./loop/use-topology-loop";
+import { useMapKeys } from "./input/use-map-keys";
 import type { TierRevealConfig } from "../model/visibility/tier-visibility";
 import type { TopologyMapLensKind } from "../model/visibility/path-lens";
 import type { MapLensMark } from "./frame-draw/lens/lens-view";
@@ -125,6 +126,11 @@ export interface OntologyMapProps {
   /** Increment to re-run fit-to-bounds (HomePage's "fit the map" — fit the map). */
   fitViewToken: number;
   /**
+   * Increment when the page gives or takes a side of the map (the concept list opens or folds) and
+   * its tokens name the new free map: the map fits it again, unless the person moved the camera.
+   */
+  roomFitToken?: number;
+  /**
    * The free camera each view reopens on (`held-camera.ts`); while one is held, every automatic fit
    * of its view lands on it. The page drops a view's camera when the person presses Fit.
    */
@@ -144,6 +150,10 @@ export interface OntologyMapProps {
   onGrowthReplayingChange?: (running: boolean) => void;
   /** The token that fits the camera to the emphasised nodes when the lens or period changes. */
   spotlightFitToken?: number;
+  /** The workarounds lens is open, counted or not: it borrows the camera until it closes. */
+  lensOpen?: boolean;
+  /** A surface over the map owns the keyboard: the map answers only keys pressed on its canvas. */
+  keysBlocked?: boolean;
   /** Saved-set focus identity. The loop restores its pre-focus camera when this clears in the same vault. */
   constellationFocusId?: string | null;
   /** Bumped when side chrome settles at a new width, so a selection it now covers slides clear. */
@@ -512,6 +522,9 @@ export function OntologyMap(props: OntologyMapProps) {
       assembleOnOpen,
       arrivingDocuments,
       fitViewToken,
+      roomFitToken: props.roomFitToken,
+      indexExpanded: props.indexExpanded,
+      lensOpen: props.lensOpen,
       heldCamera: props.heldCamera ?? null,
       onFreeCameraMove: props.onFreeCameraMove,
       growthReplayToken,
@@ -618,6 +631,7 @@ export function OntologyMap(props: OntologyMapProps) {
     canvasRef.current = canvas;
     landMapCanvasFocus(canvas);
   }, [canvasRef]);
+  useMapKeys(canvasRef, props.keysBlocked === true, handleKeyDown);
     return (<div ref={containerRef} data-testid="ontology-map" data-map-engine="canvas-2d" data-minimal={minimal ? "true" : "false"} data-source-node-count={nodes.length} data-map-lens={spotlightIds ? mapLensKind : props.lensMarks ? "workarounds" : undefined} data-path-node-count={mapLensKind === "path" ? spotlightIds?.size : undefined} data-path-edge-count={mapLensKind === "path" ? pathEdgeIds?.size ?? 0 : undefined} data-preview-edge={previewEdge
             ? `${previewEdge.sourceId}>${previewEdge.targetId}:${previewEdge.relationType}`
             : undefined} data-preview-phase={previewEdge?.phase}

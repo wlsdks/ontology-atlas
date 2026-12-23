@@ -286,7 +286,7 @@ describe('question desk evidence', () => {
     const plan = planQuestionDeskReportFile(report, 'en', new Set(['sources/refund.md']));
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
-    const page = buildAnswerPage({
+    const page = buildAnswerPage({ words: { askedWhileReading: String, seeAlso: String },
       question: report.question, answer: plan.answer, askedOn: null, writer: 'agent:test',
       now: new Date('2026-09-27T17:00:00Z'), knownSources: ['sources/refund.md'],
     });
@@ -316,7 +316,7 @@ describe('question desk evidence', () => {
     const plan = planQuestionDeskReportFile(report, 'ko', new Set(['sources/refund.md']));
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
-    const page = buildAnswerPage({ question: report.question, answer: plan.answer, askedOn: null,
+    const page = buildAnswerPage({ words: { askedWhileReading: String, seeAlso: String }, question: report.question, answer: plan.answer, askedOn: null,
       writer: 'agent:test', now: new Date(report.generatedAt), knownSources: ['sources/refund.md'] });
     expect(page.problems).toEqual([]);
     const facts = page.text.split('## Facts\n')[1]!.split('## Decisions')[0]!;

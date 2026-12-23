@@ -66,6 +66,11 @@ export const LANE_DO_BLOCKS = {
   documents: ["checkSources", "importService"],
 } as const satisfies Record<AutomationLane, readonly DoBlock[]>;
 
+/** The words a block carries after `step`: a map check lists what it found in Review, every other run in Run history. */
+export function blockWordsOf(block: ChainBlock, step: DoBlock): ChainBlock | "leaveInReview" {
+  return block === "leaveForReview" && step === "checkMap" ? "leaveInReview" : block;
+}
+
 /** The chain a Do block starts on: itself and the first Then block that can follow it. */
 export function chainStartingWith(step: DoBlock): AutomationChain {
   const then = SLOT_BLOCKS.then.find((block) => chainRecordShape(step, block) !== null)!;

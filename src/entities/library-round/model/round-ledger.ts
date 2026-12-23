@@ -33,6 +33,8 @@ export interface RoundPassEntry {
   checked: number;
   /** Pages whose source changed under them. */
   stale: string[];
+  /** The changed sources and the pages of `stale` resting on each; absent on entries that did not record them. */
+  changedSources?: ChangedSource[];
   /** Paths written by the pass. */
   written: string[];
   /** Tool names or paths the standing scope refused. */
@@ -44,13 +46,20 @@ export interface RoundPassEntry {
   agentTurns: 0 | 1;
   /** In the locale the pass ran under. */
   summary: string;
-  trigger: 'clock' | 'manual' | 'catch-up';
+  /** `saved`: the first run, which saving the schedule starts. */
+  trigger: 'clock' | 'manual' | 'catch-up' | 'saved';
   /** `no-agent`: no guarded agent was ready, so nothing was written; `stopped`: removed or paused mid-pass. */
   note?: 'no-agent' | 'stopped';
   undone?: RoundUndone[];
   leftAsIs?: string[];
   /** A recheck run, or the undo of one (`undoOf`). */
   recheck?: RecheckRecord;
+}
+
+export interface ChangedSource {
+  path: string;
+  /** Slugs. */
+  pages: string[];
 }
 
 /** How Atlas settled one concept of a recheck run. */
@@ -103,6 +112,17 @@ export interface RecheckRecord {
   undone?: string[];
   /** After `commit-rewritten`: documents a hook changed while Git committed them. */
   rewritten?: string[];
+}
+
+const SAVED_ANSWERS = 'wiki/answers';
+
+/**
+ * Whether a source check that found nothing had nothing to judge. Runs recorded before the check left
+ * saved answers out counted them, so a run of that folder alone judged nothing whatever it counted.
+ */
+export function checkedNothing({ kind, outcome, checked, places = [] }: RoundPassEntry): boolean {
+  if (kind !== 'consistency' || outcome !== 'held') return false;
+  return checked === 0 || (places.length > 0 && places.every((path) => path === SAVED_ANSWERS || path.startsWith(`${SAVED_ANSWERS}/`)));
 }
 
 /** Documents of the recheck run `runId` that a later undo line put back. */
@@ -196,6 +216,12 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
+function parseChangedSource(value: unknown): ChangedSource[] {
+  if (!value || typeof value !== 'object') return [];
+  const item = value as Record<string, unknown>;
+  return typeof item.path === 'string' ? [{ path: item.path, pages: stringList(item.pages) }] : [];
+}
+
 export function parseRoundPassEntry(line: string): RoundPassEntry | null {
   let parsed: unknown;
   try {
@@ -221,7 +247,7 @@ export function parseRoundPassEntry(line: string): RoundPassEntry | null {
     called: stringList(record.called),
     agentTurns: record.agentTurns === 1 ? 1 : 0,
     summary: typeof record.summary === 'string' ? record.summary : '',
-    trigger: record.trigger === 'manual' || record.trigger === 'catch-up' ? record.trigger : 'clock',
+    trigger: record.trigger === 'manual' || record.trigger === 'catch-up' || record.trigger === 'saved' ? record.trigger : 'clock',
   };
   if (typeof record.roundId === 'string') entry.roundId = record.roundId;
   if (typeof record.roundName === 'string') entry.roundName = record.roundName;
@@ -231,6 +257,8 @@ export function parseRoundPassEntry(line: string): RoundPassEntry | null {
   if (record.note === 'no-agent' || record.note === 'stopped') entry.note = record.note;
   const places = stringList(record.places);
   if (places.length > 0) entry.places = places;
+  const changedSources = Array.isArray(record.changedSources) ? record.changedSources.flatMap(parseChangedSource) : [];
+  if (changedSources.length > 0) entry.changedSources = changedSources;
   const undone = Array.isArray(record.undone) ? record.undone.flatMap(parseUndone) : [];
   if (undone.length > 0) entry.undone = undone;
   const leftAsIs = stringList(record.leftAsIs);

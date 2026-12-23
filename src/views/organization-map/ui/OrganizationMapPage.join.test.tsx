@@ -67,6 +67,13 @@ it('joins the relation being drawn to the document chosen in Find, and keeps dra
   expect(screen.getByTestId('organization-map-relation-dialog').textContent).toContain('Connect Ledger and Claims team lead');
 });
 
+it.each(['organization-map-draw-relation', 'organization-map-find-way'])('puts the caret in Find when %s asks which document', async (button) => {
+  render(<IntlProvider locale="en" messages={en}><ToastProvider><OrganizationMapPage /></ToastProvider></IntlProvider>);
+  fireEvent.click(await screen.findByText('node Ledger ?'));
+  fireEvent.click(screen.getByTestId(button));
+  await vi.waitFor(() => expect(screen.getByTestId('organization-map-find')).toHaveFocus());
+});
+
 it('draws no Not known yet mark for an owner whose file could not be read, and says so in the panel', async () => {
   const lost = 'organization/roles/finance';
   problems.push({ where: lost, code: 'unreadable', detail: '' }, { where: `${LEDGER.slug} claim 1`, code: 'target-missing', detail: lost });

@@ -114,7 +114,7 @@ function frame(model: DialModel, focusId: string | null, zoom = 1) {
     scale, zoomRatio: zoom, viewportWidth: W, viewportHeight: H, freeRect: { minX: 8, minY: 70, maxX: W - 64, maxY: H - 36 },
     nodeScreen: (id) => { const p = scene.positions.get(id); return p ? toScreen(p.x, p.y) : null; }, toScreen,
     appearOf: () => 1, measureText: (text) => text.length * 6, elementLabel: (id) => id,
-    hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null, hubCount: "10k",
+    hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null,
     disclosure: resolveDialDisclosure(model, scene, { scale, viewportWidth: W, viewportHeight: H, toScreen }, { minX: 8, minY: 70, maxX: W - 64, maxY: H - 36 }, resolveDialAttention(model, null, focusId), TOKENS),
   };
   const marks = emptyDialFrameMarks();

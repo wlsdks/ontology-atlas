@@ -775,3 +775,27 @@ fn the_first_line_of_a_head_that_was_not_read_is_named_with_its_fault() {
         assert_eq!(folder.problems("pay", None).unread_line, None, "{read}");
     }
 }
+
+/// The header is what to put right: a person asked for a definition would write one into a file
+/// nothing can read.
+#[test]
+fn a_note_whose_header_cannot_be_read_leaves_no_gap() {
+    let folder = held(&[
+        (
+            "capabilities/broken.md",
+            "---\nkind: capability\ntitle: [unclosed\n---\n",
+        ),
+        (
+            "capabilities/pay.md",
+            "---\nkind: capability\ntitle: Pay\n---\n",
+        ),
+    ]);
+    let Ok(ValidationAnswer::Gaps(gaps)) = folder.ask(ValidationQuestion::Gaps) else {
+        panic!("the gaps are answered");
+    };
+    let pay_alone = PositionSet::of([false, true]);
+    assert_eq!(
+        (gaps.definition, gaps.domain),
+        (pay_alone.clone(), pay_alone)
+    );
+}

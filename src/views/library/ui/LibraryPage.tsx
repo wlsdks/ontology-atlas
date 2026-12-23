@@ -6,8 +6,10 @@ import { isWikiPage } from "@/entities/docs-vault";
 import { useOpenWhereWaiting } from "@/features/agent-attention";
 import { opensLocally } from "@/features/vault-agent";
 import {
+  COMPILE_BATCH_SIZE,
   dismissSourceCopy,
   FindDocumentsDialog,
+  isReplacedAnswer,
   questionDeskListingVersion,
   requestFromNoteVault,
   showLibraryWorkStrip,
@@ -16,12 +18,11 @@ import {
   useSourceCopy,
 } from "@/features/library";
 import { isRunActive, useActiveTurn, useTurnStage, useWorkRunSnapshot, workCardHoldsSeat, workRuns } from "@/features/work-run";
-import { isWrittenBeforeChange, SourcesOverview } from "@/widgets/library-sources-overview";
+import { SourcesOverview } from "@/widgets/library-sources-overview";
 import { useDocumentEditing } from "@/widgets/docs-vault";
 import { LibraryWorkActivityStrip } from "@/widgets/library-work-activity";
 import { LibraryImportDialog } from "@/widgets/library-import";
 import {
-  writeWikiWriteMode,
   type LibraryIndexSegment,
 } from "@/shared/lib/preferences/library-preferences";
 import type { LibrarySearch } from "@/shared/lib/navigation/screen-searches";
@@ -50,7 +51,7 @@ import { HeaderDoor } from "./home/HeaderDoor";
 import { LibraryHomeStrip } from "./home/LibraryHomeStrip";
 import { useLibraryReader } from "../model/reader/use-library-reader";
 import { useLibrarySources } from "../model/sources/use-library-sources";
-import { useJustAdded, type AddedSource } from "../model/sources/use-just-added";
+import { addedToWrite, useJustAdded, type AddedSource } from "../model/sources/use-just-added";
 import { useLibraryWorkActivity } from "../model/turns/use-library-work-activity";
 import { useLibraryHome } from "../model/home/use-library-home";
 import { useLibraryTurns } from "../model/turns/use-library-turns";
@@ -70,6 +71,7 @@ import { useContinuePress } from "../model/sources/use-continue-press";
 import { LibraryWorkLine } from "./progress/LibraryWorkLine";
 import { useSourceFilter } from "../model/sources/use-source-filter";
 import { AfterFirstFrame } from "./library-page/AfterFirstFrame";
+import { useKeptDeskState } from "../model/turns/kept-desk-state";
 import { overviewNextBatch } from "../model/sources/overview-next-batch";
 import { useLibraryToastOffsets } from "../model/home/library-toast-offsets";
 import { useReaderTrail } from "../model/reader/reader-trail";
@@ -112,7 +114,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const nativeVaultRootPath = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
 
   const holds = useCallback((opened: NonNullable<LibrarySelection>) =>
-    opened.kind === "report"
+    opened.kind === "report" || opened.kind === "log"
     || (opened.kind === "wiki"
       ? (manifest?.docs ?? []).some((doc) => doc.slug === opened.slug)
       : (manifest?.sources ?? []).some((source) => source.path === opened.path)), [manifest]);
@@ -151,7 +153,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const changeSegment = useCallback((next: LibraryIndexSegment) => {
     placeSwitchFocusRef.current = document.activeElement;
     // The check results are the Wiki's own view: Sources opens on its overview, not over them.
-    setSelected((opened) => (next === "sources" && opened?.kind === "report" ? null : opened), next);
+    setSelected((opened) => (next === "sources" && (opened?.kind === "report" || opened?.kind === "log") ? null : opened), next);
   }, [setSelected]);
   const [workBusy, setBusy] = useState(false);
   const sourceCopyScope = useVaultIdentityScope();
@@ -173,10 +175,12 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     locale,
     enabled: hasFolder,
   });
-  const currentDeskListingVersion = questionDeskListingVersion(docs, model.sources);
+  // A replaced answer says what was true once: the desk finds the one that took its place.
+  const deskDocs = useMemo(() => docs.filter((doc) => !isReplacedAnswer(model.pagesBySlug.get(doc.slug))), [docs, model.pagesBySlug]);
+  const currentDeskListingVersion = questionDeskListingVersion(deskDocs, model.sources);
   const latestDeskListingVersionRef = useRef(currentDeskListingVersion);
   useEffect(() => { latestDeskListingVersionRef.current = currentDeskListingVersion; }, [currentDeskListingVersion]);
-  const retainedAnswers = model.retainedAnswers ?? EMPTY_DOCS;
+  const { retainedAnswers } = model;
   const knownOriginalPaths = useMemo(() => new Set(model.sources.map((source) => source.path)), [model.sources]);
   const retainedAnswerSlugs = useMemo(
     () => new Set(retainedAnswers.map((answer) => answer.slug)),
@@ -184,7 +188,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   );
 
   const reader = useLibraryReader({
-    reducedMotion, localVault, manifest, selected, docs, model, locale,
+    reducedMotion, localVault, manifest, selected, model, locale,
   });
   // Where the next page body lands once painted: a desk row's claim, or the place a return goes back to.
   const landingRef = useReaderLanding(nativeVaultRootPath, selected);
@@ -200,13 +204,16 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   });
   const justAdded = useJustAdded(segment, selected);
   const { arrive } = justAdded;
+  const { mark } = justAdded;
   // What came in opens, in Sources, so the person sees it instead of a count.
   const showAdded = useCallback((added: AddedSource[]) => {
     arrive(added);
     setSelected({ kind: "source", path: added[0]!.path }, "sources");
   }, [arrive, setSelected]);
+  const writeAddedRef = useRef<(added: AddedSource[]) => void>(() => {});
   const sources = useLibrarySources({
     t, toast, localVault, handle, manifest, nativeVaultRootPath, busy, setBusy, onAdded: showAdded,
+    onCopied: mark, onWriteAdded: (added) => writeAddedRef.current(added),
   });
   const {
     findOpen, setFindOpen, discovery, declinedCount, sourceImportFeedback, handleAddFiles,
@@ -289,7 +296,6 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     eligible: localRoute ? opensLocally : undefined,
     send: sendCompile,
   });
-  const changedSince = useMemo(() => model.sources.filter(isWrittenBeforeChange).length, [model.sources]);
   const overviewBatch = useMemo(() => overviewNextBatch(model.sources, continueBatch), [continueBatch, model.sources]);
 
   const turns = useLibraryTurns({
@@ -302,8 +308,24 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const {
     pendingAskRef, lastAnswer, deskReport, setDeskWorkRequest, deskWorkActivity, reportEpochRef,
     invalidateDeskReport, filingAnswer, fileAnswerNote, judgeWrite, handleFileAnswer,
-    handleFileReport, autoDecide, handleTurnStarted,
+    handleFileReport, autoDecide, handleTurnStarted, compileBlocked,
   } = turns;
+  useEffect(() => {
+    writeAddedRef.current = (added) => {
+      const rows = addedToWrite(added, model.sources);
+      // What cannot be written now opens, where the reason and the way out stand beside it.
+      if (compileBlocked !== null || turnRunning || rows.length === 0) showAdded(added);
+      else compileSources(rows.slice(0, COMPILE_BATCH_SIZE));
+    };
+  }, [compileBlocked, compileSources, model.sources, showAdded, turnRunning]);
+  const [, setAskedOutside] = useKeptDeskState<string | null>(workVaultScope, 'askedOutside', null);
+  const [, setDeskQuestion] = useKeptDeskState(workVaultScope, 'question', '');
+  const askInside = (question: string) => {
+    setSelected(null, 'wiki');
+    setHomeSurface(null);
+    setDeskQuestion(question);
+    setAskedOutside(question);
+  };
   const answerFiling = answerFilingKind(lastAnswer, deskReport, workVaultScope);
   const agentDoor = nativeVaultRootPath !== null && (agent.route === "unavailable" || agent.route === "local");
   const { readerRef, paneBodyRef } = useLibraryFocus({
@@ -388,10 +410,6 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
           fileAnswerNote={fileAnswerNote}
           noticeActions={{
             openPage: (path) => choose({ kind: "wiki", slug: path.replace(/\.md$/, "") }),
-            askNext: () => {
-              writeWikiWriteMode("ask");
-              toast.show(t("wiki.askNextDone"), "success");
-            },
           }}
           open={agent.open}
           runtime={agent.runtime}
@@ -483,12 +501,12 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
         <LibraryPlaceSwitch host={placesHost} place={indexSegment} onChange={changeSegment} t={t} />
       ) : null}
       <LibraryIndexColumn
-        onSegmentChange={changeSegment} t={t} localVault={localVault} workVaultScope={workVaultScope}
+        onSegmentChange={changeSegment} onAskInside={askInside} t={t} localVault={localVault} workVaultScope={workVaultScope}
         handle={handle} nativeVaultRootPath={nativeVaultRootPath}
         searchHost={searchHost} setSearchHost={setSearchHost} 
         runningSources={continueBatch.running} justAdded={justAdded.marked}
         lintRunning={lintRunning}
-        reportUnseen={reportUnseen} choose={choose} busy={busy} docs={docs} model={model}
+        reportUnseen={reportUnseen} choose={choose} busy={busy} model={model}
         openImport={openImport}
         reader={reader} sources={sources} home={home} turns={turns}
         indexColumn={indexColumn} stateFilter={sourceFilter.state} groupFilter={sourceGroupFilter}
@@ -524,7 +542,8 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
           <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', (!homeVisible || indexSegment !== 'wiki') && 'hidden')}>
             <LibraryQuestionDesk
               key={workVaultScope}
-              docs={docs}
+              docs={deskDocs}
+              markdownFiles={docs.length}
               pageFacts={model.pageFacts}
               sources={model.sources}
               hashes={model.hashes}
@@ -577,7 +596,6 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
               {bandShown ? (
                 <SourceProgressBand
                   progress={model.progress}
-                  changedSince={changedSince}
                   vaultScope={workVaultScope}
                   batch={continueBatch}
                   blocked={turns.compileBlocked
@@ -636,7 +654,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
               t={t} locale={locale} nativeVaultRootPath={nativeVaultRootPath} selected={selected}
               setHomeSurface={setHomeSurface}
               skipReaderFocusRef={skipReaderFocusRef} turnRunning={turnRunning} lintRunning={lintRunning}
-              choose={choose} busy={busy} model={model} retainedAnswers={retainedAnswers}
+              choose={choose} busy={busy} model={model}
               knownOriginalPaths={knownOriginalPaths} agent={agent} answerRefresh={answerRefresh}
               compileSources={compileSources} reader={reader} writing={writing} sources={sources} turns={turns}
               agentDoor={agentDoor} templateProblems={templateProblems}

@@ -24,7 +24,7 @@ function store() {
 }
 async function draft(io: AnswerRevisionStore) {
   const snapshot = await prepareAnswerRefresh(io, slug, [path]);
-  const page = await buildAnswerRevision({ ...snapshot, response: body, writer: 'agent:test', now: new Date(), knownSources: [path] });
+  const page = await buildAnswerRevision({ ...snapshot, response: body, previousAnswerLine: String, writer: 'agent:test', now: new Date(), knownSources: [path] });
   return { snapshot, page };
 }
 

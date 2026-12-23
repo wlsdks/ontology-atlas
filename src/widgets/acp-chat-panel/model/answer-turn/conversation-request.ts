@@ -3,6 +3,8 @@ import { nextRequestNonce } from '../request-nonce';
 /** The request a folder's Unverified conversation sends next, held outside the screens that show it. */
 export interface ConversationRequest {
   text: string;
+  /** The one line the conversation shows for it; the agent receives `text`. */
+  shown: string;
   nonce: number;
   /** The one conversation that may send it; null while any tool of the folder may. */
   keepKey: string | null;
@@ -23,8 +25,8 @@ export const conversationRequests = {
     };
   },
   read: (rootPath: string | null): ConversationRequest | null => (rootPath === null ? null : requests.get(rootPath) ?? null),
-  ask(rootPath: string, text: string, keepKey: string | null = null): ConversationRequest {
-    const request = { text, nonce: nextRequestNonce(), keepKey };
+  ask(rootPath: string, text: string, shown: string, keepKey: string | null = null): ConversationRequest {
+    const request = { text, shown, nonce: nextRequestNonce(), keepKey };
     requests.set(rootPath, request);
     tell();
     return request;

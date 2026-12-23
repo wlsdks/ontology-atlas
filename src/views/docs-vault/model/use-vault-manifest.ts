@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { mapCensusOf } from '../lib/map-census';
 import { ontologyOfManifest, useDocumentDraftScope, useLocalVaultState, useOpenFolderManifest } from '@/entities/vault-session';
 import type { DocumentCollection } from '@/shared/lib/open-vault/validation-protocol';
-import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
+import { isOrganizationFolder, plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
 import { useHeldDocument } from '@/widgets/docs-vault';
 import { useDocumentLists } from './use-document-lists';
 
@@ -38,8 +38,8 @@ export function useVaultManifest({
     isRead: status === 'loaded',
   });
   const selectedSlug = selectedIsGone && selectedDoc ? selectedDoc.slug : normalizedQuerySlug;
-  // A folder of plain notes has no concept document to list, so it lists every one it has.
-  const listsEvery = documentScope === 'all' || plainDocumentCount(manifest) > 0;
+  // A folder of plain notes, or of an organization, has no concept document to list, so it lists every one it has.
+  const listsEvery = documentScope === 'all' || plainDocumentCount(manifest) > 0 || isOrganizationFolder(manifest);
   // A document saved since the lists were made is not judged yet, so it stays where it was opened.
   const legacyDocumentMode = Boolean(
     !listsEvery && selectedDoc && lists.judged.has(selectedDoc.slug) && !lists.concepts.has(selectedDoc.slug),

@@ -52,6 +52,24 @@ fn positions(list: &[Option<u32>]) -> Vec<i64> {
     list.iter().copied().map(or_none).collect()
 }
 
+/// Relations inside `project` with an end of a kind the map does not draw.
+fn hidden_relations(input: &HeldGraph, project: &str) -> u64 {
+    let drawn: HashMap<&str, bool> = input
+        .concepts
+        .iter()
+        .filter(|concept| concept.2.iter().any(|id| id == project))
+        .map(|concept| {
+            let kinds = ["project", "domain", "capability", "element"];
+            (concept.0.as_str(), kinds.contains(&concept.1.as_str()))
+        })
+        .collect();
+    let hidden = |id: &str| drawn.get(id).map(|drawn| !drawn);
+    (input.relations.iter())
+        .filter_map(|relation| hidden(&relation.0).zip(hidden(&relation.1)))
+        .map(|(from, to)| u64::from(from || to))
+        .sum()
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "kept whole until the function-size follow-up splits it"
@@ -92,7 +110,20 @@ fn assert_graph(what: &str, input: &HeldGraph, graph: &Value, ordered: &Value) {
             ])
         })
         .collect();
-    compare("projects", json!(projects));
+    // The TypeScript counted a relation to a note the map does not draw; the page now says the map's.
+    let mut recorded_projects = graph["projects"].clone();
+    for project in recorded_projects
+        .as_array_mut()
+        .expect("a list of projects")
+    {
+        let hidden = hidden_relations(input, project[0].as_str().expect("a project's name"));
+        project[5] = json!(project[5].as_u64().expect("a count") - hidden);
+    }
+    assert_recorded(
+        &format!("{what}, projects"),
+        &json!(projects),
+        &recorded_projects,
+    );
 
     // The TypeScript counted a shared domain in one project's row of the index and in every project's
     // metrics. The metrics are the specification's answer (§4), so the rows are held against those.
@@ -169,21 +200,30 @@ fn assert_graph(what: &str, input: &HeldGraph, graph: &Value, ordered: &Value) {
         let rows = IndexTree::new(&held, names).rows(&held);
         let rows: Vec<_> = rows.iter().map(|row| [row.concept, row.depth]).collect();
         let census = domain_census(&held, names, &[ConceptKind::Domain, ConceptKind::Project]);
+        let totals: Vec<u32> = census.iter().map(folder_views::CensusRow::total).collect();
         let census: Vec<_> = census
             .iter()
             .map(|row| json!([row.concept, row.capabilities, row.elements]))
             .collect();
+        // The TypeScript ordered by capabilities and elements; a row now counts its domains too, so
+        // the order is its own and the recorded rows are met by position.
+        assert!(
+            totals.is_sorted_by(|a, b| a >= b),
+            "{what}, the fullest first"
+        );
         let what = format!("{what}, in {language}");
         let recorded = &ordered[language];
         assert_recorded(&what, &json!(rows), &recorded["index"]);
-        let (of_projects, of_domains): (Vec<_>, Vec<_>) =
+        let (of_projects, mut of_domains): (Vec<_>, Vec<_>) =
             census.into_iter().partition(|row| is_project(&row[0]));
+        of_domains.sort_by_key(|row| row[0].as_u64());
         for row in &of_projects {
             let held = held_by_project(&row[0]);
             assert_recorded(&what, &json!([row[2], row[1]]), &json!([held[0], held[1]]));
         }
         let recorded = recorded["census"].as_array().expect("a census");
-        let recorded: Vec<_> = recorded.iter().filter(|row| !is_project(&row[0])).collect();
+        let mut recorded: Vec<_> = recorded.iter().filter(|row| !is_project(&row[0])).collect();
+        recorded.sort_by_key(|row| row[0].as_u64());
         assert_recorded(&what, &json!(of_domains), &json!(recorded));
     }
 }
@@ -342,7 +382,6 @@ fn wiki_reason_text(reason: WikiReason) -> &'static str {
         WikiReason::Stale => "stale",
         WikiReason::Unhashed => "unhashed",
         WikiReason::Rule(code) => code,
-        WikiReason::MissingLink => "missingLink",
     }
 }
 
@@ -350,13 +389,23 @@ fn wiki_reason_text(reason: WikiReason) -> &'static str {
 fn the_wiki_index_is_the_recorded_one() {
     for name in FOLDERS {
         let Folder { input, wiki, .. } = recorded(name);
-        let agent = agent_findings(input.wiki_findings.iter().map(|(code, pages)| {
+        // The recording also marks a page for a missing link, which is advice now and marks none.
+        let recorded_reasons: Vec<(Option<i64>, Vec<String>)> =
+            serde_json::from_value(wiki["reasons"].clone()).expect("the reasons of each page");
+        let recorded_reasons: Vec<_> = recorded_reasons
+            .into_iter()
+            .map(|(written_at_ms, mut reasons)| {
+                reasons.retain(|reason| reason != "missingLink");
+                (written_at_ms, reasons)
+            })
+            .collect();
+        let agent = agent_findings(input.wiki_findings.iter().filter_map(|(code, pages)| {
             let finding = match code.as_str() {
                 "disagreement" => AgentFinding::Disagreement,
                 "superseded" => AgentFinding::Superseded,
-                _ => AgentFinding::MissingLink,
+                _ => return None,
             };
-            (finding, pages.as_slice())
+            Some((finding, pages.as_slice()))
         }));
         let doubts = source_doubts(input.wiki_links.iter().map(
             |(slug, is_behind, is_unhashed)| WriteUpLink {
@@ -396,9 +445,10 @@ fn the_wiki_index_is_the_recorded_one() {
             let needs_look: HashSet<usize> = attention.iter().copied().collect();
             let mut placed = 0;
             for group in wiki["groups"][language].as_array().expect("groups") {
-                let pages: Vec<usize> =
+                let mut pages: Vec<usize> =
                     serde_json::from_value(group[3].clone()).expect("places of pages");
                 if group[0] == "attention" {
+                    pages.retain(|&page| !recorded_reasons[page].1.is_empty());
                     assert_eq!(attention, pages, "{name}, attention in {language}");
                     continue;
                 }
@@ -424,7 +474,7 @@ fn the_wiki_index_is_the_recorded_one() {
             assert_recorded(
                 &format!("{name}, reasons"),
                 &json!(reasons),
-                &wiki["reasons"],
+                &json!(recorded_reasons),
             );
         }
     }
