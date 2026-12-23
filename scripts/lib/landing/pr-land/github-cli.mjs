@@ -226,7 +226,8 @@ export function createGithub(slug, run = ghRun) {
       const branchFilter = fullBrowser ? [] : ['--branch', 'main'];
       const out = run(['run', 'list', '--workflow', workflow, ...eventFilter, ...branchFilter,
         // Other branches' dispatches share the browser page now that it is filtered here, not by GitHub.
-        '--limit', fullBrowser ? '100' : '5',
+        // Several events are filtered here too, and pushes crowd a short page.
+        '--limit', fullBrowser || events.length > 1 ? '100' : '5',
         '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,url,databaseId,event'], { allowFailure: true });
       if (typeof out !== 'string') return null;
       let rows;
@@ -319,6 +320,18 @@ export function createGithub(slug, run = ghRun) {
     },
     /** Dispatches a whole browser run on main; false when GitHub refused it. */
     startWholeBrowserRun: () => typeof run(['workflow', 'run', 'e2e.yml', '--ref', 'main'], { allowFailure: true }) === 'string',
+    /** Whether a run that tests macOS is queued or running on main; `null` when unreadable. */
+    macosRunInFlight: () => {
+      const out = run(['run', 'list', '--workflow', 'windows-beta-check.yml', '--branch', 'main', '--limit', '100', '--json', 'status,event'], { allowFailure: true });
+      if (typeof out !== 'string') return null;
+      try {
+        return JSON.parse(out).some((row) => row.status !== 'completed' && ['schedule', 'workflow_dispatch'].includes(row.event));
+      } catch {
+        return null;
+      }
+    },
+    /** Dispatches a run of every Rust crate on main; false when GitHub refused it. */
+    startMacosRun: () => typeof run(['workflow', 'run', 'windows-beta-check.yml', '--ref', 'main'], { allowFailure: true }) === 'string',
     /** Every workflow run for one head sha, or `null` when unreadable. */
     listWorkflowRuns: (sha) => {
       const runs = read(['api', `repos/${slug}/actions/runs?head_sha=${sha}&per_page=100`,

@@ -8,9 +8,11 @@ import {
   APP_PACKAGE,
   IDLE_JOBS_TITLE,
   JOB_OF_OUTPUT,
+  MACOS_OUTPUTS,
   PARTS_OF_JOB,
   PLAN_JOB,
   cratesOfPath,
+  everyCratePlan,
   gitattributesSelection,
   idleJobs,
   idleJobsNotice,
@@ -18,6 +20,7 @@ import {
   jobsOfIdleNotice,
   lockfileOwnEntries,
   manifestSections,
+  outputsForEvent,
   parsePatch,
   partName,
   planChanges,
@@ -392,6 +395,58 @@ test('each plan output starts the workflow job named for it, and nothing else st
   for (const output of [...Object.keys(JOB_OF_OUTPUT), 'installed', 'app', 'crates', 'run']) {
     assert.ok(plan.includes(`      ${output}: \${{ steps.impact.outputs.${output} }}`), `the plan job exports ${output}`);
   }
+});
+
+/** The jobs an event starts for a change of `files`, by plan output. */
+function startedBy(event, files) {
+  const plan = planChanges(files.map((file) => ({ path: file, versionOnly: false })), GRAPH);
+  const { outputs, left } = outputsForEvent(planOutputs(plan, SETS), { event, paths: files });
+  return { started: Object.keys(JOB_OF_OUTPUT).filter((output) => outputs[output]), left, outputs };
+}
+
+test('a pull request and a push leave the macOS jobs to the hourly run, and still test Windows', () => {
+  for (const event of ['pull_request', 'push']) {
+    const { started, left, outputs } = startedBy(event, ['src-tauri/src/main.rs']);
+    assert.deepEqual(started, ['windows', 'windowsLint'], event);
+    assert.equal(outputs.platform, true, 'the Windows parts still see a platform crate');
+    assert.deepEqual(left, ['Lint Rust on macOS', 'Test Rust on macOS']);
+  }
+  assert.deepEqual(startedBy('push', ['docs/FEATURES.md']).left, [], 'nothing is left when there was nothing to check');
+});
+
+test('a change of macOS-only code, the toolchain or this workflow waits for macOS', () => {
+  for (const file of [
+    'src-tauri/src/system_calls/macos/host.rs', 'src-tauri/src/system_calls/macos.rs', 'src-tauri/Info.plist',
+    'rust-toolchain.toml', '.github/workflows/windows-beta-check.yml', 'scripts/ci/rust-impact.mjs',
+  ]) {
+    const { started, left } = startedBy('pull_request', ['docs/FEATURES.md', file]);
+    assert.deepEqual(MACOS_OUTPUTS.filter((output) => started.includes(output)), [...MACOS_OUTPUTS], file);
+    assert.deepEqual(left, [], file);
+  }
+  const unread = outputsForEvent(planOutputs(planChanges([{ path: 'src-tauri/src/main.rs' }], GRAPH), SETS), { event: 'pull_request', paths: null });
+  assert.equal(unread.outputs.macos, true, 'a change that cannot be read runs everything');
+});
+
+test('this workspace: macOS-only code is where the rule looks for it', () => {
+  const files = execFileSync('git', ['ls-files', '--', 'src-tauri'], { encoding: 'utf8' }).split('\n').filter((file) => /(?:^|\/)macos(?:\/|\.rs$)/.test(file));
+  assert.ok(files.length >= 5, `found ${files.length} macOS-only files`);
+  for (const file of files) assert.equal(startedBy('pull_request', [file]).left.length, 0, file);
+});
+
+test('the hourly run checks every crate on macOS alone, and a manual run checks every system', () => {
+  const every = planOutputs(everyCratePlan(GRAPH, 'x'), SETS);
+  const hourly = outputsForEvent(every, { event: 'schedule', paths: null }).outputs;
+  assert.deepEqual(Object.keys(JOB_OF_OUTPUT).filter((output) => hourly[output]), [...MACOS_OUTPUTS]);
+  assert.deepEqual(hourly.crates.split(' '), GRAPH.packages.map((pkg) => pkg.name).sort());
+  assert.equal(hourly.full, false, 'a release must not take the hourly run for one of every system');
+  assert.deepEqual(outputsForEvent(every, { event: 'workflow_dispatch', paths: null }).outputs, every);
+});
+
+test('the workflow starts the hourly run, never cancels it, and gives it a group of its own', () => {
+  const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
+  assert.match(workflow, /\n {2}schedule:\n {4}- cron: "\d+ \* \* \* \*"\n/);
+  assert.match(workflow, /\n {2}cancel-in-progress: \$\{\{ github\.event_name != 'schedule' \}\}\n/);
+  assert.match(workflow, /\n {2}group: .*github\.event_name == 'schedule' && 'hourly' \|\| github\.ref/);
 });
 
 test('a divided job passes only when every part did, and its parts cover every test', () => {

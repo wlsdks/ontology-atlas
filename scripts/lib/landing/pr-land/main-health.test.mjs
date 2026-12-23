@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { component, fakeWorld, runConductor, called } from './fake-github.mjs';
-import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, startWholeRunIfDue, unrunJobs, wholeRunDue } from './main-health.mjs';
+import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, startMacosRunIfDue, startWholeRunIfDue, unrunJobs, wholeRunDue } from './main-health.mjs';
 import { createGithub } from './github-cli.mjs';
 import { runPrLand } from '../../../landing/pr-land.mjs';
 import { JOB_OF_OUTPUT, PLAN_JOB, idleJobsNotice } from '../../../ci/rust-impact.mjs';
@@ -133,7 +133,7 @@ describe('checks on main', () => {
         : { conclusion: 'success', createdAt: new Date(world.deps.now()).toISOString(), url: 'u' };
     };
     runPrLand(['73'], world.io, () => world.deps);
-    assert.deepEqual(asked.sort(), ['acp-registry.yml:push:false', 'checks.yml:push:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:push:false']);
+    assert.deepEqual(asked.sort(), ['acp-registry.yml:push:false', 'checks.yml:push:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:push:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
     assert.ok(world.out.some((line) => line.startsWith('ERROR warning:') && line.includes('https://x/browser-push')));
   });
 
@@ -244,11 +244,10 @@ describe('checks on main', () => {
     assert.equal(fullBrowserRunKind('failure', []), 'full', 'red before any spec ran is still red');
   });
 
-  it('names only workflows that run on the events it reads, past the retired schedule', () => {
+  it('names only workflows that run on the events it reads', () => {
     for (const { workflow, events } of MAIN_RUN_CHECKS) {
-      const live = events.filter((event) => event !== 'schedule');
-      assert.ok(live.length > 0, workflow);
-      for (const event of live) {
+      assert.ok(events.length > 0, workflow);
+      for (const event of events) {
         assert.match(readFileSync(join('.github/workflows', workflow), 'utf8'), new RegExp(`^ {2}${event}:`, 'm'), `${workflow} ${event}`);
       }
     }
@@ -339,4 +338,47 @@ test('an unreadable run list starts nothing, and a due run is dispatched once', 
   assert.equal(startWholeRunIfDue(deps(true)), false);
   assert.equal(startWholeRunIfDue(deps(false)), true);
   assert.deepEqual(started, ['e2e']);
+});
+
+describe("main's macOS verdict", () => {
+  const now = Date.parse('2026-12-24T12:00:00Z');
+  const macos = MAIN_RUN_CHECKS.find((check) => check.macosRun);
+
+  it('is read past the pushes between two hourly runs, and a red one is named', () => {
+    const calls = [];
+    const pushes = Array.from({ length: 30 }, (_, index) => ({ conclusion: 'success', createdAt: '2026-12-24T11:50:00Z', url: 'push', databaseId: 100 + index, event: 'push' }));
+    const github = createGithub('owner/repo', (args) => {
+      calls.push(args);
+      if (args[0] === 'run') return JSON.stringify([...pushes, { conclusion: 'failure', createdAt: '2026-12-24T11:23:00Z', url: 'https://x/hourly', databaseId: 9, event: 'schedule' }]);
+      return undefined;
+    });
+    const run = github.readMainRun(macos.workflow, macos.events, { planJob: macos.planJob });
+    assert.match(describeMainRun(macos, run, now), /^the hourly macOS Rust run on main failed on 2026-12-24 \(https:\/\/x\/hourly\); main is red on macOS/);
+    assert.equal(calls[0][calls[0].indexOf('--limit') + 1], '100');
+  });
+
+  it('is called unknown after six hours without a run, not after five', () => {
+    const at = (createdAt) => describeMainRun(macos, { conclusion: 'success', createdAt, url: 'u' }, now);
+    assert.equal(at('2026-12-24T07:00:00Z'), null);
+    assert.match(at('2026-12-24T05:00:00Z'), /a macOS defect merged since then is unknown/);
+  });
+
+  it('is asked for by a landing when the schedule gave none for six hours, once', () => {
+    const world = (createdAt, inFlight) => {
+      const started = [];
+      const deps = { now: () => now, log: () => {}, gh: { macosRunInFlight: () => inFlight, readMainRun: () => (createdAt ? { createdAt } : null), startMacosRun: () => started.push('run') > 0 } };
+      startMacosRunIfDue(deps);
+      return started.length;
+    };
+    assert.equal(world('2026-12-24T05:59:00Z', false), 1);
+    assert.equal(world(null, false), 1);
+    assert.equal(world('2026-12-24T07:00:00Z', false), 0);
+    assert.equal(world(null, true), 0, 'one is already running');
+    assert.equal(world(null, null), 0, 'an unreadable list starts nothing');
+  });
+
+  it('counts only a scheduled or manual run as one in flight', () => {
+    const inFlight = (event) => createGithub('owner/repo', () => JSON.stringify([{ status: 'in_progress', event }])).macosRunInFlight();
+    assert.deepEqual(['push', 'schedule', 'workflow_dispatch'].map(inFlight), [false, true, true]);
+  });
 });
