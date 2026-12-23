@@ -1,0 +1,41 @@
+import { useTranslations } from 'use-intl';
+
+import { Button } from '@/shared/ui';
+
+/**
+ * What stands besides the text on screen: a file that changed first, or texts of the person's own put
+ * aside while another shows. Each stays until they come back to it or discard it by name.
+ */
+export function EditorConflictBar({ conflict, dirty, saving, aside, onShowFile, onSaveMine, onShowAside, onDiscardAside }: {
+  conflict: boolean;
+  dirty: boolean;
+  saving: boolean;
+  /** How many texts are put aside. */
+  aside: number;
+  onShowFile: () => void;
+  onSaveMine: () => void;
+  onShowAside: () => void;
+  onDiscardAside: () => void;
+}) {
+  const t = useTranslations('vaultWidgets.editor');
+  if (!conflict && aside === 0) return null;
+  return (
+    <div
+      data-testid="editor-conflict"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 break-keep border-b border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] px-4 py-1.5 text-label leading-label text-[color:var(--color-text-secondary)]"
+    >
+      <p role="status">{conflict ? t('saveConflict') : dirty ? t('asideMore', { count: aside }) : t('conflictFileShown')}</p>
+      {conflict ? (
+        <>
+          <Button type="button" size="sm" variant="outline" disabled={saving} onClick={onShowFile}>{t('conflictTakeFile')}</Button>
+          <Button type="button" size="sm" variant="ghost" disabled={saving || !dirty} onClick={onSaveMine}>{t('conflictKeepMine')}</Button>
+        </>
+      ) : (
+        <>
+          <Button type="button" size="sm" variant="outline" disabled={saving} onClick={onShowAside}>{t(dirty ? 'asideShow' : 'conflictBackToMine')}</Button>
+          <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onDiscardAside}>{t('asideDiscard')}</Button>
+        </>
+      )}
+    </div>
+  );
+}

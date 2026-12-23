@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { editorHoldsText } from '@/entities/docs-vault';
 import { useLocalVaultActions } from '@/entities/vault-session';
 import { saveNoteSource } from '@/shared/lib/organization/note-source';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
@@ -15,7 +16,7 @@ const noteSlug = (path: string) => path.replace(/\.md$/u, '');
  * (`sources/notes/<today>-<n>.md`, create-only), as Add sources does; it starts no agent and sends
  * nothing. The note is marked as the app's own write, so the folder's change toasts stay quiet, and
  * a toast says that the next read of new sources takes it in, with its file and Undo. Undo takes the note back only while it still holds exactly
- * what was typed: a note an agent or the person changed since is left alone and the toast says so.
+ * what was typed: a note an agent or the person changed since, saved or still in the editor, is left alone and the toast says so.
  * Answers whether the note was kept.
  */
 export function useKeepNote({ rootPath, removeFile, onChanged }: {
@@ -32,6 +33,10 @@ export function useKeepNote({ rootPath, removeFile, onChanged }: {
 
   const undo = useCallback(async (path: string, text: string) => {
     if (!rootPath || !removeFile) return;
+    if (editorHoldsText(rootPath, path)) {
+      toast.show(t('undoRefused'), 'warning');
+      return;
+    }
     markSelfWrite(noteSlug(path));
     try {
       await removeFile(path, text);

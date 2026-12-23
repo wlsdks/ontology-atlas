@@ -5,6 +5,11 @@ use crate::library::fixture_folder::fixture_with_vault;
 use crate::library::import_destination::SOURCES_DIR;
 use std::fs;
 
+fn hash_of(bytes: &[u8]) -> String {
+    let (hash, _) = copy_hashing(&mut &bytes[..], &mut std::io::sink()).unwrap();
+    hash
+}
+
 // Asserts what this build compiled: either writer must land bytes inside the
 // sources folder and nowhere else.
 #[test]
@@ -21,6 +26,7 @@ fn the_platform_writer_lands_inside_sources_and_nowhere_else() {
         &root_path,
         "sources",
         std::iter::once("plan.pdf".to_string()),
+        &hash_of(b"%PDF-1.7\n"),
         &mut &b"%PDF-1.7\n"[..],
     )
     .unwrap()
@@ -38,6 +44,7 @@ fn the_platform_writer_lands_inside_sources_and_nowhere_else() {
             &root_path,
             "..",
             std::iter::once("escaped.pdf".to_string()),
+            &hash_of(b"x"),
             &mut &b"x"[..]
         )
         .is_err()
@@ -65,7 +72,7 @@ fn on_windows_a_junction_swapped_in_after_the_check_is_refused_outside() {
         &root_path,
         "sources",
         std::iter::once("plan.pdf".to_string()),
-        &mut &b"%PDF-1.7\n"[..],
+        &mut Watched::new(&mut &b"%PDF-1.7\n"[..], &hash_of(b"%PDF-1.7\n")),
         || swap_in_junction(&sources, &root.join("sources-parked"), &outside),
     );
 
@@ -130,9 +137,16 @@ fn a_note_vault_copy_follows_no_planted_link_and_keeps_a_hard_link_apart() {
     fs::create_dir_all(&outside).unwrap();
     fs::write(outside.join("Home.md"), b"outside").unwrap();
     let bytes: &[u8] = b"# Home, from the vault\n";
-    let (hash, _) = copy_hashing(&mut &bytes[..], &mut std::io::sink()).unwrap();
+    let earlier = hash_of(b"an earlier copy");
     let place = |folder: &str, name: &str| {
-        place_source_at(&root, folder, name, &hash, &mut std::io::Cursor::new(bytes))
+        place_source_at(
+            &root,
+            folder,
+            name,
+            &hash_of(bytes),
+            Some(&earlier),
+            &mut std::io::Cursor::new(bytes),
+        )
     };
 
     std::os::unix::fs::symlink(outside.join("Home.md"), landing_path.join("Home.md")).unwrap();
@@ -156,4 +170,42 @@ fn a_note_vault_copy_follows_no_planted_link_and_keeps_a_hard_link_apart() {
         b"an earlier copy"
     );
     fs::remove_dir_all(fixture).unwrap();
+}
+
+/// Obsidian saves by emptying the file and writing it again, so a save during the copy leaves the
+/// second read with fewer bytes than the first read hashed.
+#[test]
+fn a_note_saved_during_the_copy_is_refused_and_leaves_what_was_there() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let root = crate::verbatim::canonicalize(folder.path())
+        .unwrap()
+        .to_string_lossy()
+        .to_string();
+    let landing = format!("{SOURCES_DIR}/obsidian/obsidian-vault");
+    let landing_path = std::path::Path::new(&root).join(&landing);
+    fs::create_dir_all(&landing_path).unwrap();
+    let whole: &[u8] = b"# Home\n\nEvery line of the note.\n";
+    let earlier = hash_of(b"an earlier copy");
+    fs::write(landing_path.join("Kept.md"), b"an earlier copy").unwrap();
+    let place = |name: &str| {
+        let mut cut_short = std::io::Cursor::new(&whole[..6]);
+        let whole = hash_of(whole);
+        place_source_at(
+            &root,
+            &landing,
+            name,
+            &whole,
+            Some(&earlier),
+            &mut cut_short,
+        )
+    };
+
+    let refused = Err("source-changed-since-offered".to_string());
+    assert_eq!(place("Home.md"), refused);
+    assert!(!landing_path.join("Home.md").exists());
+    assert_eq!(place("Kept.md"), refused);
+    assert_eq!(
+        fs::read(landing_path.join("Kept.md")).unwrap(),
+        b"an earlier copy"
+    );
 }

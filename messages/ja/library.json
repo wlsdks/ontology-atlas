@@ -297,6 +297,7 @@
       "over": "ドロップするとsourcesフォルダにコピーします",
       "copying": "sourcesフォルダにコピー中 · {done, number}/{total, number}",
       "failed": "{count, number}件をコピーできませんでした：{reason}。もう一度ドロップするか、「ファイルを追加」を押してください。",
+      "failedVault": "{count, number}件をコピーできませんでした：{reason}。保管庫からもう一度取り込んでください。",
       "failedNames": "コピーできなかったファイル：{names}"
     },
     "found": {
@@ -326,7 +327,9 @@
       "same": "追加済みの資料と同じファイル",
       "notDocument": "文書ではないファイル（画像、プログラムファイルなど）",
       "secretName": "パスワードや鍵のファイルに見える名前",
-      "licence": "ライセンス・告知ファイル"
+      "licence": "ライセンス・告知ファイル",
+      "agentInstructions": "CLAUDE.mdなど、エージェントへの指示ファイル",
+      "unread": "開いていないもの（権限なし、リンク、深すぎるフォルダ）"
     },
     "reasonCount": "{reason}：{count, number}件",
     "skippedShow": "コピーしなかったファイルを表示",
@@ -335,10 +338,11 @@
     "holdsOpenFolder": "「{names}」は開いているフォルダそのもの、またはそれを含むフォルダなので、コピーしませんでした。開いているフォルダの文書は上のコピーボタンで追加してください。",
     "skippedUnlisted": "ここに載せていないものがほかに{count, number}件あります",
     "failureReasons": {
-      "sourceChanged": "ドロップした後にファイルが変わりました",
+      "sourceChanged": "一覧を作った後にファイルが変わりました",
+      "copyChanged": "ここにあるコピーが変更されていたため、そのまま残しました",
       "sourceMissing": "ファイルがその場所にありません",
       "sourceUnreadable": "ファイルを読み取れません",
-      "notOffered": "後からドロップしたファイルがこの一覧に置き換わりました",
+      "notOffered": "後から選んだファイルがこの一覧に置き換わりました",
       "destination": "sourcesフォルダに書き込めません",
       "permission": "権限がありません",
       "diskFull": "ディスクの空き容量が足りません",

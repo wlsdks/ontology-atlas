@@ -100,7 +100,7 @@ plan, the answer's shape and the hand test that set its order live in
   `sources/notes/<date>-<n>.md`, the same path as Organization's Add note,
   and a toast says the same (the file's name after it) and offers Undo. Undo removes the note
   while its text is still what was typed, and refuses with a warning when it
-  changed since. No agent turn starts and nothing leaves the computer.
+  changed since or the editor holds unsaved words for it. No agent turn starts and nothing leaves the computer.
 - **To check first** (the risks). Each kind has a plain name: Promise past
   due (Promise due soon while it is not yet late), Work relies on it, no
   clear answer, Goals that clash, Work piled on one seat, Much rests on

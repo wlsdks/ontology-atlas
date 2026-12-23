@@ -4,7 +4,7 @@
 /**
  * Why a walk passes a file over, in the words the skipped line uses.
  */
-export type DiscoverySkipReason = "secretName" | "licence" | "notDocument";
+export type DiscoverySkipReason = "secretName" | "licence" | "notDocument" | "agentInstructions" | "unread";
 
 export type SourceCandidate = {
 /**

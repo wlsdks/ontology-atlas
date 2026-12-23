@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { editorHoldsText } from '@/entities/docs-vault';
 import { fileAt, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { replaceFile, versionOf } from '@/shared/lib/vault-folder/checked-save';
 import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
@@ -65,6 +66,7 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
     for (const slug of marked) markSelfWrite(slug);
     const forget = () => setLast((current) => (current?.receipt === receipt ? null : current));
     try {
+      if (!('slug' in receipt) && receipt.created.some(({ path }) => editorHoldsText(rootPath, path))) throw new Error('organization-hand-changed-since');
       if (!('slug' in receipt)) await nativeOrganizationUndoHandWrite(rootPath, receipt);
       else if (handle) await replaceFile(await fileAt(handle, `${receipt.slug}.md`), receipt.before, { text: receipt.after });
     } catch (error) {

@@ -24,7 +24,9 @@ the turn, the conversation shows **Changed this conversation**: each write group
 the turn made, with Undo per group and for the whole conversation. A group goes
 back whole, so a rename takes its referrers with it. A group holding a file that
 changed afterwards is refused, the file stays, and the panel says what changed
-it: an edit, or a later write in the list, which is undone first. A rename of
+it: an edit, or a later write in the list, which is undone first. A file the turn
+made stays the same way while the editor holds unsaved words for it, and the panel
+says so. A rename of
 letter case alone is refused for that reason where the disk ignores case. An
 undo that stopped partway says so, and **Finish undo** on that write puts back
 the rest. When Atlas closed during a turn, the conversation says that what no

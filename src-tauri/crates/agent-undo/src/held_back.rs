@@ -14,6 +14,8 @@ use crate::vault_scan::{VaultScan, current_hash};
 pub enum HeldBack {
     /// The file no longer holds what the turn left: someone changed it since.
     Edited,
+    /// The editor holds words typed into the file the turn made, saved nowhere yet.
+    Unsaved,
     /// A later write of the same conversation, still standing, changed the file too.
     LaterWrite,
     /// The write changed only the letter case of the name, and this disk opens the file under both.

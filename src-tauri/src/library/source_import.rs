@@ -9,6 +9,7 @@ use crate::canonical_root;
 
 use super::import_destination::{SOURCES_DIR, refuse_linked_folder};
 use super::import_run::ImportRun;
+use super::note_vault::BroughtCopies;
 use super::running_imports::{ImportingFolder, running_imports};
 use super::source_offer::{SourceOffer, take_source_offer};
 
@@ -41,7 +42,9 @@ pub(crate) struct ImportControl<'a> {
 /// Never overwrites and refuses a second copy of the same bytes; only a note-vault scan's
 /// offers replace an earlier copy at their own path (`note_vault.rs`). Nothing is written
 /// beside the copy, since a sidecar index would be a second canonical store
-/// (`.claude/rules/forbidden.md`).
+/// (`.claude/rules/forbidden.md`); what a note vault's bring wrote is kept in
+/// `.ontology-atlas/` (`note_vault/copies_record.rs`), which decides only what a later bring may
+/// replace.
 #[tauri::command(async)]
 pub fn import_source_files(
     root_path: String,
@@ -139,6 +142,7 @@ pub(crate) fn import_sources(
         target,
         landed: HashMap::new(),
         folder_names: HashMap::new(),
+        brought: BroughtCopies::default(),
     };
     let total = source_paths.len();
     let mut results = Vec::with_capacity(total);
@@ -154,6 +158,7 @@ pub(crate) fn import_sources(
             progress(index + 1, total);
         }
     }
+    run.brought.record(&run.root);
     Ok(results)
 }
 

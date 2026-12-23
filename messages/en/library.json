@@ -297,6 +297,7 @@
       "over": "Drop to copy into the sources folder",
       "copying": "Copying into the sources folder · {done, number} of {total, number}",
       "failed": "{count, plural, one {# file could not be copied: {reason}. Drop it again, or press Add files.} other {# files could not be copied: {reason}. Drop them again, or press Add files.}}",
+      "failedVault": "{count, plural, one {# file could not be copied: {reason}. Bring the vault again.} other {# files could not be copied: {reason}. Bring the vault again.}}",
       "failedNames": "Not copied: {names}"
     },
     "found": {
@@ -326,7 +327,9 @@
       "same": "Same as a source already added",
       "notDocument": "Not a document (images, program files and similar)",
       "secretName": "Named like a password or key file",
-      "licence": "Licence or notice file"
+      "licence": "Licence or notice file",
+      "agentInstructions": "Instructions for agents, such as CLAUDE.md",
+      "unread": "Not looked into: no access, a link, or too deep"
     },
     "reasonCount": "{reason}: {count, number}",
     "skippedShow": "Show the files not copied",
@@ -335,10 +338,11 @@
     "holdsOpenFolder": "{names} is, or holds, the open folder, so nothing was copied from it. Copy the open folder's documents with the copy button above.",
     "skippedUnlisted": "{count, number} more not named here",
     "failureReasons": {
-      "sourceChanged": "the file changed after it was dropped",
+      "sourceChanged": "the file changed after it was listed",
+      "copyChanged": "the copy here was changed, so it was kept",
       "sourceMissing": "the file is no longer there",
       "sourceUnreadable": "the file could not be read",
-      "notOffered": "a later drop replaced this list",
+      "notOffered": "a later choice of files replaced this list",
       "destination": "the sources folder could not be written",
       "permission": "permission was refused",
       "diskFull": "the disk is full",

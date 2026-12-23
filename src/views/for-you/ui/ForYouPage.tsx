@@ -10,7 +10,8 @@ import { readForYouRows } from '@/shared/lib/vault-folder/native-vault/tauri-for
 import { useToast } from '@/shared/ui';
 
 import { forYouRowAddress } from '../model/for-you-row-address';
-import { forYouRowKey, type ForYouRow } from '../model/for-you-row';
+import type { InHand } from '../model/answered-rows';
+import { asksQuestion, forYouRowKey, type ForYouRow } from '../model/for-you-row';
 import { useAnswers } from '../model/use-answers';
 import { useShownWork } from '../model/use-shown-work';
 import { useLatestPress } from '../model/use-latest-press';
@@ -68,7 +69,8 @@ export function ForYouPage() {
   const vault = useLocalVaultState('handle', 'status');
   const [settledAt, setSettledAt] = useState(0);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const { reads, rootPath, harnessActions, turns } = useForYouSources(settledAt);
+  const [inHand, setInHand] = useState<InHand | null>(null);
+  const { reads, rootPath, harnessActions, turns } = useForYouSources(settledAt, inHand);
   const nowMs = useNow();
 
   const latest = useRef({ reads, rootPath });
@@ -104,12 +106,14 @@ export function ForYouPage() {
       toast.show(t('gone'), 'info');
       setSettledAt(Date.now());
     },
+    onInHand: setInHand,
   });
   useShownWork(selectedKey, turns);
   const onSelect = useCallback(
     (row: { key: string; index: number }) => {
       lastSelection = { rootPath, ...row };
       setSelectedKey(row.key);
+      setInHand((was) => (was && asksQuestion(row.key, was.question) ? was : null));
     },
     [rootPath],
   );
