@@ -441,7 +441,7 @@ test("An answer said not to be so leaves the map until Undo", async ({ page }) =
   const drawn = () => page.evaluate(() => (window as unknown as { __organization: { mapGraph: { links: unknown[] } } }).__organization.mapGraph.links.length);
   const before = await drawn();
   await page.getByTestId("organization-map-panel-answer").filter({ has: page.locator(`[data-neighbour="${LEAD}"]`) }).getByTestId("organization-map-not-so").click();
-  await expect(page.getByTestId("organization-map-not-so-question")).toContainText("1 statement in Refund approval is marked as ruled out. It stays in the document.");
+  await expect(page.getByTestId("organization-map-not-so-question")).toContainText("1 statement in Refund approval will be marked as ruled out. It stays in the document.");
   await page.getByTestId("organization-map-not-so-confirm").click();
   await expect(line).toHaveCount(0);
   expect(await drawn()).toBe(before - 1);

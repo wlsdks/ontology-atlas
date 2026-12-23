@@ -635,10 +635,12 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         return later({ claims: given.map((row) => row.id), on: today });
       }
       if (command === "organization_rule") {
-        const { slug, says, answer, today } = args as Record<string, string>;
+        const { slug, says, answer, shown, today } = args as { slug: string; says: string; answer: string; shown: string[]; today: string };
         const next = structuredClone(state.overview);
         const claims: string[] = [];
         const document = next.documents.find((candidate) => candidate.slug === slug);
+        const held = (document ? numbered(document) : []).filter((row) => row.says === says && !row.claim.ruledOut).map((row) => row.id);
+        if (JSON.stringify([...shown].sort()) !== JSON.stringify(held.sort())) return refuse(`organization-file-changed: ${slug}.md`);
         for (const row of document ? numbered(document) : []) {
           if (row.says !== says || !row.answer.standing || (row.answer.to ?? row.answer.answer) === answer) continue;
           row.claim.ruledOut = today;

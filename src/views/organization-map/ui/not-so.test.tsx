@@ -45,7 +45,7 @@ it('says how many statements of which document are marked, and rules out exactly
   render(panel({ ruling: says }));
   fireEvent.click(button('This is not so: owned_by, Claims lead'));
   const question = await screen.findByTestId('organization-map-not-so-question');
-  expect(question).toHaveTextContent('2 statements in Ledger are marked as ruled out. They stay in the document.');
+  expect(question).toHaveTextContent('2 statements in Ledger will be marked as ruled out. They stay in the document.');
   expect(question).not.toHaveTextContent('stand again');
   const answer = { slug: LEDGER.slug, says: 'owned_by', answer: LEAD.slug };
   expect(says.ask.mock.calls).toEqual([[answer, ['a', 'b']]]);
@@ -62,7 +62,7 @@ it('names the other document a line arrives from, and the older answer that woul
   const says = ruling(true, { claims: ['c'], standsAgain: ['Old ledger'] });
   render(panel({ ruling: says }));
   fireEvent.click(button('This is not so: uses, Payout'));
-  expect(await screen.findByTestId('organization-map-not-so-question')).toHaveTextContent('1 statement in Payout is marked as ruled out. It stays in the document. Old ledger will stand again.');
+  expect(await screen.findByTestId('organization-map-not-so-question')).toHaveTextContent('1 statement in Payout will be marked as ruled out. It stays in the document. Old ledger will stand again.');
   fireEvent.click(screen.getByTestId('organization-map-not-so-confirm'));
   const answer = { slug: WORK.slug, says: 'uses', answer: LEDGER.slug };
   await waitFor(() => expect(says.onRuleOut).toHaveBeenCalledWith(answer, { claims: ['c'], standsAgain: ['Old ledger'] }));

@@ -1094,10 +1094,13 @@ export interface OrganizationRuling {
   on: string;
 }
 
-/** Says `answer` (a link's slug, or the literal) is how it is; `null` outside the app. */
+/**
+ * Says `answer` (a link's slug, or the literal) is how it is. Refused when the claims of `says` that
+ * are not ruled out are not the `shown` ones (every answer's `claimIds`). `null` outside the app.
+ */
 export async function nativeOrganizationRule(
   rootPath: string,
-  ruling: { slug: string; says: string; answer: string; today: string },
+  ruling: { slug: string; says: string; answer: string; shown: readonly string[]; today: string },
 ): Promise<OrganizationRuling | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;

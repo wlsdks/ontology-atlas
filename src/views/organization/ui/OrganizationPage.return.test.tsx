@@ -46,15 +46,16 @@ vi.mock('../model/use-organization-overview', () => ({ todayStamp: () => '2026-1
 vi.mock('../model/use-organization-chart', () => ({ useOrganizationChart: () => ({ chart, failed: false, readNow: () => undefined }) }));
 vi.mock('../model/use-answer-certainty', () => ({ useAnswerCertainty: () => null }));
 const wroteAsApp = vi.hoisted(() => [] as boolean[]);
+const ruledAs = vi.hoisted(() => ({ shown: [] as string[] }));
 const restoreRefused = vi.hoisted(() => ({ with: null as string | null }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', async (original) => {
   const { wroteInApp } = await import('@/shared/lib/edit-provenance/app-write-windows');
   const write = (root: string, slug: string) => Promise.resolve(void wroteAsApp.push(wroteInApp(root, Date.now(), slug) && !wroteInApp(root, Date.now(), 'organization/another')));
-  return { ...(await original<object>()), nativeOrganizationRule: (root: string, { slug }: { slug: string }) => write(root, slug).then(() => ({ claims: ['id'], on: '2026-11-25' })), nativeOrganizationRestore: (root: string, slug: string) => (restoreRefused.with ? Promise.reject(restoreRefused.with) : write(root, slug)) };
+  return { ...(await original<object>()), nativeOrganizationRule: (root: string, { slug, shown }: { slug: string; shown: string[] }) => write(root, slug).then(() => { ruledAs.shown = shown; return { claims: ['b', 'b2', 'c'], on: '2026-11-25' }; }), nativeOrganizationRestore: (root: string, slug: string) => (restoreRefused.with ? Promise.reject(restoreRefused.with) : write(root, slug)) };
 });
 vi.mock('./OrganizationMeeting', () => ({ OrganizationMeeting: ({ room }: { room: string[] }) => <p data-testid="room">{room.join(',')}</p> }));
 vi.mock('./OrganizationDetail', () => ({ OrganizationDetail: ({ document, onRule }: { document: { slug: string }; onRule: (relation: object, answer: object) => void }) => (
-    <p data-testid="detail" onDoubleClick={() => onRule({ says: 'in', answers: [] }, { answer: 'a', to: null })}>{document.slug}</p>
+    <p data-testid="detail" onDoubleClick={() => onRule({ says: 'in', answers: [{ answer: 'a', to: null, standing: true, claimIds: ['a'] }, { answer: 'b', to: null, standing: true, claimIds: ['b', 'b2'] }, { answer: 'c', to: null, standing: false, claimIds: ['c'] }] }, { answer: 'a', to: null })}>{document.slug}</p>
   ) }));
 
 import { OrganizationPage } from './OrganizationPage';
@@ -108,6 +109,14 @@ it("rules an answer out and back as the app's own writes, so neither is announce
   fireEvent.doubleClick(screen.getByTestId('detail'));
   fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(wroteAsApp).toEqual([true, true]));
+});
+
+it('rules with every claim of the relation it shows, and counts the answers that were marked', async () => {
+  visit({ view: 'list', document: overview.documents[0].slug });
+  fireEvent.doubleClick(screen.getByTestId('detail'));
+  // `c` did not stand, and would have once `b` was gone.
+  expect(await screen.findByText('Ruled out the other 2 answers')).toBeInTheDocument();
+  expect(ruledAs.shown).toEqual(['a', 'b', 'b2', 'c']);
 });
 
 it('says that nothing was undone when a claim of the ruling is no longer as it left it', async () => {

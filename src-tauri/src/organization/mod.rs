@@ -38,10 +38,10 @@ const FILE_CHANGED: &str = "organization-file-changed";
 const NOT_UTF8: &str = "organization-not-utf8";
 const NOT_A_DOCUMENT: &str = "organization-not-a-document";
 const RULING_REFUSED: &str = "organization-ruling-refused";
-/// The day sent is not a calendar day written `YYYY-MM-DD` (for the read log, that day then an
-/// ISO-8601 time), so nothing can be judged or dated on it.
 /// What an Undo would take back is no longer as it was written, as a hand write's Undo says it.
 const CHANGED_SINCE: &str = "organization-hand-changed-since";
+/// The day sent is not a calendar day written `YYYY-MM-DD` (for the read log, that day then an
+/// ISO-8601 time), so nothing can be judged or dated on it.
 const BAD_TODAY: &str = "organization-bad-today";
 
 /// `today` as the day a command reads or writes on, or the coded refusal: every command that takes
@@ -290,16 +290,17 @@ fn prepare_ruling(
     })
 }
 
-/// The ruling of `says` on `slug` as `answer`.
+/// The ruling of `says` on `slug` as `answer`, by a person who saw the claims `shown`.
 fn prepare_rule(
     vault: &VaultRoot,
     slug: &str,
     says: &str,
     answer: &str,
+    shown: &[String],
     today: &Day,
 ) -> Result<PreparedWrite, String> {
     prepare_ruling(vault, slug, |folder| {
-        rule_out(&folder, slug, says, answer, today)
+        rule_out(folder, slug, says, answer, shown, today)
     })
 }
 
@@ -361,21 +362,24 @@ pub(crate) struct Ruling {
     on: String,
 }
 
-/// Says `answer` is how it is for `says` on the document `slug`: every other standing answer is
-/// ruled out on `today`. Answers the claims ruled out, none when nothing changed.
+/// Says `answer` is how it is for `says` on the document `slug`: every other answer that stands, or
+/// would once those are gone, is ruled out on `today`. `shown` is the `claimIds` of every answer to
+/// `says` as the screen's overview gave them; other claims by now are refused. Answers the claims
+/// ruled out, none when nothing changed.
 #[tauri::command]
 pub(crate) async fn organization_rule(
     root_path: String,
     slug: String,
     says: String,
     answer: String,
+    shown: Vec<String>,
     today: String,
 ) -> Result<Ruling, String> {
     let today = day_of(&today)?;
     let vault = open(&root_path)?;
     let on = today.to_string();
     let prepared = run_on(Pool::Folder, move || {
-        Ok(prepare_rule(&vault, &slug, &says, &answer, &today))
+        Ok(prepare_rule(&vault, &slug, &says, &answer, &shown, &today))
     })
     .await??;
     let claims = write_prepared(root_path, prepared).await?;
@@ -549,14 +553,50 @@ mod tests {
             .unwrap();
     }
 
-    fn rule_on(folder: &Folder, slug: &str, answer: &str, today: &str) -> Result<Ruling, String> {
+    /// What identifies the claims of `says` on `slug` the overview shows: those of `answer`, or all.
+    fn shown(
+        folder: &Folder,
+        slug: &str,
+        says: &str,
+        answer: Option<&str>,
+        today: &str,
+    ) -> Vec<String> {
+        let Ok(overview) = block_on(organization_overview(folder.root(), today.into())) else {
+            return vec![];
+        };
+        overview
+            .documents
+            .iter()
+            .filter(|document| document.slug == slug)
+            .flat_map(|document| &document.relations)
+            .filter(|relation| relation.says == says)
+            .flat_map(|relation| &relation.answers)
+            .filter(|given| {
+                answer.is_none_or(|answer| given.to.as_ref().unwrap_or(&given.answer) == answer)
+            })
+            .flat_map(|given| given.claim_ids.clone())
+            .collect()
+    }
+
+    fn rule_to(
+        folder: &Folder,
+        slug: &str,
+        says: &str,
+        answer: &str,
+        today: &str,
+    ) -> Result<Ruling, String> {
         block_on(organization_rule(
             folder.root(),
             slug.into(),
-            "threshold".into(),
+            says.into(),
             answer.into(),
+            shown(folder, slug, says, None, today),
             today.into(),
         ))
+    }
+
+    fn rule_on(folder: &Folder, slug: &str, answer: &str, today: &str) -> Result<Ruling, String> {
+        rule_to(folder, slug, "threshold", answer, today)
     }
 
     fn rule(folder: &Folder, slug: &str, answer: &str) -> Result<Ruling, String> {
@@ -570,15 +610,7 @@ mod tests {
         answer: &str,
     ) -> Result<(RuleOutAsk, Ruling), String> {
         let (root, day) = (folder.root(), "2026-11-25".to_string());
-        let shown = block_on(organization_overview(root.clone(), day.clone()))?
-            .documents
-            .iter()
-            .filter(|document| document.slug == slug)
-            .flat_map(|document| &document.relations)
-            .filter(|relation| relation.says == says)
-            .flat_map(|relation| &relation.answers)
-            .find(|given| given.to.as_ref().unwrap_or(&given.answer) == answer)
-            .map_or_default(|given| given.claim_ids.clone());
+        let shown = shown(folder, slug, says, Some(answer), &day);
         let asked = block_on(organization_ask_rule_out(
             root,
             slug.into(),
@@ -1006,7 +1038,8 @@ mod tests {
         let edited_by_an_agent = RULED_DOCUMENT.replace("title: Threshold", "title: Limit");
 
         let day = Day::parse("2026-11-25").unwrap();
-        let prepared = prepare_rule(&vault, SLUG, "threshold", "700", &day).unwrap();
+        let shown = shown(&folder, SLUG, "threshold", None, "2026-11-25");
+        let prepared = prepare_rule(&vault, SLUG, "threshold", "700", &shown, &day).unwrap();
         rewrite_keeping_its_time(
             &folder.path(&format!("{SLUG}.md")),
             edited_by_an_agent.as_bytes(),
@@ -1278,14 +1311,8 @@ mod tests {
         let first = overview_json();
         assert!(differs_here(&first), "{}", first["accountsDiffer"]);
 
-        let ruled = block_on(organization_rule(
-            folder.root(),
-            slug.into(),
-            "decided_by".into(),
-            "organization/roles/finance-lead".into(),
-            "2026-11-25".into(),
-        ))
-        .unwrap();
+        let to = "organization/roles/finance-lead";
+        let ruled = rule_to(&folder, slug, "decided_by", to, "2026-11-25").unwrap();
         assert_eq!(ruled.claims.len(), 1);
         let after = overview_json();
         assert!(!differs_here(&after), "{}", after["accountsDiffer"]);

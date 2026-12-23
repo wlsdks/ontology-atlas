@@ -546,14 +546,14 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       setPicked(selection);
       setHeldDetail({ slug, relation: says });
     }
-    const otherAnswers = relation.answers.filter((other) => other.standing && other !== answer).length;
     setRuling(true);
     try {
-      const ruled = await withinAppWriteWindow(rootPath, () => nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, today: todayStamp() }), slug);
+      const ruled = await withinAppWriteWindow(rootPath, () => nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, shown: relation.answers.flatMap((given) => given.claimIds), today: todayStamp() }), slug);
       await readNow();
       if (!ruled) return;
       // Undo puts back this ruling's claims only, never an earlier ruling of the same relation.
-      // The words name answers; a ruled-out answer may carry several claims.
+      // The words name answers, each of which may carry several of the claims that were marked.
+      const otherAnswers = relation.answers.filter((other) => other.claimIds.some((id) => ruled.claims.includes(id))).length;
       toast.show(t('ruledOutToast', { count: otherAnswers }), 'success', {
         label: t('undo'),
         onClick: () => {

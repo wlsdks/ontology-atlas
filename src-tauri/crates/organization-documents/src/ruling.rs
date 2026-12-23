@@ -93,32 +93,94 @@ pub struct RuleOutAsk {
     pub stands_again: Vec<String>,
 }
 
-/// Rules out, on `today`, every standing claim of `says` on `slug` that gives an answer other than
-/// `answer` (a link's target slug, or the literal). A second call with the same answer changes
-/// nothing.
+/// Rules out, on `today`, every claim of `says` on `slug` that stands and gives an answer other
+/// than `answer` (a link's target slug, or the literal), and any older one that would stand again
+/// once those are gone, so `answer` alone stands. `shown` identifies every claim of `says` the
+/// person sees, those already ruled out apart; any other set is refused, so no claim they were not
+/// shown is marked. A second call with the same answer changes nothing.
 pub fn rule_out(
-    folder: &FolderRead,
+    mut folder: FolderRead,
     slug: &str,
     says: &str,
     answer: &str,
+    shown: &[String],
     today: &Day,
 ) -> Result<Ruled, RulingRefusal> {
     refuse_outside_organization(slug)?;
-    let at = document_at(folder, slug)?;
-    let standing = standing_claims(folder, at, says, today);
+    let at = document_at(&folder, slug)?;
     let answer = crate::source_text::squash(answer);
-    if !standing.iter().any(|claim| claim.answer == answer) {
-        return Err(RulingRefusal::NotStanding {
-            says: says.to_string(),
-            answer,
-        });
-    }
-    let others: Vec<usize> = standing
+    let not_standing = || RulingRefusal::NotStanding {
+        says: says.to_string(),
+        answer: answer.clone(),
+    };
+    let gives_it = |claim: &Claim| claim.answer == answer;
+    if !standing_claims(&folder, at, says, today)
         .iter()
-        .filter(|claim| claim.answer != answer)
-        .map(|claim| claim.index)
+        .any(gives_it)
+    {
+        return Err(not_standing());
+    }
+    if !is_as_shown(&folder, at, shown, |claim| claim.says == says) {
+        return Err(RulingRefusal::ChangedSinceAsked(slug.to_string()));
+    }
+    let (others, left) =
+        mark_until_none_stands(&mut folder, at, says, today, |claim| !gives_it(claim));
+    if left.is_empty() {
+        return Err(not_standing());
+    }
+    rule_claims_out(raw_at(&folder, at), &others, today)
+}
+
+/// Whether the claims of the document at `at` that `asked_about` holds for, those ruled out apart,
+/// are the ones `shown` identifies, each as often as it is written.
+fn is_as_shown(
+    folder: &FolderRead,
+    at: usize,
+    shown: &[String],
+    asked_about: impl Fn(&Claim) -> bool,
+) -> bool {
+    let mut held: Vec<&str> = claims_at(folder, at)
+        .iter()
+        .filter(|claim| claim.ruled_out.is_none() && asked_about(claim))
+        .map(|claim| claim.id.as_str())
         .collect();
-    rule_claims_out(raw_at(folder, at), &others, today)
+    let mut shown: Vec<&str> = shown.iter().map(String::as_str).collect();
+    held.sort_unstable();
+    shown.sort_unstable();
+    held == shown
+}
+
+/// Marks, in `folder` and never in its text, each standing claim of `says` that `goes` holds for,
+/// and again those that stand once it is gone, until none does. Answers the claims marked, as
+/// places in the list, ascending, and the claims left standing.
+fn mark_until_none_stands(
+    folder: &mut FolderRead,
+    at: usize,
+    says: &str,
+    today: &Day,
+    goes: impl Fn(&Claim) -> bool,
+) -> (Vec<usize>, Vec<Claim>) {
+    let mut marked: Vec<usize> = Vec::new();
+    loop {
+        let standing = standing_claims(folder, at, says, today);
+        let going: Vec<usize> = standing
+            .iter()
+            .filter(|claim| goes(claim))
+            .map(|claim| claim.index)
+            .collect();
+        if going.is_empty() {
+            marked.sort_unstable();
+            return (marked, standing);
+        }
+        if let Some(read) = folder.documents.get_mut(at) {
+            for claim in &mut read.judgement.claims {
+                if going.contains(&claim.index) {
+                    claim.ruled_out = Some(today.to_string());
+                }
+            }
+        }
+        marked.extend(going);
+    }
 }
 
 /// What [`rule_answer_out`] would do with `answer` (a link's target slug, or the literal) to `says`
@@ -135,15 +197,9 @@ pub fn ask_rule_out(
     refuse_outside_organization(slug)?;
     let at = document_at(&folder, slug)?;
     let answer = crate::source_text::squash(answer);
-    let mut held: Vec<&str> = claims_at(&folder, at)
-        .iter()
-        .filter(|claim| claim.says == says && claim.answer == answer && claim.ruled_out.is_none())
-        .map(|claim| claim.id.as_str())
-        .collect();
-    let mut shown: Vec<&str> = shown.iter().map(String::as_str).collect();
-    held.sort_unstable();
-    shown.sort_unstable();
-    let as_shown = held == shown;
+    let as_shown = is_as_shown(&folder, at, shown, |claim| {
+        claim.says == says && claim.answer == answer
+    });
     let (_, ask) = plan_rule_out(&mut folder, at, says, answer, today)?;
     if as_shown {
         Ok(ask)
@@ -174,8 +230,7 @@ pub fn rule_answer_out(
     rule_claims_out(raw_at(&folder, at), &chosen, today)
 }
 
-/// The claims that ruling `answer` out marks, as places in the list and as [`RuleOutAsk`]. Marks
-/// each one in `folder`, never in its text, to read what then stands.
+/// The claims that ruling `answer` out marks, as places in the list and as [`RuleOutAsk`].
 fn plan_rule_out(
     folder: &mut FolderRead,
     at: usize,
@@ -183,49 +238,32 @@ fn plan_rule_out(
     answer: String,
     today: &Day,
 ) -> Result<(Vec<usize>, RuleOutAsk), RulingRefusal> {
-    let mut standing = standing_claims(folder, at, says, today);
-    let stood: BTreeSet<String> = standing.iter().map(|claim| claim.answer.clone()).collect();
-    let mut chosen: Vec<usize> = Vec::new();
-    let stands_again = loop {
-        let giving: Vec<usize> = standing
-            .iter()
-            .filter(|claim| claim.answer == answer)
-            .map(|claim| claim.index)
-            .collect();
-        if giving.is_empty() {
-            let mut again: Vec<String> = Vec::new();
-            for claim in &standing {
-                if stood.contains(&claim.answer) {
-                    continue;
-                }
-                let named = if claim.is_link {
-                    folder.title_of(&claim.answer).to_string()
-                } else {
-                    claim.answer.clone()
-                };
-                if !again.contains(&named) {
-                    again.push(named);
-                }
-            }
-            break again;
-        }
-        if let Some(read) = folder.documents.get_mut(at) {
-            for claim in &mut read.judgement.claims {
-                if giving.contains(&claim.index) {
-                    claim.ruled_out = Some(today.to_string());
-                }
-            }
-        }
-        chosen.extend(giving);
-        standing = standing_claims(folder, at, says, today);
-    };
+    let stood: BTreeSet<String> = standing_claims(folder, at, says, today)
+        .into_iter()
+        .map(|claim| claim.answer)
+        .collect();
+    let (chosen, standing) =
+        mark_until_none_stands(folder, at, says, today, |claim| claim.answer == answer);
     if chosen.is_empty() {
         return Err(RulingRefusal::NotStanding {
             says: says.to_string(),
             answer,
         });
     }
-    chosen.sort_unstable();
+    let mut stands_again: Vec<String> = Vec::new();
+    for claim in &standing {
+        if stood.contains(&claim.answer) {
+            continue;
+        }
+        let named = if claim.is_link {
+            folder.title_of(&claim.answer).to_string()
+        } else {
+            claim.answer.clone()
+        };
+        if !stands_again.contains(&named) {
+            stands_again.push(named);
+        }
+    }
     let claims = claims_at(folder, at)
         .iter()
         .filter(|claim| chosen.binary_search(&claim.index).is_ok())
@@ -366,6 +404,7 @@ pub fn restore_ruled_out(
     }
     let lines = RegionLines::of(&document);
     let key = format!("{RULED_OUT}:");
+    let ruled_line = format!("{key} {on}");
     let mut removals: Vec<std::ops::Range<usize>> = Vec::new();
     for index in &restored {
         let Some(claim) = document.claims().get(*index) else {
@@ -380,6 +419,10 @@ pub fn restore_ruled_out(
                         .is_some_and(|content| content.trim_start().starts_with(&key))
             })
             .ok_or(RulingRefusal::InlineClaim(*index))?;
+        // Anything written beside the date since, a comment too, is not the ruling's to remove.
+        if lines.text(line).map(str::trim) != Some(ruled_line.as_str()) {
+            return Err(RulingRefusal::ChangedSinceRuled(slug.to_string()));
+        }
         removals.push(lines.range(line).ok_or(RulingRefusal::EditNotExact)?);
     }
     let mut edited = text.to_string();
@@ -630,7 +673,7 @@ mod tests {
             );
             let folder = FolderRead::default();
             assert_eq!(
-                rule_out(&folder, slug, "threshold", "700", &day("2026-11-25")),
+                rule_out(folder, slug, "threshold", "700", &[], &day("2026-11-25")),
                 Err(refusal)
             );
         }
@@ -666,16 +709,17 @@ mod tests {
             std::collections::BTreeSet::new(),
         );
         let ruled = rule_out(
-            &folder,
+            folder.clone(),
             slug,
             "fact:Monthly claims",
             "3,500",
+            &shown_of(&folder, slug, "fact:Monthly claims"),
             &day("2026-11-25"),
         )
         .unwrap();
         assert_eq!(ruled.claims, [0]);
         assert!(matches!(
-            rule_out(&folder, slug, "fact", "3,500", &day("2026-11-25")),
+            rule_out(folder, slug, "fact", "3,500", &[], &day("2026-11-25")),
             Err(RulingRefusal::NotStanding { .. })
         ));
     }
@@ -726,18 +770,20 @@ mod tests {
             std::collections::BTreeSet::new(),
         );
         let on_relation = rule_out(
-            &folder,
+            folder.clone(),
             slug,
             "decided_by",
             "organization/roles/a",
+            &shown_of(&folder, slug, "decided_by"),
             &day("2026-11-25"),
         );
         assert_eq!(on_relation.unwrap().claims, [1]);
         let on_fact = rule_out(
-            &folder,
+            folder.clone(),
             slug,
             "fact:decided_by",
             "organization/roles/a",
+            &shown_of(&folder, slug, "fact:decided_by"),
             &day("2026-11-25"),
         );
         assert_eq!(on_fact.unwrap().claims, [3]);
@@ -768,6 +814,72 @@ mod tests {
         format!(
             "  - says: threshold\n    value: \"{value}\"\n    basis: seen\n    when: {when}\n{since}    source: sources/manual.md\n    quote: \"{value} on {when}\"\n"
         )
+    }
+
+    /// Every claim of `says` on `slug` that is not ruled out, as the overview shows them.
+    fn shown_of(folder: &FolderRead, slug: &str, says: &str) -> Vec<String> {
+        crate::overview::overview(folder, &day("2026-11-25"))
+            .documents
+            .iter()
+            .filter(|document| document.slug == slug)
+            .flat_map(|document| &document.relations)
+            .filter(|relation| relation.says == says)
+            .flat_map(|relation| &relation.answers)
+            .flat_map(|given| given.claim_ids.clone())
+            .collect()
+    }
+
+    #[test]
+    fn how_it_is_marks_no_claim_the_person_was_not_shown() {
+        let on = day("2026-11-25");
+        let seen = threshold("300", "2026-11-01", "") + &threshold("700", "2026-11-02", "");
+        let shown = shown_of(
+            &folder_of(THRESHOLD, "decision", &seen),
+            THRESHOLD,
+            "threshold",
+        );
+        let changed = Err(RulingRefusal::ChangedSinceAsked(THRESHOLD.to_string()));
+        // 900 was written meanwhile, or one of the claims shown was written twice.
+        for added in [("900", "2026-11-03"), ("700", "2026-11-02")] {
+            let now = seen.clone() + &threshold(added.0, added.1, "");
+            let now = folder_of(THRESHOLD, "decision", &now);
+            assert_eq!(
+                rule_out(now, THRESHOLD, "threshold", "300", &shown, &on),
+                changed
+            );
+        }
+    }
+
+    #[test]
+    fn how_it_is_leaves_the_chosen_answer_alone_standing() {
+        let on = day("2026-11-25");
+        // 300 replaced 200, which would stand again once 300 is ruled out.
+        let claims = [
+            threshold("200", "2025-06-01", ""),
+            threshold("300", "2026-11-20", "    since: 2026-11-10\n"),
+            threshold("700", "2026-11-21", ""),
+        ]
+        .concat();
+        let folder = folder_of(THRESHOLD, "decision", &claims);
+        let shown = shown_of(&folder, THRESHOLD, "threshold");
+        let ruled = rule_out(folder, THRESHOLD, "threshold", "700", &shown, &on).unwrap();
+        assert_eq!(ruled.claims, [0, 1]);
+    }
+
+    #[test]
+    fn undo_keeps_what_was_written_beside_its_date() {
+        let ruled = rule_claims_out(HAND_EDITED, &[0], &day("2026-11-25")).unwrap();
+        let line = "ruled_out: 2026-11-25";
+        for beside in [
+            format!("{line} # Dana said so"),
+            "ruled_out: '2026-11-25'".into(),
+        ] {
+            let noted = ruled.text.replace(line, &beside);
+            assert_eq!(
+                restore_ruled_out(SLUG, &noted, &ruled.ids, "2026-11-25"),
+                Err(RulingRefusal::ChangedSinceRuled(SLUG.to_string()))
+            );
+        }
     }
 
     /// The claims that give `answer` and are not ruled out, as the overview shows them.

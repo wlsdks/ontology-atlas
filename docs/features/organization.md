@@ -484,8 +484,9 @@ by hand").
   question closes. The line leaves the map and Flow. Undo hands the marked
   claims to `organization_restore`, which finds each by what identifies it,
   wherever it now stands in the list. An edit elsewhere in the file does not
-  end the Undo; a marked claim that was edited, removed or already restored
-  refuses the whole of it, and nothing is restored. Where nothing stands any more, the panel's row,
+  end the Undo; a marked claim that was edited, removed, already restored,
+  or whose `ruled_out` line gained a comment refuses the whole of it, and
+  nothing is restored. Where nothing stands any more, the panel's row,
   Not known yet and its copied checklist say Ruled out and the day instead of
   Nobody has said. No agent and no MCP tool reaches these commands, and the
   write judge refuses an agent that adds or removes `ruled_out` itself.
@@ -697,8 +698,12 @@ freshness window. A retired
 answer is struck through with why: Ruled out on a date, Replaced, No longer
 exists, How it was, or Earlier word. Where accounts differ, each standing
 answer offers **This is how it is**: `organization_rule` rules the others out
-with today's date, the folder is read again, and a toast says how many other
-answers it ruled out and offers Undo. `organization_rule` answers which
+with today's date, an older answer that would stand again once they are gone
+with them, so the chosen answer alone stands. The page sends the `claimIds` of
+every answer it shows; when the document holds other claims by now, nothing is
+written, and the page reads the folder again and says so. After a ruling the
+folder is read again, and a toast says how many other answers were marked and
+offers Undo. `organization_rule` answers which
 claims it ruled out and the date; Undo hands exactly those to
 `organization_restore`, so undoing a later ruling never undoes an earlier one
 of the same relation. When one of them is no longer as the ruling left it,

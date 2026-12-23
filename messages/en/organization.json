@@ -683,7 +683,7 @@
       "notSo": {
         "action": "This is not so",
         "label": "This is not so: {relation}, {answer}",
-        "hint": "{count, plural, one {# statement in {title} is marked as ruled out. It stays in the document.} other {# statements in {title} are marked as ruled out. They stay in the document.}}",
+        "hint": "{count, plural, one {# statement in {title} will be marked as ruled out. It stays in the document.} other {# statements in {title} will be marked as ruled out. They stay in the document.}}",
         "standsAgain": "{answers} will stand again.",
         "done": "Ruled out"
       }
