@@ -235,7 +235,7 @@
     "scrollRegionLabel": "단축키 목록"
   },
   "hint": {
-    "relayoutLabel": "자동 정렬",
+    "relayoutLabel": "다시 정렬",
     "expandAllAriaLabel": "모든 개념 펼치기",
     "expandAllTitle": "접힌 개념을 모두 펼치고 화면에 맞추기",
     "expandAllLabel": "전체 펼치기",
@@ -258,14 +258,7 @@
     "searchTitle": "개념 검색",
     "searchLabel": "검색",
     "viewLabel": "보기",
-    "viewMenuShape": "지도 모양",
-    "viewMenuSets": "개념 묶음",
-    "viewMenuRecent": "최근 바뀐 개념 밝게",
-    "viewMenuLayout": "배치",
-    "replayLabel": "만들어진 순서 재생",
-    "replayStopLabel": "재생 멈추기",
-    "replayHint": "개념이 생긴 순서대로 다시 그려요",
-    "replayUnavailableHint": "평면 지도에서 재생할 수 있어요",
-    "manageSetsLabel": "개념 묶음 관리…"
+    "viewMenuRecent": "최근 {days, number}일에 바뀐 것 밝게",
+    "manageSetsLabel": "개념 묶음…"
   }
 }

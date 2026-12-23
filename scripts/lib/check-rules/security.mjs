@@ -59,7 +59,7 @@ export const rules = [
       /^src\/views\/project-detail\/ui\/ProjectDetailPage\.tsx$/,
       /^src\/views\/project-detail\/model\/project-lead\.ts$/,
       /^src\/views\/change-briefing\/ui\/sources\/OriginalSourceBody\.tsx$/,
-      /^src\/widgets\/(?:analysis-workbench\/ui\/AnalysisWorkbench|full-detail\/ui\/FullDetail)\.tsx$/,
+      /^src\/widgets\/(?:analysis-workbench\/ui\/AnalysisWorkbench|full-detail\/ui\/FullDetail(?:BodyEdit)?)\.tsx$/,
       /^scripts\/lib\/check-rules\/security\.mjs$/,
       /^tests\/contract\/security\/security-surfaces\.contract\.test\.ts$/,
     ],

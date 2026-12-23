@@ -158,9 +158,12 @@ export function OntologyResetSettings() {
           </p>
         ) : null}
         <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" disabled={busy} onClick={close} data-testid="app-settings-reset-cancel">
-            {tSettings('projectForm.actions.cancel')}
-          </Button>
+          {/* A clear under way is taken back by its Undo, not stopped halfway, so nothing here offers to. */}
+          {busy ? null : (
+            <Button variant="ghost" onClick={close} data-testid="app-settings-reset-cancel">
+              {tSettings('projectForm.actions.cancel')}
+            </Button>
+          )}
           <Button
             variant="outline"
             disabled={busy}

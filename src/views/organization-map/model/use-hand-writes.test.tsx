@@ -207,12 +207,14 @@ describe('a node made by hand', () => {
 describe('a description written by hand', () => {
   const SLUG = 'organization/units/claims';
   const BEFORE = '---\ntype: unit\ntitle: Claims\nsummary: Claims\nclaims: []\n---\n';
-  const describeOnce = async (text: string) => {
+  /** `meanwhile` is what an agent adds before the save answers. */
+  const describeOnce = async (text: string, meanwhile = '') => {
     const disk = openAppDisk({ [`${SLUG}.md`]: BEFORE });
     vault.handle = disk.folder;
     vault.updateFrontmatter.mockImplementation(async (slug: string, updates: { summary: string }) => {
-      disk.write(`${slug}.md`, BEFORE.replace('summary: Claims', `summary: ${updates.summary}`));
-      return true;
+      const text = BEFORE.replace('summary: Claims', `summary: ${updates.summary}`);
+      disk.write(`${slug}.md`, `${text}${meanwhile}`);
+      return text !== BEFORE && text;
     });
     const { view } = hands();
     await act(async () => view.result.current.describe(SLUG, 'Claims', text));
@@ -228,6 +230,18 @@ describe('a description written by hand', () => {
     expect(vault.updateFrontmatter).toHaveBeenLastCalledWith(SLUG, { summary: 'Settles refunds. Answers the phone.' }, { expectedMtime: expect.any(Number) });
     await describeOnce('  ');
     expect(vault.updateFrontmatter).toHaveBeenLastCalledWith(SLUG, { summary: 'Claims' }, { expectedMtime: expect.any(Number) });
+  });
+
+  it('says nothing and offers no Undo when the document already said it', async () => {
+    await describeOnce('Claims');
+    expect(shown).toHaveLength(0);
+  });
+
+  it('keeps an agent\'s line that landed before the save answered', async () => {
+    const disk = await describeOnce('Settles refunds.', 'A line.\n');
+    await act(async () => shown.at(-1)!.action!.onClick());
+    await vi.waitFor(() => expect(shown.at(-1)!.tone).toBe('error'));
+    expect(disk.text(`${SLUG}.md`)).toContain('A line.');
   });
 
   it('goes back with Undo, unless the file changed since', async () => {

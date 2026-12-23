@@ -9,7 +9,7 @@ import {
   VaultConflictError,
   type ReferrerRewriteReport,
 } from '@/entities/vault-session';
-import type { VaultDoc } from '@/entities/docs-vault';
+import { moveEditorDraft, type VaultDoc } from '@/entities/docs-vault';
 import {
   useOntologyInsight,
   useOpenVaultRevisionState,
@@ -35,10 +35,7 @@ import { useManualWriteUndo, type ChosenConcept } from '@/features/manual-write-
 import { useSaveTextFile } from '@/features/save-text-file';
 import { useToast } from '@/shared/ui';
 import { TimeoutError, withTimeout } from '@/shared/lib/scheduling/with-timeout';
-import {
-  bodyStartOffset,
-  moveEditorDraft,
-} from '@/widgets/docs-vault';
+import { bodyStartOffset } from '@/widgets/docs-vault';
 import { kindChangeReceipt } from '../lib/doc-actions/kind-change-receipt';
 import { reclassifyMoveTarget } from '../lib/doc-actions/kind-folder-move';
 import { buildDocsVaultPopoutHtml } from '../lib/doc-actions/popout-template';
@@ -268,8 +265,7 @@ export function useDocWriteActions({
       runManualWrite({
         slug,
         name: deleteTarget.title,
-        write: () => localVault.deleteDoc(slug, { expectedMtime }),
-        written: null,
+        write: () => localVault.deleteDoc(slug, { expectedMtime }).then(() => null),
         chosen: { slug },
         message: tMap('conceptEdit.deleted', { name: deleteTarget.title }),
       }),
@@ -347,14 +343,10 @@ export function useDocWriteActions({
   const commitCreateDoc = useCallback(
     async (node: NewNodeRequest) => {
       const slug = await editorSlug(node.title, node.kind);
-      let written: string | null = null;
       await runManualWrite({
         slug,
         name: node.title,
-        write: async () => {
-          written = (await localVault.createNodeDoc(node)).text;
-        },
-        written: () => written,
+        write: async () => (await localVault.createNodeDoc(node)).text,
         message: tMap('createNode.toastCreated', { name: node.title }),
       });
       rememberRecent(slug);

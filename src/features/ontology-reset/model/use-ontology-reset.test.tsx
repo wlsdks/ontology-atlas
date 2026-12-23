@@ -100,3 +100,13 @@ it('says how far a run is, and reads the copies again only at its end', async ()
   expect(said).toEqual([0, 1, 2].map((done) => ({ act: 'undo', done, total: 3 })));
   expect(disk.calls.filter(({ command, path }) => command.startsWith('read') && path.includes('/removed/') && path.endsWith('.md'))).toHaveLength(3);
 });
+
+it('keeps the count standing until the folder has been read again', async () => {
+  const said: unknown[] = [];
+  session.refresh = async () => { said.push(readResetRun(disk.folder)); readFolder(); };
+  const { result } = renderHook(() => useOntologyReset());
+  let cleared: ClearedConcepts | undefined;
+  await act(async () => { cleared = await result.current.clear(); });
+  await act(async () => { await result.current.undo(cleared!); });
+  expect(said).toEqual(['clear', 'undo'].map((ran) => ({ act: ran, done: 3, total: 3 })));
+});

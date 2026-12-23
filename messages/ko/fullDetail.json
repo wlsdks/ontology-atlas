@@ -45,6 +45,10 @@
     "cancel": "취소",
     "placeholder": "이 개념에 대해 설명을 적어보세요…",
     "saving": "저장 중…",
-    "keysHint": "{key}Enter로 저장해요"
+    "keysHint": "{key}Enter로 저장해요",
+    "goOn": "이어서 쓰기",
+    "discard": "쓰던 글 버리기",
+    "leftWithDraft": "쓰던 글을 남겨 두었어요. 자세히 보기를 다시 열면 이어서 쓸 수 있어요.",
+    "draftInDocuments": "이 문서에 저장하지 않은 글이 있어요. 문서 화면에서 이어서 쓸 수 있어요."
   }
 }

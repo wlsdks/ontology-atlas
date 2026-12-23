@@ -18,8 +18,8 @@ function setup() {
     get fileHandles() {
       return new Map([...files.keys()].map((slug) => [slug, handleFor(slug)]));
     },
-    saveDoc: vi.fn(async (slug: string, content: string) => void files.set(slug, content)),
-    createDoc: vi.fn(async (slug: string, content: string) => void files.set(slug, content)),
+    saveDoc: vi.fn(async (slug: string, content: string) => { files.set(slug, content); return content; }),
+    createDoc: vi.fn(async (slug: string, content: string) => { files.set(slug, content); return content; }),
     deleteDoc: vi.fn(async (slug: string) => void files.delete(slug)),
   };
   const toast = { show: vi.fn(), dismiss: vi.fn() };
@@ -58,18 +58,23 @@ describe("undo of a manual write from the keyboard", () => {
     expect(hook.result.current.undoLastManualWrite()).toBe(false);
   });
 
+  it("says the uid line stays when the text put back had none", async () => {
+    const { files, vault, toast, hook, edit } = setup();
+    await edit();
+    vault.saveDoc.mockImplementation(async (slug, content) => { files.set(slug, `uid: a\n${content}`); return `uid: a\n${content}`; });
+    await act(async () => { hook.result.current.undoLastManualWrite(); });
+    expect(files.get("domains/a")).toBe("uid: a\nold");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoneWithUid", "info");
+  });
+
   it("puts both files of one write back, the last one first", async () => {
     const { files, vault, hook } = setup();
     files.set("project", "before");
     await act(() =>
       hook.result.current.runManualWrite({
         slug: "domains/b", name: "Refund",
-        write: async () => {
-          await vault.createDoc("domains/b", "made");
-          await vault.saveDoc("project", "linked");
-        },
-        written: "made",
-        alsoSlug: "project",
+        write: () => vault.createDoc("domains/b", "made"),
+        also: { slug: "project", write: () => vault.saveDoc("project", "linked") },
         message: "created",
       }),
     );
@@ -89,12 +94,8 @@ describe("undo of a manual write from the keyboard", () => {
     await act(() =>
       hook.result.current.runManualWrite({
         slug: "domains/b", name: "Refund",
-        write: async () => {
-          await vault.createDoc("domains/b", "made");
-          await vault.saveDoc("project", "linked");
-        },
-        written: "made",
-        alsoSlug: "project",
+        write: () => vault.createDoc("domains/b", "made"),
+        also: { slug: "project", write: () => vault.saveDoc("project", "linked") },
         message: "created",
       }),
     );
@@ -113,12 +114,8 @@ describe("undo of a manual write from the keyboard", () => {
     await act(() =>
       hook.result.current.runManualWrite({
         slug: "domains/b", name: "Refund",
-        write: async () => {
-          await vault.createDoc("domains/b", "made");
-          await vault.saveDoc("project", "linked");
-        },
-        written: "made",
-        alsoSlug: "project",
+        write: () => vault.createDoc("domains/b", "made"),
+        also: { slug: "project", write: () => vault.saveDoc("project", "linked") },
         message: "created",
       }),
     );
@@ -224,7 +221,7 @@ describe("the Undo a notice offers", () => {
         slug: "domains/a", name: "Refund",
         write: async () => {
           dismissedWhenWritten = toast.dismiss.mock.calls.some(([id]) => id === "notice:first");
-          await vault.saveDoc("domains/a", "newer");
+          return vault.saveDoc("domains/a", "newer");
         },
         message: "saved again",
       }),
@@ -247,7 +244,7 @@ describe("the Undo a notice offers", () => {
 
 describe("an Undo pressed while a hand edit is on its way", () => {
   /** An edit held at its own reading, before it writes anything. */
-  function held(vault: ReturnType<typeof setup>["vault"], hook: ReturnType<typeof setup>["hook"], write: () => Promise<unknown>) {
+  function held(vault: ReturnType<typeof setup>["vault"], hook: ReturnType<typeof setup>["hook"], write: () => Promise<string>) {
     let go!: () => void;
     const read = new Promise<void>((resolve) => void (go = resolve));
     const edit = trackHandEdit(read.then(() => hook.result.current.runManualWrite({ slug: "domains/a", name: "Refund", write, message: "saved again" })));
@@ -301,7 +298,7 @@ describe("an Undo pressed while a hand edit is on its way", () => {
     const before = shown.call(vault) as Map<string, unknown>;
     Object.defineProperty(vault, "fileHandles", { configurable: true, get: () => before });
     await act(() => hook.result.current.runManualWrite({
-      slug: "domains/b", name: "Refund", write: () => vault.createDoc("domains/b", "made"), written: "made", message: "created",
+      slug: "domains/b", name: "Refund", write: () => vault.createDoc("domains/b", "made"), message: "created",
     }));
     act(() => void hook.result.current.undoLastManualWrite());
     await act(async () => undefined);
@@ -317,10 +314,75 @@ describe("an Undo pressed while a hand edit is on its way", () => {
 it("chooses a deleted concept again once Undo has put its document back", async () => {
   const { files, vault, chooseAgain, hook } = setup();
   await act(() => hook.result.current.runManualWrite({
-    slug: "domains/a", name: "Refund", chosen: { slug: "domains/a", nodeId: "domain:a" }, write: () => vault.deleteDoc("domains/a"), written: null, message: "deleted",
+    slug: "domains/a", name: "Refund", chosen: { slug: "domains/a", nodeId: "domain:a" }, write: () => vault.deleteDoc("domains/a").then(() => null), message: "deleted",
   }));
   expect(chooseAgain).not.toHaveBeenCalled();
   await act(async () => void hook.result.current.undoLastManualWrite());
   expect(files.get("domains/a")).toBe("old");
   expect(chooseAgain).toHaveBeenCalledWith({ slug: "domains/a", nodeId: "domain:a" });
+});
+
+describe("another writer's line that lands before the write returns", () => {
+  /** An agent adds its line while the write waits for the folder to be read again. */
+  const agentAdds = (files: ReturnType<typeof setup>["files"], slug: string) => void files.set(slug, `${String(files.get(slug))}\nagent's line`);
+
+  it("stays, and Undo is refused", async () => {
+    const { files, vault, toast, hook } = setup();
+    await act(() => hook.result.current.runManualWrite({
+      slug: "domains/a", name: "Refund", message: "saved",
+      write: async () => {
+        const text = await vault.saveDoc("domains/a", "new");
+        agentAdds(files, "domains/a");
+        return text;
+      },
+    }));
+    await act(async () => void hook.result.current.undoLastManualWrite());
+    expect(files.get("domains/a")).toBe("new\nagent's line");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoChanged", "error");
+  });
+
+  it("stays in the second file of a write, and Undo leaves both files", async () => {
+    const { files, vault, toast, hook } = setup();
+    files.set("project", "before");
+    await act(() => hook.result.current.runManualWrite({
+      slug: "domains/b", name: "Refund", message: "created",
+      write: () => vault.createDoc("domains/b", "made"),
+      also: {
+        slug: "project",
+        write: async () => {
+          const text = await vault.saveDoc("project", "linked");
+          agentAdds(files, "project");
+          return text;
+        },
+      },
+    }));
+    await act(async () => void hook.result.current.undoLastManualWrite());
+    expect(files.get("project")).toBe("linked\nagent's line");
+    expect(files.get("domains/b")).toBe("made");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoChanged", "error");
+  });
+});
+
+it("takes back a file whose byte order mark the write kept", async () => {
+  const { files, toast, hook } = setup();
+  await act(() => hook.result.current.runManualWrite({
+    slug: "domains/a", name: "Refund", message: "saved",
+    write: async () => { files.set("domains/a", "\uFEFFnew"); return "\uFEFFnew"; },
+  }));
+  await act(async () => void hook.result.current.undoLastManualWrite());
+  expect(files.get("domains/a")).toBe("old");
+  expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info");
+});
+
+it("keeps only the file that changed when the second one already said it", async () => {
+  const { files, vault, hook } = setup();
+  files.set("project", "before");
+  await act(() => hook.result.current.runManualWrite({
+    slug: "domains/b", name: "Refund", message: "created",
+    write: () => vault.createDoc("domains/b", "made"),
+    also: { slug: "project", write: async () => false },
+  }));
+  files.set("project", "an agent's words");
+  await act(async () => void hook.result.current.undoLastManualWrite());
+  expect([...files]).toEqual([["domains/a", "old"], ["project", "an agent's words"]]);
 });

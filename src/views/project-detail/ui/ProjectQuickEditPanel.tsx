@@ -245,13 +245,11 @@ export function ProjectQuickEditPanel({
 
     try {
       const message = t("noticeApplied", { labels: changedLabels.join(", ") });
-      let written: string | false = false;
       const wrote = await runManualWrite({
         slug: noteSlug,
         name: nextPatch.name,
         message,
-        write: async () => (written = await patchProject(project.slug, nextPatch)),
-        written: () => written || null,
+        write: () => patchProject(project.slug, nextPatch),
       });
       const nextBaseline: QuickEditValues = {
         name: nextPatch.name,

@@ -7,7 +7,7 @@ import { MapStartScreen, type MapStartScreenProps, type MapStartStage } from './
 
 function show(change: Partial<MapStartScreenProps> = {}) {
   const act = {
-    onBuild: vi.fn(), onSetUpAgent: vi.fn(), onOpenConversation: vi.fn(), onStop: vi.fn(), onCreateByHand: vi.fn(),
+    onBuild: vi.fn(), onSetUpAgent: vi.fn(), onShowSetup: vi.fn(), onOpenConversation: vi.fn(), onStop: vi.fn(), onCreateByHand: vi.fn(),
     onChooseFolder: vi.fn(), onOpenDocuments: vi.fn(), onOpenMcp: vi.fn(), onUseAsOrganization: vi.fn(),
   };
   render(
@@ -44,6 +44,8 @@ describe('the Map before its first concept', () => {
   const STAGES: [MapStartStage, string[]][] = [
     [{ kind: 'no-agent' }, ['Set up Claude', 'Copy prompt for your agent', 'Build it yourself']],
     [{ kind: 'setting-up' }, ['Build it yourself']],
+    [{ kind: 'under-way', what: 'installing' }, ['Show the setup', 'Build it yourself']],
+    [{ kind: 'under-way', what: 'signingIn' }, ['Show the setup', 'Build it yourself']],
     [{ kind: 'ready', agent: 'Codex', provider: 'OpenAI' }, ['Build the map', 'Build it yourself']],
     [{ kind: 'connecting', agent: 'Codex', provider: 'OpenAI' }, ['Connecting to Codex…', 'Build it yourself']],
     [{ kind: 'drawing', startedAt: 0, reading: null, stopping: false }, ['Stop']],

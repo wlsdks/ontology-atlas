@@ -14,6 +14,7 @@
    - what it can rebuild or ask again: folder records, grants,
      preferences, the app's index;
    - each folder's last map place, lost without harm;
+   - agent chats, which Remove and Reconnect keep;
    - the agent undo store: a turn's files, kept only to restore them, never
      read as the ontology, pruned to the last conversations and deleted with
      an unlisted folder's state;

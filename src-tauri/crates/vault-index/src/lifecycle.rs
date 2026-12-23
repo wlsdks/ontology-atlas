@@ -311,6 +311,20 @@ pub(crate) fn open_reader(dir: &Path) -> rusqlite::Result<Option<Connection>> {
 
 /// `None` while the file is missing, empty or of another version; reading never creates it.
 pub(crate) fn open_store_reader(dir: &Path, store: &Store) -> rusqlite::Result<Option<Connection>> {
+    let conn = open_store_snapshot(dir, store)?;
+    if let Some(conn) = &conn {
+        conn.execute_batch("COMMIT;")?;
+    }
+    Ok(conn)
+}
+
+/// `open_store_reader` inside a read transaction, so every read until it ends sees the store whose
+/// version was just checked. Without it, a file reset in place between two reads (`retire_file`,
+/// Windows) answers the second with "no such table".
+pub(crate) fn open_store_snapshot(
+    dir: &Path,
+    store: &Store,
+) -> rusqlite::Result<Option<Connection>> {
     let path = store_path(dir, store);
     // Counted from before the file is looked at until SQLite has opened its `-wal` and `-shm`.
     let attaching = Attaching::begin(&path);
@@ -323,7 +337,7 @@ pub(crate) fn open_store_reader(dir: &Path, store: &Store) -> rusqlite::Result<O
         crate::pause::reached(crate::pause::Point::ReaderOpened, dir);
     }
     conn.busy_timeout(BUSY_TIMEOUT)?;
-    conn.execute_batch("PRAGMA query_only=1;")?;
+    conn.execute_batch("PRAGMA query_only=1; BEGIN;")?;
     let version: i32 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     drop(attaching);
     Ok((version == store.version).then_some(conn))

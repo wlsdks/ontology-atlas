@@ -122,6 +122,27 @@ fn spots_unlinked_bins_and_unparseable_manifests() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A fetch that ended after npx wrote its manifest: npx downloads the package then, so nothing is
+/// deleted and nothing counts as installed.
+#[test]
+fn an_entry_without_its_packages_is_still_to_download() {
+    let dir = scratch("manifest-only");
+    let entry = dir.join("entry");
+    build_entry(
+        &entry,
+        &EntryShape {
+            package_json: Some(HEALTHY_MANIFEST),
+            node_modules: false,
+            bin_entries: &[],
+        },
+    );
+    assert_eq!(
+        npx_entry_health(&entry, CLAUDE_SPEC),
+        NpxEntryHealth::Missing
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn leaves_a_foreign_entry_alone() {
     // Another spec's marker means someone else's entry: never delete it.

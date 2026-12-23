@@ -255,11 +255,33 @@ test.describe("Monitor's states", () => {
 
   test("no session: how to start one and what is left behind, without the field, and this computer on its own", async ({ page }) => {
     const changed = { path: "src/export/rows.ts", changedAt: 1 };
-    const left = { main: { commits: [], uncommitted: 1, latestFile: changed.path, onBase: true, files: [changed] } };
+    const deep = { path: `src/${"nested/".repeat(20)}rows.ts`, changedAt: 2 };
+    const korean = { path: `문서/${"아주 깊은 폴더/".repeat(12)}환불 정책.md`, changedAt: 3 };
+    const longName = { path: `src/${"a-very-long-name-".repeat(12)}settings.tsx`, changedAt: 4 };
+    const left = { main: { commits: [], uncommitted: 4, latestFile: changed.path, onBase: true, files: [changed, deep, korean, longName] } };
     await openWorkStatus(page, [main], left, { width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
     await expect(page.getByTestId("monitor-nobody-lead")).toContainText("No agent is working in this folder now");
     await expect(page.getByTestId("monitor-start-command")).toContainText("cd ~/repo && claude");
-    await expect(page.getByTestId("monitor-file-left")).toContainText(changed.path);
+    await expect(page.getByTestId("monitor-file-left").filter({ hasText: changed.path })).toBeVisible();
+    const rowOf = ({ path }: { path: string }) => page.getByTestId("monitor-file-left").filter({ hasText: path }).evaluate((row) => {
+      const at = (id: string) => row.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+      const cut = (box: Element) => box.scrollWidth > box.clientWidth;
+      const [folder, name] = [at("monitor-file-folder"), at("monitor-file-name")];
+      const end = name.lastElementChild!;
+      return {
+        startsAt: folder.getBoundingClientRect().left,
+        folderCut: cut(folder),
+        nameCut: [...name.children].some(cut),
+        kept: end.textContent,
+        endInside: end.getBoundingClientRect().right <= folder.parentElement!.getBoundingClientRect().right + 0.5,
+      };
+    });
+    const whole = await rowOf(changed);
+    expect(whole).toMatchObject({ folderCut: false, nameCut: false });
+    for (const file of [deep, korean]) {
+      expect(await rowOf(file), file.path).toMatchObject({ startsAt: whole.startsAt, folderCut: true, nameCut: false, endInside: true });
+    }
+    expect(await rowOf(longName)).toMatchObject({ startsAt: whole.startsAt, nameCut: true, kept: "settings.tsx", endInside: true });
     await expect(page.getByTestId("field-area")).toHaveCount(0);
     expect((await bridgeCalls(page)).invoked.filter(({ command }) => command === "work_status_field")).toHaveLength(0);
     await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(A_FIGURE);

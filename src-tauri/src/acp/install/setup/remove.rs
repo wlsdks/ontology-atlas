@@ -1,75 +1,217 @@
-//! Remove what Atlas installed: the Node runtime, the Claude Code package in the app's prefix, and
-//! the app folder's sign-in. Everything lies under the app's data folder; a Claude Code the person
-//! installed, and its terminal sign-in, are elsewhere and are never touched.
+//! Remove what Atlas installed: the sign-in Atlas keeps, the Claude Code package in the app's prefix
+//! and the Node runtime. Everything lies under the app's data folder or in its own keychain item; a
+//! Claude Code the person installed, and its terminal sign-in, are elsewhere and are never touched.
 
-use std::path::Path;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+use crate::acp::clearing::Why;
+use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
+use crate::acp::install::node::older::Stays;
 use crate::acp::install::{cli, node};
+use crate::acp::registry::{RegistryLaunch, registry, registry_agent};
 
-/// Deletes the app-owned copies for `runtime_id`. A part already gone is not an error.
-pub(crate) fn remove_setup(runtime_id: &str, app_data: &Path) -> Result<(), String> {
+/// What Remove did.
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Removed {
+    pub node_kept: Option<NodeKept>,
+    pub chats_ended: bool,
+}
+
+/// Why Node.js, or an older copy of it, stayed.
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(
+    tag = "because",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub(crate) enum NodeKept {
+    AnotherAgent { runtime_id: String },
+    InUse,
+}
+
+fn left(path: &Path, err: &std::io::Error) -> Why {
+    Why::LeftBehind {
+        detail: format!("left-behind:{}: {err}", path.display()),
+    }
+}
+
+/// Deletes the app-owned copies for `runtime_id`, the sign-in first: while that may still be stored,
+/// nothing else goes. A part already gone is not an error. Answers why Node.js stayed.
+pub(crate) fn remove_setup(
+    runtime_id: &str,
+    home: Option<&Path>,
+    path_env: Option<&OsStr>,
+    app_data: &Path,
+    probe: &FsProbe<'_>,
+    keychain_limit: Duration,
+) -> Result<Option<NodeKept>, Why> {
     if !super::SETS_UP_IN_APP.contains(&runtime_id) {
-        return Err("unsupported".to_string());
+        return Err(Why::Unsupported);
     }
-    let gone = |result: std::io::Result<()>| match result {
-        Ok(()) => Ok(()),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(format!("remove-failed:{err}")),
-    };
+    crate::acp::isolation::clear_app_folder(runtime_id, app_data, keychain_limit)?;
+    remove_cli(runtime_id, app_data)?;
+    let in_use = remove_older_node(app_data)?;
+    if let Some(runtime_id) = agent_node_serves(runtime_id, home, path_env, app_data, probe) {
+        return Ok(Some(NodeKept::AnotherAgent { runtime_id }));
+    }
+    if in_use {
+        remove_node_except_older(app_data)?;
+        return Ok(Some(NodeKept::InUse));
+    }
+    remove_folder(&node::managed_node_root(app_data))?;
+    Ok(None)
+}
 
-    gone(std::fs::remove_dir_all(node::managed_node_root(app_data)))?;
-
-    if let Some(package) = cli::installable_package(runtime_id) {
-        let name = package.rsplit_once('@').map_or(package, |(name, _)| name);
-        let prefix = cli::managed_cli_prefix(app_data);
-        for modules in [
-            prefix.join("lib").join("node_modules"),
-            prefix.join("node_modules"),
-        ] {
-            gone(std::fs::remove_dir_all(modules.join(name)))?;
-        }
-        let bin_name = crate::acp::registry::registry_agent(runtime_id)
-            .and_then(|agent| agent.cli.clone())
-            .unwrap_or_default();
-        if !bin_name.is_empty() {
-            for dir in [prefix.join("bin"), prefix.clone()] {
-                for suffix in ["", ".cmd", ".ps1"] {
-                    let shim = dir.join(format!("{bin_name}{suffix}"));
-                    if shim.is_symlink() || shim.is_file() {
-                        gone(std::fs::remove_file(&shim))?;
-                    }
-                }
-            }
-        }
-        if holds_no_package(&prefix) {
-            gone(std::fs::remove_dir_all(&prefix))?;
+/// No agent starts from an older copy, so those go even where the Node.js itself stays. Answers
+/// whether one stays because a program still runs from it.
+fn remove_older_node(app_data: &Path) -> Result<bool, Why> {
+    let mut in_use = false;
+    for (copy, stays) in node::older::delete_unused(app_data) {
+        match stays {
+            Stays::InUse => in_use = true,
+            Stays::NotDeleted(err) => return Err(left(&copy, &err)),
         }
     }
+    Ok(in_use)
+}
 
-    // The same deletion as Reconnect, without preparing the folder again.
-    if crate::acp::isolation::isolation_for(runtime_id).is_some() {
-        let dir = app_data.join("agent-config").join(runtime_id);
-        crate::acp::isolation::remove_shadow_credentials(&dir);
-        gone(std::fs::remove_dir_all(&dir))?;
+fn remove_node_except_older(app_data: &Path) -> Result<(), Why> {
+    let older = node::older::older_copies(app_data);
+    let root = node::managed_node_root(app_data);
+    let entries = std::fs::read_dir(&root).map_err(|err| left(&root, &err))?;
+    for entry in entries {
+        let path = entry.map_err(|err| left(&root, &err))?.path();
+        if older.contains(&path) {
+            continue;
+        }
+        if path.is_dir() {
+            remove_folder(&path)?;
+        } else {
+            remove_file(&path)?;
+        }
     }
     Ok(())
 }
 
-/// No package is left in the prefix, so the folder is only what npm made around them.
-fn holds_no_package(prefix: &Path) -> bool {
-    let packages = |modules: &Path| {
-        std::fs::read_dir(modules).is_ok_and(|entries| {
-            entries.flatten().any(|entry| {
-                let name = entry.file_name();
-                let name = name.to_string_lossy();
-                if name.starts_with('.') {
-                    return false;
+fn remove_cli(runtime_id: &str, app_data: &Path) -> Result<(), Why> {
+    let Some(name) = package_name(runtime_id) else {
+        return Ok(());
+    };
+    let prefix = cli::managed_cli_prefix(app_data);
+    for modules in module_folders(&prefix) {
+        remove_folder(&modules.join(name))?;
+    }
+    if let Some(bin_name) = registry_agent(runtime_id).and_then(|agent| agent.cli.as_deref()) {
+        for dir in [prefix.join("bin"), prefix.clone()] {
+            for suffix in ["", ".cmd", ".ps1"] {
+                let shim = dir.join(format!("{bin_name}{suffix}"));
+                if shim.is_symlink() || shim.is_file() {
+                    std::fs::remove_file(&shim).map_err(|err| left(&shim, &err))?;
                 }
-                // A scope folder counts only when it holds a package.
-                !name.starts_with('@')
-                    || std::fs::read_dir(entry.path()).is_ok_and(|mut inner| inner.next().is_some())
-            })
+            }
+        }
+    }
+    if let Some(package) = cli::AgentPackage::of(runtime_id, app_data) {
+        for path in package.leftovers() {
+            if path.is_dir() {
+                remove_folder(&path)?;
+            } else {
+                remove_file(&path)?;
+            }
+        }
+    }
+    if another_package(&prefix, name).is_some() {
+        return Ok(());
+    }
+    remove_folder(&prefix)
+}
+
+fn remove_file(file: &Path) -> Result<(), Why> {
+    match std::fs::remove_file(file) {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(left(file, &err)),
+        _ => Ok(()),
+    }
+}
+
+fn remove_folder(folder: &Path) -> Result<(), Why> {
+    match crate::acp::isolation::remove_tree(folder) {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(left(folder, &err)),
+        _ => Ok(()),
+    }
+}
+
+/// Another agent that runs on Atlas's Node.js: its package is in Atlas's npm folder, or
+/// it starts through npx, its program is here and this computer has no other Node.js. An agent
+/// whose program is not known cannot be told to be here, so it does not count.
+pub(crate) fn agent_node_serves(
+    runtime_id: &str,
+    home: Option<&Path>,
+    path_env: Option<&OsStr>,
+    app_data: &Path,
+    probe: &FsProbe<'_>,
+) -> Option<String> {
+    let prefix = cli::managed_cli_prefix(app_data);
+    if let Some(package) = another_package(&prefix, package_name(runtime_id).unwrap_or_default()) {
+        let agent = registry()
+            .iter()
+            .find(|agent| package_name(&agent.id) == Some(package.as_str()));
+        return Some(agent.map_or(package, |agent| agent.id.clone()));
+    }
+    let dirs = candidate_bin_dirs(home, path_env, probe, None, None);
+    let found = |name: &str| resolve_command(name, &dirs, probe).is_some();
+    if found("node") && found("npx") {
+        return None;
+    }
+    registry()
+        .iter()
+        .find(|agent| {
+            agent.id != runtime_id
+                && matches!(agent.launch, RegistryLaunch::Npx { .. })
+                && agent.cli.as_deref().is_some_and(found)
+        })
+        .map(|agent| agent.id.clone())
+}
+
+fn package_name(runtime_id: &str) -> Option<&'static str> {
+    let package = cli::installable_package(runtime_id)?;
+    Some(package.rsplit_once('@').map_or(package, |(name, _)| name))
+}
+
+/// Where npm puts global packages below a prefix, on Unix and on Windows.
+fn module_folders(prefix: &Path) -> [PathBuf; 2] {
+    [
+        prefix.join("lib").join("node_modules"),
+        prefix.join("node_modules"),
+    ]
+}
+
+/// A package other than `name` in the prefix; what npm keeps for itself starts with a dot.
+fn another_package(prefix: &Path, name: &str) -> Option<String> {
+    let entries = |folder: &Path| -> Vec<String> {
+        std::fs::read_dir(folder).map_or_default(|entries| {
+            entries
+                .flatten()
+                .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                .filter(|entry| !entry.starts_with('.'))
+                .collect()
         })
     };
-    !packages(&prefix.join("lib").join("node_modules")) && !packages(&prefix.join("node_modules"))
+    module_folders(prefix)
+        .iter()
+        .flat_map(|modules| {
+            entries(modules).into_iter().flat_map(|entry| {
+                if entry.starts_with('@') {
+                    entries(&modules.join(&entry))
+                        .iter()
+                        .map(|package| format!("{entry}/{package}"))
+                        .collect()
+                } else {
+                    vec![entry]
+                }
+            })
+        })
+        .find(|package| package != name)
 }

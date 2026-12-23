@@ -12,7 +12,7 @@ routes: [/topology]
 - The camera group in the map's bottom-right corner: **Fit** (`0`) fits the
   camera to the graph bounds, then **Shortcuts** (`?`) opens the shortcut sheet.
   Each segment shows its word and the key it already answers to; growth replay
-  lives in the View menu. Trackpad pinch zoom is an additional path. Fit also
+  lives in Settings › Map. Trackpad pinch zoom is an additional path. Fit also
   forgets the view's kept camera, so the next launch opens that view at its
   usual framing (see "Reopening where you left" in [`canvas.md`](canvas.md)); in
   Hex, Fit returns the board to its rest. In Neural, closing a detail panel preserves selection and exposes Fit to clear

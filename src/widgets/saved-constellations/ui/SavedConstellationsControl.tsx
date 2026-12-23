@@ -20,6 +20,7 @@ import { ChromeChip } from '@/shared/ui/controls/chrome-chip';
 import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
 import { closeKeepingUnsavedText, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { cn } from '@/shared/lib/cn';
+import { menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { placeAnchoredPopover } from '@/shared/lib/overlays/anchored-popover';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -46,7 +47,8 @@ interface Props {
 
 const TITLE_ID = 'saved-constellation-editor-title';
 
-const LIST_WIDTH = 320;
+/** The heading and the button that starts a set stand on one line in every language. */
+const LIST_WIDTH = 360;
 const LIST_GAP = 8;
 
 interface ListPlacement {
@@ -443,16 +445,15 @@ export function SavedConstellationsControl({
         style={listPlacement ? { left: listPlacement.left, top: listPlacement.top, width: listPlacement.width } : undefined}
         data-testid="saved-constellations-list"
         className={cn(
-          'absolute z-40 overflow-hidden rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-2)] [--topology-motion-panel-duration:var(--motion-fast)]',
+          menuSurface('map'),
+          // Its head and list carry their own insets.
+          'absolute z-40 overflow-hidden p-0 [--topology-motion-panel-duration:var(--motion-fast)]',
           // Until the first measurement lands (before paint) the fixed hang stands.
-          listPlacement ? null : 'left-0 top-[calc(100%+0.5rem)] w-80',
+          listPlacement ? null : 'left-0 top-[calc(100%+0.5rem)] w-[360px]',
         )}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[color:var(--color-divider)] px-4 py-3">
-          <div>
-            <p className="font-mono text-label uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">{t('eyebrow')}</p>
-            <h2 id={listHeadingId} className="mt-1 text-title text-[color:var(--color-text-primary)]">{t('listTitle')}</h2>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[color:var(--map-menu-border)] px-4 py-3">
+          <h2 id={listHeadingId} className="whitespace-nowrap text-title text-[color:var(--map-panel-text-primary)]">{t('listTitle')}</h2>
           {store.status === 'ready' || store.status === 'saving' || store.status === 'loading' ? (
             createBlockedReason ? (
               <Tooltip content={createBlockedReason}>
@@ -476,9 +477,9 @@ export function SavedConstellationsControl({
             <p role="alert" className="mx-2 mb-2 rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2 text-body text-[color:var(--color-status-warning)]">{t('notFound')}</p>
           ) : null}
           {store.status === 'loading' ? (
-            <p className="px-2 py-6 text-center text-body text-[color:var(--color-text-tertiary)]">{t('loading')}</p>
+            <p className="px-2 py-6 text-center text-body text-[color:var(--map-panel-text-secondary)]">{t('loading')}</p>
           ) : store.status === 'unavailable' ? (
-            <p className="px-2 py-6 text-center text-body text-[color:var(--color-text-tertiary)]">{t('readOnly')}</p>
+            <p className="px-2 py-6 text-center text-body text-[color:var(--map-panel-text-secondary)]">{t('readOnly')}</p>
           ) : store.status === 'corrupt' || store.status === 'unsupported' || store.status === 'error' ? (
             <div
               role="alert"
@@ -487,15 +488,15 @@ export function SavedConstellationsControl({
             >
               <CircleAlert size={ICON_SIZE.md} aria-hidden="true" className="mt-0.5 shrink-0 text-[color:var(--color-danger-text-strong)]" />
               <div className="min-w-0 flex-1 space-y-3">
-                <p className="text-body text-[color:var(--color-text-primary)]">{t('loadError')}</p>
+                <p className="text-body text-[color:var(--map-panel-text-primary)]">{t('loadError')}</p>
                 <Button variant="outline" size="sm" onClick={() => void store.reload()}>{t('reload')}</Button>
               </div>
             </div>
           ) : store.constellations.length === 0 ? (
             <div className="px-3 py-8 text-center">
               <Bookmark size={ICON_SIZE.lg} className="mx-auto text-[color:var(--color-indigo-accent)]" aria-hidden="true" />
-              <p className="mt-3 text-body-lg text-[color:var(--color-text-primary)]">{t('emptyTitle')}</p>
-              <p className="mt-1 text-body text-[color:var(--color-text-tertiary)]">{t('emptyBody')}</p>
+              <p className="mt-3 text-body-lg text-[color:var(--map-panel-text-primary)]">{t('emptyTitle')}</p>
+              <p className="mt-1 text-body text-[color:var(--map-panel-text-secondary)]">{t('emptyBody')}</p>
             </div>
           ) : store.constellations.map((saved) => {
             const members = membersBySaved.get(saved) ?? [];
@@ -510,11 +511,11 @@ export function SavedConstellationsControl({
                 >
                   <SetThumbnail members={members} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body-lg font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{saved.folder.name}</span>
+                    <span className="block truncate text-body-lg font-[var(--font-weight-signature)] text-[color:var(--map-panel-text-primary)]">{saved.folder.name}</span>
                     {saved.folder.purpose ? (
-                      <span className="mt-1 line-clamp-2 text-body text-[color:var(--color-text-secondary)]">{saved.folder.purpose}</span>
+                      <span className="mt-1 line-clamp-2 text-body text-[color:var(--map-panel-text-secondary)]">{saved.folder.purpose}</span>
                     ) : null}
-                    <span className="mt-1 block text-label text-[color:var(--color-text-tertiary)]">{t('memberCount', { count: members.length })}{missing > 0 ? ` · ${t('missingCount', { count: missing })}` : ''}</span>
+                    <span className="mt-1 block text-label text-[color:var(--map-panel-text-secondary)]">{t('memberCount', { count: members.length })}{missing > 0 ? ` · ${t('missingCount', { count: missing })}` : ''}</span>
                   </span>
                 </RowButton>
                 <div className="flex shrink-0 flex-col gap-1">

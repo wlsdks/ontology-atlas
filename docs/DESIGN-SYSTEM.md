@@ -240,6 +240,16 @@ Heights come from one ladder, and a height outside it is a deviation: 24 (no tok
 
 ## Surface contracts
 
+- **What lies on top of the map is lighter, in the map's own cool hue.** Three steps, and nothing between them:
+
+  | Step | What | Surface · line | Corner · shadow |
+  |---|---|---|---|
+  | 1 | Toolbar, legend, chips | `--chrome-surface` · `--chrome-border` | `rounded-card` · `--chrome-shadow` |
+  | 2 | A panel beside the map | `--map-panel-surface` · `--map-panel-border` | `rounded-panel` · `--shadow-elevation-1` |
+  | 3 | Every menu opened over 1 or 2 | `--map-menu-surface` · `--map-menu-border` | `rounded-card` · `--shadow-elevation-2` |
+
+  Search, the shortcut sheet and dialogs cover the whole app and keep `--color-panel` / `--color-elevated` with `rounded-sheet`.
+- **A menu is one box and one row** (`menuSurface`, `menuRow`, `src/shared/ui/surfaces/menu-surface.ts`): box padding 4px, no gap between rows; a row 32px high, 10px at the sides, a 16px icon in the second ink and a `text-body` label; a second line makes it 48px. A group ends in one line (`menuRule`) edge to edge. Hover is `--map-panel-row-hover`; the chosen row is `--map-panel-row-active` with a check and no outline. Removing something is written in the ordinary ink. A menu on another screen has the same row on `--color-elevated` (`'app'`).
 - **Shell body slot.** Scroll containers do not compress children: `AppShell` declares `[&>*]:shrink-0` once, because page roots use `min-h-full` and flex would otherwise shrink the page box and trap its bottom reserve. A rule pages must remember fails on the next screen (`AppShell.test.tsx`; jsdom cannot see layout).
 - **A floating control over a scroller owes the page a reserve**: one declared inset, with the scroller's reserve derived as inset plus control height plus 12px (`--doc-reading-back-to-top-inset`, `-clearance`).
 - **Column existence promises content existence** (Git destination, `--git-*`). Render a column only when it has content; the work area is `min(content, remaining space)` (flex `0 1 auto` with `min-h-0`, never `flex-1`); two columns start at `lg`, with the timeline at `--git-timeline-w` (one whole concept name per row at the 1040 window), and a third context column of `--git-context-w` only where it fits in the page box beside the timeline and a 540px reader (from about 1560px; at 1920, 400 + 620 + 500 fill the 1520px box). The whole body wears the page box, so the track's two plates and the Commit and Push presses stay inside the title bar's edges. The track above them draws where the work is: two plates joined by an outgoing lane and a dashed incoming lane of `--git-lane-h`, each place one station line with its state mark (`StateMark`, `src/shared/ui/marks/state-mark.tsx`: hollow not committed, half only here, check shared, diamond to receive) and its count, each press a 32px action on the lane where its transition happens, its caption hanging into the gap under the lane at every width. A mark appears once per place (its station, its list heading), never on a row; a count appears once, on its station.

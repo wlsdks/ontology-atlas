@@ -2,7 +2,7 @@ import { editorHoldsText } from "@/entities/docs-vault";
 import type { LocalVaultActions, LocalVaultState } from "@/entities/vault-session";
 import { folderNameOnDisk } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
-import { readStrictUtf8Text } from "@/shared/lib/vault-folder/strict-utf8-text";
+import { readStrictUtf8Text, withoutByteOrderMark } from "@/shared/lib/vault-folder/strict-utf8-text";
 import { useToast } from "@/shared/ui";
 import { useCallback, useEffect, useRef } from "react";
 import { deadline } from "@/shared/lib/scheduling/delays";
@@ -11,20 +11,25 @@ import { type ChosenConcept, type ManualFileWrite, type ManualWrite, planUndo, t
 type Vault = Pick<LocalVaultState, "fileHandles" | "handle"> & Pick<LocalVaultActions, "saveDoc" | "createDoc" | "deleteDoc">;
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
+/**
+ * Writes one file and answers what it left there: the exact text, `null` for a file it took away, or
+ * `false` when it changed nothing. Undo is checked against this answer. A read of the file afterwards
+ * could hold an agent's words too, and Undo would erase them as ours.
+ */
+type FileWrite = () => Promise<string | null | false>;
+
 interface ManualWriteRequest {
   slug: string;
-  /** A write that answers `false` changed nothing: no Undo is kept and no toast shows. */
-  write: () => Promise<unknown>;
+  /** One that changed nothing keeps no Undo and shows no toast. */
+  write: FileWrite;
   /** The concept changed, as the person knows it once the write is undone: the Undo notice names it. */
   name: string;
   /** What the toast says; a function is read once the write is done. */
   message: string | (() => string);
-  /** What the write left, when the caller knows it; a function is read once the write is done. */
-  written?: string | null | (() => string | null);
   /** The concept the write takes away while it is chosen: Undo chooses it again, on either screen. */
   chosen?: ChosenConcept;
-  /** Another file the same write changes after `slug`; one Undo puts both back. */
-  alsoSlug?: string;
+  /** A second file, written once the first is; one Undo puts both back. */
+  also?: { slug: string; write: FileWrite };
 }
 
 /** Hand edits still on their way, from the press that asked for one until its notice shows or it fails. */
@@ -157,6 +162,7 @@ export function useManualWriteUndo({
         steps.push({ slug: file.slug, step });
       }
       const writer = vaultRef.current;
+      let gotUid = false;
       try {
         for (const { slug, step } of steps) {
           if (step.action === "delete") {
@@ -165,14 +171,18 @@ export function useManualWriteUndo({
               removalFailed();
               throw error;
             });
-          } else if (step.action === "create") await writer.createDoc(slug, step.content, { isEdit: false });
-          else await writer.saveDoc(slug, step.content, { expectedText: step.written });
+          } else {
+            const put = step.action === "create"
+              ? await writer.createDoc(slug, step.content, { isEdit: false })
+              : await writer.saveDoc(slug, step.content, { expectedText: step.written });
+            gotUid ||= put !== step.content;
+          }
           write.files = write.files.filter((file) => file.slug !== slug);
         }
         kept.write = null;
         withdrawUndoToast();
         if (write.chosen !== undefined && onScreen.current) chooseAgain(write.chosen);
-        toast.show(t("manualWrite.undone", { name: write.name }), "info");
+        toast.show(t(gotUid ? "manualWrite.undoneWithUid" : "manualWrite.undone", { name: write.name }), "info");
       } catch {
         // A file already put back is out of `write`, so another Undo tries only what is left.
         toast.show(t(write.files.length < steps.length ? "manualWrite.undoPartly" : "manualWrite.undoFailed"), "error");
@@ -189,21 +199,23 @@ export function useManualWriteUndo({
   const undo = useCallback((id: number) => handEditsLanded().then(() => undoKept(id)), [undoKept]);
 
   const writeAndOfferUndo = useCallback(
-    async ({ slug, name, write, message, written, chosen, alsoSlug }: ManualWriteRequest) => {
+    async ({ slug, name, write, message, chosen, also }: ManualWriteRequest) => {
       // A file that is not UTF-8 is refused here, before its write: Undo would put back replacement characters.
       const before = await readText(slug);
-      const alsoBefore = alsoSlug === undefined ? null : await readText(alsoSlug);
+      const alsoBefore = also ? await readText(also.slug) : null;
       withdrawUndoToast();
-      if ((await write()) === false) return false;
-      const after =
-        typeof written === "function" ? written() : written !== undefined ? written : await readText(slug);
+      const files: ManualFileWrite[] = [];
+      /** Whether the write changed its file, as `readText` would answer it. */
+      const wrote = async (at: string, had: string | null, run: FileWrite) => {
+        const left = await run();
+        if (left === false) return false;
+        files.push({ slug: at, before: had, after: left === null ? null : withoutByteOrderMark(left) });
+        return true;
+      };
+      if (!(await wrote(slug, before, write))) return false;
+      if (also) await wrote(also.slug, alsoBefore, also.write);
       kept.count += 1;
       const id = kept.count;
-      const files: ManualFileWrite[] = [{ slug, before, after }];
-      if (alsoSlug !== undefined) {
-        const alsoAfter = await readText(alsoSlug);
-        if (alsoAfter !== alsoBefore) files.push({ slug: alsoSlug, before: alsoBefore, after: alsoAfter });
-      }
       kept.write = { id, name, folder: folderRef.current, files, chosen };
       kept.undoToastId = toast.show(typeof message === "function" ? message() : message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id) });
       return true;

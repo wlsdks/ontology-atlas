@@ -356,28 +356,27 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
         return false;
       }
       try {
-        let written: string | null = null;
         let linked = true;
         await runManualWrite({
           slug: built.slug,
           name: input.title,
           write: async () => {
             const made = await vault.createNodeDoc(node);
-            written = made.text;
-            if (!container) return;
-            // Only the container's own list says it holds the new concept. A container that refuses the
-            // line (no `uid:` yet, or changed since it was read) keeps the concept, and the notice says so.
-            try {
-              await vault.updateFrontmatter(container.vaultSlug, {}, {
-                expectedMtime: container.mtime,
-                relation: { to: { relation: "contains", target: made.slug, targetKind: input.kind } },
-              });
-            } catch {
-              linked = false;
-            }
+            built = made;
+            return made.text;
           },
-          written: () => written,
-          alsoSlug: container?.vaultSlug,
+          // Only the container's own list says it holds the new concept. A container that refuses the
+          // line (changed since it was read) keeps the concept, and the notice says so.
+          also: container ? {
+            slug: container.vaultSlug,
+            write: () => vault.updateFrontmatter(container.vaultSlug, {}, {
+              expectedMtime: container.mtime,
+              relation: { to: { relation: "contains", target: built.slug, targetKind: input.kind } },
+            }).catch((): false => {
+              linked = false;
+              return false;
+            }),
+          } : undefined,
           message: () => t(linked ? "createNode.toastCreated" : "createNode.toastUnlinked", { name: input.title.trim(), place: container?.name ?? "" }),
         });
       } catch (caughtError) {
@@ -566,7 +565,12 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
       const slug = edit.target.vaultSlug;
       const expected = { expectedMtime: edit.target.mtime, expectedText: edit.raw };
       try {
-        await runManualWrite({ slug, name: nameOf(edit.node), write: () => vault.saveDoc(slug, content, expected), written: content, message });
+        await runManualWrite({
+          slug,
+          name: nameOf(edit.node),
+          write: () => vault.saveDoc(slug, content, expected),
+          message,
+        });
       } catch (error) {
         showNotSaved(error, slug);
         throw error;
@@ -622,18 +626,13 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
   const writeFirstDescription = useCallback(
     async (slug: string, node: { kind: CreateNodeInput["kind"]; title: string }, description: string) => {
       try {
-        let written: string | null = null;
         await runManualWrite({
           slug,
           name: node.title,
-          write: async () => {
-            const made = await vault.createNodeDoc({
-              ...newNodeRequestOf({ kind: node.kind, title: node.title, description }),
-              slug: slug.slice(slug.indexOf("/") + 1),
-            });
-            written = made.text;
-          },
-          written: () => written,
+          write: async () => (await vault.createNodeDoc({
+            ...newNodeRequestOf({ kind: node.kind, title: node.title, description }),
+            slug: slug.slice(slug.indexOf("/") + 1),
+          })).text,
           message: t("conceptEdit.documentMade", { name: node.title }),
         });
       } catch (error) {
@@ -686,8 +685,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
       await runManualWrite({
         slug,
         name: nameOf(selectedOntologyNode),
-        write: () => vault.deleteDoc(slug, { expectedMtime: nodeEditTarget.mtime }),
-        written: null,
+        write: () => vault.deleteDoc(slug, { expectedMtime: nodeEditTarget.mtime }).then(() => null),
         chosen: { slug, nodeId: selectedOntologyNode.id },
         message: t("conceptEdit.deleted", { name: nameOf(selectedOntologyNode) }),
       });

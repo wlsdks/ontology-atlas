@@ -212,15 +212,12 @@
   },
   "controls": {
     "relayoutToast": "マップを並べ直しています",
-    "spotlightTooltip": "最近の変更：{days, plural, other {直近#日間}}に変わった概念は明るく、ほかは薄く表示します",
     "spotlightEmptyTooltip": "最近の変更はありません。文書を編集するとここに表示されます",
-    "spotlightNeedsFolderTooltip": "オントロジーフォルダを開くと、最近変更された概念がここに表示されます",
     "spotlightLabel": "最近",
     "switchToMyDataLabel": "オントロジーフォルダを開く",
     "switchToMyDataTooltip": "オントロジーフォルダを開く：その概念がマップに表示されます（⌘O）",
     "close": "閉じる",
     "shortcutsTooltip": "キーボードショートカット (?)",
-    "spotlightWindowSummary": "直近{days}日 · {count}",
     "documentsLabel": "文書で見る",
     "commandBarAriaLabel": "マップのツール",
     "activityGroupAriaLabel": "エージェントの活動"
@@ -386,6 +383,7 @@
   "manualWrite": {
     "undo": "元に戻す",
     "undone": "「{name}」の変更を元に戻しました。ファイルは前の状態です。",
+    "undoneWithUid": "「{name}」の変更を元に戻しました。Atlasが追加したuidの行だけが残り、ほかは前の状態です。",
     "undoChanged": "元に戻していません。その後ディスク上でファイルが変わりました。",
     "undoUnsaved": "元に戻していません。まだ保存していない文章があるため、ドキュメントを残しました。",
     "undoNotLatest": "元に戻せるのは最新の変更だけです。",
@@ -410,7 +408,6 @@
     "chipLabel": "コードのその場しのぎ{count, number}か所。押すと地図上のどこにあるかが表示されます。",
     "chipLabelChange": "いまコードのその場しのぎは{count, number}か所、{direction, select, up {{since}より{amount, number}か所増えました} down {{since}より{amount, number}か所減りました} other {{since}と同じです}}（増えた数から減った数を引いた値）。少ないほど良い状態です。押すと地図上のどこにあるかが表示されます。",
     "viewMenuRow": "その場しのぎを表示",
-    "viewMenuHint": "問題を先送りしたコードを、そのコードを受け持つ概念の上に",
     "shortcut": "その場しのぎの表示・非表示",
     "title": "その場しのぎ",
     "oneLine": "原因を直さずに問題を先送りしたコードを、そのコードを受け持つ概念の上に置きました。",

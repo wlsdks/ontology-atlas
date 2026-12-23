@@ -34,7 +34,12 @@ const bridge = vi.hoisted(() => ({
 }));
 
 /** Not ready, as the stub ships: every case that expects a card keeps it unless it says otherwise. */
-const undo = vi.hoisted(() => ({ ready: false, tracked: true }));
+const undo = vi.hoisted(() => ({
+  ready: false,
+  tracked: true,
+  /** The snapshot a turn waits for before its prompt goes out; none is taken while null. */
+  snapshot: null as Promise<{ ready: false; reason: 'store-unavailable' }> | null,
+}));
 
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   prepareAcpAdapter: async () => 'ready',
@@ -91,7 +96,8 @@ vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link')
 
 // The real turn hooks, with readiness set by each case and no app runtime to snapshot in.
 vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/shared/lib/agent-undo')>(), isAgentUndoAvailable: () => false,
+  ...await importOriginal<typeof import('@/shared/lib/agent-undo')>(), isAgentUndoAvailable: () => undo.snapshot !== null,
+  beginUndoTurn: () => undo.snapshot,
   isUndoReady: () => undo.ready,
   isTrackedByUndo: async () => undo.tracked,
 }));
@@ -245,4 +251,5 @@ export function resetPanelHarness() {
   bridge.activeSessionId = null;
   bridge.starts = 0;
   bridge.hangStart = false;
+  undo.snapshot = null;
 }

@@ -58,7 +58,7 @@ The frontmatter is the graph: kind, name, parent and relations. The body is the 
 
 ### Identity: uid and slug
 
-Whatever creates a concept (the app or the MCP server) generates its `uid` once. You do not choose it. Renaming a concept changes its `slug` and rewrites every relation that points to it, but keeps the `uid`. Merging two concepts keeps the surviving concept's `uid` and records the other one in `merged_uids`, so an old `uid` still leads to the right concept. Do not write `merged_uids` by hand.
+Whatever creates a concept (the app or the MCP server) generates its `uid` once. You do not choose it. A concept you write by hand needs no `uid:` line: the first save in the app, or an agent's first change, adds one. Renaming a concept changes its `slug` and rewrites every relation that points to it, but keeps the `uid`. Merging two concepts keeps the surviving concept's `uid` and records the other one in `merged_uids`, so an old `uid` still leads to the right concept. Do not write `merged_uids` by hand.
 
 Use the slug when you write relations and links, because it is what people read in the file. Use the `uid` when a tool or a handoff note must point at the same concept even after a rename.
 

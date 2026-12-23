@@ -211,11 +211,15 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   segments, plus one fact drawn as ink:
   - the **command bar** at the free map's top left (`map-command-bar`): the
     folder (or **Open ontology folder ⌘O** before one is open; hidden below
-    `lg`), **Search ⌘K**, **View**, which also holds the **View mode**
-    (Developer or General, kept per folder, named as in Settings), the concept
-    sets, **Keep recent changes bright** (the recent-changes lens, which marks the View segment with a dot while on),
-    **History**, layout (Auto-arrange, Replay) and the Documents door (a menu
-    taller than the window scrolls inside it), and the **recheck
+    `lg`), **Search ⌘K**, **View**, which holds only what is about the
+    view, in seven rows: the three map views, **Brighten the last 7 days** (the
+    recent-changes lens, which marks the View segment with a dot while on),
+    **Concept sets…** (the last two saved sets stand above it by name and
+    count), **Arrange again** and the Documents door. The workarounds and
+    History each have a row there only while their chip is folded away (a menu
+    taller than the window scrolls inside it). View mode is in Settings ›
+    General and the replay in Settings › Map. In an open folder with no concept
+    yet the menu is the three views alone, and Search is hidden. Then the **recheck
     line** (`MapRecheckLine`), which sits where the Recent toggle sat. The line
     counts the concepts to review ("3 to review", each concept once; how many
     changed after review and how many need a decision are in its tooltip), the
@@ -228,8 +232,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   - the toolbar keeps **one row at every width** (2026-12-22,
     `use-toolbar-fold.ts`): it measures its pieces and folds only as many as
     the room asks for, in one order: the word History, the change after the
-    workarounds count, that chip's word, the recheck line's words, the word
-    Search, its ⌘K, the word View, the History chip, the workarounds chip, and
+    workarounds count, that chip's word, ⌘K, the word Search, the word View,
+    the recheck line's words, the History chip, the workarounds chip, and
     last, once the folder's name is at its narrowest, the map shape's name and
     the folder's. A folded word stays in the tooltip, which also says what a
     workaround, a review and History are. With a panel open at the right the
@@ -247,7 +251,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
     concept count: **Fit 0** and **Shortcuts ?**.
   No new keys; ⌘K, ⌘O, 0 and ? keep their jobs and their segments teach them.
 - **Map views, chosen in one picker** — the **View** segment of the command bar
-  (`View Flat`) opens the View menu, whose first section offers **Flat** (the
+  (`View Flat`) opens the View menu, whose first three rows are **Flat** (the
   ordinary 2D map, default: how it is built and what leans on what), **Hex**
   (which parts still match the code) and **Neural** (what would shake if this
   changes), each row naming its question under its title; one tab stop whose
@@ -316,7 +320,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   with its purpose. Opening a saved constellation focuses that whole set through
   `?constellation=<folder UUID>`; `?constellation=new` opens the creation editor.
   The set is durable task context, not a new graph kind or relation.
-- **Growth replay** — the View menu's **Replay how it was built** row shows the
+- **Growth replay** — **Replay how it was built** in Settings › Map shows the
   ontology appearing in containment order: the project, then each domain followed
   by its capabilities and their elements. It runs on the Flat map, the one view
   that draws a concept's appear ramp; in Hex and Neural the row is disabled and
@@ -417,7 +421,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   it at once. A hovered, selected or path
   dependency is lit the same way with both ends named, and the pointer presses
   exactly the cell Neural paints. One signal travels each lit axon once over `--motion-expressive`;
-  reduced motion shows none and the fly-to arrives at once. Auto-arrange, Fit Map
+  reduced motion shows none and the fly-to arrives at once. Arrange again, Fit Map
   and `0` glide a turned cloud back to its rest pose and fit it; under reduced
   motion it arrives at once. The legend
   at the bottom centre names capability, element and to review, the two arc keys

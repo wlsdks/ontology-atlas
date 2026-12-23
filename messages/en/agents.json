@@ -309,7 +309,9 @@
     "mcpBody": "The agent reads and writes this folder's concepts from its own terminal, separately from the in-app chat.",
     "mcpNone": "Atlas does not write this agent's MCP config. Add this folder's MCP server as the agent's guide says.",
     "showNotHere": "{count, plural, one {Show # agent you cannot chat with yet} other {Show # agents you cannot chat with yet}}",
-    "hideNotHere": "Hide agents you cannot chat with yet"
+    "hideNotHere": "Hide agents you cannot chat with yet",
+    "signedInCopied": "Your terminal's sign-in",
+    "signedInComputer": "This computer's sign-in"
   },
   "mcp": {
     "lede": "Connect once and your coding agent reads this map before it works, from its own terminal.",

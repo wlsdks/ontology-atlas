@@ -1,6 +1,7 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { holdEditorText } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 
@@ -45,6 +46,16 @@ describe("useSelectedDocumentLoss", () => {
     view.rerender({ found: null, typing: false });
     expect(view.result.current).toMatchObject({ keptNode: null, documentLost: false });
     expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the concept while an open editor holds words a draft already keeps", () => {
+    const { view, show } = open();
+    const release = holdEditorText("a", "capabilities/refund");
+    view.rerender({ found: null, typing: false });
+    expect(show.mock.calls).toEqual([["documentGoneWhileTyping:Refund", "warning"]]);
+    expect(view.result.current).toMatchObject({ keptNode: REFUND, documentLost: true });
+    act(release);
+    expect(view.result.current).toMatchObject({ keptNode: null, documentLost: false });
   });
 
   it("says the file is there and opens it when it only stopped reading as a concept", () => {

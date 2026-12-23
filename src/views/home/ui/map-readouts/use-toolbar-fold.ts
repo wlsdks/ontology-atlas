@@ -2,12 +2,13 @@ import { useLayoutEffect } from "react";
 
 /**
  * What the map's toolbar gives up when its one row runs out of room, first to last: where you have
- * been before what you count, what you count before how you look, and the conversation never. The
- * last three leave View and the folder their icons alone, for a map left between a list and a panel.
+ * been first, then Search, whose place and key people know, then View's own word; what to review keeps
+ * its word past those, since a bare number says nothing. The conversation never folds. The last three
+ * leave View and the folder their icons alone, for a map left between a list and a panel.
  * Each piece reads its own name in the toolbar's `data-toolbar-folded`.
  */
 export const TOOLBAR_FOLDS = [
-  "history-word", "workaround-detail", "workaround-word", "recheck-word", "search-word", "search-key", "view-word",
+  "history-word", "workaround-detail", "workaround-word", "search-key", "search-word", "view-word", "recheck-word",
   "history-chip", "workaround-chip", "view-name", "folder-word", "menu-mark",
 ] as const;
 

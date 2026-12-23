@@ -96,23 +96,26 @@ export function useOntologyReset() {
     const stopped = unfinishedClears.get(root);
     // A document written again since then would replace its own copy, so that clear gets a folder of its own.
     const goesOn = stopped && !(await keepsCopyOf(root, stopped.stamp, paths)) ? stopped : null;
-    const outcome: MoveOutcome = await asResetRun(root, 'clear', paths.length, (step) =>
-      moveConceptDocuments(root, paths, goesOn?.stamp ?? resetStamp(new Date()), watch(step)));
-    const cleared = { stamp: outcome.stamp, moved: [...(goesOn?.moved ?? []), ...outcome.moved] };
-    if (outcome.failure) unfinishedClears.set(root, cleared);
-    else unfinishedClears.delete(root);
-    if (outcome.moved.length > 0) await refresh();
-    if (outcome.failure) throw outcome.failure;
-    return cleared;
+    // The folder's new reading belongs to the run: its count stands until the map shows what it did.
+    return asResetRun(root, 'clear', paths.length, async (step) => {
+      const outcome: MoveOutcome = await moveConceptDocuments(root, paths, goesOn?.stamp ?? resetStamp(new Date()), watch(step));
+      const cleared = { stamp: outcome.stamp, moved: [...(goesOn?.moved ?? []), ...outcome.moved] };
+      if (outcome.failure) unfinishedClears.set(root, cleared);
+      else unfinishedClears.delete(root);
+      if (outcome.moved.length > 0) await refresh();
+      if (outcome.failure) throw outcome.failure;
+      return cleared;
+    });
   };
 
   const putBack = async (cleared: ClearedConcepts): Promise<RestoreOutcome> => {
     const root = await writableRoot(handle);
     unfinishedClears.delete(root);
-    const outcome = await asResetRun(root, 'undo', cleared.moved.length, (step) =>
-      restoreConceptDocuments(root, cleared.moved, cleared.stamp, watch(step)));
-    if (outcome.restored.length > 0) await refresh();
-    return outcome;
+    return asResetRun(root, 'undo', cleared.moved.length, async (step) => {
+      const outcome = await restoreConceptDocuments(root, cleared.moved, cleared.stamp, watch(step));
+      if (outcome.restored.length > 0) await refresh();
+      return outcome;
+    });
   };
 
   /** `null` while the same clear is already being put back. */

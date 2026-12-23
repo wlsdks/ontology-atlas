@@ -45,6 +45,10 @@
     "cancel": "取消",
     "placeholder": "描述这个概念…",
     "saving": "正在保存…",
-    "keysHint": "按 {key}Enter 保存"
+    "keysHint": "按 {key}Enter 保存",
+    "goOn": "继续写",
+    "discard": "放弃我写的内容",
+    "leftWithDraft": "你写的内容已保留。再次打开详情即可继续。",
+    "draftInDocuments": "此文档有未保存的内容。可以在文档页面继续写。"
   }
 }
