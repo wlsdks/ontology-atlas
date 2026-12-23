@@ -266,13 +266,13 @@ function TreeNode({
   );
 }
 
-/** Scrolls the list alone, to the open document's row in the middle, and only when that row is out of sight. */
+/** Scrolls the list alone, to the open document's row in the middle, and only when none of that row is in sight. */
 function bringIntoView(list: HTMLElement | null): void {
   const row = list?.querySelector<HTMLElement>('[aria-current="page"]');
   if (!list || !row) return;
   const seen = list.getBoundingClientRect();
   const at = row.getBoundingClientRect();
-  if (at.top >= seen.top && at.bottom <= seen.bottom) return;
+  if (at.bottom > seen.top && at.top < seen.bottom) return;
   list.scrollTop += (at.top + at.bottom - seen.top - seen.bottom) / 2;
 }
 

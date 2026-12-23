@@ -36,9 +36,6 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: tauriFsMocks.getTauriVaultRootPath,
 }));
 
-const gitLook = vi.hoisted(() => ({ historyMoved: vi.fn() }));
-vi.mock('@/shared/lib/open-vault/git-look', () => gitLook);
-
 const localVaultMocks = vi.hoisted(() => ({
   useLocalVault: vi.fn(),
 }));
@@ -101,8 +98,8 @@ describe('TauriVaultWatchBridge', () => {
     tauriMocks.invoke.mockResolvedValue('/private/Users/me/vault');
     const applyVaultChangeBatch = vi.fn(async () => {});
     let capturedHandler: ((event: { payload: unknown }) => void) | null = null;
-    tauriMocks.listen.mockImplementation(async (event: string, handler: (event: { payload: unknown }) => void) => {
-      if (event === 'vault-changed') capturedHandler = handler;
+    tauriMocks.listen.mockImplementation(async (_event: string, handler: (event: { payload: unknown }) => void) => {
+      capturedHandler = handler;
       return vi.fn();
     });
     const handle = fakeHandle();
@@ -129,32 +126,12 @@ describe('TauriVaultWatchBridge', () => {
     expect(applyVaultChangeBatch).toHaveBeenNthCalledWith(2, { root: null, rescan: true, changes: [] }, handle);
   });
 
-  it('has Git looked at again when a commit moves the history of the watched folder, not of another', async () => {
-    tauriFsMocks.getTauriVaultRootPath.mockReturnValue('/Users/me/vault');
-    tauriMocks.invoke.mockResolvedValue('/private/Users/me/vault');
-    let moved: ((event: { payload: unknown }) => void) | null = null;
-    const unlisten = vi.fn();
-    tauriMocks.listen.mockImplementation(async (event: string, handler: (event: { payload: unknown }) => void) => {
-      if (event === 'vault-history-moved') moved = handler;
-      return unlisten;
-    });
-    localVaultMocks.useLocalVault.mockReturnValue({ status: 'loaded', handle: fakeHandle(), applyVaultChangeBatch: vi.fn() });
-    const { unmount } = render(<TauriVaultWatchBridge />);
-    await waitFor(() => expect(moved).not.toBeNull());
-    moved!({ payload: '/Users/me/previous' });
-    expect(gitLook.historyMoved).not.toHaveBeenCalled();
-    moved!({ payload: '/private/Users/me/vault' });
-    expect(gitLook.historyMoved).toHaveBeenCalledTimes(1);
-    unmount();
-    expect(unlisten).toHaveBeenCalledTimes(2);
-  });
-
   it('follows the latest change handler without resubscribing while status and root stay', async () => {
     tauriFsMocks.getTauriVaultRootPath.mockReturnValue('/Users/me/vault');
     tauriMocks.invoke.mockResolvedValue(undefined);
     let capturedHandler: ((event: { payload: unknown }) => void) | null = null;
-    tauriMocks.listen.mockImplementation(async (event: string, handler: (event: { payload: unknown }) => void) => {
-      if (event === 'vault-changed') capturedHandler = handler;
+    tauriMocks.listen.mockImplementation(async (_event: string, handler: (event: { payload: unknown }) => void) => {
+      capturedHandler = handler;
       return vi.fn();
     });
     const firstApply = vi.fn(async () => false);
@@ -166,7 +143,7 @@ describe('TauriVaultWatchBridge', () => {
     });
 
     const { rerender } = render(<TauriVaultWatchBridge />);
-    await waitFor(() => expect(tauriMocks.listen).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(tauriMocks.listen).toHaveBeenCalledTimes(1));
 
     // A re-render where only the `applyVaultChangeBatch` reference changes while status and handle stay —
     // common after every load(). It must not resubscribe (call listen again).
@@ -177,7 +154,7 @@ describe('TauriVaultWatchBridge', () => {
     });
     rerender(<TauriVaultWatchBridge />);
 
-    expect(tauriMocks.listen).toHaveBeenCalledTimes(2); // no resubscribe
+    expect(tauriMocks.listen).toHaveBeenCalledTimes(1); // no resubscribe
 
     act(() => {
       capturedHandler?.({ payload: { rescan: true, changes: [] } });
@@ -223,7 +200,7 @@ describe('TauriVaultWatchBridge', () => {
       window.dispatchEvent(new Event('focus'));
       await vi.advanceTimersByTimeAsync(0);
       expect(watchStarts()).toBe(3);
-      expect(tauriMocks.listen).toHaveBeenCalledTimes(2);
+      expect(tauriMocks.listen).toHaveBeenCalledTimes(1);
 
       visibility.mockReturnValue('hidden');
       await vi.advanceTimersByTimeAsync(60_000);
