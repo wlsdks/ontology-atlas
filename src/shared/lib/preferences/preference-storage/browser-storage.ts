@@ -42,6 +42,15 @@ export function readStoredTextOr<Refused>(
   }
 }
 
+/** Every stored key; none when storage refuses to answer. */
+export function storedTextKeys(area: StorageArea = "local"): string[] {
+  try {
+    return Object.keys(storageOf(area) ?? {});
+  } catch {
+    return [];
+  }
+}
+
 /** Whether the value was kept; `false` when storage refused it (blocked, full). */
 export function writeStoredText(key: string, value: string, area: StorageArea = "local"): boolean {
   const storage = storageOf(area);

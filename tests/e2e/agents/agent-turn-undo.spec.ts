@@ -105,6 +105,6 @@ test('with undo ready, the write applies without a card and is listed for Undo',
   // Undo names the snapshot's own folder and conversation, and the group, once the turn has ended.
   const begin = calls.find((call) => call.command === 'agent_undo_begin_turn');
   const undo = calls.find((call) => call.command === 'agent_undo_undo');
-  expect(undo?.args).toEqual({ rootPath: begin?.args.rootPath, conversationId: begin?.args.conversationId, groupId: '1-1' });
+  expect(undo?.args).toEqual({ rootPath: begin?.args.rootPath, conversationId: begin?.args.conversationId, groupId: '1-1', unsaved: [] });
   expect(order.indexOf('agent_undo_end_turn')).toBeLessThan(order.indexOf('agent_undo_undo'));
 });

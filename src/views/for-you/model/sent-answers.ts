@@ -45,7 +45,7 @@ export function folderAnswersOf(all: ReadonlyMap<string, AnswerTurn>, rootPath: 
       const row = rows.get(key);
       return row ? [[statementKey(row), row] as const] : [];
     })),
-    answered: [...new Set(over.filter((turn) => turn.phase === 'settled').map((turn) => turn.slug))].sort(),
+    answered: [...new Set(over.map((turn) => turn.slug))].sort(),
     stamp: over.map((turn) => `${turn.key}:${turn.startedAt}:${turn.phase}`).join('\n'),
   };
 }

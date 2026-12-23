@@ -46,7 +46,7 @@ function scanOf({ inGitWorkTree }: { inGitWorkTree: boolean }): { scan: NoteVaul
     const path = `${VAULT_PATH}/${relative}`;
     bodies[path] = body;
     const row = rows.get(folder) ?? { folder, broughtBefore: false, files: [] };
-    row.files.push({ path, relativePath: `obsidian/${VAULT.name}/${relative}`, size: new TextEncoder().encode(body).length, change: "new" });
+    row.files.push({ path, relativePath: `obsidian/${VAULT.name}/${relative}`, size: new TextEncoder().encode(body).length, change: "new", replacePath: null });
     rows.set(folder, row);
   }
   const ordered = [...rows.values()].sort((left, right) =>
@@ -61,13 +61,13 @@ function scanOf({ inGitWorkTree }: { inGitWorkTree: boolean }): { scan: NoteVaul
       inGitWorkTree,
       broughtBefore: false,
       rows: ordered,
-      gone: 0,
+      nameTaken: false, gone: 0, instructionCopies: [],
       icloudOnly: 0,
       skipped: [
         { relativePath: `obsidian/${VAULT.name}/Board.canvas`, reason: "notDocument" },
         { relativePath: `obsidian/${VAULT.name}/Attachments/architecture.png`, reason: "notDocument" },
       ],
-      skippedCounts: { secretName: 0, licence: 0, notDocument: 2 },
+      skippedCounts: { secretName: 0, licence: 0, notDocument: 2, agentInstructions: 0, unread: 0 },
       truncated: false,
     },
   };
@@ -100,6 +100,12 @@ test.describe("an Obsidian vault comes in as sources", () => {
     await expect(rows).toHaveCount(7);
     for (const row of await rows.all()) await expect(row).not.toBeChecked();
     await expect(confirm.getByTestId("library-import-note-vault-copy")).toBeDisabled();
+    await page.setViewportSize({ width: 1040, height: 520 });
+    const bare = () => confirm.getByTestId("library-import-note-vault-copy").evaluate((button) => {
+      const dialog = button.closest("[role=dialog]")!.getBoundingClientRect();
+      return Math.round(dialog.bottom - button.parentElement!.getBoundingClientRect().bottom);
+    });
+    await expect.poll(bare, { message: "nothing of the list shows below the buttons" }).toBeLessThanOrEqual(1);
     await expect(confirm.getByTestId("library-import-note-vault-copy")).toHaveText("Copy notes");
     await expect(confirm.getByTestId("library-import-note-vault-git")).toHaveCount(0);
     expect(await copiesAsked(page)).toBe(0);
@@ -164,5 +170,41 @@ test.describe("an Obsidian vault comes in as sources", () => {
     expect(layout.gitRule).toBe("0px");
     expect(layout.above).toBeLessThanOrEqual(2);
     expect(layout.below).toBeLessThanOrEqual(2);
+  });
+
+  test("what the vault holds and Atlas leaves out is named before the press", async ({ page }) => {
+    await openEmptyLibrary(page);
+    const { scan, bodies } = scanOf({ inGitWorkTree: true });
+    const projects = scan.rows.find((row) => row.folder === "Projects")!;
+    projects.broughtBefore = true;
+    projects.files[1].change = "edited";
+    projects.files[2].change = "changed";
+    await offerNoteVault(page, {
+      pick: VAULT,
+      bodies,
+      scan: {
+        ...scan,
+        broughtBefore: true,
+        gone: 1,
+        instructionCopies: ["CLAUDE.md"],
+        skipped: [
+          { relativePath: "Design tokens/", reason: "secretName" },
+          { relativePath: "People/passwords.md", reason: "secretName" },
+          { relativePath: "CLAUDE.md", reason: "agentInstructions" },
+          { relativePath: "Linked", reason: "unread" },
+        ],
+        skippedCounts: { secretName: 2, licence: 0, notDocument: 0, agentInstructions: 1, unread: 1 },
+      },
+    });
+    await dropNoteVaultOnApp(page, VAULT);
+
+    const confirm = page.getByTestId("library-import-note-vault");
+    await expect(confirm).toHaveAttribute("data-state", "ready");
+    const lines = confirm.getByTestId("library-import-note-vault-left-out-row");
+    await expect(lines).toHaveCount(4);
+    await expect(lines.nth(0)).toContainText("Projects/Project Alpha.md");
+    await expect(lines.nth(1)).toContainText("all of Design tokens, People/passwords.md");
+    expect(await copiesAsked(page)).toBe(0);
+    await expect(confirm.getByTestId("library-import-note-vault-copy")).toHaveText("Bring 2 changes");
   });
 });

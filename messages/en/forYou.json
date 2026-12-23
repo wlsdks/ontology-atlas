@@ -37,7 +37,8 @@
     "delete": "{agent} wants to delete {target}",
     "read": "{agent} wants to read outside this folder",
     "other": "{agent} asks before it goes on",
-    "where": "Atlas conversation"
+    "where": "Atlas conversation",
+    "folderUnsaid": "The agent did not say which folder this runs in."
   },
   "session": {
     "approval": "Claude Code waits for your approval in {worktree}",
@@ -58,7 +59,16 @@
     "language": "It is written in the document's language.",
     "body": "Body",
     "yours": "Your answer",
-    "again": "Write here to answer again"
+    "again": "Write here to answer again",
+    "discard": "Discard answer",
+    "questionChanged": "This question was changed or removed in the document.",
+    "questionSetAside": "This document waits for your own decision, so no answer can be sent now.",
+    "wordsStay": "Your answer stays until you {canMove, select, yes {move or discard} other {discard}} it.",
+    "answerThis": "Answer this one",
+    "asksNow": "Questions this document asks now",
+    "move": "Move answer here",
+    "discarded": "Answer discarded",
+    "questionClosed": "This question is no longer open here."
   },
   "turn": {
     "connecting": "Connecting to {agent}",
@@ -83,6 +93,10 @@
     "undoAlso": "Undo also puts back {count, plural, =1 {{first}} =2 {{first} and {second}} other {{first}, {second} and {more, number} more}}.",
     "undoPartly": "Only part was put back.",
     "undoFailed": "Undo did not finish. Check the document.",
+    "undoWaits": {
+      "working": "You can undo when the agent finishes.",
+      "stopped": "Answer the stopped agent first. Then you can undo."
+    },
     "undone": "Undone. The question is open again.",
     "next": "Next item",
     "done": "Done",
