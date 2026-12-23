@@ -329,6 +329,30 @@ test("a commit whose push failed is sent only from its own branch", async ({ pag
   await expect(push).toHaveCount(0);
 });
 
+test("a commit is said to be pushed once its branch has nothing left to push, not once it was taken back", async ({ page }) => {
+  const after = changesWith([rows[2]!], { branch: "main", head: HASH });
+  await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 2 }), then: after }] });
+  await tickOf(page, "src/c.ts").click();
+  await title(page).fill("fix(shop): count refunds");
+  await title(page).press("Enter");
+  const said = page.getByTestId("git-commit-made");
+  await expect(said).toContainText("Committed 2 files.");
+
+  // git reset HEAD~1
+  await nowAnswers(page, before);
+  await statusNow(page, { headHash: "f".repeat(40), aheadHashes: [], ahead: 0 });
+  await comeToFront(page);
+  await expect(page.getByTestId("git-file-row")).toHaveCount(3);
+  await expect(page.getByTestId("git-bar-facts")).not.toContainText("unpushed");
+  await expect(said).toContainText("Committed 2 files.");
+
+  // git reset HEAD@{1} and git push
+  await nowAnswers(page, after);
+  await statusNow(page, { headHash: HASH });
+  await comeToFront(page);
+  await expect(said).toContainText("Committed 2 files and pushed.");
+});
+
 test("a branch switched while the hooks run is never pushed for the commit", async ({ page }) => {
   await openForm(
     page,

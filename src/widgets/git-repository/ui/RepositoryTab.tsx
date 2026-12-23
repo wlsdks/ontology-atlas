@@ -333,14 +333,15 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
   };
   const staleTicked = [...stalePaths].filter((path) => rows.some((row) => row.path === path && isTicked(ticks, row)));
   const made = said?.kind === "answered" && said.answer.state === "committed" ? { answer: said.answer, push: said.push, branch: said.branch, endsMerge: said.endsMerge === true } : null;
+  const standing = made ? commitStanding({ hash: made.answer.hash, branch: made.branch }, status, shown?.branch ?? null, past.plain) : "notSeen";
   const madeWords = merge.aborted ?? (made ? (
     <CommitMade
       made={made.answer}
       push={made.push}
       endsMerge={made.endsMerge}
-      // With nothing left to push on this branch the bar, or a pull and a push, sent it too.
-      isPushed={made.push.state === "done" || (status.branch === made.branch && status.upstream !== null && status.ahead === 0)}
-      standing={commitStanding({ hash: made.answer.hash, branch: made.branch }, status, shown?.branch ?? null, past.plain)}
+      // With nothing left to push on the branch that holds it the bar, or a pull and a push, sent it too.
+      isPushed={made.push.state === "done" || (standing === "here" && status.upstream !== null && status.ahead === 0)}
+      standing={standing}
       needsPull={isRemoteAhead(said, status)}
       onPull={onPull}
       onOpen={() => setOpened({ hash: made.answer.hash, changedMeanwhile: made.answer.alsoHeld.map((file) => file.path) })}
