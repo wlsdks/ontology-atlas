@@ -30,6 +30,8 @@ export interface RowWords {
   instead: { words: ReactNode; whole?: string } | null;
 }
 
+export const NO_WORDS: RowWords = { reason: null, shortReason: null, happened: null, instead: null };
+
 const code = (chunks: ReactNode) => <span className="font-mono">{chunks}</span>;
 /** A link's target, of any length: cut from its front, since its end tells it apart. */
 const cutCode = (chunks: ReactNode) => (

@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import recorded from "../../../../tests/fixtures/git-screen/git_repository_changes.json";
-import type { GitRepositoryChanges } from "@/shared/lib/git/repository/changes";
-import { landFailure, landRead, movesRows, NOTHING_READ } from "./read-changes";
+import { landFailure, landRead, movesRows, NOTHING_READ, type RepositoryRead } from "./read-changes";
 
 const answer = (state: string) =>
-  recorded.find((each) => each.state === state)!.answer as unknown as GitRepositoryChanges;
+  ({ ...recorded.find((each) => each.state === state)!.answer, stopped: null }) as unknown as RepositoryRead;
 const quiet = answer("every kind");
-const locked = (forSeconds: number, tookMs = 80): GitRepositoryChanges => ({
+const locked = (forSeconds: number, tookMs = 80): RepositoryRead => ({
   ...answer("another Git holds the lock"),
   lock: { file: "/work/shop/.git/index.lock", forSeconds },
   tookMs,

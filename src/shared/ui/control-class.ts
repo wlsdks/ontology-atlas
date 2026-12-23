@@ -304,7 +304,7 @@ const field = cva(`${fieldBase} ${DISABLED}`, {
     /** Not a separate shape: only the dimension grammar differs. */
     multiline: { false: '', true: 'resize-none' },
     size: { xs: '', sm: '', md: '', lg: '' },
-    /** The one field a page cannot go on without: its edge is seen before it holds anything. */
+    /** The fields a page's one form cannot go on without: their edge is seen before they hold anything. */
     leads: { true: 'border-[color:var(--color-border-strong)]' },
   },
   compoundVariants: [
@@ -317,6 +317,8 @@ const field = cva(`${fieldBase} ${DISABLED}`, {
     { frame: 'boxed', multiline: true, size: 'sm', class: 'min-h-7 rounded-chip px-2 py-1.5 text-body' },
     { frame: 'boxed', multiline: true, size: 'md', class: 'min-h-8 rounded-chip px-2.5 py-1.5 text-body' },
     { frame: 'boxed', multiline: true, size: 'lg', class: 'min-h-10 rounded-chip px-3 py-2 text-body-lg' },
+    /* Under a leading title its text starts where the title's does, and three lines fit. */
+    { frame: 'boxed', multiline: true, size: 'md', leads: true, class: 'min-h-20 px-3 py-2' },
     { frame: 'bare', size: 'lg', class: 'text-body-lg leading-body-lg' },
   ],
   defaultVariants: { frame: 'boxed', multiline: false, size: 'md' },

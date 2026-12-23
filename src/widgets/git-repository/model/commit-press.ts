@@ -1,0 +1,100 @@
+import { gitCommitChosen, gitCommitStop, type GitShownFile } from "@/shared/lib/git/repository/commit";
+import { gitMergeFinish, type GitConflict } from "@/shared/lib/git/repository/merge";
+import { gitPushOnly } from "@/shared/lib/git/tauri-git";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
+import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
+
+import { changeNextCommit, nextCommitOf, type CommitRun, type CommitSaid, type PushStanding } from "./next-commit";
+
+/** A run that ends sooner shows no words of its own; words once shown stay long enough to read. */
+const WORDS_AFTER_MS = 200;
+const WORDS_STAY_MS = 400;
+
+/** Where a push of this branch goes, as the page showed it. */
+export interface PushWay {
+  branch: string | null;
+  upstream: string | null;
+  /** The remote has never seen this branch: the push creates its branch there and follows it. */
+  isFirst: boolean;
+}
+
+function changeRun(vaultPath: string, change: Partial<CommitRun>): void {
+  const { run } = nextCommitOf(vaultPath);
+  if (run) changeNextCommit(vaultPath, { run: { ...run, ...change } });
+}
+
+/** Runs one press at a time in a folder. Not tied to the screen: what it came to waits for whoever returns. */
+async function runPress(vaultPath: string, start: Pick<CommitRun, "step" | "of" | "runsHooks" | "listed">, press: () => Promise<CommitSaid | null>): Promise<void> {
+  if (nextCommitOf(vaultPath).run) return;
+  changeNextCommit(vaultPath, { run: { ...start, sinceMs: Date.now(), isShown: false, outcome: null } });
+  let wordsSinceMs: number | null = null;
+  const cancelWords = afterRest(() => {
+    wordsSinceMs = Date.now();
+    changeRun(vaultPath, { isShown: true });
+  }, WORDS_AFTER_MS);
+  const outcome = await press().catch((error: unknown): CommitSaid => {
+    reportWebviewError("unhandledrejection", error);
+    return { kind: "failed", error };
+  });
+  cancelWords();
+  if (wordsSinceMs !== null) {
+    const leftMs = wordsSinceMs + WORDS_STAY_MS - Date.now();
+    if (leftMs > 0) await new Promise<void>((resolve) => void holdFor(resolve, leftMs));
+  }
+  if (outcome) changeRun(vaultPath, { outcome });
+  else changeNextCommit(vaultPath, { run: null });
+}
+
+async function push(vaultPath: string, hash: string, { branch, upstream, isFirst }: PushWay): Promise<PushStanding> {
+  try {
+    if (branch === null) throw "push-state-changed";
+    const answer = await gitPushOnly(vaultPath, branch, hash, upstream, isFirst);
+    if (answer?.pushed) return { state: "done" };
+    return { state: "failed", why: answer?.message ?? answer?.guidance ?? null };
+  } catch (error) {
+    reportWebviewError("unhandledrejection", error);
+    return { state: "failed", why: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Commits the files as they were shown, and pushes when that was asked and nothing else went in. */
+export function commit(
+  vaultPath: string,
+  asked: { subject: string; description: string | null; files: readonly GitShownFile[]; listed: CommitRun["listed"]; runsHooks: boolean; pushesToo: boolean; way: PushWay },
+): Promise<void> {
+  const { way, runsHooks, listed, pushesToo, ...message } = asked;
+  changeNextCommit(vaultPath, { said: null });
+  return runPress(vaultPath, { step: "commit", of: "commit", runsHooks, listed }, async () => {
+    const answer = await gitCommitChosen(vaultPath, { ...message, branch: way.branch });
+    if (!answer) return null;
+    const said = (standing: PushStanding): CommitSaid => ({ kind: "answered", answer, branch: way.branch, push: standing });
+    if (answer.state !== "committed" || !pushesToo) return said({ state: "unasked" });
+    if (answer.alsoHeld.length > 0 || answer.stopped) return said({ state: "held" });
+    changeRun(vaultPath, { step: "push" });
+    return said(await push(vaultPath, answer.hash, way));
+  });
+}
+
+/** Sends the commit whose push was held back or refused, and what a pull laid on it: `head` as the bar shows it. */
+export function pushCommitted(vaultPath: string, head: string, way: PushWay): Promise<void> {
+  return runPress(vaultPath, { step: "push", of: "push", runsHooks: false, listed: [] }, async () => {
+    const { said } = nextCommitOf(vaultPath);
+    if (said?.kind !== "answered" || said.answer.state !== "committed") return said;
+    return { ...said, push: await push(vaultPath, head, way) };
+  });
+}
+
+/** Commits a merge whose conflicts are settled as `files` showed them. */
+export function finishMerge(vaultPath: string, asked: { files: readonly GitConflict[]; runsHooks: boolean; branch: string | null }): Promise<void> {
+  const files = asked.files.map(({ path, stamp }) => ({ path, stamp }));
+  changeNextCommit(vaultPath, { notFinished: null });
+  return runPress(vaultPath, { step: "commit", of: "merge", runsHooks: asked.runsHooks, listed: [] }, async () => {
+    const answer = await gitMergeFinish(vaultPath, files);
+    return answer && { kind: "answered", answer, branch: asked.branch, push: { state: "unasked" }, endsMerge: true };
+  });
+}
+
+/** The answer comes from the commit itself: it may have been made by then. */
+export function stopCommit(vaultPath: string): void {
+  gitCommitStop(vaultPath).catch((error: unknown) => reportWebviewError("unhandledrejection", error));
+}

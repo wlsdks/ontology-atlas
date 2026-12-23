@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { gitFileLines, gitRepositoryChanges } from "./changes";
-import { gitCommitAuthorName, gitRepositoryCommit, gitRepositoryHistory } from "./history";
+import { gitRepositoryCommit, gitRepositoryHistory } from "./history";
 
 const app = vi.hoisted(() => ({ invoke: null as ((name: string, args: Record<string, unknown>) => Promise<unknown>) | null }));
 vi.mock("@/shared/lib/desktop-shell/native-invoke", () => ({ nativeInvoke: () => app.invoke }));
@@ -63,11 +63,6 @@ it("opens a commit by its hash, and says null where this repository does not hol
   await expect(gitRepositoryCommit("/repo", "0000000")).resolves.toBeNull();
 });
 
-it("reads the name of the next commit, and none in a browser", async () => {
-  answerFromRecord("git_identity");
-  const first = recorded("git_identity")[0]!.answer as { name: string | null } | null;
-  await expect(gitCommitAuthorName("/repo")).resolves.toBe(first?.name ?? null);
-  app.invoke = null;
-  await expect(gitCommitAuthorName("/repo")).resolves.toBeNull();
+it("says null in a browser", async () => {
   await expect(gitRepositoryChanges("/repo")).resolves.toBeNull();
 });

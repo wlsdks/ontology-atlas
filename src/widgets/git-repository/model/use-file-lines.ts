@@ -75,7 +75,17 @@ export function useFileLines(vaultPath: string, commit: string | null, listReadA
     setSeen((before) => (paths.every((path) => before.has(path)) ? before : new Set([...before, ...paths])));
   }, []);
 
-  return { state, askNear: setNear, open, renew, markSeen };
+  /** Drops the lines of files that left the list: one that is changed again later has nothing old on the screen. */
+  const keepListed = useCallback((paths: ReadonlySet<string>) => {
+    const isGone = (path: string) => !paths.has(path);
+    setHeld((before) => ([...before.keys()].some(isGone) ? new Map([...before].filter(([path]) => paths.has(path))) : before));
+    const kept = (before: ReadonlySet<string>) => ([...before].some(isGone) ? new Set([...before].filter((path) => paths.has(path))) : before);
+    setSeen(kept);
+    setOpened(kept);
+  }, []);
+
+  const askNear = useCallback((files: readonly PaneFile[]) => setNear(files), []);
+  return { state, askNear, open, renew, markSeen, keepListed };
 }
 
 export type FileLines = ReturnType<typeof useFileLines>;

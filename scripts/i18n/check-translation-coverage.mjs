@@ -108,6 +108,7 @@ export const ACCEPTED = {
       'workStatus.terminal.alacritty': "a terminal app's own name, shown as written",
     },
     'keep-terms': {
+      'failures.push-tracking-not-set': 'the sentence has no subject where English names Git',
       'metadata.brandReading': 'the brand as this language reads it aloud, the name its searchers type',
     },
   },

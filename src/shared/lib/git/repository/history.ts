@@ -31,11 +31,6 @@ export async function gitRepositoryHistory(
   return (await nativeInvoke()?.<GitRepositoryHistory | null>("git_repository_history", { vaultPath, ...asked })) ?? null;
 }
 
-/** The name the next commit here will carry, which says whose commits are the person's own. */
-export async function gitCommitAuthorName(vaultPath: string): Promise<string | null> {
-  return (await nativeInvoke()?.<{ name: string | null } | null>("git_identity", { vaultPath }))?.name ?? null;
-}
-
 /** Rust `GitCommitPath`. */
 export interface GitCommitPath {
   path: string;

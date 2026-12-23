@@ -1,9 +1,15 @@
 import type { GitRepositoryChanges } from "@/shared/lib/git/repository/changes";
+import type { GitStopped } from "@/shared/lib/git/repository/merge";
+
+/** One read of the folder: its changed files, and what Git was stopped in the middle of. */
+export interface RepositoryRead extends GitRepositoryChanges {
+  stopped: GitStopped | null;
+}
 
 /** What the page holds of the repository between two reads, and when it asks again. */
 export interface ChangesRead {
   /** The answer drawn; `null` before the first one. */
-  shown: GitRepositoryChanges | null;
+  shown: RepositoryRead | null;
   shownAtMs: number;
   /** What the list has to say about itself. `since` and `file` are of the lock. */
   notice: { kind: "gitBusy" } | { kind: "lockLeft"; sinceMs: number; file: string } | { kind: "readFailed" } | null;
@@ -24,15 +30,17 @@ const LOCK_IS_LEFT_S = 600;
 
 export const NOTHING_READ: ChangesRead = { shown: null, shownAtMs: 0, notice: null, isSlow: false, nextInMs: EVERY_MS };
 
-const isSlowRead = (answer: GitRepositoryChanges) => answer.tookMs > SLOW_READ_MS;
-const pause = (answer: GitRepositoryChanges) => (isSlowRead(answer) ? answer.tookMs * 10 : EVERY_MS);
+const isSlowRead = (answer: RepositoryRead) => answer.tookMs > SLOW_READ_MS;
+/** The act ended between the two answers: the next read has the files as it left them. */
+const isBetween = (answer: RepositoryRead) => answer.operation !== null && answer.stopped === null;
+const pause = (answer: RepositoryRead) => (isSlowRead(answer) ? answer.tookMs * 10 : isBetween(answer) ? UNDER_A_LOCK_MS : EVERY_MS);
 
 /**
  * Lays an answer over what is shown. While another Git writes, the rows it leaves may be of no moment
  * anybody meant, so those that stand stay until the lock is long; with none standing yet, the new ones
  * are shown at once under the same line.
  */
-export function landRead(before: ChangesRead, answer: GitRepositoryChanges, nowMs: number): ChangesRead {
+export function landRead(before: ChangesRead, answer: RepositoryRead, nowMs: number): ChangesRead {
   const { lock } = answer;
   const isSlow = isSlowRead(answer);
   if (!lock) return { shown: answer, shownAtMs: nowMs, notice: null, isSlow, nextInMs: pause(answer) };

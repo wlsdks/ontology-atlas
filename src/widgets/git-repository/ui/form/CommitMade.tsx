@@ -1,0 +1,84 @@
+import { Fragment } from "react";
+import { useTranslations } from "use-intl";
+
+import type { GitCommitAnswer } from "@/shared/lib/git/repository/commit";
+import { failureCopy } from "@/shared/lib/failures/failure-code";
+import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
+
+import { namesOf } from "../../lib/file-names";
+import type { PushStanding } from "../../model/next-commit";
+import { FormSentence, SentencePress } from "./FormSentence";
+import { GitsWords } from "./GitsWords";
+import { FILES_NAMED } from "../use-file-names";
+import { StillStaged } from "./StillStaged";
+
+/** A commit that was made: what it holds, what else went in, and where its push stands. */
+export function CommitMade({ made, push, endsMerge, isPushed, needsPull, onOpen, onPush, onPull }: {
+  made: Extract<GitCommitAnswer, { state: "committed" }>;
+  push: PushStanding;
+  /** It is the commit of *Finish merge*. */
+  endsMerge: boolean;
+  /** The remote has it by now, by whichever press. */
+  isPushed: boolean;
+  /** The remote went on without this commit: nothing can be pushed before a pull. */
+  needsPull: boolean;
+  onOpen: () => void;
+  onPush: () => void;
+  onPull: () => void;
+}) {
+  const t = useTranslations("atlasGit");
+  const lookup = useFailureLookup();
+  const others = made.alsoHeld.map((file) => file.path);
+  const { names, more } = namesOf(others, FILES_NAMED);
+  const pushPress = <SentencePress onClick={onPush}>{t("remotePush")}</SentencePress>;
+  const failed = failureCopy(push.state === "failed" ? push.why : null, t("pushFailed"), lookup, "other-program");
+  // What else went in is counted among the files, so then they are named.
+  const isPlainMerge = endsMerge && others.length === 0;
+  const done = made.stopped ? t("commit.stoppedAfter") : isPlainMerge ? t("merge.finished") : t(isPushed ? "commit.donePushed" : "commit.done", { count: made.files });
+  const waitsForPush = !isPushed && push.state === "held";
+  return (
+    <div data-testid="git-commit-made" className="flex flex-col gap-2">
+      <FormSentence
+        press={
+          others.length > 0 ? null : made.stopped ? (waitsForPush ? pushPress : null) : <SentencePress onClick={onOpen}>{t("commit.view")}</SentencePress>
+        }
+      >
+        {done}
+      </FormSentence>
+      {others.length > 0 ? (
+        <div className="-mt-1">
+          <FormSentence ink="warning" title={others.join("\n")} press={<SentencePress onClick={onOpen}>{t("commit.seeLines")}</SentencePress>}>
+            {t.rich("commit.alsoHeld", {
+              count: others.length,
+              names: () => (
+                <>
+                  {names.map((name, index) => (
+                    <Fragment key={name}>
+                      {/* A name breaks only where the column is narrower than it. */}
+                      <span className="inline-block max-w-full">{index < names.length - 1 ? `${name},` : name}</span>{" "}
+                    </Fragment>
+                  ))}
+                  {more > 0 ? t("moreSlugs", { count: more }) : null}
+                </>
+              ),
+            })}
+          </FormSentence>
+        </div>
+      ) : null}
+      {waitsForPush && others.length > 0 ? (
+        <div className="mt-1">
+          <FormSentence press={pushPress}>{t("commit.pushHeld")}</FormSentence>
+        </div>
+      ) : null}
+      {!isPushed && push.state === "failed" ? (
+        <div>
+          <FormSentence ink="warning" press={needsPull ? <SentencePress onClick={onPull}>{t("track.pullLabel")}</SentencePress> : pushPress}>
+            {failed.sentence}
+          </FormSentence>
+          {failed.code === null && failed.detail ? <GitsWords lines={[failed.detail]} /> : null}
+        </div>
+      ) : null}
+      <StillStaged paths={made.stillStaged} />
+    </div>
+  );
+}

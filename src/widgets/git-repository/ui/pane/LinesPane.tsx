@@ -4,7 +4,7 @@ import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 
-import { FILE_GAP, fileHeight, showsLines } from "../../lib/pane-height";
+import { FILE_GAP, FILE_HEADING_HEIGHT, fileHeight, showsLines } from "../../lib/pane-height";
 import { isFolded, isStale } from "../../model/file-lines";
 import type { PaneFile } from "../../model/pane-file";
 import type { FileLines } from "../../model/use-file-lines";
@@ -30,16 +30,22 @@ export interface PaneHandle {
   /** Brings the file to the pane's top, at once: a roll through thousands of lines explains nothing. */
   jump: (path: string) => void;
   focusHeading: (path: string) => void;
+  /** Moves the focus to the element of a file marked `data-focus`, once it is drawn; the reading stays where it is. */
+  focusIn: (path: string, mark: string) => void;
+  /** Jumps to a file only when its top is out of sight. */
+  bringUp: (path: string) => void;
 }
 
 /** One continuous read of `files` in the list's order, each under a heading that stays while it is read. */
-export function LinesPane({ ref, label, files, lines, top, startAt, tickOf, wordsOf, onInView, onEditor, onEscape }: {
+export function LinesPane({ ref, label, files, lines, top, titleOver, startAt, tickOf, wordsOf, onInView, onEditor, onEscape, acts }: {
   ref?: Ref<PaneHandle>;
   label: string;
   files: readonly PaneFile[];
   lines: FileLines;
   /** What stands over the first file: the commit these files belong to. */
   top?: ReactNode;
+  /** A heading over the files from this one on. */
+  titleOver?: (path: string) => string | null;
   /** The file at the pane's top when it is first drawn. */
   startAt: string | null;
   tickOf: (file: PaneFile) => { ticked: boolean; onTick: (path: string, on: boolean) => void } | null;
@@ -47,6 +53,19 @@ export function LinesPane({ ref, label, files, lines, top, startAt, tickOf, word
   onInView: (path: string) => void;
   onEditor: (path: string) => void;
   onEscape: () => void;
+  /** What can be done with a file here, and what came of it. */
+  acts?: {
+    /** The file a question is asked about: the others step back. */
+    asked: string | null;
+    press: (file: PaneFile) => ReactNode;
+    under: (file: PaneFile) => ReactNode;
+    /** What stands under a file in conflict that has no lines of its own. `columns` letters fit in a row. */
+    body?: (file: PaneFile, columns: number) => ReactNode;
+    /** What stands where a file stood. */
+    instead: (file: PaneFile) => ReactNode;
+    /** Its lines are said to be out of date by what stands under it. */
+    saysStale: (file: PaneFile) => boolean;
+  };
 }) {
   const paneRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -103,7 +122,15 @@ export function LinesPane({ ref, label, files, lines, top, startAt, tickOf, word
       jump(path);
       intent.focus(() => paneRef.current?.querySelector<HTMLElement>(`[data-pane-file="${CSS.escape(path)}"] [data-file-heading]`), { preventScroll: true });
     },
-  }), [jump, intent]);
+    focusIn: (path, mark) => {
+      intent.focus(() => paneRef.current?.querySelector<HTMLElement>(`[data-pane-file="${CSS.escape(path)}"] [data-focus="${mark}"]`), { preventScroll: true });
+    },
+    bringUp: (path) => {
+      const top = virtual.measurementsCache[places.get(path) ?? -1]?.start;
+      const at = virtual.scrollOffset ?? 0;
+      if (top !== undefined && (top < at || top > at + paneHeight - FILE_HEADING_HEIGHT)) jump(path);
+    },
+  }), [jump, intent, virtual, places, paneHeight]);
   const readsOn = () => {
     brought.current = null;
   };
@@ -174,22 +201,41 @@ export function LinesPane({ ref, label, files, lines, top, startAt, tickOf, word
               data-index={item.index}
               data-pane-file={file.path}
               aria-label={file.path}
-              className={cn("absolute inset-x-0 transition-none", file.row ? "[--name-edge:--spacing(13)]" : "[--name-edge:--spacing(6)]")}
+              className={cn("absolute inset-x-0 transition-none", acts?.asked && acts.asked !== file.path && "opacity-(--opacity-stepped-back)", file.row ? "[--name-edge:--spacing(13)]" : "[--name-edge:--spacing(6)]")}
               // Not a transform: a sticky heading takes its place from the layout and would stand elsewhere.
               // Until its lines land a file keeps the room it was given, so those below it stay put.
-              style={{ top: item.start - above, paddingBottom: showsLines(file, state) ? FILE_GAP : 0, minHeight: isWaiting ? item.size : undefined }}
+              style={{ top: item.start - above, paddingBottom: file.isGone || file.conflict || showsLines(file, state) ? FILE_GAP : 0, minHeight: isWaiting ? item.size : undefined }}
             >
-              <FileHeading file={file} words={wordsOf(file)} tick={tick} onRenew={stale ? lines.renew : null} />
-              <FileBody
-                file={file}
-                state={state}
-                stale={stale}
-                ticked={tick?.ticked ?? false}
-                columns={columns}
-                onOpen={lines.open}
-                onRenew={lines.renew}
-                onEditor={onEditor}
-              />
+              {titleOver?.(file.path) ? (
+                <h2 className="px-6 pt-5 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{titleOver(file.path)}</h2>
+              ) : null}
+              {file.isGone ? (
+                acts?.instead(file)
+              ) : (
+                <>
+                  <FileHeading
+                    file={file}
+                    words={wordsOf(file)}
+                    tick={tick}
+                    onRenew={stale && !acts?.saysStale(file) ? lines.renew : null}
+                    press={acts?.press(file)}
+                  >
+                    {acts?.under(file)}
+                  </FileHeading>
+                  {file.conflict && !file.hasLines ? acts?.body?.(file, columns) : (
+                    <FileBody
+                      file={file}
+                      state={state}
+                      stale={stale}
+                      ticked={tick?.ticked ?? false}
+                      columns={columns}
+                      onOpen={lines.open}
+                      onRenew={lines.renew}
+                      onEditor={onEditor}
+                    />
+                  )}
+                </>
+              )}
             </section>
           );
         })}

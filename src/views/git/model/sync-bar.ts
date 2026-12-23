@@ -32,6 +32,8 @@ export interface SyncBarInput {
   /** When the followed branch was last fetched; `null` when no fetch is on record, `undefined` when that is not known. */
   lastFetchMs: number | null | undefined;
   running: RemoteAction | null;
+  /** The remote refused this commit because it holds others, which the last fetch did not know of. */
+  remoteAhead?: boolean;
 }
 
 export interface SyncBar {
@@ -77,6 +79,7 @@ export function readSyncBar(input: SyncBarInput): SyncBar {
   if (remoteState === "never-sent") return { facts, presses: { fetch, pull: waitsFor("never-sent"), push: CALLS } };
 
   // Counts Git could not read hold nothing back: the press itself finds out.
+  if (behind === 0 && input.remoteAhead) return { facts, presses: { fetch, pull: CALLS, push: waitsFor("pull-first") } };
   const pull = behind === null ? ACTS : behind > 0 ? CALLS : waitsFor("nothing-to-pull");
   const push = behind ? waitsFor("pull-first") : ahead === null ? ACTS : ahead > 0 ? CALLS : waitsFor("nothing-to-push");
   return { facts, presses: { fetch, pull, push } };

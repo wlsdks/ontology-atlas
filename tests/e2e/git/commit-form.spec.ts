@@ -1,0 +1,401 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { answerCommits, commitAnswer, identityWhere, recordedNameElsewhere, type CommitAnswers } from "./commit-answers";
+import { gitActs, installGitBridge, type GitAnswers } from "./git-bridge";
+import { answerRepository, changesWith, comeToFront, linesLike, nowAnswers, recordedChanges, repositoryCalls, rowLike } from "./repository-answers";
+
+/** The form of the next commit: what goes in, what the press comes to, and whose name it carries. */
+
+const PATHS = ["src/a.ts", "src/b.ts", "src/c.ts"];
+const rows = PATHS.map((path) => rowLike("src/app.ts", path, { added: 1, removed: 1 }));
+const before = changesWith(rows, { branch: "main" });
+const HASH = "5f0c1d27".padEnd(40, "0");
+const OPENED = [{ path: "src/hook.ts", oldPath: null }];
+
+async function openForm(page: Page, commits: CommitAnswers, { changes = before, git = {} }: { changes?: typeof before; git?: GitAnswers } = {}): Promise<void> {
+  await installGitBridge(page, { status: { ahead: 0 }, ...git });
+  await answerRepository(page, { changes: [changes], lines: PATHS.map((path) => linesLike("src/app.ts", path)) });
+  await answerCommits(page, commits);
+  await mountDesktopVault(page);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(page.getByTestId("git-commit-place")).toBeVisible();
+  await page.waitForFunction(() => !document.documentElement.classList.contains("route-crossfade"));
+}
+
+const title = (page: Page) => page.getByTestId("git-commit-title");
+const commit = (page: Page) => page.getByTestId("git-commit");
+/** A waiting press still answers a person; Playwright holds back from it unless told. */
+const pressWaiting = (page: Page) => commit(page).click({ force: true });
+const alsoPush = (page: Page) => page.getByRole("checkbox", { name: "Commit and push" });
+const tickOf = (page: Page, path: string) => page.locator(`[data-testid="git-file-row"][data-path="${path}"]`).getByRole("checkbox");
+const sent = (page: Page) => repositoryCalls(page, "git_commit_chosen");
+const leaveAndReturn = async (page: Page) => {
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(page.getByTestId("git-commit-place")).toHaveCount(0);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(page.getByTestId("git-commit-place")).toBeVisible();
+};
+
+// A word another change removed shows as its key; neither the types nor the unit tests notice.
+test.afterEach(async ({ page }) => {
+  expect(await page.locator("body").innerHTML()).not.toContain("atlasGit.");
+});
+
+test("without a subject nothing is sent, and the cursor goes to where one is written", async ({ page }) => {
+  await openForm(page, { commits: [{ answer: commitAnswer("committed") }] });
+  await tickOf(page, "src/b.ts").click();
+  await alsoPush(page).check();
+  await page.getByTestId("git-add-description").filter({ visible: true }).click();
+  await expect(page.getByTestId("git-commit-description")).toBeFocused();
+  await page.getByTestId("git-commit-description").fill("Why");
+
+  const asksFor = page.getByRole("alert").filter({ hasText: "Enter a commit subject" });
+  for (const blank of ["", "   ", "\u3000\t"]) {
+    await title(page).fill(blank);
+    await commit(page).click();
+    await expect(asksFor).toBeVisible();
+    await expect(title(page)).toBeFocused();
+    await expect(title(page)).toHaveAttribute("aria-invalid", "true");
+  }
+  await title(page).press("Enter");
+  await expect(asksFor).toBeVisible();
+  expect(await sent(page)).toEqual([]);
+  await expect(commit(page)).toHaveText("Commit 2 files");
+  await expect(alsoPush(page)).toBeChecked();
+  await expect(page.getByTestId("git-commit-description")).toHaveValue("Why");
+
+  await title(page).press("End");
+  await title(page).pressSequentially("f");
+  await expect(title(page)).not.toHaveAttribute("aria-invalid", "true");
+});
+
+test("commits the ticked files as they were shown, and begins the next one", async ({ page }) => {
+  const after = changesWith([rows[1]!], { branch: "main", head: HASH });
+  await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 2 }), then: after }] });
+  await tickOf(page, "src/b.ts").click();
+  await title(page).fill("  fix(shop): count refunds ");
+  await title(page).press("Enter");
+
+  const said = page.getByTestId("git-commit-made");
+  await expect(said).toContainText("Committed 2 files.");
+  expect(await sent(page)).toEqual([
+    {
+      vaultPath: expect.any(String),
+      subject: "fix(shop): count refunds",
+      description: null,
+      branch: "main",
+      files: ["src/a.ts", "src/c.ts"].map((path) => ({ path, oldPath: null, stamp: `stamp of ${path}` })),
+    },
+  ]);
+  await expect(title(page)).toHaveValue("");
+  await expect(title(page)).toBeFocused();
+  await expect(page.getByTestId("git-file-row")).toHaveCount(1);
+  await expect(tickOf(page, "src/b.ts")).not.toBeChecked();
+  await expect(commit(page)).toHaveText("Commit");
+  await expect(commit(page)).toHaveAttribute("aria-disabled", "true");
+  // It waits for a tick, so that is where its press leads.
+  await pressWaiting(page);
+  await expect(page.getByTestId("git-tick-all")).toBeFocused();
+
+  await said.getByRole("button", { name: "View commit" }).click();
+  await expect(page.getByTestId("git-commit-heading")).toContainText("fix(shop): count refunds");
+  await title(page).fill("n");
+  await expect(said).toHaveCount(0);
+  expect(await gitActs(page)).toEqual([]);
+});
+
+test("with nothing left the form goes, and what was committed stands over the past", async ({ page }) => {
+  await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: recordedChanges("nothing changed") }] });
+  await title(page).fill("fix(shop): count refunds");
+  await commit(page).click();
+  await expect(page.getByTestId("git-commit-place")).toHaveCount(0);
+  await expect(page.getByTestId("git-commit-made")).toContainText("Committed 3 files.");
+  await expect(page.getByTestId("git-commit-row").first()).toContainText("fix(shop): count refunds");
+  await expect(page.getByRole("button", { name: "View commit" })).toBeFocused();
+});
+
+test("a refusal says its words beside the press and takes nothing away, also over a visit elsewhere", async ({ page }) => {
+  await openForm(page, { commits: [{ answer: commitAnswer("refused, and another Git holds the index") }] });
+  await tickOf(page, "src/b.ts").click();
+  await title(page).fill("count refunds");
+  await page.getByTestId("git-add-description").filter({ visible: true }).click();
+  await page.getByTestId("git-commit-description").fill("Why");
+  await alsoPush(page).check();
+  await commit(page).click();
+
+  const refusal = page.getByRole("alert").filter({ hasText: "Could not commit" });
+  await expect(refusal.getByRole("region", { name: "Git's output" })).toHaveText(/1 problem\s+Tests failed\./);
+  await expect(refusal).toContainText("may still look staged: new.ts");
+  await expect(commit(page)).toBeFocused();
+  const stands = async () => {
+    await expect(refusal).toBeVisible();
+    await expect(title(page)).toHaveValue("count refunds");
+    await expect(page.getByTestId("git-commit-description")).toHaveValue("Why");
+    await expect(alsoPush(page)).toBeChecked();
+    await expect(commit(page)).toHaveText("Commit 2 files");
+    await expect(tickOf(page, "src/b.ts")).not.toBeChecked();
+  };
+  await stands();
+  await leaveAndReturn(page);
+  await stands();
+  await title(page).press("End");
+  await title(page).pressSequentially("!");
+  await expect(refusal).toBeVisible();
+  expect(await gitActs(page)).toEqual([]);
+});
+
+test("hooks run on while the person is elsewhere, and Stop ends them", async ({ page }) => {
+  await openForm(
+    page,
+    { commits: [{ untilStopped: commitAnswer("stopped") }] },
+    { changes: { ...before, hooks: { commit: true, prePush: false } } },
+  );
+  await title(page).fill("fix(shop): count refunds");
+  await title(page).press("ControlOrMeta+Enter");
+  const running = page.getByTestId("git-commit-running").filter({ visible: true });
+  await expect(running).toContainText("Running commit hooks · 0:0");
+  await pressWaiting(page);
+  await leaveAndReturn(page);
+  await expect(running).toBeVisible();
+  await page.getByTestId("git-commit-stop").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Stopped. Nothing was committed." })).toBeVisible();
+  await expect(running).toHaveCount(0);
+  await expect(title(page)).toHaveValue("fix(shop): count refunds");
+  expect(await sent(page)).toHaveLength(1);
+});
+
+test("a commit that ended while the person was elsewhere is told when they return", async ({ page }) => {
+  await openForm(page, { commits: [{ ms: 600, answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: changesWith([rowLike("src/app.ts", "src/d.ts")], { branch: "main", head: HASH }) }] });
+  await title(page).fill("fix(shop): count refunds");
+  await commit(page).click();
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(page.getByTestId("git-commit-place")).toHaveCount(0);
+  // The folder holds the commit once Git has answered.
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __repository: { changes: { head: string | null }[] } }).__repository.changes[0]!.head))
+    .toBe(HASH);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(page.getByTestId("git-commit-made")).toContainText("Committed 3 files.");
+  await expect(title(page)).toHaveValue("");
+  await expect(tickOf(page, "src/d.ts")).toBeChecked();
+});
+
+test("a push waits when something else went in, and goes with the press beside the names", async ({ page }) => {
+  await openForm(
+    page,
+    {
+      commits: [
+        {
+          answer: commitAnswer("committed with what a hook changed and added", { hash: HASH, files: 4, alsoHeld: OPENED }),
+          then: changesWith([rowLike("src/app.ts", "src/d.ts")], { branch: "main", head: HASH }),
+        },
+      ],
+    },
+    { git: { push: { answer: { pushed: true, upstreamSet: true, message: null, guidance: null } } } },
+  );
+  await title(page).fill("fix(shop): count refunds");
+  await alsoPush(page).check();
+  await commit(page).click();
+  const said = page.getByTestId("git-commit-made");
+  await expect(said).toContainText("Committed 4 files.");
+  await expect(said).toContainText("1 of them was changed or added while committing: hook.ts");
+  await expect(said).toContainText("Not pushed yet.");
+  expect(await gitActs(page)).toEqual([]);
+  await expect(alsoPush(page)).toBeChecked();
+  // The next message does not take the names away: they still have to be looked at.
+  await title(page).fill("The next one");
+  await leaveAndReturn(page);
+  await expect(said).toContainText("Not pushed yet.");
+
+  await said.getByRole("button", { name: "Push" }).click();
+  await expect(said).toContainText("Committed 4 files and pushed.");
+  expect(await gitActs(page)).toEqual(["git_push_only"]);
+  await expect(title(page)).toHaveValue("The next one");
+});
+
+test("a push from the bar ends what the form still waited for", async ({ page }) => {
+  await openForm(
+    page,
+    { commits: [{ answer: commitAnswer("stopped once it was made", { hash: HASH }), then: changesWith([rows[1]!], { branch: "main", head: HASH }) }] },
+    { git: { push: { answer: { pushed: true, upstreamSet: true, message: null, guidance: null } } } },
+  );
+  await title(page).fill("fix(shop): count refunds");
+  await alsoPush(page).check();
+  await commit(page).click();
+  const said = page.getByTestId("git-commit-made");
+  await expect(said).toContainText("Stopped, but the commit was already made.");
+  await expect(said.getByRole("button", { name: "Push" })).toBeVisible();
+  await page.getByTestId("git-bar").getByRole("button", { name: "Push" }).click();
+  await expect(said.getByRole("button", { name: "Push" })).toHaveCount(0);
+});
+
+test("pushes with the commit when it holds what was shown, and pulls first when the remote refuses", async ({ page }) => {
+  await openForm(
+    page,
+    { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: changesWith([rows[1]!], { branch: "main", head: HASH }) }] },
+    {
+      git: {
+        push: { answer: { pushed: false, upstreamSet: false, message: "push-non-fast-forward: To /work/origin.git", guidance: "git pull" } },
+        pull: { answer: { updated: true, message: null, guidance: null } },
+      },
+    },
+  );
+  await title(page).fill("fix(shop): count refunds");
+  await alsoPush(page).check();
+  await commit(page).click();
+  const said = page.getByTestId("git-commit-made");
+  await expect(said).toContainText("Committed 3 files.");
+  await expect(said).toContainText("Pull first, then push again.");
+  await expect(said).not.toContainText("/work/origin.git");
+  await expect(title(page)).toHaveValue("");
+  const inBar = (name: string) => page.getByTestId("git-bar").getByRole("button", { name });
+  await expect(inBar("Push")).toHaveAttribute("aria-disabled", "true");
+  await expect(inBar("Pull")).not.toHaveAttribute("aria-disabled", "true");
+  await said.getByRole("button", { name: "Pull" }).click();
+  await said.getByRole("button", { name: "Push" }).click();
+  await expect.poll(() => gitActs(page)).toEqual(["git_push_only", "git_pull", "git_push_only"]);
+});
+
+test("a branch that moved is named, and the next press goes to it; on none, Commit waits", async ({ page }) => {
+  await openForm(page, {
+    commits: [
+      { answer: commitAnswer("another branch"), then: { ...before, branch: "side" } },
+      { answer: commitAnswer("another branch"), then: { ...before, branch: null, detached: true }, status: { branch: "HEAD", detached: true, upstream: null, ahead: null, behind: null } },
+    ],
+  });
+  await title(page).fill("fix(shop): count refunds");
+  await commit(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: "switched from main to side" })).toBeVisible();
+  await expect(title(page)).toHaveValue("fix(shop): count refunds");
+  await commit(page).click();
+  await expect(page.getByText("A commit is checked out, not a branch")).toBeVisible();
+  expect((await sent(page)).map((asked) => asked.branch)).toEqual(["main", "side"]);
+  await expect(commit(page)).toHaveAttribute("aria-disabled", "true");
+  await pressWaiting(page);
+  await expect(title(page)).toHaveValue("fix(shop): count refunds");
+  await expect(commit(page)).toHaveText("Commit 3 files");
+  expect(await sent(page)).toHaveLength(2);
+});
+
+test("a file read in another state holds the commit until it is read again", async ({ page }) => {
+  await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }) }] });
+  await title(page).fill("fix(shop): count refunds");
+  await expect(page.locator('[data-pane-file="src/a.ts"] [data-line]').first()).toBeVisible();
+  const later = structuredClone(before);
+  later.rows[0]!.stamp = "a later state";
+  await nowAnswers(page, later);
+  await comeToFront(page);
+  const again = page.getByTestId("git-commit-place").getByRole("button", { name: "Read again" });
+  await expect(page.getByTestId("git-commit-place")).toContainText("Changed after it was shown: a.ts");
+  await pressWaiting(page);
+  await expect(again).toBeFocused();
+  expect(await sent(page)).toEqual([]);
+  await again.click();
+  await expect(again).toHaveCount(0);
+  await commit(page).click();
+  await expect.poll(async () => (await sent(page)).length).toBe(1);
+  const [asked] = (await sent(page)) as { files: { stamp: string }[] }[];
+  expect(asked!.files[0]!.stamp).toBe("a later state");
+});
+
+test("with no email Commit waits for one, which only its own press writes and Undo takes back", async ({ page }) => {
+  await openForm(page, { commits: [{ answer: commitAnswer("committed") }], identity: identityWhere({ name: "Kim", email: null }) });
+  const place = page.getByTestId("git-commit-place");
+  const email = page.getByTestId("git-name-email");
+  await title(page).fill("fix(shop): count refunds");
+  await expect(place).toContainText("Enter the name and email for your commits");
+  await expect(place.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+  await pressWaiting(page);
+  await expect(email).toBeFocused();
+  await email.fill("kim@work.example");
+  await leaveAndReturn(page);
+  await expect(email).toHaveValue("kim@work.example");
+  expect(await repositoryCalls(page, "git_identity_set")).toEqual([]);
+  await email.press("Enter");
+  await expect(place).toContainText("Set the name and email for this repository.");
+  expect(await repositoryCalls(page, "git_identity_set")).toEqual([{ vaultPath: expect.any(String), name: "Kim", email: "kim@work.example" }]);
+  await expect(commit(page)).not.toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByTestId("git-name-undo")).toBeFocused();
+  await page.getByTestId("git-name-undo").click();
+  await expect(place).toContainText("Enter the name and email for your commits");
+  expect(await sent(page)).toEqual([]);
+});
+
+test("the name that may be the wrong one stands before the press, and says where it could not be set", async ({ page }) => {
+  await openForm(page, { identity: identityWhere({ email: "kim@work.example" }), setName: { answer: recordedNameElsewhere("outside") } });
+  await title(page).fill("fix(shop): count refunds");
+  const change = page.getByTestId("git-name-change");
+  await expect(page.getByTestId("git-commit-name")).toContainText("As Kim at work · kim@work.example");
+  await change.click();
+  await expect(page.getByTestId("git-name-name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(change).toBeFocused();
+  await change.click();
+  await page.getByTestId("git-name-email").fill("kim@home.example");
+  await page.getByRole("button", { name: "Set for this repository" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Nothing was written." })).toContainText("/planted/kept/config");
+  await expect(page.getByTestId("git-name-email")).toHaveValue("kim@home.example");
+});
+
+test("a commit never carries the old name while another stands typed", async ({ page }) => {
+  await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }) }], identity: identityWhere({ email: "kim@work.example" }) });
+  await title(page).fill("fix(shop): count refunds");
+  await page.getByTestId("git-name-change").click();
+  await expect(commit(page)).not.toHaveAttribute("aria-disabled", "true");
+  const email = page.getByTestId("git-name-email");
+  await email.fill("kim@home.example");
+  await expect(commit(page)).toHaveAttribute("aria-disabled", "true");
+  const set = page.getByRole("button", { name: "Set for this repository" });
+  await pressWaiting(page);
+  await expect(set).toBeFocused();
+  await title(page).press("Meta+Enter");
+  await expect(set).toBeFocused();
+  expect(await sent(page)).toEqual([]);
+
+  await page.getByTestId("git-name-fields").getByRole("button", { name: "Cancel" }).click();
+  await expect(commit(page)).not.toHaveAttribute("aria-disabled", "true");
+  await page.getByTestId("git-name-change").click();
+  await email.fill("kim@home.example");
+  await set.click();
+  await expect(commit(page)).not.toHaveAttribute("aria-disabled", "true");
+  await commit(page).click();
+  await expect.poll(async () => (await sent(page)).length).toBe(1);
+});
+
+test("a pull that leaves as many files changed still shows what it brought, and moves nothing", async ({ page }) => {
+  const many = Array.from({ length: 60 }, (_, index) => rowLike("src/app.ts", `src/file-${String(index).padStart(2, "0")}.ts`, { added: 1, removed: 1 }));
+  await openForm(
+    page,
+    { commits: [{ answer: commitAnswer("committed") }] },
+    { changes: changesWith(many, { branch: "main" }), git: { status: { ahead: 0, behind: 1 }, pull: { answer: { updated: true, message: null, guidance: null }, then: { behind: 0 }, ms: 200 } } },
+  );
+  await title(page).fill("fix(shop): count refunds");
+  await tickOf(page, "src/file-01.ts").click();
+  const column = page.getByTestId("git-column");
+  await column.evaluate((element) => element.scrollTo(0, 400));
+  const firstSeen = () => column.evaluate((element) => {
+    const top = element.getBoundingClientRect().top + 120;
+    const row = [...element.querySelectorAll<HTMLElement>("[data-path]")].find((each) => each.getBoundingClientRect().top >= top)!;
+    return `${row.dataset.path} ${Math.round(row.getBoundingClientRect().top)}`;
+  });
+  const reading = await firstSeen();
+  const historyReads = (await repositoryCalls(page, "git_repository_history")).length;
+
+  const after = many.map((row, index) => (index === 14 ? { ...row, added: 77, stamp: "from the pull" } : row));
+  await nowAnswers(page, changesWith(after, { branch: "main" }));
+  await page.getByTestId("git-bar").getByRole("button", { name: "Pull" }).click();
+  await expect(page.locator('[data-testid="git-file-row"][data-path="src/file-14.ts"]')).toContainText("+77");
+  await expect.poll(async () => (await repositoryCalls(page, "git_repository_history")).length).toBeGreaterThan(historyReads);
+  expect(await firstSeen()).toBe(reading);
+  await expect(title(page)).toHaveValue("fix(shop): count refunds");
+  await expect(commit(page)).toHaveText("Commit 59 files");
+  await column.evaluate((element) => element.scrollTo(0, 0));
+  await expect(tickOf(page, "src/file-01.ts")).not.toBeChecked();
+});
+
+test("a name everybody here already knows is not drawn", async ({ page }) => {
+  await openForm(page, { identity: identityWhere({ draw: false }) });
+  await expect(page.getByTestId("git-commit-name")).toHaveCount(0);
+  await expect(page.getByTestId("git-name-fields")).toHaveCount(0);
+});

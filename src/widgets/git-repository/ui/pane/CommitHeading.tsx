@@ -11,17 +11,19 @@ import { LineCounts } from "../files/LineCounts";
 /** The files a commit names before the rest wait for a press. */
 const FIRST_FILES = 10;
 
+const NO_PATHS: readonly GitCommitPath[] = [];
+
 const partsOf = (path: string) => {
   const at = path.lastIndexOf("/");
   return { folder: at === -1 ? "" : path.slice(at === -1 ? 0 : path.lastIndexOf("/", at - 1) + 1, at), name: path.slice(at + 1) };
 };
 
 /** What a commit says of itself, and its files: a press goes to a file's lines below. */
-export function CommitHeading({ commit, onFile }: { commit: GitRepositoryCommit; onFile: (path: string) => void }) {
+export function CommitHeading({ commit, listsFiles, onFile }: { commit: GitRepositoryCommit; listsFiles: boolean; onFile: (path: string) => void }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
   const [showsAll, setShowsAll] = useState(false);
-  const { paths } = commit;
+  const paths = listsFiles ? commit.paths : NO_PATHS;
   const namedTwice = useMemo(() => {
     const seen = new Set<string>();
     return new Set(paths.map((file) => partsOf(file.path).name).filter((name) => seen.has(name) || !seen.add(name)));
