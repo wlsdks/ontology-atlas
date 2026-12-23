@@ -485,6 +485,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     relayoutToken,
     fitViewToken,
     mapLensKindRef,
+    mapLensKind,
     constellationFocusId,
     constellationCameraRef,
     dataSourceKey,

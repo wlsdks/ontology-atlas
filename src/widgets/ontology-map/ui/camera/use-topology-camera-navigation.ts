@@ -5,6 +5,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   type RefObject
 } from "react";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
@@ -70,6 +71,7 @@ interface Dependencies {
   relayoutToken: number;
   fitViewToken: number;
   mapLensKindRef: RefObject<TopologyMapLensKind>;
+  mapLensKind: TopologyMapLensKind;
   constellationFocusId: string | null;
   constellationCameraRef: RefObject<{ returnTarget: CameraTarget; dataSourceKey: string | null; } | null>;
   dataSourceKey: string | null;
@@ -132,6 +134,7 @@ export function useTopologyCameraNavigation({
   relayoutToken,
   fitViewToken,
   mapLensKindRef,
+  mapLensKind,
   constellationFocusId,
   constellationCameraRef,
   dataSourceKey,
@@ -158,6 +161,35 @@ export function useTopologyCameraNavigation({
     if (relayoutToken === initial.relayout && fitViewToken === initial.fitView) return;
     runOverviewFit();
   }, [relayoutToken, fitViewToken, runOverviewFit, initialFitTokensRef]);
+
+  /**
+   * A path frames its source and then itself, so leaving it gives back the camera the person had
+   * before it, unless they moved the map since; opened on a path, the map has none and shows the whole.
+   * It stands above the spotlight fit, which runs in the same commit as a path that opens whole.
+   */
+  const beforePathRef = useRef<{ kind: TopologyMapLensKind; camera: CameraTarget | null; userDriven: boolean; gesture: number; folder: string | null }>({ kind: mapLensKind, camera: null, userDriven: false, gesture: cameraGestureRevisionRef.current, folder: dataSourceKey });
+  useEffect(() => {
+    const before = beforePathRef.current;
+    if (before.kind === mapLensKind) return;
+    beforePathRef.current = { kind: mapLensKind, camera: mapLensKind === "path" ? { ...cameraTargetRef.current } : null, userDriven: userDrivenCameraRef.current, gesture: cameraGestureRevisionRef.current, folder: dataSourceKey };
+    // The lenses that frame something of their own take the camera from here.
+    if (before.kind !== "path" || mapLensKind !== "recent" || before.folder !== dataSourceKey) return;
+    if (before.gesture !== cameraGestureRevisionRef.current || domeRuntimeRef.current?.active || realmTransitionRef.current.phase !== "idle") return;
+    // The path's source held the pan near itself; nothing does now.
+    if (focusLeashPxRef) focusLeashPxRef.current = null;
+    if (before.camera === null) {
+      runOverviewFit();
+      return;
+    }
+    const tokens = readOntologyMapTokensOrNull();
+    if (!tokens) return;
+    cameraTargetRef.current = before.camera;
+    userDrivenCameraRef.current = before.userDriven;
+    dampingRef.current = tokens.cameraDampingDefault;
+    cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
+    lastActiveMsRef.current = performance.now();
+    beginCameraTween(before.camera);
+  }, [beginCameraTween, cameraAngularFreqRef, cameraGestureRevisionRef, cameraTargetRef, dampingRef, dataSourceKey, domeRuntimeRef, focusLeashPxRef, lastActiveMsRef, mapLensKind, realmTransitionRef, runOverviewFit, userDrivenCameraRef]);
 
   /*
    * Spotlight fit: when the recent-changes lens turns on or its window changes, frame every spotlit
