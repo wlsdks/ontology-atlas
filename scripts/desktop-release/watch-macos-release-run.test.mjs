@@ -131,7 +131,7 @@ if (args[0] === "run" && args[1] === "watch") {
     err("unexpected watch args: " + args.join(" "));
     process.exit(2);
   }
-  out("watched");
+  await new Promise((written) => process.stdout.write("watched\\n".repeat(scenario.watchLines ?? 1), written));
   process.exit(scenario.watchFails ? 1 : 0);
 }
 err("unexpected gh call: " + args.join(" "));
@@ -154,7 +154,7 @@ function writeNoted(file, name, log, body) {
  * real programs. The clone holds the tag's `tree`, and regenerating the facts changes them when
  * `factsChange` says so.
  */
-function writeStandIns(root, { tree, factsChange }) {
+function writeStandIns(root, { tree, factsChange, factsFail }) {
   const noted = join(root, "programs.log");
   const traps = join(root, "traps");
   mkdirSync(traps);
@@ -165,7 +165,7 @@ function writeStandIns(root, { tree, factsChange }) {
   rev-parse) ${tree ? `echo ${tree}` : "exit 1"} ;;
   status) ${factsChange ? `echo " M ${RELEASE_FACTS_FILES[0]}"` : ":"} ;;
 esac`),
-    OATLAS_PNPM_BIN: writeNoted(join(root, "stand-in-pnpm"), "pnpm", noted, "exit 0"),
+    OATLAS_PNPM_BIN: writeNoted(join(root, "stand-in-pnpm"), "pnpm", noted, factsFail ? 'echo "release has no assets" >&2; exit 1' : "exit 0"),
   };
 }
 
@@ -248,43 +248,32 @@ test("desktop release run dispatches the protected-main workflow and watches it"
   });
 });
 
-test("desktop release run gives gh room to stream a whole build", () => {
-  const source = readFileSync("scripts/desktop-release/watch-macos-release-run.mjs", "utf8");
-  /*
-   * `gh run watch` streams for the length of the build. Node's 1 MB spawnSync default overflowed
-   * with `spawnSync gh ENOBUFS` after the release had been dispatched, so the build finished while
-   * the command meant to follow it never got there.
-   */
-  assert.match(source, /maxBuffer:\s*\d+\s*\*\s*1024\s*\*\s*1024/);
-});
-
-test("desktop release run can retry only the refresh, without releasing again", () => {
-  /*
-   * The worst of the three. When the refresh failed, the only way back to it was dispatching a
-   * whole second release of a tag that had already published — a recovery path that costs a
-   * duplicate signed build is not a recovery path.
-   */
-  const stdout = execFileSync(process.execPath, ["scripts/desktop-release/watch-macos-release-run.mjs", "--help"], {
-    cwd: process.cwd(),
-    encoding: "utf8",
+test("desktop release run follows a build that prints more than Node's 1 MB default", () => {
+  // 2 MB: the default ended the command with `spawnSync gh ENOBUFS` after the release was dispatched.
+  withFakeGh({ watchLines: 2 ** 18 }, (standIns) => {
+    const result = runReleaseRun(standIns);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /run 12345 completed successfully/);
   });
-  assert.match(stdout, /--refresh-only/);
-
-  const source = readFileSync("scripts/desktop-release/watch-macos-release-run.mjs", "utf8");
-  assert.match(source, /options\.refreshOnly/);
-  // The dispatch must sit behind the flag, not merely be mentioned near it.
-  assert.match(source, /if \(options\.refreshOnly\)[\s\S]{0,200}refreshDownloadPage\(options\)/);
 });
 
-test("desktop release run reads its own helper's two return shapes", () => {
-  /*
-   * `run` answers with a string on success and with the raw spawn result when failure is allowed.
-   * Reading `.status` off both crashed the refresh on its first outing with
-   * `Cannot read properties of undefined (reading 'trim')`.
-   */
-  const source = readFileSync("scripts/desktop-release/watch-macos-release-run.mjs", "utf8");
-  assert.match(source, /typeof result === "string"/);
-  assert.doesNotMatch(source, /const attempt = run\(/);
+test("--refresh-only refreshes /download and dispatches nothing", () => {
+  withFakeGh({}, (standIns, calls, programs) => {
+    const result = runReleaseRun(standIns, ["--tag=v0.1.0", "--refresh-only"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(programs().includes("pnpm download:release-facts -- --tag=v0.1.0"), programs().join("\n"));
+    assert.deepEqual(calls(), []);
+  });
+});
+
+test("a refresh that fails says why and how to finish it, and the cut still ends well", () => {
+  withFakeGh({ factsFail: true }, (standIns, calls, programs) => {
+    const result = runReleaseRun(standIns);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /could not regenerate .*: release has no assets/);
+    assert.match(result.stdout, /run it yourself: pnpm download:release-facts -- --tag=v0\.1\.0/);
+    assert.deepEqual(programs().filter((call) => /^git (?:checkout|commit|push)/.test(call)), []);
+  });
 });
 
 test("desktop release run fails when the dispatched workflow run never appears", () => {
