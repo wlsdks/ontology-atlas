@@ -120,7 +120,7 @@ test.describe("the automation rows", () => {
         written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'manual', note: 'no-agent' })}\n`;
     });
     await openFolderThen(page, '/en/automations/?guides=off&kind=documents');
-    await expect(page.getByTestId('automation-r-consistency').getByTestId('automation-summary')).toHaveText('Checked 4 documents.');
+    await expect(page.getByTestId('automation-r-consistency').getByTestId('automation-summary')).toHaveText('A source changed, so 1 page needs another look');
     // The Library ledger's own sentence for the same stored fact.
     await expect(page.getByTestId('round-ledger-pass-p-no-agent')).toContainText('No coding agent was ready on this computer, so nothing was redrafted.');
 

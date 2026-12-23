@@ -6,6 +6,8 @@ import type { RoundsRunnerValue } from '@/features/library-rounds';
 import { Button } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { useFolderLabel } from './use-folder-label';
+
 /** The line states every field of `roundFingerprint` a person can judge, so the press allows what it shows. */
 export function AutomationAllowHere({ round, runner, cadence, changed, sentenceId }: {
   round: ScheduleRecord;
@@ -15,17 +17,17 @@ export function AutomationAllowHere({ round, runner, cadence, changed, sentenceI
   sentenceId: string;
 }) {
   const t = useTranslations('automations');
-  const kinds = useTranslations('library.rounds.kind');
+  const folderLabel = useFolderLabel();
   const [failed, setFailed] = useState(false);
 
   const places = roundPlaces(round);
   const parts: string[] = [
-    round.kind === 'mapCheck' ? t('builder.block.checkMap.name') : round.kind === 'ontology' ? t('ontology.title') : kinds(round.kind === 'service' ? 'service' : 'consistency'),
+    round.kind === 'mapCheck' ? t('builder.block.checkMap.name') : round.kind === 'ontology' ? t('ontology.title') : t(`builder.block.${round.kind === 'service' ? 'importService' : 'checkSources'}.name`),
     cadence,
   ];
   for (const place of places) {
     if (place.kind === 'vault') {
-      parts.push(place.paths.length > 0 ? place.paths.join(', ') : t('allowHere.wholeFolder'));
+      parts.push(place.paths.length > 0 ? place.paths.map((path) => folderLabel(path).path ?? folderLabel(path).name).join(', ') : t('allowHere.wholeFolder'));
       continue;
     }
     parts.push(place.location?.trim() ? `${place.connectorName} · ${place.location.trim()}` : place.connectorName);

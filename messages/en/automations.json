@@ -96,7 +96,8 @@
     "redrafted": "Draft updated",
     "refused": "Blocked",
     "failed": "Failed",
-    "asleep": "Off"
+    "asleep": "Off",
+    "nothing": "Nothing checked"
   },
   "cadence": {
     "hour": "Every hour",
@@ -265,8 +266,12 @@
         "hint": "The agent reads the ontology and its code and proposes one small change."
       },
       "leaveForReview": {
-        "name": "Leave it for review",
+        "name": "List it in Run history",
         "hint": "Lists what the run found under Run history. No file changes."
+      },
+      "leaveInReview": {
+        "name": "List it in Review",
+        "hint": "Lists what is new in Review. No file changes."
       },
       "writeDraft": {
         "name": "Write wiki drafts",
@@ -294,14 +299,16 @@
       "importDraft": "{cadence}, while Atlas is open, the agent reads {service} and copies new or changed documents into sources/, at most {limit, plural, one {# document} other {# documents}} per run, then writes wiki pages from them as drafts. It never changes the ontology.",
       "reviewOntology": "{cadence}, while Atlas is open, the agent reads the ontology and its code and proposes one small improvement under Run history. No file changes; you apply a proposal on the map yourself.",
       "recheckMark": "{cadence}, while Atlas is open, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, never pushing. One press under Run history undoes the run.",
-      "checkMapReview": "{cadence}, while Atlas is open, Atlas compares every concept with your files and Git by fixed rules and lists what is new in Review, under To review. No agent and no AI run, and nothing leaves this computer. No document changes."
+      "checkMapReview": "{cadence}, while Atlas is open, Atlas compares every concept with your files and Git by fixed rules and lists what is new in Review, under To review. No agent and no AI run, and nothing leaves this computer. No document changes.",
+      "checkSourcesNothing": "Saved answers are reviewed in the Wiki, so this automation has no page to check. Choose another folder."
     },
     "noAgent": "No coding agent is ready on this computer. You can save this automation; its runs stop until you sign an agent in through Agent setup.",
     "agentUnknown": "Atlas could not tell whether a coding agent is signed in. You can save this automation; check the agent in Agent setup.",
     "running": "Running now. Changes you save apply from the next run.",
     "lastFailed": "The last run failed. Run history says why.",
     "kindChanges": "This changes what the automation does. Saving allows it on this computer.",
-    "otherServices": "Also reads"
+    "otherServices": "Also reads",
+    "importName": "Import from {service}"
   },
   "mapCheck": {
     "defaultName": "Check the map every night",

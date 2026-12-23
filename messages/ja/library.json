@@ -952,10 +952,6 @@
     }
   },
   "rounds": {
-    "kind": {
-      "consistency": "資料一致チェック",
-      "service": "サービスの文書"
-    },
     "cadence": {
       "dailyChip": "毎日",
       "weekdaysChip": "平日",
@@ -982,7 +978,7 @@
       "noAgentTurn": "エージェント実行なし",
       "manual": "手動で実行",
       "catchUp": "実行できなかった分を補完",
-      "wrote": "書き込み",
+      "wrote": "取り込んだ資料",
       "refused": "ブロック",
       "called": "呼び出し",
       "asleep": "オフ",
@@ -1014,15 +1010,28 @@
       "columnTime": "時刻",
       "columnRound": "チェック",
       "columnOutcome": "結果",
-      "includeSleep": "オフの期間も表示（{count}件）"
+      "includeSleep": "オフの期間も表示（{count}件）",
+      "saved": "保存後の初回実行",
+      "openSource": "資料「{source}」を開く",
+      "changedOne": "資料<source>{name}</source>が変わったため、{count, number}件のページを見直す必要があります",
+      "changedMany": "資料{sources, number}件が変わったため、{count, number}件のページを見直す必要があります",
+      "changedUnnamed": "資料が変わったため、{count, number}件のページを見直す必要があります",
+      "changedOneWritten": "資料<source>{name}</source>が変わりました",
+      "changedManyWritten": "資料{sources, number}件が変わりました",
+      "moreSources": "変わった資料をさらに{count, number}件表示",
+      "rewritten": "書き直したページ",
+      "writeAgain": "Wikiで書き直す",
+      "nothingToCheck": "確認するWikiページがありませんでした",
+      "changedOneShort": "{count, number}ページ · {name}が変更",
+      "changedManyShort": "{count, number}ページ · 資料{sources, number}件が変更"
     },
     "sheet": {
       "query": "探す内容",
       "costNone": "エージェント実行なし。",
       "costPerPass": "実行ごとにエージェント1回 · この頻度で1日約{count, number}回。",
       "costOnStale": "修正の下書きが必要なときだけ、エージェントが1回実行します。",
-      "placeOwn": "自分で書いた文書",
-      "placeOwnDetail": "「sources/」配下のうち、サービスから送られていないファイル",
+      "placeOwn": "自分で入れた資料",
+      "placeOwnDetail": "サービスから取り込んだ資料は除きます",
       "chooseFolders": "フォルダを選ぶ",
       "noFolders": "このフォルダにはまだサブフォルダがないため、フォルダ全体をチェックします。",
       "addNoConnector": "このフォルダに接続したサービスはまだありません。エージェント設定で接続できます。",
@@ -1038,10 +1047,11 @@
       "queryPlaceholderNotion": "このデータベースで最近変更されたページ",
       "queryPlaceholderConfluence": "ENGスペースで直近1日に変更されたページ",
       "queryPlaceholderJira": "このボードで今週クローズされた課題",
-      "queryPlaceholderGeneric": "最近変更された文書"
-    },
-    "name": {
-      "consistency": "資料一致チェック"
+      "queryPlaceholderGeneric": "最近変更された文書",
+      "placeWiki": "Wikiページ",
+      "placeAnswers": "保存した回答",
+      "placeSources": "資料",
+      "placeAnswersNote": "保存した回答はWikiで個別にレビューします。ここでは確認しません"
     },
     "picker": {
       "unitMinutes": "分",

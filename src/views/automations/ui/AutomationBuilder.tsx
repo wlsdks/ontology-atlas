@@ -14,6 +14,7 @@ import { Button } from '@/shared/ui';
 
 import {
   NIGHTLY,
+  blockWordsOf,
   chainNeedsAgent,
   chainOfRecord,
   chainPreviewKey,
@@ -38,6 +39,7 @@ import { capitalize, serviceLabel, unusedRoundName } from '../model/round-presen
 import { usableServices, type UsableServices } from '../model/usable-services';
 import { AutomationBlockInset, type InsetView } from './AutomationBlockInset';
 import { AutomationChain } from './AutomationChain';
+import { holdsSavedAnswers, useFolderLabel } from './use-folder-label';
 import { useCadenceLabel } from './use-cadence-label';
 import styles from './automation-builder.module.css';
 
@@ -87,6 +89,7 @@ export function AutomationBuilder({
   const tRounds = useTranslations('library.rounds');
   const locale = useLocale();
   const cadenceLabel = useCadenceLabel();
+  const folderLabel = useFolderLabel();
   const titleId = useId();
   const doRef = useRef<HTMLButtonElement>(null);
   const [chain, setChain] = useState<Chain>(() => (round ? chainOfRecord(round) : startsOn ?? defaultChain(lane)));
@@ -110,7 +113,7 @@ export function AutomationBuilder({
 
   const problem = chainProblem(chain, settings, inRepository);
   const usable = usableServices(services);
-  const derivedName = derivedNameOf(chain.do, settings, existingNames, t, tRounds);
+  const derivedName = derivedNameOf(chain.do, settings, existingNames, t);
   const name = settings.name?.trim() || derivedName;
   const cadence = settingsCadence(settings);
   const record = chainRecord({ chain, settings, round, name, now: new Date() });
@@ -120,6 +123,7 @@ export function AutomationBuilder({
   const asksToAllow = round === null || !allowedHere || kindChanges || widened;
   const canSave = record !== null && problem === null && settingsTimeValid(settings) && !saving;
   const previewKey = chainPreviewKey(chain);
+  const checksNothing = chain.do === 'checkSources' && settings.vaultPaths.length > 0 && settings.vaultPaths.every(holdsSavedAnswers);
   const perDay = turnsPerDay(cadence);
 
   const pick = (block: ChainBlock) => {
@@ -154,12 +158,12 @@ export function AutomationBuilder({
     close();
   };
 
-  const blockName = (block: ChainBlock) => t(`builder.block.${block}.name`);
+  const blockName = (block: ChainBlock) => t(`builder.block.${blockWordsOf(block, chain.do)}.name`);
   const serviceNames = new Intl.ListFormat(locale, { type: 'conjunction' }).format(settings.services.map(serviceLabel));
   const summaries: Record<ChainSlot, string | null> = {
     when: cadenceLabel(cadence),
-    do: doSummary(chain.do, settings, serviceNames, t, tRounds),
-    then: t(`builder.block.${chain.then}.hint`),
+    do: doSummary(chain.do, settings, serviceNames, (path) => folderLabel(path).name, t, tRounds),
+    then: t(`builder.block.${blockWordsOf(chain.then, chain.do)}.hint`),
   };
   // Saving a new source check starts its first run at once, unless another run holds the turn.
   const firstRun = round === null && record?.kind === 'consistency' ? tRounds(anyRunning ? 'sheet.readbackQueued' : 'sheet.readbackNow') : '';
@@ -199,12 +203,12 @@ export function AutomationBuilder({
             <div className={styles.preview} data-testid="automation-preview" data-preview={previewKey}>
               <h3 className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('builder.preview.title')}</h3>
               <p key={previewKey} role="status" className="motion-swap-in mt-1.5 max-w-prose text-body-lg leading-body-lg text-[color:var(--color-text-primary)] break-keep">
-                {t(`builder.preview.${previewKey}`, {
+                {t(`builder.preview.${checksNothing ? 'checkSourcesNothing' : previewKey}`, {
                   cadence: cadenceLabel(cadence),
                   service: serviceNames,
                   limit: chain.do === 'recheckConcepts' ? recheckLimitOf(settings) ?? DEFAULT_RECHECK_LIMIT : settings.serviceLimit ?? DEFAULT_SERVICE_ROUND_LIMIT,
                 })}
-                {firstRun}
+                {checksNothing ? null : firstRun}
               </p>
               <p data-testid="automation-cost" data-cost-tone={cost.alarming ? 'alarming' : 'quiet'}
                 className={cn('mt-2 text-label leading-label', cost.alarming ? WARNING_INK : 'text-[color:var(--color-text-tertiary)]')}>{cost.text}</p>
@@ -221,7 +225,7 @@ export function AutomationBuilder({
           ) : null}
         </div>
 
-        <AutomationBlockInset view={view} block={chain[view.slot]} settings={settings} usable={usable} folders={folders}
+        <AutomationBlockInset view={view} block={chain[view.slot]} step={chain.do} settings={settings} usable={usable} folders={folders}
           onPick={pick} onChangeBlock={() => setView({ slot: view.slot, mode: 'palette' })}
           onSettings={(change) => {
             if (view.slot === 'when') setCadenceChosen(true);
@@ -249,14 +253,14 @@ function servicesToStartOn(services: ServiceList) {
 type AutomationsTranslator = ReturnType<typeof useTranslations<'automations'>>;
 type RoundsTranslator = ReturnType<typeof useTranslations<'library.rounds'>>;
 
-function derivedNameOf(step: DoBlock, settings: AutomationSettings, existing: readonly string[], t: AutomationsTranslator, tRounds: RoundsTranslator): string {
+function derivedNameOf(step: DoBlock, settings: AutomationSettings, existing: readonly string[], t: AutomationsTranslator): string {
   switch (step) {
     case 'recheckConcepts':
       return t('recheck.defaultName');
     case 'importService':
-      return unusedRoundName(settings.services[0] ? capitalize(settings.services[0].connectorName) : tRounds('name.consistency'), existing);
+      return unusedRoundName(settings.services[0] ? t('builder.importName', { service: capitalize(settings.services[0].connectorName) }) : t('builder.block.importService.name'), existing);
     case 'checkSources':
-      return unusedRoundName(tRounds('name.consistency'), existing);
+      return unusedRoundName(t('builder.block.checkSources.name'), existing);
     case 'reviewOntology':
       return t('ontology.defaultName');
     case 'checkMap':
@@ -264,10 +268,11 @@ function derivedNameOf(step: DoBlock, settings: AutomationSettings, existing: re
   }
 }
 
-function doSummary(step: DoBlock, settings: AutomationSettings, serviceNames: string, t: AutomationsTranslator, tRounds: RoundsTranslator): string | null {
+function doSummary(step: DoBlock, settings: AutomationSettings, serviceNames: string, folderName: (path: string) => string, t: AutomationsTranslator, tRounds: RoundsTranslator): string | null {
   switch (step) {
     case 'checkSources': {
-      const folders = settings.ownDocumentsOnly ? [...settings.vaultPaths, tRounds('sheet.placeOwn')] : settings.vaultPaths;
+      const folders = settings.vaultPaths.map(folderName);
+      if (settings.ownDocumentsOnly) folders.push(tRounds('sheet.placeOwn'));
       return folders.length > 0 ? folders.join(', ') : t('allowHere.wholeFolder');
     }
     case 'importService':
