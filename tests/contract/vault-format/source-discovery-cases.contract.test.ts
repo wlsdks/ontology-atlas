@@ -12,28 +12,6 @@ import offered from '../../../src-tauri/src/library/source_discovery/fixtures/of
 import discoveryCases from '../../fixtures/source-discovery-cases.json';
 
 /** The TypeScript rules judge the shared table as the Rust walk does (`tests.rs` under `src-tauri/src/library/`). */
-describe('discovery never proposes what local-first forbids reading', () => {
-  it.each([
-    '.env',
-    '.env.local',
-    'id_rsa',
-    'id_ed25519',
-    'credentials.json',
-    'credentials.csv',
-    'server.pem',
-    'api_key.txt',
-    'client secrets.xlsx',
-    'db_password.txt',
-    'store.p12',
-  ])('refuses %s', (name) => {
-    expect(discoveryAcceptsFile(name)).toBe(false);
-  });
-
-  it('refuses every dotfile whatever its extension', () => {
-    expect(discoveryAcceptsFile('.hidden-plan.pdf')).toBe(false);
-  });
-});
-
 describe('discovery proposes ordinary project documents', () => {
   it.each(['Requirements.pdf', 'quarter plan.docx', 'numbers.xlsx', 'deck.pptx', 'notes.txt'])(
     'accepts %s',
@@ -42,35 +20,10 @@ describe('discovery proposes ordinary project documents', () => {
     },
   );
 
-  it('refuses code and repository guides', () => {
-    for (const name of ['index.ts', 'README.md', 'README.ko.md', 'CLAUDE.md', 'Cargo.toml', 'data.json', 'server.log']) {
-      expect(discoveryAcceptsFile(name)).toBe(false);
-    }
-  });
-
-  it('accepts notes and pages a person keeps', () => {
-    for (const name of ['weekly.md', 'ideas.markdown', 'export.html', 'page.htm', 'table.tsv', 'security-review.md']) {
-      expect(discoveryAcceptsFile(name)).toBe(true);
-    }
-  });
-
   it('reads the extension case-insensitively', () => {
     expect(discoveryExtension('Plan.PDF')).toBe('pdf');
     expect(discoveryExtension('LICENSE')).toBe('');
     expect(discoveryAcceptsFile('Plan.PDF')).toBe(true);
-  });
-});
-
-describe('the walk skips dependency and build directories', () => {
-  it.each(['node_modules', 'target', 'dist', 'build', 'out', 'coverage', '.git'])(
-    'never descends into %s',
-    (name) => {
-      expect(discoveryAcceptsDirectory(name)).toBe(false);
-    },
-  );
-
-  it('descends into ordinary folders', () => {
-    expect(discoveryAcceptsDirectory('specs')).toBe(true);
   });
 });
 

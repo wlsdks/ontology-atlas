@@ -1,80 +1,19 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { callServerTool } from '../server-session/call-server-tool';
 
 /**
  * A person judgment is written only by a path that proves a person; a documented convention is not
  * enough, so the refusal lives on the call path. Direct file edits are covered by `reviewDigest`.
  */
 
-function callTool(vaultRoot: string, name: string, args: Record<string, unknown>) {
-  const script = `
-    const { spawn } = require('node:child_process');
-    const { writeSync } = require('node:fs');
-    const child = spawn(process.execPath, [${JSON.stringify(
-      join(process.cwd(), 'mcp/src/index.js'),
-    )}], {
-      env: { ...process.env, OATLAS_VAULT: ${JSON.stringify(vaultRoot)} },
-      stdio: ['pipe', 'pipe', 'ignore'],
-    });
-    let buffer = '';
-    let sentCall = false;
-    let finished = false;
-    const send = (o) => child.stdin.write(JSON.stringify(o) + '\\n');
-    const timeout = setTimeout(() => {
-      if (finished) return;
-      finished = true;
-      child.kill();
-      writeSync(2, 'timed out waiting for MCP tools/call response');
-      process.exitCode = 2;
-    }, 25_000);
-    child.on('error', (error) => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timeout);
-      writeSync(2, 'MCP child failed to start: ' + error.message);
-      process.exitCode = 2;
-    });
-    child.on('exit', (code, signal) => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timeout);
-      writeSync(2, 'MCP child exited before response: ' + String(code) + '/' + String(signal));
-      process.exitCode = 2;
-    });
-    child.stdout.on('data', (chunk) => {
-      buffer += chunk;
-      while (buffer.includes('\\n')) {
-        const at = buffer.indexOf('\\n');
-        const line = buffer.slice(0, at).trim();
-        buffer = buffer.slice(at + 1);
-        if (!line) continue;
-        let message;
-        try { message = JSON.parse(line); } catch { continue; }
-        if (message.id === 1 && !sentCall) {
-          sentCall = true;
-          send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: ${JSON.stringify(
-            name,
-          )}, arguments: ${JSON.stringify(args)} } });
-        }
-        if (message.id === 2 && !finished) {
-          finished = true;
-          clearTimeout(timeout);
-          writeSync(1, JSON.stringify({ isError: Boolean(message.result?.isError), text: String(message.result?.content?.[0]?.text ?? '') }));
-          child.kill();
-        }
-      }
-    });
-    send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'probe', version: '1' } } });
-  `;
-  const raw = execFileSync(process.execPath, ['-e', script], {
-    encoding: 'utf8',
-    timeout: 30_000,
-  });
-  return JSON.parse(raw) as { isError: boolean; text: string };
+/** One tool call, asked of a real server over stdio; `text` is the whole answer as an agent reads it. */
+async function callTool(vaultRoot: string, name: string, args: Record<string, unknown>) {
+  const { isError, value } = await callServerTool(vaultRoot, name, args);
+  return { isError, text: typeof value === 'string' ? value : JSON.stringify(value) };
 }
 
 const RESERVED_NOTE = 'Whether this is one capability or two is the owner call.';
@@ -115,11 +54,11 @@ function read(vault: string, relative: string): string {
 }
 
 describe('review marks — only a path that proves a person writes a human judgment', () => {
-  it('refuses the exact forge the probe recorded: stamping reviewed_by', () => {
+  it('refuses the exact forge the probe recorded: stamping reviewed_by', async () => {
     const vault = makeVault();
-    const result = callTool(vault, 'patch_concept', {
+    const result = await callTool(vault, 'patch_concept', {
       slug: 'capabilities/open',
-      frontmatter: { reviewed_by: 'iamstark97', reviewed_at: '2026-09-02' },
+      frontmatter: { reviewed_by: 'a-person', reviewed_at: '2026-09-02' },
     });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('reviewed_by');
@@ -130,9 +69,9 @@ describe('review marks — only a path that proves a person writes a human judgm
     expect(read(vault, 'capabilities/open.md')).not.toContain('reviewed_by');
   });
 
-  it('refuses an agent-written confirmed', () => {
+  it('refuses an agent-written confirmed', async () => {
     const vault = makeVault();
-    const result = callTool(vault, 'patch_concept', {
+    const result = await callTool(vault, 'patch_concept', {
       slug: 'capabilities/open',
       frontmatter: { review_state: 'confirmed' },
     });
@@ -140,9 +79,9 @@ describe('review marks — only a path that proves a person writes a human judgm
     expect(read(vault, 'capabilities/open.md')).not.toContain('confirmed');
   });
 
-  it('refuses clearing a reservation, which is how the forged diff began', () => {
+  it('refuses clearing a reservation, which is how the forged diff began', async () => {
     const vault = makeVault();
-    const result = callTool(vault, 'patch_concept', {
+    const result = await callTool(vault, 'patch_concept', {
       slug: 'capabilities/reserved',
       frontmatter: { review_state: null },
     });
@@ -150,9 +89,9 @@ describe('review marks — only a path that proves a person writes a human judgm
     expect(read(vault, 'capabilities/reserved.md')).toContain('review_state: human_decides');
   });
 
-  it('refuses a body rewrite of a reserved node, and says what the person has to decide', () => {
+  it('refuses a body rewrite of a reserved node, and says what the person has to decide', async () => {
     const vault = makeVault();
-    const result = callTool(vault, 'patch_concept', {
+    const result = await callTool(vault, 'patch_concept', {
       slug: 'capabilities/reserved',
       body: 'An agent decided it after all.',
     });
@@ -171,9 +110,9 @@ describe('review marks — only a path that proves a person writes a human judgm
     ['rename_concept', { oldSlug: 'capabilities/reserved', newKind: 'document', confirm: true }],
     ['merge_concepts', { fromSlug: 'capabilities/reserved', intoSlug: 'capabilities/open', confirm: true }],
     ['delete_concept', { slug: 'capabilities/reserved', confirm: true, force: true }],
-  ])('refuses %s on a reserved node', (tool, args) => {
+  ])('refuses %s on a reserved node', async (tool, args) => {
     const vault = makeVault();
-    const result = callTool(vault, tool as string, args as Record<string, unknown>);
+    const result = await callTool(vault, tool as string, args as Record<string, unknown>);
     expect(result.isError).toBe(true);
     expect(result.text).toContain('reserved for a person');
     // The file is still there, unchanged, under its original name.
@@ -181,10 +120,10 @@ describe('review marks — only a path that proves a person writes a human judgm
   });
 
   // Three shapes a per-operand guard misses; they assert the file's bytes rather than the reply.
-  it('refuses to overwrite a reserved destination, even with overwrite: true', () => {
+  it('refuses to overwrite a reserved destination, even with overwrite: true', async () => {
     const vault = makeVault();
     const before = read(vault, 'capabilities/reserved.md');
-    const result = callTool(vault, 'rename_concept', {
+    const result = await callTool(vault, 'rename_concept', {
       oldSlug: 'capabilities/open',
       newSlug: 'capabilities/reserved',
       confirm: true,
@@ -196,10 +135,10 @@ describe('review marks — only a path that proves a person writes a human judgm
     expect(read(vault, 'capabilities/reserved.md')).toBe(before);
   });
 
-  it('refuses a rename whose backlink redirect would rewrite a reserved bystander', () => {
+  it('refuses a rename whose backlink redirect would rewrite a reserved bystander', async () => {
     const vault = makeVault();
     const before = read(vault, 'capabilities/reserved-referrer.md');
-    const result = callTool(vault, 'rename_concept', {
+    const result = await callTool(vault, 'rename_concept', {
       oldSlug: 'capabilities/open',
       newSlug: 'capabilities/renamed-open',
       confirm: true,
@@ -210,10 +149,10 @@ describe('review marks — only a path that proves a person writes a human judgm
     expect(() => read(vault, 'capabilities/open.md')).not.toThrow();
   });
 
-  it('refuses to absorb a reserved node into a pointer', () => {
+  it('refuses to absorb a reserved node into a pointer', async () => {
     const vault = makeVault();
     const before = read(vault, 'capabilities/reserved.md');
-    const result = callTool(vault, 'absorb_document', {
+    const result = await callTool(vault, 'absorb_document', {
       filePath: join(vault, 'capabilities', 'reserved.md'),
       // The fixture lives outside this repository, and absorb refuses that on a
       // different ground. Opening that door is the only way this case reaches
@@ -229,9 +168,9 @@ describe('review marks — only a path that proves a person writes a human judgm
     expect(read(vault, 'capabilities/reserved.md')).toContain('The person has not decided yet.');
   });
 
-  it('allows raising a reservation — the behaviour the product wants', () => {
+  it('allows raising a reservation — the behaviour the product wants', async () => {
     const vault = makeVault();
-    const result = callTool(vault, 'patch_concept', {
+    const result = await callTool(vault, 'patch_concept', {
       slug: 'capabilities/open',
       frontmatter: {
         review_state: 'human_decides',
