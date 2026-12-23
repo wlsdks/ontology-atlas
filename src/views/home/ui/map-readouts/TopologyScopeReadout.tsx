@@ -51,14 +51,17 @@ export function TopologyScopeReadout({ total, members, readCensus }: {
   return detail ? <Tooltip content={detail}>{line}</Tooltip> : line;
 }
 
-type KeyShape = "agentNow" | "agentRead" | "agentChanged" | "hub" | "capability" | "element" | "stale" | "uncompared" | "rest" | "needs" | "neededBy" | "indirect" | "relates" | "broader";
+type KeyShape = "agentNow" | "agentRead" | "agentChanged" | "hub" | "project" | "membership" | "capability" | "element" | "stale" | "uncompared" | "rest" | "needs" | "neededBy" | "indirect" | "relates" | "broader";
 
 function KeySample({ shape }: { shape: KeyShape }) {
-  const ink = shape === "neededBy" || shape === "indirect" ? "var(--map-graph-reach)" : shape === "stale" ? "var(--color-status-warning)" : shape === "hub" || shape === "capability" || shape === "element" || shape === "uncompared" ? "currentColor" : shape === "rest" ? "var(--map-graph-name)" : "var(--map-graph-arc)";
+  const ink = shape === "neededBy" || shape === "indirect" ? "var(--map-graph-reach)" : shape === "stale" ? "var(--color-status-warning)" : shape === "hub" || shape === "project" || shape === "capability" || shape === "element" || shape === "uncompared" ? "currentColor" : shape === "rest" || shape === "membership" ? "var(--map-graph-name)" : "var(--map-graph-arc)";
   return (
     <svg aria-hidden width="20" height="10" viewBox="0 0 20 10" className="shrink-0 overflow-visible">
       {/* The map draws every kind round and tells them apart by size: the project and a domain are its largest rings. */}
       {shape === "hub" ? <><circle cx="10" cy="5" r="5.6" fill="none" stroke={ink} strokeWidth="1.4" /><circle cx="10" cy="5" r="3.4" fill={ink} /></> : null}
+      {/* Beside domains of their own, projects keep the smaller core their discs have. */}
+      {shape === "project" ? <><circle cx="10" cy="5" r="5.6" fill="none" stroke={ink} strokeWidth="1.4" /><circle cx="10" cy="5" r="2.6" fill={ink} /></> : null}
+      {shape === "membership" ? <path d="M1 5 H19" fill="none" stroke={ink} strokeWidth="1.1" /> : null}
       {shape === "capability" || shape === "stale" ? <circle cx="10" cy="5" r="3.6" fill="none" stroke={ink} strokeWidth="1.4" /> : null}
       {/* The agent's ring round a concept, one it has read, one it changed: each as its mark is on the map. */}
       {shape === "agentNow" ? <><circle cx="10" cy="5" r="5.4" fill="none" stroke="var(--map-amber-hub)" strokeWidth="1.6" /><circle cx="10" cy="5" r="1.8" fill="var(--map-graph-name)" /></> : null}
@@ -122,8 +125,11 @@ function StaleKeySlot({ reading, stale, label }: { reading: boolean; stale: bool
   );
 }
 
-/** Every line the open view can draw, for the key sheet: the legend's own samples and words. The hex board draws none. */
-export function MapLineKey({ view }: { view: "flat" | "neural" }) {
+/**
+ * Every line the open view can draw, for the key sheet: the legend's own samples and words. The hex board draws none.
+ * `projectLines` adds the line from a project to its domains, which only a folder of several projects draws.
+ */
+export function MapLineKey({ view, projectLines }: { view: "flat" | "neural"; projectLines: boolean }) {
   const t = useTranslations("mapDial");
   const key = "inline-flex items-center gap-1.5";
   return (
@@ -137,11 +143,17 @@ export function MapLineKey({ view }: { view: "flat" | "neural" }) {
       ) : (
         <>
           <span className={key}><KeySample shape="rest" />{t("keyDomainLines")}</span>
+          {projectLines ? <span className={key}><KeySample shape="membership" />{t("keyProjectLines")}</span> : null}
           {SELECTION_SHAPES.map(([shape, labelKey]) => <span key={shape} className={key}><KeySample shape={shape} />{t(labelKey)}</span>)}
         </>
       )}
     </div>
   );
+}
+
+/** Several projects of which at least one can hold a domain, so the map tells the two kinds apart. O(nodes). */
+export function holdsSeveralProjects(nodes: readonly { kind: string }[]): boolean {
+  return nodes.some(({ kind }) => kind === "domain") && nodes.filter(({ kind }) => kind === "project").length > 1;
 }
 
 /** Longer than the resting lines' gap between two arrival passes (up to about 100 ms), shorter than a glance. */
@@ -184,6 +196,7 @@ export function TopologyFlatKey({ evidence, nodes, concepts, selected, lineKinds
   const { marked, uncompared } = markedCounts(evidence, counts?.due ?? NONE_DUE, nodes, false);
   const whole = counts?.total ?? 0;
   const bits = lineKinds ?? FLAT_LINE_BITS.rest;
+  const severalProjects = holdsSeveralProjects(nodes);
   const betweenDomains = (bits & FLAT_LINE_BITS.domains) !== 0;
   const lines = (betweenDomains ? DOMAIN_SELECTION_SHAPES : SELECTION_SHAPES).filter(([shape]) => (bits & FLAT_LINE_BITS[shape]) !== 0);
   // The resting lines drop for a few frames between arrival passes; their key waits that out.
@@ -194,7 +207,12 @@ export function TopologyFlatKey({ evidence, nodes, concepts, selected, lineKinds
     // A list inside the legend surface; it wraps rather than run under the camera group.
     <div data-testid="topology-flat-key" data-line-kinds={bits} className="flex min-w-0">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-1.5 py-1.5">
-      <span data-legend-key className={key}><KeySample shape="hub" />{t("keyProjectDomain")}</span>
+      {severalProjects ? (
+        <>
+          <span data-legend-key data-key-shape="project" className={key}><KeySample shape="project" />{t("keyProject")}</span>
+          <span data-legend-key data-key-shape="domain" className={key}><KeySample shape="hub" />{t("keyDomain")}</span>
+        </>
+      ) : <span data-legend-key className={key}><KeySample shape="hub" />{t("keyProjectDomain")}</span>}
       <span data-legend-key className={key}><KeySample shape="capability" />{t("keyCapability")}</span>
       <span data-legend-key className={key}><KeySample shape="element" />{t("keyElement")}</span>
       {restLines ? (
@@ -203,6 +221,7 @@ export function TopologyFlatKey({ evidence, nodes, concepts, selected, lineKinds
           {t("keyDomainLines")}
         </span>
       ) : null}
+      {(bits & FLAT_LINE_BITS.projects) !== 0 ? <span data-legend-key data-key-shape="membership" className={key}><KeySample shape="membership" />{t("keyProjectLines")}</span> : null}
       {lines.map(([shape, labelKey]) => (
         <span key={shape} data-legend-key data-key-shape={shape} className={key}><KeySample shape={shape} />{t(labelKey)}</span>
       ))}

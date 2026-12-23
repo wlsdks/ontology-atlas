@@ -729,6 +729,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
            default would leave the map for `/ontology/?node=`. The hotkeys come from
            the `useTypingShortcuts` call above. */}
         <TopologyUtilityOverlays
+          concepts={ontologyInsight?.nodes}
           ontologySearchOpen={ontologySearchOpen}
           setOntologySearchOpen={setOntologySearchOpen}
           shortcutsOpen={shortcutsOpen}

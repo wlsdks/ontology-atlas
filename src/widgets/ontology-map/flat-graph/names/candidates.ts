@@ -1,4 +1,5 @@
 import type { DialModel } from "../../dial/dial-shapes";
+import { isProject } from "../../dial/dial-model";
 import type { OpenedElements } from "../open";
 import { byId } from "../id-order";
 import { fannedNames, restsBeside, ROW_SIDES, sideNames } from "./sides";
@@ -41,7 +42,7 @@ export function candidates(input: NameInput, degree: ReadonlyMap<string, number>
   } });
   const focusFirst = (a: { id: string }, b: { id: string }) => (a.id === input.focusId ? -1 : b.id === input.focusId ? 1 : rank(a, b));
   const litCaps = lit ? caps.filter((c) => lit.has(c.id)).sort(focusFirst) : [];
-  const namesElements = lit !== null && input.focusId !== null && !model.domainById.has(input.focusId);
+  const namesElements = lit !== null && input.focusId !== null && !model.domainById.has(input.focusId) && !isProject(model, input.focusId);
   const litElements = namesElements ? [...lit!].filter((id) => model.capabilityOf.has(id) || (model.domainOf.has(id) && !model.domainById.has(id) && !model.capabilityById.has(id))).filter((id) => layout.positions.has(id) && (id === input.focusId || standsClear(id))).sort((a, b) => (a === input.focusId ? -1 : b === input.focusId ? 1 : byId(a, b))) : [];
   const rest = caps.filter((c) => !lit?.has(c.id)).sort(rank);
   const orphans = layout.orphanIds.filter((id) => !lit || lit.has(id)).map((id): Candidate => ({

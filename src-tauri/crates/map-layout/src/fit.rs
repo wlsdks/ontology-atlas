@@ -11,8 +11,10 @@ use crate::cluster::{
     ClusterInput, LocalCluster, Partner, element_fan_radius, estimate_footprint, layout_cluster,
 };
 use crate::domains::{Spread, place_domains, spread_domains};
+use crate::projects::{lay_out_projects, stands_beside};
 use crate::room::{Disc, Star, clear_grown};
 use crate::seed::{by_id, golden_angle, hypot, seed_angle};
+use crate::seeded::seeded_flat_layout;
 use crate::stop::{Stop, Stopped};
 use crate::{
     AreaPx, Bounds, CapabilityDependency, Cluster, DialModel, FittedScales, FlatLayout, Frame,
@@ -36,15 +38,15 @@ const MEMBER_PASSES: u32 = 4;
 
 /// The frame one fit keeps clear: the area and one set of title blocks.
 #[derive(Clone, Copy)]
-struct FitFrame<'a> {
-    area: Option<AreaPx>,
-    titles: Option<&'a HashMap<String, Title>>,
-    cap_disc_px: f64,
-    hub_px: f64,
+pub(crate) struct FitFrame<'a> {
+    pub(crate) area: Option<AreaPx>,
+    pub(crate) titles: Option<&'a HashMap<String, Title>>,
+    pub(crate) cap_disc_px: f64,
+    pub(crate) hub_px: f64,
 }
 
 impl<'a> FitFrame<'a> {
-    fn of(frame: Option<&'a Frame>) -> Self {
+    pub(crate) fn of(frame: Option<&'a Frame>) -> Self {
         match frame {
             Some(f) => FitFrame {
                 area: f.area_px,
@@ -63,23 +65,23 @@ impl<'a> FitFrame<'a> {
 }
 
 /// One domain's share of every pass: its items, where it sits, and what pulls on its members.
-struct DomainBasis<'a> {
-    id: &'a str,
-    items: Vec<Item>,
-    outward: f64,
-    partners: Vec<Partner>,
-    dependencies: Vec<&'a CapabilityDependency>,
+pub(crate) struct DomainBasis<'a> {
+    pub(crate) id: &'a str,
+    pub(crate) items: Vec<Item>,
+    pub(crate) outward: f64,
+    pub(crate) partners: Vec<Partner>,
+    pub(crate) dependencies: Vec<&'a CapabilityDependency>,
 }
 
 /// What every pass of one layout shares. O(D² · I + C + deps).
-struct GraphBasis<'a> {
-    model: &'a DialModel,
-    aspect: f64,
-    domains: Vec<DomainBasis<'a>>,
-    centres: HashMap<String, Point>,
-    degree: HashMap<&'a str, u32>,
-    threads: usize,
-    stop: &'a Stop<'a>,
+pub(crate) struct GraphBasis<'a> {
+    pub(crate) model: &'a DialModel,
+    pub(crate) aspect: f64,
+    pub(crate) domains: Vec<DomainBasis<'a>>,
+    pub(crate) centres: HashMap<String, Point>,
+    pub(crate) degree: HashMap<&'a str, u32>,
+    pub(crate) threads: usize,
+    pub(crate) stop: &'a Stop<'a>,
 }
 
 /// Places a domain graph in world space. Domains go through ForceAtlas2 around the project, each
@@ -136,16 +138,24 @@ pub fn layout_flat_graph_unless_stopped(
     (!stop.seen()).then_some(layout)
 }
 
-struct LayoutInput<'a> {
-    model: &'a DialModel,
-    order: &'a [String],
-    tokens: &'a LayoutTokens,
-    pins: Option<&'a Pins>,
-    frame: Option<&'a Frame>,
-    threads: usize,
+#[derive(Clone, Copy)]
+pub(crate) struct LayoutInput<'a> {
+    pub(crate) model: &'a DialModel,
+    pub(crate) order: &'a [String],
+    pub(crate) tokens: &'a LayoutTokens,
+    pub(crate) pins: Option<&'a Pins>,
+    pub(crate) frame: Option<&'a Frame>,
+    pub(crate) threads: usize,
 }
 
-fn lay_out(input: &LayoutInput<'_>, stop: &Stop<'_>) -> FlatLayout {
+/// Several projects are laid out by `projects`, which lays each out by what follows. A stopped
+/// layout is not used, so the seeded one stands for it.
+pub(crate) fn lay_out(input: &LayoutInput<'_>, stop: &Stop<'_>) -> FlatLayout {
+    if stands_beside(input) {
+        return lay_out_projects(input, stop).unwrap_or_else(|| {
+            seeded_flat_layout(input.model, input.order, input.tokens, input.frame)
+        });
+    }
     let LayoutInput {
         model,
         order,
@@ -382,7 +392,7 @@ pub(crate) fn outward_of(model: &DialModel, id: &str, centre: Point) -> f64 {
     }
 }
 
-fn graph_basis<'a>(
+pub(crate) fn graph_basis<'a>(
     model: &'a DialModel,
     order: &[String],
     tokens: &LayoutTokens,
@@ -540,7 +550,7 @@ pub(crate) fn fallback_title(tokens: &LayoutTokens) -> Title {
     }
 }
 
-fn place_graph(
+pub(crate) fn place_graph(
     basis: &GraphBasis<'_>,
     tokens: &LayoutTokens,
     pins: Option<&Pins>,
@@ -797,7 +807,9 @@ pub(crate) fn assemble<'d>(
             grow(&mut extent, kept.centre, kept.radius);
         } else {
             let radius = pitch * libm::sqrt(orphan_ids.len() as f64);
-            let centre = orphan_corner(&extent, &clusters, radius, tokens.cluster_gap);
+            let stars: Vec<(Point, f64)> =
+                clusters.iter().map(|c| (c.centre, c.footprint)).collect();
+            let centre = orphan_corner(&extent, &stars, radius, tokens.cluster_gap);
             for (k, id) in orphan_ids.iter().enumerate() {
                 positions.set(id, orphan_slot(centre, k, pitch));
             }
@@ -845,7 +857,7 @@ fn fan_elements(
 }
 
 /// The `k`th place of a golden-angle disc of orphans about `centre`.
-fn orphan_slot(centre: Point, k: usize, pitch: f64) -> Point {
+pub(crate) fn orphan_slot(centre: Point, k: usize, pitch: f64) -> Point {
     let k = k as f64;
     let r = pitch * libm::sqrt(k + 0.5);
     let angle = k * golden_angle();
@@ -855,11 +867,11 @@ fn orphan_slot(centre: Point, k: usize, pitch: f64) -> Point {
     }
 }
 
-struct KeptOrphans {
+pub(crate) struct KeptOrphans {
     /// Each orphan's place, in the order they were asked for.
-    places: Vec<Point>,
-    centre: Point,
-    radius: f64,
+    pub(crate) places: Vec<Point>,
+    pub(crate) centre: Point,
+    pub(crate) radius: f64,
 }
 
 /// Places by the pitch-sized cell they stand in, so whether one is free asks nine cells.
@@ -908,7 +920,7 @@ const SLOTS_PER_ORPHAN: usize = 8;
 /// a new one takes the first free slot of the disc round them. `None` when fewer than half have a
 /// pin, when a concept in `taken` now stands inside the group, when no free slot is near, or when
 /// `stop`, asked once an orphan, answers yes. O(orphans + taken).
-fn kept_orphans(
+pub(crate) fn kept_orphans(
     orphan_ids: &[String],
     pinned: &HashMap<String, Point>,
     taken: &[(Point, f64)],
@@ -986,10 +998,15 @@ fn corners_of(extent: &Bounds, offset: f64) -> [Point; 4] {
 
 /// The corner whose orphan disc keeps the most room from every cluster; ties go to the first. An
 /// empty corner inside the extent wins over one outside it, so orphans do not widen the overview.
-fn orphan_corner(extent: &Bounds, clusters: &[Cluster], radius: f64, gap: f64) -> Point {
+pub(crate) fn orphan_corner(
+    extent: &Bounds,
+    stars: &[(Point, f64)],
+    radius: f64,
+    gap: f64,
+) -> Point {
     let room_at = |p: Point| {
-        clusters.iter().fold(f64::INFINITY, |least, c| {
-            least.min(hypot(c.centre.x - p.x, c.centre.y - p.y) - c.footprint)
+        stars.iter().fold(f64::INFINITY, |least, (centre, reach)| {
+            least.min(hypot(centre.x - p.x, centre.y - p.y) - reach)
         })
     };
     let pick = |corners: [Point; 4]| {

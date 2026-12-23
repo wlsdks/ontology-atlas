@@ -1,3 +1,4 @@
+import { isProject } from "../dial/dial-model";
 import type { Box } from "../dial/dial-shapes";
 import type { FlatGraphLayout, FlatGraphPaintTokens } from "./flat-graph-shapes";
 import { admit } from "./names/admit";
@@ -84,7 +85,7 @@ export function selectedDiscRadius(base: number, tokens: Pick<FlatGraphPaintToke
 
 function withSelectedRadius(input: NameInput): NameInput {
   const focus = input.focusId;
-  if (!input.selected || focus === null || input.model.domainById.has(focus) || focus === input.model.projectId) return input;
+  if (!input.selected || focus === null || input.model.domainById.has(focus) || isProject(input.model, focus)) return input;
   const own = input.discRadius;
   return { ...input, discRadius: (id) => (id === focus ? selectedDiscRadius(own(id), input.tokens, input.growth) : own(id)) };
 }

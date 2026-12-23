@@ -36,7 +36,7 @@ describe("toFlatLayoutRequest", () => {
     expect(request.only).toBeNull();
     expect(request.frame).toEqual(frame);
     expect(request.pins).toBeNull();
-    expect(Object.keys(request.tokens)).toHaveLength(16);
+    expect(Object.keys(request.tokens)).toHaveLength(19);
     expect(request.tokens).not.toHaveProperty("paintOnly");
   });
 

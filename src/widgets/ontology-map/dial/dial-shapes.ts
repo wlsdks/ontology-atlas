@@ -13,6 +13,8 @@ export interface Pad { left: number; right: number; top: number; bottom: number;
 }
 export interface DialLabels { units(capabilities: number, elements: number): string; stale(count: number): string; orphans(count: number): string; more(count: number): string; moreMembers?(count: number): string; lessMembers?(count: number): string; connectionCount?(count: number): string; reading(read: number, total: number): string; settling(): string; linksShown(shown: number, total: number): string;
   noDomain?(count: number): string; reachNeeds?(count: number): string; reachNeededBy?(count: number): string; reachNone?(): string;
+  /** Said only where a folder holds several projects: what a project's mark is, that one holds no domain, and that a domain is in none. */
+  project?(): string; noDomains?(): string; noProject?(): string;
 }
 export interface DialTokens {
   pitch: number;
@@ -87,6 +89,11 @@ export interface DomainFlow {
   /** Only `related_to` joins them. */
   relatesOnly: boolean;
 }
+/** One project the map draws, and the domains that stand round it. */
+export interface DialProject { id: string; label: string; domainIds: readonly string[];
+  /** The domains it lists and another project holds. */
+  listedIds: readonly string[];
+}
 /** What the map draws of a folder, as Rust made it (`map-model`), with the names its nodes have. */
 export interface DialModel {
   /** The graph it was made of, which a layout of it is asked with. */
@@ -97,7 +104,14 @@ export interface DialModel {
   order: readonly string[];
   /** The lines each domain draws when opened: each joined pair of capabilities once. */
   ownLinks: ReadonlyMap<string, number>;
+  /** The folder's project; of several, the fullest. */
   projectId: string | null; projectLabel: string;
+  /** Every project, the fullest first. One alone holds every domain; of several, a domain may be in none. */
+  projects: readonly DialProject[];
+  /** The project each domain is in, where there are several. */
+  projectOf: ReadonlyMap<string, string>;
+  /** Of several projects the first holds at least two thirds, so no line from project to domain rests. */
+  firstLeads: boolean;
   domains: DialDomain[]; domainById: ReadonlyMap<string, DialDomain>; capabilityById: ReadonlyMap<string, DialCapability>;
   domainOf: ReadonlyMap<string, string | null>; capabilityOf: ReadonlyMap<string, string>;
   flows: DomainFlow[];

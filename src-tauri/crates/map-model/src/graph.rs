@@ -197,6 +197,16 @@ impl HeldFlow {
     }
 }
 
+/// A project and the domains it holds.
+#[derive(Clone, Debug)]
+pub(crate) struct ProjectGround {
+    pub project: Slot,
+    /// In their order round the project.
+    pub domains: Vec<Slot>,
+    /// Its domains and everything in them.
+    pub concepts: usize,
+}
+
 /// A folder's graph as the map reads it.
 #[derive(Debug, Default)]
 pub struct MapGraph {
@@ -685,8 +695,86 @@ impl MapGraph {
         &self.concepts[slot]
     }
 
-    pub(crate) fn project(&self) -> Option<Slot> {
-        self.projects.first().copied()
+    /// Each project with the domains it holds through any number of steps and the concepts in them,
+    /// the fullest project first, then by id. A domain no project holds is in none.
+    /// O(domains · steps + projects log projects).
+    pub(crate) fn project_grounds(&self) -> Vec<ProjectGround> {
+        let mut grounds: Vec<ProjectGround> = (self.projects.iter())
+            .map(|&project| ProjectGround {
+                project,
+                domains: Vec::new(),
+                concepts: 0,
+            })
+            .collect();
+        let place: HashMap<Slot, usize> = self.projects.iter().copied().zip(0..).collect();
+        for &domain in &self.domains {
+            let Some(ground) = (self.project_around(domain))
+                .and_then(|project| place.get(&project))
+                .and_then(|&at| grounds.get_mut(at))
+            else {
+                continue;
+            };
+            let held = &self.concepts[domain];
+            let in_capabilities: usize = (held.capabilities.iter())
+                .map(|&capability| self.concepts[capability].elements.len())
+                .sum();
+            ground.concepts += 1 + held.capabilities.len() + held.elements.len() + in_capabilities;
+            ground.domains.push(domain);
+        }
+        // Stable, and the projects are in id order.
+        grounds.sort_by_key(|ground| std::cmp::Reverse(ground.concepts));
+        for ground in &mut grounds {
+            ground.domains = self.order_among(&ground.domains);
+        }
+        grounds
+    }
+
+    /// The project that holds `slot`, through any number of steps.
+    fn project_around(&self, slot: Slot) -> Option<Slot> {
+        let mut above = self.holder(slot);
+        // No folder states a circle; a request that does still ends.
+        for _ in 0..self.concepts.len() {
+            let at = above?;
+            if self.concepts[at].kind == Some(ConceptKind::Project) {
+                return Some(at);
+            }
+            above = self.holder(at);
+        }
+        None
+    }
+
+    /// The domains `project` lists and another concept holds, in id order.
+    /// O(the project's relations).
+    pub(crate) fn listed_domains(&self, project: Slot) -> Vec<Slot> {
+        let mut listed: Vec<Slot> = (self.concepts[project].relations.iter())
+            .map(|&relation| self.relations[relation])
+            .filter(|relation| {
+                relation.relation_type == RelationType::Lists
+                    && relation.from == project
+                    && self.concepts[relation.to].home == Home::Domain
+                    && self.project_around(relation.to) != Some(project)
+            })
+            .map(|relation| relation.to)
+            .collect();
+        listed.sort_by(|&one, &other| self.by_id_order(one, other));
+        listed
+    }
+
+    /// The order `domains` stand in round their own circle, read off the flows among them.
+    pub(crate) fn order_among(&self, domains: &[Slot]) -> Vec<Slot> {
+        let place: HashMap<Slot, usize> = domains.iter().copied().zip(0..).collect();
+        let names: Vec<&str> = domains.iter().map(|&d| &*self.concepts[d].name).collect();
+        let joined: Vec<Joined> = (self.flows.iter())
+            .filter_map(|flow| {
+                Some(Joined {
+                    a: *place.get(&flow.a)?,
+                    b: *place.get(&flow.b)?,
+                    total: flow.total(),
+                })
+            })
+            .collect();
+        let order = order_domains(&names, &joined, None);
+        order.into_iter().map(|at| domains[at]).collect()
     }
 
     pub(crate) fn domains(&self) -> &[Slot] {

@@ -25,7 +25,9 @@ export const ELEMENT_PICK_PX = 4;
 /** `hollow` 0 to 1: how far a disc has given up its fill and core, leaving its rim (a domain while a concept of its own is selected). */
 export interface Disc { id: string; x: number; y: number; r: number; hue: string; ink: number; focus: boolean; state: "current" | "stale" | "unknown"; hollow: number }
 export interface Dot { id: string; x: number; y: number; r: number; hue: string; ink: number; alpha: number; lit: boolean }
-export interface Segment { x0: number; y0: number; x1: number; y1: number; ink: string; toElement: boolean; spoke: boolean; alpha: number }
+export interface Segment { x0: number; y0: number; x1: number; y1: number; ink: string; toElement: boolean; spoke: boolean;
+  /** Set on a line from one of several projects: 1 to a domain it holds, 2 to one it lists and another holds. */
+  joins: number; alpha: number }
 /** 0 is a resting domain arc; the rest index `LINE_KINDS`. */
 /** `fadeStart` and `fadeEnd` are the shares of the curve that fade in from transparent at each end. */
 export interface Arc { path: ArcPath; width: number; alpha: number; head: boolean; glow: number; kind: number; key: string; reach: number; fadeStart: number; fadeEnd: number }
@@ -82,7 +84,7 @@ export class FrameList<T> {
   }
 }
 
-export const segments = markPool<Segment>(() => ({ x0: 0, y0: 0, x1: 0, y1: 0, ink: "", toElement: false, spoke: false, alpha: 0 }));
+export const segments = markPool<Segment>(() => ({ x0: 0, y0: 0, x1: 0, y1: 0, ink: "", toElement: false, spoke: false, joins: 0, alpha: 0 }));
 export const dots = markPool<Dot>(() => ({ id: "", x: 0, y: 0, r: 0, hue: "", ink: 0, alpha: 0, lit: false }));
 export const discs = markPool<Disc>(() => ({ id: "", x: 0, y: 0, r: 0, hue: "", ink: 0, focus: false, state: "current", hollow: 0 }));
 export const glows = markPool<Glow>(() => ({ x: 0, y: 0, r: 0, ink: "", alpha: 0 }));
@@ -167,8 +169,10 @@ interface FrameState {
   screen: Map<string, StampedPoint>;
   radii: Map<string, number>;
   orphans: ReadonlySet<string>;
-  /** The project's name and disc where this frame draws them, what the lines between domains pass beside. */
-  hub: HubBlock | null;
+  /** Each project's name and disc where this frame draws them, what the lines between domains pass beside. */
+  hubs: readonly HubBlock[];
+  /** The least scale the camera reaches as a share of this frame's. */
+  floorShare: number;
   dotAlpha: number;
   /** World distance between neighbouring elements of one fan. */
   elementPitch: number;

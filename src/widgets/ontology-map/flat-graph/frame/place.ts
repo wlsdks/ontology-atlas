@@ -1,3 +1,4 @@
+import { isProject } from "../../dial/dial-model";
 import type { Point } from "../../dial/dial-shapes";
 import { HITTABLE_MIN_TIER_ALPHA } from "../../model/visibility/tier-visibility";
 import { inkUnder } from "../attention";
@@ -453,7 +454,7 @@ export function lensHidden(id: string): boolean {
 
 export function radiusOf(id: string, g: number, scale: number): number {
   const { model, P } = F;
-  if (id === model.projectId) return graphDiscRadiusPx("project", 0, P, g);
+  if (isProject(model, id)) return graphDiscRadiusPx("project", 0, P, g);
   if (model.domainById.has(id)) return graphDiscRadiusPx("domain", 0, P, g);
   const capability = model.capabilityById.get(id);
   if (capability) return capabilityDiscRadiusPx(F.layout, model.domainOf.get(id)!, capability.elementIds.length, P, scale, g);

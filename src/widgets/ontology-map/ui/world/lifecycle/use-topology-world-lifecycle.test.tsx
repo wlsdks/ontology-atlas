@@ -115,7 +115,7 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
     cameraAngularFreqRef: ref(null), pendingSpotlightFitRef: ref(false), runSpotlightFitRef: ref(null), containerRef: ref(null),
     expand: { structure: "disc" }, previousNodeIdsRef: ref(new Set()), appearRef: ref(new Map()), bornNodeIdsRef: ref(new Set()),
     hasDependsEdgesRef: ref(false), hasContainsEdgesRef: ref(false), lastActiveMsRef: ref(0), simRef: ref(null),
-    nodeDragRef: ref(null), pointerMachineRef: ref({ pressedNodeId: null }), realmDataRef: ref(null), heatRef: ref(0), dragAffectedSetRef: ref(null), dragStartPosRef: ref(null), dragTugOffsetsRef: ref(new Map()),
+    nodeDragRef: ref(null), pointerMachineRef: ref({ pressedNodeId: null }), realmDataRef: ref(null), view3dRef: ref(false), heatRef: ref(0), dragAffectedSetRef: ref(null), dragStartPosRef: ref(null), dragTugOffsetsRef: ref(new Map()),
     homeSpringsRef: ref(new Map()), homingActiveRef: ref(false), homeTargetOverrideRef: ref(null), previousPinnedNodeIdRef: ref(null),
     assembleOnOpen: true, arrivingDocuments: 0, fittedDataSourceKeyRef: ref(null), pendingFlatCameraRef: ref(null),
     dialLabels: null, loadProgress: null, placingTierRead: false,
@@ -458,7 +458,7 @@ describe("useTopologyWorldLifecycle while a large folder is still read", () => {
   const TOTAL = 50_000;
   const BATCHES = 9;
   const LABELS = { reading: (read: number, total: number) => `${read} of ${total}`, settling: () => "settling" } as unknown as DialLabels;
-  const DIAL_MODEL = { domains: [], dependents: new Map() };
+  const DIAL_MODEL = { projects: [], domains: [], dependents: new Map() };
   // One array for every render: a new one is a new graph, which rebuilds the world.
   const EDGES: never[] = [];
   type Live = { nodes: never[]; loadProgress: { read: number; total: number } | null; arrivingDocuments: number; placingTierRead: boolean };

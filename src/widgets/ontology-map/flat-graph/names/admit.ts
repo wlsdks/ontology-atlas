@@ -5,7 +5,7 @@ import { candidates, degreeOf, type Candidate } from "./candidates";
 import { leaderSegment, linePolylines, linesCross, segmentCrossesBox } from "./lit-lines";
 import { chooseSide, elementDotRadius, farNames, isStarMember, openDomainStar } from "./sides";
 import { CELL_PX, grown, Occupancy, StepOccupancy, stepScale, sweptBox, worldBox } from "./zoom-step";
-import { blockAbove, domainBlock, domainReachLine, hubBlockOf, hubCaptionBox, orphanCaption, projectName, titleMayRise } from "./titles";
+import { blockAbove, domainBlock, domainReachLine, hubBlocksOf, hubCaptionBox, orphanCaption, projectBlock, titleMayRise } from "./titles";
 import type { NameAdmission, NameInput, PlacedName } from "./placed-name";
 
 
@@ -51,7 +51,8 @@ export function admit(
   const ids = new Set<string>();
   const sides = new Map<string, number>();
   const discs: [string, number][] = [];
-  if (model.projectId !== null && layout.positions.has(model.projectId)) discs.push([model.projectId, input.discRadius(model.projectId)]);
+  const projects = model.projects.filter(({ id }) => layout.positions.has(id));
+  for (const { id } of projects) discs.push([id, input.discRadius(id)]);
   for (const c of layout.clusters) {
     discs.push([c.domainId, input.discRadius(c.domainId)]);
     for (const it of c.items) if (!it.direct) discs.push([it.id, input.discRadius(it.id)]);
@@ -184,8 +185,8 @@ export function admit(
   };
   /**
    * Which side of its disc each domain's name stands on: below, above with no caption when another
-   * title stands below, or neither. The focused domain chooses first, then the project, whose name
-   * has one place. The layout keeps titles apart in the window it was fitted to; a window made
+   * title stands below, or neither. The focused domain chooses first, then the projects, whose names
+   * have one place each. The layout keeps titles apart in the window it was fitted to; a window made
    * smaller since draws the same places closer together.
    */
   const titleSide = new Map<string, "above" | "none">();
@@ -202,12 +203,19 @@ export function admit(
   };
   const focusedDomain = layout.clusters.find((c) => c.domainId === input.focusId)?.domainId;
   if (focusedDomain !== undefined) standDomain(focusedDomain);
-  const hubName = projectName(input);
-  const project = hubName && !onRow(hubName) ? hubName : null;
-  if (project) holdRow(project);
+  // A focused project's name stands before the others'.
+  const byFocus = projects.length > 1 ? projects.toSorted((a, b) => Number(b.id === input.focusId) - Number(a.id === input.focusId)) : projects;
+  const projectNames = byFocus.map((project) => projectBlock(input, project)).filter((block) => {
+    if (block.length === 0 || onRow(block[0]!)) return false;
+    holdRow(block[0]!);
+    return true;
+  });
   for (const { domainId } of layout.clusters) if (domainId !== focusedDomain) standDomain(domainId);
-  if (project) place(project);
-  const projectBox = project ? worldBox(layout.positions.get(project.id)!, project.box, scale) : null;
+  for (const block of projectNames) for (const n of block) {
+    place(n);
+    if (n.role === "units") titles.add(layout.positions.get(n.id)!, n.box);
+  }
+  const projectBoxes = projectNames.map(([name]) => worldBox(layout.positions.get(name!.id)!, name!.box, scale));
   const hubRow = hubCaptionBox(input);
   if (hubRow) {
     const hubAt = layout.positions.get(model.projectId!)!;
@@ -215,7 +223,7 @@ export function admit(
     words.add(hubAt, hubRow);
     titles.add(hubAt, hubRow);
   }
-  const polylines = input.lit !== null && input.lines.length > 0 ? linePolylines(input.lines, layout, tokens, scale, input.discRadius, hubBlockOf(input)) : [];
+  const polylines = input.lit !== null && input.lines.length > 0 ? linePolylines(input.lines, layout, tokens, scale, input.discRadius, hubBlocksOf(input), Math.min(1, floor > 0 ? floor / scale : 1)) : [];
   const crossed = (at: Point, group: readonly PlacedName[]) => group.some((n) => linesCross(polylines, span(at, n.box)));
   // An open domain star draws a line from its disc to each member, lit or not: a member's name keeps off it as off a lit line.
   const spokes: [number, number, number, number][] = [];
@@ -243,7 +251,7 @@ export function admit(
       const box = worldBox(layout.positions.get(n.id)!, n.box, scale);
       // The census row is the one line of a title block that may go: it gives way to the project's name and to another title.
       if (n.role === "units" && onRow(n)) continue;
-      if (n.role === "units" && projectBox !== null && box.minX < projectBox.maxX && projectBox.minX < box.maxX && box.minY < projectBox.maxY && projectBox.minY < box.maxY) continue;
+      if (n.role === "units" && projectBoxes.some((project) => box.minX < project.maxX && project.minX < box.maxX && box.minY < project.maxY && project.minY < box.maxY)) continue;
       titles.add(layout.positions.get(n.id)!, n.box);
       // A caption over a disc still holds its row, so the names around it stay as they would.
       if ((n.role === "units" || n.role === "reach") && captionOnDisc(n)) {

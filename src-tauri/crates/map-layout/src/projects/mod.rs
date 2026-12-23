@@ -1,0 +1,1071 @@
+//! A folder of several projects: each stands on its own ground, laid out about its own mark as it
+//! would be alone, with an empty channel between any two.
+//!
+//! A first project that holds most of the folder keeps the picture it has alone and the others go
+//! beside it; otherwise each ground takes the shape that shows the whole largest. A project of one
+//! or two domains holds them close, and those projects stand together in one block. Where a session
+//! already showed a project it keeps its place, so one that comes or goes moves no other.
+//!
+//! The scale is found as one project's is (`fit.rs`): the grounds are laid out at a scale, arranged
+//! as boxes, and laid out again at the scale that arrangement shows. Cost: at most
+//! `SHAPES + PASSES_MOST` layouts of each ground for each set of titles beside the arranging
+//! (`arrange.rs`).
+
+mod arrange;
+#[cfg(test)]
+mod tests;
+
+use std::collections::{HashMap, HashSet};
+
+use crate::cluster::item_reach;
+use crate::fit::{
+    FitFrame, GraphBasis, LayoutInput, aspect_of, fallback_title, graph_basis, kept_orphans,
+    lay_out, orphan_corner, orphan_slot, place_graph,
+};
+use crate::seed::by_id;
+use crate::seeded::seeded_flat_layout;
+use crate::stop::Stop;
+use crate::{
+    AreaPx, Bounds, CapabilityDependency, DialModel, FittedScales, FlatLayout, Frame, Ground,
+    LayoutTokens, Pins, Point, Title, direct_item_id, grow,
+};
+use arrange::{
+    Arranged, Room, SEATED_MOST, Small, apart, arrange, arrange_small, joined, moved, shown_in,
+};
+
+const ORIGIN: Point = Point { x: 0.0, y: 0.0 };
+/// The most domains a project holds close to its mark.
+const SMALL_DOMAINS: usize = 2;
+/// The channel is at most this share of the area's width.
+const CHANNEL_OF_AREA: f64 = 0.1;
+/// The shapes a ground is tried in, as multiples of the area's aspect; the first is the usual one.
+const SHAPES: [f64; 3] = [1.0, 0.5, 2.0];
+/// Scales tried once every ground has its shape.
+const PASSES_MOST: usize = 5;
+/// The scale found may show the map this much smaller than the names were kept clear at.
+const SCALE_MARGIN: f64 = 1.02;
+const HOLDS_WITHIN: f64 = 1.1;
+/// A steeper answer to a larger scale means the names alone outgrow the area.
+const OUTGROWN_SLOPE: f64 = 0.9;
+/// The full captions are kept until the name rows alone show the map this much larger.
+const COMPACT_TITLE_GAIN: f64 = 1.25;
+
+/// One project's part of the model, or that of the domains in none.
+struct Part<'a> {
+    ground: &'a Ground,
+    model: DialModel,
+    /// Every concept of it a pin can hold: its domains and their items.
+    held: HashSet<String>,
+}
+
+impl Part<'_> {
+    fn is_small(&self) -> bool {
+        self.ground.domain_ids.len() <= SMALL_DOMAINS
+    }
+
+    /// Whether it stands in the block with its domains at its mark's sides.
+    fn is_pair(&self) -> bool {
+        self.ground.domain_ids.len() == SMALL_DOMAINS
+    }
+}
+
+/// The model cut into its grounds. A relation between two of them is in neither: it pulls on no
+/// ground's shape. O(model).
+fn parts_of(model: &DialModel) -> Vec<Part<'_>> {
+    let mut at_domain: HashMap<&str, usize> = HashMap::new();
+    for (k, ground) in model.grounds.iter().enumerate() {
+        at_domain.extend(ground.domain_ids.iter().map(|id| (id.as_str(), k)));
+    }
+    let mut parts: Vec<Part<'_>> = (model.grounds.iter())
+        .map(|ground| Part {
+            ground,
+            model: DialModel {
+                project_id: ground.project_id.clone(),
+                ..DialModel::default()
+            },
+            held: HashSet::new(),
+        })
+        .collect();
+    let mut at_capability: HashMap<&str, usize> = HashMap::new();
+    for domain in &model.domains {
+        let Some(&k) = at_domain.get(domain.id.as_str()) else {
+            continue;
+        };
+        at_capability.extend(domain.capability_ids.iter().map(|id| (id.as_str(), k)));
+        if let Some(part) = parts.get_mut(k) {
+            part.held
+                .extend([domain.id.clone(), direct_item_id(&domain.id)]);
+            part.held.extend(domain.capability_ids.iter().cloned());
+            part.model.domains.push(domain.clone());
+        }
+    }
+    for capability in &model.capabilities {
+        let at = at_capability.get(capability.id.as_str());
+        if let Some(part) = at.and_then(|&k| parts.get_mut(k)) {
+            part.model.capabilities.push(capability.clone());
+        }
+    }
+    let shared = |a: &str, b: &str| {
+        let k = at_domain.get(a)?;
+        (at_domain.get(b) == Some(k)).then_some(*k)
+    };
+    for flow in &model.flows {
+        if let Some(part) = shared(&flow.a, &flow.b).and_then(|k| parts.get_mut(k)) {
+            part.model.flows.push(flow.clone());
+        }
+    }
+    for dependency in &model.capability_dependencies {
+        let CapabilityDependency {
+            from_domain,
+            to_domain,
+            ..
+        } = dependency;
+        if let Some(part) = shared(from_domain, to_domain).and_then(|k| parts.get_mut(k)) {
+            part.model.capability_dependencies.push(dependency.clone());
+        }
+    }
+    parts
+}
+
+/// A ground laid out about its mark, and the box it takes at the scale it was laid out for.
+struct Piece {
+    layout: FlatLayout,
+    ground: Bounds,
+}
+
+/// What every pass over the grounds reads.
+struct Grounds<'a> {
+    input: &'a LayoutInput<'a>,
+    parts: &'a [Part<'a>],
+    area: AreaPx,
+    stop: &'a Stop<'a>,
+}
+
+impl<'a> Grounds<'a> {
+    fn room(&self, world_per_px: f64) -> Room {
+        let tokens = self.input.tokens;
+        let widest = (self.input.frame.and_then(|f| f.area_px))
+            .map_or(f64::INFINITY, |area| area.width * CHANNEL_OF_AREA);
+        let channel = tokens.project_channel_px.min(widest);
+        Room {
+            area: self.area,
+            channel: channel * world_per_px,
+            air: tokens.project_block_air_px * world_per_px,
+        }
+    }
+
+    /// A project's name, caption and disc about its mark, in screen px.
+    fn mark(part: &Part<'_>, frame: FitFrame<'_>) -> Option<Title> {
+        let project = part.ground.project_id.as_ref()?;
+        let title = frame.titles.and_then(|titles| titles.get(project));
+        Some(title.copied().unwrap_or(Title {
+            half_width_px: frame.hub_px,
+            top_px: -frame.hub_px,
+            bottom_px: frame.hub_px,
+        }))
+    }
+
+    fn basis(&self, part: &'a Part<'a>, pins: Option<&Pins>, shape: f64) -> GraphBasis<'a> {
+        let aspect = aspect_of(Some(self.area), self.input.tokens) * shape;
+        let order = &part.ground.domain_ids;
+        let mut basis = graph_basis(
+            &part.model,
+            order,
+            self.input.tokens,
+            pins,
+            aspect,
+            self.stop,
+        );
+        basis.threads = self.input.threads.max(1);
+        if pins.is_none() && part.is_small() && part.ground.project_id.is_some() {
+            // Only the side of its mark each domain goes to: `hold_close` finds how far.
+            let away = self.input.tokens.hub_clearance;
+            for (k, domain) in basis.domains.iter_mut().enumerate() {
+                let to = side_of(k, order.len());
+                domain.outward = libm::atan2(to.y, to.x);
+                let at = Point {
+                    x: to.x * away,
+                    y: to.y * away,
+                };
+                basis.centres.insert(domain.id.to_string(), at);
+            }
+        }
+        basis
+    }
+
+    fn lay_out_part(
+        &self,
+        part: &Part<'_>,
+        basis: &GraphBasis<'_>,
+        pins: Option<&Pins>,
+        frame: FitFrame<'_>,
+        world_per_px: f64,
+    ) -> Piece {
+        #[cfg(test)]
+        tests::LAID_OUT.with(|count| count.set(count.get() + 1));
+        let mark = Self::mark(part, frame);
+        let frame = FitFrame {
+            hub_px: mark.map_or(0.0, |m| frame.hub_px.max(-m.top_px)),
+            ..frame
+        };
+        let tokens = self.input.tokens;
+        let mut layout = place_graph(basis, tokens, pins, frame, world_per_px, world_per_px);
+        if pins.is_none() && part.is_small() {
+            match mark {
+                Some(mark) => self.hold_close(&mut layout, mark, frame, world_per_px),
+                None => centre(&mut layout),
+            }
+        }
+        let ground = self.ground_of(part, &layout, frame, world_per_px);
+        Piece { layout, ground }
+    }
+
+    fn title(&self, frame: FitFrame<'_>, domain: &str) -> Title {
+        let title = frame.titles.and_then(|titles| titles.get(domain)).copied();
+        title.unwrap_or_else(|| fallback_title(self.input.tokens))
+    }
+
+    /// The boxes a domain covers, in world units about the ground's origin: its disc, its title and
+    /// each item with its elements. O(items).
+    fn boxes_of(
+        &self,
+        layout: &FlatLayout,
+        k: usize,
+        frame: FitFrame<'_>,
+        world_per_px: f64,
+    ) -> Vec<Bounds> {
+        let Some(cluster) = layout.clusters.get(k) else {
+            return Vec::new();
+        };
+        let round = |at: Point, r: f64| Bounds {
+            min_x: at.x - r,
+            min_y: at.y - r,
+            max_x: at.x + r,
+            max_y: at.y + r,
+        };
+        let title = self.title(frame, &cluster.domain_id);
+        let at = cluster.centre;
+        let mut boxes = vec![
+            // The title begins under the disc, a hair further out than the disc reaches.
+            round(at, title.top_px.max(0.0) * world_per_px),
+            Bounds {
+                min_x: at.x - title.half_width_px * world_per_px,
+                max_x: at.x + title.half_width_px * world_per_px,
+                min_y: at.y + title.top_px * world_per_px,
+                max_y: at.y + title.bottom_px * world_per_px,
+            },
+        ];
+        let items: HashMap<&str, f64> = (cluster.items.iter())
+            .map(|item| (item.id.as_str(), item_reach(item, self.input.tokens)))
+            .collect();
+        boxes.extend(
+            layout
+                .item_at
+                .iter()
+                .filter_map(|(id, at)| items.get(id.as_str()).map(|&reach| round(*at, reach))),
+        );
+        boxes
+    }
+
+    /// The box round everything a ground draws: its mark and name, its domains, titles and members.
+    /// O(domains · items).
+    fn ground_of(
+        &self,
+        part: &Part<'_>,
+        layout: &FlatLayout,
+        frame: FitFrame<'_>,
+        world_per_px: f64,
+    ) -> Bounds {
+        let mark = Self::mark(part, frame).map(|mark| Bounds {
+            min_x: -mark.half_width_px * world_per_px,
+            max_x: mark.half_width_px * world_per_px,
+            min_y: mark.top_px * world_per_px,
+            max_y: mark.bottom_px * world_per_px,
+        });
+        (0..layout.clusters.len())
+            .flat_map(|k| self.boxes_of(layout, k, frame, world_per_px))
+            .chain(mark)
+            .reduce(joined)
+            .unwrap_or(Bounds {
+                min_x: 0.0,
+                min_y: 0.0,
+                max_x: 0.0,
+                max_y: 0.0,
+            })
+    }
+
+    /// Brings a small project's domains as near its mark as they may stand: `project_held_px` from
+    /// centre to centre, then outward until everything of theirs is half that clear of the mark and
+    /// its name. O(items).
+    fn hold_close(
+        &self,
+        layout: &mut FlatLayout,
+        mark: Title,
+        frame: FitFrame<'_>,
+        world_per_px: f64,
+    ) {
+        let near = self.input.tokens.project_held_px * world_per_px;
+        let disc = mark.bottom_px * world_per_px;
+        let above = mark.top_px * world_per_px;
+        let half = mark.half_width_px * world_per_px;
+        let of_mark = [
+            Bounds {
+                min_x: -disc,
+                min_y: -disc,
+                max_x: disc,
+                max_y: disc,
+            },
+            Bounds {
+                min_x: -half,
+                min_y: above,
+                max_x: half,
+                max_y: -disc,
+            },
+        ];
+        let count = layout.clusters.len();
+        for k in 0..count {
+            let to = side_of(k, count);
+            let Some(from) = layout.clusters.get(k).map(|c| c.centre) else {
+                return;
+            };
+            let sideways = to.x != 0.0;
+            // How far along `to` a body may first stand, measured from the domain's own centre.
+            let mut away = near;
+            for body in self.boxes_of(layout, k, frame, world_per_px) {
+                let body = moved(
+                    body,
+                    Point {
+                        x: -from.x,
+                        y: -from.y,
+                    },
+                );
+                let inner = if to.x < 0.0 {
+                    -body.max_x
+                } else if sideways {
+                    body.min_x
+                } else {
+                    body.min_y
+                };
+                if sideways {
+                    // Two domains never share the ground over or under the mark.
+                    away = away.max(near / 2.0 - inner);
+                }
+                for held in of_mark {
+                    let (beside, reach) = if sideways {
+                        (
+                            body.min_y < held.max_y + near / 2.0
+                                && body.max_y > held.min_y - near / 2.0,
+                            held.max_x,
+                        )
+                    } else {
+                        (
+                            body.min_x < held.max_x + near / 2.0
+                                && body.max_x > held.min_x - near / 2.0,
+                            held.max_y,
+                        )
+                    };
+                    if beside {
+                        away = away.max(reach + near / 2.0 - inner);
+                    }
+                }
+            }
+            shift_cluster(
+                layout,
+                k,
+                Point {
+                    x: to.x * away - from.x,
+                    y: to.y * away - from.y,
+                },
+            );
+        }
+    }
+}
+
+/// The side of its mark the `k`th of a small project's `count` domains goes to: one below, two left
+/// and right.
+fn side_of(k: usize, count: usize) -> Point {
+    match (count, k) {
+        (2, 0) => Point { x: -1.0, y: 0.0 },
+        (2, _) => Point { x: 1.0, y: 0.0 },
+        _ => Point { x: 0.0, y: 1.0 },
+    }
+}
+
+fn shifted(p: Point, by: Point) -> Point {
+    Point {
+        x: p.x + by.x,
+        y: p.y + by.y,
+    }
+}
+
+fn shift_cluster(layout: &mut FlatLayout, k: usize, by: Point) {
+    let Some(cluster) = layout.clusters.get_mut(k) else {
+        return;
+    };
+    cluster.centre = shifted(cluster.centre, by);
+    let mut ids: HashSet<&str> = HashSet::from([cluster.domain_id.as_str()]);
+    for item in &cluster.items {
+        ids.insert(&item.id);
+        ids.extend(item.element_ids.iter().map(String::as_str));
+    }
+    for (id, at) in layout.positions.iter_mut().chain(&mut layout.item_at) {
+        if ids.contains(id.as_str()) {
+            *at = shifted(*at, by);
+        }
+    }
+}
+
+/// Stands a ground without a mark about the middle of its domains.
+fn centre(layout: &mut FlatLayout) {
+    let count = layout.clusters.len().max(1) as f64;
+    let sum = (layout.clusters.iter()).fold(ORIGIN, |sum, c| shifted(sum, c.centre));
+    let by = Point {
+        x: -sum.x / count,
+        y: -sum.y / count,
+    };
+    for k in 0..layout.clusters.len() {
+        shift_cluster(layout, k, by);
+    }
+}
+
+/// The concepts in no domain where they already stand, by id.
+type Loose = HashMap<String, Point>;
+
+/// A picture of every ground at one scale.
+struct Pass {
+    world_per_px: f64,
+    shown: f64,
+    /// Each ground's picture and its mark's place.
+    pieces: Vec<(Piece, Point)>,
+    loose: Vec<(String, Point)>,
+    extent: Bounds,
+}
+
+impl Pass {
+    /// What the pass costs a reader: how small it shows the map, more where its names need more room
+    /// than it gives them.
+    fn cost(&self) -> f64 {
+        let short = self.shown / (self.world_per_px * HOLDS_WITHIN);
+        self.shown.max(self.world_per_px) * short.max(1.0)
+    }
+
+    fn holds(&self) -> bool {
+        self.shown <= self.world_per_px * HOLDS_WITHIN
+    }
+
+    /// The whole folder as one layout, each ground's concepts together.
+    fn into_layout(self, area: Option<AreaPx>, compact_titles: bool) -> FlatLayout {
+        let mut out = FlatLayout {
+            positions: Vec::new(),
+            item_at: Vec::new(),
+            clusters: Vec::new(),
+            orphan_ids: Vec::with_capacity(self.loose.len()),
+            extent: self.extent,
+            compact_titles,
+            fitted_at: Some(FittedScales {
+                world_per_px: self.world_per_px,
+                member_world_per_px: self.world_per_px,
+                area_width_px: area.map(|a| a.width),
+                area_height_px: area.map(|a| a.height),
+            }),
+        };
+        for (piece, by) in self.pieces {
+            let FlatLayout {
+                positions,
+                item_at,
+                clusters,
+                ..
+            } = piece.layout;
+            out.positions
+                .extend(positions.into_iter().map(|(id, at)| (id, shifted(at, by))));
+            out.item_at
+                .extend(item_at.into_iter().map(|(id, at)| (id, shifted(at, by))));
+            out.clusters.extend(clusters.into_iter().map(|mut c| {
+                c.centre = shifted(c.centre, by);
+                c
+            }));
+        }
+        for (id, at) in self.loose {
+            out.orphan_ids.push(id.clone());
+            out.positions.push((id, at));
+        }
+        out
+    }
+}
+
+/// The scale the next pass is laid out at, or `None` once the last one holds or no scale would.
+fn next_scale(last: &Pass, before: Option<(f64, f64)>) -> Option<f64> {
+    if last.shown <= last.world_per_px * SCALE_MARGIN {
+        return None;
+    }
+    let Some((at, shown)) = before else {
+        return Some(last.shown * SCALE_MARGIN);
+    };
+    let slope = ((last.shown - shown) / (last.world_per_px - at).max(1e-6)).max(0.0);
+    let fixed = (last.shown - slope * last.world_per_px) / (1.0 - slope);
+    (slope < OUTGROWN_SLOPE).then(|| last.shown.max(fixed) * SCALE_MARGIN)
+}
+
+/// The pass that costs a reader least of those `lay_out_at` makes from `scale` on.
+fn settled(
+    scale: f64,
+    most: usize,
+    mut lay_out_at: impl FnMut(f64) -> Option<Pass>,
+) -> Option<Pass> {
+    let mut best: Option<Pass> = None;
+    let mut before = None;
+    let mut scale = Some(scale);
+    for k in 0..most {
+        let Some(pass) = scale.and_then(&mut lay_out_at) else {
+            break;
+        };
+        scale = next_scale(&pass, before);
+        // The first scale is a guess, so no slope is read from it.
+        before = (k > 0).then_some((pass.world_per_px, pass.shown));
+        if best.as_ref().is_none_or(|b| pass.cost() < b.cost()) {
+            best = Some(pass);
+        }
+    }
+    best
+}
+
+impl Grounds<'_> {
+    /// Joins grounds that have their places into one pass, and stands the concepts in no domain:
+    /// where `loose` has them, else in the roomiest corner of the whole.
+    fn joined_up(
+        &self,
+        pieces: Vec<(Piece, Point)>,
+        loose: &Loose,
+        frame: FitFrame<'_>,
+        world_per_px: f64,
+    ) -> Pass {
+        let tokens = self.input.tokens;
+        let mut extent = (pieces.iter())
+            .map(|(piece, at)| moved(piece.ground, *at))
+            .reduce(joined)
+            .unwrap_or(Bounds {
+                min_x: 0.0,
+                min_y: 0.0,
+                max_x: 0.0,
+                max_y: 0.0,
+            });
+        let mut ids = self.input.model.orphan_ids.clone();
+        ids.sort_by(|a, b| by_id(a, b));
+        let mut placed = Vec::with_capacity(ids.len());
+        if !ids.is_empty() {
+            let pitch = tokens.orphan_pitch;
+            let members: Vec<(Point, f64)> = (pieces.iter())
+                .flat_map(|(piece, by)| {
+                    let reach: HashMap<&str, f64> = (piece.layout.clusters.iter())
+                        .flat_map(|c| &c.items)
+                        .map(|item| (item.id.as_str(), item_reach(item, tokens)))
+                        .collect();
+                    let items = piece.layout.item_at.iter().map(move |(id, at)| {
+                        let r = reach.get(id.as_str()).copied().unwrap_or(0.0);
+                        (shifted(*at, *by), r)
+                    });
+                    let domains = (piece.layout.clusters.iter())
+                        .map(|c| (shifted(c.centre, *by), tokens.domain_clearance / 2.0));
+                    items.chain(domains).collect::<Vec<_>>()
+                })
+                .collect();
+            if let Some(kept) = kept_orphans(&ids, loose, &members, pitch, self.stop) {
+                grow(&mut extent, kept.centre, kept.radius);
+                placed = ids.into_iter().zip(kept.places).collect();
+            } else {
+                let radius = pitch * libm::sqrt(ids.len() as f64);
+                let marks = (pieces.iter().zip(self.parts))
+                    .filter(|(_, part)| part.ground.project_id.is_some())
+                    .map(|((_, at), _)| (*at, frame.hub_px * world_per_px));
+                let stars: Vec<(Point, f64)> = (pieces.iter())
+                    .flat_map(|(piece, by)| {
+                        (piece.layout.clusters.iter())
+                            .map(|c| (shifted(c.centre, *by), c.footprint))
+                    })
+                    .chain(marks)
+                    .collect();
+                let centre = orphan_corner(&extent, &stars, radius, tokens.cluster_gap);
+                grow(&mut extent, centre, radius + pitch);
+                placed.extend(
+                    ids.into_iter()
+                        .enumerate()
+                        .map(|(k, id)| (id, orphan_slot(centre, k, pitch))),
+                );
+            }
+        }
+        // Without an area nothing is fitted: a world unit is a px.
+        let area = self.input.frame.and_then(|f| f.area_px);
+        Pass {
+            world_per_px,
+            shown: area.map_or(1.0, |area| shown_in(area, extent).max(1.0)),
+            pieces,
+            loose: placed,
+            extent,
+        }
+    }
+
+    /// The box the concepts already standing in no domain take. O(them).
+    fn loose_box(&self, loose: &Loose) -> Option<Bounds> {
+        let pitch = self.input.tokens.orphan_pitch;
+        (loose.values())
+            .map(|at| Bounds {
+                min_x: at.x - pitch,
+                min_y: at.y - pitch,
+                max_x: at.x + pitch,
+                max_y: at.y + pitch,
+            })
+            .reduce(joined)
+    }
+
+    /// Which grounds get a seat of their own, the rest standing in the block. `new` are the grounds
+    /// that have no place yet, in the projects' order.
+    fn split(&self, new: &[usize]) -> (Vec<usize>, Vec<usize>) {
+        let mut seated = 0;
+        new.iter().partition(|&&k| {
+            let large = self.parts.get(k).is_some_and(|part| !part.is_small());
+            seated += usize::from(large);
+            large && seated <= SEATED_MOST
+        })
+    }
+
+    fn small(&self, k: usize, ground: Bounds) -> Small {
+        Small {
+            ground,
+            pair: self
+                .parts
+                .get(k)
+                .is_some_and(|part| part.is_pair() || !part.is_small()),
+        }
+    }
+}
+
+/// The grounds without a place, laid out in every shape still open to them.
+struct Unseated<'a> {
+    grounds: &'a Grounds<'a>,
+    large: Vec<usize>,
+    small: Vec<usize>,
+    /// Each large ground's shapes still tried, by their place in `SHAPES`.
+    shapes: Vec<Vec<usize>>,
+    bases: HashMap<(usize, usize), GraphBasis<'a>>,
+    frame: FitFrame<'a>,
+}
+
+impl<'a> Unseated<'a> {
+    fn new(grounds: &'a Grounds<'a>, new: &[usize], frame: FitFrame<'a>) -> Self {
+        let (large, small) = grounds.split(new);
+        Self {
+            shapes: vec![vec![0]; large.len()],
+            grounds,
+            large,
+            small,
+            bases: HashMap::new(),
+            frame,
+        }
+    }
+
+    fn open_shapes(&mut self) {
+        for shapes in &mut self.shapes {
+            *shapes = (0..SHAPES.len()).collect();
+        }
+    }
+
+    fn piece(&mut self, k: usize, shape: usize, world_per_px: f64) -> Option<Piece> {
+        let part = self.grounds.parts.get(k)?;
+        let times = SHAPES.get(shape).copied().unwrap_or(1.0);
+        let basis =
+            (self.bases.entry((k, shape))).or_insert_with(|| self.grounds.basis(part, None, times));
+        Some(
+            self.grounds
+                .lay_out_part(part, basis, None, self.frame, world_per_px),
+        )
+    }
+
+    /// Every open shape of the large grounds and the small grounds, at one scale.
+    fn pieces(&mut self, world_per_px: f64) -> Option<(Vec<Vec<Piece>>, Vec<Piece>)> {
+        let large = self.large.clone().into_iter().zip(self.shapes.clone());
+        let large = large
+            .map(|(k, shapes)| {
+                (shapes.into_iter())
+                    .map(|shape| self.piece(k, shape, world_per_px))
+                    .collect()
+            })
+            .collect::<Option<Vec<Vec<Piece>>>>()?;
+        let small = (self.small.clone().into_iter())
+            .map(|k| self.piece(k, 0, world_per_px))
+            .collect::<Option<Vec<Piece>>>()?;
+        Some((large, small))
+    }
+
+    /// Where the grounds of `made` go beside `standing`; with nothing standing, every one is small.
+    fn arranged(
+        &self,
+        (large, small): &(Vec<Vec<Piece>>, Vec<Piece>),
+        standing: &[Bounds],
+        marks: &[Point],
+        room: Room,
+    ) -> Option<Arranged> {
+        let in_block: Vec<Small> = (self.small.iter().zip(small))
+            .map(|(&k, piece)| self.grounds.small(k, piece.ground))
+            .collect();
+        if standing.is_empty() {
+            return arrange_small(&in_block, room);
+        }
+        let boxes: Vec<Vec<Bounds>> = (large.iter())
+            .map(|shapes| shapes.iter().map(|piece| piece.ground).collect())
+            .collect();
+        arrange(standing, marks, &boxes, &in_block, room)
+    }
+
+    /// Each ground's piece in the shape it took and its mark's place, by the ground; from now on
+    /// only that shape is tried.
+    fn taken(
+        &mut self,
+        (large, small): (Vec<Vec<Piece>>, Vec<Piece>),
+        arranged: Arranged,
+    ) -> Option<Vec<(usize, Piece, Point)>> {
+        let mut out = Vec::with_capacity(large.len() + small.len());
+        for (n, (mut shapes, (shape, at))) in large.into_iter().zip(arranged.large).enumerate() {
+            out.push((*self.large.get(n)?, shapes.swap_remove(shape), at));
+            let open = self.shapes.get_mut(n)?;
+            *open = vec![*open.get(shape)?];
+        }
+        let small = self.small.iter().zip(small).zip(arranged.small);
+        out.extend(small.map(|((&k, piece), at)| (k, piece, at)));
+        Some(out)
+    }
+}
+
+/// Pieces in the grounds' order; `None` when one is missing.
+fn in_order(
+    count: usize,
+    pieces: impl IntoIterator<Item = (usize, Piece, Point)>,
+) -> Option<Vec<(Piece, Point)>> {
+    let mut slots: Vec<Option<(Piece, Point)>> = (0..count).map(|_| None).collect();
+    for (k, piece, at) in pieces {
+        *slots.get_mut(k)? = Some((piece, at));
+    }
+    slots.into_iter().collect()
+}
+
+/// The picture the first project has alone, the concepts in no domain taken out of it.
+struct Alone {
+    layout: FlatLayout,
+    loose: Loose,
+}
+
+impl Alone {
+    fn of(grounds: &Grounds<'_>) -> Option<Self> {
+        let part = grounds.parts.first()?;
+        let input = grounds.input;
+        let model = DialModel {
+            orphan_ids: input.model.orphan_ids.clone(),
+            ..part.model.clone()
+        };
+        let mut layout = lay_out(
+            &LayoutInput {
+                model: &model,
+                order: &part.ground.domain_ids,
+                pins: None,
+                ..*input
+            },
+            grounds.stop,
+        );
+        let ids: HashSet<String> = std::mem::take(&mut layout.orphan_ids).into_iter().collect();
+        let (loose, positions) = std::mem::take(&mut layout.positions)
+            .into_iter()
+            .partition(|(id, _)| ids.contains(id));
+        layout.positions = positions;
+        let loose: Vec<(String, Point)> = loose;
+        Some(Self {
+            layout,
+            loose: loose.into_iter().collect(),
+        })
+    }
+}
+
+/// A folder no session has shown whose first project leads: it stands as it does alone, the
+/// concepts in no domain with it, and the others go beside it.
+fn beside_the_first(grounds: &Grounds<'_>, alone: &Alone, frame: FitFrame<'_>) -> Option<Pass> {
+    let count = grounds.parts.len();
+    let part = grounds.parts.first()?;
+    let loose = grounds.loose_box(&alone.loose);
+    let mut others = Unseated::new(grounds, &(1..count).collect::<Vec<_>>(), frame);
+    others.open_shapes();
+    let scale = alone.layout.fitted_at.map_or(1.0, |f| f.world_per_px);
+    settled(scale, PASSES_MOST, |s| {
+        let main = Piece {
+            ground: grounds.ground_of(part, &alone.layout, frame, s),
+            layout: alone.layout.clone(),
+        };
+        let standing: Vec<Bounds> = [main.ground].into_iter().chain(loose).collect();
+        let made = others.pieces(s)?;
+        let arranged = others.arranged(&made, &standing, &[ORIGIN], grounds.room(s))?;
+        let mut pieces = others.taken(made, arranged)?;
+        pieces.push((0, main, ORIGIN));
+        Some(grounds.joined_up(in_order(count, pieces)?, &alone.loose, frame, s))
+    })
+}
+
+/// A folder no session has shown whose projects are alike in size: the grounds take the shapes that
+/// show the whole largest together, chosen once the usual ones have given the scale.
+fn side_by_side(grounds: &Grounds<'_>, frame: FitFrame<'_>) -> Option<Pass> {
+    let count = grounds.parts.len();
+    let nowhere = Loose::new();
+    if grounds.parts.iter().all(Part::is_small) {
+        let mut all = Unseated::new(grounds, &(0..count).collect::<Vec<_>>(), frame);
+        return settled(1.0, PASSES_MOST, |s| {
+            let made = all.pieces(s)?;
+            let arranged = all.arranged(&made, &[], &[], grounds.room(s))?;
+            let pieces = in_order(count, all.taken(made, arranged)?)?;
+            Some(grounds.joined_up(pieces, &nowhere, frame, s))
+        });
+    }
+    let part = grounds.parts.first()?;
+    let bases: Vec<GraphBasis<'_>> = (SHAPES.iter())
+        .map(|&shape| grounds.basis(part, None, shape))
+        .collect();
+    let mut others = Unseated::new(grounds, &(1..count).collect::<Vec<_>>(), frame);
+    let mut open: Vec<usize> = vec![0];
+    let mut passes = 0;
+    settled(1.0, 1 + PASSES_MOST, |s| {
+        if passes == 1 {
+            open = (0..SHAPES.len()).collect();
+            others.open_shapes();
+        }
+        passes += 1;
+        let made = others.pieces(s)?;
+        let mut best: Option<(usize, Piece, Arranged)> = None;
+        for &shape in &open {
+            let main = grounds.lay_out_part(part, bases.get(shape)?, None, frame, s);
+            let arranged = others.arranged(&made, &[main.ground], &[ORIGIN], grounds.room(s))?;
+            let shown = |a: &Arranged| shown_in(grounds.area, a.extent);
+            if (best.as_ref()).is_none_or(|(.., b)| shown(&arranged) < shown(b) - 1e-6) {
+                best = Some((shape, main, arranged));
+            }
+        }
+        let (shape, main, arranged) = best?;
+        open = vec![shape];
+        let mut pieces = others.taken(made, arranged)?;
+        pieces.push((0, main, ORIGIN));
+        Some(grounds.joined_up(in_order(count, pieces)?, &nowhere, frame, s))
+    })
+}
+
+/// A ground a session showed: where its mark stood, and the pins of its concepts about it.
+struct Shown {
+    at: Point,
+    pins: Pins,
+    /// A concept of it is new or grew, so it may reach further than it did.
+    touched: bool,
+}
+
+fn shown_before(part: &Part<'_>, pins: &Pins) -> Option<Shown> {
+    let at = if let Some(project) = &part.ground.project_id {
+        *pins.positions.get(project)?
+    } else {
+        let stood: Vec<Point> = (part.ground.domain_ids.iter())
+            .filter_map(|id| pins.positions.get(id).copied())
+            .collect();
+        let count = stood.len() as f64;
+        let sum = stood.iter().fold(ORIGIN, |sum, &p| shifted(sum, p));
+        (!stood.is_empty()).then(|| Point {
+            x: sum.x / count,
+            y: sum.y / count,
+        })?
+    };
+    let about = |map: &HashMap<String, Point>| -> HashMap<String, Point> {
+        let back = Point { x: -at.x, y: -at.y };
+        (part.held.iter())
+            .filter_map(|id| Some((id.clone(), shifted(*map.get(id)?, back))))
+            .collect()
+    };
+    let touched = part.model.domains.iter().any(|domain| {
+        let direct = (!domain.direct_element_ids.is_empty()).then(|| direct_item_id(&domain.id));
+        (std::iter::once(&domain.id)
+            .chain(&domain.capability_ids)
+            .chain(&direct))
+        .any(|id| !pins.positions.contains_key(id))
+    });
+    Some(Shown {
+        at,
+        touched,
+        pins: Pins {
+            positions: about(&pins.positions),
+            seeds: about(&pins.seeds),
+            compact_titles: pins.compact_titles,
+            fitted_at: None,
+        },
+    })
+}
+
+/// A folder this session has shown: every project it showed stays, those it did not go beside them,
+/// and one that grew into another's ground takes a new seat. `None` when it showed none of them.
+fn as_shown(grounds: &Grounds<'_>, pins: &Pins, frame: FitFrame<'_>) -> Option<Pass> {
+    let count = grounds.parts.len();
+    let shown: Vec<Option<Shown>> = (grounds.parts.iter())
+        .map(|part| shown_before(part, pins))
+        .collect();
+    // Those nothing changed in first: they are the ones that must not move.
+    let mut kept: Vec<(usize, &Part<'_>, &Shown, GraphBasis<'_>)> = Vec::new();
+    for touched in [false, true] {
+        for (k, (part, shown)) in grounds.parts.iter().zip(&shown).enumerate() {
+            if let Some(shown) = shown.as_ref().filter(|s| s.touched == touched) {
+                kept.push((k, part, shown, grounds.basis(part, Some(&shown.pins), 1.0)));
+            }
+        }
+    }
+    if kept.is_empty() {
+        return None;
+    }
+    let new: Vec<usize> = (shown.iter().enumerate())
+        .filter(|(_, shown)| shown.is_none())
+        .map(|(k, _)| k)
+        .collect();
+    let mut others = Unseated::new(grounds, &new, frame);
+    others.open_shapes();
+    let orphans: HashSet<&String> = grounds.input.model.orphan_ids.iter().collect();
+    let loose: Loose = (pins.positions.iter())
+        .filter(|(id, _)| orphans.contains(id))
+        .map(|(id, &at)| (id.clone(), at))
+        .collect();
+    let loose_box = grounds.loose_box(&loose);
+    let area = grounds.input.frame.and_then(|f| f.area_px);
+    let same_area = pins.fitted_at.is_some_and(|fitted| {
+        fitted.area_width_px == area.map(|a| a.width)
+            && fitted.area_height_px == area.map(|a| a.height)
+    });
+    // Every place is known at the scale it was fitted at, so one pass draws the same picture.
+    let passes = if same_area { 1 } else { PASSES_MOST };
+    let scale = pins.fitted_at.map_or(1.0, |fitted| fitted.world_per_px);
+    settled(scale, passes, |s| {
+        let room = grounds.room(s);
+        let mut pieces: Vec<(usize, Piece, Point)> = Vec::with_capacity(count);
+        let mut standing: Vec<Bounds> = Vec::with_capacity(count + 1);
+        let mut marks: Vec<Point> = Vec::with_capacity(count);
+        for (k, part, shown, basis) in &kept {
+            let piece = grounds.lay_out_part(part, basis, Some(&shown.pins), frame, s);
+            let there = moved(piece.ground, shown.at);
+            let reaches = shown.touched && standing.iter().any(|&b| !apart(b, there, 0.0));
+            let at = if reaches {
+                let seats = arrange(&standing, &marks, &[vec![piece.ground]], &[], room)?;
+                seats.large.first()?.1
+            } else {
+                shown.at
+            };
+            standing.push(moved(piece.ground, at));
+            marks.push(at);
+            pieces.push((*k, piece, at));
+        }
+        standing.extend(loose_box);
+        let made = others.pieces(s)?;
+        let arranged = others.arranged(&made, &standing, &marks, room)?;
+        pieces.extend(others.taken(made, arranged)?);
+        Some(grounds.joined_up(in_order(count, pieces)?, &loose, frame, s))
+    })
+}
+
+/// Whether the folder's projects are laid out here: it holds several, or a session showed its one
+/// project beside another that has gone since, away from the middle of the map.
+pub(crate) fn stands_beside(input: &LayoutInput<'_>) -> bool {
+    let project = input.model.project_id.as_ref();
+    !input.model.grounds.is_empty()
+        || project
+            .zip(input.pins)
+            .and_then(|(id, pins)| pins.positions.get(id))
+            .is_some_and(|at| *at != ORIGIN)
+}
+
+/// Lays out a folder [`stands_beside`] names; `None` once `stop` answered yes.
+pub(crate) fn lay_out_projects(input: &LayoutInput<'_>, stop: &Stop<'_>) -> Option<FlatLayout> {
+    let one;
+    let model = if input.model.grounds.is_empty() {
+        one = DialModel {
+            grounds: vec![Ground {
+                project_id: input.model.project_id.clone(),
+                domain_ids: input.order.to_vec(),
+            }],
+            ..input.model.clone()
+        };
+        &one
+    } else {
+        input.model
+    };
+    let input = &LayoutInput { model, ..*input };
+    let area = input.frame.and_then(|f| f.area_px);
+    let grounds = &Grounds {
+        input,
+        parts: &parts_of(model),
+        area: area.unwrap_or(AreaPx {
+            width: input.tokens.aspect,
+            height: 1.0,
+        }),
+        stop,
+    };
+    let full = FitFrame::of(input.frame);
+    let rows = input.frame.and_then(|f| f.compact_titles.as_ref());
+    let rows = rows.map(|titles| FitFrame {
+        titles: Some(titles),
+        ..full
+    });
+    if let Some(pins) = input.pins {
+        let frame = rows.filter(|_| pins.compact_titles).unwrap_or(full);
+        if let Some(pass) = as_shown(grounds, pins, frame) {
+            return Some(pass.into_layout(area, pins.compact_titles));
+        }
+    }
+    if model.first_leads {
+        let alone = Alone::of(grounds)?;
+        let compact = alone.layout.compact_titles;
+        let frame = rows.filter(|_| compact).unwrap_or(full);
+        return Some(beside_the_first(grounds, &alone, frame)?.into_layout(area, compact));
+    }
+    let with_captions = side_by_side(grounds, full)?;
+    let Some(rows) = rows else {
+        return Some(with_captions.into_layout(area, false));
+    };
+    let names_alone = side_by_side(grounds, rows)?;
+    let captions =
+        with_captions.holds() && with_captions.cost() <= names_alone.cost() * COMPACT_TITLE_GAIN;
+    Some(if captions {
+        with_captions.into_layout(area, false)
+    } else {
+        names_alone.into_layout(area, true)
+    })
+}
+
+/// Every ground where its forces would start, in one row a channel apart, the concepts in no domain
+/// with the last. O(what the seeded layout of each costs).
+pub(crate) fn seeded_projects(
+    model: &DialModel,
+    tokens: &LayoutTokens,
+    frame: Option<&Frame>,
+) -> FlatLayout {
+    let mut parts = parts_of(model);
+    if let Some(last) = parts.last_mut() {
+        last.model.orphan_ids.clone_from(&model.orphan_ids);
+    }
+    let mut out: Option<FlatLayout> = None;
+    for part in parts {
+        let mut next = seeded_flat_layout(&part.model, &part.ground.domain_ids, tokens, frame);
+        let Some(row) = &mut out else {
+            out = Some(next);
+            continue;
+        };
+        let by = Point {
+            x: row.extent.max_x + tokens.project_channel_px - next.extent.min_x,
+            y: 0.0,
+        };
+        for (_, at) in next.positions.iter_mut().chain(&mut next.item_at) {
+            *at = shifted(*at, by);
+        }
+        for cluster in &mut next.clusters {
+            cluster.centre = shifted(cluster.centre, by);
+        }
+        row.extent = joined(row.extent, moved(next.extent, by));
+        row.positions.append(&mut next.positions);
+        row.item_at.append(&mut next.item_at);
+        row.clusters.append(&mut next.clusters);
+        row.orphan_ids.append(&mut next.orphan_ids);
+    }
+    out.unwrap_or_else(|| seeded_flat_layout(&DialModel::default(), &[], tokens, frame))
+}

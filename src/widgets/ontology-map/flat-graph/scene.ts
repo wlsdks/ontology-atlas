@@ -34,10 +34,27 @@ function* itemsOf(model: DialModel, domainId: string): Generator<string> {
 const fanOf = (model: DialModel, itemId: string, domainId: string): number =>
   (itemId === directItemId(domainId) ? model.domainById.get(domainId)!.directElementIds : (model.capabilityById.get(itemId)?.elementIds ?? [])).length;
 
+/** The project a domain stands in the ground of: a folder's only project has them all. */
+const projectOf = (model: DialModel, domainId: string): string | undefined =>
+  model.projects.length > 1 ? model.projectOf.get(domainId) : model.projectId ?? undefined;
+
+/** Each project's remembered place. One that took over the domains of a project now gone, as a new id does, stands where that one stood. O(projects + domains). */
+function projectPlaces(model: DialModel, memory: FlatGraphMemory): Map<string, { was: string; at: Point }> {
+  const places = new Map<string, { was: string; at: Point }>();
+  const now = new Set(model.projects.map(({ id }) => id));
+  for (const { id, domainIds } of model.projects) {
+    const before = memory.positions.has(id) ? id : domainIds.map((d) => memory.projectByDomain.get(d)).find((was) => was !== undefined && !now.has(was));
+    const at = before === undefined ? undefined : memory.positions.get(before);
+    if (at) places.set(id, { was: before!, at });
+  }
+  return places;
+}
+
 /**
  * Positions this session already showed: a domain and every member it still has keep their places,
  * so a concept that comes or goes moves nothing around it and only the new one looks for room; so do
- * the concepts outside every domain. A member that gained elements is a seed: it stays while its
+ * the concepts outside every domain, and every project of several, or one that stands off the middle
+ * since another beside it left. A domain another project took over looks for room there. A member that gained elements is a seed: it stays while its
  * larger fan still has the room, and a domain that grew over another moves off it, both in the
  * layout. A domain more than half new starts its single re-run from where it stood. Names measured in another
  * face (the product font arriving after the folder settled) pin nothing, and neither does another folder.
@@ -48,7 +65,10 @@ export function flatGraphPins(folder: string | null, model: DialModel, face: str
   if (memory === null || memory.face !== face || !isRemembered(folder)) return null;
   const positions = new Map<string, Point>();
   const seeds = new Map<string, Point>();
+  const places = projectPlaces(model, memory);
   for (const d of model.domains) {
+    const project = projectOf(model, d.id);
+    if (project !== undefined && model.projects.length > 1 && memory.projectByDomain.get(d.id) !== places.get(project)?.was) continue;
     const was = memory.positions.get(d.id);
     const members = memory.itemsByDomain.get(d.id);
     if (!was || members === undefined) continue;
@@ -61,6 +81,7 @@ export function flatGraphPins(folder: string | null, model: DialModel, face: str
     positions.set(d.id, was);
     for (const id of kept) (fanOf(model, id, d.id) > members.get(id)! ? seeds : positions).set(id, memory.positions.get(id)!);
   }
+  for (const [id, { at }] of places) if (model.projects.length > 1 || at.x !== 0 || at.y !== 0) positions.set(id, at);
   // A picture with no domain left in place is fitted whole, its orphans with it.
   const orphans = model.orphanIds.filter((id) => memory.orphans.has(id));
   if (positions.size > 0) for (const id of orphans) positions.set(id, memory.positions.get(id)!);
@@ -86,6 +107,7 @@ function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: stri
     fittedAt: (layout as FittedLayout).fittedAt ?? null,
     orphans: new Set(layout.orphanIds),
     itemsByDomain: new Map(model.domains.map((d) => [d.id, new Map([...itemsOf(model, d.id)].map((id) => [id, fanOf(model, id, d.id)]))])),
+    projectByDomain: new Map(model.domains.flatMap((d) => { const project = projectOf(model, d.id); return project === undefined ? [] : [[d.id, project] as const]; })),
     signatureByDomain: new Map(model.domains.map((d) => [d.id, domainSignature(model, d.id)])),
   };
 }

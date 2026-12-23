@@ -31,6 +31,7 @@ mod fit;
 mod force_atlas2;
 pub mod hex;
 pub mod neural;
+mod projects;
 pub mod radial;
 mod room;
 mod seed;
@@ -93,10 +94,25 @@ pub struct CapabilityDependency {
     pub to_domain: String,
 }
 
+/// One of several projects and its domains, or the domains no project holds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ground {
+    pub project_id: Option<String>,
+    /// In their order round the project.
+    pub domain_ids: Vec<String>,
+}
+
 /// The containment the map draws: the project, its domains, their capabilities and elements.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DialModel {
+    /// The folder's project; of several, the fullest.
     pub project_id: Option<String>,
+    /// Every project of a folder that holds several, the fullest first, then the domains in none;
+    /// empty with one project or none.
+    pub grounds: Vec<Ground>,
+    /// The first ground holds at least two thirds of what the projects hold, so it keeps the
+    /// picture it has alone.
+    pub first_leads: bool,
     pub domains: Vec<Domain>,
     pub capabilities: Vec<Capability>,
     pub flows: Vec<DomainFlow>,
@@ -123,6 +139,12 @@ pub struct LayoutTokens {
     pub relax_rounds: u32,
     pub title_drop_px: f64,
     pub title_half_px: f64,
+    /// The empty strip between two projects, at most a tenth of the area's width.
+    pub project_channel_px: f64,
+    /// The air between two small projects that stand together.
+    pub project_block_air_px: f64,
+    /// The least distance from a small project's mark to its domains' marks.
+    pub project_held_px: f64,
 }
 
 /// A domain's name and caption block under its disc, in screen px about the domain's centre.
@@ -139,8 +161,8 @@ pub struct AreaPx {
     pub height: f64,
 }
 
-/// Where the overview shows the graph: the screen area the fit fills, each domain's title block,
-/// the largest capability disc and the hub's own block, so members stay off all of them.
+/// Where the overview shows the graph: the screen area the fit fills, each domain's title block and,
+/// with several projects, each project's about its mark with the air its name keeps above, the largest capability disc and the hub's own block, so members stay off all of them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
     pub area_px: Option<AreaPx>,

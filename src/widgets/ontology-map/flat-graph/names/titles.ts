@@ -1,8 +1,8 @@
 import type { MeasureText } from "../../dial/dial-shapes";
-import type { Box, DialLabels, DialModel } from "../../dial/dial-shapes";
+import type { Box, DialLabels, DialModel, DialProject } from "../../dial/dial-shapes";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import { domainPartners } from "../../dial/domain-partners";
-import type { FlatGraphTitle } from "../flat-graph-shapes";
+import type { FlatGraphLayout, FlatGraphTitle } from "../flat-graph-shapes";
 import type { HubBlock } from "../line-bow";
 import type { NameInput, NamePiece, PlacedName } from "./placed-name";
 
@@ -28,12 +28,14 @@ function domainReach(model: DialModel, domainId: string): { needs: number; neede
 
 /**
  * A domain's caption at rest: the partner domains it depends on and is used by, or that it has
- * none, so the resting map states connections rather than sizes. Labels without the reach words
- * keep the membership count.
+ * none, so the resting map states connections rather than sizes. Among several projects a domain in
+ * none says that first. Labels without the reach words keep the membership count.
  */
 export function restingCaption(labels: DialLabels, model: DialModel, domainId: string): string {
   const d = model.domainById.get(domainId)!;
-  return reachText(labels, domainReach(model, domainId)) ?? labels.reachNone?.() ?? labels.units(d.capabilityCount, d.elementCount);
+  const reach = reachText(labels, domainReach(model, domainId)) ?? labels.reachNone?.() ?? labels.units(d.capabilityCount, d.elementCount);
+  const alone = model.projects.length > 1 && !model.projectOf.has(domainId) ? labels.noProject?.() : undefined;
+  return alone ? `${alone} · ${reach}` : reach;
 }
 
 /**
@@ -109,7 +111,8 @@ export function domainReachLine(input: Pick<NameInput, "selected" | "focusId" | 
 /**
  * Each domain's name and caption block at the overview, which the layout keeps clear of members,
  * wide enough for its resting caption and the reach line that takes that row when the domain is
- * selected; `name` measures the name row alone. O(flows × D).
+ * selected; `name` measures the name row alone. Of several projects each has its own block too,
+ * with the air its name keeps from a domain's name above. O(flows × D).
  */
 export function domainTitleBlocks(input: Omit<DomainBlockInput, "staleByDomain" | "discRadius">, rows: "all" | "name" = "all"): Map<string, FlatGraphTitle> {
   const blocks = new Map<string, FlatGraphTitle>();
@@ -123,6 +126,12 @@ export function domainTitleBlocks(input: Omit<DomainBlockInput, "staleByDomain" 
       topPx: Math.min(...boxes.map((b) => b.minY)),
       bottomPx: Math.max(...boxes.map((b) => b.maxY)),
     });
+  }
+  if (input.model.projects.length > 1) {
+    for (const project of input.model.projects) {
+      const { halfWidthPx, topPx, bottomPx } = extentOf(projectLines(block, project, "above"));
+      blocks.set(project.id, { halfWidthPx: Math.max(halfWidthPx, input.tokens.projectDiscPx), topPx: topPx - input.tokens.projectNameAirPx, bottomPx: Math.max(bottomPx, input.tokens.projectDiscPx) });
+    }
   }
   return blocks;
 }
@@ -140,25 +149,96 @@ export function hubBlockReachPx(input: Pick<NameInput, "model" | "tokens">): num
   return Math.max(nameTop, captionBottom);
 }
 
-/** The project's name and disc about its centre, what the lines between domains pass beside; null without a named project. */
-export function hubBlockOf(input: Pick<NameInput, "model" | "layout" | "tokens" | "measureText" | "fontFamily" | "discRadius">): HubBlock | null {
-  const { model, layout, tokens: t, measureText, fontFamily } = input;
-  const at = model.projectId === null ? undefined : layout.positions.get(model.projectId);
-  if (at === undefined || !model.projectLabel) return null;
-  const r = input.discRadius(model.projectId!);
-  return { at, halfWidthPx: measureText(model.projectLabel, font(FONT_WEIGHT.strong, t.projectNamePx, fontFamily)) / 2, upPx: r + t.nameGapPx + t.projectNamePx, downPx: r };
+type ProjectLineInput = Pick<NameInput, "model" | "tokens" | "labels" | "measureText" | "fontFamily" | "discRadius">;
+type ProjectBlockInput = ProjectLineInput & Pick<NameInput, "layout" | "zoomFloorScale">;
+
+/** One centred line of a project's block. */
+function projectLine(input: ProjectLineInput, id: string, role: "project" | "units", text: string, f: string, heightPx: number, y: number): PlacedName {
+  const w = input.measureText(text, f);
+  const pad = input.tokens.namePadPx;
+  return { id, role, text, font: f, dx: 0, dy: y, align: "center", box: { minX: -w / 2 - pad, maxX: w / 2 + pad, minY: y - heightPx / 2 - pad, maxY: y + heightPx / 2 + pad } };
 }
 
-export function projectName(input: NameInput): PlacedName | null {
-  const { model, tokens: t, measureText, fontFamily } = input;
-  if (model.projectId === null || !model.projectLabel) return null;
-  const f = font(FONT_WEIGHT.strong, t.projectNamePx, fontFamily);
-  const w = measureText(model.projectLabel, f);
-  const y = -input.discRadius(model.projectId) - t.nameGapPx - t.projectNamePx / 2;
-  return {
-    id: model.projectId, role: "project", text: model.projectLabel, font: f, dx: 0, dy: y, align: "center",
-    box: { minX: -w / 2 - t.namePadPx, maxX: w / 2 + t.namePadPx, minY: y - t.projectNamePx / 2 - t.namePadPx, maxY: y + t.projectNamePx / 2 + t.namePadPx },
-  };
+/**
+ * A project's name above its disc. Among several projects a caption between the two says that the
+ * mark is a project, and that it holds no domain when it holds none, so it reads as one beside the
+ * domains without the key; `below` stands the two under the disc in the same order.
+ */
+function projectLines(input: ProjectLineInput, project: DialProject, side: "above" | "below"): PlacedName[] {
+  const { model, tokens: t, labels, fontFamily } = input;
+  if (!project.label) return [];
+  const nameFont = font(FONT_WEIGHT.strong, t.projectNamePx, fontFamily);
+  const r = input.discRadius(project.id);
+  const words = model.projects.length > 1 ? [labels?.project?.(), project.domainIds.length === 0 ? labels?.noDomains?.() : undefined].filter((word) => word) : [];
+  if (words.length === 0) return [projectLine(input, project.id, "project", project.label, nameFont, t.projectNamePx, (side === "above" ? -1 : 1) * (r + t.nameGapPx + t.projectNamePx / 2))];
+  const captionFont = font(400, t.captionPx, fontFamily);
+  const top = side === "above" ? -r - t.nameGapPx - t.captionPx - t.captionGapPx - t.projectNamePx : r + t.nameGapPx;
+  return [
+    projectLine(input, project.id, "project", project.label, nameFont, t.projectNamePx, top + t.projectNamePx / 2),
+    projectLine(input, project.id, "units", words.join(" · "), captionFont, t.captionPx, top + t.projectNamePx + t.captionGapPx + t.captionPx / 2),
+  ];
+}
+
+function extentOf(lines: readonly PlacedName[]): FlatGraphTitle {
+  return lines.reduce<FlatGraphTitle>((all, { box }) => ({
+    halfWidthPx: Math.max(all.halfWidthPx, -box.minX, box.maxX),
+    topPx: Math.min(all.topPx, box.minY),
+    bottomPx: Math.max(all.bottomPx, box.maxY),
+  }), { halfWidthPx: 0, topPx: 0, bottomPx: 0 });
+}
+
+/** The side each project's block stands on, kept while the layout, the camera's floor and the font stand. */
+const sidesByLayout = new WeakMap<FlatGraphLayout, { floor: number; font: string; sides: ReadonlyMap<string, "above" | "below"> }>();
+
+/**
+ * Which side of its disc each of several projects' names stands on: above, unless a domain's title
+ * stands within `projectNameAirPx` over it there, where the two would read as one name and its
+ * second line. Decided at the least zoom, where titles stand closest, so no zoom turns a name over.
+ * O(projects × domains), once per layout.
+ */
+function projectSides(input: ProjectBlockInput): ReadonlyMap<string, "above" | "below"> {
+  const { model, layout, tokens: t } = input;
+  const floor = input.zoomFloorScale ?? 0;
+  const kept = sidesByLayout.get(layout);
+  if (kept && kept.floor === floor && kept.font === input.fontFamily) return kept.sides;
+  const sides = new Map<string, "above" | "below">();
+  if (floor > 0) {
+    const at = { ...input, staleByDomain: null, discRadius: (id: string) => (model.domainById.has(id) ? t.domainDiscPx : t.projectDiscPx) };
+    const titles = layout.clusters.map(({ domainId }) => ({ at: layout.positions.get(domainId)!, box: extentOf(domainBlock(at, domainId, null, layout.compactTitles)) }));
+    for (const project of model.projects) {
+      const own = layout.positions.get(project.id);
+      if (!own) continue;
+      const crowded = (side: "above" | "below") => {
+        const block = extentOf(projectLines(at, project, side));
+        return titles.some((title) => {
+          const dy = (title.at.y - own.y) * floor;
+          return Math.abs(title.at.x - own.x) * floor < title.box.halfWidthPx + block.halfWidthPx
+            && dy + title.box.bottomPx + t.projectNameAirPx > block.topPx && dy - t.domainDiscPx < block.bottomPx;
+        });
+      };
+      if (crowded("above") && !crowded("below")) sides.set(project.id, "below");
+    }
+  }
+  sidesByLayout.set(layout, { floor, font: input.fontFamily, sides });
+  return sides;
+}
+
+/** A project's name, and among several its caption, on the side of its disc it stands on. */
+export function projectBlock(input: ProjectBlockInput, project: DialProject): PlacedName[] {
+  return projectLines(input, project, input.model.projects.length > 1 ? projectSides(input).get(project.id) ?? "above" : "above");
+}
+
+/** Each named project's block and disc about its centre: what the lines between domains pass beside. */
+export function hubBlocksOf(input: ProjectBlockInput): HubBlock[] {
+  const { model, layout, tokens: t, measureText, fontFamily } = input;
+  return model.projects.flatMap((project): HubBlock[] => {
+    const at = layout.positions.get(project.id);
+    if (at === undefined || !project.label) return [];
+    const r = input.discRadius(project.id);
+    if (model.projects.length === 1) return [{ id: project.id, at, halfWidthPx: measureText(project.label, font(FONT_WEIGHT.strong, t.projectNamePx, fontFamily)) / 2, upPx: r + t.nameGapPx + t.projectNamePx, downPx: r }];
+    const block = extentOf(projectBlock(input, project));
+    return [{ id: project.id, at, halfWidthPx: Math.max(r, block.halfWidthPx - t.namePadPx), upPx: Math.max(r, -block.topPx - t.namePadPx), downPx: Math.max(r, block.bottomPx - t.namePadPx) }];
+  });
 }
 
 /** Text runs with each digit centred in a cell as wide as the widest digit, so figures align as `tnum` would. */
