@@ -700,7 +700,8 @@ part that was not read, rather than that the file changed.
   and `wiki/_template.md` is written into every new vault by the app's starter.
   Files under `wiki/` that start with `_` are the wiki's furniture, never pages: the
   template, and `wiki/_log.md`, which the app appends to after each Compile (the sources
-  handed over, the pages the folder shows new or revised) and each Check-the-wiki run
+  handed over, the pages the folder shows new or revised), each automation that wrote pages
+  (the changed sources, or the service it read, then the pages) and each Check-the-wiki run
   (the counts the report ended with). A person who does not commit their folder still
   has the wiki's own memory; a person who does has a commit body ready. The *Check
   results* page reads the last check back at its head, with its time.
@@ -849,7 +850,8 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   count per category and those names — and the Library opens the *Check results* page in
   the pane, whose **Names without a page** section lists them five at a time, the map kinds
   first, the rest behind a count a person can open; the counts go to `wiki/_log.md` in one
-  shape in every language. The
+  shape in every language. Only a check that stated every count as zero reads as
+  *nothing to fix*, then and after the app is reopened. The
   report sorts each name: something the code builds (a domain, capability or element),
   a person, an organisation, or other. Only the first sort gets a **Propose as node**
   chip, and only in a folder that already holds an ontology — a folder of documents

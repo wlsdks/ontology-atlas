@@ -22,7 +22,7 @@ import { missingChangeRecord, refuseLanding } from '../lib/landing/pr-land/landi
 import { hasQueueLabel, queueNeedsConductorOrWarn, queueNeedsConductor, readLockState, readProtection } from '../lib/landing/pr-land/landing-state.mjs';
 import { planLanding, printQueue } from '../lib/landing/pr-land/landing-reports.mjs';
 import { absoluteCleanupArgs, parseArgs } from '../lib/landing/pr-land/land-args.mjs';
-import { mainHealthWarnings, startWholeRunIfDue } from '../lib/landing/pr-land/main-health.mjs';
+import { mainHealthWarnings, startMacosRunIfDue, startWholeRunIfDue } from '../lib/landing/pr-land/main-health.mjs';
 import { conduct } from '../lib/landing/pr-land/train-conductor.mjs';
 import { superviseConductor } from '../lib/landing/pr-land/conductor-supervisor.mjs';
 import { withLandingLog } from '../lib/landing/pr-land/landing-log.mjs';
@@ -92,6 +92,7 @@ function reportOutcome({ number, outcome, deps, args }) {
   if (outcome.state === 'merged' || outcome.state === 'landed') {
     deps.log(`PR #${number} ${outcome.state === 'merged' ? 'is merged' : 'landed through a train'}`);
     startWholeRunIfDue(deps);
+    startMacosRunIfDue(deps);
     deps.git.prune();
     const removal = worktreeToRemove(args);
     if (removal) deps.cleanupWorktree(removal);

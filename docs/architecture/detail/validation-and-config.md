@@ -31,7 +31,7 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 | an input over its limit | refused in most places; **clamped** in search (`open_vault/search.rs:38`, `.min`); **cut short** in two (`git/recheck.rs:39,42`, `work_status/load.rs:42`) | VERIFIED |
 | the size of one page call | no ceiling found; `write_vault_text_file` takes content of any size (`vault/write.rs:232-242,246-269`; `write_vault_text_file` passes to `write_vault_text_file_checked`, neither checks the size) | VERIFIED |
 | paths | 153 of 294 commands take a path as a `String`, none as a typed path; one gate (`vault/scope.rs`, 66 uses of `canonical_root`) resolves and checks the grant | MEASURED |
-| the grant gate before start-up finishes | allows everything until `initialize` runs (`vault/grants.rs:17,387,413`) | VERIFIED |
+| the grant gate before start-up finishes | refuses everything; only a test build answers yes, to a test that sets no grants (`vault/grants.rs`, `is_granted`) | VERIFIED |
 | 64-bit numbers | 22 fields forced to a TypeScript `number` by hand, each trusting "far below 2^53" | MEASURED `ts(type = "number")` |
 | moments | two forms: 64 fields of epoch milliseconds, 38 of RFC 3339 text; two printers in `rfc3339.rs` (`Z` and `+00:00`) | MEASURED |
 | unions | tag names in use: `kind` 15, `ask` 4, `test` 3, `status` 2, `state` 2, `phase` and others; 31 untagged | MEASURED |
