@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { installGitBridge } from "./git-bridge";
 import {
-  answerRepository, changesWith, comeToFront, linesLike, manyRows, nowAnswers, nowStandsOn, recordedChanges, repositoryCalls, rowLike, type RepositoryAnswers,
+  answerRepository, changesWith, comeBackFromTerminal, comeToFront, linesLike, manyRows, nowAnswers, nowStandsOn, recordedChanges, repositoryCalls, rowLike, type RepositoryAnswers,
 } from "./repository-answers";
 
 /** The left column of Repository: what changed, what goes into the next commit, and the past below. */
@@ -149,7 +149,7 @@ test("before the first commit only the files that go in are counted", async ({ p
   // There is nothing to search, and once no file is left it says what will stand here.
   await expect(page.getByTestId("git-commit-search")).toHaveCount(0);
   await nowAnswers(page, { ...changesWith([], { head: null }), total: 0 });
-  await comeToFront(page);
+  await comeBackFromTerminal(page);
   await expect(says).toHaveText("No commits in this repository yet. Changed files will appear here.");
   await expect(page.getByTestId("git-commit-search")).toHaveCount(0);
 });
