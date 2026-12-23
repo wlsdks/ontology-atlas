@@ -5,7 +5,7 @@ import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 
 import { FILE_GAP, FILE_HEADING_HEIGHT, fileHeight, showsLines } from "../../lib/pane-height";
-import { isFolded, isStale } from "../../model/file-lines";
+import { isAwaited, isStale } from "../../model/file-lines";
 import type { PaneFile } from "../../model/pane-file";
 import type { FileLines } from "../../model/use-file-lines";
 import type { RowWords } from "../files/use-row-words";
@@ -192,7 +192,7 @@ export function LinesPane({ ref, label, files, lines, top, titleOver, startAt, t
         {drawn.map((item) => {
           const file = files[item.index]!;
           const stale = isStale(file, state);
-          const isWaiting = file.hasLines && !state.held.has(file.path) && !isFolded(file, state);
+          const isWaiting = isAwaited(file, state);
           const tick = tickOf(file);
           return (
             <section

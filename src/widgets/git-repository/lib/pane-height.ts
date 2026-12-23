@@ -1,6 +1,6 @@
 import { LINE_HEIGHT, linesHeight } from "@/shared/ui/changed-lines/lines-height";
 
-import { isFolded, type LinesState } from "../model/file-lines";
+import { isAwaited, isFolded, type LinesState } from "../model/file-lines";
 import type { PaneFile } from "../model/pane-file";
 
 export const FILE_HEADING_HEIGHT = 56;
@@ -14,7 +14,7 @@ const AROUND_A_CHANGE = 6;
 export function showsLines(file: PaneFile, state: LinesState): boolean {
   if (!file.hasLines || isFolded(file, state)) return false;
   const content = state.held.get(file.path)?.answer.content;
-  return content === undefined || (content.form === "lines" && content.lines.length > 0);
+  return content === undefined ? isAwaited(file, state) : content.form === "lines" && content.lines.length > 0;
 }
 
 /** How high a file will stand in the pane, before it is laid out there. */

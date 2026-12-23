@@ -7,6 +7,8 @@ import { gitConflictSettle } from "@/shared/lib/git/repository/merge";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 import { fileActs, type FileActs, type FileSaid, type SettleQuestion } from "./file-acts";
+import { asOwnAct } from "./own-acts";
+import { forgetRead } from "./read-files";
 
 /** A press of *Put back*: `number` of the act or of one file, and the act it belongs to. */
 export interface PutBackPress {
@@ -46,7 +48,7 @@ export function useFileActs(vaultPath: string, readAgain: () => Promise<unknown>
     isBusy.current = true;
     setActing(true);
     try {
-      const came = await act();
+      const came = await asOwnAct(vaultPath, act);
       if (came) change(came);
     } catch (error) {
       // It may have come part of the way.
@@ -81,6 +83,7 @@ export function useFileActs(vaultPath: string, readAgain: () => Promise<unknown>
       const answer = await gitDiscard(vaultPath, { ...question.file, held, instead });
       if (!answer) return null;
       if (answer.state !== "done") return { asked: null, said: { ...place, kind: "notDiscarded", why: answer } };
+      forgetRead(vaultPath, (path) => path === question.file.path);
       await Promise.all([readAgain(), readHeld()]);
       const { chosen: before } = fileActs.of(vaultPath);
       return {

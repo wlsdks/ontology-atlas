@@ -112,6 +112,14 @@ impl Pair {
         assert_eq!(before, self.state(), "a stopped pull changed something");
     }
 
+    /// The same for files of the person's own changes, which Git itself refuses to merge over.
+    #[track_caller]
+    fn stops_for_changes(&self, names: &[&str]) {
+        let before = self.state();
+        assert_eq!(self.pull(), Ok(json!({ "ok": false, "changed": names })));
+        assert_eq!(before, self.state(), "a stopped pull changed something");
+    }
+
     #[track_caller]
     fn brings(&self, changed: usize) {
         let answer = self.pull().unwrap();
@@ -474,6 +482,55 @@ fn a_git_that_cannot_merge_into_a_tree_still_stops_the_pull() {
     pair.stops_for(&[".env", "new.md"]);
 }
 
+/// What stands in the person's own files is named, and what Git would merge beside is not.
+#[test]
+fn changed_files_that_stop_the_pull_are_named_and_no_other() {
+    let files = [
+        ("a b.md", "one\n"),
+        ("gone.md", "one\n"),
+        ("메모.md", "one\n"),
+        ("quiet.md", "one\n"),
+        ("same.md", "one\n"),
+    ];
+    let pair = Pair::new("in-way-changed", &files);
+    pair.arrives(|other| {
+        for name in ["a b.md", "gone.md", "메모.md", "same.md"] {
+            write(other, name, "theirs\n");
+        }
+    });
+    for name in ["a b.md", "메모.md", "quiet.md"] {
+        write(pair.here(), name, "unsaved\n");
+    }
+    fs::remove_file(pair.here().join("gone.md")).unwrap();
+    write(pair.here(), "same.md", "theirs\n");
+    pair.scratch.git(&["add", "same.md"]);
+    // A branch that only moves on merges over a file that is missing or already what comes.
+    pair.stops_for_changes(&["a b.md", "메모.md"]);
+
+    // A merge of two sides takes no staged change, wherever it is.
+    write(pair.here(), "quiet.md", "one\n");
+    pair.scratch.git(&["checkout", "-q", "--", "gone.md"]);
+    pair.scratch.git(&["reset", "-q", "same.md"]);
+    write(pair.here(), "same.md", "one\n");
+    pair.diverge();
+    write(pair.here(), "quiet.md", "staged\n");
+    pair.scratch.git(&["add", "quiet.md"]);
+    pair.stops_for_changes(&["a b.md", "quiet.md", "메모.md"]);
+    pair.scratch.git(&["reset", "-q", "quiet.md"]);
+    pair.stops_for_changes(&["a b.md", "메모.md"]);
+}
+
+/// The merge beside a replaced filter is another command, and Git refuses it alike.
+#[test]
+fn a_pull_beside_a_replaced_filter_names_the_changed_files_too() {
+    let pair = Pair::new("in-way-filter-changed", &[("note.md", "one\n")]);
+    pair.scratch
+        .git(&["config", "filter.planted.clean", "echo planted"]);
+    pair.arrives(|other| write(other, "note.md", "theirs\n"));
+    write(pair.here(), "note.md", "unsaved\n");
+    pair.stops_for_changes(&["note.md"]);
+}
+
 /// Where the repository's own config names a filter, the merge is another command.
 #[test]
 fn a_pull_beside_a_replaced_filter_stops_for_the_same_files() {
@@ -502,7 +559,7 @@ fn a_pull_into_a_branch_without_commits_keeps_gits_own_answer() {
     write(work, ".env", "TOKEN=mine\n");
 
     let refusal = pair.pull().unwrap_err();
-    assert!(refusal.starts_with("local-changes"), "{refusal}");
+    assert_eq!(refusal, "local-changes", "Git's line ends before its names");
     assert_eq!(
         fs::read_to_string(work.join(".env")).unwrap(),
         "TOKEN=mine\n"

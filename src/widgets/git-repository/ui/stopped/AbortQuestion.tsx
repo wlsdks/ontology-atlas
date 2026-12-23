@@ -48,17 +48,19 @@ export function AbortQuestion({ asked, isActing, onAbort, onCancel }: {
 }
 
 /** `lost` cannot be put back, `kept` can, and `waits` has to be moved by the person first. */
-function Files({ says, kind, paths }: { says: string; kind: "lost" | "kept" | "waits"; paths: readonly string[] }) {
-  const t = useTranslations("atlasGit");
+const INK = {
+  lost: "text-[color:var(--color-danger-text)]",
+  kept: "text-[color:var(--color-text-secondary)]",
+  waits: "text-[color:var(--color-status-warning)]",
+};
+
+function Files({ says, kind, paths }: { says: string; kind: keyof typeof INK; paths: readonly string[] }) {
   const listRef = useRef<HTMLDivElement | null>(null);
   const edges = useScrollEdges(listRef);
   const { names } = namesOf(paths, paths.length);
   return (
     <div>
-      <p className={cn("text-body", kind === "waits" ? "text-[color:var(--color-status-warning)]" : "text-[color:var(--color-text-secondary)]")}>
-        {kind === "lost" ? <strong className="block font-[var(--font-weight-emphasis)] text-[color:var(--color-danger-text)]">{t("discard.unrecoverable")}</strong> : null}
-        {says}
-      </p>
+      <p className={cn("text-body", INK[kind])}>{says}</p>
       <div ref={listRef} style={scrollEdgeMask(edges)} className="mt-2 max-h-48 overflow-y-auto overscroll-contain [scrollbar-width:none]">
         <ul>
           {names.map((name, index) => (

@@ -6,6 +6,7 @@ import { failureCopy } from "@/shared/lib/failures/failure-code";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 
 import { namesOf } from "../../lib/file-names";
+import type { CommitStanding } from "../../model/commit-standing";
 import type { PushStanding } from "../../model/next-commit";
 import { FormSentence, SentencePress } from "./FormSentence";
 import { GitsWords } from "./GitsWords";
@@ -13,13 +14,15 @@ import { FILES_NAMED } from "../use-file-names";
 import { StillStaged } from "./StillStaged";
 
 /** A commit that was made: what it holds, what else went in, and where its push stands. */
-export function CommitMade({ made, push, endsMerge, isPushed, needsPull, onOpen, onPush, onPull }: {
+export function CommitMade({ made, push, endsMerge, isPushed, standing, needsPull, onOpen, onPush, onPull }: {
   made: Extract<GitCommitAnswer, { state: "committed" }>;
   push: PushStanding;
   /** It is the commit of *Finish merge*. */
   endsMerge: boolean;
   /** The remote has it by now, by whichever press. */
   isPushed: boolean;
+  /** Only a commit that stands here can be sent from here. */
+  standing: CommitStanding;
   /** The remote went on without this commit: nothing can be pushed before a pull. */
   needsPull: boolean;
   onOpen: () => void;
@@ -35,12 +38,21 @@ export function CommitMade({ made, push, endsMerge, isPushed, needsPull, onOpen,
   // What else went in is counted among the files, so then they are named.
   const isPlainMerge = endsMerge && others.length === 0;
   const done = made.stopped ? t("commit.stoppedAfter") : isPlainMerge ? t("merge.finished") : t(isPushed ? "commit.donePushed" : "commit.done", { count: made.files });
-  const waitsForPush = !isPushed && push.state === "held";
+  const waitsForPush = !isPushed && push.state === "held" && standing === "here";
+  const hasFailed = !isPushed && push.state === "failed";
+  /** The pull it was refused for is done, so only the push is left. */
+  const isPulled = hasFailed && standing === "here" && failed.code === "push-non-fast-forward" && !needsPull;
+  const openPress = others.length > 0 || made.stopped ? null : <SentencePress onClick={onOpen}>{t("commit.view")}</SentencePress>;
+  const pushesHere = isPulled || (made.stopped && waitsForPush && others.length === 0);
   return (
     <div data-testid="git-commit-made" className="flex flex-col gap-2">
       <FormSentence
         press={
-          others.length > 0 ? null : made.stopped ? (waitsForPush ? pushPress : null) : <SentencePress onClick={onOpen}>{t("commit.view")}</SentencePress>
+          openPress && pushesHere ? (
+            <>
+              <span className="mr-3">{openPress}</span> {pushPress}
+            </>
+          ) : pushesHere ? pushPress : openPress
         }
       >
         {done}
@@ -70,7 +82,8 @@ export function CommitMade({ made, push, endsMerge, isPushed, needsPull, onOpen,
           <FormSentence press={pushPress}>{t("commit.pushHeld")}</FormSentence>
         </div>
       ) : null}
-      {!isPushed && push.state === "failed" ? (
+      {hasFailed && standing === "otherBranch" ? <FormSentence ink="warning">{t("pushFailed")}</FormSentence> : null}
+      {hasFailed && standing === "here" && !isPulled ? (
         <div>
           <FormSentence ink="warning" press={needsPull ? <SentencePress onClick={onPull}>{t("track.pullLabel")}</SentencePress> : pushPress}>
             {failed.sentence}

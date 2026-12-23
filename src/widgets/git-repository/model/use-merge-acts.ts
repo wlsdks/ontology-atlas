@@ -4,6 +4,7 @@ import { gitMergeAbort, gitMergeAbortAsk } from "@/shared/lib/git/repository/mer
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 import { mergeActs, type AbortSaid } from "./merge-acts";
+import { asOwnAct } from "./own-acts";
 
 /** *Abort merge*: asks first, and says what came of it only once everything was read again. */
 export function useMergeActs(vaultPath: string, readAgain: () => Promise<unknown>) {
@@ -16,14 +17,15 @@ export function useMergeActs(vaultPath: string, readAgain: () => Promise<unknown
     isBusy.current = true;
     setActing(true);
     try {
-      const said = await act().catch((error: unknown): AbortSaid => {
-        reportWebviewError("unhandledrejection", error);
-        return { kind: "failed", error };
+      const said = await asOwnAct(vaultPath, async () => {
+        const came = await act().catch((error: unknown): AbortSaid => {
+          reportWebviewError("unhandledrejection", error);
+          return { kind: "failed", error };
+        });
+        if (came) await readAgain();
+        return came;
       });
-      if (said) {
-        await readAgain();
-        change({ asked: null, said });
-      }
+      if (said) change({ asked: null, said });
     } finally {
       isBusy.current = false;
       setActing(false);

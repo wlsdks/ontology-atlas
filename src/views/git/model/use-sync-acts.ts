@@ -2,10 +2,12 @@ import { useCallback, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { gitErrorMessage, gitFetch, gitPull, gitPushOnly } from "@/shared/lib/git/tauri-git";
+import { parseNativeError } from "@/shared/lib/desktop-shell/native-error";
 import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
 import type { RemoteAction } from "@/widgets/atlas-git-panel";
+import { asOwnAct } from "@/widgets/git-repository";
 
 import type { RepositoryState } from "./use-repository-state";
 
@@ -77,8 +79,9 @@ export function useSyncActs({
         const answer = await gitPull(vaultPath);
         if (!answer) return null;
         if (answer.ok) return said(answer.changedFiles === null ? t("remoteDonePullUncounted") : t("remoteDonePull", { count: answer.changedFiles }));
-        const named = answer.inWay.slice(0, FILES_NAMED);
-        return failed(t("bar.pullInWay", { count: answer.inWay.length, name: named.join(", "), more: answer.inWay.length - named.length }));
+        const files = answer.changed ?? answer.inWay;
+        const named = files.slice(0, FILES_NAMED);
+        return failed(t(answer.changed ? "bar.pullChanged" : "bar.pullInWay", { count: files.length, name: named.join(", "), more: files.length - named.length }));
       }
       const { branch, headHash, upstream } = state.status;
       if (!branch || !headHash) throw "push-state-changed";
@@ -102,8 +105,11 @@ export function useSyncActs({
         wordsSince = Date.now();
         setWordsFor(kind);
       }, WORDS_AFTER_MS);
-      const answer = await act(kind).catch((error: unknown) => failed(gitErrorMessage(error, failureLookup)));
-      const now = await refresh();
+      const { answer, now } = await asOwnAct(vaultPath ?? "", async () => ({
+        // The files in conflict stand under the bar, so what Git printed on the way to them stays out.
+        answer: await act(kind).catch((error: unknown) => failed(gitErrorMessage(parseNativeError(error).code === "pull-conflict" ? "pull-conflict" : error, failureLookup))),
+        now: await refresh(),
+      }));
       cancelWords();
       if (wordsSince !== null) {
         const left = wordsSince + WORDS_STAY_MS - Date.now();
@@ -113,8 +119,11 @@ export function useSyncActs({
       setWordsFor(null);
       setRunning(null);
     },
-    [act, refresh, failureLookup, setTold, standing],
+    [vaultPath, act, refresh, failureLookup, setTold, standing],
   );
 
-  return { running, wordsFor, message, run, tell };
+  /** Another act of this screen was done, and the answer is about the one before it. */
+  const forget = useCallback(() => setTold(null), [setTold]);
+
+  return { running, wordsFor, message, run, tell, forget };
 }

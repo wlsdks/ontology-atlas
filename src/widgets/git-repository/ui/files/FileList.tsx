@@ -12,7 +12,7 @@ import { useFileRows, type ListHandle } from "./use-file-rows";
 import { useLeavingRows } from "./use-leaving-rows";
 
 /** Every changed file under its folder; only those near the screen are drawn. */
-export function FileList({ ref, label, rows, ticks, stalePaths, inView, isActing, room, floor, scrollRef, onTick, onOpen, onRead }: {
+export function FileList({ ref, label, rows, ticks, stalePaths, inView, isActing, room, floor, scrollRef, goesIn, onTick, onOpen, onRead }: {
   ref?: Ref<ListHandle>;
   label: string;
   rows: readonly GitChangedRow[];
@@ -26,6 +26,8 @@ export function FileList({ ref, label, rows, ticks, stalePaths, inView, isActing
   /** What covers the column's foot, so a row is never brought behind it. */
   floor: number;
   scrollRef: RefObject<HTMLElement | null>;
+  /** Beside a merge: whether its commit takes a file, which each row then says at its end. */
+  goesIn?: (row: GitChangedRow) => boolean;
   onTick?: (path: string, on: boolean) => void;
   onOpen: (path: string) => void;
   /** Enter: the reading goes on from the file's own heading. */
@@ -79,9 +81,10 @@ export function FileList({ ref, label, rows, ticks, stalePaths, inView, isActing
             folder={folder}
             isNameUnique={timesNamed.get(nameOf(row.path)) === 1}
             hasTick={ticks !== null}
-            ticked={ticks === null || isTicked(ticks, row)}
+            ticked={ticks === null ? goesIn?.(row) !== false : isTicked(ticks, row)}
             late={ticks !== null && isLate(ticks, row)}
             stale={stalePaths.has(row.path)}
+            atFinish={goesIn && (goesIn(row) ? "goesIn" : "leftOut")}
             isInView={row.path === inView}
             room={room}
             tabIndex={tabIndexOf(item.index)}

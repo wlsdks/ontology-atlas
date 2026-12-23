@@ -11,11 +11,12 @@ import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
 import { useToast } from "@/shared/ui";
 
-import { begin, isLate, isTicked, keepListed, setTick, toggleAll, type Ticks } from "../model/ticks";
+import { begin, isLate, isTicked, keepListed, leftOutOf, setTick, toggleAll, type Ticks } from "../model/ticks";
+import { commitStanding } from "../model/commit-standing";
 import { commit, pushCommitted, stopCommit, type PushWay } from "../model/commit-press";
 import { isStale } from "../model/file-lines";
 import { fileActs } from "../model/file-acts";
-import { mergeActs } from "../model/merge-acts";
+import { endAsked, mergeActs } from "../model/merge-acts";
 import { changeNextCommit, isRemoteAhead, landRun, nextCommitOf, saidAfterAnEdit, useNextCommit, type NextCommit } from "../model/next-commit";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
 import { useCommitName } from "../model/use-commit-name";
@@ -69,7 +70,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
 }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
-  const { read, refresh, overList } = useRepositoryChanges(vaultPath);
+  const { read, refresh, listRef } = useRepositoryChanges(vaultPath);
   const { shown, notice } = read;
   const rows = useMemo(() => shown?.rows ?? [], [shown]);
   /** What Git was stopped in the middle of. Nothing is chosen or committed by file until that is over. */
@@ -87,6 +88,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
     // A failed read and one under a lock leave the rows as they were, so no choice is lost to them.
     if (!shown) return;
     change({ ticks: keepListed(nextCommitOf(vaultPath).ticks, shown.rows), ...(shown.operation === "merge" ? {} : { notFinished: null }) });
+    endAsked(vaultPath, shown.stopped);
   }, [vaultPath, shown, change]);
   const chooseFiles = useCallback(
     (choose: (ticks: Ticks) => Ticks) => {
@@ -168,14 +170,14 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
   const [inView, setInView] = useArrivalMemory<string | null>(`${vaultPath}:git-in-view`, null);
   const filesRef = useRef<ListHandle | null>(null);
   const restRef = useRef<ListHandle | null>(null);
+  const ownRef = useRef<ListHandle | null>(null);
   const commitListRef = useRef<Pick<ListHandle, "focus"> | null>(null);
   const linesRef = useRef<PaneHandle | null>(null);
   /** The list follows the reading: a row out of sight is brought in, by a jump. */
   const readOn = useCallback(
     (path: string) => {
       setInView(path);
-      filesRef.current?.show(path);
-      restRef.current?.show(path);
+      for (const list of [filesRef, restRef, ownRef]) list.current?.show(path);
     },
     [setInView],
   );
@@ -203,12 +205,12 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
   const toast = useToast();
   const revealFailure = useRevealFailure();
   const openInEditor = (path: string) => void gitOpenInEditor(vaultPath, path).catch((error: unknown) => toast.show(revealFailure(error), "error"));
-  const tickOf = (file: PaneFile) => (file.row === null || file.row.noTick ? null : { ticked: isTicked(ticks, file.row), onTick });
+  const tickOf = (file: PaneFile) => (file.row === null || file.row.noTick || operation !== null ? null : { ticked: isTicked(ticks, file.row), onTick });
   // A stale file says so in a whole sentence under its heading, so the row's short one stays out.
   const rowsByPath = useMemo(() => new Map(rows.map((row) => [row.path, row])), [rows]);
-  const atStop = useStoppedFiles(vaultPath, stopped, rows, rowsByPath);
+  const atStop = useStoppedFiles(vaultPath, shown, rowsByPath);
   const wordsOf = ({ row, path, conflict }: PaneFile) => {
-    if (row) return wordsOfRow(row, { ticked: isTicked(ticks, row), late: isLate(ticks, row), stale: false });
+    if (row) return wordsOfRow(row, { ticked: isTicked(ticks, row), late: isLate(ticks, row), stale: false, atFinish: operation !== null });
     const read = conflict ? undefined : rowsByPath.get(path);
     return read ? { ...wordsOfRow(read, { ticked: true, late: false, stale: false }), reason: null } : NO_WORDS;
   };
@@ -253,8 +255,8 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
   }, [outcome]);
 
   const tickedRows = () => rows.filter((row) => isTicked(ticks, row));
-  /** The state the person saw: that of the lines on the screen, else of the row. */
-  const shownStamp = (row: GitChangedRow) => (lines.state.seen.has(row.path) && lines.state.held.get(row.path)?.answer.stamp) || row.stamp;
+  /** The state the person saw: that of the lines they read, else of the row. */
+  const shownStamp = (row: GitChangedRow) => lines.state.seen.get(row.path)?.stamp ?? row.stamp;
   const listedFiles = useMemo(() => (operation === null ? listed.map(fileOfRow) : atStop.files), [operation, listed, atStop.files]);
   const discards = useDiscards({
     vaultPath,
@@ -324,7 +326,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
       subject: next.title.trim(),
       description: next.description?.trim() || null,
       files: tickedRows().map((row) => ({ path: row.path, oldPath: row.oldPath, stamp: shownStamp(row) })),
-      listed: rows,
+      leftOut: leftOutOf(ticks, rows),
       runsHooks: shown?.hooks.commit ?? false,
       pushesToo: next.pushesToo && canPush,
       way,
@@ -332,14 +334,16 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
   };
   const staleTicked = [...stalePaths].filter((path) => rows.some((row) => row.path === path && isTicked(ticks, row)));
   const made = said?.kind === "answered" && said.answer.state === "committed" ? { answer: said.answer, push: said.push, branch: said.branch, endsMerge: said.endsMerge === true } : null;
+  const standing = made ? commitStanding({ hash: made.answer.hash, branch: made.branch }, status, shown?.branch ?? null, past.plain) : "notSeen";
   const madeWords = merge.aborted ?? (made ? (
     <CommitMade
       made={made.answer}
       push={made.push}
       endsMerge={made.endsMerge}
-      // With nothing left to push on this branch the bar, or a pull and a push, sent it too.
-      isPushed={made.push.state === "done" || (status.branch === made.branch && status.upstream !== null && status.ahead === 0)}
-      needsPull={isRemoteAhead(said, status.headHash)}
+      // With nothing left to push on the branch that holds it the bar, or a pull and a push, sent it too.
+      isPushed={made.push.state === "done" || (standing === "here" && status.upstream !== null && status.ahead === 0)}
+      standing={standing}
+      needsPull={isRemoteAhead(said, status)}
       onPull={onPull}
       onOpen={() => setOpened({ hash: made.answer.hash, changedMeanwhile: made.answer.alsoHeld.map((file) => file.path) })}
       // Refused once, a pull may lie on top by now; one held back sends exactly the commit it names.
@@ -378,7 +382,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
         {operation !== null ? (
           <div ref={placeRef} className="shrink-0 pt-4 pr-7 @max-[1036px]/git:pr-5">
             {merge.place}
-            {listedFiles.length > 0 || (stopped?.clean ?? 0) > 0 ? (
+            {listedFiles.length > 0 || (stopped?.clean ?? 0) > 0 || atStop.own.length > 0 ? (
               <div className={cn("flex h-10 shrink-0 items-center border-b border-[color:var(--color-divider)]", isAbortAsked && STEPS_BACK)}>
                 <h2 className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
                   {stopped && stopped.files.length > 0 ? t("merge.conflicts", { count: stopped.files.length }) : t("files.title")}
@@ -452,16 +456,20 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
           {unsettled.some((row) => !hasMarks(row)) ? <ListNotice>{t("files.conflictNoActTerminal")}</ListNotice> : null}
           {shown && !isClean ? (
             <>
-              <div onPointerEnter={() => overList(true)} onPointerLeave={() => overList(false)}>
+              <div ref={listRef}>
                 {operation !== null ? (
                   stopped ? (
                     <StoppedFiles
                       conflictsRef={filesRef}
                       restRef={restRef}
+                      ownRef={ownRef}
                       stopped={stopped}
                       rest={atStop.rest}
                       isRestOpen={atStop.isRestOpen}
                       onRestOpen={atStop.setRestOpen}
+                      own={atStop.own}
+                      isOwnOpen={atStop.isOwnOpen}
+                      onOwnOpen={atStop.setOwnOpen}
                       inView={commitShown === null ? inView : null}
                       room={room}
                       floor={hasHeld ? FLOOR + HELD_LINE : FLOOR}
@@ -505,7 +513,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
           {past.shown && past.shown.commits.length === 0 ? (
             <p role="status" className="pt-5 pr-3 text-body text-[color:var(--color-text-secondary)]">
               {past.shown.query === null
-                ? t("history.noCommits", { count: shown?.total ?? 0 })
+                ? t("history.noCommits", { count: ticked })
                 : t("history.noMatch", { query: past.shown.query })}
             </p>
           ) : null}
@@ -553,8 +561,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
             acts={conflicts.paneActs}
             onEscape={() => {
               if (inView === null) return;
-              filesRef.current?.focus(inView);
-              restRef.current?.focus(inView);
+              for (const list of [filesRef, restRef, ownRef]) list.current?.focus(inView);
             }}
           />
         ) : (

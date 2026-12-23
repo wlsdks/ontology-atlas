@@ -58,6 +58,15 @@ describe("Checkbox", () => {
     expect(container.querySelector(".motion-checkbox-mark")).not.toBeNull();
   });
 
+  it("keeps the dash when a press leaves only some of it ticked", () => {
+    const { container } = render(<Checkbox label="모두" checked={false} indeterminate onChange={() => {}} />);
+    const box = screen.getByRole<HTMLInputElement>("checkbox");
+    // The browser takes the dash off by itself, and nothing here changed to put it back.
+    fireEvent.click(box);
+    expect(box).toBePartiallyChecked();
+    expect(container.querySelector("[data-checkbox-dash]")).not.toBeNull();
+  });
+
   it("is quiet in a list: an overlay instead of the accent", () => {
     render(<Checkbox tone="quiet" aria-label="a.ts" checked readOnly />);
     const box = screen.getByRole("checkbox");

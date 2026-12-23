@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { installGitBridge } from "./git-bridge";
 import {
   answerRepository, changesWith, comeToFront, linesLike, manyRows, nowAnswers, recordedChanges, repositoryCalls, rowLike, type RepositoryAnswers,
@@ -8,8 +8,10 @@ import {
 
 /** The left column of Repository: what changed, what goes into the next commit, and the past below. */
 
+const SECOND_FOLDER = "/Users/probe/second-folder";
+
 async function openRepository(page: Page, answers: RepositoryAnswers): Promise<void> {
-  await installGitBridge(page, { status: { ahead: 0 } });
+  await installGitBridge(page, { status: { ahead: 0 } }, { folders: { [SECOND_FOLDER]: { "note.md": "# Note\n" } } });
   await answerRepository(page, answers);
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-git").click();
@@ -86,6 +88,31 @@ test("a file that arrives after the choice began does not join the commit", asyn
   await expect(tickOf(page, "src/b.ts")).not.toBeChecked();
 });
 
+test("a folder chosen on this screen shows its files as they are, with the pointer resting where the menu was", async ({ page }) => {
+  const holding = (...paths: string[]) => changesWith(paths.map((path) => rowLike("src/app.ts", path)));
+  await openRepository(page, { changes: [holding("src/a.ts")], readMs: 300 });
+  await expect(fileRow(page, "src/a.ts")).toBeVisible();
+  const at = (await fileRow(page, "src/a.ts").boundingBox())!;
+
+  const choose = async (folder: string, now: ReturnType<typeof holding>) => {
+    await chooseDesktopFolder(page, folder);
+    await page.getByTestId("vault-switch-chip").click();
+    await nowAnswers(page, now);
+    await page.getByTestId("vault-switch-pick-other").click();
+    // The menu lies over the list, so what it leaves under the pointer is a file.
+    await page.mouse.move(at.x + 60, at.y + 10);
+    await expect(page.getByTestId("git-repository")).toHaveAttribute("data-folder", folder);
+  };
+  await choose(SECOND_FOLDER, holding("lib/b.ts", "lib/c.ts"));
+  await expect(fileRow(page, "lib/b.ts")).toBeVisible();
+  await expect(fileRow(page, "src/a.ts")).toHaveCount(0);
+
+  await choose(DESKTOP_VAULT_ROOT, holding("src/a.ts", "src/late.ts"));
+  await expect(fileRow(page, "src/late.ts")).toBeVisible();
+  await choose(SECOND_FOLDER, holding("lib/c.ts"));
+  await expect(fileRow(page, "lib/b.ts")).toHaveCount(0);
+});
+
 test("only the files that stay out are listed on request, and ticking one keeps it in view", async ({ page }) => {
   await openRepository(page, { changes: [recordedChanges("every kind")] });
   await page.getByTestId("git-left-out-only").click();
@@ -97,6 +124,28 @@ test("only the files that stay out are listed on request, and ticking one keeps 
   await expect(tickOf(page, "video.mov")).toBeChecked();
   await page.getByTestId("git-left-out-only").click();
   await expect(fileRow(page, "src/app.ts")).toBeVisible();
+});
+
+test("the box over the list keeps its dash when a press ticks all but a file left out on purpose", async ({ page }) => {
+  const rows = [rowLike("src/app.ts", "src/a.ts"), rowLike("src/app.ts", "src/b.ts"), rowLike("src/app.ts", ".env", { leftOut: "secret", startsTicked: false })];
+  await openRepository(page, { changes: [changesWith(rows)] });
+  const all = page.getByTestId("git-tick-all");
+  await tickOf(page, "src/b.ts").click();
+  await expect(commit(page)).toHaveText("Commit 1 file");
+  await all.click();
+  await expect(commit(page)).toHaveText("Commit 2 files");
+  await expect(all).toBeChecked({ indeterminate: true });
+});
+
+test("before the first commit only the files that go in are counted", async ({ page }) => {
+  const rows = [rowLike("src/new.ts", "src/a.ts"), rowLike("src/new.ts", "src/b.ts"), rowLike("src/new.ts", ".env", { leftOut: "secret", startsTicked: false })];
+  await openRepository(page, { changes: [changesWith(rows, { head: null })], commits: [] });
+  await expect(commit(page)).toHaveText("Commit 2 files");
+  const says = page.getByTestId("git-column").getByRole("status");
+  await expect(says).toHaveText("No commits in this repository yet. 2 files to commit.");
+  await tickOf(page, "src/a.ts").click();
+  await tickOf(page, "src/b.ts").click();
+  await expect(says).toHaveText("No commits in this repository yet.");
 });
 
 test("the list is one stop of the keyboard: arrows move, Space ticks", async ({ page }) => {

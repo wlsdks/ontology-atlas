@@ -80,6 +80,8 @@ export function commitLike(hash: string, more: Partial<GitRepositoryCommit> = {}
 export interface RepositoryAnswers {
   /** One answer a read, the last one repeated; an error's words make the read fail. */
   changes: (GitRepositoryChanges | string)[];
+  /** How long the list takes to read. The count alone is quicker, as in Git. */
+  readMs?: number;
   /** The whole history, newest first; the bridge pages and searches it as Rust does. */
   commits?: GitPastCommit[];
   ownName?: string | null;
@@ -93,7 +95,7 @@ export interface RepositoryAnswers {
 export async function answerRepository(page: Page, answers: RepositoryAnswers): Promise<void> {
   const history = answers.commits ?? (recorded("git_repository_history")[1]!.answer as { commits: GitPastCommit[] }).commits;
   await page.addInitScript(
-    ({ changes, commits, ownName, lines, opened, recordedLines, linesOfChange, plainCommit }) => {
+    ({ changes, readMs, commits, ownName, lines, opened, recordedLines, linesOfChange, plainCommit }) => {
       const held = window as unknown as {
         __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
         __repository: { changes: unknown[]; lines: typeof lines; calls: { command: string; args: unknown }[] };
@@ -110,6 +112,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
           case "git_repository_changes": {
             const answer = nowChanges();
             if (repository.changes.length > 1) repository.changes.shift();
+            if (readMs > 0) await new Promise((resolve) => setTimeout(resolve, readMs));
             if (typeof answer === "string") throw answer;
             return structuredClone(answer);
           }
@@ -164,7 +167,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
         }
       };
     },
-    { changes: answers.changes, commits: history, ownName: answers.ownName ?? history[0]?.author ?? null,
+    { changes: answers.changes, readMs: answers.readMs ?? 0, commits: history, ownName: answers.ownName ?? history[0]?.author ?? null,
       lines: answers.lines ?? [], opened: answers.opened ?? [], recordedLines: [...linesByPath.values()], linesOfChange: LINES_OF_CHANGE, plainCommit: commitLike("") },
   );
 }

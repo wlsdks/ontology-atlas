@@ -6,7 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { ChangedLines } from "@/shared/ui/changed-lines/changed-lines";
 
-import { isFolded, type LinesState } from "../../model/file-lines";
+import { isAwaited, isFolded, type LinesState } from "../../model/file-lines";
 import type { PaneFile } from "../../model/pane-file";
 import { PaneSentence } from "./PaneSentence";
 
@@ -36,7 +36,7 @@ export function FileBody({ file, state, stale, ticked, columns, onOpen, onRenew,
 }) {
   const t = useTranslations("atlasGit");
   const answer = state.held.get(file.path)?.answer;
-  const isWaiting = useDelayedVisible(file.hasLines && answer === undefined && !isFolded(file, state));
+  const isWaiting = useDelayedVisible(isAwaited(file, state));
   const labels = useMemo(() => ({ added: t("docReaderAddedLine"), removed: t("docReaderRemovedLine") }), [t]);
   const again = { label: t("files.again"), run: () => onRenew(file.path) };
 
@@ -62,7 +62,8 @@ export function FileBody({ file, state, stale, ticked, columns, onOpen, onRenew,
   if (answer.content.form === "none") {
     if (answer.content.why === "secret") return <PaneSentence>{t("files.secret")}</PaneSentence>;
     if (answer.content.why === "permissions") return <PaneSentence>{t("files.permissions")}</PaneSentence>;
-    if (answer.content.why === "unreadable") return <PaneSentence press={again}>{t("files.unreadable")}</PaneSentence>;
+    // Of one read in an earlier state the heading has the press.
+    if (answer.content.why === "unreadable") return <PaneSentence press={stale ? null : again}>{t("files.unreadable")}</PaneSentence>;
     // An uncommitted file's row says what it is; a commit's list does not know.
     return file.row ? null : <PaneSentence>{t("files.noLines")}</PaneSentence>;
   }

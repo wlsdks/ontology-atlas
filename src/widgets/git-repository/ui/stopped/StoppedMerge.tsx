@@ -19,6 +19,7 @@ import { FormSentence } from "../form/FormSentence";
 import { GitsWords } from "../form/GitsWords";
 import { StillStaged } from "../form/StillStaged";
 import { AbortQuestion } from "./AbortQuestion";
+import { useFileNames } from "../use-file-names";
 import { CopyCommands } from "./CopyCommands";
 import { NotBack } from "./NotBack";
 import { StoppedTitle } from "./StoppedTitle";
@@ -27,8 +28,10 @@ import { StoppedTitle } from "./StoppedTitle";
 const ABORT_COMMAND = "git merge --abort";
 
 /** A merge that waits for the person, in the form's place: finish it or abort it. */
-export function StoppedMerge({ stopped, branch, name, run, notFinished, abortAsked, abortSaid, isActing, onFinish, onStop, onAskAbort, onAbort, onCancel }: {
+export function StoppedMerge({ stopped, takes, branch, name, run, notFinished, abortAsked, abortSaid, isActing, onFinish, onStop, onAskAbort, onAbort, onCancel }: {
   stopped: GitStopped;
+  /** The person's own files that its commit takes along; `null` where they cannot be told apart. */
+  takes: readonly string[] | null;
   branch: string | null;
   /** Whose name the merge's commit gets. */
   name: CommitName;
@@ -47,6 +50,7 @@ export function StoppedMerge({ stopped, branch, name, run, notFinished, abortAsk
 }) {
   const t = useTranslations("atlasGit");
   const id = useId();
+  const namesIn = useFileNames();
   const formRef = useRef<HTMLDivElement | null>(null);
   const intent = useFocusIntent();
   if (abortAsked) return <AbortQuestion asked={abortAsked} isActing={isActing} onAbort={onAbort} onCancel={onCancel} />;
@@ -61,8 +65,16 @@ export function StoppedMerge({ stopped, branch, name, run, notFinished, abortAsk
     <div ref={formRef} data-testid="git-stopped" className="pb-3">
       <StoppedTitle>{t("merge.title")}</StoppedTitle>
       <WhatIsMerged from={stopped.from} branch={branch} />
-      <div className="mt-2">
-        <FormSentence ink="primary">{stopped.ready ? t("merge.finishScope") : t("merge.remaining", { count: open })}</FormSentence>
+      <div aria-live="polite" className="mt-2">
+        {!stopped.ready ? (
+          <FormSentence ink="primary">{t("merge.remaining", { count: open })}</FormSentence>
+        ) : takes === null ? (
+          <FormSentence ink="primary">{t("merge.finishScopeAll")}</FormSentence>
+        ) : takes.length > 0 ? (
+          <FormSentence ink="warning" title={takes.join("\n")}>{t("merge.finishTakesToo", { names: namesIn(takes) })}</FormSentence>
+        ) : (
+          <FormSentence ink="primary">{t("merge.finishScope")}</FormSentence>
+        )}
       </div>
       <div className="mt-3 flex h-8 items-center gap-3">
         <Button size="sm" waiting={!stopped.ready || needsName || showsRun || isActing} data-testid="git-merge-finish" onClick={() => (stopped.ready && needsName ? focusIn(name.isMissing ? "git-name-name" : "git-name-set") : onFinish())} className="shrink-0">

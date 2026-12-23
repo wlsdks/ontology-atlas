@@ -71,7 +71,9 @@ changed.
 Before it merges, Atlas looks at what the merge would write. If a file no commit
 holds stands there, such as an ignored `.env`, nothing is merged: the page names
 the first five such files and counts the rest. An ignored file that already
-equals the incoming one stops nothing. The fetched commits stay, so the next
+equals the incoming one stops nothing. Git itself refuses to merge over the
+person's uncommitted changes, and those files are named the same way. The
+fetched commits stay, so the next
 Pull starts from them. A file another program writes between the look and the
 merge is not seen.
 
@@ -182,9 +184,12 @@ files are left to resolve.
   person keeps the wanted lines in an editor and deletes the marks; once saved,
   the file shows as resolved, with its changes against this branch.
 - **A picture, or a file one side deleted,** is resolved by choosing a side.
+- **The person's other changes** are listed under the merge's own files. Each row
+  says whether it goes into the merge, which it does once it is staged.
 - **Finish merge** makes the merge's commit from everything staged and the
-  resolved files. It refuses while a file still holds conflict marks. Hooks run
-  as for any commit.
+  resolved files, and names the staged files that are not the merge's. One staged
+  after the page was read stops the press once, with its name in view. It refuses
+  while a file still holds conflict marks. Hooks run as for any commit.
 - **Abort merge** goes back to before the merge. It first names the files whose
   edits go: those in conflicted files are lost, later edits to the other files
   can be put back until Atlas closes. If Git stops halfway, the page names every

@@ -57,13 +57,17 @@ export function GitPage({ search }: { search: GitSearch }) {
     setBarActs((before) => before + 1);
     return refreshAll();
   }, [refreshAll]);
-  const { running, wordsFor, message, run, tell } = useSyncActs({
+  const { running, wordsFor, message, run, tell, forget } = useSyncActs({
     vaultPath,
     state,
     firstSend: remoteState === "never-sent",
     refresh: refreshAfterAct,
     failureLookup,
   });
+  const onActedInTab = useCallback(() => {
+    forget();
+    return refreshAll();
+  }, [forget, refreshAll]);
   /** A press was made since the person arrived, so its answer may take the focus the press leaves behind. */
   const [pressed, setPressed] = useState(false);
   const connectPress = useRef<HTMLButtonElement>(null);
@@ -89,7 +93,7 @@ export function GitPage({ search }: { search: GitSearch }) {
             : status.initialized
               ? "ready"
               : "not-initialized";
-  const remoteAhead = useIsRemoteAhead(vaultPath, status?.headHash);
+  const remoteAhead = useIsRemoteAhead(vaultPath, status);
   const bar =
     stage === "ready" && status ? readSyncBar({ status, remoteState, changedFiles, lastFetchMs: state?.lastFetchMs, running, remoteAhead }) : null;
   const skipsHook = usePushSkipsHook(vaultPath, bar?.presses != null && bar.presses.push.waits === null);
@@ -213,11 +217,11 @@ export function GitPage({ search }: { search: GitSearch }) {
               remoteBusy={running}
               lastFetchMs={lastFetchMs}
               standing={standingOf(state)}
-              onWritten={() => void refreshAll()}
+              onWritten={() => void onActedInTab()}
               unreadable={unreadableStage}
             />
           ) : (
-            <RepositoryTab vaultPath={vaultPath} status={status} barActs={barActs} onActed={refreshAll} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
+            <RepositoryTab key={vaultPath} vaultPath={vaultPath} status={status} barActs={barActs} onActed={onActedInTab} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
           )}
         </div>
       ) : (

@@ -6,7 +6,8 @@ import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory
 
 import { commit, finishMerge, pushCommitted, type PushWay } from "./commit-press";
 import { changeNextCommit, isRemoteAhead, landRun, nextCommitOf, saidAfterAnEdit, type CommitSaid } from "./next-commit";
-import { isTicked, NO_TICKS, setTick } from "./ticks";
+import { readFiles } from "./read-files";
+import { isTicked, keepListed, leftOutOf, NO_TICKS, setTick } from "./ticks";
 
 const git = vi.hoisted(() => ({
   commit: vi.fn<(...asked: unknown[]) => Promise<unknown>>(),
@@ -18,7 +19,8 @@ vi.mock("@/shared/lib/git/repository/merge", () => ({ gitMergeFinish: git.finish
 vi.mock("@/shared/lib/git/tauri-git", () => ({ gitPushOnly: git.push }));
 
 const REPO = "/repo";
-const way: PushWay = { branch: "main", upstream: "origin/main", isFirst: false };
+const upstream = { upstream: "origin/main", isFirst: false };
+const way: PushWay = { branch: "main", ...upstream };
 const made = (more: Partial<Extract<GitCommitAnswer, { state: "committed" }>> = {}): GitCommitAnswer => ({
   state: "committed", hash: "abc", files: 1, alsoHeld: [], stopped: false, stillStaged: [], ...more,
 });
@@ -26,7 +28,7 @@ const row = (path: string, startsTicked = true) => ({ path, startsTicked, leftOu
 const rows = [row("a.ts"), row("b.ts"), row("c.ts")];
 
 const press = (pushesToo = false) =>
-  commit(REPO, { subject: "Say what changed", description: null, files: [{ path: "a.ts", oldPath: null, stamp: "1" }], listed: rows, runsHooks: true, pushesToo, way });
+  commit(REPO, { subject: "Say what changed", description: null, files: [{ path: "a.ts", oldPath: null, stamp: "1" }], leftOut: leftOutOf(nextCommitOf(REPO).ticks, rows), runsHooks: true, pushesToo, way });
 /** What the screen does once the files are read again. */
 const read = () => changeNextCommit(REPO, landRun(nextCommitOf(REPO)));
 
@@ -80,12 +82,26 @@ it("uses the words up with a commit, and leaves out by hand what was left out", 
   await press();
   // Still what was typed: the files on the screen are the old ones until they are read again.
   expect(nextCommitOf(REPO).title).toBe("Say what changed");
+  // The read that follows a commit lists the committed files no more, and drops what was said of them.
+  changeNextCommit(REPO, { ticks: keepListed(nextCommitOf(REPO).ticks, [row("b.ts")]) });
   read();
   const { title, description, ticks } = nextCommitOf(REPO);
   expect({ title, description }).toEqual({ title: "", description: null });
   expect(holdsKeptWords()).toBe(false);
   expect(rows.map((each) => isTicked(ticks, each))).toEqual([true, false, true]);
   expect(isTicked(ticks, row("d.ts"))).toBe(true);
+});
+
+it("ends what was read of the committed files alone, and only once they are committed", async () => {
+  const read = { stamp: "1", landedAtMs: 0 };
+  readFiles.change(REPO, { files: new Map([["a.ts", read], ["b.ts", read]]) });
+  git.commit.mockResolvedValueOnce({ state: "stopped", stillStaged: [] });
+  await press();
+  expect([...readFiles.of(REPO).files.keys()]).toEqual(["a.ts", "b.ts"]);
+  changeNextCommit(REPO, landRun(nextCommitOf(REPO)));
+  git.commit.mockResolvedValueOnce(made());
+  await press();
+  expect([...readFiles.of(REPO).files.keys()]).toEqual(["b.ts"]);
 });
 
 it("takes the words of a commit that was made but could not be compared", async () => {
@@ -105,7 +121,7 @@ it("pushes only a commit that holds what was shown and was not stopped", async (
   expect(git.push).not.toHaveBeenCalled();
 
   git.push.mockResolvedValue({ pushed: true, upstreamSet: true, message: null, guidance: null });
-  await pushCommitted(REPO, "after a pull", way);
+  await pushCommitted(REPO, "after a pull", upstream);
   read();
   expect(git.push).toHaveBeenCalledExactlyOnceWith(REPO, "main", "after a pull", "origin/main", false);
   expect(nextCommitOf(REPO).said).toMatchObject({ answer: { state: "committed" }, push: { state: "done" } });
@@ -121,10 +137,13 @@ it("asks for a pull only while the refused commit is the last one", async () => 
   await press(true);
   read();
   const { said: refused } = nextCommitOf(REPO);
-  expect(isRemoteAhead(refused, "abc")).toBe(true);
-  expect(isRemoteAhead(refused, "the merge on top")).toBe(false);
-  expect(isRemoteAhead({ ...refused!, push: { state: "failed", why: "push-no-upstream" } } as typeof refused, "abc")).toBe(false);
-  expect(isRemoteAhead(null, "abc")).toBe(false);
+  const onMain = { branch: "main", headHash: "abc" };
+  expect(isRemoteAhead(refused, onMain)).toBe(true);
+  expect(isRemoteAhead(refused, { ...onMain, headHash: "the merge on top" })).toBe(false);
+  // Made in a terminal from that same commit: its own remote refused nothing.
+  expect(isRemoteAhead(refused, { ...onMain, branch: "release" })).toBe(false);
+  expect(isRemoteAhead({ ...refused!, push: { state: "failed", why: "push-no-upstream" } } as typeof refused, onMain)).toBe(false);
+  expect(isRemoteAhead(null, onMain)).toBe(false);
 });
 
 it("keeps what was typed since when only the push runs", async () => {
@@ -133,7 +152,7 @@ it("keeps what was typed since when only the push runs", async () => {
   read();
   changeNextCommit(REPO, { title: "The next one" });
   git.push.mockRejectedValueOnce("push-state-changed");
-  await pushCommitted(REPO, "after a pull", way);
+  await pushCommitted(REPO, "after a pull", upstream);
   read();
   expect(nextCommitOf(REPO)).toMatchObject({ title: "The next one", said: { push: { state: "failed", why: "push-state-changed" } } });
 });
@@ -166,7 +185,7 @@ it("drops a plain result at the next edit, and keeps one the person still has to
 
 it("finishes a merge with Git's own words, and leaves those of the next commit as they are", async () => {
   const before = nextCommitOf(REPO);
-  const finish = () => finishMerge(REPO, { files: [{ path: "a.ts", stamp: "1", places: 0, shape: "marks", settled: "edited", sides: { ours: 1, theirs: 1 }, image: false }], runsHooks: true, branch: "main" });
+  const finish = () => finishMerge(REPO, { files: [{ path: "a.ts", stamp: "1", places: 0, shape: "marks", settled: "edited", sides: { ours: 1, theirs: 1 }, image: false }], named: null, runsHooks: true, branch: "main", showAgain: async () => undefined });
   const notReady = { state: "notReady", paths: ["a.ts"] };
   git.finish.mockResolvedValueOnce(notReady);
   await finish();
