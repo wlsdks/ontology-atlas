@@ -17,7 +17,8 @@ import { commit, pushCommitted, stopCommit, type PushWay } from "../model/commit
 import { isStale } from "../model/file-lines";
 import { fileActs } from "../model/file-acts";
 import { endAsked, mergeActs } from "../model/merge-acts";
-import { changeNextCommit, isRemoteAhead, landRun, nextCommitOf, saidAfterAnEdit, useNextCommit, type NextCommit } from "../model/next-commit";
+import { changeNextCommit, landRun, nextCommitOf, saidAfterAnEdit, useNextCommit, type NextCommit } from "../model/next-commit";
+import { useIsRemoteAhead } from "../model/push-branch";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
 import { useCommitName } from "../model/use-commit-name";
 import { useFileLines } from "../model/use-file-lines";
@@ -79,6 +80,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
   const stopped = shown?.stopped ?? null;
 
   const [next, change] = useNextCommit(vaultPath);
+  const isRemoteAhead = useIsRemoteAhead(vaultPath, status);
   const { ticks, said, run } = next;
   /** Read inside a press: a row keeps one callback for its life. */
   const now = useRef(rows);
@@ -344,7 +346,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
       // With nothing left to push on the branch that holds it the bar, or a pull and a push, sent it too.
       isPushed={made.push.state === "done" || (standing === "here" && status.upstream !== null && status.ahead === 0)}
       standing={standing}
-      needsPull={isRemoteAhead(said, status)}
+      needsPull={isRemoteAhead}
       onPull={onPull}
       onOpen={() => setOpened({ hash: made.answer.hash, changedMeanwhile: made.answer.alsoHeld.map((file) => file.path) })}
       // Refused once, a pull may lie on top by now; one held back sends exactly the commit it names.

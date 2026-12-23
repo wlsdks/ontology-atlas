@@ -1,11 +1,11 @@
 import { gitCommitChosen, gitCommitStop, type GitShownFile } from "@/shared/lib/git/repository/commit";
 import { gitMergeFinish, type GitConflict } from "@/shared/lib/git/repository/merge";
-import { gitPushOnly } from "@/shared/lib/git/tauri-git";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
 
 import { changeNextCommit, nextCommitOf, type CommitRun, type CommitSaid, type PushStanding } from "./next-commit";
 import { takenAlong } from "./others-at-stop";
+import { pushBranch } from "./push-branch";
 import { forgetRead } from "./read-files";
 import { readRepository } from "./read-repository";
 
@@ -48,10 +48,10 @@ async function runPress(vaultPath: string, start: Pick<CommitRun, "step" | "of" 
   else changeNextCommit(vaultPath, { run: null });
 }
 
-async function push(vaultPath: string, hash: string, { branch, upstream, isFirst }: PushWay): Promise<PushStanding> {
+async function push(vaultPath: string, head: string, { branch, upstream, isFirst }: PushWay): Promise<PushStanding> {
   try {
     if (branch === null) throw "push-state-changed";
-    const answer = await gitPushOnly(vaultPath, branch, hash, upstream, isFirst);
+    const answer = await pushBranch(vaultPath, { branch, head, upstream, isFirst });
     if (answer?.pushed) return { state: "done" };
     return { state: "failed", why: answer?.message ?? answer?.guidance ?? null };
   } catch (error) {

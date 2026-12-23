@@ -111,7 +111,7 @@ export interface GitStatusResult {
 export type GitOperation = "merge" | "rebase" | "patches" | "cherry-pick" | "revert" | "bisect";
 
 /** Rust `PushOutcome`: a failed push is guidance, not a crash, since the commits are already local. */
-interface GitPushOnlyOutcome {
+export interface GitPushOnlyOutcome {
   pushed: boolean;
   upstreamSet: boolean;
   message: string | null;

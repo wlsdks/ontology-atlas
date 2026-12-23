@@ -63,6 +63,9 @@ Uncommitted files stay and hold nothing back. The first Push of a branch makes
 - the repository's own settings name an SSH command, proxy, receive-pack
   command, remote helper or credential helper.
 
+When the remote holds commits this computer does not, the push is refused and
+Pull can be pressed until the branch or its commits move.
+
 Atlas does not run a `pre-push` hook. Where the repository has one, the bar says
 so before the press.
 
