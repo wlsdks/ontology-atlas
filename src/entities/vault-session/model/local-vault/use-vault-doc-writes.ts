@@ -34,7 +34,7 @@ import {
   assertExpectedText,
   knownTime,
 } from './vault-identity-guards';
-import { removeMcpJsonEntry, resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
+import { readVaultSidecars, removeMcpJsonEntry, resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 import { FULL_STARTER_SHAPE, writeVaultStarter } from './vault-starter';
 import { ExampleReadOnlyError } from './example-vault';
 import type { VaultSessionCore } from './vault-state';
@@ -358,7 +358,7 @@ export function useVaultDocWrites(
       slug: string,
       updates: Record<string, FrontmatterUpdateValue>,
       options: FrontmatterWriteOptions & { rewriteBacklinks?: boolean },
-    ): Promise<{ report: ReferrerRewriteReport; wrote: boolean }> => {
+    ): Promise<{ report: ReferrerRewriteReport; text: string | false }> => {
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
@@ -374,21 +374,24 @@ export function useVaultDocWrites(
           }),
         );
       });
-      const wrote = reply.written.length > 0;
-      if (wrote && !options.skipRefresh) await reloadIfOpen(live);
-      return { report: referrerReportOf(reply), wrote };
+      if (reply.written.length > 0 && !options.skipRefresh) await reloadIfOpen(live);
+      return { report: referrerReportOf(reply), text: reply.text ?? false };
     },
     [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],
   );
 
-  /** Whether the save wrote anything: a relation already there, or keys already set, write nothing. */
+  /**
+   * The exact text the save wrote, or `false` when it wrote nothing: a relation already there, or keys
+   * already set. An Undo is checked against this text, never against a later read of the file, which
+   * can hold what an agent wrote since.
+   */
   const updateFrontmatter = useCallback(
     async (
       slug: string,
       updates: Record<string, FrontmatterUpdateValue>,
       options: FrontmatterWriteOptions,
-    ): Promise<boolean> => {
-      return (await writeFrontmatterPatch(slug, updates, options)).wrote;
+    ): Promise<string | false> => {
+      return (await writeFrontmatterPatch(slug, updates, options)).text;
     },
     [writeFrontmatterPatch],
   );
@@ -547,18 +550,29 @@ export function useVaultDocWrites(
     return result;
   }, [openState, reloadIfOpen, requireWritePermission]);
 
-  /** The other half of "connect" for `.mcp.json`: takes Atlas's entry out and hands back its Undo. */
-  const disconnectMcpJson = useCallback(async (): Promise<() => Promise<void>> => {
-    const live = openState();
-    if (!live.handle) throw new Error('Vault is not open');
-    await requireWritePermission(live.handle);
-    const undo = await removeMcpJsonEntry(live.handle);
-    await reloadIfOpen(live);
+  /** Shows the connection files as they are now. No note changed, so no revision will come to wait for. */
+  const showAgentConfigs = useCallback(async (handle: FileSystemDirectoryHandle) => {
+    const read = await readVaultSidecars(handle, ['agentConfigStatus']);
+    setState((s) => (s.handle === handle ? { ...s, ...read, lastLoadedAt: Date.now() } : s));
+  }, [setState]);
+
+  /**
+   * The other half of "connect" for `.mcp.json`: takes out the entry shown as `seen` and hands back its
+   * Undo, or `null` when another folder opened meanwhile, whose screen must not offer it. The Undo is
+   * bound to this folder too: pressed once another is open, it is refused.
+   */
+  const disconnectMcpJson = useCallback(async (seen: string): Promise<(() => Promise<void>) | null> => {
+    const { handle } = openState();
+    if (!handle) throw new Error('Vault is not open');
+    await requireWritePermission(handle);
+    // A refusal shows the file again too, so the person sees what is there now.
+    const undo = await removeMcpJsonEntry(handle, seen).finally(() => showAgentConfigs(handle));
+    if (stateRef.current.handle !== handle) return null;
     return async () => {
-      await undo();
-      await reloadIfOpen(live);
+      openState();
+      await undo().finally(() => showAgentConfigs(handle));
     };
-  }, [openState, reloadIfOpen, requireWritePermission]);
+  }, [openState, requireWritePermission, showAgentConfigs, stateRef]);
 
   const folder = { handle: openFolderHandle, lookForFolder };
   return {

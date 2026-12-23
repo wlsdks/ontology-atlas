@@ -71,6 +71,9 @@ const DOCK_GLIDE_FRAMES = 18;
 /** The map remembers the poses of the folder it last drew (`flat-graph/scene.ts`), so each opening is its own folder, as each page load is a fresh one. */
 let opened = 0;
 
+/** The folder the next opening draws, for a request made before its map stands. */
+export const nextSimulatedFolder = (): string => `folder-${opened + 1}`;
+
 type DomeState = { yaw: number; pitch: number; ramp: number; entryArmed: boolean; settling: boolean; poseTween: boolean; orbiting: boolean; lag: Record<string, number>; flight: string | null; grip: NeuralGrip };
 /** The detail panel's way out: the page counts it open until it has left, which Neural waits for. */
 const PANEL_EXIT_MS = 200;
@@ -128,7 +131,8 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     reducedMotion,
   });
 
-  const folder = `folder-${(opened += 1)}`;
+  const folder = nextSimulatedFolder();
+  opened += 1;
   let away = false;
   const host = () => away ? <></> : <Host graph={graph} neural={neural} stored={stored} state={state} folder={folder} around={around(state)} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; if (running) replayStarts += 1; }} />;
   const view = render(host());
@@ -256,6 +260,7 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
   };
 
   return {
+    folder,
     probe, dial, dome, settle, drawFrame, now: clock.now, pressAt,
     /** The middle of the canvas, in window coordinates. */
     middle: { x: canvasBox.x + canvasBox.width / 2, y: canvasBox.y + canvasBox.height / 2 },

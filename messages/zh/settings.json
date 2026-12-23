@@ -184,9 +184,6 @@
     "errorEmpty": "名称和一句话描述不能为空。",
     "errorGeneric": "无法应用更改。",
     "noticeApplied": "已保存：{labels}",
-    "undo": "撤销",
-    "undone": "已撤销",
-    "undoFailed": "无法撤销，没有更改任何内容。",
     "kept": "尚未保存：{labels}",
     "keepEditing": "继续编辑"
   },

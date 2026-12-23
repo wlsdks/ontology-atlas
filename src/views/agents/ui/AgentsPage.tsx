@@ -235,6 +235,7 @@ function McpScreen({
       onCopyFix={(client) => void folder.copyFix(client)}
       onCopyConfig={(client) => void folder.copyConfig(client)}
       startFolder={folder.startFolder}
+      entryOnDisk={folder.entryOnDisk}
       configTextOf={(client) => (folder.server.launch ? folder.configTextOf(client) : null)}
     />
   );

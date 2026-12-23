@@ -366,6 +366,7 @@ async fn save_frontmatter(
         return Ok(reply);
     }
     write_save(&root_path, &planned).await?;
+    reply.text = Some(planned.after);
     reply.written.push(slug.clone());
     if let Some((documents, kind)) = referrers {
         write_referrers(
@@ -427,6 +428,7 @@ async fn save_body(
     tell_held(folders, &root_path, &written).await;
     Ok(EditReply {
         written,
+        text: Some(planned.after),
         referrers: Vec::new(),
     })
 }

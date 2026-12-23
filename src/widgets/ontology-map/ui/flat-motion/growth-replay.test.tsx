@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { askedZoom, wheelZoomProblems } from "../../../../../tests/e2e/gesture-kit/gesture-checks";
 import { TRACKPAD_120, wheelTrace } from "../../../../../tests/e2e/gesture-kit/gesture-trace";
 import { changeOver } from "../../../../../tests/e2e/gesture-kit/run-relations";
-import { growthReplayWaits, requestGrowthReplay } from "@/shared/lib/map-canvas/growth-replay-request";
+import { dropGrowthReplayRequest, growthReplayWaits, requestGrowthReplay } from "@/shared/lib/map-canvas/growth-replay-request";
 
-import { openSimulatedMap, type SimulatedMap } from "../../../../../tests/helpers/map-motion/simulated-map";
+import { nextSimulatedFolder, openSimulatedMap, type SimulatedMap } from "../../../../../tests/helpers/map-motion/simulated-map";
 
 /** A hang detector: the longest replay lasts 16 seconds. */
 const LONGEST_REPLAY_FRAMES = 1_200;
@@ -67,19 +67,26 @@ describe("the growth replay on the Flat map", () => {
 
   it("plays a request that was made before the map stood, once it draws", async () => {
     map.close();
-    requestGrowthReplay();
+    requestGrowthReplay(nextSimulatedFolder());
     map = await openSimulatedMap({ room: "1410x840" });
     expect(map.replayStarts()).toBe(1);
-    expect(growthReplayWaits(), "taken once, so no later map plays it again").toBe(false);
+    expect(growthReplayWaits(map.folder), "taken once, so no later map plays it again").toBe(false);
+  });
+
+  it("leaves another folder's request alone", () => {
+    requestGrowthReplay("another-folder");
+    draw(3);
+    expect(map.replaying()).toBe(false);
+    dropGrowthReplayRequest();
   });
 
   it("plays once for a request made away from the map's own controls, and an asked-for one goes on", () => {
     const domains = named("domain");
-    requestGrowthReplay();
+    requestGrowthReplay(map.folder);
     draw(2);
     expect(map.replaying()).toBe(true);
     draw(60);
-    requestGrowthReplay();
+    requestGrowthReplay(map.folder);
     draw(2);
     expect(map.replaying(), "a second request never stops the first").toBe(true);
     map.key("Escape");

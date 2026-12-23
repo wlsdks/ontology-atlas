@@ -184,9 +184,6 @@
     "errorEmpty": "Name and one-line description cannot be empty.",
     "errorGeneric": "Could not apply the changes.",
     "noticeApplied": "Saved: {labels}",
-    "undo": "Undo",
-    "undone": "Undone",
-    "undoFailed": "This could not be undone, and nothing was changed.",
     "kept": "Not saved yet: {labels}",
     "keepEditing": "Keep editing"
   },

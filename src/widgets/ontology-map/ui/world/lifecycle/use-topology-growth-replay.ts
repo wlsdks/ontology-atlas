@@ -4,7 +4,7 @@ import {
   type RefObject
 } from "react";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
-import { growthReplayWaits, subscribeGrowthReplayRequest, takeGrowthReplayRequest } from "@/shared/lib/map-canvas/growth-replay-request";
+import { growthReplayWaits, dropGrowthReplayRequest, subscribeGrowthReplayRequest } from "@/shared/lib/map-canvas/growth-replay-request";
 import { createFrameLoop } from "@/shared/lib/scheduling/frame-loop";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { lastDialFrame } from "../../../dial/frame/frame";
@@ -15,6 +15,7 @@ import { readOntologyMapTokensOrNull } from "../../../tokens/topology-read-token
 import { type TopologyWorld } from "../topology-world";
 
 interface Dependencies {
+  dataSourceKey: string | null;
   growthReplayToken: number;
   growthReplayTokenSeenRef: RefObject<number>;
   growthReplayRef: RefObject<GrowthReplay | null>;
@@ -36,6 +37,7 @@ interface Dependencies {
 
 /** Start and cancel growth replays from controls, keyboard, and pointer input. */
 export function useTopologyGrowthReplay({
+  dataSourceKey,
   growthReplayToken,
   growthReplayTokenSeenRef,
   growthReplayRef,
@@ -114,9 +116,9 @@ export function useTopologyGrowthReplay({
   useEffect(() => {
     const before = lastDialFrame();
     const loop = createFrameLoop(() => {
-      if (!growthReplayWaits()) return false;
+      if (!growthReplayWaits(dataSourceKey)) return false;
       if (worldRef.current === null || lastDialFrame() === before) return true;
-      takeGrowthReplayRequest();
+      dropGrowthReplayRequest();
       const running = growthReplayRef.current;
       if (running === null || running.settling) start();
       return false;
@@ -127,7 +129,7 @@ export function useTopologyGrowthReplay({
       unsubscribe();
       loop.stop();
     };
-  }, [growthReplayRef, start, worldRef]);
+  }, [dataSourceKey, growthReplayRef, start, worldRef]);
 
   // Escape is the one exit that needs no pointer. The replay lives in a ref, so this stands from mount,
   // behind whatever opens later, and leaves the key alone while nothing plays.

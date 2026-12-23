@@ -6,7 +6,6 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestSettingsOpen, requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { readMapView, writeMapView } from '@/shared/lib/preferences/map-view-preferences';
-import { growthReplayWaits, takeGrowthReplayRequest } from '@/shared/lib/map-canvas/growth-replay-request';
 import { Dialog } from '@/shared/ui/surfaces/dialog';
 import { AppSettingsMenu } from './AppSettingsMenu';
 
@@ -44,6 +43,9 @@ function reportTriggerLayout() {
     for (const callback of [...triggerWatchers.callbacks]) callback();
   });
 }
+
+const replay = vi.hoisted(() => ({ asked: vi.fn() }));
+vi.mock('@/shared/lib/map-canvas/growth-replay-request', () => ({ requestGrowthReplay: replay.asked }));
 
 const mocks = vi.hoisted(() => ({
   vaultRootPath: null as string | null,
@@ -1085,8 +1087,7 @@ describe('AppSettingsMenu changed settings and deep links', () => {
     fireEvent.click(screen.getByTestId('app-settings-nav-map'));
     fireEvent.click(screen.getByTestId('app-settings-replay-growth'));
     expect(readMapView()).toBe('flat');
-    expect(growthReplayWaits()).toBe(true);
-    takeGrowthReplayRequest();
+    expect(replay.asked).toHaveBeenCalledTimes(1);
     mocks.manifest = null;
   });
 

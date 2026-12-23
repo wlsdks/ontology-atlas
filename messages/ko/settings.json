@@ -184,9 +184,6 @@
     "errorEmpty": "이름과 한 줄 설명은 비워둘 수 없어요.",
     "errorGeneric": "변경 내용을 반영하지 못했어요.",
     "noticeApplied": "저장했어요: {labels}",
-    "undo": "되돌리기",
-    "undone": "되돌렸어요",
-    "undoFailed": "되돌리지 못했어요. 아무것도 바꾸지 않았어요.",
     "kept": "아직 저장하지 않았어요: {labels}",
     "keepEditing": "계속 편집"
   },

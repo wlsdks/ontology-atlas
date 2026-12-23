@@ -2,6 +2,8 @@
 
 import type { McpServerLaunch } from '@/shared/config';
 
+import { shownEntryOf } from './mcp-json-entry';
+
 /** The installed app passes its bundled binary path; the web uses a source-checkout placeholder. */
 const SOURCE_CHECKOUT_PLACEHOLDER: McpServerLaunch = {
   kind: 'source-checkout',
@@ -37,28 +39,26 @@ export function buildVaultMcpConfigJson(launch?: McpServerLaunch | null): string
   return buildMcpConfigJsonForVault('.', launch);
 }
 
+/** The one member to add inside another tool's `mcpServers`: a whole file pasted there breaks its JSON. */
+export function buildVaultMcpEntry(launch?: McpServerLaunch | null): string {
+  return `"ontology-atlas": ${JSON.stringify(vaultEntry('.', launch), null, 2)}`;
+}
+
+/** The entry Atlas writes for the open folder, as `shownEntryOf` draws the one on disk beside it. */
+export function shownVaultMcpEntry(launch?: McpServerLaunch | null): string {
+  return shownEntryOf(vaultEntry('.', launch));
+}
+
+function vaultEntry(omotVault: string, launch?: McpServerLaunch | null) {
+  const { command, args } = resolveLaunch(launch);
+  return { command, args, env: { OATLAS_VAULT: omotVault } };
+}
+
 function buildMcpConfigJsonForVault(
   omotVault: string,
   launch?: McpServerLaunch | null,
 ): string {
-  const resolved = resolveLaunch(launch);
-  return (
-    JSON.stringify(
-      {
-        mcpServers: {
-          'ontology-atlas': {
-            command: resolved.command,
-            args: resolved.args,
-            env: {
-              OATLAS_VAULT: omotVault,
-            },
-          },
-        },
-      },
-      null,
-      2,
-    ) + '\n'
-  );
+  return JSON.stringify({ mcpServers: { 'ontology-atlas': vaultEntry(omotVault, launch) } }, null, 2) + '\n';
 }
 
 /**

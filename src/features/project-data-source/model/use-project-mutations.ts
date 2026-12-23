@@ -39,16 +39,14 @@ export interface ProjectFrontmatterPatch {
   tags?: string[] | null;
 }
 
-/** Puts the file back as it stood before the patch, byte for byte; refused once anything else wrote it. */
-export type UndoProjectPatch = () => Promise<void>;
-
 export interface ProjectMutations {
   createProject: (input: ProjectInput) => Promise<void>;
   updateProject: (input: ProjectInput) => Promise<void>;
+  /** Answers the exact text it wrote, for an Undo; `false` when the note already said it. */
   patchProject: (
     slug: string,
     patch: ProjectFrontmatterPatch,
-  ) => Promise<UndoProjectPatch | null>;
+  ) => Promise<string | false>;
   /** Replaces exactly the words shown as the description: the frontmatter's, else the first paragraph. */
   describeProject: (slug: string, next: string) => Promise<void>;
   deleteProject: (slug: string) => Promise<void>;
@@ -75,15 +73,6 @@ function leavesBorrowedDescription(
   next: string | null | undefined,
 ): boolean {
   return writtenDescription(doc) === null && next?.trim() === project.description.trim();
-}
-
-/** A file's text for an Undo, `null` when it cannot be read: the edit itself still stands. */
-async function textOf(file: FileSystemFileHandle | undefined): Promise<string | null> {
-  try {
-    return file ? await (await file.getFile()).text() : null;
-  } catch {
-    return null;
-  }
 }
 
 export function useProjectMutations(): ProjectMutations {
@@ -171,13 +160,7 @@ export function useProjectMutations(): ProjectMutations {
         updates.tags = patch.tags;
       }
 
-      const before = await textOf(vault.fileHandles.get(existing.slug));
-      await vault.updateFrontmatter(existing.slug, updates, {
-        expectedMtime: existing.mtime,
-      });
-      const after = await textOf(vault.fileHandles.get(existing.slug));
-      if (before === null || after === null || before === after) return null;
-      return () => vault.saveDoc(existing.slug, before, { expectedText: after });
+      return vault.updateFrontmatter(existing.slug, updates, { expectedMtime: existing.mtime });
     },
     [mode, vault],
   );

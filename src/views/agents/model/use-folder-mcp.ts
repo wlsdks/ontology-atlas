@@ -6,6 +6,8 @@ import {
   buildCodexConfigTomlTemplate,
   buildCodexMcpAddCommandTemplate,
   buildMcpConfigJson,
+  buildVaultMcpEntry,
+  shownVaultMcpEntry,
   useAgentServer,
   useLocalVault,
   type AgentClientId,
@@ -34,6 +36,7 @@ export function useFolderMcp() {
   const [feedback, setFeedback] = useState<Partial<Record<AgentClientId, ConnectFeedback>>>({});
   const folderOpen = vault.status === 'loaded' && vault.handle !== null;
   const status = vault.agentConfigStatus;
+  const entry = status?.mcpJsonEntry ?? null;
   const { ensureAgentConfigs, disconnectMcpJson } = vault;
   const t = useTranslations('agents.mcp');
   const { show: showToast } = useToast();
@@ -77,7 +80,10 @@ export function useFolderMcp() {
   const disconnect = useCallback(async () => {
     setFeedback((previous) => ({ ...previous, 'claude-code': 'busy' }));
     try {
-      const undo = await disconnectMcpJson();
+      if (!entry) return;
+      const undo = await disconnectMcpJson(entry.shown);
+      // Another folder opened meanwhile: its screen says nothing of this one's file.
+      if (!undo) return;
       const putBack = async () => {
         try {
           await undo();
@@ -86,12 +92,13 @@ export function useFolderMcp() {
           showToast(failureSentence(error, t('undoFailed')).sentence, 'error');
         }
       };
-      showToast(t('disconnected'), 'success', { label: t('undo'), onClick: () => void putBack() });
+      showToast(t(entry.alone ? 'disconnectedFile' : 'disconnected'), 'success', { label: t('undo'), onClick: () => void putBack() });
     } catch (error) {
       showToast(failureSentence(error, t('disconnectFailed')).sentence, 'error');
+    } finally {
+      setFeedback((previous) => ({ ...previous, 'claude-code': 'idle' }));
     }
-    setFeedback((previous) => ({ ...previous, 'claude-code': 'idle' }));
-  }, [disconnectMcpJson, failureSentence, showToast, t]);
+  }, [disconnectMcpJson, entry, failureSentence, showToast, t]);
 
   const copy = useCallback(async (client: AgentClientId, text: string) => {
     const ok = await copyText(text);
@@ -113,10 +120,12 @@ export function useFolderMcp() {
           : buildClaudeMcpAddCommand(vaultPath, projectRoot, server.launch);
       }
       if (client === 'codex') return buildCodexConfigTomlTemplate(name, '.', server.launch);
+      // The file holds other servers: the one member to add among them, not a file inside a file.
+      if (client === 'claude-code' && status?.mcpJsonLacksEntry) return buildVaultMcpEntry(server.launch);
       if (WRITABLE_CLIENTS.has(client)) return buildMcpConfigJson(name, '.', server.launch);
       return buildMcpConfigJson(name, vaultPath, server.launch);
     },
-    [projectRoot, server.launch, vault.handle, vaultPath],
+    [projectRoot, server.launch, status, vault.handle, vaultPath],
   );
 
   /* A file that did not parse is another tool's or hand-edited: Atlas never overwrites it, it hands over a corrected copy. */
@@ -131,6 +140,8 @@ export function useFolderMcp() {
     copyFix,
     copyConfig,
     configTextOf,
+    /** The entry `.mcp.json` holds now, as Disconnect takes it out; `edited` when Atlas would write another. */
+    entryOnDisk: entry && { ...entry, edited: entry.shown !== shownVaultMcpEntry(server.launch) },
     /** Where the agent is started: the project this folder maps, or the folder itself. */
     startFolder: (projectRoot ?? vaultPath)?.split(/[\\/]+/).filter(Boolean).at(-1) ?? vault.handle?.name ?? '',
     folderName: vault.handle?.name ?? null,

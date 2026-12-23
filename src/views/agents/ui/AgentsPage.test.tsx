@@ -52,7 +52,8 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
 const landing = vi.hoisted(() => ({ tab: 'agents' as 'agents' | 'mcp' }));
 vi.mock('../model/use-agents-landing', () => ({ useAgentsLanding: () => ({ landing: landing.tab, remember: () => undefined }) }));
 
-const folder = vi.hoisted(() => ({ file: {} as Record<string, McpFacts['file']>, lastReadAt: null as number | null, readAgain: vi.fn(async () => undefined), disconnect: vi.fn(async () => undefined) }));
+const ENTRY = vi.hoisted(() => ({ shown: '"ontology-atlas": { "command": "/mine" }', alone: false, blocked: null as 'mcp-entry-twice' | 'mcp-file-linked' | null, edited: false }));
+const folder = vi.hoisted(() => ({ entry: null as typeof ENTRY | null, file: {} as Record<string, McpFacts['file']>, lastReadAt: null as number | null, readAgain: vi.fn(async () => undefined), disconnect: vi.fn(async () => undefined) }));
 vi.mock('../model/use-folder-mcp', () => ({
   useFolderMcp: () => ({
     mcpFactsOf: (client: { id: string; files: readonly string[] }): Omit<McpFacts, 'agentPresent'> => ({
@@ -68,6 +69,7 @@ vi.mock('../model/use-folder-mcp', () => ({
     copyFix: vi.fn(),
     copyConfig: vi.fn(),
     configTextOf: () => "{}",
+    entryOnDisk: folder.entry,
     folderName: 'atlas-vault',
     handle: { name: 'atlas-vault' },
     lastReadAt: folder.lastReadAt,
@@ -108,6 +110,7 @@ beforeEach(() => {
     runtime('goose', 'goose', 'cli-missing', { isolated: false }),
   ];
   folder.file = { codex: 'ready', 'claude-code': 'missing' };
+  folder.entry = ENTRY;
   folder.lastReadAt = null;
   folder.readAgain.mockClear();
   landing.tab = 'agents';
@@ -280,6 +283,24 @@ describe('MCP tab', () => {
     expect(folder.disconnect).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('agents-row-codex'));
     expect(screen.queryByRole('button', { name: '연결 끊기' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['other servers', { alone: false }, '그 항목만 빼고', true],
+    ['nothing else', { alone: true }, '파일도 지워요', true],
+    ['an entry edited by hand', { edited: true }, '직접 고쳤거나', true],
+    ['the entry twice', { blocked: 'mcp-entry-twice' as const }, '두 번 적혀', false],
+    ['the text of another file, as a link', { blocked: 'mcp-file-linked' as const }, '링크', false],
+  ])('shows the entry on disk and what a press takes when the file holds %s', async (_what, change, said, offered) => {
+    folder.file = { 'claude-code': 'ready' };
+    folder.entry = { ...ENTRY, ...change };
+    await renderPage();
+    await openMcpTab();
+    fireEvent.click(screen.getByTestId('agents-row-claude-code'));
+    const lane = screen.getByTestId('agents-lane-mcp-claude-code');
+    expect(within(lane).getByTestId('agents-mcp-entry')).toHaveTextContent(ENTRY.shown);
+    expect(lane).toHaveTextContent(said);
+    expect(within(lane).queryAllByRole('button', { name: '연결 끊기' })).toHaveLength(offered ? 1 : 0);
   });
 
   it('says a config with only other servers lacks this entry, and never offers to write over it', async () => {

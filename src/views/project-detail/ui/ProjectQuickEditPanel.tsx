@@ -9,8 +9,14 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { type Project } from "@/entities/project";
 import { isStarterProjectDescription } from "@/entities/docs-vault";
 import {
+  projectNoteOfManifest,
+  useArrivingVaultIdentityScope,
+  useLocalVault,
+  useVaultSessionIdentityScope,
+} from "@/entities/vault-session";
+import { useManualWriteUndo } from "@/features/manual-write-undo";
+import {
   type ProjectFrontmatterPatch,
-  type UndoProjectPatch,
   useProjectMutations,
 } from "@/features/project-data-source";
 import { useBodyScrollLock } from '@/shared/lib/overlays/use-body-scroll-lock';
@@ -37,6 +43,10 @@ interface QuickEditValues {
   owner: string;
   tags: string;
 }
+
+/** An edit of a project's keys takes no document away, so its Undo makes none leave or come back. */
+const NOTHING_LEAVES = () => () => undefined;
+const NOTHING_CHOSEN = () => undefined;
 
 /** Query keys that put another project, or the full editor, in this page's place. */
 const REPLACED_BY = ["slug", "mode"] as const;
@@ -160,8 +170,14 @@ export function ProjectQuickEditPanel({
   const [pending, setPending] = useState(false);
   /* Panel-written refusals have a null `detail`; a rejected patch carries the vault layer's English. */
   const [error, setError] = useState<FailureCopy | null>(null);
-  const { show: showToast } = useToast();
+  const toast = useToast();
   const { patchProject } = useProjectMutations();
+  const vault = useLocalVault("fileHandles", "handle", "manifest");
+  const noteSlug = projectNoteOfManifest(vault.manifest, project.slug)?.doc.slug ?? project.slug;
+  // The map names the folder the same way: one Undo is kept for every screen that edits by hand.
+  const sessionFolder = useVaultSessionIdentityScope();
+  const folder = useArrivingVaultIdentityScope() ?? sessionFolder;
+  const { runManualWrite } = useManualWriteUndo({ vault, folder, expectRemoval: NOTHING_LEAVES, chooseAgain: NOTHING_CHOSEN, toast, t: useTranslations("topology") });
 
   /*
    * Re-seed on a real subject change only: every vault refresh rebuilds the Project, and a reset
@@ -209,15 +225,6 @@ export function ProjectQuickEditPanel({
     setError(null);
   };
 
-  const undoPatch = async (undo: UndoProjectPatch) => {
-    try {
-      await undo();
-      showToast(t("undone"), "success");
-    } catch (undoError) {
-      showToast(failureSentence(undoError, t("undoFailed")).sentence, "error");
-    }
-  };
-
   const handleSubmit = async () => {
     const nextPatch = toProjectPatch(values);
 
@@ -230,7 +237,15 @@ export function ProjectQuickEditPanel({
     setError(null);
 
     try {
-      const undo = await patchProject(project.slug, nextPatch);
+      const message = t("noticeApplied", { labels: changedLabels.join(", ") });
+      let written: string | false = false;
+      const wrote = await runManualWrite({
+        slug: noteSlug,
+        name: nextPatch.name,
+        message,
+        write: async () => (written = await patchProject(project.slug, nextPatch)),
+        written: () => written || null,
+      });
       const nextBaseline: QuickEditValues = {
         name: nextPatch.name,
         description: nextPatch.description ?? "",
@@ -241,11 +256,7 @@ export function ProjectQuickEditPanel({
       setValues(nextBaseline);
       // The page behind already shows the new words, so the drawer goes and the way back stays.
       setOpen(false);
-      showToast(
-        t("noticeApplied", { labels: changedLabels.join(", ") }),
-        "success",
-        undo ? { label: t("undo"), onClick: () => void undoPatch(undo) } : undefined,
-      );
+      if (!wrote) toast.show(message, "success");
     } catch (submitError) {
       setError(failureSentence(submitError, t("errorGeneric")));
     } finally {

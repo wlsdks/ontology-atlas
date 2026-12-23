@@ -13,7 +13,7 @@ import type { AgentRow } from '../../model/agent-paths';
 import type { ConnectFeedback } from '../../model/use-folder-mcp';
 import { markOf, McpLaneLabel, PathMark } from '../agent-actions';
 import { ConnectorsSection, FolderServerBand, SECTION_HEADING, type ServerFacts } from './FolderServer';
-import { McpClientDetail } from './McpClientDetail';
+import { McpClientDetail, type EntryOnDisk } from './McpClientDetail';
 
 /**
  * The MCP tab: the folder's own server, the agents whose terminal can reach it through one config
@@ -34,6 +34,7 @@ export function McpTab({
   onCopyFix,
   onCopyConfig,
   configTextOf,
+  entryOnDisk,
   startFolder,
 }: {
   /** One row per MCP config target, in `AGENT_CLIENTS` order. */
@@ -56,6 +57,8 @@ export function McpTab({
   configTextOf: (client: AgentClientId) => string | null;
   /** The folder an agent is started in to reach this one. */
   startFolder: string;
+  /** The entry `.mcp.json` holds now. */
+  entryOnDisk: EntryOnDisk | null;
 }) {
   const t = useTranslations('agents');
   const [selectedId, setSelectedId] = useState<string | null>(initialClient);
@@ -103,7 +106,8 @@ export function McpTab({
               client={selected.client}
               feedback={feedback[selected.client.id] ?? 'idle'}
               onConnect={() => selected.client && onConnect(selected.client.id)}
-              onDisconnect={selected.client.id === 'claude-code' ? onDisconnect : null}
+              entryOnDisk={selected.client.id === 'claude-code' ? entryOnDisk : null}
+              onDisconnect={onDisconnect}
               onCopyFix={() => selected.client && onCopyFix(selected.client.id)}
               onCopyConfig={() => selected.client && onCopyConfig(selected.client.id)}
               configText={configTextOf(selected.client.id)}

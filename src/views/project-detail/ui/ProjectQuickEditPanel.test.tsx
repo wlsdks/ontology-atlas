@@ -13,6 +13,20 @@ const showToast = vi.fn();
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
+const folder = vi.hoisted(() => ({ disk: 'owner: 이전' }));
+vi.mock('@/entities/vault-session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/entities/vault-session')>()),
+  projectNoteOfManifest: () => ({ doc: { slug: 'projects/demo-project' } }),
+  useVaultSessionIdentityScope: () => 'local:shop',
+  useArrivingVaultIdentityScope: () => null,
+  useLocalVault: () => ({
+    manifest: null,
+    handle: null,
+    fileHandles: new Map([['projects/demo-project', { getFile: async () => new File([folder.disk], 'demo-project.md') }]]),
+    saveDoc: async (_slug: string, text: string) => void (folder.disk = text),
+  }),
+}));
+
 vi.mock('@/features/project-data-source', () => ({
   useProjectMutations: () => ({ patchProject }),
 }));
@@ -52,6 +66,7 @@ describe('ProjectQuickEditPanel modal contract', () => {
   beforeEach(() => {
     patchProject.mockReset();
     showToast.mockReset();
+    folder.disk = 'owner: 이전';
     document.body.removeAttribute('style');
   });
 
@@ -106,21 +121,36 @@ describe('ProjectQuickEditPanel modal contract', () => {
     expect(await screen.findByRole('dialog', { name: '프로젝트 정보 수정' })).toBeInTheDocument();
   });
 
-  it('closes on a save and offers its Undo', async () => {
-    const undo = vi.fn().mockResolvedValue(undefined);
-    patchProject.mockResolvedValue(undo);
+  /** Saves an owner through the drawer and presses the Undo its notice offers. */
+  async function saveOwnerAndUndo() {
     renderPanel();
     fireEvent.click(screen.getByTestId('public-quick-edit-toggle'));
     fireEvent.change(screen.getByTestId('public-quick-edit-owner'), { target: { value: '결제팀' } });
     fireEvent.click(screen.getByTestId('public-quick-edit-apply'));
-
     await waitFor(() => expect(showToast).toHaveBeenCalled());
     const [message, tone, action] = showToast.mock.calls[0];
     expect([message, tone, action.label]).toEqual(['저장했어요: 담당', 'success', '되돌리기']);
     expect(screen.queryByTestId('project-quick-edit-kept')).not.toBeInTheDocument();
+    showToast.mockClear();
     action.onClick();
-    await waitFor(() => expect(showToast).toHaveBeenLastCalledWith('되돌렸어요', 'success'));
-    expect(undo).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(showToast).toHaveBeenCalled());
+  }
+
+  it('closes on a save, and its Undo puts the text from before back', async () => {
+    patchProject.mockImplementation(async () => (folder.disk = 'owner: 결제팀'));
+    await saveOwnerAndUndo();
+    expect(folder.disk).toBe('owner: 이전');
+    expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('되돌렸어요'), 'info');
+  });
+
+  it("never undoes over an agent's edit that landed while the save was still answering", async () => {
+    patchProject.mockImplementation(async () => {
+      folder.disk = 'owner: 결제팀\nan agent wrote this';
+      return 'owner: 결제팀';
+    });
+    await saveOwnerAndUndo();
+    expect(folder.disk).toBe('owner: 결제팀\nan agent wrote this');
+    expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('되돌리지 않았어요'), 'error');
   });
 
   it('follows a refreshed project while untouched, keeps typed edits on the same project, and re-seeds for another', () => {

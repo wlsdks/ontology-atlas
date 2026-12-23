@@ -122,6 +122,8 @@ struct ReferrerOutcome {
 #[serde(rename_all = "camelCase")]
 struct EditReply {
     written: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
     referrers: Vec<ReferrerOutcome>,
 }
 
@@ -142,6 +144,7 @@ fn previewed(mut saved: Saved, preview: bool) -> Saved {
         saved.texts.clear();
         saved.removed = None;
         saved.reply.written.clear();
+        saved.reply.text = None;
     }
     saved
 }
@@ -337,6 +340,7 @@ pub(super) fn frontmatter(asked: &FrontmatterAsked) -> Result<Saved, String> {
         .move_referrers
         .then(|| editor_kind_change(&asked.text, &changes))
         .flatten();
+    saved.reply.text = Some(after.clone());
     saved.texts.insert(asked.slug.clone(), after);
     saved.reply.written.push(asked.slug.clone());
     if let Some(kind) = kind {
@@ -374,6 +378,7 @@ pub(super) fn body(asked: BodyAsked) -> Result<Saved, String> {
     let after = editor_replace_body(&asked.text, &asked.body);
     let mut saved = Saved::default();
     if after != asked.text {
+        saved.reply.text = Some(after.clone());
         saved.texts.insert(asked.slug.clone(), after);
         saved.reply.written.push(asked.slug);
     }

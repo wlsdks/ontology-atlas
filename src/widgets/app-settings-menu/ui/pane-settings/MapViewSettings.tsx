@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Play } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { useLocalVaultState } from '@/entities/vault-session';
+import { useArrivingVaultIdentityScope, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { requestGrowthReplay } from '@/shared/lib/map-canvas/growth-replay-request';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -39,6 +39,9 @@ export function MapViewSettings({ onClose }: { onClose: (returnFocus: boolean) =
   const relief = useHexRelief();
   const reducedMotion = usePrefersReducedMotion();
   const hasMap = contentsOfFolder(useLocalVaultState('manifest').manifest).conceptCount > 0;
+  // Named as the map names its folder, so another folder's map never plays this request.
+  const sessionFolder = useVaultSessionIdentityScope();
+  const folder = useArrivingVaultIdentityScope() ?? sessionFolder;
   const navigate = useNavigate({ from: '/$locale' });
 
   /** Shows Flat, the one view that draws a concept appearing, and plays there. */
@@ -46,7 +49,7 @@ export function MapViewSettings({ onClose }: { onClose: (returnFocus: boolean) =
     const onMap = MAP_PATH.test(window.location.pathname);
     onClose(onMap);
     writeMapView('flat');
-    requestGrowthReplay();
+    requestGrowthReplay(folder);
     if (!onMap) void navigate(withRouteFocus(DESTINATION_ADDRESS.map));
   };
   return (

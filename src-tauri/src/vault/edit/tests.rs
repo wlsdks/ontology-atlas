@@ -83,6 +83,11 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
     .expect("saves");
     assert_eq!(reply.written, ["elements/a"]);
     assert_eq!(
+        reply.text.as_deref(),
+        Some(folder.text("elements/a.md").as_str()),
+        "an Undo is checked against the text this save wrote"
+    );
+    assert_eq!(
         folder.text("elements/a.md"),
         format!("---\nuid: {UID_A}\nslug: elements/a\nkind: element\ntitle: A one\n---\n\nBody\n")
     );
@@ -98,6 +103,7 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
     ))
     .expect("answers");
     assert!(unchanged.written.is_empty());
+    assert_eq!(unchanged.text, None);
 }
 
 /// The open folder's rows follow an editor save before the save answers, so a window never shows

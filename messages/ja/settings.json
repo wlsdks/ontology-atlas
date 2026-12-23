@@ -184,9 +184,6 @@
     "errorEmpty": "名前と1行の説明は空にできません。",
     "errorGeneric": "変更を適用できませんでした。",
     "noticeApplied": "保存しました：{labels}",
-    "undo": "元に戻す",
-    "undone": "元に戻しました",
-    "undoFailed": "元に戻せませんでした。何も変えていません。",
     "kept": "まだ保存していません：{labels}",
     "keepEditing": "編集を続ける"
   },
