@@ -108,18 +108,9 @@ impl ConfigTexts {
     }
 
     fn name_sha1(&self) -> bool {
-        !self.hold(b"objectformat")
-    }
-
-    pub(crate) fn name_another_ref_storage(&self) -> bool {
-        self.hold(b"refstorage")
-    }
-
-    /// Whether either text has `word`, which is in lower case, in any case.
-    fn hold(&self, word: &[u8]) -> bool {
-        self.0.iter().any(|text| {
+        self.0.iter().all(|text| {
             let text = text.to_ascii_lowercase();
-            text.windows(word.len()).any(|window| window == word)
+            !text.windows(12).any(|window| window == b"objectformat")
         })
     }
 }
@@ -446,6 +437,32 @@ mod tests {
         assert!(files().may_be_kept() && files().config_texts().is_some());
         fs::write(git_dir.join("commondir"), b".\0elsewhere").expect("commondir");
         assert!(!files().may_be_kept() && files().config_texts().is_none());
+    }
+
+    /// A clone can bring a folder that is a repository without a `.git`, with a config of its own.
+    /// `git` runs in that one or refuses it, so the one around it is never read in its place.
+    #[test]
+    fn a_folder_that_is_a_repository_itself_is_not_taken_for_a_part_of_the_one_around_it() {
+        let folder = tempfile::tempdir().expect("folder");
+        let brought = folder.path().join("brought");
+        for place in [&["init", "-q"][..], &["init", "-q", "--bare", "brought"]] {
+            let done = std::process::Command::new("git")
+                .args(place)
+                .current_dir(folder.path())
+                .status();
+            assert!(done.expect("git").success());
+        }
+        let environment: Vec<_> = std::env::vars_os().collect();
+        let around = |place: &Path| {
+            let found = RepositoryFiles::locate(&Place::Around(place.to_path_buf()), &environment);
+            let outer = folder.path().join(".git");
+            let found = found.expect("git answers");
+            found.is_some_and(|files| is_same_folder(files.git_dir(), &outer))
+        };
+        assert!(around(folder.path()));
+        assert!(!around(&brought) && !around(&brought.join("refs")));
+        fs::remove_file(brought.join("HEAD")).expect("HEAD");
+        assert!(around(&brought), "an ordinary folder is a part of it");
     }
 
     /// Some versions of `git` look past such a `.git`, so its answer does not rule one out.

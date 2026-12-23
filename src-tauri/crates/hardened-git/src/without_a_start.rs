@@ -169,10 +169,7 @@ struct Head {
 impl State {
     /// `None` before the first commit, and where the name of the branch stands for another name.
     fn head(&self) -> Option<Head> {
-        // A repository may keep its names in tables, and then `HEAD` says nothing.
-        if self.texts.name_another_ref_storage() {
-            return None;
-        }
+        // Where a repository keeps its names in tables, `HEAD` names a branch that no file has.
         let head = line_of(&self.files.git_dir().join("HEAD"))?;
         let Some(branch) = head.strip_prefix("ref: ") else {
             let commit = object_id(&head)?;
