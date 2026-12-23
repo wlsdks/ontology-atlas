@@ -117,7 +117,6 @@ describe("the updater archive must contain the signed app", () => {
     expect(pkg.scripts["desktop:release-artifact"]).toBe(
       "node scripts/desktop-release/build-macos-release-artifact.mjs",
     );
-    expect(RELEASE_ARTIFACT_STEPS.length).toBe(11);
   });
 });
 

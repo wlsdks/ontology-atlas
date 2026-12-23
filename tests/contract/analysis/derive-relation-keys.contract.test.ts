@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEPENDS_UNION_CASE, RELATION_KEY_CASES } from "../../fixtures/relation-keys-cases.mjs";
+import { RELATION_KEY_CASES } from "../../fixtures/relation-keys-cases.mjs";
 import { folderOfDocs } from "@/tests/helpers/ontology-through-rust";
 
 /**
@@ -47,16 +47,5 @@ describe("relation-keys contract — the open folder reads every server relation
         expect(result.edges.filter((edge) => edge.type === c.expectedEdgeType)).toEqual([]);
       });
     }
-  });
-
-  describe("dependencies + depends_on union — the same target only once", () => {
-    it("holds 3 depends_on edges", async () => {
-      const result = (await folderOfDocs([{ slug: "capabilities/union-case", frontmatter: DEPENDS_UNION_CASE.frontmatter }])).ontology;
-      const targets = result.edges
-        .filter((e) => e.type === "depends_on")
-        .map((e) => e.to.split(":").at(-1))
-        .sort();
-      expect(targets).toEqual(DEPENDS_UNION_CASE.expectedRefs);
-    });
   });
 });

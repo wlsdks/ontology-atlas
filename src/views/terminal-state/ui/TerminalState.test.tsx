@@ -49,4 +49,10 @@ describe("terminal state screens", () => {
       errors.mockRestore();
     }
   });
+
+  it("in the app, the button that says Map opens the map, not the gateway", () => {
+    shell.desktop = true;
+    render(<NotFoundScreen standaloneMessages={notFoundMessages} />);
+    expect(screen.getByTestId("not-found-map")).toHaveAttribute("href", "/topology");
+  });
 });
