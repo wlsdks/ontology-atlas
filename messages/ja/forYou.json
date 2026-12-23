@@ -240,6 +240,7 @@
   "answeredThere": "会話の中ですでに返答済みです。何も送っていません。",
   "notRead": {
     "sessions": "いまはClaude Codeのセッションを読めませんでした。理由は<link>{place}</link>で確認できます。",
+    "sessionsRefused": "いまはこのコンピュータが実行中のプログラムをAtlasに伝えないため、Claude Codeのセッションを読めませんでした。<link>{place}を開く</link>",
     "harness": "いまはハーネスの提案を読めませんでした。理由は<link>{place}</link>で確認できます。",
     "vault": "いまはドキュメントの質問を読めませんでした。理由は<link>{place}</link>で確認できます。"
   },

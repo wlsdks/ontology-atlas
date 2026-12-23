@@ -1,5 +1,3 @@
-#[cfg(unix)]
-use machine_calls::{process_key::ProcessKey, signal::Signal};
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
@@ -112,7 +110,7 @@ async fn capture(
     #[cfg(unix)]
     if let Some(pid) = child.id() {
         // wait is polled only after EOF, so an inherited pipe cannot release this group's PID early.
-        let _ = ProcessKey::of_own_child(pid).map(|leader| leader.signal_group(Signal::KILL));
+        machine_calls::signal::kill_group_of_own_child(pid);
     }
     let _ = child.start_kill();
     let _ = child.wait().await;

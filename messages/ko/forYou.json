@@ -240,6 +240,7 @@
   "answeredThere": "대화에서 이미 답했어요. 보낸 것은 없어요.",
   "notRead": {
     "sessions": "지금은 Claude Code 세션을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
+    "sessionsRefused": "지금은 이 컴퓨터가 어떤 프로그램이 실행 중인지 알려 주지 않아서 Claude Code 세션을 읽지 못했어요. <link>{place} 열기</link>",
     "harness": "지금은 하네스 제안을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
     "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요."
   },

@@ -161,7 +161,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q54** | the keychain write that raises a counters file's generation, once per reserved step | under 50 ms at the median. *Proposed*, not measured: a run's step takes seconds to minutes, so this is under 5 % of the shortest; S19's suite measures it on each system and the number is replaced by the reading | S19 |
 | **Q55** | an automatic Allow | one `request_answer` act, so one fully flushed line, about 4 ms (M14), for each request that is allowed today with no card (`src/features/acp-session/model/permissions/permission-answer.ts:51-73`: Atlas's reads, and read or search tools inside the vault or a fix worktree). Paid on the conversation's task, never the page's; a turn of 100 such reads adds about 0.4 s. *Proposed*: the price of answering "what did Atlas allow without me?" from one log | S16 |
 | **Q56** | a revocation reaching a holder that cannot be narrowed | 1 s: a process holding a removed secret, or a keeper not answering by then whose agent holds one, is ended; any other unreachable keeper is narrowed at reattach. A turn or a run is narrowed by writing the cell beside its inbox, which does not wait, so it is never ended by this limit. *Proposed*: the cell write and the stored mandate's line (R-TURN-12) take milliseconds | S16 |
-| **Q57** | the table of processes | a listing that takes 2 s counts as a miss; a table is told for 10 s and dropped 10 s after the last ask. *Proposed*: one listing took 0.35 to 0.37 ms for about 590 processes (2026-12-24), so one that takes 2 s hangs; ten seconds is how long a hidden page keeps names | S05c |
+| **Q57** | the table of processes | a listing that takes 2 s counts as a miss; a table is told for 10 s and dropped 10 s after the last ask. *Proposed*: a listing takes 2.4 ms (M1), so one that takes 2 s hangs; ten seconds is how long a hidden page keeps names | S05c |
 | **Q25** | turn tools offered under one mandate | at most 24, chosen by the mandate, never the whole catalogue (today's largest set is 24; the API runner is given 16) | S17 |
 
 ## 4. Counts that may only fall
@@ -173,7 +173,7 @@ Each ratchet starts in the slice that first lowers it. A count nobody has moved 
 | **R1** | command names answered by the old handler list instead of the catalogue | 291: 298 names on the list on 2026-12-24, less seven shell commands, named on a list of their own (`shell_commands`) and kept in `app_shell/` | 0, the shell commands being outside the count | S04 |
 | **R2** | types declared by hand for what crosses between the app and the page | 400 (N4) | 0 | S04 |
 | **R3** | page timers that ask for facts | 18 (N5) | 1, the lease renewal | S08 |
-| **R4** | files that run a process listing, `git status` or a session-file read outside their fact owner | 18 modules on 2026-12-24: 4 list processes, 10 run `git status`, 4 open an agent program's session folder | 0 | S05b |
+| **R4** | files that run a process listing, `git status` or a session-file read outside their fact owner | 21 modules on 2026-12-24: 7 list processes, 10 run `git status`, 4 open an agent program's session folder | 0 | S05b |
 | **R5** | sites that signal a process or remove a worktree outside the act door | counted by S10 from N11 | 0 | S11 |
 | **R6** | page files that decide a permission | 11 under `permissions/`, plus `round-scope.ts`, `judge-page-write.ts` (core spec 9.3) | 0 | S16 |
 | **R7** | places that decide an agent's status | 3 in the page (audit finding 4) | 1, in Rust | S09 |

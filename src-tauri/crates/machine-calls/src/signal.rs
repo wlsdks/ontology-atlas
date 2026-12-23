@@ -42,8 +42,14 @@ pub enum Exit {
 /// too, so a signal to its group after this reaches no process that took the number since;
 /// `Child::try_wait` would collect it and let the number go.
 pub fn exit_uncollected(child: &Child) -> io::Result<Option<Exit>> {
+    exit_of_own_child(child.id())
+}
+
+/// An error says that `raw` is no child of this program, or one it has collected: its number may be
+/// another program's.
+pub(crate) fn exit_of_own_child(raw: u32) -> io::Result<Option<Exit>> {
     let status = rustix::process::waitid(
-        WaitId::Pid(pid(child.id())?),
+        WaitId::Pid(pid(raw)?),
         WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
     )?;
     Ok(status.map(|status| status.exit_status().map_or(Exit::Signalled, Exit::Code)))
@@ -68,10 +74,19 @@ pub(crate) fn signal_group(group: u32, signal: Signal) -> io::Result<()> {
 }
 
 /// Ends every process of the group `leader` leads at once, for a read that holds nothing worth
-/// saving. Asked before `leader` is collected, so its number is still its own; the group may be
-/// empty by then, which is no failure.
+/// saving. A collected `leader` signals nothing, since its number may be another program's; the
+/// group may be empty by then, which is no failure.
 pub fn kill_group(leader: &Child) {
-    let _ = signal_group(leader.id(), Signal::KILL);
+    kill_group_of_own_child(leader.id());
+}
+
+/// [`kill_group`] for a child started through another library, such as `tokio`, and named by its
+/// number. The system is asked whether it is an uncollected child, and nothing else of it is read, so
+/// a refused process record keeps no group alive.
+pub fn kill_group_of_own_child(leader: u32) {
+    if exit_of_own_child(leader).is_ok() {
+        let _ = signal_group(leader, Signal::KILL);
+    }
 }
 
 /// How long [`end_group`] leaves a group to end by itself: a `git` told to end removes its locks and
@@ -82,14 +97,20 @@ pub const GROUP_END_WAIT: Duration = Duration::from_secs(5);
 /// then `KILL` for what is left: a process that does not listen, or one that was just being started
 /// and so was not reached. `TERM` goes out once, since a second one can cut a clean-up short. `KILL`
 /// alone would leave the lock files of a `git` on disk, and every later `git` would refuse to run
-/// beside them.
+/// beside them. A collected `leader` signals nothing.
 pub fn end_group(leader: &mut Child, wait: Duration) {
+    if exit_uncollected(leader).is_err() {
+        return;
+    }
     let _ = signal_group(leader.id(), Signal::TERM);
     outwait_group(leader, wait);
 }
 
 /// The rest of [`end_group`], for a group that has had its `TERM`.
 pub fn outwait_group(leader: &mut Child, wait: Duration) {
+    if exit_uncollected(leader).is_err() {
+        return;
+    }
     let group = leader.id();
     let until = Instant::now() + wait;
     // An error says that no process is left which this one may signal.
@@ -199,6 +220,32 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    /// The member left behind keeps the group's number, so a signal sent anyway would reach it.
+    #[test]
+    fn a_collected_leader_signals_nothing() {
+        let mut leader = group_of("sleep 30 & echo r");
+        let group = leader.id();
+        leader.wait().expect("it is collected");
+        for (name, end) in [
+            (
+                "kill_group",
+                (|leader| kill_group(leader)) as fn(&mut Child),
+            ),
+            ("end_group", |leader| end_group(leader, Duration::ZERO)),
+            ("outwait_group", |leader| {
+                outwait_group(leader, Duration::ZERO);
+            }),
+        ] {
+            end(&mut leader);
+            std::thread::sleep(Duration::from_millis(200));
+            assert!(
+                probe_group(group).is_ok(),
+                "[R-LIFE-6] {name} signalled the number of a child that was collected"
+            );
+        }
+        signal_group(group, Signal::KILL).expect("the member ends");
     }
 
     #[test]

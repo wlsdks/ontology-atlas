@@ -131,13 +131,15 @@ stalls or panics holds no place against the worktree reads that follow:
   locked worktrees joins that lock's session. Windows reads no processes: the
   snapshot's `agentProcessesRead` is `{ "kind": "unknown", "why": "no-source" }`
   there, never an empty list taken for "no agent". Where macOS or Linux has a list
-  but does not give it, `why` is `refused`, `late` when it takes over two seconds and
-  `failed` when Atlas's own read breaks off: a board read before stays with its
-  age, and with none the page says "Atlas could not read which agents work" and
-  that it tries again within about a minute, as each miss in a row doubles the
-  wait from two seconds up to sixty. `stopped` says that nothing reads them until
-  Atlas is opened again, and so does the page. The board, the session list and the
-  watch for changes share one listing a second.
+  but does not give it, or gives one without Atlas itself in it, `why` is `refused`,
+  `late` when it takes over two seconds and `failed` when Atlas's own read breaks
+  off: a board read before that names an agent stays with its age, judged at the
+  time it was read, so nobody on it turns quiet by the clock. With none the page
+  says "Atlas could not read which agents work", that it tries again within about
+  a minute, as each miss in a row doubles the wait from two seconds up to sixty,
+  and draws only the conversations Atlas runs itself. `stopped` says that nothing
+  reads them until Atlas is opened again, and so does the page. The board, the
+  session list and the watch for changes share one listing a second.
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
 - A worktree that an Atlas agent session (ACP) works in sits under
@@ -166,6 +168,10 @@ session list, and on macOS Monitor reads it:
   in ten seconds, or a second after such a process appears or ends, one read
   serving both and never two at once. With neither page visible, nothing runs.
   A state can therefore show up to ten seconds late.
+  While macOS refuses its list of processes nothing is asked: the answer is
+  `refused`, the sessions shown stay, and the reads menu and Needs you say that
+  this computer did not tell Atlas which programs run. Where the list is never
+  read, on Windows and Linux, the answer stays `unsupported`.
 - **What is kept.** For each session: its process id, its folder, its start,
   what it says of itself and, while **Show session names** is on, its name.
   Its ids are dropped as the list is parsed and reach nothing that is kept. A
@@ -320,7 +326,9 @@ nothing. Yes is sent once, for the server the question was drawn from: Atlas
 looks again, sends one `SIGTERM` when nothing about it changed, one port more or
 fewer included, and else says that nothing was stopped. The row then says
 stopped, still running (anything of this account still listens on one of its
-ports), or started again, for 60 seconds. Hiding the page
+ports), or started again, for 60 seconds. When the server ended and the system
+then refused its list of processes, the row says that it ended and that Atlas
+could not check whether something it started still uses the port. Hiding the page
 closes the question. Each stop adds a line to `<app data>/server-stop.log`: time,
 ports, kind and result, no path or name, the last 1,000. Why:
 [the decision](../records/decisions/2026-12-22-ports-and-programs-outside-sessions-e161d909-8221-4ae8-8873-0b795a8863bf.md).

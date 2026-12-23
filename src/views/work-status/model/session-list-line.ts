@@ -1,6 +1,6 @@
 import type { SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 
-export type UnreadableReason = 'timedOut' | 'late' | 'failed' | 'unknownForm';
+export type UnreadableReason = 'timedOut' | 'late' | 'failed' | 'unknownForm' | 'refused';
 
 /**
  * What the status line says of the session-list read. `on` carries what is true right now, when

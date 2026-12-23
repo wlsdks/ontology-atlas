@@ -1283,7 +1283,7 @@ mod steps_lease {
         let ask = |steps| {
             sessions_read(
                 &plants.repo,
-                std::slice::from_ref(&process),
+                Some(std::slice::from_ref(&process)),
                 &plants.repo,
                 None,
                 steps,

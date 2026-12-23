@@ -35,10 +35,8 @@ fn process(pid: u32, parent: u32, name: &str) -> Scripted {
     }
 }
 
-/// Atlas itself runs on every computer it reads.
 fn computer(processes: impl IntoIterator<Item = Scripted>) -> ScriptedProcesses {
-    let atlas = process(std::process::id(), 1, "atlas");
-    ScriptedProcesses::running(PERSON, std::iter::once(atlas).chain(processes).collect())
+    ScriptedProcesses::running(PERSON, processes.into_iter().collect())
 }
 
 fn on_a_paused_clock(test: impl Future<Output = ()>) {
@@ -49,12 +47,14 @@ fn on_a_paused_clock(test: impl Future<Output = ()>) {
     runtime.expect("a runtime").block_on(test);
 }
 
-/// The pids of the table, or why there is none.
+/// The pids of the table, Atlas's own aside, or why there is none.
 async fn pids(facts: &MachineFacts) -> Known<Vec<u32>> {
-    let own = std::process::id();
     facts.processes(LIMIT).await.map(|table| {
-        let listed = table.processes.iter().map(|fact| fact.pid);
-        listed.filter(|pid| *pid != own).collect()
+        let others = table
+            .processes
+            .iter()
+            .filter(|fact| fact.name != "ontology-atlas");
+        others.map(|fact| fact.pid).collect()
     })
 }
 

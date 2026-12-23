@@ -112,6 +112,17 @@ fn a_missing_list_says_why_and_is_never_an_empty_one() {
     }
 }
 
+#[test]
+fn a_list_without_atlas_itself_is_a_refusal() {
+    let source = scripted().source;
+    source.hide_atlas();
+    assert_eq!(
+        source.own(),
+        Err(Unlisted::Refused),
+        "[R-STATE-6] source `process-list` left Atlas itself out and answered a list"
+    );
+}
+
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod on_this_system {
     use std::os::unix::fs::MetadataExt;

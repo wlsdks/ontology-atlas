@@ -100,6 +100,8 @@ pub(crate) enum ReadStatus {
     Failed,
     /// The program printed something that is not the list.
     UnknownForm,
+    /// The system did not tell which processes run, so no session can be placed. The rows held stand.
+    Refused,
     /// This system cannot run the program with no network, so it is never run.
     Unsupported,
 }
@@ -110,9 +112,10 @@ pub(crate) enum ReadStatus {
 pub(crate) struct SessionsRead {
     status: ReadStatus,
     /// Rises whenever what an answer says changes: the status, a row, its state or name, or what
-    /// its files say.
+    /// its files say. Of a `refused` answer it says nothing, since that one gives no rows.
     read_serial: u64,
-    /// Absent when the ask already held `readSerial`: nothing changed since.
+    /// Absent when the ask already held `readSerial`: nothing changed since. Absent from every
+    /// `refused` answer.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     rows: Option<Vec<SessionRow>>,
@@ -170,13 +173,21 @@ pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(10);
 /// person leaves the steps read on; only such an ask gets them, and the step trail answers from
 /// what it read. Another ask in that time gets rows without steps and leaves what is held; once the
 /// lease runs out, with an ask or without, every step held goes at once.
+///
+/// `processes` is `None` when the system refused them. A system on which the list is never run says
+/// so then as well.
 pub(super) fn sessions_read(
     root: &Path,
-    processes: &[AgentProcess],
+    processes: Option<&[AgentProcess]>,
     working_folder: &Path,
     held_serial: Option<u64>,
     steps_ask: bool,
 ) -> Option<SessionsRead> {
+    let processes = match processes {
+        Some(processes) => processes,
+        None if cfg!(target_os = "macos") => return refused(held_serial),
+        None => &[],
+    };
     #[cfg(target_os = "macos")]
     if steps_ask {
         STEPS.renew();
@@ -188,6 +199,19 @@ pub(super) fn sessions_read(
         STEPS.renew();
     }
     read
+}
+
+/// Nothing is read, and what is held stays for the next answer.
+fn refused(held_serial: Option<u64>) -> Option<SessionsRead> {
+    let guard = READER.try_lock().ok()?;
+    if !guard.as_ref()?.list_switch.is_on() {
+        return None;
+    }
+    Some(SessionsRead {
+        status: ReadStatus::Refused,
+        read_serial: held_serial.unwrap_or_default(),
+        rows: None,
+    })
 }
 
 /// `sessions_read` with the reader held.

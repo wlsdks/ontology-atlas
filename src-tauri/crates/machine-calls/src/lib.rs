@@ -9,11 +9,14 @@
 //!
 //! It decides nothing: which process is signalled, and when, is its caller's.
 
+#![deny(unsafe_code)]
+
 #[cfg(windows)]
 pub mod job;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
 pub mod macos;
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod no_source;
@@ -26,4 +29,5 @@ pub mod scripted;
 #[cfg(unix)]
 pub mod signal;
 #[cfg(windows)]
+#[allow(unsafe_code)]
 mod windows;

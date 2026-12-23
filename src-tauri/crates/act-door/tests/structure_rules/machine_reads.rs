@@ -2,7 +2,9 @@
 //! which modules still read a fact that has, or will have, one owner.
 //!
 //! Clippy refuses the raw calls too (`src-tauri/clippy.toml`) and sees through an alias, but only
-//! in the code of the system it runs on. This reads the code of every system.
+//! in the code of the system it runs on. This reads the code of every system, by the names and texts
+//! it is written with. So it does not see a program named inside a shell's line (`sh -c "kill 9"`), a
+//! folder joined from a constant, or `use libc as c` in code of a system no Clippy run reads.
 
 use std::collections::BTreeSet;
 
@@ -16,8 +18,10 @@ use crate::words;
 const PORT: &str = "machine_calls";
 /// The real source in it: a module that names it lists processes.
 const SOURCE: &str = "KernelProcesses";
-/// The one owner of what runs on this computer, which lists it for all.
-const OWNER: &str = "machine_facts";
+/// The app's two functions that list for whoever calls them.
+const LISTING_FUNCTIONS: [&str; 2] = ["agent_processes", "listed_processes"];
+/// The crate that reads a kind of fact for every other one, once it has moved there.
+const FACT_OWNERS: [(&str, &str); 1] = [("process listing", "machine_facts")];
 const RAW_LISTINGS: [&str; 7] = [
     "proc_listallpids",
     "proc_listpids",
@@ -57,10 +61,16 @@ pub fn offences(modules: &[Module]) -> Vec<String> {
                 (last != "kill" || from_libc).then_some(last)
             })
             .collect();
+        let signalling_programs: BTreeSet<String> = words::of(module)
+            .texts
+            .into_iter()
+            .filter(|text| names_a_signalling_program(text))
+            .collect();
         let signals = named
             .iter()
             .filter(|name| *name == "kill" || RAW_SIGNALS.contains(&name.as_str()))
-            .chain(&calls.signalling_programs);
+            .chain(&calls.signalling_programs)
+            .chain(&signalling_programs);
         offences.extend(signals.map(|call| {
             format!(
                 "[R-LIFE-6] `{}` calls `{call}`: signal a `ProcessKey` through `machine-calls`: a \
@@ -94,31 +104,69 @@ pub fn unowned_reads(modules: &[Module]) -> BTreeSet<String> {
     let mut reads = BTreeSet::new();
     for module in modules.iter().filter(|module| !is_the_port(module)) {
         let words = words::of(module);
+        let calls = Calls::of(module);
+        let mut add = |kind: &str| {
+            if !FACT_OWNERS.contains(&(kind, crate_of(module))) {
+                reads.insert(format!("{kind}: {}", module.path));
+            }
+        };
         let names = |name: &str| words.paths.iter().flatten().any(|part| part == name);
         let says = |text: &str| words.texts.iter().any(|said| said == text);
         let is_porcelain = words
             .texts
             .iter()
             .any(|text| text.starts_with("--porcelain"));
-        if names(SOURCE) && crate_of(module) != Some(OWNER) {
-            reads.insert(format!("process listing: {}", module.path));
+        if names(SOURCE) || calls.asks_for_a_listing {
+            add("process listing");
         }
         if (says("status") && is_porcelain) || names(STATUS_ARGUMENTS) {
-            reads.insert(format!("git status: {}", module.path));
+            add("git status");
         }
-        if Calls::of(module).opens_a_session_folder {
-            reads.insert(format!("session files: {}", module.path));
+        if calls.opens_a_session_folder {
+            add("session files");
         }
     }
     reads
 }
 
 fn is_the_port(module: &Module) -> bool {
-    crate_of(module) == Some(PORT)
+    crate_of(module) == PORT
 }
 
-fn crate_of(module: &Module) -> Option<&str> {
-    module.path.split("::").next()
+fn crate_of(module: &Module) -> &str {
+    module.path.split("::").next().unwrap_or_default()
+}
+
+/// `/bin/kill`, or a name that is no other word: `kill` alone is one, so it counts only where it is
+/// started.
+fn names_a_signalling_program(text: &str) -> bool {
+    match text.rsplit_once('/') {
+        Some((_, program)) => text.starts_with('/') && SIGNALLING_PROGRAMS.contains(&program),
+        None => text != "kill" && SIGNALLING_PROGRAMS.contains(&text),
+    }
+}
+
+/// Whether `folder` is an agent program's session folder: under its home, whose own name, where it
+/// is written out, starts with a dot.
+fn is_session_folder(folder: &str) -> bool {
+    let mut parts = folder.rsplit('/');
+    parts
+        .next()
+        .is_some_and(|last| SESSION_FOLDERS.contains(&last))
+        && parts.next().is_none_or(|home| home.starts_with('.'))
+}
+
+/// The texts of `a.join("b").join("c")` as one path, from the last part that is no text.
+fn joined_folder(call: &ExprMethodCall) -> Option<String> {
+    if call.method != "join" {
+        return None;
+    }
+    let last = first_text(call.args.first())?;
+    let above = match &*call.receiver {
+        Expr::MethodCall(receiver) => joined_folder(receiver),
+        _ => None,
+    };
+    Some(above.map_or_else(|| last.clone(), |above| format!("{above}/{last}")))
 }
 
 /// The calls whose first argument says what they do.
@@ -127,6 +175,7 @@ struct Calls {
     listings: BTreeSet<String>,
     signalling_programs: BTreeSet<String>,
     opens_a_session_folder: bool,
+    asks_for_a_listing: bool,
 }
 
 impl Calls {
@@ -145,6 +194,9 @@ impl<'ast> Visit<'ast> for Calls {
             Expr::Path(path) => words::parts_of(&path.path),
             _ => Vec::new(),
         };
+        self.asks_for_a_listing |= named
+            .last()
+            .is_some_and(|name| LISTING_FUNCTIONS.contains(&name.as_str()));
         let said = first_text(call.args.first());
         match (named.last().map(String::as_str), said) {
             (Some("read_dir" | "new" | "from"), Some(folder)) if folder == "/proc" => {
@@ -164,9 +216,8 @@ impl<'ast> Visit<'ast> for Calls {
     }
 
     fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
-        self.opens_a_session_folder |= call.method == "join"
-            && first_text(call.args.first())
-                .is_some_and(|folder| SESSION_FOLDERS.contains(&folder.as_str()));
+        self.opens_a_session_folder |=
+            joined_folder(call).is_some_and(|folder| is_session_folder(&folder));
         visit::visit_expr_method_call(self, call);
     }
 }

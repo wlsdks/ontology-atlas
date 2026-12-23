@@ -27,9 +27,14 @@ struct Script {
     gone: Vec<u32>,
     listings: usize,
     panics: bool,
+    is_atlas_hidden: bool,
 }
 
 impl ScriptedProcesses {
+    /// The number of Atlas itself, which every list holds until [`Self::hide_atlas`].
+    const ATLAS: u32 = 999_999;
+
+    /// `processes` beside Atlas itself.
     pub fn running(own_uid: u32, processes: Vec<Scripted>) -> Self {
         Self::answering(own_uid, Ok(processes))
     }
@@ -45,6 +50,7 @@ impl ScriptedProcesses {
             gone: Vec::new(),
             listings: 0,
             panics: false,
+            is_atlas_hidden: false,
         })))
     }
 
@@ -61,6 +67,11 @@ impl ScriptedProcesses {
 
     pub fn refuse(&self) {
         self.script().answer = Err(Unlisted::Refused);
+    }
+
+    /// The system leaves Atlas itself out of its list.
+    pub fn hide_atlas(&self) {
+        self.script().is_atlas_hidden = true;
     }
 
     /// The next listing panics, and the one after it does not.
@@ -96,9 +107,15 @@ impl Processes for ScriptedProcesses {
     fn own(&self) -> Result<Listed<ProcessRecord>, Unlisted> {
         let mut script = self.script();
         let person = script.own_uid;
+        let atlas = (!script.is_atlas_hidden).then(|| ProcessRecord {
+            key: ProcessKey::fixture(Self::ATLAS),
+            parent: 1,
+            uid: person,
+            name: "ontology-atlas".into(),
+        });
         let records = script.listed()?.iter().map(|row| &row.record);
         let own = records.filter(|record| record.uid == person).cloned();
-        Ok(Listed::new(own.collect()))
+        Listed::own(own.chain(atlas).collect(), Self::ATLAS)
     }
 
     fn programs(&self) -> Result<Listed<PathBuf>, Unlisted> {

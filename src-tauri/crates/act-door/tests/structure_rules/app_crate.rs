@@ -346,7 +346,7 @@ pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
     offences.extend(new_reads.iter().map(|read| {
         format!(
             "[R4] files that run a process listing, `git status` or a session-file read outside \
-             their fact owner rose from {} to {}: `{read}` is new: ask the module that reads it \
+             their fact owner: {} listed, {} now: `{read}` is new: ask the module that reads it \
              already",
             committed.unowned_reads.len(),
             now.unowned_reads.len()

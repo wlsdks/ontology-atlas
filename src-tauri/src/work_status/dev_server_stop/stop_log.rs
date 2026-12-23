@@ -57,6 +57,7 @@ impl StopLog {
             ServerStop::StillRunning => "stillRunning",
             ServerStop::Again => "again",
             ServerStop::Changed => "changed",
+            ServerStop::EndedUnchecked => "endedUnchecked",
         };
         let mut lines = self.lines()?;
         lines.pop();

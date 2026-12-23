@@ -135,28 +135,16 @@ impl StartTime {
 impl ProcessKey {
     /// The key of a child this process spawned and has not waited for. Until that wait the
     /// system keeps the child's number, even once the child has exited, so the start read here
-    /// is the child's own.
+    /// is the child's own. A child that was waited for has no key: its number may be another
+    /// program's.
     pub fn of_child(child: &Child) -> Result<Self, KeyError> {
         let pid = child.id();
+        #[cfg(unix)]
+        signal::exit_of_own_child(pid).map_err(|_| KeyError::Gone)?;
         Ok(Self {
             pid,
             started: kernel::start_of(pid)?,
         })
-    }
-
-    /// The key of a child this process spawned through another library, such as `tokio`, named by
-    /// its number. The kernel must say that this process is its parent, so no other program's
-    /// number becomes a key here.
-    #[cfg(unix)]
-    pub fn of_own_child(pid: u32) -> Result<Self, KeyError> {
-        if kernel::parent_of(pid)? == std::process::id() {
-            Ok(Self {
-                pid,
-                started: kernel::start_of(pid)?,
-            })
-        } else {
-            Err(KeyError::Gone)
-        }
     }
 
     #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -245,10 +233,6 @@ mod kernel {
         record_of(pid).map(|record| StartTime::of_bsd_info(&record))
     }
 
-    pub(super) fn parent_of(pid: u32) -> Result<u32, KeyError> {
-        record_of(pid).map(|record| record.pbi_ppid)
-    }
-
     fn record_of(pid: u32) -> Result<libc::proc_bsdinfo, KeyError> {
         signal::pid(pid).map_err(|_| KeyError::Gone)?;
         if let Some(record) = crate::macos::processes::bsd_info_including_exited(pid) {
@@ -277,19 +261,11 @@ mod kernel {
 #[cfg(target_os = "linux")]
 mod kernel {
     use super::{ActError, KeyError, ProcessKey, Signal, StartTime, signal};
-    use crate::proc_stat::{self, ProcStat};
+    use crate::proc_stat;
     use rustix::io::Errno;
     use rustix::process::{PidfdFlags, pidfd_open, pidfd_send_signal};
 
     pub(super) fn start_of(pid: u32) -> Result<StartTime, KeyError> {
-        read(pid, |stat| StartTime::of_ticks(stat.start_ticks))
-    }
-
-    pub(super) fn parent_of(pid: u32) -> Result<u32, KeyError> {
-        read(pid, |stat| stat.parent)
-    }
-
-    fn read<T>(pid: u32, take: impl FnOnce(ProcStat<'_>) -> T) -> Result<T, KeyError> {
         signal::pid(pid).map_err(|_| KeyError::Gone)?;
         let line = crate::linux::stat_line(pid).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound
@@ -301,7 +277,7 @@ mod kernel {
             }
         })?;
         proc_stat::parse(&line)
-            .map(take)
+            .map(|stat| StartTime::of_ticks(stat.start_ticks))
             .ok_or(KeyError::Unreadable)
     }
 
@@ -374,11 +350,6 @@ mod kernel {
         Err(KeyError::Unreadable)
     }
 
-    #[cfg(unix)]
-    pub(super) fn parent_of(_pid: u32) -> Result<u32, KeyError> {
-        Err(KeyError::Unreadable)
-    }
-
     pub(super) fn unix_seconds(_raw: u64) -> Option<i64> {
         None
     }
@@ -392,7 +363,7 @@ mod kernel {
 #[cfg(unix)]
 #[cfg(test)]
 mod tests {
-    use super::{ActError, ProcessKey, StartTime};
+    use super::{ActError, KeyError, ProcessKey, StartTime};
     use crate::signal::{self, Signal};
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
@@ -435,25 +406,27 @@ mod tests {
             Err(ActError::Gone | ActError::Reused)
         ));
     }
+
     #[test]
-    fn only_a_child_of_this_program_becomes_a_key_by_its_number() {
+    fn a_child_has_a_key_until_it_is_collected() {
         let mut child = Command::new("sleep")
             .arg("30")
             .process_group(0)
             .spawn()
             .expect("the stand-in starts");
-        let running = ProcessKey::of_own_child(child.id());
-        let of_child = ProcessKey::of_child(&child);
+        let running = ProcessKey::of_child(&child).expect("a child's own start is readable");
         signal::kill_group(&child);
         signal::wait_uncollected(&child).expect("it ends");
-        let exited = ProcessKey::of_own_child(child.id());
+        assert_eq!(
+            ProcessKey::of_child(&child).ok(),
+            Some(running),
+            "an exited child still holds its number"
+        );
         child.wait().expect("it is collected");
-        assert!(running.is_ok());
-        assert_eq!(running, of_child);
-        assert_eq!(exited, running, "an exited child still holds its number");
-        for stranger in [1, std::process::id(), u32::MAX] {
+        assert!(matches!(ProcessKey::of_child(&child), Err(KeyError::Gone)));
+        for stranger in [std::process::id(), std::os::unix::process::parent_id()] {
             assert!(
-                ProcessKey::of_own_child(stranger).is_err(),
+                signal::exit_of_own_child(stranger).is_err(),
                 "[R-LIFE-6] {stranger} is no child of this program"
             );
         }

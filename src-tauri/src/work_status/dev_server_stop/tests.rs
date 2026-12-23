@@ -192,6 +192,25 @@ fn a_port_kept_open_outside_the_session_is_still_running() {
     }
 }
 
+/// The server ended, and the system refused the one listing that tells who holds its port now.
+#[test]
+fn a_port_nobody_could_check_after_the_end_is_neither_stopped_nor_in_use() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let stopped = stop(folder.path(), |mac, listing| {
+        if listing > LISTINGS_UP_TO_THE_SIGNAL {
+            mac.end(SERVER);
+        }
+        mac.refuse_listing = listing == LISTINGS_UP_TO_THE_SIGNAL + 2 + LOOKS_FOR_ANOTHER;
+    });
+    assert_eq!(stopped.answer, Some(ServerStop::EndedUnchecked));
+    assert_eq!(
+        logged(&stopped.log),
+        [
+            serde_json::json!({ "ports": [PORT, HMR_PORT], "kind": "node", "result": "endedUnchecked" })
+        ]
+    );
+}
+
 /// Nothing but the look itself may stand between the look and the signal.
 #[test]
 fn the_look_before_the_signal_comes_after_the_line_is_on_disk() {

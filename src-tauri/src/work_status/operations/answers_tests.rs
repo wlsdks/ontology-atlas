@@ -194,8 +194,7 @@ fn computer_with_codex_in(folder: &Path) -> ScriptedProcesses {
         executable: Some(format!("/opt/{name}").into()),
         working_folder: Some(folder.to_path_buf()),
     };
-    let atlas = process(std::process::id(), "atlas", Path::new("/"));
-    ScriptedProcesses::running(PERSON, vec![atlas, process(40, "codex", folder)])
+    ScriptedProcesses::running(PERSON, vec![process(40, "codex", folder)])
 }
 
 /// The three operations of one beat, one after another: asks that overlap would share one listing
@@ -232,9 +231,15 @@ fn a_beat_of_the_board_lists_the_processes_once_and_a_refusal_is_told_as_one() {
         board["agentProcessesRead"],
         json!({ "kind": "unknown", "why": "refused" })
     );
+    // Where the list is never run, a refusal changes nothing about that.
+    let said = if cfg!(target_os = "macos") {
+        "refused"
+    } else {
+        "unsupported"
+    };
     assert_eq!(
-        ask("work_status_agent_sessions", json!({ "steps": false })),
-        Value::Null
+        ask("work_status_agent_sessions", json!({ "steps": false }))["status"],
+        said
     );
     assert_eq!(ask("work_status_fingerprint", json!({})), Value::Null);
 }

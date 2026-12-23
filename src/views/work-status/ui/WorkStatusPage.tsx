@@ -169,8 +169,9 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** The four tabs of one repository under one toolbar. */
-function MonitorScreen({ conflicts, heldSinceMs, chooseButton, ...read }: MonitorRead & { conflicts: number; heldSinceMs: number | null; chooseButton: ReactNode }) {
+function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { conflicts: number; chooseButton: ReactNode }) {
   const t = useTranslations('workStatus');
+  const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
   const cleanup = useCleanup();
   useScreenEscape(monitor.selected !== null, () => monitor.go.select(null));

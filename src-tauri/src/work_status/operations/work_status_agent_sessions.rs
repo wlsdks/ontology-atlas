@@ -58,7 +58,7 @@ impl Fetches<WorkStatusAgentSessions> for Running {
         let read = || {
             sessions_read(
                 &root,
-                &agents?,
+                agents.as_deref(),
                 self.data_folder.as_deref()?,
                 input.read_serial,
                 input.steps,
