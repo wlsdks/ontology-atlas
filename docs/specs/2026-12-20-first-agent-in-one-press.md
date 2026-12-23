@@ -260,3 +260,12 @@ record. To reverse, put the guide link back as the main action.
   one list of failures. A sign-in that waits can be cancelled, is found again by a
   card that comes back, and is replaced by a new press. The Copy table gave way to
   the messages file, which had already moved on from it.
+- 2026-12-23: one press on the map's start page opens the question; the page says
+  what runs while the chat panel is shut, and sends a person who answers with a key
+  or a local model to Agent setup, which has the card. A card that comes back shows
+  the step the install is at. A sign-in counts from its press, so Cancel, Remove and
+  a quit end it before the browser opens; the chat's error card has the same Cancel,
+  since a sign-in given up in the browser would hold up every chat for ten minutes. No
+  answer from `claude` is no longer read as signed out. A folder moved forward for
+  its Node.js never brings an older `claude` along. Remove names only what Atlas
+  holds.

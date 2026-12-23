@@ -101,21 +101,24 @@ who was away reads it; it is kept in memory only, and gives way to what a Remove
 version is at least the one the pinned Claude Code and connector state in `engines.node`. A
 program that gives no answer in 15 seconds still counts and is asked again after 5 minutes; a
 usable one is asked again only when its file changes. An unusable Node.js gives its place on the
-search path to the first usable one, Atlas's own included. When the pin moved and only Atlas's
+search path to the first usable one, Atlas's own included; a folder that also holds an agent
+program an earlier folder already has does not move, so an older `claude` never answers for the
+person's own. When the pin moved and only Atlas's
 older Node.js is here, the card says that Node.js needs a security update; the older copies are
 deleted once the new one answers, one a program still runs from at a later start of the app.
 Remove takes them too, also where the Node.js itself stays for another agent; a copy a program
 still runs from stays, and the card says so. When the person has a Node.js the agents cannot use, the card does not
 mention Node.js and the sheet names the one Atlas installs. The connector counts where npm keeps
-its cache: a fetch asks npm for the place once (`npm config get cache`) and Atlas keeps the
-answer. One Node.js install runs at a time, from the setup or from Check connection, and the second finds the first's.
+its cache: a place the person's `~/.npmrc` names goes first; otherwise a fetch asks npm for it
+once (`npm config get cache`) and Atlas keeps the answer. One Node.js install runs at a time, from the setup or from Check connection, and the second finds the first's.
 
 **Whose sign-in.** Opening a screen copies and changes nothing itself; it asks `claude` whether it
 is signed in, and `claude` may refresh its own files when asked. Claude counts as signed in when
 Atlas's own folder is, when the terminal has a login that starting a chat would copy (the start
 copies it), or when the sign-in is this computer's: a Console profile in the home folder, or an
 organization's managed settings, answers in an empty folder too, so nothing is copied. Claude's
-page names which one its chats use. After a sign-in press only Atlas's folder is asked. A copy the
+page names which one its chats use. A `claude` that gives no answer in time is not read as signed
+out, and Agent setup still offers the chat. After a sign-in press only Atlas's folder is asked. A copy the
 keychain refused stops the terminal's login from counting for a minute; a file that could not be
 linked, until Atlas restarts. While a sign-in runs no start copies the terminal's login over it. On
 the Mac the sign-in is an item in the login keychain, named `Claude Code-credentials-` and a hash
@@ -134,7 +137,8 @@ package is in Atlas's npm folder, or it starts through npx and this computer has
 Node.js). While a Claude chat works, starts or waits for an answer it deletes nothing and names
 the folder by its last two names; while any agent is being installed it deletes nothing and names
 that agent. It ends idle chats and a waiting browser sign-in itself, with every process that
-sign-in started, and no install, chat or sign-in begins until it is over
+sign-in started, waits for a chat that is just looking for its programs, and no install, chat or
+sign-in begins until it is over
 (`src-tauri/src/acp/clearing.rs`). What it did, a Node.js that stayed included, stands in the row's
 place until the person leaves the agent, and the connection check made before it goes, also when Remove stopped partway. Deleting the app deletes none of this, except on Windows
 when Delete the application data is ticked in the uninstaller. Installing Atlas again brings Remove back, because it reads what is on the disk.
