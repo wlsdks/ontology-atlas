@@ -50,6 +50,7 @@ export function keyUpdatesOf(updates: Readonly<Record<string, FrontmatterUpdateV
 const EDIT_ERROR_CODES: readonly EditErrorCode[] = [
   'identity-uid',
   'identity-history',
+  'identity-kind',
   'already-exists',
   'case-only-rename',
   'invalid-title',
@@ -175,9 +176,10 @@ export function previewPatch(
 }
 
 /**
- * Resolves when `text` may be saved whole at `slug` over `before` (`null` for a new note); rejects
- * a changed, malformed or claimed identity with the codes a key edit is refused by.
+ * `text` as it is to be saved whole at `slug` over `before` (`null` for a new note): with the note's
+ * `uid:` line where it has none. Rejects a changed, malformed or claimed identity with the codes a
+ * key edit is refused by.
  */
-export async function checkNoteText(rootPath: string, slug: string, text: string, before: string | null): Promise<void> {
-  await invokeOrRefuse()<null>('vault_edit_check_text', { rootPath, slug, text, before });
+export function noteTextToSave(rootPath: string, slug: string, text: string, before: string | null): Promise<string> {
+  return invokeOrRefuse()<string>('vault_edit_check_text', { rootPath, slug, text, before });
 }

@@ -204,10 +204,10 @@ export function BlockImportModule({
       for (let i = 0; i < plan.writes.length; i += 1) {
         const write = plan.writes[i];
         // Reload the manifest only on the last write — the same contract as bootstrap's run of creates.
-        await createDoc(write.slug, write.content, {
+        const content = await createDoc(write.slug, write.content, {
           skipRefresh: i < plan.writes.length - 1,
         });
-        landed.push(write);
+        landed.push({ slug: write.slug, content });
       }
       dispatchImportUi({ type: "complete-import", text: t("importDone", { count: plan.writes.length }) });
     } catch {

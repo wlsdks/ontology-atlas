@@ -1,7 +1,9 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
 
-fn is_node_modules_bin(entry: &Path) -> bool {
+/// Where npm puts the programs of a project's packages. Whoever wrote the project chose them, so
+/// one named `claude` or `node` there must never answer for the person's own.
+pub(crate) fn is_node_modules_bin(entry: &Path) -> bool {
     let mut tail = entry.components().rev();
     matches!(tail.next(), Some(Component::Normal(last)) if last == ".bin")
         && matches!(tail.next(), Some(Component::Normal(parent)) if parent == "node_modules")

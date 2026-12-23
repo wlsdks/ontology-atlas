@@ -6,6 +6,8 @@
 //! (88) for the CLI and (89) for Node.
 
 pub(crate) mod commands;
+mod effects;
+pub(crate) mod jobs;
 pub(crate) mod remove;
 pub(crate) mod run;
 
@@ -13,7 +15,9 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
+use crate::acp::install::failure::{InstallError, Reason};
 use crate::acp::install::{cli, node};
+use crate::acp::isolation::{CurrentLogin, KeptSignIn};
 use crate::acp::launch::AcpLaunch;
 
 /// The runtimes Atlas sets up from nothing: it installs them and signs them in for the app's
@@ -92,19 +96,40 @@ impl Step {
     }
 }
 
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each flag is an independent fact the answer reports, not a state of one machine"
-)]
+/// The Node.js the agent would run on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum RuntimeFact {
+    Found,
+    Missing,
+    /// Only a copy Atlas installed before its pin moved is here; it does not count.
+    Update,
+    /// The person has a Node.js the agents cannot use, too old say. Atlas installs its own beside
+    /// it, and the card says nothing of theirs.
+    Unusable,
+}
+
 /// What the card says is on this computer, each found or not yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Facts {
     pub program: bool,
-    pub runtime: bool,
-    pub signed_in: bool,
-    /// Something Atlas set up is in its folders, so Remove has something to delete.
+    pub runtime: RuntimeFact,
+    pub sign_in: CurrentLogin,
+    /// Remove has something to delete, a file an earlier press left behind included.
     pub atlas_installed: bool,
+    pub removes: Removes,
+    /// A past conversation of this agent is on this computer.
+    pub past_chats: bool,
+}
+
+/// What Remove would take now, so the page names only that.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Removes {
+    pub program: bool,
+    pub node: bool,
+    pub sign_in: KeptSignIn,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,6 +137,7 @@ pub(crate) struct Plan {
     pub runtime_id: String,
     pub facts: Facts,
     pub steps: Vec<Step>,
+    pub home: Option<PathBuf>,
     pub app_data: PathBuf,
     /// The PATH each command runs with: the directories the plan resolved its programs in.
     pub path_env: String,
@@ -142,7 +168,12 @@ impl Plan {
 
     /// The download and what it unpacks to, summed; the disk check compares free space with it.
     pub(crate) fn disk_bytes(&self) -> Option<u64> {
+        self.disk_bytes_of(|_| true)
+    }
+
+    pub(crate) fn disk_bytes_of(&self, counted: impl Fn(StepKind) -> bool) -> Option<u64> {
         self.install_steps()
+            .filter(|step| counted(step.kind))
             .map(|step| step.size.map(|size| size.download + size.disk))
             .sum()
     }
@@ -155,8 +186,8 @@ pub(crate) struct Inputs<'a> {
     pub path_env: Option<&'a OsStr>,
     pub app_data: &'a Path,
     pub probe: &'a FsProbe<'a>,
-    /// Asked only when the program is already here: whether the app's folder is signed in.
-    pub signed_in: &'a dyn Fn(&Path, &str) -> bool,
+    /// Asked only when the program is already here: the sign-in a conversation started now would use.
+    pub sign_in: &'a dyn Fn(&Path, &str) -> CurrentLogin,
     /// `node::MANAGED_NODE` in the app.
     pub node_artifact: Option<node::ManagedNodeArtifact>,
 }
@@ -242,10 +273,6 @@ pub(crate) const PACKAGE_SIZES: &[(&str, &str, StepSize)] = &[
     ),
 ];
 
-/// The unpacked Node folder, measured 2026-12-20 for v24.22.1 on darwin-arm64 (`du -sk`); the
-/// other platforms' archives are within a few MB of it.
-const NODE_UNPACKED_BYTES: u64 = 209_072_128;
-
 fn exe(name: &str) -> String {
     if cfg!(windows) {
         format!("{name}.cmd")
@@ -258,10 +285,10 @@ fn exe(name: &str) -> String {
     clippy::too_many_lines,
     reason = "kept whole until the function-size follow-up splits it"
 )]
-/// Builds the plan. `Err("unsupported")` for a runtime Atlas does not set up, or a computer
-/// without a pinned Node when Node is missing.
-pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
-    let unsupported = || "unsupported".to_string();
+/// Builds the plan. `Unsupported` for a runtime Atlas does not set up, or a computer without a
+/// pinned Node when Node is missing.
+pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, InstallError> {
+    let unsupported = || InstallError::from(Reason::Unsupported);
     let runtime_id = inputs.runtime_id;
     if !SETS_UP_IN_APP.contains(&runtime_id) {
         return Err(unsupported());
@@ -286,6 +313,14 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
     let node_found = ["node", "npm", "npx"]
         .iter()
         .all(|name| found(name).is_some());
+    let unusable_node = dirs
+        .iter()
+        .filter(|dir| Some(*dir) != managed_node_bin.as_ref())
+        .any(|dir| {
+            (inputs.probe.list_dir)(dir)
+                .iter()
+                .any(|name| name == node::NODE_FILE)
+        });
     let cli_now = found(cli_name);
 
     // After a step, its programs are where the step puts them; the later steps resolve with that.
@@ -294,7 +329,7 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
     if !node_found {
         let artifact = artifact.ok_or_else(unsupported)?;
         let bin = managed_node_bin.clone().ok_or_else(unsupported)?;
-        predicted.push(bin.join(if cfg!(windows) { "node.exe" } else { "node" }));
+        predicted.push(bin.join(node::NODE_FILE));
         predicted.extend(["npm", "npx"].map(|name| bin.join(exe(name))));
         let archive = node::archive_path(app_data, &artifact);
         steps.push(Step {
@@ -302,7 +337,7 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
             version: Some(node::MANAGED_NODE_VERSION.to_string()),
             size: Some(StepSize {
                 download: artifact.bytes,
-                disk: NODE_UNPACKED_BYTES,
+                disk: node::NODE_UNPACKED_BYTES,
             }),
             actions: vec![
                 Action::Download {
@@ -390,10 +425,10 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
     }
 
     let config_dir = app_data.join("agent-config").join(runtime_id);
-    let signed_in = cli_now
-        .as_deref()
-        .is_some_and(|cli| (inputs.signed_in)(cli, &path_env));
-    if !signed_in {
+    let sign_in = cli_now.as_deref().map_or(CurrentLogin::SignedOut, |cli| {
+        (inputs.sign_in)(cli, &path_env)
+    });
+    if sign_in == CurrentLogin::SignedOut {
         let cli = cli_now
             .clone()
             .or_else(|| resolve_command(cli_name, &dirs_after, &after))
@@ -412,20 +447,43 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
         });
     }
 
-    let atlas_installed = artifact
-        .is_some_and(|artifact| node::managed_node_present_for(app_data, &artifact))
-        || managed_bin.join(exe(cli_name)).exists()
-        || managed_bin.join(cli_name).exists()
-        || crate::acp::isolation::signed_in_here(&config_dir);
+    let kept = crate::acp::isolation::kept_for(runtime_id, app_data);
+    let removes = Removes {
+        program: cli::AgentPackage::of(runtime_id, app_data).is_some_and(|own| own.is_here()),
+        node: !node::older::older_copies(app_data).is_empty()
+            || node::managed_node_root(app_data).exists()
+                && remove::agent_node_serves(
+                    runtime_id,
+                    inputs.home,
+                    inputs.path_env,
+                    app_data,
+                    inputs.probe,
+                )
+                .is_none(),
+        sign_in: kept.sign_in,
+    };
     Ok(Plan {
         runtime_id: runtime_id.to_string(),
         facts: Facts {
             program: cli_now.is_some(),
-            runtime: node_found,
-            signed_in,
-            atlas_installed,
+            runtime: if node_found {
+                RuntimeFact::Found
+            } else if artifact
+                .is_some_and(|artifact| node::older::older_copy_present(app_data, &artifact))
+            {
+                RuntimeFact::Update
+            } else if unusable_node {
+                RuntimeFact::Unusable
+            } else {
+                RuntimeFact::Missing
+            },
+            sign_in,
+            atlas_installed: removes.program || removes.node || kept.removable,
+            removes,
+            past_chats: kept.past_chats,
         },
         steps,
+        home: inputs.home.map(Path::to_path_buf),
         app_data: app_data.to_path_buf(),
         path_env,
         connector,
@@ -489,17 +547,22 @@ pub(crate) fn rendered_command(command: &std::process::Command, named_env: &[&st
 pub(crate) fn matches_shown(
     command: &std::process::Command,
     action: &Action,
-) -> Result<(), String> {
+) -> Result<(), InstallError> {
+    let mismatch = || InstallError::failed("plan-mismatch");
     let Action::Run { env, .. } = action else {
-        return Err("plan-mismatch".to_string());
+        return Err(mismatch());
     };
     let names: Vec<&str> = env.iter().map(|(name, _)| name.as_str()).collect();
     if rendered_command(command, &names) == shown_line(action) {
         Ok(())
     } else {
-        Err("plan-mismatch".to_string())
+        Err(mismatch())
     }
 }
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[cfg(unix)]
+mod come_back_tests;

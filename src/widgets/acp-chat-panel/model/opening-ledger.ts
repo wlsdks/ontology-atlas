@@ -21,8 +21,13 @@ export const openingLedger = {
     return true;
   },
   send(nonce: number) {
-    openingLedger.spend(nonce);
+    spent.add(nonce);
     sent.add(nonce);
+  },
+  /** Its turn was cut off, so it may be sent once more; it kept its name for that. */
+  reopen(nonce: number) {
+    spent.delete(nonce);
+    sent.delete(nonce);
   },
   isSent: (nonce: number) => sent.has(nonce),
   name(nonce: number, named: string | undefined) {
