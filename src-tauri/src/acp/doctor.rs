@@ -195,7 +195,12 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
 
     let can_sign_in = SIGNS_IN_FOR_A_FOLDER.contains(&ctx.runtime_id) && ctx.cli.is_some();
     out.push(match ctx.isolated_logged_out {
-        Some(true) => AcpCheck::problem("login", can_sign_in, None),
+        Some(true) => {
+            // A Reconnect brings the terminal's sign-in back; a person without one must read that.
+            let nobody = ctx.terminal_logged_in == Some(false);
+            let detail = nobody.then(|| "terminal-none".to_string());
+            AcpCheck::problem("login", can_sign_in, detail)
+        }
         Some(false) => {
             let made_in_atlas = acp::isolation::isolation_for(ctx.runtime_id)
                 .is_some_and(|spec| acp::isolation::signed_in_here(&spec.dir(ctx.app_data_dir)));
@@ -638,6 +643,25 @@ mod tests {
                 .unwrap_err()
                 .starts_with("not-repairable")
         );
+    }
+
+    /// "Signed out" with a signed-in terminal has another way out than with none, and a terminal
+    /// that gave no answer is not called signed out.
+    #[test]
+    fn a_signed_out_check_says_whether_the_terminal_has_a_sign_in() {
+        let base = crate::test_folder::TestFolder::new("doctor-terminal");
+        for (terminal, detail) in [
+            (Some(false), Some("terminal-none")),
+            (Some(true), None),
+            (None, None),
+        ] {
+            let mut c = ctx(&base, None);
+            c.isolated_logged_out = Some(true);
+            c.terminal_logged_in = terminal;
+            let checks = diagnose(&c);
+            let login = state_of(&checks, "login").unwrap();
+            assert_eq!(login.detail.as_deref(), detail, "{terminal:?}");
+        }
     }
 
     #[test]
