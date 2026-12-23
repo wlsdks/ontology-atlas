@@ -142,6 +142,7 @@ export function LibraryIndexColumn({
               running: lintRunning,
               unseen: reportUnseen && opened?.kind !== "report",
             }}
+            log={{ open: opened?.kind === "log", onOpen: () => choose({ kind: "log" }) }}
             home={homeRow}
             onAskInside={onAskInside}
             busy={busy}

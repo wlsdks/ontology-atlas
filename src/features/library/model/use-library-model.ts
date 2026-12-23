@@ -48,8 +48,8 @@ export interface LibraryUiModel {
   offTemplateCount: number;
   /** The version each read wiki page was read in, by slug. */
   pageFacts: ReadonlyMap<string, LibraryPageFacts>;
-  /** Last Compile and Check runs from `wiki/_log.md`; null when the log has no such line. */
-  log: { lastCompile: WikiLogEntry | null; lastLint: WikiLogEntry | null };
+  /** The runs `wiki/_log.md` names, in file order, and the last Compile and Check; null when it has no such line. */
+  log: { entries: readonly WikiLogEntry[]; lastCompile: WikiLogEntry | null; lastLint: WikiLogEntry | null };
   /**
    * The verdicts of the pages shown, grouped by finding kind. `validate_wiki` reads every file, so it
    * also counts replaced answers. The `unmeasured` field names pages not yet read.
@@ -225,7 +225,7 @@ export function useLibraryModel({
   }, [answered, log, pageFacts, pagesBySlug, retainedAnswers, shownPages, structural, unanswered, verdicts]);
 }
 
-/** The last Compile and Check the wiki's own log names; read again only when the log changed. */
+/** What the wiki's own log names; read again only when the log changed. */
 function useWikiLog({ docs, fileHandles, enabled }: {
   docs: readonly VaultDoc[];
   fileHandles: Map<string, FileSystemFileHandle>;
@@ -261,6 +261,7 @@ function useWikiLog({ docs, fileHandles, enabled }: {
     // removed.
     const entries = hasLog ? logEntries : [];
     return {
+      entries,
       lastCompile: entries.findLast((entry) => entry.kind === "compile") ?? null,
       lastLint: entries.findLast((entry) => entry.kind === "lint") ?? null,
     };

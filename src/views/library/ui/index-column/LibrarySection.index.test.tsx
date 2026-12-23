@@ -30,6 +30,7 @@ function Harness({ onNewPage = null, onSelect = () => {}, report = null, model =
   const t = useTranslations("library");
   return (
     <LibrarySection
+      log={{ open: false, onOpen: () => {} }}
       model={model}
       selectedSlug={null}
       selectedSourcePath={null}

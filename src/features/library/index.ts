@@ -27,6 +27,7 @@ export { buildWikiShapeFixBrief } from "./lib/wiki/wiki-fix-brief";
 export type { LintNodeCandidate } from "./lib/wiki/lint-brief";
 export { buildProposeNodeBrief } from "./lib/wiki/propose-node-brief";
 export { judgePageWrite, wikiPagePathOf } from "./lib/wiki/tauri-wiki-judgement";
+export type { WikiLogEntry } from "./lib/wiki/wiki-log";
 export { appendWikiLog, describeCompileTurn, describeLintTurn } from "./lib/wiki/wiki-log";
 export type { PageWriteRequest, PageWriteVerdict } from "./lib/wiki/tauri-wiki-judgement";
 export { describeWikiProblem, wikiProblemMachineLine } from "./lib/wiki/describe-wiki-problem";

@@ -1231,5 +1231,16 @@
     },
     "reading": "위키 문서를 읽는 중 · 지금까지 {count, number}개",
     "pageGone": "{title} 문서가 wiki/에 더 없어요. 목록으로 돌아왔어요."
+  },
+  "log": {
+    "compile": "문서 씀",
+    "lint": "위키 검사",
+    "fix": "검사 결과 고침",
+    "new": "새 문서",
+    "revised": "고친 문서",
+    "unchanged": "바뀐 문서 없음",
+    "gone": "{name}(지금은 없음)",
+    "older": "이전 기록 {count, number}개 더 보기",
+    "empty": "아직 기록이 없어요. 에이전트가 위키 문서를 쓰거나 검사하면 여기에 남아요."
   }
 }

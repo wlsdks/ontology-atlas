@@ -115,7 +115,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const nativeVaultRootPath = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
 
   const holds = useCallback((opened: NonNullable<LibrarySelection>) =>
-    opened.kind === "report"
+    opened.kind === "report" || opened.kind === "log"
     || (opened.kind === "wiki"
       ? (manifest?.docs ?? []).some((doc) => doc.slug === opened.slug)
       : (manifest?.sources ?? []).some((source) => source.path === opened.path)), [manifest]);
@@ -154,7 +154,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const changeSegment = useCallback((next: LibraryIndexSegment) => {
     placeSwitchFocusRef.current = document.activeElement;
     // The check results are the Wiki's own view: Sources opens on its overview, not over them.
-    setSelected((opened) => (next === "sources" && opened?.kind === "report" ? null : opened), next);
+    setSelected((opened) => (next === "sources" && (opened?.kind === "report" || opened?.kind === "log") ? null : opened), next);
   }, [setSelected]);
   const [workBusy, setBusy] = useState(false);
   const sourceCopyScope = useVaultIdentityScope();
@@ -320,9 +320,11 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     };
   }, [compileBlocked, compileSources, model.sources, showAdded, turnRunning]);
   const [, setAskedOutside] = useKeptDeskState<string | null>(workVaultScope, 'askedOutside', null);
+  const [, setDeskQuestion] = useKeptDeskState(workVaultScope, 'question', '');
   const askInside = (question: string) => {
     setSelected(null, 'wiki');
     setHomeSurface(null);
+    setDeskQuestion(question);
     setAskedOutside(question);
   };
   const answerFiling = answerFilingKind(lastAnswer, deskReport, workVaultScope);

@@ -20,6 +20,9 @@ export function writerLabel(createdBy: string | null | undefined, t: LibraryLabe
     const known = Object.keys(RUNTIME_NAMES).find((key) => id === key || id.startsWith(`${key}-`));
     return t("wiki.writer.agent", { name: known ? RUNTIME_NAMES[known] : id });
   }
+  // An automation's own name, as the person gave it.
+  const round = /^round:(.+)$/.exec(createdBy);
+  if (round) return round[1];
   const model = /^model:(.+)$/.exec(createdBy);
   if (model) return t("wiki.writer.model", { name: model[1] });
   return createdBy;

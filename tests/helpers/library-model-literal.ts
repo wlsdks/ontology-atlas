@@ -46,7 +46,7 @@ export function libraryModel({ sources = [], wikiPages = [], ...over }: Partial<
     structural: { groups: [], findingCount: 0, pageCount: wikiPages.length, blockingPageCount: 0, fitPageCount: wikiPages.length, unmeasured: [] },
     pageFacts: new Map(),
     retainedAnswers: [],
-    log: { lastCompile: null, lastLint: null },
+    log: { entries: [], lastCompile: null, lastLint: null },
     ...over,
   };
 }

@@ -1231,5 +1231,16 @@
     },
     "reading": "正在读取 wiki 页面 · 目前 {count, number} 个",
     "pageGone": "{title} 已不在 wiki/ 中。已回到目录。"
+  },
+  "log": {
+    "compile": "写了页面",
+    "lint": "检查了 Wiki",
+    "fix": "修复了检查结果",
+    "new": "新建",
+    "revised": "修改",
+    "unchanged": "没有页面改动",
+    "gone": "{name}（已不存在）",
+    "older": "再显示 {count, number} 条更早的记录",
+    "empty": "还没有记录。智能体编写、检查或修复 Wiki 后，会列在这里。"
   }
 }

@@ -64,7 +64,7 @@ export function useLibraryFocus({
           ? `wiki:${selected.slug}`
           : selected.kind === "source"
             ? `source:${selected.path}`
-            : "report",
+            : selected.kind,
   );
   const lastFocusedSelection = useRef<typeof selected | undefined>(undefined);
   useEffect(() => {

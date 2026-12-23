@@ -30,7 +30,8 @@ const onAskInside = vi.fn();
 function Harness({ segment, sources }: { segment: 'wiki' | 'sources'; sources: string[] }) {
   const t = useTranslations('library');
   return (
-    <LibrarySection model={libraryModel({ sources: sources.map((path) => sourceRow(path)), wikiPages: PAGES })}
+    <LibrarySection
+      log={{ open: false, onOpen: () => {} }} model={libraryModel({ sources: sources.map((path) => sourceRow(path)), wikiPages: PAGES })}
       selectedSlug={null} selectedSourcePath={null} onSelect={() => {}} onOpenSource={() => {}} vaultScope="folder-a" vaultRootPath="/folder-a"
       onAddFiles={() => {}} onFindDocuments={() => {}} onImportFromService={() => {}} segment={segment} onSegmentChange={() => {}} onAskInside={onAskInside} busy={false} t={t} />
   );

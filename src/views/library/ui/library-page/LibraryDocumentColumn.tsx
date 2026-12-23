@@ -12,7 +12,7 @@ import {
   type LibraryUiModel,
   type WikiTemplateProblem,
 } from "@/features/library";
-import { DocReadingPane, shouldShowOutlineRail } from "@/widgets/doc-reading-pane";
+import { DocReadingPane, useBackToTop, shouldShowOutlineRail } from "@/widgets/doc-reading-pane";
 import {
   DocsVaultEditor, DocsVaultViewer, DocumentActions, readWholeNotes, useWaitingDraft, type useDocumentEditing,
 } from "@/widgets/docs-vault";
@@ -25,6 +25,7 @@ import { workRuns } from "@/features/work-run";
 import { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import { useAnswerRefresh } from "../../lib/questions/use-answer-refresh";
 import { LibraryCheckReport } from "../check-report/LibraryCheckReport";
+import { WikiLog } from "../wiki-log/WikiLog";
 import { SelectionAsk } from "../questions/SelectionAsk";
 import { SourceReader } from "../sources/SourceReader";
 import { WikiPageHeader } from "../wiki/WikiPageHeader";
@@ -90,6 +91,8 @@ export function LibraryDocumentColumn({
     handleReportHeadingNavigate, outlineHeadings, handleHeadingNavigate, vaultSlugs, getDocContent,
     resolveImage, linkTargets, neighbours, recordedHash, changedSources,
   } = reader;
+  const logScrollRef = useRef<HTMLDivElement | null>(null);
+  const logBackToTop = useBackToTop(logScrollRef, opened?.kind === "log" ? "library:log" : null);
   const { revealFile, fileManager } = sources;
   const {
     pendingAskRef, fixedKeys, handleFix, pageBodyRef, findings, openCandidates, reportHeadings,
@@ -189,6 +192,17 @@ export function LibraryDocumentColumn({
       data-testid="library-document-column"
       className={cn("flex min-h-0 min-w-0 flex-1 flex-col", !selected && "hidden")}
     >
+    {opened?.kind === "log" ? (
+      <DocReadingPane data-testid="library-log-pane" scrollRef={logScrollRef} outline={null} backToTop={logBackToTop}>
+        <WikiLog
+          entries={model.log.entries}
+          nowMs={nowMs}
+          pageTitle={wikiPageTitle}
+          onOpenPage={(slug) => choose({ kind: "wiki", slug })}
+          t={t}
+        />
+      </DocReadingPane>
+    ) : null}
     {opened?.kind === "report" ? (
       <DocReadingPane
         data-testid="library-report-pane"
@@ -413,7 +427,7 @@ export function LibraryDocumentColumn({
         />
       </div>
     ) : opened ? (
-      opened.kind === "report" ? null : <p data-testid="library-reader-opening" className="px-10 pt-10 text-body leading-body text-[color:var(--color-text-tertiary)]">{t("source.opening")}</p>
+      opened.kind === "report" || opened.kind === "log" ? null : <p data-testid="library-reader-opening" className="px-10 pt-10 text-body leading-body text-[color:var(--color-text-tertiary)]">{t("source.opening")}</p>
     ) : null}
     </div>
   );

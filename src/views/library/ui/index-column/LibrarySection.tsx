@@ -91,6 +91,8 @@ export interface LibrarySectionProps {
     /** A check finished and this person has not opened the report since. */
     unseen?: boolean;
   } | null;
+  /** The wiki's log: whether it is open, and the press that opens it. */
+  log: { open: boolean; onOpen: () => void };
   /** The first row of either list: the tab's home, and the way out of an open page. */
   home?: IndexHomeRow | null;
   /** Asks the words nothing was named with of the documents themselves, on the Wiki's home. */
@@ -129,6 +131,7 @@ export function LibrarySection({
   findings = NO_FINDINGS,
   readingCount = null,
   report = null,
+  log,
   home = null,
   onAskInside,
   segment,
@@ -367,6 +370,8 @@ export function LibrarySection({
         home={home}
         logLabel={t("wikiIndex.views.log")}
         logValue={logValue}
+        logOpen={log.open}
+        onOpenLog={log.onOpen}
         checkLabel={t("report.title")}
         checkValue={checkValue}
         checkOpen={report?.open ?? false}

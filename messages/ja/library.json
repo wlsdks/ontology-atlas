@@ -1231,5 +1231,16 @@
     },
     "reading": "wikiページを読み込み中 · これまでに{count, number}件",
     "pageGone": "{title}はもうwiki/にありません。一覧に戻りました。"
+  },
+  "log": {
+    "compile": "Wikiページを作成",
+    "lint": "Wikiを検査",
+    "fix": "検査結果を修正",
+    "new": "新しいページ",
+    "revised": "直したページ",
+    "unchanged": "変わったページなし",
+    "gone": "{name}(今はありません)",
+    "older": "以前の記録をさらに{count, number}件表示",
+    "empty": "まだ記録がありません。エージェントがWikiページを書いたり検査したりすると、ここに残ります。"
   }
 }

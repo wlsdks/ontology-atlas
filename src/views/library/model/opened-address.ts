@@ -6,10 +6,11 @@ import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-prefe
 
 import type { LibrarySelection } from "./library-selection";
 
-/** What the address says is open: a source (`source`, with the cited place in `at`), a page or the check results. */
+/** What the address says is open: a source (`source`, with the cited place in `at`), a page, the check results or the wiki's log. */
 export function openedOfSearch({ source, at, page, view }: LibrarySearch): LibrarySelection {
   if (source) return { kind: "source", path: source, ...(at ? { anchor: at } : {}) };
   if (page) return { kind: "wiki", slug: page };
+  if (view === "log") return { kind: "log" };
   return view === "checks" ? { kind: "report" } : null;
 }
 
@@ -19,7 +20,7 @@ export function searchOfOpened(opened: LibrarySelection): Pick<LibrarySearch, "s
     source: opened?.kind === "source" ? opened.path : undefined,
     at: opened?.kind === "source" ? opened.anchor : undefined,
     page: opened?.kind === "wiki" ? opened.slug : undefined,
-    view: opened?.kind === "report" ? "checks" : undefined,
+    view: opened?.kind === "report" ? "checks" : opened?.kind === "log" ? "log" : undefined,
   };
 }
 

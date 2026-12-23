@@ -1231,5 +1231,16 @@
     },
     "reading": "Reading wiki pages · {count, number} so far",
     "pageGone": "{title} is no longer in wiki/. Showing the index."
+  },
+  "log": {
+    "compile": "Wrote pages",
+    "lint": "Checked the wiki",
+    "fix": "Fixed check results",
+    "new": "New",
+    "revised": "Revised",
+    "unchanged": "No page changed",
+    "gone": "{name} (no longer here)",
+    "older": "Show {count, number} earlier runs",
+    "empty": "Nothing yet. When an agent writes, checks or fixes the wiki, the run is listed here."
   }
 }

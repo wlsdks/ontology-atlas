@@ -20,7 +20,7 @@ folder with sources and no page opens on Sources and every other folder on its p
 the same screen.
 
 **The address names what is open** (2026-12-23). `?source=<path>` (with the cited place in `at`),
-`?page=<slug>` and `?view=checks` say what the reader shows beside `?tab=`, so each thing opened is one
+`?page=<slug>`, `?view=checks` and `?view=log` say what the reader shows beside `?tab=`, so each thing opened is one
 step Back returns from, and a reload opens it again. An address with a tab alone is that place's home;
 one with neither, as the rail's, gives back what this folder had open last. A step whose file has left
 the folder reads as the home. Entering Sources from Check results opens the overview.
@@ -518,7 +518,8 @@ documents does.
 
 The Wiki half is the wiki's index (`docs/specs/2026-11-21-library-index-column.md`, I-2):
 the search field with a "+" for **New page** beside it, two 32px view rows — **Log**, with
-the date of the last compile or check, and **Check results**, with the count of findings,
+the date of the last compile or check, which opens the runs of `wiki/_log.md` newest first with the
+pages each one left as links, and **Check results**, with the count of findings,
 its running glyph and its unseen dot — a hairline, then the pages in two groups: *Needs a look*
 with each page's first reason, and *Pages* for the rest, so a page stands once
 (decision 2026-12-23, over the grouping by the number of sources). Every page row is 44px, two
