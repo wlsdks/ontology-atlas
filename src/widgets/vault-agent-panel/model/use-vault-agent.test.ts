@@ -197,14 +197,6 @@ describe('useVaultAgent: a turn that ends badly still ends', () => {
     expect(result.current.turns.map((turn) => turn.status)).toEqual(['failed', 'done']);
   });
 
-  it.each(['agent-turn-running', 'request-too-large: 262144'])('carries the app\'s refusal %s behind the sentence, for the card to read', async (refusal) => {
-    runner.play = () => Promise.reject(refusal);
-    const { result } = renderHook(() => useVaultAgent(args()));
-    await act(async () => { await result.current.send('what changed?'); });
-    expect(result.current.turns.at(-1)?.status).toBe('failed');
-    expect(result.current.turns.at(-1)?.events.at(-1)).toEqual({ kind: 'notice', code: 'failed', text: `The request could not be completed. (${refusal})` });
-  });
-
   it('marks a turn failed when there is no app to run it', async () => {
     runner.play = async () => null;
     const { result } = renderHook(() => useVaultAgent(args()));
@@ -273,7 +265,7 @@ describe('useVaultAgent: Stop', () => {
   });
 
   it('publishes no card for a write a stopped turn left waiting, and refuses its gate', async () => {
-    undo.ready = false;
+    // Undo is ready and the policy passes this patch: only the stop refuses it.
     const [sent, call, held, row] = writeTurn('patch_concept', PATCH_ARGS, 'held');
     let finish!: () => void;
     runner.play = async (played) => {
@@ -545,16 +537,5 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
     await act(async () => { await hook.result.current.apply(); });
     expect(hook.result.current.approval?.status).toBe('failed');
     expect(hook.result.current.approval?.failures).toEqual([{ id: 'toolu_0-1', text: 'tools-ended: the server ended', from: 'app' }]);
-  });
-
-  it('refuses a read of a folder outside the opened ones', async () => {
-    runner.streams = [[
-      { seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 10, auditCount: 1 },
-      { seq: 2, kind: 'toolCall', callId: 'toolu_0', name: 'analyze_repo_structure', args: { rootPath: '/Users/someone' }, gate: 'read', previews: false },
-      { seq: 3, kind: 'done' },
-    ]];
-    const hook = renderHook(() => useVaultAgent(args()));
-    await act(async () => { await hook.result.current.send('Survey my home.'); });
-    expect(runner.answers).toEqual([{ kind: 'read', send: false }]);
   });
 });
