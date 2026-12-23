@@ -270,6 +270,7 @@ impl Operation for EndedReader {
 
 impl Fetch for EndedReader {
     const DEADLINE: Duration = LONG;
+    const ASK_AGAIN: Duration = Duration::from_secs(7);
     type Input = EndedReaderInput;
     type Output = bool;
     type Failure = ShelfBookFailure;
@@ -348,7 +349,10 @@ fn a_reader_that_never_returns_fails_on_time_and_every_other_subject_still_answe
     for ask in asks {
         let told = RUNTIME.block_on(ask).expect("the ask ran");
         let failure = told.expect("[C5] an asker was left waiting").unwrap_err();
-        assert!(matches!(failure, Failure::DeadlinePassed), "{failure}");
+        assert!(
+            matches!(failure, Failure::DeadlinePassed { .. }),
+            "{failure}"
+        );
     }
     let held = HELD_BY_THE_MOUNT.load(SeqCst);
     let elsewhere = fetched(&library, "reader_thread", &json!({}));
@@ -383,11 +387,52 @@ fn every_failure_of_the_door_says_who_must_act() {
             Failure::refused(&ShelfBookFailure::NoBookThere),
             FailureClass::Changed,
         ),
-        (Failure::DeadlinePassed, FailureClass::NotNow),
+        (
+            Failure::DeadlinePassed { ask_again: LONG },
+            FailureClass::NotNow,
+        ),
         (Defect::Panicked.into(), FailureClass::Defect),
     ] {
         assert_eq!(failure.class(), class, "[R-ERR-2] {failure}");
     }
+}
+
+#[test]
+fn a_failure_tells_whether_and_when_asking_again_can_help() {
+    let ended = |is_late: bool| {
+        let input = json!({ "isLate": is_late });
+        let failure = fetched(&library(), "ended_reader", &input).unwrap_err();
+        json!(failure.told())
+    };
+    assert_eq!(
+        ended(true),
+        json!({ "code": "deadline-passed", "class": "not-now", "retry": { "kind": "after", "afterMs": 7000 } }),
+        "a late read says its own pause"
+    );
+    assert_eq!(
+        ended(false),
+        json!({ "code": "no-book-there", "class": "changed", "retry": { "kind": "never" } })
+    );
+    for (class, retry) in [
+        (FailureClass::Invalid, json!({ "kind": "never" })),
+        (FailureClass::NotAllowed, json!({ "kind": "never" })),
+        (FailureClass::Changed, json!({ "kind": "never" })),
+        (FailureClass::Superseded, json!({ "kind": "never" })),
+        (
+            FailureClass::NotNow,
+            json!({ "kind": "after", "afterMs": 250 }),
+        ),
+        (FailureClass::Outside, json!({ "kind": "ask" })),
+        (FailureClass::Defect, json!({ "kind": "never" })),
+    ] {
+        let refused = Failure::Refused { code: "any", class };
+        assert_eq!(json!(refused.told())["retry"], retry, "{class:?}");
+    }
+}
+
+#[test]
+fn a_read_that_says_no_pause_is_asked_for_again_in_a_minute() {
+    assert_eq!(<ReaderThread as Fetch>::ASK_AGAIN, Duration::from_mins(1));
 }
 
 #[test]
@@ -405,6 +450,11 @@ fn a_field_the_input_does_not_declare_is_refused() {
     )
     .unwrap_err();
     assert_eq!(failure.code(), "invalid-input");
+    assert_eq!(
+        json!(failure.told()),
+        json!({ "code": "invalid-input", "class": "invalid", "retry": { "kind": "never" } }),
+        "[R-VAL-4] a refusal quotes nothing of what was sent"
+    );
     let Failure::InvalidInput(reason) = failure else {
         panic!("{failure}");
     };

@@ -25,6 +25,8 @@ pub trait Fetch: Operation {
     /// When its caller hears `deadline-passed`, counted from the ask: waiting for a turn is part
     /// of it.
     const DEADLINE: Duration;
+    /// How long its caller waits before it asks again, when no answer came in time.
+    const ASK_AGAIN: Duration = Duration::from_mins(1);
     type Input: WireInput + Send + 'static;
     type Output: WireOutput;
     type Failure: FailureCode;

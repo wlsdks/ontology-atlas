@@ -462,11 +462,11 @@ fn a_query_answers_its_value_and_refuses_with_its_code() {
     );
     assert_eq!(
         ask(json!({ "shelfPosition": 9 }).into()),
-        Err(json!("no-book-there"))
+        Err(json!({ "code": "no-book-there", "class": "changed", "retry": { "kind": "never" } }))
     );
     for wrong in [
         InvokeBody::Json(json!({ "shelfPosition": 1, "shelfColour": "green" })),
-        InvokeBody::Json(json!({ "shelfPosition": "1" })),
+        InvokeBody::Json(json!({ "shelfPosition": "a secret" })),
         InvokeBody::Json(json!({})),
         InvokeBody::Json(json!(null)),
         InvokeBody::Raw(b"{\"shelfPosition\":1}".to_vec()),
@@ -475,7 +475,9 @@ fn a_query_answers_its_value_and_refuses_with_its_code() {
         let refused = ask(wrong);
         assert_eq!(
             refused,
-            Err(json!("invalid-input")),
+            Err(
+                json!({ "code": "invalid-input", "class": "invalid", "retry": { "kind": "never" } })
+            ),
             "[R-VAL-1] a transport hands every input on as it came"
         );
     }
@@ -500,7 +502,10 @@ fn a_read_that_never_returns_fails_on_time_and_every_other_read_still_answers() 
         let Ok(InvokeResponse::Err(refusal)) = ask.recv_timeout(Duration::from_secs(5)) else {
             panic!("[C5] the page was left waiting for a read that never returns");
         };
-        assert_eq!(refusal.0, json!("deadline-passed"));
+        assert_eq!(
+            refusal.0,
+            json!({ "code": "deadline-passed", "class": "not-now", "retry": { "kind": "after", "afterMs": 60_000 } })
+        );
     }
     assert_eq!(HELD_BY_THE_MOUNT.load(SeqCst), 2);
     assert!(page.invoke("reader_thread", json!({})).reply.is_ok());

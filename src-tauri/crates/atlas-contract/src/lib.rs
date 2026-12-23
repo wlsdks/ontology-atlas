@@ -15,7 +15,7 @@ mod wrong_additions;
 mod wrong_shapes;
 
 pub use budget::{Budget, Halt, Late};
-pub use failure::{FailureClass, FailureCode};
+pub use failure::{FailureClass, FailureCode, OperationFailure, Retry};
 pub use operation::{Answers, Fetch, Fetches, Operation, Query};
 pub use reading::{Reading, Why};
 pub use subject::Subject;

@@ -26,6 +26,8 @@ impl Operation for WorkStatusCommandLine {
 
 impl Fetch for WorkStatusCommandLine {
     const DEADLINE: Duration = Duration::from_secs(5);
+    /// Read from memory, and without it a waiting card has neither Allow nor Deny.
+    const ASK_AGAIN: Duration = Duration::from_secs(1);
     type Input = WorkStatusCommandLineInput;
     type Output = CommandLineRead;
     type Failure = Infallible;
