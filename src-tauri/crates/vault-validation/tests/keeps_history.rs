@@ -10,14 +10,13 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
+use test_git_settings as _;
 
 use confined_files::ScanRoots;
 
 use hardened_git::{RepoPath, Repository};
 use source_scan::{DATING_WINDOW_COMMITS, Dating, WantedPath};
 use vault_validation::{KeptHistory, MAX_REVISION_BYTES, MAX_REVISION_MEMBERS};
-
-const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
 
 fn git(folder: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
@@ -31,8 +30,6 @@ fn git(folder: &Path, args: &[&str]) -> String {
         ])
         .args(args)
         .current_dir(folder)
-        .env("GIT_CONFIG_GLOBAL", NULL_DEVICE)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         .output()
         .expect("git runs");
     assert!(
@@ -61,8 +58,6 @@ fn commit(folder: &Path, name: &str, text: &str, at: &str) -> String {
             "change",
         ])
         .current_dir(folder)
-        .env("GIT_CONFIG_GLOBAL", NULL_DEVICE)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_AUTHOR_DATE", &date)
         .env("GIT_COMMITTER_DATE", &date)
         .output()

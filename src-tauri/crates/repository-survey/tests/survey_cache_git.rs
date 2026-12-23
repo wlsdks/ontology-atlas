@@ -10,11 +10,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
+use test_git_settings as _;
 
 use confined_files::{DiskSource, ScanRoots, SourceRoot};
 use repository_survey::{Survey, SurveyAsked, SurveyCache, SurveyFiles};
-
-const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
 
 fn git(folder: &Path, args: &[&str]) {
     let output = Command::new("git")
@@ -30,8 +29,6 @@ fn git(folder: &Path, args: &[&str]) {
         ])
         .args(args)
         .current_dir(folder)
-        .env("GIT_CONFIG_GLOBAL", NULL_DEVICE)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         .output()
         .expect("git runs");
     assert!(

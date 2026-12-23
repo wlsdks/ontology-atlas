@@ -34,11 +34,6 @@ impl Planted {
             .args(["-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"])
             .args(args)
             .current_dir(folder)
-            .env(
-                "GIT_CONFIG_GLOBAL",
-                if cfg!(windows) { "NUL" } else { "/dev/null" },
-            )
-            .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_AUTHOR_NAME", author)
             .env("GIT_COMMITTER_NAME", author)
             .env("GIT_AUTHOR_EMAIL", &email)

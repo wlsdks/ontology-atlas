@@ -50,7 +50,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A release build in a new worktree starts with built libraries, and may build elsewhere](checks/release-builds-start-with-built-libraries.md): not measured; one local app build in a fresh worktree had pushed the load to 28 on 18 cores (2026-12-20)
 - [CI finds its stored Rust builds again](checks/rust-build-caches-are-found-again.md): the Rust jobs of one pull request went from 15 m 52 s to 7 m 42 s (2026-12-12)
 - [Rust code and test files that nothing uses are refused](checks/rust-code-nobody-calls-is-refused.md): a module, some eighteen functions and constants, five dependencies and five test files removed (2026-12-19)
-- [Rust tests no longer read the Git settings of the computer they run on](checks/rust-tests-ignore-your-own-git-settings.md): 22 of 2,586 tests failed on one Mac and passed in CI; now none fail (2026-12-23)
+- [Rust tests no longer read the Git settings of the computer they run on](checks/rust-tests-ignore-your-own-git-settings.md): Settings that failed 611 of 5,474 tests now fail none, whichever command runs them (2026-12-23)
 - [Rust tests run in a process each, many at a time](checks/rust-tests-run-in-one-process-each.md): the whole Rust workspace went from 279 s to 91 s locally (2026-12-11)
 - [Slow checks run once when several branches are built side by side](checks/slow-checks-run-once-for-parallel-work.md): not measured as a whole; the same files had been checked three times, in 14.8, 8.1 and 5.3 minutes (2026-12-19)
 - [Browser tests that read a screen at rest run side by side](checks/still-screens-are-tested-side-by-side.md): 293 s of tests finish in 129 s on four workers (2026-12-19)

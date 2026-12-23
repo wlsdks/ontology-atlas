@@ -53,6 +53,7 @@ members = [
   "crates/workaround-count",
   "crates/atlas-contract",
   "crates/act-door",
+  "crates/test-git-settings",
 ]
 
 [workspace.package]
@@ -127,6 +128,7 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 ts-rs = "12.0.1"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
+test-git-settings = { path = "crates/test-git-settings" }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
