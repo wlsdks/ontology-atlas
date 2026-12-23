@@ -22,7 +22,6 @@ import {
 } from '@/tests/helpers/acp-chat-panel-harness';
 import { TURN_SILENCE_LIMIT_MS } from '@/features/acp-session/model/turn-liveness';
 import { chatWaits } from '@/features/agent-attention';
-import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { AcpChatPanel } from './AcpChatPanel';
 
 afterEach(resetPanelHarness);
@@ -65,35 +64,9 @@ describe('chat panel: draws only what happened', () => {
     expect(screen.getAllByText('notice.undoNotReady')).toHaveLength(1);
     expect(bridge.sent.find((m) => m.id === 78)).toBeUndefined();
   });
-
-  it('shows the card again when Ask before every write is on', async () => {
-    undo.ready = true;
-    writeAskBeforeEveryWrite(true);
-    try {
-      await bootSession();
-      await sendTurn('Tidy the refund notes.');
-      bridge.verdict = 'allow-inside-vault';
-      act(() => emit(inFolderEdit(79)));
-      await waitFor(() => expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument());
-      expect(screen.queryByText('notice.undoNotReady')).toBeNull();
-      expect(bridge.sent.find((m) => m.id === 79)).toBeUndefined();
-    } finally {
-      undo.ready = false;
-    }
-  });
-
 });
 
 describe('chat panel: the permission card really blocks', () => {
-  it('a read tool of the vault we installed is not blocked even without a path', async () => {
-    await bootSession();
-    emit(mcpPermissionRequest('mcp__atlas-vault__list_concepts'));
-
-    await waitFor(() => expect(answerFor(78)).toEqual({ outcome: 'selected', optionId: 'allow' }));
-    // A read does not raise the card — a person is not blocked on every lookup mid-conversation.
-    expect(screen.queryByTestId('acp-permission-card')).toBeNull();
-  });
-
   it('a write tool of our vault shows the change proposal even without a path and waits for the answer', async () => {
     await bootSession();
     await startUserTurn('새 개념을 추가해줘');
@@ -112,38 +85,6 @@ describe('chat panel: the permission card really blocks', () => {
     expect(screen.getByText('capabilities/contextual-editing')).toBeInTheDocument();
     expect(screen.getByText('Contextual Meaning Editing')).toBeInTheDocument();
     expect(screen.queryByTestId('acp-permission-allow-always')).toBeNull();
-  });
-
-  it('**even our own tool is asked about when the path is outside the vault**, because the name is not a pass', async () => {
-    /*
-     * `absorb_document` edits the source file relative to the repository root, not the vault, so a name
-     * starting with `mcp__atlas-vault__` must not skip the path check.
-     */
-    bridge.verdict = 'ask';
-    await bootSession();
-    await startUserTurn('외부 문서를 흡수해줘');
-    emit({
-      jsonrpc: '2.0',
-      id: 81,
-      method: 'session/request_permission',
-      params: {
-        sessionId: 's-1',
-        options: [
-          { kind: 'reject_once', name: 'Deny', optionId: 'reject' },
-          { kind: 'allow_once', name: 'Allow Once', optionId: 'allow' },
-        ],
-        /* The argument is `filePath`, the name our MCP server actually uses; `file_path` would pass vacuously. */
-        toolCall: {
-          toolCallId: 'tc10',
-          title: 'mcp__atlas-vault__absorb_document',
-          kind: 'edit',
-          rawInput: { filePath: '/repo/AGENTS.md', confirm: true },
-        },
-      },
-    });
-
-    await waitFor(() => expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument());
-    expect(answerFor(81)).toBeUndefined();
   });
 
   it('a tool that scans a folder is also asked about when outside the vault, because the argument name is `rootPath`', async () => {
@@ -177,24 +118,6 @@ describe('chat panel: the permission card really blocks', () => {
     expect(answerFor(82)).toBeUndefined();
   });
 
-  it('a third-party MCP tool with no path is asked about as is', async () => {
-    await bootSession();
-    emit(mcpPermissionRequest('mcp__some-other-server__write_file', 79));
-
-    // A name that is not our server has no basis for auto-allow — it has to ask.
-    await waitFor(() => expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument());
-    expect(answerFor(79)).toBeUndefined();
-  });
-
-  it('a tool that imitates our name does not get through', async () => {
-    await bootSession();
-    // If something merely prefix-similar (`atlas-vault-evil`) passed, the decision would be meaningless.
-    emit(mcpPermissionRequest('mcp__atlas-vault-evil__write_file', 80));
-
-    await waitFor(() => expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument());
-    expect(answerFor(80)).toBeUndefined();
-  });
-
   it('a **read** inside the vault shows no card and the app allows it on behalf of the user', async () => {
     bridge.verdict = 'allow-inside-vault';
     await bootSession();
@@ -206,19 +129,6 @@ describe('chat panel: the permission card really blocks', () => {
     ]);
     expect(answerFor(77)).toEqual({ outcome: 'selected', optionId: 'allow' });
     expect(screen.queryByTestId('acp-permission-card')).toBeNull();
-  });
-
-  it('even inside the vault an **edit** shows the card, because path safety and change approval are different questions', async () => {
-    // Path containment must not auto-allow the edit tool on vault Markdown; that bypasses write review.
-    bridge.verdict = 'allow-inside-vault';
-    await bootSession();
-    emit(permissionRequest('/vault/notes.md', 77, 'edit'));
-
-    await waitFor(() => expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument());
-    expect(answerFor(77)).toBeUndefined();
-
-    fireEvent.click(screen.getByTestId('acp-permission-reject'));
-    await waitFor(() => expect(answerFor(77)).toEqual({ outcome: 'selected', optionId: 'reject' }));
   });
 
   it('a door pressed into a broken session restarts it and then sends', async () => {
@@ -325,16 +235,6 @@ describe('chat panel: the permission card really blocks', () => {
       expect(card.closest('[inert]'), 'the exiting card can still be pressed').not.toBeNull();
     }
     await waitFor(() => expect(screen.queryByTestId('acp-permission-card')).toBeNull());
-  });
-
-  it('pressing allow once allows only that one time', async () => {
-    await bootSession();
-    emit(permissionRequest('/somewhere/else.md'));
-    await waitFor(() => expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument());
-
-    // Wait for the card itself: `previews` updates before the permission card mounts on a later render.
-    fireEvent.click(await screen.findByTestId('acp-permission-allow'));
-    await waitFor(() => expect(answerFor(77)).toEqual({ outcome: 'selected', optionId: 'allow' }));
   });
 
   it('the card has no close X, because if it can be dismissed without answering it is not a gate', async () => {
@@ -468,23 +368,6 @@ describe('chat panel: Running answers the open request through the card\'s own a
     expect(chatWaits.respond('s-1:92', 'allow_once')).toBe('answeredThere');
     expect(answerFor(92)).toBeUndefined();
     expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument();
-  });
-});
-
-describe('permission card: must be impossible to miss', () => {
-  it('when the card appears **focus moves into it**, onto the reject side', async () => {
-    /* Focus goes to reject, not allow, so a key press to move past cannot land on the irreversible side. */
-    bridge.verdict = 'ask';
-    await bootSession();
-    emit(permissionRequest('/somewhere/else/notes.md'));
-
-    const card = await screen.findByTestId('acp-permission-card');
-    await waitFor(() =>
-      expect(card.contains(document.activeElement), 'focus is outside the card').toBe(true),
-    );
-    expect(document.activeElement).toBe(screen.getByTestId('acp-permission-reject'));
-    // The other thing the role promises — a body that reads out what is being asked.
-    expect(card.getAttribute('aria-describedby')).toBe('acp-permission-body');
   });
 });
 

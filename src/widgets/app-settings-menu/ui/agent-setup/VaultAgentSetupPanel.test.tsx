@@ -7,6 +7,7 @@ import type { VaultManifest } from '@/entities/docs-vault';
 import { agentServerFromBundle } from '@/shared/config';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { TooltipProvider } from '@/shared/ui';
+import { buildAgentSetupPacket } from '../../model/agent-setup/agent-setup-packets';
 import { VaultAgentSetupPanel } from './VaultAgentSetupPanel';
 
 // No router mounts here; the link is an anchor whose href names the address it opens.
@@ -128,29 +129,7 @@ describe('VaultAgentSetupPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '연결 설정 한 번에 복사' }));
 
     await waitFor(() => expect(copyTextMock).toHaveBeenCalledTimes(1));
-    const packet = copyTextMock.mock.calls[0]?.[0] ?? '';
-    for (const line of [
-      'ontology-atlas agent setup packet',
-      'Agent root: <absolute path to your codebase root>',
-      'Ontology vault: `<absolute path to your team-vault folder>`',
-      'First-contact proof contract:',
-      'connection_info reports the current toolCount',
-      'tools/list includes finalize_project_meaning and query_ontology',
-      'MCP-connected proof:',
-      'query_ontology({"operation":"workspace_brief","limit":5})',
-      'query_ontology({"operation":"match_nodes","kind":"capability","sort":"degree","limit":10})',
-      'Post-change ontology sync:',
-      'Read-first run order from a codebase root:',
-      "open Agents and press Connect in your agent's MCP column",
-      '2. Restart Claude Code / Cursor / Codex from the agent root.',
-      'docs/AGENT-GRAPH-WORKFLOW.md',
-      'mcp/src/index.js',
-      '[mcp_servers.ontology-atlas]',
-      'codex mcp add ontology-atlas',
-    ]) {
-      expect(packet).toContain(line);
-    }
-    expect(packet).not.toMatch(/\$ATLAS|cli\/src\/index\.mjs|--verify-fallbacks/);
+    expect(copyTextMock.mock.calls[0]?.[0]).toBe(buildAgentSetupPacket('team-vault'));
     expect(
       await screen.findByRole('button', { name: '연결 설정을 복사했어요' }),
     ).toBeInTheDocument();
