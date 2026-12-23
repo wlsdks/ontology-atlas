@@ -269,22 +269,22 @@ mod tests {
         let steps: [(&str, &dyn Fn()); 11] = [
             ("no commit", &|| {}),
             ("a commit", &|| {
-                drop(git(&repo, &["commit", "-qm", "1", "--allow-empty"]))
+                drop(git(&repo, &["commit", "-qm", "1", "--allow-empty"]));
             }),
             ("another", &|| {
-                drop(git(&repo, &["commit", "-qm", "2", "--allow-empty"]))
+                drop(git(&repo, &["commit", "-qm", "2", "--allow-empty"]));
             }),
             ("names in one file", &|| {
-                drop(git(&repo, &["pack-refs", "--all"]))
+                drop(git(&repo, &["pack-refs", "--all"]));
             }),
             ("another branch", &|| {
-                drop(git(&repo, &["switch", "-qc", "a/b"]))
+                drop(git(&repo, &["switch", "-qc", "a/b"]));
             }),
             ("a name moved", &|| {
                 drop(git(&repo, &["update-ref", "refs/heads/a/b", "HEAD~1"]));
             }),
             ("a commit alone", &|| {
-                drop(git(&repo, &["switch", "-q", "--detach"]))
+                drop(git(&repo, &["switch", "-q", "--detach"]));
             }),
             ("another working tree", &|| {
                 std::fs::create_dir(&elsewhere).expect("folder");

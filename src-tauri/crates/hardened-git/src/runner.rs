@@ -279,19 +279,32 @@ pub fn hardened_command<S: AsRef<str>>(
 }
 
 /// Runs [`hardened_command`] with bounded output on both streams, an optional timeout, and no
-/// terminal input.
-pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> {
-    let stopped = || invocation.stop.is_some_and(|stop| stop());
-    if stopped() {
+/// terminal input, unless the repository's own files say what it would print ([`known`]).
+pub fn run_git(mut invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> {
+    if invocation.stop.is_some_and(|stop| stop()) {
         return Err(GitRunError::Stopped);
     }
     let environment = invocation
         .environment
+        .take()
         .unwrap_or_else(|| std::env::vars_os().collect());
-    let asking = match known(invocation.cwd, invocation.args, &environment) {
+    let args = invocation.args;
+    let asking = match known(invocation.cwd, args, &environment) {
         Known::Answer(answer) => return Ok(answer),
         Known::Ask(asking) => asking,
     };
+    let output = start_git(&invocation, environment)?;
+    if let Some(asking) = asking {
+        asking.keep(args, &output);
+    }
+    Ok(output)
+}
+
+fn start_git(
+    invocation: &GitInvocation<'_>,
+    environment: Vec<(OsString, OsString)>,
+) -> Result<GitOutput, GitRunError> {
+    let stopped = || invocation.stop.is_some_and(|stop| stop());
     let mut command = hardened_command(
         invocation.cwd,
         invocation.args,
@@ -383,15 +396,11 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         stderr,
     };
     let output = checked_output(&command, output)?;
-    let output = GitOutput {
+    Ok(GitOutput {
         code: output.status.code(),
         stdout: output.stdout,
         stderr: output.stderr,
-    };
-    if let Some(asking) = asking {
-        asking.keep(invocation.args, &output);
-    }
-    Ok(output)
+    })
 }
 
 #[cfg(test)]
