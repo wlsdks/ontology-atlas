@@ -3,14 +3,14 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io::{Seek, SeekFrom};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use super::file_hashing::copy_hashing;
 use super::import_destination::{
     existing_file_hashes, name_taken, split_destination, split_stem_and_extension,
 };
-use super::note_vault::NOTE_VAULT_SOURCES_FOLDER;
+use super::note_vault::{BroughtCopies, NOTE_VAULT_SOURCES_FOLDER, NoteVaultCopy};
 use super::source_copy::{Placed, copy_source_into, place_source_at};
 use super::source_import::SourceImportResult;
 use super::source_offer::{Landing, SourceOffer, open_offered_file};
@@ -26,6 +26,8 @@ pub(super) struct ImportRun<'a> {
     pub(super) existing: Option<Vec<(String, String)>>,
     pub(super) landed: HashMap<PathBuf, String>,
     pub(super) folder_names: HashMap<PathBuf, HashMap<String, String>>,
+    /// The note-vault copies this import placed, recorded when it ends.
+    pub(super) brought: BroughtCopies,
 }
 
 impl ImportRun<'_> {
@@ -60,12 +62,14 @@ impl ImportRun<'_> {
             Ok(source) => source,
             Err(reason) => return failure(reason),
         };
-        let Ok((hash, length)) = copy_hashing(&mut source, &mut std::io::sink()) else {
-            return failure("source-unreadable");
+        let length = offer.length();
+        let hash = match hash_offered(&mut source, length) {
+            Ok(hash) => hash,
+            Err(reason) => return failure(reason),
         };
-        if offer.landing == Landing::ReplaceSamePath {
+        if let Landing::NoteVault(copy) = &offer.landing {
             let placed =
-                self.place_note_vault_copy(picked_name, &folders, &base_name, &hash, source);
+                self.place_note_vault_copy(picked_name, &folders, &base_name, copy, &hash, source);
             if let Some(relative) = placed
                 .relative_path
                 .as_ref()
@@ -116,7 +120,9 @@ impl ImportRun<'_> {
         let copied = source
             .seek(SeekFrom::Start(0))
             .map_err(|_| "source-unreadable".to_string())
-            .and_then(|_| copy_source_into(self.root_path, &folder_relative, names, &mut source));
+            .and_then(|_| {
+                copy_source_into(self.root_path, &folder_relative, names, &hash, &mut source)
+            });
         let (hash, length, candidate) = match copied {
             Ok(Some(written)) => written,
             Ok(None) => return failure("file-name-conflict-limit"),
@@ -146,13 +152,15 @@ impl ImportRun<'_> {
     }
 
     /// A note-vault file lands at its own path under `obsidian/<vault>/`, never a numbered name:
-    /// an earlier copy with other bytes is replaced and one with the same bytes is left. Its
-    /// folders keep the vault's letter case, so a replaced copy is the one the scan compared.
+    /// an earlier copy that still holds what Atlas wrote is replaced, one with the same bytes is
+    /// left, and one somebody edited is kept and said so. Its folders keep the vault's letter
+    /// case, so a replaced copy is the one the scan compared.
     fn place_note_vault_copy(
         &mut self,
         picked_name: String,
         folders: &[String],
         base_name: &str,
+        copy: &NoteVaultCopy,
         hash: &str,
         mut source: std::fs::File,
     ) -> SourceImportResult {
@@ -175,11 +183,13 @@ impl ImportRun<'_> {
             &folder_relative,
             base_name,
             hash,
+            copy.replaces.as_deref(),
             &mut source,
         ) {
             Ok(placed) => placed,
             Err(error) => return failure(&error),
         };
+        self.brought.add(copy, hash_now.clone());
         let relative = format!("{folder_relative}/{base_name}");
         if let Some(existing) = self.existing.as_mut() {
             existing.push((hash_now.clone(), relative.clone()));
@@ -258,6 +268,17 @@ impl ImportRun<'_> {
                         .collect()
                 })
             })
+    }
+}
+
+/// The sha256 of an offered file, read whole. Fewer or more bytes than the file held when it was
+/// offered mean an editor is saving it: Obsidian empties a note before it writes it again, and a
+/// read in between ends early without an error.
+fn hash_offered(source: &mut impl Read, offered_length: u64) -> Result<String, &'static str> {
+    match copy_hashing(source, &mut std::io::sink()) {
+        Ok((hash, length)) if length == offered_length => Ok(hash),
+        Ok(_) => Err("source-changed-since-offered"),
+        Err(_) => Err("source-unreadable"),
     }
 }
 

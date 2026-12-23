@@ -163,3 +163,18 @@ fn a_copy_never_replaces_a_source_in_a_folder_named_in_another_case() {
     assert_eq!(folders, vec!["meetings"]);
     fs::remove_dir_all(fixture).unwrap();
 }
+
+/// An editor that empties a file before it writes it again leaves both reads of the copy short
+/// alike, so their hashes agree; only the length the file was offered at tells.
+#[test]
+fn a_file_read_while_it_is_being_saved_is_not_the_file_offered() {
+    let whole = b"# Home\n\nEvery line of the note.\n";
+    let offered = whole.len() as u64;
+    assert!(super::hash_offered(&mut &whole[..], offered).is_ok());
+    for read in [&whole[..0], &whole[..6]] {
+        assert_eq!(
+            super::hash_offered(&mut &read[..], offered),
+            Err("source-changed-since-offered")
+        );
+    }
+}

@@ -1654,7 +1654,7 @@ export async function dropOnApp(
     if (reason) skipped.push({ relativePath, reason });
     else offered.push({ path: `${DROP_ROOT}/${relativePath}`, relativePath, size: byteLength(body), body });
   }
-  const skippedCounts = { secretName: 0, licence: 0, notDocument: 0 };
+  const skippedCounts = { secretName: 0, licence: 0, notDocument: 0, agentInstructions: 0, unread: 0 };
   for (const entry of skipped) skippedCounts[entry.reason] += 1;
   const offer = {
     files: offered.map(({ path: offeredPath, relativePath, size }) => ({ path: offeredPath, relativePath, size })),

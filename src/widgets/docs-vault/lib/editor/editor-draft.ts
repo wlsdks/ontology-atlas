@@ -1,3 +1,4 @@
+import { draftStorageKey } from '@/entities/docs-vault';
 import {
   parseStoredJson,
   readStoredText,
@@ -11,16 +12,8 @@ export interface EditorDraft {
   diskContent: string;
   diskMtime?: number;
   updatedAt: number;
-}
-
-const DRAFT_STORAGE_PREFIX = 'ontology-atlas:docs-vault-editor-draft:';
-
-/**
- * The draft key carries the vault: same-named files in different folders would share drafts and a
- * save could write one folder's draft over another's file. Slug-only keys are never read back.
- */
-export function draftStorageKey(vaultScope: string, slug: string) {
-  return `${DRAFT_STORAGE_PREFIX}${vaultScope}:${slug}`;
+  /** Texts of the person's own put aside while another shows, the next to come back first; absent when none is. */
+  aside?: readonly string[];
 }
 
 /** A stored draft is trusted only when it names this slug and every field has its type. */
@@ -33,6 +26,7 @@ export function parseEditorDraft(raw: string, slug: string): EditorDraft | null 
     typeof parsed.content !== 'string' ||
     typeof parsed.diskContent !== 'string' ||
     (parsed.diskMtime !== undefined && typeof parsed.diskMtime !== 'number') ||
+    (parsed.aside !== undefined && !(Array.isArray(parsed.aside) && parsed.aside.every((text) => typeof text === 'string'))) ||
     typeof parsed.updatedAt !== 'number'
   ) {
     return null;
@@ -88,8 +82,8 @@ export async function moveEditorDraft(
   const draft = readEditorDraft(vaultScope, fromSlug);
   if (!draft) return;
   const moved = (text: string) => movedText(text).catch(() => text);
-  const [content, diskContent] = await Promise.all([moved(draft.content), moved(draft.diskContent)]);
-  writeEditorDraft(vaultScope, { ...draft, slug: toSlug, content, diskContent });
+  const [content, diskContent, ...aside] = await Promise.all([draft.content, draft.diskContent, ...(draft.aside ?? [])].map(moved)) as [string, string, ...string[]];
+  writeEditorDraft(vaultScope, { ...draft, slug: toSlug, content, diskContent, ...(aside.length > 0 ? { aside } : {}) });
   // A full storage refuses the second copy without a word; the first is then the only one.
   if (readEditorDraft(vaultScope, toSlug)?.content !== content) return;
   clearEditorDraft(vaultScope, fromSlug);
@@ -106,6 +100,8 @@ export interface LoadedEditorContent {
   /** The file changed, and the draft carries no mtime to compare a save against. */
   legacyDraftConflict: boolean;
   draftSavedAt: number | null;
+  /** Texts of the person's own put aside, the next to come back first. */
+  aside: readonly string[];
 }
 
 /**
@@ -117,7 +113,9 @@ export function resolveLoadedContent(
   diskText: string,
   docMtime: number | undefined,
 ): LoadedEditorContent {
-  const shouldRestoreDraft = draft !== null && draft.content !== diskText;
+  // With a text put aside the draft may be the file's own, untouched: then the file's newest text stands there.
+  const isEdited = draft !== null && (draft.aside === undefined || draft.content !== draft.diskContent);
+  const shouldRestoreDraft = isEdited && draft.content !== diskText;
   const diskChangedSinceDraft = shouldRestoreDraft && draft.diskContent !== diskText;
   return {
     content: shouldRestoreDraft ? draft.content : diskText,
@@ -127,5 +125,6 @@ export function resolveLoadedContent(
     diskChangedSinceDraft,
     legacyDraftConflict: diskChangedSinceDraft && typeof draft.diskMtime !== 'number',
     draftSavedAt: shouldRestoreDraft ? draft.updatedAt : null,
+    aside: draft?.aside ?? [],
   };
 }

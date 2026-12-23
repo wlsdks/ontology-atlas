@@ -7,6 +7,8 @@ import type { AppAddress } from '@/shared/lib/navigation/app-address';
 export interface ChatWaitAsk {
   action: 'execute' | 'edit' | 'delete' | 'read' | 'other';
   target: string | null;
+  /** The folder the agent says a command runs in; absent or `null` when it does not say. */
+  cwd?: string | null;
 }
 
 /**

@@ -37,7 +37,8 @@
     "delete": "{agent}が{target}を削除しようとしています",
     "read": "{agent}がこのフォルダーの外を読もうとしています",
     "other": "{agent}が続ける前に確認しています",
-    "where": "Atlasの会話"
+    "where": "Atlasの会話",
+    "folderUnsaid": "このコマンドをどのフォルダーで実行するか、エージェントは示していません。"
   },
   "session": {
     "approval": "{worktree}でClaude Codeが承認を待っています",
@@ -58,7 +59,16 @@
     "language": "ドキュメントの言語で書かれます。",
     "body": "本文",
     "yours": "あなたの答え",
-    "again": "もう一度答えるにはここに書いてください"
+    "again": "もう一度答えるにはここに書いてください",
+    "discard": "答えを破棄",
+    "questionChanged": "この質問はドキュメントで変更されたか、なくなりました。",
+    "questionSetAside": "このドキュメントはあなたが決めることになっているため、今は答えを送れません。",
+    "wordsStay": "書いた答えは{canMove, select, yes {移すか破棄する} other {破棄する}}まで残ります。",
+    "answerThis": "この質問に答える",
+    "asksNow": "このドキュメントが今たずねている質問",
+    "move": "この質問に答えを移す",
+    "discarded": "答えを破棄しました",
+    "questionClosed": "この質問にはもうここで答えられません。"
   },
   "turn": {
     "connecting": "{agent}に接続しています",
@@ -83,6 +93,10 @@
     "undoAlso": "元に戻すと、このドキュメントのほかに{count, plural, =1 {{first}} =2 {{first}、{second}} other {{first}、{second}ほか{more, number}件}}も戻ります。",
     "undoPartly": "一部だけ元に戻しました。",
     "undoFailed": "元に戻す作業が終わりませんでした。ドキュメントを確認してください。",
+    "undoWaits": {
+      "working": "エージェントが終わると元に戻せます。",
+      "stopped": "先に止まっているエージェントに答えると、元に戻せます。"
+    },
     "undone": "元に戻しました。質問がまた開きました。",
     "next": "次の項目",
     "done": "完了",

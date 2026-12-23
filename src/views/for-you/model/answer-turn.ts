@@ -2,6 +2,8 @@ import type { AnswerOutcome, AnswerPassage } from '@/features/question-answer';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import type { AnswerTurn, FolderAgents } from '@/widgets/acp-chat-panel';
 
+import type { ForYouQuestionRow } from './for-you-row';
+
 /**
  * What the question's item shows: `planned` before anything is sent; `connecting`, `writing` and
  * `asking` while the turn runs; then what the document says became of the answer, or `unread`.
@@ -40,10 +42,14 @@ export const isPaired = (stage: AnswerStage): boolean => PAIRED.has(stage);
 /** Whether the question has left its document. */
 export const isQuestionGone = (stage: AnswerStage): boolean => stage === 'written' || stage === 'lost';
 
+/** Whether nothing can be sent for the question any more: it is gone, with no answer on its way or in its place. */
+export const isQuestionClosed = (row: Partial<Pick<ForYouQuestionRow, 'gone'>>, turn: AnswerTurn | null): boolean =>
+  row.gone !== undefined && !isUnderWay(turn) && !isPaired(answerStageOf(turn));
+
 /** Whether the item holds a result only the person can clear: the pair, or a question its document no longer asks. */
-export function isResultHeld(row: { left?: boolean }, turn: AnswerTurn | null): boolean {
+export function isResultHeld(row: Partial<Pick<ForYouQuestionRow, 'left' | 'gone'>>, turn: AnswerTurn | null): boolean {
   const stage = answerStageOf(turn);
-  return isPaired(stage) || (row.left === true && turn?.phase === 'settled');
+  return isPaired(stage) || (row.left === true && turn?.phase === 'settled') || (row.gone === 'empty' && (turn === null || stage === 'undone'));
 }
 
 /**
@@ -56,12 +62,12 @@ export type QuestionStanding = 'asked' | 'answered' | 'check';
 /** What a question's group and its item are called, by where it stands. */
 export const QUESTION_GROUP = { asked: 'groupQuestions', answered: 'groupAnswered', check: 'groupCheck' } as const satisfies Record<QuestionStanding, string>;
 
-export function questionStandingOf(row: { left?: boolean }, turn: AnswerTurn | null): QuestionStanding {
+export function questionStandingOf(row: Partial<Pick<ForYouQuestionRow, 'left' | 'gone'>>, turn: AnswerTurn | null): QuestionStanding {
   const stage = answerStageOf(turn);
   if (isUnderWay(turn) || stage === 'written') return 'answered';
   if (stage === 'lost') return 'check';
-  // An undone question is back in its document, whether or not the rows were read again yet.
-  if (!row.left || stage === 'undone') return 'asked';
+  // An undone question is back in its document until a read says otherwise.
+  if (!row.left || (stage === 'undone' && !row.gone)) return 'asked';
   return stage === 'keptOpen' ? 'answered' : 'check';
 }
 

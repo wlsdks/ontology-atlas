@@ -40,10 +40,10 @@ describe('the answers of the open folder', () => {
     ['d', turn({ key: 'd', rootPath: '/other', slug: 't' })],
   ]);
 
-  it('leaves another folder out, and asks again only for documents whose answer settled', () => {
+  it('leaves another folder out, and asks again only for documents whose answer is over', () => {
     const answers = folderAnswersOf(all, '/v', new Map([['a', row], ['d', row]]));
     expect([...answers.turns.keys()]).toEqual(['a', 'b', 'c']);
-    expect(answers.answered).toEqual(['q']);
+    expect(answers.answered).toEqual(['q', 's']);
     expect([...answers.sent.values()]).toEqual([row]);
   });
 

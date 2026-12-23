@@ -65,6 +65,7 @@ export function requestFromNoteVault(
       skipped: scan.skipped.map((row) => ({ name: row.relativePath, reason: row.reason })),
       skippedUnlisted: unlistedBeyond(scan.skipped, scan.skippedCounts),
       ...(scan.truncated ? { truncatedAt: files.length } : {}),
+      fromNoteVault: true,
     },
   };
 }

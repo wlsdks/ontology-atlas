@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { documentsWithUnsavedText } from '@/entities/docs-vault';
 import {
   announceUndoChanges,
   readUndoChanges,
@@ -64,11 +65,13 @@ export function useConversationChanges(rootPath: string | null, conversationId: 
     };
   }, [change, conversationId, key, rootPath]);
 
+  const current = shown.key === key ? shown : NOTHING_SHOWN;
+  const listed = current.changes;
   const undo = useCallback(async (groupId: string | null) => {
     if (!rootPath || !conversationId || !key) return;
     change(key, { undoing: groupId ?? 'all', failure: null });
     try {
-      const outcome = await undoAgentChanges(rootPath, conversationId, groupId);
+      const outcome = await undoAgentChanges(rootPath, conversationId, groupId, documentsWithUnsavedText(rootPath));
       change(key, { changes: outcome.changes, refused: outcome.refused, undoing: null });
       announceUndoChanges(conversationId);
     } catch (error) {
@@ -78,6 +81,5 @@ export function useConversationChanges(rootPath: string | null, conversationId: 
     }
   }, [change, conversationId, key, rootPath]);
 
-  const current = shown.key === key ? shown : NOTHING_SHOWN;
-  return { changes: current.changes, undoing: current.undoing, refused: current.refused, failure: current.failure, undo };
+  return { changes: listed, undoing: current.undoing, refused: current.refused, failure: current.failure, undo };
 }

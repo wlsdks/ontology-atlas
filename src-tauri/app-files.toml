@@ -437,6 +437,16 @@ newer_case = "a_newer_project_sources_file_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
+path = "note-vault-copies.json"
+owner = "ontology_atlas::library::note_vault::copies_record"
+written_by = ["record_folder"]
+kind = "record"
+format = 1
+cap = "64 MiB"
+newer_case = "a_newer_note_vault_copies_file_is_kept_as_it_is"
+
+[[file]]
+place = "vault"
 path = "library-collections.json"
 owner = "ontology_atlas::vault::library_collections"
 written_by = ["write_library_collections_blocking"]

@@ -74,6 +74,23 @@ pub struct SkippedCounts {
     pub secret_name: usize,
     pub licence: usize,
     pub not_document: usize,
+    pub agent_instructions: usize,
+    pub unread: usize,
+}
+
+impl SkippedCounts {
+    /// Counts one more entry left out for `reason`, and answers how many that makes.
+    pub(super) fn add(&mut self, reason: SkipReason) -> usize {
+        let count = match reason {
+            SkipReason::SecretName => &mut self.secret_name,
+            SkipReason::Licence => &mut self.licence,
+            SkipReason::NotDocument => &mut self.not_document,
+            SkipReason::AgentInstructions => &mut self.agent_instructions,
+            SkipReason::Unread => &mut self.unread,
+        };
+        *count += 1;
+        *count
+    }
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize)]
@@ -193,12 +210,7 @@ struct DropWalk {
 
 impl DropWalk {
     fn skip(&mut self, relative_path: String, reason: SkipReason) {
-        let counts = &mut self.offer.skipped_counts;
-        match reason {
-            SkipReason::SecretName => counts.secret_name += 1,
-            SkipReason::Licence => counts.licence += 1,
-            SkipReason::NotDocument => counts.not_document += 1,
-        }
+        self.offer.skipped_counts.add(reason);
         if self.offer.skipped.len() < DROP_SKIPPED_NAMES {
             self.offer.skipped.push(SkippedFile {
                 relative_path,
