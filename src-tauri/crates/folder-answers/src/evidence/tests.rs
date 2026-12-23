@@ -625,6 +625,7 @@ fn a_file_in_a_concept_s_module_is_a_likeness() {
         "src/features/refund/refund.test.ts",
         "src/features/refund/ui/form/Row.tsx",
         "src/features/other/a.ts",
+        "src/entities/sku.test.ts",
         "src/entities/order.ts",
         "src/entities/order/a.ts",
         "README.md",
@@ -632,12 +633,120 @@ fn a_file_in_a_concept_s_module_is_a_likeness() {
     let refund = "capability:refund Near";
     assert_eq!(
         holders(&SHOP, &paths, None),
-        [refund, refund, "", "", "", ""]
+        [refund, refund, "", "element:sku Near", "", "", ""]
     );
 }
 
+/// The code its concepts name, then each file asked about and the concept it is near, if any.
+type YoungMap<'a> = (&'a [&'a str], &'a [(&'a str, &'a str)]);
+
+/// Files that share no meaning with the concepts of a map that has only begun.
+#[test]
+fn a_young_map_gives_no_file_to_a_concept_that_only_happens_to_be_near() {
+    let pay = "src/main/java/com/shop/pay/Pay.java";
+    let card = ("src/main/java/com/shop/pay/Card.java", "pay");
+    let user = ("src/main/java/com/shop/user/User.java", "");
+    let login = "packages/api/auth/login.ts";
+    let maps: [YoungMap; 13] = [
+        (&[pay], &[card, user]),
+        (&[pay, "pom.xml"], &[card, user, ("build.gradle", "")]),
+        (&[pay, ".github/workflows/ci.yml"], &[card, user]),
+        (
+            &[pay, "src/main/resources/application.yml"],
+            &[card, user, ("src/main/java/org/Other.java", "")],
+        ),
+        // Named after the whole program: it is one file of it, not every package below it.
+        (&["src/main/java/com/shop/ShopApp.java", "pom.xml"], &[user]),
+        (
+            &["apps/api/src/auth/login.ts", "apps/web/src/home/Home.tsx"],
+            &[
+                ("apps/api/src/billing/invoice.ts", ""),
+                ("apps/api/package.json", ""),
+                ("apps/web/src/cart/Cart.tsx", ""),
+                ("apps/web/src/home/Row.tsx", "home"),
+            ],
+        ),
+        (
+            &["src/auth/login.ts", "scripts/deploy.sh"],
+            &[("src/billing/invoice.ts", ""), ("scripts/seed.sh", "")],
+        ),
+        (
+            &[login, ".github/workflows/ci.yml"],
+            &[("packages/api/billing/invoice.ts", "")],
+        ),
+        (
+            &[login, "packages/web/home/Home.tsx", "pom.xml"],
+            &[("packages/api/billing/invoice.ts", "")],
+        ),
+        (
+            &["src/components/Button.tsx", "src/api/client.ts"],
+            &[
+                ("src/components/Modal.tsx", ""),
+                ("src/components/chart/Axis.tsx", ""),
+                ("src/components/Button.test.tsx", "button"),
+                ("src/api/retry.ts", ""),
+            ],
+        ),
+        (
+            &["one/src/pay/pay.ts", "two/src/ship/ship.ts"],
+            &[
+                ("one/src/user/user.ts", ""),
+                ("one/index.ts", ""),
+                ("two/src/ship/rate.ts", "ship"),
+            ],
+        ),
+        (
+            &["src/main/kotlin/Main.kt", "src/test/kotlin/PayTest.kt"],
+            &[("src/main/kotlin/user/User.kt", "")],
+        ),
+        (&["main.ts"], &[("other.ts", ""), ("src/a.ts", "")]),
+    ];
+    for (code, asked) in maps {
+        let notes: Vec<(String, String)> = code
+            .iter()
+            .map(|path| {
+                let name = path.rsplit('/').next().unwrap().split('.').next().unwrap();
+                let note = format!("---\nkind: capability\ntitle: T\npath: {path}\n---\n");
+                (format!("capabilities/{}.md", name.to_lowercase()), note)
+            })
+            .collect();
+        let files: Vec<(&str, &str)> = notes.iter().map(|(at, note)| (&**at, &**note)).collect();
+        let paths: Vec<&str> = asked.iter().map(|(path, _)| *path).collect();
+        let expected: Vec<String> = asked
+            .iter()
+            .map(|(_, held)| match *held {
+                "" => String::new(),
+                held => format!("capability:{held} Near"),
+            })
+            .collect();
+        assert_eq!(
+            holders(&files, &paths, None),
+            expected,
+            "{code:?}: {paths:?}"
+        );
+    }
+}
+
+/// One domain over two files says something of the files beside them, and nothing of a whole program.
+#[test]
+fn a_domain_does_not_answer_for_a_program_of_which_two_files_are_known() {
+    let note = |path: &str| {
+        format!("---\nkind: capability\ntitle: T\ndomain: domains/order\npath: {path}\n---\n")
+    };
+    let (pay, cart) = (note("com/shop/Pay.java"), note("com/shop/Cart.java"));
+    let build = "---\nkind: element\ntitle: B\npath: build/pom.xml\n---\n";
+    let files = [
+        ("domains/order.md", "---\nkind: domain\ntitle: O\n---\n"),
+        ("capabilities/a.md", &*pay),
+        ("capabilities/b.md", &*cart),
+        ("elements/build.md", build),
+    ];
+    let asked = ["com/shop/user/User.java", "com/shop/Mail.java"];
+    assert_eq!(holders(&files, &asked, None), ["", ""]);
+}
+
 /// Two screens of one domain, one with its parts named, beside a feature of another.
-const SCREENS: [(&str, &str); 7] = [
+const SCREENS: [(&str, &str); 8] = [
     ("domains/desk.md", "---\nkind: domain\ntitle: Desk\n---\n"),
     ("domains/till.md", "---\nkind: domain\ntitle: Till\n---\n"),
     (
@@ -657,6 +766,10 @@ const SCREENS: [(&str, &str); 7] = [
         "---\nkind: element\ntitle: P\ndomain: domains/till\npath: src/features/chat/permissions/policy.ts\n---\n",
     ),
     (
+        "elements/turn.md",
+        "---\nkind: element\ntitle: U\ndomain: domains/till\npath: src/features/chat/turns/turn.ts\n---\n",
+    ),
+    (
         "elements/clock.md",
         "---\nkind: element\ntitle: C\ndomain: domains/desk\npath: src/features/clock/kit/clock.ts\n---\n",
     ),
@@ -672,7 +785,7 @@ fn the_only_concept_with_code_in_a_module_stands_for_its_other_folders_and_an_el
     ];
     assert_eq!(
         holders(&SCREENS, &paths, None),
-        ["capability:library Near", "element:gate Near", "", ""]
+        ["capability:library Near", "", "", ""]
     );
 }
 
@@ -686,7 +799,7 @@ fn concepts_whose_files_tie_in_one_folder_answer_with_their_one_domain() {
         "src/views/settings/a.ts",
     ];
     let till = "domain:till Near";
-    assert_eq!(holders(&SCREENS, &paths, None), [till, till, "", ""]);
+    assert_eq!(holders(&SCREENS, &paths, None), [till, "", "", ""]);
 }
 
 #[test]
@@ -735,54 +848,6 @@ fn two_concepts_with_one_path_leave_it_without_an_answer() {
 }
 
 #[test]
-fn a_small_map_or_a_deep_source_tree_does_not_give_every_file_to_one_concept() {
-    for path in [
-        "main.ts",
-        "src/main.ts",
-        "src/main/java/com/shop/app/Main.java",
-    ] {
-        let note = format!("---\nkind: capability\ntitle: Only\npath: {path}\n---\n");
-        let folder = path
-            .rsplit_once('/')
-            .map_or(String::new(), |(over, _)| format!("{over}/"));
-        let asked = [
-            &*format!("{folder}other.ts"),
-            &*format!("{folder}cart/other.ts"),
-            "tests/a.ts",
-            "package.json",
-        ];
-        let found = holders(&[("capabilities/only.md", &*note)], &asked, None);
-        assert_eq!(found, [""; 4], "{path}");
-    }
-    let java = |name: &str, path: &str| {
-        let note =
-            format!("---\nkind: capability\ntitle: T\npath: src/main/java/com/shop/{path}\n---\n");
-        (format!("capabilities/{name}.md"), note)
-    };
-    let (pay, cart) = (
-        java("pay", "pay/Pay.java"),
-        java("cart", "cart/core/Cart.java"),
-    );
-    let files = [(&*pay.0, &*pay.1), (&*cart.0, &*cart.1)];
-    let asked = [
-        "pay/Card.java",
-        "pay/web/Form.java",
-        "cart/core/web/Row.java",
-        "user/User.java",
-    ]
-    .map(|path| format!("src/main/java/com/shop/{path}"));
-    let asked = asked.each_ref().map(String::as_str);
-    assert_eq!(
-        holders(&files, &asked, None),
-        ["capability:pay Near", "", "capability:cart Near", ""]
-    );
-    // A folder a concept names says nothing of the folders beside it.
-    let folder = "---\nkind: capability\ntitle: Only\npath: src/features/refund\n---\n";
-    let files = [("capabilities/only.md", folder)];
-    assert_eq!(holders(&files, &["src/features/cart/a.ts"], None), [""]);
-}
-
-#[test]
 fn a_path_is_found_however_the_agent_spells_it() {
     let refund = "capability:refund Exact";
     for (path, from) in [
@@ -813,8 +878,11 @@ fn a_path_is_found_however_the_agent_spells_it() {
 
 #[test]
 fn a_path_outside_every_code_folder_has_no_answer() {
-    let long = "a/".repeat(4096);
+    let refund = "src/features/refund/refund.ts";
+    let deep = format!("src/features/refund/{}a.ts", "a/".repeat(64));
+    let long = format!("src/features/refund/refund{}.ts", "a".repeat(1024));
     let paths = [
+        &*format!("{}{refund}", "a/../".repeat(200)),
         "/elsewhere/src/features/refund/refund.ts",
         "/work/shopping/src/features/refund/refund.ts",
         "/work/shop/../src/features/refund/refund.ts",
@@ -824,11 +892,28 @@ fn a_path_outside_every_code_folder_has_no_answer() {
         "..",
         "",
         "src/features/refund/refund.ts\0",
+        &deep,
         &long,
     ];
-    assert_eq!(holders(&SHOP, &paths, None), [""; 10]);
+    assert_eq!(holders(&SHOP, &paths, None), [""; 12]);
     let away = ["../../src/features/refund/refund.ts", "refund.ts"];
     assert_eq!(holders(&SHOP, &away, Some("/elsewhere")), ["", ""]);
+}
+
+#[test]
+fn a_folder_goes_to_the_source_it_was_given_last_and_a_notes_folder_with_it() {
+    let mut folders = CodeFolders::default();
+    folders.add("/work/shop", AROUND);
+    folders.add("/trees/a", 1);
+    folders.set_ontology("/work/shop/docs/map");
+    let concepts = FileConcepts::of(&rows(&SHOP), &around());
+    let asked = ["/trees/a/src/features/refund/refund.ts"];
+    assert_eq!(answered(&concepts, &folders, &asked, None), [""]);
+    assert_eq!(folders.source_of("/trees/a"), Some(1));
+    folders.add("/Trees/A", AROUND);
+    let refund = "capability:refund Exact";
+    assert_eq!(answered(&concepts, &folders, &asked, None), [refund]);
+    assert_eq!(folders.source_of("/trees/a"), Some(AROUND));
 }
 
 #[test]

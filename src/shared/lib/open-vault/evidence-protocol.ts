@@ -39,6 +39,9 @@ export type FileFit = "exact" | "near";
 /** The most files one `concepts-of` question may name. */
 export const FILES_PER_QUESTION_MAX = 200;
 
+/** The most bytes of UTF-8 a path in one may have. */
+export const FILE_PATH_BYTES_MAX = 1024;
+
 /**
  * A repository the code a concept cites is looked for in: the folder connected for its project, or
  * the repository around the map when none is. Whether a file is gone, when it was deleted, what

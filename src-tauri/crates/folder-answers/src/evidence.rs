@@ -28,7 +28,9 @@ use vault_validation::{CitedPaths, CodeBaselines, PathChange};
 pub use cited_by::cited_by;
 pub use code_sources::{AROUND, SourceChoice};
 pub use concept_states::{CitingNotes, UnchangedPairs};
-pub use file_concepts::{CodeFolders, FILES_PER_QUESTION_MAX, FileConcept, FileConcepts, FileFit};
+pub use file_concepts::{
+    CodeFolders, FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX, FileConcept, FileConcepts, FileFit,
+};
 pub use note_dates::doc_dates;
 
 /// What a screen asks about evidence.
@@ -53,7 +55,7 @@ pub enum EvidenceQuestion {
         project: Option<String>,
     },
     /// The concept that holds each of these files, by its name alone. At most
-    /// [`FILES_PER_QUESTION_MAX`] are answered.
+    /// [`FILES_PER_QUESTION_MAX`] are answered, and none longer than [`FILE_PATH_BYTES_MAX`].
     ConceptsOf {
         /// As an agent named them: absolute, in any worktree of a code folder, or relative.
         paths: Vec<String>,
