@@ -83,14 +83,26 @@ describe("layOver", () => {
     ["rows under a short lock after a press", locked(3), { hasActed: true }, "shown"],
     ["rows under a long lock", locked(12), {}, "shown"],
     ["rows under a long lock and the pointer", locked(12), { isOver: true }, "held"],
+    ["rows under a long lock after a press", locked(12), { hasActed: true }, "shown"],
+    ["rows under a long lock and the pointer after a press", locked(12), { isOver: true, hasActed: true }, "shown"],
+    ["rows under the short lock of Atlas itself", locked(3), { isOwnLock: true }, "kept"],
+    ["rows under the long lock of Atlas itself", locked(12), { isOwnLock: true }, "shown"],
+    ["rows under the long lock of Atlas itself and the pointer", locked(12), { isOwnLock: true, isOver: true }, "held"],
+    ["rows under the lock of Atlas itself after the press", locked(0), { isOwnLock: true, hasActed: true }, "shown"],
   ] as const)("%s", (_, answer, at, stands) => {
     const { next, stands: came } = layOver(stood, answer, NOW + 1, { isOver: false, hasActed: false, isOwnLock: false, ...at });
     expect(came).toBe(stands);
     expect(next.shown).toBe(stands === "shown" ? answer : quiet);
   });
 
-  it("holds nothing back on arrival", () => {
-    expect(layOver(NOTHING_READ, moved, NOW, { isOver: true, hasActed: false, isOwnLock: false }).stands).toBe("shown");
+  it.each([
+    ["no lock", moved, false, null],
+    ["a short lock", locked(0), false, "gitBusy"],
+    ["a long lock", locked(12), false, "gitBusy"],
+    ["the lock of Atlas itself", locked(0), true, null],
+  ] as const)("holds nothing back on arrival under %s", (_, answer, isOwnLock, notice) => {
+    const { next, stands } = layOver(NOTHING_READ, answer, NOW, { isOver: true, hasActed: false, isOwnLock });
+    expect([stands, next.shown, next.notice?.kind ?? null]).toEqual(["shown", answer, notice]);
   });
 });
 
