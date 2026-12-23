@@ -123,6 +123,24 @@ fn a_lapsed_sign_in_made_here_is_not_hidden_by_the_terminals() {
     );
 }
 
+/// A `claude` that is slow says nothing. Read as "signed out", that sends a signed-in person to the
+/// browser; with no login here at all, "signed out" is still the truth.
+#[test]
+fn silence_about_a_login_that_is_here_is_not_signed_out() {
+    #[cfg(target_os = "macos")]
+    let _keychain = KeychainStandIn::install(&[]);
+    let computer = Computer::new();
+    write_stand_in(&computer.cli, "exit 7");
+    assert_eq!(computer.login(None), Some(CurrentLogin::SignedOut));
+    assert_eq!(
+        computer.login(Some(true)),
+        None,
+        "the whole computer's sign-in"
+    );
+    std::fs::write(computer.terminal_file(), "{}").unwrap();
+    assert_eq!(computer.login(None), None, "the terminal's");
+}
+
 /// While the browser sign-in is open a conversation start brings no other login into its folder, and
 /// the terminal's does not answer for it.
 #[test]

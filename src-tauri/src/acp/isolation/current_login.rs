@@ -55,7 +55,7 @@ impl ClaudeFolder<'_> {
     }
 
     /// `terminal_signed_in` is the terminal's own answer, asked only when the folder does not say
-    /// yes. `None` when the folder keeps a login and `claude` gives no answer about it.
+    /// yes. `None` when a login may be here and `claude` gives no answer about it.
     pub(crate) fn current_login(
         &self,
         home: Option<&Path>,
@@ -74,17 +74,19 @@ impl ClaudeFolder<'_> {
         // One made here stays the person's choice even when it lapsed, and one being made must not
         // be written over, so nothing else answers for either.
         if !made_here && !sign_in::is_running(&dir) {
-            let terminal = terminal_signed_in() == Some(true);
+            let terminal = terminal_signed_in();
             // A login that could not be copied would open a conversation that cannot answer.
-            let copied_at_a_start = !copy_failed(&dir)
-                && home.is_some_and(|home| {
-                    (terminal && terminal_login_is_copyable(home) != Some(false))
-                        || a_profile_login_would_be_copied(home)
-                });
-            if copied_at_a_start {
-                return Some(CurrentLogin::Terminal);
+            if let Some(home) = home.filter(|_| !copy_failed(&dir)) {
+                if terminal == Some(true) && terminal_login_is_copyable(home) != Some(false)
+                    || a_profile_login_would_be_copied(home)
+                {
+                    return Some(CurrentLogin::Terminal);
+                }
+                if terminal.is_none() && terminal_login_is_copyable(home) == Some(true) {
+                    return None;
+                }
             }
-            if terminal && self.signed_in_everywhere() {
+            if terminal == Some(true) && self.signed_in_everywhere()? {
                 return Some(CurrentLogin::Computer);
             }
         }
@@ -93,10 +95,10 @@ impl ClaudeFolder<'_> {
 
     /// Asked of an empty folder, which no login of its own can answer for, and not of Atlas's,
     /// because `claude` makes files wherever it is asked.
-    fn signed_in_everywhere(&self) -> bool {
-        tempfile::tempdir().is_ok_and(|empty| {
-            probe_isolated_logged_out(self.cli, empty.path(), self.path_env) == Some(false)
-        })
+    fn signed_in_everywhere(&self) -> Option<bool> {
+        let empty = tempfile::tempdir().ok()?;
+        probe_isolated_logged_out(self.cli, empty.path(), self.path_env)
+            .map(|logged_out| !logged_out)
     }
 }
 

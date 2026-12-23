@@ -192,13 +192,12 @@ pub(crate) fn detect_for_app(
         app_data_dir,
         path_env: &child_path.to_string_lossy(),
     };
-    if let Some(login) = folder.current_login(home, || Some(terminal_signed_in)) {
-        claude.state = match login {
-            CurrentLogin::SignedOut => "login-needed",
-            CurrentLogin::App | CurrentLogin::Terminal | CurrentLogin::Computer => "ready",
-        }
-        .to_string();
+    claude.state = match folder.current_login(home, || Some(terminal_signed_in)) {
+        Some(CurrentLogin::SignedOut) => "login-needed",
+        Some(CurrentLogin::App | CurrentLogin::Terminal | CurrentLogin::Computer) => "ready",
+        None => "login-unknown",
     }
+    .to_string();
     runtimes
 }
 

@@ -117,7 +117,14 @@ fn read_plan(
                 path_env,
             }
             .current_login(home, terminal)
-            .unwrap_or(CurrentLogin::SignedOut)
+            .unwrap_or_else(|| {
+                // No answer is not "signed out": a login is here, and a chat can still say better.
+                if acp::isolation::signed_in_here(&agent_folder(app_data, runtime_id)) {
+                    CurrentLogin::App
+                } else {
+                    CurrentLogin::Terminal
+                }
+            })
         };
         super::plan(&super::Inputs {
             runtime_id,
@@ -591,5 +598,44 @@ mod tests {
         assert_eq!(state(), Ok(SignInState::Waiting));
         drop(press);
         assert_eq!(state(), Ok(SignInState::SignedIn));
+    }
+
+    /// Signed in only through Atlas, and `claude` is slow. The card calls the agent ready, and the
+    /// list beside it keeps the agent open to a chat instead of asking for a sign-in.
+    #[test]
+    fn a_silent_claude_does_not_send_a_signed_in_person_to_the_browser() {
+        let base = crate::test_folder::TestFolder::new("setup-slow");
+        let (home, bin, app_data) = (base.join("home"), base.join("bin"), base.join("app"));
+        let folder = agent_folder(&app_data, "claude-acp");
+        for dir in [&home, &bin, &folder] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        #[cfg(target_os = "macos")]
+        let _keychain = crate::acp::isolation::test_keychain::KeychainStandIn::install(&[]);
+        for name in ["node", "npm", "npx"] {
+            crate::test_program::write_stand_in(&bin.join(name), "echo v24.0.0");
+        }
+        // The terminal answers "signed out"; about Atlas's folder it says nothing.
+        crate::test_program::write_stand_in(
+            &bin.join("claude"),
+            "[ \"$1\" = --version ] && { echo 2.1.237; exit 0; }; [ -z \"$CLAUDE_CONFIG_DIR\" ] && exit 1; exit 7",
+        );
+        std::fs::write(folder.join(".credentials.json"), "{}").unwrap();
+        let path_env = Some(bin.as_os_str());
+        let sign_in = || {
+            let plan = read_plan("claude-acp", &app_data, Some(&home), path_env).unwrap();
+            plan.facts.sign_in
+        };
+        assert_eq!(sign_in(), CurrentLogin::Terminal);
+        std::fs::write(folder.join(".atlas-signed-in-here"), "").unwrap();
+        assert_eq!(sign_in(), CurrentLogin::App);
+        let runtimes = with_real_probe(Some(&home), path_env, |probe| {
+            acp::detection::detect_for_app(Some(&home), path_env, probe, Some(&app_data))
+        });
+        let claude = runtimes.iter().find(|runtime| runtime.id == "claude-acp");
+        assert_eq!(
+            claude.map(|claude| claude.state.as_str()),
+            Some("login-unknown")
+        );
     }
 }
