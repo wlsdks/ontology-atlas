@@ -63,6 +63,9 @@
       "namesMore": "ほか{count}件"
     },
     "moveToKindFolder": "{folder}に移動",
+    "giveUid": "IDを付ける",
+    "uidGiven": "固有IDを付けました",
+    "uidNotGiven": "IDを保存できませんでした。変更はありません。",
     "validatorWarningsAriaLabel": "フォルダチェックの警告",
     "validatorIssues": {
       "unclosedFrontmatter": "ファイル先頭のfrontmatterが閉じられていないため、この文書はマップに届きません。",

@@ -10,12 +10,12 @@ const worktree = (id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow => 
   lastCommitAt: AT, lastCommitAuthor: null, lock: null, acpPids: [], agentProcesses: [], ...patch,
 });
 const read = (patch: Partial<WorktreeActivity> = {}): WorktreeActivity => ({
-  stamp: 's', commits: [], onBase: true, uncommitted: 0, latestFile: null, files: [], behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, ...patch,
+  stamp: 's', commits: [], onBase: true, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, ...patch,
 });
 const trees = [worktree('main'), worktree('few'), worktree('many')];
 
 it('names the main checkout\'s files with what happened to each, and counts the other worktrees most first', () => {
-  const files = [{ path: 'a.md', changedAt: AT, isNew: true }, ...Array.from({ length: 6 }, (_, at) => ({ path: `${at}.ts`, changedAt: AT }))];
+  const files = [{ path: 'a.md', changedAt: AT, isNew: true }, ...Array.from({ length: 6 }, (_, at) => ({ path: `${at}.ts`, changedAt: AT, isNew: false }))];
   const left = leftFilesOf(trees, new Map([
     ['main', read({ uncommitted: 9, files, removedFiles: ['gone.ts', 'gone-too.ts'] })],
     ['few', read({ uncommitted: 1 })],

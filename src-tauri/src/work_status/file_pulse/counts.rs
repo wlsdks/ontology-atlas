@@ -171,6 +171,7 @@ pub(crate) struct Verdict {
 
 /// What reaches the page for one worktree.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreePulse {
     /// macOS accepted the folder; otherwise the room keeps the Git read's times.
@@ -182,6 +183,7 @@ pub(crate) struct WorktreePulse {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PulseStep {
     /// When the 10 s step began, in milliseconds since the epoch.

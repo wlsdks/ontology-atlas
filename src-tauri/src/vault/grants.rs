@@ -328,16 +328,34 @@ pub(crate) fn explain_refusal(refusal: String) -> String {
     }
 }
 
-/// What a read of a code folder answers in place of it once `refusal` stopped it: `ungranted`, one
-/// choice away; `ungranted-newer`, whose choice holds only until Atlas quits; or `unreadable`.
-pub(crate) fn source_refusal_status(refusal: String) -> &'static str {
-    if refusal != "source-root-not-granted" {
-        return "unreadable";
+/// Why a read of a code folder got no folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SourceRefusal {
+    /// One choice away.
+    Ungranted,
+    /// A newer Atlas wrote the list, so a choice holds only until Atlas quits.
+    UngrantedNewer,
+    Unreadable,
+}
+
+impl SourceRefusal {
+    /// What `refusal` of `canonical_source_root` means.
+    pub(crate) fn of(refusal: String) -> Self {
+        if refusal != "source-root-not-granted" {
+            Self::Unreadable
+        } else if explain_refusal(refusal).ends_with(NEWER_GRANTS) {
+            Self::UngrantedNewer
+        } else {
+            Self::Ungranted
+        }
     }
-    if explain_refusal(refusal).ends_with(NEWER_GRANTS) {
-        "ungranted-newer"
-    } else {
-        "ungranted"
+
+    pub(crate) const fn status(self) -> &'static str {
+        match self {
+            Self::Unreadable => "unreadable",
+            Self::UngrantedNewer => "ungranted-newer",
+            Self::Ungranted => "ungranted",
+        }
     }
 }
 

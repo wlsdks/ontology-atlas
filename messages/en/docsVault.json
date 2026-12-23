@@ -63,6 +63,9 @@
       "namesMore": " and {count} more"
     },
     "moveToKindFolder": "Move into {folder}",
+    "giveUid": "Give it an id",
+    "uidGiven": "The document has its own id now",
+    "uidNotGiven": "The id could not be saved. Nothing changed.",
     "validatorWarningsAriaLabel": "Folder check warnings",
     "validatorIssues": {
       "unclosedFrontmatter": "The frontmatter at the top of the file never closes, so this document does not reach the map.",

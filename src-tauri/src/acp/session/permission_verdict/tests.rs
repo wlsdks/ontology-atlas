@@ -335,6 +335,7 @@ fn a_code_folder_file_whose_name_marks_a_key_or_setting_still_asks() {
         "deploy/github-token.txt",
         "deploy/credentials.json",
         "deploy/auth.json",
+        "deploy/비밀번호.txt",
         "repo.git/config",
         "secrets/config.yaml",
     ] {

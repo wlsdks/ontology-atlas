@@ -15,6 +15,7 @@ const START_TOLERANCE_SECS: i64 = 2;
 const AGENT_ID_MAX_LEN: usize = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum LockTool {
     ClaudeCode,
@@ -31,6 +32,7 @@ pub(crate) struct LockReason {
 
 /// What a lock says about its holder now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum LockState {
     /// The named pid runs and started when the reason says.

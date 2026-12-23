@@ -131,6 +131,7 @@ pub(super) fn ordinary_name(name: &str) -> bool {
         && !SECRET_FRAGMENTS
             .iter()
             .any(|fragment| lower.contains(fragment))
+        && !name_match::names_a_secret_elsewhere(name)
 }
 
 /// Folders and files that hold registry, cloud, cluster, database or MCP logins, beyond Harness's

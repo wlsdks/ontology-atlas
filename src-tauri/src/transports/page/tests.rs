@@ -1,30 +1,44 @@
 use std::sync::{Arc, LazyLock, Mutex};
 use std::thread;
 
-use act_door::{Catalogue, CatalogueBuilder, Failure, PageMint};
+use act_door::{Catalogue, CatalogueBuilder, PageMint};
 use atlas_contract::{Answers, FailureCode, Fetch, Fetches, Operation, Query};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, Channel, Invoke, InvokeBody, InvokeResponseBody};
 use tauri::test::MockRuntime;
-use tauri::{WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use super::{PageTransport, app_catalogue};
+use super::{PageTransport, catalogue_of};
+use crate::acp::session::AcpSessions;
 
-/// The process has one page mint, so every test here asks one catalogue.
-static PAGE: LazyLock<Arc<PageTransport>> = LazyLock::new(|| {
-    let mut builder = CatalogueBuilder::default();
-    builder.query::<ShelfBook>(Shelf);
-    builder.query::<NamedTwice>(Shelf);
-    builder.fetch::<ReaderThread>(Shelf);
-    Arc::new(PageTransport {
-        mint: PageMint::take().expect("no test installs the app's own handler"),
-        catalogue: builder.build().expect("three names, none twice"),
-    })
-});
+/// The process has one page mint, so every transport here shares it.
+pub(crate) static MINT: LazyLock<Arc<PageMint>> =
+    LazyLock::new(|| Arc::new(PageMint::take().expect("no test installs the app's own handler")));
 
-/// Names the catalogue and the command list both hold while a family moves. Only ever falls to none.
-const IN_BOTH: [&str; 0] = [];
+/// Every operation the app answers. Nothing stands behind a name lost from the catalogue: the page
+/// would read `Command … not found`.
+const OPERATIONS: [&str; 12] = [
+    "work_status_activity",
+    "work_status_activity_stamps",
+    "work_status_agent_sessions",
+    "work_status_command_line",
+    "work_status_field",
+    "work_status_field_lights",
+    "work_status_field_names",
+    "work_status_file_pulse",
+    "work_status_fingerprint",
+    "work_status_load",
+    "work_status_read",
+    "work_status_step_trail",
+];
+
+fn register_shelf(_: &AppHandle<MockRuntime>, catalogue: &mut CatalogueBuilder) {
+    catalogue.query::<ShelfBook>(Shelf);
+    catalogue.query::<NamedTwice>(Shelf);
+    catalogue.fetch::<ReaderThread>(Shelf);
+    catalogue.fetch::<BrokenThread>(Shelf);
+}
 
 struct Shelf;
 
@@ -102,6 +116,24 @@ impl Fetches<ReaderThread> for Shelf {
     }
 }
 
+struct BrokenThread;
+
+impl Operation for BrokenThread {
+    const NAME: &'static str = "broken_thread";
+}
+
+impl Fetch for BrokenThread {
+    type Input = NoInput;
+    type Output = String;
+    type Failure = NoBookThere;
+}
+
+impl Fetches<BrokenThread> for Shelf {
+    fn fetch(&self, _: NoInput) -> Result<String, NoBookThere> {
+        panic!("the reader stopped")
+    }
+}
+
 fn this_thread() -> String {
     format!("{:?}", thread::current().id())
 }
@@ -154,7 +186,7 @@ impl From<InvokeResponseBody> for Body {
 struct Page {
     window: WebviewWindow<MockRuntime>,
     channel: Arc<Mutex<Vec<(CallbackFn, usize, Body)>>>,
-    _app: tauri::App<MockRuntime>,
+    app: tauri::App<MockRuntime>,
 }
 
 impl Page {
@@ -169,6 +201,7 @@ impl Page {
                 true
             })
             .invoke_handler(handler)
+            .manage(AcpSessions::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let window = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
@@ -177,7 +210,7 @@ impl Page {
         Self {
             window,
             channel,
-            _app: app,
+            app,
         }
     }
 
@@ -208,7 +241,8 @@ impl Page {
 }
 
 fn composed() -> Page {
-    Page::answered_by(Arc::clone(&PAGE).before(command_list()))
+    let transport = PageTransport::new(Arc::clone(&MINT), register_shelf);
+    Page::answered_by(transport.before(command_list()))
 }
 
 fn json_text(text: &str) -> Body {
@@ -300,15 +334,10 @@ fn listed_commands() -> Vec<&'static str> {
         .collect()
 }
 
-/// Asked with null, which no input struct decodes from, so a held operation refuses unread.
-fn held_by<'a>(catalogue: &Catalogue, names: &[&'a str]) -> Vec<&'a str> {
-    let is_held = |name: &&str| {
-        !matches!(
-            catalogue.dispatch(&PAGE.mint.caller(), name, &Value::Null),
-            Err(Failure::UnknownOperation)
-        )
-    };
-    names.iter().copied().filter(is_held).collect()
+fn names_of(catalogue: &Catalogue) -> Vec<&'static str> {
+    let mut names: Vec<_> = catalogue.names().collect();
+    names.sort_unstable();
+    names
 }
 
 #[test]
@@ -316,15 +345,24 @@ fn the_apps_catalogue_builds_and_shares_no_name_with_the_command_list() {
     let commands = listed_commands();
     assert!(commands.contains(&"read_vault_binary_file"));
     assert!(commands.len() > 250, "only {} read", commands.len());
-    let catalogue = app_catalogue().expect("every operation has a name of its own");
+    let page = composed();
+    let catalogue = catalogue_of(page.app.handle(), crate::register_operations)
+        .expect("every operation has a name of its own");
+    assert_eq!(names_of(&catalogue), OPERATIONS);
+    let in_both: Vec<_> = commands
+        .iter()
+        .filter(|name| OPERATIONS.contains(name))
+        .collect();
+    assert!(in_both.is_empty(), "take {in_both:?} off the command list");
+    let shelf = catalogue_of(page.app.handle(), register_shelf).expect("three names, none twice");
     assert_eq!(
-        held_by(&catalogue, &commands),
-        IN_BOTH,
-        "one name, two answers: take the command off the list, or name it in IN_BOTH"
-    );
-    assert_eq!(
-        held_by(&PAGE.catalogue, &["named_twice", "no_such_command"]),
-        ["named_twice"]
+        names_of(&shelf),
+        [
+            "broken_thread",
+            "named_twice",
+            "reader_thread",
+            "shelf_book"
+        ]
     );
 }
 
@@ -372,4 +410,55 @@ fn a_fetch_reads_off_the_thread_that_took_the_call() {
         panic!("the fetch answers: {reply:?}");
     };
     assert_ne!(reader, serde_json::to_string(&this_thread()).unwrap());
+}
+
+/// The app's log lines of this test program.
+struct AppLog(Mutex<Vec<String>>);
+
+static APP_LOG: AppLog = AppLog(Mutex::new(Vec::new()));
+
+impl log::Log for AppLog {
+    fn enabled(&self, _: &log::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        let line = format!("{} {}", record.level(), record.args());
+        self.0.lock().unwrap().push(line);
+    }
+
+    fn flush(&self) {}
+}
+
+#[test]
+fn a_failure_is_logged_once_by_operation_and_code_and_never_by_what_was_sent() {
+    log::set_logger(&APP_LOG).expect("no other test keeps a log");
+    log::set_max_level(log::LevelFilter::Info);
+    let page = composed();
+    for (name, input) in [
+        ("shelf_book", json!({ "shelfPosition": 9 })),
+        ("shelf_book", json!({ "shelfPosition": "a secret" })),
+        ("broken_thread", json!({})),
+        ("shelf_book", json!({ "shelfPosition": 1 })),
+        ("no_such_command", json!({})),
+    ] {
+        let _ = page.invoke(name, input);
+    }
+    let lines = std::mem::take(&mut *APP_LOG.0.lock().unwrap());
+    let of_operations: Vec<_> = lines
+        .iter()
+        .filter(|line| line.contains("operation "))
+        .collect();
+    assert_eq!(
+        of_operations,
+        [
+            "WARN operation shelf_book failed: no-book-there",
+            "WARN operation shelf_book failed: invalid-input",
+            "WARN operation broken_thread failed: atlas-defect",
+        ]
+    );
+    assert!(
+        !lines.iter().any(|line| line.contains("a secret")),
+        "{lines:?}"
+    );
 }

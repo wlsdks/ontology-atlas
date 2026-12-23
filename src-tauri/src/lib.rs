@@ -111,6 +111,20 @@ use webview_verify::{
     map_entry_diagnostic,
 };
 
+/// Every operation the app answers: one line for each family, bound to what it reads of `app`.
+fn register_operations<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    catalogue: &mut act_door::CatalogueBuilder,
+) {
+    work_status::operations::register(catalogue, &work_status::running::Running::of(app));
+}
+
+fn operations_before<R: tauri::Runtime>(
+    command_list: impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static,
+) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
+    transports::page::handler(register_operations, command_list)
+}
+
 const MAIN_WINDOW_LABEL: &str = "main";
 /// Small on purpose: enough evidence for a bug report, not a history of the machine.
 const APP_LOG_MAX_FILE_BYTES: u128 = 5 * 1024 * 1024;
@@ -413,7 +427,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(transports::page::handler(tauri::generate_handler![
+        .invoke_handler(operations_before(tauri::generate_handler![
             acp::runtime::acp_detect_runtimes,
             acp::runtime::acp_diagnose,
             acp::runtime::acp_repair,
@@ -606,6 +620,7 @@ pub fn run() {
             library::reveal::reveal_sources_folder,
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
+            vault::history_stamp::vault_history_stamp,
             open_vault::listed_folder::read_listed_folder,
             open_vault::picked_folder::read_picked_folder,
             open_vault::picked_folder::read_project_outline,
@@ -697,24 +712,12 @@ pub fn run() {
             connectors::secrets::connector_secret_set,
             connectors::secrets::connector_secret_status,
             connectors::secrets::connector_secret_delete,
-            work_status::work_status_read,
-            work_status::work_status_fingerprint,
-            work_status::work_status_activity_stamps,
-            work_status::work_status_activity,
-            work_status::work_status_agent_sessions,
             work_status::work_status_set_agent_sessions_read,
             work_status::work_status_set_session_names,
             work_status::work_status_set_steps_read,
-            work_status::work_status_command_line,
-            work_status::work_status_file_pulse,
             work_status::work_status_pause_file_pulse,
             work_status::work_status_set_file_pulse,
-            work_status::work_status_load,
             work_status::work_status_set_load,
-            work_status::work_status_step_trail,
-            work_status::work_status_field,
-            work_status::work_status_field_names,
-            work_status::work_status_field_lights,
             work_status::work_status_stop_server,
             work_status::cleanup::work_status_cleanup_plan,
             work_status::cleanup::work_status_cleanup_run,
