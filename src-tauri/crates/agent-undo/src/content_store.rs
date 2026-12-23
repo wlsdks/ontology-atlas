@@ -139,7 +139,7 @@ fn ends_its_last_line(path: &Path) -> io::Result<bool> {
 
 impl ContentStore {
     pub(crate) fn open(dir: PathBuf) -> Self {
-        // One that cannot be read now costs only copies kept twice: a sweep reads it again.
+        // One that cannot be read now costs only copies kept twice: `get` and a sweep read it again.
         let index = read_index(&dir.join(INDEX_FILE)).map_or_default(|index| index.copies);
         Self {
             dir,
@@ -297,12 +297,15 @@ impl ContentStore {
     /// that fails its check (a crash wrote the index line but not every byte) leaves the index, so
     /// the next `put` of the same bytes keeps them again; its new line is the one a reopen reads.
     pub(crate) fn get(&self, hash: &str) -> Result<Vec<u8>, UndoError> {
-        let location = self
-            .packs()
-            .index
-            .get(hash)
-            .copied()
-            .ok_or(UndoError::CopyDamaged)?;
+        let known = self.packs().index.get(hash).copied();
+        let location = match known {
+            Some(location) => location,
+            None => *self
+                .index_on_disk()?
+                .copies
+                .get(hash)
+                .ok_or(UndoError::CopyDamaged)?,
+        };
         match self.read_at(location) {
             Ok(bytes) if content_hash(&bytes) == hash => Ok(bytes),
             Err(error) if !is_lost(&error) => Err(error.into()),

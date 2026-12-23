@@ -26,7 +26,14 @@ pub enum StoredRecord<T> {
     /// Of a larger format: replaced and deleted by no build but a newer one.
     Newer,
     /// Not a record this build reads, and of no larger format. The save that follows sets it aside.
-    Damaged(serde_json::Error),
+    Damaged(Damage),
+}
+
+/// Why a file is no record, and the version that was found so.
+#[derive(Debug)]
+pub struct Damage {
+    pub why: serde_json::Error,
+    found: Replaces,
 }
 
 /// A record in memory and what its next save replaces, which only a read or a save answers.
@@ -34,6 +41,7 @@ pub enum StoredRecord<T> {
 pub struct Kept<T> {
     value: T,
     replaces: Replaces,
+    is_damaged: bool,
 }
 
 #[derive(Debug, Error)]
@@ -94,13 +102,17 @@ impl<T> StoredRecord<T> {
 
     /// `value` in place of whatever this build may write over here.
     pub fn with(self, value: T) -> Result<Kept<T>, StoredError> {
-        let replaces = match self {
-            Self::Own(kept) => kept.replaces,
+        let (replaces, is_damaged) = match self {
+            Self::Own(kept) => (kept.replaces, kept.is_damaged),
             Self::Newer => return Err(StoredError::WrittenByNewerAtlas),
-            Self::Absent => Replaces::NoFile,
-            Self::Damaged(_) => Replaces::Unreadable,
+            Self::Absent => (Replaces::NoFile, false),
+            Self::Damaged(damage) => (damage.found, true),
         };
-        Ok(Kept { value, replaces })
+        Ok(Kept {
+            value,
+            replaces,
+            is_damaged,
+        })
     }
 }
 
@@ -113,13 +125,14 @@ pub fn read_stored<T>(
     own: u32,
     parse: impl FnOnce(&[u8]) -> serde_json::Result<T>,
 ) -> io::Result<StoredRecord<T>> {
+    let damaged = |why, found| Ok(StoredRecord::Damaged(Damage { why, found }));
     let opened = perform_read(path, || match plain_file::open_read(path) {
         Err(error) if plain_file::is_link_refusal(&error) => Ok(None),
         opened => opened.map(Some),
     });
     let mut file = match opened {
         Ok(Some(file)) => file,
-        Ok(None) => return Ok(StoredRecord::Damaged(serde_json::Error::custom("a link"))),
+        Ok(None) => return damaged(serde_json::Error::custom("a link"), Replaces::Unreadable),
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(StoredRecord::Absent),
         Err(error) => return Err(error),
     };
@@ -128,21 +141,23 @@ pub fn read_stored<T>(
     if file.metadata()?.is_dir() {
         return Err(io::ErrorKind::IsADirectory.into());
     }
+    let found = Replaces::Read(Revision::of(facts));
     if !facts.regular {
-        return Ok(StoredRecord::Damaged(serde_json::Error::custom("no file")));
+        return damaged(serde_json::Error::custom("no file"), found);
     }
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
     if reads_as_newer(&*bytes, field, own)? {
         return Ok(StoredRecord::Newer);
     }
-    Ok(match parse(&bytes) {
-        Ok(value) => StoredRecord::Own(Kept {
+    match parse(&bytes) {
+        Ok(value) => Ok(StoredRecord::Own(Kept {
             value,
-            replaces: Replaces::Read(Revision::of(facts)),
-        }),
-        Err(error) => StoredRecord::Damaged(error),
-    })
+            replaces: found,
+            is_damaged: false,
+        })),
+        Err(why) => damaged(why, found),
+    }
 }
 
 /// Writes `bytes`, the text of `kept`, over the version `kept` was read from, creating the folder.
@@ -157,9 +172,13 @@ pub fn replace_stored<T>(
             std::fs::create_dir_all(folder)
         })?;
     }
-    if kept.replaces == Replaces::Unreadable {
+    if kept.is_damaged {
+        if version_at(path)? != kept.replaces {
+            return Err(StoredError::Changed);
+        }
         set_aside(path)?;
         kept.replaces = Replaces::NoFile;
+        kept.is_damaged = false;
     }
     let mut written = None;
     let mut is_changed = false;
@@ -329,6 +348,16 @@ mod tests {
             .find(|other| *other != path)
             .unwrap();
         assert_eq!(text(&aside), "[");
+    }
+
+    #[test]
+    fn a_damaged_record_another_program_repaired_since_the_read_is_left_as_it_is() {
+        let (folder, path) = placed("[");
+        let mut kept = read(&path).unwrap().or_first(Vec::new).unwrap();
+        fs::write(&path, r#"["theirs"]"#).unwrap();
+        assert!(matches!(save(&path, &mut kept), Err(StoredError::Changed)));
+        assert_eq!(text(&path), r#"["theirs"]"#);
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
     }
 
     #[cfg(unix)]

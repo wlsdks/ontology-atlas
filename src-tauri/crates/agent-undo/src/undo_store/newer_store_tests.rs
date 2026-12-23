@@ -109,6 +109,26 @@ fn a_sweep_keeps_the_copies_of_an_index_that_could_not_be_read_at_open() {
 }
 
 #[test]
+fn a_copy_is_read_though_its_index_could_not_be_read_at_open() {
+    let place = Place::new();
+    place.turns_that_drop_copies();
+    let folder = place.store.dir.join(CONTENT_FOLDER);
+    let kept = content_hash(b"three\n");
+    let held = FaultRun::unreadable(&folder.join("index.txt"));
+    let content = ContentStore::open(folder);
+    assert!(
+        matches!(content.get(&kept), Err(UndoError::Io(_))),
+        "a held index says nothing of the copy"
+    );
+    drop(held);
+    assert_eq!(content.get(&kept).unwrap(), b"three\n");
+    assert!(matches!(
+        content.get(&content_hash(b"never kept\n")),
+        Err(UndoError::CopyDamaged)
+    ));
+}
+
+#[test]
 fn a_sweep_that_cannot_read_a_file_of_the_store_keeps_every_copy() {
     for unread in [
         "content/index.txt",

@@ -174,7 +174,8 @@ impl UndoStore {
     pub fn forget(stores_root: &Path, vault_root: &Path) -> Result<(), UndoError> {
         let store = Self::new(stores_root, vault_root);
         let cell = lock(states()).entry(store.dir.clone()).or_default().clone();
-        let mut state = cell.lock();
+        // A turn whose start is scanning is open only once that scan is done.
+        let mut state = cell.wait_until(cell.lock(), |state| !state.scanning);
         if state.open.is_some() {
             state.forget_when_closed = true;
             return Ok(());
@@ -304,6 +305,7 @@ impl UndoStore {
         for (dir, cell) in known {
             let mut state = cell.lock();
             if state.forget_when_closed {
+                state.open = None;
                 let deleted = delete_store(&dir, &cell, state);
                 forgotten = forgotten.and(deleted);
                 continue;
