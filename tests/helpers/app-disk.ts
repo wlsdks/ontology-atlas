@@ -102,6 +102,8 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}): Ap
         return askTextCommand(command, args);
       case 'vault_edit_check_text':
         return args.text;
+      case 'vault_edit_note_saved':
+        return null;
       // src-tauri/src/vault/library_collections.rs:read_library_collections
       case 'read_library_collections': {
         const saved = held.get(COLLECTIONS);

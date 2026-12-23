@@ -665,6 +665,8 @@ export async function installLibraryWorkHarness(
           if (!asStated) return Promise.reject(`Vault conflict: "${path}" was modified externally (changed on disk) between read and write. expectedMtime=null currentMtime=null.`);
         }
         if (command === "write_vault_text_file") { write(relative(args.relativePath), String(args.content ?? "")); return Promise.resolve(null); }
+        // `write` told the folder already.
+        if (command === "vault_edit_note_saved") return Promise.resolve(null);
         if (command === "remove_vault_entry") {
           const path = relative(args.relativePath);
           delete files[path]; delete mtimes[path]; nextMtime += 1;

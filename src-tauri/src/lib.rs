@@ -571,6 +571,7 @@ pub fn run() {
             vault::edit::vault_edit_rename,
             vault::edit::vault_edit_slug,
             vault::edit::vault_edit_check_text,
+            vault::edit::vault_edit_note_saved,
             vault::edit::vault_edit_text,
             vault::edit::vault_edit_moved_text,
             vault::edit::vault_edit_description,

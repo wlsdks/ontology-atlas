@@ -9,6 +9,7 @@ import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/chang
 import { getTauriInvoke, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import {
   noteTextToSave,
+  tellNoteSaved,
   createNodeFile,
   editBody,
   editFrontmatter,
@@ -300,10 +301,11 @@ export function useVaultDocWrites(
         return withoutByteOrderMark(written);
       });
       markSelfWrite(slug);
+      await tellNoteSaved(nativeRootOrRefuse(live.handle), slug);
       await reloadIfOpen(live);
       return text;
     },
-    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, readSeen, identified, writingOver],
+    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, readSeen, identified, nativeRootOrRefuse, writingOver],
   );
 
   /** Makes a note and resolves to the text written, as `saveDoc` does. */

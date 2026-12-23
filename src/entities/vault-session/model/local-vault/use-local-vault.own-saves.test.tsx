@@ -46,10 +46,11 @@ const folderAt = (mtime: number) => ({
   fileHandles: new Map([['elements/a', {} as FileSystemFileHandle]]),
 });
 
-/** The open vault, with `save` as Rust's `vault_edit_frontmatter`. */
-async function openVault(save: () => unknown) {
-  installInvokeCalls(tauriApiMock, ({ command }) => {
-    if (command === 'vault_edit_frontmatter') return save();
+/** The open vault, with `save` as what Rust does at `command`. */
+async function openVault(save: () => unknown, savesAt = 'vault_edit_frontmatter') {
+  installInvokeCalls(tauriApiMock, ({ command, args }) => {
+    if (command === savesAt) return save();
+    if (command === 'vault_edit_check_text') return (args as { text: string }).text;
     return command === 'vault_path_exists' ? true : null;
   });
   heldOpens.read.mockResolvedValue(folderAt(1));
@@ -90,6 +91,29 @@ describe('a save Rust makes and tells before it answers', () => {
     expect(wasOwnOnArrival).toBe(true);
     expect(hook.result.current.selfEditTimestamps.has('elements/a')).toBe(true);
 
+    act(() => heldOpens.opens[0]!.tell(folderAt(3)));
+    expect(isOwn(hook)).toBe(false);
+  });
+
+  it('shows a note saved whole at once, with no wait for the watcher, and hides no later change', async () => {
+    const hook = await openVault(() => {
+      act(() => heldOpens.opens[0]!.tell(folderAt(2), ['elements/a']));
+      expect(isOwn(hook)).toBe(true);
+      return null;
+    }, 'vault_edit_note_saved');
+    const text = 'A';
+    const write = vi.fn();
+    Object.assign(hook.result.current.fileHandles.get('elements/a')!, {
+      getFile: async () => new File([text], 'a.md', { lastModified: 1 }),
+      createWritable: async () => ({ write, close: async () => undefined }),
+    });
+    let isSaved = false;
+    await act(async () => {
+      void hook.result.current.saveDoc('elements/a', 'B', { expectedText: text }).then(() => { isSaved = true; });
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(write).toHaveBeenCalledExactlyOnceWith('B');
+    expect(isSaved).toBe(true);
     act(() => heldOpens.opens[0]!.tell(folderAt(3)));
     expect(isOwn(hook)).toBe(false);
   });

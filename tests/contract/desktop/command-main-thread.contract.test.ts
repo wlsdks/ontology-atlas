@@ -154,6 +154,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'vault_agent_tools/code_reach.rs', fn: 'read_code_reach', because: 'asks Git which repository the map stands in' },
   { file: 'open_vault/picked_folder.rs', fn: 'read_project_outline', because: 'lists the names of a whole project' },
   { file: 'vault/edit.rs', fn: 'vault_edit_check_text', because: 'reads every note for a claimed uid' },
+  { file: 'vault/edit.rs', fn: 'vault_edit_note_saved', because: 'waits until each window has read the saved note' },
   { file: 'vault/edit.rs', fn: 'vault_edit_moved_text', because: 'edits a note of any size' },
   { file: 'vault/edit.rs', fn: 'vault_edit_text', because: 'edits a held text while a save may be running' },
   { file: 'library/page_write_judgement.rs', fn: 'wiki_judge_page_write', because: 'reads the wiki folder' },

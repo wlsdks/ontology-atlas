@@ -78,6 +78,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Screens ask a question once for each state of the folder](app-speed/a-question-is-asked-once-for-each-state.md): not measured as a whole; a new map layout had waited up to 19 ms behind other questions (2026-12-18)
 - [A folder opened again starts from what was worked out last time](app-speed/a-reopened-folder-starts-from-kept-rows.md): 50,000 files: from 6.5 to 7 s to 1.3 s (2026-11-19)
 - [A save updates only the files it touched](app-speed/a-save-changes-only-its-own-rows.md): 50,000 files: from 350 to 470 ms of processor time a save to 5 to 7 ms (2026-11-19, replaced)
+- [A note saved whole shows at once, without waiting for the folder watcher](app-speed/a-saved-note-is-told-to-the-open-folder.md): the last step of a save: a wait of 0.5 to 1.5 s became 1 ms (2026-12-24)
 - [A command that waits no longer holds up the others](app-speed/a-waiting-command-hands-its-worker-on.md): in a stand-alone model with 4 threads and 4 waiting commands: other work stood still for 403 ms, now 7 ms (2026-12-21)
 - [An agent program starts directly and not through its installer](app-speed/an-agent-starts-without-its-wrapper.md): start from 2.4 to 3.9 s to 0.5 to 0.8 s, with 60 MB less memory (2026-09-28)
 - [Git is asked about worktrees only when its records moved](app-speed/ask-git-only-about-heads-that-moved.md): 46 worktrees under busy agents: from about 23 Git processes a second to between 0.2 and 2.4 (2026-12-22)
