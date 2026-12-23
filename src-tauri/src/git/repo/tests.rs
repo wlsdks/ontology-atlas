@@ -82,3 +82,25 @@ fn a_question_for_the_commit_that_fails_is_an_error() {
     let expected = "git-command-failed: error: no process".to_string();
     assert_eq!(read_head(&scratch.work), Err(expected));
 }
+
+/// A pipe answers only once somebody writes to it, so the read is given a thread and a limit.
+#[cfg(unix)]
+#[test]
+fn only_a_plain_file_is_read_of_what_git_keeps() {
+    let dir = crate::test_folder::TestFolder::plain("repo-plain-file");
+    let at = |name: &str| dir.join(name);
+    fs::write(at("plain"), "kept\n").unwrap();
+    std::os::unix::fs::symlink(at("plain"), at("link")).unwrap();
+    let made = std::process::Command::new("mkfifo")
+        .arg(at("pipe"))
+        .status();
+    assert!(made.unwrap().success());
+    assert_eq!(read_plain_file(&at("plain")).unwrap(), b"kept\n");
+    for other in ["link", "pipe", "none"] {
+        let (send, answer) = std::sync::mpsc::channel();
+        let file = at(other);
+        std::thread::spawn(move || send.send(read_plain_file(&file).is_err()));
+        let limit = std::time::Duration::from_secs(10);
+        assert_eq!(answer.recv_timeout(limit), Ok(true), "{other}");
+    }
+}

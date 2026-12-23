@@ -14,7 +14,7 @@ use crate::coded_error::coded;
 use crate::git::briefing::valid_hash;
 use crate::git::classify::first_nonempty_line;
 use crate::git::held_files::{HeldFiles, readable};
-use crate::git::repo::read_head;
+use crate::git::repo::{read_head, read_plain_file};
 use crate::git::repository_files::{joined, printed};
 use crate::git::runner::{git_version_command, hardened_repository, run_git_with_input};
 use crate::git::unseen_edits::unseen_edits;
@@ -304,8 +304,8 @@ fn version() -> Result<(u32, u32), String> {
 }
 
 fn being_merged(git_dir: &Path) -> Result<Vec<String>, String> {
-    let commits = fs::read_to_string(git_dir.join("MERGE_HEAD"));
-    let commits = commits.map_err(|error| coded("git-command-failed", error))?;
+    let commits = read_plain_file(&git_dir.join("MERGE_HEAD"));
+    let commits = readable(&commits.map_err(|error| coded("git-command-failed", error))?);
     let commits = commits.lines().filter(|commit| valid_hash(commit));
     Ok(commits.map(str::to_string).collect())
 }
@@ -321,7 +321,7 @@ pub(super) struct Named {
 /// The message Git prepared for the merge, without the list of files in conflict it ends with, and
 /// that list.
 pub(super) fn prepared_message(git_dir: &Path) -> (String, Named) {
-    let Ok(text) = fs::read(git_dir.join("MERGE_MSG")) else {
+    let Ok(text) = read_plain_file(&git_dir.join("MERGE_MSG")) else {
         return Default::default();
     };
     let text = readable(&text);

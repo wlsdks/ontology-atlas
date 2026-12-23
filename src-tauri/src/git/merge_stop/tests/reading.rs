@@ -349,3 +349,15 @@ fn a_pull_brings_nothing_over_an_ignored_and_a_new_file() {
     assert_eq!(stopped(&planted), Value::Null);
     assert!(origin.exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_merge_whose_note_is_no_plain_file_is_an_error() {
+    let planted = usual("stop-note");
+    let note = planted.work.join(".git/MERGE_HEAD");
+    let moved = planted.work.join(".git/moved");
+    fs::rename(&note, &moved).unwrap();
+    std::os::unix::fs::symlink(&moved, &note).unwrap();
+    let refused = git_stopped(planted.vault()).unwrap_err();
+    assert!(refused.starts_with("git-command-failed"), "{refused}");
+}

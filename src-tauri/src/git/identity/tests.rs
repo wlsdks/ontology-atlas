@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+#[cfg(unix)]
+use super::own_config::create_with;
 use super::settings::{Field, Settings, Source, Surroundings};
 use super::test_support::{Planted, assert_recorded, call};
 use super::{
@@ -586,6 +588,27 @@ fn a_settings_file_keeps_who_may_read_it() {
     planted.set(WORK);
     let mode = fs::metadata(planted.config()).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
+
+    // Not only at the end: nobody else can open the copy while it is written.
+    let copy = planted.top.join("copy");
+    let permissions = fs::metadata(planted.config()).unwrap().permissions();
+    let made = create_with(&copy, &permissions).unwrap();
+    assert_eq!(made.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_worktree_named_back_by_no_plain_file_is_not_written() {
+    let planted = Planted::new("identity-named-back");
+    planted.is_known_as(KIM);
+    let linked = planted.top.join("linked");
+    planted.git(&["worktree", "add", "-q", &linked.to_string_lossy()]);
+    let named = planted.work.join(".git/worktrees/linked/gitdir");
+    let moved = planted.top.join("moved");
+    fs::rename(&named, &moved).unwrap();
+    std::os::unix::fs::symlink(&moved, &named).unwrap();
+    let theirs = planted.config();
+    planted.refuses_to_write(&linked, (&theirs, Why::Outside), &[&theirs]);
 }
 
 #[test]
