@@ -182,9 +182,6 @@ export function useLocalCompile({
           return;
         }
         const built = buildCompileConsentCard(end.proposals, {
-          // A save point belongs to the surfaces that own Git, as in `use-vault-agent.ts`; the card
-          // says none was taken.
-          vaultIsGit: false,
           labels: { createFile: labels.createFile, modifyFile: labels.modifyFile },
         });
         setCard(built);
@@ -209,8 +206,8 @@ export function useLocalCompile({
     const currentMtimes = new Map<string, number>();
     try {
       // Compare the exact before text as well as the time, which can miss an edit made while the
-      // card is open; check every selected change before the sequential writes start.
-      for (const change of proposal.changes.filter((candidate) => candidate.selected)) {
+      // card is open; check every change before the sequential writes start.
+      for (const change of proposal.changes) {
         for (const file of change.files) {
           if (file.kind !== "modify") continue;
           const slug = file.path.replace(/\.md$/, "");
@@ -235,9 +232,7 @@ export function useLocalCompile({
         saveDoc: (slug, content, seen) => vault.saveDoc(slug, content, seen),
         currentMtime: (slug) => currentMtimes.get(slug),
         refresh: () => vault.refresh(),
-        snapshot: async () => null,
       },
-      { snapshotLabel: "compile" },
     );
     if (outcome.status === "applied") {
       setWrittenPaths(outcome.writtenPaths);
